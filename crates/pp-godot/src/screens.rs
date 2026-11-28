@@ -12,6 +12,7 @@ use godot::classes::{
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_view::shell::{Screen, ShellView};
+use pp_view::together::{self, TogetherView};
 
 use crate::ui_style::{self, Role, Surface};
 
@@ -61,6 +62,8 @@ pub struct Screens {
     toast_s: f64,
     toasts: bool,
     loading_banner: Option<String>,
+    countdown: Gd<Label>,
+    together_active: bool,
 }
 
 impl Screens {
@@ -317,6 +320,17 @@ impl Screens {
         toast_panel.add_child(&toast);
         layer.add_child(&toast_panel);
 
+        let mut countdown = ui_style::label("", Role::Title);
+        countdown.set_name("Countdown");
+        countdown.set_anchors_preset(LayoutPreset::CENTER);
+        countdown.add_theme_font_size_override("font_size", 120);
+        countdown.add_theme_color_override("font_color", ui_style::SNOW);
+        countdown.add_theme_color_override("font_outline_color", ui_style::INK);
+        countdown.add_theme_constant_override("outline_size", 12);
+        countdown.set_mouse_filter(MouseFilter::IGNORE);
+        countdown.set_visible(false);
+        layer.add_child(&countdown);
+
         parent.add_child(&layer);
         Self {
             layer,
@@ -348,6 +362,8 @@ impl Screens {
             toast_s: 0.0,
             toasts: true,
             loading_banner: None,
+            countdown,
+            together_active: false,
         }
     }
 
@@ -383,6 +399,131 @@ impl Screens {
         }
     }
 
+    /// Large centre digits during the shared start countdown.
+    pub fn set_countdown_center(&mut self, text: Option<&str>) {
+        match text {
+            Some(line) => {
+                self.countdown.set_text(line);
+                self.countdown.set_visible(true);
+            }
+            None => {
+                self.countdown.set_visible(false);
+            }
+        }
+    }
+
+    /// Draw the ride-together screens with the same row list as the shell.
+    pub fn show_together(&mut self, view: &TogetherView) {
+        self.together_active = true;
+        self.layer.set_visible(true);
+        self.scrim
+            .set_color(ui_style::with_alpha(ui_style::INK, 0.66));
+        self.card
+            .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
+        self.logo.set_visible(false);
+        self.wordmark.set_visible(false);
+        self.title.set_text(&view.title);
+        self.title.set_visible(!view.title.is_empty());
+        let address = view.page == together::Page::Address;
+        for (index, label) in self.rows.iter_mut().enumerate() {
+            let Some(row) = view.rows.get(index) else {
+                label.set_visible(false);
+                if let Some(panel) = self.row_panels.get_mut(index) {
+                    panel.set_visible(false);
+                }
+                continue;
+            };
+            let text = if address {
+                let cursor = view.cursor.unwrap_or(0);
+                together::address_row_label(&row.label, cursor)
+            } else if row.detail.is_empty() {
+                row.label.clone()
+            } else {
+                format!("{}    {}", row.label, row.detail)
+            };
+            let focused = index == view.selected;
+            label.set_text(&text);
+            label.set_visible(true);
+            label.add_theme_color_override(
+                "font_color",
+                if focused {
+                    ui_style::INK
+                } else {
+                    ui_style::SNOW
+                },
+            );
+            label.add_theme_color_override("font_outline_color", ui_style::INK);
+            label.add_theme_constant_override("outline_size", 0);
+            if let Some(panel) = self.row_panels.get_mut(index) {
+                panel.set_visible(true);
+                if focused {
+                    panel.add_theme_stylebox_override("panel", &ui_style::focus_style());
+                } else {
+                    panel.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
+                }
+            }
+        }
+        self.row_scroll.set_visible(true);
+        self.progress_scroll.set_visible(false);
+        self.detail.set_text(&view.detail);
+        self.detail
+            .add_theme_color_override("font_outline_color", ui_style::INK);
+        self.detail.add_theme_constant_override("outline_size", 0);
+        self.hints
+            .add_theme_color_override("font_outline_color", ui_style::INK);
+        self.hints.add_theme_constant_override("outline_size", 0);
+        self.hints.set_visible(true);
+        self.paint_profiles(
+            &ShellView {
+                screen: Screen::Title,
+                title: String::new(),
+                rows: Vec::new(),
+                selected: 0,
+                detail: String::new(),
+            },
+            &[],
+        );
+        self.paint_course_overviews(
+            &ShellView {
+                screen: Screen::Title,
+                title: String::new(),
+                rows: Vec::new(),
+                selected: 0,
+                detail: String::new(),
+            },
+            &[],
+        );
+        self.paint_workout_bars(Screen::Title);
+        self.paint_figures(Screen::Title, &[]);
+        self.saved.set_visible(false);
+        self.saved_folder.set_visible(false);
+        self.fit_together_scroll(view);
+        self.fit_card();
+    }
+
+    fn fit_together_scroll(&mut self, view: &TogetherView) {
+        let content = self.row_list_size();
+        let budget = self.list_budget(Screen::Title);
+        let viewport = self.viewport_size();
+        let max_width = (viewport.x - 96.0).max(440.0);
+        let width = content.x.max(440.0).min(max_width);
+        let height = content.y.min(budget).max(0.0);
+        self.row_scroll
+            .set_custom_minimum_size(Vector2::new(width, height));
+        if let Some(panel) = self
+            .row_panels
+            .get(view.selected)
+            .filter(|panel| panel.is_visible())
+        {
+            scroll_clearance(&mut self.row_scroll, panel, 8.0);
+        }
+    }
+
+    /// Leave the ride-together row list so the shell can paint again.
+    pub fn end_together(&mut self) {
+        self.together_active = false;
+    }
+
     /// Draw the current shell view. The ride itself hides this layer.
     pub fn show(
         &mut self,
@@ -391,6 +532,9 @@ impl Screens {
         figures: &[(String, String)],
         course_previews: &[CoursePreview],
     ) {
+        if self.together_active {
+            return;
+        }
         let visible = !matches!(view.screen, Screen::Riding | Screen::Settings);
         self.layer.set_visible(visible);
         if !visible {
@@ -1004,7 +1148,7 @@ pub struct ProgressBadge {
     pub earned: bool,
     /// 0 to 1. Earned badges are full.
     pub fraction: f32,
-    /// `Unlocks Sunrise kit`, or empty.
+    /// `Unlocks KOM dots kit`, or empty.
     pub kit: String,
 }
 

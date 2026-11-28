@@ -14,6 +14,26 @@ Once per frame, with `dt_s` in seconds:
 
 The simulated rider is a `SimTrainer`. `nudge_sim_power` steps by 25 W and `set_sim_power` sets a target, both clamped to 0..=1500 W. Cadence is 0 rpm at 0 W and 85 rpm otherwise. Those calls do nothing while a real trainer is the active source, including while its link is down.
 
+## A shared ride
+
+A session with no room is a solo ride. `tick` still returns immediately. When a room is open, the tick polls it first and passes `dt_s` through. The room caps a long frame. That call does not sleep. After the ride has ended, the tick stops polling. `leave_room` still works.
+
+Each joined tick sends this rider's distance, speed, power, cadence, and lane. Heart rate goes out only when `share_heart` is true. While the phase is `Ready`, that sample's distance stays 0. The host also sends its pace riders after the local peloton moves. A client does not run its own peloton and does not list those local bots: it draws the humans and bots the room has smoothed. Remote distances are shifted by whole laps onto this rider's odometer. Draft is the smaller of the local peloton and any remote rider, and `draft_saving_pct` uses that combined factor.
+
+`start_together` is the host's start. The room names a clock time. When the room leaves gathering, `tick` calls `begin_ride`. Leaving the room, losing the host, or being refused does not stop the trainer or the FIT recorder. The bike keeps the course it already had.
+
+Penguin Pass and Lonely Road are sent as the embedded route JSON. Custom routes send the stored JSON text. Generated routes send the stable route JSON and fingerprint; a guest rebuilds locally when the fingerprint matches. A guest who cannot build the course is refused and keeps their saved course choice after they leave.
+
+`Session::set_lobby` wires a [`pp_net::Lobby`] backend. `together_host`, `together_join`, `together_leave`, `together_refresh_list`, `together_invite`, `together_set_visibility`, `together_set_rules`, `together_kick`, and `start_together` are the menu entry points. `together()` is the read model for riders, rules, countdown, and `TogetherResult` rows. `host_fake_riders` opens a memory-pipe room with scripted guests. `LobbyFailed`, `RoomCourseInstalled`, `RaceFinished`, and `RiderFinished` are ride events.
+
+While a guest is in a room, the host’s course, sky, fish, powerups, and bot count apply for the ride. `effective_time_of_day`, `effective_weather`, `effective_fish`, `effective_powerups`, and `effective_arcade` expose the values rendering and physics should use without writing the settings file. Leaving the room restores the guest’s saved course, direction, time of day, weather, arcade flag, and bot count.
+
+Opening `host_room` or `join_room` while already riding finishes the current activity and writes the FIT file when the ride is long enough, then holds the bike on the line. `end_ride` on a guest sends bye so the host roster drops them immediately. `end_ride` on the host closes the room for everyone. `restart` leaves any open room.
+
+In a race (`RideMode::Race`, `laps >= 1`), each session sends one `Finish` when its distance reaches the lap distance times the lap count, measured from the room clock at the shared start. The bike keeps rolling after that. `together().results` stays current. A group ride never sends a finish.
+
+`display_name` is the name other riders see. A missing or blank name is stored as empty, and the room shows `Rider`. `share_heart` defaults to false. The event queue reports a rider joining, leaving, or dropping out, the countdown, riding solo, a refused room, a lost host, and a completed join.
+
 ## Trainer difficulty
 
 `trainer_difficulty` is the fraction of the real road grade sent to the trainer, from 0.0 to 1.0. The default is 0.5.
@@ -103,6 +123,8 @@ music_folder = "/home/rider/Music/rides"
 | `zwift_controllers` | false | true or false |
 | `heart_rate_id` | absent | Bluetooth address of a heart-rate strap |
 | `heart_rate_name` | absent | advertised name of that strap |
+| `display_name` | empty | any text; blank or missing stays empty |
+| `share_heart` | false | true sends heart rate to other riders |
 
 Older settings files may still use `tv_dashboard_enabled` or
 `tv_dashboard_port`; those legacy keys are accepted on load.
@@ -114,6 +136,8 @@ Older settings files may still use `tv_dashboard_enabled` or
 `music_volume` is the playback level Godot applies, from 0 to 100. `music_folder` is the rider's own folder of music files. An older file without these keys loads volume 60 and no folder. A folder that is not on disk is kept. `Settings::missing_music_folder` returns that path so the menu can say it is missing.
 
 `rider` is the on-screen rider. A missing key loads `nils`. Any other text is kept. `zwift_controllers` loads `false` when the key is missing. `heart_rate_id` and `heart_rate_name` remember a strap. Delete them, or call `forget_heart_rate`, to forget it. An older file without these keys loads `nils`, controllers off, and no strap.
+
+`display_name` is the name other riders see. A missing or blank value loads as empty. The settings file does not invent a name. `share_heart` loads `false` when the key is missing. When it is true, the room sample includes heart rate.
 
 ## Saved rides
 
@@ -210,7 +234,7 @@ At the end of a ride the session adds the distance, ascent, time, fish, best com
 
 ## Bots, workouts, and Strava
 
-`settings.bots_count` is how many computer riders share the road, from 0 to 24, default 8. `0` leaves `play().bots` empty and the draft saving at 0. Otherwise the peloton is rebuilt when the course loads, the ride restarts, or the count changes. The built-in loop uses seed 1. A generated route uses its route seed. Each riding frame multiplies the bike's drag area by the draft factor, after any powerup drag scale, then steps the bike, then moves the bots. `draft_saving_pct` is `(1 - draft_factor) * 100`, rounded, and capped at 40.
+`settings.bots_count` is how many cast riders share the road, from 0 to 24, default 8. The peloton takes the first four, eight, or twelve names from the pinned table; counts above twelve still mean twelve on the road. `0` leaves the local peloton empty. On a solo ride `play().bots` is then empty and the draft saving is 0. Otherwise the peloton is rebuilt when the course loads, the ride restarts, or the count changes. In a shared ride the draft factor is the smaller of that peloton and any remote rider. A client passes a count of 0 into the peloton for the ticks it is a guest, and does not write that 0 back to settings. The built-in loop uses seed 1. A generated route uses its route seed. The seed no longer chooses who is on the road; it only jitters start spacing and the power-wave phase. Each riding frame multiplies the bike's drag area by the draft factor, after any powerup drag scale, then steps the bike, then moves the bots. `draft_saving_pct` is `(1 - draft_factor) * 100`, rounded, and capped at 40.
 
 `settings.time_of_day` is `day` (the default), `auto`, `dawn`, `sunset`, or `night`. `settings.weather` is `clear` (the default), `auto`, `cloudy`, `rain`, `snow`, or `fog`. Older files load those defaults.
 

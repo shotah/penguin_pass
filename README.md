@@ -11,8 +11,14 @@ is Rust and the front end is Godot 4, Windows and macOS ports are open
 too.
 
 `./x fetch` once, then `./x play`. The title screen offers Start ride,
-Course, Trainer, Settings, and Quit. With no trainer, Up and Down change
-power in 25 W steps.
+Ride together, Course, Trainer, Settings, and Quit. With no trainer, Up and
+Down change power in 25 W steps.
+
+**Ride together** hosts a ride on a home network or joins one by address
+(see [`docs/multiplayer.md`](docs/multiplayer.md)). It has been checked
+between two copies on one machine. Steam matchmaking is built
+behind `STEAM=1 ./x build` and has not been tested against a live Steam
+client.
 
 The game speaks Bluetooth FTMS, Tacx FE-C, Wahoo's legacy trainer
 control, and the Zwift trainer service. Confirmed on a real Tacx Neo 2T
@@ -314,6 +320,9 @@ Three tiers, in the order they arrive:
 - [x] M14: ambient nature, bike coasting, breathing, and UI sound effects
   (26 CC0 sounds wired with volume sliders; first real listen pending —
   see `docs/trainer-trace-plan.md`)
+- [x] M15: ride together on direct UDP (headless two-copy check on one
+  machine; see `docs/multiplayer.md`)
+- [ ] M15: Steam lobbies and relay against real Steam accounts
 - [ ] Later: Chromecast video, ANT+, Windows/macOS hardware testing
 
 ## Contributors wanted

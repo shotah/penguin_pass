@@ -3,8 +3,12 @@
 use std::f32::consts::TAU;
 
 use godot::builtin::Side;
-use godot::classes::control::{LayoutPreset, MouseFilter};
-use godot::classes::{CanvasLayer, Control, ICanvasLayer, IControl, StyleBoxFlat};
+use godot::builtin::{Rect2, Vector2};
+use godot::classes::control::{CursorShape, LayoutPreset, MouseFilter};
+use godot::classes::{
+    CanvasLayer, Control, ICanvasLayer, IControl, InputEvent, InputEventMouseButton, StyleBoxFlat,
+};
+use godot::global::MouseButton;
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_core::Telemetry;
@@ -234,6 +238,15 @@ impl Hud {
 }
 
 impl Hud {
+    /// Left click on the ride menu chip opens the pause menu.
+    pub fn bind_menu_chip(&mut self, game: &Gd<crate::game::Game>) {
+        let Some(board) = self.board.as_mut() else {
+            return;
+        };
+        let click = Callable::from_object_method(game, "on_menu_chip");
+        let _ = board.connect(&StringName::from("menu_pressed"), &click);
+    }
+
     /// Refresh every readout from one telemetry snapshot.
     ///
     /// This keeps the console current even when [`Self::present`] is not
@@ -640,7 +653,8 @@ fn fill_control(control: &mut Gd<ConsoleBoard>) {
     control.set_offset(Side::RIGHT, 0.0);
     control.set_offset(Side::BOTTOM, 0.0);
     control.set_anchors_preset(LayoutPreset::FULL_RECT);
-    control.set_mouse_filter(MouseFilter::IGNORE);
+    control.set_mouse_filter(MouseFilter::STOP);
+    control.set_default_cursor_shape(CursorShape::POINTING_HAND);
 }
 
 /// Full-viewport console. The layer positions it; this node draws.
@@ -673,6 +687,7 @@ struct ConsoleBoard {
     panel: Gd<StyleBoxFlat>,
     chip_style: Gd<StyleBoxFlat>,
     seg_style: Gd<StyleBoxFlat>,
+    menu_hit: Rect2,
 }
 
 #[godot_api]
@@ -709,11 +724,27 @@ impl IControl for ConsoleBoard {
             panel: surface(Surface::Console),
             chip_style: surface(Surface::Chip),
             seg_style: surface(Surface::Well),
+            menu_hit: Rect2::default(),
         }
     }
 
     fn ready(&mut self) {
         self.base_mut().queue_redraw();
+    }
+
+    fn has_point(&self, point: Vector2) -> bool {
+        self.menu_hit.size.x > 0.0 && self.menu_hit.contains_point(point)
+    }
+
+    fn gui_input(&mut self, event: Gd<InputEvent>) {
+        let Ok(button) = event.try_cast::<InputEventMouseButton>() else {
+            return;
+        };
+        if !button.is_pressed() || button.get_button_index() != MouseButton::LEFT {
+            return;
+        }
+        self.base_mut().accept_event();
+        self.signals().menu_pressed().emit();
     }
 
     fn draw(&mut self) {
@@ -730,6 +761,12 @@ impl IControl for ConsoleBoard {
         paint_chips(self, frame);
         paint_chrome(self, frame);
     }
+}
+
+#[godot_api]
+impl ConsoleBoard {
+    #[signal]
+    fn menu_pressed();
 }
 
 impl ConsoleBoard {
@@ -1189,6 +1226,7 @@ fn paint_next(board: &mut ConsoleBoard, frame: DesignFrame) {
 }
 
 fn paint_chips(board: &mut ConsoleBoard, frame: DesignFrame) {
+    board.menu_hit = Rect2::default();
     let kind = board.model.chip.kind;
     let name = board.model.chip.name.clone();
     let detail = board.model.chip.detail.clone();
@@ -1303,11 +1341,15 @@ fn paint_menu(
     _keyboard: bool,
 ) -> f32 {
     let text = if board.prompts.menu.is_empty() {
-        "[Esc] Menu".to_owned()
+        pp_view::prompts::ride_prompts(pp_view::prompts::InputMode::Keyboard, false, false).menu
     } else {
         board.prompts.menu.clone()
     };
-    paint_prompt(board, frame, right - prompt_width(frame, &text), y, &text)
+    let x = right - prompt_width(frame, &text);
+    let height = frame.len(TOP_CHIP_H);
+    let width = paint_prompt(board, frame, x, y, &text);
+    board.menu_hit = Rect2::new(Vector2::new(x, y), Vector2::new(width, height));
+    width
 }
 
 fn paint_dashboard(
@@ -1791,6 +1833,12 @@ pub struct RideChrome {
     pub workout_bars: Vec<f32>,
     /// Cursor through the plan, 0 to 1.
     pub workout_cursor: f32,
+    /// Empty hides the group riders chip.
+    pub group_chip_label: String,
+    /// Count beside the chip label.
+    pub group_chip_detail: String,
+    /// Neighbour HUD lines.
+    pub group_neighbours: Vec<String>,
 }
 
 impl Default for RideChrome {
@@ -1819,6 +1867,9 @@ impl Default for RideChrome {
             workout_cue: String::new(),
             workout_bars: Vec::new(),
             workout_cursor: 0.0,
+            group_chip_label: String::new(),
+            group_chip_detail: String::new(),
+            group_neighbours: Vec::new(),
         }
     }
 }
@@ -1854,6 +1905,15 @@ fn paint_chrome(board: &mut ConsoleBoard, frame: DesignFrame) {
     if !board.chrome.draft.is_empty() {
         let text = board.chrome.draft.clone();
         paint_draft(board, frame, &text);
+    }
+    if !board.chrome.group_chip_label.is_empty() {
+        let label = board.chrome.group_chip_label.clone();
+        let detail = board.chrome.group_chip_detail.clone();
+        paint_group_riders_chip(board, frame, &label, &detail);
+    }
+    let neighbours = board.chrome.group_neighbours.clone();
+    for (index, line) in neighbours.iter().enumerate() {
+        paint_group_neighbour(board, frame, index, line);
     }
     if !board.chrome.workout_title.is_empty() {
         paint_workout(board, frame);
@@ -2043,6 +2103,55 @@ fn paint_finish_card(board: &mut ConsoleBoard, frame: DesignFrame, title: &str, 
         frame.px(18.0),
         if line.starts_with('+') { BAD } else { GOOD },
     );
+}
+
+fn paint_group_riders_chip(
+    board: &mut ConsoleBoard,
+    frame: DesignFrame,
+    label: &str,
+    detail: &str,
+) {
+    let layout = pp_view::together::GROUP_RIDE_HUD_LAYOUT;
+    let font = ui_style::font_text(Weight::SemiBold);
+    let label_w = measure(&font, label, frame.px(16.0));
+    let detail_w = if detail.is_empty() {
+        0.0
+    } else {
+        measure(&font, detail, frame.px(16.0)) + frame.len(8.0)
+    };
+    let width = label_w + detail_w + frame.len(28.0);
+    let x = frame.x(layout.chip_x);
+    let y = frame.y(layout.chip_y);
+    paint_pill(board, frame, x, y, width, frame.len(32.0));
+    draw_text(
+        board,
+        &font,
+        Vector2::new(x + frame.len(14.0), y + frame.len(22.0)),
+        label,
+        frame.px(16.0),
+        SNOW,
+    );
+    if !detail.is_empty() {
+        draw_text(
+            board,
+            &font,
+            Vector2::new(
+                x + frame.len(14.0) + label_w + frame.len(8.0),
+                y + frame.len(22.0),
+            ),
+            detail,
+            frame.px(16.0),
+            MIST,
+        );
+    }
+}
+
+fn paint_group_neighbour(board: &mut ConsoleBoard, frame: DesignFrame, index: usize, text: &str) {
+    let layout = pp_view::together::GROUP_RIDE_HUD_LAYOUT;
+    let font = ui_style::font_text(Weight::Medium);
+    let x = frame.x(layout.neighbour_x);
+    let y = frame.y(layout.neighbour_y + layout.neighbour_step * index as f32);
+    draw_text(board, &font, Vector2::new(x, y), text, frame.px(16.0), SNOW);
 }
 
 fn paint_draft(board: &mut ConsoleBoard, frame: DesignFrame, text: &str) {

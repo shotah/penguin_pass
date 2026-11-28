@@ -543,6 +543,32 @@ Each `Surface` carries `style_color: Option<StyleColor>`, the style field its
 colour came from. A settings menu can recolour a built model by that tag
 without rebuilding a mesh. `None` marks a fixed colour such as the chain.
 
+## Kits
+
+A kit paints the jersey, shorts, and helmet. Skin, the frame, and the shoes
+stay with the body. The same kit fits Nils and Sigrid. `default` keeps that
+body's own colours.
+
+| Id | Name | Jersey back |
+| --- | --- | --- |
+| `default` | Default | Each rider's own back colour |
+| `kit-sunrise` | Sunrise | Warm orange |
+| `kit-glacier` | Glacier | Pale ice blue |
+| `kit-kom-dots` | KOM dots | Near-white |
+| `kit-fuchsia` | Fuchsia | Bright magenta |
+| `kit-lime` | Lime | Vivid yellow-green |
+| `kit-plum` | Plum | Deep magenta-plum |
+| `kit-pear` | Pear | Yellow-green |
+| `kit-cobalt` | Cobalt | Deep blue |
+| `kit-mint` | Mint | Green-teal |
+| `kit-rose` | Rose | Pink rose |
+| `kit-olive` | Olive | Muddy yellow-green |
+
+Sunrise, Glacier, and the eight new kits are on the settings list from the
+start. `kit-kom-dots` stays off that list until the Above Everest badge.
+There is still no cloth texture. KOM dots is white with a red collar, cuffs,
+and pocket band.
+
 ## Numbers
 
 Measured in this checkout.

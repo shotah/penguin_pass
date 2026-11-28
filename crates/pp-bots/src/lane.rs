@@ -7,6 +7,7 @@
 //! Nobody is left in the same slot within two bike lengths of another
 //! rider or the player.
 
+use crate::cast::PassManner;
 use crate::rider::Rider;
 use crate::types::PlayerInput;
 
@@ -34,8 +35,15 @@ const TOO_CLOSE_M: f64 = 6.0;
 /// Gap used when asking whether a destination slot is free.
 const CLEAR_M: f64 = 8.0;
 
-/// Closing speed, in metres per second, that starts a pass.
-const CLOSING_MPS: f32 = 0.3;
+/// Closing speed, in metres per second, that starts a patient pass.
+const PATIENT_CLOSING_MPS: f32 = 0.3;
+
+/// Closing speed for an early pass.
+const EARLY_CLOSING_MPS: f32 = 0.15;
+
+/// A cutter stays in the neighbouring slot until this far ahead of the
+/// player, in metres.
+const CUTTING_RELEASE_M: f64 = 18.0;
 
 const SLOT_MIN: f32 = 0.0;
 const SLOT_MAX: f32 = 7.0;
@@ -65,7 +73,20 @@ pub(crate) fn advance_lanes(riders: &mut [Rider], player: &PlayerInput, dt: f32)
 
 fn choose_slot(index: usize, riders: &[Rider], player: &PlayerInput) -> f32 {
     let me = &riders[index];
+    let player_gap = player.total_distance_m - me.distance_m;
+    let cutting_home = me.pass == PassManner::Cutting
+        && player_gap < 0.0
+        && me.distance_m - player.total_distance_m < CUTTING_RELEASE_M;
+    if cutting_home && let Some(slot) = cut_slot(index, riders, player, me.slot) {
+        return slot;
+    }
     if should_pass(index, riders, player) {
+        if me.pass == PassManner::Cutting
+            && closing_on_player(index, riders, player)
+            && let Some(slot) = cut_slot(index, riders, player, me.slot)
+        {
+            return slot;
+        }
         if me.target_slot < me.home_slot - 0.1
             && !crowded(index, riders, player, me.target_slot, CLEAR_M)
         {
@@ -103,15 +124,73 @@ fn should_pass(index: usize, riders: &[Rider], player: &PlayerInput) -> bool {
             return true;
         }
         let closing = me.speed_mps - other.speed_mps;
-        if closing <= CLOSING_MPS {
+        let ahead_is_player = (other.distance_m - player.total_distance_m).abs() < 1.0
+            && same_slot(other.slot, player.slot);
+        let (min_closing, look) = pass_look(me.pass, closing, ahead_is_player);
+        if closing <= min_closing {
             continue;
         }
-        let look = (10.0 + f64::from(closing) * 1.4).clamp(12.0, 36.0);
         if gap < look {
             return true;
         }
     }
     false
+}
+
+pub(crate) fn pass_look(pass: PassManner, closing: f32, ahead_is_player: bool) -> (f32, f64) {
+    let patient = (10.0 + f64::from(closing) * 1.4).clamp(12.0, 36.0);
+    match pass {
+        PassManner::Patient => (PATIENT_CLOSING_MPS, patient),
+        PassManner::Early => (EARLY_CLOSING_MPS, (patient * 1.8).clamp(20.0, 64.0)),
+        PassManner::Cutting => {
+            if ahead_is_player {
+                (EARLY_CLOSING_MPS, (patient * 1.8).clamp(20.0, 64.0))
+            } else {
+                (PATIENT_CLOSING_MPS, patient)
+            }
+        }
+    }
+}
+
+fn closing_on_player(index: usize, riders: &[Rider], player: &PlayerInput) -> bool {
+    let me = &riders[index];
+    let gap = player.total_distance_m - me.distance_m;
+    if gap <= 0.0 {
+        return false;
+    }
+    (same_slot(me.slot, player.slot) || same_slot(me.target_slot, player.slot))
+        && me.speed_mps > player.speed_mps + 0.1
+}
+
+pub(crate) fn cut_slot(
+    index: usize,
+    riders: &[Rider],
+    player: &PlayerInput,
+    from_slot: f32,
+) -> Option<f32> {
+    let me_dist = riders[index].distance_m;
+    let player_slot = player.slot.clamp(SLOT_MIN, SLOT_MAX);
+    let mut candidates: Vec<f32> = (0..=7)
+        .map(|slot| slot as f32)
+        .filter(|slot| (slot - player_slot).abs() >= 0.5)
+        .collect();
+    candidates.sort_by(|left, right| {
+        (left - player_slot)
+            .abs()
+            .total_cmp(&(right - player_slot).abs())
+    });
+    for slot in candidates {
+        let blocked = riders.iter().enumerate().any(|(n, other)| {
+            n != index
+                && same_slot(slot, other.slot)
+                && (other.distance_m - me_dist).abs() < CLEAR_M
+        }) || (same_slot(slot, player.slot)
+            && (player.total_distance_m - me_dist).abs() < CLEAR_M);
+        if !blocked {
+            return Some(slot);
+        }
+    }
+    find_clear(index, riders, player, from_slot)
 }
 
 fn find_clear(index: usize, riders: &[Rider], player: &PlayerInput, from_slot: f32) -> Option<f32> {

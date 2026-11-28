@@ -41,27 +41,30 @@ The window opens at 1280x800. Stretch mode is `canvas_items` with aspect
 `expand`, so the HUD scales up on a 1080p or 4K TV instead of sitting in a
 corner. Vsync is on. The ride does not pause while the menu is open.
 
-| Action | Keyboard | Controller |
-| --- | --- | --- |
-| Raise simulated power | Up, W | D-pad up, right trigger |
-| Lower simulated power | Down, S | D-pad down, left trigger |
-| Move one lane slot | Left, A / Right, D | D-pad left / right, left stick |
-| Use a powerup | Space, E | X |
-| Chase / handlebar camera | C | Y |
-| Full screen | F11 | |
-| Open or close the menu | Esc | Start |
-| Move in the menu | Arrows | D-pad or left stick |
-| Change a value | Left, Right | D-pad left / right |
-| Select | Enter, Space | A |
-| Back | Esc | B |
+| Action | Keyboard | Steam Deck | Zwift |
+| --- | --- | --- | --- |
+| Raise simulated power | Up, W | D-pad up, right trigger | Up, or + / right paddle when that is power |
+| Lower simulated power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power |
+| Move one lane slot | Left, A / Right, D | D-pad left / right, left stick | Left / Right |
+| Use a powerup | Space, E | X | A |
+| Chase / handlebar camera | C | Y | Y |
+| Full screen | F11 | | |
+| Open or close the menu | Esc, or click the menu chip | Start (B also opens it) | On/Off |
+| Move in the menu | Arrows | D-pad or left stick | Arrows |
+| Change a value | Left, Right | D-pad left / right | Left, Right |
+| Select | Enter, Space | A | A |
+| Back | Esc | B | B |
 
-Hold a direction and the step repeats. Simulated power stays in 0..1500 W
+The powerup chip and the menu chip name the Deck and Zwift buttons beside the keyboard keys. After a Deck or Zwift press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
 and only changes while the simulated rider is the source. C switches between
 the chase camera and a handlebar view. Fish sit in the five lane slots.
 Steer into one to collect it. The counter is beside the lane hint, and a
 collect plays a short blip at the music volume. Settings has `Fish and
 powerups`. Off hides the fish and ignores the powerup button. `Ghost` draws a pale rider from your best first lap.
 `Progress` on the title and pause menus lists lifetime totals and badges.
+The title **Ride together** row opens the ride-together flow from
+`pp-view`; Godot paints it with the same screen row list and hands menu
+input to `Together::handle` until the hub closes or the shared ride starts.
 Settings also has `Time of day`, `Weather`, `Other riders`, and `Strava`.
 `[` and `]` nudge a workout's intensity. The title `Workout` row picks a plan.
 
@@ -203,9 +206,17 @@ given course, theme, and seed.
 `Game` owns a `pp_session::Session`. Each frame:
 
 1. `read_trainer_sample` notes the keyboard target.
-2. `integrate_ride` calls `Session::tick`, which reads the active trainer, steps the course, and sends the scaled grade.
+2. `integrate_ride` calls `Session::tick`, which reads the active trainer, steps the course, sends the scaled grade, and polls the lobby and room when one is open.
 3. `publish_telemetry` keeps the latest snapshot. The dashboard publish is inside the tick.
-4. The rider node is placed at `position_at(lap_distance)` along `tangent_at`, and the HUD is refreshed.
+4. `Session::together()` is read once. That drives the title and lobby UI,
+   shared countdown overlay, network toasts, race lines on the summary,
+   `PENGUIN_PASS_NET` when a `--net-*` flag is set, and `try_net_autostart`
+   on the host. Remote humans are merged into `play.bots` with id
+   `0x8000_0000`; `BotField::sync` draws them with name tags and dims meshes
+   when the network sample is stale.
+5. The rider node is placed at `position_at(lap_distance)` along `tangent_at`.
+   When a room is open, `group_ride_hud` fills the riders chip and the two
+   neighbour lines on the HUD.
 
 Lap 0 means the bike has not moved yet. The first movement starts lap 1. Settings are saved when a menu value changes and when the menu closes. On this machine, with the Flatpak Godot, that file is
 `/home/deck/.var/app/org.godotengine.Godot/data/godot/app_userdata/Penguin Pass/settings.toml`.

@@ -192,14 +192,17 @@ are the shift paddles.
 
 ## Proposed mapping
 
-Not implemented. Today's actions, from `crates/pp-godot/src/input_map.rs`,
-are `power_up`, `power_down`, `menu_up`, `menu_down`, `menu_left`,
-`menu_right`, `menu_accept`, `menu_back`, `pause_menu`, `toggle_camera`,
-and `music_next`. Lane position is not an input action yet. The rider pose
-already has `steer_rad`.
+Implemented in `crates/pp-view/src/controllers.rs` and wired through
+`crates/pp-godot/src/input_map.rs`. Ride actions include `lane_left`,
+`lane_right`, `power_up`, `power_down`, `pause_menu`, `toggle_camera`,
+`music_next`, and `activate_powerup`. Menu actions are `menu_up`,
+`menu_down`, `menu_left`, `menu_right`, `menu_accept`, and `menu_back`. The
+ride chips name keyboard, Deck, and Zwift keys from `ride_prompts` in
+`crates/pp-view/src/prompts.rs`.
 
-Use the pad as a menu while a menu is open, and as steer plus power while
-riding. That is how the Deck d-pad already shares `power_up` with `menu_up`.
+Use the pad as a menu while a menu is open, and as lane, power, and
+powerup while riding. That is how the Deck d-pad already shares `power_up`
+with `menu_up`.
 
 | Control | Riding | Menu |
 | --- | --- | --- |
@@ -207,16 +210,16 @@ riding. That is how the Deck d-pad already shares `power_up` with `menu_up`.
 | `Right`, Ride `RIGHT` | steer right | `menu_right` |
 | `Up`, Ride `UP` | `power_up` | `menu_up` |
 | `Down`, Ride `DOWN` | `power_down` | `menu_down` |
-| `A`, Ride `A` | | `menu_accept` |
+| `A`, Ride `A` | `activate_powerup` | `menu_accept` |
 | `B`, Ride `B` | | `menu_back` |
 | `Y`, Ride `Y` | `toggle_camera` | |
 | `Z`, Ride `Z` | `music_next` | |
-| `OnOff`, `OnOffLeft`, `OnOffRight` | `pause_menu` | |
+| `OnOff`, `OnOffLeft`, `OnOffRight` | `pause_menu` (opens the pause menu while riding; `B` does not) | |
 | `Plus`, `ShiftUp`, `ShiftUpRight`, `ShiftDownRight`, `PowerUpRight`, right paddle past the owner's threshold | virtual gear up on trainers with Zwift `0xFC82`; otherwise `power_up` | |
 | `Minus`, `ShiftDown`, `ShiftDownLeft`, `ShiftUpLeft`, `PowerUpLeft`, left paddle | virtual gear down on `0xFC82` trainers; otherwise `power_down` | |
 
-`menu_back` currently also opens pause, so pause is the power button rather
-than `B`. The left shift row follows the owner's working gear-down map,
+While riding, On/Off opens the pause menu; `B` only backs out of a menu.
+The left shift row follows the owner's working gear-down map,
 including `ShiftUpLeft`, and should be checked on the hardware before anyone
 trusts the `UP` in the bit name.
 

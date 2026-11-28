@@ -35,7 +35,9 @@ pub struct BotState {
     pub name: String,
     /// Rider preset id, `nils` or `sigrid`.
     pub preset: String,
-    /// Kit id: `default`, `kit-sunrise`, `kit-glacier`, or `kit-kom-dots`.
+    /// Kit id: one of `default`, `kit-sunrise`, `kit-glacier`, `kit-kom-dots`,
+    /// `kit-fuchsia`, `kit-lime`, `kit-plum`, `kit-pear`, `kit-cobalt`,
+    /// `kit-mint`, `kit-rose`, or `kit-olive`.
     pub kit: String,
     /// Odometer, in metres, on the same scale as the player.
     pub total_distance_m: f64,
@@ -50,8 +52,8 @@ pub struct BotState {
     pub slot: f32,
     /// Short out-of-the-saddle flag. True for a few seconds, then false.
     pub standing: bool,
-    /// Watts per kilogram of body mass for a pace rider. Company riders are
-    /// `None`.
+    /// Flat watts per kilogram on level ground. Shown on the name tag inside
+    /// 55 m.
     pub pace_wkg: Option<f32>,
 }
 
@@ -71,15 +73,5 @@ pub enum BotEvent {
         id: u32,
         /// Bot name.
         name: String,
-    },
-    /// A company rider was introduced, already out of sight.
-    Joined {
-        /// Bot id.
-        id: u32,
-    },
-    /// A company rider left, already out of sight.
-    Left {
-        /// Bot id.
-        id: u32,
     },
 }

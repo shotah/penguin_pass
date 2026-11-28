@@ -233,6 +233,8 @@ func _exercise(game: Node, version: String) -> void:
 		return
 	if not _menu_and_trainer(game):
 		return
+	if not _ride_together(game):
+		return
 	if not _end_and_course(game):
 		return
 	if game is Node:
@@ -351,6 +353,8 @@ func _menu_and_trainer(game: Node) -> bool:
 func _settings_hides(game: Node) -> bool:
 	# Title → Settings → Escape. The panel node must hide, not only the state.
 	game.debug_show_title()
+	# Start ride, Ride together, Course, Trainer, Heart rate, then Settings.
+	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("down")
@@ -375,6 +379,7 @@ func _settings_hides(game: Node) -> bool:
 		return false
 	# Trainer panel, then Escape back through settings. Same back handler as B.
 	game.debug_show_title()
+	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("accept")
@@ -412,8 +417,43 @@ func _settings_hides(game: Node) -> bool:
 	return true
 
 
+func _ride_together(game: Node) -> bool:
+	game.debug_park_title()
+	game.debug_menu_action("down")
+	game.debug_menu_action("accept")
+	if not game.debug_together_open():
+		_fail("ride together did not open")
+		return false
+	if str(game.debug_together_title()) != "Ride together":
+		_fail("ride together title '%s'" % game.debug_together_title())
+		return false
+	var rows: PackedStringArray = game.debug_together_rows()
+	if rows.size() < 2:
+		_fail("ride together has too few rows: %s" % rows)
+		return false
+	if str(rows[0]) != "Host on this network":
+		_fail("non-Steam host row '%s'" % rows[0])
+		return false
+	if str(rows[1]) != "Join an address":
+		_fail("non-Steam address row '%s'" % rows[1])
+		return false
+	game.debug_menu_action("back")
+	if game.debug_together_open():
+		_fail("ride together stayed open after Back")
+		return false
+	if str(game.debug_screen()) != "title":
+		_fail("Back did not return to the title: %s" % game.debug_screen())
+		return false
+	game.debug_show_title()
+	return true
+
+
 func _end_and_course(game: Node) -> bool:
 	game.debug_menu_close()
+	game.debug_start_ride()
+	if str(game.debug_screen()) != "ride":
+		_fail("start ride before pause check: %s" % game.debug_screen())
+		return false
 	game.debug_menu_action("back")
 	if str(game.debug_screen()) != "pause":
 		_fail("pause did not open: %s" % game.debug_screen())
@@ -445,6 +485,7 @@ func _end_and_course(game: Node) -> bool:
 	if abs(float(game.course_length_m()) - penguin) < 1.0:
 		_fail("generated course length did not change")
 		return false
+	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("accept")
 	if str(game.debug_screen()) != "course":

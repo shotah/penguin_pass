@@ -94,6 +94,60 @@ notarized. Verified bundle executable:
 
 More export and codesign detail is in `docs/cross-platform.md`.
 
+## Steam API redistributable
+
+Multiplayer links `libsteam_api` through the `pp-steam` crate and the
+[`steamworks-sys`](https://crates.io/crates/steamworks-sys) build script.
+During `cargo build`, `steamworks-sys` copies the Valve redistributable from
+`lib/steam/redistributable_bin/<platform>/` inside the crate into that
+crate's `OUT_DIR` and adds a `rustc-link-search` entry for the linker. At
+run time the dynamic loader still needs the same file beside the game or on
+`LD_LIBRARY_PATH`.
+
+| OS | File to ship next to `libpp_godot` |
+| --- | --- |
+| Linux x86_64 | `libsteam_api.so` from `.../linux64/` |
+| Linux arm64 | `libsteam_api.so` from `.../linuxarm64/` |
+| Windows | `steam_api64.dll` from `.../win64/` |
+| macOS | `libsteam_api.dylib` from `.../osx/` |
+
+Build the Steam-enabled library with `STEAM=1 ./x build` or
+`PROFILE=release STEAM=1 ./x build`. That passes `--features pp-godot/steam`,
+links `pp-steam`, and copies `libsteam_api.so` into `godot/bin/`. A plain
+`./x build` removes `godot/bin/libsteam_api.so` if it was left there.
+`tools/export-player.sh` copies `libsteam_api.so` when it is present.
+
+The committed [`godot/penguin_pass.gdextension`](godot/penguin_pass.gdextension)
+does **not** list `[dependencies]` for `libsteam_api`. Godot fails to load
+the extension when a listed dependency file is missing, and CI and the
+Flatpak must build without Steam. Ship the `.so` beside `libpp_godot` in
+the depot and rely on the same directory (or `$ORIGIN` rpath on the game
+library) so the loader picks it up. Revisit a `[dependencies]` block only if
+Valve's export layout requires it on every platform.
+
+Until the game has its own app id, local runs can use `steam_appid.txt` with
+`480` or `PENGUIN_PASS_STEAM_APP_ID=480` beside the binary; that file must
+not go into an uploaded depot.
+
+Extra Rust crates when `STEAM=1` (not in the default `./x licenses` table):
+`steamworks`, `steamworks-sys`, `renet_steam`, and `paste`. The Rust crate
+licences are MIT or Apache-2.0. The Steamworks SDK files inside
+`steamworks-sys` remain Valve's SDK terms; shipping `libsteam_api` means
+accepting Valve's redistributable agreement.
+
+### Steam multiplayer smoke checklist (owner, live Steam)
+
+On two accounts with app **480** (or the real app id once it exists):
+
+1. **Invite** — host opens overlay invite or in-game invite; guest joins.
+2. **Friend join** — join from the friends list while the host is in a ride.
+3. **Cold start** — accept invite with the game closed; verify `+connect_lobby`
+   reaches the together screen.
+4. **Ride list** — Find a ride returns other open lobbies on `pp=1`.
+5. **Host hand-over** — host leaves; another rider becomes owner and the room
+   stays up.
+6. **Race lock** — after a race starts, late joins are refused in the lobby.
+
 ## Steam Cloud
 
 Auto-Cloud should sync the Godot user-data folder for the project name

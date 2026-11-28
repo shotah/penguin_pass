@@ -1,12 +1,10 @@
 //! Computer-controlled riders for Penguin Pass.
 //!
-//! [`Peloton`] rides a handful of bots with the same bike model as the
-//! player. Pace riders hold a fixed effort and lap the course. Company
-//! riders follow a smoothed reading of the player's power, so the road
-//! nearby stays populated without locking anyone to the player's speed.
-//! The crate does not link Godot, Bluetooth, or the network. See
-//! `docs/bots.md` for the calls the session makes and the numbers behind
-//! the draft.
+//! [`Peloton`] rides the pinned cast with the same bike model as the
+//! player. Each rider holds their own watts per kilogram, with hill bias
+//! and a personal surge wave. The crate does not link Godot, Bluetooth,
+//! or the network. See `docs/bots.md` for the calls the session makes and
+//! the numbers behind the draft.
 //!
 //! ```
 //! use pp_bots::{BotConfig, Peloton, PlayerInput};
@@ -30,6 +28,7 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod cast;
 mod config;
 mod draft;
 mod lane;

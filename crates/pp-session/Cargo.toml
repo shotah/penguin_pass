@@ -10,6 +10,7 @@ publish.workspace = true
 pp-cast = { path = "../pp-cast" }
 pp-core = { path = "../pp-core" }
 pp-course = { path = "../pp-course" }
+pp-net = { path = "../pp-net" }
 pp-arcade = { path = "../pp-arcade" }
 pp-bots = { path = "../pp-bots" }
 pp-record = { path = "../pp-record" }

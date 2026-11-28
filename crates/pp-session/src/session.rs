@@ -203,7 +203,8 @@ impl Default for SessionOptions {
     }
 }
 
-/// One ride: course physics, the active trainer, settings, and the dashboard.
+/// One ride: course physics, the active trainer, settings, the dashboard,
+/// and an optional multiplayer room.
 ///
 /// The simulated rider is active until a Bluetooth trainer reaches
 /// [`ConnectionState::Connected`]. Dropping the session joins the short-lived
@@ -260,6 +261,87 @@ pub struct Session {
     play_state: Play,
     group: Group,
     virtual_gear: u8,
+    room: Option<crate::room::Seat>,
+    lobby: Option<Box<dyn pp_net::Lobby>>,
+    lobby_role: Option<LobbyRole>,
+    lobby_visibility: pp_net::Visibility,
+    ride_listings: Vec<pp_net::LobbyListing>,
+    join_target: Option<pp_net::JoinTarget>,
+    reconnect_deadline_s: Option<f64>,
+    reconnect_next_s: f64,
+    reconnect_rider_id: Option<u8>,
+    join_previous_rider_id: Option<u8>,
+    solo_after_reconnect: bool,
+    guest_prefs: Option<crate::room::GuestPrefs>,
+    last_room_identity: Option<pp_net::LocalIdentity>,
+    last_publish_s: f64,
+    published_summary: Option<pp_net::RideSummary>,
+    fake_riders: Option<(pp_net::MemoryNet, crate::room::FakeRiders)>,
+    room_course_fp: Option<u64>,
+    room_sky: Option<(String, String)>,
+    state_seq: u16,
+    bot_seq: u16,
+    room_race_finished: bool,
+    room_finish_announced: std::collections::HashSet<u8>,
+    /// A `together_host` or `together_join` is in flight or active.
+    lobby_engaged: bool,
+    /// Owner-change transport for lobby tests.
+    #[cfg(test)]
+    test_owner_net: Option<std::sync::Arc<std::sync::Mutex<pp_net::MemoryNet>>>,
+    /// Take host transport on the next `OwnerChanged`.
+    #[cfg(test)]
+    test_owner_promote: bool,
+    /// Host blob from the previous owner in lobby tests.
+    #[cfg(test)]
+    test_owner_handover: Option<pp_net::Handover>,
+}
+
+/// High bit set on a human rider drawn through [`pp_bots::BotState`].
+const REMOTE_HUMAN_ID: u32 = 0x8000_0000;
+
+fn builtin_course(offer: &pp_net::CourseOffer) -> Option<(&'static str, CourseChoice)> {
+    match offer {
+        pp_net::CourseOffer::PenguinPass => {
+            Some((crate::room::PENGUIN_PASS_JSON, CourseChoice::PenguinPass))
+        }
+        pp_net::CourseOffer::LonelyRoad => {
+            Some((crate::room::LONELY_ROAD_JSON, CourseChoice::LonelyRoad))
+        }
+        pp_net::CourseOffer::Custom { .. } | pp_net::CourseOffer::Generated { .. } => None,
+    }
+}
+
+fn bot_rider_state(bot: &pp_bots::BotState, seq: u16, clock_ms: u32) -> pp_net::RiderState {
+    pp_net::RiderState::from_quantities(pp_net::RiderQuantities {
+        seq,
+        clock_ms,
+        distance_m: bot.total_distance_m,
+        speed_mps: bot.speed_mps,
+        power_w: bot.power_w,
+        cadence_rpm: bot.cadence_rpm,
+        heart_bpm: 0.0,
+        slot: bot.slot,
+        flags: pp_net::RiderFlags {
+            standing: bot.standing,
+            coasting: bot.power_w <= 0.0,
+            powerup: false,
+            finished: false,
+            trainer_down: false,
+        },
+    })
+}
+
+/// What to do with the room after one [`pp_net::RoomEvent`].
+enum RoomFollow {
+    Keep,
+    Leave,
+    Drop,
+}
+
+/// Which lobby request is waiting on [`pp_net::LobbyEvent::Joined`].
+enum LobbyRole {
+    Host,
+    Join,
 }
 
 impl Session {
@@ -342,6 +424,35 @@ impl Session {
             play_state: Play::new(),
             group: Group::new(),
             virtual_gear: DEFAULT_VIRTUAL_GEAR,
+            room: None,
+            lobby: None,
+            lobby_role: None,
+            lobby_visibility: pp_net::Visibility::Friends,
+            ride_listings: Vec::new(),
+            join_target: None,
+            reconnect_deadline_s: None,
+            reconnect_next_s: 0.0,
+            reconnect_rider_id: None,
+            join_previous_rider_id: None,
+            solo_after_reconnect: false,
+            guest_prefs: None,
+            last_room_identity: None,
+            last_publish_s: 0.0,
+            published_summary: None,
+            fake_riders: None,
+            room_course_fp: None,
+            room_sky: None,
+            state_seq: 0,
+            bot_seq: 0,
+            room_race_finished: false,
+            room_finish_announced: std::collections::HashSet::new(),
+            lobby_engaged: false,
+            #[cfg(test)]
+            test_owner_net: None,
+            #[cfg(test)]
+            test_owner_promote: false,
+            #[cfg(test)]
+            test_owner_handover: None,
         };
         if let Some(detail) = fallback {
             session.events.push(RideEvent::CourseUnavailable { detail });
@@ -532,6 +643,11 @@ impl Session {
     /// the dashboard is already listening. The call does not sleep, join, or
     /// wait on the network. A dashboard that is still starting receives nothing.
     ///
+    /// When a room is open, the tick polls it first and passes `dt_s` through.
+    /// The room caps a long frame. That poll does not sleep. After the phase
+    /// is [`RidePhase::Ended`] the room is not polled; [`Self::leave_room`]
+    /// still works.
+    ///
     /// Power comes from the active source. A real trainer with no fresh
     /// sample, or a link that is not [`ConnectionState::Connected`], counts
     /// as 0 W. The last wattage is not reused.
@@ -546,6 +662,10 @@ impl Session {
             self.note_dashboard_event();
             return frame;
         }
+        self.poll_room(dt_s);
+        self.poll_lobby();
+        self.sync_room_identity();
+        self.publish_lobby_summary();
         if self.phase == RidePhase::Ready {
             return self.tick_ready(dt_s);
         }
@@ -556,8 +676,11 @@ impl Session {
         let observed = self.observe_power();
         let telemetry = self.step_physics(dt_s, &observed.physics);
         let power_w = observed.power_w.unwrap_or(0.0);
-        self.group
-            .tick_bots(dt as f32, &self.player_input(&telemetry, power_w));
+        if !self.room_is_client() {
+            self.group
+                .tick_bots(dt as f32, &self.player_input(&telemetry, power_w));
+        }
+        self.publish_host_bots();
         let (workout_events, erg) =
             self.group
                 .tick_workout(dt as f32, power_w, observed.cadence_rpm);
@@ -578,10 +701,11 @@ impl Session {
         }
         for event in self
             .play_state
-            .after_step(&telemetry, dt, self.settings.arcade)
+            .after_step(&telemetry, dt, self.effective_arcade())
         {
             self.events.push(event);
         }
+        self.maybe_race_finish(&telemetry);
         self.record_sample(&telemetry);
         self.note_link_events();
         self.refresh_pairing();
@@ -590,6 +714,7 @@ impl Session {
         self.trace_tick(dt, &observed, telemetry.speed_mps, &telemetry);
         self.publish_dashboard(telemetry);
         self.note_dashboard_event();
+        self.submit_rider(&telemetry);
         telemetry
     }
 
@@ -614,6 +739,7 @@ impl Session {
         frame.heart_rate_bpm = observed.heart_rate_bpm;
         self.publish_dashboard(frame);
         self.note_dashboard_event();
+        self.submit_rider(&frame);
         frame
     }
 
@@ -928,6 +1054,406 @@ impl Session {
         self.start_recording();
     }
 
+    /// Open a gathering room and wait on the start line.
+    ///
+    /// The name is [`Settings::display_name`] when that is not blank, and
+    /// `Rider` when it is. The preset and kit come from settings. A simulated
+    /// rider is not marked as a real trainer. Penguin Pass and Lonely Road
+    /// send the embedded route JSON and its fingerprint. A custom or generated
+    /// course sends the offer and the label with empty JSON, so a guest can
+    /// stay only when that course is already on their machine.
+    ///
+    /// Rules are a group ride with no lap limit, [`Settings::bots_count`] bots,
+    /// fish and powerups from [`Settings::arcade`], and the stored time of day
+    /// and weather, including `auto`.
+    ///
+    /// An open room is left first. [`Self::hold_at_start`] then holds the bike.
+    /// Does nothing when the phase is [`RidePhase::Ended`], and drops `io`.
+    pub fn host_room(&mut self, io: Box<dyn pp_net::HostIo>) {
+        if self.phase == RidePhase::Ended {
+            return;
+        }
+        self.open_host_room(io);
+    }
+
+    fn open_host_room(&mut self, io: Box<dyn pp_net::HostIo>) {
+        self.leave_room_internal(false);
+        self.prepare_for_room();
+        let seat = crate::room::Seat::host(
+            self.room_rules(),
+            self.course_payload(),
+            self.local_identity(),
+            io,
+        );
+        self.room = Some(seat);
+        self.last_room_identity = Some(self.local_identity());
+    }
+
+    /// Join a room and wait on the start line.
+    ///
+    /// The hello uses the same identity as [`Self::host_room`]. `previous_rider_id`
+    /// asks for an id this rider already had, after a drop or a hand-over.
+    /// Does nothing when the phase is [`RidePhase::Ended`], and drops `io`.
+    pub fn join_room(&mut self, io: Box<dyn pp_net::ClientIo>, previous_rider_id: Option<u8>) {
+        self.join_room_inner(io, previous_rider_id, true);
+    }
+
+    /// Ask the host room to start. The release is ten seconds ahead on the host clock.
+    ///
+    /// A client ignores this. [`Self::tick`] calls [`Self::begin_ride`] when the
+    /// room's ride state becomes riding, which is how the countdown lets go.
+    pub fn start_together(&mut self) {
+        if let Some(seat) = self.room.as_mut() {
+            seat.start();
+        }
+    }
+
+    /// Leave the room. The ride, the trainer, the FIT recorder, and the course stay.
+    ///
+    /// A client sends bye. The host closes the room. The bike is not reset.
+    pub fn leave_room(&mut self) {
+        self.leave_room_internal(true);
+    }
+
+    fn leave_room_internal(&mut self, restore_guest: bool) {
+        if let Some(seat) = self.room.take() {
+            seat.disconnect();
+        }
+        self.last_room_identity = None;
+        self.room_sky = None;
+        self.room_course_fp = None;
+        self.room_race_finished = false;
+        self.room_finish_announced.clear();
+        if restore_guest {
+            self.restore_guest_prefs();
+        }
+    }
+
+    /// Copy this host room for another client and drop it here.
+    ///
+    /// `None` when this session is not the host. The old host is leaving.
+    #[must_use]
+    pub fn handover_room(&mut self) -> Option<pp_net::Handover> {
+        let seat = self.room.take()?;
+        match seat.into_handover() {
+            Ok(handover) => Some(handover),
+            Err(seat) => {
+                self.room = Some(seat);
+                None
+            }
+        }
+    }
+
+    /// Continue `handover` as the host, keeping this client's rider id.
+    ///
+    /// Does nothing unless this session is a client that already has a rider
+    /// id. The client room is then replaced by the new host room.
+    pub fn become_host(&mut self, handover: pp_net::Handover, io: Box<dyn pp_net::HostIo>) {
+        let Some(seat) = self.room.take() else {
+            return;
+        };
+        match seat.into_host(handover, io) {
+            Ok(host) => self.room = Some(host),
+            Err(seat) => self.room = Some(seat),
+        }
+    }
+
+    /// Smoothed remote riders. Empty when this session has no room.
+    #[must_use]
+    pub fn room_peers(&self) -> Vec<pp_net::RemoteView> {
+        self.room
+            .as_ref()
+            .map(crate::room::Seat::remotes)
+            .unwrap_or_default()
+    }
+
+    /// Rider id in the room, once this session has one.
+    ///
+    /// The host has an id when the room opens. A client has one after the
+    /// welcome. Pass it as `previous_rider_id` to [`Self::join_room`] after a
+    /// hand-over.
+    #[must_use]
+    pub fn room_rider_id(&self) -> Option<u8> {
+        self.room.as_ref().and_then(crate::room::Seat::rider_id)
+    }
+
+    /// Install a lobby backend, or clear it.
+    ///
+    /// The tick polls it without blocking, the same way it polls a heart-rate
+    /// factory.
+    pub fn set_lobby(&mut self, lobby: Option<Box<dyn pp_net::Lobby>>) {
+        if lobby.is_none() {
+            self.together_leave();
+        }
+        self.lobby = lobby;
+    }
+
+    /// Create a gathering room through the lobby.
+    pub fn together_host(&mut self, visibility: pp_net::Visibility) {
+        self.lobby_visibility = visibility;
+        self.lobby_engaged = true;
+        self.lobby_role = Some(LobbyRole::Host);
+        let rules = self.room_rules();
+        let Some(lobby) = self.lobby.as_mut() else {
+            return;
+        };
+        lobby.host(&rules, visibility);
+    }
+
+    /// Join a ride through the lobby.
+    pub fn together_join(&mut self, target: pp_net::JoinTarget) {
+        self.join_target = Some(target.clone());
+        self.reconnect_rider_id = self.room_rider_id();
+        self.lobby_engaged = true;
+        self.lobby_role = Some(LobbyRole::Join);
+        let Some(lobby) = self.lobby.as_mut() else {
+            return;
+        };
+        lobby.join(target);
+    }
+
+    /// Leave the lobby and close any open room.
+    pub fn together_leave(&mut self) {
+        self.leave_room_internal(false);
+        self.join_target = None;
+        self.reconnect_deadline_s = None;
+        self.solo_after_reconnect = false;
+        self.ride_listings.clear();
+        self.fake_riders = None;
+        self.lobby_role = None;
+        if self.lobby_engaged {
+            if let Some(lobby) = self.lobby.as_mut() {
+                lobby.leave();
+            }
+            self.lobby_engaged = false;
+            self.drain_lobby_events();
+        }
+    }
+
+    /// Ask the lobby for a fresh public ride list.
+    pub fn together_refresh_list(&mut self) {
+        let Some(lobby) = self.lobby.as_mut() else {
+            return;
+        };
+        lobby.list(&pp_net::RideFilter {
+            proto: pp_net::PROTOCOL_VERSION,
+            min_free_slots: 1,
+        });
+    }
+
+    /// Invite one friend into the current lobby.
+    pub fn together_invite(&mut self, friend: pp_net::PeerId) {
+        let Some(lobby) = self.lobby.as_mut() else {
+            return;
+        };
+        lobby.invite(friend);
+    }
+
+    /// Change who may join while this session hosts through the lobby.
+    pub fn together_set_visibility(&mut self, visibility: pp_net::Visibility) {
+        self.lobby_visibility = visibility;
+    }
+
+    /// Change shared mode and laps while gathering.
+    ///
+    /// Host only. Guests get an error string.
+    pub fn together_set_rules(&mut self, rules: pp_net::Rules) -> Result<(), String> {
+        let Some(seat) = self.room.as_mut() else {
+            return Err("No room is open.".to_owned());
+        };
+        if !seat.is_host() {
+            return Err("Only the host can change the rules.".to_owned());
+        }
+        if !seat.merge_rules(rules.clone()) {
+            return Err("Only the host can change the rules.".to_owned());
+        }
+        let applied = seat.room_rules();
+        self.apply_room_rules(&applied);
+        Ok(())
+    }
+
+    /// Remove one rider from the host room.
+    pub fn together_kick(&mut self, rider_id: u8) -> Result<(), String> {
+        let Some(seat) = self.room.as_mut() else {
+            return Err("No room is open.".to_owned());
+        };
+        if !seat.is_host() {
+            return Err("Only the host can remove a rider.".to_owned());
+        }
+        seat.remove_rider(rider_id);
+        Ok(())
+    }
+
+    /// Ride-together read model for menus and HUD.
+    #[must_use]
+    pub fn together(&self) -> crate::room::TogetherStatus {
+        let caps = self
+            .lobby
+            .as_ref()
+            .map(|lobby| lobby.caps())
+            .unwrap_or(pp_net::LobbyCaps {
+                steam: false,
+                direct: false,
+            });
+        let friends = self
+            .lobby
+            .as_ref()
+            .map(|lobby| lobby.friends())
+            .unwrap_or_default();
+        let room_open = self.room.is_some();
+        let hosting = self.room.as_ref().is_some_and(crate::room::Seat::is_host);
+        let ride_state = self
+            .room
+            .as_ref()
+            .map(crate::room::Seat::ride_state)
+            .unwrap_or(pp_net::RideState::Gathering);
+        let rules = self
+            .room
+            .as_ref()
+            .map(crate::room::Seat::room_rules)
+            .unwrap_or_else(|| self.room_rules());
+        let course_label = self
+            .room
+            .as_ref()
+            .map(crate::room::Seat::course_label)
+            .unwrap_or_else(|| {
+                self.choice
+                    .label_with_direction(self.settings.course_reversed)
+            });
+        let local_id = self.room_rider_id();
+        let host_id = self
+            .room
+            .as_ref()
+            .and_then(|seat| seat.rider_id().filter(|_| hosting))
+            .or_else(|| {
+                self.room.as_ref().and_then(|seat| {
+                    seat.roster()
+                        .iter()
+                        .find(|row| row.peer_id == pp_net::HOST_PEER_ID)
+                        .map(|row| row.rider_id)
+                })
+            });
+        let riders = self
+            .room
+            .as_ref()
+            .map(|seat| {
+                seat.roster()
+                    .iter()
+                    .map(|row| crate::room::TogetherRider {
+                        rider_id: row.rider_id,
+                        name: row.name.clone(),
+                        preset: row.preset.clone(),
+                        kit: row.kit.clone(),
+                        real_trainer: row.real_trainer,
+                        local: local_id == Some(row.rider_id),
+                        host: host_id == Some(row.rider_id),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let results = self
+            .room
+            .as_ref()
+            .map(|seat| {
+                seat.results()
+                    .rows
+                    .iter()
+                    .map(|row| crate::room::TogetherResult {
+                        rider_id: row.rider_id,
+                        name: row.name.clone(),
+                        elapsed_ms: row.elapsed_ms,
+                        avg_power_w: row.avg_power_w,
+                        local: local_id == Some(row.rider_id),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let start_in_s = self.room.as_ref().and_then(|seat| {
+            let start_ms = seat.start_at_ms()?;
+            let now_ms = seat.clock_ms();
+            let delta_ms = start_ms.wrapping_sub(now_ms);
+            Some(f64::from(delta_ms) / 1000.0)
+        });
+        crate::room::TogetherStatus {
+            caps,
+            lobby_ready: self.lobby.is_some(),
+            room_open,
+            hosting,
+            ride_state,
+            visibility: self.lobby_visibility,
+            rules,
+            course_label,
+            riders,
+            ride_list: self.ride_listings.clone(),
+            friends,
+            results,
+            local_rider_id: local_id,
+            start_in_s,
+        }
+    }
+
+    /// Host on the memory pipe and add scripted in-process guests.
+    pub fn host_fake_riders(&mut self, count: u8) {
+        if self.lobby_engaged {
+            self.together_leave();
+        } else {
+            self.leave_room_internal(false);
+            self.fake_riders = None;
+            self.join_target = None;
+            self.reconnect_deadline_s = None;
+            self.solo_after_reconnect = false;
+            self.ride_listings.clear();
+            self.lobby_role = None;
+        }
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        let hello = self.hello(None);
+        self.open_host_room(net.host_io());
+        let fake = crate::room::FakeRiders::spawn(count, &net, &hello);
+        self.fake_riders = Some((net, fake));
+    }
+
+    /// Time of day for atmosphere while riding in a room.
+    #[must_use]
+    pub fn effective_time_of_day(&self) -> &str {
+        self.room_sky
+            .as_ref()
+            .map(|(time, _)| time.as_str())
+            .unwrap_or(self.settings.time_of_day.as_str())
+    }
+
+    /// Weather for atmosphere while riding in a room.
+    #[must_use]
+    pub fn effective_weather(&self) -> &str {
+        self.room_sky
+            .as_ref()
+            .map(|(_, weather)| weather.as_str())
+            .unwrap_or(self.settings.weather.as_str())
+    }
+
+    /// Fish for arcade while riding in a room.
+    #[must_use]
+    pub fn effective_fish(&self) -> bool {
+        self.room
+            .as_ref()
+            .map(|seat| seat.room_rules().fish)
+            .unwrap_or(self.settings.arcade)
+    }
+
+    /// Powerups for arcade while riding in a room.
+    #[must_use]
+    pub fn effective_powerups(&self) -> bool {
+        self.room
+            .as_ref()
+            .map(|seat| seat.room_rules().powerups)
+            .unwrap_or(self.settings.arcade)
+    }
+
+    /// Fish or powerups for play and physics while in a room.
+    #[must_use]
+    pub fn effective_arcade(&self) -> bool {
+        self.effective_fish() || self.effective_powerups()
+    }
+
     /// Course currently loaded.
     #[must_use]
     pub fn course_choice(&self) -> &CourseChoice {
@@ -1071,6 +1597,24 @@ impl Session {
     /// Returns a sentence when the route cannot be generated. Penguin Pass
     /// does not fail.
     pub fn set_course(&mut self, choice: CourseChoice) -> Result<(), String> {
+        if let Some(seat) = self.room.as_ref() {
+            if seat.ride_state() == pp_net::RideState::Gathering && seat.is_host() {
+                let course = course_sel::build_course_dir(
+                    &choice,
+                    self.settings.course_reversed,
+                    &self.custom_routes,
+                )?;
+                self.commit_course(course, choice.clone());
+                let payload = self.course_payload();
+                if let Some(seat) = self.room.as_mut() {
+                    let _ = seat.set_course(payload);
+                }
+                return Ok(());
+            }
+            if self.room.is_some() {
+                return Err("Only the host can change the course while gathering.".to_owned());
+            }
+        }
         let course = course_sel::build_course_dir(
             &choice,
             self.settings.course_reversed,
@@ -1126,6 +1670,14 @@ impl Session {
     }
 
     fn commit_course(&mut self, course: Course, choice: CourseChoice) {
+        self.swap_course(course, Some(choice));
+    }
+
+    fn install_guest_course(&mut self, course: Course) {
+        self.swap_course(course, None);
+    }
+
+    fn swap_course(&mut self, course: Course, choice: Option<CourseChoice>) {
         let riding = self.phase == RidePhase::Riding;
         if riding {
             self.finish_play();
@@ -1137,12 +1689,14 @@ impl Session {
         self.steepest_down_pct = steepest_down_pct;
         self.stats.clear();
         self.power.clear();
-        self.choice = choice.clone();
-        self.settings.course = choice;
-        let name = self
-            .choice
-            .label_with_direction(self.settings.course_reversed);
-        self.events.push(RideEvent::CourseSelected { name });
+        if let Some(choice) = choice {
+            self.choice = choice.clone();
+            self.settings.course = choice;
+            let name = self
+                .choice
+                .label_with_direction(self.settings.course_reversed);
+            self.events.push(RideEvent::CourseSelected { name });
+        }
         self.push_dashboard_course();
         if riding {
             self.start_recording();
@@ -1168,6 +1722,7 @@ impl Session {
     /// trainer connection are left as they are. A ride ended with
     /// [`Session::end_ride`] runs again.
     pub fn restart(&mut self) {
+        self.leave_room();
         self.finish_play();
         self.phase = RidePhase::Riding;
         self.ride_ended = false;
@@ -1280,11 +1835,11 @@ impl Session {
         let frame = self.ride.telemetry();
         let mut view = self
             .play_state
-            .view(self.settings.arcade, self.settings.ghost, &frame);
+            .view(self.effective_arcade(), self.settings.ghost, &frame);
         let power_w = frame.power_w;
         let player = self.player_input(&frame, power_w);
-        view.bots = self.group.bots();
-        view.draft_saving_pct = self.group.draft_saving_pct(&player);
+        view.bots = self.view_bots();
+        view.draft_saving_pct = self.draft_saving(&player);
         view.workout = self.group.workout_view();
         view.workout_profile = self.group.workout_profile();
         view.workout_erg_w = self.group.erg_w();
@@ -1306,7 +1861,7 @@ impl Session {
     /// changes the physics for its duration and does not change trainer grade,
     /// recorded watts, or the FIT power channel.
     pub fn activate_powerup(&mut self) {
-        if !self.settings.arcade {
+        if !self.effective_powerups() {
             return;
         }
         if let Some(kind) = self.play_state.activate() {
@@ -1416,6 +1971,7 @@ impl Session {
         if self.ride_ended {
             return;
         }
+        self.together_leave();
         self.stats.finish();
         self.finish_play();
         self.ride_ended = true;
@@ -2068,7 +2624,7 @@ impl Session {
     fn open_play(&mut self) {
         let choice = self.choice.clone();
         let arcade = self.settings.arcade;
-        let count = self.settings.bots_count;
+        let count = self.peloton_count();
         let ftp_w = self.settings.ftp_w;
         let dir = self.bundle_dir();
         let reversed = self.ride.course().is_reversed();
@@ -2090,18 +2646,961 @@ impl Session {
         }
     }
 
+    fn prepare_for_room(&mut self) {
+        if self.phase == RidePhase::Riding {
+            self.finish_play();
+            self.save_ride();
+        }
+        self.hold_at_start();
+    }
+
+    fn snapshot_guest_prefs(&mut self) {
+        if self.guest_prefs.is_some() {
+            return;
+        }
+        self.guest_prefs = Some(crate::room::GuestPrefs {
+            course: self.settings.course.clone(),
+            course_reversed: self.settings.course_reversed,
+            time_of_day: self.settings.time_of_day.clone(),
+            weather: self.settings.weather.clone(),
+            arcade: self.settings.arcade,
+            bots_count: self.settings.bots_count,
+        });
+    }
+
+    fn restore_guest_prefs(&mut self) {
+        let Some(prefs) = self.guest_prefs.take() else {
+            return;
+        };
+        self.settings.course = prefs.course.clone();
+        self.settings.course_reversed = prefs.course_reversed;
+        self.settings.time_of_day = prefs.time_of_day;
+        self.settings.weather = prefs.weather;
+        self.settings.arcade = prefs.arcade;
+        self.settings.bots_count = prefs.bots_count;
+        if self.choice != prefs.course
+            && let Ok(course) = course_sel::build_course_dir(
+                &prefs.course,
+                prefs.course_reversed,
+                &self.custom_routes,
+            )
+        {
+            self.install_guest_course(course);
+            self.choice = prefs.course;
+        }
+        if let Some(path) = self.settings_path.clone() {
+            let _ = self.save_settings(&path);
+        }
+    }
+
+    fn poll_lobby(&mut self) {
+        if self.phase == RidePhase::Ended {
+            return;
+        }
+        self.drain_lobby_events();
+    }
+
+    fn drain_lobby_events(&mut self) {
+        let events = {
+            let Some(lobby) = self.lobby.as_mut() else {
+                return;
+            };
+            lobby.poll()
+        };
+        for event in events {
+            self.on_lobby_event(event);
+        }
+    }
+
+    fn on_lobby_event(&mut self, event: pp_net::LobbyEvent) {
+        match event {
+            pp_net::LobbyEvent::Joined => {
+                self.lobby_engaged = true;
+                let Some(lobby) = self.lobby.as_mut() else {
+                    return;
+                };
+                match self.lobby_role {
+                    Some(LobbyRole::Host) => {
+                        if let Some(io) = lobby.take_host_io() {
+                            self.open_host_room(io);
+                        }
+                    }
+                    Some(LobbyRole::Join) => {
+                        if let Some(io) = lobby.take_client_io() {
+                            let previous = self.reconnect_rider_id.or(self.room_rider_id());
+                            let reset = self.reconnect_deadline_s.is_none();
+                            self.join_room_inner(io, previous, reset);
+                        }
+                    }
+                    None => {}
+                }
+                self.lobby_role = None;
+            }
+            pp_net::LobbyEvent::Listed(rows) => self.ride_listings = rows,
+            pp_net::LobbyEvent::Failed(reason) => {
+                self.events.push(RideEvent::LobbyFailed { reason });
+            }
+            pp_net::LobbyEvent::Left => {
+                if self.reconnect_deadline_s.is_none() && self.lobby_engaged {
+                    self.leave_room_internal(true);
+                    self.fake_riders = None;
+                    self.lobby_role = None;
+                    self.lobby_engaged = false;
+                }
+            }
+            pp_net::LobbyEvent::OwnerChanged { .. } => {
+                let io_host = {
+                    #[cfg(test)]
+                    let test_io = self.test_owner_host_io();
+                    #[cfg(not(test))]
+                    let test_io: Option<Box<dyn pp_net::HostIo>> = None;
+                    test_io.or_else(|| self.lobby.as_mut()?.take_host_io())
+                };
+                if let Some(io) = io_host {
+                    let Some(seat) = self.room.take() else {
+                        return;
+                    };
+                    let crate::room::Seat::Client(client) = seat else {
+                        self.room = Some(seat);
+                        return;
+                    };
+                    let handover = {
+                        #[cfg(test)]
+                        let pending = self.test_owner_handover.take();
+                        #[cfg(not(test))]
+                        let pending: Option<pp_net::Handover> = None;
+                        pending.or_else(|| client.handover())
+                    };
+                    let Some(handover) = handover else {
+                        self.room = Some(crate::room::Seat::Client(client));
+                        return;
+                    };
+                    match crate::room::Seat::Client(client).into_host(handover, io) {
+                        Ok(host) => {
+                            self.room = Some(host);
+                            self.last_room_identity = Some(self.local_identity());
+                            self.reconnect_deadline_s = None;
+                            self.lobby_engaged = true;
+                        }
+                        Err(seat) => self.room = Some(seat),
+                    }
+                } else {
+                    #[cfg(test)]
+                    let test_client = self.test_owner_client_io();
+                    #[cfg(not(test))]
+                    let test_client: Option<Box<dyn pp_net::ClientIo>> = None;
+                    let io_client = test_client.or_else(|| self.lobby.as_mut()?.take_client_io());
+                    if let Some(io) = io_client {
+                        if self.phase == RidePhase::Riding
+                            && let Some(id) = self.room_rider_id()
+                        {
+                            self.reconnect_rider_id = Some(id);
+                        }
+                        let previous = self.reconnect_rider_id.or(self.room_rider_id());
+                        let reset = self.phase != RidePhase::Riding;
+                        self.join_room_inner(io, previous, reset);
+                    }
+                }
+            }
+            pp_net::LobbyEvent::InviteAccepted { .. } => {}
+        }
+    }
+
+    fn join_room_inner(
+        &mut self,
+        io: Box<dyn pp_net::ClientIo>,
+        previous_rider_id: Option<u8>,
+        reset_bike: bool,
+    ) {
+        if self.phase == RidePhase::Ended {
+            return;
+        }
+        if reset_bike {
+            self.snapshot_guest_prefs();
+            self.leave_room_internal(false);
+            self.prepare_for_room();
+        } else {
+            self.leave_room_internal(false);
+        }
+        let hello = self.hello(previous_rider_id);
+        self.join_previous_rider_id = previous_rider_id;
+        self.room = Some(crate::room::Seat::client(io, hello));
+        self.last_room_identity = Some(self.local_identity());
+        self.reconnect_rider_id = previous_rider_id;
+    }
+
+    fn publish_lobby_summary(&mut self) {
+        if self.lobby.is_none() || !self.room.as_ref().is_some_and(crate::room::Seat::is_host) {
+            return;
+        }
+        let summary = self.ride_summary();
+        let changed = self.published_summary.as_ref() != Some(&summary);
+        let due = self.clock_s - self.last_publish_s >= 1.0;
+        if (changed || due)
+            && let Some(lobby) = self.lobby.as_mut()
+        {
+            lobby.publish(&summary);
+            self.published_summary = Some(summary);
+            self.last_publish_s = self.clock_s;
+        }
+    }
+
+    fn ride_summary(&self) -> pp_net::RideSummary {
+        let course = self.ride.course();
+        let riders = u8::try_from(
+            self.room
+                .as_ref()
+                .map(crate::room::Seat::roster_len)
+                .unwrap_or(1),
+        )
+        .unwrap_or(pp_net::MAX_RIDERS);
+        let state = self
+            .room
+            .as_ref()
+            .map(crate::room::Seat::ride_state)
+            .unwrap_or(pp_net::RideState::Gathering);
+        let state_word = match state {
+            pp_net::RideState::Gathering => "gathering",
+            pp_net::RideState::Riding => "riding",
+            pp_net::RideState::Finished => "finished",
+        };
+        let mode = match self.room_rules().mode {
+            pp_net::RideMode::Ride => "ride",
+            pp_net::RideMode::Race => "race",
+        };
+        let profile = self.settings.rider_profile();
+        let pace = if profile.rider_mass_kg > 0.0 {
+            f32::from(self.settings.ftp_w) / profile.rider_mass_kg
+        } else {
+            0.0
+        };
+        pp_net::RideSummary {
+            pp: 1,
+            proto: pp_net::PROTOCOL_VERSION,
+            build: env!("CARGO_PKG_VERSION").to_owned(),
+            mode: mode.to_owned(),
+            state: state_word.to_owned(),
+            course: self.choice.label(),
+            km: (course.length_m() / 1_000.0).round() as u16,
+            ascent: course.total_ascent_m().round() as u16,
+            fingerprint: self.course_payload().fingerprint,
+            pace,
+            riders,
+            max_riders: pp_net::MAX_RIDERS,
+        }
+    }
+
+    fn sync_room_identity(&mut self) {
+        if self.room.is_none() {
+            return;
+        }
+        let identity = self.local_identity();
+        if self.last_room_identity.as_ref() == Some(&identity) {
+            return;
+        }
+        if let Some(seat) = self.room.as_mut() {
+            seat.set_local_identity(identity.clone());
+        }
+        self.last_room_identity = Some(identity);
+    }
+
+    fn poll_room(&mut self, dt_s: f64) {
+        if let Some((_net, fake)) = self.fake_riders.as_mut() {
+            fake.tick(dt_s);
+        }
+        self.poll_room_reconnect();
+        let events = {
+            let Some(seat) = self.room.as_mut() else {
+                return;
+            };
+            seat.tick(dt_s);
+            seat.take_events()
+        };
+        let mut leave = false;
+        let mut drop_room = false;
+        for event in events {
+            match self.on_room_event(event) {
+                RoomFollow::Keep => {}
+                RoomFollow::Leave => leave = true,
+                RoomFollow::Drop => drop_room = true,
+            }
+        }
+        if leave {
+            self.leave_room();
+        } else if drop_room {
+            self.room = None;
+        }
+        let riding = self
+            .room
+            .as_ref()
+            .is_some_and(|seat| seat.ride_state() == pp_net::RideState::Riding);
+        if riding && self.phase == RidePhase::Ready {
+            self.begin_ride();
+        }
+    }
+
+    fn on_room_event(&mut self, event: pp_net::RoomEvent) -> RoomFollow {
+        match event {
+            pp_net::RoomEvent::PeerJoined { name, .. } => {
+                self.events.push(RideEvent::RiderJoined { name });
+                RoomFollow::Keep
+            }
+            pp_net::RoomEvent::PeerLeft { rider_id, name, .. } => {
+                self.events.push(RideEvent::RiderLeft { name });
+                if self.room.as_ref().is_some_and(crate::room::Seat::is_host)
+                    && self.room.as_ref().is_some_and(|seat| {
+                        seat.ride_state() == pp_net::RideState::Riding
+                            && seat.room_rules().mode == pp_net::RideMode::Race
+                    })
+                    && let Some(seat) = self.room.as_mut()
+                {
+                    seat.note_dropout(rider_id);
+                }
+                RoomFollow::Keep
+            }
+            pp_net::RoomEvent::Lost { name } => {
+                self.events.push(RideEvent::RiderLost { name });
+                RoomFollow::Keep
+            }
+            pp_net::RoomEvent::Countdown { start_at_ms } => {
+                self.events.push(RideEvent::RideCountdown { start_at_ms });
+                RoomFollow::Keep
+            }
+            pp_net::RoomEvent::RidingSolo => {
+                if self.reconnect_deadline_s.is_some() && !self.reconnect_expired() {
+                    RoomFollow::Keep
+                } else {
+                    if !self.solo_after_reconnect {
+                        self.events.push(RideEvent::RidingSolo);
+                        self.solo_after_reconnect = true;
+                    }
+                    RoomFollow::Drop
+                }
+            }
+            pp_net::RoomEvent::Refused(reason) => {
+                self.events.push(RideEvent::RoomRefused {
+                    reason: reason.to_string(),
+                });
+                RoomFollow::Drop
+            }
+            pp_net::RoomEvent::HostGone => {
+                self.events.push(RideEvent::HostLost);
+                self.begin_host_reconnect();
+                RoomFollow::Keep
+            }
+            pp_net::RoomEvent::Welcomed => {
+                if self.accept_welcome() {
+                    self.reconnect_deadline_s = None;
+                    self.solo_after_reconnect = false;
+                    self.events.push(RideEvent::RoomJoined);
+                    RoomFollow::Keep
+                } else {
+                    self.events.push(RideEvent::RoomRefused {
+                        reason: "The course could not be built.".to_owned(),
+                    });
+                    RoomFollow::Leave
+                }
+            }
+            pp_net::RoomEvent::Rules(rules) => {
+                self.apply_room_rules(&rules);
+                RoomFollow::Keep
+            }
+            pp_net::RoomEvent::Results(results) => {
+                self.note_room_results(&results);
+                RoomFollow::Keep
+            }
+            pp_net::RoomEvent::BotsReset => RoomFollow::Keep,
+            pp_net::RoomEvent::Course(payload) => {
+                if self.accept_payload(&payload) {
+                    RoomFollow::Keep
+                } else {
+                    self.events.push(RideEvent::RoomRefused {
+                        reason: "The course could not be built.".to_owned(),
+                    });
+                    RoomFollow::Leave
+                }
+            }
+        }
+    }
+
+    fn begin_host_reconnect(&mut self) {
+        if self.join_target.is_none() {
+            return;
+        }
+        if self.reconnect_deadline_s.is_none() {
+            self.reconnect_deadline_s = Some(self.clock_s + 30.0);
+            self.reconnect_next_s = self.clock_s;
+        }
+        self.reconnect_rider_id = self.room_rider_id();
+        self.leave_room_internal(false);
+    }
+
+    fn poll_room_reconnect(&mut self) {
+        let Some(deadline) = self.reconnect_deadline_s else {
+            return;
+        };
+        if self.clock_s < self.reconnect_next_s {
+            return;
+        }
+        self.reconnect_next_s = self.clock_s + 5.0;
+        if self.clock_s >= deadline {
+            self.reconnect_deadline_s = None;
+            if !self.solo_after_reconnect {
+                self.events.push(RideEvent::RidingSolo);
+                self.solo_after_reconnect = true;
+            }
+            return;
+        }
+        let Some(target) = self.join_target.clone() else {
+            return;
+        };
+        if let Some(lobby) = self.lobby.as_mut() {
+            lobby.leave();
+            self.lobby_role = Some(LobbyRole::Join);
+            lobby.join(target);
+        }
+    }
+
+    fn reconnect_expired(&self) -> bool {
+        self.reconnect_deadline_s
+            .is_some_and(|deadline| self.clock_s >= deadline)
+    }
+
+    fn accept_welcome(&mut self) -> bool {
+        let Some((payload, rules)) = self.room.as_ref().and_then(crate::room::Seat::welcome) else {
+            return false;
+        };
+        let keep_id = self.reconnect_rider_id.or(self.join_previous_rider_id);
+        if keep_id.is_some() && self.phase == RidePhase::Riding {
+            self.apply_room_rules(&rules);
+            self.room_course_fp = Some(payload.fingerprint);
+            self.join_previous_rider_id = None;
+            return true;
+        }
+        if !self.accept_payload(&payload) {
+            return false;
+        }
+        self.apply_room_rules(&rules);
+        true
+    }
+
+    fn accept_payload(&mut self, payload: &pp_net::CoursePayload) -> bool {
+        if self.guest_prefs.is_some()
+            && self.room_course_fp == Some(payload.fingerprint)
+            && payload.fingerprint != 0
+        {
+            return true;
+        }
+        let Some(course) = self.build_course_from_payload(payload) else {
+            return false;
+        };
+        let choice = self.choice_from_offer(&payload.offer, &course);
+        self.apply_host_course(choice, payload.reversed, course);
+        self.room_course_fp = Some(payload.fingerprint);
+        true
+    }
+
+    fn build_course_from_payload(&self, payload: &pp_net::CoursePayload) -> Option<Course> {
+        if let pp_net::CourseOffer::Generated {
+            terrain,
+            distance_km,
+            seed,
+        } = &payload.offer
+        {
+            let terrain = pp_routegen::TerrainPreset::parse(terrain)?;
+            let choice = CourseChoice::Generated {
+                terrain,
+                distance_km: *distance_km,
+                seed: *seed,
+            };
+            if let Ok((_, fp)) = self.generated_wire(&choice)
+                && fp == payload.fingerprint
+            {
+                return course_sel::build_course_dir(
+                    &choice,
+                    payload.reversed,
+                    &self.custom_routes,
+                )
+                .ok();
+            }
+        }
+        if let Some((json, choice)) = builtin_course(&payload.offer) {
+            let local = pp_routegen::fingerprint(json);
+            if local == payload.fingerprint {
+                return course_sel::build_course_dir(
+                    &choice,
+                    payload.reversed,
+                    &self.custom_routes,
+                )
+                .ok();
+            }
+            eprintln!(
+                "pp-session: built-in course fingerprint {local:x} does not match the host {:x}",
+                payload.fingerprint
+            );
+        }
+        if let pp_net::CourseOffer::Custom { id } = &payload.offer {
+            let json = self
+                .custom_routes
+                .iter()
+                .find(|entry| entry.id == *id)
+                .and_then(|entry| entry.route_json.as_deref())
+                .unwrap_or("");
+            if !json.is_empty() && pp_routegen::fingerprint(json) == payload.fingerprint {
+                return course_sel::build_course_dir(
+                    &CourseChoice::Custom { id: id.clone() },
+                    payload.reversed,
+                    &self.custom_routes,
+                )
+                .ok();
+            }
+        }
+        if payload.route_json.is_empty() {
+            return None;
+        }
+        let parsed = <Course as std::str::FromStr>::from_str(&payload.route_json).ok()?;
+        Some(if payload.reversed {
+            parsed.reversed()
+        } else {
+            parsed
+        })
+    }
+
+    fn choice_from_offer(&self, offer: &pp_net::CourseOffer, _course: &Course) -> CourseChoice {
+        match offer {
+            pp_net::CourseOffer::PenguinPass => CourseChoice::PenguinPass,
+            pp_net::CourseOffer::LonelyRoad => CourseChoice::LonelyRoad,
+            pp_net::CourseOffer::Custom { id } => CourseChoice::Custom { id: id.clone() },
+            pp_net::CourseOffer::Generated {
+                terrain,
+                distance_km,
+                seed,
+            } => {
+                let terrain = pp_routegen::TerrainPreset::parse(terrain)
+                    .unwrap_or(pp_routegen::TerrainPreset::Rolling);
+                CourseChoice::Generated {
+                    terrain,
+                    distance_km: *distance_km,
+                    seed: *seed,
+                }
+            }
+        }
+    }
+
+    fn apply_host_course(&mut self, choice: CourseChoice, reversed: bool, course: Course) {
+        let name = choice.label_with_direction(reversed);
+        if self.guest_prefs.is_some() {
+            self.install_guest_course(course);
+            self.choice = choice;
+            self.events.push(RideEvent::RoomCourseInstalled { name });
+        } else {
+            self.settings.course_reversed = reversed;
+            self.commit_course(course, choice);
+            self.events.push(RideEvent::RoomCourseInstalled { name });
+        }
+    }
+
+    fn generated_wire(&self, choice: &CourseChoice) -> Result<(String, u64), String> {
+        let CourseChoice::Generated {
+            terrain,
+            distance_km,
+            seed,
+        } = choice
+        else {
+            return Err("not generated".to_owned());
+        };
+        let distance_m = f64::from(*distance_km) * 1_000.0;
+        let spec = pp_routegen::RouteSpec::new(
+            choice.label(),
+            *seed,
+            distance_m,
+            pp_routegen::Terrain::Preset(*terrain),
+        );
+        let route = pp_routegen::generate(&spec).map_err(|err| err.to_string())?;
+        Ok((
+            route.json().to_owned(),
+            pp_routegen::fingerprint(route.json()),
+        ))
+    }
+
+    fn apply_shared_sky(&mut self, rules: &pp_net::Rules) {
+        self.room_sky = Some((rules.time_of_day.clone(), rules.weather.clone()));
+        if self.room.as_ref().is_some_and(crate::room::Seat::is_host) {
+            self.settings.time_of_day = rules.time_of_day.clone();
+            self.settings.weather = rules.weather.clone();
+        }
+    }
+
+    fn apply_room_rules(&mut self, rules: &pp_net::Rules) {
+        self.apply_shared_sky(rules);
+        if self.room.as_ref().is_some_and(crate::room::Seat::is_host) {
+            let count = rules.bot_count;
+            let choice = self.choice.clone();
+            self.group.sync_count(self.ride.course(), &choice, count);
+        }
+    }
+
+    fn note_room_results(&mut self, results: &pp_net::Results) {
+        let local_id = self.room_rider_id();
+        for row in &results.rows {
+            if row.elapsed_ms.is_none() {
+                continue;
+            }
+            if !self.room_finish_announced.insert(row.rider_id) {
+                continue;
+            }
+            if local_id == Some(row.rider_id) {
+                continue;
+            }
+            self.events.push(RideEvent::RiderFinished {
+                name: row.name.clone(),
+            });
+        }
+    }
+
+    fn maybe_race_finish(&mut self, frame: &Telemetry) {
+        if self.room_race_finished || self.phase != RidePhase::Riding {
+            return;
+        }
+        let Some(seat) = self.room.as_ref() else {
+            return;
+        };
+        let rules = seat.room_rules();
+        if rules.mode != pp_net::RideMode::Race || rules.laps < 1 {
+            return;
+        }
+        let lap_m = self.ride.course().length_m();
+        if !lap_m.is_finite() || lap_m <= 0.0 {
+            return;
+        }
+        let finish_m = f64::from(rules.laps) * lap_m;
+        if frame.distance_m + 0.5 < finish_m {
+            return;
+        }
+        let Some(start_ms) = seat.start_at_ms() else {
+            return;
+        };
+        let clock_ms = seat.clock_ms();
+        let elapsed_ms = clock_ms.wrapping_sub(start_ms);
+        let distance_cm = (frame.distance_m * 100.0).round() as u32;
+        let avg_power_w = self
+            .stats
+            .summary(frame)
+            .average_power_w
+            .round()
+            .clamp(0.0, f32::from(u16::MAX)) as u16;
+        self.room_race_finished = true;
+        if let Some(seat) = self.room.as_mut() {
+            seat.finish_race(elapsed_ms, distance_cm, avg_power_w);
+        }
+        self.events.push(RideEvent::RaceFinished { elapsed_ms });
+        if let Some(id) = self.room_rider_id() {
+            self.room_finish_announced.insert(id);
+        }
+    }
+
+    fn room_rules(&self) -> pp_net::Rules {
+        pp_net::Rules {
+            mode: pp_net::RideMode::Ride,
+            laps: 0,
+            bot_count: self.settings.bots_count,
+            fish: self.settings.arcade,
+            powerups: self.settings.arcade,
+            trainers_only: false,
+            time_of_day: self.settings.time_of_day.clone(),
+            weather: self.settings.weather.clone(),
+        }
+    }
+
+    fn course_payload(&self) -> pp_net::CoursePayload {
+        let reversed = self.ride.course().is_reversed();
+        let label = self.choice.label();
+        match &self.choice {
+            CourseChoice::PenguinPass => pp_net::CoursePayload {
+                offer: pp_net::CourseOffer::PenguinPass,
+                reversed,
+                route_json: crate::room::PENGUIN_PASS_JSON.to_owned(),
+                fingerprint: pp_routegen::fingerprint(crate::room::PENGUIN_PASS_JSON),
+                label,
+            },
+            CourseChoice::LonelyRoad => pp_net::CoursePayload {
+                offer: pp_net::CourseOffer::LonelyRoad,
+                reversed,
+                route_json: crate::room::LONELY_ROAD_JSON.to_owned(),
+                fingerprint: pp_routegen::fingerprint(crate::room::LONELY_ROAD_JSON),
+                label,
+            },
+            CourseChoice::Custom { id } => {
+                let json = self
+                    .custom_routes
+                    .iter()
+                    .find(|entry| entry.id == *id)
+                    .and_then(|entry| entry.route_json.clone())
+                    .unwrap_or_default();
+                pp_net::CoursePayload {
+                    offer: pp_net::CourseOffer::Custom { id: id.clone() },
+                    reversed,
+                    fingerprint: pp_routegen::fingerprint(&json),
+                    route_json: json,
+                    label,
+                }
+            }
+            CourseChoice::Generated {
+                terrain,
+                distance_km,
+                seed,
+            } => {
+                let choice = CourseChoice::Generated {
+                    terrain: *terrain,
+                    distance_km: *distance_km,
+                    seed: *seed,
+                };
+                let (json, fingerprint) = self
+                    .generated_wire(&choice)
+                    .unwrap_or_else(|_| (String::new(), 0));
+                pp_net::CoursePayload {
+                    offer: pp_net::CourseOffer::Generated {
+                        terrain: terrain.as_str().to_owned(),
+                        distance_km: *distance_km,
+                        seed: *seed,
+                    },
+                    reversed,
+                    route_json: json,
+                    fingerprint,
+                    label,
+                }
+            }
+        }
+    }
+
+    fn local_identity(&self) -> pp_net::LocalIdentity {
+        pp_net::LocalIdentity {
+            name: self.public_name(),
+            preset: self.settings.rider.clone(),
+            kit: self.settings.kit.clone(),
+            real_trainer: self.using_trainer,
+        }
+    }
+
+    fn hello(&self, previous_rider_id: Option<u8>) -> pp_net::Hello {
+        let identity = self.local_identity();
+        pp_net::Hello {
+            build: env!("CARGO_PKG_VERSION").to_owned(),
+            name: identity.name,
+            preset: identity.preset,
+            kit: identity.kit,
+            real_trainer: identity.real_trainer,
+            previous_rider_id,
+        }
+    }
+
+    fn public_name(&self) -> String {
+        let name = self.settings.display_name.trim();
+        if name.is_empty() {
+            "Rider".to_owned()
+        } else {
+            name.to_owned()
+        }
+    }
+
+    fn peloton_count(&self) -> u8 {
+        if self.room_is_client() {
+            0
+        } else if let Some(seat) = self.room.as_ref() {
+            if seat.is_host() {
+                seat.room_rules().bot_count
+            } else {
+                self.settings.bots_count
+            }
+        } else {
+            self.settings.bots_count
+        }
+    }
+
+    fn room_is_client(&self) -> bool {
+        self.room.as_ref().is_some_and(crate::room::Seat::is_client)
+    }
+
+    fn submit_rider(&mut self, frame: &Telemetry) {
+        let Some(clock_ms) = self.room.as_ref().map(crate::room::Seat::clock_ms) else {
+            return;
+        };
+        let ready = self.phase == RidePhase::Ready;
+        let distance_m = if ready { 0.0 } else { frame.distance_m };
+        let speed_mps = if ready { 0.0 } else { frame.speed_mps };
+        let seq = self.state_seq;
+        self.state_seq = self.state_seq.wrapping_add(1);
+        let state = pp_net::RiderState::from_quantities(pp_net::RiderQuantities {
+            seq,
+            clock_ms,
+            distance_m,
+            speed_mps,
+            power_w: frame.power_w,
+            cadence_rpm: frame.cadence_rpm.unwrap_or(0.0),
+            heart_bpm: if self.settings.share_heart {
+                f32::from(frame.heart_rate_bpm.unwrap_or(0))
+            } else {
+                0.0
+            },
+            slot: self.play_state.lane(),
+            flags: pp_net::RiderFlags {
+                standing: false,
+                coasting: frame.power_w <= 0.0,
+                powerup: self.powerup_active(),
+                finished: self.room_race_finished,
+                trainer_down: self.trainer_down(),
+            },
+        });
+        if let Some(seat) = self.room.as_mut() {
+            seat.submit(state);
+        }
+    }
+
+    fn publish_host_bots(&mut self) {
+        if !self.room.as_ref().is_some_and(crate::room::Seat::is_host) {
+            return;
+        }
+        let locals = self.group.bots();
+        let humans = self
+            .room
+            .as_ref()
+            .map(crate::room::Seat::roster_len)
+            .unwrap_or(0);
+        let slots = usize::from(pp_net::MAX_OCCUPANTS).saturating_sub(humans);
+        self.bot_seq = self.bot_seq.wrapping_add(1);
+        let seq = self.bot_seq;
+        let clock_ms = self
+            .room
+            .as_ref()
+            .map(crate::room::Seat::clock_ms)
+            .unwrap_or(0);
+        let mut bots = Vec::new();
+        let mut states = Vec::new();
+        for (index, bot) in locals.iter().take(slots).enumerate() {
+            let Ok(offset) = u8::try_from(index) else {
+                break;
+            };
+            let Some(id) = 17u8.checked_add(offset) else {
+                break;
+            };
+            bots.push(pp_net::BotDesc {
+                id,
+                name: bot.name.clone(),
+                preset: bot.preset.clone(),
+                kit: bot.kit.clone(),
+                pace_wkg: bot.pace_wkg,
+            });
+            states.push((id, bot_rider_state(bot, seq, clock_ms)));
+        }
+        if let Some(seat) = self.room.as_mut() {
+            seat.publish_bots(bots, states);
+        }
+    }
+
+    fn view_bots(&self) -> Vec<pp_bots::BotState> {
+        let Some(client) = self.room.as_ref().map(crate::room::Seat::is_client) else {
+            return self.group.bots();
+        };
+        let remotes = self.peers_as_bots(client);
+        if client {
+            remotes
+        } else {
+            let mut bots = self.group.bots();
+            bots.extend(remotes);
+            bots
+        }
+    }
+
+    fn peers_as_bots(&self, include_bots: bool) -> Vec<pp_bots::BotState> {
+        let own = self.ride.telemetry().distance_m;
+        let lap = self.ride.course().length_m();
+        let descs = self
+            .room
+            .as_ref()
+            .map(crate::room::Seat::bot_descs)
+            .unwrap_or_default();
+        let mut out = Vec::new();
+        for remote in self.room_peers() {
+            let listed = descs.iter().find(|bot| bot.id == remote.rider_id);
+            let is_bot = listed.is_some() || remote.rider_id > pp_net::MAX_RIDERS;
+            if is_bot && !include_bots {
+                continue;
+            }
+            let mut name = remote.name.clone();
+            if name.is_empty()
+                && let Some(bot) = listed
+            {
+                name = bot.name.clone();
+            }
+            let flags = pp_net::RiderFlags::unpack(remote.flags);
+            out.push(pp_bots::BotState {
+                id: if is_bot {
+                    u32::from(remote.rider_id)
+                } else {
+                    REMOTE_HUMAN_ID | u32::from(remote.rider_id)
+                },
+                name,
+                preset: remote.preset.clone(),
+                kit: remote.kit.clone(),
+                total_distance_m: crate::room::align_distance(remote.distance_m, own, lap),
+                speed_mps: remote.speed_mps,
+                power_w: f32::from(remote.power_w),
+                cadence_rpm: remote.cadence_rpm,
+                slot: remote.lane,
+                standing: flags.standing,
+                pace_wkg: if is_bot {
+                    listed.and_then(|bot| bot.pace_wkg)
+                } else {
+                    None
+                },
+            });
+        }
+        out
+    }
+
+    fn combined_draft(&self, player: &PlayerInput) -> f32 {
+        let local = self.group.draft_factor(player);
+        let lap = self.ride.course().length_m();
+        let mut remote = 1.0_f32;
+        for view in self.room_peers() {
+            let aligned =
+                crate::room::align_distance(view.distance_m, player.total_distance_m, lap);
+            let gap = aligned - player.total_distance_m;
+            remote = remote.min(pp_bots::draft(gap, (view.lane - player.slot).abs()));
+        }
+        local.min(remote)
+    }
+
+    fn draft_saving(&self, player: &PlayerInput) -> u8 {
+        crate::group::saving_pct(self.combined_draft(player))
+    }
+
+    fn powerup_active(&self) -> bool {
+        self.effective_powerups()
+            && self.play_state.modifiers() != pp_arcade::PhysicsModifiers::IDENTITY
+    }
+
+    fn trainer_down(&self) -> bool {
+        if !self.using_trainer {
+            return false;
+        }
+        !self
+            .trainer
+            .as_ref()
+            .is_some_and(|trainer| matches!(trainer.state(), ConnectionState::Connected))
+    }
+
     fn step_physics(&mut self, dt_s: f64, sample: &TrainerSample) -> Telemetry {
         let base = self.settings.rider_profile();
         let modifiers = self.play_state.modifiers();
-        let assisted = self.settings.arcade && modifiers != pp_arcade::PhysicsModifiers::IDENTITY;
+        let assisted =
+            self.effective_powerups() && modifiers != pp_arcade::PhysicsModifiers::IDENTITY;
         let before = self.ride.telemetry();
         let power_w = f32::from(sample.power_w.unwrap_or(0));
-        let count = self.settings.bots_count;
+        let count = self.peloton_count();
         let choice = self.choice.clone();
         self.group.sync_count(self.ride.course(), &choice, count);
-        let draft = self
-            .group
-            .draft_factor(&self.player_input(&before, power_w));
+        let draft = self.combined_draft(&self.player_input(&before, power_w));
         let mut profile = if assisted {
             modifiers.apply(base)
         } else {
@@ -2452,10 +3951,8 @@ impl Session {
         let frame = self.ride.telemetry();
         let view = self
             .play_state
-            .view(self.settings.arcade, self.settings.ghost, &frame);
-        let draft = self
-            .group
-            .draft_saving_pct(&self.player_input(&frame, frame.power_w));
+            .view(self.effective_arcade(), self.settings.ghost, &frame);
+        let draft = self.draft_saving(&self.player_input(&frame, frame.power_w));
         let link = match self.link_phase() {
             LinkPhase::Searching | LinkPhase::Connecting => pp_cast::LinkPhase::Searching,
             LinkPhase::Connected => pp_cast::LinkPhase::Connected,
@@ -2483,8 +3980,8 @@ impl Session {
             workout: self.cast_workout(),
             segment: view.active_segment.as_ref().map(cast_segment),
             draft_saving_pct: (draft > 0).then_some(draft),
-            fish_collected: optional_arcade_count(self.settings.arcade, view.fish_count),
-            fish_combo: optional_arcade_count(self.settings.arcade, view.combo),
+            fish_collected: optional_arcade_count(self.effective_arcade(), view.fish_count),
+            fish_combo: optional_arcade_count(self.effective_arcade(), view.combo),
             active_powerup: view.powerup_active.map(|power| pp_cast::PowerupStatus {
                 name: power.kind.to_string(),
                 remaining_s: power.remaining_s.max(0.0),
@@ -2563,6 +4060,7 @@ impl Session {
 
 impl Drop for Session {
     fn drop(&mut self) {
+        self.together_leave();
         self.trace.flush();
         self.finish_play();
         self.save_ride();
@@ -2857,6 +4355,47 @@ fn cast_profile(course: &Course) -> CourseProfile {
                 elevation_m: point.elevation_m,
             })
             .collect(),
+    }
+}
+
+#[cfg(test)]
+impl Session {
+    pub(crate) fn test_lobby_event(&mut self, event: pp_net::LobbyEvent) {
+        self.on_lobby_event(event);
+    }
+
+    pub(crate) fn test_arm_owner_net(
+        &mut self,
+        net: std::sync::Arc<std::sync::Mutex<pp_net::MemoryNet>>,
+    ) {
+        self.test_owner_net = Some(net);
+    }
+
+    pub(crate) fn test_mark_owner_promote(&mut self) {
+        self.test_owner_promote = true;
+    }
+
+    pub(crate) fn test_set_owner_handover(&mut self, handover: pp_net::Handover) {
+        self.test_owner_handover = Some(handover);
+    }
+}
+
+#[cfg(test)]
+impl Session {
+    fn test_owner_host_io(&self) -> Option<Box<dyn pp_net::HostIo>> {
+        if !self.test_owner_promote {
+            return None;
+        }
+        let net = self.test_owner_net.as_ref()?.lock().ok()?;
+        Some(net.host_io())
+    }
+
+    fn test_owner_client_io(&self) -> Option<Box<dyn pp_net::ClientIo>> {
+        if self.test_owner_promote {
+            return None;
+        }
+        let net = self.test_owner_net.as_ref()?.lock().ok()?;
+        Some(net.open_client().1)
     }
 }
 
@@ -4585,6 +6124,7 @@ mod tests {
         session.register_routes(vec![RouteEntry {
             id: CUSTOM_ID.to_owned(),
             course,
+            route_json: None,
             user_route: true,
         }]);
         let catalog = session.course_catalog();
@@ -4629,6 +6169,7 @@ mod tests {
         session.register_routes(vec![RouteEntry {
             id: CUSTOM_ID.to_owned(),
             course,
+            route_json: None,
             user_route: false,
         }]);
         assert_eq!(session.active_theme_name(), "desert");
@@ -4896,10 +6437,9 @@ mod tests {
         handle.set_sample(Some(first));
         session.tick(0.2);
         session.tick(0.2);
-        handle.set_sample(Some(TrainerSample {
-            power_w: Some(140),
-            ..first
-        }));
+        let mut second = first;
+        second.power_w = Some(140);
+        handle.set_sample(Some(second));
         session.tick(0.2);
         session.end_ride();
         session.tick(0.2);
@@ -5522,9 +7062,9 @@ mod tests {
     }
 
     fn ride_until_draft(session: &mut Session) -> u8 {
-        session.set_sim_power(220);
+        session.set_sim_power(360);
         let mut closest = f64::MAX;
-        for _ in 0..6_000 {
+        for _ in 0..12_000 {
             let me = session.telemetry().distance_m;
             if let Some(bot) = session
                 .play()
@@ -5610,5 +7150,1096 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         panic!("GET {url} failed: {last}");
+    }
+
+    fn named_session(name: &str) -> Session {
+        Session::new(Settings {
+            dashboard_enabled: false,
+            display_name: name.to_owned(),
+            bots_count: 0,
+            ..Settings::default()
+        })
+    }
+
+    fn exchange(host: &mut Session, guest: &mut Session, dt: f64) {
+        guest.tick(dt);
+        host.tick(dt);
+    }
+
+    fn sees_name(session: &Session, name: &str) -> bool {
+        session.play().bots.iter().any(|bot| bot.name == name)
+    }
+
+    fn bot_names(session: &Session) -> Vec<String> {
+        session
+            .play()
+            .bots
+            .iter()
+            .map(|bot| bot.name.clone())
+            .collect()
+    }
+
+    fn until_they_see_each_other(
+        host: &mut Session,
+        guest: &mut Session,
+        host_name: &str,
+        guest_name: &str,
+    ) {
+        let mut elapsed = 0.0;
+        while elapsed < 3.0 {
+            exchange(host, guest, 0.05);
+            elapsed += 0.05;
+            if sees_name(host, guest_name) && sees_name(guest, host_name) {
+                return;
+            }
+        }
+        panic!(
+            "did not see each other after {elapsed} s; host {:?}; guest {:?}",
+            bot_names(host),
+            bot_names(guest)
+        );
+    }
+
+    fn release_together(host: &mut Session, guest: &mut Session) {
+        host.start_together();
+        let mut elapsed = 0.0;
+        while host.phase() != RidePhase::Riding || guest.phase() != RidePhase::Riding {
+            exchange(host, guest, 0.25);
+            elapsed += 0.25;
+            assert!(
+                elapsed < 20.0,
+                "countdown did not release; host {:?} guest {:?}",
+                host.phase(),
+                guest.phase()
+            );
+        }
+    }
+
+    #[test]
+    fn two_sessions_see_each_other() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        until_they_see_each_other(&mut host, &mut guest, "Ada", "Bea");
+        assert_eq!(host.phase(), RidePhase::Ready);
+        assert_eq!(guest.phase(), RidePhase::Ready);
+        assert!(host.telemetry().distance_m.abs() < 1.0);
+        assert!(guest.telemetry().distance_m.abs() < 1.0);
+        let ada = guest
+            .play()
+            .bots
+            .into_iter()
+            .find(|bot| bot.name == "Ada")
+            .expect("ada");
+        let bea = host
+            .play()
+            .bots
+            .into_iter()
+            .find(|bot| bot.name == "Bea")
+            .expect("bea");
+        assert!(ada.total_distance_m.abs() < 1.0, "{}", ada.total_distance_m);
+        assert!(bea.total_distance_m.abs() < 1.0, "{}", bea.total_distance_m);
+    }
+
+    #[test]
+    fn draft_applies_from_a_remote_rider() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        until_they_see_each_other(&mut host, &mut guest, "Ada", "Bea");
+        host.set_sim_power(220);
+        guest.set_sim_power(200);
+        release_together(&mut host, &mut guest);
+        let mut elapsed = 0.0;
+        let mut last_gap = f64::NAN;
+        let mut caught = false;
+        while elapsed < 90.0 {
+            exchange(&mut host, &mut guest, 0.25);
+            elapsed += 0.25;
+            let Some(view) = guest.play().bots.into_iter().find(|bot| bot.name == "Ada") else {
+                continue;
+            };
+            let gap = view.total_distance_m - guest.telemetry().distance_m;
+            last_gap = gap;
+            if (0.5..=8.0).contains(&gap) {
+                let host_distance = host.telemetry().distance_m;
+                assert!(
+                    (view.total_distance_m - host_distance).abs() < 5.0,
+                    "view {} host {host_distance}",
+                    view.total_distance_m
+                );
+                let saving = guest.play().draft_saving_pct;
+                assert!(saving > 0, "saving {saving}");
+                caught = true;
+                break;
+            }
+        }
+        assert!(
+            caught,
+            "gap never entered 0.5 m to 8 m; last gap was {last_gap} m"
+        );
+    }
+
+    #[test]
+    fn ride_continues_after_the_host_leaves() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        until_they_see_each_other(&mut host, &mut guest, "Ada", "Bea");
+        guest.set_sim_power(180);
+        release_together(&mut host, &mut guest);
+        assert_eq!(guest.phase(), RidePhase::Riding);
+        host.leave_room();
+        let mut elapsed = 0.0;
+        let mut solo = false;
+        while elapsed < 15.0 {
+            guest.tick(0.25);
+            elapsed += 0.25;
+            if guest
+                .drain_events()
+                .iter()
+                .any(|event| matches!(event, RideEvent::RidingSolo))
+            {
+                solo = true;
+                break;
+            }
+        }
+        assert!(solo, "no RidingSolo after {elapsed} s");
+        assert_eq!(guest.phase(), RidePhase::Riding);
+        let power = guest.sim_power_w();
+        guest.tick(0.25);
+        assert_eq!(guest.phase(), RidePhase::Riding);
+        assert!(
+            (guest.telemetry().power_w - f32::from(power)).abs() < 0.5,
+            "power {} target {power}",
+            guest.telemetry().power_w
+        );
+    }
+
+    #[test]
+    fn handover_keeps_the_other_two() {
+        let mut ada = named_session("Ada");
+        let mut bea = named_session("Bea");
+        let mut cia = named_session("Cia");
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        ada.host_room(net.host_io());
+        bea.join_room(net.open_client().1, None);
+        cia.join_room(net.open_client().1, None);
+        let mut elapsed = 0.0;
+        while elapsed < 3.0
+            && !(sees_name(&ada, "Bea")
+                && sees_name(&ada, "Cia")
+                && sees_name(&bea, "Ada")
+                && sees_name(&bea, "Cia")
+                && sees_name(&cia, "Ada")
+                && sees_name(&cia, "Bea"))
+        {
+            bea.tick(0.05);
+            cia.tick(0.05);
+            ada.tick(0.05);
+            elapsed += 0.05;
+        }
+        assert!(
+            sees_name(&ada, "Bea") && sees_name(&ada, "Cia"),
+            "{:?}",
+            bot_names(&ada)
+        );
+        assert!(
+            sees_name(&bea, "Ada") && sees_name(&bea, "Cia"),
+            "{:?}",
+            bot_names(&bea)
+        );
+        assert!(
+            sees_name(&cia, "Ada") && sees_name(&cia, "Bea"),
+            "{:?}",
+            bot_names(&cia)
+        );
+        let cia_id = cia.room_rider_id().expect("cia id");
+        let handover = ada.handover_room().expect("handover");
+        let next = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        bea.become_host(handover, next.host_io());
+        cia.leave_room();
+        cia.join_room(next.open_client().1, Some(cia_id));
+        elapsed = 0.0;
+        while elapsed < 3.0 && !(sees_name(&bea, "Cia") && sees_name(&cia, "Bea")) {
+            cia.tick(0.05);
+            bea.tick(0.05);
+            elapsed += 0.05;
+        }
+        assert!(sees_name(&bea, "Cia"), "bea {:?}", bot_names(&bea));
+        assert!(sees_name(&cia, "Bea"), "cia {:?}", bot_names(&cia));
+    }
+
+    #[test]
+    fn a_session_with_no_room_still_has_no_remote_ids() {
+        let mut session = named_session("Ada");
+        session.tick(0.1);
+        assert!(session.play().bots.is_empty());
+        assert!(session.room_peers().is_empty());
+        assert!(session.room_rider_id().is_none());
+    }
+
+    #[test]
+    fn course_mismatch_refuses() {
+        let mut host = named_session("Ada");
+        host.register_routes(vec![RouteEntry {
+            id: "desert_test".to_owned(),
+            course: custom_test_loop(),
+            route_json: Some("{".to_owned()),
+            user_route: true,
+        }]);
+        host.set_course(CourseChoice::Custom {
+            id: "desert_test".to_owned(),
+        })
+        .expect("custom course");
+        let mut guest = named_session("Bea");
+        assert!(matches!(guest.course_choice(), CourseChoice::PenguinPass));
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        let mut refused = false;
+        for _ in 0..40 {
+            guest.tick(0.05);
+            host.tick(0.05);
+            if guest.drain_events().iter().any(|event| {
+                matches!(
+                    event,
+                    RideEvent::RoomRefused { reason } if reason == "The course could not be built."
+                )
+            }) {
+                refused = true;
+                break;
+            }
+        }
+        assert!(refused, "guest was not refused");
+        assert!(matches!(guest.course_choice(), CourseChoice::PenguinPass));
+        assert_eq!(guest.course().name(), "Penguin Pass");
+        assert!(guest.room_peers().is_empty());
+    }
+
+    #[test]
+    fn lobby_host_and_join_see_each_other() {
+        let (host_lobby, guest_lobby) = crate::room::MemoryLobby::pair();
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        host.set_lobby(Some(Box::new(host_lobby)));
+        guest.set_lobby(Some(Box::new(guest_lobby)));
+        host.together_host(pp_net::Visibility::Friends);
+        guest.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+        for _ in 0..80 {
+            host.tick(0.05);
+            guest.tick(0.05);
+        }
+        assert!(
+            host.together().riders.len() >= 2,
+            "{:?}",
+            host.together().riders
+        );
+        assert!(guest.together().room_open);
+        assert!(
+            guest.together().riders.len() >= 2,
+            "{:?}",
+            guest.together().riders
+        );
+        until_they_see_each_other(&mut host, &mut guest, "Ada", "Bea");
+    }
+
+    #[test]
+    fn lobby_failed_surfaces_as_an_event() {
+        let mut host = named_session("Ada");
+        let lobby = crate::room::MemoryLobby::new();
+        host.set_lobby(Some(Box::new(lobby)));
+        host.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+        host.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+        host.tick(0.0);
+        let failed = host
+            .drain_events()
+            .into_iter()
+            .any(|event| matches!(event, RideEvent::LobbyFailed { .. }));
+        assert!(failed, "expected LobbyFailed");
+    }
+
+    #[test]
+    fn lobby_list_is_stored() {
+        let mut host = named_session("Ada");
+        let mut lobby = crate::room::MemoryLobby::new();
+        lobby.set_friends(vec![pp_net::Friend {
+            id: 1,
+            name: "Bea".to_owned(),
+        }]);
+        lobby.set_listings(vec![pp_net::LobbyListing {
+            lobby: 1,
+            pp: 1,
+            proto: pp_net::PROTOCOL_VERSION,
+            build: "0.1.0".to_owned(),
+            mode: "ride".to_owned(),
+            state: "gathering".to_owned(),
+            course: "Penguin Pass".to_owned(),
+            km: 10,
+            ascent: 100,
+            fingerprint: 0,
+            pace: 2.5,
+            riders: 1,
+            max_riders: 16,
+            address: None,
+        }]);
+        host.set_lobby(Some(Box::new(lobby)));
+        host.together_refresh_list();
+        host.tick(0.0);
+        assert_eq!(host.together().ride_list.len(), 1);
+    }
+
+    #[test]
+    fn host_fake_riders_show_three_kits_after_start() {
+        let mut host = named_session("Ada");
+        host.host_fake_riders(3);
+        let mut elapsed = 0.0;
+        while elapsed < 15.0 && (host.together().riders.len() < 4 || host.play().bots.len() < 3) {
+            host.tick(0.05);
+            elapsed += 0.05;
+        }
+        assert!(
+            host.together().riders.len() >= 4,
+            "{:?}",
+            host.together().riders
+        );
+        let bots = host.play().bots;
+        assert!(bots.len() >= 3, "{:?}", bot_names(&host));
+        let before = bots[0].total_distance_m;
+        for _ in 0..40 {
+            host.tick(0.05);
+        }
+        let after = host
+            .play()
+            .bots
+            .iter()
+            .find(|bot| bot.name == bots[0].name)
+            .map(|bot| bot.total_distance_m)
+            .unwrap_or(0.0);
+        assert!(after > before + 1.0, "fake riders should move");
+        host.start_together();
+        // Longer than the ten seconds after which a silent rider is no longer drawn.
+        for _ in 0..300 {
+            host.tick(0.05);
+        }
+        assert!(host.together().riders.len() >= 4);
+        assert!(host.play().bots.len() >= 3, "{:?}", bot_names(&host));
+    }
+
+    #[test]
+    fn fake_riders_survive_lobby_left_when_lobby_idle() {
+        let mut host = named_session("Ada");
+        host.set_lobby(Some(Box::new(crate::room::MemoryLobby::new())));
+        host.host_fake_riders(3);
+        for _ in 0..10 {
+            host.tick(0.05);
+        }
+        assert!(host.together().room_open);
+        assert!(host.together().riders.len() >= 4);
+        host.start_together();
+        for _ in 0..40 {
+            host.tick(0.05);
+        }
+        assert!(host.together().riders.len() >= 4);
+    }
+
+    #[test]
+    fn direct_host_room_survives_after_together_leave() {
+        let (host_lobby, _) = crate::room::MemoryLobby::pair();
+        let mut host = named_session("Ada");
+        host.set_lobby(Some(Box::new(host_lobby)));
+        host.together_host(pp_net::Visibility::Friends);
+        for _ in 0..20 {
+            host.tick(0.05);
+        }
+        host.together_leave();
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        for _ in 0..10 {
+            host.tick(0.05);
+        }
+        assert!(host.together().room_open);
+    }
+
+    #[test]
+    fn together_reports_local_and_host() {
+        let (host_lobby, guest_lobby) = crate::room::MemoryLobby::pair();
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        host.set_lobby(Some(Box::new(host_lobby)));
+        guest.set_lobby(Some(Box::new(guest_lobby)));
+        host.together_host(pp_net::Visibility::Friends);
+        for _ in 0..20 {
+            host.tick(0.05);
+        }
+        guest.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+        for _ in 0..40 {
+            host.tick(0.05);
+            guest.tick(0.05);
+        }
+        let status = host.together();
+        assert_eq!(status.riders.iter().filter(|r| r.local).count(), 1);
+        assert_eq!(status.riders.iter().filter(|r| r.host).count(), 1);
+        assert!(status.riders.len() >= 2);
+    }
+
+    #[test]
+    fn guest_settings_restore_after_leave() {
+        let mut host = named_session("Ada");
+        host.settings.time_of_day = "dusk".to_owned();
+        host.settings.weather = "rain".to_owned();
+        let mut guest = named_session("Bea");
+        guest.settings.time_of_day = "noon".to_owned();
+        guest.settings.weather = "clear".to_owned();
+        guest.settings.course = CourseChoice::LonelyRoad;
+        let path =
+            std::env::temp_dir().join(format!("pp-session-guest-prefs-{}", std::process::id()));
+        guest.set_settings_path(path.clone());
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        for _ in 0..40 {
+            guest.tick(0.05);
+            host.tick(0.05);
+        }
+        guest.leave_room();
+        assert_eq!(guest.settings().time_of_day, "noon");
+        assert_eq!(guest.settings().course, CourseChoice::LonelyRoad);
+        guest.save_settings(&path).expect("save");
+        let disk = std::fs::read_to_string(path).expect("read");
+        assert!(disk.contains("noon"));
+        assert!(disk.contains("lonely_road"));
+    }
+
+    #[test]
+    fn kit_change_reaches_guest() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        until_they_see_each_other(&mut host, &mut guest, "Ada", "Bea");
+        host.apply_settings({
+            let mut s = host.settings().clone();
+            s.kit = "kit-cobalt".to_owned();
+            s
+        });
+        for _ in 0..20 {
+            host.tick(0.05);
+            guest.tick(0.05);
+        }
+        let bots = guest.play().bots;
+        let ada = bots.iter().find(|bot| bot.name == "Ada").expect("ada");
+        assert_eq!(ada.kit, "kit-cobalt");
+    }
+
+    fn register_desert(host: &mut Session) {
+        host.register_routes(vec![RouteEntry {
+            id: "desert_test".to_owned(),
+            course: custom_test_loop(),
+            route_json: Some(
+                r#"{"name":"Desert Test","description":"Short loop.","theme":"desert","mood":"solitary","bots":false,"start":{"x":0.0,"z":0.0,"heading_rad":0.0},"segments":[{"type":"arc","radius_m":50.0,"angle_rad":6.283185307179586}],"grade":[{"type":"hold","length_m":314.1592653589793,"grade_pct":0.0}]}"#
+                    .to_owned(),
+            ),
+            user_route: true,
+        }]);
+        host.set_course(CourseChoice::Custom {
+            id: "desert_test".to_owned(),
+        })
+        .expect("desert");
+    }
+
+    #[test]
+    fn kick_removes_guest_and_refuses_room() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        until_they_see_each_other(&mut host, &mut guest, "Ada", "Bea");
+        let bea_id = guest.room_rider_id().expect("guest id");
+        host.together_kick(bea_id).expect("kick");
+        for _ in 0..20 {
+            guest.tick(0.05);
+            host.tick(0.05);
+        }
+        assert!(
+            host.together()
+                .riders
+                .iter()
+                .all(|row| row.rider_id != bea_id)
+        );
+        assert!(!guest.together().room_open);
+        let refused = guest.drain_events().into_iter().any(|event| {
+            matches!(
+                event,
+                RideEvent::RoomRefused { reason } if reason == "The host removed you."
+            )
+        });
+        assert!(refused, "guest should be refused");
+    }
+
+    #[test]
+    fn owner_change_via_lobby_keeps_ride_state() {
+        let (ada_lobby, bea_lobby, cia_lobby) = crate::room::MemoryLobby::triple();
+        let mut ada = named_session("Ada");
+        let mut bea = named_session("Bea");
+        let mut cia = named_session("Cia");
+        ada.set_lobby(Some(Box::new(ada_lobby)));
+        bea.set_lobby(Some(Box::new(bea_lobby)));
+        cia.set_lobby(Some(Box::new(cia_lobby)));
+        ada.together_host(pp_net::Visibility::Friends);
+        for _ in 0..20 {
+            ada.tick(0.05);
+        }
+        bea.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+        cia.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+        for _ in 0..40 {
+            ada.tick(0.05);
+            bea.tick(0.05);
+            cia.tick(0.05);
+        }
+        ada.start_together();
+        release_together(&mut ada, &mut bea);
+        while cia.phase() != RidePhase::Riding {
+            cia.tick(0.25);
+        }
+        for _ in 0..40 {
+            ada.tick(0.05);
+            bea.tick(0.05);
+            cia.tick(0.05);
+        }
+        let bea_id = bea.room_rider_id().expect("bea");
+        let cia_id = cia.room_rider_id().expect("cia");
+        let bea_dist = bea.telemetry().distance_m;
+        let cia_dist = cia.telemetry().distance_m;
+        let owner_net = std::sync::Arc::new(std::sync::Mutex::new(pp_net::MemoryNet::new(
+            pp_net::Faults::reliable(),
+        )));
+        bea.test_arm_owner_net(owner_net.clone());
+        bea.test_mark_owner_promote();
+        cia.test_arm_owner_net(owner_net);
+        let handover = ada.handover_room().expect("handover");
+        bea.test_set_owner_handover(handover);
+        bea.test_lobby_event(pp_net::LobbyEvent::OwnerChanged { new_owner: 2 });
+        assert!(
+            bea.together().hosting,
+            "bea did not become host: {:?}",
+            bea.together()
+        );
+        for _ in 0..20 {
+            bea.tick(0.05);
+        }
+        assert_eq!(cia.room_rider_id(), Some(cia_id), "before owner rejoin");
+        cia.test_lobby_event(pp_net::LobbyEvent::OwnerChanged { new_owner: 2 });
+        for _ in 0..200 {
+            ada.tick(0.05);
+            bea.tick(0.05);
+            cia.tick(0.05);
+            if bea.together().riders.iter().any(|row| row.name == "Cia")
+                && cia.together().riders.iter().any(|row| row.name == "Bea")
+            {
+                break;
+            }
+        }
+        assert!(
+            bea.together().riders.iter().any(|row| row.name == "Cia"),
+            "bea roster {:?}",
+            bea.together().riders
+        );
+        assert!(
+            cia.together().riders.iter().any(|row| row.name == "Bea"),
+            "cia roster {:?}",
+            cia.together().riders
+        );
+        assert!(bea.together().hosting);
+        assert_eq!(bea.room_rider_id(), Some(bea_id));
+        assert!(bea.telemetry().distance_m >= bea_dist - 0.5);
+        assert_eq!(cia.room_rider_id(), Some(cia_id));
+        assert!(cia.telemetry().distance_m >= cia_dist - 0.5);
+        assert_eq!(bea.phase(), RidePhase::Riding);
+        assert_eq!(cia.phase(), RidePhase::Riding);
+    }
+
+    #[test]
+    fn guest_reconnects_when_host_returns() {
+        let (host_lobby, guest_lobby) = crate::room::MemoryLobby::pair();
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        guest.set_lobby(Some(Box::new(guest_lobby)));
+        host.set_lobby(Some(Box::new(host_lobby)));
+        host.together_host(pp_net::Visibility::Friends);
+        for _ in 0..20 {
+            host.tick(0.05);
+        }
+        guest.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+        for _ in 0..40 {
+            host.tick(0.05);
+            guest.tick(0.05);
+        }
+        guest.set_sim_power(180);
+        release_together(&mut host, &mut guest);
+        for _ in 0..60 {
+            exchange(&mut host, &mut guest, 0.25);
+        }
+        let before = guest.telemetry().distance_m;
+        let guest_id = guest.room_rider_id().expect("id");
+        host.together_leave();
+        let mut saw_lost = false;
+        for _ in 0..20 {
+            guest.tick(0.25);
+            saw_lost |= guest
+                .drain_events()
+                .iter()
+                .any(|event| matches!(event, RideEvent::HostLost));
+        }
+        assert!(saw_lost, "HostLost");
+        host.together_host(pp_net::Visibility::Friends);
+        host.start_together();
+        for _ in 0..20 {
+            host.tick(0.05);
+        }
+        for _ in 0..400 {
+            host.tick(0.05);
+            guest.tick(0.05);
+            if guest.room_rider_id() == Some(guest_id) && guest.phase() == RidePhase::Riding {
+                break;
+            }
+        }
+        assert_eq!(
+            guest.room_rider_id(),
+            Some(guest_id),
+            "guest should reclaim rider id after reconnect"
+        );
+        assert!(
+            guest.telemetry().distance_m >= before - 5.0,
+            "distance dropped {:.1} -> {:.1}",
+            before,
+            guest.telemetry().distance_m
+        );
+        assert_eq!(guest.phase(), RidePhase::Riding);
+    }
+
+    #[test]
+    fn together_set_rules_while_riding_keeps_mode() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        host.settings.weather = "clear".to_owned();
+        guest.settings.weather = "rain".to_owned();
+        guest.settings.arcade = false;
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        let mut rules = host.together().rules;
+        rules.mode = pp_net::RideMode::Race;
+        rules.laps = 3;
+        host.together_set_rules(rules).expect("gathering rules");
+        release_together(&mut host, &mut guest);
+        assert_eq!(host.together().rules.mode, pp_net::RideMode::Race);
+        let mut tweak = host.together().rules;
+        tweak.mode = pp_net::RideMode::Ride;
+        tweak.laps = 1;
+        tweak.fish = true;
+        tweak.powerups = true;
+        tweak.weather = "dusk".to_owned();
+        tweak.bot_count = 4;
+        host.together_set_rules(tweak).expect("riding merge");
+        for _ in 0..20 {
+            host.tick(0.05);
+            guest.tick(0.05);
+        }
+        assert_eq!(host.together().rules.mode, pp_net::RideMode::Race);
+        assert_eq!(host.together().rules.laps, 3);
+        assert!(guest.effective_fish());
+        assert!(guest.effective_powerups());
+        assert_eq!(guest.effective_weather(), "dusk");
+        assert_eq!(guest.together().rules.bot_count, 4);
+    }
+
+    #[test]
+    fn guest_goes_solo_after_reconnect_deadline() {
+        let (host_lobby, guest_lobby) = crate::room::MemoryLobby::pair();
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        guest.set_lobby(Some(Box::new(guest_lobby)));
+        host.set_lobby(Some(Box::new(host_lobby)));
+        host.together_host(pp_net::Visibility::Friends);
+        for _ in 0..20 {
+            host.tick(0.05);
+        }
+        guest.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+        for _ in 0..40 {
+            host.tick(0.05);
+            guest.tick(0.05);
+        }
+        release_together(&mut host, &mut guest);
+        host.together_leave();
+        let mut elapsed = 0.0;
+        let mut solo_at = None;
+        while elapsed < 35.0 {
+            guest.tick(0.5);
+            elapsed += 0.5;
+            let solos = guest
+                .drain_events()
+                .into_iter()
+                .filter(|event| matches!(event, RideEvent::RidingSolo))
+                .count();
+            if solos > 0 && solo_at.is_none() {
+                solo_at = Some(elapsed);
+            }
+        }
+        let at = solo_at.expect("RidingSolo");
+        assert!((28.0..=32.0).contains(&at), "solo at {at} s");
+        let again = guest
+            .drain_events()
+            .into_iter()
+            .filter(|event| matches!(event, RideEvent::RidingSolo))
+            .count();
+        assert_eq!(again, 0, "RidingSolo should fire once");
+    }
+
+    #[test]
+    fn join_room_while_riding_saves_fit() {
+        let dir = trace_dir("join-save");
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        guest.set_rides_dir(Some(dir.clone()));
+        guest.set_sim_power(220);
+        for _ in 0..65 {
+            guest.tick(1.0);
+        }
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        let saved = guest
+            .drain_events()
+            .into_iter()
+            .find_map(|event| match event {
+                RideEvent::RideSaved { path } => Some(path),
+                _ => None,
+            })
+            .expect("guest ride saved before join");
+        assert!(saved.starts_with(&dir));
+        assert_eq!(guest.phase(), RidePhase::Ready);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn host_room_while_riding_saves_fit() {
+        let dir = trace_dir("room-save");
+        let mut host = named_session("Ada");
+        host.set_rides_dir(Some(dir.clone()));
+        host.set_sim_power(220);
+        for _ in 0..65 {
+            host.tick(1.0);
+        }
+        let dist = host.telemetry().distance_m;
+        assert!(dist > 100.0, "{dist}");
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        let saved = host
+            .drain_events()
+            .into_iter()
+            .find_map(|event| match event {
+                RideEvent::RideSaved { path } => Some(path),
+                _ => None,
+            })
+            .expect("ride saved before gather");
+        assert!(saved.starts_with(&dir));
+        assert_eq!(host.phase(), RidePhase::Ready);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn end_ride_and_set_course_in_a_room() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        register_desert(&mut host);
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        until_they_see_each_other(&mut host, &mut guest, "Ada", "Bea");
+        guest.set_sim_power(160);
+        release_together(&mut host, &mut guest);
+        let bea_id = guest.room_rider_id().expect("bea");
+        guest.end_ride();
+        for _ in 0..20 {
+            host.tick(0.05);
+        }
+        assert!(
+            host.together()
+                .riders
+                .iter()
+                .all(|row| row.rider_id != bea_id)
+        );
+        host.end_ride();
+        for _ in 0..20 {
+            guest.tick(0.05);
+        }
+        assert!(!guest.together().room_open);
+        let mut host2 = named_session("Ada");
+        register_desert(&mut host2);
+        let net2 = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host2.host_room(net2.host_io());
+        let mut guest2 = named_session("Bea");
+        guest2.join_room(net2.open_client().1, None);
+        until_they_see_each_other(&mut host2, &mut guest2, "Ada", "Bea");
+        guest2.end_ride();
+        host2.end_ride();
+        assert!(!guest2.together().room_open);
+        let mut host3 = named_session("Ada");
+        let mut guest3 = named_session("Bea");
+        let net3 = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host3.host_room(net3.host_io());
+        guest3.join_room(net3.open_client().1, None);
+        until_they_see_each_other(&mut host3, &mut guest3, "Ada", "Bea");
+        guest3.restart();
+        assert!(!guest3.together().room_open);
+        assert!(host3.room.is_some());
+        let mut host4 = named_session("Ada");
+        register_desert(&mut host4);
+        let mut guest4 = named_session("Bea");
+        let net4 = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host4.host_room(net4.host_io());
+        guest4.join_room(net4.open_client().1, None);
+        until_they_see_each_other(&mut host4, &mut guest4, "Ada", "Bea");
+        host4
+            .set_course(CourseChoice::LonelyRoad)
+            .expect("host course");
+        for _ in 0..40 {
+            host4.tick(0.05);
+            guest4.tick(0.05);
+        }
+        assert_eq!(guest4.course().name(), "Lonely Road");
+        assert!(
+            guest4
+                .drain_events()
+                .iter()
+                .any(|event| matches!(event, RideEvent::RoomCourseInstalled { .. }))
+        );
+        assert!(
+            guest4
+                .set_course(CourseChoice::PenguinPass)
+                .is_err_and(|err| err.contains("Only the host"))
+        );
+        release_together(&mut host4, &mut guest4);
+        assert!(host4.set_course(CourseChoice::PenguinPass).is_err());
+    }
+
+    #[test]
+    fn guest_joins_host_generated_and_custom_course() {
+        let mut host = named_session("Ada");
+        host.set_course(CourseChoice::Generated {
+            terrain: pp_routegen::TerrainPreset::Rolling,
+            distance_km: 5,
+            seed: 42,
+        })
+        .expect("generated");
+        let host_len = host.course().length_m();
+        let mut guest = named_session("Bea");
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        for _ in 0..40 {
+            guest.tick(0.05);
+            host.tick(0.05);
+        }
+        assert!((guest.course().length_m() - host_len).abs() < 1.0);
+
+        register_desert(&mut host);
+        let net2 = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net2.host_io());
+        guest.leave_room();
+        guest.join_room(net2.open_client().1, None);
+        for _ in 0..40 {
+            guest.tick(0.05);
+            host.tick(0.05);
+        }
+        assert!(
+            (guest.course().length_m() - host.course().length_m()).abs() < 1.0,
+            "custom lengths"
+        );
+    }
+
+    #[test]
+    fn welcome_installs_course_event() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        guest.settings.course = CourseChoice::LonelyRoad;
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        let mut saw = false;
+        for _ in 0..40 {
+            guest.tick(0.05);
+            host.tick(0.05);
+            saw |= guest.drain_events().iter().any(|event| {
+                matches!(
+                    event,
+                    RideEvent::RoomCourseInstalled { name } if name.contains("Penguin Pass")
+                )
+            });
+        }
+        assert!(saw, "RoomCourseInstalled at welcome");
+    }
+
+    fn race_rules(session: &mut Session) {
+        let mut rules = session.together().rules;
+        rules.mode = pp_net::RideMode::Race;
+        rules.laps = 1;
+        session.together_set_rules(rules).expect("race rules");
+    }
+
+    #[test]
+    fn two_rider_race_orders_results_and_finishes_once() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        register_desert(&mut host);
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        race_rules(&mut host);
+        host.set_sim_power(280);
+        guest.set_sim_power(160);
+        release_together(&mut host, &mut guest);
+        let mut host_finished = false;
+        let mut elapsed = 0.0;
+        while elapsed < 120.0 {
+            exchange(&mut host, &mut guest, 0.25);
+            elapsed += 0.25;
+            if host
+                .drain_events()
+                .into_iter()
+                .filter(|event| matches!(event, RideEvent::RaceFinished { .. }))
+                .count()
+                > 1
+            {
+                panic!("host sent more than one finish toast");
+            }
+            if guest
+                .drain_events()
+                .into_iter()
+                .any(|event| matches!(event, RideEvent::RiderFinished { name } if name == "Ada"))
+            {
+                host_finished = true;
+            }
+            let finished = host
+                .together()
+                .results
+                .iter()
+                .filter(|row| row.elapsed_ms.is_some())
+                .count();
+            if finished >= 2 {
+                break;
+            }
+        }
+        assert!(host_finished);
+        for _ in 0..80 {
+            exchange(&mut host, &mut guest, 0.25);
+        }
+        let host_rows = host.together().results;
+        let guest_rows = guest.together().results;
+        assert!(
+            host_rows.len() >= 2 && guest_rows.len() >= 2,
+            "host {:?} guest {:?}",
+            host_rows,
+            guest_rows
+        );
+        let ada = host_rows.iter().find(|row| row.name == "Ada").unwrap();
+        let bea = host_rows.iter().find(|row| row.name == "Bea").unwrap();
+        assert!(ada.elapsed_ms.unwrap() < bea.elapsed_ms.unwrap());
+        assert!(
+            host.drain_events()
+                .into_iter()
+                .filter(|event| matches!(event, RideEvent::RaceFinished { .. }))
+                .count()
+                <= 1
+        );
+        assert!(
+            guest
+                .drain_events()
+                .into_iter()
+                .filter(|event| matches!(event, RideEvent::RaceFinished { .. }))
+                .count()
+                <= 1
+        );
+        assert_eq!(host.phase(), RidePhase::Riding);
+        assert_eq!(guest.phase(), RidePhase::Riding);
+    }
+
+    #[test]
+    fn race_dropout_row_on_leave() {
+        let mut host = named_session("Ada");
+        let mut guest = named_session("Bea");
+        register_desert(&mut host);
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        race_rules(&mut host);
+        release_together(&mut host, &mut guest);
+        let bea_id = guest.room_rider_id().expect("bea");
+        guest.leave_room();
+        for _ in 0..80 {
+            host.tick(0.05);
+        }
+        let rows = host.together().results;
+        let row = rows.iter().find(|row| row.rider_id == bea_id);
+        assert!(
+            row.is_some_and(|row| row.elapsed_ms.is_none()),
+            "dropout row missing: {rows:?}"
+        );
+    }
+
+    #[test]
+    fn room_fish_rule_overrides_guest_arcade() {
+        let mut host = named_session("Ada");
+        host.settings.arcade = false;
+        let mut guest = named_session("Bea");
+        guest.settings.arcade = false;
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        guest.join_room(net.open_client().1, None);
+        let mut rules = host.together().rules;
+        rules.fish = true;
+        rules.powerups = true;
+        host.together_set_rules(rules).expect("rules");
+        for _ in 0..40 {
+            guest.tick(0.05);
+            host.tick(0.05);
+        }
+        assert!(guest.effective_fish());
+        assert!(guest.effective_powerups());
+        guest.leave_room();
+        assert!(!guest.effective_fish());
+        assert!(!guest.settings().arcade);
+    }
+
+    #[test]
+    fn group_ride_past_a_lap_sends_no_finish() {
+        let mut host = named_session("Ada");
+        register_desert(&mut host);
+        let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+        host.host_room(net.host_io());
+        host.set_sim_power(250);
+        host.start_together();
+        let lap = host.course().length_m();
+        let mut elapsed = 0.0;
+        while elapsed < 180.0 && host.telemetry().distance_m < lap + 5.0 {
+            host.tick(0.25);
+            elapsed += 0.25;
+        }
+        assert!(host.telemetry().distance_m > lap);
+        assert!(!host.room_race_finished);
+        let finishes = host
+            .drain_events()
+            .into_iter()
+            .any(|event| matches!(event, RideEvent::RaceFinished { .. }));
+        assert!(!finishes);
     }
 }

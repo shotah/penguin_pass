@@ -122,14 +122,14 @@ seconds.
 
 | Id | Name | What it takes | Kit |
 | --- | --- | --- | --- |
-| `first-ride` | First splash | A ride of at least a minute | `kit-sunrise` |
+| `first-ride` | First splash | A ride of at least a minute | |
 | `first-loop` | Round the mountain | A lap of Penguin Pass | |
 | `distance-10` | 10 km | 10 km in total | |
 | `distance-50` | 50 km | 50 km in total | |
 | `distance-100` | 100 km | 100 km in total | |
 | `distance-500` | 500 km | 500 km in total | |
 | `distance-1000` | 1,000 km | 1,000 km in total | |
-| `climb-1000` | Glacier line | 1,000 m climbed | `kit-glacier` |
+| `climb-1000` | Glacier line | 1,000 m climbed | |
 | `climb-5000` | High country | 5,000 m climbed | |
 | `climb-8849` | Above Everest | 8,849 m climbed | `kit-kom-dots` |
 | `fish-100` | A handful | 100 fish | |
@@ -143,7 +143,9 @@ seconds.
 | `segment-record` | Segment record | A segment record | |
 | `hour-ride` | One hour | A ride of at least an hour | |
 
-Kits are ids only. A later pass gives them colours.
+Kit colours live in `pp-rider`. Sunrise, Glacier, and eight more kits are on
+the settings list from the start. Above Everest still unlocks `kit-kom-dots`.
+A kit paints either body.
 
 A ride under 60 s changes nothing: no totals, no streak, no badge. A ride
 of at least 60 s and under 600 s updates totals and badges but does not

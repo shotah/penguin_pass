@@ -1,13 +1,72 @@
 # Multiplayer
 
-This is a design. None of it is built. Penguin Pass is single-player
-today: one `Session`, one `Ride`, one rider, and computer riders from
-`pp-bots`. This note says how other people get onto the same road
-without Penguin Pass running any server.
+The protocol and the room live in [`crates/pp-net`](../crates/pp-net)
+and are covered by that crate's tests: messages, the host and client
+rooms, the in-memory pipe, clock sync, smoothing, results, and bot
+names on a snapshot. Ride-together rows, the lobby, the address line,
+the nearby-riders list, and the toasts live in
+[`crates/pp-view/src/together.rs`](../crates/pp-view/src/together.rs)
+and are covered by that module's tests. The session seam is in
+[`crates/pp-session/src/room.rs`](../crates/pp-session/src/room.rs).
+The session owns an optional `Lobby` backend and polls it without
+blocking. Menu entry points host, join, list, invite, kick, and publish
+ride metadata. Each tick still polls the room when one is open, submits
+this rider, puts the others on `PlayView.bots`, and folds their draft
+in. Tests cover the lobby seam, guest setting restore, course JSON for
+custom and generated routes, identity sync, reconnect timing, and
+`host_fake_riders`. Godot paints the title hub, lobby, HUD, pause roster,
+and summary results; launch flags and `PENGUIN_PASS_NET` logging are in
+`pp-godot`. What is still open is marked in [Order of work](#order-of-work).
+
+## Status
+
+### Built
+
+- [`pp-net`](../crates/pp-net): wire codec, `HostRoom` / `ClientRoom`, clock
+  sync, smoothing, memory pipe, `Lobby` trait, direct UDP (`direct.rs`,
+  default port 7979, `renet_netcode`), LAN mDNS (`lan.rs`,
+  `_penguinpass._udp.local.`, `mdns-sd`), hand-over blob.
+- [`pp-steam`](../crates/pp-steam): Steam lobbies, invites, rich presence,
+  `renet_steam`; implements `Lobby`. Linked only when `pp-godot` is built
+  with the `steam` feature (`STEAM=1 ./x build`, off by default).
+  `PENGUIN_PASS_STEAM_APP_ID` picks the app id (default 480). When Steam is
+  not running the game prints `Steam is not running.` and falls back to
+  direct. Cold-start join parses `+connect_lobby <id>`.
+- [`pp-session`](../crates/pp-session): lobby plus room on
+  `session.rs` / `room.rs`; `together_*`, `TogetherStatus`, race results,
+  reconnect (5 s retries for 30 s), hand-over on Steam `OwnerChanged`, guest
+  restore on leave, `host_fake_riders`.
+- [`pp-view`](../crates/pp-view) / [`pp-godot`](../crates/pp-godot): title
+  **Ride together** row, hub, lobby rules, jersey row, HUD riders chip and
+  neighbour lines, pause roster, toasts, race lines on the summary;
+  `--net-host`, `--net-join`, `--net-fake-riders`, `--net-autostart`.
+- Remote humans merge into `PlayView.bots` with id `0x8000_0000` and draft
+  like bots. Stale samples after 1 s, removal after 10 s (`pp-net` limits).
+
+### Verified
+
+On one Linux machine, on 2026-11-28:
+
+- `./x lint`, `./x typecheck`, `./x test`, `./x smoke`, `STEAM=1 ./x typecheck`,
+  and `STEAM=1 ./x clippy` pass.
+- Two headless copies, one with `--net-host --net-autostart` and one with
+  `--net-join 127.0.0.1`, both reached
+  `riders=2 state=riding peers_drawn=1`.
+- `--net-fake-riders 5 --net-autostart` reached
+  `riders=6 state=riding peers_drawn=5`.
+
+### Not verified
+
+- Anything that needs a running Steam client: lobbies, the relay, invites,
+  the overlay, `+connect_lobby`, hand-over between two Steam accounts. It
+  compiles and falls back cleanly; it has never run against Steam.
+- Two different machines over a real network or the internet. LAN discovery
+  between two machines.
+- Nobody has looked at the ride-together screens on a real display.
+- Windows and macOS.
 
 Facts about Steam, crates, and other services were read from their own
-pages on 27 November 2026. The links are at the end. Anything that was
-not checked on a page or in this tree is listed under
+pages on 27 November 2026. The links are at the end. Further gaps are in
 [Not verified](#not-verified).
 
 ## The short version
@@ -59,8 +118,9 @@ What the code assumes that has to change:
   player's power, and bots draft and avoid only that player.
 - `Ride::new` starts at distance zero. There is no way to place a rider
   part-way round the lap.
-- `Settings` has no display name. `rider` is the on-screen preset
-  (`nils`, `sigrid`).
+- `Settings::display_name` exists but there is no dedicated menu row for
+  it yet; blank loads as empty and the wire shows `Rider`. `rider` is still
+  the body preset (`nils`, `sigrid`).
 - Fish, powerups, segments, and the ghost are one rider's state inside
   one session. That is fine. They stay per-rider (see
   [Shared and per-rider](#shared-and-per-rider)).
@@ -191,17 +251,17 @@ carry a timestamp and are projected forward along the road (see
 
 | Crate | Change |
 | --- | --- |
-| `pp-net` (new) | No Godot, no Steam. Message types and `postcard` encoding. `Room`: the host and client state machines over `renet`. Roster, clock sync, remote-rider smoothing, results. The `Lobby` trait below. An in-memory pipe for tests. |
-| `pp-steam` (new) | The only crate that links `libsteam_api`. Wraps `steamworks`: init, callback pump, lobby create/join/list, invites, friends, rich presence. Implements `Lobby` and builds the `renet_steam` transports. Kept thin, because it cannot run in CI. |
-| `pp-session` | Owns an optional `Room`. Each tick: poll the room, send own state, merge remote riders into `PlayView.bots`, fold their draft into the draft factor. New calls for the menus and new `RideEvent` variants. |
-| `pp-bots` | A pace-only field. Later: tick against several humans, and restore from a snapshot. |
+| `pp-net` | Built. No Godot, no Steam. Message types and `postcard` encoding. `HostRoom` and `ClientRoom` over `renet`. Roster, clock sync, smoothing, results, bot names. `DirectLobby` implements `Lobby` for UDP and mDNS. An in-memory pipe backs the crate tests. |
+| `pp-steam` | Built. The only crate that links `libsteam_api`. Steam lobbies, invites, friends, rich presence, overlay join callbacks, owner polling, and `renet_steam` transports. `SteamLobby` implements `Lobby` and embeds `DirectLobby` for address joins. Loaded in Godot only when built with `STEAM=1 ./x build`. |
+| `pp-session` | Connected. Owns an optional room and an optional lobby. Each tick polls both without blocking. Public API: `set_lobby`, `together_*`, `together()`, `host_fake_riders`, and the existing `host_room` / `join_room` seam. Guests keep their own settings after they leave. |
+| `pp-bots` | The host still simulates the cast; each bot holds its own watts so guests see stable names and spacing instead of a pack tracking the host's power. |
 | `pp-course` | Later: start a `Ride` at a distance other than zero. |
-| `pp-view` | "Ride together" rows, lobby and rider-list screens, the nearby-riders list, launch flags. |
-| `pp-godot` | Builds the Steam backend when the `steam` feature is on and hands it to the session, the same way it hands over the trainer and heart-rate factories. A different tag for humans. |
+| `pp-view` | Ride-together rows, the lobby, the address line, nearby strings, and toasts are in `together.rs`. `feed_from_status`, `net_status_line`, and launch flags including `--net-autostart` are wired and tested. |
+| `pp-godot` | `install_lobby` tries `SteamLobby` when the `steam` feature is on, else `DirectLobby::with_lan_discovery`. Title ride-together UI, launch flags, countdown overlay, `PENGUIN_PASS_NET` logging, and remote humans in `BotField`. |
 
-`pp-session` depends on `pp-net` only. It never names Steam. That keeps
-the Flatpak build free of the Steam library and keeps the ride logic
-testable.
+`pp-session` depends on `pp-net` only. It never names Steam. That
+keeps the Flatpak build free of the Steam library and keeps the ride
+logic testable.
 
 ```text
 trait Lobby {
@@ -302,7 +362,7 @@ second line of defence.
 | Message | Direction | Content |
 | --- | --- | --- |
 | `Hello` | client → host | Protocol, build, name, rider preset, kit, whether power is from a real trainer |
-| `Welcome` | host → client | The client's rider id, rules, course, host clock, ride state, roster, results so far |
+| `Welcome` | host → client | The client's rider id, rules, course, host clock, ride state, roster, results so far, and countdown start time when one is live |
 | `Refuse` | host → client | Reason: version, full, race already started, removed by host |
 | `Roster` | host → all | Rider id, peer id, name, preset, kit, trainer flag, for everyone. Sent on any join or leave. |
 | `Rules` | host → all | Mode, laps, bots, fish and powerups allowed, trainers only. Before the start only. |
@@ -311,7 +371,8 @@ second line of defence.
 | `Snapshot` | host → all | Host clock, then every rider and bot. 10 Hz. |
 | `Ping`, `Pong` | both | Clock offset and latency |
 | `Finish` | client → host | Elapsed time and distance |
-| `Results` | host → all | Table so far |
+| `Results` | host → all | Table so far and ride state |
+| `Course` | host → all | New course while still gathering |
 | `Bye` | either | Leaving on purpose |
 
 ### Rider state
@@ -419,24 +480,22 @@ who is on whose wheel and who wins a sprint.
 | No sample for | What the rider's game shows |
 | --- | --- |
 | Up to 1 s | Keeps projecting |
-| 1 s to 10 s | Holds the last speed, greys the name tag |
+| 1 s to 10 s | Holds the last speed; the name tag and mesh draw dimmed |
 | 10 s | Removes the rider and shows "name lost connection" |
 
 ### Into the existing view
 
-The session turns each remote rider into a `BotState` with an id from a
-reserved range and appends it to `PlayView.bots`. `BotField::sync`
-draws it with the right preset, kit, and name. The first milestone
-needs no drawing code.
-
-After that, humans get their own tag. `bot_tag` prints a pace rider's
-W/kg, and a human's tag should show the name and a marker for keyboard
-power.
+The session turns each remote rider into a `BotState` with id
+`0x8000_0000 | rider_id` and appends it to `PlayView.bots`.
+`BotField::sync` draws it with the right preset, kit, and name.
+`human_name_tag` shows the name and a `keyboard` marker when power is not
+from a trainer. `human_draw_alpha` dims the mesh and tag when the sample is
+stale.
 
 ### Draft
 
-`Group::draft_factor` today asks the peloton. It becomes the smaller of
-that and the best shelter from any remote rider:
+`Group::draft_factor` is the smaller of the local peloton and the best
+shelter from any remote rider:
 
 ```text
 factor = min(peloton.draft_factor(player),
@@ -479,14 +538,17 @@ The default. No winner and no end.
 - Joining closes at the start (`SetLobbyJoinable(false)`). A late
   arrival is refused with "race already started".
 - The distance is a number of laps from `Rules`.
-- Each game measures its own elapsed time from its own `begin_ride` to
-  its own finish and sends `Finish`. Network delay cannot change a
+- Elapsed time is measured on the room clock from the shared countdown
+  release. `pp-session` sends one `Finish` per rider when that
+  distance is reached and sets the `finished` flag on subsequent
+  samples. The bike keeps rolling. Network delay cannot change a
   time. The clock error only shifts when "go" appears, by a few
   hundredths of a second.
 - The host sends `Results` after each finish. Riders who drop out are
-  listed without a time.
-- Fish and powerups are off unless the host turns them on, because
-  powerups change drag and mass.
+  listed without a time. `RiderFinished` toasts name each new finisher.
+- Fish and powerups follow `Rules` for the duration of the room and
+  override the rider's arcade setting without touching the settings
+  file.
 
 ### Results
 
@@ -517,8 +579,8 @@ The rule: the ride outlives the network.
 | Event | Behaviour |
 | --- | --- |
 | A client loses the host | Its own ride continues. Other riders grey, then go. It retries the lobby owner for 30 s, then shows "Riding solo" and keeps going. |
-| A client drops | Others see the tag grey, then the rider removed. If the same peer returns, it gets its rider id back. |
-| Steam is not running or is offline | "Ride together" says so. Solo play is untouched. |
+| A client drops | Others see the tag grey, then the rider removed after ten seconds. If the same peer returns, it gets its rider id back. The host drops states above physics caps and strips oversized strings. |
+| Steam is not running or is offline | Stderr prints `Steam is not running.` The direct lobby stays. The hub shows **Host on this network** and **Join an address**. Solo play is untouched. |
 | Versions differ | Refused with both versions in the message. |
 | Course cannot be built | Join fails with a sentence. |
 | A rider's trainer drops | Their power is 0 W, as in solo. Others see them coast. A flag bit marks it. |
@@ -530,21 +592,37 @@ The rule: the ride outlives the network.
 Steam picks a new lobby owner when the owner leaves, and guarantees
 there is always exactly one.
 
-1. Every game sees the owner change.
-2. The new owner starts a server. It already has the course, the rules,
-   the roster, the results so far, and a clock estimate, because the
-   host sends all of those to everyone. Its clock becomes the clock.
-3. The others connect to the new owner and send `Hello` with their old
-   rider id.
-4. For those few seconds each rider keeps riding and sees the others
-   projected forward, then held.
+**Steam backend.** `SteamLobby::watch_owner` compares the lobby owner each
+poll. When it changes, it queues `LobbyEvent::OwnerChanged` and calls
+`rebuild_for_owner`: if this machine is the new owner it builds a
+`renet_steam` host transport into `pending_host`; otherwise it builds a client
+transport to `SteamId::from_raw(owner)` into `pending_client`.
+
+**Session.** On `OwnerChanged`, `Session::on_lobby_event` takes that
+transport. If this game was the room client and `ClientRoom::handover()` has
+a blob, `Seat::into_host` rebuilds the host seat from the hand-over state and
+the new `HostIo`. Reconnect timers clear. If this game was a client but is not
+the new owner, it takes `take_client_io()` and `join_room_inner` with the
+previous rider id (no full bike reset while already riding).
+
+**Direct connect.** `DirectLobby` never emits `OwnerChanged`; there is no
+lobby owner to migrate to. When the host disappears the room raises
+`HostGone`. The session calls `begin_host_reconnect`: it keeps the ride
+running, leaves the room transport without wiping the course, stores the
+join target and rider id, and retries `lobby.join` every five seconds for
+thirty seconds. After that, or when the room raises `RidingSolo`, it queues
+`RideEvent::RidingSolo` once and drops the room. Each rider's workout and FIT
+file continue.
+
+**Invites.** `together_invite` forwards to `Lobby::invite`. The lobby and
+pause **Invite** rows appear only when `TogetherStatus.caps.steam` is true
+(Steam backend active). `DirectLobby::invite` is a no-op. The Godot handler
+invites the first friend in `together().friends`; the Steam overlay path is
+unchanged in design.
 
 Bots restart from a fresh field at hand-over, because a `Peloton`
 cannot yet be rebuilt from a snapshot. They are faded out and in so
 they do not jump.
-
-A direct-connect ride has no lobby service to name a new host. If the
-host leaves, everyone carries on solo.
 
 ## Trust, privacy, and safety
 
@@ -579,11 +657,11 @@ machine with no Steam at all. Those builds are compiled without the
 
 | Piece | How |
 | --- | --- |
-| Transport | `renet_netcode`, UDP, one port (default 7979) |
-| Host | "Host on this network" shows the machine's addresses |
-| Find on a LAN | The host advertises `_penguinpass._udp` with `mdns-sd`. Others see a list. No typing. |
-| Join elsewhere | "Join an address". A VPN address, or a forwarded port. |
-| Names | A new `display_name` setting |
+| Transport | `renet_netcode` in `pp-net` (`direct.rs`): UDP, default port 7979, unsecure netcode for a LAN or a Tailscale address. No relay. |
+| Host | `DirectLobby::host` and `direct::host` bind and return the address. The title hub, lobby, and `--net-host` call `together_host`. |
+| Find on a LAN | `DirectLobby::with_lan_discovery` advertises and browses `_penguinpass._udp.local.` through `mdns-sd`. The hub **Find a ride** screen refreshes the list; `DirectLobby::set_listings` remains for tests. |
+| Join elsewhere | `DirectLobby::join` with [`JoinTarget::Address`] or a listing row that carries `address`. The address editor and `--net-join` call `together_join`. |
+| Names | `display_name` in `settings.toml` (blank shows as `Rider` on the wire) |
 | Sandbox | The Flatpak already has `--share=network` for the companion dashboard |
 
 The Steam build includes direct connect too. That is what lets a Steam
@@ -604,9 +682,9 @@ typed. Build it if non-Steam riders ask for it.
 
 | Item | Plan |
 | --- | --- |
-| Feature flag | `steam` on `pp-godot`, off by default. Steam depots build with it. The Flatpak and plain builds do not. |
-| Steam library | `steamworks-sys` ships pre-generated bindings and the redistributable library, so the toolbox image needs no libclang. `libsteam_api.so`, `steam_api64.dll`, or `libsteam_api.dylib` must sit beside the game library in each depot. |
-| Export | `tools/export-player.sh` copies only `pp_godot` today. Add the Steam library per platform, list it in a `[dependencies]` section of `godot/penguin_pass.gdextension`, and give the Linux library an `$ORIGIN` rpath so the loader finds it. |
+| Feature flag | `steam` on `pp-godot`, off by default. `STEAM=1 ./x build` turns it on. The Flatpak and plain CI builds do not. |
+| Steam library | `STEAM=1 ./x build` copies `libsteam_api.so` into `godot/bin/`. Export copies it when present. The `.gdextension` file does not list it yet so missing-library CI loads stay safe. |
+| Export | `tools/export-player.sh` copies `libpp_godot` and `libsteam_api.so` when the latter exists in `godot/bin/`. |
 | App id | Until Penguin Pass has one, develop against Valve's test app 480 with a `steam_appid.txt` beside the binary. That file must not be in an uploaded depot. |
 | Start-up | Initialise Steam if it is there. If it is not, carry on. Do not call `SteamAPI_RestartAppIfNecessary`: the game is MIT and should start from a folder. |
 | Callbacks | `Client::run_callbacks()` once a frame, from the room poll inside `Session::tick`. |
@@ -630,9 +708,9 @@ unchanged.
 | Toasts | Joined, left, lost connection, new host, countdown, finished |
 | Summary | The results table |
 
-"Join an address" is the one text field. On a Steam build it uses
-`ShowFloatingGamepadTextInput`. An address is digits and dots, so a
-D-pad digit entry avoids a keyboard on other builds.
+"Join an address" is the one text field. An address is digits and dots,
+so a D-pad digit entry avoids a keyboard on every build. The Steam
+floating keyboard (`ShowFloatingGamepadTextInput`) is not used.
 
 ## Testing
 
@@ -642,32 +720,36 @@ D-pad digit entry avoids a keyboard on other builds.
 | `Room` | Host and clients in one process over the in-memory pipe, with scripted delay, loss, and reordering and a hand-stepped clock | Nothing |
 | Session | Two or three `Session`s with `SimTrainer` joined by the pipe. Assert each sees the others within a set distance, that draft applies, that a host hand-over loses nobody. | Nothing |
 | One game, fake company | A `--net-fake-riders <n>` flag runs extra sessions in-process and feeds them in as remote riders, the same idea as `--fake-trainer`. Screenshots and the smoke test can use it. | Nothing |
-| Two games, one machine | `./x play -- --net-host` and `./x play -- --net-join 127.0.0.1` over `renet_netcode` | Nothing |
+| Two games, one machine | Headless Godot copies with `--net-host --net-autostart` and `--net-join 127.0.0.1` (see `docs/play.md`) | Nothing |
 | Steam | Two machines, two Steam accounts, app 480. Invite, friend join, cold-start join, list, hand-over. | A second account and machine |
 | Deck | Game Mode: overlay invite, and Bluetooth trainer plus Wi-Fi together for a full ride | A trainer |
 
-Most of the logic is in the first four rows and runs in `./x test`.
+The first three rows run in `./x test`. Encoding and the room are in
+`pp-net`. The session row is in `pp-session`: lobby helpers, two or three
+sessions on the memory pipe, draft, hand-over, guest settings, course
+JSON, kit sync, reconnect, and `host_fake_riders`. Godot wires
+`--net-fake-riders`, the two-copy headless check, and the HUD rows below.
 
 ## Order of work
 
 Each step ends in something that can be ridden or tested.
 
-1. **`pp-net` and the session seam.** Messages, `Room`, the pipe,
-   remote riders in `PlayView.bots`, draft from remote riders, the
-   fake-riders flag. Done when two sessions in a test see and draft
-   each other.
-2. **Direct connect.** `renet_netcode`, host and join flags, then the
-   menu rows. Done when two copies on one machine ride together. This
-   comes before Steam because it needs no account, no second machine,
-   and proves the protocol.
-3. **Steam.** `pp-steam`, the feature flag, packaging the library,
-   lobbies, invites, friend join, cold-start join. Done when a Deck and
-   a desktop on two accounts ride together through app 480.
-4. **Rides people can find.** The ride list, Ride now, rich presence,
-   host hand-over, the rider list and nearby-riders HUD.
-5. **Race.** Countdown, laps, finish, results table, race rules.
-6. **LAN discovery and the non-Steam menu.** mDNS, Join an address,
-   `display_name`, a Tailscale paragraph in `docs/play.md`.
+1. **Done — protocol and session.** `pp-net`, `pp-session` `together_*`,
+   tests, and Godot launch flags including `--net-fake-riders`.
+2. **Done — direct connect and UI.** `DirectLobby`, mDNS, title hub, lobby,
+   address join, `PENGUIN_PASS_NET`, remote humans in `BotField`, HUD chip,
+   pause roster, summary results. Verified headless on one machine (see
+   [Status](#status)).
+3. **Built, not verified on Steam.** `pp-steam`, `STEAM=1 ./x build`,
+   `install_lobby` fallback, `+connect_lobby` at boot. Still needs two
+   accounts, overlay, relay, and `.gdextension` `[dependencies]` on all
+   export paths.
+4. **Done — race mode.** `Finish`, `together().results`, toasts, ordered
+   summary lines, room rules for fish and powerups.
+5. **Later — polish and reach.** Two machines on a real LAN or the
+   internet, Flatpak mDNS from the sandbox, rich presence strings in
+   Steamworks, join beside a friend (`Ride` start distance), bots that
+   survive hand-over, asynchronous Steam leaderboards.
 
 ### Later
 
@@ -728,9 +810,15 @@ only, by default, keeps that from mattering.
 
 ## Not verified
 
-- Nothing here has been built or run.
-- `steamworks` 0.13.1 building and linking inside the Steam Runtime 4
-  toolbox image, and on Windows and macOS.
+- Live Steam: lobbies, relay traffic, overlay invite, `+connect_lobby`
+  through a real Steam launch, and owner hand-over between two accounts.
+- Two games on two machines, LAN mDNS between them, and internet play.
+- Ride-together screens on a physical display. Windows and macOS exports
+  with multiplayer.
+- `steamworks` 0.13.1 building inside the Steam Runtime 4 toolbox image,
+  the `pp-godot/steam` feature, and Steam-absent fallback were checked on
+  28 November 2026. Windows, macOS, live lobbies, overlay invites, relay
+  traffic, and two-account rides were not.
 - Godot loading a GDExtension that itself needs `libsteam_api`: the
   `[dependencies]` section of the `.gdextension` file, the `$ORIGIN`
   rpath, and the macOS bundle path are from memory of Godot's

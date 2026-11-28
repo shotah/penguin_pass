@@ -29,12 +29,6 @@ pub const HOUR_RIDE_S: f64 = 3_600.0;
 /// remembered and does not count toward the badge.
 pub const COURSES: &[&str] = &["penguin_pass", "flat", "rolling", "mountain", "desert"];
 
-/// Kit unlocked by the first counted ride.
-pub const KIT_SUNRISE: &str = "kit-sunrise";
-
-/// Kit unlocked by 1,000 m of climbing.
-pub const KIT_GLACIER: &str = "kit-glacier";
-
 /// Kit unlocked by 8,849 m of climbing.
 pub const KIT_KOM_DOTS: &str = "kit-kom-dots";
 
@@ -194,7 +188,7 @@ const CATALOG: &[Badge] = &[
         id: "first-ride",
         name: "First splash",
         description: "Finish a ride of at least a minute.",
-        kit: Some(KIT_SUNRISE),
+        kit: None,
         goal: Goal::Rides(1),
     },
     Badge {
@@ -243,7 +237,7 @@ const CATALOG: &[Badge] = &[
         id: "climb-1000",
         name: "Glacier line",
         description: "Climb 1,000 m in total.",
-        kit: Some(KIT_GLACIER),
+        kit: None,
         goal: Goal::AscentM(1_000.0),
     },
     Badge {
@@ -1039,15 +1033,15 @@ mod tests {
             assert!(ids.iter().all(|id| *id != badge.id));
             ids.push(badge.id);
             if let Some(kit) = badge.kit {
-                assert!(kit == KIT_SUNRISE || kit == KIT_GLACIER || kit == KIT_KOM_DOTS);
+                assert_eq!(kit, KIT_KOM_DOTS);
             }
         }
         assert_eq!(COURSES.len(), 5);
         assert_eq!(badge("every-course").target(), 5.0);
         assert_eq!(badge("hour-ride").target(), HOUR_RIDE_S);
         assert_eq!(badge("climb-8849").target(), 8_849.0);
-        assert_eq!(badge("first-ride").kit, Some(KIT_SUNRISE));
-        assert_eq!(badge("climb-1000").kit, Some(KIT_GLACIER));
+        assert_eq!(badge("first-ride").kit, None);
+        assert_eq!(badge("climb-1000").kit, None);
         assert_eq!(badge("climb-8849").kit, Some(KIT_KOM_DOTS));
     }
 
@@ -1100,7 +1094,7 @@ mod tests {
             .collect();
         let got: Vec<&str> = earned.iter().map(BadgeId::as_str).collect();
         assert_eq!(got, expect);
-        assert_eq!(profile.kits(), vec![KIT_SUNRISE, KIT_GLACIER, KIT_KOM_DOTS]);
+        assert_eq!(profile.kits(), vec![KIT_KOM_DOTS]);
         let again = profile.apply_ride(&outcome, date(2026, 1, 2));
         assert!(again.is_empty(), "{again:?}");
         assert_eq!(profile.rides(), 2);
@@ -1358,7 +1352,7 @@ earned = { year = 2020, month = 5, day = 2 }
         assert_eq!(loaded.golden_fish(), 0);
         assert_eq!(loaded.streak_days(), 0);
         assert!(loaded.has_badge("first-ride"));
-        assert_eq!(loaded.kits(), vec![KIT_SUNRISE]);
+        assert_eq!(loaded.kits(), Vec::<&str>::new());
     }
 
     #[test]

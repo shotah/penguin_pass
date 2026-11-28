@@ -44,9 +44,9 @@ pub fn ride_prompts(mode: InputMode, powerup_held: bool, workout: bool) -> RideP
     let (power, lane, powerup, menu, workout_hint) = match mode {
         InputMode::Keyboard => (
             "[Up/Down] Power ±25 W",
-            "[A/D] Lane",
-            "[Space] Powerup",
-            "[Esc] Menu",
+            "[Left/Right A/D] Lane",
+            "[Space \u{00B7} Deck X \u{00B7} Zwift A] Powerup",
+            "[Esc \u{00B7} Deck Start \u{00B7} Zwift On/Off] Menu",
             "[ / ] Intensity",
         ),
         InputMode::Gamepad => (
@@ -60,7 +60,7 @@ pub fn ride_prompts(mode: InputMode, powerup_held: bool, workout: bool) -> RideP
             "[+/-] Power",
             "[Left/Right] Lane",
             "[A] Powerup",
-            "[B] Menu",
+            "[On/Off] Menu",
             "Pause menu",
         ),
     };
@@ -99,9 +99,15 @@ mod tests {
     fn each_device_names_its_own_buttons() {
         let keys = ride_prompts(InputMode::Keyboard, true, true);
         assert_eq!(keys.power, "[Up/Down] Power ±25 W");
-        assert_eq!(keys.lane, "[A/D] Lane");
-        assert_eq!(keys.powerup, "[Space] Powerup");
-        assert_eq!(keys.menu, "[Esc] Menu");
+        assert_eq!(keys.lane, "[Left/Right A/D] Lane");
+        assert_eq!(
+            keys.powerup,
+            "[Space \u{00B7} Deck X \u{00B7} Zwift A] Powerup"
+        );
+        assert_eq!(
+            keys.menu,
+            "[Esc \u{00B7} Deck Start \u{00B7} Zwift On/Off] Menu"
+        );
         assert_eq!(keys.workout, "[ / ] Intensity");
         let pad = ride_prompts(InputMode::Gamepad, false, true);
         assert_eq!(pad.power, "[LT/RT] Power");
@@ -113,7 +119,7 @@ mod tests {
         assert_eq!(zwift.power, "[+/-] Power");
         assert_eq!(zwift.lane, "[Left/Right] Lane");
         assert_eq!(zwift.powerup, "[A] Powerup");
-        assert_eq!(zwift.menu, "[B] Menu");
+        assert_eq!(zwift.menu, "[On/Off] Menu");
         assert!(zwift.workout.is_empty());
     }
 

@@ -28,6 +28,8 @@ pub enum Screen {
     Progress,
     /// Pick a workout, or a free ride.
     Workout,
+    /// Rider names and gaps while in a group ride.
+    NetRiders,
 }
 
 /// What the game should do.
@@ -71,6 +73,14 @@ pub enum ShellEffect {
     Reroll(usize),
     /// Open the rides folder. The summary row asked.
     OpenRides,
+    /// Open ride together from the title screen.
+    OpenTogether,
+    /// Open the in-ride rider list from the pause menu.
+    OpenNetRiders,
+    /// Open the Steam invite UI from the pause menu.
+    NetInvite,
+    /// Leave the multiplayer group from the pause menu.
+    LeaveNetGroup,
 }
 
 /// One line on the title, pause, summary, or course list.
@@ -95,6 +105,15 @@ pub struct ShellView {
     pub selected: usize,
     /// One line under the rows.
     pub detail: String,
+}
+
+/// Multiplayer rows on the pause menu and the rider list.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShellNet {
+    /// The session is in a room with other humans.
+    pub in_group: bool,
+    /// Steam invites are available on this build.
+    pub steam_invites: bool,
 }
 
 /// Course row the picker can show.
@@ -136,6 +155,9 @@ pub struct Shell {
     summary_upload: bool,
     /// Settings was opened from the title, so Back returns there.
     settings_from_title: bool,
+    net_riders: Vec<ShellRow>,
+    net: ShellNet,
+    summary_results: Vec<String>,
     menu: MenuState,
 }
 
@@ -159,6 +181,9 @@ impl Default for Shell {
             summary_ftp: None,
             summary_upload: false,
             settings_from_title: false,
+            net_riders: Vec::new(),
+            net: ShellNet::default(),
+            summary_results: Vec::new(),
             menu: MenuState::default(),
         }
     }
@@ -184,11 +209,17 @@ impl Shell {
         self.screen == Screen::Riding
     }
 
+    /// Show the ride HUD after a shared start, without going through the title row.
+    pub fn enter_ride_screen(&mut self) {
+        self.screen = Screen::Riding;
+    }
+
     /// Move the highlight when the pointer is over a row.
     pub fn hover(&mut self, index: usize) {
         match self.screen {
-            Screen::Title => self.title_index = index.min(7),
-            Screen::Pause => self.pause_index = index.min(8),
+            Screen::Title => self.title_index = index.min(8),
+            Screen::Pause => self.pause_index = index.min(pause_row_count(&self.net)),
+            Screen::NetRiders => {}
             Screen::Workout => self.course_index = index,
             Screen::Progress => self.progress_index = index,
             Screen::Summary => self.summary_index = index.min(2 + self.summary_extra.len()),
@@ -251,6 +282,21 @@ impl Shell {
         self.progress_blurbs = blurbs;
     }
 
+    /// Rows for [`Screen::NetRiders`], built from [`crate::together::pause_roster_rows`].
+    pub fn set_net_riders(&mut self, rows: Vec<ShellRow>) {
+        self.net_riders = rows;
+    }
+
+    /// Pause rows and the rider list while in a group ride.
+    pub fn set_net(&mut self, net: ShellNet) {
+        self.net = net;
+    }
+
+    /// Race result lines on the summary screen.
+    pub fn set_summary_results(&mut self, lines: Vec<String>) {
+        self.summary_results = lines;
+    }
+
     /// Settings menu, when that page is up.
     pub fn menu_mut(&mut self) -> &mut MenuState {
         &mut self.menu
@@ -309,7 +355,8 @@ impl Shell {
                 }
                 ShellEffect::None
             }
-            Screen::Pause => self.pause_command(command, fresh),
+            Screen::Pause => self.pause_command(command, fresh, snap),
+            Screen::NetRiders => self.net_riders_command(command, fresh),
             Screen::Settings => self.settings_command(command, snap),
             Screen::ConfirmEnd => self.confirm(command, true),
             Screen::ConfirmQuit => self.confirm(command, false),
@@ -330,6 +377,7 @@ impl Shell {
         summary_line: &str,
         heart: &str,
     ) -> ShellView {
+        let net = &self.net;
         match self.screen {
             Screen::Title => list_view(
                 Screen::Title,
@@ -341,10 +389,21 @@ impl Shell {
             Screen::Pause => list_view(
                 Screen::Pause,
                 "Paused",
-                &pause_rows(heart),
+                &pause_rows(heart, net),
                 self.pause_index,
-                "The ride keeps going underneath.",
+                pause_detail(net),
             ),
+            Screen::NetRiders => {
+                let count = self.net_riders.len().max(1);
+                let index = self.pause_index.min(count - 1);
+                list_view(
+                    Screen::NetRiders,
+                    "Riders",
+                    &self.net_riders,
+                    index,
+                    "The ride keeps going. Other riders do not pause.",
+                )
+            }
             Screen::ConfirmEnd => list_view(
                 Screen::ConfirmEnd,
                 "End this ride?",
@@ -366,12 +425,19 @@ impl Shell {
                     row("Open rides folder", ""),
                 ];
                 rows.extend(self.summary_extra.clone());
+                let mut detail = summary_line.to_owned();
+                if !self.summary_results.is_empty() {
+                    if !detail.is_empty() {
+                        detail.push('\n');
+                    }
+                    detail.push_str(&self.summary_results.join("\n"));
+                }
                 list_view(
                     Screen::Summary,
                     "Ride complete",
                     &rows,
                     self.summary_index,
-                    summary_line,
+                    &detail,
                 )
             }
             Screen::Course => {
@@ -442,7 +508,7 @@ impl Shell {
     }
 
     fn title_command(&mut self, command: Command, fresh: bool, _courses: usize) -> ShellEffect {
-        const N: usize = 8;
+        const N: usize = 9;
         match command {
             Command::Up => move_focus(&mut self.title_index, N, false, fresh),
             Command::Down => move_focus(&mut self.title_index, N, true, fresh),
@@ -451,32 +517,33 @@ impl Shell {
                     self.screen = Screen::Riding;
                     return ShellEffect::BeginRide;
                 }
-                1 => {
+                1 => return ShellEffect::OpenTogether,
+                2 => {
                     self.screen = Screen::Course;
                 }
-                2 => {
+                3 => {
                     self.settings_from_title = true;
                     self.screen = Screen::Settings;
                     self.menu.open_pairing();
                     return ShellEffect::Menu(Action::Scan);
                 }
-                3 => {
+                4 => {
                     self.settings_from_title = true;
                     self.screen = Screen::Settings;
                     self.menu.open_heart();
                     return ShellEffect::Menu(Action::OpenHeart);
                 }
-                4 => {
+                5 => {
                     self.settings_from_title = true;
                     self.screen = Screen::Settings;
                     self.menu.open_main();
                 }
-                5 => {
+                6 => {
                     self.settings_from_title = true;
                     self.course_index = 0;
                     self.screen = Screen::Workout;
                 }
-                6 => {
+                7 => {
                     self.screen = Screen::ConfirmQuit;
                     self.confirm_index = 0;
                 }
@@ -491,51 +558,83 @@ impl Shell {
         ShellEffect::None
     }
 
-    fn pause_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
-        const N: usize = 9;
+    fn pause_command(&mut self, command: Command, fresh: bool, _snap: &Snapshot) -> ShellEffect {
+        let kinds = pause_row_kinds(&self.net);
+        let count = kinds.len();
         match command {
-            Command::Up => move_focus(&mut self.pause_index, N, false, fresh),
-            Command::Down => move_focus(&mut self.pause_index, N, true, fresh),
+            Command::Up => move_focus(&mut self.pause_index, count, false, fresh),
+            Command::Down => move_focus(&mut self.pause_index, count, true, fresh),
             Command::Back => {
                 self.screen = Screen::Riding;
                 return ShellEffect::Resume;
             }
-            Command::Accept => match self.pause_index {
-                0 => {
-                    self.screen = Screen::Riding;
-                    return ShellEffect::Resume;
-                }
-                1 => {
-                    self.settings_from_title = false;
-                    self.screen = Screen::Settings;
-                    self.menu.open_pairing();
-                    return ShellEffect::Menu(Action::Scan);
-                }
-                2 => {
-                    self.settings_from_title = false;
-                    self.screen = Screen::Settings;
-                    self.menu.open_heart();
-                    return ShellEffect::Menu(Action::OpenHeart);
-                }
-                3 => {
-                    self.settings_from_title = false;
-                    self.screen = Screen::Settings;
-                    self.menu.open_main();
-                }
-                4 => {
-                    self.screen = Screen::ConfirmEnd;
-                    self.confirm_index = 0;
-                }
-                5 => {
-                    self.settings_from_title = false;
-                    self.progress_index = 0;
-                    self.screen = Screen::Progress;
-                }
-                6 => return ShellEffect::WorkoutBias(-5),
-                7 => return ShellEffect::WorkoutBias(5),
-                _ => return ShellEffect::SkipWorkout,
-            },
+            Command::Accept => {
+                let index = self.pause_index.min(count.saturating_sub(1));
+                self.pause_index = index;
+                let Some(kind) = kinds.get(index).copied() else {
+                    return ShellEffect::None;
+                };
+                return match kind {
+                    PauseRow::Resume => {
+                        self.screen = Screen::Riding;
+                        ShellEffect::Resume
+                    }
+                    PauseRow::Trainer => {
+                        self.settings_from_title = false;
+                        self.screen = Screen::Settings;
+                        self.menu.open_pairing();
+                        ShellEffect::Menu(Action::Scan)
+                    }
+                    PauseRow::Heart => {
+                        self.settings_from_title = false;
+                        self.screen = Screen::Settings;
+                        self.menu.open_heart();
+                        ShellEffect::Menu(Action::OpenHeart)
+                    }
+                    PauseRow::Settings => {
+                        self.settings_from_title = false;
+                        self.screen = Screen::Settings;
+                        self.menu.open_main();
+                        ShellEffect::None
+                    }
+                    PauseRow::Riders => {
+                        self.screen = Screen::NetRiders;
+                        self.pause_index = 0;
+                        ShellEffect::OpenNetRiders
+                    }
+                    PauseRow::Invite => ShellEffect::NetInvite,
+                    PauseRow::LeaveGroup => ShellEffect::LeaveNetGroup,
+                    PauseRow::EndRide => {
+                        self.screen = Screen::ConfirmEnd;
+                        self.confirm_index = 0;
+                        ShellEffect::None
+                    }
+                    PauseRow::Progress => {
+                        self.settings_from_title = false;
+                        self.progress_index = 0;
+                        self.screen = Screen::Progress;
+                        ShellEffect::None
+                    }
+                    PauseRow::IntensityDown => ShellEffect::WorkoutBias(-5),
+                    PauseRow::IntensityUp => ShellEffect::WorkoutBias(5),
+                    PauseRow::SkipWorkout => ShellEffect::SkipWorkout,
+                };
+            }
             Command::Left | Command::Right => {}
+        }
+        ShellEffect::None
+    }
+
+    fn net_riders_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
+        let count = self.net_riders.len();
+        match command {
+            Command::Up => move_focus(&mut self.pause_index, count.max(1), false, fresh),
+            Command::Down => move_focus(&mut self.pause_index, count.max(1), true, fresh),
+            Command::Back => {
+                self.screen = Screen::Pause;
+                self.pause_index = 0;
+            }
+            Command::Accept | Command::Left | Command::Right => {}
         }
         ShellEffect::None
     }
@@ -715,6 +814,7 @@ impl Shell {
 fn title_rows(course: &str, trainer: &str, heart: &str, workout: &str) -> Vec<ShellRow> {
     vec![
         row("Start ride", ""),
+        row("Ride together", ""),
         row("Course", course),
         row("Trainer", trainer),
         row("Heart rate", heart),
@@ -725,18 +825,76 @@ fn title_rows(course: &str, trainer: &str, heart: &str, workout: &str) -> Vec<Sh
     ]
 }
 
-fn pause_rows(heart: &str) -> Vec<ShellRow> {
-    vec![
-        row("Resume", ""),
-        row("Trainer", ""),
-        row("Heart rate", heart),
-        row("Settings", ""),
-        row("End ride", ""),
-        row("Progress", ""),
-        row("Intensity −5%", ""),
-        row("Intensity +5%", ""),
-        row("Skip interval", ""),
-    ]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PauseRow {
+    Resume,
+    Trainer,
+    Heart,
+    Settings,
+    Riders,
+    Invite,
+    LeaveGroup,
+    EndRide,
+    Progress,
+    IntensityDown,
+    IntensityUp,
+    SkipWorkout,
+}
+
+fn pause_row_kinds(net: &ShellNet) -> Vec<PauseRow> {
+    let mut kinds = vec![
+        PauseRow::Resume,
+        PauseRow::Trainer,
+        PauseRow::Heart,
+        PauseRow::Settings,
+    ];
+    if net.in_group {
+        kinds.push(PauseRow::Riders);
+        if net.steam_invites {
+            kinds.push(PauseRow::Invite);
+        }
+        kinds.push(PauseRow::LeaveGroup);
+    }
+    kinds.extend([
+        PauseRow::EndRide,
+        PauseRow::Progress,
+        PauseRow::IntensityDown,
+        PauseRow::IntensityUp,
+        PauseRow::SkipWorkout,
+    ]);
+    kinds
+}
+
+fn pause_row_count(net: &ShellNet) -> usize {
+    pause_row_kinds(net).len()
+}
+
+fn pause_rows(heart: &str, net: &ShellNet) -> Vec<ShellRow> {
+    pause_row_kinds(net)
+        .into_iter()
+        .map(|kind| match kind {
+            PauseRow::Resume => row("Resume", ""),
+            PauseRow::Trainer => row("Trainer", ""),
+            PauseRow::Heart => row("Heart rate", heart),
+            PauseRow::Settings => row("Settings", ""),
+            PauseRow::Riders => row("Riders", ""),
+            PauseRow::Invite => row("Invite", ""),
+            PauseRow::LeaveGroup => row("Leave group", ""),
+            PauseRow::EndRide => row("End ride", ""),
+            PauseRow::Progress => row("Progress", ""),
+            PauseRow::IntensityDown => row("Intensity −5%", ""),
+            PauseRow::IntensityUp => row("Intensity +5%", ""),
+            PauseRow::SkipWorkout => row("Skip interval", ""),
+        })
+        .collect()
+}
+
+fn pause_detail(net: &ShellNet) -> &'static str {
+    if net.in_group {
+        "The ride keeps going. Other riders do not pause."
+    } else {
+        "The ride keeps going underneath."
+    }
 }
 
 fn row(label: &str, detail: &str) -> ShellRow {
@@ -807,6 +965,8 @@ mod tests {
             riders: Vec::new(),
             kits: Vec::new(),
             strava: crate::extras::StravaRow::Connect,
+            in_group: false,
+            steam_invites: false,
         }
     }
 
@@ -863,12 +1023,12 @@ mod tests {
     #[test]
     fn a_fresh_press_wraps_and_a_hold_stops() {
         let mut shell = Shell::new(false);
-        shell.title_index = 7;
+        shell.title_index = 8;
         shell.handle(Command::Down, true, &snap(), &[]);
         assert_eq!(shell.title_index, 0);
-        shell.title_index = 7;
+        shell.title_index = 8;
         shell.handle(Command::Down, false, &snap(), &[]);
-        assert_eq!(shell.title_index, 7);
+        assert_eq!(shell.title_index, 8);
     }
 
     #[test]
@@ -882,8 +1042,8 @@ mod tests {
         ));
         assert_eq!(shell.screen(), Screen::Title);
         let view = shell.view("Penguin Pass", "Searching", "5.0 km", &[], "", "");
-        assert_eq!(view.rows[1].detail, "Penguin Pass");
-        assert_eq!(view.rows[2].detail, "Searching");
+        assert_eq!(view.rows[2].detail, "Penguin Pass");
+        assert_eq!(view.rows[3].detail, "Searching");
     }
 
     #[test]
@@ -894,7 +1054,7 @@ mod tests {
             vec![row("Free ride", ""), row("Easy spin", "30 min")],
             vec![None, Some("easy".to_owned())],
         );
-        for _ in 0..5 {
+        for _ in 0..6 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         assert!(matches!(
@@ -909,7 +1069,7 @@ mod tests {
         ));
         assert_eq!(shell.screen(), Screen::Title);
         assert_eq!(shell.title_index, 0);
-        for _ in 0..5 {
+        for _ in 0..6 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         shell.handle(Command::Accept, true, &snap(), &[]);
@@ -919,7 +1079,7 @@ mod tests {
             ShellEffect::None
         ));
         assert_eq!(shell.screen(), Screen::Title);
-        shell.title_index = 7;
+        shell.title_index = 8;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::None
@@ -980,7 +1140,7 @@ mod tests {
     #[test]
     fn settings_from_the_title_cycles_the_new_rows_and_back_returns() {
         let mut shell = Shell::new(false);
-        for _ in 0..4 {
+        for _ in 0..5 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         assert!(matches!(
@@ -1040,9 +1200,11 @@ mod tests {
             "",
             "",
         );
-        assert_eq!(titled.rows[1].label, "Course");
-        assert_eq!(titled.rows[1].detail, "Penguin Pass (Reverse)");
+        assert_eq!(titled.rows[1].label, "Ride together");
+        assert_eq!(titled.rows[2].label, "Course");
+        assert_eq!(titled.rows[2].detail, "Penguin Pass (Reverse)");
 
+        shell.handle(Command::Down, true, &snap(), &course_cards(8));
         shell.handle(Command::Down, true, &snap(), &course_cards(8));
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &course_cards(8)),
@@ -1135,7 +1297,7 @@ mod tests {
             ids.push(Some(format!("w{index}")));
         }
         shell.set_workouts("Free ride", rows, ids);
-        for _ in 0..5 {
+        for _ in 0..6 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         assert!(matches!(
@@ -1156,6 +1318,81 @@ mod tests {
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::PickWorkout(Some(id)) if id == "w14"
         ));
+    }
+
+    #[test]
+    fn title_ride_together_opens_the_hub() {
+        let mut shell = Shell::new(false);
+        let title = shell.view("", "", "", &[], "", "");
+        assert_eq!(title.rows[1].label, "Ride together");
+        shell.handle(Command::Down, true, &snap(), &[]);
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::OpenTogether
+        ));
+        assert_eq!(shell.screen(), Screen::Title);
+    }
+
+    #[test]
+    fn pause_group_rows_and_rider_list() {
+        let mut shell = Shell::new(true);
+        shell.handle(Command::Back, true, &snap(), &[]);
+        let solo = shell.view("", "", "", &[], "", "");
+        assert_eq!(solo.detail, "The ride keeps going underneath.");
+        assert_eq!(solo.rows.len(), 9);
+        let mut snap = snap();
+        snap.in_group = true;
+        snap.steam_invites = true;
+        shell.set_net(ShellNet {
+            in_group: true,
+            steam_invites: true,
+        });
+        let grouped = shell.view("", "", "", &[], "", "");
+        assert_eq!(
+            grouped.detail,
+            "The ride keeps going. Other riders do not pause."
+        );
+        assert_eq!(grouped.rows[4].label, "Riders");
+        assert_eq!(grouped.rows[5].label, "Invite");
+        shell.set_net_riders(vec![row("Ada", "+12 m")]);
+        shell.set_net(ShellNet {
+            in_group: snap.in_group,
+            steam_invites: snap.steam_invites,
+        });
+        for _ in 0..4 {
+            shell.handle(Command::Down, true, &snap, &[]);
+        }
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap, &[]),
+            ShellEffect::OpenNetRiders
+        ));
+        assert_eq!(shell.screen(), Screen::NetRiders);
+        shell.handle(Command::Back, true, &snap, &[]);
+        assert_eq!(shell.screen(), Screen::Pause);
+        shell.pause_index = 5;
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap, &[]),
+            ShellEffect::NetInvite
+        ));
+        shell.pause_index = 6;
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap, &[]),
+            ShellEffect::LeaveNetGroup
+        ));
+    }
+
+    #[test]
+    fn summary_lists_group_race_results() {
+        let mut shell = Shell::new(false);
+        shell.set_summary_results(vec![
+            "1  Ada  20:03  186 W".to_owned(),
+            "2  Bea  20:15".to_owned(),
+        ]);
+        shell.screen = Screen::Summary;
+        let view = shell.view("", "", "", &[], "12 km · 240 W avg", "");
+        assert!(view.detail.contains("12 km"));
+        assert!(view.detail.contains("1  Ada  20:03  186 W"));
+        assert!(view.detail.contains("2  Bea  20:15"));
     }
 
     fn course_cards(count: usize) -> Vec<CourseCard> {

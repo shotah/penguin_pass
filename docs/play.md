@@ -66,6 +66,69 @@ Anything after a literal `--` is passed to the game:
 | `--sound` | Keep ambience and effects on for a smoke, picture, bench, or `--quit-after` run |
 | `--sound-capture <file.wav>` | Record a short scripted ride to that wav and quit. Implies `--sound` |
 | `--no-hud` | Hide the console, the chips, and toasts |
+| `--net-host` | Host a ride on this network at port 7979 |
+| `--net-host=<port>` | Host on this network at the given port |
+| `--net-join <address>` | Join an IPv4 address, with an optional `:port` |
+| `--net-fake-riders <n>` | Put `n` scripted remote riders in a local room (`0` to `15`) |
+| `--net-autostart` | Host starts the shared countdown once another rider is in the room, or immediately with `--net-fake-riders` |
+
+On a **Steam build** (`STEAM=1 ./x build`), Steam may start the game with
+`+connect_lobby <64-bit lobby id>` when the player accepts an invite or
+presses Join Game. That is not a user argument after `--`; Godot passes it
+in the engine command line. The game parses it like a lobby join and opens
+the ride-together screen. It cannot be combined with `--net-host` or
+`--net-join`.
+
+`PENGUIN_PASS_NET_HOST`, `PENGUIN_PASS_NET_JOIN`, and `PENGUIN_PASS_NET_FAKE_RIDERS` mirror the flags. You cannot pass `--net-host` and `--net-join` together; the game reports that as a launch error.
+
+When any net flag is set, the game prints `PENGUIN_PASS_NET role=… riders=… state=… peers_drawn=…` to stdout whenever the rider count, ride state, or drawn peers change.
+
+## Steam multiplayer builds
+
+Steam lobbies and relay are optional. The default `./x build` does not link
+`libsteam_api`. A Steam depot build uses `STEAM=1 ./x build`, which enables
+the `steam` feature on `pp-godot`, copies `libsteam_api.so` into
+`godot/bin/`, and tries `SteamLobby` at start-up. When Steam is not
+running, the game prints one sentence to stderr and keeps the direct UDP
+lobby. Set `PENGUIN_PASS_STEAM_APP_ID` to override the test app (default
+**480**). Local dev can also use `steam_appid.txt` with `480` beside the
+game binary; do not ship that file in a depot.
+
+## Riding together without Steam
+
+On the same home network, a build with LAN discovery can list open rides
+without typing an address. The host advertises over mDNS; other copies on
+that network see them under **Find a ride** in the ride-together hub.
+Traffic is plain UDP on port **7979** by default (`--net-host` and
+`--net-host=<port>`).
+
+Joining by address always works. Enter the host's IPv4 address in the
+address row, with `:port` when the host did not use 7979.
+
+**Tailscale** gives each machine a reachable tailnet address. Use the other
+rider's Tailscale IP in the address row the same way you would a LAN
+address. Tailscale does not carry multicast, so mDNS discovery usually does
+not show rides across a tailnet; one rider reads out their address and the
+others type it.
+
+### Two copies on one machine
+
+This is the check run on 28 November 2026. It needs a built library and the
+Godot binary from `./x fetch`:
+
+```bash
+GODOT=tools/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64
+mkdir -p /tmp/pp-host /tmp/pp-guest
+echo 'dashboard_enabled = false' > /tmp/pp-host/settings.toml
+echo 'dashboard_enabled = false' > /tmp/pp-guest/settings.toml
+"$GODOT" --path godot --headless --audio-driver Dummy -- \
+  --no-bluetooth --fake-trainer --settings /tmp/pp-host/settings.toml --net-host --net-autostart &
+sleep 3
+"$GODOT" --path godot --headless --audio-driver Dummy -- \
+  --no-bluetooth --fake-trainer --settings /tmp/pp-guest/settings.toml --net-join 127.0.0.1
+```
+
+Both copies print `PENGUIN_PASS_NET role=... riders=2 state=riding peers_drawn=1`.
 
 The settings list has three rows under Music volume: Ambient sound, Sound
 effects, and Rider breathing. The first two are 0–100 sliders, the same
@@ -139,19 +202,23 @@ What was tested is the desktop launch, written up at the bottom.
 
 ## Controls
 
-The simulated rider is the keyboard, or the Steam Deck gamepad. Hold the
-power keys and the 25 W step repeats. Esc or Start opens the menu (rider
-and bike weight, FTP, trainer difficulty, the companion dashboard, full screen, restart,
-quit). The bindings and the menu are written up in `docs/game.md`.
+The simulated rider is the keyboard, the Steam Deck gamepad, or a Zwift
+controller. Hold the power keys and the 25 W step repeats. Esc, a click on
+the menu chip, Start, or Zwift On/Off opens the menu (rider and bike weight,
+FTP, trainer difficulty, the companion dashboard, full screen, restart,
+quit). The powerup chip and the menu chip name the Deck and Zwift buttons
+beside the keyboard keys. The bindings and the menu are written up in
+`docs/game.md`.
 
-| Action | Keyboard | Steam Deck |
-| --- | --- | --- |
-| More power | Up, W | D-pad up, right trigger |
-| Less power | Down, S | D-pad down, left trigger |
-| Move one lane slot | Left, A / Right, D | D-pad left / right |
-| Chase camera or handlebars | C | Y |
-| Full screen | F11 | |
-| Menu | Esc | Start |
+| Action | Keyboard | Steam Deck | Zwift |
+| --- | --- | --- | --- |
+| More power | Up, W | D-pad up, right trigger | Up, or + / right paddle when that is power |
+| Less power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power |
+| Move one lane slot | Left, A / Right, D | D-pad left / right | Left / Right |
+| Use a powerup | Space, E | X | A |
+| Chase camera or handlebars | C | Y | Y |
+| Full screen | F11 | | |
+| Menu | Esc | Start | On/Off |
 
 Power stays between 0 and 1500 W. Closing the window also leaves the game.
 

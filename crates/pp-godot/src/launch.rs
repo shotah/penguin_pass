@@ -9,9 +9,11 @@ use std::path::PathBuf;
 
 use godot::classes::{Os, ProjectSettings, Time};
 use godot::prelude::*;
+use pp_net::DirectLobby;
 use pp_session::{HeartRateFactory, Session, SessionOptions, Settings, TrainerFactory};
 use pp_trainer::{DiscoveredSensor, HeartRateLink, SimHeartRate};
 use pp_view::launch::{LaunchEnv, LaunchFlags, TrainerMode as ViewMode, parse_launch_in};
+use pp_view::together::DEFAULT_NET_PORT;
 
 use crate::fake_trainer::{FakeFactory, FakeHub, UnavailableFactory};
 
@@ -53,6 +55,18 @@ pub struct Launch {
     pub no_hud: bool,
     /// Forced prompts. `None` follows the last real button.
     pub input_mode: Option<pp_view::prompts::InputMode>,
+    /// Host on this UDP port when set.
+    pub net_host_port: Option<u16>,
+    /// Join this address at launch.
+    pub net_join: Option<String>,
+    /// Steam cold-start lobby id from `+connect_lobby`.
+    pub net_steam_lobby: Option<u64>,
+    /// Scripted remote riders for local room tests.
+    pub net_fake_riders: Option<u8>,
+    /// Start the shared ride once the roster is ready.
+    pub net_autostart: bool,
+    /// Unusable flag combination or bad value.
+    pub launch_error: Option<String>,
 }
 
 impl Launch {
@@ -86,6 +100,12 @@ impl Launch {
             sound_capture: flags.sound_capture,
             no_hud: flags.no_hud,
             input_mode: flags.input_mode,
+            net_host_port: flags.net_host_port,
+            net_join: flags.net_join,
+            net_steam_lobby: flags.net_steam_lobby,
+            net_fake_riders: flags.net_fake_riders,
+            net_autostart: flags.net_autostart,
+            launch_error: flags.launch_error,
         }
     }
 }
@@ -100,6 +120,9 @@ fn read_env() -> LaunchEnv {
         no_music: env_string("PENGUIN_PASS_NO_MUSIC"),
         no_sound: env_string("PENGUIN_PASS_NO_SOUND"),
         no_hud: env_string("PENGUIN_PASS_NO_HUD"),
+        net_host: env_string("PENGUIN_PASS_NET_HOST"),
+        net_join: env_string("PENGUIN_PASS_NET_JOIN"),
+        net_fake_riders: env_string("PENGUIN_PASS_NET_FAKE_RIDERS"),
     }
 }
 
@@ -125,6 +148,7 @@ pub fn open_session(
             );
             session.set_heart_rate_factory(Some(Box::new(pp_session::BleHeartRateFactory)));
             session.set_settings_path(&launch.settings_path);
+            install_lobby(&mut session, launch);
             stamp_local_time(&mut session);
             (session, None)
         }
@@ -134,6 +158,7 @@ pub fn open_session(
                 session_with(settings, Box::new(factory), host, launch.dashboard_port);
             session.set_heart_rate_factory(Some(Box::new(FakeStrap)));
             session.set_settings_path(&launch.settings_path);
+            install_lobby(&mut session, launch);
             stamp_local_time(&mut session);
             (session, Some(hub))
         }
@@ -145,8 +170,40 @@ pub fn open_session(
                 launch.dashboard_port,
             );
             session.set_settings_path(&launch.settings_path);
+            install_lobby(&mut session, launch);
             stamp_local_time(&mut session);
             (session, None)
+        }
+    }
+}
+
+fn install_lobby(session: &mut Session, launch: &Launch) {
+    let port = launch.net_host_port.unwrap_or(DEFAULT_NET_PORT);
+    #[cfg(feature = "steam")]
+    if let Some(lobby) = try_steam_lobby(port) {
+        session.set_lobby(Some(lobby));
+    } else {
+        install_direct_lobby(session, port);
+    }
+    #[cfg(not(feature = "steam"))]
+    install_direct_lobby(session, port);
+}
+
+fn install_direct_lobby(session: &mut Session, port: u16) {
+    session.set_lobby(Some(Box::new(DirectLobby::with_lan_discovery(port))));
+}
+
+#[cfg(feature = "steam")]
+fn try_steam_lobby(port: u16) -> Option<Box<dyn pp_net::Lobby>> {
+    let app_id = std::env::var("PENGUIN_PASS_STEAM_APP_ID")
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(480);
+    match pp_steam::SteamLobby::new(app_id, port) {
+        Ok(lobby) => Some(Box::new(lobby)),
+        Err(err) => {
+            eprintln!("{err}");
+            None
         }
     }
 }

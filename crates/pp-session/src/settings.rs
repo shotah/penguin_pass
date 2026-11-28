@@ -86,6 +86,8 @@ const HEADER: &str = "\
 # weather is clear, auto, cloudy, rain, snow, or fog. Missing loads as clear.
 # bots_count is how many computer riders to put on the road, from 0 to 24. 0 turns them off.
 # strava_auto_upload: when true (the default), a saved ride is sent to Strava if the rider is connected.
+# display_name is the name other riders see. Blank or missing stays empty.
+# share_heart: when true, heart rate is sent to other riders. Off when missing.
 ";
 
 /// Rider, trainer, and display preferences.
@@ -260,6 +262,17 @@ pub struct Settings {
     /// Missing from older files, which load as `true`.
     #[serde(default = "default_true")]
     pub strava_auto_upload: bool,
+    /// Name other riders see. Empty when the rider has not chosen one.
+    ///
+    /// Missing from older files, which load as empty. A blank value is stored
+    /// as empty. The room uses `Rider` when this is blank; the file does not.
+    #[serde(default = "default_display_name")]
+    pub display_name: String,
+    /// Send heart rate to other riders.
+    ///
+    /// Missing from older files, which load as `false`.
+    #[serde(default = "default_share_heart")]
+    pub share_heart: bool,
 }
 
 impl Default for Settings {
@@ -293,6 +306,8 @@ impl Default for Settings {
             weather: default_weather(),
             bots_count: default_bots_count(),
             strava_auto_upload: default_true(),
+            display_name: default_display_name(),
+            share_heart: default_share_heart(),
         }
     }
 }
@@ -353,6 +368,14 @@ const fn default_bots_count() -> u8 {
 
 fn default_rider_name() -> String {
     "nils".to_owned()
+}
+
+fn default_display_name() -> String {
+    String::new()
+}
+
+const fn default_share_heart() -> bool {
+    false
 }
 
 impl Settings {
@@ -426,6 +449,9 @@ impl Settings {
             settings.weather = settings.weather.trim().to_owned();
         }
         settings.bots_count = settings.bots_count.min(24);
+        if settings.display_name.trim().is_empty() {
+            settings.display_name.clear();
+        }
         if settings
             .heart_rate_id
             .as_ref()
@@ -647,7 +673,8 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
             | "ghost"
             | "rider_breathing"
             | "strava_auto_upload"
-            | "course_reversed" => {
+            | "course_reversed"
+            | "share_heart" => {
                 expect_bool(key, item)?;
             }
             "last_trainer_id" => expect_string(key, item)?,
@@ -664,7 +691,7 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
             )?,
             "music_folder" => expect_string(key, item)?,
             "rider" | "heart_rate_id" | "heart_rate_name" | "rides_folder" | "time_of_day"
-            | "weather" => {
+            | "weather" | "display_name" => {
                 expect_string(key, item)?;
             }
             "bots_count" => note_u16(&mut notes, key, item, 8, 0, 24)?,
@@ -1126,6 +1153,8 @@ mod tests {
         assert_eq!(settings.bots_count, 8);
         assert!(settings.strava_auto_upload);
         assert!(!settings.course_reversed);
+        assert_eq!(settings.display_name, "");
+        assert!(!settings.share_heart);
 
         let profile = settings.rider_profile();
         let defaults = RiderProfile::default();
@@ -1173,6 +1202,8 @@ mod tests {
             weather: "rain".to_owned(),
             bots_count: 3,
             strava_auto_upload: false,
+            display_name: String::new(),
+            share_heart: false,
         };
 
         settings.save(&path).expect("save");
@@ -1200,6 +1231,41 @@ mod tests {
         let loaded = Settings::load(&path);
         assert_eq!(loaded.warning, None);
         assert_eq!(loaded.settings, settings.normalized());
+    }
+
+    #[test]
+    fn display_name_and_share_heart_default_blank_and_round_trip() {
+        let dir = TempDir::new();
+        let missing = Settings::load(dir.path().join("missing.toml"));
+        assert_eq!(missing.warning, None);
+        assert_eq!(missing.settings.display_name, "");
+        assert!(!missing.settings.share_heart);
+
+        let older = write(&dir, "older-name.toml", "rider = \"nils\"\n");
+        let loaded = Settings::load(&older);
+        assert_eq!(loaded.warning, None);
+        assert_eq!(loaded.settings.display_name, "");
+        assert!(!loaded.settings.share_heart);
+
+        let blank = Settings {
+            display_name: "   ".to_owned(),
+            share_heart: true,
+            ..Settings::default()
+        };
+        assert_eq!(blank.normalized().display_name, "");
+        assert!(blank.normalized().share_heart);
+
+        let settings = Settings {
+            display_name: "Ada".to_owned(),
+            share_heart: true,
+            ..Settings::default()
+        };
+        let path = dir.path().join("name.toml");
+        settings.save(&path).expect("save");
+        let again = Settings::load(&path);
+        assert_eq!(again.warning, None);
+        assert_eq!(again.settings.display_name, "Ada");
+        assert!(again.settings.share_heart);
     }
 
     #[test]

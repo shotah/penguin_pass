@@ -308,7 +308,9 @@ is this same y 32.
 | --- | --- | --- |
 | Trainer | left edge x 32 | Mark, name (20 px SemiBold), state (18 px `mist`) |
 | Dashboard | 8 px left of the menu chip | Screen icon, address (18 px `mist`). Absent when the dashboard is off |
-| Menu | right edge x 1248 | Menu glyph (or `Esc` keycap), `Menu` |
+| Menu | right edge x 1248 | Menu glyph (or the keycap from the last device), prompt text from `ride_prompts`: keyboard `[Esc · Deck Start · Zwift On/Off] Menu`, Steam Deck `[Start] Menu`, Zwift `[On/Off] Menu` |
+
+The menu chip takes a left click and opens the pause menu; the pointer is a hand on that chip; the rest of the console ignores the pointer.
 
 Trainer chip states, each with its own mark:
 
@@ -347,7 +349,7 @@ Trainer reconnecting: power and cadence are unknown, not zero; `NO SIGNAL`, an a
 
 ![Simulated](img/ui/hud-simulated.png)
 
-Simulated rider with a keyboard: keyboard chip, power hint, `Esc` on the menu chip.
+Simulated rider with a keyboard: keyboard chip, power hint, `[Esc · Deck Start · Zwift On/Off] Menu` on the menu chip.
 
 ![First person](img/ui/hud-first-person.png)
 
@@ -502,7 +504,19 @@ The background is the live course with a slow camera. The rider must
 stay right of x 500 so the menu never covers it.
 
 The course card is a line of information today. When the course picker
-ships it becomes the fifth menu item and A opens the picker.
+ships it becomes the sixth menu item and A opens the picker.
+
+| Row | Accept |
+| --- | --- |
+| Start ride | Begin the loaded course |
+| Ride together | Open the ride-together hub |
+| Course | Course picker |
+| Trainer | Trainer pairing in settings |
+| Heart rate | Heart-rate pairing in settings |
+| Settings | Settings |
+| Workout | Workout picker |
+| Quit | Quit confirm |
+| Progress | Progress screen |
 
 ### Settings (pause menu)
 
@@ -686,6 +700,106 @@ Two panels from y 92 to 716: list x 64, width 456; preview x 544, width
 
 On a keyboard the seed can be typed directly. The same distance,
 terrain, and seed always build the same route, and the panel says so.
+
+### Ride together
+
+The decisions live in `crates/pp-view/src/together.rs` and the module
+tests cover them. The title screen has a **Ride together** row after
+**Start ride**; Godot opens this module when the player picks it. The
+session hosts and joins through the installed `Lobby` (direct UDP with
+mDNS, or Steam when built with `STEAM=1`). The module is strings and menu
+state: no network types, no engine handles. Godot maps
+[`TogetherStatus`](../../crates/pp-session/src/room.rs) through
+[`feed_from_status`](../../crates/pp-view/src/together.rs) each frame and
+paints [`TogetherView`](../../crates/pp-view/src/together.rs) on the title
+overlay.
+
+Every row is reachable with a controller. Join an address is the one
+line the rider edits, and the D-pad does the editing.
+
+Steam off means the Steam client is absent. Direct on means host and
+join by address exist. A Steam build has direct on as well.
+
+| Row | Shown when |
+| --- | --- |
+| Host a ride | `caps.steam` (Steam backend active) |
+| Host on this network | `caps.direct` and not `caps.steam` |
+| Friends riding | `caps.steam` |
+| Find a ride | `caps.steam` |
+| Ride now | `caps.steam` |
+| Join an address | `caps.direct` |
+
+When Steam is absent the detail line is `Steam is not running. You can
+still host on this network or join an address.` When Steam is running
+and the hub is idle, the detail is empty.
+
+Accept on Host asks the game to host and leaves the list on the hub.
+The lobby replaces that screen when the game hands over a roster.
+Friends, Find a ride, and Join an address each open their own screen.
+Ride now asks the game to take the best open ride, or to host an open
+one when the list is empty. Back closes ride together.
+
+Friends and Find a ride show the lists the game last supplied. Friends
+with nobody reads `No friends are riding.` An open-ride row shows the
+course, the mode, and the rider count, for example `Desert 10 km` and
+`Race · 4/16`. An empty list reads `No open rides.` Accept joins that row.
+Back returns to the hub. The list stays up until the game has a lobby
+to show.
+
+The address starts as `127.0.0.1` with the cursor on the first
+character. Left and right move the cursor. One step past the last
+character is a caret: Up there inserts `0`, and Down there deletes the
+last character and then sits on the new last character, so a held key
+does not clear the line. On a character, Up and Down cycle `0-9`, `.`,
+and `:`.
+Accept joins an IPv4 address. A port is optional, and when present it
+is 1 to 65535. With no port the game picks the default. Anything else
+stays put and the detail reads `Enter an address like 192.168.1.20 or
+192.168.1.20:7979.` Back returns to the hub.
+
+The lobby shows the model the game passed in. Fish, powerups, trainers
+only, the mode, the laps, and the bots all come from that model. The
+screen waits for the game to say a race starts with fish off.
+
+| Row | Behaviour |
+| --- | --- |
+| Each rider | The name. Detail is the kit, then `you` or `keyboard` when they apply. The host removes someone else with Left. Right on a rider leaves the row as it is. |
+| Jersey | The local rider's kit. Left and right cycle the kits on the model. Any rider may change their own jersey. |
+| Course | The course label. Display only. |
+| Mode | `Ride` or `Race`. The host changes it with Left or Right. A client sees the mode, and Accept leaves it. |
+| Visibility | `Invite only`, `Friends`, or `Open` when Steam is running. The host changes it with Left or Right. Without Steam the detail is `This network`. |
+| Laps | Races only, from 1 to 20. The host changes it with Left or Right. |
+| Bots | 0 to 8. The host changes it with Left or Right. The cap is 8 because riders and bots share 24 draw slots and the spare slots stay with the humans. |
+| Fish | `On` or `Off`. The host toggles it with Accept. |
+| Powerups | `On` or `Off`. The host toggles it with Accept. |
+| Trainers only | `On` or `Off`, in a race and in a group ride. The host toggles it with Accept. |
+| Invite | Shown when `caps.steam`. Accept opens the invite path (Steam). |
+| Start | The host, while everyone is still on the line. |
+| Leave group | Accept leaves the group. Back leaves as well, for the host and for a client. |
+
+Results are one string per rider, not a screen: `1  Ada  20:03  186 W`.
+Under an hour the clock is `m:ss`. From an hour up it is `h:mm:ss`. A
+dropout is `—  Ada  —`. Missing power is left off the line.
+
+During the ride the HUD keeps two neighbour lines, the closest rider
+ahead and the closest behind, each `name  +12 m` or `name  −8 m`. Gap
+text uses a real minus sign, switches to kilometres from 1000 m, and
+reads an em dash when the value is not finite. Human name tags show the
+name and a `keyboard` marker when power is not from a trainer; a stale
+flag dims the tag without baking in a colour. The riders chip reads
+`Solo` when the other count is zero, and `Riders` plus that count
+otherwise. The pause menu gains **Riders**, **Invite** (Steam builds
+only), and **Leave group** while the rider is in a group. **Riders**
+lists everyone sorted furthest ahead to furthest behind with a signed
+gap and `weak` when the sample is stale. The detail line then reads
+`The ride keeps going. Other riders do not pause.` Toasts are single
+sentences: a rider joined, left, lost connection, or finished; `Joined
+the ride`; `The host lost connection`; someone is the host;
+`Starting in N s` with the real second count; `Riding solo`; or a
+refusal copied through unchanged. The start line shows `10` through `1`,
+then `Go`, then nothing once the ride is under way. Race results on the
+summary use `ordered_result_lines`: finishers by time, then dropouts as
+`—  name  —`.
 
 ## Companion dashboard web page
 

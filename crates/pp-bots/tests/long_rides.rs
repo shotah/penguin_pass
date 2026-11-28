@@ -2,7 +2,7 @@
 
 use std::str::FromStr;
 
-use pp_bots::{BotConfig, BotEvent, MIN_SAME_SLOT_M, Peloton, PlayerInput, draft};
+use pp_bots::{BotConfig, MIN_SAME_SLOT_M, Peloton, PlayerInput, draft};
 use pp_core::{RiderProfile, TrainerSample};
 use pp_course::{Course, Ride};
 
@@ -40,22 +40,6 @@ fn overlaps(peloton: &Peloton, player: &PlayerInput) -> Option<String> {
     None
 }
 
-fn near_count(peloton: &Peloton, player: &PlayerInput) -> usize {
-    peloton
-        .riders()
-        .iter()
-        .filter(|rider| (rider.total_distance_m - player.total_distance_m).abs() <= 200.0)
-        .count()
-}
-
-struct Share {
-    course: &'static str,
-    power_w: u16,
-    fraction: f64,
-    min_near: usize,
-    max_near: usize,
-}
-
 fn player_from_ride(ride: &Ride, power_w: f32) -> PlayerInput {
     let frame = ride.telemetry();
     PlayerInput {
@@ -67,57 +51,13 @@ fn player_from_ride(ride: &Ride, power_w: f32) -> PlayerInput {
     }
 }
 
-fn check_population(
-    events: &[BotEvent],
-    before: &[(u32, f64)],
-    peloton: &Peloton,
-    player: &PlayerInput,
-    course: &str,
-    power_w: u16,
-) {
-    for event in events {
-        match event {
-            BotEvent::Left { id } => {
-                let Some((_, distance)) = before.iter().find(|(rider, _)| rider == id) else {
-                    panic!("left id {id} was not on the road");
-                };
-                let gap = (distance - player.total_distance_m).abs();
-                assert!(
-                    gap >= 250.0,
-                    "{course} {power_w} W rider {id} left {gap:.0} m away"
-                );
-            }
-            BotEvent::Joined { id } => {
-                let Some(rider) = peloton.riders().iter().find(|rider| rider.id == *id) else {
-                    panic!("joined id {id} is missing");
-                };
-                let gap = (rider.total_distance_m - player.total_distance_m).abs();
-                assert!(
-                    gap >= 250.0,
-                    "{course} {power_w} W rider {id} joined {gap:.0} m away"
-                );
-            }
-            BotEvent::Passed { .. } | BotEvent::PassedBy { .. } => {}
-        }
-    }
-    for rider in peloton.riders() {
-        if before.iter().all(|(id, _)| *id != rider.id) {
-            let gap = (rider.total_distance_m - player.total_distance_m).abs();
-            assert!(
-                gap >= 250.0,
-                "{course} {power_w} W new id {} appeared {gap:.0} m away",
-                rider.id
-            );
-        }
-    }
-    for (id, distance) in before {
-        if peloton.riders().iter().all(|rider| rider.id != *id) {
-            let gap = (distance - player.total_distance_m).abs();
-            assert!(
-                gap >= 250.0,
-                "{course} {power_w} W id {id} vanished {gap:.0} m away"
-            );
-        }
+fn check_stable_ids(before: &[(u32, f64)], peloton: &Peloton) {
+    assert_eq!(before.len(), peloton.riders().len());
+    for (id, _) in before {
+        assert!(
+            peloton.riders().iter().any(|rider| rider.id == *id),
+            "id {id} disappeared"
+        );
     }
 }
 
@@ -131,100 +71,51 @@ fn check_draft_matches(peloton: &Peloton, player: &PlayerInput) {
     assert!((got - expect).abs() < 1.0e-5, "draft {got} vs {expect}");
 }
 
-fn ride_share(course: &Course, name: &'static str, power_w: u16, seed: u64) -> Share {
+#[test]
+fn cast_rides_twenty_minutes_without_overlap_or_replacement() {
+    let penguin = Course::penguin_pass();
+    let flat = flat_loop(5_000.0);
+    let courses: &[(&Course, &str)] = &[(&penguin, "penguin"), (&flat, "flat")];
     let seconds = 20.0 * 60.0;
     let dt = 1.0 / 30.0;
     let steps = (seconds / dt) as i32;
-    let mut ride = Ride::new(course.clone(), RiderProfile::default());
-    let mut peloton = Peloton::new(course, seed, BotConfig::default());
-    let base = RiderProfile::default();
-    let mut in_band = 0_i32;
-    let mut min_near = usize::MAX;
-    let mut max_near = 0_usize;
-    let mut pace_power: Vec<(u32, f32)> = Vec::new();
-    for _ in 0..steps {
-        let posed = player_from_ride(&ride, f32::from(power_w));
-        let mut profile = base;
-        profile.cda_m2 *= peloton.draft_factor(&posed);
-        ride.set_rider(profile);
-        let sample = TrainerSample {
-            power_w: Some(power_w),
-            ..TrainerSample::default()
-        };
-        let frame = ride.step(dt, &sample);
-        let player = PlayerInput {
-            total_distance_m: frame.distance_m,
-            speed_mps: frame.speed_mps,
-            power_w: f32::from(power_w),
-            slot: 2.0,
-            mass_kg: base.rider_mass_kg,
-        };
-        let before: Vec<(u32, f64)> = peloton
-            .riders()
-            .iter()
-            .map(|rider| (rider.id, rider.total_distance_m))
-            .collect();
-        let events = peloton.tick(dt as f32, &player);
-        if let Some(hit) = overlaps(&peloton, &player) {
-            panic!("{name} {power_w} W overlap: {hit}");
-        }
-        check_population(&events, &before, &peloton, &player, name, power_w);
-        check_draft_matches(&peloton, &player);
-        for rider in peloton.riders() {
-            if let Some(wkg) = rider.pace_wkg {
-                match pace_power.iter().find(|(id, _)| *id == rider.id) {
-                    Some((_, power)) => {
-                        assert!(
-                            (rider.power_w - power).abs() < 0.05,
-                            "pace rider {} drifted from {power} W to {} W",
-                            rider.id,
-                            rider.power_w
-                        );
-                        let held = rider.power_w / wkg;
-                        assert!(
-                            (held - power / wkg).abs() < 0.05,
-                            "pace rider {} left their watts per kilogram",
-                            rider.id
-                        );
-                    }
-                    None => pace_power.push((rider.id, rider.power_w)),
+    for (course, name) in courses {
+        for power in [100_u16, 200, 350] {
+            let mut ride = Ride::new((*course).clone(), RiderProfile::default());
+            let mut peloton = Peloton::new(course, 21, BotConfig::default());
+            let base = RiderProfile::default();
+            let ids: Vec<u32> = peloton.riders().iter().map(|r| r.id).collect();
+            for _ in 0..steps {
+                let posed = player_from_ride(&ride, f32::from(power));
+                let mut profile = base;
+                profile.cda_m2 *= peloton.draft_factor(&posed);
+                ride.set_rider(profile);
+                let sample = TrainerSample {
+                    power_w: Some(power),
+                    ..TrainerSample::default()
+                };
+                let frame = ride.step(dt, &sample);
+                let player = PlayerInput {
+                    total_distance_m: frame.distance_m,
+                    speed_mps: frame.speed_mps,
+                    power_w: f32::from(power),
+                    slot: 2.0,
+                    mass_kg: base.rider_mass_kg,
+                };
+                let before: Vec<(u32, f64)> = peloton
+                    .riders()
+                    .iter()
+                    .map(|rider| (rider.id, rider.total_distance_m))
+                    .collect();
+                peloton.tick(dt as f32, &player);
+                if let Some(hit) = overlaps(&peloton, &player) {
+                    panic!("{name} {power} W overlap: {hit}");
                 }
+                check_stable_ids(&before, &peloton);
+                let now: Vec<u32> = peloton.riders().iter().map(|r| r.id).collect();
+                assert_eq!(now, ids);
+                check_draft_matches(&peloton, &player);
             }
         }
-        let near = near_count(&peloton, &player);
-        min_near = min_near.min(near);
-        max_near = max_near.max(near);
-        if (2..=6).contains(&near) {
-            in_band += 1;
-        }
-    }
-    Share {
-        course: name,
-        power_w,
-        fraction: f64::from(in_band) / f64::from(steps),
-        min_near,
-        max_near,
-    }
-}
-
-#[test]
-fn company_stays_nearby_on_the_long_rides() {
-    let penguin = Course::penguin_pass();
-    let flat = flat_loop(5_000.0);
-    let mut shares = Vec::new();
-    for power in [100_u16, 200, 350] {
-        shares.push(ride_share(&penguin, "penguin", power, 21));
-        shares.push(ride_share(&flat, "flat", power, 21));
-    }
-    for share in &shares {
-        assert!(
-            share.fraction >= 0.80,
-            "{} at {} W was nearby {:.1}% of the time (near {}..{})",
-            share.course,
-            share.power_w,
-            share.fraction * 100.0,
-            share.min_near,
-            share.max_near
-        );
     }
 }

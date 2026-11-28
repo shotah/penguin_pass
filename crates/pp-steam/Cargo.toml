@@ -1,0 +1,27 @@
+[package]
+name = "pp-steam"
+description = "Steam lobbies and renet_steam transport for Penguin Pass multiplayer"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-net = { path = "../pp-net" }
+renet = "=2.0.1"
+renet_steam = "=4.0.0"
+steamworks = "=0.13.1"
+thiserror = "2"
+
+# A test binary would need libsteam_api at run time, which CI does not have.
+# The logic that can be tested lives in pp-net.
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "pp-steam-check"
+path = "src/bin/pp-steam-check.rs"
+
+[lints]
+workspace = true

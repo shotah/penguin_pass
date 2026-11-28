@@ -6,9 +6,10 @@
 //! spin with distance. Cranks and legs follow cadence and hold still when
 //! cadence is missing or zero.
 
+use godot::classes::base_material_3d::Transparency;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
-use godot::classes::{ArrayMesh, INode3D, MeshInstance3D, Node3D, StandardMaterial3D};
+use godot::classes::{ArrayMesh, INode3D, Material, MeshInstance3D, Node3D, StandardMaterial3D};
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_rider::{Part, PartId, PoseInput, RideAnimator, RideSample, RiderModel, RiderPreset};
@@ -58,6 +59,8 @@ pub struct Rider {
     built: bool,
     /// Pale blue, no shadow. Set before the node enters the tree.
     ghost: bool,
+    /// Opacity for remote humans when the network sample is stale.
+    draw_alpha: f32,
     /// [`RiderPreset::id`] of the meshes in the tree. `nils` until a preset is chosen.
     preset_id: String,
     /// Kit id. `default` keeps the preset's own colours.
@@ -80,6 +83,7 @@ impl INode3D for Rider {
             hidden_from_camera: false,
             built: false,
             ghost: false,
+            draw_alpha: 1.0,
             preset_id: String::from(RiderPreset::nils().id),
             kit_id: String::from("default"),
         }
@@ -327,6 +331,23 @@ impl Rider {
         true
     }
 
+    /// Dim or restore the mesh. Ghost riders ignore this. Alpha 1.0 clears overrides.
+    pub fn set_draw_alpha(&mut self, alpha: f32) {
+        if self.ghost {
+            return;
+        }
+        let alpha = alpha.clamp(0.0, 1.0);
+        if (self.draw_alpha - alpha).abs() < f32::EPSILON {
+            return;
+        }
+        self.draw_alpha = alpha;
+        if alpha >= 1.0 - f32::EPSILON {
+            self.clear_draw_alpha_overrides();
+        } else {
+            self.apply_draw_alpha(alpha);
+        }
+    }
+
     /// Lay `kit_id` over the current rider. Unknown ids keep the rider's colours.
     pub fn set_kit(&mut self, kit_id: &str) {
         let kit_id = if kit_id.trim().is_empty() {
@@ -375,6 +396,57 @@ impl Rider {
         self.pose_parts();
         if self.ghost {
             self.apply_ghost();
+        } else if self.draw_alpha < 1.0 - f32::EPSILON {
+            self.apply_draw_alpha(self.draw_alpha);
+        }
+    }
+
+    fn clear_draw_alpha_overrides(&mut self) {
+        for node in &mut self.parts {
+            let Some(mesh) = node.get_mesh() else {
+                continue;
+            };
+            let surfaces = mesh.get_surface_count().max(1);
+            for surface in 0..surfaces {
+                let Some(base) = mesh
+                    .surface_get_material(surface)
+                    .and_then(|material| material.try_cast::<StandardMaterial3D>().ok())
+                else {
+                    continue;
+                };
+                let mut restored = base.clone();
+                let albedo = restored.get_albedo();
+                restored.set_albedo(Color::from_rgba(albedo.r, albedo.g, albedo.b, 1.0));
+                restored.set_transparency(Transparency::DISABLED);
+                node.set_surface_override_material(surface, &restored.upcast::<Material>());
+            }
+        }
+    }
+
+    fn apply_draw_alpha(&mut self, alpha: f32) {
+        for node in &mut self.parts {
+            let Some(mesh) = node.get_mesh() else {
+                continue;
+            };
+            let surfaces = mesh.get_surface_count().max(1);
+            for surface in 0..surfaces {
+                let Some(base) = mesh
+                    .surface_get_material(surface)
+                    .and_then(|material| material.try_cast::<StandardMaterial3D>().ok())
+                else {
+                    continue;
+                };
+                let mut faded = base.clone();
+                let albedo = faded.get_albedo();
+                faded.set_albedo(Color::from_rgba(
+                    albedo.r,
+                    albedo.g,
+                    albedo.b,
+                    albedo.a * alpha,
+                ));
+                faded.set_transparency(Transparency::ALPHA);
+                node.set_surface_override_material(surface, &faded.upcast::<Material>());
+            }
         }
     }
 

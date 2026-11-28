@@ -113,13 +113,6 @@ impl Group {
             .unwrap_or_default()
     }
 
-    pub(crate) fn draft_saving_pct(&self, player: &PlayerInput) -> u8 {
-        if self.peloton.is_none() {
-            return 0;
-        }
-        saving_pct(self.draft_factor(player))
-    }
-
     pub(crate) fn workouts(dir: Option<&Path>) -> Vec<WorkoutSummary> {
         load_workouts(dir)
             .iter()
@@ -352,21 +345,13 @@ impl Group {
     }
 
     fn rebuild_peloton(&mut self, course: &Course, seed: u64, count: u8) {
-        let count = count.min(24);
-        self.peloton_count = count;
+        self.peloton_count = count.min(24);
         self.peloton_seed = seed;
         self.peloton_len = course.length_m();
         self.peloton = if count == 0 {
             None
         } else {
-            Some(Peloton::new(
-                course,
-                seed,
-                BotConfig {
-                    count,
-                    ..BotConfig::default()
-                },
-            ))
+            Some(Peloton::new(course, seed, BotConfig { count }))
         };
     }
 
@@ -439,7 +424,7 @@ fn bars(workout: &Workout) -> Vec<WorkoutBar> {
         .collect()
 }
 
-fn saving_pct(factor: f32) -> u8 {
+pub(crate) fn saving_pct(factor: f32) -> u8 {
     if !factor.is_finite() {
         return 0;
     }
@@ -535,7 +520,7 @@ mod tests {
     fn drafting_is_faster_than_an_empty_road_and_zero_bots_stay_empty() {
         let mut with_bots = Session::new(quiet());
         with_bots.set_course(flat()).expect("flat");
-        with_bots.set_sim_power(220);
+        with_bots.set_sim_power(360);
         let mut alone = quiet();
         alone.bots_count = 0;
         let mut alone = Session::new(alone);
@@ -545,7 +530,7 @@ mod tests {
         let mut drafted = false;
         let mut faster = false;
         let mut closest = f64::MAX;
-        for _ in 0..6_000 {
+        for _ in 0..12_000 {
             let me = with_bots.telemetry().distance_m;
             if let Some(bot) = with_bots
                 .play()

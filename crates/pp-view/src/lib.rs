@@ -1,9 +1,9 @@
 //! Godot-free view logic for Penguin Pass.
 //!
-//! Number formatting, the settings menu, the HUD strings, theme checks,
-//! scatter placement, and the mountain relief live here so they can be
-//! tested without the engine. `pp-godot` draws the results and owns every
-//! `Gd` handle.
+//! Number formatting, the settings menu, the ride-together screens, the HUD
+//! strings, theme checks, scatter placement, and the mountain relief live
+//! here so they can be tested without the engine. `pp-godot` draws the
+//! results and owns every `Gd` handle.
 
 pub mod arcade;
 pub mod console;
@@ -27,3 +27,4 @@ pub mod scatter;
 pub mod shell;
 pub mod sound;
 pub mod theme;
+pub mod together;

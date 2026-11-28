@@ -41,7 +41,7 @@ Ridden and confirmed on a Garmin Tacx Neo 2T (power and hill resistance) with re
 
 Generated routes can be rerolled for a new seed. Every course can be ridden forward or in reverse (separate personal bests and ghosts).
 
-Along the road: dynamic time of day (dawn, day, sunset, night with bike headlight), live weather (clear, cloudy, rain, snow or desert dust, fog), computer pace riders and drafting, timed sprint and climb segments, personal-best ghosts, lane fish and powerups (Feather, Aero, Burst), and three unlockable kits.
+Along the road: dynamic time of day (dawn, day, sunset, night with bike headlight), live weather (clear, cloudy, rain, snow or desert dust, fog), computer pace riders and drafting, timed sprint and climb segments, personal-best ghosts, lane fish and powerups (Feather, Aero, Burst), and the rider picks from a set of kits, with one more kit earned by climbing.
 
 [h2]15 structured workouts + .zwo import[/h2]
 Built-in plans from easy spins through sweet spot, threshold, VO₂-style intervals, sprints, and an FTP ramp test—15 workouts total with ERG target control, live ±25% difficulty bias, and training-load stats (TSS, IF, kJ).

@@ -1,12 +1,21 @@
-//! Rides long enough to see whether anyone is still nearby.
+//! Unit checks on the cast, power, passing, and frame-rate agreement.
 
 use std::str::FromStr;
 
-use pp_course::Course;
+use pp_core::RiderProfile;
+use pp_course::{Course, MAX_SPEED_MPS, acceleration_mps2};
 
-use crate::lane::MIN_SAME_SLOT_M;
-use crate::rider::{cadence_rpm, gap_nudge, standing};
-use crate::{BotConfig, BotEvent, Peloton, PlayerInput};
+use crate::cast::{CAST, CastRow};
+
+const DEFAULT_NAMES: [&str; 8] = [
+    "Signe", "Lars", "Linnea", "Otto", "Freya", "Hugo", "Ingrid", "Peder",
+];
+use crate::cast::PassManner;
+use crate::config::Limits;
+use crate::lane::{MIN_SAME_SLOT_M, cut_slot, pass_look};
+use crate::rider::{Rider, Roster, build_cast, cadence_rpm, pedal_power, standing, variation};
+use crate::rng::Rng;
+use crate::{BotConfig, Peloton, PlayerInput};
 
 fn flat_loop(length_m: f64) -> Course {
     let radius = length_m / std::f64::consts::TAU;
@@ -52,111 +61,236 @@ fn overlaps(peloton: &Peloton, player: &PlayerInput) -> Option<String> {
     None
 }
 
-fn near_count(peloton: &Peloton, player: &PlayerInput) -> usize {
-    peloton
-        .riders()
-        .iter()
-        .filter(|rider| (rider.total_distance_m - player.total_distance_m).abs() <= 200.0)
-        .count()
+fn equilibrium_speed_mps(power_w: f32, grade_pct: f32, profile: &RiderProfile) -> f32 {
+    let mut lo = 0.5_f32;
+    let mut hi = MAX_SPEED_MPS;
+    if acceleration_mps2(lo, power_w, grade_pct, profile) <= 0.0 {
+        return 0.0;
+    }
+    for _ in 0..80 {
+        let mid = 0.5 * (lo + hi);
+        if acceleration_mps2(mid, power_w, grade_pct, profile) > 0.0 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+fn rider_for_row(row: &CastRow) -> Rider {
+    Rider {
+        id: 1,
+        name: row.name.to_string(),
+        preset: row.preset.to_string(),
+        kit: row.kit.to_string(),
+        mass_kg: row.mass_kg,
+        profile: RiderProfile {
+            rider_mass_kg: row.mass_kg,
+            bike_mass_kg: 9.0,
+            cda_m2: (0.32 + 0.0012 * (row.mass_kg - 75.0)).clamp(0.27, 0.40),
+            crr: 0.004,
+            ftp_w: 200,
+        },
+        distance_m: 0.0,
+        speed_mps: 0.0,
+        power_w: 0.0,
+        cadence_rpm: 80.0,
+        slot: row.home_slot,
+        target_slot: row.home_slot,
+        home_slot: row.home_slot,
+        standing: false,
+        pace_wkg: Some(row.flat_wkg),
+        flat_wkg: row.flat_wkg,
+        climb_bias: row.climb_bias,
+        surge: row.surge,
+        pass: row.pass,
+        period_s: 60.0,
+        phase: 0.0,
+        cadence_offset: 0.0,
+        stand_phase: 0.0,
+        prev_distance_m: 0.0,
+        pass_ready_s: 0.0,
+    }
 }
 
 #[test]
-fn riders_start_spread_and_rolling() {
-    let peloton = Peloton::new(&Course::penguin_pass(), 3, BotConfig::default());
-    let riders = peloton.riders();
-    assert_eq!(riders.len(), 8);
-    let mut ahead = false;
-    let mut behind = false;
-    for rider in riders {
-        assert!(rider.speed_mps > 0.8, "{} is not rolling", rider.name);
-        assert!(!rider.name.is_empty());
-        assert!(rider.preset == "nils" || rider.preset == "sigrid");
-        assert!(matches!(
-            rider.kit.as_str(),
-            "default" | "kit-sunrise" | "kit-glacier" | "kit-kom-dots"
-        ));
+fn default_peloton_is_the_first_eight_names() {
+    let peloton = Peloton::new(&flat_loop(5_000.0), 3, BotConfig::default());
+    let names: Vec<_> = peloton.riders().iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, DEFAULT_NAMES.as_slice());
+    for (i, rider) in peloton.riders().iter().enumerate() {
+        let row = &CAST[i];
+        let expected = row.mass_kg * row.flat_wkg;
+        let low = expected * (1.0 - row.surge) - 0.6;
+        let high = expected * (1.0 + row.surge) + 0.6;
         assert!(
-            (0.0..=7.0).contains(&rider.slot),
-            "{} sat outside the paved slots at {:.2}",
+            rider.power_w >= low && rider.power_w <= high,
+            "{} flat watts {:.1} outside [{low:.1}, {high:.1}]",
             rider.name,
-            rider.slot
-        );
-        if rider.total_distance_m > 20.0 {
-            ahead = true;
-        }
-        if rider.total_distance_m < -20.0 {
-            behind = true;
-        }
-    }
-    assert!(ahead && behind, "the start should have riders both ways");
-    let player = player_at(0.0, 0.0, 0.0);
-    assert!(overlaps(&peloton, &player).is_none());
-    let paces: Vec<f32> = riders.iter().filter_map(|rider| rider.pace_wkg).collect();
-    assert_eq!(paces.len(), 4);
-    for expected in [1.5, 2.2, 3.0, 3.8] {
-        assert!(
-            paces.iter().any(|wkg| (wkg - expected).abs() < 1.0e-4),
-            "missing {expected} W/kg"
+            rider.power_w
         );
     }
-    let near = near_count(&peloton, &player);
-    assert!(
-        (2..=6).contains(&near),
-        "start has {near} riders within 200 m"
-    );
 }
 
 #[test]
-fn bots_leave_the_shoulder_clear_when_the_player_rides_there() {
+fn another_seed_keeps_names_and_moves_starts() {
     let course = flat_loop(5_000.0);
-    let mut peloton = Peloton::new(&course, 5, BotConfig::default());
-    let dt = 1.0 / 30.0;
-    let speed = 8.0_f32;
-    for step in 0..(40.0 / dt) as i32 {
-        let t = dt * (step + 1) as f32;
-        let mut player = player_at(f64::from(speed) * f64::from(t), speed, 220.0);
-        player.slot = 8.0;
-        peloton.tick(dt, &player);
-        for rider in peloton.riders() {
+    let a = Peloton::new(&course, 1, BotConfig::default());
+    let b = Peloton::new(&course, 2, BotConfig::default());
+    let names_a: Vec<_> = a.riders().iter().map(|r| r.name.as_str()).collect();
+    let names_b: Vec<_> = b.riders().iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names_a, names_b);
+    let mut moved = false;
+    for (left, right) in a.riders().iter().zip(b.riders()) {
+        if (left.total_distance_m - right.total_distance_m).abs() > 0.5 {
+            moved = true;
+        }
+    }
+    assert!(moved, "seed should move start positions");
+}
+
+#[test]
+fn cast_table_watts_and_speeds_match_physics() {
+    for row in &CAST {
+        let rider = rider_for_row(row);
+        let flat_w = pedal_power(&rider, 0.0, 0.0);
+        let climb_w = pedal_power(&rider, 0.0, 8.0);
+        let flat_kph = equilibrium_speed_mps(flat_w, 0.0, &rider.profile) * 3.6;
+        let climb_kph = equilibrium_speed_mps(climb_w, 8.0, &rider.profile) * 3.6;
+        let doc = cast_doc_numbers(row.name);
+        if let Some((w_flat, v_flat, w_climb, v_climb)) = doc {
             assert!(
-                (0.0..=7.0).contains(&rider.slot),
-                "rider {} sat on the shoulder at {:.2} while the player was in slot 8",
-                rider.id,
-                rider.slot
+                (flat_w - w_flat).abs() < 1.0,
+                "{} flat power {:.0} vs doc {w_flat:.0}",
+                row.name,
+                flat_w
+            );
+            assert!(
+                (flat_kph - v_flat).abs() < 0.35,
+                "{} flat speed {:.1} km/h vs doc {v_flat}",
+                row.name,
+                flat_kph
+            );
+            assert!(
+                (climb_w - w_climb).abs() < 1.5,
+                "{} climb power {:.0} vs doc {w_climb:.0}",
+                row.name,
+                climb_w
+            );
+            assert!(
+                (climb_kph - v_climb).abs() < 0.35,
+                "{} climb speed {:.1} km/h vs doc {v_climb}",
+                row.name,
+                climb_kph
             );
         }
     }
 }
 
-#[test]
-fn zero_count_is_an_empty_road() {
-    let course = Course::penguin_pass();
-    let mut peloton = Peloton::new(
-        &course,
-        1,
-        BotConfig {
-            count: 0,
-            ..BotConfig::default()
-        },
-    );
-    let player = player_at(0.0, 0.0, 200.0);
-    assert!(peloton.riders().is_empty());
-    assert!(peloton.tick(1.0 / 60.0, &player).is_empty());
-    assert_eq!(peloton.draft_factor(&player), 1.0);
-    assert!(peloton.nearest_ahead(&player).is_none());
-    assert!(peloton.nearest_behind(&player).is_none());
-    assert!(peloton.tick(0.0, &player).is_empty());
-    assert!(peloton.tick(f32::NAN, &player).is_empty());
+fn cast_doc_numbers(name: &str) -> Option<(f32, f32, f32, f32)> {
+    let table: &[(&str, f32, f32, f32, f32)] = &[
+        ("Signe", 209.0, 35.9, 272.0, 16.6),
+        ("Lars", 304.0, 38.8, 228.0, 9.7),
+        ("Linnea", 182.0, 33.4, 109.0, 6.0),
+        ("Otto", 213.0, 35.0, 213.0, 10.7),
+        ("Freya", 205.0, 35.3, 225.0, 13.0),
+        ("Hugo", 200.0, 33.9, 190.0, 9.2),
+        ("Ingrid", 231.0, 36.6, 250.0, 13.6),
+        ("Peder", 235.0, 34.9, 188.0, 7.6),
+        ("Astrid", 166.0, 33.5, 241.0, 16.2),
+        ("Jonas", 318.0, 39.9, 216.0, 9.8),
+        ("Hanna", 226.0, 36.0, 235.0, 12.2),
+        ("Leif", 223.0, 35.5, 205.0, 10.2),
+    ];
+    table
+        .iter()
+        .find(|(who, ..)| *who == name)
+        .map(|(_, wf, vf, wc, vc)| (*wf, *vf, *wc, *vc))
 }
 
 #[test]
-fn the_same_seed_repeats_and_another_seed_does_not() {
+fn surge_band_on_the_flat_and_hill_bias_on_eight_percent() {
+    let course = flat_loop(2_000.0);
+    let mut peloton = Peloton::new(&course, 5, BotConfig::default());
+    let player = player_at(500.0, 0.0, 0.0);
+    peloton.tick(10.0, &player);
+    for rider in peloton.riders() {
+        let row = CAST
+            .iter()
+            .find(|row| row.name == rider.name)
+            .expect("cast");
+        let base = row.mass_kg * row.flat_wkg;
+        let low = base * (1.0 - row.surge);
+        let high = base * (1.0 + row.surge);
+        assert!(
+            rider.power_w >= low - 0.6 && rider.power_w <= high + 0.6,
+            "{} power {:.1} outside [{low:.1}, {high:.1}]",
+            rider.name,
+            rider.power_w
+        );
+    }
+    let signe_w = pedal_power(&rider_for_row(&CAST[0]), 0.0, 8.0);
+    let linnea_w = pedal_power(&rider_for_row(&CAST[2]), 0.0, 8.0);
+    let otto_w = pedal_power(&rider_for_row(&CAST[3]), 0.0, 8.0);
+    assert!(
+        (signe_w / (58.0 * 3.6) - 1.30).abs() < 0.04,
+        "Signe climb {:.1} W",
+        signe_w
+    );
+    assert!(
+        (linnea_w / (70.0 * 2.6) - 0.60).abs() < 0.04,
+        "Linnea climb {:.1} W",
+        linnea_w
+    );
+    assert!((otto_w - 213.0).abs() < 1.0, "Otto moved to {otto_w}");
+}
+
+#[test]
+fn a_stopped_player_does_not_stop_the_field() {
+    let course = flat_loop(8_000.0);
+    let mut peloton = Peloton::new(&course, 4, BotConfig::default());
+    let player = player_at(0.0, 0.0, 0.0);
+    let dt = 1.0 / 30.0;
+    let mut peak = 0.0_f32;
+    for _ in 0..(120.0 / dt) as i32 {
+        peloton.tick(dt, &player);
+        for rider in peloton.riders() {
+            peak = peak.max(rider.speed_mps);
+        }
+        assert!(
+            overlaps(&peloton, &player).is_none(),
+            "{}",
+            overlaps(&peloton, &player).unwrap_or_default()
+        );
+    }
+    assert!(peak > 4.0, "field peak speed was {peak} m/s");
+}
+
+#[test]
+fn early_passer_pulls_out_sooner_than_patient() {
+    let closing = 0.5_f32;
+    let (_, patient_look) = pass_look(PassManner::Patient, closing, false);
+    let (_, early_look) = pass_look(PassManner::Early, closing, false);
+    assert!(early_look > patient_look + 5.0);
+    let gap = 0.5 * (patient_look + early_look);
+    assert!(gap > patient_look);
+    assert!(gap < early_look);
+}
+
+#[test]
+fn ids_stay_stable_for_the_ride() {
     let course = flat_loop(5_000.0);
-    let once = scripted(&course, 9, 1.0 / 60.0, 30.0);
-    let twice = scripted(&course, 9, 1.0 / 60.0, 30.0);
-    assert_eq!(once, twice);
-    let other = scripted(&course, 10, 1.0 / 60.0, 30.0);
-    assert_ne!(once, other);
+    let mut peloton = Peloton::new(&course, 9, BotConfig::default());
+    let ids: Vec<u32> = peloton.riders().iter().map(|r| r.id).collect();
+    let dt = 1.0 / 30.0;
+    for step in 0..(600.0 / dt) as i32 {
+        let t = dt * (step + 1) as f32;
+        let sample = player_at(8.0 * f64::from(t), 8.0, 200.0);
+        peloton.tick(dt, &sample);
+        let now: Vec<u32> = peloton.riders().iter().map(|r| r.id).collect();
+        assert_eq!(now, ids);
+    }
 }
 
 #[test]
@@ -164,11 +298,7 @@ fn frame_rate_changes_little() {
     let course = flat_loop(5_000.0);
     let fine = scripted(&course, 11, 1.0 / 120.0, 90.0);
     let coarse = scripted(&course, 11, 1.0 / 30.0, 90.0);
-    assert_eq!(
-        fine.len(),
-        coarse.len(),
-        "a rider was retired on only one step"
-    );
+    assert_eq!(fine.len(), coarse.len());
     for (left, right) in fine.iter().zip(coarse.iter()) {
         assert_eq!(left.id, right.id);
         let gap = (left.total_distance_m - right.total_distance_m).abs();
@@ -200,172 +330,100 @@ fn scripted(course: &Course, seed: u64, dt: f32, seconds: f32) -> Vec<crate::Bot
 }
 
 #[test]
-fn a_stopped_player_does_not_stop_the_company() {
-    let course = flat_loop(8_000.0);
-    let mut peloton = Peloton::new(
-        &course,
-        4,
-        BotConfig {
-            count: 6,
-            pace_riders: false,
-            ..BotConfig::default()
-        },
-    );
-    let player = player_at(0.0, 0.0, 0.0);
+fn zero_count_is_an_empty_road() {
+    let course = Course::penguin_pass();
+    let mut peloton = Peloton::new(&course, 1, BotConfig { count: 0 });
+    let player = player_at(0.0, 0.0, 200.0);
+    assert!(peloton.riders().is_empty());
+    assert!(peloton.tick(1.0 / 60.0, &player).is_empty());
+    assert_eq!(peloton.draft_factor(&player), 1.0);
+    assert!(peloton.nearest_ahead(&player).is_none());
+    assert!(peloton.nearest_behind(&player).is_none());
+    assert!(peloton.tick(0.0, &player).is_empty());
+    assert!(peloton.tick(f32::NAN, &player).is_empty());
+}
+
+#[test]
+fn bots_leave_the_shoulder_clear_when_the_player_rides_there() {
+    let course = flat_loop(5_000.0);
+    let mut peloton = Peloton::new(&course, 5, BotConfig::default());
     let dt = 1.0 / 30.0;
-    let mut peak = 0.0_f32;
-    for _ in 0..(120.0 / dt) as i32 {
+    let speed = 8.0_f32;
+    for step in 0..(40.0 / dt) as i32 {
+        let t = dt * (step + 1) as f32;
+        let mut player = player_at(f64::from(speed) * f64::from(t), speed, 220.0);
+        player.slot = 8.0;
         peloton.tick(dt, &player);
         for rider in peloton.riders() {
-            peak = peak.max(rider.speed_mps);
-        }
-        assert!(
-            overlaps(&peloton, &player).is_none(),
-            "{}",
-            overlaps(&peloton, &player).unwrap_or_default()
-        );
-    }
-    assert!(peak > 4.0, "company peak speed was {peak} m/s");
-    let parked = peloton
-        .riders()
-        .iter()
-        .all(|rider| rider.speed_mps < 0.4 && rider.total_distance_m.abs() < 20.0);
-    assert!(!parked, "company sat on the stopped player");
-}
-
-#[test]
-fn passing_moves_toward_the_centre_and_back_out() {
-    let course = flat_loop(800.0);
-    let mut peloton = Peloton::new(
-        &course,
-        2,
-        BotConfig {
-            count: 2,
-            pace_riders: true,
-            ..BotConfig::default()
-        },
-    );
-    let fast_id = peloton
-        .riders()
-        .iter()
-        .max_by(|left, right| {
-            left.pace_wkg
-                .unwrap_or(0.0)
-                .total_cmp(&right.pace_wkg.unwrap_or(0.0))
-        })
-        .expect("fast pace rider")
-        .id;
-    let slow_id = peloton
-        .riders()
-        .iter()
-        .min_by(|left, right| {
-            left.pace_wkg
-                .unwrap_or(0.0)
-                .total_cmp(&right.pace_wkg.unwrap_or(0.0))
-        })
-        .expect("slow pace rider")
-        .id;
-    let home = peloton
-        .riders()
-        .iter()
-        .find(|rider| rider.id == fast_id)
-        .expect("fast")
-        .slot;
-    let mut min_slot = home;
-    let mut returned = false;
-    let dt = 1.0 / 30.0;
-    let player = player_at(0.0, 0.0, 0.0);
-    for _ in 0..(6.0 * 60.0 / dt) as i32 {
-        peloton.tick(dt, &player);
-        assert!(overlaps(&peloton, &player).is_none());
-        let fast = peloton
-            .riders()
-            .iter()
-            .find(|rider| rider.id == fast_id)
-            .expect("fast stays");
-        let slow = peloton
-            .riders()
-            .iter()
-            .find(|rider| rider.id == slow_id)
-            .expect("slow stays");
-        min_slot = min_slot.min(fast.slot);
-        if fast.total_distance_m > slow.total_distance_m + 25.0 && (fast.slot - home).abs() < 0.35 {
-            returned = true;
+            assert!(
+                (0.0..=7.0).contains(&rider.slot),
+                "rider {} sat on the shoulder at {:.2}",
+                rider.id,
+                rider.slot
+            );
         }
     }
-    assert!(
-        min_slot < home - 0.45,
-        "fast rider started at {home:.2} and only reached {min_slot:.2}"
-    );
-    assert!(returned, "fast rider did not drift back out after the pass");
-}
-
-#[test]
-fn riders_who_leave_the_group_do_it_out_of_sight() {
-    let course = flat_loop(10_000.0);
-    let mut peloton = Peloton::new(
-        &course,
-        6,
-        BotConfig {
-            count: 4,
-            pace_riders: false,
-            ..BotConfig::default()
-        },
-    );
-    let dt = 1.0 / 30.0;
-    let speed = 18.0_f32;
-    let mut left = false;
-    let mut joined = false;
-    for step in 0..(80.0 / dt) as i32 {
-        let t = dt * (step + 1) as f32;
-        let player = player_at(f64::from(speed) * f64::from(t), speed, 70.0);
-        let before: Vec<(u32, f64)> = peloton
-            .riders()
-            .iter()
-            .map(|rider| (rider.id, rider.total_distance_m))
-            .collect();
-        let events = peloton.tick(dt, &player);
-        for event in &events {
-            match event {
-                BotEvent::Left { id } => {
-                    left = true;
-                    let distance = before
-                        .iter()
-                        .find(|(rider, _)| rider == id)
-                        .expect("was here")
-                        .1;
-                    assert!((distance - player.total_distance_m).abs() >= 250.0);
-                }
-                BotEvent::Joined { id } => {
-                    joined = true;
-                    let rider = peloton
-                        .riders()
-                        .iter()
-                        .find(|rider| rider.id == *id)
-                        .expect("joined");
-                    assert!((rider.total_distance_m - player.total_distance_m).abs() >= 250.0);
-                }
-                BotEvent::Passed { .. } | BotEvent::PassedBy { .. } => {}
-            }
-        }
-    }
-    assert!(left, "nobody retired");
-    assert!(joined, "nobody was introduced");
 }
 
 #[test]
 fn cadence_is_lower_on_a_steep_grade_and_standing_is_brief() {
     let flat = cadence_rpm(250.0, 75.0, 0.0, 0.0);
     let climb = cadence_rpm(250.0, 75.0, 8.0, 0.0);
-    assert!(
-        climb < flat - 8.0,
-        "{climb} rpm on the climb, {flat} on the flat"
-    );
+    assert!(climb < flat - 8.0);
     assert!(standing(7.0, 0.0, 1.0, 0.0));
     assert!(!standing(7.0, 0.0, 10.0, 0.0));
     assert!(!standing(0.0, 0.9, 1.0, 0.0));
     assert!(standing(3.0, 0.8, 1.0, 0.0));
-    assert!((gap_nudge(40.0) - 1.0).abs() < 1.0e-6);
-    assert!(gap_nudge(300.0) < 0.95);
-    assert!(gap_nudge(-300.0) > 1.05);
+    let (wave, _) = variation(0.0, 60.0, 0.0, 0.14);
+    assert!((wave - 1.0).abs() < 1.0e-5);
+}
+
+#[test]
+fn no_two_cast_members_share_preset_and_kit() {
+    for (i, left) in CAST.iter().enumerate() {
+        for right in CAST.iter().skip(i + 1) {
+            let same_body = left.preset == right.preset && left.kit == right.kit;
+            assert!(
+                !same_body,
+                "{} and {} both wear {} / {}",
+                left.name, right.name, left.preset, left.kit
+            );
+        }
+    }
+}
+
+#[test]
+fn cutters_sit_beside_the_player_then_ease_home() {
+    let course = flat_loop(500.0);
+    let limits = Limits::from_config(BotConfig { count: 6 });
+    let mut rng = Rng::new(3);
+    let mut roster = Roster::new();
+    let mut riders = build_cast(&mut roster, &mut rng, &limits, 500.0);
+    let hugo_index = riders.iter().position(|r| r.name == "Hugo").expect("hugo");
+    riders[hugo_index].distance_m = 40.0;
+    riders[hugo_index].slot = 5.0;
+    riders[hugo_index].target_slot = 5.0;
+    let player = PlayerInput {
+        total_distance_m: 55.0,
+        speed_mps: 3.0,
+        power_w: 80.0,
+        slot: 5.0,
+        mass_kg: 75.0,
+    };
+    let slot = cut_slot(hugo_index, &riders, &player, 5.0).expect("neighbour slot");
+    assert!((slot - player.slot).abs() >= 0.5);
+    assert!((slot - player.slot).abs() <= 1.6);
+    let mut peloton = Peloton::new(&course, 12, BotConfig { count: 6 });
+    let mut player = player_at(0.0, 2.5, 50.0);
+    player.slot = 5.0;
+    let dt = 1.0 / 60.0;
+    for _ in 0..(4.0 * 60.0 / dt) as i32 {
+        peloton.tick(dt, &player);
+        player.total_distance_m += f64::from(player.speed_mps) * f64::from(dt);
+        assert!(
+            overlaps(&peloton, &player).is_none(),
+            "{}",
+            overlaps(&peloton, &player).unwrap_or_default()
+        );
+    }
 }

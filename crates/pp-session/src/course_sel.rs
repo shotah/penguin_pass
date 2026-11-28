@@ -35,6 +35,10 @@ pub struct RouteEntry {
     pub id: String,
     /// Validated course geometry and metadata.
     pub course: Course,
+    /// Original route JSON when the entry was parsed from a file.
+    ///
+    /// The host sends this text in multiplayer when the course is custom.
+    pub route_json: Option<String>,
     /// True when loaded from the user's custom routes directory.
     pub user_route: bool,
 }

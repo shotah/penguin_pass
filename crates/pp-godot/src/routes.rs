@@ -147,6 +147,7 @@ pub fn parse_route_entry(id: &str, text: &str, user_route: bool) -> Result<Route
     Ok(RouteEntry {
         id: id.to_owned(),
         course,
+        route_json: Some(text.to_owned()),
         user_route,
     })
 }

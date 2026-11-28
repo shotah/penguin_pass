@@ -16,6 +16,13 @@ IMAGE=${IMAGE:-penguin-pass-toolbox}
 CARGO_VOLUME=penguin-pass-cargo
 PROFILE=${PROFILE:-debug}
 CRATE=${CRATE:-}
+STEAM=${STEAM:-}
+
+steam_cargo_features() {
+    if [[ "$STEAM" == 1 ]] && { [[ -z "$CRATE" ]] || [[ "$CRATE" == pp-godot ]]; }; then
+        echo --features pp-godot/steam
+    fi
+}
 
 run_cargo() {
     # --root DIR runs cargo against a copy. Release --dry-run uses it so the
@@ -58,18 +65,32 @@ cmd_toolbox() {
     podman build -t "$IMAGE" -f "$ROOT/tools/Containerfile" "$ROOT/tools"
 }
 
+copy_steam_api() {
+    local target_dir=$1
+    local lib
+    lib=$(find "$ROOT/$target_dir/build" -path '*/steamworks-sys-*/out/libsteam_api.so' -print 2>/dev/null | head -1)
+    if [[ -z "$lib" ]]; then
+        echo "STEAM=1 build did not produce libsteam_api.so under $target_dir/build" >&2
+        exit 1
+    fi
+    cp -f "$lib" godot/bin/libsteam_api.so
+}
+
 cmd_build() {
-    local target_dir dest
+    local target_dir dest features
+    features=$(steam_cargo_features)
+    # shellcheck disable=SC2206
+    local feature_args=($features)
     case "$PROFILE" in
         debug)
             target_dir=target/debug
             dest=godot/bin/libpp_godot.debug.so
-            run_cargo build --workspace
+            run_cargo build --workspace "${feature_args[@]}"
             ;;
         release)
             target_dir=target/release
             dest=godot/bin/libpp_godot.release.so
-            run_cargo build --workspace --release
+            run_cargo build --workspace --release "${feature_args[@]}"
             ;;
         *)
             echo "PROFILE must be debug or release (got: $PROFILE)" >&2
@@ -81,6 +102,11 @@ cmd_build() {
     # the library out from under a running game, which dies with SIGBUS.
     cp -f "$target_dir/libpp_godot.so" "$dest.new"
     mv -f "$dest.new" "$dest"
+    if [[ "$STEAM" == 1 ]]; then
+        copy_steam_api "$target_dir"
+    else
+        rm -f godot/bin/libsteam_api.so
+    fi
 }
 
 cmd_test() {
@@ -116,10 +142,14 @@ cmd_fmt() {
 }
 
 cmd_clippy() {
+    local features
+    features=$(steam_cargo_features)
+    # shellcheck disable=SC2206
+    local feature_args=($features)
     if [[ -n "$CRATE" ]]; then
-        run_cargo clippy -p "$CRATE" --all-targets -- -D warnings
+        run_cargo clippy -p "$CRATE" --all-targets "${feature_args[@]}" -- -D warnings
     else
-        run_cargo clippy --workspace --all-targets -- -D warnings
+        run_cargo clippy --workspace --all-targets "${feature_args[@]}" -- -D warnings
     fi
 }
 
@@ -129,10 +159,14 @@ cmd_lint() {
 }
 
 cmd_typecheck() {
+    local features
+    features=$(steam_cargo_features)
+    # shellcheck disable=SC2206
+    local feature_args=($features)
     if [[ -n "$CRATE" ]]; then
-        run_cargo check -p "$CRATE" --all-targets
+        run_cargo check -p "$CRATE" --all-targets "${feature_args[@]}"
     else
-        run_cargo check --workspace --all-targets
+        run_cargo check --workspace --all-targets "${feature_args[@]}"
     fi
 }
 

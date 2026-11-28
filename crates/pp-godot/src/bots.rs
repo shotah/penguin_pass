@@ -9,6 +9,28 @@ use crate::rider::Rider;
 use crate::road::flat_right;
 
 const TAG_M: f64 = 55.0;
+const HUMAN_BOT: u32 = 0x8000_0000;
+
+/// Remote human draw hints passed into [`BotField::sync`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct BotHumanMeta {
+    /// Bot id (`REMOTE_HUMAN_ID | rider_id`).
+    pub bot_id: u32,
+    /// Trainer power, not keyboard.
+    pub real_trainer: bool,
+    /// The network sample is stale.
+    pub stale: bool,
+    /// Tag and mesh opacity from [`pp_view::together::human_draw_alpha`].
+    pub draw_alpha: f32,
+}
+
+/// Bots on the road plus human tag metadata.
+pub struct BotSyncInput<'a> {
+    /// Bot states from the session.
+    pub bots: &'a [BotState],
+    /// One row per remote human being drawn.
+    pub humans: &'a [BotHumanMeta],
+}
 
 struct Live {
     id: u32,
@@ -16,6 +38,7 @@ struct Live {
     tag: Gd<Label3D>,
     preset: String,
     kit: String,
+    mesh_alpha: f32,
 }
 
 /// The bots currently on the course.
@@ -39,14 +62,14 @@ impl BotField {
     /// Move the bots that are still in the session's list.
     pub fn sync(
         &mut self,
-        bots: &[BotState],
+        input: &BotSyncInput<'_>,
         course: &pp_course::Course,
         lane: pp_view::lane::LaneSpec,
         rider_distance_m: f64,
         dt: f64,
     ) {
         let mut keep = Vec::new();
-        for bot in bots {
+        for bot in input.bots {
             if let Some(pos) = self.live.iter().position(|live| live.id == bot.id) {
                 let mut live = self.live.swap_remove(pos);
                 if live.preset != bot.preset {
@@ -57,10 +80,18 @@ impl BotField {
                     live.node.bind_mut().set_kit(&bot.kit);
                     live.kit.clone_from(&bot.kit);
                 }
-                place(&mut live, bot, course, lane, rider_distance_m, dt);
+                place(
+                    &mut live,
+                    bot,
+                    input.humans,
+                    course,
+                    lane,
+                    rider_distance_m,
+                    dt,
+                );
                 keep.push(live);
             } else {
-                keep.push(self.spawn(bot, course, lane, rider_distance_m, dt));
+                keep.push(self.spawn(bot, input.humans, course, lane, rider_distance_m, dt));
             }
         }
         for mut old in std::mem::take(&mut self.live) {
@@ -72,6 +103,7 @@ impl BotField {
     fn spawn(
         &mut self,
         bot: &BotState,
+        humans: &[BotHumanMeta],
         course: &pp_course::Course,
         lane: pp_view::lane::LaneSpec,
         rider_distance_m: f64,
@@ -101,8 +133,9 @@ impl BotField {
             tag,
             preset: bot.preset.clone(),
             kit: bot.kit.clone(),
+            mesh_alpha: 1.0,
         };
-        place(&mut live, bot, course, lane, rider_distance_m, dt);
+        place(&mut live, bot, humans, course, lane, rider_distance_m, dt);
         live
     }
 }
@@ -110,6 +143,7 @@ impl BotField {
 fn place(
     live: &mut Live,
     bot: &BotState,
+    humans: &[BotHumanMeta],
     course: &pp_course::Course,
     lane: pp_view::lane::LaneSpec,
     rider_distance_m: f64,
@@ -139,7 +173,30 @@ fn place(
         );
     }
     let gap = (bot.total_distance_m - rider_distance_m).abs();
-    live.tag
-        .set_text(&pp_view::extras::bot_tag(&bot.name, bot.pace_wkg));
+    if bot.id & HUMAN_BOT != 0 {
+        let Some(meta) = humans.iter().find(|human| human.bot_id == bot.id) else {
+            live.tag.set_visible(gap <= TAG_M);
+            return;
+        };
+        let tag = pp_view::together::human_name_tag(&bot.name, meta.real_trainer, meta.stale);
+        live.tag.set_text(&tag.text);
+        live.tag.set_modulate(crate::ui_style::with_alpha(
+            crate::ui_style::SNOW,
+            meta.draw_alpha,
+        ));
+        if (live.mesh_alpha - meta.draw_alpha).abs() > f32::EPSILON {
+            live.mesh_alpha = meta.draw_alpha;
+            live.node.bind_mut().set_draw_alpha(meta.draw_alpha);
+        }
+    } else {
+        live.tag
+            .set_text(&pp_view::extras::bot_tag(&bot.name, bot.pace_wkg));
+        live.tag
+            .set_modulate(crate::ui_style::with_alpha(crate::ui_style::SNOW, 1.0));
+        if live.mesh_alpha < 1.0 - f32::EPSILON {
+            live.mesh_alpha = 1.0;
+            live.node.bind_mut().set_draw_alpha(1.0);
+        }
+    }
     live.tag.set_visible(gap <= TAG_M);
 }

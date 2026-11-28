@@ -133,6 +133,10 @@ pub struct Snapshot {
     pub kits: Vec<RiderOption>,
     /// What the Strava row should say.
     pub strava: crate::extras::StravaRow,
+    /// The ride is in a multiplayer room.
+    pub in_group: bool,
+    /// Steam is running and invites are available.
+    pub steam_invites: bool,
 }
 
 /// One rider the settings row can show. The id is what gets saved.
@@ -483,7 +487,7 @@ impl MenuState {
             match self.index {
                 2 => "How much of the hill the trainer makes you feel. On-screen speed always uses the real hill.".to_owned(),
                 6 => "Left and right change the rider.".to_owned(),
-                7 => "Colours on that rider. Locked kits stay off this list.".to_owned(),
+                7 => "Colours on that rider. Left and right change it now. The polka-dot kit stays locked until the climb badge.".to_owned(),
                 8 => "Look for Zwift Click, Play, and Ride controllers.".to_owned(),
                 9 => dashboard_detail(snap),
                 0 => "Open this to scan and connect. The ride keeps going.".to_owned(),
@@ -878,6 +882,8 @@ mod tests {
                 name: "Default".to_owned(),
             }],
             strava: crate::extras::StravaRow::Connect,
+            in_group: false,
+            steam_invites: false,
             devices: vec![
                 Device {
                     id: "FAKE:KICKR".to_owned(),

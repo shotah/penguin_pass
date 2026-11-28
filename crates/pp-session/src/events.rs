@@ -187,6 +187,60 @@ pub enum RideEvent {
         /// Strava reported this file as a duplicate.
         duplicate: bool,
     },
+    /// Another rider joined the room.
+    RiderJoined {
+        /// Display name from the roster.
+        name: String,
+    },
+    /// Another rider left the room on purpose.
+    RiderLeft {
+        /// Display name from the roster.
+        name: String,
+    },
+    /// A remote rider had no sample for ten seconds.
+    RiderLost {
+        /// Display name, when the room still had one.
+        name: String,
+    },
+    /// The host named the clock time when the bikes leave the line.
+    RideCountdown {
+        /// Host clock at the release, in milliseconds.
+        start_at_ms: u32,
+    },
+    /// This session is continuing without the room.
+    RidingSolo,
+    /// The room refused the join, or the host course could not be built.
+    RoomRefused {
+        /// One sentence safe to show.
+        reason: String,
+    },
+    /// The host's transport is gone. Other riders fade, then the ride goes on.
+    HostLost,
+    /// This client was welcomed and is on the host's course.
+    RoomJoined,
+    /// The host's course was installed for this client.
+    ///
+    /// The game layer should rebuild the world when it sees this during a
+    /// shared ride.
+    RoomCourseInstalled {
+        /// [`crate::CourseChoice::label_with_direction`] of the course now loaded.
+        name: String,
+    },
+    /// The lobby backend could not complete the last request.
+    LobbyFailed {
+        /// One sentence safe to show.
+        reason: String,
+    },
+    /// This rider crossed the race finish line once.
+    RaceFinished {
+        /// Elapsed time from the shared start, in milliseconds.
+        elapsed_ms: u32,
+    },
+    /// Another rider finished a race lap.
+    RiderFinished {
+        /// Display name from the results row.
+        name: String,
+    },
 }
 
 #[derive(Debug, Default)]

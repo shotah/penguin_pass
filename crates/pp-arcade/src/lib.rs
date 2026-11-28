@@ -37,6 +37,6 @@ pub use powerup::{
     ROLLING_WEIGHTS,
 };
 pub use profile::{
-    Badge, BadgeId, BadgeUnit, COURSES, EarnedBadge, HOUR_RIDE_S, KIT_GLACIER, KIT_KOM_DOTS,
-    KIT_SUNRISE, LocalDate, MIN_RIDE_S, Profile, ProfileError, RideOutcome, STREAK_RIDE_S,
+    Badge, BadgeId, BadgeUnit, COURSES, EarnedBadge, HOUR_RIDE_S, KIT_KOM_DOTS, LocalDate,
+    MIN_RIDE_S, Profile, ProfileError, RideOutcome, STREAK_RIDE_S,
 };

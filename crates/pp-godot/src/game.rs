@@ -33,7 +33,13 @@ use crate::screens::Screens;
 use crate::sim::{self, SimRider};
 use crate::world;
 use pp_session::CourseChoice;
+use pp_session::{JoinTarget, RideState, TogetherStatus, Visibility as NetVisibility};
 use pp_view::shell::{CourseCard, Screen, Shell, ShellEffect};
+use pp_view::together::{
+    self, NetNotice, NetTraceSnapshot, Page, Together, TogetherEffect, feed_from_status,
+    net_status_line, net_trace_snapshot, rules_from_lobby, session_visibility, start_line_text,
+    toast as net_toast,
+};
 
 /// Deferred course load so the title screen can paint before `rebuild_world`.
 struct PendingCourseLoad {
@@ -107,6 +113,13 @@ pub struct Game {
     sound: Option<Gd<crate::sound::SoundPlayer>>,
     pending_course: Option<PendingCourseLoad>,
     loading_course_label: Option<String>,
+    together: Option<Together>,
+    find_refresh_s: f64,
+    together_page: Page,
+    net_script_active: bool,
+    last_net_trace: Option<NetTraceSnapshot>,
+    net_boot_applied: bool,
+    last_summary_results: Vec<String>,
 }
 
 #[godot_api]
@@ -173,6 +186,13 @@ impl INode3D for Game {
             sound: None,
             pending_course: None,
             loading_course_label: None,
+            together: None,
+            find_refresh_s: 0.0,
+            together_page: Page::Hub,
+            net_script_active: false,
+            last_net_trace: None,
+            net_boot_applied: false,
+            last_summary_results: Vec::new(),
         }
     }
 
@@ -328,7 +348,22 @@ impl INode3D for Game {
             screens.set_toasts(!no_hud);
             screens.bind_pointer(&game);
         }
-        self.refresh_screens();
+        if let Some(hud) = self.hud.as_mut() {
+            hud.bind_mut().bind_menu_chip(&game);
+        }
+        let together = self.session().together();
+        self.refresh_screens(&together);
+        if let Some(launch) = self.launch.as_ref() {
+            self.net_script_active = launch.net_host_port.is_some()
+                || launch.net_join.is_some()
+                || launch.net_fake_riders.is_some();
+            if let Some(reason) = &launch.launch_error {
+                godot_error!("Penguin Pass: {reason}");
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.toast(reason, 8.0);
+                }
+            }
+        }
         let title_ms = stamp(title_mark);
 
         let music_mark = Time::singleton().get_ticks_msec();
@@ -338,7 +373,8 @@ impl INode3D for Game {
 
         let tail_mark = Time::singleton().get_ticks_msec();
         let telemetry = self.session().telemetry();
-        self.present(&telemetry, 0.0);
+        let together = self.session().together();
+        self.present(&telemetry, 0.0, &together);
         let tail_ms = stamp(tail_mark);
         let ready_ms = Time::singleton().get_ticks_msec() - started_ms;
         self.ready_ms = ready_ms;
@@ -366,8 +402,10 @@ impl INode3D for Game {
         }
         self.advance_pending_course();
         self.advance_play_through();
+        self.apply_net_boot();
         // A stalled frame should not fling the bike. Hold-to-repeat uses the same cap.
         let dt = delta.clamp(0.0, 0.1);
+        self.sync_together(dt);
         if self.shell.screen() == Screen::Riding {
             let up = Input::singleton().is_action_pressed("power_up");
             let down = Input::singleton().is_action_pressed("power_down");
@@ -411,8 +449,13 @@ impl INode3D for Game {
         self.poll_zwift();
         self.show_events();
         let telemetry = self.step_ride(dt);
-        self.present(&telemetry, dt);
-        self.refresh_screens();
+        let together = self.session().together();
+        self.try_net_autostart();
+        self.update_shared_countdown(&together);
+        self.maybe_print_net_line(&together);
+        self.note_summary_results(&together);
+        self.present(&telemetry, dt, &together);
+        self.refresh_screens(&together);
         self.sync_music();
         self.sync_sound(dt);
         self.announce_track();
@@ -434,7 +477,8 @@ impl INode3D for Game {
             }
             self.first_person = !self.first_person;
             let last = self.last;
-            self.present(&last, 0.0);
+            let together = self.session().together();
+            self.present(&last, 0.0, &together);
         } else if event.is_action_pressed("toggle_fullscreen") {
             self.toggle_fullscreen();
         } else if event.is_action_pressed("music_next") && self.shell.screen() == Screen::Riding {
@@ -601,7 +645,8 @@ impl Game {
         while left > 0.0 {
             let dt = left.min(1.0 / 60.0);
             let telemetry = self.step_ride(dt);
-            self.present(&telemetry, dt);
+            let together = self.session().together();
+            self.present(&telemetry, dt, &together);
             left -= dt;
         }
     }
@@ -629,7 +674,8 @@ impl Game {
             self.integrate_ride(0.05, &self.keys.sample());
         }
         let telemetry = self.session().telemetry();
-        self.present(&telemetry, 0.0);
+        let together = self.session().together();
+        self.present(&telemetry, 0.0, &together);
     }
 
     /// Switch camera mode. `enabled` selects the handlebar view.
@@ -637,7 +683,8 @@ impl Game {
     pub fn debug_set_first_person(&mut self, enabled: bool) {
         self.first_person = enabled;
         let last = self.last;
-        self.present(&last, 0.0);
+        let together = self.session().together();
+        self.present(&last, 0.0, &together);
     }
 
     /// Push a snapshot whose cadence and heart rate are missing.
@@ -646,7 +693,8 @@ impl Game {
         let mut telemetry = self.session().telemetry();
         telemetry.cadence_rpm = None;
         telemetry.heart_rate_bpm = None;
-        self.present(&telemetry, 0.0);
+        let together = self.session().together();
+        self.present(&telemetry, 0.0, &together);
     }
 
     /// Show the LAN dashboard address. Empty clears it.
@@ -805,8 +853,36 @@ impl Game {
             Screen::Course => "course",
             Screen::Progress => "progress",
             Screen::Workout => "workout",
+            Screen::NetRiders => "net-riders",
         };
         GString::from(name)
+    }
+
+    /// Whether the ride-together overlay is up.
+    #[func]
+    pub fn debug_together_open(&self) -> bool {
+        self.together.is_some()
+    }
+
+    /// Ride-together screen title while the overlay is open.
+    #[func]
+    pub fn debug_together_title(&self) -> GString {
+        self.together
+            .as_ref()
+            .map(|overlay| GString::from(overlay.view().title.as_str()))
+            .unwrap_or_default()
+    }
+
+    /// Row labels on the ride-together screen.
+    #[func]
+    pub fn debug_together_rows(&self) -> PackedStringArray {
+        let mut out = PackedStringArray::new();
+        if let Some(overlay) = self.together.as_ref() {
+            for row in &overlay.view().rows {
+                out.push(&row.label);
+            }
+        }
+        out
     }
 
     /// Return to the title at the start line.
@@ -932,6 +1008,8 @@ impl Game {
             if self.menu.as_ref().is_some_and(|menu| !menu.is_open()) {
                 self.shell.leave_settings();
             }
+        } else if self.together.is_some() {
+            self.together_command(command, true);
         } else {
             self.shell_command(command, true);
             self.flush_pending_course_sync();
@@ -989,12 +1067,25 @@ impl Game {
         self.on_menu_key();
     }
 
+    /// Left click on the ride menu chip.
+    #[func]
+    fn on_menu_chip(&mut self) {
+        if self.shell.screen() != Screen::Riding {
+            return;
+        }
+        self.on_menu_key();
+    }
+
     /// The pointer moved onto a title, pause, course, or summary row.
     #[func]
     fn on_screen_hover(&mut self, index: i64) {
         if index >= 0 {
+            if self.together.is_some() {
+                return;
+            }
             self.shell.hover(index as usize);
-            self.refresh_screens();
+            let together = self.session().together();
+            self.refresh_screens(&together);
         }
     }
 
@@ -1031,9 +1122,13 @@ impl Game {
         if matches!(screen, Screen::Riding | Screen::Settings) {
             return;
         }
+        if self.together.is_some() {
+            return;
+        }
         self.shell.hover(index as usize);
         self.shell_command(Command::Accept, true);
-        self.refresh_screens();
+        let together = self.session().together();
+        self.refresh_screens(&together);
         self.stop_pointer_click();
     }
 
@@ -1345,7 +1440,7 @@ impl Game {
             .unwrap_or_default()
     }
 
-    fn present(&mut self, telemetry: &Telemetry, dt: f64) {
+    fn present(&mut self, telemetry: &Telemetry, dt: f64, together: &TogetherStatus) {
         self.last = *telemetry;
         let status = self.status_sentence(telemetry);
         let dashboard = self.dashboard_sentence();
@@ -1365,7 +1460,8 @@ impl Game {
             // Up for the opening of the ride, and until the first lane change.
             hud.set_lane_hint(!self.lane_moved);
             hud.set_pad_badge(self.pad_badge);
-            let fish_line = if self.session().settings().arcade {
+            let fish_line = if self.session().effective_arcade() && self.session().effective_fish()
+            {
                 pp_view::arcade::fish_counter(self.fish_count, self.fish_combo)
             } else {
                 String::new()
@@ -1383,12 +1479,13 @@ impl Game {
         self.session_mut()
             .set_lane_position(lane_spec.slot_fraction(lane.offset_m));
         let play = self.session().play();
-        let arcade = self.session().settings().arcade;
+        let arcade = self.session().effective_arcade();
+        let fish_on = self.session().effective_fish();
         self.fish_count = play.fish_count;
         self.fish_combo = play.combo;
         let spots = if self.fish_preview {
             preview_fish(telemetry.distance_m)
-        } else if arcade {
+        } else if arcade && fish_on {
             play.fish_ahead
                 .iter()
                 .map(|fish| crate::fish::FishSpot {
@@ -1425,7 +1522,32 @@ impl Game {
             dt,
         );
         if let Some(mut hud) = self.hud.clone() {
-            hud.bind_mut().set_chrome(ride_chrome(&play));
+            let mut chrome = ride_chrome(&play, self.session().effective_powerups());
+            if together.room_open {
+                let peers: Vec<together::PeerSample> = self
+                    .session()
+                    .room_peers()
+                    .iter()
+                    .map(|peer| together::PeerSample {
+                        name: peer.name.clone(),
+                        distance_m: peer.distance_m,
+                        stale: peer.stale,
+                    })
+                    .collect();
+                let lap_m = course.length_m();
+                let group = together::group_ride_hud(
+                    true,
+                    false,
+                    peers.len(),
+                    telemetry.distance_m,
+                    lap_m,
+                    &peers,
+                );
+                chrome.group_chip_label = group.chip_label;
+                chrome.group_chip_detail = group.chip_detail;
+                chrome.group_neighbours = group.neighbours;
+            }
+            hud.bind_mut().set_chrome(chrome);
         }
         self.push_prompts();
         let side = crate::road::flat_right(tangent);
@@ -1449,8 +1571,13 @@ impl Game {
                 lean,
             );
         }
+        let humans = human_bot_metas(self.session());
         if let Some(bots) = self.bots.as_mut() {
-            bots.sync(&play.bots, &course, lane_spec, telemetry.distance_m, dt);
+            let input = crate::bots::BotSyncInput {
+                bots: &play.bots,
+                humans: &humans,
+            };
+            bots.sync(&input, &course, lane_spec, telemetry.distance_m, dt);
         }
         self.apply_sky(position, tangent, telemetry.elapsed_s as f32, dt as f32);
         let rider_xf = self
@@ -1470,11 +1597,11 @@ impl Game {
         let Some(mut atmosphere) = self.atmosphere.clone() else {
             return;
         };
-        let settings = self.session().settings();
+        let session = self.session();
         let state = pp_world::ride_atmosphere(
             &self.theme_name,
-            parse_time(&settings.time_of_day),
-            parse_weather(&settings.weather),
+            parse_time(session.effective_time_of_day()),
+            parse_weather(session.effective_weather()),
             ride_s,
             1,
         );
@@ -1529,12 +1656,21 @@ impl Game {
             self.sync_music();
             return;
         }
+        if self.together.is_some() {
+            self.together_command(Command::Back, true);
+            self.sync_music();
+            return;
+        }
         self.shell_command(Command::Back, true);
         self.sync_music();
     }
 
     fn poll_shell(&mut self, dt: f64) {
         if self.pending_course.is_some() {
+            return;
+        }
+        if self.together.is_some() {
+            self.poll_together(dt);
             return;
         }
         if self.shell.screen() == Screen::Settings {
@@ -1623,6 +1759,17 @@ impl Game {
             ShellEffect::SkipWorkout => self.session_mut().skip_workout_step(),
             ShellEffect::UploadStrava => self.session_mut().upload_last_ride_to_strava(),
             ShellEffect::AcceptFtp(watts) => self.session_mut().accept_ramp_ftp(watts),
+            ShellEffect::OpenTogether => self.open_together(),
+            ShellEffect::OpenNetRiders => {
+                self.refresh_net_rider_rows();
+            }
+            ShellEffect::NetInvite => {
+                self.open_together();
+            }
+            ShellEffect::LeaveNetGroup => {
+                self.session_mut().together_leave();
+                self.close_together();
+            }
             ShellEffect::Menu(action) => {
                 let path = self.settings_path().clone();
                 let mut menu = self.menu.take().expect("menu");
@@ -1649,7 +1796,7 @@ impl Game {
         self.sync_music();
     }
 
-    fn refresh_screens(&mut self) {
+    fn refresh_screens(&mut self, _together: &TogetherStatus) {
         let facts = self.session().course_facts();
         let trainer = self.session().connection().trainer_name.unwrap_or_else(|| {
             if self.session().connection().phase == pp_session::LinkPhase::Searching {
@@ -1732,6 +1879,19 @@ impl Game {
                 .show_course_reversed(self.session().course_reversed());
         }
         let course_label = self.session().active_course_label_with_direction();
+        let snap = menu_snapshot(self.session());
+        let net = pp_view::shell::ShellNet {
+            in_group: snap.in_group,
+            steam_invites: snap.steam_invites,
+        };
+        self.shell.set_net(net);
+        if self.shell.screen() == Screen::NetRiders {
+            self.refresh_net_rider_rows();
+        }
+        if !self.last_summary_results.is_empty() {
+            self.shell
+                .set_summary_results(self.last_summary_results.clone());
+        }
         let mut view = self.shell.view(
             &course_label,
             &trainer,
@@ -1758,7 +1918,11 @@ impl Game {
         let course_previews = self.course_previews();
         let ride_file = self.ride_file.clone();
         if let Some(screens) = self.screens.as_mut() {
-            screens.show(&view, &profiles, &figures, &course_previews);
+            if let Some(together) = self.together.as_ref() {
+                screens.show_together(&together.view());
+            } else {
+                screens.show(&view, &profiles, &figures, &course_previews);
+            }
             let note = (self.shell.screen() == Screen::Summary).then_some(ride_file.as_ref());
             screens.set_ride_file(note.flatten());
         }
@@ -2296,6 +2460,41 @@ impl Game {
                         (reason, 6.0)
                     }
                 }
+                pp_session::RideEvent::RiderJoined { name } => {
+                    (net_toast(&name, &NetNotice::Joined), 3.0)
+                }
+                pp_session::RideEvent::RiderLeft { name } => {
+                    (net_toast(&name, &NetNotice::Left), 3.0)
+                }
+                pp_session::RideEvent::RiderLost { name } => {
+                    (net_toast(&name, &NetNotice::Lost), 4.0)
+                }
+                pp_session::RideEvent::RideCountdown { .. } => {
+                    let seconds = self
+                        .session()
+                        .together()
+                        .start_in_s
+                        .and_then(|remaining| together::countdown_seconds(remaining as f32))
+                        .unwrap_or(10);
+                    (net_toast("", &NetNotice::Countdown { seconds }), 4.0)
+                }
+                pp_session::RideEvent::RidingSolo => (net_toast("", &NetNotice::RidingSolo), 4.0),
+                pp_session::RideEvent::RoomRefused { reason } => {
+                    (net_toast("", &NetNotice::Refused(reason)), 6.0)
+                }
+                pp_session::RideEvent::HostLost => (net_toast("", &NetNotice::HostLost), 4.0),
+                pp_session::RideEvent::RoomJoined => (net_toast("", &NetNotice::JoinedRide), 3.0),
+                pp_session::RideEvent::RoomCourseInstalled { name: _ } => {
+                    self.rebuild_world_for_room();
+                    continue;
+                }
+                pp_session::RideEvent::LobbyFailed { reason } => (reason, 6.0),
+                pp_session::RideEvent::RaceFinished { elapsed_ms } => {
+                    (together::race_finished_toast(elapsed_ms), 4.0)
+                }
+                pp_session::RideEvent::RiderFinished { name } => {
+                    (net_toast(&name, &NetNotice::Finished), 3.0)
+                }
             };
             if let Some(screens) = self.screens.as_mut() {
                 screens.toast(&text, seconds);
@@ -2695,7 +2894,8 @@ impl Game {
         }
         if effect == Effect::Restarted {
             let telemetry = self.session().telemetry();
-            self.present(&telemetry, 0.0);
+            let together = self.session().together();
+            self.present(&telemetry, 0.0, &together);
         }
         if effect == Effect::ChooseMusicFolder {
             self.open_music_dialog();
@@ -2739,9 +2939,400 @@ impl Game {
             None => GString::new(),
         }
     }
+
+    fn net_caps(&self) -> pp_view::together::NetCaps {
+        let status = self.session().together();
+        pp_view::together::NetCaps {
+            steam: status.caps.steam,
+            direct: status.caps.direct,
+        }
+    }
+
+    fn open_together(&mut self) {
+        let caps = self.net_caps();
+        self.together = Some(Together::new(caps));
+        self.together_page = Page::Hub;
+        self.find_refresh_s = 0.0;
+        let together = self.session().together();
+        self.refresh_screens(&together);
+    }
+
+    fn close_together(&mut self) {
+        self.together = None;
+        if let Some(screens) = self.screens.as_mut() {
+            screens.end_together();
+        }
+        let together = self.session().together();
+        self.refresh_screens(&together);
+    }
+
+    fn together_kits(&self) -> Vec<pp_view::menu::RiderOption> {
+        crate::menu::kit_options(self.session())
+    }
+
+    fn feed_together(&mut self) {
+        let kits = self.together_kits();
+        let kit = self.session().settings().kit.clone();
+        let feed = feed_from_status(&self.session().together(), &kits, &kit);
+        if let Some(together) = self.together.as_mut() {
+            together.set_friends(feed.friends);
+            together.set_rides(feed.rides);
+            if let Some(model) = feed.lobby {
+                together.set_lobby(model);
+            }
+        }
+    }
+
+    fn sync_together(&mut self, dt: f64) {
+        if self.together.is_some() {
+            self.feed_together();
+            let page = self.together.as_ref().map_or(Page::Hub, Together::page);
+            if page == Page::Find {
+                if self.together_page != Page::Find {
+                    self.session_mut().together_refresh_list();
+                    self.find_refresh_s = 0.0;
+                }
+                self.find_refresh_s += dt;
+                if self.find_refresh_s >= 2.0 {
+                    self.find_refresh_s = 0.0;
+                    self.session_mut().together_refresh_list();
+                }
+            }
+            if page == Page::Find && self.together_page != Page::Find {
+                self.session_mut().together_refresh_list();
+            }
+            self.together_page = page;
+        }
+    }
+
+    fn poll_together(&mut self, dt: f64) {
+        let input = Input::singleton();
+        let fresh = if input.is_action_just_pressed("menu_accept") {
+            Some(Command::Accept)
+        } else if input.is_action_just_pressed("menu_up") {
+            Some(Command::Up)
+        } else if input.is_action_just_pressed("menu_down") {
+            Some(Command::Down)
+        } else if input.is_action_just_pressed("menu_left") {
+            Some(Command::Left)
+        } else if input.is_action_just_pressed("menu_right") {
+            Some(Command::Right)
+        } else {
+            None
+        };
+        if let Some(command) = fresh {
+            self.together_command(command, true);
+            return;
+        }
+        if let Some(command) = self.held_menu_step(dt) {
+            self.together_command(command, false);
+        }
+    }
+
+    fn together_command(&mut self, command: Command, fresh: bool) {
+        let Some(mut together) = self.together.take() else {
+            return;
+        };
+        let before = together.page();
+        self.note_ui(command, fresh);
+        let effect = together.handle(command);
+        self.together = Some(together);
+        if before == Page::Find && effect == TogetherEffect::None && command == Command::Accept {
+            let page = self.together.as_ref().map_or(Page::Hub, Together::page);
+            if page == Page::Find {
+                self.session_mut().together_refresh_list();
+            }
+        }
+        self.apply_together_effect(effect);
+        self.feed_together();
+        let together = self.session().together();
+        self.refresh_screens(&together);
+    }
+
+    fn apply_together_effect(&mut self, effect: TogetherEffect) {
+        match effect {
+            TogetherEffect::None => {}
+            TogetherEffect::Close => self.close_together(),
+            TogetherEffect::Host => {
+                let caps = self.net_caps();
+                let visibility = if caps.steam {
+                    NetVisibility::Friends
+                } else {
+                    NetVisibility::Open
+                };
+                self.session_mut().together_host(visibility);
+            }
+            TogetherEffect::RideNow => self.net_ride_now(),
+            TogetherEffect::JoinFriend(index) => {
+                let status = self.session().together();
+                if let Some(friend) = status.friends.get(index) {
+                    self.session_mut()
+                        .together_join(JoinTarget::Friend(friend.id));
+                }
+            }
+            TogetherEffect::JoinListed(index) => {
+                let status = self.session().together();
+                if let Some(row) = status.ride_list.get(index) {
+                    self.session_mut()
+                        .together_join(JoinTarget::Lobby(row.lobby));
+                }
+            }
+            TogetherEffect::JoinAddress(address) => {
+                self.session_mut()
+                    .together_join(JoinTarget::Address(address));
+            }
+            TogetherEffect::Start => self.session_mut().start_together(),
+            TogetherEffect::Invite => {
+                let status = self.session().together();
+                if let Some(friend) = status.friends.first() {
+                    self.session_mut().together_invite(friend.id);
+                }
+            }
+            TogetherEffect::Leave => {
+                self.session_mut().together_leave();
+                self.close_together();
+            }
+            TogetherEffect::SetMode(mode) => {
+                self.patch_lobby_rules(|model| {
+                    model.mode = mode;
+                });
+            }
+            TogetherEffect::SetVisibility(visibility) => {
+                self.session_mut()
+                    .together_set_visibility(session_visibility(visibility));
+            }
+            TogetherEffect::SetLaps(laps) => {
+                self.patch_lobby_rules(|model| model.laps = laps);
+            }
+            TogetherEffect::SetBots(bots) => {
+                self.patch_lobby_rules(|model| model.bots = bots);
+            }
+            TogetherEffect::SetFish(fish) => {
+                self.patch_lobby_rules(|model| model.fish = fish);
+            }
+            TogetherEffect::SetPowerups(on) => {
+                self.patch_lobby_rules(|model| model.powerups = on);
+            }
+            TogetherEffect::SetTrainersOnly(on) => {
+                self.patch_lobby_rules(|model| model.trainers_only = on);
+            }
+            TogetherEffect::RemoveRider(index) => {
+                let status = self.session().together();
+                if let Some(rider) = status.riders.get(index)
+                    && let Err(reason) = self.session_mut().together_kick(rider.rider_id)
+                {
+                    self.net_toast_err(&reason);
+                }
+            }
+            TogetherEffect::SetJersey(id) => {
+                let mut settings = self.session().settings().clone();
+                settings.kit = id;
+                self.session_mut().apply_settings(settings);
+                self.sync_rider_preset();
+                self.save_settings();
+            }
+        }
+    }
+
+    fn patch_lobby_rules(&mut self, edit: impl FnOnce(&mut pp_view::together::LobbyModel)) {
+        let base = self.session().together().rules;
+        let kits = self.together_kits();
+        let kit = self.session().settings().kit.clone();
+        let Some(mut model) = feed_from_status(&self.session().together(), &kits, &kit).lobby
+        else {
+            return;
+        };
+        edit(&mut model);
+        let rules = rules_from_lobby(&model, &base);
+        if let Err(reason) = self.session_mut().together_set_rules(rules) {
+            self.net_toast_err(&reason);
+        }
+    }
+
+    fn net_ride_now(&mut self) {
+        let status = self.session().together();
+        if let Some(row) = status.ride_list.first() {
+            self.session_mut()
+                .together_join(JoinTarget::Lobby(row.lobby));
+            return;
+        }
+        self.session_mut().together_host(NetVisibility::Open);
+    }
+
+    fn net_toast_err(&mut self, reason: &str) {
+        if let Some(screens) = self.screens.as_mut() {
+            screens.toast(reason, 6.0);
+        }
+    }
+
+    fn apply_net_boot(&mut self) {
+        if self.net_boot_applied {
+            return;
+        }
+        let Some(launch) = self.launch.clone() else {
+            return;
+        };
+        if launch.launch_error.is_some() {
+            self.net_boot_applied = true;
+            return;
+        }
+        if launch.net_fake_riders.is_some()
+            || launch.net_host_port.is_some()
+            || launch.net_join.is_some()
+            || launch.net_steam_lobby.is_some()
+        {
+            self.net_boot_applied = true;
+        }
+        if let Some(count) = launch.net_fake_riders {
+            self.session_mut().host_fake_riders(count);
+            self.open_together();
+        }
+        if launch.net_host_port.is_some() {
+            self.session_mut().together_host(NetVisibility::Open);
+            self.open_together();
+        }
+        if let Some(address) = launch.net_join {
+            self.session_mut()
+                .together_join(JoinTarget::Address(address));
+            self.open_together();
+        }
+        if let Some(lobby) = launch.net_steam_lobby {
+            self.session_mut().together_join(JoinTarget::Lobby(lobby));
+            self.open_together();
+        }
+    }
+
+    fn try_net_autostart(&mut self) {
+        let Some(launch) = self.launch.as_ref() else {
+            return;
+        };
+        if !launch.net_autostart {
+            return;
+        }
+        let status = self.session().together();
+        if status.ride_state != RideState::Gathering || !status.room_open {
+            return;
+        }
+        if !status.hosting {
+            return;
+        }
+        let ready = status.riders.len() > 1 || launch.net_fake_riders.is_some();
+        if ready {
+            self.session_mut().start_together();
+        }
+    }
+
+    fn update_shared_countdown(&mut self, status: &TogetherStatus) {
+        let text = status
+            .start_in_s
+            .and_then(|seconds| start_line_text(seconds as f32));
+        if let Some(screens) = self.screens.as_mut() {
+            screens.set_countdown_center(text.as_deref());
+        }
+        if status.ride_state == RideState::Riding {
+            if self.together.is_some() {
+                self.close_together();
+            }
+            if self.shell.screen() == Screen::Title {
+                self.shell.enter_ride_screen();
+                self.keys.set_target_power(150.0);
+                self.session_mut().set_sim_power(150);
+                self.restore_power_hint();
+            }
+        }
+    }
+
+    fn rebuild_world_for_room(&mut self) {
+        let theme = self.session().active_theme_name().to_owned();
+        self.rebuild_world(&theme);
+        self.shell
+            .show_course_reversed(self.session().course_reversed());
+        let together = self.session().together();
+        self.refresh_screens(&together);
+    }
+
+    fn maybe_print_net_line(&mut self, status: &TogetherStatus) {
+        if !self.net_script_active {
+            return;
+        }
+        let bot_ids: Vec<u32> = self
+            .session()
+            .play()
+            .bots
+            .iter()
+            .map(|bot| bot.id)
+            .collect();
+        let peer_nearby = together::peers_drawn(&bot_ids) > 0;
+        let mut snapshot = net_trace_snapshot(status, &bot_ids, peer_nearby);
+        if let Some(launch) = self.launch.as_ref() {
+            if launch.net_host_port.is_some() || launch.net_fake_riders.is_some() {
+                snapshot.role = together::NetRole::Host;
+            } else if launch.net_join.is_some() {
+                snapshot.role = together::NetRole::Guest;
+            }
+        }
+        let changed = self
+            .last_net_trace
+            .as_ref()
+            .is_none_or(|last| last != &snapshot);
+        if !changed {
+            return;
+        }
+        self.last_net_trace = Some(snapshot.clone());
+        godot_print!("{}", net_status_line(&snapshot));
+    }
+    fn note_summary_results(&mut self, status: &TogetherStatus) {
+        if status.results.is_empty() {
+            return;
+        }
+        let lines = together::ordered_result_lines(&together::race_entries(&status.results));
+        if lines != self.last_summary_results {
+            self.last_summary_results = lines.clone();
+            self.shell.set_summary_results(lines);
+        }
+    }
+
+    fn refresh_net_rider_rows(&mut self) {
+        let telemetry = self.session().telemetry();
+        let lap_m = self.session().course().length_m();
+        let peers: Vec<together::PeerSample> = self
+            .session()
+            .room_peers()
+            .iter()
+            .map(|peer| together::PeerSample {
+                name: peer.name.clone(),
+                distance_m: peer.distance_m,
+                stale: peer.stale,
+            })
+            .collect();
+        let gaps = together::roster_gap_lines(telemetry.distance_m, lap_m, &peers);
+        let rows = together::pause_roster_rows(&gaps)
+            .into_iter()
+            .map(|row| pp_view::shell::ShellRow {
+                label: row.label,
+                detail: row.detail,
+            })
+            .collect();
+        self.shell.set_net_riders(rows);
+    }
+}
+
+fn human_bot_metas(session: &Session) -> Vec<crate::bots::BotHumanMeta> {
+    const HUMAN_BOT: u32 = 0x8000_0000;
+    session
+        .room_peers()
+        .iter()
+        .map(|peer| crate::bots::BotHumanMeta {
+            bot_id: HUMAN_BOT | u32::from(peer.rider_id),
+            real_trainer: peer.real_trainer,
+            stale: peer.stale,
+            draw_alpha: pp_view::together::human_draw_alpha(peer.stale),
+        })
+        .collect()
 }
 
 fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
+    let net = session.together();
     let status = session.status();
     pp_view::menu::Snapshot {
         settings: session.settings().clone(),
@@ -2772,8 +3363,10 @@ fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
         straps: Vec::new(),
         heart_line: String::new(),
         riders: Vec::new(),
-        kits: Vec::new(),
+        kits: crate::menu::kit_options(session),
         strava: crate::menu::strava_row(&session.strava_state()),
+        in_group: net.room_open && net.ride_state != RideState::Finished,
+        steam_invites: net.caps.steam && net.room_open,
     }
 }
 
@@ -2987,7 +3580,7 @@ fn progress_page(profile: &pp_session::ProfileView) -> crate::screens::ProgressP
     crate::screens::ProgressPage { totals, badges }
 }
 
-fn ride_chrome(play: &pp_session::PlayView) -> crate::hud::RideChrome {
+fn ride_chrome(play: &pp_session::PlayView, powerups: bool) -> crate::hud::RideChrome {
     let mut chrome = crate::hud::RideChrome::default();
     if let Some(segment) = play
         .active_segment
@@ -3006,18 +3599,21 @@ fn ride_chrome(play: &pp_session::PlayView) -> crate::hud::RideChrome {
     {
         chrome.ghost = pp_view::arcade::ghost_chip(ghost.gap_m as f32, ghost.gap_s as f32);
     }
-    if let Some(active) = play.powerup_active {
-        chrome.power_name = pp_view::arcade::powerup_name(&format!("{:?}", active.kind)).to_owned();
-        chrome.power_kind = power_code(active.kind);
-        chrome.power_active = true;
-        chrome.power_fill = if active.duration_s > 0.05 {
-            (active.remaining_s / active.duration_s).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-    } else if let Some(held) = play.powerup_held {
-        chrome.power_name = pp_view::arcade::powerup_name(&format!("{held:?}")).to_owned();
-        chrome.power_kind = power_code(held);
+    if powerups {
+        if let Some(active) = play.powerup_active {
+            chrome.power_name =
+                pp_view::arcade::powerup_name(&format!("{:?}", active.kind)).to_owned();
+            chrome.power_kind = power_code(active.kind);
+            chrome.power_active = true;
+            chrome.power_fill = if active.duration_s > 0.05 {
+                (active.remaining_s / active.duration_s).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+        } else if let Some(held) = play.powerup_held {
+            chrome.power_name = pp_view::arcade::powerup_name(&format!("{held:?}")).to_owned();
+            chrome.power_kind = power_code(held);
+        }
     }
     if let Some(text) = pp_view::extras::draft_chip(play.draft_saving_pct) {
         chrome.draft = text;

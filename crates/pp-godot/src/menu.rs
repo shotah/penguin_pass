@@ -443,22 +443,17 @@ fn on_strava_click(session: &mut Session) {
     }
 }
 
-fn kit_options(session: &Session) -> Vec<pp_view::menu::RiderOption> {
-    let mut kits = vec![pp_view::menu::RiderOption {
-        id: "default".to_owned(),
-        name: pp_rider::Kit::get("default").name.to_owned(),
-    }];
-    for id in session.profile().unlocked_kits {
-        let kit = pp_rider::Kit::get(&id);
-        if kit.id == "default" {
-            continue;
-        }
-        kits.push(pp_view::menu::RiderOption {
-            id,
+pub fn kit_options(session: &Session) -> Vec<pp_view::menu::RiderOption> {
+    let unlocked = &session.profile().unlocked_kits;
+    pp_rider::Kit::all()
+        .iter()
+        .copied()
+        .filter(|kit| !kit.badge_gated() || unlocked.iter().any(|id| id == kit.id))
+        .map(|kit| pp_view::menu::RiderOption {
+            id: kit.id.to_owned(),
             name: kit.name.to_owned(),
-        });
-    }
-    kits
+        })
+        .collect()
 }
 
 fn snapshot(session: &mut Session, music_report: &str, controller_status: &str) -> Snapshot {
@@ -501,6 +496,8 @@ fn snapshot(session: &mut Session, music_report: &str, controller_status: &str) 
             .collect(),
         kits: kit_options(session),
         strava: strava_row(&session.strava_state()),
+        in_group: false,
+        steam_invites: false,
         devices: session
             .pairing()
             .into_iter()

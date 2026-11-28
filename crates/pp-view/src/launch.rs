@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use crate::together::{self, DEFAULT_NET_PORT};
+
 /// Which trainer factory this process is allowed to build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrainerMode {
@@ -43,6 +45,18 @@ pub struct LaunchFlags {
     pub no_hud: bool,
     /// Forced prompts. `None` follows the last real button.
     pub input_mode: Option<crate::prompts::InputMode>,
+    /// Host on this network at this UDP port. `None` means do not host.
+    pub net_host_port: Option<u16>,
+    /// Join this address, as accepted by [`together::valid_address`].
+    pub net_join: Option<String>,
+    /// Steam lobby id from `+connect_lobby` on the process command line.
+    pub net_steam_lobby: Option<u64>,
+    /// Scripted remote riders for a local room test.
+    pub net_fake_riders: Option<u8>,
+    /// Host starts once another rider is in the room (or fake riders were requested).
+    pub net_autostart: bool,
+    /// Unusable flag combination or bad value.
+    pub launch_error: Option<String>,
 }
 
 /// Environment values the game already read. Empty strings count as unset.
@@ -64,6 +78,12 @@ pub struct LaunchEnv {
     pub no_sound: Option<String>,
     /// `PENGUIN_PASS_NO_HUD`.
     pub no_hud: Option<String>,
+    /// `PENGUIN_PASS_NET_HOST` as a port number, or `1` for the default.
+    pub net_host: Option<String>,
+    /// `PENGUIN_PASS_NET_JOIN` address.
+    pub net_join: Option<String>,
+    /// `PENGUIN_PASS_NET_FAKE_RIDERS` count.
+    pub net_fake_riders: Option<String>,
 }
 
 /// User arguments win over the environment. Later flags win over earlier ones.
@@ -86,15 +106,43 @@ pub fn parse_launch_in(args: &[String], env: &LaunchEnv, engine_args: &[String])
     let mut sound_capture = None;
     let mut no_hud = is_flag(env.no_hud.as_deref());
     let mut input_mode = None;
+    let mut net_host_port = env_net_host(env);
+    let mut net_join = nonempty(&env.net_join).map(str::to_owned);
+    let mut net_fake_riders = env_net_fake_riders(env);
+    let mut net_autostart = false;
+    let mut launch_error = None;
     let mut index = 0;
     while index < args.len() {
-        match args[index].as_str() {
+        let arg = args[index].as_str();
+        if let Some(port) = arg.strip_prefix("--net-host=") {
+            match parse_net_host_value(port) {
+                Ok(value) => net_host_port = Some(value),
+                Err(reason) => launch_error = Some(reason),
+            }
+            index += 1;
+            continue;
+        }
+        if let Some(address) = arg.strip_prefix("--net-join=") {
+            net_join = Some(address.to_owned());
+            index += 1;
+            continue;
+        }
+        if let Some(count) = arg.strip_prefix("--net-fake-riders=") {
+            match parse_net_fake_riders(count) {
+                Ok(value) => net_fake_riders = Some(value),
+                Err(reason) => launch_error = Some(reason),
+            }
+            index += 1;
+            continue;
+        }
+        match arg {
             "--fake-trainer" => mode = TrainerMode::Fake,
             "--no-bluetooth" => mode = TrainerMode::Off,
             "--dashboard-loopback" => dashboard_loopback = true,
             "--quit-from-menu" => quit_from_menu = true,
             "--skip-title" => skip_title = true,
             "--play-through" => play_through = true,
+            "--net-autostart" => net_autostart = true,
             "--no-music" => no_music = true,
             "--no-sound" => {
                 no_sound = true;
@@ -133,9 +181,51 @@ pub fn parse_launch_in(args: &[String], env: &LaunchEnv, engine_args: &[String])
                     index += 1;
                 }
             }
+            "--net-host" => {
+                if let Some(value) = args.get(index + 1)
+                    && let Ok(port) = value.parse::<u16>()
+                {
+                    net_host_port = Some(port);
+                    index += 1;
+                } else {
+                    net_host_port = Some(DEFAULT_NET_PORT);
+                }
+            }
+            "--net-join" => {
+                if let Some(value) = args.get(index + 1) {
+                    net_join = Some(value.clone());
+                    index += 1;
+                }
+            }
+            "--net-fake-riders" => {
+                if let Some(value) = args.get(index + 1) {
+                    match parse_net_fake_riders(value) {
+                        Ok(parsed) => net_fake_riders = Some(parsed),
+                        Err(reason) => launch_error = Some(reason),
+                    }
+                    index += 1;
+                }
+            }
             _ => {}
         }
         index += 1;
+    }
+    let net_steam_lobby = scan_connect_lobby(args).or_else(|| scan_connect_lobby(engine_args));
+    if launch_error.is_none() {
+        if net_host_port.is_some() && net_join.is_some() {
+            launch_error = Some("Use either --net-host or --net-join, not both.".to_owned());
+        } else if net_host_port.is_some() && net_steam_lobby.is_some() {
+            launch_error =
+                Some("Use either --net-host or a Steam lobby join, not both.".to_owned());
+        } else if net_join.is_some() && net_steam_lobby.is_some() {
+            launch_error =
+                Some("Use either --net-join or a Steam lobby join, not both.".to_owned());
+        } else if let Some(address) = net_join.as_deref()
+            && !together::valid_address(address)
+        {
+            launch_error =
+                Some("Use an IPv4 address like 192.168.1.20 or 192.168.1.20:7979.".to_owned());
+        }
     }
     if !sound_explicit && (automated(args) || automated(engine_args)) {
         no_sound = true;
@@ -153,7 +243,74 @@ pub fn parse_launch_in(args: &[String], env: &LaunchEnv, engine_args: &[String])
         sound_capture,
         no_hud,
         input_mode,
+        net_host_port,
+        net_join,
+        net_steam_lobby,
+        net_fake_riders,
+        net_autostart,
+        launch_error,
     }
+}
+
+/// Read `+connect_lobby <id>` tokens from Godot or Steam launch arguments.
+pub fn scan_connect_lobby(args: &[String]) -> Option<u64> {
+    let mut index = 0;
+    while index < args.len() {
+        let arg = args[index].as_str();
+        if let Some(id) = parse_connect_lobby_token(arg) {
+            return Some(id);
+        }
+        if arg == "+connect_lobby" || arg.eq_ignore_ascii_case("connect_lobby") {
+            if let Some(next) = args.get(index + 1) {
+                if let Ok(id) = next.trim().parse::<u64>() {
+                    return Some(id);
+                }
+                return None;
+            }
+            return None;
+        }
+        index += 1;
+    }
+    None
+}
+
+fn parse_connect_lobby_token(arg: &str) -> Option<u64> {
+    let trimmed = arg.trim();
+    for prefix in ["+connect_lobby=", "+connect_lobby ", "connect_lobby="] {
+        if let Some(rest) = trimmed.strip_prefix(prefix) {
+            return rest.trim().parse().ok();
+        }
+    }
+    None
+}
+
+fn env_net_host(env: &LaunchEnv) -> Option<u16> {
+    parse_net_host_value(nonempty(&env.net_host)?).ok()
+}
+
+fn env_net_fake_riders(env: &LaunchEnv) -> Option<u8> {
+    parse_net_fake_riders(nonempty(&env.net_fake_riders)?).ok()
+}
+
+fn parse_net_host_value(text: &str) -> Result<u16, String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() || trimmed == "1" || trimmed.eq_ignore_ascii_case("true") {
+        return Ok(DEFAULT_NET_PORT);
+    }
+    trimmed
+        .parse::<u16>()
+        .map_err(|_| "Use --net-host with an optional port from 1 to 65535.".to_owned())
+}
+
+fn parse_net_fake_riders(text: &str) -> Result<u8, String> {
+    let parsed = text
+        .trim()
+        .parse::<u16>()
+        .map_err(|_| "Use --net-fake-riders with a count from 0 to 15.".to_owned())?;
+    if parsed > 15 {
+        return Err("Use --net-fake-riders with a count from 0 to 15.".to_owned());
+    }
+    Ok(parsed as u8)
 }
 
 fn automated(args: &[String]) -> bool {
@@ -246,6 +403,7 @@ mod tests {
         assert!(!flags.quit_from_menu);
         assert!(!flags.skip_title);
         assert!(!flags.play_through);
+        assert!(!flags.net_autostart);
         assert!(!flags.no_music);
         assert!(!flags.no_sound);
         assert!(flags.sound_capture.is_none());
@@ -254,6 +412,44 @@ mod tests {
         assert!(flags.settings_path.is_none());
         assert!(flags.dashboard_port.is_none());
         assert!(!flags.dashboard_loopback);
+        assert!(flags.net_host_port.is_none());
+        assert!(flags.net_join.is_none());
+        assert!(flags.net_steam_lobby.is_none());
+        assert!(flags.net_fake_riders.is_none());
+        assert!(flags.launch_error.is_none());
+    }
+
+    #[test]
+    fn connect_lobby_parses_and_rejects_bad_values() {
+        let ok = parse_launch_in(
+            &[],
+            &LaunchEnv::default(),
+            &["+connect_lobby".to_owned(), "109775241953497114".to_owned()],
+        );
+        assert_eq!(ok.net_steam_lobby, Some(109775241953497114));
+        let equals = parse_launch_in(
+            &["+connect_lobby=42".to_owned()],
+            &LaunchEnv::default(),
+            &[],
+        );
+        assert_eq!(equals.net_steam_lobby, Some(42));
+        let missing = parse_launch_in(&["+connect_lobby".to_owned()], &LaunchEnv::default(), &[]);
+        assert!(missing.net_steam_lobby.is_none());
+        let bad = parse_launch_in(
+            &["+connect_lobby".to_owned(), "not-a-id".to_owned()],
+            &LaunchEnv::default(),
+            &[],
+        );
+        assert!(bad.net_steam_lobby.is_none());
+        let conflict = parse_launch_in(
+            &["--net-join".to_owned(), "127.0.0.1".to_owned()],
+            &LaunchEnv::default(),
+            &["+connect_lobby".to_owned(), "9".to_owned()],
+        );
+        assert_eq!(
+            conflict.launch_error.as_deref(),
+            Some("Use either --net-join or a Steam lobby join, not both.")
+        );
     }
 
     #[test]
@@ -302,5 +498,57 @@ mod tests {
             ..LaunchEnv::default()
         };
         assert!(parse_launch(&[], &env).no_sound);
+    }
+
+    #[test]
+    fn net_flags_host_join_and_fake_riders() {
+        let host = parse_launch(&["--net-host".to_owned()], &LaunchEnv::default());
+        assert_eq!(host.net_host_port, Some(DEFAULT_NET_PORT));
+        assert!(host.launch_error.is_none());
+        let host_port = parse_launch(
+            &["--net-host".to_owned(), "8080".to_owned()],
+            &LaunchEnv::default(),
+        );
+        assert_eq!(host_port.net_host_port, Some(8080));
+        let join = parse_launch(
+            &["--net-join".to_owned(), "127.0.0.1:7979".to_owned()],
+            &LaunchEnv::default(),
+        );
+        assert_eq!(join.net_join.as_deref(), Some("127.0.0.1:7979"));
+        let fake = parse_launch(
+            &["--net-fake-riders".to_owned(), "3".to_owned()],
+            &LaunchEnv::default(),
+        );
+        assert_eq!(fake.net_fake_riders, Some(3));
+        let conflict = parse_launch(
+            &[
+                "--net-host".to_owned(),
+                "--net-join".to_owned(),
+                "10.0.0.2".to_owned(),
+            ],
+            &LaunchEnv::default(),
+        );
+        assert_eq!(
+            conflict.launch_error.as_deref(),
+            Some("Use either --net-host or --net-join, not both.")
+        );
+        let bad_join = parse_launch(
+            &["--net-join".to_owned(), "nope".to_owned()],
+            &LaunchEnv::default(),
+        );
+        assert!(bad_join.launch_error.is_some());
+        let bad_fake = parse_launch(
+            &["--net-fake-riders".to_owned(), "20".to_owned()],
+            &LaunchEnv::default(),
+        );
+        assert!(bad_fake.launch_error.is_some());
+        let env = LaunchEnv {
+            net_host: Some("1".to_owned()),
+            net_join: Some("192.168.0.4".to_owned()),
+            ..LaunchEnv::default()
+        };
+        let from_env = parse_launch(&[], &env);
+        assert_eq!(from_env.net_host_port, Some(DEFAULT_NET_PORT));
+        assert_eq!(from_env.net_join.as_deref(), Some("192.168.0.4"));
     }
 }

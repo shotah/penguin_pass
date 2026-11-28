@@ -23,12 +23,18 @@ pp-view = { path = "../pp-view" }
 pp-course = { path = "../pp-course" }
 pp-rider = { path = "../pp-rider" }
 pp-session = { path = "../pp-session" }
+pp-net = { path = "../pp-net" }
 pp-workout = { path = "../pp-workout" }
 pp-controllers = { path = "../pp-controllers" }
 pp-trainer = { path = "../pp-trainer" }
 pp-world = { path = "../pp-world" }
+pp-steam = { path = "../pp-steam", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[features]
+default = []
+steam = ["dep:pp-steam"]
 
 [lints]
 workspace = true

@@ -98,6 +98,9 @@ for f in project.godot icon.svg main.tscn penguin_pass.gdextension export_preset
     fi
 done
 cp -a "$ROOT/godot/bin/$LIB" "$STAGE/bin/"
+if [[ -f "$ROOT/godot/bin/libsteam_api.so" ]]; then
+    cp -a "$ROOT/godot/bin/libsteam_api.so" "$STAGE/bin/"
+fi
 cp -a "$ROOT/godot/assets" "$ROOT/godot/themes" "$STAGE/"
 if [[ -d "$ROOT/godot/routes" ]]; then
     cp -a "$ROOT/godot/routes" "$STAGE/"

@@ -12,9 +12,9 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 2. Keep the change in the crate that already owns the behavior. [`pp-view`](crates/pp-view) decides strings, menus, colours, and layout numbers. [`pp-godot`](crates/pp-godot) draws and holds every Godot handle. [`pp-session`](crates/pp-session) ticks the ride. [`pp-course`](crates/pp-course) integrates the bike. [`pp-ftms`](crates/pp-ftms) is byte codecs. [`pp-trainer`](crates/pp-trainer) and [`pp-controllers`](crates/pp-controllers) own the radio.
 3. The frame loop returns immediately. `Session::tick`, `Trainer::latest_sample`, and `Trainer::send` do not wait. Bluetooth, the companion dashboard, Strava, and controller I/O stay on background threads.
 4. Tests use `--no-bluetooth` and `--fake-trainer`. A test does not open BlueZ or the public network. Strava tests talk to a local mock. Headless play is `./x play -- --no-bluetooth --fake-trainer --audio-driver Dummy`.
-5. Run Cargo through [`./x`](x). Narrow with `CRATE=pp-session ./x test`. `PP_NATIVE=1` is for a host that can link Rust, which is how CI runs. `PROFILE=release ./x build` writes the release library into `godot/bin/`.
+5. Run Cargo through [`./x`](x). Narrow with `CRATE=pp-session ./x test`. `PP_NATIVE=1` is for a host that can link Rust, which is how CI runs. `PROFILE=release ./x build` writes the release library into `godot/bin/`. `STEAM=1 ./x build` enables the `steam` feature on `pp-godot` and copies `libsteam_api.so` when present.
 6. A behavior change updates the matching file under [`docs/`](docs/) in the same change. Update [`README.md`](README.md) when the player-facing summary changes.
-7. Trust the code when a doc still says the session does not call it yet. FIT recording is already in [`session.rs`](crates/pp-session/src/session.rs). Strava is already in [`group.rs`](crates/pp-session/src/group.rs). [`docs/multiplayer.md`](docs/multiplayer.md) is still a design: there is no multiplayer crate.
+7. Trust the code when a doc still says the session does not call it yet. FIT recording is already in [`session.rs`](crates/pp-session/src/session.rs). Strava is already in [`group.rs`](crates/pp-session/src/group.rs). [`docs/multiplayer.md`](docs/multiplayer.md) is ride-together design and status. The protocol and room are in [`pp-net`](crates/pp-net); the session owns lobby and room; Godot paints the hub and HUD. Steam matchmaking is in [`pp-steam`](crates/pp-steam) behind `STEAM=1 ./x build` and has not been run against a live Steam client.
 8. A generated route is a byte-for-byte promise. The same `RouteSpec` keeps producing the same JSON. Read [`docs/route-generator.md`](docs/route-generator.md) before editing [`pp-routegen`](crates/pp-routegen).
 9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifest.json`](godot/assets/manifest.json).
 10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
@@ -30,7 +30,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Settings menu and pairing screen | [ui.md](docs/ui.md), [session.md](docs/session.md) | [`pp-view/src/menu.rs`](crates/pp-view/src/menu.rs), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
 | Button prompts (keyboard, Deck, Zwift) | [ui.md](docs/ui.md), [controllers.md](docs/controllers.md) | [`pp-view/src/prompts.rs`](crates/pp-view/src/prompts.rs) |
 | Shared colours, type, panels | [ui.md](docs/ui.md) | [`pp-godot/src/ui_style.rs`](crates/pp-godot/src/ui_style.rs) |
-| Launch flags (`--fake-trainer`, `--settings`, `--trace`) | [play.md](docs/play.md) | [`pp-view/src/launch.rs`](crates/pp-view/src/launch.rs), [`pp-godot/src/launch.rs`](crates/pp-godot/src/launch.rs) |
+| Launch flags (`--fake-trainer`, `--settings`, `--trace`, `--net-*`, `+connect_lobby`) | [play.md](docs/play.md), [multiplayer.md](docs/multiplayer.md) | [`pp-view/src/launch.rs`](crates/pp-view/src/launch.rs), [`pp-godot/src/launch.rs`](crates/pp-godot/src/launch.rs) |
 | Keyboard power and hold-to-repeat | [play.md](docs/play.md) | [`pp-view/src/power.rs`](crates/pp-view/src/power.rs), [`pp-view/src/hold.rs`](crates/pp-view/src/hold.rs), [`pp-godot/src/sim.rs`](crates/pp-godot/src/sim.rs) |
 | Key and Steam Deck bindings | [play.md](docs/play.md) | [`pp-godot/src/input_map.rs`](crates/pp-godot/src/input_map.rs) |
 | Ride tick, trainer connect, grade send | [session.md](docs/session.md) | [`pp-session/src/session.rs`](crates/pp-session/src/session.rs), [`pp-session/src/link.rs`](crates/pp-session/src/link.rs) |
@@ -55,7 +55,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Hardware traces | [trainer-trace-plan.md](docs/trainer-trace-plan.md) | [`pp-trainer/src/trace.rs`](crates/pp-trainer/src/trace.rs), [`pp-session/src/trace.rs`](crates/pp-session/src/trace.rs) |
 | Zwift Click, Play, Ride | [controllers.md](docs/controllers.md) | [`pp-controllers/src/`](crates/pp-controllers/src), [`pp-view/src/controllers.rs`](crates/pp-view/src/controllers.rs) |
 | Controller scan binary | [controllers.md](docs/controllers.md) | [`pp-controllers/src/bin/pp-controller-scan.rs`](crates/pp-controllers/src/bin/pp-controller-scan.rs) (`./x controllers`) |
-| Pace riders and drafting | [bots.md](docs/bots.md) | [`pp-bots/src/`](crates/pp-bots/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs), [`pp-godot/src/bots.rs`](crates/pp-godot/src/bots.rs) |
+| Cast, draft, and lanes | [bots.md](docs/bots.md), [bot-cast.md](docs/bot-cast.md) | [`pp-bots/src/`](crates/pp-bots/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs), [`pp-godot/src/bots.rs`](crates/pp-godot/src/bots.rs) |
 | Fish, powerups, badges | [arcade.md](docs/arcade.md) | [`pp-arcade/src/`](crates/pp-arcade/src), [`pp-session/src/play.rs`](crates/pp-session/src/play.rs), [`pp-view/src/arcade.rs`](crates/pp-view/src/arcade.rs), [`pp-godot/src/fish.rs`](crates/pp-godot/src/fish.rs) |
 | Timed segments, records, ghost | [segments.md](docs/segments.md) | [`pp-segments/src/`](crates/pp-segments/src), [`pp-session/src/play.rs`](crates/pp-session/src/play.rs) |
 | Segment arches | [segments.md](docs/segments.md) | [`pp-godot/src/banners.rs`](crates/pp-godot/src/banners.rs) |
@@ -72,7 +72,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Numbered release | [release.md](docs/release.md) | [`./x`](x) `release` |
 | Windows and macOS | [cross-platform.md](docs/cross-platform.md) | [`.github/workflows/windows.yml`](.github/workflows/windows.yml), [`macos.yml`](.github/workflows/macos.yml) |
 | Public website | | [`site/`](site), [`.github/workflows/pages.yml`](.github/workflows/pages.yml) |
-| Other people on the same road | [multiplayer.md](docs/multiplayer.md) | Design only. No crate yet. |
+| Other people on the same road | [multiplayer.md](docs/multiplayer.md) | [`pp-net/src/`](crates/pp-net/src), [`pp-steam/src/lobby.rs`](crates/pp-steam/src/lobby.rs), [`pp-session/src/room.rs`](crates/pp-session/src/room.rs), [`pp-view/src/together.rs`](crates/pp-view/src/together.rs) |
 
 ## Crates
 
@@ -89,13 +89,15 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 | [`pp-world`](crates/pp-world) | Chunk planner, heightfield, landmark placement, atmosphere. No meshes. |
 | [`pp-rider`](crates/pp-rider) | Procedural bike and rider meshes, kits, pedalling pose. No engine types. |
 | [`pp-view`](crates/pp-view) | Everything the screens decide, with no `Gd` handle. File list below. |
-| [`pp-bots`](crates/pp-bots) | Peloton, pace and company riders, draft factor. |
+| [`pp-bots`](crates/pp-bots) | Peloton, pinned cast, draft factor. |
 | [`pp-workout`](crates/pp-workout) | Workout plan (`model.rs`), built-ins (`builtin.rs`), `.zwo` (`zwo.rs`), ERG target (`erg.rs`). |
 | [`pp-arcade`](crates/pp-arcade) | Fish field, powerups, badge profile. Powerups change mass and drag, never the rider's watts. |
 | [`pp-segments`](crates/pp-segments) | Segment detection, timer, personal records, best-lap ghost. |
 | [`pp-record`](crates/pp-record) | One FIT activity per ride (`fit.rs`, `recorder.rs`). |
 | [`pp-strava`](crates/pp-strava) | Keys, token, and FIT upload (`api.rs`, `store.rs`, `pages.rs`). |
 | [`pp-cast`](crates/pp-cast) | LAN dashboard: HTTP plus a live telemetry push. HTML is [`dashboard.html`](crates/pp-cast/src/dashboard.html). |
+| [`pp-net`](crates/pp-net) | Message codec, room, memory pipe, and the `Lobby` trait. No Godot and no Steam. |
+| [`pp-steam`](crates/pp-steam) | `libsteam_api`, Steam lobbies, rich presence, and `renet_steam` transports. Implements `Lobby`. |
 | [`pp-session`](crates/pp-session) | The Godot-free ride. File list below. |
 | [`pp-godot`](crates/pp-godot) | GDExtension. Entry is [`godot/penguin_pass.gdextension`](godot/penguin_pass.gdextension). File list below. |
 
@@ -117,6 +119,7 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 | [`signal.rs`](crates/pp-session/src/signal.rs) | Signal bars for the pairing list. |
 | [`events.rs`](crates/pp-session/src/events.rs) | Bounded toast queue. |
 | [`trace.rs`](crates/pp-session/src/trace.rs) | Optional per-tick ride log. Idle unless a directory was set. |
+| [`room.rs`](crates/pp-session/src/room.rs) | Optional host or client room. Poll, submit, lap alignment, and `TogetherStatus`. |
 
 ### `pp-view`
 
@@ -129,6 +132,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`format.rs`](crates/pp-view/src/format.rs) | Number and grade-colour formatting. |
 | [`menu.rs`](crates/pp-view/src/menu.rs) | Settings menu state machine. |
 | [`shell.rs`](crates/pp-view/src/shell.rs) | Title, pause, summary, course screens. |
+| [`together.rs`](crates/pp-view/src/together.rs) | Ride-together hub, lobby rules, address editor, HUD neighbour lines, pause roster, toasts, race result lines. |
 | [`prompts.rs`](crates/pp-view/src/prompts.rs) | Button names for the last device the rider used. |
 | [`launch.rs`](crates/pp-view/src/launch.rs) | Command-line and environment flags. |
 | [`lane.rs`](crates/pp-view/src/lane.rs) | Nine road positions, from the left edge onto the gravel shoulder. |
@@ -236,6 +240,7 @@ Play and the screen:
 - [game.md](docs/game.md) — the node tree, cameras, and what the ride screen contains
 - [ui.md](docs/ui.md) — interface design, colours, type, and the 1280×800 frame
 - [session.md](docs/session.md) — what `Session::tick` does, difficulty, connect, and reconnect
+- [multiplayer.md](docs/multiplayer.md) — ride together: direct UDP, mDNS, optional Steam lobbies; verified headless on one machine only
 
 The ride:
 
@@ -276,10 +281,6 @@ Shipping:
 - [cross-platform.md](docs/cross-platform.md) — Windows and macOS
 - [third-party-licenses.md](docs/third-party-licenses.md) — generated crate list (`./x licenses`)
 - [dev-workflow.md](docs/dev-workflow.md) — lefthook and GitHub Actions
-
-Not built:
-
-- [multiplayer.md](docs/multiplayer.md) — rooms over Steam, still a design
 
 Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/ui/src/`, regenerated by `docs/img/ui/render.sh`. They are pictures of the design, not screenshots of the game.
 
