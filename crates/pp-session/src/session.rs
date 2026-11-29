@@ -2883,7 +2883,12 @@ impl Session {
             course: self.choice.label(),
             km: (course.length_m() / 1_000.0).round() as u16,
             ascent: course.total_ascent_m().round() as u16,
-            fingerprint: self.course_payload().fingerprint,
+            // The room already holds the payload. Building it again here would
+            // generate the whole route on every tick.
+            fingerprint: self
+                .room
+                .as_ref()
+                .map_or(0, crate::room::Seat::course_fingerprint),
             pace,
             riders,
             max_riders: pp_net::MAX_RIDERS,
@@ -7530,6 +7535,40 @@ mod tests {
         }
         assert!(host.together().riders.len() >= 4);
         assert!(host.play().bots.len() >= 3, "{:?}", bot_names(&host));
+    }
+
+    #[test]
+    fn hosting_a_generated_course_does_not_generate_it_again_each_tick() {
+        let choice = CourseChoice::Generated {
+            terrain: TerrainPreset::Desert,
+            distance_km: 10,
+            seed: 7,
+        };
+        let mut host = named_session("Ada");
+        host.set_course(choice.clone()).expect("desert 10 km");
+        host.set_lobby(Some(Box::new(crate::room::MemoryLobby::new())));
+        host.together_host(pp_net::Visibility::Friends);
+        for _ in 0..20 {
+            host.tick(0.05);
+        }
+        assert!(host.together().hosting, "{:?}", host.together());
+        let (_, fingerprint) = host.generated_wire(&choice).expect("route");
+        assert_eq!(
+            host.published_summary
+                .as_ref()
+                .map(|summary| summary.fingerprint),
+            Some(fingerprint)
+        );
+        // Generating this route once takes longer than every tick below together.
+        let started = std::time::Instant::now();
+        for _ in 0..300 {
+            host.tick(0.05);
+        }
+        let took = started.elapsed();
+        assert!(
+            took < std::time::Duration::from_secs(5),
+            "300 host ticks took {took:?}"
+        );
     }
 
     #[test]

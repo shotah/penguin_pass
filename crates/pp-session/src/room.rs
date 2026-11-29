@@ -229,6 +229,14 @@ impl Seat {
         }
     }
 
+    /// Fingerprint of the course this room is riding. `0` before a client is welcomed.
+    pub(crate) fn course_fingerprint(&self) -> u64 {
+        match self {
+            Self::Host(host) => host.course().fingerprint,
+            Self::Client(client) => client.course().map_or(0, |course| course.fingerprint),
+        }
+    }
+
     pub(crate) fn start_at_ms(&self) -> Option<u32> {
         match self {
             Self::Host(host) => host.start_at_ms(),

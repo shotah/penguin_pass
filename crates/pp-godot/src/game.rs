@@ -120,6 +120,16 @@ pub struct Game {
     last_net_trace: Option<NetTraceSnapshot>,
     net_boot_applied: bool,
     last_summary_results: Vec<String>,
+    /// Asset manifest and mesh cache, loaded once per run.
+    catalog: Option<crate::assets::Catalog>,
+    cached_workout_plans: Vec<pp_workout::Workout>,
+    cached_workout_summaries: Vec<pp_session::WorkoutSummary>,
+    workout_cache_valid: bool,
+    last_together_feed: Option<TogetherStatus>,
+    together_feed_s: f64,
+    together_view_dirty: bool,
+    /// Course geometry for rendering without borrowing the session each frame.
+    scene_course: Arc<Course>,
 }
 
 #[godot_api]
@@ -193,6 +203,14 @@ impl INode3D for Game {
             last_net_trace: None,
             net_boot_applied: false,
             last_summary_results: Vec::new(),
+            catalog: None,
+            cached_workout_plans: Vec::new(),
+            cached_workout_summaries: Vec::new(),
+            workout_cache_valid: false,
+            last_together_feed: None,
+            together_feed_s: 0.0,
+            together_view_dirty: false,
+            scene_course: Arc::new(Course::penguin_pass()),
         }
     }
 
@@ -254,23 +272,28 @@ impl INode3D for Game {
         let assets_mark = Time::singleton().get_ticks_msec();
         let mut world_root = Node3D::new_alloc();
         world_root.set_name("World");
-        let catalog = crate::assets::Catalog::load();
+        self.ensure_catalog_loaded();
         let assets_ms = stamp(assets_mark);
         let world_mark = Time::singleton().get_ticks_msec();
         let (theme, fallback) = crate::theme::load_named(&theme_stem);
+        let catalog = self.catalog.as_ref().expect("catalog");
         self.unknown_kind_empty = !catalog.has_models("not-a-real-kind", &[]);
         self.theme_name = theme.name.clone();
         self.theme_fallback = fallback;
-        world::build_environment(&mut world_root, &theme, &catalog);
-        let report = world::build_course(&mut world_root, &course, &theme, &catalog);
+        world::build_environment(&mut world_root, &theme, catalog);
+        let report = world::build_course(&mut world_root, &course, &theme, catalog);
         self.scatter_count = report.count;
         self.scatter_checksum = report.checksum;
         self.scatter_violations = report.violations;
         self.atmosphere = world_root.try_get_node_as::<crate::world::Atmosphere>("Atmosphere");
+        let asset_models = catalog.loaded_models();
+        let asset_textures = catalog.loaded_textures();
+        let asset_sky = catalog.loaded_sky();
         self.base_mut().add_child(&world_root);
-        self.asset_models = catalog.loaded_models();
-        self.asset_textures = catalog.loaded_textures();
-        self.asset_sky = catalog.loaded_sky();
+        self.asset_models = asset_models;
+        self.asset_textures = asset_textures;
+        self.asset_sky = asset_sky;
+        self.scene_course = Arc::new(course.clone());
         godot_print!(
             "PENGUIN_PASS_ASSETS models={} textures={} sky={}",
             self.asset_models,
@@ -405,7 +428,6 @@ impl INode3D for Game {
         self.apply_net_boot();
         // A stalled frame should not fling the bike. Hold-to-repeat uses the same cap.
         let dt = delta.clamp(0.0, 0.1);
-        self.sync_together(dt);
         if self.shell.screen() == Screen::Riding {
             let up = Input::singleton().is_action_pressed("power_up");
             let down = Input::singleton().is_action_pressed("power_down");
@@ -449,7 +471,9 @@ impl INode3D for Game {
         self.poll_zwift();
         self.show_events();
         let telemetry = self.step_ride(dt);
+        // After the tick so countdown, HUD neighbours, and lobby feed see this frame.
         let together = self.session().together();
+        self.sync_together(dt, &together);
         self.try_net_autostart();
         self.update_shared_countdown(&together);
         self.maybe_print_net_line(&together);
@@ -1421,6 +1445,31 @@ impl Game {
         &self.launch.as_ref().expect("launch").settings_path
     }
 
+    fn ensure_catalog_loaded(&mut self) {
+        if self.catalog.is_none() {
+            self.catalog = Some(crate::assets::Catalog::load());
+        }
+    }
+
+    fn ensure_workout_cache(&mut self) {
+        if self.workout_cache_valid {
+            return;
+        }
+        self.cached_workout_plans = workout_plans(self.settings_path());
+        self.cached_workout_summaries = self.session().workouts();
+        self.workout_cache_valid = true;
+    }
+
+    fn invalidate_workout_cache(&mut self) {
+        self.workout_cache_valid = false;
+        self.cached_workout_plans.clear();
+        self.cached_workout_summaries.clear();
+    }
+
+    fn sync_scene_course(&mut self) {
+        self.scene_course = Arc::new(self.session().course().clone());
+    }
+
     fn status_sentence(&self, telemetry: &Telemetry) -> String {
         let status = self.session().status();
         pp_view::hud::status_sentence(
@@ -1469,10 +1518,6 @@ impl Game {
             hud.set_fish_text(&fish_line);
         }
         let distance = telemetry.lap_distance_m;
-        let course = self.session().course().clone();
-        let (position, tangent) = pose(&course, distance);
-        let ahead = course.tangent_at(distance + 8.0);
-        let turn = tangent.x * ahead[2] - tangent.z * ahead[0];
         let lane = self.lane.step(dt as f32);
         let lane_spec = self.lane.spec();
         let _slot = lane_spec.slot_fraction(lane.offset_m);
@@ -1483,6 +1528,11 @@ impl Game {
         let fish_on = self.session().effective_fish();
         self.fish_count = play.fish_count;
         self.fish_combo = play.combo;
+        let scene_course = Arc::clone(&self.scene_course);
+        let course = &*scene_course;
+        let (position, tangent) = pose(course, distance);
+        let ahead = course.tangent_at(distance + 8.0);
+        let turn = tangent.x * ahead[2] - tangent.z * ahead[0];
         let spots = if self.fish_preview {
             preview_fish(telemetry.distance_m)
         } else if arcade && fish_on {
@@ -1502,7 +1552,7 @@ impl Game {
         if let Some(fish) = self.fish.as_mut() {
             fish.sync(
                 &spots,
-                &course,
+                course,
                 lane_spec,
                 dt as f32,
                 volume,
@@ -1510,13 +1560,13 @@ impl Game {
             );
         }
         if let Some(banners) = self.banners.as_mut() {
-            banners.sync(&play.segments, &course);
+            banners.sync(&play.segments, course);
         }
         place_ghost(
             &mut self.ghost_rider,
             &mut self.ghost_distance_m,
             &play,
-            &course,
+            course,
             lane.slot,
             lane_spec,
             dt,
@@ -1577,7 +1627,7 @@ impl Game {
                 bots: &play.bots,
                 humans: &humans,
             };
-            bots.sync(&input, &course, lane_spec, telemetry.distance_m, dt);
+            bots.sync(&input, course, lane_spec, telemetry.distance_m, dt);
         }
         self.apply_sky(position, tangent, telemetry.elapsed_s as f32, dt as f32);
         let rider_xf = self
@@ -1714,6 +1764,9 @@ impl Game {
         self.note_ui(command, fresh);
         let effect = self.shell.handle(command, fresh, &snap, &courses);
         let after = self.shell.screen();
+        if before != Screen::Workout && after == Screen::Workout {
+            self.invalidate_workout_cache();
+        }
         if before != Screen::Course && after == Screen::Course {
             let index = self.active_course_index();
             let reversed = self.session().course_reversed();
@@ -1754,6 +1807,7 @@ impl Game {
             ShellEffect::OpenRides => self.open_rides_folder(),
             ShellEffect::PickWorkout(id) => {
                 self.session_mut().select_workout(id.as_deref());
+                self.invalidate_workout_cache();
             }
             ShellEffect::WorkoutBias(delta) => self.nudge_workout(delta),
             ShellEffect::SkipWorkout => self.session_mut().skip_workout_step(),
@@ -1797,6 +1851,16 @@ impl Game {
     }
 
     fn refresh_screens(&mut self, _together: &TogetherStatus) {
+        if self.together.is_some() {
+            if self.together_view_dirty
+                && let Some(screens) = self.screens.as_mut()
+                && let Some(together) = self.together.as_ref()
+            {
+                screens.show_together(&together.view());
+                self.together_view_dirty = false;
+            }
+            return;
+        }
         let facts = self.session().course_facts();
         let trainer = self.session().connection().trainer_name.unwrap_or_else(|| {
             if self.session().connection().phase == pp_session::LinkPhase::Searching {
@@ -1825,34 +1889,43 @@ impl Game {
                 screens.set_progress_page(page);
             }
         }
-        let workouts = self.session().workouts();
-        let plans = workout_plans(self.settings_path());
-        let ftp_w = self.session().settings().ftp_w;
-        let chosen = self.session().selected_workout_id().map(str::to_owned);
-        let workout_name = chosen
-            .as_ref()
-            .and_then(|id| workouts.iter().find(|plan| &plan.id == id))
-            .map(|plan| plan.name.clone())
-            .unwrap_or_else(|| "Free ride".to_owned());
-        let mut workout_rows = vec![pp_view::shell::ShellRow {
-            label: "Free ride".to_owned(),
-            detail: String::new(),
-        }];
-        let mut workout_ids = vec![None];
-        let mut samples = vec![Vec::new()];
-        for plan in &workouts {
-            workout_rows.push(pp_view::shell::ShellRow {
-                label: plan.name.clone(),
-                detail: workout_detail(plan, &plans, ftp_w),
-            });
-            workout_ids.push(Some(plan.id.clone()));
-            samples.push(sample_bars(&plan.profile));
+        let screen = self.shell.screen();
+        let needs_workouts = matches!(screen, Screen::Title | Screen::Workout | Screen::Pause);
+        if needs_workouts {
+            self.ensure_workout_cache();
+            let workouts = &self.cached_workout_summaries;
+            let plans = &self.cached_workout_plans;
+            let ftp_w = self.session().settings().ftp_w;
+            let chosen = self.session().selected_workout_id().map(str::to_owned);
+            let workout_name = chosen
+                .as_ref()
+                .and_then(|id| workouts.iter().find(|plan| &plan.id == id))
+                .map(|plan| plan.name.clone())
+                .unwrap_or_else(|| "Free ride".to_owned());
+            let mut workout_rows = vec![pp_view::shell::ShellRow {
+                label: "Free ride".to_owned(),
+                detail: String::new(),
+            }];
+            let mut workout_ids = vec![None];
+            for plan in workouts {
+                workout_rows.push(pp_view::shell::ShellRow {
+                    label: plan.name.clone(),
+                    detail: workout_detail(plan, plans, ftp_w),
+                });
+                workout_ids.push(Some(plan.id.clone()));
+            }
+            if screen == Screen::Workout {
+                let mut samples = vec![Vec::new()];
+                for plan in workouts {
+                    samples.push(sample_bars(&plan.profile));
+                }
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.set_workout_samples(samples);
+                }
+            }
+            self.shell
+                .set_workouts(&workout_name, workout_rows, workout_ids);
         }
-        if let Some(screens) = self.screens.as_mut() {
-            screens.set_workout_samples(samples);
-        }
-        self.shell
-            .set_workouts(&workout_name, workout_rows, workout_ids);
         let cards = self.course_cards();
         let totals = self.session().summary();
         let upload = matches!(
@@ -1918,11 +1991,7 @@ impl Game {
         let course_previews = self.course_previews();
         let ride_file = self.ride_file.clone();
         if let Some(screens) = self.screens.as_mut() {
-            if let Some(together) = self.together.as_ref() {
-                screens.show_together(&together.view());
-            } else {
-                screens.show(&view, &profiles, &figures, &course_previews);
-            }
+            screens.show(&view, &profiles, &figures, &course_previews);
             let note = (self.shell.screen() == Screen::Summary).then_some(ride_file.as_ref());
             screens.set_ride_file(note.flatten());
         }
@@ -2021,7 +2090,7 @@ impl Game {
         self.pending_course = Some(PendingCourseLoad {
             choice,
             reversed,
-            frames_remaining: 1,
+            frames_remaining: 2,
         });
     }
 
@@ -2089,11 +2158,12 @@ impl Game {
         let mut world_root = Node3D::new_alloc();
         world_root.set_name("World");
         let (theme, fallback) = crate::theme::load_named(theme_name);
-        let catalog = crate::assets::Catalog::load();
+        self.ensure_catalog_loaded();
         self.theme_name = theme.name.clone();
         self.theme_fallback = fallback;
-        world::build_environment(&mut world_root, &theme, &catalog);
-        let report = world::build_course(&mut world_root, &course, &theme, &catalog);
+        let catalog = self.catalog.as_ref().expect("catalog");
+        world::build_environment(&mut world_root, &theme, catalog);
+        let report = world::build_course(&mut world_root, &course, &theme, catalog);
         self.scatter_count = report.count;
         self.scatter_checksum = report.checksum;
         self.scatter_violations = report.violations;
@@ -2108,6 +2178,7 @@ impl Game {
         if let Some(hud) = self.hud.as_mut() {
             hud.bind_mut().set_profile(&profile, course.length_m());
         }
+        self.sync_scene_course();
     }
 
     fn sync_rider_preset(&mut self) {
@@ -2953,12 +3024,19 @@ impl Game {
         self.together = Some(Together::new(caps));
         self.together_page = Page::Hub;
         self.find_refresh_s = 0.0;
+        self.last_together_feed = None;
+        self.together_feed_s = 0.0;
+        self.feed_together();
+        self.together_view_dirty = true;
         let together = self.session().together();
         self.refresh_screens(&together);
     }
 
     fn close_together(&mut self) {
         self.together = None;
+        self.last_together_feed = None;
+        self.together_feed_s = 0.0;
+        self.together_view_dirty = false;
         if let Some(screens) = self.screens.as_mut() {
             screens.end_together();
         }
@@ -2983,9 +3061,19 @@ impl Game {
         }
     }
 
-    fn sync_together(&mut self, dt: f64) {
+    fn sync_together(&mut self, dt: f64, status: &TogetherStatus) {
         if self.together.is_some() {
-            self.feed_together();
+            let changed = self.last_together_feed.as_ref() != Some(status);
+            self.together_feed_s += dt;
+            let periodic = self.together_feed_s >= 0.5;
+            if changed || periodic {
+                if periodic {
+                    self.together_feed_s = 0.0;
+                }
+                self.last_together_feed = Some(status.clone());
+                self.feed_together();
+                self.together_view_dirty = true;
+            }
             let page = self.together.as_ref().map_or(Page::Hub, Together::page);
             if page == Page::Find {
                 if self.together_page != Page::Find {
@@ -3046,6 +3134,8 @@ impl Game {
         self.apply_together_effect(effect);
         self.feed_together();
         let together = self.session().together();
+        self.last_together_feed = Some(together.clone());
+        self.together_view_dirty = true;
         self.refresh_screens(&together);
     }
 

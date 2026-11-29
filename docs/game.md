@@ -65,6 +65,13 @@ powerups`. Off hides the fish and ignores the powerup button. `Ghost` draws a pa
 The title **Ride together** row opens the ride-together flow from
 `pp-view`; Godot paints it with the same screen row list and hands menu
 input to `Together::handle` until the hub closes or the shared ride starts.
+The title and pause menus cache the workout library and asset catalog
+instead of re-scanning `workouts/` or `res://assets/manifest.json` every
+frame. With ride-together open, `refresh_screens` paints only that overlay
+until lobby input or session roster changes (or a 2 Hz timer for drift).
+A course switch is still one synchronous world bake on the main thread; see
+`PENGUIN_PASS_WORLD` in the log. The pick defers two frames first so the
+loading banner can paint.
 Settings also has `Time of day`, `Weather`, `Other riders`, and `Strava`.
 `[` and `]` nudge a workout's intensity. The title `Workout` row picks a plan.
 
@@ -213,8 +220,11 @@ given course, theme, and seed.
    `PENGUIN_PASS_NET` when a `--net-*` flag is set, and `try_net_autostart`
    on the host. Remote humans are merged into `play.bots` with id
    `0x8000_0000`; `BotField::sync` draws them with name tags and dims meshes
-   when the network sample is stale.
+   when the network sample is stale. The together overlay repaints from that
+   snapshot only when it changes, on menu input, or on the slow roster timer;
+   it does not rebuild the full title shell each frame.
 5. The rider node is placed at `position_at(lap_distance)` along `tangent_at`.
+   The active `Course` is borrowed for placement; it is not cloned each frame.
    When a room is open, `group_ride_hud` fills the riders chip and the two
    neighbour lines on the HUD.
 
