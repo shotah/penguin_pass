@@ -1,8 +1,12 @@
-//! Time integration of a ride along a [`Course`](crate::Course).
+//! Time integration of a ride along a [`PathSample`](crate::PathSample).
+
+use std::fmt;
+use std::sync::Arc;
 
 use pp_core::{RiderProfile, Telemetry, TrainerSample};
 
-use crate::course::Course;
+use crate::course::{Course, CourseMeta};
+use crate::path::PathSample;
 use crate::physics::acceleration_mps2;
 
 /// Fastest speed [`Ride`] will report, in meters per second.
@@ -25,7 +29,7 @@ pub const MAX_STEP_S: f64 = 0.05;
 /// timesteps leave the ride unchanged.
 pub const MAX_DT_S: f64 = 60.0;
 
-/// A rider moving along a [`Course`].
+/// A rider moving along a centerline.
 ///
 /// Integration is semi-implicit Euler: acceleration is evaluated at the
 /// current speed and grade, speed is updated, then distance advances at the
@@ -40,9 +44,11 @@ pub const MAX_DT_S: f64 = 60.0;
 /// coasting or stopped. Physics still integrates before that first pedal
 /// stroke, so a ride that begins on a descent can roll; Penguin Pass starts
 /// on flat ground, so it does not.
-#[derive(Debug)]
 pub struct Ride {
-    course: Course,
+    path: Arc<dyn PathSample>,
+    course: Option<Course>,
+    name: String,
+    meta: CourseMeta,
     rider: RiderProfile,
     speed_mps: f32,
     distance_m: f64,
@@ -53,15 +59,72 @@ pub struct Ride {
     last: Telemetry,
 }
 
+impl fmt::Debug for Ride {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Ride")
+            .field("name", &self.name)
+            .field("lap", &self.lap)
+            .field("lap_distance_m", &self.lap_distance_m)
+            .field("has_course", &self.course.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
 impl Ride {
-    /// Start of a ride, stopped on the start line, lap 0.
+    /// Start of a ride on a parsed course, stopped on the start line, lap 0.
     ///
     /// The initial snapshot carries the course grade and elevation at 0 m
     /// and zero power, speed, distance, and elapsed time.
     #[must_use]
     pub fn new(course: Course, rider: RiderProfile) -> Self {
+        let name = course.name().to_owned();
+        let meta = course.meta().clone();
+        let path: Arc<dyn PathSample> = Arc::new(course.clone());
+        Self::from_parts(path, Some(course), name, meta, rider)
+    }
+
+    /// Start of a ride on any [`PathSample`], including endless roads.
+    #[must_use]
+    pub fn on_path(
+        path: Arc<dyn PathSample>,
+        name: String,
+        meta: CourseMeta,
+        rider: RiderProfile,
+    ) -> Self {
+        Self::on_path_at(path, name, meta, rider, 0.0)
+    }
+
+    /// Like [`Ride::on_path`], with `lap_distance_m` on the centerline at
+    /// `start_lap_m` while [`Telemetry::distance_m`](pp_core::Telemetry::distance_m)
+    /// (odometer) stays zero.
+    #[must_use]
+    pub fn on_path_at(
+        path: Arc<dyn PathSample>,
+        name: String,
+        meta: CourseMeta,
+        rider: RiderProfile,
+        start_lap_m: f64,
+    ) -> Self {
+        let mut ride = Self::from_parts(path, None, name, meta, rider);
+        if start_lap_m.is_finite() && start_lap_m > 0.0 {
+            ride.lap_distance_m = start_lap_m;
+            ride.last = ride.snapshot(0.0, None, None);
+        }
+        ride
+    }
+
+    fn from_parts(
+        path: Arc<dyn PathSample>,
+        course: Option<Course>,
+        name: String,
+        meta: CourseMeta,
+        rider: RiderProfile,
+    ) -> Self {
         let mut ride = Self {
+            path,
             course,
+            name,
+            meta,
             rider,
             speed_mps: 0.0,
             distance_m: 0.0,
@@ -108,10 +171,28 @@ impl Ride {
         self.last
     }
 
-    /// The course this ride is on.
+    /// The parsed course, when the ride was built from [`Ride::new`].
     #[must_use]
-    pub fn course(&self) -> &Course {
-        &self.course
+    pub fn course(&self) -> Option<&Course> {
+        self.course.as_ref()
+    }
+
+    /// The centerline this ride follows.
+    #[must_use]
+    pub fn path(&self) -> &dyn PathSample {
+        &*self.path
+    }
+
+    /// Course display name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Theme, mood, and picker metadata for the ride.
+    #[must_use]
+    pub fn meta(&self) -> &CourseMeta {
+        &self.meta
     }
 
     /// The rider this ride is integrating.
@@ -133,7 +214,7 @@ impl Ride {
     }
 
     fn integrate(&mut self, h: f64, power_w: f32) {
-        let grade = self.course.grade_pct_at(self.lap_distance_m);
+        let grade = self.path.grade_pct_at(self.lap_distance_m) as f32;
         let a = acceleration_mps2(self.speed_mps, power_w, grade, &self.rider);
         let mut speed = self.speed_mps + a * h as f32;
         if !speed.is_finite() {
@@ -152,27 +233,41 @@ impl Ride {
         let starting = self.lap == 0;
         self.distance_m += ds;
         self.lap_distance_m += ds;
-        let len = self.course.length_m();
-        let mut crossings = 0u32;
-        if len > 0.0 {
-            let spans = (self.lap_distance_m / len).floor();
-            if spans >= 1.0 {
-                self.lap_distance_m -= spans * len;
-                crossings = if spans < f64::from(u32::MAX) {
-                    spans as u32
-                } else {
-                    u32::MAX
-                };
+        if self.path.wraps() {
+            let Some(len) = self.path.length_m() else {
+                return;
+            };
+            let mut crossings = 0u32;
+            if len > 0.0 {
+                let spans = (self.lap_distance_m / len).floor();
+                if spans >= 1.0 {
+                    self.lap_distance_m -= spans * len;
+                    crossings = if spans < f64::from(u32::MAX) {
+                        spans as u32
+                    } else {
+                        u32::MAX
+                    };
+                }
+                if !(0.0..len).contains(&self.lap_distance_m) {
+                    self.lap_distance_m = self.lap_distance_m.rem_euclid(len);
+                }
             }
-            if !(0.0..len).contains(&self.lap_distance_m) {
-                self.lap_distance_m = self.lap_distance_m.rem_euclid(len);
-            }
+            self.lap = if starting {
+                1 + crossings
+            } else {
+                self.lap.saturating_add(crossings)
+            };
+            return;
         }
-        self.lap = if starting {
-            1 + crossings
-        } else {
-            self.lap.saturating_add(crossings)
-        };
+
+        if let Some(len) = self.path.length_m()
+            && len > 0.0
+        {
+            self.lap_distance_m = self.lap_distance_m.clamp(0.0, len);
+        }
+        if starting && (self.lap_distance_m > 0.0 || self.started) {
+            self.lap = 1;
+        }
     }
 
     fn snapshot(
@@ -190,8 +285,8 @@ impl Ride {
             distance_m: self.distance_m,
             lap_distance_m,
             lap: self.lap,
-            grade_pct: self.course.grade_pct_at(lap_distance_m),
-            elevation_m: self.course.elevation_at(lap_distance_m),
+            grade_pct: self.path.grade_pct_at(lap_distance_m) as f32,
+            elevation_m: self.path.elevation_at(lap_distance_m) as f32,
             elapsed_s: self.elapsed_s,
         }
     }
@@ -217,6 +312,7 @@ fn substep_count(dt: f64) -> u64 {
 #[cfg(test)]
 mod tests {
     use std::str::FromStr;
+    use std::sync::Arc;
 
     use super::*;
     use crate::physics::{LOW_SPEED_FLOOR_MPS, acceleration_mps2};
@@ -232,6 +328,45 @@ mod tests {
             "grade": [{"type": "hold", "length_m": length, "grade_pct": 0.0}]
         });
         Course::from_str(&json.to_string()).expect("flat circle closes")
+    }
+
+    fn open_line(length_m: f64) -> Course {
+        let json = serde_json::json!({
+            "name": "Open east",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": length_m}],
+            "grade": [{"type": "hold", "length_m": length_m, "grade_pct": 0.0}]
+        });
+        Course::from_str(&json.to_string()).expect("open line parses")
+    }
+
+    struct EndlessFlat;
+
+    impl PathSample for EndlessFlat {
+        fn position_at(&self, distance_m: f64) -> [f32; 3] {
+            [distance_m as f32, 0.0, 0.0]
+        }
+
+        fn tangent_at(&self, _: f64) -> [f32; 3] {
+            [1.0, 0.0, 0.0]
+        }
+
+        fn elevation_at(&self, _: f64) -> f64 {
+            0.0
+        }
+
+        fn grade_pct_at(&self, _: f64) -> f64 {
+            0.0
+        }
+
+        fn length_m(&self) -> Option<f64> {
+            None
+        }
+
+        fn wraps(&self) -> bool {
+            false
+        }
     }
 
     fn sample(power_w: u16) -> TrainerSample {
@@ -381,7 +516,7 @@ mod tests {
             assert!(frame.lap_distance_m < length);
             assert!(frame.speed_mps >= 0.0 && frame.speed_mps <= MAX_SPEED_MPS + 1e-4);
             assert!(frame.grade_pct.is_finite());
-            let expected_grade = ride.course().grade_pct_at(frame.lap_distance_m);
+            let expected_grade = ride.path().grade_pct_at(frame.lap_distance_m) as f32;
             assert!((frame.grade_pct - expected_grade).abs() < 1e-4);
             if frame.distance_m > 0.0 {
                 let expected_lap = (frame.distance_m / length).floor() as u32 + 1;
@@ -395,6 +530,61 @@ mod tests {
         assert!(frame.lap >= 3);
         assert!(frame.distance_m > length * 2.0);
         assert!(frame.lap_distance_m < length);
+    }
+
+    #[test]
+    fn open_finite_course_clamps_and_does_not_wrap() {
+        let length = 500.0;
+        let course = open_line(length);
+        assert!(!course.is_closed());
+        let mut ride = Ride::new(course, RiderProfile::default());
+        let sample = sample(400);
+        for _ in 0..10_000 {
+            ride.step(0.1, &sample);
+        }
+        let frame = ride.telemetry();
+        assert!(
+            (frame.lap_distance_m - length).abs() < 0.5,
+            "clamped at end"
+        );
+        assert_eq!(frame.lap, 1);
+        assert!(frame.distance_m >= length);
+    }
+
+    #[test]
+    fn on_path_at_keeps_odometer_at_zero() {
+        let path: Arc<dyn PathSample> = Arc::new(EndlessFlat);
+        let start = 512.0;
+        let ride = Ride::on_path_at(
+            path,
+            "Endless".to_owned(),
+            CourseMeta::default(),
+            RiderProfile::default(),
+            start,
+        );
+        let frame = ride.telemetry();
+        assert!((frame.lap_distance_m - start).abs() < 1e-9);
+        assert_eq!(frame.distance_m, 0.0);
+    }
+
+    #[test]
+    fn endless_path_advances_without_a_length_cap() {
+        let path: Arc<dyn PathSample> = Arc::new(EndlessFlat);
+        let mut ride = Ride::on_path(
+            path,
+            "Endless".to_owned(),
+            CourseMeta::default(),
+            RiderProfile::default(),
+        );
+        assert!(ride.course().is_none());
+        let sample = sample(250);
+        for _ in 0..30_000 {
+            ride.step(0.1, &sample);
+        }
+        let frame = ride.telemetry();
+        assert!(frame.distance_m > 5_000.0);
+        assert_eq!(frame.lap, 1);
+        assert!(ride.path().length_m().is_none());
     }
 
     #[test]

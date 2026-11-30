@@ -118,7 +118,9 @@ Alpine and desert are themes. The 3D world is built from the course at
 startup, so a new route does not need hand-built scenery. See
 `docs/course.md` and `docs/route-generator.md`.
 
-Not built yet: world streaming for long routes, and an endless mode.
+**Endless Road** is playable: the world streams in a sliding window around
+the rider. Full world streaming for very long *closed* generated routes is
+still one-shot at load.
 
 ## Layout
 
@@ -202,7 +204,8 @@ and `./x clippy` in parallel when Rust or Cargo files are staged.
 ## Riding
 
 `./x play` opens the title screen. Start ride, or pick a course first.
-Chase and handlebar cameras, a pause menu, and an end-of-ride summary
+Chase, handlebar, drone, and helicopter cameras, a pause menu, and an
+end-of-ride summary
 are in the game. Settings are saved between sessions: rider and bike
 weight, FTP, trainer difficulty, resistance on or off, the companion dashboard,
 full screen, music volume, and an optional music folder.
@@ -214,7 +217,7 @@ ogg, or wav files.
 | --- | --- | --- |
 | More power | Up, W | D-pad up, right trigger |
 | Less power | Down, S | D-pad down, left trigger |
-| Chase camera or handlebars | C | Y |
+| Cycle camera (chase, handlebars, drone, helicopter) | C | Y |
 | Full screen | F11 | |
 | Menu | Esc | Start |
 
@@ -273,8 +276,9 @@ Three tiers, in the order they arrive:
 - [x] M7: horizon mountains (alpine snow horn, desert sandstone mesa and
   volcano)
 - [x] M8: generated routes from a seed, in eight fixed presets up to 20 km
-- [ ] M8: any chosen distance, with the world streamed in chunks; then
-  an endless mode
+- [ ] M8: any chosen distance, with the world streamed in chunks (endless
+  mode uses streaming; finite generated routes still build at load)
+- [x] M8: endless centerline ride with chunked terrain streaming
 - [x] M9: title screen, pause menu, ride summary, and a console HUD with
   power zones
 - [x] M9: menus restyled with the shared style: title, pause, settings,

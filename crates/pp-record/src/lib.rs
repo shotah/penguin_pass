@@ -45,6 +45,7 @@
 mod fit;
 mod recorder;
 
+pub use fit::screenshot_file_name;
 pub use recorder::{
     Activity, ActivitySummary, LapSummary, MAX_MOVING_GAP_S, MIN_WRITTEN_DISTANCE_M,
     MIN_WRITTEN_ELAPSED_S, MOVING_SPEED_MPS, NORMALIZED_POWER_WINDOW_S, RecordedSecond, Recorder,

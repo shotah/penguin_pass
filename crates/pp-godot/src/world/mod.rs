@@ -17,6 +17,7 @@ use godot::prelude::*;
 pub(crate) mod atmosphere;
 pub(crate) mod landmarks;
 pub(crate) mod scenery;
+pub(crate) mod stream;
 pub(crate) mod terrain;
 
 use crate::assets::Catalog;
@@ -137,7 +138,18 @@ pub fn build_course(
     scenery::build(parent, course, &field, theme, catalog, &placed)
 }
 
-fn add_road(parent: &mut Gd<Node3D>, samples: &[CenterSample], catalog: &Catalog) {
+/// Sky and environment plus a streaming ground window for endless roads.
+pub(crate) fn build_endless(
+    parent: &mut Gd<Node3D>,
+    route: std::sync::Arc<pp_session::EndlessRoute>,
+    theme: &Theme,
+    catalog: &Catalog,
+    rider_distance_m: f64,
+) -> stream::EndlessWorld {
+    stream::EndlessWorld::install(parent, route, theme, catalog, rider_distance_m)
+}
+
+pub(crate) fn add_road(parent: &mut Gd<Node3D>, samples: &[CenterSample], catalog: &Catalog) {
     let mesh = road::build_ribbon(samples, road::RIBBON_WIDTH_M);
     let mut road = MeshInstance3D::new_alloc();
     road.set_name("Road");

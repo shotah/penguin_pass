@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## User args (after --):
 ##   --out PATH --width N --height N --distance M --power W --elapsed S
-##   --camera chase|first --bench --frames N
+##   --camera chase|first|drone|helicopter --bench --frames N
 ##
 ## Renders through a SubViewport so the shot is the requested size even when
 ## the monitor is smaller. Quit is unconditional.
@@ -15,7 +15,7 @@ var _height := 800
 var _distance := 1200.0
 var _power := 220.0
 var _elapsed := 754.0
-var _first_person := false
+var _camera := "chase"
 var _bench := false
 var _set := false
 var _menus := false
@@ -100,7 +100,7 @@ func _read_args() -> void:
 	_power = float(_arg(args, "--power", str(_power)))
 	_elapsed = float(_arg(args, "--elapsed", str(_elapsed)))
 	_frames = int(_arg(args, "--frames", str(_frames)))
-	_first_person = _arg(args, "--camera", "chase") == "first"
+	_camera = _arg(args, "--camera", "chase")
 	_bench = args.has("--bench")
 	_set = args.has("--set")
 	_menus = args.has("--menus")
@@ -138,7 +138,7 @@ func _on_drawn() -> void:
 	if _seen == 2:
 		_game.debug_start_ride()
 		_game.debug_seek(_distance, _power, _elapsed)
-		_game.debug_set_first_person(_first_person)
+		_game.debug_set_camera(_camera)
 	if _seen <= _warmup:
 		return
 	_samples.append(dt_ms)

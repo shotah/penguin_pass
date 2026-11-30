@@ -57,7 +57,7 @@ The published generated routes, at the seeds in `docs/route-generator.md` and th
 
 ## What is stored
 
-One TOML file holds the records and the ghost. The session chooses the path. A sensible place is `segments.toml` next to the settings file. They share a file so a crash cannot save a record without its ghost, or the other way around.
+One TOML file holds the records and the ghost. The session writes it as `records.toml` next to the settings file. They share a file so a crash cannot save a record without its ghost, or the other way around. [`Records::stored`](../../crates/pp-segments/src/records.rs) lists every course in the file for the metrics screen.
 
 The write goes to a temporary name in the same directory and is renamed over the destination. A missing file loads as empty records and is not created. A blank file is empty. A file that does not parse is moved to `<name>.bad` and replaced with an empty file. An unreadable path loads as empty records and is left in place.
 

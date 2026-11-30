@@ -180,13 +180,17 @@ every 5 cm. The same 100 km flat route took 3.3 seconds in debug. A
 
 ## Endless road
 
-`pp-course` cannot store an open route. `parse_course` rejects a path
-whose end is more than 1 mm from the start, whose heading is off by more
-than 1e-5 rad, whose net elevation exceeds 1 mm, or whose grade does not
-match across the start line. Distance queries then wrap with
-`rem_euclid`.
+Finite open routes use JSON `"closed": false`. Built-in loops omit the
+field or set `"closed": true`. A closed course still must close in
+position, heading, net elevation, and grade. An open course skips those
+checks; distance clamps at the ends instead of wrapping.
 
-`EndlessRoute` is the open road until that changes. It is a pure function
+[`PathSample`](../../crates/pp-course/src/path.rs) is the sampling trait
+for ride integration: `Course` wraps when `closed` is true;
+`EndlessRoute` reports no length and never wraps. [`Ride::on_path`]
+builds a ride on any `Arc<dyn PathSample>`.
+
+`EndlessRoute` is the endless centerline. It is a pure function
 of `(seed, distance)`. The road is cut into 2000 m sections of 3D
 centerline. Section `i` depends only on the seed and `i`, plus a solved
 bulge amplitude that is cached for the last 8 sections. Easting advances
@@ -201,19 +205,29 @@ any distance. `position_at`, `tangent_at`, `elevation_at`, and
 z north, heading 0 toward +x). Negative or non-finite distances sample
 the start. They do not wrap.
 
-To ride it, `pp-course` would need a course that is allowed to stay open:
+Open-road plumbing in `pp-course`:
 
-1. A `closed` field, defaulting to true so Penguin Pass is unchanged.
-2. When `closed` is false, skip the position, heading, net-elevation,
-   and grade-seam checks.
-3. Stop wrapping distance. Clamp it to the centerline, or reject values
-   past the end. `profile` already stops at the length.
-4. The ride model should not treat the length as a lap. Distance and the
-   lap counter need an open-road mode.
-5. The world mesh should sample `EndlessRoute` (or an open `Course`
-   built from a window of it) for the chunk around the rider, and drop
-   chunks behind. The generator does not emit one giant JSON for an
-   endless road.
+1. **`closed` in route JSON** — default true; when false, skip loop closure
+   checks and clamp distance instead of wrapping.
+2. **`PathSample` + `Ride::on_path`** — geometry and integration use the
+   trait; lap wrapping follows `wraps()` and `length_m()`.
+3. **`EndlessRoute: PathSample`** — seed-stable sampling with no lap length.
+4. **World streaming** — `pp-world` [`ChunkPlanner`](../../crates/pp-world/src/planner.rs)
+   with [`Route`](../../crates/pp-world/src/route.rs) for `EndlessRoute`.
+   Godot (`pp-godot` [`EndlessWorld`](../../crates/pp-godot/src/world/stream.rs))
+   primes and updates chunks each frame; the sliding field uses a short
+   `use_relief_reach` bake (~1 km pad) and the theme snow line. Field refresh
+   is every 768 m along the road; the road ribbon refreshes every 256 m.
+   Closed loops still use one-shot `build_course`.
+
+The session catalog includes **Endless Road** (`CourseChoice::Endless { seed }`).
+Settings save it as `[course]` with `endless = true` and `seed`. The ride uses
+[`Ride::on_path_at`](../../crates/pp-course/src/ride.rs) at **512 m**
+(`ENDLESS_START_M`) so the HUD odometer stays at 0 while world streaming
+has asphalt behind the start (no lap, no reverse, solitary / no bots). The picker previews
+the first 10 km for map and profile. Multiplayer does not offer endless yet.
+Landmarks, scatter, fish arches, and segment banners are omitted on endless
+rides until a windowed builder exists.
 
 A course picker does not need any of that for a finite loop:
 

@@ -11,7 +11,7 @@ use godot::classes::{
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
-use pp_view::shell::{Screen, ShellView};
+use pp_view::shell::{METRICS_ROW_CAP, Screen, ShellRow, ShellView};
 use pp_view::together::{self, TogetherView};
 
 use crate::ui_style::{self, Role, Surface};
@@ -56,6 +56,8 @@ pub struct Screens {
     progress_totals: Gd<Label>,
     progress_badges: Vec<BadgeBlock>,
     progress_page: ProgressPage,
+    metrics_scroll: Gd<ScrollContainer>,
+    metrics_blocks: Vec<MetricsRowBlock>,
     workout_samples: Vec<Vec<f32>>,
     toast_panel: Gd<PanelContainer>,
     toast: Gd<Label>,
@@ -262,6 +264,30 @@ impl Screens {
         progress_scroll.add_child(&progress_list);
         box_.add_child(&progress_scroll);
 
+        let mut metrics_scroll = ScrollContainer::new_alloc();
+        metrics_scroll.set_name("MetricsScroll");
+        metrics_scroll.set_custom_minimum_size(Vector2::new(480.0, 520.0));
+        metrics_scroll.set_visible(false);
+        metrics_scroll
+            .set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
+        metrics_scroll
+            .set_vertical_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
+        let mut metrics_list = VBoxContainer::new_alloc();
+        metrics_list.set_name("MetricsList");
+        metrics_list.add_theme_constant_override("separation", 4);
+        metrics_list.set_mouse_filter(MouseFilter::PASS);
+        let mut metrics_blocks = Vec::new();
+        for index in 0..METRICS_ROW_CAP {
+            metrics_blocks.push(MetricsRowBlock::new(&mut metrics_list, index));
+        }
+        let mut metrics_tail = godot::classes::Control::new_alloc();
+        metrics_tail.set_name("MetricsTail");
+        metrics_tail.set_custom_minimum_size(Vector2::new(0.0, 24.0));
+        metrics_tail.set_mouse_filter(MouseFilter::IGNORE);
+        metrics_list.add_child(&metrics_tail);
+        metrics_scroll.add_child(&metrics_list);
+        box_.add_child(&metrics_scroll);
+
         for index in 0..14 {
             let mut figure = ui_style::label("", Role::ListValue);
             figure.set_name(&format!("Figure{index}"));
@@ -356,6 +382,8 @@ impl Screens {
             progress_totals,
             progress_badges,
             progress_page: ProgressPage::default(),
+            metrics_scroll,
+            metrics_blocks,
             workout_samples: Vec::new(),
             toast_panel,
             toast,
@@ -390,6 +418,15 @@ impl Screens {
     pub fn bind_pointer(&mut self, game: &Gd<crate::game::Game>) {
         for (index, panel) in self.row_panels.iter().enumerate() {
             let mut panel = panel.clone();
+            let index = Variant::from(index as i64);
+            let hover = Callable::from_object_method(game, "on_screen_hover")
+                .bind(std::slice::from_ref(&index));
+            let click = Callable::from_object_method(game, "on_screen_click").bind(&[index]);
+            let _ = panel.connect(&StringName::from("mouse_entered"), &hover);
+            let _ = panel.connect(&StringName::from("gui_input"), &click);
+        }
+        for (index, block) in self.metrics_blocks.iter().enumerate() {
+            let mut panel = block.panel.clone();
             let index = Variant::from(index as i64);
             let hover = Callable::from_object_method(game, "on_screen_hover")
                 .bind(std::slice::from_ref(&index));
@@ -607,13 +644,20 @@ impl Screens {
             }
         }
         let progress = view.screen == Screen::Progress;
-        self.row_scroll.set_visible(!progress);
+        let metrics = view.screen == Screen::Metrics;
+        self.row_scroll.set_visible(!progress && !metrics);
         self.progress_scroll.set_visible(progress);
+        self.metrics_scroll.set_visible(metrics);
         if progress {
             for panel in &mut self.row_panels {
                 panel.set_visible(false);
             }
             self.paint_progress(view.selected);
+        } else if metrics {
+            for panel in &mut self.row_panels {
+                panel.set_visible(false);
+            }
+            self.paint_metrics(&view.rows, view.selected);
         }
         let detail = self
             .loading_banner
@@ -649,6 +693,10 @@ impl Screens {
     fn fit_scrolls(&mut self, view: &ShellView) {
         if view.screen == Screen::Progress {
             self.fit_progress(view.selected);
+            return;
+        }
+        if view.screen == Screen::Metrics {
+            self.fit_metrics(view);
             return;
         }
         let content = self.row_list_size();
@@ -751,6 +799,121 @@ impl Screens {
     /// Totals and badges for the Progress screen.
     pub fn set_progress_page(&mut self, page: ProgressPage) {
         self.progress_page = page;
+    }
+
+    fn paint_metrics(&mut self, rows: &[ShellRow], selected: usize) {
+        for (index, block) in self.metrics_blocks.iter_mut().enumerate() {
+            let Some(row) = rows.get(index) else {
+                block.panel.set_visible(false);
+                continue;
+            };
+            block.panel.set_visible(true);
+            let focused = index == selected;
+            let section = row.header && metrics_section_header(&row.label);
+            if section {
+                block.label.set_text(&row.label.to_uppercase());
+                ui_style::style_label(&mut block.label, Role::Caption);
+                if row.detail.is_empty() {
+                    block.detail.set_visible(false);
+                } else {
+                    block.detail.set_text(&row.detail);
+                    block.detail.set_visible(true);
+                }
+                if focused {
+                    block
+                        .label
+                        .add_theme_color_override("font_color", ui_style::INK);
+                    block
+                        .detail
+                        .add_theme_color_override("font_color", ui_style::INK);
+                    block
+                        .panel
+                        .add_theme_stylebox_override("panel", &ui_style::focus_style());
+                } else {
+                    block
+                        .label
+                        .add_theme_color_override("font_color", ui_style::MIST);
+                    block
+                        .detail
+                        .add_theme_color_override("font_color", ui_style::MIST);
+                    block
+                        .panel
+                        .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
+                }
+            } else if row.header {
+                block.label.set_text(&row.label);
+                ui_style::style_label(&mut block.label, Role::MenuItem);
+                block.detail.set_text(&row.detail);
+                block.detail.set_visible(!row.detail.is_empty());
+                if focused {
+                    block
+                        .label
+                        .add_theme_color_override("font_color", ui_style::INK);
+                    block
+                        .detail
+                        .add_theme_color_override("font_color", ui_style::INK);
+                    block
+                        .panel
+                        .add_theme_stylebox_override("panel", &ui_style::focus_style());
+                } else {
+                    block
+                        .label
+                        .add_theme_color_override("font_color", ui_style::MIST);
+                    block
+                        .detail
+                        .add_theme_color_override("font_color", ui_style::MIST);
+                    block
+                        .panel
+                        .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
+                }
+            } else {
+                block.label.set_text(&row.label);
+                ui_style::style_label(&mut block.label, Role::MenuItem);
+                block.detail.set_text(&row.detail);
+                block.detail.set_visible(!row.detail.is_empty());
+                if focused {
+                    block
+                        .label
+                        .add_theme_color_override("font_color", ui_style::INK);
+                    block
+                        .detail
+                        .add_theme_color_override("font_color", ui_style::INK);
+                    block
+                        .panel
+                        .add_theme_stylebox_override("panel", &ui_style::focus_style());
+                } else {
+                    block
+                        .label
+                        .add_theme_color_override("font_color", ui_style::SNOW);
+                    block
+                        .detail
+                        .add_theme_color_override("font_color", ui_style::MIST);
+                    block
+                        .panel
+                        .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
+                }
+            }
+        }
+    }
+
+    fn fit_metrics(&mut self, view: &ShellView) {
+        let content = self
+            .metrics_scroll
+            .get_child(0)
+            .and_then(|child| child.try_cast::<VBoxContainer>().ok())
+            .map(|list| list.get_combined_minimum_size())
+            .unwrap_or(Vector2::new(480.0, 0.0));
+        let budget = self.list_budget(Screen::Metrics);
+        let height = content.y.min(budget).max(0.0);
+        self.metrics_scroll
+            .set_custom_minimum_size(Vector2::new(480.0, height));
+        if let Some(block) = self
+            .metrics_blocks
+            .get(view.selected)
+            .filter(|block| block.panel.is_visible())
+        {
+            scroll_clearance(&mut self.metrics_scroll, &block.panel, 8.0);
+        }
     }
 
     fn paint_progress(&mut self, selected: usize) {
@@ -1150,6 +1313,45 @@ pub struct ProgressBadge {
     pub fraction: f32,
     /// `Unlocks KOM dots kit`, or empty.
     pub kit: String,
+}
+
+fn metrics_section_header(label: &str) -> bool {
+    matches!(label, "Totals" | "Routes" | "Records")
+}
+
+struct MetricsRowBlock {
+    panel: Gd<PanelContainer>,
+    label: Gd<Label>,
+    detail: Gd<Label>,
+}
+
+impl MetricsRowBlock {
+    fn new(parent: &mut Gd<VBoxContainer>, index: usize) -> Self {
+        let mut panel = PanelContainer::new_alloc();
+        panel.set_name(&format!("MetricsPanel{index}"));
+        panel.set_custom_minimum_size(Vector2::new(480.0, 40.0));
+        panel.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
+        let mut row_box = HBoxContainer::new_alloc();
+        row_box.add_theme_constant_override("separation", 8);
+        let mut label = ui_style::label("", Role::MenuItem);
+        label.set_name(&format!("MetricsLabel{index}"));
+        label.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        let mut detail = ui_style::label("", Role::ListValue);
+        detail.set_name(&format!("MetricsDetail{index}"));
+        detail.add_theme_color_override("font_color", ui_style::MIST);
+        row_box.add_child(&label);
+        row_box.add_child(&detail);
+        panel.add_child(&row_box);
+        panel.set_mouse_filter(MouseFilter::PASS);
+        let row: Gd<Control> = panel.clone().upcast();
+        ui_style::ignore_pointer_descendants(&row);
+        parent.add_child(&panel);
+        Self {
+            panel,
+            label,
+            detail,
+        }
+    }
 }
 
 struct BadgeBlock {

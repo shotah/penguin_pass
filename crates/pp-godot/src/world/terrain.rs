@@ -11,9 +11,9 @@ use godot::classes::mesh::PrimitiveType;
 use godot::classes::{ArrayMesh, MeshInstance3D, Shader, ShaderMaterial, SurfaceTool};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_course::Course;
+use pp_course::{Course, PathSample};
 pub use pp_world::Field;
-use pp_world::{PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan};
+use pp_world::{GroundPlan, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan};
 
 const TERRAIN_SHADER: &str = r#"shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
@@ -169,7 +169,7 @@ pub fn build(
     (samples, field, placed)
 }
 
-fn emit_chunk(
+pub(crate) fn emit_chunk(
     parent: &mut Gd<Node3D>,
     field: &Field,
     theme: &Theme,
@@ -584,7 +584,7 @@ fn peak_hash(angle: f32, radial: f32) -> f32 {
     (n >> 8) as f32 / 16_777_216.0 * 2.0 - 1.0
 }
 
-fn terrain_material() -> Gd<ShaderMaterial> {
+pub(crate) fn terrain_material() -> Gd<ShaderMaterial> {
     let mut shader = Shader::new_gd();
     shader.set_code(TERRAIN_SHADER);
     let mut material = ShaderMaterial::new_gd();
@@ -646,6 +646,128 @@ fn window_weight(value: f32, window: [f32; 2], blend: f32) -> f32 {
     let enter = smoothstep(window[0] - blend, window[0] + blend * 0.25, value);
     let leave = 1.0 - smoothstep(window[1] - blend * 0.25, window[1] + blend, value);
     enter * leave
+}
+
+/// Ribbon samples along a path window, without wrap. `from_m` is clamped to 0.
+#[must_use]
+pub(crate) fn sample_path_window(
+    path: &dyn PathSample,
+    from_m: f64,
+    to_m: f64,
+) -> Vec<CenterSample> {
+    let from_m = from_m.max(0.0);
+    if !to_m.is_finite() || to_m <= from_m {
+        return Vec::new();
+    }
+    let mut samples = Vec::new();
+    let mut distance = from_m;
+    while distance < to_m {
+        samples.push(sample_at_path(path, distance));
+        let here = path.tangent_at(distance);
+        let next = path.tangent_at(distance + 2.0);
+        let dot = here[0] * next[0] + here[1] * next[1] + here[2] * next[2];
+        let step = if dot < 0.985 { 1.0 } else { 2.0 };
+        distance += step;
+    }
+    let tail = samples.last().map(|s| s.position);
+    let end = sample_at_path(path, to_m);
+    if tail.is_none_or(|tail| (tail - end.position).length() > 0.5) {
+        samples.push(end);
+    }
+    samples
+}
+
+pub(crate) fn sample_at_path(path: &dyn PathSample, distance_m: f64) -> CenterSample {
+    let position = path.position_at(distance_m);
+    let tangent = path.tangent_at(distance_m);
+    CenterSample {
+        position: Vector3::new(position[0], position[1] + 0.08, position[2]),
+        tangent: Vector3::new(tangent[0], tangent[1], tangent[2]),
+    }
+}
+
+pub(crate) fn field_from_samples(samples: &[CenterSample], theme: &Theme) -> Field {
+    let raw: Vec<[f32; 3]> = samples
+        .iter()
+        .map(|sample| [sample.position.x, sample.position.y, sample.position.z])
+        .collect();
+    let mut field = Field::new(&raw, theme.seed as i32);
+    field.use_relief(theme.relief.clone(), theme.seed);
+    field
+}
+
+/// Sliding window for endless rides: short bake reach and theme snow line.
+pub(crate) fn field_from_samples_streaming(
+    samples: &[CenterSample],
+    theme: &Theme,
+    reach_m: f32,
+) -> Field {
+    let raw: Vec<[f32; 3]> = samples
+        .iter()
+        .map(|sample| [sample.position.x, sample.position.y, sample.position.z])
+        .collect();
+    let mut field = Field::new(&raw, theme.seed as i32);
+    field.use_relief_reach(theme.relief.clone(), theme.seed, reach_m);
+    field.set_snow_line(theme.relief.snow_line_m);
+    field
+}
+
+pub(crate) fn terrain_material_for(catalog: &Catalog, theme: &Theme) -> (Gd<ShaderMaterial>, bool) {
+    let mut material = terrain_material();
+    let haze = Vector3::new(theme.fog.color[0], theme.fog.color[1], theme.fog.color[2]);
+    material.set_shader_parameter("haze_color", &haze.to_variant());
+    let textured = catalog.bind_ground(&mut material, theme);
+    material.set_shader_parameter(
+        "farmland",
+        &(if theme.name == "farmland" {
+            1.0_f32
+        } else {
+            0.0_f32
+        })
+        .to_variant(),
+    );
+    (material, textured)
+}
+
+pub(crate) fn emit_field_chunk(
+    parent: &mut Gd<Node3D>,
+    field: &Field,
+    theme: &Theme,
+    material: &Gd<ShaderMaterial>,
+    cx: i32,
+    cz: i32,
+    textured: bool,
+) -> i32 {
+    let cell = 8.0_f32;
+    let steps = 16_i32;
+    let n = steps + 1;
+    let origin_x = cx as f32 * 128.0;
+    let origin_z = cz as f32 * 128.0;
+    let mut heights = vec![0.0_f32; (n * n) as usize];
+    for iz in 0..n {
+        for ix in 0..n {
+            let x = origin_x + ix as f32 * cell;
+            let z = origin_z + iz as f32 * cell;
+            heights[(iz * n + ix) as usize] = field.height(x, z);
+        }
+    }
+    let sampled = vec![true; (n * n) as usize];
+    let chunk = PlannedChunk {
+        cx,
+        cz,
+        cell,
+        steps,
+        heights,
+        sampled,
+        skirts: Vec::new(),
+    };
+    emit_chunk(parent, field, theme, material, &chunk, textured)
+}
+
+pub(crate) fn find_planned_chunk(plan: &GroundPlan, cx: i32, cz: i32) -> Option<&PlannedChunk> {
+    plan.chunks
+        .iter()
+        .find(|chunk| chunk.cx == cx && chunk.cz == cz)
 }
 
 pub(crate) fn sample_centerline(course: &Course) -> Vec<CenterSample> {

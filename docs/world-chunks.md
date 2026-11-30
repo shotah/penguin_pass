@@ -170,6 +170,41 @@ at chunk index x = 1562 (200 km / 128 m).
 
 ## Godot side
 
+Closed courses still call [`build_course`](../../crates/pp-godot/src/world/mod.rs)
+once: every corridor chunk from `pp_world::plan` is uploaded up front.
+
+**Endless Road** uses [`EndlessWorld`](../../crates/pp-godot/src/world/stream.rs) in
+`pp-godot`: one `ChunkPlanner`, a sliding `Field` built from
+`sample_path_window` along the active `EndlessRoute`, and one terrain node
+per loaded `ChunkCoord`. `Session::endless_route` holds the `Arc` after
+course swap. `rebuild_world` calls `build_endless`; each riding frame calls
+`EndlessWorld::tick` with `lap_distance_m`, honoring `max_loads_per_update`
+and `max_unloads_per_update`. Heavy work is staggered so spikes do not stack
+on one frame: a field slide runs bake and plan alone; planner updates and
+chunk spawns happen on following frames. When both loads and unloads are due,
+loads run first and unloads queue until a frame with no new loads. The road
+ribbon rebuilds about every 256 m (`ROAD_REFRESH_M`); the previous mesh is
+freed at the start of the next tick, not the same frame as the new ribbon
+build. The field sample window tracks rider coverage: it rebuilds when
+lookahead or lookbehind would run past the last baked span (with one chunk of
+slack), not only on a fixed 768 m interval (`FIELD_REFRESH_M`, which remains a
+backstop). `field_from_samples_streaming` builds a local `Field` with
+`use_relief_reach` at about 1 km bake pad (enough for the default near radius,
+corridor, unload margin, and sample pad). Snow line comes from
+`theme.relief.snow_line_m`, not the sliding bake's height span. Terrain haze
+uses fixed camera-distance uniforms (600 m / 2 500 m), not `Field::haze_radius`.
+Mid-ride field slides refresh `Field`, `GroundPlan`, and haze uniforms, then
+enqueue every loaded chunk for a budgeted remesh (up to two chunks per frame,
+one when new loads also run) so relief height matches the road without a full
+synchronous reprime. New spawns always use the refreshed plan. **Install**
+still frees every chunk,
+resets the planner, and primes before play. The session starts endless rides
+at **512 m** along the path (`ENDLESS_START_M`: lookbehind plus near radius)
+so the odometer reads 0 while `lap_distance_m` leaves road and terrain
+behind the camera.
+Endless `spawn_chunk` parents terrain and scatter MultiMeshes on one
+`Chunk{x}_{z}` node so unload frees both.
+
 Keep one `ChunkPlanner` and one `world_seed: u64` for the route. The grid
 on the planner is the grid used to place meshes.
 

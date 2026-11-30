@@ -21,7 +21,10 @@ depends on `pp-net` and hosts or joins on the in-memory pipe. The
 title screen does not open `together.rs`, and Godot does not draw it.
 Nothing in the game calls `host_room` or `join_room` yet. Do not
 delete them. Split `together.rs` before a Godot screen imports it.
-`EndlessRoute` is still unused. Leave it.
+`EndlessRoute` is wired: the course catalog, `Ride::on_path`, and Godot
+chunk streaming (`build_endless`). Endless rides stream terrain, the road
+ribbon, and per-chunk roadside scatter. They still skip landmarks and the
+bot/arcade layer.
 
 `together.rs` is Rust only. It does not embed HTML, JavaScript, or
 CSS. The mix of languages is elsewhere: GLSL string literals in the
@@ -98,9 +101,8 @@ No `todo!`, `unimplemented!`, or `FIXME` in `crates/`.
 ## Reserved, not dead
 
 Do not delete these. `pp-net` and `Together` are the multiplayer
-implementation, and the session already sits on the room. Endless
-roads are still unused. What is still uncalled is the Godot screen
-and the Steam and LAN transports.
+implementation, and the session already sits on the room. What is
+still uncalled is the Godot screen and the Steam and LAN transports.
 
 | What | Where | What calls it today |
 | --- | --- | --- |
@@ -108,7 +110,6 @@ and the Steam and LAN transports.
 | `trait Lobby` | `crates/pp-net/src/lobby.rs` line 130 | No `impl Lobby` in the repo. Steam and direct connect are the implementors, and neither crate exists yet. |
 | Session room | `crates/pp-session/src/room.rs` | `Session::host_room`, `join_room`, and `tick`. Tests in `session.rs`. No Godot call. |
 | `Together` and the ride-together strings | `crates/pp-view/src/together.rs` | Tests in that file. `lib.rs` exports the module. No Godot screen opens it. The module comment says the title screen does not open it yet. |
-| `EndlessRoute` | `crates/pp-routegen/src/endless.rs` (272 lines) | `pp-routegen` tests only. `lib.rs` says `pp-course` cannot store one yet. |
 
 `AGENTS.md` lists `pp-net`, `pp-session/src/room.rs`, and `together.rs`.
 Steam, the menus, and LAN discovery are still unwired. `docs/multiplayer.md`
@@ -221,9 +222,9 @@ row text, and `tests.rs`.
 
 Leave these alone.
 
-`pp-core`, `pp-controllers`, `pp-cast`, `pp-routegen` (apart from
-`EndlessRoute` waiting on `pp-course`), `pp-world` (apart from the dead
-heightfield fields), `pp-bots`, `pp-rider` (production is split;
+`pp-core`, `pp-controllers`, `pp-cast`, `pp-routegen`, `pp-world` (apart
+from the dead heightfield fields), `pp-bots`, `pp-rider` (production is
+split;
 `tests.rs` is 1599 lines and that is the right place for it).
 
 `pp-view/src/lib.rs` is a flat module list. `hud.rs` (143), `arcade.rs`
@@ -391,5 +392,4 @@ Do not merge the trainer Bluetooth session with the heart-rate session.
 
 Do not delete `pp-net`, the session room, or `Together`. They are
 tested. Godot still does not draw `Together`, and the game does not
-call `host_room`. Do not delete `EndlessRoute`. The game binary does
-not reference it, and `pp-course` cannot store one yet.
+call `host_room`.

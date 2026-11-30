@@ -6,17 +6,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use pp_bots::PlayerInput;
 use pp_cast::{CastConfig, CastServer, CourseProfile, ProfilePoint as CastPoint};
 use pp_core::{RoadSurface, Telemetry, TrainerCommand, TrainerSample, surface_under};
-use pp_course::{Course, Ride};
+use pp_course::{Course, PathSample, Ride};
 use pp_trainer::{
     ConnectionState, DiscoveredTrainer, HeartRateLink, SessionMode, SimTrainer, Trainer,
 };
 
 use crate::connection::{self, ConnectionStatus, LinkPhase, ResistanceMode};
-use crate::course_sel::{self, CourseChoice, CourseOption, RidePhase, RouteEntry};
+use crate::course_sel::{self, BuiltRoad, CourseChoice, CourseOption, RidePhase, RouteEntry};
 use crate::events::{EventQueue, RideEvent};
 use crate::group::{ErgSend, Group};
 use crate::heart::{self, HeartRateFactory, SensorEntry};
@@ -285,6 +286,8 @@ pub struct Session {
     room_finish_announced: std::collections::HashSet<u8>,
     /// A `together_host` or `together_join` is in flight or active.
     lobby_engaged: bool,
+    /// Arc held while the active ride is [`BuiltRoad::Endless`].
+    endless_route: Option<std::sync::Arc<pp_routegen::EndlessRoute>>,
     /// Owner-change transport for lobby tests.
     #[cfg(test)]
     test_owner_net: Option<std::sync::Arc<std::sync::Mutex<pp_net::MemoryNet>>>,
@@ -363,16 +366,20 @@ impl Session {
     pub fn with_options(settings: Settings, options: SessionOptions) -> Self {
         course_sel::warm_catalog();
         let mut settings = settings.normalized();
-        let (course, choice, fallback) =
+        let (road, choice, fallback) =
             course_sel::open_course(&settings.course, settings.course_reversed, &[]);
         if fallback.is_none() || !matches!(settings.course, CourseChoice::Custom { .. }) {
             settings.course = choice.clone();
         }
+        if matches!(settings.course, CourseChoice::Endless { .. }) {
+            settings.course_reversed = false;
+        }
         let mut sim = SimTrainer::new("Simulated rider");
         sim.set_power(0);
         sim.set_cadence(0.0);
-        let ride = Ride::new(course, settings.rider_profile());
-        let (steepest_up_pct, steepest_down_pct) = grade_extremes(ride.course());
+        let (steepest_up_pct, steepest_down_pct) = grade_extremes_road(&road);
+        let endless_route = endless_route_from_road(&road);
+        let ride = ride_from_built(road, settings.rider_profile());
         let mut session = Self {
             settings,
             ride,
@@ -447,6 +454,7 @@ impl Session {
             room_race_finished: false,
             room_finish_announced: std::collections::HashSet::new(),
             lobby_engaged: false,
+            endless_route,
             #[cfg(test)]
             test_owner_net: None,
             #[cfg(test)]
@@ -489,6 +497,39 @@ impl Session {
     pub fn set_rides_dir(&mut self, dir: Option<PathBuf>) {
         self.rides_dir_override = dir;
         self.attach_files();
+    }
+
+    /// Folder for finish-line PNGs when the session knows where player files live.
+    ///
+    /// `screenshots` next to the settings file, or next to the parent of the
+    /// rides directory when that is the only path the session has. The
+    /// directory is not created here.
+    #[must_use]
+    pub fn screenshots_dir(&self) -> Option<PathBuf> {
+        self.resolved_screenshots_dir()
+    }
+
+    /// Path for one finish-line PNG, or `None` when no screenshot folder is known.
+    ///
+    /// The file name uses local time ([`Self::set_utc_offset_minutes`]) and
+    /// [`pp_record::screenshot_file_name`]. An existing file gets `-2`, then
+    /// `-3`, up to `-99`. Nothing is created on disk.
+    #[must_use]
+    pub fn screenshot_path(&self, segment: &str) -> Option<PathBuf> {
+        let dir = self.resolved_screenshots_dir()?;
+        let local_unix_s = local_unix_now(self.utc_offset_s);
+        let base = dir.join(pp_record::screenshot_file_name(segment, local_unix_s));
+        if !base.exists() {
+            return Some(base);
+        }
+        let stem = base.file_stem()?.to_string_lossy();
+        for suffix in 2..=99 {
+            let candidate = dir.join(format!("{stem}-{suffix}.png"));
+            if !candidate.exists() {
+                return Some(candidate);
+            }
+        }
+        None
     }
 
     /// Local time minus UTC, in minutes, for ride file names started afterwards.
@@ -1010,10 +1051,22 @@ impl Session {
         self.ride.telemetry()
     }
 
-    /// Course the session is riding, for the 3D world and the HUD profile.
+    /// Parsed course geometry when the ride was built from [`Ride::new`].
     #[must_use]
-    pub fn course(&self) -> &Course {
+    pub fn course(&self) -> Option<&Course> {
         self.ride.course()
+    }
+
+    /// Centerline for the active ride, including endless roads.
+    #[must_use]
+    pub fn path(&self) -> &dyn PathSample {
+        self.ride.path()
+    }
+
+    /// Endless route geometry when the menu choice is [`CourseChoice::Endless`].
+    #[must_use]
+    pub fn endless_route(&self) -> Option<std::sync::Arc<pp_routegen::EndlessRoute>> {
+        self.endless_route.clone()
     }
 
     /// Title, riding, or summary.
@@ -1514,25 +1567,25 @@ impl Session {
     /// Theme file stem for the loaded course.
     #[must_use]
     pub fn active_theme_name(&self) -> &str {
-        self.ride.course().theme()
+        &self.ride.meta().theme
     }
 
     /// Ride-music mood id for the loaded course.
     #[must_use]
     pub fn active_mood_name(&self) -> &str {
-        self.ride.course().mood()
+        &self.ride.meta().mood
     }
 
     /// True when the loaded course rides without pacing bots.
     #[must_use]
     pub fn active_is_solitary(&self) -> bool {
-        !self.ride.course().bots()
+        !self.ride.meta().bots
     }
 
     /// Display name of the loaded course.
     #[must_use]
     pub fn active_course_label(&self) -> String {
-        self.ride.course().name().to_owned()
+        self.ride.name().to_owned()
     }
 
     /// Display name with ` (Reverse)` when the course is ridden backward.
@@ -1564,19 +1617,22 @@ impl Session {
         if self.catalog.is_none() {
             self.catalog = Some(course_sel::shared_catalog());
         }
-        let CourseChoice::Generated {
-            terrain,
-            distance_km,
-            seed,
-        } = self.catalog.as_ref()?.get(index)?.choice.clone()
-        else {
-            return None;
+        let bumped = match self.catalog.as_ref()?.get(index)?.choice.clone() {
+            CourseChoice::Generated {
+                terrain,
+                distance_km,
+                seed,
+            } => CourseChoice::Generated {
+                terrain,
+                distance_km,
+                seed: seed.wrapping_add(1),
+            },
+            CourseChoice::Endless { seed } => CourseChoice::Endless {
+                seed: seed.wrapping_add(1),
+            },
+            _ => return None,
         };
-        let choice = CourseChoice::Generated {
-            terrain,
-            distance_km,
-            seed: seed.wrapping_add(1),
-        };
+        let choice = bumped;
         let option = course_sel::course_option(&choice, &self.custom_routes).ok()?;
         self.catalog.as_mut()?[index] = option;
         self.catalog.as_ref()?.get(index)
@@ -1597,14 +1653,18 @@ impl Session {
     /// Returns a sentence when the route cannot be generated. Penguin Pass
     /// does not fail.
     pub fn set_course(&mut self, choice: CourseChoice) -> Result<(), String> {
+        if matches!(choice, CourseChoice::Endless { .. }) && self.room.is_some() {
+            return Err("Endless Road is not available in multiplayer yet.".to_owned());
+        }
+        let reversed = if matches!(choice, CourseChoice::Endless { .. }) {
+            false
+        } else {
+            self.settings.course_reversed
+        };
         if let Some(seat) = self.room.as_ref() {
             if seat.ride_state() == pp_net::RideState::Gathering && seat.is_host() {
-                let course = course_sel::build_course_dir(
-                    &choice,
-                    self.settings.course_reversed,
-                    &self.custom_routes,
-                )?;
-                self.commit_course(course, choice.clone());
+                let road = course_sel::build_road(&choice, reversed, &self.custom_routes)?;
+                self.commit_road(road, choice.clone());
                 let payload = self.course_payload();
                 if let Some(seat) = self.room.as_mut() {
                     let _ = seat.set_course(payload);
@@ -1615,12 +1675,8 @@ impl Session {
                 return Err("Only the host can change the course while gathering.".to_owned());
             }
         }
-        let course = course_sel::build_course_dir(
-            &choice,
-            self.settings.course_reversed,
-            &self.custom_routes,
-        )?;
-        self.commit_course(course, choice);
+        let road = course_sel::build_road(&choice, reversed, &self.custom_routes)?;
+        self.commit_road(road, choice);
         Ok(())
     }
 
@@ -1645,13 +1701,16 @@ impl Session {
     /// Returns a sentence when the route cannot be generated. The previous
     /// direction stays loaded.
     pub fn set_course_reversed(&mut self, reversed: bool) -> Result<(), String> {
+        if matches!(self.choice, CourseChoice::Endless { .. }) {
+            return Ok(());
+        }
         if self.settings.course_reversed == reversed {
             return Ok(());
         }
         let choice = self.choice.clone();
-        let course = course_sel::build_course_dir(&choice, reversed, &self.custom_routes)?;
+        let road = course_sel::build_road(&choice, reversed, &self.custom_routes)?;
         self.settings.course_reversed = reversed;
-        self.commit_course(course, choice);
+        self.commit_road(road, choice);
         if let Some(path) = self.settings_path.clone() {
             let _ = self.save_settings(&path);
         }
@@ -1660,31 +1719,37 @@ impl Session {
 
     fn reload_course_direction(&mut self) -> Result<(), String> {
         let choice = self.choice.clone();
-        let course = course_sel::build_course_dir(
-            &choice,
-            self.settings.course_reversed,
-            &self.custom_routes,
-        )?;
-        self.commit_course(course, choice);
+        let reversed = if matches!(choice, CourseChoice::Endless { .. }) {
+            false
+        } else {
+            self.settings.course_reversed
+        };
+        let road = course_sel::build_road(&choice, reversed, &self.custom_routes)?;
+        self.commit_road(road, choice);
         Ok(())
     }
 
     fn commit_course(&mut self, course: Course, choice: CourseChoice) {
-        self.swap_course(course, Some(choice));
+        self.swap_road(BuiltRoad::Course(course), Some(choice));
+    }
+
+    fn commit_road(&mut self, road: BuiltRoad, choice: CourseChoice) {
+        self.swap_road(road, Some(choice));
     }
 
     fn install_guest_course(&mut self, course: Course) {
-        self.swap_course(course, None);
+        self.swap_road(BuiltRoad::Course(course), None);
     }
 
-    fn swap_course(&mut self, course: Course, choice: Option<CourseChoice>) {
+    fn swap_road(&mut self, road: BuiltRoad, choice: Option<CourseChoice>) {
         let riding = self.phase == RidePhase::Riding;
         if riding {
             self.finish_play();
             self.save_ride();
         }
-        let (steepest_up_pct, steepest_down_pct) = grade_extremes(&course);
-        self.ride = Ride::new(course, self.settings.rider_profile());
+        let (steepest_up_pct, steepest_down_pct) = grade_extremes_road(&road);
+        self.endless_route = endless_route_from_road(&road);
+        self.ride = ride_from_built(road, self.settings.rider_profile());
         self.steepest_up_pct = steepest_up_pct;
         self.steepest_down_pct = steepest_down_pct;
         self.stats.clear();
@@ -1692,6 +1757,9 @@ impl Session {
         if let Some(choice) = choice {
             self.choice = choice.clone();
             self.settings.course = choice;
+            if matches!(self.settings.course, CourseChoice::Endless { .. }) {
+                self.settings.course_reversed = false;
+            }
             let name = self
                 .choice
                 .label_with_direction(self.settings.course_reversed);
@@ -1875,6 +1943,12 @@ impl Session {
         self.play_state.profile_view()
     }
 
+    /// Every stored course from the loaded `records.toml`, sorted by key.
+    #[must_use]
+    pub fn stored_records(&self) -> Vec<pp_segments::StoredCourse> {
+        self.play_state.stored_records()
+    }
+
     /// Built-in workouts, then any `.zwo` files beside the settings.
     #[must_use]
     pub fn workouts(&self) -> Vec<crate::play::WorkoutSummary> {
@@ -1959,7 +2033,7 @@ impl Session {
         let Some(path) = self.last_saved_ride.clone() else {
             return;
         };
-        let name = self.course().name().to_owned();
+        let name = self.ride.name().to_owned();
         self.group.upload_file(&path, &name, false);
     }
 
@@ -1988,28 +2062,28 @@ impl Session {
     }
 
     /// Facts for the title card and the course line.
-    ///
-    /// Every course this session rides is a closed loop, so [`CourseFacts::is_loop`]
-    /// is true and [`Session::distance_left_m`] is the rest of the current lap.
     #[must_use]
     pub fn course_facts(&self) -> CourseFacts {
         let course = self.ride.course();
         CourseFacts {
-            name: course.name().to_owned(),
-            length_m: course.length_m(),
-            total_ascent_m: course.total_ascent_m(),
+            name: self.ride.name().to_owned(),
+            length_m: self.ride.path().length_m().unwrap_or(0.0),
+            total_ascent_m: course.map(Course::total_ascent_m).unwrap_or(0.0),
             steepest_up_pct: self.steepest_up_pct,
             steepest_down_pct: self.steepest_down_pct,
-            is_loop: true,
+            is_loop: self.ride.path().wraps(),
         }
     }
 
     /// Distance still to ride, in meters.
     ///
-    /// On a loop this is the distance left in the current lap.
+    /// On a wrapping loop this is the distance left in the current lap. On a
+    /// finite open course it is distance left to the end. Endless roads report 0.
     #[must_use]
     pub fn distance_left_m(&self) -> f64 {
-        let length = self.ride.course().length_m();
+        let Some(length) = self.ride.path().length_m() else {
+            return 0.0;
+        };
         let at = self.ride.telemetry().lap_distance_m;
         (length - at).clamp(0.0, length)
     }
@@ -2026,21 +2100,23 @@ impl Session {
         if !window_m.is_finite() || window_m < 0.0 || !step_m.is_finite() || step_m < 1.0e-3 {
             return;
         }
-        let course = self.ride.course();
-        let length = course.length_m();
+        let path = self.ride.path();
+        let length = path.length_m();
+        let wraps = path.wraps();
         let origin = self.ride.telemetry().lap_distance_m;
         let mut ahead = 0.0;
         loop {
-            let distance = if length > 0.0 {
-                (origin + ahead).rem_euclid(length)
-            } else {
-                0.0
+            let raw = origin + ahead;
+            let distance = match length {
+                Some(len) if wraps && len > 0.0 => raw.rem_euclid(len),
+                Some(len) => raw.clamp(0.0, len),
+                None => raw.max(0.0),
             };
             out.push(AheadPoint {
                 ahead_m: ahead,
                 distance_m: distance,
-                elevation_m: course.elevation_at(distance),
-                grade_pct: course.grade_pct_at(distance),
+                elevation_m: path.elevation_at(distance) as f32,
+                grade_pct: path.grade_pct_at(distance) as f32,
             });
             if ahead >= window_m - 1.0e-9 || out.len() >= 4096 {
                 break;
@@ -2590,6 +2666,20 @@ impl Session {
         })
     }
 
+    fn resolved_screenshots_dir(&self) -> Option<PathBuf> {
+        if let Some(path) = &self.settings_path
+            && let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty())
+        {
+            return Some(parent.join("screenshots"));
+        }
+        self.resolved_rides_dir().and_then(|rides| {
+            rides
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .map(|parent| parent.join("screenshots"))
+        })
+    }
+
     fn bundle_dir(&self) -> Option<PathBuf> {
         if let Some(path) = &self.settings_path {
             return path.parent().and_then(|parent| {
@@ -2616,8 +2706,11 @@ impl Session {
         }
         let choice = self.choice.clone();
         let arcade = self.settings.arcade;
-        self.play_state
-            .attach(dir.clone(), self.ride.course(), &choice, arcade);
+        if let Some(course) = self.ride.course() {
+            self.play_state.attach(dir.clone(), course, &choice, arcade);
+        } else {
+            self.play_state.attach_endless(dir.clone(), &choice, arcade);
+        }
         self.group.ensure_strava(&dir);
     }
 
@@ -2627,11 +2720,15 @@ impl Session {
         let count = self.peloton_count();
         let ftp_w = self.settings.ftp_w;
         let dir = self.bundle_dir();
-        let reversed = self.ride.course().is_reversed();
-        self.play_state
-            .open(self.ride.course(), &choice, arcade, reversed);
-        self.group
-            .on_ride_start(self.ride.course(), &choice, count, ftp_w, dir.as_deref());
+        if let Some(course) = self.ride.course() {
+            let reversed = course.is_reversed();
+            self.play_state.open(course, &choice, arcade, reversed);
+            self.group
+                .on_ride_start(course, &choice, count, ftp_w, dir.as_deref());
+        } else {
+            self.play_state.open_endless(&choice, arcade);
+            self.group.on_ride_start_endless(ftp_w, dir.as_deref());
+        }
     }
 
     fn finish_play(&mut self) {
@@ -2679,13 +2776,14 @@ impl Session {
         self.settings.arcade = prefs.arcade;
         self.settings.bots_count = prefs.bots_count;
         if self.choice != prefs.course
-            && let Ok(course) = course_sel::build_course_dir(
-                &prefs.course,
-                prefs.course_reversed,
-                &self.custom_routes,
-            )
+            && let Ok(road) =
+                course_sel::build_road(&prefs.course, prefs.course_reversed, &self.custom_routes)
         {
-            self.install_guest_course(course);
+            if let BuiltRoad::Course(course) = road {
+                self.install_guest_course(course);
+            } else {
+                self.commit_road(road, prefs.course.clone());
+            }
             self.choice = prefs.course;
         }
         if let Some(path) = self.settings_path.clone() {
@@ -2846,7 +2944,7 @@ impl Session {
     }
 
     fn ride_summary(&self) -> pp_net::RideSummary {
-        let course = self.ride.course();
+        let facts = self.course_facts();
         let riders = u8::try_from(
             self.room
                 .as_ref()
@@ -2881,8 +2979,8 @@ impl Session {
             mode: mode.to_owned(),
             state: state_word.to_owned(),
             course: self.choice.label(),
-            km: (course.length_m() / 1_000.0).round() as u16,
-            ascent: course.total_ascent_m().round() as u16,
+            km: (facts.length_m / 1_000.0).round() as u16,
+            ascent: facts.total_ascent_m.round() as u16,
             // The room already holds the payload. Building it again here would
             // generate the whole route on every tick.
             fingerprint: self
@@ -3241,7 +3339,9 @@ impl Session {
         if self.room.as_ref().is_some_and(crate::room::Seat::is_host) {
             let count = rules.bot_count;
             let choice = self.choice.clone();
-            self.group.sync_count(self.ride.course(), &choice, count);
+            if let Some(course) = self.ride.course() {
+                self.group.sync_count(course, &choice, count);
+            }
         }
     }
 
@@ -3274,7 +3374,7 @@ impl Session {
         if rules.mode != pp_net::RideMode::Race || rules.laps < 1 {
             return;
         }
-        let lap_m = self.ride.course().length_m();
+        let lap_m = self.ride.path().length_m().unwrap_or(0.0);
         if !lap_m.is_finite() || lap_m <= 0.0 {
             return;
         }
@@ -3318,9 +3418,18 @@ impl Session {
     }
 
     fn course_payload(&self) -> pp_net::CoursePayload {
-        let reversed = self.ride.course().is_reversed();
+        let reversed = self.ride.course().is_some_and(Course::is_reversed);
         let label = self.choice.label();
         match &self.choice {
+            CourseChoice::Endless { .. } => pp_net::CoursePayload {
+                offer: pp_net::CourseOffer::Custom {
+                    id: "endless_unsupported".to_owned(),
+                },
+                reversed: false,
+                route_json: String::new(),
+                fingerprint: 0,
+                label,
+            },
             CourseChoice::PenguinPass => pp_net::CoursePayload {
                 offer: pp_net::CourseOffer::PenguinPass,
                 reversed,
@@ -3518,7 +3627,7 @@ impl Session {
 
     fn peers_as_bots(&self, include_bots: bool) -> Vec<pp_bots::BotState> {
         let own = self.ride.telemetry().distance_m;
-        let lap = self.ride.course().length_m();
+        let lap = self.ride.path().length_m().unwrap_or(0.0);
         let descs = self
             .room
             .as_ref()
@@ -3565,7 +3674,7 @@ impl Session {
 
     fn combined_draft(&self, player: &PlayerInput) -> f32 {
         let local = self.group.draft_factor(player);
-        let lap = self.ride.course().length_m();
+        let lap = self.ride.path().length_m().unwrap_or(0.0);
         let mut remote = 1.0_f32;
         for view in self.room_peers() {
             let aligned =
@@ -3604,7 +3713,9 @@ impl Session {
         let power_w = f32::from(sample.power_w.unwrap_or(0));
         let count = self.peloton_count();
         let choice = self.choice.clone();
-        self.group.sync_count(self.ride.course(), &choice, count);
+        if let Some(course) = self.ride.course() {
+            self.group.sync_count(course, &choice, count);
+        }
         let draft = self.combined_draft(&self.player_input(&before, power_w));
         let mut profile = if assisted {
             modifiers.apply(base)
@@ -3691,7 +3802,7 @@ impl Session {
         };
         self.recorder = Some(pp_record::Recorder::new(pp_record::RideMeta {
             started_at: std::time::SystemTime::now(),
-            course_name: self.course().name().to_owned(),
+            course_name: self.ride.name().to_owned(),
             rider_mass_kg: rider.rider_mass_kg,
             bike_mass_kg: rider.bike_mass_kg,
             ftp_w: rider.ftp_w,
@@ -3733,7 +3844,7 @@ impl Session {
             Ok(pp_record::WriteOutcome::Written(path)) => {
                 eprintln!("pp-session: ride {}", path.display());
                 self.last_saved_ride = Some(path.clone());
-                let course_name = self.course().name().to_owned();
+                let course_name = self.ride.name().to_owned();
                 self.group
                     .maybe_auto_upload(&path, self.settings.strava_auto_upload, &course_name);
                 self.events.push(RideEvent::RideSaved { path });
@@ -3881,7 +3992,7 @@ impl Session {
         let Some(addr) = self.dashboard_endpoint() else {
             return;
         };
-        let course = cast_profile(self.ride.course());
+        let course = self.dashboard_profile();
         let opener = Arc::clone(&self.opener);
         let cancel = Arc::new(AtomicBool::new(false));
         let cancel_thread = Arc::clone(&cancel);
@@ -3920,7 +4031,7 @@ impl Session {
     }
 
     fn push_dashboard_course(&self) {
-        let profile = cast_profile(self.ride.course());
+        let profile = self.dashboard_profile();
         let mut dash = lock_dash(&self.dash);
         if dash.phase == DashboardRun::Running {
             if let Some(server) = dash.server.as_ref() {
@@ -4035,8 +4146,27 @@ impl Session {
     }
 
     fn rebuild_ride(&mut self) {
-        let course = self.ride.course().clone();
-        self.ride = Ride::new(course, self.settings.rider_profile());
+        let reversed = if matches!(self.choice, CourseChoice::Endless { .. }) {
+            false
+        } else {
+            self.settings.course_reversed
+        };
+        if let Ok(road) = course_sel::build_road(&self.choice, reversed, &self.custom_routes) {
+            self.endless_route = endless_route_from_road(&road);
+            self.ride = ride_from_built(road, self.settings.rider_profile());
+        }
+    }
+
+    fn dashboard_profile(&self) -> CourseProfile {
+        if let Some(course) = self.ride.course() {
+            cast_profile(course)
+        } else {
+            cast_profile_path(
+                self.ride.path(),
+                self.ride.name(),
+                course_sel::ENDLESS_PREVIEW_M,
+            )
+        }
     }
 
     fn defer_drop(&mut self, value: impl Send + 'static) {
@@ -4259,6 +4389,13 @@ fn accepted_dt(dt_s: f64) -> f64 {
     }
 }
 
+fn endless_route_from_road(road: &BuiltRoad) -> Option<std::sync::Arc<pp_routegen::EndlessRoute>> {
+    match road {
+        BuiltRoad::Endless { route, .. } => Some(std::sync::Arc::clone(route)),
+        BuiltRoad::Course(_) => None,
+    }
+}
+
 fn grade_extremes(course: &Course) -> (f32, f32) {
     let length = course.length_m();
     if length <= 0.0 {
@@ -4274,6 +4411,58 @@ fn grade_extremes(course: &Course) -> (f32, f32) {
         distance += 1.0;
     }
     (up, down)
+}
+
+fn grade_extremes_road(road: &BuiltRoad) -> (f32, f32) {
+    match road {
+        BuiltRoad::Course(course) => grade_extremes(course),
+        BuiltRoad::Endless { route, .. } => {
+            grade_extremes_path(route.as_ref(), course_sel::ENDLESS_PREVIEW_M)
+        }
+    }
+}
+
+fn grade_extremes_path(path: &dyn PathSample, length_m: f64) -> (f32, f32) {
+    if !length_m.is_finite() || length_m <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let mut up = f32::MIN;
+    let mut down = f32::MAX;
+    let mut distance = 0.0;
+    while distance <= length_m {
+        let grade = path.grade_pct_at(distance) as f32;
+        up = up.max(grade);
+        down = down.min(grade);
+        distance += 1.0;
+    }
+    (up, down)
+}
+
+fn ride_from_built(road: BuiltRoad, rider: pp_core::RiderProfile) -> Ride {
+    match road {
+        BuiltRoad::Course(course) => Ride::new(course, rider),
+        BuiltRoad::Endless { route, name, meta } => {
+            Ride::on_path_at(route, name, meta, rider, course_sel::ENDLESS_START_M)
+        }
+    }
+}
+
+fn cast_profile_path(path: &dyn PathSample, name: &str, length_m: f64) -> CourseProfile {
+    let step = DASHBOARD_PROFILE_STEP_M;
+    let mut points = Vec::new();
+    let mut distance = 0.0;
+    while distance <= length_m {
+        points.push(CastPoint {
+            distance_m: distance,
+            elevation_m: path.elevation_at(distance) as f32,
+        });
+        distance += step;
+    }
+    CourseProfile {
+        name: name.to_owned(),
+        length_m,
+        points,
+    }
 }
 
 fn adapter_failure(reason: &str) -> bool {
@@ -4346,6 +4535,17 @@ fn rounded_seconds(seconds: f32) -> u32 {
     } else {
         rounded as u32
     }
+}
+
+fn local_unix_now(offset_s: i32) -> i64 {
+    let unix = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    i64::try_from(unix)
+        .unwrap_or(i64::MAX)
+        .saturating_add(i64::from(offset_s))
+        .max(0)
 }
 
 fn cast_profile(course: &Course) -> CourseProfile {
@@ -4751,8 +4951,8 @@ mod tests {
         assert!(matches!(session.status().source, ActiveSource::Simulated));
         assert_eq!(session.status().line, "Simulated rider");
         assert!(session.status().dashboard_urls.is_empty());
-        assert!(session.course().length_m() > 0.0);
-        assert!(!session.course().name().is_empty());
+        assert!(session.course().expect("course").length_m() > 0.0);
+        assert!(!session.course().expect("course").name().is_empty());
         session.set_sim_power(100);
         let frame = session.tick(1.0);
         assert_eq!(frame.power_w, 100.0);
@@ -4804,7 +5004,7 @@ mod tests {
         let handle = Handle::new();
         handle.set_discovered(vec![neo()]);
         let mut session = session_with(offline(), &handle);
-        let (min_grade, max_grade) = grade_span(session.course());
+        let (min_grade, max_grade) = grade_span(session.course().expect("course"));
         assert!(max_grade > 1.0, "course max grade {max_grade}");
         assert!(min_grade < -1.0, "course min grade {min_grade}");
 
@@ -5939,6 +6139,34 @@ mod tests {
     }
 
     #[test]
+    fn endless_course_ticks_without_wrapping() {
+        let mut session = session_with(offline(), &Handle::new());
+        let choice = CourseChoice::Endless { seed: 9 };
+        session.set_course(choice.clone()).expect("endless");
+        assert_eq!(session.course_choice(), &choice);
+        assert!(session.course().is_none());
+        assert_eq!(session.course_facts().name, "Endless Road");
+        assert!(!session.course_facts().is_loop);
+        let at_start = session.telemetry();
+        assert!(
+            (at_start.lap_distance_m - course_sel::ENDLESS_START_M).abs() < 1e-6,
+            "lap {}",
+            at_start.lap_distance_m
+        );
+        assert_eq!(at_start.distance_m, 0.0);
+        session.set_sim_power(200);
+        let start = session.telemetry().distance_m;
+        for _ in 0..800 {
+            session.tick(0.05);
+        }
+        let frame = session.telemetry();
+        assert!(frame.distance_m > start + 50.0);
+        assert!(frame.lap_distance_m > 50.0);
+        assert!(session.ride.path().length_m().is_none());
+        assert!(!session.ride.path().wraps());
+    }
+
+    #[test]
     fn set_course_resets_the_ride_and_keeps_phase_and_the_trainer() {
         let handle = Handle::new();
         handle.set_discovered(vec![neo()]);
@@ -6040,7 +6268,7 @@ mod tests {
         let started = Instant::now();
         let catalog = session.course_catalog();
         eprintln!("course_catalog first call {:?}", started.elapsed());
-        assert_eq!(catalog.len(), 9);
+        assert_eq!(catalog.len(), 10);
         assert_eq!(catalog[0].name, "Penguin Pass");
         assert_eq!(catalog[0].theme, "alpine");
         assert!(matches!(catalog[0].choice, CourseChoice::PenguinPass));
@@ -6055,6 +6283,8 @@ mod tests {
         assert_eq!(catalog[6].name, "Rolling 20 km");
         assert_eq!(catalog[7].name, "Desert 20 km");
         assert_eq!(catalog[7].theme, "desert");
+        assert_eq!(catalog[8].name, "Endless Road");
+        assert_eq!(catalog[9].name, "Lonely Road");
         assert!((catalog[1].length_m - 5_000.0).abs() < 200.0);
         assert!((catalog[5].length_m - 10_000.0).abs() < 200.0);
         assert!(
@@ -6079,8 +6309,12 @@ mod tests {
         assert_eq!(again[4].name, "Desert 10 km");
 
         assert!(session.reroll(0).is_none());
-        assert!(session.reroll(8).is_none());
         assert!(session.reroll(9).is_none());
+        let endless_roll = session.reroll(8).expect("endless reroll");
+        assert!(matches!(
+            endless_roll.choice,
+            CourseChoice::Endless { seed: 2 }
+        ));
         let rolled = session.reroll(5).expect("new flat route");
         match &rolled.choice {
             CourseChoice::Generated {
@@ -6095,6 +6329,7 @@ mod tests {
             CourseChoice::PenguinPass => panic!("flat row should stay generated"),
             CourseChoice::LonelyRoad => panic!("flat row should stay generated"),
             CourseChoice::Custom { .. } => panic!("flat row should stay generated"),
+            CourseChoice::Endless { .. } => panic!("flat row should stay generated"),
         }
         assert_eq!(session.course_catalog()[5].name, "Flat 10 km");
         assert_eq!(session.course_choice(), &CourseChoice::PenguinPass);
@@ -6124,7 +6359,7 @@ mod tests {
             session.course_choice(),
             CourseChoice::Custom { .. }
         ));
-        assert_eq!(session.course_catalog().len(), 9);
+        assert_eq!(session.course_catalog().len(), 10);
 
         session.register_routes(vec![RouteEntry {
             id: CUSTOM_ID.to_owned(),
@@ -6133,7 +6368,7 @@ mod tests {
             user_route: true,
         }]);
         let catalog = session.course_catalog();
-        assert_eq!(catalog.len(), 10);
+        assert_eq!(catalog.len(), 11);
         let row = catalog.last().expect("custom row");
         assert_eq!(row.theme, "desert");
         assert_eq!(row.mood, "solitary");
@@ -6155,7 +6390,7 @@ mod tests {
         session.set_course_reversed(true).expect("reverse");
         assert_eq!(session.active_mood_name(), "solitary");
         assert!(session.active_is_solitary());
-        assert!(session.ride.course().is_reversed());
+        assert!(session.ride.course().expect("course").is_reversed());
     }
 
     #[test]
@@ -6214,7 +6449,7 @@ mod tests {
         settings.course_reversed = true;
         let mut session = Session::new(settings);
         assert!(session.course_reversed());
-        assert!(session.course().is_reversed());
+        assert!(session.course().expect("course").is_reversed());
         session
             .set_course(CourseChoice::Generated {
                 terrain: TerrainPreset::Rolling,
@@ -6222,7 +6457,7 @@ mod tests {
                 seed: 3,
             })
             .expect("rolling 5 km");
-        assert!(session.course().is_reversed());
+        assert!(session.course().expect("course").is_reversed());
         assert!(session.course_reversed());
         assert!(session.drain_events().iter().any(|event| {
             matches!(event, RideEvent::CourseSelected { name } if name == "Rolling 5 km (Reverse)")
@@ -6245,7 +6480,7 @@ mod tests {
         let mut session = Session::new(offline());
         session.set_settings_path(&settings_path);
         assert!(!session.course_reversed());
-        assert!(!session.course().is_reversed());
+        assert!(!session.course().expect("course").is_reversed());
         session.set_course_reversed(false).expect("unchanged");
         assert!(
             !session
@@ -6256,20 +6491,23 @@ mod tests {
 
         session.set_sim_power(1_200);
         let _forward = finish_any_segment(&mut session, 900.0);
-        let forward = session.course().clone();
+        let forward = session.course().expect("course").clone();
         session.set_course_reversed(true).expect("reverse");
         assert!(session.course_reversed());
-        assert!(session.course().is_reversed());
+        assert!(session.course().expect("course").is_reversed());
         let length = forward.length_m();
         let sample = length * 0.37;
         let mirrored = (length - sample).rem_euclid(length);
-        let mirrored_gap =
-            (session.course().elevation_at(sample) - forward.elevation_at(mirrored)).abs();
+        let mirrored_gap = (session.course().expect("course").elevation_at(sample)
+            - forward.elevation_at(mirrored))
+        .abs();
         assert!(
             mirrored_gap < 0.01_f32,
             "reversed elevation should match the mirrored forward point, gap {mirrored_gap}"
         );
-        let same_gap = (session.course().elevation_at(sample) - forward.elevation_at(sample)).abs();
+        let same_gap = (session.course().expect("course").elevation_at(sample)
+            - forward.elevation_at(sample))
+        .abs();
         assert!(
             same_gap > 0.05_f32,
             "the sample should move when the course turns around, gap {same_gap}"
@@ -6352,7 +6590,7 @@ mod tests {
         let backward = fetch_course(&urls[0]);
         assert_eq!(forward.length_m, backward.length_m);
         assert_ne!(forward.points, backward.points);
-        assert!(session.course().is_reversed());
+        assert!(session.course().expect("course").is_reversed());
 
         session.select_workout(Some("endurance-20"));
         session.set_sim_power(180);
@@ -6392,7 +6630,7 @@ mod tests {
                 seed: 2,
             })
             .expect("flat");
-        assert!(session.course().is_reversed());
+        assert!(session.course().expect("course").is_reversed());
         collect_one_fish(&mut session);
         let cast = session.cast_status();
         let fish = cast.fish_collected.expect("a fish was collected");
@@ -6713,6 +6951,30 @@ mod tests {
         fn name(&self) -> Option<String> {
             self.0.lock().unwrap_or_else(|err| err.into_inner()).name()
         }
+    }
+
+    #[test]
+    fn screenshots_dir_follows_settings_and_rides_paths() {
+        let bare = Session::new(offline());
+        assert!(bare.screenshots_dir().is_none());
+
+        let settings = trace_dir("screenshots-settings");
+        let mut with_settings = Session::new(offline());
+        with_settings.set_settings_path(settings.join("settings.toml"));
+        assert_eq!(
+            with_settings.screenshots_dir().as_deref(),
+            Some(settings.join("screenshots").as_path())
+        );
+
+        let bundle = trace_dir("screenshots-rides");
+        let mut rides_only = Session::new(offline());
+        rides_only.set_rides_dir(Some(bundle.join("rides")));
+        assert_eq!(
+            rides_only.screenshots_dir().as_deref(),
+            Some(bundle.join("screenshots").as_path())
+        );
+        let _ = std::fs::remove_dir_all(&settings);
+        let _ = std::fs::remove_dir_all(&bundle);
     }
 
     #[test]
@@ -7424,7 +7686,7 @@ mod tests {
         }
         assert!(refused, "guest was not refused");
         assert!(matches!(guest.course_choice(), CourseChoice::PenguinPass));
-        assert_eq!(guest.course().name(), "Penguin Pass");
+        assert_eq!(guest.course().expect("course").name(), "Penguin Pass");
         assert!(guest.room_peers().is_empty());
     }
 
@@ -8055,7 +8317,7 @@ mod tests {
             host4.tick(0.05);
             guest4.tick(0.05);
         }
-        assert_eq!(guest4.course().name(), "Lonely Road");
+        assert_eq!(guest4.course().expect("course").name(), "Lonely Road");
         assert!(
             guest4
                 .drain_events()
@@ -8080,7 +8342,7 @@ mod tests {
             seed: 42,
         })
         .expect("generated");
-        let host_len = host.course().length_m();
+        let host_len = host.course().expect("course").length_m();
         let mut guest = named_session("Bea");
         let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
         host.host_room(net.host_io());
@@ -8089,7 +8351,7 @@ mod tests {
             guest.tick(0.05);
             host.tick(0.05);
         }
-        assert!((guest.course().length_m() - host_len).abs() < 1.0);
+        assert!((guest.course().expect("course").length_m() - host_len).abs() < 1.0);
 
         register_desert(&mut host);
         let net2 = pp_net::MemoryNet::new(pp_net::Faults::reliable());
@@ -8101,7 +8363,10 @@ mod tests {
             host.tick(0.05);
         }
         assert!(
-            (guest.course().length_m() - host.course().length_m()).abs() < 1.0,
+            (guest.course().expect("course").length_m()
+                - host.course().expect("course").length_m())
+            .abs()
+                < 1.0,
             "custom lengths"
         );
     }
@@ -8267,7 +8532,7 @@ mod tests {
         host.host_room(net.host_io());
         host.set_sim_power(250);
         host.start_together();
-        let lap = host.course().length_m();
+        let lap = host.course().expect("course").length_m();
         let mut elapsed = 0.0;
         while elapsed < 180.0 && host.telemetry().distance_m < lap + 5.0 {
             host.tick(0.25);

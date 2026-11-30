@@ -16,7 +16,7 @@
 //!     ..TrainerSample::default()
 //! };
 //! let frame = ride.step(1.0 / 60.0, &sample);
-//! let _position = ride.course().position_at(frame.lap_distance_m);
+//! let _position = ride.path().position_at(frame.lap_distance_m);
 //! assert!(frame.speed_mps >= 0.0);
 //! ```
 
@@ -24,9 +24,11 @@
 #![forbid(unsafe_code)]
 
 mod course;
+mod path;
 mod physics;
 mod ride;
 
 pub use course::{Course, CourseError, CourseMeta, ProfilePoint, is_route_id};
+pub use path::PathSample;
 pub use physics::{AIR_DENSITY_KG_PER_M3, GRAVITY_MPS2, LOW_SPEED_FLOOR_MPS, acceleration_mps2};
 pub use ride::{MAX_DT_S, MAX_SPEED_MPS, MAX_STEP_S, Ride};

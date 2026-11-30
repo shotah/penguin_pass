@@ -74,6 +74,21 @@ impl CourseStore {
     }
 }
 
+/// One course entry in the records file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredCourse {
+    /// Record key the session chose when the effort was stored.
+    pub key: String,
+    /// Lap length in metres for every effort and the ghost on this entry.
+    pub length_m: f64,
+    /// Best efforts, sorted by segment id (the map order).
+    pub efforts: Vec<SegmentEffort>,
+    /// Fastest standing-start first lap, in seconds. None when no ghost is stored.
+    pub standing_start_s: Option<f64>,
+    /// UTC day of that ghost, `YYYY-MM-DD`. Empty when `standing_start_s` is none.
+    pub standing_start_date: String,
+}
+
 /// Best segment times and ghosts, keyed by the course name the caller chooses.
 ///
 /// Records and the ghost for one course live in the same file, so a crash
@@ -154,6 +169,30 @@ impl Records {
             .filter(|course| length_matches(course.length_m, length_m))
             .map(|course| course.efforts.values().cloned().collect())
             .unwrap_or_default()
+    }
+
+    /// Every stored course, sorted by key. Skip a course that has no efforts and no ghost.
+    #[must_use]
+    pub fn stored(&self) -> Vec<StoredCourse> {
+        self.courses
+            .iter()
+            .filter_map(|(key, course)| {
+                if course.efforts.is_empty() && course.ghost.is_none() {
+                    return None;
+                }
+                let (standing_start_s, standing_start_date) = match course.ghost.as_ref() {
+                    Some(ghost) => (Some(ghost.end_s()), ghost.date().to_owned()),
+                    None => (None, String::new()),
+                };
+                Some(StoredCourse {
+                    key: key.clone(),
+                    length_m: course.length_m,
+                    efforts: course.efforts.values().cloned().collect(),
+                    standing_start_s,
+                    standing_start_date,
+                })
+            })
+            .collect()
     }
 
     /// The ghost for `key` when the stored lap length matches `length_m`.
@@ -611,6 +650,50 @@ mod tests {
         assert!(loaded.efforts("k", 100.0).is_empty());
         let cut_bad = fs::read_to_string(dir.path().join("cut.toml.bad")).expect("cut bad");
         assert_eq!(cut_bad, torn);
+    }
+
+    #[test]
+    fn stored_lists_every_course_with_efforts_or_a_ghost() {
+        let mut records = Records::default();
+        assert!(records.stored().is_empty());
+
+        assert!(records.set_effort("b_course", 200.0, sample_effort("lap", 30.0)));
+        let ghost = sample_ghost();
+        assert!(records.set_ghost("b_course", 200.0, ghost.clone()));
+        assert!(records.set_effort("a_course", 100.0, sample_effort("sprint", 8.0)));
+
+        let listed = records.stored();
+        assert_eq!(listed.len(), 2);
+        assert_eq!(listed[0].key, "a_course");
+        assert!((listed[0].length_m - 100.0).abs() < 1e-9);
+        assert_eq!(listed[0].efforts.len(), 1);
+        assert_eq!(listed[0].efforts[0].segment_id, "sprint");
+        assert!((listed[0].efforts[0].time_s - 8.0).abs() < 1e-9);
+        assert!(listed[0].standing_start_s.is_none());
+        assert!(listed[0].standing_start_date.is_empty());
+
+        assert_eq!(listed[1].key, "b_course");
+        assert!((listed[1].length_m - 200.0).abs() < 1e-9);
+        assert_eq!(listed[1].efforts.len(), 1);
+        assert_eq!(listed[1].efforts[0].segment_id, "lap");
+        assert!((listed[1].efforts[0].time_s - 30.0).abs() < 1e-9);
+        let standing = listed[1].standing_start_s.expect("ghost time");
+        assert!((standing - ghost.end_s()).abs() < 1e-6);
+        assert_eq!(listed[1].standing_start_date, ghost.date());
+    }
+
+    #[test]
+    fn stored_includes_a_course_with_only_a_ghost() {
+        let mut records = Records::default();
+        let ghost = sample_ghost();
+        assert!(records.set_ghost("solo", 200.0, ghost.clone()));
+        let listed = records.stored();
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].key, "solo");
+        assert!(listed[0].efforts.is_empty());
+        let standing = listed[0].standing_start_s.expect("ghost time");
+        assert!((standing - ghost.end_s()).abs() < 1e-6);
+        assert_eq!(listed[0].standing_start_date, ghost.date());
     }
 
     #[test]

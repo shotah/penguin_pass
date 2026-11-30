@@ -27,6 +27,6 @@ mod timer;
 
 pub use feed::MAX_TICK_DISTANCE_M;
 pub use ghost::{GhostGap, GhostLap, GhostRecorder, GhostTrace, MAX_GHOST_S, STANDING_START_M};
-pub use records::{Records, RecordsError};
+pub use records::{Records, RecordsError, StoredCourse};
 pub use segment::{Segment, SegmentKind, detect};
 pub use timer::{SegmentEffort, SegmentEvent, SegmentProgress, SegmentTimer};

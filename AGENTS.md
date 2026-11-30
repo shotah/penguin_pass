@@ -16,7 +16,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 6. A behavior change updates the matching file under [`docs/`](docs/) in the same change. Update [`README.md`](README.md) when the player-facing summary changes.
 7. Trust the code when a doc still says the session does not call it yet. FIT recording is already in [`session.rs`](crates/pp-session/src/session.rs). Strava is already in [`group.rs`](crates/pp-session/src/group.rs). [`docs/multiplayer.md`](docs/multiplayer.md) is ride-together design and status. The protocol and room are in [`pp-net`](crates/pp-net); the session owns lobby and room; Godot paints the hub and HUD. Steam matchmaking is in [`pp-steam`](crates/pp-steam) behind `STEAM=1 ./x build` and has not been run against a live Steam client.
 8. A generated route is a byte-for-byte promise. The same `RouteSpec` keeps producing the same JSON. Read [`docs/route-generator.md`](docs/route-generator.md) before editing [`pp-routegen`](crates/pp-routegen).
-9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifest.json`](godot/assets/manifest.json).
+9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifest.json`](godot/assets/manifest.json). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md).
 10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
 11. Make the smallest change that solves the task. The workspace is `crates/*` ([`Cargo.toml`](Cargo.toml)), edition 2024. Add a new crate only when none of the ones below already own the job.
 
@@ -44,7 +44,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Terrain, scatter, landmarks, sky | [world.md](docs/world.md), [world-chunks.md](docs/world-chunks.md) | [`pp-godot/src/world/`](crates/pp-godot/src/world), [`pp-view/src/relief.rs`](crates/pp-view/src/relief.rs), [`scatter.rs`](crates/pp-view/src/scatter.rs), [`roadbed.rs`](crates/pp-view/src/roadbed.rs) |
 | Theme JSON | [world.md](docs/world.md) | [`godot/themes/`](godot/themes), [`pp-view/src/theme.rs`](crates/pp-view/src/theme.rs), [`pp-godot/src/theme.rs`](crates/pp-godot/src/theme.rs) |
 | Road mesh | [world.md](docs/world.md) | [`pp-godot/src/road.rs`](crates/pp-godot/src/road.rs) |
-| Camera | [game.md](docs/game.md) | [`pp-godot/src/camera.rs`](crates/pp-godot/src/camera.rs) |
+| Camera | [game.md](docs/game.md) | [`pp-view/src/camera.rs`](crates/pp-view/src/camera.rs), [`pp-godot/src/camera.rs`](crates/pp-godot/src/camera.rs) |
 | Rider mesh, pose, kits | [rider.md](docs/rider.md) | [`pp-rider/src/`](crates/pp-rider/src), [`pp-godot/src/rider.rs`](crates/pp-godot/src/rider.rs) |
 | Rider preview (no game library) | [rider.md](docs/rider.md) | [`tools/rider-preview/`](tools/rider-preview) |
 | Lateral lanes and the gravel shoulder | [game.md](docs/game.md) | [`pp-view/src/lane.rs`](crates/pp-view/src/lane.rs) |
@@ -67,6 +67,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Ambience and effects | [sound.md](docs/sound.md) | [`godot/assets/sfx/`](godot/assets/sfx), [`pp-view/src/sound.rs`](crates/pp-view/src/sound.rs), [`pp-godot/src/sound.rs`](crates/pp-godot/src/sound.rs) |
 | Time of day and weather | [world.md](docs/world.md) | [`pp-world/src/atmosphere.rs`](crates/pp-world/src/atmosphere.rs), [`pp-godot/src/world/atmosphere.rs`](crates/pp-godot/src/world/atmosphere.rs) |
 | Asset packs | [assets.md](docs/assets.md) | [`godot/assets/`](godot/assets), [`pp-godot/src/assets.rs`](crates/pp-godot/src/assets.rs) |
+| Authored Blender meshes | [blender-assets.md](docs/blender-assets.md), [assets.md](docs/assets.md) | [`tools/models/`](tools/models), [`godot/assets/penguin-pass/`](godot/assets/penguin-pass) |
 | Flatpak | [flatpak.md](docs/flatpak.md) | [`packaging/flatpak/`](packaging/flatpak) |
 | Steam store and SteamPipe | [steam-release.md](docs/steam-release.md), [steam-assets.md](docs/steam-assets.md) | [`packaging/steam/`](packaging/steam), [`tools/steam/`](tools/steam) |
 | Numbered release | [release.md](docs/release.md) | [`./x`](x) `release` |
@@ -85,7 +86,7 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 | [`pp-course`](crates/pp-course) | Centerline, grade, `Ride::step`. Compiles the two route JSON files in `godot/routes/`. |
 | [`pp-trainer`](crates/pp-trainer) | `Trainer` trait, BlueZ (`ble.rs`), keyboard rider (`sim.rs`), heart-rate strap, BLE trace. |
 | [`pp-controllers`](crates/pp-controllers) | Zwift controller radio (`ble.rs`), byte layout (`protocol.rs`), `SimControllers` (`sim.rs`). |
-| [`pp-routegen`](crates/pp-routegen) | Seeded courses. `generate` is closed and stable. `endless` is the future open road. |
+| [`pp-routegen`](crates/pp-routegen) | Seeded courses. `generate` is closed and stable. `endless` is the open-road generator for Endless Road rides. |
 | [`pp-world`](crates/pp-world) | Chunk planner, heightfield, landmark placement, atmosphere. No meshes. |
 | [`pp-rider`](crates/pp-rider) | Procedural bike and rider meshes, kits, pedalling pose. No engine types. |
 | [`pp-view`](crates/pp-view) | Everything the screens decide, with no `Gd` handle. File list below. |
@@ -128,6 +129,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | File | Decides |
 | --- | --- |
 | [`hud.rs`](crates/pp-view/src/hud.rs) | HUD strings from telemetry. |
+| [`camera.rs`](crates/pp-view/src/camera.rs) | Ride-camera mode, drone orbit, and aerial framing. |
 | [`console.rs`](crates/pp-view/src/console.rs) | Ride-console strings, zone, trainer chip. |
 | [`format.rs`](crates/pp-view/src/format.rs) | Number and grade-colour formatting. |
 | [`menu.rs`](crates/pp-view/src/menu.rs) | Settings menu state machine. |
@@ -164,7 +166,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`input_map.rs`](crates/pp-godot/src/input_map.rs) | Keyboard and Steam Deck bindings, installed from code. |
 | [`sim.rs`](crates/pp-godot/src/sim.rs) | Keyboard stand-in. Power is stored on the session. |
 | [`fake_trainer.rs`](crates/pp-godot/src/fake_trainer.rs) | In-process trainers. No Bluetooth adapter. |
-| [`camera.rs`](crates/pp-godot/src/camera.rs) | Chase camera and handlebar view. |
+| [`camera.rs`](crates/pp-godot/src/camera.rs) | Chase, handlebar, drone, and helicopter cameras. |
 | [`rider.rs`](crates/pp-godot/src/rider.rs) | Turns `pp-rider` surfaces into meshes. |
 | [`road.rs`](crates/pp-godot/src/road.rs) | Road ribbon from the centerline. |
 | [`routes.rs`](crates/pp-godot/src/routes.rs) | Scans `res://routes/` and `user://routes/`. A user route with the same id wins. |
@@ -205,6 +207,7 @@ On a normal `./x play`, Godot resolves `user://` to the project user directory. 
 | --- | --- |
 | `settings.toml` | [`settings.rs`](crates/pp-session/src/settings.rs) |
 | `rides/*.fit` | [`session.rs`](crates/pp-session/src/session.rs). `rides_folder` in settings overrides the directory. |
+| `screenshots/*.png` | Written when a climb or sprint finish asks for a shot. The session picks the path with `screenshot_path`; Godot writes the file. |
 | `records.toml` | [`play.rs`](crates/pp-session/src/play.rs). Reverse efforts use a `:rev` key. |
 | `arcade.toml` | [`play.rs`](crates/pp-session/src/play.rs) |
 | `strava.toml` | [`group.rs`](crates/pp-session/src/group.rs) |
@@ -258,6 +261,7 @@ The ride:
 - [music.md](docs/music.md) — bundled tracks and the player's folder
 - [sound.md](docs/sound.md) — ambience, coasting, UI sounds
 - [assets.md](docs/assets.md) — packs, licences, credits
+- [blender-assets.md](docs/blender-assets.md) — authoring a static mesh in Blender and loading the glTF
 
 Hardware:
 

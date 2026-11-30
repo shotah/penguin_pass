@@ -1,6 +1,6 @@
 {
   "asset": {
-    "generator": "Khronos glTF Blender I/O v4.0.44",
+    "generator": "Khronos glTF Blender I/O v5.3.43",
     "version": "2.0"
   },
   "scene": 0,
@@ -15,32 +15,40 @@
   "nodes": [
     {
       "mesh": 0,
-      "name": "Rock_Medium_3"
+      "name": "pp_boulder"
     }
   ],
   "materials": [
     {
       "doubleSided": true,
-      "name": "Rocks",
+      "name": "Rock",
       "pbrMetallicRoughness": {
         "baseColorTexture": {
           "index": 0
         },
-        "metallicFactor": 0
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.92,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
       }
     }
   ],
   "meshes": [
     {
-      "name": "Cube.002_Retopology.001",
+      "name": "pp_boulder",
       "primitives": [
         {
           "attributes": {
             "POSITION": 0,
             "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "TEXCOORD_0": 2,
+            "COLOR_0": 3
           },
-          "indices": 3,
+          "indices": 4,
           "material": 0
         }
       ]
@@ -54,70 +62,82 @@
   ],
   "images": [
     {
-      "mimeType": "image/png",
-      "name": "Rocks_Diffuse",
-      "uri": "../textures/Rocks_Diffuse.png"
+      "name": "boulder_sandstone.png",
+      "uri": "../textures/boulder_sandstone.png"
     }
   ],
   "accessors": [
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 531,
+      "count": 3842,
       "max": [
-        1.5958054065704346,
-        2.000638246536255,
-        2.5856480598449707
+        1.3383935689926147,
+        1.5438326597213745,
+        1.2077815532684326
       ],
       "min": [
-        -1.8242793083190918,
-        -0.31564441323280334,
-        -0.8904620409011841
+        -1.3460052013397217,
+        0,
+        -1.2035527229309082
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 531,
+      "count": 3842,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 531,
+      "count": 3842,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 1566,
+      "count": 3842,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 23040,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 6372,
+      "byteLength": 46104,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 6372,
-      "byteOffset": 6372,
+      "byteLength": 46104,
+      "byteOffset": 46104,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 4248,
-      "byteOffset": 12744,
+      "byteLength": 30736,
+      "byteOffset": 92208,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 3132,
-      "byteOffset": 16992,
+      "byteLength": 30736,
+      "byteOffset": 122944,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 46080,
+      "byteOffset": 153680,
       "target": 34963
     }
   ],
@@ -129,8 +149,8 @@
   ],
   "buffers": [
     {
-      "byteLength": 20124,
-      "uri": "rock_medium_3.bin"
+      "byteLength": 199760,
+      "uri": "pp_boulder_sandstone.bin"
     }
   ]
 }

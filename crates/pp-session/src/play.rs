@@ -180,7 +180,7 @@ pub struct BadgeView {
     pub kit: Option<String>,
 }
 
-/// Lifetime totals and badges.
+/// Lifetime totals, arcade stats, badges, and remembered courses.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProfileView {
     /// Finished rides of at least a minute.
@@ -193,6 +193,14 @@ pub struct ProfileView {
     pub time_s: f64,
     /// Fish collected on counted rides.
     pub fish: u64,
+    /// Golden fish collected on counted rides.
+    pub golden_fish: u64,
+    /// Best fish combo on any counted ride.
+    pub best_combo: u32,
+    /// Counted rides that stored a clean segment best.
+    pub segment_records: u32,
+    /// Course ids remembered from counted rides.
+    pub courses: Vec<String>,
     /// Consecutive local days with a ride of at least ten minutes.
     pub streak_days: u32,
     /// Every badge, earned or not.
@@ -218,6 +226,8 @@ struct CourseRun {
     results: Vec<SegmentResult>,
     record_fell: bool,
     opening: Vec<SegmentEvent>,
+    /// The next climb or sprint finish should ask for a screenshot when `true`.
+    capture_pending: bool,
 }
 
 pub(crate) struct Play {
@@ -265,6 +275,22 @@ impl Play {
         }
     }
 
+    pub(crate) fn attach_endless(&mut self, dir: PathBuf, _choice: &CourseChoice, _arcade: bool) {
+        if self.dir.as_ref() == Some(&dir) {
+            return;
+        }
+        self.records = Records::load(dir.join("records.toml"));
+        self.profile = Profile::load(dir.join("arcade.toml"));
+        self.dir = Some(dir);
+        self.run = None;
+    }
+
+    pub(crate) fn open_endless(&mut self, _choice: &CourseChoice, _arcade: bool) {
+        self.closed = false;
+        self.assisted = false;
+        self.run = None;
+    }
+
     pub(crate) fn open(
         &mut self,
         course: &Course,
@@ -308,6 +334,7 @@ impl Play {
             results: Vec::new(),
             record_fell: false,
             opening,
+            capture_pending: true,
         });
     }
 
@@ -457,10 +484,20 @@ impl Play {
             ascent_m: self.profile.ascent_m(),
             time_s: self.profile.time_s(),
             fish: self.profile.fish(),
+            golden_fish: self.profile.golden_fish(),
+            best_combo: self.profile.best_combo(),
+            segment_records: self.profile.segment_records(),
+            courses: self.profile.courses().to_vec(),
             streak_days: self.profile.streak_days(),
             badges,
             unlocked_kits: self.profile.kits().into_iter().map(str::to_owned).collect(),
         }
+    }
+
+    /// Every course in the loaded records file, for metrics and progress screens.
+    #[must_use]
+    pub(crate) fn stored_records(&self) -> Vec<pp_segments::StoredCourse> {
+        self.records.stored()
     }
 
     pub(crate) fn summary_bits(&self) -> (u32, u32, Vec<SegmentResult>) {
@@ -555,6 +592,15 @@ impl Play {
                         save_now = true;
                     }
                     let name = segment_name(run, &segment_id);
+                    let kind = segment_kind(run, &segment_id);
+                    let capture = match kind {
+                        Some(SegmentKind::Climb | SegmentKind::Sprint) => {
+                            let shot = run.capture_pending;
+                            run.capture_pending = !run.capture_pending;
+                            shot
+                        }
+                        _ => false,
+                    };
                     run.results.push(SegmentResult {
                         name: name.clone(),
                         time_s,
@@ -565,8 +611,9 @@ impl Play {
                         time_s,
                         previous_best_s,
                         record: stored,
+                        capture,
                     });
-                    match segment_kind(run, &segment_id) {
+                    match kind {
                         Some(SegmentKind::Climb | SegmentKind::Sprint) => {
                             awards.push(AwardReason::Segment);
                         }
@@ -780,6 +827,7 @@ fn records_key(choice: &CourseChoice, reversed: bool) -> String {
             distance_km,
             seed,
         } => format!("{}-{distance_km}-{seed}", terrain.as_str()),
+        CourseChoice::Endless { seed } => format!("endless-{seed}"),
     };
     if reversed { format!("{key}:rev") } else { key }
 }
@@ -790,6 +838,7 @@ fn badge_course(choice: &CourseChoice) -> String {
         CourseChoice::LonelyRoad => "farmland".to_owned(),
         CourseChoice::Custom { id } => id.clone(),
         CourseChoice::Generated { terrain, .. } => terrain.as_str().to_owned(),
+        CourseChoice::Endless { .. } => "endless".to_owned(),
     }
 }
 
@@ -799,6 +848,7 @@ fn layout_seed(choice: &CourseChoice) -> u64 {
         CourseChoice::LonelyRoad => 2,
         CourseChoice::Custom { id } => fnv1a(id),
         CourseChoice::Generated { seed, .. } => *seed,
+        CourseChoice::Endless { seed } => *seed,
     }
 }
 
@@ -924,6 +974,48 @@ mod tests {
     fn epoch_is_the_civil_origin() {
         assert_eq!(civil_ymd(0), (1970, 1, 1));
         let _ = local_date(0);
+    }
+
+    #[test]
+    fn climb_and_sprint_finishes_alternate_capture_and_a_lap_does_not() {
+        let dir = Temp::new();
+        let mut session = Session::new(quiet());
+        session.set_rides_dir(Some(dir.path().join("rides")));
+        session.set_sim_power(1_200);
+        let mut climb_capture = None;
+        let mut sprint_capture = None;
+        let mut lap_capture = None;
+        let mut elapsed = 0.0;
+        while elapsed < 1_200.0 {
+            session.tick(0.5);
+            elapsed += 0.5;
+            for event in session.drain_events() {
+                if let RideEvent::SegmentFinished { name, capture, .. } = event {
+                    match name.as_str() {
+                        "Penguin Pass climb" if climb_capture.is_none() => {
+                            climb_capture = Some(capture);
+                        }
+                        "Sprint" if sprint_capture.is_none() => sprint_capture = Some(capture),
+                        "Lap" if lap_capture.is_none() => lap_capture = Some(capture),
+                        _ => {}
+                    }
+                }
+            }
+            if climb_capture.is_some() && sprint_capture.is_some() && lap_capture.is_some() {
+                break;
+            }
+        }
+        assert_eq!(
+            climb_capture,
+            Some(true),
+            "first climb finish asks for a shot"
+        );
+        assert_eq!(
+            sprint_capture,
+            Some(false),
+            "second segment finish skips the shot"
+        );
+        assert_eq!(lap_capture, Some(false), "lap finish never captures");
     }
 
     #[test]
@@ -1354,6 +1446,15 @@ mod tests {
     }
 
     fn finish_record(session: &mut Session, name: &str, max_s: f64) -> (f64, Option<f64>, bool) {
+        let (time_s, previous_best_s, record, _) = finish_record_with_capture(session, name, max_s);
+        (time_s, previous_best_s, record)
+    }
+
+    fn finish_record_with_capture(
+        session: &mut Session,
+        name: &str,
+        max_s: f64,
+    ) -> (f64, Option<f64>, bool, bool) {
         let mut elapsed = 0.0;
         while elapsed < max_s {
             session.tick(0.5);
@@ -1364,10 +1465,11 @@ mod tests {
                     time_s,
                     previous_best_s,
                     record,
+                    capture,
                 } = event
                     && finished == name
                 {
-                    return (time_s, previous_best_s, record);
+                    return (time_s, previous_best_s, record, capture);
                 }
             }
         }

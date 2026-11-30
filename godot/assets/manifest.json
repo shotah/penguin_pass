@@ -938,126 +938,6 @@
       "notes": "Low clover patch. Filed as flower."
     },
     {
-      "id": "rock_medium_1",
-      "pack": "quaternius-stylized-nature",
-      "kind": "rock",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/rock_medium_1.gltf",
-      "license": "CC0-1.0",
-      "triangles": 342,
-      "height_m": 2.26,
-      "footprint_radius_m": 1.613,
-      "origin_at_base": false,
-      "lift_m": 0.271,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": false,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -1.727,
-        -0.271,
-        -1.15
-      ],
-      "aabb_size_m": [
-        3.225,
-        2.26,
-        2.989
-      ],
-      "surfaces": [
-        {
-          "material": "Rocks",
-          "triangles": 342,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": false
-        }
-      ],
-      "notes": "Pivot is 0.271 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "rock_medium_2",
-      "pack": "quaternius-stylized-nature",
-      "kind": "rock",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/rock_medium_2.gltf",
-      "license": "CC0-1.0",
-      "triangles": 244,
-      "height_m": 1.899,
-      "footprint_radius_m": 1.524,
-      "origin_at_base": false,
-      "lift_m": 0.051,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": false,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -1.714,
-        -0.051,
-        -1.159
-      ],
-      "aabb_size_m": [
-        3.049,
-        1.899,
-        2.479
-      ],
-      "surfaces": [
-        {
-          "material": "Rocks",
-          "triangles": 244,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": false
-        }
-      ],
-      "notes": "Pivot is 0.051 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "rock_medium_3",
-      "pack": "quaternius-stylized-nature",
-      "kind": "rock",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/rock_medium_3.gltf",
-      "license": "CC0-1.0",
-      "triangles": 522,
-      "height_m": 2.316,
-      "footprint_radius_m": 1.738,
-      "origin_at_base": false,
-      "lift_m": 0.316,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": false,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -1.824,
-        -0.316,
-        -0.89
-      ],
-      "aabb_size_m": [
-        3.42,
-        2.316,
-        3.476
-      ],
-      "surfaces": [
-        {
-          "material": "Rocks",
-          "triangles": 522,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": false
-        }
-      ],
-      "notes": "Above the rough 500-triangle rock guide (522). Pivot is 0.316 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
       "id": "pebble_round_1",
       "pack": "quaternius-stylized-nature",
       "kind": "rock",
@@ -1256,6 +1136,270 @@
         }
       ],
       "notes": "Flat path stone from the pack's rock-path set. Treat as a ground rock, not a repeating road tile. Above the rough 500-triangle rock guide (559)."
+    },
+    {
+      "id": "pp_boulder_granite",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_boulder_granite.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7680,
+      "height_m": 1.544,
+      "footprint_radius_m": 1.342,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.346,
+        0.0,
+        -1.204
+      ],
+      "aabb_size_m": [
+        2.684,
+        1.544,
+        2.411
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 7680,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Shared boulder from tools/models/pp_boulder.py. Granite albedo is resampled from the stone pixels in Quaternius Rocks_Diffuse.png. Scattered on alpine and desert."
+    },
+    {
+      "id": "pp_boulder_sandstone",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_boulder_sandstone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7680,
+      "height_m": 1.544,
+      "footprint_radius_m": 1.342,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.346,
+        0.0,
+        -1.204
+      ],
+      "aabb_size_m": [
+        2.684,
+        1.544,
+        2.411
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 7680,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Same mesh as pp_boulder_granite. Sandstone albedo is that grain recoloured into beds. Scattered on desert."
+    },
+    {
+      "id": "pp_boulder_basalt",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_boulder_basalt.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7680,
+      "height_m": 1.544,
+      "footprint_radius_m": 1.342,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.346,
+        0.0,
+        -1.204
+      ],
+      "aabb_size_m": [
+        2.684,
+        1.544,
+        2.411
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 7680,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Same mesh as pp_boulder_granite. Basalt albedo is the dark, pitted recolour. Scattered on alpine."
+    },
+    {
+      "id": "pp_bush_forest",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_bush_forest.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3564,
+      "height_m": 1.55,
+      "footprint_radius_m": 0.727,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": true,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.645,
+        0.0,
+        -0.726
+      ],
+      "aabb_size_m": [
+        1.29,
+        1.55,
+        1.453
+      ],
+      "surfaces": [
+        {
+          "material": "Stem",
+          "triangles": 1314,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaf",
+          "triangles": 2250,
+          "transparency": "alpha_scissor",
+          "alpha_scissor_threshold": 0.5,
+          "cull_disabled": true,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Sage shrub, forest green. Same mesh as pp_bush_desert. Woody forks thin into leaf tufts. Not scattered."
+    },
+    {
+      "id": "pp_bush_desert",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_bush_desert.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3564,
+      "height_m": 1.55,
+      "footprint_radius_m": 0.727,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": true,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.645,
+        0.0,
+        -0.726
+      ],
+      "aabb_size_m": [
+        1.29,
+        1.55,
+        1.453
+      ],
+      "surfaces": [
+        {
+          "material": "Stem",
+          "triangles": 1314,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaf",
+          "triangles": 2250,
+          "transparency": "alpha_scissor",
+          "alpha_scissor_threshold": 0.5,
+          "cull_disabled": true,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Sage shrub, pale gray-green. Same mesh as pp_bush_forest. Not scattered."
+    },
+    {
+      "id": "pp_wheat",
+      "pack": "penguin-pass",
+      "kind": "wheat",
+      "path": "res://assets/penguin-pass/models/pp_wheat.gltf",
+      "license": "CC0-1.0",
+      "triangles": 264,
+      "height_m": 1.0,
+      "footprint_radius_m": 0.317,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": true,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.317,
+        0.0,
+        -0.251
+      ],
+      "aabb_size_m": [
+        0.633,
+        1.0,
+        0.503
+      ],
+      "surfaces": [
+        {
+          "material": "Stem",
+          "triangles": 240,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        },
+        {
+          "material": "Ear",
+          "triangles": 24,
+          "transparency": "alpha_scissor",
+          "alpha_scissor_threshold": 0.5,
+          "cull_disabled": true,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Ripe wheat clump. Farmland scatter uses this instead of a generated mesh."
     },
     {
       "id": "ground_meadow",

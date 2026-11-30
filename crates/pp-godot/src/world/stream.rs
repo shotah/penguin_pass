@@ -1,0 +1,359 @@
+//! Sliding terrain window for endless roads.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use godot::classes::{MeshInstance3D, Node3D};
+use godot::obj::Gd;
+use godot::prelude::*;
+use pp_course::PathSample;
+use pp_session::EndlessRoute;
+use pp_world::{ChunkCoord, ChunkDelta, ChunkPlanner, GroundPlan, PlannerConfig, plan};
+
+use crate::assets::Catalog;
+use crate::theme::Theme;
+
+use super::add_road;
+use super::scenery::{ChunkScatterPlan, ScatterMeshCache, spawn_chunk_props};
+use super::terrain::{
+    emit_chunk, emit_field_chunk, field_from_samples, field_from_samples_streaming,
+    find_planned_chunk, sample_path_window, terrain_material_for,
+};
+
+/// Road ribbon mesh window slides at this interval (two chunks).
+const ROAD_REFRESH_M: f64 = 256.0;
+/// Field window slides at this interval (six chunks) as a backstop.
+const FIELD_REFRESH_M: f64 = 768.0;
+const FIELD_PAD_M: f64 = 192.0;
+/// Rebuild when the rider window is within one chunk of the sampled field span.
+const FIELD_COVERAGE_SAFETY_M: f64 = 128.0;
+/// Mid-ride field slides mark loaded chunks dirty; remesh a few per frame.
+const REMESH_BUDGET: usize = 2;
+const REMESH_BUDGET_WITH_LOADS: usize = 1;
+/// Bake pad around the sampled centerline span: near radius, corridor,
+/// unload margin, field pad, and one chunk of slack (~1 km total).
+const STREAM_BAKE_REACH_M: f32 = 1_024.0;
+const ENDLESS_HAZE_START: f32 = 600.0;
+const ENDLESS_HAZE_END: f32 = 2_500.0;
+const ENDLESS_PROFILE_M: f64 = 10_000.0;
+
+/// Streaming terrain and road ribbon for one endless ride.
+pub(crate) struct EndlessWorld {
+    route: Arc<EndlessRoute>,
+    planner: ChunkPlanner,
+    chunk_root: Gd<Node3D>,
+    chunks: HashMap<(i32, i32), Gd<Node3D>>,
+    road: Option<Gd<MeshInstance3D>>,
+    last_road_at_m: f64,
+    field: pp_world::Field,
+    ground_plan: GroundPlan,
+    material: Gd<godot::classes::ShaderMaterial>,
+    textured: bool,
+    field_anchor_m: f64,
+    field_from_m: f64,
+    field_to_m: f64,
+    scatter_meshes: ScatterMeshCache,
+    /// Chunk coords that need a terrain remesh after a mid-ride field slide.
+    pending_remesh: Vec<ChunkCoord>,
+    /// Chunk coords waiting for `queue_free`; keeps load and unload off the same frame.
+    pending_unload: Vec<ChunkCoord>,
+    /// Previous road mesh; freed at the start of the next tick (never same frame as a rebuild).
+    pending_road_free: Option<Gd<MeshInstance3D>>,
+}
+
+impl EndlessWorld {
+    pub(crate) fn install(
+        parent: &mut Gd<Node3D>,
+        route: Arc<EndlessRoute>,
+        theme: &Theme,
+        catalog: &Catalog,
+        rider_distance_m: f64,
+    ) -> Self {
+        let mut chunk_root = Node3D::new_alloc();
+        chunk_root.set_name("Terrain");
+        parent.add_child(&chunk_root);
+
+        let (material, textured) = terrain_material_for(catalog, theme);
+        let seed_field = field_from_samples(&[], theme);
+        let ground_plan = plan(&seed_field);
+        let mut world = Self {
+            route,
+            planner: ChunkPlanner::default(),
+            chunk_root,
+            chunks: HashMap::new(),
+            road: None,
+            last_road_at_m: f64::NAN,
+            field: seed_field,
+            ground_plan,
+            material,
+            textured,
+            field_anchor_m: f64::NAN,
+            field_from_m: f64::NAN,
+            field_to_m: f64::NAN,
+            scatter_meshes: ScatterMeshCache::new(),
+            pending_unload: Vec::new(),
+            pending_remesh: Vec::new(),
+            pending_road_free: None,
+        };
+        world.rebuild_field(rider_distance_m, theme, catalog, true);
+        let dist = rider_distance_m.max(0.0);
+        world.refresh_road(parent, dist, catalog);
+        world
+    }
+
+    pub(crate) fn tick(
+        &mut self,
+        parent: &mut Gd<Node3D>,
+        dist_m: f64,
+        theme: &Theme,
+        catalog: &Catalog,
+    ) {
+        let dist = dist_m.max(0.0);
+        if field_window_stale(
+            dist,
+            self.field_from_m,
+            self.field_to_m,
+            self.field_anchor_m,
+        ) {
+            self.rebuild_field(dist, theme, catalog, false);
+            return;
+        }
+        if let Some(mut old) = self.pending_road_free.take() {
+            old.queue_free();
+        }
+        let delta = self.planner.update(self.route.as_ref(), dist);
+        let load_this_frame = !delta.load.is_empty();
+        self.apply_stream_delta(&delta, theme, catalog);
+        let remesh_cap = if load_this_frame {
+            REMESH_BUDGET_WITH_LOADS
+        } else {
+            REMESH_BUDGET
+        };
+        self.drain_pending_remesh(remesh_cap, theme, catalog);
+        if (dist - self.last_road_at_m).abs() > ROAD_REFRESH_M {
+            self.refresh_road(parent, dist, catalog);
+        }
+    }
+
+    fn rebuild_field(&mut self, dist_m: f64, theme: &Theme, catalog: &Catalog, prime: bool) {
+        let cfg = PlannerConfig::default();
+        let from_m = (dist_m - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
+        let to_m = dist_m + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
+        let samples = sample_path_window(self.route.as_ref(), from_m, to_m);
+        self.field = field_from_samples_streaming(&samples, theme, STREAM_BAKE_REACH_M);
+        self.material
+            .set_shader_parameter("haze_start", &ENDLESS_HAZE_START.to_variant());
+        self.material
+            .set_shader_parameter("haze_end", &ENDLESS_HAZE_END.to_variant());
+        self.ground_plan = plan(&self.field);
+        self.field_anchor_m = dist_m;
+        self.field_from_m = from_m;
+        self.field_to_m = to_m;
+        if prime {
+            self.remesh_loaded_chunks(dist_m, theme, catalog);
+        } else {
+            self.pending_remesh.clear();
+            self.pending_remesh
+                .extend(self.chunks.keys().map(|&(x, z)| ChunkCoord { x, z }));
+        }
+    }
+
+    fn drain_pending_remesh(&mut self, budget: usize, theme: &Theme, catalog: &Catalog) {
+        if budget == 0 || self.pending_remesh.is_empty() {
+            return;
+        }
+        let pending = std::mem::take(&mut self.pending_remesh);
+        let mut remeshed = 0usize;
+        for coord in pending {
+            if remeshed >= budget {
+                self.pending_remesh.push(coord);
+                continue;
+            }
+            if !self.chunks.contains_key(&(coord.x, coord.z)) {
+                continue;
+            }
+            if let Some(mut node) = self.chunks.remove(&(coord.x, coord.z)) {
+                node.queue_free();
+            }
+            self.spawn_chunk(coord, theme, catalog);
+            remeshed += 1;
+        }
+    }
+
+    fn remesh_loaded_chunks(&mut self, dist_m: f64, theme: &Theme, catalog: &Catalog) {
+        for (_, mut node) in self.chunks.drain() {
+            node.queue_free();
+        }
+        self.pending_unload.clear();
+        self.planner.reset();
+        let dist = dist_m.max(0.0);
+        let coords = self.planner.prime(self.route.as_ref(), dist);
+        for coord in coords {
+            self.spawn_chunk(coord, theme, catalog);
+        }
+    }
+
+    /// Chunk streaming prefers loads: new terrain spawns this frame, unloads queue for later.
+    /// With nothing to load, pending and fresh unloads share one `max_unloads_per_update` budget.
+    fn apply_stream_delta(&mut self, delta: &ChunkDelta, theme: &Theme, catalog: &Catalog) {
+        let cap = PlannerConfig::default().max_unloads_per_update;
+        if !delta.load.is_empty() {
+            for coord in &delta.unload {
+                self.push_pending_unload(*coord);
+            }
+            for coord in &delta.load {
+                self.drop_pending_unload(coord.x, coord.z);
+                if self.chunks.contains_key(&(coord.x, coord.z)) {
+                    continue;
+                }
+                self.spawn_chunk(*coord, theme, catalog);
+            }
+            return;
+        }
+        let mut budget = cap;
+        let pending = std::mem::take(&mut self.pending_unload);
+        for coord in pending {
+            if budget == 0 {
+                self.push_pending_unload(coord);
+                continue;
+            }
+            if self.free_chunk(coord) {
+                budget -= 1;
+            }
+        }
+        for coord in &delta.unload {
+            if budget == 0 {
+                self.push_pending_unload(*coord);
+                continue;
+            }
+            if self.free_chunk(*coord) {
+                budget -= 1;
+            }
+        }
+    }
+
+    fn push_pending_unload(&mut self, coord: ChunkCoord) {
+        if !self.chunks.contains_key(&(coord.x, coord.z)) {
+            return;
+        }
+        if self
+            .pending_unload
+            .iter()
+            .any(|c| c.x == coord.x && c.z == coord.z)
+        {
+            return;
+        }
+        self.pending_unload.push(coord);
+    }
+
+    fn drop_pending_unload(&mut self, x: i32, z: i32) {
+        self.pending_unload.retain(|c| c.x != x || c.z != z);
+    }
+
+    fn free_chunk(&mut self, coord: ChunkCoord) -> bool {
+        if let Some(mut node) = self.chunks.remove(&(coord.x, coord.z)) {
+            node.queue_free();
+            return true;
+        }
+        false
+    }
+
+    fn spawn_chunk(&mut self, coord: ChunkCoord, theme: &Theme, catalog: &Catalog) {
+        let name = format!("Chunk{}_{}", coord.x, coord.z);
+        let mut group = Node3D::new_alloc();
+        group.set_name(&name);
+        self.chunk_root.add_child(&group);
+        if let Some(chunk) = find_planned_chunk(&self.ground_plan, coord.x, coord.z).cloned() {
+            emit_chunk(
+                &mut group,
+                &self.field,
+                theme,
+                &self.material,
+                &chunk,
+                self.textured,
+            );
+        } else {
+            emit_field_chunk(
+                &mut group,
+                &self.field,
+                theme,
+                &self.material,
+                coord.x,
+                coord.z,
+                self.textured,
+            );
+        }
+        let scatter = ChunkScatterPlan {
+            field: &self.field,
+            theme,
+            sites: &[],
+        };
+        spawn_chunk_props(
+            &mut group,
+            &scatter,
+            catalog,
+            &self.scatter_meshes,
+            coord.x,
+            coord.z,
+        );
+        self.chunks.insert((coord.x, coord.z), group);
+    }
+
+    fn refresh_road(&mut self, parent: &mut Gd<Node3D>, dist_m: f64, catalog: &Catalog) {
+        let old = self.road.take();
+        let cfg = PlannerConfig::default();
+        let from_m = (dist_m - cfg.lookbehind_m - FIELD_PAD_M).max(0.0);
+        let to_m = dist_m + cfg.lookahead_m + FIELD_PAD_M;
+        let samples = sample_path_window(self.route.as_ref(), from_m, to_m);
+        let mut road_parent = parent.clone();
+        add_road(&mut road_parent, &samples, catalog);
+        self.road = parent.try_get_node_as::<MeshInstance3D>("Road");
+        self.pending_road_free = old;
+        self.last_road_at_m = dist_m;
+    }
+}
+
+/// Path-span the field must cover for the rider window at `dist_m`.
+fn field_coverage_window(dist_m: f64, cfg: &PlannerConfig) -> (f64, f64) {
+    let need_from = (dist_m - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
+    let need_to = dist_m + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
+    (need_from, need_to)
+}
+
+/// Whether the baked field sample no longer covers the streaming window.
+///
+/// Triggers on lookahead/lookbehind outrunning the last sample span, on
+/// backward coverage, or on the `FIELD_REFRESH_M` interval backstop.
+#[must_use]
+fn field_window_stale(
+    dist_m: f64,
+    field_from_m: f64,
+    field_to_m: f64,
+    field_anchor_m: f64,
+) -> bool {
+    if field_from_m.is_nan() || field_to_m.is_nan() {
+        return true;
+    }
+    if (dist_m - field_anchor_m).abs() > FIELD_REFRESH_M {
+        return true;
+    }
+    let cfg = PlannerConfig::default();
+    let (need_from, need_to) = field_coverage_window(dist_m, &cfg);
+    if need_to > field_to_m - FIELD_COVERAGE_SAFETY_M {
+        return true;
+    }
+    need_from < field_from_m && field_from_m > 0.0
+}
+
+/// Elevation-strip points for the HUD on endless roads.
+#[must_use]
+pub(crate) fn endless_profile_points(path: &dyn PathSample) -> Vec<(f64, f32)> {
+    let step = 20.0;
+    let mut points = Vec::new();
+    let mut distance = 0.0;
+    while distance <= ENDLESS_PROFILE_M {
+        points.push((distance, path.elevation_at(distance) as f32));
+        distance += step;
+    }
+    points
+}

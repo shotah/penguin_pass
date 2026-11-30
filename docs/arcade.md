@@ -99,19 +99,21 @@ steady 200 W, equilibrium speed from `pp-course`:
 | | Duration | Change | Flat | 6% climb |
 | --- | --- | --- | --- | --- |
 | Nothing | | | 34.2 km/h | 13.0 km/h |
-| Feather | 20 s | −10 kg total mass | 34.5 km/h | 14.5 km/h |
-| Aero | 25 s | drag area × 0.75 | 37.5 km/h | 13.2 km/h |
+| Feather | 20 s | total mass × 0.70 | 34.8 km/h | 17.4 km/h |
+| Aero | 25 s | drag area × 0.60 | 40.2 km/h | 13.3 km/h |
 | Burst | 8 s | drag area × 0.45 | 43.9 km/h | 13.4 km/h |
 
-Feather is the climb tool. Aero and Burst are the flat and descent tools.
-None of them doubles the speed. The watts passed into the force balance
-stay 200 W.
+Feather is still the climb tool: the flat change is about 0.6 km/h, and a
+lighter bike is a little slower on a descent because gravity pulls less.
+Aero and Burst are still the flat and descent tools. None of them doubles
+the speed. The watts passed into the force balance stay 200 W.
 
-`modifiers()` returns `PhysicsModifiers { mass_delta_kg, cda_scale }`.
-`apply` adds the mass delta to the total, keeps the bike mass when it
-still fits, and multiplies CdA. Total mass stays at or above 1 kg. FTP is
-copied unchanged. Apply it to the settings profile every frame, not to the
-previous modified copy, and do not write it back to settings.
+`modifiers()` returns `PhysicsModifiers { mass_delta_kg, mass_scale,
+cda_scale }`. `apply` multiplies total mass by `mass_scale`, then adds
+`mass_delta_kg`, keeps the bike mass when it still fits, and multiplies
+CdA. Total mass stays at or above 1 kg. FTP is copied unchanged. Apply it
+to the settings profile every frame, not to the previous modified copy,
+and do not write it back to settings.
 
 ## Badges
 

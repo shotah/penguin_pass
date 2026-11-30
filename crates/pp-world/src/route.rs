@@ -1,6 +1,7 @@
 //! What the planner needs to know about the road.
 
 use pp_course::Course;
+use pp_routegen::EndlessRoute;
 
 /// A road the planner can sample by distance.
 ///
@@ -30,6 +31,16 @@ impl Route for Course {
 
     fn length_m(&self) -> Option<f64> {
         Some(Course::length_m(self))
+    }
+}
+
+impl Route for EndlessRoute {
+    fn position_at(&self, distance_m: f64) -> [f32; 3] {
+        EndlessRoute::position_at(self, distance_m)
+    }
+
+    fn length_m(&self) -> Option<f64> {
+        None
     }
 }
 
@@ -85,5 +96,14 @@ mod tests {
         assert_eq!(route.position_at(12.5), [12.5, 0.0, 0.0]);
         assert_eq!(route.position_at(f64::NAN), [0.0, 0.0, 0.0]);
         assert_eq!(route.position_at(f64::INFINITY), [0.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn endless_route_primes_the_planner() {
+        let route = EndlessRoute::new(1);
+        assert_eq!(route.length_m(), None);
+        let pos = route.position_at(42.0);
+        assert!(pos[0].is_finite() && pos[1].is_finite() && pos[2].is_finite());
+        assert!(pos[0] > 0.0);
     }
 }

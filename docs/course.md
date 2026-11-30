@@ -120,8 +120,10 @@ The tangent from `tangent_at` is the direction of travel, already a
 unit vector. Point the rider along that vector. Godot's camera forward
 is −Z; this course does not use that as its travel direction.
 
-Distance arguments wrap with Euclidean remainder, including negatives
-and distances past the lap.
+On a closed course, distance arguments wrap with Euclidean remainder,
+including negatives and distances past the lap. Set `"closed": false` for
+a finite open path: the polyline need not return to the start, and
+distance clamps to `[0, length_m]`.
 
 ## Data file
 
@@ -151,19 +153,21 @@ object (alongside `name`, `start`, `segments`, and `grade`):
 
 | Field | Default | Valid values |
 | --- | --- | --- |
+| `closed` | `true` | `true` for a loop; `false` for a finite open road |
 | `description` | `""` | Any string (course-picker blurb) |
 | `theme` | `"alpine"` | Theme file stem under `godot/themes/` (e.g. `alpine`, `desert`, `farmland`) |
 | `mood` | `"energetic"` | `energetic`, `cruising`, or `solitary` (ride music) |
 | `bots` | `true` | `true` or `false` — when `false`, the route rides without pacing bots |
 
-Invalid JSON, open (non-closed) geometry, or ids that fail slug
-validation are skipped with a log line; the game keeps running.
+Invalid JSON, or a **closed** course whose geometry does not close, is
+rejected at parse time. The picker skips ids that fail slug validation.
 
 The file is a horizontal path plus a grade profile along horizontal
 distance. Segment lengths and arc radii are meters. Arc angles are
 radians, positive left. Grade spans must sum to the horizontal length,
-meet at the same grade (no steps), stay within ±100%, and bring the
-elevation back to the datum. Penguin Pass itself stays within ±12%.
+meet at the same grade on closed loops (no steps), stay within ±100%,
+and bring the elevation back to the datum on closed loops. Open courses
+may step grade between spans. Penguin Pass itself stays within ±12%.
 
 ```json
 {

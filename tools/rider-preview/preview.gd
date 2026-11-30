@@ -295,8 +295,8 @@ func _rider(file: String) -> Node3D:
 	return scene
 
 
-func _add_prop(file: String, at: Vector3, yaw_deg: float, scale: float) -> void:
-	var path := _repo.path_join(NATURE).path_join(file)
+func _add_prop(file: String, at: Vector3, yaw_deg: float, scale: float, folder: String = NATURE) -> void:
+	var path := _repo.path_join(folder).path_join(file)
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	if document.append_from_file(path, state) != OK:
@@ -392,7 +392,7 @@ func _make_jobs() -> Array:
 
 	if _wanted("style"):
 		_add_prop("pine_5.gltf", Vector3(-3.4, 0, -3.6), 20.0, 1.0)
-		_add_prop("rock_medium_1.gltf", Vector3(2.9, 0, -3.4), 40.0, 0.8)
+		_add_prop("pp_boulder_granite.gltf", Vector3(2.9, 0, -3.4), 40.0, 0.8, "godot/assets/penguin-pass/models")
 		_add_prop("bush_common_flowers.gltf", Vector3(-2.3, 0, 0.5), 0.0, 1.0)
 		_add_prop("fern_1.gltf", Vector3(1.9, 0, -0.9), 70.0, 1.0)
 		var tile := _persp(

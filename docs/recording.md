@@ -46,6 +46,10 @@ Once the game passes that path to `set_settings_path`, the files land in:
 
 `Activity::write` creates the directory if it is missing. The session does not know `user://`.
 
+## Screenshots
+
+Finish-line PNGs go in a `screenshots` folder next to the settings file, or next to the parent of the rides directory when that is the only path the session has. One file is written for each climb or sprint finish whose `SegmentFinished` event has `capture: true`. The name is `YYYY-MM-DD-HHMMSS-<segment>.png`, using local time and the same slug rules as the FIT course part. The directory is created when the first file is written. These files are not uploaded to Strava.
+
 ## Upload one by hand
 
 Log in on the Strava website. Open <https://www.strava.com/upload/select>, choose the `.fit` file, and save the activity. Strava's help page is [How do I get my activities to Strava?](https://support.strava.com/en-us/articles/15402066-how-do-i-get-my-activities-to-strava). The site accepts FIT, TCX, and GPX, up to 25 MB.

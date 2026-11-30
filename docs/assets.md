@@ -26,6 +26,9 @@ credits and the Steam page.
 | Snow 02 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/snow_02 | Snow |
 | Sand 01 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/sand_01 | Desert sand |
 | Kloppenheim 06 (Pure Sky) | Greg Zaal, sky edits by Jarod Guest, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/kloppenheim_06_puresky | Sky |
+| Penguin Pass rocks (`pp_boulder_granite`, `pp_boulder_sandstone`, `pp_boulder_basalt`) | Penguin Pass | CC0 1.0 | `tools/models/pp_boulder.py` | One weathered boulder mesh. Granite, sandstone, and basalt are textures derived from the stone colours in Quaternius `Rocks_Diffuse.png` |
+| Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
+| Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
 | Barlow Semi Condensed 1.408 (Medium, SemiBold, Bold) | Jeremy Tribby and The Barlow Project Authors | SIL OFL 1.1 | https://github.com/jpt/barlow | All interface text and numbers |
 | Zen Theme | beardalaxy, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/zen-theme | Title-screen music |
 | Cyber March | iamoneabe, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/cyber-march | Ride music |
@@ -66,6 +69,31 @@ looked like something to leave in the ride: the village, the mill, the wooden
 bridge, the sheep and cow, the cactus group, and the small desert ruin.
 The waterfall had no steep face on the built-in loop. The horizon rocks
 floated and did not read as a peak, so they are not placed.
+
+## Original models
+
+How a new mesh is built, exported, and checked is in
+[blender-assets.md](blender-assets.md).
+
+The three `pp_boulder_*` ids live in `godot/assets/penguin-pass/`.
+Flatpak Blender 5.3 runs `tools/models/pp_boulder.py`
+to regenerate the files and previews. The three boulder ids share one mesh:
+wider at the base, narrower at the crown, with one subdivision and
+smooth shading. About 7,700 triangles. Sandstone beds run horizontally. Granite, sandstone, and basalt are separate albedo textures. The
+granite grain is resampled from the stone pixels in Quaternius
+`Rocks_Diffuse.png` (the green field in that atlas is background). Sandstone
+and basalt recolour that grain. Alpine scatters granite and basalt.
+Desert scatters sandstone and granite. `pp_bush_forest` and
+`pp_bush_desert` are one sage mesh from `tools/models/pp_bush.py`, about
+1.55 m tall. Trunks fork and thin until the twig ends inside three to five
+larger leaves, so the crown balances the wood. Forest leaves are a darker
+green. Desert leaves are the pale gray-green of the wild shrubs. Neither
+is scattered. `pp_wheat` is a ripe clump from `tools/models/pp_wheat.py`,
+about 1 m tall and 0.6 m across, 264 triangles, six gold stalks to a clump.
+Farmland places copies in patches beside the road, about 90 m of wheat
+and then open ground, scaled up so the heads read as a field. The three Quaternius
+medium rocks are gone. The small pebbles are still in the pack and are not
+placed.
 
 ## What is in the library
 

@@ -1,14 +1,16 @@
 //! Open road that can be sampled at any distance without storing the whole path.
 //!
-//! `pp-course` only accepts a closed loop, so this type lives here. Each
+//! Implements [`PathSample`](pp_course::PathSample) for ride integration.
+//! Each
 //! section is 2 km of 3D centerline and is a pure function of `(seed, index)`.
 //! The road always travels east, with heading kept inside a forward band, so
 //! it cannot cross itself. Elevation is a sum of sines and stays bounded.
 
-use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::f64::consts::{PI, TAU};
+use std::sync::Mutex;
 
+use pp_course::PathSample;
 use rand::RngExt;
 use rand::SeedableRng;
 use rand::rngs::ChaCha12Rng;
@@ -55,7 +57,7 @@ impl Phases {
 /// no matter how far the query is.
 pub struct EndlessRoute {
     phases: Phases,
-    cache: RefCell<VecDeque<(u64, f64)>>,
+    cache: Mutex<VecDeque<(u64, f64)>>,
 }
 
 impl EndlessRoute {
@@ -64,7 +66,7 @@ impl EndlessRoute {
     pub fn new(seed: u64) -> Self {
         Self {
             phases: Phases::from_seed(seed),
-            cache: RefCell::new(VecDeque::new()),
+            cache: Mutex::new(VecDeque::new()),
         }
     }
 
@@ -77,7 +79,7 @@ impl EndlessRoute {
     /// How many solved sections are cached. Never grows past 8.
     #[must_use]
     pub fn cache_len(&self) -> usize {
-        self.cache.borrow().len()
+        self.cache.lock().map_or(0, |cache| cache.len())
     }
 
     /// Centerline position at `distance_m`, in meters, as `[x, y, z]`.
@@ -113,6 +115,32 @@ impl EndlessRoute {
     }
 }
 
+impl PathSample for EndlessRoute {
+    fn position_at(&self, distance_m: f64) -> [f32; 3] {
+        EndlessRoute::position_at(self, distance_m)
+    }
+
+    fn tangent_at(&self, distance_m: f64) -> [f32; 3] {
+        EndlessRoute::tangent_at(self, distance_m)
+    }
+
+    fn elevation_at(&self, distance_m: f64) -> f64 {
+        f64::from(EndlessRoute::elevation_at(self, distance_m))
+    }
+
+    fn grade_pct_at(&self, distance_m: f64) -> f64 {
+        f64::from(EndlessRoute::grade_pct_at(self, distance_m))
+    }
+
+    fn length_m(&self) -> Option<f64> {
+        None
+    }
+
+    fn wraps(&self) -> bool {
+        false
+    }
+}
+
 impl EndlessRoute {
     fn locate(&self, distance_m: f64) -> (f64, f64, f64) {
         if !distance_m.is_finite() || distance_m <= 0.0 {
@@ -133,14 +161,17 @@ impl EndlessRoute {
     }
 
     fn beta(&self, index: u64) -> f64 {
-        if let Some((_, beta)) = self.cache.borrow().iter().find(|(i, _)| *i == index) {
+        if let Ok(cache) = self.cache.lock()
+            && let Some((_, beta)) = cache.iter().find(|(i, _)| *i == index)
+        {
             return *beta;
         }
         let beta = solve_beta(self.phases, index);
-        let mut cache = self.cache.borrow_mut();
-        cache.push_back((index, beta));
-        if cache.len() > CACHE_CAP {
-            cache.pop_front();
+        if let Ok(mut cache) = self.cache.lock() {
+            cache.push_back((index, beta));
+            if cache.len() > CACHE_CAP {
+                cache.pop_front();
+            }
         }
         beta
     }

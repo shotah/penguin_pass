@@ -33,8 +33,7 @@ pub use fish::{
 pub use powerup::{
     AERO_CDA_SCALE, AERO_DURATION_S, AwardReason, BURST_CDA_SCALE, BURST_DURATION_S,
     CLIMB_GRADE_PCT, CLIMB_WEIGHTS, DESCENT_GRADE_PCT, DESCENT_WEIGHTS, FEATHER_DURATION_S,
-    FEATHER_MASS_DELTA_KG, PhysicsModifiers, PowerupEvent, PowerupKind, PowerupSlot,
-    ROLLING_WEIGHTS,
+    FEATHER_MASS_SCALE, PhysicsModifiers, PowerupEvent, PowerupKind, PowerupSlot, ROLLING_WEIGHTS,
 };
 pub use profile::{
     Badge, BadgeId, BadgeUnit, COURSES, EarnedBadge, HOUR_RIDE_S, KIT_KOM_DOTS, LocalDate,

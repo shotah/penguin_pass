@@ -80,6 +80,12 @@ impl Group {
         self.restart_run(ftp_w, &load_workouts(dir));
     }
 
+    pub(crate) fn on_ride_start_endless(&mut self, ftp_w: u16, dir: Option<&Path>) {
+        self.peloton_count = 0;
+        self.peloton = None;
+        self.restart_run(ftp_w, &load_workouts(dir));
+    }
+
     pub(crate) fn sync_count(&mut self, course: &Course, choice: &CourseChoice, count: u8) {
         let count = if !course.bots() { 0 } else { count.min(24) };
         let seed = seed_of(choice);
@@ -454,6 +460,7 @@ fn seed_of(choice: &CourseChoice) -> u64 {
         CourseChoice::LonelyRoad => 2,
         CourseChoice::Custom { id } => fnv1a(id),
         CourseChoice::Generated { seed, .. } => *seed,
+        CourseChoice::Endless { seed } => *seed,
     }
 }
 

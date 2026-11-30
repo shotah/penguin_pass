@@ -3,6 +3,7 @@
 //! Settings and pairing stay in [`crate::menu`]. This module decides which
 //! screen is up and what a press does. Godot only draws [`ShellView`].
 
+use crate::format::{format_clock, format_distance_km, format_elapsed};
 use crate::menu::{Action, Command, MenuState, Snapshot};
 
 /// Where the player is.
@@ -26,6 +27,8 @@ pub enum Screen {
     Course,
     /// Lifetime totals and badges.
     Progress,
+    /// Lifetime ride metrics from saved rides and records.
+    Metrics,
     /// Pick a workout, or a free ride.
     Workout,
     /// Rider names and gaps while in a group ride.
@@ -90,6 +93,82 @@ pub struct ShellRow {
     pub label: String,
     /// Right-hand detail. Empty for a plain button.
     pub detail: String,
+    /// Section or course header when true; a normal line when false.
+    pub header: bool,
+}
+
+/// Maximum rows on the metrics screen before a trailing “More” line.
+pub const METRICS_ROW_CAP: usize = 48;
+
+/// Inputs for [`metrics_rows`]: lifetime totals, remembered routes, and segment records.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MetricsSnapshot {
+    /// Finished ride count.
+    pub rides: u32,
+    /// Total distance ridden, metres.
+    pub distance_m: f64,
+    /// Total ascent, metres.
+    pub ascent_m: f64,
+    /// Total moving time, seconds.
+    pub time_s: f64,
+    /// Fish collected.
+    pub fish: u64,
+    /// Golden fish collected.
+    pub golden_fish: u64,
+    /// Best fish combo streak.
+    pub best_combo: u32,
+    /// Consecutive days with at least one ride.
+    pub streak_days: u32,
+    /// Rides that stored a clean segment best.
+    pub segment_records: u32,
+    /// Profile course ids the player has remembered.
+    pub routes: Vec<String>,
+    /// Per-course segment and ghost records.
+    pub records: Vec<MetricsRecord>,
+}
+
+impl Default for MetricsSnapshot {
+    fn default() -> Self {
+        Self {
+            rides: 0,
+            distance_m: 0.0,
+            ascent_m: 0.0,
+            time_s: 0.0,
+            fish: 0,
+            golden_fish: 0,
+            best_combo: 0,
+            streak_days: 0,
+            segment_records: 0,
+            routes: Vec::new(),
+            records: Vec::new(),
+        }
+    }
+}
+
+/// Stored bests for one course on the metrics screen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MetricsRecord {
+    /// Record store key (`penguin_pass`, `desert-10-1`, `penguin_pass:rev`, …).
+    pub key: String,
+    /// Course length in metres for the detail line.
+    pub length_m: f64,
+    /// Segment efforts, unordered; [`metrics_rows`] sorts them.
+    pub efforts: Vec<MetricsEffort>,
+    /// Ghost standing-start time when present.
+    pub standing_start_s: Option<f64>,
+    /// Date label for the standing-start line.
+    pub standing_start_date: String,
+}
+
+/// One segment best under a course.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MetricsEffort {
+    /// Segment id (`lap`, `sprint`, `climb-273`, …).
+    pub segment_id: String,
+    /// Effort time in seconds.
+    pub time_s: f64,
+    /// Optional date suffix after the clock.
+    pub date: String,
 }
 
 /// What to draw, not including the settings overlay.
@@ -131,6 +210,37 @@ pub struct CourseCard {
     pub profile: Vec<(f32, f32)>,
     /// Left and right can reroll this row in the course picker.
     pub rerollable: bool,
+    /// Open road with no lap length; the list line shows [`course_card_facts`].
+    pub endless: bool,
+}
+
+/// Subtitle under a course name on the picker list and title card line.
+#[must_use]
+pub fn course_card_facts(card: &CourseCard) -> String {
+    if card.endless {
+        format!(
+            "Endless · {:.0} m up · {:.0}%",
+            card.ascent_m, card.max_grade_pct
+        )
+    } else {
+        format!(
+            "{:.1} km · {:.0} m up · {:.0}%",
+            card.length_m / 1000.0,
+            card.ascent_m,
+            card.max_grade_pct
+        )
+    }
+}
+
+fn course_picker_shows_direction(courses: &[CourseCard], focus: usize) -> bool {
+    if focus >= courses.len() {
+        return true;
+    }
+    !courses[focus].endless
+}
+
+fn course_picker_row_count(courses: &[CourseCard], focus: usize) -> usize {
+    courses.len() + usize::from(course_picker_shows_direction(courses, focus))
 }
 
 /// The screen stack.
@@ -147,6 +257,8 @@ pub struct Shell {
     progress_index: usize,
     progress_rows: Vec<ShellRow>,
     progress_blurbs: Vec<String>,
+    metrics_index: usize,
+    metrics_rows: Vec<ShellRow>,
     workout_name: String,
     workout_ids: Vec<Option<String>>,
     workout_rows: Vec<ShellRow>,
@@ -174,6 +286,8 @@ impl Default for Shell {
             progress_index: 0,
             progress_rows: Vec::new(),
             progress_blurbs: Vec::new(),
+            metrics_index: 0,
+            metrics_rows: Vec::new(),
             workout_name: "Free ride".to_owned(),
             workout_ids: Vec::new(),
             workout_rows: Vec::new(),
@@ -217,11 +331,12 @@ impl Shell {
     /// Move the highlight when the pointer is over a row.
     pub fn hover(&mut self, index: usize) {
         match self.screen {
-            Screen::Title => self.title_index = index.min(8),
+            Screen::Title => self.title_index = index.min(9),
             Screen::Pause => self.pause_index = index.min(pause_row_count(&self.net)),
             Screen::NetRiders => {}
             Screen::Workout => self.course_index = index,
             Screen::Progress => self.progress_index = index,
+            Screen::Metrics => self.metrics_index = index,
             Screen::Summary => self.summary_index = index.min(2 + self.summary_extra.len()),
             Screen::ConfirmEnd | Screen::ConfirmQuit => {
                 self.confirm_index = index.min(1);
@@ -236,7 +351,10 @@ impl Shell {
         matches!(
             self.screen,
             Screen::Title | Screen::Summary | Screen::Course | Screen::ConfirmQuit
-        ) || (matches!(self.screen, Screen::Progress | Screen::Workout) && self.settings_from_title)
+        ) || (matches!(
+            self.screen,
+            Screen::Progress | Screen::Metrics | Screen::Workout
+        ) && self.settings_from_title)
     }
 
     /// Whether the course picker should say Reverse.
@@ -282,6 +400,11 @@ impl Shell {
         self.progress_blurbs = blurbs;
     }
 
+    /// Replace metrics list rows without resetting focus.
+    pub fn set_metrics(&mut self, rows: Vec<ShellRow>) {
+        self.metrics_rows = rows;
+    }
+
     /// Rows for [`Screen::NetRiders`], built from [`crate::together::pause_roster_rows`].
     pub fn set_net_riders(&mut self, rows: Vec<ShellRow>) {
         self.net_riders = rows;
@@ -322,7 +445,10 @@ impl Shell {
     /// Close every menu and ride.
     pub fn close_menus(&mut self) {
         self.menu.close();
-        if matches!(self.screen, Screen::Progress | Screen::Workout) {
+        if matches!(
+            self.screen,
+            Screen::Progress | Screen::Metrics | Screen::Workout
+        ) {
             self.screen = if self.settings_from_title {
                 Screen::Title
             } else {
@@ -363,6 +489,7 @@ impl Shell {
             Screen::Summary => self.summary_command(command, fresh),
             Screen::Course => self.course_command(command, fresh, courses),
             Screen::Progress => self.progress_command(command, fresh),
+            Screen::Metrics => self.metrics_command(command, fresh),
             Screen::Workout => self.workout_command(command, fresh),
         }
     }
@@ -443,31 +570,29 @@ impl Shell {
             Screen::Course => {
                 let mut rows: Vec<ShellRow> = courses
                     .iter()
-                    .map(|card| {
-                        row(
-                            &card.name,
-                            &format!(
-                                "{:.1} km · {:.0} m up · {:.0}%",
-                                card.length_m / 1000.0,
-                                card.ascent_m,
-                                card.max_grade_pct
-                            ),
-                        )
-                    })
+                    .map(|card| row(&card.name, &course_card_facts(card)))
                     .collect();
-                let direction_at = rows.len();
-                rows.push(row(
-                    "Direction",
-                    if self.course_reversed {
-                        "Reverse"
-                    } else {
-                        "Forward"
-                    },
-                ));
+                let direction_at =
+                    course_picker_shows_direction(courses, self.course_index).then_some(rows.len());
+                if direction_at.is_some() {
+                    rows.push(row(
+                        "Direction",
+                        if self.course_reversed {
+                            "Reverse"
+                        } else {
+                            "Forward"
+                        },
+                    ));
+                }
                 let detail = if courses.is_empty() {
                     "Building course…".to_owned()
-                } else if self.course_index >= direction_at {
+                } else if direction_at.is_some_and(|index| self.course_index >= index) {
                     "Left, right, or accept flips direction for your next pick.".to_owned()
+                } else if courses
+                    .get(self.course_index)
+                    .is_some_and(|card| card.endless)
+                {
+                    "Left or right makes a new route. Open road rides forward only. Accept starts it.".to_owned()
                 } else if courses
                     .get(self.course_index)
                     .is_some_and(|card| card.rerollable)
@@ -490,6 +615,17 @@ impl Shell {
                     &blurb,
                 )
             }
+            Screen::Metrics => {
+                let count = self.metrics_rows.len().max(1);
+                let index = self.metrics_index.min(count - 1);
+                list_view(
+                    Screen::Metrics,
+                    "Metrics",
+                    &self.metrics_rows,
+                    index,
+                    "Back returns to the title.",
+                )
+            }
             Screen::Workout => list_view(
                 Screen::Workout,
                 "Workout",
@@ -508,7 +644,7 @@ impl Shell {
     }
 
     fn title_command(&mut self, command: Command, fresh: bool, _courses: usize) -> ShellEffect {
-        const N: usize = 9;
+        const N: usize = 10;
         match command {
             Command::Up => move_focus(&mut self.title_index, N, false, fresh),
             Command::Down => move_focus(&mut self.title_index, N, true, fresh),
@@ -547,11 +683,17 @@ impl Shell {
                     self.screen = Screen::ConfirmQuit;
                     self.confirm_index = 0;
                 }
-                _ => {
+                8 => {
                     self.settings_from_title = true;
                     self.progress_index = 0;
                     self.screen = Screen::Progress;
                 }
+                9 => {
+                    self.settings_from_title = true;
+                    self.metrics_index = 0;
+                    self.screen = Screen::Metrics;
+                }
+                _ => {}
             },
             Command::Back | Command::Left | Command::Right => {}
         }
@@ -709,6 +851,23 @@ impl Shell {
         ShellEffect::None
     }
 
+    fn metrics_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
+        let count = self.metrics_rows.len().max(1);
+        match command {
+            Command::Up => move_focus(&mut self.metrics_index, count, false, fresh),
+            Command::Down => move_focus(&mut self.metrics_index, count, true, fresh),
+            Command::Back | Command::Accept => {
+                self.screen = if self.settings_from_title {
+                    Screen::Title
+                } else {
+                    Screen::Pause
+                };
+            }
+            Command::Left | Command::Right => {}
+        }
+        ShellEffect::None
+    }
+
     fn workout_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
         let count = self.workout_ids.len().max(1);
         match command {
@@ -775,10 +934,14 @@ impl Shell {
         fresh: bool,
         courses: &[CourseCard],
     ) -> ShellEffect {
-        // `courses` is the catalog. The last row is Direction, not a course.
+        // `courses` is the catalog. Direction is last when the focused row is not endless.
         let count = courses.len();
-        let direction_at = count;
-        let total = count + 1;
+        let total = course_picker_row_count(courses, self.course_index);
+        let direction_at =
+            course_picker_shows_direction(courses, self.course_index).then_some(count);
+        if self.course_index >= total {
+            self.course_index = total.saturating_sub(1);
+        }
         match command {
             Command::Up => move_focus(&mut self.course_index, total, false, fresh),
             Command::Down => move_focus(&mut self.course_index, total, true, fresh),
@@ -786,8 +949,8 @@ impl Shell {
                 self.screen = Screen::Title;
             }
             Command::Accept => {
-                let index = self.course_index.min(total - 1);
-                if index == direction_at {
+                let index = self.course_index.min(total.saturating_sub(1));
+                if direction_at == Some(index) {
                     self.course_reversed = !self.course_reversed;
                     return ShellEffect::None;
                 }
@@ -795,14 +958,14 @@ impl Shell {
                 return ShellEffect::PickCourse(index);
             }
             Command::Left | Command::Right => {
-                let index = self.course_index.min(total - 1);
-                if index == direction_at {
+                let index = self.course_index.min(total.saturating_sub(1));
+                if direction_at == Some(index) {
                     if fresh {
                         self.course_reversed = !self.course_reversed;
                     }
                     return ShellEffect::None;
                 }
-                if index > 0 && courses.get(index).is_some_and(|card| card.rerollable) {
+                if courses.get(index).is_some_and(|card| card.rerollable) {
                     return ShellEffect::Reroll(index);
                 }
             }
@@ -822,6 +985,7 @@ fn title_rows(course: &str, trainer: &str, heart: &str, workout: &str) -> Vec<Sh
         row("Workout", workout),
         row("Quit", ""),
         row("Progress", ""),
+        row("Metrics", ""),
     ]
 }
 
@@ -901,7 +1065,206 @@ fn row(label: &str, detail: &str) -> ShellRow {
     ShellRow {
         label: label.to_owned(),
         detail: detail.to_owned(),
+        header: false,
     }
+}
+
+fn header_row(label: &str, detail: &str) -> ShellRow {
+    ShellRow {
+        label: label.to_owned(),
+        detail: detail.to_owned(),
+        header: true,
+    }
+}
+
+fn effort_detail(time_s: f64, date: &str) -> String {
+    let mut detail = format_clock(time_s);
+    if !date.is_empty() {
+        detail.push_str(" · ");
+        detail.push_str(date);
+    }
+    detail
+}
+
+fn format_streak_days(days: u32) -> String {
+    if days == 1 {
+        "1 day".to_owned()
+    } else {
+        format!("{days} days")
+    }
+}
+
+fn capitalize_words(text: &str) -> String {
+    text.split('_')
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                None => String::new(),
+                Some(first) => {
+                    let mut out = first.to_uppercase().to_string();
+                    out.push_str(chars.as_str());
+                    out
+                }
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn metrics_route_label(route_id: &str) -> String {
+    match route_id {
+        "penguin_pass" => "Penguin Pass".to_owned(),
+        "lonely_road" => "Lonely Road".to_owned(),
+        "farmland" => "Farmland".to_owned(),
+        "flat" => "Flat".to_owned(),
+        "rolling" => "Rolling".to_owned(),
+        "mountain" => "Mountain".to_owned(),
+        "desert" => "Desert".to_owned(),
+        "endless" => "Endless Road".to_owned(),
+        other => capitalize_words(other),
+    }
+}
+
+fn metrics_record_label(key: &str) -> String {
+    let (base, reversed) = if let Some(stripped) = key.strip_suffix(":rev") {
+        (stripped, true)
+    } else {
+        (key, false)
+    };
+    let name = metrics_record_base_name(base);
+    if reversed {
+        format!("{name}, reverse")
+    } else {
+        name
+    }
+}
+
+fn metrics_record_base_name(base: &str) -> String {
+    match base {
+        "penguin_pass" => "Penguin Pass".to_owned(),
+        "lonely_road" => "Lonely Road".to_owned(),
+        _ if base.starts_with("endless-") => "Endless Road".to_owned(),
+        _ if let Some(id) = base.strip_prefix("route:") => id.to_owned(),
+        _ => {
+            let parts: Vec<&str> = base.split('-').collect();
+            if parts.len() >= 2 {
+                let terrain = parts[0];
+                if matches!(
+                    terrain,
+                    "desert" | "flat" | "rolling" | "mountain" | "farmland" | "alpine"
+                ) {
+                    let terrain_name = match terrain {
+                        "desert" => "Desert",
+                        "flat" => "Flat",
+                        "rolling" => "Rolling",
+                        "mountain" => "Mountain",
+                        "farmland" => "Farmland",
+                        "alpine" => "Alpine",
+                        _ => terrain,
+                    };
+                    return format!("{terrain_name} {} km", parts[1]);
+                }
+            }
+            capitalize_words(base)
+        }
+    }
+}
+
+fn metrics_segment_label(segment_id: &str) -> String {
+    match segment_id {
+        "lap" => "Lap".to_owned(),
+        "sprint" => "Sprint".to_owned(),
+        _ if let Some(rest) = segment_id.strip_prefix("climb-") => {
+            format!("Climb at {rest} m")
+        }
+        other => other.to_owned(),
+    }
+}
+
+fn effort_sort_key(segment_id: &str) -> (u8, i32, String) {
+    match segment_id {
+        "lap" => (0, 0, String::new()),
+        "sprint" => (1, 0, String::new()),
+        id if id.starts_with("climb-") => {
+            let metres = id
+                .strip_prefix("climb-")
+                .and_then(|value| value.parse::<i32>().ok())
+                .unwrap_or(0);
+            (2, metres, String::new())
+        }
+        other => (3, 0, other.to_owned()),
+    }
+}
+
+fn cap_metrics_rows(mut rows: Vec<ShellRow>) -> Vec<ShellRow> {
+    if rows.len() > METRICS_ROW_CAP {
+        rows.truncate(METRICS_ROW_CAP - 1);
+        rows.push(row("More", "Some saved lines are not shown."));
+    }
+    rows
+}
+
+/// Build scrollable metrics lines for [`Screen::Metrics`].
+#[must_use]
+pub fn metrics_rows(snapshot: &MetricsSnapshot) -> Vec<ShellRow> {
+    let mut rows = Vec::new();
+
+    rows.push(header_row("Totals", ""));
+    rows.push(row("Rides", &snapshot.rides.to_string()));
+    rows.push(row(
+        "Distance",
+        &format!("{} km", format_distance_km(snapshot.distance_m)),
+    ));
+    rows.push(row("Time", &format_elapsed(snapshot.time_s)));
+    rows.push(row(
+        "Ascent",
+        &format!("{} m", snapshot.ascent_m.round() as i64),
+    ));
+    rows.push(row("Fish", &snapshot.fish.to_string()));
+    rows.push(row("Golden fish", &snapshot.golden_fish.to_string()));
+    rows.push(row("Best combo", &snapshot.best_combo.to_string()));
+    rows.push(row("Streak", &format_streak_days(snapshot.streak_days)));
+    rows.push(row("Record rides", &snapshot.segment_records.to_string()));
+
+    rows.push(header_row("Routes", ""));
+    if snapshot.routes.is_empty() {
+        rows.push(row("None yet", ""));
+    } else {
+        for route_id in &snapshot.routes {
+            rows.push(row(&metrics_route_label(route_id), ""));
+        }
+    }
+
+    rows.push(header_row("Records", ""));
+    if snapshot.records.is_empty() {
+        rows.push(row("None yet", ""));
+    } else {
+        for record in &snapshot.records {
+            let length_km = record.length_m / 1000.0;
+            rows.push(header_row(
+                &metrics_record_label(&record.key),
+                &format!("{length_km:.1} km"),
+            ));
+            let mut efforts: Vec<_> = record.efforts.iter().collect();
+            efforts.sort_by(|left, right| {
+                effort_sort_key(&left.segment_id).cmp(&effort_sort_key(&right.segment_id))
+            });
+            for effort in efforts {
+                rows.push(row(
+                    &metrics_segment_label(&effort.segment_id),
+                    &effort_detail(effort.time_s, &effort.date),
+                ));
+            }
+            if let Some(time_s) = record.standing_start_s {
+                rows.push(row(
+                    "Standing start",
+                    &effort_detail(time_s, &record.standing_start_date),
+                ));
+            }
+        }
+    }
+
+    cap_metrics_rows(rows)
 }
 
 fn list_view(
@@ -1023,12 +1386,12 @@ mod tests {
     #[test]
     fn a_fresh_press_wraps_and_a_hold_stops() {
         let mut shell = Shell::new(false);
-        shell.title_index = 8;
+        shell.title_index = 9;
         shell.handle(Command::Down, true, &snap(), &[]);
         assert_eq!(shell.title_index, 0);
-        shell.title_index = 8;
+        shell.title_index = 9;
         shell.handle(Command::Down, false, &snap(), &[]);
-        assert_eq!(shell.title_index, 8);
+        assert_eq!(shell.title_index, 9);
     }
 
     #[test]
@@ -1404,7 +1767,176 @@ mod tests {
                 max_grade_pct: 8.0,
                 profile: vec![(0.0, 0.0), (5_000.0, 40.0)],
                 rerollable: index > 0,
+                endless: false,
             })
             .collect()
+    }
+
+    #[test]
+    fn endless_course_card_shows_endless_instead_of_preview_kilometres() {
+        let card = CourseCard {
+            name: "Endless Road".to_owned(),
+            length_m: 10_000.0,
+            ascent_m: 420.0,
+            max_grade_pct: 6.0,
+            profile: vec![],
+            rerollable: true,
+            endless: true,
+        };
+        assert_eq!(course_card_facts(&card), "Endless · 420 m up · 6%");
+        let mut shell = Shell::new(false);
+        shell.screen = Screen::Course;
+        let view = shell.view("", "", "", std::slice::from_ref(&card), "", "");
+        assert_eq!(view.rows[0].detail, "Endless · 420 m up · 6%");
+        assert_eq!(view.rows.len(), 1);
+    }
+
+    #[test]
+    fn endless_course_picker_row_omits_direction() {
+        let mut cards = course_cards(8);
+        cards.push(CourseCard {
+            name: "Endless Road".to_owned(),
+            length_m: 10_000.0,
+            ascent_m: 100.0,
+            max_grade_pct: 5.0,
+            profile: vec![],
+            rerollable: true,
+            endless: true,
+        });
+        let mut shell = Shell::new(false);
+        shell.screen = Screen::Course;
+        shell.course_index = 8;
+        let view = shell.view("", "", "", &cards, "", "");
+        assert_eq!(view.rows.len(), 9);
+        assert!(view.rows.iter().all(|row| row.label != "Direction"));
+    }
+
+    #[test]
+    fn title_metrics_opens_and_back_returns() {
+        let mut shell = Shell::new(false);
+        for _ in 0..9 {
+            shell.handle(Command::Down, true, &snap(), &[]);
+        }
+        assert_eq!(shell.title_index, 9);
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::None
+        ));
+        assert_eq!(shell.screen(), Screen::Metrics);
+        assert!(shell.holds_rider());
+        let view = shell.view("", "", "", &[], "", "");
+        assert_eq!(view.title, "Metrics");
+        assert_eq!(view.detail, "Back returns to the title.");
+        shell.handle(Command::Back, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::Title);
+    }
+
+    #[test]
+    fn metrics_rows_zero_snapshot() {
+        let rows = metrics_rows(&MetricsSnapshot::default());
+        assert_eq!(rows[0].label, "Totals");
+        assert!(rows[0].header);
+        assert_eq!(rows[1].label, "Rides");
+        assert_eq!(rows[1].detail, "0");
+        assert_eq!(rows[2].label, "Distance");
+        assert_eq!(rows[2].detail, "0.00 km");
+        assert_eq!(rows[3].label, "Time");
+        assert_eq!(rows[3].detail, "0:00:00");
+        assert_eq!(rows[4].label, "Ascent");
+        assert_eq!(rows[4].detail, "0 m");
+        assert_eq!(rows[5].detail, "0");
+        assert_eq!(rows[6].label, "Golden fish");
+        assert_eq!(rows[8].label, "Streak");
+        assert_eq!(rows[8].detail, "0 days");
+        assert_eq!(rows[9].label, "Record rides");
+        let routes = rows.iter().position(|line| line.label == "Routes").unwrap();
+        assert!(rows[routes].header);
+        assert_eq!(rows[routes + 1].label, "None yet");
+        let records = rows
+            .iter()
+            .position(|line| line.label == "Records")
+            .unwrap();
+        assert!(rows[records].header);
+        assert_eq!(rows[records + 1].label, "None yet");
+    }
+
+    #[test]
+    fn metrics_rows_names_efforts_and_order() {
+        let snapshot = MetricsSnapshot {
+            routes: vec!["penguin_pass".to_owned(), "desert".to_owned()],
+            records: vec![MetricsRecord {
+                key: "penguin_pass:rev".to_owned(),
+                length_m: 5_000.0,
+                efforts: vec![
+                    MetricsEffort {
+                        segment_id: "sprint".to_owned(),
+                        time_s: 120.0,
+                        date: "2025-01-01".to_owned(),
+                    },
+                    MetricsEffort {
+                        segment_id: "lap".to_owned(),
+                        time_s: 600.0,
+                        date: String::new(),
+                    },
+                    MetricsEffort {
+                        segment_id: "climb-273".to_owned(),
+                        time_s: 90.0,
+                        date: "Jan 2".to_owned(),
+                    },
+                ],
+                standing_start_s: Some(45.0),
+                standing_start_date: "Jan 3".to_owned(),
+            }],
+            ..Default::default()
+        };
+        let rows = metrics_rows(&snapshot);
+        let routes = rows.iter().position(|line| line.label == "Routes").unwrap();
+        assert_eq!(rows[routes + 1].label, "Penguin Pass");
+        assert_eq!(rows[routes + 2].label, "Desert");
+        let records = rows
+            .iter()
+            .position(|line| line.label == "Records")
+            .unwrap();
+        assert_eq!(rows[records + 1].label, "Penguin Pass, reverse");
+        assert!(rows[records + 1].header);
+        assert_eq!(rows[records + 1].detail, "5.0 km");
+        assert_eq!(rows[records + 2].label, "Lap");
+        assert_eq!(rows[records + 2].detail, "10:00");
+        assert_eq!(rows[records + 3].label, "Sprint");
+        assert_eq!(rows[records + 3].detail, "2:00 · 2025-01-01");
+        assert_eq!(rows[records + 4].label, "Climb at 273 m");
+        assert_eq!(rows[records + 4].detail, "1:30 · Jan 2");
+        assert_eq!(rows[records + 5].label, "Standing start");
+        assert_eq!(rows[records + 5].detail, "0:45 · Jan 3");
+    }
+
+    #[test]
+    fn metrics_rows_cap_appends_more_line() {
+        let mut efforts = Vec::new();
+        for index in 0..40 {
+            efforts.push(MetricsEffort {
+                segment_id: format!("extra-{index}"),
+                time_s: 60.0,
+                date: String::new(),
+            });
+        }
+        let snapshot = MetricsSnapshot {
+            records: vec![MetricsRecord {
+                key: "penguin_pass".to_owned(),
+                length_m: 5_000.0,
+                efforts,
+                standing_start_s: None,
+                standing_start_date: String::new(),
+            }],
+            ..Default::default()
+        };
+        let rows = metrics_rows(&snapshot);
+        assert_eq!(rows.len(), METRICS_ROW_CAP);
+        assert_eq!(rows[METRICS_ROW_CAP - 1].label, "More");
+        assert_eq!(
+            rows[METRICS_ROW_CAP - 1].detail,
+            "Some saved lines are not shown."
+        );
+        assert!(!rows[METRICS_ROW_CAP - 1].header);
     }
 }

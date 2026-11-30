@@ -180,13 +180,26 @@ impl Field {
 
     /// Mountains for this theme, then one baked surface every level samples.
     pub fn use_relief(&mut self, relief: Relief, seed: u32) {
-        self.relief = relief;
-        self.relief_seed = seed;
-        self.bake_surface();
+        self.use_relief_reach(relief, seed, FAR_REACH_M + 400.0);
     }
 
-    fn bake_surface(&mut self) {
-        let reach = FAR_REACH_M + 400.0;
+    /// Like [`Self::use_relief`], but pads the sample bounds by `reach_m` instead
+    /// of the full-course reach. Endless streaming passes roughly the near
+    /// radius plus corridor, unload margin, and field pad (~1 km) so the bake
+    /// stays on the frame thread without sampling a continent-wide grid.
+    pub fn use_relief_reach(&mut self, relief: Relief, seed: u32, reach_m: f32) {
+        self.relief = relief;
+        self.relief_seed = seed;
+        self.bake_surface(reach_m);
+    }
+
+    /// Override the snow line after a bake. Closed courses keep the value from
+    /// the baked height range; endless streaming sets the theme relief line.
+    pub fn set_snow_line(&mut self, meters: f32) {
+        self.snow_line = meters;
+    }
+
+    fn bake_surface(&mut self, reach: f32) {
         let cell = 48.0;
         let origin_x = ((self.span_min_x - reach) / cell).floor() * cell;
         let origin_z = ((self.span_min_z - reach) / cell).floor() * cell;
@@ -526,6 +539,29 @@ mod tests {
             }
             distance += 2.0;
         }
+    }
+
+    #[test]
+    fn streaming_reach_bakes_a_smaller_surface() {
+        let samples = vec![[0.0_f32, 100.0, 0.0], [2_000.0, 180.0, 0.0]];
+        let relief = Theme::builtin().relief;
+        let mut full = Field::new(&samples, 1);
+        full.use_relief(relief.clone(), 7);
+        let mut short = Field::new(&samples, 1);
+        short.use_relief_reach(relief, 7, 512.0);
+        assert!(
+            short.surface_nx * short.surface_nz < full.surface_nx * full.surface_nz,
+            "streaming bake should sample fewer cells"
+        );
+    }
+
+    #[test]
+    fn set_snow_line_overrides_the_baked_default() {
+        let samples = vec![[0.0_f32, 80.0, 0.0], [400.0, 220.0, 0.0]];
+        let mut field = Field::new(&samples, 1);
+        field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+        field.set_snow_line(150.0);
+        assert_eq!(field.snow_line(), 150.0);
     }
 
     #[test]

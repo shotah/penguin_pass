@@ -471,6 +471,28 @@ fn format_stamp(unix: u64) -> String {
     format!("{year:04}-{month:02}-{day:02}-{hour:02}{minute:02}")
 }
 
+fn format_stamp_seconds(unix: u64) -> String {
+    let days = unix / 86_400;
+    let time_of_day = unix % 86_400;
+    let hour = time_of_day / 3_600;
+    let minute = (time_of_day % 3_600) / 60;
+    let second = time_of_day % 60;
+    let (year, month, day) = civil_from_days(days);
+    format!("{year:04}-{month:02}-{day:02}-{hour:02}{minute:02}{second:02}")
+}
+
+/// `YYYY-MM-DD-HHMMSS-<slug>.png` in local unix time.
+///
+/// `local_unix_s` is already shifted. A negative value is treated as 0.
+/// The slug uses the same rules as a FIT course name.
+/// An empty slug becomes `ride`.
+#[must_use]
+pub fn screenshot_file_name(segment: &str, local_unix_s: i64) -> String {
+    let unix = u64::try_from(local_unix_s.max(0)).unwrap_or(0);
+    let stamp = format_stamp_seconds(unix);
+    format!("{stamp}-{}.png", course_slug(segment))
+}
+
 /// Howard Hinnant's `civil_from_days`. `days` is the count since 1970-01-01.
 fn civil_from_days(days: u64) -> (i32, u32, u32) {
     let z = i64::try_from(days).unwrap_or(i64::MAX) + 719_468;
@@ -1022,6 +1044,19 @@ mod tests {
             Some(_) => number(value) == Some(f64::from(code)),
             None => false,
         }
+    }
+
+    #[test]
+    fn screenshot_names_use_local_seconds_and_the_course_slug() {
+        assert_eq!(
+            screenshot_file_name("Penguin Pass climb", 90_123),
+            "1970-01-02-010203-penguin-pass-climb.png"
+        );
+        assert_eq!(
+            screenshot_file_name("Penguin Pass climb", -5),
+            "1970-01-01-000000-penguin-pass-climb.png"
+        );
+        assert_eq!(screenshot_file_name("", 0), "1970-01-01-000000-ride.png");
     }
 
     fn assert_close(actual: Option<f64>, expected: f64) {

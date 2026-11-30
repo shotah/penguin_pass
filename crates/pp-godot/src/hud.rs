@@ -490,23 +490,25 @@ impl Hud {
     }
 
     fn note_course(&mut self, session: &Session) {
-        let length = session.course().length_m();
-        let changed =
-            session.course().name() != self.course_name || (length - self.length_m).abs() > 0.5;
+        let facts = session.course_facts();
+        let length = facts.length_m;
+        let changed = facts.name != self.course_name || (length - self.length_m).abs() > 0.5;
         if !changed && !self.points.is_empty() {
             return;
         }
-        let facts = session.course_facts();
         self.is_loop = facts.is_loop;
         self.last.is_loop = facts.is_loop;
         self.course_name.clear();
         self.course_name.push_str(&facts.name);
-        let points: Vec<(f64, f32)> = session
-            .course()
-            .profile(20.0)
-            .into_iter()
-            .map(|point| (point.distance_m, point.elevation_m))
-            .collect();
+        let points = if let Some(course) = session.course() {
+            course
+                .profile(20.0)
+                .into_iter()
+                .map(|point| (point.distance_m, point.elevation_m))
+                .collect()
+        } else {
+            crate::world::stream::endless_profile_points(session.path())
+        };
         self.set_profile(&points, length);
     }
 

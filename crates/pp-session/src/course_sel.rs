@@ -4,12 +4,13 @@
 //! moving. The title screen calls [`crate::Session::hold_at_start`] and later
 //! [`crate::Session::begin_ride`].
 
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Mutex, OnceLock};
 use std::thread::JoinHandle;
 
-use pp_course::{Course, CourseMeta, is_route_id};
-use pp_routegen::{RouteSpec, Terrain, TerrainPreset, generate};
+use pp_course::{Course, CourseMeta, PathSample, is_route_id};
+use pp_routegen::{EndlessRoute, RouteSpec, Terrain, TerrainPreset, generate};
 use serde::de::{self, Deserializer};
 use serde::ser::{SerializeMap, Serializer};
 use serde::{Deserialize, Serialize};
@@ -67,6 +68,21 @@ pub enum CourseChoice {
         /// Seed. The same seed and distance rebuild the same road.
         seed: u64,
     },
+    /// Seed-stable open road with no lap (`pp_routegen::EndlessRoute`).
+    Endless {
+        /// Seed. Same seed → same road forever.
+        seed: u64,
+    },
+}
+
+/// A built-in loop, a generated course, or an endless centerline.
+pub(crate) enum BuiltRoad {
+    Course(Course),
+    Endless {
+        route: Arc<EndlessRoute>,
+        name: String,
+        meta: CourseMeta,
+    },
 }
 
 impl CourseChoice {
@@ -79,7 +95,7 @@ impl CourseChoice {
                 terrain: TerrainPreset::Desert,
                 ..
             } => "desert",
-            Self::Custom { .. } => "alpine",
+            Self::Custom { .. } | Self::Endless { .. } => "alpine",
             _ => "alpine",
         }
     }
@@ -96,6 +112,7 @@ impl CourseChoice {
                 distance_km,
                 ..
             } => format!("{} {distance_km} km", terrain_title(*terrain)),
+            Self::Endless { .. } => "Endless Road".to_owned(),
         }
     }
 
@@ -116,7 +133,7 @@ impl CourseChoice {
     /// True when the course is ridden without pacing bots.
     #[must_use]
     pub fn is_solitary(&self) -> bool {
-        matches!(self, Self::LonelyRoad)
+        matches!(self, Self::LonelyRoad | Self::Endless { .. })
     }
 
     /// Stable route id when this choice refers to a JSON route.
@@ -126,7 +143,7 @@ impl CourseChoice {
             Self::PenguinPass => Some("penguin_pass"),
             Self::LonelyRoad => Some("lonely_road"),
             Self::Custom { id } => Some(id),
-            Self::Generated { .. } => None,
+            Self::Generated { .. } | Self::Endless { .. } => None,
         }
     }
 
@@ -145,13 +162,14 @@ impl CourseChoice {
                 ..
             } => "cruising",
             Self::Custom { .. } => "energetic",
+            Self::Endless { .. } => "cruising",
         }
     }
 
     /// True when the catalog row can be rerolled from the course picker.
     #[must_use]
     pub fn is_rerollable(&self) -> bool {
-        matches!(self, Self::Generated { .. })
+        matches!(self, Self::Generated { .. } | Self::Endless { .. })
     }
 
     /// One sentence for the course picker overview.
@@ -189,6 +207,9 @@ impl CourseChoice {
                 "Sun-baked red rock straights, wide canyon bends, and long desert drags beneath open skies."
             }
             Self::Custom { .. } => "",
+            Self::Endless { .. } => {
+                "An unbounded eastbound road over rolling hills with no finish line and no lap to count."
+            }
         }
     }
 
@@ -204,6 +225,10 @@ impl CourseChoice {
             };
         }
         let table = value.as_table()?;
+        if table.get("endless").and_then(toml::Value::as_bool) == Some(true) {
+            let seed = positive_int(table.get("seed")?)?;
+            return Some(Self::Endless { seed });
+        }
         let terrain = TerrainPreset::parse(table.get("terrain")?.as_str()?)?;
         let distance_km = u16::try_from(positive_int(table.get("distance_km")?)?).ok()?;
         let seed = positive_int(table.get("seed")?)?;
@@ -232,6 +257,12 @@ impl Serialize for CourseChoice {
                 let mut map = serializer.serialize_map(Some(3))?;
                 map.serialize_entry("terrain", terrain.as_str())?;
                 map.serialize_entry("distance_km", distance_km)?;
+                map.serialize_entry("seed", seed)?;
+                map.end()
+            }
+            Self::Endless { seed } => {
+                let mut map = serializer.serialize_map(Some(2))?;
+                map.serialize_entry("endless", &true)?;
                 map.serialize_entry("seed", seed)?;
                 map.end()
             }
@@ -286,9 +317,16 @@ const MOUNTAIN_SEED: u64 = 11;
 const DESERT_SEED: u64 = 7;
 /// Flat seed from the 2 km fingerprint, used here for the 10 km row.
 const FLAT_SEED: u64 = 1;
+/// Default endless picker row and saved-settings seed.
+const ENDLESS_SEED: u64 = 1;
 
 const THUMBNAIL_POINTS: usize = 64;
 const MAP_POINTS: usize = 96;
+/// Catalog map and profile sample the first 10 km of an endless road.
+pub(crate) const ENDLESS_PREVIEW_M: f64 = 10_000.0;
+/// Lap distance on endless rides at spawn so lookbehind and the near radius
+/// leave asphalt and terrain behind the rider (`128 m + 384 m` planner defaults).
+pub(crate) const ENDLESS_START_M: f64 = 512.0;
 
 fn terrain_title(terrain: TerrainPreset) -> &'static str {
     match terrain {
@@ -341,6 +379,34 @@ pub(crate) fn build_course(choice: &CourseChoice, custom: &[RouteEntry]) -> Resu
                     })
                 })
         }
+        CourseChoice::Endless { .. } => Err("endless road is not a course".to_owned()),
+    }
+}
+
+pub(crate) fn build_road(
+    choice: &CourseChoice,
+    reversed: bool,
+    custom: &[RouteEntry],
+) -> Result<BuiltRoad, String> {
+    match choice {
+        CourseChoice::Endless { seed } => {
+            let name = choice.label();
+            let meta = CourseMeta {
+                theme: choice.theme_name().to_owned(),
+                mood: choice.mood_name().to_owned(),
+                description: choice.description().to_owned(),
+                bots: false,
+            };
+            Ok(BuiltRoad::Endless {
+                route: Arc::new(EndlessRoute::new(*seed)),
+                name,
+                meta,
+            })
+        }
+        _ => {
+            let course = build_course_dir(choice, reversed, custom)?;
+            Ok(BuiltRoad::Course(course))
+        }
     }
 }
 
@@ -348,16 +414,20 @@ pub(crate) fn open_course(
     choice: &CourseChoice,
     reversed: bool,
     custom: &[RouteEntry],
-) -> (Course, CourseChoice, Option<String>) {
-    match build_course_dir(choice, reversed, custom) {
-        Ok(course) => (course, choice.clone(), None),
+) -> (BuiltRoad, CourseChoice, Option<String>) {
+    match build_road(choice, reversed, custom) {
+        Ok(road) => (road, choice.clone(), None),
         Err(detail) => {
             let course = Course::penguin_pass();
             let course = if reversed { course.reversed() } else { course };
             if matches!(choice, CourseChoice::Custom { .. }) {
-                (course, choice.clone(), Some(detail))
+                (BuiltRoad::Course(course), choice.clone(), Some(detail))
             } else {
-                (course, CourseChoice::PenguinPass, Some(detail))
+                (
+                    BuiltRoad::Course(course),
+                    CourseChoice::PenguinPass,
+                    Some(detail),
+                )
             }
         }
     }
@@ -385,11 +455,38 @@ pub(crate) fn course_option(
     choice: &CourseChoice,
     custom: &[RouteEntry],
 ) -> Result<CourseOption, String> {
-    let course = build_course(choice, custom)?;
-    Ok(option_from_course(choice.clone(), &course))
+    match build_road(choice, false, custom)? {
+        BuiltRoad::Course(course) => Ok(option_from_course(choice.clone(), &course)),
+        BuiltRoad::Endless { route, name, meta } => {
+            Ok(option_from_endless(choice.clone(), &route, &name, &meta))
+        }
+    }
 }
 
-fn default_choices() -> [CourseChoice; 9] {
+fn option_from_endless(
+    choice: CourseChoice,
+    route: &EndlessRoute,
+    name: &str,
+    meta: &CourseMeta,
+) -> CourseOption {
+    let (min_grade_pct, max_grade_pct) = grade_span_path(route, ENDLESS_PREVIEW_M);
+    CourseOption {
+        choice,
+        name: name.to_owned(),
+        length_m: ENDLESS_PREVIEW_M,
+        ascent_m: ascent_along_path(route, ENDLESS_PREVIEW_M),
+        min_grade_pct,
+        max_grade_pct,
+        theme: meta.theme.clone(),
+        mood: meta.mood.clone(),
+        bots: meta.bots,
+        profile: thumbnail_path(route, ENDLESS_PREVIEW_M),
+        description: meta.description.clone(),
+        map_points: route_map_path(route, ENDLESS_PREVIEW_M),
+    }
+}
+
+fn default_choices() -> [CourseChoice; 10] {
     [
         CourseChoice::PenguinPass,
         CourseChoice::Generated {
@@ -427,6 +524,8 @@ fn default_choices() -> [CourseChoice; 9] {
             distance_km: 20,
             seed: DESERT_SEED,
         },
+        // Endless row: open road, no lap; sits with the generated set before Lonely Road.
+        CourseChoice::Endless { seed: ENDLESS_SEED },
         CourseChoice::LonelyRoad,
     ]
 }
@@ -544,6 +643,99 @@ fn route_map(course: &Course) -> Vec<(f32, f32)> {
         .collect()
 }
 
+fn ascent_along_path(path: &dyn PathSample, length_m: f64) -> f64 {
+    if !length_m.is_finite() || length_m <= 0.0 {
+        return 0.0;
+    }
+    let step = (length_m / (THUMBNAIL_POINTS - 1) as f64).max(1.0);
+    let mut ascent = 0.0;
+    let mut prev = path.elevation_at(0.0);
+    let mut distance = step;
+    while distance <= length_m + 1.0e-6 {
+        let elev = path.elevation_at(distance);
+        let climb = elev - prev;
+        if climb > 0.0 {
+            ascent += climb;
+        }
+        prev = elev;
+        distance += step;
+    }
+    ascent
+}
+
+fn grade_span_path(path: &dyn PathSample, length_m: f64) -> (f32, f32) {
+    if !length_m.is_finite() || length_m <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let mut min_grade = f32::MAX;
+    let mut max_grade = f32::MIN;
+    let mut distance = 0.0;
+    while distance <= length_m {
+        let grade = path.grade_pct_at(distance) as f32;
+        min_grade = min_grade.min(grade);
+        max_grade = max_grade.max(grade);
+        distance += 1.0;
+    }
+    (min_grade, max_grade)
+}
+
+fn route_map_path(path: &dyn PathSample, length_m: f64) -> Vec<(f32, f32)> {
+    if !length_m.is_finite() || length_m <= 0.0 {
+        return vec![(0.5, 0.5)];
+    }
+    let steps = MAP_POINTS.saturating_sub(1).max(1);
+    let raw: Vec<(f32, f32)> = (0..MAP_POINTS)
+        .map(|index| {
+            let distance = length_m * index as f64 / steps as f64;
+            let position = path.position_at(distance);
+            (position[0], position[2])
+        })
+        .collect();
+    let min_x = raw
+        .iter()
+        .map(|point| point.0)
+        .fold(f32::INFINITY, f32::min);
+    let max_x = raw
+        .iter()
+        .map(|point| point.0)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let min_z = raw
+        .iter()
+        .map(|point| point.1)
+        .fold(f32::INFINITY, f32::min);
+    let max_z = raw
+        .iter()
+        .map(|point| point.1)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let span = (max_x - min_x).max(max_z - min_z).max(1.0);
+    let center_x = (min_x + max_x) * 0.5;
+    let center_z = (min_z + max_z) * 0.5;
+    raw.into_iter()
+        .map(|(x, z)| {
+            let nx = 0.5 + (x - center_x) / span;
+            let nz = 0.5 + (z - center_z) / span;
+            (nx.clamp(0.0, 1.0), nz.clamp(0.0, 1.0))
+        })
+        .collect()
+}
+
+fn thumbnail_path(path: &dyn PathSample, length_m: f64) -> Vec<(f32, f32)> {
+    if !length_m.is_finite() || length_m <= 0.0 {
+        return vec![(0.0, path.elevation_at(0.0) as f32)];
+    }
+    let step = (length_m / (THUMBNAIL_POINTS - 1) as f64).max(1.0);
+    let mut points = Vec::with_capacity(THUMBNAIL_POINTS);
+    let mut distance = 0.0;
+    while points.len() < THUMBNAIL_POINTS && distance <= length_m + 1.0e-6 {
+        points.push((distance as f32, path.elevation_at(distance) as f32));
+        distance += step;
+    }
+    if points.is_empty() {
+        points.push((0.0, path.elevation_at(0.0) as f32));
+    }
+    points
+}
+
 fn thumbnail(course: &Course) -> Vec<(f32, f32)> {
     let length = course.length_m();
     if !length.is_finite() || length <= 0.0 {
@@ -590,12 +782,15 @@ mod tests {
         let catalog = build_default_catalog();
         let elapsed = started.elapsed();
         eprintln!("CATALOG_BUILD {elapsed:?}");
-        assert_eq!(catalog.len(), 9);
+        assert_eq!(catalog.len(), 10);
         assert_eq!(catalog[6].name, "Rolling 20 km");
         assert_eq!(catalog[7].name, "Desert 20 km");
         assert_eq!(catalog[7].theme, "desert");
-        assert_eq!(catalog[8].name, "Lonely Road");
-        assert_eq!(catalog[8].theme, "farmland");
+        assert_eq!(catalog[8].name, "Endless Road");
+        assert_eq!(catalog[8].theme, "alpine");
+        assert!(!catalog[8].bots);
+        assert_eq!(catalog[9].name, "Lonely Road");
+        assert_eq!(catalog[9].theme, "farmland");
         for option in &catalog {
             eprintln!(
                 "CATALOG_ROW {} len {:.1} ascent {:.1} grade {:.2}..{:.2} theme {} points {}",
@@ -664,6 +859,37 @@ mod tests {
         let back = CourseChoice::from_toml(&value).expect("parse");
         assert_eq!(back, custom);
         assert!(CourseChoice::from_toml(&toml::Value::String("bad id".to_owned())).is_none());
+    }
+
+    #[test]
+    fn endless_choice_labels_reroll_and_toml() {
+        let choice = CourseChoice::Endless { seed: 7 };
+        assert_eq!(choice.label(), "Endless Road");
+        assert!(choice.is_solitary());
+        assert!(choice.is_rerollable());
+        assert_eq!(choice.theme_name(), "alpine");
+        assert_eq!(choice.mood_name(), "cruising");
+        assert!(choice.route_id().is_none());
+        let value = toml::Value::try_from(&choice).expect("serialize");
+        let table = value.as_table().expect("table");
+        assert_eq!(
+            table.get("endless").and_then(toml::Value::as_bool),
+            Some(true)
+        );
+        assert_eq!(table.get("seed").and_then(toml::Value::as_integer), Some(7));
+        let back = CourseChoice::from_toml(&value).expect("parse");
+        assert_eq!(back, choice);
+    }
+
+    #[test]
+    fn build_road_endless_has_no_course_length() {
+        let choice = CourseChoice::Endless { seed: 3 };
+        let built = build_road(&choice, false, &[]).expect("endless");
+        let BuiltRoad::Endless { route, .. } = built else {
+            panic!("expected endless");
+        };
+        assert!(route.length_m().is_none());
+        assert!(!route.wraps());
     }
 
     #[test]

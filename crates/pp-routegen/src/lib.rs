@@ -1,8 +1,9 @@
 //! Seeded route generator for Penguin Pass.
 //!
 //! [`generate`] turns a [`RouteSpec`] (seed, distance, terrain, name) into a
-//! closed course in the `pp-course` JSON format. [`EndlessRoute`] is an open
-//! road for a future endless mode; `pp-course` cannot store one yet.
+//! closed course in the `pp-course` JSON format. [`EndlessRoute`] is the
+//! endless centerline; it implements [`pp_course::PathSample`] for ride
+//! integration. Session and Godot wiring for an endless picker is still ahead.
 //!
 //! The mapping from spec to JSON is a compatibility promise: the same spec
 //! always produces the same bytes. Random draws come from ChaCha12

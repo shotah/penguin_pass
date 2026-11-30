@@ -55,8 +55,8 @@ pub use pp_net::{
     Friend, JoinTarget, Lobby, LobbyCaps, LobbyListing, PeerId, RideMode, RideState, Rules,
     Visibility,
 };
-pub use pp_routegen::TerrainPreset;
-pub use pp_segments::SegmentKind;
+pub use pp_routegen::{EndlessRoute, TerrainPreset};
+pub use pp_segments::{SegmentKind, StoredCourse};
 pub use pp_strava::StravaState;
 pub use pp_trainer::{ConnectionState, DiscoveredTrainer, SessionMode, Trainer, TrainerError};
 pub use pp_workout::{WorkoutResult, WorkoutView};

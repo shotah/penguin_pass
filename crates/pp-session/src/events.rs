@@ -100,6 +100,8 @@ pub enum RideEvent {
         ///
         /// A finish ridden while a powerup effect was active is not a record.
         record: bool,
+        /// `true` when this finish should be saved as a PNG.
+        capture: bool,
     },
     /// The rider collected a fish.
     FishCollected {

@@ -1,4 +1,4 @@
-//! Closed-loop road centerline.
+//! Road centerline for closed loops and finite open courses.
 //!
 //! A course is a horizontal path of straight segments and circular arcs, plus
 //! a grade profile along horizontal distance. Sampling takes 3D arc length.
@@ -75,13 +75,14 @@ impl fmt::Display for CourseError {
 
 impl std::error::Error for CourseError {}
 
-/// A closed road centerline.
+/// A road centerline from JSON or built-in routes.
 ///
 /// Coordinates are meters, right-handed, Y up: index 0 is x (east), index 1
 /// is elevation, index 2 is z (north). Heading zero points toward +x, and a
 /// positive turn is toward +z. Distance arguments are meters along the 3D
-/// centerline. They wrap with Euclidean remainder, so negative distances and
-/// distances past the lap length are valid.
+/// centerline. On a closed course they wrap with Euclidean remainder, so
+/// negative distances and distances past the lap length are valid. Open
+/// courses clamp into `[0, length_m]`.
 ///
 /// The datum is the start line: elevation is 0 m at distance 0. Grade is
 /// rise over horizontal run, in percent, positive uphill in the direction
@@ -100,6 +101,8 @@ impl std::error::Error for CourseError {}
 pub struct Course {
     name: String,
     meta: CourseMeta,
+    /// When false the path has a start and end and does not wrap.
+    closed: bool,
     /// Travel runs against the stored centerline when this is set.
     reversed: bool,
     length_m: f64,
@@ -118,6 +121,7 @@ impl fmt::Debug for Course {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Course")
             .field("name", &self.name)
+            .field("closed", &self.closed)
             .field("reversed", &self.reversed)
             .field("length_m", &self.length_m)
             .field("total_ascent_m", &self.total_ascent_m)
@@ -218,6 +222,12 @@ impl Course {
     #[must_use]
     pub fn is_reversed(&self) -> bool {
         self.reversed
+    }
+
+    /// Whether the path closes into a loop and wraps distance.
+    #[must_use]
+    pub fn is_closed(&self) -> bool {
+        self.closed
     }
 
     /// Lap length along the 3D centerline, in meters.
@@ -350,16 +360,30 @@ impl Course {
         if !self.reversed || !distance_m.is_finite() || self.length_m <= 0.0 {
             return distance_m;
         }
-        let wrapped = distance_m.rem_euclid(self.length_m);
-        (self.length_m - wrapped).rem_euclid(self.length_m)
+        let along = if self.closed {
+            distance_m.rem_euclid(self.length_m)
+        } else {
+            distance_m.clamp(0.0, self.length_m)
+        };
+        if self.closed {
+            (self.length_m - along).rem_euclid(self.length_m)
+        } else {
+            self.length_m - along
+        }
     }
 
     fn s_h_at(&self, distance_m: f64) -> f64 {
         let n = self.s_h_at_s3d.len().saturating_sub(1);
-        if n == 0 || !distance_m.is_finite() || self.length_m <= 0.0 {
+        if n == 0 || self.length_m <= 0.0 {
             return 0.0;
         }
-        let wrapped = distance_m.rem_euclid(self.length_m);
+        let wrapped = if !distance_m.is_finite() {
+            0.0
+        } else if self.closed {
+            distance_m.rem_euclid(self.length_m)
+        } else {
+            distance_m.clamp(0.0, self.length_m)
+        };
         let step = self.length_m / n as f64;
         let x = wrapped / step;
         let mut index = x.floor() as usize;
@@ -693,10 +717,16 @@ const ELEVATION_TOL_M: f64 = 1.0e-3;
 const GRADE_MATCH_TOL: f64 = 1.0e-3;
 const SPAN_SUM_TOL_M: f64 = 1.0e-4;
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CourseFile {
     name: String,
+    #[serde(default = "default_true")]
+    closed: bool,
     #[serde(default)]
     description: Option<String>,
     #[serde(default)]
@@ -786,21 +816,24 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
     if horizontal_m < 1.0 {
         return Err(CourseError::new("horizontal length must be at least 1 m"));
     }
-    let (end_x, end_z, end_h) = end_pose(&placed);
-    let gap = (end_x - file.start.x).hypot(end_z - file.start.z);
-    if gap > POSITION_TOL_M {
-        return Err(CourseError::new(format!(
-            "path does not close: gap is {gap} m"
-        )));
-    }
-    let heading_gap = angle_diff(end_h, file.start.heading_rad).abs();
-    if heading_gap > HEADING_TOL_RAD {
-        return Err(CourseError::new(format!(
-            "heading does not close: error is {heading_gap} rad"
-        )));
+    let closed = file.closed;
+    if closed {
+        let (end_x, end_z, end_h) = end_pose(&placed);
+        let gap = (end_x - file.start.x).hypot(end_z - file.start.z);
+        if gap > POSITION_TOL_M {
+            return Err(CourseError::new(format!(
+                "path does not close: gap is {gap} m"
+            )));
+        }
+        let heading_gap = angle_diff(end_h, file.start.heading_rad).abs();
+        if heading_gap > HEADING_TOL_RAD {
+            return Err(CourseError::new(format!(
+                "heading does not close: error is {heading_gap} rad"
+            )));
+        }
     }
 
-    let grade = parse_grade(&file.grade, horizontal_m)?;
+    let grade = parse_grade(&file.grade, horizontal_m, closed)?;
     let mut ascent = 0.0;
     let mut descent = 0.0;
     for span in &grade {
@@ -808,16 +841,19 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         ascent += up;
         descent += down;
     }
-    let net = ascent - descent;
-    if net.abs() > ELEVATION_TOL_M {
-        return Err(CourseError::new(format!(
-            "net elevation is {net} m; a closed loop must return to the datum"
-        )));
+    if closed {
+        let net = ascent - descent;
+        if net.abs() > ELEVATION_TOL_M {
+            return Err(CourseError::new(format!(
+                "net elevation is {net} m; a closed loop must return to the datum"
+            )));
+        }
     }
 
     let draft = Course {
         name: file.name,
         meta,
+        closed,
         reversed: false,
         length_m: 0.0,
         horizontal_m,
@@ -919,7 +955,11 @@ fn end_pose(placed: &[Placed]) -> (f64, f64, f64) {
     }
 }
 
-fn parse_grade(files: &[GradeFile], horizontal_m: f64) -> Result<Vec<GradeSpan>, CourseError> {
+fn parse_grade(
+    files: &[GradeFile],
+    horizontal_m: f64,
+    closed: bool,
+) -> Result<Vec<GradeSpan>, CourseError> {
     let mut spans = Vec::with_capacity(files.len());
     let mut previous: Option<f64> = None;
     for (index, file) in files.iter().enumerate() {
@@ -930,7 +970,8 @@ fn parse_grade(files: &[GradeFile], horizontal_m: f64) -> Result<Vec<GradeSpan>,
             } => {
                 check_span_length(index, length_m)?;
                 check_grade_value(index, grade_pct)?;
-                if let Some(prev) = previous
+                if closed
+                    && let Some(prev) = previous
                     && (prev - grade_pct).abs() > GRADE_MATCH_TOL
                 {
                     return Err(CourseError::new(format!(
@@ -993,12 +1034,14 @@ fn parse_grade(files: &[GradeFile], horizontal_m: f64) -> Result<Vec<GradeSpan>,
             "grade spans cover {sum} m but the horizontal length is {horizontal_m} m"
         )));
     }
-    let start = spans[0].start_grade();
-    let end = spans.last().map(GradeSpan::end_grade).unwrap_or(start);
-    if (start - end).abs() > GRADE_MATCH_TOL {
-        return Err(CourseError::new(format!(
-            "grade does not match across the start line: {end}% into {start}%"
-        )));
+    if closed {
+        let start = spans[0].start_grade();
+        let end = spans.last().map(GradeSpan::end_grade).unwrap_or(start);
+        if (start - end).abs() > GRADE_MATCH_TOL {
+            return Err(CourseError::new(format!(
+                "grade does not match across the start line: {end}% into {start}%"
+            )));
+        }
     }
     Ok(spans)
 }
@@ -1195,6 +1238,59 @@ mod tests {
         let back = backward.reversed();
         assert!(!back.is_reversed());
         assert!((back.length_m() - length).abs() < 1e-6);
+    }
+
+    #[test]
+    fn penguin_pass_is_closed_by_default() {
+        let course = Course::penguin_pass();
+        assert!(course.is_closed());
+    }
+
+    #[test]
+    fn open_course_json_parses_without_closing() {
+        let json = r#"{
+            "name": "Open stub",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 1200.0}],
+            "grade": [
+                {"type": "hold", "length_m": 600.0, "grade_pct": 2.0},
+                {"type": "hold", "length_m": 600.0, "grade_pct": -1.0}
+            ]
+        }"#;
+        let course = Course::from_str(json).expect("open course");
+        assert!(!course.is_closed());
+        assert!((course.length_m() - 1200.0).abs() < 0.5);
+        assert!((course.position_at(0.0)[0] - 0.0).abs() < 1e-3);
+        let end = course.position_at(course.length_m());
+        assert!((end[0] - 1200.0).abs() < 1.0, "end {end:?}");
+    }
+
+    #[test]
+    fn open_course_clamps_distance_past_the_end() {
+        let json = r#"{
+            "name": "Open",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 400.0}],
+            "grade": [{"type": "hold", "length_m": 400.0, "grade_pct": 0.0}]
+        }"#;
+        let course = Course::from_str(json).unwrap();
+        let at_end = course.position_at(400.0);
+        let past = course.position_at(900.0);
+        assert_eq!(at_end, past);
+    }
+
+    #[test]
+    fn closed_course_still_rejects_an_open_polyline() {
+        let json = r#"{
+            "name": "Broken",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 500.0}],
+            "grade": [{"type": "hold", "length_m": 500.0, "grade_pct": 0.0}]
+        }"#;
+        let err = Course::from_str(json).unwrap_err();
+        assert!(err.to_string().contains("path does not close"), "{}", err);
     }
 
     #[test]

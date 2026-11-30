@@ -4,6 +4,13 @@ The playable scene is a Godot 4.7 project whose only authored scene is
 `godot/main.tscn`: one node, the Rust class `Game`. Everything else is
 created in `Game.ready`.
 
+**Endless Road** keeps the same `World` node but `rebuild_world` calls
+`build_endless` instead of `build_course`: the ride starts at 512 m along
+the path while the odometer reads 0; `ChunkPlanner` loads 128 m
+terrain pieces around `lap_distance_m`, and the road ribbon is refreshed
+as the rider moves. Rider pose uses `Session::path()`, not `Course`.
+Closed routes are unchanged.
+
 ## Node tree
 
 ```text
@@ -47,7 +54,7 @@ corner. Vsync is on. The ride does not pause while the menu is open.
 | Lower simulated power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power |
 | Move one lane slot | Left, A / Right, D | D-pad left / right, left stick | Left / Right |
 | Use a powerup | Space, E | X | A |
-| Chase / handlebar camera | C | Y | Y |
+| Cycle camera (chase, handlebars, drone, helicopter) | C | Y | Y |
 | Full screen | F11 | | |
 | Open or close the menu | Esc, or click the menu chip | Start (B also opens it) | On/Off |
 | Move in the menu | Arrows | D-pad or left stick | Arrows |
@@ -56,8 +63,12 @@ corner. Vsync is on. The ride does not pause while the menu is open.
 | Back | Esc | B | B |
 
 The powerup chip and the menu chip name the Deck and Zwift buttons beside the keyboard keys. After a Deck or Zwift press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
-and only changes while the simulated rider is the source. C switches between
-the chase camera and a handlebar view. Fish sit in the five lane slots.
+and only changes while the simulated rider is the source. C (or Y on Deck and
+Zwift) cycles the ride camera while you are riding: chase, handlebar, drone,
+then helicopter, and back to chase. The drone orbits the rider once every 22 s,
+11 m out horizontally and 6.5 m up, looking at the rider. The helicopter sits
+26 m up, 16 m behind, and 7 m to the right, looking down the road ahead. Fish
+sit in the five lane slots.
 Steer into one to collect it. The counter is beside the lane hint, and a
 collect plays a short blip at the music volume. Settings has `Fish and
 powerups`. Off hides the fish and ignores the powerup button. `Ghost` draws a pale rider from your best first lap.
@@ -203,10 +214,12 @@ scatter[]:
   cluster (0 even .. 1 peaks only), cluster_frequency, seed, visibility_m
 ```
 
-`texture`, `normal`, and `ids` are optional and empty until an asset library
-is wired. `kind` selects the built-in placeholder (`tree`, `bush`, `grass`,
-`rock`). `min_road_m` is clamped to 5 m. Placement is deterministic for a
-given course, theme, and seed.
+`texture` and `normal` are optional. `ids` names library meshes. An empty
+list uses every manifest entry of that `kind`. `kind` also selects the
+built-in placeholder (`tree`, `bush`, `grass`, `rock`) when no library mesh
+loads. Farmland wheat is `pp_wheat`. Alpine and desert rocks are the
+`pp_boulder_*` meshes. `min_road_m` is clamped to 5 m. Placement is
+deterministic for a given course, theme, and seed.
 
 ## Ride
 
@@ -260,7 +273,8 @@ flatpak run org.godotengine.Godot \
   --distance 340 --power 250 --camera chase
 ```
 
-`--camera first` is the handlebar view. `--bench` prints
+`--camera first` is the handlebar view. `--camera drone` and
+`--camera helicopter` pick the new aerial views. `--bench` prints
 `PENGUIN_PASS_FRAME_MS` after 240 frames.
 
 The standard set is one process and one world build. It writes stable names

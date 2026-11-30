@@ -736,7 +736,7 @@ climb-chase frame. `set_ride_state` is called from `Game`. The pictures
 above this section were taken before that library was rebuilt.
 
 **`crates/pp-godot/src/camera.rs`, in `CameraRig::follow`.** The snap is
-`!self.initialized || dt <= 0.0 || first_person`. Chase aim is
+`!self.initialized || dt <= 0.0 || mode == Handlebar || title_frame`. Chase aim is
 `(0.0, 0.05, -1.2)` so the bike sits above a bottom-quarter console, and
 the chase lag is capped at 2.4 m.
 

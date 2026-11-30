@@ -517,6 +517,13 @@ ships it becomes the sixth menu item and A opens the picker.
 | Workout | Workout picker |
 | Quit | Quit confirm |
 | Progress | Progress screen |
+| Metrics | Metrics screen |
+
+The Metrics page lists lifetime totals (rides, distance, time, ascent,
+fish, golden fish, best combo, streak, record rides), remembered routes,
+and saved segment records per course including a reverse entry and the
+standing-start lap. Up and down move. Back returns to the title. A full
+list stops at 48 lines and ends with More.
 
 ### Settings (pause menu)
 
@@ -701,6 +708,10 @@ Two panels from y 92 to 716: list x 64, width 456; preview x 544, width
 On a keyboard the seed can be typed directly. The same distance,
 terrain, and seed always build the same route, and the panel says so.
 
+**Endless Road** rows use `Endless · … m up · … %` on the list instead of
+a lap distance. The map and profile still preview the first 10 km. While
+that row is focused the Direction row is hidden; open roads never reverse.
+
 ### Ride together
 
 The decisions live in `crates/pp-view/src/together.rs` and the module
@@ -867,8 +878,10 @@ is taller than it is wide.
 | Confirm dialog | The safe choice (`Keep riding`) | Cancel, same as the safe choice |
 | Summary | `Ride again` | Nothing |
 | Course picker | The current course | Back to the title, keeping the last confirmed course |
+| Metrics | The first line | Back to the title |
 
-In the ride: Menu opens settings, Y (or `C`) switches the camera, and
+In the ride: Menu opens settings, Y (or `C`) cycles the camera through
+chase, handlebars, drone, and helicopter, and
 with the simulated rider D-pad up and down (or the arrow keys) change
 power by 25 W.
 

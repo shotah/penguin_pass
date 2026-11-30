@@ -11,12 +11,14 @@
 //! | | flat | 6% climb |
 //! | --- | --- | --- |
 //! | no powerup | 34.2 km/h | 13.0 km/h |
-//! | Feather, −10 kg | 34.5 km/h | 14.5 km/h |
-//! | Aero, drag area × 0.75 | 37.5 km/h | 13.2 km/h |
+//! | Feather, total mass × 0.70 | 34.8 km/h | 17.4 km/h |
+//! | Aero, drag area × 0.60 | 40.2 km/h | 13.3 km/h |
 //! | Burst, drag area × 0.45 | 43.9 km/h | 13.4 km/h |
 //!
-//! None of them doubles the speed. Feather is the climb tool. Aero and Burst
-//! are the flat and descent tools. The numbers are checked against
+//! None of them doubles the speed. Feather is still the climb tool: the flat
+//! change is about 0.6 km/h, and a lighter bike is a little slower on a
+//! descent because gravity pulls less. Aero and Burst are still the flat and
+//! descent tools. The numbers are checked against
 //! `pp_course::acceleration_mps2` in the tests.
 
 use pp_core::RiderProfile;
@@ -26,23 +28,23 @@ use crate::rng::Rng;
 /// How long Feather lasts after it is activated, in seconds.
 pub const FEATHER_DURATION_S: f32 = 20.0;
 
-/// Kilograms added to total mass while Feather is active.
+/// Scale applied to total mass while Feather is active.
 ///
-/// Negative, so the bike is lighter. On a 6% climb at 200 W a 75 kg rider
-/// goes from about 13.0 km/h to about 14.5 km/h. On the flat the same change
-/// is about 0.2 km/h, from 34.2 km/h to 34.5 km/h. The rider's watts do not
+/// 0.70 means 30% less rider-plus-bike mass. On a 6% climb at 200 W a 75 kg
+/// rider goes from about 13.0 km/h to about 17.4 km/h. On the flat the change
+/// is about 0.6 km/h, from 34.2 km/h to 34.8 km/h. The rider's watts do not
 /// change.
-pub const FEATHER_MASS_DELTA_KG: f32 = -10.0;
+pub const FEATHER_MASS_SCALE: f32 = 0.70;
 
 /// How long Aero lasts after it is activated, in seconds.
 pub const AERO_DURATION_S: f32 = 25.0;
 
 /// Scale applied to drag area while Aero is active.
 ///
-/// 0.75 means 25% less CdA. On the flat at 200 W a 75 kg rider goes from
-/// about 34.2 km/h to about 37.5 km/h. On a 6% climb the same change is about
-/// 0.2 km/h. The rider's watts do not change.
-pub const AERO_CDA_SCALE: f32 = 0.75;
+/// 0.60 means 40% less CdA. On the flat at 200 W a 75 kg rider goes from
+/// about 34.2 km/h to about 40.2 km/h. On a 6% climb the same change is about
+/// 0.3 km/h. The rider's watts do not change.
+pub const AERO_CDA_SCALE: f32 = 0.60;
 
 /// How long Burst lasts after it is activated, in seconds.
 pub const BURST_DURATION_S: f32 = 8.0;
@@ -73,7 +75,7 @@ pub const DESCENT_WEIGHTS: (u32, u32, u32) = (10, 50, 40);
 pub const ROLLING_WEIGHTS: (u32, u32, u32) = (25, 45, 30);
 
 const _: () = {
-    assert!(FEATHER_MASS_DELTA_KG < 0.0);
+    assert!(FEATHER_MASS_SCALE > 0.0 && FEATHER_MASS_SCALE < 1.0);
     assert!(AERO_CDA_SCALE > 0.0 && AERO_CDA_SCALE < 1.0);
     assert!(BURST_CDA_SCALE > 0.0 && BURST_CDA_SCALE < AERO_CDA_SCALE);
 };
@@ -105,15 +107,18 @@ impl PowerupKind {
     pub const fn modifiers(self) -> PhysicsModifiers {
         match self {
             Self::Feather => PhysicsModifiers {
-                mass_delta_kg: FEATHER_MASS_DELTA_KG,
+                mass_delta_kg: 0.0,
+                mass_scale: FEATHER_MASS_SCALE,
                 cda_scale: 1.0,
             },
             Self::Aero => PhysicsModifiers {
                 mass_delta_kg: 0.0,
+                mass_scale: 1.0,
                 cda_scale: AERO_CDA_SCALE,
             },
             Self::Burst => PhysicsModifiers {
                 mass_delta_kg: 0.0,
+                mass_scale: 1.0,
                 cda_scale: BURST_CDA_SCALE,
             },
         }
@@ -178,13 +183,16 @@ pub enum PowerupEvent {
 
 /// What the session applies to a copy of the rider profile.
 ///
-/// [`Self::IDENTITY`] is no change. `mass_delta_kg` is added to total mass.
-/// `cda_scale` multiplies drag area. Power and FTP are not fields here: the
-/// trainer's watts are used as measured.
+/// [`Self::IDENTITY`] is no change. Total mass is `mass_scale` times the
+/// rider-plus-bike sum, then `mass_delta_kg` is added. `cda_scale`
+/// multiplies drag area. Power and FTP are not fields here: the trainer's
+/// watts are used as measured.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PhysicsModifiers {
-    /// Kilograms added to rider-plus-bike mass. Negative makes the bike lighter.
+    /// Kilograms added after the mass scale. Negative makes the bike lighter.
     pub mass_delta_kg: f32,
+    /// Multiplier for rider-plus-bike mass. `1.0` leaves total mass alone.
+    pub mass_scale: f32,
     /// Multiplier for `cda_m2`. `1.0` leaves drag area alone.
     pub cda_scale: f32,
 }
@@ -193,16 +201,17 @@ impl PhysicsModifiers {
     /// No change to mass or drag.
     pub const IDENTITY: Self = Self {
         mass_delta_kg: 0.0,
+        mass_scale: 1.0,
         cda_scale: 1.0,
     };
 
     /// A copy of `rider` with this mass and drag change.
     ///
     /// The bike mass is kept when it still fits, and the rider mass absorbs
-    /// the delta. Total mass stays at or above 1 kg so the force balance
-    /// stays defined. A non-finite or non-positive drag scale is ignored.
-    /// FTP, rolling resistance, and the watts the session passes in are
-    /// copied unchanged.
+    /// the remainder. Total mass stays at or above 1 kg so the force balance
+    /// stays defined. A non-finite or non-positive mass or drag scale is
+    /// ignored. FTP, rolling resistance, and the watts the session passes in
+    /// are copied unchanged.
     #[must_use]
     pub fn apply(self, mut rider: RiderProfile) -> RiderProfile {
         let delta = if self.mass_delta_kg.is_finite() {
@@ -210,12 +219,17 @@ impl PhysicsModifiers {
         } else {
             0.0
         };
+        let mass_scale = if self.mass_scale.is_finite() && self.mass_scale > 0.0 {
+            self.mass_scale
+        } else {
+            1.0
+        };
         let scale = if self.cda_scale.is_finite() && self.cda_scale > 0.0 {
             self.cda_scale
         } else {
             1.0
         };
-        if delta == 0.0 && scale == 1.0 {
+        if delta == 0.0 && mass_scale == 1.0 && scale == 1.0 {
             return rider;
         }
         let bike = if rider.bike_mass_kg.is_finite() {
@@ -228,7 +242,7 @@ impl PhysicsModifiers {
         } else {
             0.0
         };
-        let total = (rider_mass + bike + delta).max(1.0);
+        let total = ((rider_mass + bike) * mass_scale + delta).max(1.0);
         let bike = bike.min(total);
         rider.bike_mass_kg = bike;
         rider.rider_mass_kg = total - bike;
@@ -534,14 +548,15 @@ mod tests {
         assert!((12.5..13.5).contains(&climb), "{climb}");
 
         let feather_rider = PowerupKind::Feather.modifiers().apply(base);
-        assert!((feather_rider.total_mass_kg() - 74.0).abs() < 1e-3);
+        assert!((feather_rider.total_mass_kg() - 84.0 * FEATHER_MASS_SCALE).abs() < 1e-2);
+        assert!((feather_rider.bike_mass_kg - 9.0).abs() < 1e-3);
         assert_eq!(feather_rider.ftp_w, base.ftp_w);
         assert_eq!(feather_rider.cda_m2, base.cda_m2);
         let feather_flat = kph(&feather_rider, 0.0);
         let feather_climb = kph(&feather_rider, 6.0);
-        assert!(feather_climb > climb + 1.0, "{climb} -> {feather_climb}");
-        assert!(feather_climb < climb * 1.25, "{feather_climb}");
-        assert!(feather_flat - flat < 0.6, "{flat} -> {feather_flat}");
+        assert!(feather_climb > climb + 3.5, "{climb} -> {feather_climb}");
+        assert!(feather_climb < climb * 1.5, "{feather_climb}");
+        assert!(feather_flat - flat < 1.0, "{flat} -> {feather_flat}");
         assert!(feather_flat + 0.05 >= flat);
 
         let aero_rider = PowerupKind::Aero.modifiers().apply(base);
@@ -550,8 +565,8 @@ mod tests {
         assert_eq!(aero_rider.ftp_w, 200);
         let aero_flat = kph(&aero_rider, 0.0);
         let aero_climb = kph(&aero_rider, 6.0);
-        assert!(aero_flat > flat + 2.0, "{flat} -> {aero_flat}");
-        assert!(aero_flat < flat * 1.2, "{aero_flat}");
+        assert!(aero_flat > flat + 5.0, "{flat} -> {aero_flat}");
+        assert!(aero_flat < flat * 1.25, "{aero_flat}");
         assert!(aero_climb - climb < 0.5, "{climb} -> {aero_climb}");
 
         let burst_rider = PowerupKind::Burst.modifiers().apply(base);
@@ -562,6 +577,7 @@ mod tests {
         assert!(burst_flat > flat + 7.0, "{flat} -> {burst_flat}");
         assert!(burst_flat < flat * 1.5, "{burst_flat}");
         assert!(burst_climb - climb < 1.0, "{climb} -> {burst_climb}");
+        assert!(burst_flat > aero_flat, "{aero_flat} vs {burst_flat}");
 
         assert!(feather_climb - climb > feather_flat - flat);
         assert!(aero_flat - flat > aero_climb - climb);
@@ -580,11 +596,21 @@ mod tests {
 
         let floored = PhysicsModifiers {
             mass_delta_kg: -10_000.0,
+            mass_scale: 1.0,
             cda_scale: -2.0,
         }
         .apply(base);
         assert!(floored.total_mass_kg() >= 1.0);
         assert_eq!(floored.cda_m2, base.cda_m2);
         assert_eq!(floored.ftp_w, base.ftp_w);
+
+        let bad_mass_scale = PhysicsModifiers {
+            mass_delta_kg: 0.0,
+            mass_scale: -1.0,
+            cda_scale: 1.0,
+        }
+        .apply(base);
+        assert_eq!(bad_mass_scale.total_mass_kg(), base.total_mass_kg());
+        assert_eq!(bad_mass_scale, base);
     }
 }

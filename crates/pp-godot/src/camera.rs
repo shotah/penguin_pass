@@ -1,4 +1,4 @@
-//! Chase camera and a first-person handlebar view.
+//! Chase, handlebar, drone, and helicopter cameras.
 //!
 //! Smoothing is an exponential decay on `delta`, so the lag stays the same at
 //! any frame rate and does not oscillate.
@@ -6,6 +6,7 @@
 use godot::classes::{Camera3D, INode3D, Node3D};
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
+use pp_view::camera::{self, AerialFrame, CameraMode};
 
 const CHASE_LAMBDA: f64 = 7.5;
 const LOOK_LAMBDA: f64 = 9.0;
@@ -24,7 +25,8 @@ pub struct CameraRig {
     smoothed_pos: Vector3,
     smoothed_look: Vector3,
     initialized: bool,
-    first_person: bool,
+    mode: CameraMode,
+    drone_orbit: f32,
 }
 
 #[godot_api]
@@ -36,7 +38,8 @@ impl INode3D for CameraRig {
             smoothed_pos: Vector3::ZERO,
             smoothed_look: Vector3::FORWARD,
             initialized: false,
-            first_person: false,
+            mode: CameraMode::Chase,
+            drone_orbit: 0.0,
         }
     }
 
@@ -64,14 +67,19 @@ impl CameraRig {
         &mut self,
         rider_global: Transform3D,
         dt: f64,
-        first_person: bool,
+        mode: CameraMode,
         title_frame: bool,
     ) {
-        if first_person != self.first_person {
-            self.first_person = first_person;
+        let entering_drone = mode == CameraMode::Drone && self.mode != CameraMode::Drone;
+        if mode != self.mode {
+            self.mode = mode;
             self.initialized = false;
         }
-        let (desired_pos, desired_look, fov) = if title_frame && !first_person {
+        if entering_drone {
+            self.drone_orbit = 0.0;
+            self.initialized = false;
+        }
+        let (desired_pos, desired_look, fov) = if title_frame && mode == CameraMode::Chase {
             // Left of the rider, looking back at them, so the title menu
             // (left side) does not cover the bike.
             (
@@ -79,7 +87,7 @@ impl CameraRig {
                 point(rider_global, Vector3::new(0.2, 0.85, 0.0)),
                 50.0,
             )
-        } else if first_person {
+        } else if mode == CameraMode::Handlebar {
             // Above the hoods, aimed so the bars sit just over the console
             // (the bottom 23% of the frame) and the road still fills the view.
             // Far enough back, and high enough, that both arms and the bars
@@ -89,6 +97,12 @@ impl CameraRig {
                 point(rider_global, Vector3::new(0.0, 1.05, -5.5)),
                 66.0,
             )
+        } else if mode == CameraMode::Drone {
+            let frame = camera::drone_frame(self.drone_orbit);
+            aerial_pose(rider_global, &frame)
+        } else if mode == CameraMode::Helicopter {
+            let frame = camera::helicopter_frame();
+            aerial_pose(rider_global, &frame)
         } else {
             // Close and a little low. A high, distant camera turned the 6 m
             // road into a black wedge that filled the frame.
@@ -104,7 +118,7 @@ impl CameraRig {
         };
         // The handlebar camera rides on the bike. Smoothing its position
         // leaves it behind the rider's back at speed.
-        let snap = !self.initialized || dt <= 0.0 || first_person || title_frame;
+        let snap = !self.initialized || dt <= 0.0 || mode == CameraMode::Handlebar || title_frame;
         if snap {
             self.smoothed_pos = desired_pos;
             self.smoothed_look = desired_look;
@@ -120,6 +134,9 @@ impl CameraRig {
                 self.smoothed_pos = desired_pos - behind * (CHASE_LAG_CAP_M / lag);
             }
         }
+        if mode == CameraMode::Drone && dt > 0.0 {
+            self.drone_orbit = camera::advance_drone_orbit(self.drone_orbit, dt);
+        }
         let pos = self.smoothed_pos;
         let look = self.smoothed_look;
         if let Some(camera) = self.camera.as_mut() {
@@ -131,4 +148,25 @@ impl CameraRig {
 
 fn point(transform: Transform3D, local: Vector3) -> Vector3 {
     transform.origin + transform.basis * local
+}
+
+fn aerial_pose(rider_global: Transform3D, frame: &AerialFrame) -> (Vector3, Vector3, f32) {
+    let origin = rider_global.origin;
+    let facing = unit_or(rider_global.basis * Vector3::FORWARD, Vector3::FORWARD);
+    let heading = unit_or(Vector3::new(facing.x, 0.0, facing.z), Vector3::FORWARD);
+    let right = crate::road::flat_right(heading);
+    let pos = origin + right * frame.right_m + Vector3::UP * frame.up_m - heading * frame.back_m;
+    let look = origin
+        + right * frame.look_right_m
+        + Vector3::UP * frame.look_up_m
+        + facing * frame.look_ahead_m;
+    (pos, look, frame.fov)
+}
+
+fn unit_or(vector: Vector3, fallback: Vector3) -> Vector3 {
+    if vector.length_squared() < 1.0e-8 {
+        fallback
+    } else {
+        vector.normalized()
+    }
 }

@@ -20,7 +20,7 @@ pub enum PadAction {
     ShiftUp,
     /// Virtual gear down on a Zwift `0xFC82` trainer.
     ShiftDown,
-    /// Chase camera or handlebars.
+    /// Cycle chase, handlebars, drone, and helicopter cameras.
     Camera,
     /// Next music track.
     NextTrack,

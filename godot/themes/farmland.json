@@ -40,7 +40,7 @@
     "side_m": 4.0
   },
   "scatter": [
-    {"kind": "wheat", "ids": [], "density_per_ha": 220.0, "altitude": [-40.0, 400.0], "max_slope": 0.35, "min_road_m": 6.5, "max_road_m": 75.0, "scale": [0.85, 1.35], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.48, "cluster_frequency": 0.006, "seed": 41, "visibility_m": 220.0},
+    {"kind": "wheat", "ids": ["pp_wheat"], "density_per_ha": 1600.0, "altitude": [-40.0, 400.0], "max_slope": 0.28, "min_road_m": 14.0, "max_road_m": 70.0, "scale": [1.45, 1.95], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.68, "cluster_frequency": 0.012, "seed": 41, "visibility_m": 200.0},
     {"kind": "tree", "ids": ["common_tree_3", "common_tree_5"], "density_per_ha": 2.8, "altitude": [-40.0, 400.0], "max_slope": 0.35, "min_road_m": 16.0, "max_road_m": 200.0, "scale": [0.9, 1.3], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.78, "cluster_frequency": 0.008, "seed": 47, "visibility_m": 450.0},
     {"kind": "grass", "ids": ["grass_wispy_short", "grass_wispy_tall"], "density_per_ha": 55.0, "altitude": [-20.0, 300.0], "max_slope": 0.4, "min_road_m": 5.3, "max_road_m": 12.0, "scale": [0.4, 0.75], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.3, "cluster_frequency": 0.03, "seed": 53, "visibility_m": 65.0}
   ],
