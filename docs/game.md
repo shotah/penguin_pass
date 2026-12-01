@@ -251,8 +251,10 @@ scatter[]:
 list uses every manifest entry of that `kind`. `kind` also selects the
 built-in placeholder (`tree`, `bush`, `grass`, `rock`) when no library mesh
 loads. Farmland wheat is `pp_wheat`. Alpine and desert rocks are the
-`pp_boulder_*` meshes. `min_road_m` is clamped to 5 m. Placement is
-deterministic for a given course, theme, and seed.
+tiered `pp_rock_*` meshes (large outcrops, medium boulders/clusters, and
+roadside cobbles), with deterministic per-axis scale jitter and slope-based
+ground embedding so downhill edges stay rooted. `min_road_m` is clamped to 5 m.
+Placement is deterministic for a given course, theme, and seed.
 
 ## Ride
 

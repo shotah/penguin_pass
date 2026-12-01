@@ -307,8 +307,12 @@ is this same y 32.
 | Chip | Position | Content |
 | --- | --- | --- |
 | Trainer | left edge x 32 | Mark, name (20 px SemiBold), state (18 px `mist`) |
-| Dashboard | 8 px left of the menu chip | Screen icon, address (18 px `mist`). Absent when the dashboard is off |
+| Dashboard | right edge x 1248, y 76 (8 px below the menu chip; clears the centred climb/sprint panel and long left-side chips) | Screen icon, address (18 px `mist`). Absent when the dashboard is off |
 | Menu | right edge x 1248 | Menu glyph (or the keycap from the last device), prompt text from `ride_prompts`: keyboard `[Esc · Deck Start · Zwift On/Off] Menu`, Steam Deck `[Start] Menu`, Zwift `[On/Off] Menu` |
+
+Multi-line HUD cards—the climb/sprint panel, finish card, and workout
+card—use the 12 px console corner radius. The powerup slot right-aligns
+to x 1248 on the bottom chip row above the console.
 
 The menu chip takes a left click and opens the pause menu; the pointer is a hand on that chip; the rest of the console ignores the pointer.
 

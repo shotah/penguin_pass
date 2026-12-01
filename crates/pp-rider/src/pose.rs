@@ -25,6 +25,23 @@ const STEER_FOLLOW: f32 = 0.45;
 const STAND_ROCK: f32 = 0.085;
 /// Fraction of the straight arm length the elbow is allowed to reach.
 const ARM_REACH: f32 = 0.985;
+/// Bottom of the shoe sole above the cleat, in foot space, in meters. Matches
+/// [`crate::body::foot`](crate::body).
+const SOLE_Y: f32 = 0.012;
+/// Contact point under the ball of the foot when the sole is flat, cleat
+/// space, in meters.
+const SOLE_CONTACT_LOCAL: Vec3 = Vec3::new(0.0, SOLE_Y, 0.055);
+/// Where that contact point sits on the road when the left foot is fully
+/// planted, in model space, in meters: left of the bike and slightly ahead
+/// of the bottom bracket.
+const PLANT_SOLE: Vec3 = Vec3::new(-0.22, 0.0, -0.045);
+/// Fallback sole target when the preferred plant is out of reach, in meters.
+const PLANT_SOLE_NEAR: Vec3 = Vec3::new(-0.15, 0.0, 0.04);
+/// Mid-hip shift toward the planted foot at `foot_down == 1`, in meters.
+const HIP_SHIFT_FOOT_DOWN: f32 = 0.030;
+/// Mid-hip settles toward the saddle while planting so the leg can reach the
+/// road without leaving the pelvis socket.
+const HIP_SETTLE_FOOT_DOWN: f32 = 0.085;
 
 /// What the rider and bike are doing this frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -57,6 +74,10 @@ pub struct PoseInput {
     /// drops with a flat back. Clamped, and scaled by `1 - stand`, so
     /// standing wins when both are set.
     pub tuck: f32,
+    /// Left foot plant blend, 0..=1. 0 is both feet clipped to the pedals;
+    /// 1 is the left sole on the road beside the bike. Clamped. The right
+    /// foot stays clipped.
+    pub foot_down: f32,
 }
 
 /// Where one part sits: rotate by `rotation`, then move by `translation`.
@@ -313,6 +334,7 @@ pub(crate) fn solve(rig: &Rig, input: &PoseInput) -> Solved {
     let effort = input.effort.clamp(0.0, 1.0);
     let stand = input.stand.clamp(0.0, 1.0);
     let tuck = input.tuck.clamp(0.0, 1.0) * (1.0 - stand);
+    let foot_down = input.foot_down.clamp(0.0, 1.0);
     let steer = input.steer_rad.clamp(-MAX_STEER_RAD, MAX_STEER_RAD);
     let sin1 = crank.sin();
     let cos2 = (2.0 * crank).cos();
@@ -336,6 +358,8 @@ pub(crate) fn solve(rig: &Rig, input: &PoseInput) -> Solved {
         .toward(Posture::standing(rig), stand)
         .toward(Posture::tucked(rig), tuck);
     posture.hip.y -= stand * 0.016 * cos2;
+    posture.hip.x -= HIP_SHIFT_FOOT_DOWN * foot_down;
+    posture.hip.y -= HIP_SETTLE_FOOT_DOWN * foot_down;
 
     // Pelvis: the hip on the pushing side drops a few millimetres.
     let rock = (HIP_ROCK.0 + HIP_ROCK.1 * effort) * sin1 * (1.0 - 0.5 * stand);
@@ -379,24 +403,58 @@ pub(crate) fn solve(rig: &Rig, input: &PoseInput) -> Solved {
         let (sin, cos) = theta.sin_cos();
         let pedal = bike
             .point(rig.bb + Vec3::new(side * PEDAL_X, -CRANK_LENGTH * sin, -CRANK_LENGTH * cos));
-        let foot = Frame::new(
-            pedal,
-            bike.rot * Quat::from_rotation_x(-toe_down(theta, stand)),
-        );
-        let ankle = foot.point(rig.ankle);
+        let clipped_rot = bike.rot * Quat::from_rotation_x(-toe_down(theta, stand));
+        let clipped_foot = Frame::new(pedal, clipped_rot);
+        let plant_left = left && foot_down > 0.0;
         let hip = pelvis.point(Vec3::new(side * rig.hip_half, 0.0, 0.0));
+        let plant_rot = bike.rot;
+        let planted_foot = if plant_left {
+            let ankle_offset = plant_rot * (rig.ankle - SOLE_CONTACT_LOCAL);
+            let max_reach = rig.thigh + rig.shin - 1.0e-4;
+            let mut sole_target = PLANT_SOLE;
+            for _ in 0..48 {
+                let ankle = sole_target + ankle_offset;
+                if (ankle - hip).length() <= max_reach {
+                    break;
+                }
+                sole_target = sole_target.lerp(PLANT_SOLE_NEAR, 0.35);
+            }
+            let mut ankle = sole_target + ankle_offset;
+            let to_ankle = ankle - hip;
+            let span = to_ankle.length();
+            let limit = max_reach - 1.0e-4;
+            if span > limit {
+                ankle = hip + to_ankle * (limit / span);
+            }
+            Frame::new(ankle - plant_rot * rig.ankle, plant_rot)
+        } else {
+            Frame::IDENTITY
+        };
+        let foot = if plant_left {
+            Frame::new(
+                clipped_foot.pos.lerp(planted_foot.pos, foot_down),
+                clipped_foot.rot.slerp(planted_foot.rot, foot_down),
+            )
+        } else {
+            clipped_foot
+        };
+        let ankle = foot.point(rig.ankle);
         // The knee leads forward and tucks in a little over the top. Out of
         // the saddle it opens out instead, to clear the rocking top tube.
         let top = 0.5 * (1.0 - sin);
         let inward = 0.06 * top * (1.0 - stand) - 0.12 * stand;
-        let pole = bike.rot * Vec3::new(-side * inward, 0.25, -1.0);
+        let pole = if plant_left {
+            bike.rot * Vec3::new(-0.22, 0.12, -0.85)
+        } else {
+            bike.rot * Vec3::new(-side * inward, 0.25, -1.0)
+        };
         let (knee, out) = two_bone(hip, ankle, rig.thigh, rig.shin, pole);
         let (pedal_id, thigh_id, shin_id, foot_id) = if left {
             (PartId::PedalL, PartId::ThighL, PartId::ShinL, PartId::FootL)
         } else {
             (PartId::PedalR, PartId::ThighR, PartId::ShinR, PartId::FootR)
         };
-        frames[pedal_id.index()] = foot;
+        frames[pedal_id.index()] = clipped_foot;
         frames[foot_id.index()] = foot;
         frames[thigh_id.index()] = bone(hip, knee, out, true);
         frames[shin_id.index()] = bone(knee, ankle, out, true);

@@ -10,7 +10,7 @@ use godot::classes::base_material_3d::Flags;
 use godot::classes::{MeshInstance3D, Shader, ShaderMaterial};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_course::{Course, PathSample};
+use pp_course::{Course, Crossing, PathSample};
 pub use pp_world::Field;
 use pp_world::{GroundNotch, GroundPlan, PlacedLandmark, PlannedChunk, SiteKind};
 
@@ -250,39 +250,164 @@ pub(crate) fn sample_at_path(path: &dyn PathSample, distance_m: f64) -> CenterSa
     }
 }
 
-/// Ground cuts under bridge spans, shared by the live build and scatter checksum.
-pub(crate) fn apply_crossing_notches(course: &Course, field: &mut Field) {
-    field.set_notches(notches_for_crossings(course));
+/// Shared geometry for a bridge crossing: road frame, deck height, and downhill flow.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CrossingSpan {
+    pub mid_m: f64,
+    pub pos: [f32; 3],
+    pub dir_x: f32,
+    pub dir_z: f32,
+    pub floor_y: f32,
+    pub flow_x: f32,
+    pub flow_z: f32,
+    pub flow_yaw: f32,
+    pub half_length_m: f32,
 }
 
-pub(crate) fn notches_for_crossings(course: &Course) -> Vec<GroundNotch> {
+/// Road centre, deck floor, and terrain-driven flow direction for one crossing.
+#[must_use]
+pub(crate) fn crossing_span(
+    course: &Course,
+    crossing: &Crossing,
+    field: &Field,
+) -> Option<CrossingSpan> {
+    let start = course.crossing_travel_start(crossing);
+    let mid = start + crossing.length_m * 0.5;
+    let pos = course.position_at(mid);
+    let tangent = course.tangent_at(mid);
+    let mut dir_x = tangent[0];
+    let mut dir_z = tangent[2];
+    let len = (dir_x * dir_x + dir_z * dir_z).sqrt();
+    if len < 1.0e-4 {
+        return None;
+    }
+    dir_x /= len;
+    dir_z /= len;
+    let floor_y = pos[1] + 0.08 - crossing.drop_m as f32;
+    let left_x = dir_z;
+    let left_z = -dir_x;
+    let right_x = -dir_z;
+    let right_z = dir_x;
+    // Sample far enough off-road to stay outside crossing notches and tarn pads.
+    let h_left = field.height(pos[0] + left_x * 42.0, pos[2] + left_z * 42.0);
+    let h_right = field.height(pos[0] + right_x * 42.0, pos[2] + right_z * 42.0);
+    let (flow_x, flow_z) = if h_left >= h_right {
+        (right_x, right_z)
+    } else {
+        (left_x, left_z)
+    };
+    let flow_yaw = (-flow_x).atan2(-flow_z);
+    Some(CrossingSpan {
+        mid_m: mid,
+        pos,
+        dir_x,
+        dir_z,
+        floor_y,
+        flow_x,
+        flow_z,
+        flow_yaw,
+        half_length_m: (crossing.length_m * 0.5) as f32,
+    })
+}
+
+fn flow_offset(span: &CrossingSpan, along_m: f32, lift_y: f32) -> [f32; 3] {
+    [
+        span.pos[0] + span.flow_x * along_m,
+        span.floor_y + lift_y,
+        span.pos[2] + span.flow_z * along_m,
+    ]
+}
+
+/// Ground cuts under bridge spans, shared by the live build and scatter checksum.
+pub(crate) fn apply_crossing_notches(course: &Course, field: &mut Field) {
+    field.set_notches(notches_for_crossings(course, field));
+}
+
+pub(crate) fn notches_for_crossings(course: &Course, field: &Field) -> Vec<GroundNotch> {
     let mut notches = Vec::new();
     for crossing in course.crossings() {
-        let start = course.crossing_travel_start(crossing);
-        let mid = start + crossing.length_m * 0.5;
-        let pos = course.position_at(mid);
-        let tangent = course.tangent_at(mid);
-        let mut dir_x = tangent[0];
-        let mut dir_z = tangent[2];
-        let len = (dir_x * dir_x + dir_z * dir_z).sqrt();
-        if len < 1.0e-4 {
+        let Some(span) = crossing_span(course, crossing, field) else {
             continue;
-        }
-        dir_x /= len;
-        dir_z /= len;
-        let floor_y = pos[1] + 0.08 - crossing.drop_m as f32;
+        };
+        // Clear only the short open channel under the bridge and into each
+        // stone culvert mouth (-8.4..+8.4 m); the banks rise naturally over
+        // both tunnel vaults with no basin pads or terrain uplift.
         notches.push(GroundNotch {
-            x: pos[0],
-            z: pos[2],
-            dir_x,
-            dir_z,
-            half_length_m: (crossing.length_m * 0.5) as f32,
-            half_width_m: 3.7,
-            floor_y,
-            side_blend_m: 8.0,
+            x: span.pos[0],
+            z: span.pos[2],
+            dir_x: span.dir_x,
+            dir_z: span.dir_z,
+            half_length_m: span.half_length_m,
+            half_width_m: 8.4,
+            floor_y: span.floor_y - 0.04,
+            side_blend_m: 3.8,
         });
     }
     notches
+}
+
+/// Scatter exclusions for modular water beside each bridge (no terrain pads).
+#[must_use]
+pub(crate) fn crossing_water_landmarks(course: &Course, field: &Field) -> Vec<PlacedLandmark> {
+    let mut placed = Vec::new();
+    for crossing in course.crossings() {
+        let Some(span) = crossing_span(course, crossing, field) else {
+            continue;
+        };
+        let reveal = course.position_at(span.mid_m);
+        let reveal_x = reveal[0];
+        let reveal_z = reveal[2];
+        let upstream = flow_offset(&span, -8.0, 0.0);
+        placed.push(PlacedLandmark {
+            id: "crossing_inlet_tunnel".to_owned(),
+            x: upstream[0],
+            z: upstream[2],
+            ground_y: field.height(upstream[0], upstream[2]),
+            yaw: span.flow_yaw,
+            distance_m: span.mid_m,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 6.0,
+            reveal_x,
+            reveal_z,
+            reveal_m: span.mid_m,
+        });
+        let downstream = flow_offset(&span, 8.0, 0.0);
+        placed.push(PlacedLandmark {
+            id: "crossing_outlet_tunnel".to_owned(),
+            x: downstream[0],
+            z: downstream[2],
+            ground_y: field.height(downstream[0], downstream[2]),
+            yaw: span.flow_yaw + std::f32::consts::PI,
+            distance_m: span.mid_m,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 6.0,
+            reveal_x,
+            reveal_z,
+            reveal_m: span.mid_m,
+        });
+    }
+    placed
+}
+
+/// Snapped modular water props along the downhill flow under one bridge:
+/// `pp_creek_tunnel` (hillside inlet) -> `pp_creek` (bridge) -> `pp_creek_tunnel` (meadow outlet).
+#[must_use]
+pub(crate) fn crossing_water_pieces(span: &CrossingSpan) -> Vec<(&'static str, [f32; 3], f32)> {
+    vec![
+        (
+            "pp_creek_tunnel",
+            flow_offset(span, -8.0, 0.0),
+            span.flow_yaw,
+        ),
+        ("pp_creek", flow_offset(span, 0.0, 0.0), span.flow_yaw),
+        (
+            "pp_creek_tunnel",
+            flow_offset(span, 8.0, 0.0),
+            span.flow_yaw + std::f32::consts::PI,
+        ),
+    ]
 }
 
 /// Scatter footprint and checksum hook for the Penguin Pass alpine hut.

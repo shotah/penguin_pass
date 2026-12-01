@@ -9,10 +9,12 @@ from the files. Judge them by ear before shipping.
 ## What plays
 
 Alpine rides get birds and a light breeze. The breeze gets louder with
-height and with a steeper grade. Every so often a cowbell or a short stream
-is scheduled. The stream file is not in the build: the only CC0 recording
-found could not be downloaded (Wikimedia returned 429). The scheduler still
-asks for it, and the player skips a missing file.
+height and with a steeper grade. Every so often a cowbell is scheduled as a
+one-shot. A running-water loop (`stream.ogg`) plays on every theme when the
+route has a bridge or crossing: the game measures horizontal distance from
+the rider to the nearest crossing midpoint and fades the layer in within 55 m,
+loudest on the deck. The loop is seamless and runs continuously while the mix
+is up; level follows proximity, not a random timer.
 
 Desert rides get a drier wind loop and a bed of cicadas with crickets under
 them. A hawk is scheduled the same way. No CC0 hawk call was found. The

@@ -16,6 +16,7 @@ copies to `licenses/assets.md`.
 
 | Crate | Version | Licence | Repository |
 | --- | --- | --- | --- |
+| adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | https://github.com/oyvindln/adler2 |
 | aead | 0.5.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | ascii | 1.1.0 | Apache-2.0 OR MIT | https://github.com/tomprogrammer/rust-ascii |
 | async-trait | 0.1.92 | MIT OR Apache-2.0 | https://github.com/dtolnay/async-trait |
@@ -38,6 +39,7 @@ copies to `licenses/assets.md`.
 | cobs | 0.3.0 | MIT OR Apache-2.0 | https://github.com/jamesmunns/cobs.rs |
 | cpufeatures | 0.2.17 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | cpufeatures | 0.3.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
+| crc32fast | 1.5.6 | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
 | crypto-common | 0.1.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | dashmap | 6.2.1 | MIT | https://github.com/xacrimon/dashmap |
@@ -51,6 +53,8 @@ copies to `licenses/assets.md`.
 | embedded-io-adapters | 0.7.0 | MIT OR Apache-2.0 | https://github.com/rust-embedded/embedded-hal |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT | https://github.com/indexmap-rs/equivalent |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/fastrand |
+| fdeflate | 0.3.7 | MIT OR Apache-2.0 | https://github.com/image-rs/fdeflate |
+| flate2 | 1.1.11 | MIT OR Apache-2.0 | https://github.com/rust-lang/flate2-rs |
 | flume | 0.12.0 | Apache-2.0/MIT | https://github.com/zesterer/flume |
 | form_urlencoded | 1.2.2 | MIT OR Apache-2.0 | https://github.com/servo/rust-url |
 | futures | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
@@ -106,6 +110,8 @@ copies to `licenses/assets.md`.
 | mdns-sd | 0.22.0 | Apache-2.0 OR MIT | https://github.com/keepsimple1/mdns-sd |
 | memchr | 2.8.3 | Unlicense OR MIT | https://github.com/BurntSushi/memchr |
 | mime | 0.3.18 | MIT OR Apache-2.0 | https://github.com/hyperium/mime |
+| miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide |
+| miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide |
 | mio | 1.2.5 | MIT | https://github.com/tokio-rs/mio |
 | octets | 0.3.7 | BSD-2-Clause | https://github.com/cloudflare/quiche |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | https://github.com/matklad/once_cell |
@@ -113,27 +119,28 @@ copies to `licenses/assets.md`.
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | https://github.com/Amanieu/parking_lot |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | https://github.com/servo/rust-url/ |
 | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite |
+| png | 0.18.1 | MIT OR Apache-2.0 | https://github.com/image-rs/image-png |
 | poly1305 | 0.8.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/universal-hashes |
 | postcard | 1.2.0 | MIT OR Apache-2.0 | https://github.com/jamesmunns/postcard |
 | potential_utf | 0.1.6 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| pp-arcade | 0.1.3 | MIT |  |
-| pp-bots | 0.1.3 | MIT |  |
-| pp-cast | 0.1.3 | MIT |  |
-| pp-controllers | 0.1.3 | MIT |  |
-| pp-core | 0.1.3 | MIT |  |
-| pp-course | 0.1.3 | MIT |  |
-| pp-ftms | 0.1.3 | MIT |  |
-| pp-net | 0.1.3 | MIT |  |
-| pp-record | 0.1.3 | MIT |  |
-| pp-rider | 0.1.3 | MIT |  |
-| pp-routegen | 0.1.3 | MIT |  |
-| pp-segments | 0.1.3 | MIT |  |
-| pp-session | 0.1.3 | MIT |  |
-| pp-strava | 0.1.3 | MIT |  |
-| pp-trainer | 0.1.3 | MIT |  |
-| pp-view | 0.1.3 | MIT |  |
-| pp-workout | 0.1.3 | MIT |  |
-| pp-world | 0.1.3 | MIT |  |
+| pp-arcade | 0.1.10 | MIT |  |
+| pp-bots | 0.1.10 | MIT |  |
+| pp-cast | 0.1.10 | MIT |  |
+| pp-controllers | 0.1.10 | MIT |  |
+| pp-core | 0.1.10 | MIT |  |
+| pp-course | 0.1.10 | MIT |  |
+| pp-ftms | 0.1.10 | MIT |  |
+| pp-net | 0.1.10 | MIT |  |
+| pp-record | 0.1.10 | MIT |  |
+| pp-rider | 0.1.10 | MIT |  |
+| pp-routegen | 0.1.10 | MIT |  |
+| pp-segments | 0.1.10 | MIT |  |
+| pp-session | 0.1.10 | MIT |  |
+| pp-strava | 0.1.10 | MIT |  |
+| pp-trainer | 0.1.10 | MIT |  |
+| pp-view | 0.1.10 | MIT |  |
+| pp-workout | 0.1.10 | MIT |  |
+| pp-world | 0.1.10 | MIT |  |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
 | quote | 1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
 | rand | 0.10.4 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
@@ -156,6 +163,7 @@ copies to `licenses/assets.md`.
 | serde_json | 1.0.154 | MIT OR Apache-2.0 | https://github.com/serde-rs/json |
 | serde_path_to_error | 0.1.20 | MIT OR Apache-2.0 | https://github.com/dtolnay/path-to-error |
 | serde_spanned | 0.6.9 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
+| simd-adler32 | 0.3.10 | MIT | https://github.com/mcountryman/simd-adler32 |
 | slab | 0.4.12 | MIT | https://github.com/tokio-rs/slab |
 | smallvec | 1.16.6 | MIT OR Apache-2.0 | https://github.com/smallvec/smallvec |
 | socket-pktinfo | 0.4.2 | MIT | https://github.com/pixsper/socket-pktinfo |
@@ -208,6 +216,7 @@ copies to `licenses/assets.md`.
 | zerotrie | 0.2.5 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | zerovec | 0.11.9 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
+| zlib-rs | 0.6.9 | Zlib | https://github.com/trifectatechfoundation/zlib-rs |
 | zmij | 1.0.23 | MIT | https://github.com/dtolnay/zmij |
 
 ## Needs a decision

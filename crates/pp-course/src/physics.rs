@@ -1,8 +1,9 @@
 //! Longitudinal bike forces.
 //!
 //! The model is the standard point-mass balance: propulsive force, gravity,
-//! rolling resistance, and aerodynamic drag. [`crate::Ride`] integrates it
-//! and is what clamps speed into `0..=`[`crate::MAX_SPEED_MPS`].
+//! rolling resistance, and aerodynamic drag. At 0 W a grade-faded extra coast
+//! deceleration is applied so flat and gentle roads come to a stop. [`crate::Ride`]
+//! integrates the result and clamps speed into `0..=`[`crate::MAX_SPEED_MPS`].
 
 use pp_core::RiderProfile;
 
@@ -25,6 +26,15 @@ pub const AIR_DENSITY_KG_PER_M3: f32 = 1.225;
 /// ignored.
 pub const LOW_SPEED_FLOOR_MPS: f32 = 1.0;
 
+/// Base extra deceleration while coasting (0 W), on mild grades, in m/s².
+pub const COAST_BASE_MPS2: f32 = 0.18;
+
+/// Additional coast deceleration at standstill, blended down by speed, in m/s².
+pub const COAST_LOW_MPS2: f32 = 0.45;
+
+/// Speed above which only [`COAST_BASE_MPS2`] applies; low-speed blend fades out.
+pub const COAST_LOW_FADE_MPS: f32 = 6.0;
+
 /// Longitudinal acceleration from the point-mass bike model, in meters per
 /// second squared.
 ///
@@ -34,6 +44,16 @@ pub const LOW_SPEED_FLOOR_MPS: f32 = 1.0;
 /// theta = atan(grade_pct / 100)
 /// F = P / max(v, v_floor) - m g sin(theta) - m g Crr cos(theta) - 0.5 rho CdA v^2
 /// a = F / m
+/// ```
+///
+/// At 0 W an extra coast deceleration is subtracted from `a` (not folded into
+/// Crr or CdA). Mild grades keep it; it fades out by about -3.5%:
+///
+/// ```text
+/// grade_keep = clamp((grade_pct + 3.5) / 2, 0, 1)
+/// low        = clamp(1 - v / 6 m/s, 0, 1)
+/// extra      = (0.18 + 0.45 * low) * grade_keep m/s²
+/// a         -= extra   // only when power is 0
 /// ```
 ///
 /// `grade_pct` is rise over horizontal run, in percent, positive uphill, so
@@ -92,7 +112,14 @@ pub fn acceleration_mps2(
     let gravity = mass_kg * GRAVITY_MPS2 * theta.sin();
     let rolling = mass_kg * GRAVITY_MPS2 * crr * theta.cos();
     let drag = 0.5 * AIR_DENSITY_KG_PER_M3 * cda * speed * speed;
-    (propulsive - gravity - rolling - drag) / mass_kg
+    let mut accel = (propulsive - gravity - rolling - drag) / mass_kg;
+    if power == 0.0 {
+        let grade_keep = ((grade + 3.5) / 2.0).clamp(0.0, 1.0);
+        let low = (1.0 - speed / COAST_LOW_FADE_MPS).clamp(0.0, 1.0);
+        let extra = (COAST_BASE_MPS2 + COAST_LOW_MPS2 * low) * grade_keep;
+        accel -= extra;
+    }
+    accel
 }
 
 #[cfg(test)]
@@ -307,6 +334,85 @@ mod tests {
         assert_eq!(
             acceleration_mps2(6.0, -50.0, 0.0, &rider),
             acceleration_mps2(6.0, 0.0, 0.0, &rider)
+        );
+    }
+
+    fn coast_until_stopped(initial_mps: f32, grade_pct: f32, max_s: f32) -> (f32, f32) {
+        let rider = default_rider();
+        let dt = 0.05;
+        let mut speed = initial_mps;
+        let mut t = 0.0;
+        let steps = (max_s / dt) as i32;
+        let mut stop_t = None;
+        for _ in 0..steps {
+            if speed <= 0.0 {
+                if stop_t.is_none() {
+                    stop_t = Some(t);
+                }
+                speed = 0.0;
+            } else {
+                let a = acceleration_mps2(speed, 0.0, grade_pct, &rider);
+                speed = (speed + a * dt).max(0.0);
+            }
+            t += dt;
+        }
+        (stop_t.unwrap_or(f32::NAN), speed)
+    }
+
+    #[test]
+    fn flat_coast_from_8mps_stops_within_25s() {
+        let (stop_t, final_speed) = coast_until_stopped(8.0, 0.0, 25.0);
+        assert!(
+            stop_t.is_finite() && stop_t <= 25.0,
+            "flat coast should stop within 25 s, stop_t={stop_t}"
+        );
+        for _ in 0..100 {
+            let a = acceleration_mps2(final_speed, 0.0, 0.0, &default_rider());
+            assert_eq!(final_speed, 0.0);
+            let _ = a;
+        }
+    }
+
+    #[test]
+    fn mild_descent_coast_from_8mps_stops_within_40s() {
+        let (stop_t, _) = coast_until_stopped(8.0, -1.0, 40.0);
+        assert!(
+            stop_t.is_finite() && stop_t <= 40.0,
+            "-1% coast should stop within 40 s, stop_t={stop_t}"
+        );
+    }
+
+    #[test]
+    fn steep_descent_coast_from_8mps_still_fast_after_60s() {
+        let rider = default_rider();
+        let mut speed = 8.0;
+        let dt = 0.05;
+        for _ in 0..(60.0 / dt) as i32 {
+            let a = acceleration_mps2(speed, 0.0, -6.0, &rider);
+            speed = (speed + a * dt).clamp(0.0, 60.0);
+        }
+        assert!(
+            speed > 8.0,
+            "after 60 s on -6% coast speed should stay above 8 m/s, got {speed}"
+        );
+    }
+
+    #[test]
+    fn powered_acceleration_unchanged_by_coast_term() {
+        let rider = default_rider();
+        let mass = rider.total_mass_kg();
+        let speed = 8.0;
+        let power = 200.0;
+        let crr = rider.crr;
+        let cda = rider.cda_m2;
+        let propulsive = power / speed;
+        let rolling = mass * GRAVITY_MPS2 * crr;
+        let drag = 0.5 * AIR_DENSITY_KG_PER_M3 * cda * speed * speed;
+        let expected = (propulsive - rolling - drag) / mass;
+        let actual = acceleration_mps2(speed, power, 0.0, &rider);
+        assert!(
+            (actual - expected).abs() < 1e-5,
+            "powered balance {actual} vs force-only {expected}"
         );
     }
 }

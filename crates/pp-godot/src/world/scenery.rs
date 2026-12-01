@@ -27,6 +27,8 @@ pub struct Instance {
     pub yaw: f32,
     /// Uniform scale.
     pub scale: f32,
+    /// Ground slope at `position` (0 is flat, 1 is vertical).
+    pub slope: f32,
 }
 
 /// Counts and a checksum of every accepted instance.
@@ -256,6 +258,7 @@ pub fn plan_chunk(
         position: Vector3::new(placed.x, placed.y, placed.z),
         yaw: placed.yaw,
         scale: placed.scale,
+        slope: placed.slope,
     })
     .collect()
 }
@@ -295,12 +298,26 @@ pub(crate) fn spawn_chunk(
         if layer.tilt_to_slope {
             basis = basis.rotated(Vector3::RIGHT, (instance.yaw * 0.15).clamp(-0.2, 0.2));
         }
-        basis = basis.scaled(Vector3::new(instance.scale, instance.scale, instance.scale));
-        let position = instance.position + Vector3::UP * prop.lift * instance.scale;
+        let (sx, sy, sz, sink) = if layer.kind == "rock" {
+            let [x, y, z] = pp_view::scatter::rock_scale_xyz(
+                instance.position.x,
+                instance.position.z,
+                instance.scale,
+            );
+            let sink = pp_view::scatter::rock_slope_sink_m(instance.slope, instance.scale);
+            (x, y, z, sink)
+        } else {
+            (instance.scale, instance.scale, instance.scale, 0.0)
+        };
+        basis = basis.scaled(Vector3::new(sx, sy, sz));
+        let position = instance.position + Vector3::UP * (prop.lift * sy - sink);
         multi.set_instance_transform(index as i32, Transform3D::new(basis, position));
     }
     let mut node = MultiMeshInstance3D::new_alloc();
-    node.set_name(&format!("{}{cx}_{cz}_{variant}", layer.kind));
+    node.set_name(&format!(
+        "{}_{}_{cx}_{cz}_{variant}",
+        layer.kind, layer.seed
+    ));
     node.set_multimesh(&multi);
     if layer.kind == "tree" {
         // Real models out to the theme distance. They fade into the fog.

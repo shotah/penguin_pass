@@ -17,11 +17,17 @@ standard edition the author posted on OpenGameArt (68 of 116 models).
 
 ## Kept
 
-29 glTF models and the 11 textures they reference. `Bush_Common` was
+16 glTF models and the 8 textures they reference (`common_tree_3..5`,
+`dead_tree_4..5`, `bush_common_flowers`, `fern_1`, `plant_1_big`,
+`grass_common_*`, `grass_wispy_*`, `flower_*`, `clover_1`). `Bush_Common` was
 exported and then removed: its only leaf card averages red (about 166, 22, 22),
-and the rest of the kept set is green. Mesh bytes are the
-author's. glTF JSON was rewritten only so each model lives in `models/`
-under a snake_case name and its image URIs point at `../textures/`.
+and the rest of the kept set is green. The five conifers (`pine_1`–`pine_5`,
+`Leaf_Pine_C.png`) and the rock/pebble models (`pebble_*`,
+`rockpath_square_small_2`, `Rocks_Diffuse.png`, `PathRocks_Diffuse.png`) were
+later removed once replaced by Penguin Pass's own `pp_pine_*` and `pp_rock_*`
+meshes. Mesh bytes are the author's. glTF JSON was rewritten only so each model
+lives in `models/` under a snake_case name and its image URIs point at
+`../textures/`.
 
 ## Dropped
 

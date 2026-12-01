@@ -24,8 +24,9 @@ use crate::theme::{ScatterLayer, Theme};
 use crate::world::landmarks;
 use crate::world::scenery::{self, ScatterReport};
 use crate::world::terrain::{
-    apply_crossing_notches, crossing_travel_spans, detail_noise, field_from_samples_streaming,
-    ground_color_rgba, penguin_pass_hut_landmark, sample_centerline, sample_path_window,
+    apply_crossing_notches, crossing_span, crossing_travel_spans, crossing_water_landmarks,
+    crossing_water_pieces, detail_noise, field_from_samples_streaming, ground_color_rgba,
+    penguin_pass_hut_landmark, sample_centerline, sample_path_window,
 };
 
 /// Interleaved mesh surface for `ArrayMesh::add_surface_from_arrays`.
@@ -52,6 +53,7 @@ pub struct ScatterInstance {
     pub position: [f32; 3],
     pub yaw: f32,
     pub scale: f32,
+    pub slope: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -86,9 +88,17 @@ pub struct PreparedRoadRun {
 }
 
 #[derive(Clone, Debug)]
+pub struct PreparedWaterPiece {
+    pub prop_id: &'static str,
+    pub position: [f32; 3],
+    pub yaw: f32,
+}
+
+#[derive(Clone, Debug)]
 pub struct PreparedBridge {
     pub position: [f32; 3],
     pub yaw: f32,
+    pub water: Vec<PreparedWaterPiece>,
 }
 
 #[derive(Clone, Debug)]
@@ -486,18 +496,25 @@ pub fn plan_road_runs(
     runs
 }
 
-pub fn plan_bridges(course: &Course) -> Vec<PreparedBridge> {
+pub fn plan_bridges(course: &Course, field: &Field) -> Vec<PreparedBridge> {
     let mut bridges = Vec::new();
     for crossing in course.crossings() {
-        let start = course.crossing_travel_start(crossing);
-        let mid = start + crossing.length_m * 0.5;
-        let pos = course.position_at(mid);
-        let tangent = course.tangent_at(mid);
-        let yaw = (-tangent[0]).atan2(-tangent[2]);
-        let y = pos[1] + 0.08 - crossing.drop_m as f32;
+        let Some(span) = crossing_span(course, crossing, field) else {
+            continue;
+        };
+        let yaw = (-span.dir_x).atan2(-span.dir_z);
+        let water = crossing_water_pieces(&span)
+            .into_iter()
+            .map(|(prop_id, position, piece_yaw)| PreparedWaterPiece {
+                prop_id,
+                position,
+                yaw: piece_yaw,
+            })
+            .collect();
         bridges.push(PreparedBridge {
-            position: [pos[0], y, pos[2]],
+            position: [span.pos[0], span.floor_y, span.pos[2]],
             yaw,
+            water,
         });
     }
     bridges
@@ -1344,6 +1361,7 @@ pub fn plan_closed_scatter(
                         position: [i.position.x, i.position.y, i.position.z],
                         yaw: i.yaw,
                         scale: i.scale,
+                        slope: i.slope,
                     })
                     .collect(),
             });
@@ -1380,6 +1398,9 @@ pub fn prepare_closed_world(
     if let Some(hut) = penguin_pass_hut_landmark(&course, &field) {
         placed.push(hut);
     }
+    placed.extend(crossing_water_landmarks(&course, &field));
+    let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
+    field.set_pads(pads);
     let ground = plan(&field);
     check_cancel(cancel)?;
     progress.store(LoadStage::Meshes as u8, Ordering::Relaxed);
@@ -1418,7 +1439,7 @@ pub fn prepare_closed_world(
     };
     let crossing_spans = crossing_travel_spans(&course);
     let road_runs = plan_road_runs(&course, &samples, &crossing_spans);
-    let bridges = plan_bridges(&course);
+    let bridges = plan_bridges(&course, &field);
     let hut = plan_hut(&course, &field);
     let guard_rails = if trail {
         None
@@ -1547,6 +1568,7 @@ pub fn prepare_endless_world(
                         position: [i.position.x, i.position.y, i.position.z],
                         yaw: i.yaw,
                         scale: i.scale,
+                        slope: i.slope,
                     })
                     .collect(),
             });

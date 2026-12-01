@@ -391,8 +391,8 @@ func _make_jobs() -> Array:
 		jobs.append({"name": "pedal-stroke", "cols": 8, "tile": Vector2i(440, 440), "tiles": tiles})
 
 	if _wanted("style"):
-		_add_prop("pine_5.gltf", Vector3(-3.4, 0, -3.6), 20.0, 1.0)
-		_add_prop("pp_boulder_granite.gltf", Vector3(2.9, 0, -3.4), 40.0, 0.8, "godot/assets/penguin-pass/models")
+		_add_prop("pp_pine_5.gltf", Vector3(-3.4, 0, -3.6), 20.0, 1.0, "godot/assets/penguin-pass/models")
+		_add_prop("pp_rock_block_a_granite.gltf", Vector3(2.9, 0, -3.4), 40.0, 0.8, "godot/assets/penguin-pass/models")
 		_add_prop("bush_common_flowers.gltf", Vector3(-2.3, 0, 0.5), 0.0, 1.0)
 		_add_prop("fern_1.gltf", Vector3(1.9, 0, -0.9), 70.0, 1.0)
 		var tile := _persp(

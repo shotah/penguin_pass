@@ -66,6 +66,14 @@ const COAST_SETTLE_S: f32 = 0.35;
 /// Time constant of levelling the cranks, in seconds.
 const LEVEL_TAU_S: f32 = 0.25;
 
+/// Speed at or below which a coasting rider may plant the left foot, in
+/// meters per second.
+const FOOT_DOWN_ON_SPEED_MPS: f32 = 0.35;
+/// A planted foot lifts again above this speed, in meters per second.
+const FOOT_DOWN_OFF_SPEED_MPS: f32 = 0.9;
+/// Time to plant or lift the left foot, in seconds.
+const FOOT_BLEND_S: f32 = 1.1;
+
 /// What the game knows about the ride this frame.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct RideSample {
@@ -124,8 +132,10 @@ pub struct RideAnimator {
     effort: f32,
     stand: f32,
     tuck: f32,
+    foot_down: f32,
     standing: bool,
     tucked: bool,
+    foot_planted: bool,
     since_switch_s: f32,
     speed_mps: f32,
     last_distance_m: Option<f64>,
@@ -149,8 +159,10 @@ impl RideAnimator {
             effort: 0.0,
             stand: 0.0,
             tuck: 0.0,
+            foot_down: 0.0,
             standing: false,
             tucked: false,
+            foot_planted: false,
             since_switch_s: POSTURE_DWELL_S,
             speed_mps: 0.0,
             last_distance_m: None,
@@ -192,6 +204,7 @@ impl RideAnimator {
         self.since_switch_s += dt;
         self.update_stand(grade, cadence, cut);
         self.update_tuck(grade, settled_coast, coasting, cut);
+        self.update_foot(coasting, cut);
 
         let effort_target = match (cadence, power_ratio) {
             (None, _) => 0.0,
@@ -212,6 +225,7 @@ impl RideAnimator {
         self.level_offset_rad = approach(self.level_offset_rad, level_target, dt, LEVEL_TAU_S, cut);
         self.stand = ramp(self.stand, self.standing, dt, STAND_BLEND_S, cut);
         self.tuck = ramp(self.tuck, self.tucked, dt, TUCK_BLEND_S, cut);
+        self.foot_down = ramp(self.foot_down, self.foot_planted, dt, FOOT_BLEND_S, cut);
         self.pose_input()
     }
 
@@ -225,6 +239,7 @@ impl RideAnimator {
             effort: self.effort,
             stand: smoothstep(self.stand),
             tuck: smoothstep(self.tuck),
+            foot_down: smoothstep(self.foot_down),
         }
     }
 
@@ -296,6 +311,15 @@ impl RideAnimator {
         if wanted != self.tucked && (cut || self.since_switch_s >= POSTURE_DWELL_S) {
             self.tucked = wanted;
             self.since_switch_s = 0.0;
+        }
+    }
+
+    fn update_foot(&mut self, coasting: bool, _cut: bool) {
+        let plant = coasting && self.speed_mps <= FOOT_DOWN_ON_SPEED_MPS;
+        let lift = !coasting || self.speed_mps >= FOOT_DOWN_OFF_SPEED_MPS;
+        let wanted = if self.foot_planted { !lift } else { plant };
+        if wanted != self.foot_planted {
+            self.foot_planted = wanted;
         }
     }
 }
@@ -698,11 +722,62 @@ mod tests {
                 input.effort,
                 input.stand,
                 input.tuck,
+                input.foot_down,
             ] {
                 assert!(value.is_finite());
             }
         }
         assert_eq!(animator.crank_angle_rad(), 0.0);
+    }
+
+    #[test]
+    fn left_foot_plants_when_stopped_and_coasting() {
+        let mut animator = RideAnimator::new();
+        let stopped = RideSample {
+            cadence_rpm: Some(0.0),
+            speed_mps: Some(0.0),
+            ..RideSample::default()
+        };
+        ride(&mut animator, stopped, 0.0, 2.0);
+        assert!(
+            animator.pose_input().foot_down > 0.95,
+            "{}",
+            animator.pose_input().foot_down
+        );
+    }
+
+    #[test]
+    fn pedalling_lifts_the_left_foot() {
+        let mut animator = RideAnimator::new();
+        ride(
+            &mut animator,
+            RideSample {
+                cadence_rpm: Some(0.0),
+                speed_mps: Some(0.0),
+                ..RideSample::default()
+            },
+            0.0,
+            2.0,
+        );
+        assert!(animator.pose_input().foot_down > 0.95);
+        ride(&mut animator, pedalling(85.0, 0.0), 4.0, 1.5);
+        assert!(
+            animator.pose_input().foot_down < 0.05,
+            "{}",
+            animator.pose_input().foot_down
+        );
+    }
+
+    #[test]
+    fn coasting_fast_keeps_both_feet_up() {
+        let mut animator = RideAnimator::new();
+        let fast = RideSample {
+            cadence_rpm: Some(0.0),
+            speed_mps: Some(5.0),
+            ..RideSample::default()
+        };
+        ride(&mut animator, fast, 5.0, 3.0);
+        assert_eq!(animator.pose_input().foot_down, 0.0);
     }
 
     #[test]

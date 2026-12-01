@@ -4,15 +4,20 @@
 //! ride, publishes telemetry, then moves the bike and the HUD. The session
 //! owns the physics, the trainer link, and the companion dashboard.
 
+use std::collections::VecDeque;
+use std::io::BufWriter;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use godot::classes::image::Format as ImageFormat;
 use godot::classes::input::MouseMode;
 use godot::classes::node::PhysicsInterpolationMode;
 use godot::classes::node::ProcessMode;
+use godot::classes::rendering_device::DataFormat;
+use godot::classes::rendering_device::TextureUsageBits;
 use godot::classes::{
     INode3D, Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventKey,
-    InputEventMouseButton, Node3D, Time,
+    InputEventMouseButton, Node3D, RenderingServer, Time,
 };
 use godot::global::MouseButton;
 use godot::obj::{Base, Gd, WithBaseField};
@@ -45,6 +50,36 @@ use pp_view::together::{
     net_status_line, net_trace_snapshot, rules_from_lobby, session_visibility, start_line_text,
     toast as net_toast,
 };
+
+#[derive(Clone, Copy)]
+enum ScreenshotLayout {
+    Rgb8,
+    Rgba8,
+    Bgr8,
+    Bgra8,
+}
+
+impl ScreenshotLayout {
+    fn bytes_per_pixel(self) -> usize {
+        match self {
+            Self::Rgb8 | Self::Bgr8 => 3,
+            Self::Rgba8 | Self::Bgra8 => 4,
+        }
+    }
+}
+
+struct PendingScreenshot {
+    path: PathBuf,
+    width: u32,
+    height: u32,
+    layout: ScreenshotLayout,
+}
+
+impl PendingScreenshot {
+    fn expected_bytes(&self) -> usize {
+        self.width as usize * self.height as usize * self.layout.bytes_per_pixel()
+    }
+}
 
 /// Root of the Penguin Pass scene. `main.tscn` is this one node.
 #[derive(GodotClass)]
@@ -133,6 +168,7 @@ pub struct Game {
     /// Course geometry for rendering without borrowing the session each frame.
     scene_course: Arc<Course>,
     endless_world: Option<world::stream::EndlessWorld>,
+    pending_screenshots: VecDeque<PendingScreenshot>,
 }
 
 #[godot_api]
@@ -225,6 +261,7 @@ impl INode3D for Game {
             together_view_dirty: false,
             scene_course: Arc::new(Course::penguin_pass()),
             endless_world: None,
+            pending_screenshots: VecDeque::new(),
         }
     }
 
@@ -1360,6 +1397,28 @@ impl Game {
             return -80.0;
         }
         f64::from(server.get_bus_volume_db(index))
+    }
+
+    /// Async GPU readback for a segment screenshot delivered the raw texels.
+    #[func]
+    fn on_screenshot_data(&mut self, data: PackedByteArray) {
+        let Some(pending) = self.pending_screenshots.pop_front() else {
+            return;
+        };
+        if data.len() < pending.expected_bytes() {
+            return;
+        }
+        let raw = data.to_vec();
+        spawn_png_write(
+            pending.path,
+            pending.width,
+            pending.height,
+            pending.layout,
+            raw,
+        );
+        if let Some(screens) = self.screens.as_mut() {
+            screens.toast("Screenshot saved", 2.5);
+        }
     }
 
     /// The folder picker chose a directory.
@@ -2953,7 +3012,7 @@ impl Game {
         }
     }
 
-    /// Segment-finish PNG of the current viewport. Disk write is off-thread.
+    /// Segment-finish PNG of the current viewport. GPU readback and encoding stay off-thread.
     fn save_segment_screenshot(&mut self, segment: &str) {
         let Some(path) = self.session().screenshot_path(segment) else {
             return;
@@ -2961,26 +3020,70 @@ impl Game {
         let Some(viewport) = self.base().get_viewport() else {
             return;
         };
+
+        let rs = RenderingServer::singleton();
+        if let Some(mut rd) = rs.get_rendering_device() {
+            let vp_tex = rs.viewport_get_texture(viewport.get_viewport_rid());
+            let rd_tex = rs.texture_get_rd_texture(vp_tex);
+            if rd_tex.is_valid()
+                && let Some(fmt) = rd.texture_get_format(rd_tex)
+            {
+                let width = fmt.get_width();
+                let height = fmt.get_height();
+                let copy_from = TextureUsageBits::CAN_COPY_FROM_BIT.ord();
+                if width > 0 && height > 0 && (fmt.get_usage_bits().ord() & copy_from) != 0 {
+                    let layout = match fmt.get_format() {
+                        DataFormat::R8G8B8A8_UNORM | DataFormat::R8G8B8A8_SRGB => {
+                            Some(ScreenshotLayout::Rgba8)
+                        }
+                        DataFormat::B8G8R8A8_UNORM | DataFormat::B8G8R8A8_SRGB => {
+                            Some(ScreenshotLayout::Bgra8)
+                        }
+                        DataFormat::R8G8B8_UNORM | DataFormat::R8G8B8_SRGB => {
+                            Some(ScreenshotLayout::Rgb8)
+                        }
+                        DataFormat::B8G8R8_UNORM | DataFormat::B8G8R8_SRGB => {
+                            Some(ScreenshotLayout::Bgr8)
+                        }
+                        _ => None,
+                    };
+                    if let Some(layout) = layout {
+                        let cb = Callable::from_object_method(&self.to_gd(), "on_screenshot_data");
+                        if rd.texture_get_data_async(rd_tex, 0, &cb) == godot::global::Error::OK {
+                            self.pending_screenshots.push_back(PendingScreenshot {
+                                path,
+                                width,
+                                height,
+                                layout,
+                            });
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
         let Some(texture) = viewport.get_texture() else {
             return;
         };
-        let Some(image) = texture.get_image() else {
+        let Some(mut image) = texture.get_image() else {
             return;
         };
-        if image.is_empty() || image.get_width() <= 0 {
+        if image.is_empty() || image.get_width() <= 0 || image.get_height() <= 0 {
             return;
         }
-        let bytes = image.save_png_to_buffer().to_vec();
-        if bytes.is_empty() {
-            return;
-        }
-        let parent = path.parent().map(std::path::Path::to_path_buf);
-        std::thread::spawn(move || {
-            if let Some(dir) = parent {
-                let _ = std::fs::create_dir_all(dir);
+        let layout = match image.get_format() {
+            ImageFormat::RGB8 => ScreenshotLayout::Rgb8,
+            ImageFormat::RGBA8 => ScreenshotLayout::Rgba8,
+            _ => {
+                image.convert(ImageFormat::RGB8);
+                ScreenshotLayout::Rgb8
             }
-            let _ = std::fs::write(path, bytes);
-        });
+        };
+        let width = image.get_width() as u32;
+        let height = image.get_height() as u32;
+        let raw = image.get_data().to_vec();
+        spawn_png_write(path, width, height, layout, raw);
         if let Some(screens) = self.screens.as_mut() {
             screens.toast("Screenshot saved", 2.5);
         }
@@ -3292,6 +3395,26 @@ impl Game {
         let telemetry = self.session().telemetry();
         let settings = self.session().settings();
         let screen = self.shell.screen();
+        let water_proximity = self
+            .session()
+            .course()
+            .map(|course| {
+                let crossings = course.crossings();
+                if crossings.is_empty() {
+                    return 0.0;
+                }
+                let rider = course.position_at(telemetry.distance_m);
+                let mut nearest_m = f32::INFINITY;
+                for crossing in crossings {
+                    let mid_m = course.crossing_travel_start(crossing) + crossing.length_m * 0.5;
+                    let mid = course.position_at(mid_m);
+                    let dx = rider[0] - mid[0];
+                    let dz = rider[2] - mid[2];
+                    nearest_m = nearest_m.min((dx * dx + dz * dz).sqrt());
+                }
+                pp_view::sound::water_proximity(nearest_m)
+            })
+            .unwrap_or(0.0);
         pp_view::sound::RideInput {
             speed_mps: telemetry.speed_mps,
             cadence_rpm: telemetry.cadence_rpm,
@@ -3311,6 +3434,7 @@ impl Game {
                 Screen::Pause | Screen::ConfirmEnd | Screen::Settings
             ),
             breathing: settings.rider_breathing,
+            water_proximity,
         }
     }
 
@@ -4341,4 +4465,72 @@ fn pose_path(path: &dyn PathSample, lap_distance_m: f64) -> (Vector3, Vector3) {
         Vector3::new(position[0], position[1] + 0.06, position[2]),
         Vector3::new(tangent[0], tangent[1], tangent[2]),
     )
+}
+
+fn spawn_png_write(path: PathBuf, width: u32, height: u32, layout: ScreenshotLayout, raw: Vec<u8>) {
+    let payload = Arc::new(std::sync::Mutex::new(Some((
+        path, width, height, layout, raw,
+    ))));
+    let work_payload = Arc::clone(&payload);
+    let work = move || {
+        if let Some((path, width, height, layout, raw)) = work_payload.lock().unwrap().take() {
+            write_screenshot_png(path, width, height, layout, raw);
+        }
+    };
+    if std::thread::Builder::new()
+        .name("pp-screenshot".to_owned())
+        .spawn(work)
+        .is_err()
+        && let Some((path, width, height, layout, raw)) = payload.lock().unwrap().take()
+    {
+        let _ = std::thread::spawn(move || write_screenshot_png(path, width, height, layout, raw));
+    }
+}
+
+fn write_screenshot_png(
+    path: PathBuf,
+    width: u32,
+    height: u32,
+    layout: ScreenshotLayout,
+    raw: Vec<u8>,
+) {
+    let pixels = width as usize * height as usize;
+    let expected = pixels.saturating_mul(layout.bytes_per_pixel());
+    if raw.len() < expected || pixels == 0 {
+        return;
+    }
+    let mut rgb = Vec::with_capacity(pixels.saturating_mul(3));
+    match layout {
+        ScreenshotLayout::Rgb8 => rgb.extend_from_slice(&raw[..expected]),
+        ScreenshotLayout::Rgba8 => {
+            for chunk in raw[..expected].as_chunks::<4>().0 {
+                rgb.extend_from_slice(&chunk[0..3]);
+            }
+        }
+        ScreenshotLayout::Bgr8 => {
+            for chunk in raw[..expected].as_chunks::<3>().0 {
+                rgb.extend_from_slice(&[chunk[2], chunk[1], chunk[0]]);
+            }
+        }
+        ScreenshotLayout::Bgra8 => {
+            for chunk in raw[..expected].as_chunks::<4>().0 {
+                rgb.extend_from_slice(&[chunk[2], chunk[1], chunk[0]]);
+            }
+        }
+    }
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let Ok(file) = std::fs::File::create(&path) else {
+        return;
+    };
+    let writer = BufWriter::new(file);
+    let mut encoder = png::Encoder::new(writer, width, height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_compression(png::Compression::Fast);
+    let Ok(mut writer) = encoder.write_header() else {
+        return;
+    };
+    let _ = writer.write_image_data(&rgb);
 }

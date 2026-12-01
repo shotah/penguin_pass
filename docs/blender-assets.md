@@ -1,9 +1,10 @@
 # Blender assets
 
 How Penguin Pass authors a static mesh in Blender and gets it into the
-game. Read this before generating a bush, a rock, a windmill, or any other
-prop. The worked examples are the boulder in
-[`tools/models/pp_boulder.py`](../tools/models/pp_boulder.py), the sage in
+game. Read this before generating a bush, a rock, a conifer, a windmill, or any
+other prop. The worked examples are the angular rock family in
+[`tools/models/pp_rocks.py`](../tools/models/pp_rocks.py), the alpine conifers
+in [`tools/models/pp_pines.py`](../tools/models/pp_pines.py), the sage in
 [`tools/models/pp_bush.py`](../tools/models/pp_bush.py), the bridge in
 [`tools/models/pp_bridge.py`](../tools/models/pp_bridge.py), and the alpine
 refuge hut in [`tools/models/pp_hut.py`](../tools/models/pp_hut.py). Pack rules,
@@ -72,7 +73,7 @@ repo. Pass an absolute path to `--python` so Flatpak does not resolve a
 relative path against `/app/blender/`:
 
 ```text
-flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_boulder.py"
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_rocks.py"
 ```
 
 Blender 5.3 notes from this machine:
@@ -142,6 +143,26 @@ Hard planar cuts, `dissolve_limit`, and a subdivision on top of that
 combination made the cracked shell. Leave the joints out unless the picture
 shows real fracture faces and not a seam.
 
+What replaced the smooth boulder for in-game rocks (`pp_rocks.py`):
+
+- Smooth subdivided spheres read as painted eggs under Godot's matte prop
+  pipeline (`tune_prop_materials` disables specular) and cost ~7,700 triangles
+  each.
+- Carve a solid hull with deterministic half-space fracture planes
+  (`bmesh.ops.bisect_plane` + `bmesh.ops.contextual_create` to cap each cut),
+  combine 2–3 overlapping convex lobes for stepped shoulders and clusters (no
+  boolean modifiers), slice the combined bottom cleanly flat at `Z = 0`, add a
+  light 1-segment chamfer bevel on sharp ridges, and keep **flat shading** (no
+  Subsurf). That produces crisp, unequal cleavage planes at **164–308
+  triangles per rock** with zero eggshell cracks.
+- Build a shape × material matrix (6 archetypes: `block_a`, `block_b`, `crag`,
+  `slab`, `cluster`, `cobble` × 3 self-contained seamless 512×512 textures:
+  `rock_granite.png`, `rock_sandstone.png`, `rock_basalt.png`) and verify
+  exported `COLOR_0` bytes are populated (not fake white) and `COLOR_1` is
+  absent.
+- In `pp_rocks.py`, always set `dup.hide_render = False` after copying a hidden
+  template object, or the preview renders an empty frame.
+
 ## A plant
 
 `pp_bush_forest` and `pp_bush_desert` are the kept sage, from
@@ -186,6 +207,40 @@ What held up:
 - The preview is Cycles, so the cutout and the leaf colour both show.
   A white card is a missing leaf material, not a pale desert leaf.
 
+## Conifers (`pp_pines`)
+
+`pp_pine_1`–`pp_pine_5` are five stylized alpine conifers from
+[`tools/models/pp_pines.py`](../tools/models/pp_pines.py) (7.55–10.4 m tall,
+849–1,169 triangles each, origin flush on `Z = 0`), sharing self-contained
+512×512 `pine_bark.png` and `pine_bough.png` textures.
+
+| Attempt | Why it failed |
+| --- | --- |
+| Horizontal or upward-angled bough cards near the crown, with the trunk reaching 100% of tree height | From rider's-eye level, horizontal cards go edge-on into thin slits, leaving a bare brown pole with a splayed pineapple tuft at the tip. |
+| Thick brown twig painted halfway up the bough cutout texture | Turned the centre of every branch into a brown stick and hid the green core. |
+| Allowing low drooping bough tips to dip below `Z = 0` before shifting `z_min` to 0 | Lifted the trunk root flare 30–45 cm off the ground underneath the lower skirt. |
+| Setting inner-crown vertex colour `ao = 0.50` in sRGB | glTF stores linear `COLOR_0` (`0.31^2.2 ≈ 0.08`), crushing shaded inner foliage near black in Godot's mobile renderer. |
+
+What held up:
+
+- **Shingled downward drape + strong V-tent camber.** Pitch boughs downward
+  (`-30°` at the skirt to `-16°` near the top) on 2×2 quad fronds with strong
+  V-tent camber (`0.26–0.30 × width`) so every tier presents broad foliage faces
+  from chase, handlebar, and overhead cameras while staying under ~1,200 tris.
+- **Stop the trunk inside a closed spire cap.** End the trunk at ~88–90% of tree
+  height and cap the apex with three narrow crossed foliage blades instead of an
+  open cup of splayed cards.
+- **Keep root flares grounded.** Clamp low bough vertices above `Z = 0.16 m` so
+  `Z = 0` is always the flared trunk base (`origin_at_base: true`, `lift_m: 0`).
+- **Dilate RGB into transparent pixels on alpha cutouts.** Pad opaque needle
+  green 12 pixels past the alpha mask in `pine_bough.png` so mipmaps never bleed
+  black halos at distance; keep bark opaque single-sided (`Bark_Pine`) and use
+  `Leaves_Pine` (`alphaMode: MASK`, `doubleSided: true`) so Godot enables
+  `LAMBERT_WRAP`.
+- **Calibrate `COLOR_0` for linear export.** Keep inner-crown sRGB vertex
+  colours around `0.66+` so exported linear `COLOR_0` stays around `0.17+` for
+  rich forest depth without black crush.
+
 ## The colour the game paints
 
 Blender's preview and the ride do not read the same colour slot.
@@ -214,16 +269,20 @@ repeated in a field.
 
 ## A bridge
 
-`pp_bridge` is the stone arch with a plank deck, from
-[`tools/models/pp_bridge.py`](../tools/models/pp_bridge.py). About 1,060
-triangles. The feet sit on Blender Z = 0. The plank top is 2.15 m. The
-span runs along Blender Y, which the exporter turns into glTF Z, from
-−5.8 m to 5.8 m. Width is X. The roadway between the parapets is 6.4 m.
-The game lowers the origin by that 2.15 m so the deck meets the road, so
-the deck height is part of the file.
+`pp_bridge` is the ridable alpine stone-arch bridge with a weathered timber
+deck, from [`tools/models/pp_bridge.py`](../tools/models/pp_bridge.py) (1,228
+triangles). The feet sit on Blender Z = 0. The flush plank riding surface is
+2.15 m. The span runs along Blender Y, which the exporter turns into glTF Z,
+from −5.8 m to 5.8 m (11.6 m). Width is X; clear roadway between parapets is
+6.4 m. The game lowers the origin by `drop_m = 2.15 m` so the deck meets the
+road, so the deck height, span, and clear width are part of the ridable
+contract.
 
 The Cycles three-quarter showed the outside. The ride looks along the
-deck, at the inner face of each parapet. That face was missing.
+deck, at the inner face of each parapet. That face was missing on the first
+version, and later cleanup also fixed coplanar pier/parapet overlaps, harsh
+stair-stepped plank gaps, Lego-style merlons, and spotted green moss artifacts
+on `bridge_stone.png` (which is also shared by `pp_hut`).
 
 | Attempt | Why it failed |
 | --- | --- |
@@ -248,6 +307,35 @@ What held up:
   over one course times four. An end face picks one cell.
 - Look from the deck, not only from the three-quarter. A culled inner face
   does not show up in a shot of the outside.
+
+## Modular water kit (`pp_pond`, `pp_creek`, `pp_waterfall`)
+
+[`tools/models/pp_water.py`](../tools/models/pp_water.py) builds three snappable
+alpine water pieces (`O = L = O`) sharing an exact symmetric creek cross-section
+so they chain seamlessly in any order (`pond -> creek -> waterfall -> creek ->
+creek -> pond`) and pass cleanly beneath `pp_bridge`'s arch opening (±4.35 m
+wide, 1.62 m crown, 7.68 m deep):
+
+- **Shared creek port:** flow runs along Blender `-Y -> +Y` centered on `X = 0`.
+  Base bank skirts sit on Blender `Z = 0.00 m` (`glTF Y = 0.00 m`), water
+  surface sits at `WATER_Z = 0.36 m` across `±2.12 m`, and low rocky banks crest
+  at `0.46 m` (`±3.45 m` outer width), leaving > 50 cm vertical clearance under
+  `pp_bridge`'s arch.
+- **`pp_pond` (2,658 tris):** boulder-ringed alpine tarn with a single symmetric
+  creek port at Blender `Y = +5.00 m, Z = 0.00 m`. Place at yaw `0°` to start a
+  creek or `180°` to end one.
+- **`pp_creek` (2,690 tris):** straight 8.00 m segment (`Y = -4.00 .. +4.00 m`,
+  height `< 0.75 m`) with faceted angular granite bank stones (`bmesh.ops.bisect_plane`)
+  and submerged cobbles.
+- **`pp_waterfall` (3,487 tris):** 10.00 m alpine cascade dropping exact
+  `DROP_Z = 4.00 m` from upper creek inlet (`Y = -5.00 m, Z = +4.00 m`) through
+  stepped granite crags and a sculpted whitewater curtain into a foaming plunge
+  pool and lower creek outlet (`Y = +5.00 m, Z = 0.00 m`).
+- **Materials & future animation:** opaque single-sided `Rock` reuses
+  `rock_granite.png`; alpha-blended `Water` (`water_creek.png`) and `Waterfall`
+  (`water_fall.png`) orient `UV.y` uniformly downstream so static glTF meshes
+  read vividly under matte lighting and can later accept a scrolling water shader
+  without re-authoring UVs.
 
 ## A building (`pp_hut`)
 

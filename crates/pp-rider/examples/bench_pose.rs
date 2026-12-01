@@ -54,6 +54,7 @@ fn time_model(who: &str, model: &RiderModel, modes: &[(&str, f32, f32)]) {
                 effort: 0.6,
                 stand,
                 tuck,
+                ..PoseInput::default()
             };
             let pose = model.pose(black_box(&input));
             checksum += pose.transform(PartId::FootR).translation[1];

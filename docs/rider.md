@@ -399,6 +399,7 @@ pub struct PoseInput {
     pub effort: f32,
     pub stand: f32,
     pub tuck: f32,
+    pub foot_down: f32,
 }
 
 pub struct Pose {
@@ -444,12 +445,16 @@ proportions. Equal builds and equal styles still match vertex for vertex.
 | `effort` | 0..=1 | 0: still upper body. 1: shoulders rock about 22 mm each way. Clamped. |
 | `stand` | 0..=1 | 0 seated, 1 out of the saddle. Clamped. |
 | `tuck` | 0..=1 | 0 on the hoods, 1 in the drops with a flat back. Clamped, and scaled by `1 - stand`. |
+| `foot_down` | 0..=1 | 0: both feet clipped. 1: the left sole on the road beside the bike; the right foot stays on the pedal. Clamped. |
 
 What the pose does:
 
 - **Cranks and pedals.** The crankset turns by `crank_angle_rad`. Each pedal
   stays on its axle and tilts with the foot: 5 degrees toe-down in the
-  power phase, 27 degrees half-way up the upstroke.
+  power phase, 27 degrees half-way up the upstroke. With `foot_down`, the
+  left pedal stays clipped on the crank while the left foot blends off it
+  onto the road to the rider's left; the pelvis shifts slightly toward that
+  foot so the thigh stays on the hip socket.
 - **Legs.** Two-bone inverse kinematics from the hip to the ankle. Thigh
   0.445 m, shin 0.440 m, never stretched. The knee leads forward and comes
   in 23 mm over the top of the stroke. Knee angle seated: 67.5 to
@@ -487,6 +492,7 @@ Lean into corners is not handled. The caller rotates the whole model.
 | Steering | 0.35 of the lean at walking pace, less above 18 km/h (down to 0.3 of that), at most 0.12 rad, smoothed over 0.12 s. Positive lean, to the right, turns the bars right. |
 | Effort | Power over 1.2 times FTP when `power_ratio` is given. Otherwise 0.35 on the flat plus 0.05 per percent of grade. Zero when not pedalling. Smoothed over 0.8 s. |
 | Level cranks | After 0.35 s of coasting the cranks ease round to the nearer level position. `crank_angle_rad()` does not include this, so it still holds still. |
+| Foot down | While coasting at or below 0.35 m/s the left foot plants over 1.1 s. It lifts again when pedalling resumes or speed reaches 0.9 m/s. Fast coasting keeps both feet up. Independent of the stand and tuck dwell. |
 
 A `dt_s` of zero is a cut, for a seek or a restart: nothing turns and
 steering, effort, and posture jump to where the sample puts them.

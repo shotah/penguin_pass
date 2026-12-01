@@ -172,6 +172,7 @@ impl Clip {
                 | Clip::Ratchet
                 | Clip::WindRush
                 | Clip::Breath
+                | Clip::Stream
         )
     }
 
@@ -190,11 +191,10 @@ impl Clip {
         )
     }
 
-    /// A missing hawk or stream is reported and skipped. No CC0 recording of
-    /// either was fetched. Every other clip is required.
+    /// A missing hawk is reported and skipped. Every other clip is required.
     #[must_use]
     pub fn required(self) -> bool {
-        !matches!(self, Clip::Hawk | Clip::Stream)
+        !matches!(self, Clip::Hawk)
     }
 }
 
@@ -219,11 +219,15 @@ pub enum Layer {
     WindRush,
     /// Breathing.
     Breath,
+    /// Running water under a bridge or crossing.
+    Stream,
 }
+
+const LAYER_COUNT: usize = Layer::ALL.len();
 
 impl Layer {
     /// Draw order, and the index into a mix.
-    pub const ALL: [Layer; 9] = [
+    pub const ALL: [Layer; 10] = [
         Layer::Birds,
         Layer::Breeze,
         Layer::DesertWind,
@@ -233,6 +237,7 @@ impl Layer {
         Layer::Ratchet,
         Layer::WindRush,
         Layer::Breath,
+        Layer::Stream,
     ];
 
     /// Short name for the log line.
@@ -248,6 +253,7 @@ impl Layer {
             Layer::Ratchet => "ratchet",
             Layer::WindRush => "wind-rush",
             Layer::Breath => "breath",
+            Layer::Stream => "stream",
         }
     }
 
@@ -264,6 +270,7 @@ impl Layer {
             Layer::Ratchet => Some(Clip::Ratchet),
             Layer::WindRush => Some(Clip::WindRush),
             Layer::Breath => Some(Clip::Breath),
+            Layer::Stream => Some(Clip::Stream),
         }
     }
 
@@ -338,6 +345,8 @@ pub struct RideInput {
     pub paused: bool,
     /// The rider-breathing setting.
     pub breathing: bool,
+    /// Nearest water crossing, 0 (far) to 1 (on the bridge).
+    pub water_proximity: f32,
 }
 
 /// Target the player should be at, after smoothing.
@@ -365,7 +374,7 @@ pub struct Cue {
 /// The frame's mix. Cues are the ones that should start now.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Mix {
-    layers: [LayerOut; 9],
+    layers: [LayerOut; LAYER_COUNT],
     cues: [Option<Cue>; 4],
     /// How many of [`Self::cues`] are filled.
     cue_count: usize,
@@ -396,14 +405,14 @@ impl Mix {
 /// Maps the ride to a mix. The same seed schedules the same one-shots.
 #[derive(Clone, Debug)]
 pub struct Director {
-    levels: [f32; 9],
-    pitches: [f32; 9],
+    levels: [f32; LAYER_COUNT],
+    pitches: [f32; LAYER_COUNT],
     coasting: bool,
     was_riding: bool,
     was_paused: bool,
     rng: u64,
-    /// Cowbell, stream, hawk. Seconds until the next try.
-    wait: [f32; 3],
+    /// Cowbell and hawk. Seconds until the next try.
+    wait: [f32; 2],
     pending: [Option<Cue>; 8],
     pending_len: usize,
 }
@@ -415,12 +424,11 @@ impl Director {
         let mut rng = seed | 1;
         let wait = [
             interval(&mut rng, 12.0, 28.0),
-            interval(&mut rng, 18.0, 36.0),
             interval(&mut rng, 16.0, 32.0),
         ];
         Self {
-            levels: [0.0; 9],
-            pitches: [1.0; 9],
+            levels: [0.0; LAYER_COUNT],
+            pitches: [1.0; LAYER_COUNT],
             coasting: false,
             was_riding: false,
             was_paused: false,
@@ -455,7 +463,7 @@ impl Director {
             layer: Layer::Birds,
             level: 0.0,
             pitch: 1.0,
-        }; 9];
+        }; LAYER_COUNT];
         for (index, layer) in Layer::ALL.iter().enumerate() {
             layers[index] = LayerOut {
                 layer: *layer,
@@ -528,9 +536,8 @@ impl Director {
     }
 
     fn schedule(&mut self, input: &RideInput, dt: f32) {
-        let slots: [(Clip, Ambience); 3] = [
+        let slots: [(Clip, Ambience); 2] = [
             (Clip::Cowbell, Ambience::Alpine),
-            (Clip::Stream, Ambience::Alpine),
             (Clip::Hawk, Ambience::Desert),
         ];
         for (index, (clip, theme)) in slots.iter().enumerate() {
@@ -540,7 +547,6 @@ impl Director {
             }
             let (min, span) = match clip {
                 Clip::Cowbell => (22.0, 36.0),
-                Clip::Stream => (30.0, 40.0),
                 _ => (24.0, 34.0),
             };
             self.wait[index] = interval(&mut self.rng, min, span);
@@ -667,6 +673,19 @@ pub fn cue_for(event: SoundEvent) -> Cue {
     }
 }
 
+/// Loudness from horizontal distance to the nearest crossing, metres.
+#[must_use]
+pub fn water_proximity(distance_m: f32) -> f32 {
+    if !distance_m.is_finite() || distance_m >= 55.0 {
+        return 0.0;
+    }
+    if distance_m <= 8.0 {
+        return 1.0;
+    }
+    let t = (distance_m - 8.0) / (55.0 - 8.0);
+    1.0 - t * t * (3.0 - 2.0 * t)
+}
+
 /// How open the slope and the height are, from 0 to 1. Cheap on purpose.
 #[must_use]
 pub fn exposure(elevation_m: f32, grade_pct: f32) -> f32 {
@@ -757,10 +776,11 @@ fn ride(
         riding: true,
         paused,
         breathing: true,
+        water_proximity: 0.0,
     }
 }
 
-fn targets(input: &RideInput, coasting: bool) -> [(f32, f32); 9] {
+fn targets(input: &RideInput, coasting: bool) -> [(f32, f32); LAYER_COUNT] {
     let speed = finite(input.speed_mps).max(0.0);
     let power = finite(input.power_w).max(0.0);
     let cadence = input
@@ -777,7 +797,8 @@ fn targets(input: &RideInput, coasting: bool) -> [(f32, f32); 9] {
         1.0
     };
     let on_bike = input.riding && !input.paused;
-    let mut out = [(0.0, 1.0); 9];
+    let water = finite(input.water_proximity).clamp(0.0, 1.0);
+    let mut out = [(0.0, 1.0); LAYER_COUNT];
     if input.theme == Ambience::Alpine {
         out[Layer::Birds.index()] = ((0.58 * (1.0 - 0.22 * open) * place), 1.0);
         out[Layer::Breeze.index()] = ((0.2 + 0.5 * open) * place, 0.96 + 0.08 * open);
@@ -809,6 +830,7 @@ fn targets(input: &RideInput, coasting: bool) -> [(f32, f32); 9] {
             out[Layer::Breath.index()] = (effort * 0.42, 0.92 + effort * 0.2);
         }
     }
+    out[Layer::Stream.index()] = (water * 0.72 * place, 1.0);
     out
 }
 
@@ -1043,7 +1065,35 @@ mod tests {
         assert_eq!(cue_for(SoundEvent::MenuBack).clip, Clip::UiBack);
         assert!(Clip::ALL.iter().any(|clip| clip.file() == "fish.ogg"));
         assert!(!Clip::Hawk.required());
+        assert!(Clip::Stream.required());
+        assert!(Clip::Stream.loops());
+        assert_eq!(Layer::ALL.len(), 10);
         assert!(Clip::Fish.required());
+    }
+
+    #[test]
+    fn water_proximity_fades_from_the_bridge() {
+        assert_eq!(water_proximity(0.0), 1.0);
+        assert_eq!(water_proximity(8.0), 1.0);
+        assert_eq!(water_proximity(55.0), 0.0);
+        assert_eq!(water_proximity(120.0), 0.0);
+        assert_eq!(water_proximity(f32::NAN), 0.0);
+        let mid = water_proximity(31.5);
+        assert!((mid - 0.5).abs() < 0.02, "{mid}");
+        assert!(water_proximity(20.0) > water_proximity(40.0));
+    }
+
+    #[test]
+    fn stream_layer_follows_water_proximity() {
+        let mut on_bridge = alpine();
+        on_bridge.water_proximity = 1.0;
+        let loud = settled(&on_bridge, false);
+        assert!(loud.layer(Layer::Stream).level > 0.65);
+
+        let mut dry = alpine();
+        dry.water_proximity = 0.0;
+        let quiet = settled(&dry, false);
+        assert!(quiet.layer(Layer::Stream).level < 0.05);
     }
 
     #[test]
@@ -1058,7 +1108,7 @@ mod tests {
             let mut t = 0.0;
             while t < 80.0 {
                 for cue in director.step(&input, 0.1).cues().iter().flatten() {
-                    if matches!(cue.clip, Clip::Cowbell | Clip::Stream | Clip::Hawk) {
+                    if matches!(cue.clip, Clip::Cowbell | Clip::Hawk) {
                         heard.push(cue.clip);
                     }
                 }
@@ -1069,7 +1119,7 @@ mod tests {
         assert_eq!(run(9, Ambience::Alpine), run(9, Ambience::Alpine));
         let alpine_heard = run(9, Ambience::Alpine);
         assert!(alpine_heard.contains(&Clip::Cowbell));
-        assert!(alpine_heard.contains(&Clip::Stream));
+        assert!(!alpine_heard.contains(&Clip::Stream));
         assert!(!alpine_heard.contains(&Clip::Hawk));
         let desert = run(9, Ambience::Desert);
         assert!(desert.contains(&Clip::Hawk));

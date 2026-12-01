@@ -374,6 +374,112 @@ fn cleats_stay_on_the_pedal_axles() {
 }
 
 #[test]
+fn foot_down_zero_keeps_the_pedal_lock() {
+    let model = model();
+    let input = PoseInput {
+        crank_angle_rad: 0.85,
+        foot_down: 0.0,
+        ..PoseInput::default()
+    };
+    let pose = model.pose(&input);
+    for side in [-1.0_f32, 1.0] {
+        let [pedal, _, _, foot] = leg(side);
+        let axle = place(
+            &pose,
+            PartId::Crankset,
+            Vec3::new(side * PEDAL_X, 0.0, -side * CRANK_LENGTH),
+        );
+        assert!(origin(&pose, foot).distance(axle) < 1.0e-3);
+        assert!(origin(&pose, pedal).distance(axle) < 1.0e-3);
+        assert!(turn_between(rotation(&pose, pedal), rotation(&pose, foot)) < 1.0e-4);
+    }
+}
+
+#[test]
+fn left_thigh_stays_on_the_pelvis_when_the_foot_plants() {
+    let model = model();
+    let rig = model.rig();
+    let planted = model.pose(&PoseInput {
+        foot_down: 1.0,
+        ..PoseInput::default()
+    });
+    let socket = place(&planted, PartId::Pelvis, Vec3::new(-rig.hip_half, 0.0, 0.0));
+    assert!(
+        origin(&planted, PartId::ThighL).distance(socket) < 1.0e-3,
+        "thigh is {:.4} m off the socket",
+        origin(&planted, PartId::ThighL).distance(socket)
+    );
+}
+
+#[test]
+fn left_pedal_stays_on_the_axle_while_the_foot_peels_off() {
+    let model = model();
+    let pose = model.pose(&PoseInput {
+        foot_down: 0.5,
+        ..PoseInput::default()
+    });
+    let left_axle = place(
+        &pose,
+        PartId::Crankset,
+        Vec3::new(-PEDAL_X, 0.0, CRANK_LENGTH),
+    );
+    assert!(
+        origin(&pose, PartId::PedalL).distance(left_axle) < 1.0e-3,
+        "pedal is {:.4} m off the axle",
+        origin(&pose, PartId::PedalL).distance(left_axle)
+    );
+    assert!(
+        origin(&pose, PartId::FootL).distance(left_axle) > 1.0e-3,
+        "foot is still on the pedal"
+    );
+}
+
+#[test]
+fn left_foot_plants_beside_the_bike() {
+    let model = model();
+    let input = PoseInput {
+        foot_down: 1.0,
+        ..PoseInput::default()
+    };
+    let pose = model.pose(&input);
+    let left_foot = PartId::FootL;
+    let lowest = posed_vertices(&model, &pose)
+        .into_iter()
+        .filter(|(id, _)| *id == left_foot)
+        .map(|(_, p)| p.y)
+        .fold(f32::INFINITY, f32::min);
+    assert!(lowest.abs() < 0.013, "sole is {lowest} m from the road");
+    let left_axle = place(
+        &pose,
+        PartId::Crankset,
+        Vec3::new(-PEDAL_X, 0.0, CRANK_LENGTH),
+    );
+    assert!(
+        origin(&pose, left_foot).distance(left_axle) > 0.08,
+        "cleat is {:?}, {:.3} m from the left pedal",
+        origin(&pose, left_foot),
+        origin(&pose, left_foot).distance(left_axle)
+    );
+    let sole_x = posed_vertices(&model, &pose)
+        .into_iter()
+        .filter(|(id, _)| *id == left_foot)
+        .map(|(_, p)| p.x)
+        .fold(f32::INFINITY, f32::min);
+    assert!(sole_x < -PEDAL_X, "sole left edge at {sole_x}");
+    let right_axle = place(
+        &pose,
+        PartId::Crankset,
+        Vec3::new(PEDAL_X, 0.0, -CRANK_LENGTH),
+    );
+    assert!(origin(&pose, PartId::FootR).distance(right_axle) < 1.0e-3);
+    let (hip, knee, ankle) = leg_joints(&pose, -1.0);
+    let foot_ankle = place(&pose, left_foot, ANKLE_LOCAL);
+    assert!((hip.distance(knee) - THIGH).abs() < 1.0e-4);
+    assert!((knee.distance(ankle) - SHIN).abs() < 1.0e-4);
+    assert!(ankle.distance(foot_ankle) < 1.0e-4);
+}
+
+#[test]
 fn leg_segments_keep_their_length_and_meet_at_the_joints() {
     let model = model();
     for (name, mode) in riding_modes() {
@@ -1395,6 +1501,7 @@ fn time_poses(model: &RiderModel) -> f64 {
             effort: 0.7,
             stand: if i % 3 == 0 { 1.0 } else { 0.0 },
             tuck: if i % 3 == 1 { 1.0 } else { 0.0 },
+            ..PoseInput::default()
         });
         sink += pose.anchors.eye[1];
     }

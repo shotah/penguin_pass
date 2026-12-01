@@ -757,8 +757,8 @@ impl IControl for ConsoleBoard {
         paint_panel(self, frame);
         paint_numbers(self, frame);
         paint_next(self, frame);
-        paint_chips(self, frame);
-        paint_chrome(self, frame);
+        let (left_y, right_y) = paint_chips(self, frame);
+        paint_chrome(self, frame, left_y, right_y);
     }
 }
 
@@ -1224,12 +1224,15 @@ fn paint_next(board: &mut ConsoleBoard, frame: DesignFrame) {
     );
 }
 
-fn paint_chips(board: &mut ConsoleBoard, frame: DesignFrame) {
+fn paint_chips(board: &mut ConsoleBoard, frame: DesignFrame) -> (f32, f32) {
     board.menu_hit = Rect2::default();
     let kind = board.model.chip.kind;
     let name = board.model.chip.name.clone();
     let detail = board.model.chip.detail.clone();
     let y = frame.y(TOP_ROW_Y);
+    let stack = TOP_ROW_Y + TOP_CHIP_H + ui_style::space::GAP as f32;
+    let mut left_y = stack;
+    let mut right_y = stack;
     let trainer_w = paint_trainer(board, frame, frame.x(32.0), y, kind, &name, &detail);
     let menu_w = paint_menu(
         board,
@@ -1240,23 +1243,24 @@ fn paint_chips(board: &mut ConsoleBoard, frame: DesignFrame) {
     );
     if board.dashboard_visible && !board.dashboard_address.is_empty() {
         let address = board.dashboard_address.clone();
-        paint_dashboard(
-            board,
-            frame,
-            frame.x(1248.0) - menu_w - frame.len(8.0),
-            y,
-            &address,
-        );
+        paint_dashboard(board, frame, frame.x(1248.0), frame.y(right_y), &address);
+        right_y += TOP_CHIP_H + ui_style::space::GAP as f32;
     }
     let gap = frame.len(ui_style::space::GAP as f32);
     if board.pad != PadBadge::Off {
         let pad_w = pad_width(frame, board.pad);
         let menu_left = frame.x(1248.0) - menu_w;
+        let right_limit = if board.chrome.segment_name.is_empty() {
+            menu_left
+        } else {
+            ((board.base().get_size().x - frame.len(420.0)) * 0.5).min(menu_left)
+        };
         let mut pad_x = frame.x(32.0) + trainer_w + gap;
         let mut pad_y = y;
-        if pad_x + pad_w > menu_left - gap {
+        if pad_x + pad_w > right_limit - gap {
             pad_x = frame.x(32.0);
-            pad_y = y + frame.len(TOP_CHIP_H) + gap;
+            pad_y = frame.y(left_y);
+            left_y += TOP_CHIP_H + ui_style::space::GAP as f32;
         }
         paint_pad(board, frame, pad_x, pad_y, board.pad);
     }
@@ -1279,6 +1283,7 @@ fn paint_chips(board: &mut ConsoleBoard, frame: DesignFrame) {
     if !board.fish_text.is_empty() {
         paint_fish_chip(board, frame, hint_x, &board.fish_text.clone());
     }
+    (left_y, right_y)
 }
 
 fn paint_trainer(
@@ -1301,7 +1306,7 @@ fn paint_trainer(
     }
     width += frame.len(14.0);
     paint_pill(board, frame, x, y, width, frame.len(36.0));
-    let mark = Vector2::new(x + frame.len(14.0), y + frame.len(18.0));
+    let mark = Vector2::new(x + frame.len(14.0) + icon * 0.5, y + frame.len(18.0));
     paint_mark(board, frame, mark, kind);
     let text_x = x + frame.len(14.0) + icon + frame.len(8.0);
     let baseline = y + frame.len(18.0) + frame.len(20.0) * 0.35;
@@ -1406,7 +1411,10 @@ fn paint_prompt(board: &mut ConsoleBoard, frame: DesignFrame, x: f32, y: f32, te
     draw_text(
         board,
         &font,
-        Vector2::new(x + frame.len(14.0), y + frame.len(24.0)),
+        Vector2::new(
+            x + frame.len(14.0),
+            y + frame.len(18.0) + frame.len(16.0) * 0.35,
+        ),
         text,
         size,
         SNOW,
@@ -1422,16 +1430,20 @@ fn prompt_width(frame: DesignFrame, text: &str) -> f32 {
 fn paint_fish_chip(board: &mut ConsoleBoard, frame: DesignFrame, x: f32, text: &str) {
     let font = ui_style::font_text(Weight::SemiBold);
     let word = measure(&font, text, frame.px(18.0));
-    let width = frame.len(14.0) + frame.len(22.0) + frame.len(8.0) + word + frame.len(14.0);
+    let width = frame.len(14.0) + frame.len(18.0) + frame.len(8.0) + word + frame.len(14.0);
     let y = frame.y(562.0);
-    paint_pill(board, frame, x, y, width, frame.len(40.0));
-    let mid = y + frame.len(20.0);
-    paint_fish_mark(board, frame, Vector2::new(x + frame.len(22.0), mid));
+    paint_pill(board, frame, x, y, width, frame.len(TOP_CHIP_H));
+    let mid = y + frame.len(18.0);
+    paint_fish_mark(
+        board,
+        frame,
+        Vector2::new(x + frame.len(14.0) + frame.len(8.0), mid),
+    );
     draw_text(
         board,
         &font,
         Vector2::new(
-            x + frame.len(14.0) + frame.len(22.0) + frame.len(8.0),
+            x + frame.len(14.0) + frame.len(18.0) + frame.len(8.0),
             mid + frame.len(18.0) * 0.35,
         ),
         text,
@@ -1538,6 +1550,35 @@ fn paint_gamepad(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2, 
     );
 }
 
+fn paint_box(
+    board: &mut ConsoleBoard,
+    frame: DesignFrame,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    radius: i32,
+) {
+    let canvas = board.base().get_canvas_item();
+    board.chip_style.set_corner_radius_all(radius);
+    board.chip_style.set_border_width_all(frame.px(1.0).max(1));
+    board.chip_style.draw(
+        canvas,
+        Rect2::new(Vector2::new(x, y), Vector2::new(width, height)),
+    );
+}
+
+fn paint_card(
+    board: &mut ConsoleBoard,
+    frame: DesignFrame,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+) {
+    paint_box(board, frame, x, y, width, height, frame.px(12.0).max(1));
+}
+
 fn paint_pill(
     board: &mut ConsoleBoard,
     frame: DesignFrame,
@@ -1546,15 +1587,8 @@ fn paint_pill(
     width: f32,
     height: f32,
 ) {
-    let canvas = board.base().get_canvas_item();
-    board
-        .chip_style
-        .set_corner_radius_all((height * 0.5).round().max(1.0) as i32);
-    board.chip_style.set_border_width_all(frame.px(1.0).max(1));
-    board.chip_style.draw(
-        canvas,
-        Rect2::new(Vector2::new(x, y), Vector2::new(width, height)),
-    );
+    let radius = (height * 0.5).round().max(1.0) as i32;
+    paint_box(board, frame, x, y, width, height, radius);
 }
 
 fn paint_mark(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2, kind: ChipKind) {
@@ -1570,11 +1604,12 @@ fn paint_mark(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2, kin
                 .done();
         }
         ChipKind::Reconnecting | ChipKind::Searching => {
+            let spin_radius = frame.len(6.5);
             board
                 .base_mut()
                 .draw_arc_ex(
                     center,
-                    radius,
+                    spin_radius,
                     0.0,
                     TAU,
                     24,
@@ -1587,7 +1622,7 @@ fn paint_mark(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2, kin
             let spin = board.spin;
             board
                 .base_mut()
-                .draw_arc_ex(center, radius, spin, spin + sweep, 16, WARN)
+                .draw_arc_ex(center, spin_radius, spin, spin + sweep, 16, WARN)
                 .width(frame.len(3.0).max(1.0))
                 .antialiased(true)
                 .done();
@@ -1613,8 +1648,8 @@ fn paint_keyboard(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2)
             let key = Rect2::new(
                 center
                     + Vector2::new(
-                        frame.len(-7.0) + col as f32 * frame.len(5.0),
-                        frame.len(-4.0) + row as f32 * frame.len(4.0),
+                        frame.len(-6.75) + col as f32 * frame.len(5.0),
+                        frame.len(-3.25) + row as f32 * frame.len(4.0),
                     ),
                 Vector2::new(frame.len(3.5), frame.len(2.5)),
             );
@@ -1699,6 +1734,26 @@ fn draw_text(
         .font_size(size)
         .modulate(color)
         .done();
+}
+
+fn draw_text_right(
+    board: &mut ConsoleBoard,
+    font: &Gd<godot::classes::Font>,
+    right: f32,
+    baseline: f32,
+    text: &str,
+    size: i32,
+    color: Color,
+) {
+    let width = measure(font, text, size);
+    draw_text(
+        board,
+        font,
+        Vector2::new(right - width, baseline),
+        text,
+        size,
+        color,
+    );
 }
 
 fn measure(font: &Gd<godot::classes::Font>, text: &str, size: i32) -> f32 {
@@ -1873,7 +1928,7 @@ impl Default for RideChrome {
     }
 }
 
-fn paint_chrome(board: &mut ConsoleBoard, frame: DesignFrame) {
+fn paint_chrome(board: &mut ConsoleBoard, frame: DesignFrame, mut left_y: f32, mut right_y: f32) {
     if board.chrome.power_active {
         paint_power_tint(board, frame, board.chrome.power_kind);
     }
@@ -1887,7 +1942,8 @@ fn paint_chrome(board: &mut ConsoleBoard, frame: DesignFrame) {
     }
     if !board.chrome.ghost.is_empty() {
         let text = board.chrome.ghost.clone();
-        paint_ghost_chip(board, frame, &text);
+        let segment_open = !board.chrome.segment_name.is_empty();
+        paint_ghost_chip(board, frame, &text, segment_open, &mut right_y);
     }
     if !board.chrome.power_name.is_empty() {
         let name = board.chrome.power_name.clone();
@@ -1903,19 +1959,22 @@ fn paint_chrome(board: &mut ConsoleBoard, frame: DesignFrame) {
     }
     if !board.chrome.draft.is_empty() {
         let text = board.chrome.draft.clone();
-        paint_draft(board, frame, &text);
+        paint_draft(board, frame, &text, &mut left_y);
     }
     if !board.chrome.group_chip_label.is_empty() {
         let label = board.chrome.group_chip_label.clone();
         let detail = board.chrome.group_chip_detail.clone();
-        paint_group_riders_chip(board, frame, &label, &detail);
+        paint_group_riders_chip(board, frame, &label, &detail, right_y);
     }
     let neighbours = board.chrome.group_neighbours.clone();
+    let layout = pp_view::together::GROUP_RIDE_HUD_LAYOUT;
+    let chip_y = layout.chip_y.max(right_y);
+    let neighbour_shift = chip_y - layout.chip_y;
     for (index, line) in neighbours.iter().enumerate() {
-        paint_group_neighbour(board, frame, index, line);
+        paint_group_neighbour(board, frame, index, line, neighbour_shift);
     }
     if !board.chrome.workout_title.is_empty() {
-        paint_workout(board, frame);
+        paint_workout(board, frame, left_y);
     }
     if !board.chrome.workout_cue.is_empty() {
         let text = board.chrome.workout_cue.clone();
@@ -1933,73 +1992,84 @@ fn paint_segment(
     fraction: f32,
 ) {
     let font = ui_style::font_text(Weight::SemiBold);
+    let size = frame.px(18.0);
     let width = frame.len(420.0);
     let height = frame.len(SEGMENT_H);
     let x = (board.base().get_size().x - width) * 0.5;
     let y = frame.y(TOP_ROW_Y);
-    paint_pill(board, frame, x, y, width, height);
+    let baseline = y + frame.len(26.0);
+    let inset = x + width - frame.len(16.0);
+    paint_card(board, frame, x, y, width, height);
     draw_text(
         board,
         &font,
-        Vector2::new(x + frame.len(16.0), y + frame.len(26.0)),
+        Vector2::new(x + frame.len(16.0), baseline),
         name,
-        frame.px(18.0),
-        SNOW,
-    );
-    draw_text(
-        board,
-        &font,
-        Vector2::new(x + frame.len(250.0), y + frame.len(26.0)),
-        time,
-        frame.px(18.0),
+        size,
         SNOW,
     );
     let split_color = if ahead { GOOD } else { BAD };
-    draw_text(
-        board,
-        &font,
-        Vector2::new(x + frame.len(330.0), y + frame.len(26.0)),
-        split,
-        frame.px(18.0),
-        split_color,
-    );
+    if !split.is_empty() {
+        draw_text_right(board, &font, inset, baseline, split, size, split_color);
+        let split_w = measure(&font, split, size);
+        let time_right = inset - split_w - frame.len(12.0);
+        draw_text_right(board, &font, time_right, baseline, time, size, SNOW);
+    } else {
+        draw_text_right(board, &font, inset, baseline, time, size, SNOW);
+    }
     let bar_x = x + frame.len(16.0);
     let bar_y = y + frame.len(40.0);
     let bar_w = width - frame.len(32.0);
     let bar_h = frame.len(8.0);
-    board.base_mut().draw_rect(
+    let radius = frame.px(4.0).max(1);
+    let canvas = board.base().get_canvas_item();
+    board
+        .seg_style
+        .set_bg_color(ui_style::with_alpha(SNOW, 0.25));
+    board.seg_style.set_corner_radius_all(radius);
+    board.seg_style.set_border_width_all(0);
+    board.seg_style.draw(
+        canvas,
         Rect2::new(Vector2::new(bar_x, bar_y), Vector2::new(bar_w, bar_h)),
-        ui_style::with_alpha(SNOW, 0.25),
     );
-    board.base_mut().draw_rect(
-        Rect2::new(
-            Vector2::new(bar_x, bar_y),
-            Vector2::new(bar_w * fraction.clamp(0.0, 1.0), bar_h),
-        ),
-        ui_style::SUN,
-    );
+    let fill_w = bar_w * fraction.clamp(0.0, 1.0);
+    if fill_w > 0.5 {
+        board.seg_style.set_bg_color(ui_style::SUN);
+        board.seg_style.draw(
+            canvas,
+            Rect2::new(Vector2::new(bar_x, bar_y), Vector2::new(fill_w, bar_h)),
+        );
+    }
 }
 
-fn paint_ghost_chip(board: &mut ConsoleBoard, frame: DesignFrame, text: &str) {
+fn paint_ghost_chip(
+    board: &mut ConsoleBoard,
+    frame: DesignFrame,
+    text: &str,
+    segment_open: bool,
+    right_y: &mut f32,
+) {
     let font = ui_style::font_text(Weight::SemiBold);
     let word = measure(&font, text, frame.px(16.0));
     let width = word + frame.len(28.0);
-    // The climb panel owns the top centre. Park the ghost under the right
-    // chips so the two do not stack on the rider's head.
-    let segment_open = !board.chrome.segment_name.is_empty();
+    let height = frame.len(TOP_CHIP_H);
+    let text_y = |y: f32| y + frame.len(18.0) + frame.len(16.0) * 0.35;
     let (x, y) = if segment_open {
-        (
-            frame.x(1248.0) - width,
-            frame.y(TOP_ROW_Y + TOP_CHIP_H + 8.0),
-        )
+        let y = frame.y(*right_y);
+        let x = frame.x(1248.0) - width;
+        *right_y += TOP_CHIP_H + ui_style::space::GAP as f32;
+        (x, y)
     } else {
-        ((board.base().get_size().x - width) * 0.5, frame.y(28.0))
+        (
+            (board.base().get_size().x - width) * 0.5,
+            frame.y(TOP_ROW_Y),
+        )
     };
-    paint_pill(board, frame, x, y, width, frame.len(32.0));
+    paint_pill(board, frame, x, y, width, height);
     draw_text(
         board,
         &font,
-        Vector2::new(x + frame.len(14.0), y + frame.len(22.0)),
+        Vector2::new(x + frame.len(14.0), text_y(y)),
         text,
         frame.px(16.0),
         Color::from_rgb(0.7, 0.86, 1.0),
@@ -2015,26 +2085,53 @@ fn paint_power_slot(
     fill: f32,
 ) {
     let font = ui_style::font_text(Weight::SemiBold);
-    let x = frame.x(980.0);
-    let y = frame.y(500.0);
-    let width = frame.len(220.0);
-    paint_pill(board, frame, x, y, width, frame.len(52.0));
-    let center = Vector2::new(x + frame.len(28.0), y + frame.len(26.0));
+    let width = frame.len(14.0)
+        + frame.len(32.0)
+        + frame.len(8.0)
+        + measure(&font, name, frame.px(18.0))
+        + frame.len(18.0);
+    let x = frame.x(1248.0) - width;
+    let y = frame.y(562.0 + TOP_CHIP_H - 44.0);
+    let height = frame.len(44.0);
+    paint_pill(board, frame, x, y, width, height);
+    let center = Vector2::new(x + frame.len(30.0), y + frame.len(22.0));
     paint_power_icon(board, frame, center, kind);
     if active {
-        board.base_mut().draw_arc(
-            center,
-            frame.len(16.0),
-            -std::f32::consts::FRAC_PI_2,
-            -std::f32::consts::FRAC_PI_2 + TAU * fill.clamp(0.0, 1.0),
-            24,
-            ui_style::SUN,
-        );
+        let arc_r = frame.len(14.0);
+        board
+            .base_mut()
+            .draw_arc_ex(
+                center,
+                arc_r,
+                0.0,
+                TAU,
+                32,
+                ui_style::with_alpha(ui_style::SUN, 0.22),
+            )
+            .width(frame.len(2.5).max(1.0))
+            .antialiased(true)
+            .done();
+        board
+            .base_mut()
+            .draw_arc_ex(
+                center,
+                arc_r,
+                -std::f32::consts::FRAC_PI_2,
+                -std::f32::consts::FRAC_PI_2 + TAU * fill.clamp(0.0, 1.0),
+                32,
+                ui_style::SUN,
+            )
+            .width(frame.len(2.5).max(1.0))
+            .antialiased(true)
+            .done();
     }
     draw_text(
         board,
         &font,
-        Vector2::new(x + frame.len(52.0), y + frame.len(32.0)),
+        Vector2::new(
+            x + frame.len(54.0),
+            y + frame.len(22.0) + frame.len(18.0) * 0.35,
+        ),
         name,
         frame.px(18.0),
         SNOW,
@@ -2081,11 +2178,13 @@ fn paint_power_icon(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector
 
 fn paint_finish_card(board: &mut ConsoleBoard, frame: DesignFrame, title: &str, line: &str) {
     let font = ui_style::font_text(Weight::SemiBold);
-    let width = frame.len(460.0);
+    let width = (measure(&font, title, frame.px(22.0)).max(measure(&font, line, frame.px(18.0)))
+        + frame.len(40.0))
+    .clamp(frame.len(260.0), frame.len(520.0));
     let height = frame.len(88.0);
     let x = (board.base().get_size().x - width) * 0.5;
-    let y = frame.y(180.0);
-    paint_pill(board, frame, x, y, width, height);
+    let y = frame.y(TOP_ROW_Y);
+    paint_card(board, frame, x, y, width, height);
     draw_text(
         board,
         &font,
@@ -2109,6 +2208,7 @@ fn paint_group_riders_chip(
     frame: DesignFrame,
     label: &str,
     detail: &str,
+    right_y: f32,
 ) {
     let layout = pp_view::together::GROUP_RIDE_HUD_LAYOUT;
     let font = ui_style::font_text(Weight::SemiBold);
@@ -2120,12 +2220,15 @@ fn paint_group_riders_chip(
     };
     let width = label_w + detail_w + frame.len(28.0);
     let x = frame.x(layout.chip_x);
-    let y = frame.y(layout.chip_y);
-    paint_pill(board, frame, x, y, width, frame.len(32.0));
+    let chip_y = layout.chip_y.max(right_y);
+    let y = frame.y(chip_y);
+    let height = frame.len(TOP_CHIP_H);
+    let text_y = y + frame.len(18.0) + frame.len(16.0) * 0.35;
+    paint_pill(board, frame, x, y, width, height);
     draw_text(
         board,
         &font,
-        Vector2::new(x + frame.len(14.0), y + frame.len(22.0)),
+        Vector2::new(x + frame.len(14.0), text_y),
         label,
         frame.px(16.0),
         SNOW,
@@ -2134,10 +2237,7 @@ fn paint_group_riders_chip(
         draw_text(
             board,
             &font,
-            Vector2::new(
-                x + frame.len(14.0) + label_w + frame.len(8.0),
-                y + frame.len(22.0),
-            ),
+            Vector2::new(x + frame.len(14.0) + label_w + frame.len(8.0), text_y),
             detail,
             frame.px(16.0),
             MIST,
@@ -2145,43 +2245,57 @@ fn paint_group_riders_chip(
     }
 }
 
-fn paint_group_neighbour(board: &mut ConsoleBoard, frame: DesignFrame, index: usize, text: &str) {
+fn paint_group_neighbour(
+    board: &mut ConsoleBoard,
+    frame: DesignFrame,
+    index: usize,
+    text: &str,
+    neighbour_shift: f32,
+) {
     let layout = pp_view::together::GROUP_RIDE_HUD_LAYOUT;
     let font = ui_style::font_text(Weight::Medium);
     let x = frame.x(layout.neighbour_x);
-    let y = frame.y(layout.neighbour_y + layout.neighbour_step * index as f32);
+    let y = frame.y(layout.neighbour_y + neighbour_shift + layout.neighbour_step * index as f32);
     draw_text(board, &font, Vector2::new(x, y), text, frame.px(16.0), SNOW);
 }
 
-fn paint_draft(board: &mut ConsoleBoard, frame: DesignFrame, text: &str) {
+fn paint_draft(board: &mut ConsoleBoard, frame: DesignFrame, text: &str, left_y: &mut f32) {
     let font = ui_style::font_text(Weight::SemiBold);
     let word = measure(&font, text, frame.px(16.0));
     let width = word + frame.len(28.0);
     let x = frame.x(32.0);
-    let y = frame.y(72.0);
-    paint_pill(board, frame, x, y, width, frame.len(32.0));
-    draw_text(
-        board,
-        &font,
-        Vector2::new(x + frame.len(14.0), y + frame.len(22.0)),
-        text,
-        frame.px(16.0),
-        ui_style::GOOD,
-    );
-}
-
-fn paint_workout(board: &mut ConsoleBoard, frame: DesignFrame) {
-    let font = ui_style::font_text(Weight::SemiBold);
-    let chrome = board.chrome.clone();
-    let x = frame.x(24.0);
-    let y = frame.y(78.0);
-    let width = frame.len(360.0);
-    let height = frame.len(118.0);
+    let y = frame.y(*left_y);
+    let height = frame.len(TOP_CHIP_H);
     paint_pill(board, frame, x, y, width, height);
     draw_text(
         board,
         &font,
-        Vector2::new(x + frame.len(14.0), y + frame.len(26.0)),
+        Vector2::new(
+            x + frame.len(14.0),
+            y + frame.len(18.0) + frame.len(16.0) * 0.35,
+        ),
+        text,
+        frame.px(16.0),
+        ui_style::GOOD,
+    );
+    *left_y += TOP_CHIP_H + ui_style::space::GAP as f32;
+}
+
+fn paint_workout(board: &mut ConsoleBoard, frame: DesignFrame, left_y: f32) {
+    let font = ui_style::font_text(Weight::SemiBold);
+    let chrome = board.chrome.clone();
+    let x = frame.x(32.0);
+    let y = frame.y(left_y);
+    let width = frame.len(360.0);
+    let height = frame.len(118.0);
+    paint_card(board, frame, x, y, width, height);
+    let inset_l = x + frame.len(16.0);
+    let inset_r = x + width - frame.len(16.0);
+    let bars_w = width - frame.len(32.0);
+    draw_text(
+        board,
+        &font,
+        Vector2::new(inset_l, y + frame.len(26.0)),
         &chrome.workout_title,
         frame.px(16.0),
         SNOW,
@@ -2194,7 +2308,7 @@ fn paint_workout(board: &mut ConsoleBoard, frame: DesignFrame) {
     draw_text(
         board,
         &font,
-        Vector2::new(x + frame.len(14.0), y + frame.len(50.0)),
+        Vector2::new(inset_l, y + frame.len(50.0)),
         &chrome.workout_target,
         frame.px(22.0),
         range,
@@ -2202,7 +2316,7 @@ fn paint_workout(board: &mut ConsoleBoard, frame: DesignFrame) {
     draw_text(
         board,
         &font,
-        Vector2::new(x + frame.len(140.0), y + frame.len(50.0)),
+        Vector2::new(inset_l + frame.len(126.0), y + frame.len(50.0)),
         &chrome.workout_clock,
         frame.px(18.0),
         SNOW,
@@ -2211,17 +2325,18 @@ fn paint_workout(board: &mut ConsoleBoard, frame: DesignFrame) {
         draw_text(
             board,
             &font,
-            Vector2::new(x + frame.len(230.0), y + frame.len(50.0)),
+            Vector2::new(inset_l + frame.len(216.0), y + frame.len(50.0)),
             "ERG",
             frame.px(16.0),
             ui_style::SUN,
         );
     }
     if !chrome.workout_bias.is_empty() {
-        draw_text(
+        draw_text_right(
             board,
             &font,
-            Vector2::new(x + frame.len(280.0), y + frame.len(26.0)),
+            inset_r,
+            y + frame.len(26.0),
             &chrome.workout_bias,
             frame.px(16.0),
             ui_style::SUN,
@@ -2231,7 +2346,7 @@ fn paint_workout(board: &mut ConsoleBoard, frame: DesignFrame) {
         draw_text(
             board,
             &font,
-            Vector2::new(x + frame.len(14.0), y + frame.len(72.0)),
+            Vector2::new(inset_l, y + frame.len(72.0)),
             &chrome.workout_next,
             frame.px(16.0),
             ui_style::MIST,
@@ -2240,9 +2355,9 @@ fn paint_workout(board: &mut ConsoleBoard, frame: DesignFrame) {
     paint_workout_bars(
         board,
         frame,
-        x + frame.len(14.0),
+        inset_l,
         y + frame.len(88.0),
-        width - frame.len(28.0),
+        bars_w,
         &chrome.workout_bars,
         chrome.workout_cursor,
     );

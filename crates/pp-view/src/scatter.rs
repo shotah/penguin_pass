@@ -29,6 +29,8 @@ pub struct Placed {
     pub yaw: f32,
     /// Uniform scale.
     pub scale: f32,
+    /// Ground slope at `(x, z)` (0 is flat, 1 is vertical).
+    pub slope: f32,
 }
 
 const CHUNK_M: f32 = 128.0;
@@ -83,6 +85,7 @@ pub fn plan_chunk(
                 z,
                 yaw,
                 scale,
+                slope: ground.slope,
             });
         }
     }
@@ -93,6 +96,24 @@ pub fn plan_chunk(
 pub fn variant_index(x: f32, z: f32, count: usize) -> usize {
     let bits = x.to_bits() ^ z.to_bits().rotate_left(7);
     (bits as usize) % count.max(1)
+}
+
+/// Deterministic per-axis scale jitter for rock props (`±16%` X/Z, `±14%` Y) so
+/// a compact set of meshes reads as many distinct boulders.
+pub fn rock_scale_xyz(x: f32, z: f32, scale: f32) -> [f32; 3] {
+    let seed = x.to_bits().wrapping_mul(0x9E37_79B1) ^ z.to_bits().rotate_left(13);
+    let (u, v) = hash32(seed);
+    let (w, _) = hash32(seed ^ 0x85EB_CA77);
+    let sx = scale * (0.84 + 0.32 * u);
+    let sy = scale * (0.86 + 0.28 * v);
+    let sz = scale * (0.84 + 0.32 * w);
+    [sx, sy, sz]
+}
+
+/// Downward embed distance in metres for a rock sitting on `slope` so downhill
+/// corners stay rooted in the terrain instead of floating.
+pub fn rock_slope_sink_m(slope: f32, scale: f32) -> f32 {
+    (0.06 + slope.clamp(0.0, 1.2) * 0.50) * scale.max(0.0)
 }
 
 /// Order-independent mix of one instance. The smoke checksum adds these up.
@@ -182,5 +203,20 @@ mod tests {
             instance_hash("tree", 1.0, 2.0, 3.0),
             instance_hash("rock", 1.0, 2.0, 3.0)
         );
+    }
+
+    #[test]
+    fn rock_scale_jitter_and_slope_sink_are_bounded_and_stable() {
+        let a = rock_scale_xyz(12.5, -44.25, 1.5);
+        let b = rock_scale_xyz(12.5, -44.25, 1.5);
+        assert_eq!(a, b);
+        assert!(a[0] >= 1.5 * 0.84 && a[0] <= 1.5 * 1.16);
+        assert!(a[1] >= 1.5 * 0.86 && a[1] <= 1.5 * 1.14);
+        assert!(a[2] >= 1.5 * 0.84 && a[2] <= 1.5 * 1.16);
+
+        let flat = rock_slope_sink_m(0.0, 1.0);
+        let steep = rock_slope_sink_m(0.8, 1.0);
+        assert!(flat > 0.0 && steep > flat);
+        assert_eq!(rock_slope_sink_m(0.5, 0.0), 0.0);
     }
 }

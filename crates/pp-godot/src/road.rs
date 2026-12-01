@@ -52,10 +52,21 @@ pub const CENTER_LINE_HALF_M: f32 = 0.008 * RIBBON_WIDTH_M;
 pub const EDGE_LINE_M: f32 = 0.30 * RIBBON_WIDTH_M;
 
 const ROAD_SHADER: &str = r#"shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_burley, specular_schlick_ggx, depth_prepass_alpha;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+    );
 }
 
 uniform sampler2D asphalt_tex : source_color, repeat_enable, filter_linear_mipmap;
@@ -70,7 +81,10 @@ void fragment() {
     float from_center = abs(u - 0.5);
     // 9 m ribbon. Asphalt is the middle 6 m (from_center < 0.333).
     float shoulder = smoothstep(0.30, 0.36, from_center);
-    float verge = smoothstep(0.44, 0.50, from_center);
+    float side = step(0.5, u);
+    float edge_n = vnoise(vec2(along * 0.25, side * 13.7)) * 0.030
+        + vnoise(vec2(along * 1.1, side * 29.3 + from_center * 12.0)) * 0.015;
+    float verge = smoothstep(0.425, 0.495, from_center + edge_n);
     float grain = hash(floor(vec2(u * 70.0, along * 1.4)));
     float streak = hash(vec2(floor(along * 0.35), floor(u * 12.0)));
     // Albedo is this dark so the ribbon still reads as the climb-chase
@@ -84,9 +98,7 @@ void fragment() {
     vec3 photo_gravel = texture(gravel_tex, across / gravel_tile).rgb * vec3(0.72, 0.68, 0.62);
     asphalt = mix(asphalt, photo_asphalt, textured);
     gravel = mix(gravel, photo_gravel, textured);
-    vec3 grass = vec3(0.28, 0.40, 0.20);
     vec3 surface = mix(asphalt, gravel, shoulder);
-    surface = mix(surface, grass, verge);
     vec3 paint = vec3(0.90, 0.90, 0.86);
     float edge = step(0.30, from_center) * step(from_center, 0.325);
     float dash = step(fract(along / 6.0), 0.45);
@@ -94,6 +106,7 @@ void fragment() {
     float mark = clamp(edge + dash * center, 0.0, 1.0) * (1.0 - verge);
     ALBEDO = mix(surface, paint, mark);
     ROUGHNESS = mix(0.88, 0.96, shoulder);
+    ALPHA = 1.0 - verge;
 }
 "#;
 

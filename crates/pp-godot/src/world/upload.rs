@@ -229,6 +229,21 @@ pub(crate) fn upload_bridge(parent: &mut Gd<Node3D>, bridge: &PreparedBridge, ca
     ));
     node.set_rotation(Vector3::new(0.0, bridge.yaw, 0.0));
     parent.add_child(&node);
+    for piece in &bridge.water {
+        let Some(water_prop) = catalog.prop(piece.prop_id) else {
+            continue;
+        };
+        let mut water = MeshInstance3D::new_alloc();
+        water.set_name("BridgeWater");
+        water.set_mesh(&water_prop.mesh);
+        water.set_position(Vector3::new(
+            piece.position[0],
+            piece.position[1],
+            piece.position[2],
+        ));
+        water.set_rotation(Vector3::new(0.0, piece.yaw, 0.0));
+        parent.add_child(&water);
+    }
 }
 
 pub(crate) fn upload_hut(parent: &mut Gd<Node3D>, hut: &PreparedHut, catalog: &Catalog) {
@@ -317,6 +332,7 @@ fn scatter_instances_to_scenery(instances: &[ScatterInstance]) -> Vec<scenery::I
             position: Vector3::new(i.position[0], i.position[1], i.position[2]),
             yaw: i.yaw,
             scale: i.scale,
+            slope: i.slope,
         })
         .collect()
 }

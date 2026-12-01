@@ -15,12 +15,23 @@ Every open edge has a skirt that drops 40 m, so a gap cannot show sky.
 
 The terrain shader hazes the outer fifth of that reach fully. Inside that,
 colour still comes from the theme: meadow, forest, rock, and snow in the
-alpine theme, sand and rock in the desert, chosen by height and slope.
+alpine theme, sand and rock in the desert, chosen by height and slope. The paved
+road ribbon fades its outer gravel verge to transparent (`depth_prepass_alpha`)
+over the flat road bed so the shoulder blends directly into whatever ground
+material lies underneath.
 
-A course crossing cuts the ground under its span down to the deck drop: flat
-across 7.4 m (3.7 m each side of the centreline), banks that blend 8 m
-farther out to the sides only, and hard ends along the road so the asphalt
-approaches do not dip into the stream bed.
+A course crossing cuts the ground under its span down to the deck drop. The
+notch sits centred under the bridge along terrain-driven flow (42 m samples on
+each side of the road pick the downhill direction, outside the crossing cut).
+It stays flat for the full bridge half-length along the road and 16.8 m across
+the flow (8.4 m each side, clearing only the creek under the arch and each
+culvert mouth), with compact 3.8 m side blends and no basin pads. The floor
+sits 4 cm below the riverbed props so meadow grass does not poke through the
+water kit. Along that flow the game snaps `pp_creek_tunnel` → `pp_creek`
+(under the arch) → `pp_creek_tunnel`: the stream emerges from a hillside
+stone-arch culvert, flows under the bridge, and disappears into a matching
+culvert on the meadow bank without carving or uplifting a broad pond shelf.
+Scatter exclusions keep trees and rocks out of both culvert mouths.
 
 Trees are the real models all the way out to the theme's visibility distance,
 about 400 m, and they fade into the fog. There is no second low-poly

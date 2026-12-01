@@ -26,10 +26,12 @@ credits and the Steam page.
 | Snow 02 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/snow_02 | Snow |
 | Sand 01 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/sand_01 | Desert sand |
 | Kloppenheim 06 (Pure Sky) | Greg Zaal, sky edits by Jarod Guest, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/kloppenheim_06_puresky | Sky |
-| Penguin Pass rocks (`pp_boulder_granite`, `pp_boulder_sandstone`, `pp_boulder_basalt`) | Penguin Pass | CC0 1.0 | `tools/models/pp_boulder.py` | One weathered boulder mesh. Granite, sandstone, and basalt are textures derived from the stone colours in Quaternius `Rocks_Diffuse.png` |
+| Penguin Pass conifers (`pp_pine_1`–`pp_pine_5`) | Penguin Pass | CC0 1.0 | `tools/models/pp_pines.py` | Five alpine spruce/pine silhouettes (7.55–10.4 m, 849–1,169 tris each) sharing self-contained 512×512 `pine_bark.png` and `pine_bough.png` cutout textures |
+| Penguin Pass rocks (`pp_rock_*`, 6 shapes × granite/sandstone/basalt) | Penguin Pass | CC0 1.0 | `tools/models/pp_rocks.py` | Six angular fracture-plane rock archetypes (`block_a`, `block_b`, `crag`, `slab`, `cluster`, `cobble`, 164–308 tris each) sharing three self-contained 512×512 seamless textures |
 | Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
 | Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
-| Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Short stone arch, plank deck, crenellated parapets. Penguin Pass at 80 m for 11.6 m |
+| Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Ridable alpine stone-arch bridge (radial voussoirs, entrance piers, flush timber deck & wheel-guard curbs). Penguin Pass at 80 m for 11.6 m |
+| Penguin Pass water kit (`pp_pond`, `pp_creek`, `pp_waterfall`) | Penguin Pass | CC0 1.0 | `tools/models/pp_water.py` | Snappable alpine tarn, 8 m bridge-clearing creek segment, and 4 m drop cliff waterfall sharing `rock_granite.png`, `water_creek.png`, and `water_fall.png` |
 | Penguin Pass hut (`pp_hut`) | Penguin Pass | CC0 1.0 | `tools/models/pp_hut.py` | Alpine refuge hut on Penguin Pass at 170 m, stone walls, gable roof, door and window timber |
 | Barlow Semi Condensed 1.408 (Medium, SemiBold, Bold) | Jeremy Tribby and The Barlow Project Authors | SIL OFL 1.1 | https://github.com/jpt/barlow | All interface text and numbers |
 | Zen Theme | beardalaxy, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/zen-theme | Title-screen music |
@@ -77,15 +79,28 @@ floated and did not read as a peak, so they are not placed.
 How a new mesh is built, exported, and checked is in
 [blender-assets.md](blender-assets.md).
 
-The three `pp_boulder_*` ids live in `godot/assets/penguin-pass/`.
-Flatpak Blender 5.3 runs `tools/models/pp_boulder.py`
-to regenerate the files and previews. The three boulder ids share one mesh:
-wider at the base, narrower at the crown, with one subdivision and
-smooth shading. About 7,700 triangles. Sandstone beds run horizontally. Granite, sandstone, and basalt are separate albedo textures. The
-granite grain is resampled from the stone pixels in Quaternius
-`Rocks_Diffuse.png` (the green field in that atlas is background). Sandstone
-and basalt recolour that grain. Alpine scatters granite and basalt.
-Desert scatters sandstone and granite. `pp_bush_forest` and
+The five `pp_pine_1`–`pp_pine_5` conifers live in `godot/assets/penguin-pass/`
+and replace the removed Quaternius pines in `alpine.json`. Flatpak Blender 5.3 runs
+`tools/models/pp_pines.py -- --export` to regenerate all 5 glTFs (7.55–10.4 m
+tall, 849–1,169 triangles each, flush root bases on Z = 0), two self-contained
+512×512 textures (`pine_bark.png` and RGB-dilated alpha-cutout `pine_bough.png`),
+and the lineup/detail preview sheets (`tools/models/previews/pp_pines_lineup.png`,
+`pp_pines_detail.png`). Opaque single-sided bark (`Bark_Pine`) pairs with
+double-sided curved V-tented bough fronds (`Leaves_Pine`) carrying per-vertex
+`COLOR_0` inner-crown AO.
+
+The eighteen `pp_rock_*` ids live in `godot/assets/penguin-pass/` and replace
+both the removed Quaternius stones and the earlier smooth `pp_boulder_*` meshes
+in `alpine.json` and `desert.json`. Flatpak Blender 5.3 runs `tools/models/pp_rocks.py`
+to regenerate all 18 glTFs, 3 shared 512×512 seamless textures (`rock_granite.png`,
+`rock_sandstone.png`, `rock_basalt.png`, completely self-contained with no
+third-party PNG dependency), and the contact sheets (`tools/models/previews/pp_rocks_shapes.png`,
+`pp_rocks_matrix.png`). Six fracture-plane archetypes (`block_a`, `block_b`,
+`crag`, `slab`, `cluster`, `cobble`, 164–308 triangles each) are paired with
+granite, sandstone, and basalt reskins, flat-shaded with a light ridge bevel
+and biome-aware base AO in `COLOR_0`. Alpine and desert scatter them in three
+size tiers (large outcrops, medium boulders/clusters, and roadside cobbles)
+with deterministic per-axis scale jitter and slope-based grounding sink. `pp_bush_forest` and
 `pp_bush_desert` are one sage mesh from `tools/models/pp_bush.py`, about
 1.55 m tall. Trunks fork and thin until the twig ends inside three to five
 larger leaves, so the crown balances the wood. Forest leaves are a darker
@@ -93,9 +108,8 @@ green. Desert leaves are the pale gray-green of the wild shrubs. Neither
 is scattered. `pp_wheat` is a ripe clump from `tools/models/pp_wheat.py`,
 about 1 m tall and 0.6 m across, 264 triangles, six gold stalks to a clump.
 Farmland places copies in patches beside the road, about 90 m of wheat
-and then open ground, scaled up so the heads read as a field. The three Quaternius
-medium rocks are gone. The small pebbles are still in the pack and are not
-placed. `pp_bridge` is a short stone arch with a plank deck, from
+and then open ground, scaled up so the heads read as a field. All Quaternius
+rocks, pebbles, and conifers are removed. `pp_bridge` is a short stone arch with a plank deck, from
 `tools/models/pp_bridge.py`. Penguin Pass places it at the 80 m crossing for
 11.6 m. `pp_hut` is an alpine stone refuge from `tools/models/pp_hut.py` (about
 1,222 triangles, 5.24 m × 4.11 m footprint, 4.73 m tall): stepped plinth and
@@ -103,7 +117,17 @@ doorstep, stone walls and gables reusing `bridge_stone.png`, open overhanging
 shingle gable roof (`hut_roof.png`) with exposed timber purlins and bargeboards,
 recessed oak door and shuttered 2×2 windows (`hut_door.png`, `hut_window.png`),
 and a corbelled stone chimney. Penguin Pass places it at 170 m, 10 m left of the
-road, with the door (glTF `-Z`) facing the asphalt.
+road, with the door (glTF `-Z`) facing the asphalt. `pp_pond`, `pp_creek`, `pp_waterfall`, and `pp_creek_tunnel`
+(`tools/models/pp_water.py`) form a snappable alpine water kit sharing an exact
+creek cross-section sized to pass cleanly beneath `pp_bridge`'s arch: `pp_pond`
+has one symmetric port (yaw 0° to start a creek, 180° to end it), `pp_creek`
+spans 8 m straight, `pp_waterfall` drops exactly 4 m between an upper creek
+inlet and lower creek outlet, and `pp_creek_tunnel` sends a creek under a
+dressed-stone culvert arch (`bridge_stone.png`) into a dark barrel vault under
+a granite embankment so the water can vanish into a roadside bank without
+flattening a meadow basin. Penguin Pass places `pp_creek_tunnel → pp_creek → pp_creek_tunnel` at the 80 m
+bridge crossing so the stream emerges from an uphill stone culvert, runs under
+the bridge, and vanishes into a matching culvert on the meadow side.
 
 ## What is in the library
 
@@ -266,8 +290,8 @@ The sky is an equirectangular HDR. `Image.load` on the `.hdr` succeeded
 
 Rendered off a `SubViewport` with the mobile renderer, a daylight sun, a
 neutral ground plane, and a 1.8 m post. Labels are the manifest ids.
-
-![Conifers](img/assets/conifers.png)
+(Conifer and rock previews now live under `tools/models/previews/pp_pines_*.png`
+and `tools/models/previews/pp_rocks_*.png`.)
 
 ![Broadleaf and dead trees](img/assets/broadleaf-dead.png)
 
@@ -279,11 +303,6 @@ Left to right after the post: `grass_common_short`, `grass_common_tall`,
 `grass_wispy_short`, `grass_wispy_tall`, `flower_3_single`,
 `flower_3_group`, `flower_4_single`, `clover_1`. A few of those labels
 overlap.
-
-![Rocks](img/assets/rocks.png)
-
-The three boulders are about 2 m. The pebbles and the flat path stone are
-about 10–15 cm, so they read as small next to the post.
 
 ![Ground and road textures, two repeats across each 6 m quad](img/assets/textures.png)
 
@@ -383,11 +402,10 @@ login form, so nothing was taken from there, including previews.
 BigSoundBank's home page says CC0, and its licence page says "Royalty-Free
 Sound License (CC0-like)". That is not CC0. Nothing was downloaded.
 
-No CC0 tyre hum, drivetrain whirr, freewheel pawl, hawk, or stream was
-fetched. The stream and a hawk are still scheduled; the player skips the
-missing files. The tyre and drivetrain levels are computed and logged, and
-they have no recording. The coasting layer uses the spoke recording below
-and is not a freehub.
+No CC0 tyre hum, drivetrain whirr, freewheel pawl, or hawk was fetched. A
+hawk is still scheduled; the player skips a missing file. The tyre and
+drivetrain levels are computed and logged, and they have no recording. The
+coasting layer uses the spoke recording below and is not a freehub.
 
 | File | Source | Author | Licence | What changed |
 | --- | --- | --- | --- | --- |
@@ -398,6 +416,7 @@ and is not a freehub.
 | `wind-rush.ogg` | https://opengameart.org/content/short-wind-sound | Nukaze | CC0 1.0, stated on the page | High-passed around 350 Hz and tiled to 24 s. Seam gap 0. |
 | `ratchet.ogg` | https://opengameart.org/content/bicycle-sounds (`bicycle_spokes-1`) | AntumDeluge | CC0 1.0. The page says the spokes sound is an object brushed across a wheel | Tiled to 8 s. This is the coasting layer. It is not a freewheel recording. Seam gap 3. |
 | `cowbell.ogg` | https://commons.wikimedia.org/wiki/File:Cowbell.ogg | Freddythehat | Public domain, stated on the file page | First 2 s of a cowbell pattern, not a distant herd. |
+| `stream.ogg` | https://opengameart.org/content/park-ambiences (`park_ambience_river.wav`) | Thimras | CC0 1.0, stated on the page | 24 s seamless crossfaded mono loop, 25 ms end fades, peak 0.38, Ogg Vorbis q3. Seam gap 0. |
 | `breath.ogg` | https://opengameart.org/content/breathing-tired | Phani29 (the page also names 2DPIXX) | CC0 1.0 | Tiled to 14 s. Seam gap 128 sample units, about 0.004 of full scale. |
 | `lap-bell.ogg` | https://opengameart.org/content/bicycle-sounds (`rotating_bicycle_bell-1`) | AntumDeluge | CC0 1.0. The page calls it a child's rotating bicycle bell | Kept the whole 1.3 s. |
 | `fish.ogg` | Kenney Interface Sounds, `pluck_001.ogg`, https://opengameart.org/content/interface-sounds | Kenney | CC0 1.0, in the zip's License.txt and on the OpenGameArt page | Re-encoded and peak-normalised. Pitch is raised in the game as the combo grows. |
@@ -418,10 +437,8 @@ and is not a freehub.
 | `ui-select.ogg` | `confirmation_001.ogg` | Kenney | CC0 1.0 | Same treatment. |
 | `ui-back.ogg` | `back_001.ogg` | Kenney | CC0 1.0 | Same treatment. |
 
-`hawk.ogg` and `stream.ogg` are not in the folder. A CC0 stream on Commons
-(`File:363120 fractalstudios water-trickle.wav`, FractalStudios) was
-confirmed on the file page and then the download was refused with HTTP 429.
-Hawk calls found on Commons were CC-BY-SA. The "Birds and Wind" pack on
+`hawk.ogg` is not in the folder. Hawk calls found on Commons were CC-BY-SA.
+The "Birds and Wind" pack on
 OpenGameArt is CC0 and is made of synthesizers plus bird cries, so it was
 not used. The as3sfxr bird-and-cricket zip on OpenGameArt is generated, and
 was not used.

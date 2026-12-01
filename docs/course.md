@@ -229,6 +229,20 @@ F = P / max(v, 1 m/s)
 a = F / m
 ```
 
+At 0 W an extra coast deceleration is subtracted from `a` (not folded into
+Crr or CdA):
+
+```text
+grade_keep = clamp((grade_pct + 3.5) / 2, 0, 1)
+low        = clamp(1 - v / 6 m/s, 0, 1)
+extra      = (0.18 + 0.45 * low) * grade_keep m/s²
+a         -= extra   // only when power is 0
+```
+
+Coasting on the flat or a gentle grade therefore comes to a stop instead of
+crawling at walking pace. The term fades out by about -3.5% grade so a real
+descent still accelerates and rolls.
+
 | Constant | Value |
 | --- | --- |
 | `g` | 9.80665 m/s² |

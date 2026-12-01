@@ -130,6 +130,9 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
     if let Some(hut) = terrain::penguin_pass_hut_landmark(course, &field) {
         placed.push(hut);
     }
+    placed.extend(terrain::crossing_water_landmarks(course, &field));
+    let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
+    field.set_pads(pads);
     let cancel = std::sync::atomic::AtomicBool::new(false);
     match bake::plan_closed_scatter(&field, theme, &placed, course.is_trail(), &cancel) {
         Ok((_, _, report)) => report.checksum,

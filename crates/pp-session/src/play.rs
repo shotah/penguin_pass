@@ -6,6 +6,7 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::sync::mpsc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use pp_arcade::{
@@ -230,6 +231,65 @@ struct CourseRun {
     capture_pending: bool,
 }
 
+type RecordsSaverHandle = (
+    mpsc::Sender<(PathBuf, Records)>,
+    std::thread::JoinHandle<()>,
+);
+
+struct RecordsSaver {
+    inner: Option<RecordsSaverHandle>,
+}
+
+impl RecordsSaver {
+    fn new() -> Self {
+        Self { inner: None }
+    }
+
+    fn spawn_worker(&mut self) -> &mpsc::Sender<(PathBuf, Records)> {
+        if self.inner.is_none() {
+            let (tx, rx) = mpsc::channel::<(PathBuf, Records)>();
+            let handle = std::thread::Builder::new()
+                .name("pp-records-saver".into())
+                .spawn(move || {
+                    while let Ok((mut path, mut records)) = rx.recv() {
+                        while let Ok((p, r)) = rx.try_recv() {
+                            path = p;
+                            records = r;
+                        }
+                        if let Err(err) = records.save(&path) {
+                            eprintln!("pp-session: records not saved: {err}");
+                        }
+                    }
+                })
+                .expect("spawn pp-records-saver");
+            self.inner = Some((tx, handle));
+        }
+        &self.inner.as_ref().expect("worker just spawned").0
+    }
+
+    fn enqueue(&mut self, path: PathBuf, records: Records) {
+        if self
+            .inner
+            .as_ref()
+            .is_some_and(|(tx, _)| tx.send((path.clone(), records.clone())).is_ok())
+        {
+            return;
+        }
+        if let Some((tx, handle)) = self.inner.take() {
+            drop(tx);
+            let _ = handle.join();
+        }
+        let _ = self.spawn_worker().send((path, records));
+    }
+
+    fn flush(&mut self) {
+        if let Some((tx, handle)) = self.inner.take() {
+            drop(tx);
+            let _ = handle.join();
+        }
+    }
+}
+
 pub(crate) struct Play {
     records: Records,
     profile: Profile,
@@ -238,6 +298,13 @@ pub(crate) struct Play {
     closed: bool,
     assisted: bool,
     run: Option<CourseRun>,
+    records_saver: RecordsSaver,
+}
+
+impl Drop for Play {
+    fn drop(&mut self) {
+        self.records_saver.flush();
+    }
 }
 
 impl Play {
@@ -250,6 +317,7 @@ impl Play {
             closed: false,
             assisted: false,
             run: None,
+            records_saver: RecordsSaver::new(),
         }
     }
 
@@ -410,7 +478,7 @@ impl Play {
             return Vec::new();
         }
         self.closed = true;
-        self.write_records();
+        self.write_records_sync();
         let outcome = self.outcome(frame, ascent_m);
         let earned = self.profile.apply_ride(&outcome, local_date(offset_s));
         self.write_profile();
@@ -635,7 +703,7 @@ impl Play {
             }
         }
         if save_now {
-            self.write_records();
+            self.write_records_async();
         }
     }
 
@@ -657,7 +725,7 @@ impl Play {
             save
         };
         if save {
-            self.write_records();
+            self.write_records_async();
         }
     }
 
@@ -701,32 +769,46 @@ impl Play {
         }
     }
 
-    fn write_records(&mut self) {
-        let Some(dir) = self.dir.clone() else {
+    fn sync_records(&mut self) {
+        let Some(run) = self.run.as_ref() else {
             return;
         };
-        let packed = self.run.as_ref().map(|run| {
-            let efforts = run
-                .timer
-                .efforts()
-                .into_iter()
-                .filter(|effort| !run.tainted.contains(&effort.segment_id))
-                .collect::<Vec<_>>();
-            let ghost = if run.ghost_dirty {
-                None
-            } else {
-                run.ghost.trace().cloned()
-            };
-            (run.key.clone(), run.length_m, efforts, ghost)
-        });
-        if let Some((key, length_m, efforts, ghost)) = packed {
-            for effort in efforts {
-                let _ = self.records.set_effort(&key, length_m, effort);
-            }
-            if let Some(trace) = ghost {
-                let _ = self.records.set_ghost(&key, length_m, trace);
-            }
+        let efforts = run
+            .timer
+            .efforts()
+            .into_iter()
+            .filter(|effort| !run.tainted.contains(&effort.segment_id))
+            .collect::<Vec<_>>();
+        let ghost = if run.ghost_dirty {
+            None
+        } else {
+            run.ghost.trace().cloned()
+        };
+        let key = run.key.clone();
+        let length_m = run.length_m;
+        for effort in efforts {
+            let _ = self.records.set_effort(&key, length_m, effort);
         }
+        if let Some(trace) = ghost {
+            let _ = self.records.set_ghost(&key, length_m, trace);
+        }
+    }
+
+    fn write_records_async(&mut self) {
+        self.sync_records();
+        let Some(dir) = &self.dir else {
+            return;
+        };
+        self.records_saver
+            .enqueue(dir.join("records.toml"), self.records.clone());
+    }
+
+    fn write_records_sync(&mut self) {
+        self.records_saver.flush();
+        self.sync_records();
+        let Some(dir) = &self.dir else {
+            return;
+        };
         if let Err(err) = self.records.save(dir.join("records.toml")) {
             eprintln!("pp-session: records not saved: {err}");
         }
@@ -909,6 +991,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    use pp_course::Course;
     use pp_routegen::TerrainPreset;
 
     use super::*;
@@ -962,6 +1045,30 @@ mod tests {
             distance_km: 5,
             seed,
         }
+    }
+
+    #[test]
+    fn mid_ride_segment_record_persists_after_async_flush() {
+        let dir = Temp::new();
+        let (time_s, record) = {
+            let mut session = Session::new(quiet());
+            session.set_rides_dir(Some(dir.path().to_path_buf()));
+            session.set_sim_power(1_200);
+            let (time_s, _, record, _) =
+                finish_record_with_capture(&mut session, "Penguin Pass climb", 900.0);
+            (time_s, record)
+        };
+        assert!(record, "climb should store a segment record");
+        let path = dir.path().join("records.toml");
+        assert!(path.is_file(), "records.toml missing after drop flush");
+        let length_m = Course::penguin_pass().length_m();
+        let efforts = Records::load(&path).efforts("penguin_pass", length_m);
+        assert!(
+            efforts
+                .iter()
+                .any(|effort| (effort.time_s - time_s).abs() < 0.05),
+            "expected climb time {time_s} in {efforts:?}"
+        );
     }
 
     #[test]
