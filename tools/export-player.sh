@@ -21,6 +21,8 @@ case "$TARGET" in
     linux)
         PRESET="Linux/X11 x86_64"
         LIB="libpp_godot.release.so"
+        STEAM_LIB="libsteam_api.so"
+        STEAM_DEP_KEY="linux.release.x86_64"
         OUT="$ROOT/dist/penguin-pass-linux-x86_64"
         OUT_PATH="$OUT/penguin-pass.x86_64"
         LOG="$ROOT/dist/logs/export-linux.log"
@@ -29,6 +31,8 @@ case "$TARGET" in
     windows)
         PRESET="Windows Desktop x86_64"
         LIB="pp_godot.release.dll"
+        STEAM_LIB="steam_api64.dll"
+        STEAM_DEP_KEY="windows.release.x86_64"
         OUT="$ROOT/dist/penguin-pass-windows-x86_64"
         OUT_PATH="$OUT/penguin-pass.exe"
         LOG="$ROOT/dist/logs/export-windows.log"
@@ -37,6 +41,8 @@ case "$TARGET" in
     macos)
         PRESET="macOS"
         LIB="libpp_godot.release.dylib"
+        STEAM_LIB="libsteam_api.dylib"
+        STEAM_DEP_KEY="macos.release"
         OUT="$ROOT/dist/penguin-pass-macos"
         OUT_PATH="$OUT/penguin-pass.app"
         LOG="$ROOT/dist/logs/export-macos.log"
@@ -98,8 +104,16 @@ for f in project.godot icon.svg main.tscn penguin_pass.gdextension export_preset
     fi
 done
 cp -a "$ROOT/godot/bin/$LIB" "$STAGE/bin/"
-if [[ -f "$ROOT/godot/bin/libsteam_api.so" ]]; then
-    cp -a "$ROOT/godot/bin/libsteam_api.so" "$STAGE/bin/"
+HAS_STEAM_LIB=0
+if [[ "${STEAM:-}" == "1" ]] && [[ -f "$ROOT/godot/bin/$STEAM_LIB" ]]; then
+    HAS_STEAM_LIB=1
+    cp -a "$ROOT/godot/bin/$STEAM_LIB" "$STAGE/bin/"
+    cat >>"$STAGE/penguin_pass.gdextension" <<EOF
+
+[dependencies]
+
+$STEAM_DEP_KEY = { "res://bin/$STEAM_LIB" : "" }
+EOF
 fi
 cp -a "$ROOT/godot/assets" "$ROOT/godot/themes" "$STAGE/"
 if [[ -d "$ROOT/godot/routes" ]]; then
@@ -179,6 +193,11 @@ if [[ "$export_code" -ne 0 ]]; then
     exit "$export_code"
 fi
 
+[[ -f "$OUT/steam_appid.txt" ]] && {
+    echo "export: steam_appid.txt must not be shipped in player exports (remove $OUT/steam_appid.txt)" >&2
+    exit 1
+}
+
 case "$TARGET" in
     linux)
         if [[ ! -x "$OUT/penguin-pass.x86_64" ]]; then
@@ -195,6 +214,15 @@ case "$TARGET" in
             mkdir -p "$OUT/bin"
             cp -a "$STAGE/bin/libpp_godot.release.so" "$OUT/bin/"
         fi
+        if [[ "$HAS_STEAM_LIB" == "1" ]]; then
+            if [[ ! -f "$OUT/libsteam_api.so" && ! -f "$OUT/bin/libsteam_api.so" ]]; then
+                if [[ -f "$OUT/bin/libpp_godot.release.so" ]]; then
+                    cp -a "$STAGE/bin/libsteam_api.so" "$OUT/bin/"
+                else
+                    cp -a "$STAGE/bin/libsteam_api.so" "$OUT/"
+                fi
+            fi
+        fi
         python3 "$ROOT/tools/pck_list.py" "$pck" --check "$STAGE"
         ;;
     windows)
@@ -209,6 +237,11 @@ case "$TARGET" in
         if [[ ! -f "$OUT/pp_godot.release.dll" && ! -f "$OUT/bin/pp_godot.release.dll" ]]; then
             echo "export: pp_godot.release.dll missing" >&2
             exit 1
+        fi
+        if [[ "$HAS_STEAM_LIB" == "1" ]]; then
+            if [[ ! -f "$OUT/steam_api64.dll" && ! -f "$OUT/bin/steam_api64.dll" ]]; then
+                cp -a "$STAGE/bin/steam_api64.dll" "$OUT/"
+            fi
         fi
         python3 "$ROOT/tools/pck_list.py" "$OUT/penguin-pass.pck" --check "$STAGE"
         ;;
@@ -230,6 +263,12 @@ case "$TARGET" in
             echo "export: CodeResources missing (codesign may have failed)" >&2
             exit 1
         }
+        if [[ "$HAS_STEAM_LIB" == "1" ]]; then
+            [[ -f "$OUT/penguin-pass.app/Contents/Frameworks/libsteam_api.dylib" ]] || {
+                echo "export: libsteam_api.dylib missing in .app bundle (must be present before codesign; ensure STEAM=1 export with gdextension [dependencies])" >&2
+                exit 1
+            }
+        fi
         python3 "$ROOT/tools/pck_list.py" \
             "$OUT/penguin-pass.app/Contents/Resources/Penguin Pass.pck" --check "$STAGE"
         ;;

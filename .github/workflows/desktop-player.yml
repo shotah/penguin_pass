@@ -18,6 +18,14 @@ on:
       zip_name:
         required: true
         type: string
+      steam:
+        required: false
+        type: boolean
+        default: false
+      steam_app_id:
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -46,27 +54,75 @@ jobs:
         shell: bash
         env:
           LIB: ${{ inputs.lib }}
+          STEAM: ${{ inputs.steam }}
+          PENGUIN_PASS_STEAM_APP_ID: ${{ inputs.steam_app_id }}
         run: |
           set -euo pipefail
           mkdir -p godot/bin
+          build_args=(-p pp-godot --release)
+          if [[ "$STEAM" == "true" ]]; then
+            build_args+=(--features pp-godot/steam)
+          fi
           if [[ "$RUNNER_OS" == "macOS" ]]; then
             rustup target add aarch64-apple-darwin x86_64-apple-darwin
-            cargo build -p pp-godot --release --target aarch64-apple-darwin
-            cargo build -p pp-godot --release --target x86_64-apple-darwin
+            cargo build "${build_args[@]}" --target aarch64-apple-darwin
+            cargo build "${build_args[@]}" --target x86_64-apple-darwin
             lipo -create \
               target/aarch64-apple-darwin/release/libpp_godot.dylib \
               target/x86_64-apple-darwin/release/libpp_godot.dylib \
               -output "godot/bin/$LIB"
+            if [[ "$STEAM" == "true" ]]; then
+              aarch64_dylib=$(
+                find target/aarch64-apple-darwin/release/build \
+                  -path '*/steamworks-sys-*/out/libsteam_api.dylib' -print 2>/dev/null | head -1
+              )
+              x86_64_dylib=$(
+                find target/x86_64-apple-darwin/release/build \
+                  -path '*/steamworks-sys-*/out/libsteam_api.dylib' -print 2>/dev/null | head -1
+              )
+              out="godot/bin/libsteam_api.dylib"
+              if [[ -n "$aarch64_dylib" ]] && [[ -f "$aarch64_dylib" ]]; then
+                if lipo -info "$aarch64_dylib" | grep -q 'Architectures in the fat file'; then
+                  cp -f "$aarch64_dylib" "$out"
+                elif [[ -n "$x86_64_dylib" ]] && [[ -f "$x86_64_dylib" ]]; then
+                  lipo -create "$aarch64_dylib" "$x86_64_dylib" -output "$out"
+                else
+                  echo "Build: missing x86_64 libsteam_api.dylib for lipo" >&2
+                  exit 1
+                fi
+              elif [[ -n "$x86_64_dylib" ]] && [[ -f "$x86_64_dylib" ]]; then
+                if lipo -info "$x86_64_dylib" | grep -q 'Architectures in the fat file'; then
+                  cp -f "$x86_64_dylib" "$out"
+                else
+                  echo "Build: missing aarch64 libsteam_api.dylib for lipo" >&2
+                  exit 1
+                fi
+              else
+                echo "Build: libsteam_api.dylib not found under steamworks-sys build output" >&2
+                exit 1
+              fi
+            fi
           else
-            cargo build -p pp-godot --release
+            cargo build "${build_args[@]}"
             cp -f target/release/pp_godot.dll "godot/bin/$LIB"
+            if [[ "$STEAM" == "true" ]]; then
+              steam_dll=$(
+                find target/release/build \
+                  -path '*/steamworks-sys-*/out/steam_api64.dll' -print 2>/dev/null | head -1
+              )
+              if [[ -z "$steam_dll" ]] || [[ ! -f "$steam_dll" ]]; then
+                echo "Build: steam_api64.dll not found under steamworks-sys build output" >&2
+                exit 1
+              fi
+              cp -f "$steam_dll" godot/bin/steam_api64.dll
+            fi
           fi
 
       - name: Upload the library
         uses: actions/upload-artifact@v7
         with:
           name: native-lib-${{ inputs.label }}
-          path: godot/bin/${{ inputs.lib }}
+          path: godot/bin
           if-no-files-found: error
           retention-days: 5
 
@@ -95,6 +151,7 @@ jobs:
         env:
           ZIP_NAME: ${{ inputs.zip_name }}
           TARGET: ${{ inputs.target }}
+          STEAM: ${{ inputs.steam }}
         run: |
           set -euo pipefail
           python3 - "$ZIP_NAME" "$TARGET" <<'PY'
@@ -107,6 +164,7 @@ jobs:
           name, target = sys.argv[1:]
           dist = pathlib.Path("dist")
           dest = dist / name
+          steam = os.environ.get("STEAM", "").lower() == "true"
 
           def add_path(archive: zipfile.ZipFile, path: pathlib.Path, arcname: str) -> None:
               st = os.lstat(path)
@@ -136,6 +194,26 @@ jobs:
               arc_root = folder
           else:
               raise SystemExit(f"zip: unexpected target {target!r}")
+
+          if steam:
+              if target == "windows":
+                  steam_dll = folder / "steam_api64.dll"
+                  if not steam_dll.is_file():
+                      steam_dll = folder / "bin" / "steam_api64.dll"
+                  if not steam_dll.is_file():
+                      raise SystemExit("steam zip verify: missing steam_api64.dll")
+              elif target == "macos":
+                  steam_dylib = (
+                      folder
+                      / "penguin-pass.app"
+                      / "Contents"
+                      / "Frameworks"
+                      / "libsteam_api.dylib"
+                  )
+                  if not steam_dylib.is_file():
+                      raise SystemExit(f"steam zip verify: missing {steam_dylib}")
+              for appid in folder.rglob("steam_appid.txt"):
+                  raise SystemExit(f"steam zip verify: unexpected steam_appid.txt at {appid}")
 
           with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as archive:
               for path in sorted(folder.rglob("*"), key=lambda p: p.as_posix()):

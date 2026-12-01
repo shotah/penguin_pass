@@ -30,16 +30,16 @@ Penguin Pass reads power and cadence and can drive climb resistance over Bluetoo
 
 Ridden and confirmed on a Garmin Tacx Neo 2T (power and hill resistance) with real Zwift Play, Click, and Ride controllers. Other trainers in the families listed in the repo ([code]docs/trainers.md[/code]) are supported via those same protocols—community BLE traces from [code]./x play --trace[/code] help the most.
 
-[h2]Eight courses (+ reverse)[/h2]
+[h2]Twelve built-in courses (+ reverse)[/h2]
 [list]
-[*] [b]Penguin Pass[/b] — built-in 5 km alpine loop
-[*] [b]Rolling 5 km[/b], [b]Rolling 10 km[/b], [b]Rolling 20 km[/b]
-[*] [b]Mountain 10 km[/b]
-[*] [b]Desert 10 km[/b], [b]Desert 20 km[/b]
-[*] [b]Flat 10 km[/b]
+[*] [b]Penguin Pass[/b] — hand-built 5 km alpine climb and descent loop
+[*] [b]Lonely Road[/b] — 18 km solitary farmland highway (no bots)
+[*] [b]Endless Road[/b] — unbounded seed-stable rolling road with no finish line
+[*] [b]Gravel trails[/b] — Rolling gravel 10 km, Desert gravel 10 km
+[*] [b]Paved generated routes[/b] — Rolling 5 / 10 / 20 km, Mountain 10 km, Desert 10 / 20 km, Flat 10 km (rerollable seeds)
 [/list]
 
-Generated routes can be rerolled for a new seed. Every course can be ridden forward or in reverse (separate personal bests and ghosts).
+Every loop course can be ridden forward or in reverse (separate personal bests and ghosts). Drop custom JSON routes into the [code]routes/[/code] folder beside your settings to add more roads.
 
 Along the road: dynamic time of day (dawn, day, sunset, night with bike headlight), live weather (clear, cloudy, rain, snow or desert dust, fog), computer pace riders and drafting, timed sprint and climb segments, personal-best ghosts, lane fish and powerups (Feather, Aero, Burst), and the rider picks from a set of kits, with one more kit earned by climbing.
 
@@ -47,6 +47,15 @@ Along the road: dynamic time of day (dawn, day, sunset, night with bike headligh
 Built-in plans from easy spins through sweet spot, threshold, VO₂-style intervals, sprints, and an FTP ramp test—15 workouts total with ERG target control, live ±25% difficulty bias, and training-load stats (TSS, IF, kJ).
 
 Drop custom Zwift [code].zwo[/code] files into the [code]workouts[/code] folder beside your saved settings (see [code]docs/workouts.md[/code]).
+
+[h2]Ride together (multiplayer)[/h2]
+Ride solo or share a course with up to sixteen riders:
+
+[list]
+[*] Steam lobbies, friend invites, and an in-game open-ride list (Steam build)
+[*] LAN discovery (mDNS) and direct UDP when Steam is not running
+[*] Shared draft, pause roster, and race results—see [code]docs/multiplayer.md[/code]
+[/list]
 
 [h2]Ride your way[/h2]
 [list]
@@ -72,36 +81,58 @@ Suggested Steam store tagging (adjust in Steamworks as needed):
 | Kind | Values |
 | --- | --- |
 | **Genre** | Sports, Racing, Simulation, Indie |
-| **Features** | Free To Play, Single-player, Partial Controller Support, Full Controller Support, Steam Cloud |
+| **Features** | Free To Play, Single-player, Multi-player, Online Co-Op, Partial Controller Support, Full Controller Support, Steam Cloud |
 | **Themes** | Cycling |
 
-Categories to enable where applicable: **Sports**, **Simulation**, **Free To Play**, **Single-player**, controller support flags, **Steam Cloud** (settings, records, arcade progress, and `rides/*.fit`—not `strava.toml`; see `docs/steam-release.md`).
+Categories to enable where applicable: **Sports**, **Simulation**, **Free To Play**, **Single-player**, **Multi-player** (Ride Together: Steam lobbies, friend invites, LAN discovery, direct UDP), controller support flags, **Steam Cloud** (settings, records, arcade progress, and `rides/*.fit`—not `strava.toml`; see `docs/steam-release.md`).
 
 ## System Requirements
 
-**Platform:** Linux / SteamOS (x86_64), built for **Steam Linux Runtime 4.0**.
+Ship builds for **Linux / SteamOS** (Steam Linux Runtime 4.0), **Windows**, and **macOS** (universal binary). Simulated-rider mode works with no trainer—keyboard or gamepad only.
 
-### Minimum
+### Linux / SteamOS — Minimum
 
 | | |
 | --- | --- |
-| **OS** | SteamOS 3+ or Linux with Steam Linux Runtime 4.0 |
+| **OS** | SteamOS 3+ or Linux with **Steam Linux Runtime 4.0** |
 | **Processor** | 64-bit x86 CPU |
 | **Memory** | 4 GB RAM |
 | **Graphics** | Vulkan 1.2+ capable GPU |
 | **Storage** | ~500 MB available space |
-| **Network** | Optional (offline play; LAN dashboard and Strava need network when used) |
-| **Additional** | Bluetooth LE adapter for real smart trainers and heart-rate straps (not required for simulated-rider mode) |
+| **Network** | Optional (offline play; Ride Together, LAN dashboard, and Strava need network when used) |
+| **Additional** | Optional Bluetooth LE adapter for smart trainers and heart-rate straps |
 
-### Recommended
+### Windows — Minimum
 
 | | |
 | --- | --- |
-| **OS** | SteamOS or desktop Linux with current GPU drivers |
-| **Graphics** | Dedicated or strong integrated GPU with Vulkan 1.2+ |
-| **Additional** | Smart trainer with FTMS, FE-C, Wahoo control, or Zwift trainer service; BLE heart-rate strap optional |
+| **OS** | Windows 10 or 11 (64-bit) |
+| **Processor** | 64-bit x86 CPU |
+| **Memory** | 4 GB RAM |
+| **Graphics** | Vulkan 1.2+ capable GPU |
+| **Storage** | ~500 MB available space |
+| **Network** | Optional (offline play; Ride Together, LAN dashboard, and Strava need network when used) |
+| **Additional** | Optional Bluetooth LE adapter for smart trainers and heart-rate straps |
 
-**Note:** Simulated-rider mode works with no trainer—keyboard or gamepad only.
+### macOS — Minimum
+
+| | |
+| --- | --- |
+| **OS** | macOS 12 or later (Apple Silicon or Intel; universal binary) |
+| **Processor** | 64-bit x86 or Apple Silicon CPU |
+| **Memory** | 4 GB RAM |
+| **Graphics** | Metal-capable GPU (Vulkan via MoltenVK in the export) |
+| **Storage** | ~500 MB available space |
+| **Network** | Optional (offline play; Ride Together, LAN dashboard, and Strava need network when used) |
+| **Additional** | Optional Bluetooth LE adapter for smart trainers and heart-rate straps |
+
+### Recommended (all platforms)
+
+| | |
+| --- | --- |
+| **OS** | Current SteamOS, Windows, or macOS with up-to-date GPU drivers |
+| **Graphics** | Dedicated or strong integrated GPU; Vulkan 1.2+ on Linux and Windows |
+| **Additional** | Smart trainer with FTMS, FE-C, Wahoo control, or Zwift trainer service; BLE heart-rate strap optional |
 
 ## Store Asset Checklist Reference
 

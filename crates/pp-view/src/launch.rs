@@ -347,6 +347,32 @@ fn nonempty(value: &Option<String>) -> Option<&str> {
         .filter(|text| !text.is_empty())
 }
 
+/// Steam App ID used when no override is set at runtime, by the client, or at build time.
+pub const DEFAULT_STEAM_APP_ID: u32 = 480;
+
+/// Pick the Steam App ID. Runtime `PENGUIN_PASS_STEAM_APP_ID` wins, then `SteamAppId`, then
+/// compile-time `PENGUIN_PASS_STEAM_APP_ID`, then [`DEFAULT_STEAM_APP_ID`]. Empty, invalid, and
+/// `0` values are skipped.
+pub fn resolve_steam_app_id(
+    runtime_override: Option<&str>,
+    steam_env: Option<&str>,
+    build_time: Option<&str>,
+) -> u32 {
+    parse_steam_app_id(runtime_override)
+        .or_else(|| parse_steam_app_id(steam_env))
+        .or_else(|| parse_steam_app_id(build_time))
+        .unwrap_or(DEFAULT_STEAM_APP_ID)
+}
+
+fn parse_steam_app_id(candidate: Option<&str>) -> Option<u32> {
+    let text = candidate?.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let parsed = text.parse::<u32>().ok()?;
+    (parsed != 0).then_some(parsed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -550,5 +576,30 @@ mod tests {
         let from_env = parse_launch(&[], &env);
         assert_eq!(from_env.net_host_port, Some(DEFAULT_NET_PORT));
         assert_eq!(from_env.net_join.as_deref(), Some("192.168.0.4"));
+    }
+
+    #[test]
+    fn steam_app_id_resolution_priority_and_fallback() {
+        assert_eq!(
+            resolve_steam_app_id(Some("100"), Some("200"), Some("300")),
+            100
+        );
+        assert_eq!(resolve_steam_app_id(None, Some("200"), Some("300")), 200);
+        assert_eq!(resolve_steam_app_id(None, None, Some("300")), 300);
+        assert_eq!(resolve_steam_app_id(None, None, None), DEFAULT_STEAM_APP_ID);
+        assert_eq!(
+            resolve_steam_app_id(Some(""), Some(""), Some("")),
+            DEFAULT_STEAM_APP_ID
+        );
+        assert_eq!(
+            resolve_steam_app_id(Some("nope"), Some("0"), Some("also-nope")),
+            DEFAULT_STEAM_APP_ID
+        );
+        assert_eq!(
+            resolve_steam_app_id(Some("0"), Some("0"), Some("0")),
+            DEFAULT_STEAM_APP_ID
+        );
+        assert_eq!(resolve_steam_app_id(Some("  42  "), None, Some("99")), 42);
+        assert_eq!(resolve_steam_app_id(None, Some(" 77 "), Some("99")), 77);
     }
 }

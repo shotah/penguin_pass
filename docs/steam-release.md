@@ -67,6 +67,69 @@ macOS depot's OS to macOS.
 | Windows | `penguin-pass-windows-x86_64` | `penguin-pass.exe` |
 | macOS | `penguin-pass-macos` | `penguin-pass.app` |
 
+### Automated SteamPipe upload (GitHub Actions)
+
+[`.github/workflows/steam.yml`](../.github/workflows/steam.yml) builds all
+three Steam depots, checks the layout, renders SteamPipe VDFs, and optionally
+uploads with `steamcmd`. It is aimed at maintainers who do not already use
+Steamworks every day.
+
+**What the workflow does**
+
+1. **Linux** on `ubuntu-24.04`: builds with `STEAM=1` (`pp-godot/steam`),
+   exports the Linux player, and checks the release library against
+   **GLIBC_2.41** so the binary matches **Steam Linux Runtime 4.0** (section
+   3).
+2. **Windows** on `windows-latest` and **macOS** universal on `macos-latest`:
+   same `STEAM=1` Rust build and Godot export via
+   `tools/export-player.sh`.
+3. **Verification** (every run): all three folders under `dist/` match the
+   depot table above; Steam API redistributables are present on each platform;
+   **`steam_appid.txt` is absent** from every export (see Steam API
+   redistributable below).
+4. **VDF render**: `tools/steam/render-vdf.sh` writes filled
+   `app_build.vdf` and depot VDFs into a temp directory (committed templates
+   under `tools/steam/` stay placeholders).
+5. **Upload** (unless dry run): `steamcmd +run_app_build` on the rendered
+   `app_build.vdf`.
+
+**GitHub repository configuration**
+
+Set these under **Settings → Secrets and variables → Actions**:
+
+| Kind | Name | Purpose |
+| --- | --- | --- |
+| Variable | `STEAM_APP_ID` | Steamworks app ID |
+| Variable | `STEAM_LINUX_DEPOT_ID` | Linux depot ID |
+| Variable | `STEAM_WINDOWS_DEPOT_ID` | Windows depot ID |
+| Variable | `STEAM_MACOS_DEPOT_ID` | macOS depot ID |
+| Secret | `STEAM_USERNAME` | Dedicated Steamworks **Build Account** username with only **Edit App Metadata** and **Publish App Changes To Steam** |
+| Secret | `STEAM_CONFIG_VDF` | Base64-encoded Steam Guard cache from a one-time local login |
+
+Generate `STEAM_CONFIG_VDF` on a machine where you can complete Steam Guard
+once:
+
+```bash
+steamcmd +login YOUR_BUILD_USER +quit
+base64 -w 0 ~/.local/share/Steam/config/config.vdf
+# or, if Steam lives under ~/.steam:
+base64 -w 0 ~/.steam/steam/config/config.vdf
+```
+
+Paste the single line into the secret. The workflow decodes it before
+`steamcmd` runs.
+
+**How to run it**
+
+| Mode | Trigger | Behaviour |
+| --- | --- | --- |
+| **Dry run** | `workflow_dispatch` with **`dry_run: true`** | Builds and verifies all three depots and runs `render-vdf.sh`. Does **not** call `steamcmd`. Works even **before** Steamworks approves the app—use this to prove CI exports. |
+| **Preview** | `workflow_dispatch` with **`preview: true`** | Runs `steamcmd` with **`Preview = 1`**: writes a local manifest, uploads nothing to Steam. |
+| **Upload to `beta`** | `workflow_dispatch` (default branch input **`beta`**) or a push of a **`v*`** tag once **`STEAM_APP_ID`** is set | Uploads a build to the **`beta`** branch. CI **never** sets **`default`** live. After testing, promote **`beta` → `default`** in the Steamworks web UI. |
+
+Manual uploads with the templates in `tools/steam/` still work; see
+`tools/steam/README.md` and `build.sh`.
+
 `.github/actions/godot-export` and `tools/export-player.sh` write all three
 desktop folders (`dist/penguin-pass-linux-x86_64`,
 `dist/penguin-pass-windows-x86_64`, `dist/penguin-pass-macos`). Each
@@ -100,11 +163,9 @@ Multiplayer links `libsteam_api` through the `pp-steam` crate and the
 [`steamworks-sys`](https://crates.io/crates/steamworks-sys) build script.
 During `cargo build`, `steamworks-sys` copies the Valve redistributable from
 `lib/steam/redistributable_bin/<platform>/` inside the crate into that
-crate's `OUT_DIR` and adds a `rustc-link-search` entry for the linker. At
-run time the dynamic loader still needs the same file beside the game or on
-`LD_LIBRARY_PATH`.
+crate's `OUT_DIR` and adds a `rustc-link-search` entry for the linker.
 
-| OS | File to ship next to `libpp_godot` |
+| OS | Redistributable (from `steamworks-sys`) |
 | --- | --- |
 | Linux x86_64 | `libsteam_api.so` from `.../linux64/` |
 | Linux arm64 | `libsteam_api.so` from `.../linuxarm64/` |
@@ -113,21 +174,45 @@ run time the dynamic loader still needs the same file beside the game or on
 
 Build the Steam-enabled library with `STEAM=1 ./x build` or
 `PROFILE=release STEAM=1 ./x build`. That passes `--features pp-godot/steam`,
-links `pp-steam`, and copies `libsteam_api.so` into `godot/bin/`. A plain
-`./x build` removes `godot/bin/libsteam_api.so` if it was left there.
-`tools/export-player.sh` copies `libsteam_api.so` when it is present.
+links `pp-steam`, and copies the platform API library into `godot/bin/` (on
+Linux, `libsteam_api.so`). A plain `./x build` removes `godot/bin/libsteam_api.so`
+if it was left there.
 
-The committed [`godot/penguin_pass.gdextension`](godot/penguin_pass.gdextension)
-does **not** list `[dependencies]` for `libsteam_api`. Godot fails to load
-the extension when a listed dependency file is missing, and CI and the
-Flatpak must build without Steam. Ship the `.so` beside `libpp_godot` in
-the depot and rely on the same directory (or `$ORIGIN` rpath on the game
-library) so the loader picks it up. Revisit a `[dependencies]` block only if
-Valve's export layout requires it on every platform.
+`tools/export-player.sh` ships the Steam API in each Steam export when
+`STEAM=1` and the file is present under `godot/bin/`:
+
+| OS | Shipped in the player folder |
+| --- | --- |
+| Linux | `libsteam_api.so` beside `libpp_godot.release.so` (under `bin/` or the depot root, matching the export layout) |
+| Windows | `steam_api64.dll` beside `penguin-pass.exe` |
+| macOS | `libsteam_api.dylib` in `penguin-pass.app/Contents/Frameworks/` |
+
+The script copies [`godot/penguin_pass.gdextension`](godot/penguin_pass.gdextension)
+into a temporary export stage and **appends** a `[dependencies]` entry for the
+platform key (`linux.release.x86_64`, `windows.release.x86_64`, or
+`macos.release`). The committed gdextension file is unchanged, so Flatpak and
+non-Steam CI builds never list a missing `libsteam_api`. On macOS, Godot copies
+`libsteam_api.dylib` into `Contents/Frameworks/` before ad-hoc codesign; the
+export step errors if it is missing when `STEAM=1`.
+
+[`crates/pp-godot/build.rs`](../crates/pp-godot/build.rs) adds linker rpath when
+the `steam` feature is enabled: `$ORIGIN` on Linux and `@loader_path` on macOS
+so the loader finds `libsteam_api` next to `libpp_godot`.
+
+App ID resolution in
+[`pp_view::launch::resolve_steam_app_id`](../crates/pp-view/src/launch.rs), in
+order:
+
+1. Runtime environment `PENGUIN_PASS_STEAM_APP_ID`
+2. `SteamAppId` set by the Steam client
+3. Compile-time `PENGUIN_PASS_STEAM_APP_ID` (GitHub Actions sets this from
+   `vars.STEAM_APP_ID` on `STEAM=1` builds)
+4. Fallback **`480`** (Spacewar test app)
 
 Until the game has its own app id, local runs can use `steam_appid.txt` with
 `480` or `PENGUIN_PASS_STEAM_APP_ID=480` beside the binary; that file must
-not go into an uploaded depot.
+not go into an uploaded depot. `tools/export-player.sh` fails the export if
+`steam_appid.txt` appears in the output tree.
 
 Extra Rust crates when `STEAM=1` (not in the default `./x licenses` table):
 `steamworks`, `steamworks-sys`, `renet_steam`, and `paste`. The Rust crate
@@ -480,6 +565,6 @@ described there. Freeing that scene while the engine is up stops the
 abort. This tree's release export exits 0 on quit. A debug export and
 `./x play` already exited 0.
 
-No CI change is required for a player to launch the game. A release job
-would download the 1.2 GB export-template archive and run `./x export`.
-That was not added.
+Players do not need CI to launch the game locally. Optional Steam uploads use
+[`.github/workflows/steam.yml`](../.github/workflows/steam.yml) (section 2)
+when repository variables and secrets are set.

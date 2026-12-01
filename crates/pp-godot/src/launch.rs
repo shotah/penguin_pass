@@ -195,10 +195,13 @@ fn install_direct_lobby(session: &mut Session, port: u16) {
 
 #[cfg(feature = "steam")]
 fn try_steam_lobby(port: u16) -> Option<Box<dyn pp_net::Lobby>> {
-    let app_id = std::env::var("PENGUIN_PASS_STEAM_APP_ID")
-        .ok()
-        .and_then(|text| text.parse().ok())
-        .unwrap_or(480);
+    let runtime = std::env::var("PENGUIN_PASS_STEAM_APP_ID").ok();
+    let steam_env = std::env::var("SteamAppId").ok();
+    let app_id = pp_view::launch::resolve_steam_app_id(
+        runtime.as_deref(),
+        steam_env.as_deref(),
+        option_env!("PENGUIN_PASS_STEAM_APP_ID"),
+    );
     match pp_steam::SteamLobby::new(app_id, port) {
         Ok(lobby) => Some(Box::new(lobby)),
         Err(err) => {
