@@ -43,7 +43,7 @@ pub use atmosphere::{
 pub use error::WorldError;
 pub use grid::{ChunkBounds, ChunkCoord, ChunkGrid};
 pub use ground::{GroundPlan, GroundVertex, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan};
-pub use heightfield::Field;
+pub use heightfield::{Field, GroundNotch};
 pub use landmarks::{
     GroundQuery, LandmarkRequest, PlacedLandmark, ScatterSite, SiteKind, horizon_anchor,
     horizon_bearing, horizon_in_view, keeps_scatter, place_landmarks,

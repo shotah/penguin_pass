@@ -1402,6 +1402,110 @@
       "notes": "Ripe wheat clump. Farmland scatter uses this instead of a generated mesh."
     },
     {
+      "id": "pp_bridge",
+      "pack": "penguin-pass",
+      "kind": "bridge",
+      "path": "res://assets/penguin-pass/models/pp_bridge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1060,
+      "height_m": 3.51,
+      "footprint_radius_m": 5.8,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.7,
+        0.0,
+        -5.8
+      ],
+      "aabb_size_m": [
+        7.4,
+        3.51,
+        11.6
+      ],
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 592,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        },
+        {
+          "material": "Plank",
+          "triangles": 468,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Short stone arch with a plank deck. Deck top is 2.15 m. Span is glTF Z, 6.4 m between the parapets. Not placed."
+    },
+    {
+      "id": "pp_hut",
+      "pack": "penguin-pass",
+      "kind": "hut",
+      "path": "res://assets/penguin-pass/models/pp_hut.gltf",
+      "license": "CC0-1.0",
+      "triangles": 228,
+      "height_m": 4.69,
+      "footprint_radius_m": 2.5,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.5,
+        0.0,
+        -2.15
+      ],
+      "aabb_size_m": [
+        5.0,
+        4.69,
+        4.15
+      ],
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 160,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        },
+        {
+          "material": "Roof",
+          "triangles": 32,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        },
+        {
+          "material": "Door",
+          "triangles": 36,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Small alpine refuge hut. Stone walls, gable roof, door on glTF +Z. Not placed."
+    },
+    {
       "id": "ground_meadow",
       "pack": "ambientcg-grass001",
       "kind": "ground_texture",

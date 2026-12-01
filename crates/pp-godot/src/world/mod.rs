@@ -122,8 +122,12 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
         .collect();
     let mut field = terrain::Field::new(&raw, theme.seed as i32);
     field.use_relief(theme.relief.clone(), theme.seed);
-    let placed = landmarks::prepare(course, &mut field, theme);
-    scenery::recompute_checksum(&field, theme, &placed).1
+    terrain::apply_crossing_notches(course, &mut field);
+    let mut placed = landmarks::prepare(course, &mut field, theme);
+    if let Some(hut) = terrain::penguin_pass_hut_landmark(course, &field) {
+        placed.push(hut);
+    }
+    scenery::recompute_checksum(&field, theme, &placed, course.is_trail()).1
 }
 
 /// Road, terrain, trees, the start arch, and the kilometer posts.
@@ -134,7 +138,15 @@ pub fn build_course(
     catalog: &Catalog,
 ) -> ScatterReport {
     let (samples, field, placed) = terrain::build(parent, course, theme, catalog);
-    add_road(parent, &samples, catalog);
+    let crossing_spans = terrain::crossing_travel_spans(course);
+    add_road(
+        parent,
+        Some(course),
+        &samples,
+        catalog,
+        &crossing_spans,
+        &theme.name,
+    );
     scenery::build(parent, course, &field, theme, catalog, &placed)
 }
 
@@ -149,12 +161,177 @@ pub(crate) fn build_endless(
     stream::EndlessWorld::install(parent, route, theme, catalog, rider_distance_m)
 }
 
-pub(crate) fn add_road(parent: &mut Gd<Node3D>, samples: &[CenterSample], catalog: &Catalog) {
+pub(crate) fn add_road(
+    parent: &mut Gd<Node3D>,
+    course: Option<&Course>,
+    samples: &[CenterSample],
+    catalog: &Catalog,
+    crossing_spans: &[(f64, f64)],
+    theme_name: &str,
+) {
+    if samples.len() < 2 {
+        return;
+    }
+    if course.is_some_and(|course| course.is_trail()) {
+        add_trail(
+            parent,
+            course.expect("trail branch"),
+            samples,
+            catalog,
+            theme_name,
+        );
+        return;
+    }
+    let material = road::road_material(catalog);
+    let mut run_start: Option<usize> = None;
+    let mut road_index = 1usize;
+    for (index, sample) in samples.iter().enumerate() {
+        if index > 0 && road::samples_gap(&samples[index - 1], sample) {
+            if let Some(start) = run_start.take()
+                && index - start >= 2
+            {
+                add_road_run(parent, &samples[start..index], &material, road_index);
+                road_index += 1;
+            }
+            run_start = Some(index);
+            continue;
+        }
+        if inside_crossing_span(sample.distance_m, crossing_spans) {
+            if let Some(start) = run_start.take()
+                && index - start >= 2
+            {
+                add_road_run(parent, &samples[start..index], &material, road_index);
+                road_index += 1;
+            }
+            continue;
+        }
+        if run_start.is_none() {
+            run_start = Some(index);
+        }
+    }
+    if let Some(start) = run_start
+        && samples.len() - start >= 2
+    {
+        add_road_run(parent, &samples[start..], &material, road_index);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TrailBed {
+    Gravel,
+    Dirt,
+    Plank,
+}
+
+fn trail_bed(course: &Course, distance_m: f64) -> TrailBed {
+    use pp_core::RoadSurface;
+    match course.surface_at(distance_m) {
+        Some(RoadSurface::Gravel) => TrailBed::Gravel,
+        Some(RoadSurface::OffRoad) => TrailBed::Dirt,
+        Some(_) => TrailBed::Plank,
+        None => TrailBed::Dirt,
+    }
+}
+
+fn add_trail(
+    parent: &mut Gd<Node3D>,
+    course: &Course,
+    samples: &[CenterSample],
+    catalog: &Catalog,
+    theme_name: &str,
+) {
+    let desert = theme_name == "desert";
+    let gravel = road::trail_gravel_material(catalog, desert);
+    let dirt = road::trail_dirt_material(catalog, desert);
+    let plank = road::trail_plank_material();
+    let mut run_start = 0usize;
+    let mut run_bed = trail_bed(course, samples[0].distance_m);
+    let mut trail_index = 1usize;
+    for index in 1..samples.len() {
+        let gap = road::samples_gap(&samples[index - 1], &samples[index]);
+        let bed = trail_bed(course, samples[index].distance_m);
+        if gap || bed != run_bed {
+            // Share the boundary sample so gravel and dirt meet. A real gap does not.
+            let end = if gap { index } else { index + 1 };
+            if end - run_start >= 2 {
+                let material = trail_material(run_bed, &gravel, &dirt, &plank);
+                add_trail_run(parent, &samples[run_start..end], &material, trail_index);
+                trail_index += 1;
+            }
+            run_start = index;
+            run_bed = bed;
+        }
+    }
+    if samples.len() - run_start >= 2 {
+        let material = trail_material(run_bed, &gravel, &dirt, &plank);
+        add_trail_run(parent, &samples[run_start..], &material, trail_index);
+    }
+}
+
+fn trail_material(
+    bed: TrailBed,
+    gravel: &Gd<godot::classes::ShaderMaterial>,
+    dirt: &Gd<godot::classes::ShaderMaterial>,
+    plank: &Gd<godot::classes::ShaderMaterial>,
+) -> Gd<godot::classes::ShaderMaterial> {
+    match bed {
+        TrailBed::Gravel => gravel.clone(),
+        TrailBed::Dirt => dirt.clone(),
+        TrailBed::Plank => plank.clone(),
+    }
+}
+
+fn add_trail_run(
+    parent: &mut Gd<Node3D>,
+    samples: &[CenterSample],
+    material: &Gd<godot::classes::ShaderMaterial>,
+    index: usize,
+) {
+    if samples.len() < 2 {
+        return;
+    }
+    let mesh = road::build_trail_ribbon(samples, road::TRAIL_WIDTH_M);
+    let mut trail = MeshInstance3D::new_alloc();
+    if index == 1 {
+        trail.set_name("Trail");
+    } else {
+        trail.set_name(&format!("Trail{index}"));
+    }
+    trail.set_mesh(&mesh);
+    trail.set_surface_override_material(0, material);
+    trail.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    trail.set_position(Vector3::new(
+        0.0,
+        -pp_view::relief::ROAD_BED_CLEARANCE_M,
+        0.0,
+    ));
+    parent.add_child(&trail);
+}
+
+fn inside_crossing_span(distance_m: f64, spans: &[(f64, f64)]) -> bool {
+    spans
+        .iter()
+        .any(|&(start, end)| distance_m > start && distance_m < end)
+}
+
+fn add_road_run(
+    parent: &mut Gd<Node3D>,
+    samples: &[CenterSample],
+    material: &Gd<godot::classes::ShaderMaterial>,
+    index: usize,
+) {
+    if samples.len() < 2 {
+        return;
+    }
     let mesh = road::build_ribbon(samples, road::RIBBON_WIDTH_M);
     let mut road = MeshInstance3D::new_alloc();
-    road.set_name("Road");
+    if index == 1 {
+        road.set_name("Road");
+    } else {
+        road.set_name(&format!("Road{index}"));
+    }
     road.set_mesh(&mesh);
-    road.set_surface_override_material(0, &road::road_material(catalog));
+    road.set_surface_override_material(0, material);
     // The ribbon sits 8 cm up. It does not cast, so it cannot shadow-acne itself.
     road.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     parent.add_child(&road);

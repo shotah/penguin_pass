@@ -287,5 +287,8 @@
       "length_m": 246.14934044959136,
       "type": "hold"
     }
+  ],
+  "crossings": [
+    { "start_m": 80.0, "length_m": 11.6, "drop_m": 2.15, "surface": "wooden-boards" }
   ]
 }

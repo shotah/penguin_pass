@@ -13,7 +13,15 @@ use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::{Course, PathSample};
 pub use pp_world::Field;
-use pp_world::{GroundPlan, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan};
+use pp_world::{
+    GroundNotch, GroundPlan, PlacedLandmark, PlannedChunk, PlannedFar, SKIRT_M, SiteKind, Skirt,
+    plan,
+};
+
+const PENGUIN_PASS_HUT_DISTANCE_M: f64 = 170.0;
+const PENGUIN_PASS_HUT_REVEAL_M: f64 = 130.0;
+const PENGUIN_PASS_HUT_OFFSET_M: f32 = 10.0;
+const PENGUIN_PASS_HUT_FOOTPRINT_M: f32 = 5.5;
 
 const TERRAIN_SHADER: &str = r#"shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
@@ -121,7 +129,11 @@ pub fn build(
     let started = godot::classes::Time::singleton().get_ticks_msec();
     let mut field = Field::new(&raw, theme.seed as i32);
     field.use_relief(theme.relief.clone(), theme.seed);
-    let placed = crate::world::landmarks::prepare(course, &mut field, theme);
+    apply_crossing_notches(course, &mut field);
+    let mut placed = crate::world::landmarks::prepare(course, &mut field, theme);
+    if let Some(hut) = penguin_pass_hut_landmark(course, &field) {
+        placed.push(hut);
+    }
     let plan = plan(&field);
     let mut material = terrain_material();
     let haze = Vector3::new(theme.fog.color[0], theme.fog.color[1], theme.fog.color[2]);
@@ -144,7 +156,15 @@ pub fn build(
     let mut chunks = 0_i32;
     let mut terrain_tris = 0_i32;
     for chunk in &plan.chunks {
-        terrain_tris += emit_chunk(&mut group, &field, theme, &material, chunk, textured);
+        terrain_tris += emit_chunk(
+            &mut group,
+            &field,
+            theme,
+            &material,
+            chunk,
+            textured,
+            course.is_trail(),
+        );
         chunks += 1;
     }
     let backdrop_tris = emit_far(&mut group, &field, theme, &material, &plan.far, textured);
@@ -153,6 +173,8 @@ pub fn build(
     }
     let fill_tris = 0;
     parent.add_child(&group);
+    spawn_crossing_bridges(parent, course, catalog);
+    spawn_penguin_pass_hut(parent, course, &field, catalog);
     crate::world::landmarks::spawn(parent, course, &field, theme, &placed);
     let elapsed = godot::classes::Time::singleton().get_ticks_msec() - started;
     let road_tris = samples.len().saturating_sub(1) * 2;
@@ -176,6 +198,7 @@ pub(crate) fn emit_chunk(
     material: &Gd<ShaderMaterial>,
     chunk: &PlannedChunk,
     textured: bool,
+    trail: bool,
 ) -> i32 {
     let n = chunk.steps + 1;
     let origin_x = chunk.cx as f32 * 128.0;
@@ -200,21 +223,47 @@ pub(crate) fn emit_chunk(
             tool.add_vertex(Vector3::new(x, h, z));
         }
     }
+    let road_near_m = chunk.cell * 0.8;
+    let mut next_vertex = n * n;
     for iz in 0..chunk.steps {
         for ix in 0..chunk.steps {
-            let i00 = iz * n + ix;
-            let i10 = i00 + 1;
-            let i01 = i00 + n;
-            let i11 = i01 + 1;
-            tool.add_index(i00);
-            tool.add_index(i10);
-            tool.add_index(i01);
-            tool.add_index(i10);
-            tool.add_index(i11);
-            tool.add_index(i01);
+            let corners = [(ix, iz), (ix + 1, iz), (ix, iz + 1), (ix + 1, iz + 1)];
+            let subdivide = trail
+                && corners.iter().any(|&(cx, cz)| {
+                    let x = origin_x + cx as f32 * chunk.cell;
+                    let z = origin_z + cz as f32 * chunk.cell;
+                    field.road(x, z).0 < road_near_m
+                });
+            if subdivide {
+                next_vertex = add_trail_fine_quad(
+                    &mut tool,
+                    field,
+                    theme,
+                    textured,
+                    origin_x,
+                    origin_z,
+                    ix,
+                    iz,
+                    chunk.cell,
+                    next_vertex,
+                );
+            } else {
+                let i00 = iz * n + ix;
+                let i10 = i00 + 1;
+                let i01 = i00 + n;
+                let i11 = i01 + 1;
+                tool.add_index(i00);
+                tool.add_index(i10);
+                tool.add_index(i01);
+                tool.add_index(i10);
+                tool.add_index(i11);
+                tool.add_index(i01);
+            }
         }
     }
-    let mut cursor = n * n;
+    // Fine quads append vertices after the coarse grid. Skirts have to
+    // index those new vertices, not the start of the rut.
+    let mut cursor = next_vertex;
     for skirt in &chunk.skirts {
         add_skirt(&mut tool, theme, textured, skirt, field.snow_line(), cursor);
         cursor += 4;
@@ -226,6 +275,84 @@ pub(crate) fn emit_chunk(
     node.set_surface_override_material(0, material);
     parent.add_child(&node);
     chunk.steps * chunk.steps * 2 + chunk.skirts.len() as i32 * 4
+}
+
+#[allow(clippy::too_many_arguments)]
+fn add_trail_fine_quad(
+    tool: &mut Gd<SurfaceTool>,
+    field: &Field,
+    theme: &Theme,
+    textured: bool,
+    origin_x: f32,
+    origin_z: f32,
+    ix: i32,
+    iz: i32,
+    cell: f32,
+    base: i32,
+) -> i32 {
+    let div = (cell / 1.0).round().max(1.0) as i32;
+    let fine_cell = cell / div as f32;
+    let x0 = origin_x + ix as f32 * cell;
+    let z0 = origin_z + iz as f32 * cell;
+    let fine_n = div + 1;
+    let mut heights = vec![0.0_f32; (fine_n * fine_n) as usize];
+    let mut dists = vec![0.0_f32; (fine_n * fine_n) as usize];
+    for fz in 0..fine_n {
+        for fx in 0..fine_n {
+            let x = x0 + fx as f32 * fine_cell;
+            let z = z0 + fz as f32 * fine_cell;
+            let (dist, _) = field.road(x, z);
+            dists[(fz * fine_n + fx) as usize] = dist;
+            heights[(fz * fine_n + fx) as usize] =
+                field.height(x, z) - crate::road::trail_ground_sink_m(dist);
+        }
+    }
+    for fz in 0..fine_n {
+        for fx in 0..fine_n {
+            let x = x0 + fx as f32 * fine_cell;
+            let z = z0 + fz as f32 * fine_cell;
+            let h = heights[(fz * fine_n + fx) as usize];
+            let slope = grid_slope(&heights, fine_n, fx, fz, fine_cell);
+            tool.set_normal(grid_normal(&heights, fine_n, fx, fz, fine_cell));
+            tool.set_color(ground_color(
+                theme,
+                h,
+                slope,
+                detail_noise(x, z),
+                textured,
+                field.snow_line(),
+            ));
+            tool.add_vertex(Vector3::new(x, h, z));
+        }
+    }
+    for fz in 0..div {
+        for fx in 0..div {
+            let d00 = dists[(fz * fine_n + fx) as usize];
+            let d10 = dists[(fz * fine_n + fx + 1) as usize];
+            let d01 = dists[((fz + 1) * fine_n + fx) as usize];
+            let d11 = dists[((fz + 1) * fine_n + fx + 1) as usize];
+            // The trail mesh is the surface here. Leave the ground out so it
+            // cannot rise through the dirt.
+            if d00 < crate::road::TRAIL_GROUND_CUT_M
+                && d10 < crate::road::TRAIL_GROUND_CUT_M
+                && d01 < crate::road::TRAIL_GROUND_CUT_M
+                && d11 < crate::road::TRAIL_GROUND_CUT_M
+            {
+                continue;
+            }
+            let i00 = base + fz * fine_n + fx;
+            let i10 = i00 + 1;
+            let i01 = i00 + fine_n;
+            let i11 = i01 + 1;
+            tool.add_index(i00);
+            tool.add_index(i10);
+            tool.add_index(i01);
+            tool.add_index(i10);
+            tool.add_index(i11);
+            tool.add_index(i01);
+        }
+    }
+    base + fine_n * fine_n
 }
 
 fn emit_far(
@@ -681,8 +808,123 @@ pub(crate) fn sample_at_path(path: &dyn PathSample, distance_m: f64) -> CenterSa
     let position = path.position_at(distance_m);
     let tangent = path.tangent_at(distance_m);
     CenterSample {
+        distance_m,
         position: Vector3::new(position[0], position[1] + 0.08, position[2]),
         tangent: Vector3::new(tangent[0], tangent[1], tangent[2]),
+    }
+}
+
+/// Ground cuts under bridge spans, shared by the live build and scatter checksum.
+pub(crate) fn apply_crossing_notches(course: &Course, field: &mut Field) {
+    field.set_notches(notches_for_crossings(course));
+}
+
+pub(crate) fn notches_for_crossings(course: &Course) -> Vec<GroundNotch> {
+    let mut notches = Vec::new();
+    for crossing in course.crossings() {
+        let start = course.crossing_travel_start(crossing);
+        let mid = start + crossing.length_m * 0.5;
+        let pos = course.position_at(mid);
+        let tangent = course.tangent_at(mid);
+        let mut dir_x = tangent[0];
+        let mut dir_z = tangent[2];
+        let len = (dir_x * dir_x + dir_z * dir_z).sqrt();
+        if len < 1.0e-4 {
+            continue;
+        }
+        dir_x /= len;
+        dir_z /= len;
+        let floor_y = pos[1] + 0.08 - crossing.drop_m as f32;
+        notches.push(GroundNotch {
+            x: pos[0],
+            z: pos[2],
+            dir_x,
+            dir_z,
+            half_length_m: (crossing.length_m * 0.5) as f32,
+            half_width_m: 3.7,
+            floor_y,
+            side_blend_m: 8.0,
+        });
+    }
+    notches
+}
+
+/// Scatter footprint and checksum hook for the Penguin Pass alpine hut.
+#[must_use]
+pub(crate) fn penguin_pass_hut_landmark(course: &Course, field: &Field) -> Option<PlacedLandmark> {
+    if course.name() != "Penguin Pass" {
+        return None;
+    }
+    let pos = course.position_at(PENGUIN_PASS_HUT_DISTANCE_M);
+    let tangent = course.tangent_at(PENGUIN_PASS_HUT_DISTANCE_M);
+    let mut tx = tangent[0];
+    let mut tz = tangent[2];
+    let len = (tx * tx + tz * tz).sqrt();
+    if len < 1.0e-4 {
+        return None;
+    }
+    tx /= len;
+    tz /= len;
+    let x = pos[0] + tz * PENGUIN_PASS_HUT_OFFSET_M;
+    let z = pos[2] - tx * PENGUIN_PASS_HUT_OFFSET_M;
+    let ground_y = field.height(x, z);
+    let face_x = -tz;
+    let face_z = tx;
+    let yaw = (-face_x).atan2(-face_z);
+    let reveal = course.position_at(PENGUIN_PASS_HUT_REVEAL_M);
+    Some(PlacedLandmark {
+        id: "hut".to_owned(),
+        x,
+        z,
+        ground_y,
+        yaw,
+        distance_m: PENGUIN_PASS_HUT_DISTANCE_M,
+        site: SiteKind::Roadside,
+        pad: None,
+        footprint_m: PENGUIN_PASS_HUT_FOOTPRINT_M,
+        reveal_x: reveal[0],
+        reveal_z: reveal[2],
+        reveal_m: PENGUIN_PASS_HUT_REVEAL_M,
+    })
+}
+
+fn spawn_penguin_pass_hut(
+    parent: &mut Gd<Node3D>,
+    course: &Course,
+    field: &Field,
+    catalog: &Catalog,
+) {
+    let Some(site) = penguin_pass_hut_landmark(course, field) else {
+        return;
+    };
+    let Some(prop) = catalog.prop("pp_hut") else {
+        return;
+    };
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name("Hut");
+    node.set_mesh(&prop.mesh);
+    node.set_position(Vector3::new(site.x, site.ground_y, site.z));
+    node.set_rotation(Vector3::new(0.0, site.yaw, 0.0));
+    parent.add_child(&node);
+}
+
+fn spawn_crossing_bridges(parent: &mut Gd<Node3D>, course: &Course, catalog: &Catalog) {
+    let Some(prop) = catalog.prop("pp_bridge") else {
+        return;
+    };
+    for crossing in course.crossings() {
+        let start = course.crossing_travel_start(crossing);
+        let mid = start + crossing.length_m * 0.5;
+        let pos = course.position_at(mid);
+        let tangent = course.tangent_at(mid);
+        let yaw = (-tangent[0]).atan2(-tangent[2]);
+        let y = pos[1] + 0.08 - crossing.drop_m as f32;
+        let mut node = MeshInstance3D::new_alloc();
+        node.set_name("Bridge");
+        node.set_mesh(&prop.mesh);
+        node.set_position(Vector3::new(pos[0], y, pos[2]));
+        node.set_rotation(Vector3::new(0.0, yaw, 0.0));
+        parent.add_child(&node);
     }
 }
 
@@ -761,7 +1003,7 @@ pub(crate) fn emit_field_chunk(
         sampled,
         skirts: Vec::new(),
     };
-    emit_chunk(parent, field, theme, material, &chunk, textured)
+    emit_chunk(parent, field, theme, material, &chunk, textured, false)
 }
 
 pub(crate) fn find_planned_chunk(plan: &GroundPlan, cx: i32, cz: i32) -> Option<&PlannedChunk> {
@@ -772,24 +1014,60 @@ pub(crate) fn find_planned_chunk(plan: &GroundPlan, cx: i32, cz: i32) -> Option<
 
 pub(crate) fn sample_centerline(course: &Course) -> Vec<CenterSample> {
     let length = course.length_m();
-    let mut samples = Vec::new();
+    let mut distances = Vec::new();
+    for crossing in course.crossings() {
+        let start = course.crossing_travel_start(crossing);
+        distances.push(start);
+        distances.push(start + crossing.length_m);
+    }
     let mut distance = 0.0;
     while distance < length {
-        samples.push(sample_at(course, distance));
+        distances.push(distance);
         let here = course.tangent_at(distance);
         let next = course.tangent_at(distance + 2.0);
         let dot = here[0] * next[0] + here[1] * next[1] + here[2] * next[2];
         let step = if dot < 0.985 { 1.0 } else { 2.0 };
         distance += step;
     }
-    samples.push(sample_at(course, 0.0));
+    distances.sort_by(|left, right| left.partial_cmp(right).unwrap_or(std::cmp::Ordering::Equal));
+    distances.dedup_by(|left, right| (*left - *right).abs() < 1.0e-6);
+    let mut samples: Vec<CenterSample> = distances
+        .into_iter()
+        .filter(|&d| d < length)
+        .map(|d| sample_at(course, d))
+        .collect();
+    samples.push(sample_loop_close(course));
     samples
+}
+
+/// Travel-direction `(start_m, end_m)` for each crossing. Used to omit ribbon quads.
+#[must_use]
+pub(crate) fn crossing_travel_spans(course: &Course) -> Vec<(f64, f64)> {
+    course
+        .crossings()
+        .iter()
+        .map(|crossing| {
+            let start = course.crossing_travel_start(crossing);
+            (start, start + crossing.length_m)
+        })
+        .collect()
 }
 
 fn sample_at(course: &Course, distance: f64) -> CenterSample {
     let position = course.position_at(distance);
     let tangent = course.tangent_at(distance);
     CenterSample {
+        distance_m: distance,
+        position: Vector3::new(position[0], position[1] + 0.08, position[2]),
+        tangent: Vector3::new(tangent[0], tangent[1], tangent[2]),
+    }
+}
+
+fn sample_loop_close(course: &Course) -> CenterSample {
+    let position = course.position_at(0.0);
+    let tangent = course.tangent_at(0.0);
+    CenterSample {
+        distance_m: course.length_m(),
         position: Vector3::new(position[0], position[1] + 0.08, position[2]),
         tangent: Vector3::new(tangent[0], tangent[1], tangent[2]),
     }

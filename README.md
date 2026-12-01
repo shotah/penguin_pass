@@ -109,11 +109,12 @@ Trainer  <-- BLE / FTMS or FE-C -->  pp-trainer  -->  pp-course (physics)
 
 ## Courses
 
-Eight courses, chosen in the game. Penguin Pass is the built-in 5 km loop
-(`godot/routes/penguin_pass/route.json`). The other seven are
-generated: Rolling 5 km, Rolling 10 km, Mountain 10 km, Desert 10 km,
-Flat 10 km, Rolling 20 km, and Desert 20 km. A generated route can be
-rerolled for a new seed.
+Ten courses, chosen in the game. Penguin Pass is the built-in 5 km loop
+(`godot/routes/penguin_pass/route.json`). Nine are generated: Rolling 5 km,
+Rolling 10 km, Rolling gravel 10 km (gravel ride on rolling terrain, forest),
+Mountain 10 km, Desert 10 km, Desert gravel 10 km (gravel ride on desert
+terrain), Flat 10 km, Rolling 20 km, and Desert 20 km. A generated route can
+be rerolled for a new seed.
 Alpine and desert are themes. The 3D world is built from the course at
 startup, so a new route does not need hand-built scenery. See
 `docs/course.md` and `docs/route-generator.md`.

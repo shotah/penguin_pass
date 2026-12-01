@@ -310,7 +310,13 @@ impl Play {
         let opening = timer.tick(0.0, 0.0);
         let _ = ghost.tick(0.0, 0.0);
         let seed = layout_seed(choice);
-        let slots = if arcade { FISH_SLOTS } else { 0 };
+        let slots = if !arcade {
+            0
+        } else if course.is_trail() {
+            3
+        } else {
+            FISH_SLOTS
+        };
         let field = FishField::generate(
             length_m,
             |distance| course.grade_pct_at(distance),
@@ -827,6 +833,11 @@ fn records_key(choice: &CourseChoice, reversed: bool) -> String {
             distance_km,
             seed,
         } => format!("{}-{distance_km}-{seed}", terrain.as_str()),
+        CourseChoice::Trail {
+            terrain,
+            distance_km,
+            seed,
+        } => format!("{}-gravel-{distance_km}-{seed}", terrain.as_str()),
         CourseChoice::Endless { seed } => format!("endless-{seed}"),
     };
     if reversed { format!("{key}:rev") } else { key }
@@ -838,6 +849,7 @@ fn badge_course(choice: &CourseChoice) -> String {
         CourseChoice::LonelyRoad => "farmland".to_owned(),
         CourseChoice::Custom { id } => id.clone(),
         CourseChoice::Generated { terrain, .. } => terrain.as_str().to_owned(),
+        CourseChoice::Trail { terrain, .. } => format!("{}-gravel", terrain.as_str()),
         CourseChoice::Endless { .. } => "endless".to_owned(),
     }
 }
@@ -848,6 +860,7 @@ fn layout_seed(choice: &CourseChoice) -> u64 {
         CourseChoice::LonelyRoad => 2,
         CourseChoice::Custom { id } => fnv1a(id),
         CourseChoice::Generated { seed, .. } => *seed,
+        CourseChoice::Trail { seed, .. } => *seed,
         CourseChoice::Endless { seed } => *seed,
     }
 }

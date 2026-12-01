@@ -29,6 +29,8 @@ credits and the Steam page.
 | Penguin Pass rocks (`pp_boulder_granite`, `pp_boulder_sandstone`, `pp_boulder_basalt`) | Penguin Pass | CC0 1.0 | `tools/models/pp_boulder.py` | One weathered boulder mesh. Granite, sandstone, and basalt are textures derived from the stone colours in Quaternius `Rocks_Diffuse.png` |
 | Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
 | Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
+| Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Short stone arch, plank deck, crenellated parapets. Penguin Pass at 80 m for 11.6 m |
+| Penguin Pass hut (`pp_hut`) | Penguin Pass | CC0 1.0 | `tools/models/pp_hut.py` | Alpine refuge hut on Penguin Pass at 170 m, stone walls, gable roof, door and window timber |
 | Barlow Semi Condensed 1.408 (Medium, SemiBold, Bold) | Jeremy Tribby and The Barlow Project Authors | SIL OFL 1.1 | https://github.com/jpt/barlow | All interface text and numbers |
 | Zen Theme | beardalaxy, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/zen-theme | Title-screen music |
 | Cyber March | iamoneabe, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/cyber-march | Ride music |
@@ -93,7 +95,9 @@ about 1 m tall and 0.6 m across, 264 triangles, six gold stalks to a clump.
 Farmland places copies in patches beside the road, about 90 m of wheat
 and then open ground, scaled up so the heads read as a field. The three Quaternius
 medium rocks are gone. The small pebbles are still in the pack and are not
-placed.
+placed. `pp_bridge` is a short stone arch with a plank deck, from
+`tools/models/pp_bridge.py`. Penguin Pass places it at the 80 m crossing for
+11.6 m.
 
 ## What is in the library
 

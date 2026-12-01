@@ -62,6 +62,11 @@ corner. Vsync is on. The ride does not pause while the menu is open.
 | Select | Enter, Space | A | A |
 | Back | Esc | B | B |
 
+On a road course, lane left and right step through nine positions from the left
+edge of the asphalt onto the gravel shoulder; you start in the middle of the
+right lane. A trail course uses three positions—left, center, and right—and
+starts in the center.
+
 The powerup chip and the menu chip name the Deck and Zwift buttons beside the keyboard keys. After a Deck or Zwift press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
 and only changes while the simulated rider is the source. C (or Y on Deck and
 Zwift) cycles the ride camera while you are riding: chase, handlebar, drone,
@@ -138,9 +143,31 @@ and pick the file. The file format is described in `docs/recording.md`.
 
 `pp_course::Course::penguin_pass` is the 5 km loop. At startup the game
 samples the centerline about every 2 m, and every 1 m where the tangent
-turns. That polyline becomes a 9 m ribbon: 6 m of mid-grey asphalt with a
-dashed centre line and solid edge lines, gravel shoulders, and a grass
-verge. The ribbon is flat across its width.
+turns. On a road course that polyline becomes a 9 m ribbon: 6 m of mid-grey
+asphalt with a dashed centre line and solid edge lines, gravel shoulders, and a
+grass verge. On a trail course it becomes a 1.65 m gravel and dirt ribbon with no
+paint and no shoulders; gravel and dirt spans share one material each, and a
+wooden crossing is a short plank-brown strip. The three lane positions sit
+closer together on that width. The riding tread is about 1.65 m where it is
+widest and narrower on straights, where the two edges stay closer to the
+middle. Each edge wanders on its own, more so on the straights, and a bend pushes the outside edge out
+while the inside edge tucks in, so the path is not a constant ribbon. The bike stays on the chosen lane through the bends. Ground triangles under the tread are left out, and the dirt sits lower in that slot, so the meadow cannot rise through the path. It sits about
+11 cm below the side dirt, with short ramps up to that dirt; the center is worn a
+little deeper. The bank tops sit on the terrain bed—the bed is 0.22 m under
+the ribbon sample so the paved ribbon does not fight the ground—and the ground
+under the tread is lowered with that cross-section, so the gravel is the
+surface and the tyres sit on it rather than above it. In the desert
+theme the dirt reads as pale cracked hard-pack with sparse light gravel; in
+alpine and farmland themes the dirt is dark mud with low-contrast gravel and
+darker tyre tracks. Grass on those trails is the real tuft meshes on the
+shoulders, not a green colour painted on the tread. The road ribbon
+stays the flat 9 m asphalt strip.
+On a road course, where the course names a crossing, the ribbon stops
+and the `pp_bridge` mesh is drawn with its deck on the road instead. Penguin
+Pass also places `pp_hut` at 170 m, 10 m left of the road, door toward the
+asphalt. A trail
+course still gets terrain, scatter, and landmarks, but not the start arch,
+guard rails, or reflector posts.
 
 The earlier "airport runway" look was the chase camera: about 2 m high,
 4.6 m back, nearly level, looking 40 m down a straight. At that height a
@@ -148,6 +175,10 @@ The earlier "airport runway" look was the chase camera: about 2 m high,
 read against. The chase camera is now lower and closer (about 1.5 m high,
 3 m back), aimed a little above the road ahead so the rider sits lower
 in the frame, and the ribbon has shoulders.
+On a gravel trail the bike leans less into corners, and the chase, drone,
+and helicopter cameras ease their heading over about a second so a weaving
+path does not whip the view; the handlebar camera stays on the bike.
+Road courses keep the full lean and camera motion.
 
 Terrain is chunked on a 128 m grid. Cells within about 80 m of the road use
 4 m quads; the rest use 16 m, and chunks far from both the origin and the

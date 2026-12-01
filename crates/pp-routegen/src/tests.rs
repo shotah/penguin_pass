@@ -138,6 +138,37 @@ fn stability_fingerprints() {
 }
 
 #[test]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+fn trail_fingerprints() {
+    use crate::spec::{RouteSpec, Terrain};
+    let cases = [
+        (
+            "Rolling gravel 10 km",
+            13_u64,
+            10_000.0,
+            TerrainPreset::Rolling,
+            0x0675_4ac3_0005_3698_u64,
+        ),
+        (
+            "Desert gravel 10 km",
+            17,
+            10_000.0,
+            TerrainPreset::Desert,
+            0xf5a1_db7d_e264_2a40,
+        ),
+    ];
+    for (name, seed, distance, preset, expected) in cases {
+        let spec = RouteSpec::new(name, seed, distance, Terrain::Preset(preset)).trail();
+        let route = generate(&spec).expect(name);
+        let got = fingerprint(route.json());
+        assert_eq!(got, expected, "{name} fingerprint changed to {got:016x}");
+        assert!(route.course().is_trail());
+        let fp_b = fingerprint(generate(&spec).expect(name).json());
+        assert_eq!(got, fp_b, "{name} not stable");
+    }
+}
+
+#[test]
 fn stability_same_host_and_geometry() {
     let cases = [
         (TerrainPreset::Desert, 7_u64, 10_000.0, "Desert 10 km"),

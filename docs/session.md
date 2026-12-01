@@ -8,7 +8,7 @@ Once per frame, with `dt_s` in seconds:
 
 1. Read the active trainer. A Bluetooth trainer with no fresh sample, or a link that is not connected, is 0 W. The previous wattage is not kept.
 2. Step the ride. A zero, negative, or non-finite `dt_s` does not move the bike.
-3. If that trainer is connected and `control_trainer` is true, send `road_grade * trainer_difficulty`. The trainer crate already coalesces grades, so the session sends every frame and does not add a second limiter. A send error does not fail the frame. When `control_trainer` is false, the tick sends no command.
+3. If that trainer is connected and `control_trainer` is true, send `road_grade * trainer_difficulty`. The trainer crate already coalesces grades, so the session sends every frame and does not add a second limiter. A send error does not fail the frame. When `control_trainer` is false, the tick sends no command. On that same tick the session sends road feel for a controlled connected trainer. The surface comes from `Course::surface_at` at the lap distance, and `surface_under` still turns the gravel shoulder to gravel where the course has no span. Penguin Pass sends wooden boards from 80 m to 91.6 m. On a trail, each lane rides the bed span under the wheel (`gravel` or `off-road`); the gravel-shoulder rule applies only when the course has no span.
 4. Publish telemetry when the dashboard is already listening. A dashboard that is still starting is skipped.
 5. Return the telemetry.
 

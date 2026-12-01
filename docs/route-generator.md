@@ -124,6 +124,30 @@ Fingerprints of four published routes, FNV-1a 64 of the JSON:
 | Rolling 5 km, seed 3 | `d13e48e55dbce8f1` |
 | Flat 2 km, seed 1 | `1e4c6612ac421ba8` |
 
+Those four road fingerprints are unchanged by the trail ride kind.
+
+## Trail ride kind
+
+`RouteSpec` defaults to a paved **road**. [`RouteSpec::trail`](crate::RouteSpec::trail)
+sets `CourseKind::Trail`. A trail keeps the terrain preset’s grades and
+theme, but the horizontal path **weaves**: one start/finish straight stays
+flat (about 150 m total across the seam) for the grade profile; everywhere
+else, long straights are replaced by repeating three-arc weave cells (26 m
+radius, sweep chosen so each cell closes on the spine) with side-to-side
+`flip` alternation; interior non-flat straights stay under about 40 m, with arc
+radius at least 14 m. Road specs never enter that weave step. The grade step
+also sees raised caps on trails: uphill `+4` percentage points (capped at 16),
+downhill `+8` (capped at 20), and grade rate `×1.5` (capped at 0.40). After
+the loop closes, the generator lays alternating gravel and off-road spans on
+the 3D lap. Road specs do not write `kind` or `surfaces`.
+
+Published gravel rides (FNV-1a 64 of the JSON):
+
+| Route | Fingerprint |
+| --- | --- |
+| Rolling gravel 10 km, seed 13 | `06754ac300053698` |
+| Desert gravel 10 km, seed 17 | `f5a1db7de2642a40` |
+
 ## Pictures
 
 ![10 km desert, seed 7](img/routes/desert-10km.png)

@@ -28,7 +28,9 @@ mod path;
 mod physics;
 mod ride;
 
-pub use course::{Course, CourseError, CourseMeta, ProfilePoint, is_route_id};
+pub use course::{
+    Course, CourseError, CourseKind, CourseMeta, Crossing, ProfilePoint, SurfaceSpan, is_route_id,
+};
 pub use path::PathSample;
 pub use physics::{AIR_DENSITY_KG_PER_M3, GRAVITY_MPS2, LOW_SPEED_FLOOR_MPS, acceleration_mps2};
 pub use ride::{MAX_DT_S, MAX_SPEED_MPS, MAX_STEP_S, Ride};

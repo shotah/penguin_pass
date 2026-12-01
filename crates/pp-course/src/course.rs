@@ -8,6 +8,7 @@ use std::fmt;
 use std::sync::OnceLock;
 
 use glam::DVec3;
+use pp_core::RoadSurface;
 use serde::Deserialize;
 
 /// Course-picker and world metadata carried in route JSON.
@@ -51,6 +52,39 @@ pub struct ProfilePoint {
     pub distance_m: f64,
     /// Elevation above the course datum, in meters.
     pub elevation_m: f32,
+}
+
+/// Whether the course is a paved road or an unpaved trail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CourseKind {
+    /// Paved road (today's default).
+    Road,
+    /// Gravel and dirt bed with no paved road.
+    Trail,
+}
+
+/// A gravel or dirt span along the stored forward centerline.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceSpan {
+    /// 3D metres along the stored forward centerline. Same measure as [`Crossing::start_m`].
+    pub start_m: f64,
+    /// Length along the centerline, metres.
+    pub length_m: f64,
+    /// Bed surface for this span.
+    pub surface: RoadSurface,
+}
+
+/// A bridge or similar opening along the stored forward centerline.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Crossing {
+    /// 3D metres along the stored (forward) centerline. The near end when riding forward.
+    pub start_m: f64,
+    /// Length along the centerline, metres.
+    pub length_m: f64,
+    /// Metres the opening hangs below the deck. The mesh origin sits this far under the road.
+    pub drop_m: f64,
+    /// Surface under the wheels for this span. A wooden bridge is [`RoadSurface::WoodenBoards`].
+    pub surface: RoadSurface,
 }
 
 /// Why [`FromStr`](std::str::FromStr) rejected a description.
@@ -110,6 +144,9 @@ pub struct Course {
     total_ascent_m: f32,
     placed: Vec<Placed>,
     grade: Vec<GradeSpan>,
+    kind: CourseKind,
+    surfaces: Vec<SurfaceSpan>,
+    crossings: Vec<Crossing>,
     /// Horizontal distance at uniform 3D-distance samples.
     ///
     /// `s_h_at_s3d[i]` is the horizontal distance at 3D distance
@@ -206,6 +243,27 @@ impl Course {
         self.meta.bots
     }
 
+    /// Road or trail bed kind from the route JSON.
+    #[must_use]
+    pub fn kind(&self) -> CourseKind {
+        self.kind
+    }
+
+    /// Whether this course is a trail rather than a paved road.
+    #[must_use]
+    pub fn is_trail(&self) -> bool {
+        matches!(self.kind, CourseKind::Trail)
+    }
+
+    /// Gravel and dirt spans on the stored forward centerline.
+    ///
+    /// [`Course::reversed`] does not rewrite these spans; use [`Course::surface_at`]
+    /// for the active direction of travel.
+    #[must_use]
+    pub fn surfaces(&self) -> &[SurfaceSpan] {
+        &self.surfaces
+    }
+
     /// A copy that travels the loop in the opposite direction.
     ///
     /// The stored centerline is unchanged. Queries honor the flipped
@@ -295,6 +353,68 @@ impl Course {
     pub fn grade_pct_at(&self, distance_m: f64) -> f32 {
         let grade = self.grade_at_h(self.s_h_at(self.forward_distance(distance_m))) as f32;
         if self.reversed { -grade } else { grade }
+    }
+
+    /// Bridge crossings on the stored forward centerline.
+    ///
+    /// [`Course::reversed`] does not rewrite these spans; use
+    /// [`Course::crossing_travel_start`] and [`Course::surface_at`] for the
+    /// active direction of travel.
+    #[must_use]
+    pub fn crossings(&self) -> &[Crossing] {
+        &self.crossings
+    }
+
+    /// Travel distance of the near end of `crossing` in the current direction.
+    ///
+    /// Forward courses return [`Crossing::start_m`]. A reversed closed loop
+    /// uses `(lap_length - (start_m + length_m)).rem_euclid(lap_length)`; an
+    /// open road uses `lap_length - (start_m + length_m)`.
+    #[must_use]
+    pub fn crossing_travel_start(&self, crossing: &Crossing) -> f64 {
+        if !self.reversed {
+            crossing.start_m
+        } else if self.closed {
+            (self.length_m - (crossing.start_m + crossing.length_m)).rem_euclid(self.length_m)
+        } else {
+            self.length_m - (crossing.start_m + crossing.length_m)
+        }
+    }
+
+    /// Deck or bed surface when `distance_m` lies on a crossing or surface span.
+    ///
+    /// `distance_m` is 3D centerline metres in the direction of travel.
+    /// The sample uses the same wrap and direction-mirror rules as
+    /// [`Course::grade_pct_at`], but the crossing and surface intervals are
+    /// measured on the stored 3D distance. A crossing wins over a surface
+    /// span when both cover the point. Non-finite distances return `None`.
+    #[must_use]
+    pub fn surface_at(&self, distance_m: f64) -> Option<RoadSurface> {
+        if !distance_m.is_finite() || self.length_m <= 0.0 {
+            return None;
+        }
+        let stored = self.forward_distance(distance_m);
+        if !stored.is_finite() {
+            return None;
+        }
+        let along = if self.closed {
+            stored.rem_euclid(self.length_m)
+        } else {
+            stored.clamp(0.0, self.length_m)
+        };
+        for crossing in &self.crossings {
+            let end = crossing.start_m + crossing.length_m;
+            if along >= crossing.start_m && along < end {
+                return Some(crossing.surface);
+            }
+        }
+        for span in &self.surfaces {
+            let end = span.start_m + span.length_m;
+            if along >= span.start_m && along < end {
+                return Some(span.surface);
+            }
+        }
+        None
     }
 
     /// Elevation chart from the start line to the lap length.
@@ -716,6 +836,7 @@ const HEADING_TOL_RAD: f64 = 1.0e-5;
 const ELEVATION_TOL_M: f64 = 1.0e-3;
 const GRADE_MATCH_TOL: f64 = 1.0e-3;
 const SPAN_SUM_TOL_M: f64 = 1.0e-4;
+const SURFACE_GAP_TOL_M: f64 = 1.0e-3;
 
 fn default_true() -> bool {
     true
@@ -738,6 +859,29 @@ struct CourseFile {
     start: StartFile,
     segments: Vec<SegmentFile>,
     grade: Vec<GradeFile>,
+    #[serde(default)]
+    crossings: Vec<CrossingFile>,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    surfaces: Vec<SurfaceSpanFile>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SurfaceSpanFile {
+    start_m: f64,
+    length_m: f64,
+    surface: RoadSurface,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CrossingFile {
+    start_m: f64,
+    length_m: f64,
+    drop_m: f64,
+    surface: RoadSurface,
 }
 
 #[derive(Debug, Deserialize)]
@@ -797,6 +941,7 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         description,
         bots,
     };
+    let kind = parse_kind(file.kind.as_deref())?;
     if !file.start.x.is_finite() || !file.start.z.is_finite() || !file.start.heading_rad.is_finite()
     {
         return Err(CourseError::new("start pose is not finite"));
@@ -860,14 +1005,170 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         total_ascent_m: ascent as f32,
         placed,
         grade,
+        kind,
+        surfaces: Vec::new(),
+        crossings: Vec::new(),
         s_h_at_s3d: Vec::new(),
     };
     let (length_m, s_h_at_s3d) = build_arc_table(&draft);
+    let crossings = parse_crossings(&file.crossings, length_m)?;
+    let surfaces = parse_surfaces(&file.surfaces, length_m, kind)?;
     Ok(Course {
         length_m,
         s_h_at_s3d,
+        crossings,
+        surfaces,
         ..draft
     })
+}
+
+fn parse_kind(kind: Option<&str>) -> Result<CourseKind, CourseError> {
+    match kind.map(str::trim).unwrap_or("road") {
+        "road" => Ok(CourseKind::Road),
+        "trail" => Ok(CourseKind::Trail),
+        other => Err(CourseError::new(format!("kind '{other}' is not valid"))),
+    }
+}
+
+fn parse_surfaces(
+    file: &[SurfaceSpanFile],
+    lap_length_m: f64,
+    kind: CourseKind,
+) -> Result<Vec<SurfaceSpan>, CourseError> {
+    let mut surfaces = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.start_m.is_finite() || !entry.length_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "surface span {index} distances must be finite"
+            )));
+        }
+        if entry.length_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "surface span {index} length_m must be positive"
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "surface span {index} start_m must be non-negative"
+            )));
+        }
+        let end = entry.start_m + entry.length_m;
+        if end > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "surface span {index} ends at {end} m past the {lap_length_m} m lap"
+            )));
+        }
+        if matches!(kind, CourseKind::Trail)
+            && !matches!(entry.surface, RoadSurface::Gravel | RoadSurface::OffRoad)
+        {
+            return Err(CourseError::new(format!(
+                "surface span {index} on a trail must be gravel or off-road"
+            )));
+        }
+        surfaces.push(SurfaceSpan {
+            start_m: entry.start_m,
+            length_m: entry.length_m,
+            surface: entry.surface,
+        });
+    }
+    let mut order: Vec<usize> = (0..surfaces.len()).collect();
+    order.sort_by(|&a, &b| {
+        surfaces[a]
+            .start_m
+            .partial_cmp(&surfaces[b].start_m)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    for pair in order.windows(2) {
+        let left = surfaces[pair[0]];
+        let right = surfaces[pair[1]];
+        if left.start_m + left.length_m > right.start_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "surface span {} overlaps surface span {}",
+                pair[0], pair[1]
+            )));
+        }
+    }
+    surfaces = order.into_iter().map(|index| surfaces[index]).collect();
+
+    if matches!(kind, CourseKind::Trail) {
+        if surfaces.is_empty() {
+            return Err(CourseError::new(
+                "trail needs surface spans that cover the lap",
+            ));
+        }
+        let mut cursor = 0.0;
+        for (index, span) in surfaces.iter().enumerate() {
+            if span.start_m > cursor + SURFACE_GAP_TOL_M {
+                return Err(CourseError::new(format!(
+                    "surface span {index} leaves a gap before {} m on a trail",
+                    span.start_m
+                )));
+            }
+            cursor = (span.start_m + span.length_m).max(cursor);
+        }
+        if lap_length_m - cursor > SURFACE_GAP_TOL_M {
+            return Err(CourseError::new(format!(
+                "trail surface spans end at {cursor} m but the lap is {lap_length_m} m"
+            )));
+        }
+    }
+    Ok(surfaces)
+}
+
+fn parse_crossings(file: &[CrossingFile], lap_length_m: f64) -> Result<Vec<Crossing>, CourseError> {
+    let mut crossings = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.start_m.is_finite() || !entry.length_m.is_finite() || !entry.drop_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "crossing {index} distances must be finite"
+            )));
+        }
+        if entry.length_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "crossing {index} length_m must be positive"
+            )));
+        }
+        if entry.drop_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "crossing {index} drop_m must be positive"
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "crossing {index} start_m must be non-negative"
+            )));
+        }
+        let end = entry.start_m + entry.length_m;
+        if end > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "crossing {index} ends at {end} m past the {lap_length_m} m lap"
+            )));
+        }
+        crossings.push(Crossing {
+            start_m: entry.start_m,
+            length_m: entry.length_m,
+            drop_m: entry.drop_m,
+            surface: entry.surface,
+        });
+    }
+    let mut order: Vec<usize> = (0..crossings.len()).collect();
+    order.sort_by(|&a, &b| {
+        crossings[a]
+            .start_m
+            .partial_cmp(&crossings[b].start_m)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    for pair in order.windows(2) {
+        let left = crossings[pair[0]];
+        let right = crossings[pair[1]];
+        if left.start_m + left.length_m > right.start_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "crossing {} overlaps crossing {}",
+                pair[0], pair[1]
+            )));
+        }
+    }
+    Ok(crossings)
 }
 
 fn horizontal_len(kind: &SegKind) -> f64 {
@@ -2062,5 +2363,245 @@ mod tests {
         assert!(!is_route_id("-bad"));
         assert!(!is_route_id("../bad"));
         assert!(!is_route_id("UPPER"));
+    }
+
+    fn tiny_loop_json() -> serde_json::Value {
+        let radius = 40.0;
+        let length = radius * std::f64::consts::TAU;
+        serde_json::json!({
+            "name": "Tiny",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::TAU}],
+            "grade": [{"type": "hold", "length_m": length, "grade_pct": 0.0}]
+        })
+    }
+
+    fn tiny_trail_json(lap_m: f64) -> serde_json::Value {
+        let radius = 40.0;
+        let half = radius * std::f64::consts::PI;
+        let half_lap = lap_m / 2.0;
+        serde_json::json!({
+            "name": "Tiny trail",
+            "kind": "trail",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [
+                {"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::PI},
+                {"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::PI}
+            ],
+            "grade": [
+                {"type": "hold", "length_m": half, "grade_pct": 0.0},
+                {"type": "hold", "length_m": half, "grade_pct": 0.0}
+            ],
+            "surfaces": [
+                {"start_m": 0.0, "length_m": half_lap, "surface": "gravel"},
+                {"start_m": half_lap, "length_m": half_lap, "surface": "off-road"}
+            ]
+        })
+    }
+
+    fn tiny_trail_lap_m() -> f64 {
+        let radius = 40.0;
+        let half = radius * std::f64::consts::PI;
+        let closed_arc = serde_json::json!({
+            "name": "Measure",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [
+                {"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::PI},
+                {"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::PI}
+            ],
+            "grade": [
+                {"type": "hold", "length_m": half, "grade_pct": 0.0},
+                {"type": "hold", "length_m": half, "grade_pct": 0.0}
+            ]
+        });
+        Course::from_str(&closed_arc.to_string())
+            .expect("measure lap")
+            .length_m()
+    }
+
+    #[test]
+    fn built_in_routes_are_roads_without_surface_spans() {
+        let pass = Course::penguin_pass();
+        assert_eq!(pass.kind(), CourseKind::Road);
+        assert!(!pass.is_trail());
+        assert!(pass.surfaces().is_empty());
+
+        let lonely = Course::lonely_road();
+        assert_eq!(lonely.kind(), CourseKind::Road);
+        assert!(!lonely.is_trail());
+        assert!(lonely.surfaces().is_empty());
+    }
+
+    #[test]
+    fn trail_surface_spans_cover_the_lap() {
+        use pp_core::RoadSurface;
+
+        let lap_m = tiny_trail_lap_m();
+        let course = Course::from_str(&tiny_trail_json(lap_m).to_string()).expect("trail");
+        assert!(course.is_trail());
+        assert_eq!(course.surfaces().len(), 2);
+
+        let lap = course.length_m();
+        let half = lap / 2.0;
+        assert_eq!(course.surface_at(10.0), Some(RoadSurface::Gravel));
+        assert_eq!(course.surface_at(half - 1.0), Some(RoadSurface::Gravel));
+        assert_eq!(course.surface_at(half + 1.0), Some(RoadSurface::OffRoad));
+        assert_eq!(course.surface_at(lap - 1.0), Some(RoadSurface::OffRoad));
+    }
+
+    #[test]
+    fn reversed_trail_mirrors_surface_spans() {
+        use pp_core::RoadSurface;
+
+        let lap_m = tiny_trail_lap_m();
+        let forward = Course::from_str(&tiny_trail_json(lap_m).to_string()).expect("trail");
+        let lap = forward.length_m();
+        let near_end = lap - 5.0;
+        assert_eq!(forward.surface_at(near_end), Some(RoadSurface::OffRoad));
+
+        let backward = forward.reversed();
+        assert_eq!(backward.surface_at(5.0), Some(RoadSurface::OffRoad));
+    }
+
+    #[test]
+    fn trail_crossing_wins_over_bed_surface() {
+        use pp_core::RoadSurface;
+
+        let lap_m = tiny_trail_lap_m();
+        let mut json = tiny_trail_json(lap_m);
+        json.as_object_mut().unwrap().insert(
+            "crossings".to_owned(),
+            serde_json::json!([{
+                "start_m": lap_m / 2.0 + 2.0,
+                "length_m": 6.0,
+                "drop_m": 1.0,
+                "surface": "wooden-boards"
+            }]),
+        );
+        let course = Course::from_str(&json.to_string()).expect("trail");
+        let sample = lap_m / 2.0 + 4.0;
+        assert_eq!(course.surface_at(sample), Some(RoadSurface::WoodenBoards));
+        assert_eq!(course.surface_at(sample - 3.0), Some(RoadSurface::OffRoad));
+    }
+
+    #[test]
+    fn surface_span_validation_errors() {
+        let lap = tiny_trail_lap_m();
+        let half = lap / 2.0;
+
+        let mut unknown_kind = tiny_loop_json();
+        unknown_kind.as_object_mut().unwrap().insert(
+            "kind".to_owned(),
+            serde_json::Value::String("singletrack".to_owned()),
+        );
+        let err = Course::from_str(&unknown_kind.to_string()).unwrap_err();
+        assert!(err.to_string().contains("kind"), "{err}");
+
+        let mut trail_gap = tiny_trail_json(lap);
+        trail_gap.as_object_mut().unwrap()["surfaces"] = serde_json::json!([
+            {"start_m": 0.0, "length_m": half - 5.0, "surface": "gravel"},
+            {"start_m": half + 5.0, "length_m": half - 5.0, "surface": "off-road"}
+        ]);
+        let err = Course::from_str(&trail_gap.to_string()).unwrap_err();
+        assert!(err.to_string().contains("gap"), "{err}");
+
+        let mut overlap = tiny_loop_json();
+        overlap.as_object_mut().unwrap().insert(
+            "surfaces".to_owned(),
+            serde_json::json!([
+                {"start_m": 10.0, "length_m": 20.0, "surface": "gravel"},
+                {"start_m": 25.0, "length_m": 5.0, "surface": "off-road"}
+            ]),
+        );
+        let err = Course::from_str(&overlap.to_string()).unwrap_err();
+        assert!(err.to_string().contains("overlap"), "{err}");
+
+        let mut smooth_trail = tiny_trail_json(lap);
+        smooth_trail.as_object_mut().unwrap()["surfaces"] = serde_json::json!([
+            {"start_m": 0.0, "length_m": lap, "surface": "smooth"}
+        ]);
+        let err = Course::from_str(&smooth_trail.to_string()).unwrap_err();
+        assert!(err.to_string().contains("trail"), "{err}");
+
+        let mut past_end = tiny_loop_json();
+        past_end.as_object_mut().unwrap().insert(
+            "surfaces".to_owned(),
+            serde_json::json!([{
+                "start_m": lap - 5.0,
+                "length_m": 20.0,
+                "surface": "gravel"
+            }]),
+        );
+        let err = Course::from_str(&past_end.to_string()).unwrap_err();
+        assert!(err.to_string().contains("past"), "{err}");
+    }
+
+    #[test]
+    fn penguin_pass_crossing_surface_and_travel_start() {
+        use pp_core::RoadSurface;
+
+        let course = Course::penguin_pass();
+        assert_eq!(course.surface_at(85.0), Some(RoadSurface::WoodenBoards));
+        assert_eq!(course.surface_at(10.0), None);
+        assert_eq!(course.surface_at(200.0), None);
+        let crossing = course.crossings()[0];
+        assert!((crossing.start_m - 80.0).abs() < 1.0e-9);
+        assert!((crossing.length_m - 11.6).abs() < 1.0e-9);
+        assert_eq!(course.crossing_travel_start(&crossing), crossing.start_m);
+
+        let reversed = course.reversed();
+        let travel_start = reversed.crossing_travel_start(&crossing);
+        assert_eq!(
+            reversed.surface_at(travel_start + 1.0),
+            Some(RoadSurface::WoodenBoards)
+        );
+        assert_eq!(reversed.surface_at(85.0), None);
+    }
+
+    #[test]
+    fn lonely_road_has_no_crossings() {
+        assert!(Course::lonely_road().crossings().is_empty());
+    }
+
+    #[test]
+    fn crossings_json_validation() {
+        let mut base = tiny_loop_json();
+        base.as_object_mut().unwrap().insert(
+            "crossings".to_owned(),
+            serde_json::json!([{
+                "start_m": 10.0,
+                "length_m": 5.0,
+                "drop_m": 1.0,
+                "surface": "not-a-surface"
+            }]),
+        );
+        assert!(Course::from_str(&base.to_string()).is_err());
+
+        let lap = Course::from_str(&tiny_loop_json().to_string())
+            .expect("tiny loop")
+            .length_m();
+        let mut overlap = tiny_loop_json();
+        overlap.as_object_mut().unwrap().insert(
+            "crossings".to_owned(),
+            serde_json::json!([
+                {"start_m": 10.0, "length_m": 20.0, "drop_m": 1.0, "surface": "wooden-boards"},
+                {"start_m": 25.0, "length_m": 5.0, "drop_m": 1.0, "surface": "wooden-boards"}
+            ]),
+        );
+        assert!(Course::from_str(&overlap.to_string()).is_err());
+
+        let mut past_end = tiny_loop_json();
+        past_end.as_object_mut().unwrap().insert(
+            "crossings".to_owned(),
+            serde_json::json!([{
+                "start_m": lap - 5.0,
+                "length_m": 20.0,
+                "drop_m": 1.0,
+                "surface": "wooden-boards"
+            }]),
+        );
+        assert!(Course::from_str(&past_end.to_string()).is_err());
+
+        assert!(Course::from_str(&tiny_loop_json().to_string()).is_ok());
     }
 }

@@ -1627,6 +1627,15 @@ impl Session {
                 distance_km,
                 seed: seed.wrapping_add(1),
             },
+            CourseChoice::Trail {
+                terrain,
+                distance_km,
+                seed,
+            } => CourseChoice::Trail {
+                terrain,
+                distance_km,
+                seed: seed.wrapping_add(1),
+            },
             CourseChoice::Endless { seed } => CourseChoice::Endless {
                 seed: seed.wrapping_add(1),
             },
@@ -3304,21 +3313,7 @@ impl Session {
     }
 
     fn generated_wire(&self, choice: &CourseChoice) -> Result<(String, u64), String> {
-        let CourseChoice::Generated {
-            terrain,
-            distance_km,
-            seed,
-        } = choice
-        else {
-            return Err("not generated".to_owned());
-        };
-        let distance_m = f64::from(*distance_km) * 1_000.0;
-        let spec = pp_routegen::RouteSpec::new(
-            choice.label(),
-            *seed,
-            distance_m,
-            pp_routegen::Terrain::Preset(*terrain),
-        );
+        let spec = course_sel::route_spec_for_choice(choice)?;
         let route = pp_routegen::generate(&spec).map_err(|err| err.to_string())?;
         Ok((
             route.json().to_owned(),
@@ -3463,14 +3458,14 @@ impl Session {
                 terrain,
                 distance_km,
                 seed,
+            }
+            | CourseChoice::Trail {
+                terrain,
+                distance_km,
+                seed,
             } => {
-                let choice = CourseChoice::Generated {
-                    terrain: *terrain,
-                    distance_km: *distance_km,
-                    seed: *seed,
-                };
                 let (json, fingerprint) = self
-                    .generated_wire(&choice)
+                    .generated_wire(&self.choice)
                     .unwrap_or_else(|_| (String::new(), 0));
                 pp_net::CoursePayload {
                     offer: pp_net::CourseOffer::Generated {
@@ -3890,14 +3885,21 @@ impl Session {
         if !self.using_trainer {
             return;
         }
+        let connected = self
+            .trainer
+            .as_ref()
+            .is_some_and(|trainer| matches!(trainer.state(), ConnectionState::Connected));
+        if !connected {
+            return;
+        }
+        let distance_m = self.telemetry().lap_distance_m;
+        let span = self
+            .course()
+            .and_then(|course| course.surface_at(distance_m));
+        let surface = surface_under(self.play_state.lane(), span);
         let Some(trainer) = self.trainer.as_mut() else {
             return;
         };
-        if !matches!(trainer.state(), ConnectionState::Connected) {
-            return;
-        }
-        // A course span replaces `None`.
-        let surface = surface_under(self.play_state.lane(), None);
         let _ = trainer.send(TrainerCommand::SetRoadFeel { surface });
     }
 
@@ -4928,6 +4930,20 @@ mod tests {
         );
     }
 
+    fn ride_until_lap_distance(session: &mut Session, handle: &Handle, target: f64) {
+        handle.set_power(1500);
+        for _ in 0..800 {
+            let frame = session.tick(1.0);
+            if frame.lap_distance_m >= target {
+                return;
+            }
+        }
+        panic!(
+            "lap distance stayed {} after riding, wanted >= {target}",
+            session.telemetry().lap_distance_m
+        );
+    }
+
     fn assert_grade(session: &mut Session, handle: &Handle, difficulty: f32) {
         let mut settings = session.settings().clone();
         settings.trainer_difficulty = difficulty;
@@ -5104,6 +5120,48 @@ mod tests {
         session.end_ride();
         assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Smooth));
         assert_eq!(handle.grades().last().copied(), Some(0.0));
+    }
+
+    #[test]
+    fn road_feel_uses_course_crossing_surface_on_connected_controlled_trainer() {
+        let handle = Handle::new();
+        handle.set_discovered(vec![neo()]);
+        let mut session = session_with(offline(), &handle);
+        session.connect("neo-1");
+        handle.set_state(ConnectionState::Connected);
+        session.tick(0.0);
+
+        ride_until_lap_distance(&mut session, &handle, 85.0);
+        assert!(
+            (80.0..91.6).contains(&session.telemetry().lap_distance_m),
+            "lap distance {}",
+            session.telemetry().lap_distance_m
+        );
+
+        session.set_lane_position(2.0);
+        session.tick(0.05);
+        assert_eq!(
+            handle.surfaces().last().copied(),
+            Some(RoadSurface::WoodenBoards)
+        );
+
+        session.set_lane_position(8.0);
+        session.tick(0.05);
+        assert_eq!(
+            handle.surfaces().last().copied(),
+            Some(RoadSurface::WoodenBoards)
+        );
+
+        ride_until_lap_distance(&mut session, &handle, 92.0);
+        assert!(session.telemetry().lap_distance_m >= 92.0);
+
+        session.set_lane_position(2.0);
+        session.tick(0.05);
+        assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Smooth));
+
+        session.set_lane_position(8.0);
+        session.tick(0.05);
+        assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Gravel));
     }
 
     #[test]
@@ -6268,34 +6326,40 @@ mod tests {
         let started = Instant::now();
         let catalog = session.course_catalog();
         eprintln!("course_catalog first call {:?}", started.elapsed());
-        assert_eq!(catalog.len(), 10);
+        assert_eq!(catalog.len(), 12);
         assert_eq!(catalog[0].name, "Penguin Pass");
         assert_eq!(catalog[0].theme, "alpine");
         assert!(matches!(catalog[0].choice, CourseChoice::PenguinPass));
         assert_eq!(catalog[1].name, "Rolling 5 km");
         assert_eq!(catalog[2].name, "Rolling 10 km");
-        assert_eq!(catalog[3].name, "Mountain 10 km");
+        assert_eq!(catalog[3].name, "Rolling gravel 10 km");
         assert_eq!(catalog[3].theme, "alpine");
-        assert_eq!(catalog[4].name, "Desert 10 km");
-        assert_eq!(catalog[4].theme, "desert");
-        assert_eq!(catalog[5].name, "Flat 10 km");
-        assert_eq!(catalog[5].theme, "alpine");
-        assert_eq!(catalog[6].name, "Rolling 20 km");
-        assert_eq!(catalog[7].name, "Desert 20 km");
-        assert_eq!(catalog[7].theme, "desert");
-        assert_eq!(catalog[8].name, "Endless Road");
-        assert_eq!(catalog[9].name, "Lonely Road");
+        assert!(!catalog[3].bots);
+        assert_eq!(catalog[4].name, "Mountain 10 km");
+        assert_eq!(catalog[4].theme, "alpine");
+        assert_eq!(catalog[5].name, "Desert 10 km");
+        assert_eq!(catalog[5].theme, "desert");
+        assert_eq!(catalog[6].name, "Desert gravel 10 km");
+        assert_eq!(catalog[6].theme, "desert");
+        assert!(!catalog[6].bots);
+        assert_eq!(catalog[7].name, "Flat 10 km");
+        assert_eq!(catalog[7].theme, "alpine");
+        assert_eq!(catalog[8].name, "Rolling 20 km");
+        assert_eq!(catalog[9].name, "Desert 20 km");
+        assert_eq!(catalog[9].theme, "desert");
+        assert_eq!(catalog[10].name, "Endless Road");
+        assert_eq!(catalog[11].name, "Lonely Road");
         assert!((catalog[1].length_m - 5_000.0).abs() < 200.0);
-        assert!((catalog[5].length_m - 10_000.0).abs() < 200.0);
+        assert!((catalog[7].length_m - 10_000.0).abs() < 200.0);
         assert!(
-            (catalog[6].length_m - 20_000.0).abs() < 1_000.0,
+            (catalog[8].length_m - 20_000.0).abs() < 1_000.0,
             "{}",
-            catalog[6].length_m
+            catalog[8].length_m
         );
         assert!(
-            (catalog[7].length_m - 20_000.0).abs() < 1_000.0,
+            (catalog[9].length_m - 20_000.0).abs() < 1_000.0,
             "{}",
-            catalog[7].length_m
+            catalog[9].length_m
         );
         for option in catalog {
             assert!(option.profile.len() <= 64, "{}", option.profile.len());
@@ -6306,16 +6370,16 @@ mod tests {
         let cached = cached_at.elapsed();
         eprintln!("course_catalog cached call {cached:?}");
         assert!(cached < Duration::from_millis(50), "{cached:?}");
-        assert_eq!(again[4].name, "Desert 10 km");
+        assert_eq!(again[3].name, "Rolling gravel 10 km");
 
         assert!(session.reroll(0).is_none());
-        assert!(session.reroll(9).is_none());
-        let endless_roll = session.reroll(8).expect("endless reroll");
+        assert!(session.reroll(11).is_none());
+        let endless_roll = session.reroll(10).expect("endless reroll");
         assert!(matches!(
             endless_roll.choice,
             CourseChoice::Endless { seed: 2 }
         ));
-        let rolled = session.reroll(5).expect("new flat route");
+        let rolled = session.reroll(7).expect("new flat route");
         match &rolled.choice {
             CourseChoice::Generated {
                 terrain,
@@ -6329,9 +6393,11 @@ mod tests {
             CourseChoice::PenguinPass => panic!("flat row should stay generated"),
             CourseChoice::LonelyRoad => panic!("flat row should stay generated"),
             CourseChoice::Custom { .. } => panic!("flat row should stay generated"),
-            CourseChoice::Endless { .. } => panic!("flat row should stay generated"),
+            CourseChoice::Endless { .. } | CourseChoice::Trail { .. } => {
+                panic!("flat row should stay generated")
+            }
         }
-        assert_eq!(session.course_catalog()[5].name, "Flat 10 km");
+        assert_eq!(session.course_catalog()[7].name, "Flat 10 km");
         assert_eq!(session.course_choice(), &CourseChoice::PenguinPass);
     }
 
@@ -6359,7 +6425,7 @@ mod tests {
             session.course_choice(),
             CourseChoice::Custom { .. }
         ));
-        assert_eq!(session.course_catalog().len(), 10);
+        assert_eq!(session.course_catalog().len(), 12);
 
         session.register_routes(vec![RouteEntry {
             id: CUSTOM_ID.to_owned(),
@@ -6368,7 +6434,7 @@ mod tests {
             user_route: true,
         }]);
         let catalog = session.course_catalog();
-        assert_eq!(catalog.len(), 11);
+        assert_eq!(catalog.len(), 13);
         let row = catalog.last().expect("custom row");
         assert_eq!(row.theme, "desert");
         assert_eq!(row.mood, "solitary");

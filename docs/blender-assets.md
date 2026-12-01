@@ -3,8 +3,9 @@
 How Penguin Pass authors a static mesh in Blender and gets it into the
 game. Read this before generating a bush, a rock, a windmill, or any other
 prop. The worked examples are the boulder in
-[`tools/models/pp_boulder.py`](../tools/models/pp_boulder.py) and the sage in
-[`tools/models/pp_bush.py`](../tools/models/pp_bush.py). Pack rules,
+[`tools/models/pp_boulder.py`](../tools/models/pp_boulder.py), the sage in
+[`tools/models/pp_bush.py`](../tools/models/pp_bush.py), and the bridge in
+[`tools/models/pp_bridge.py`](../tools/models/pp_bridge.py). Pack rules,
 licences, and the manifest live in [assets.md](assets.md).
 
 Blender authors the file. Godot only loads it. The rider, the road, the
@@ -208,6 +209,51 @@ in the ride, under the sun, even after the colour is right. The face has
 to be wide enough to show the gold. `pp_wheat` keeps six stalks, not a
 bundle of hairs. The clump can look fine alone and still fail once it is
 repeated in a field.
+
+## A bridge
+
+`pp_bridge` is the stone arch with a plank deck, from
+[`tools/models/pp_bridge.py`](../tools/models/pp_bridge.py). About 1,060
+triangles. The feet sit on Blender Z = 0. The plank top is 2.15 m. The
+span runs along Blender Y, which the exporter turns into glTF Z, from
+−5.8 m to 5.8 m. Width is X. The roadway between the parapets is 6.4 m.
+The game lowers the origin by that 2.15 m so the deck meets the road, so
+the deck height is part of the file.
+
+The Cycles three-quarter showed the outside. The ride looks along the
+deck, at the inner face of each parapet. That face was missing.
+
+| Attempt | Why it failed |
+| --- | --- |
+| Box and arch quads wound into the stone | Godot culls the back face (`doubleSided` false). From the road the inner parapet and the plank tops are the back. The outside preview still looked finished. |
+| A face counts as a top when it is thin compared with its width | The tall side of a merlon took the top UV and stretched into a dark slit. A top is a face that is actually flat, a couple of centimetres in Z. |
+| The abutment stops a plank below the parapet | That missing thickness is a horizontal slot in the vertical stone. The arch already ran up to the wall, so only the foundation showed it. |
+| Overlap the parapet and the abutment on the same outer plane | The two faces fight and the joint draws as a black line. They meet on the edge. |
+| One 256 px tile of two repeated courses | Wallpaper. The merlons and the courses did not share a stone. |
+| The whole sheet mapped onto one block | Every variation is squeezed onto one face. A sheet of sixteen stones needs each block to take one cell. An end face that uses absolute height slices through several courses. |
+| A round moss stamp, and a bright granite | A sticker on a washed-out wall. Under the ride sun the face sits darker, and the moss is a stain in the mortar. |
+
+What held up:
+
+- Reverse the faces before export when the quads were built inward
+  (`bmesh.ops.reverse_faces`). Then read the glTF normals. The inner wall
+  points at the road. The outer wall points away. The plank top points up.
+- The parapet starts below the planks and the abutment ends on that same
+  line. The plank ends tuck into the wall, so a gap between boards stops
+  at stone instead of cutting the face.
+- The stone sheet is 512×512, four stones across and four courses up.
+  Along the wall, U is distance over one block times four, and V is height
+  over one course times four. An end face picks one cell.
+- Look from the deck, not only from the three-quarter. A culled inner face
+  does not show up in a shot of the outside.
+
+`pp_hut` is a small alpine refuge beside the road, from
+[`tools/models/pp_hut.py`](../tools/models/pp_hut.py). About 230 triangles.
+Stone reuses `bridge_stone.png` with the same per-block UV atlas. Roof and door
+timber colour is in `hut_roof.png` and `hut_door.png`, with
+`baseColorFactor` left white on export. Faces are built inward and reversed
+before export so the door wall points outward in Godot, the roof slopes point
+up, and the window wall points away from the centre.
 
 ## Textures
 

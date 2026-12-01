@@ -7,7 +7,7 @@ use godot::classes::FileAccess;
 use godot::classes::file_access::ModeFlags;
 use godot::prelude::*;
 
-pub use pp_view::theme::{ROAD_KEEP_OUT_M, ScatterLayer, Theme};
+pub use pp_view::theme::{ScatterLayer, Theme};
 
 /// Environment variable that replaces the theme name for this process, for
 /// looking at a theme before the course picker can choose it.

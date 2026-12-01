@@ -34,7 +34,9 @@ use crate::sim::{self, SimRider};
 use crate::world;
 use pp_session::CourseChoice;
 use pp_session::{JoinTarget, RideState, TogetherStatus, Visibility as NetVisibility};
-use pp_view::camera::CameraMode;
+use pp_view::camera::{
+    self, CameraMode, ExpFollow, TRAIL_CAMERA_YAW_TAU_S, TRAIL_TURN_TAU_S, YawFollow,
+};
 use pp_view::shell::{CourseCard, Screen, Shell, ShellEffect};
 use pp_view::together::{
     self, NetNotice, NetTraceSnapshot, Page, Together, TogetherEffect, feed_from_status,
@@ -73,6 +75,8 @@ pub struct Game {
     rider: Option<Gd<Rider>>,
     camera: Option<Gd<CameraRig>>,
     camera_mode: CameraMode,
+    trail_turn: ExpFollow,
+    trail_yaw: YawFollow,
     lane: pp_view::lane::Lane,
     controllers: Option<Box<dyn pp_controllers::ControllerLink>>,
     pad_up: bool,
@@ -157,6 +161,8 @@ impl INode3D for Game {
             rider: None,
             camera: None,
             camera_mode: CameraMode::default(),
+            trail_turn: ExpFollow::new(),
+            trail_yaw: YawFollow::new(),
             lane: pp_view::lane::Lane::new(pp_view::lane::LaneSpec::right_lane(
                 crate::road::ASPHALT_WIDTH_M * 0.5,
                 crate::road::CENTER_LINE_HALF_M,
@@ -280,6 +286,9 @@ impl INode3D for Game {
         let assets_ms = stamp(assets_mark);
         let world_mark = Time::singleton().get_ticks_msec();
         let (theme, fallback) = crate::theme::load_named(&theme_stem);
+        if let Some(course) = course.as_ref() {
+            self.reset_lane_for_course(course);
+        }
         let catalog = self.catalog.as_ref().expect("catalog");
         self.unknown_kind_empty = !catalog.has_models("not-a-real-kind", &[]);
         self.theme_name = theme.name.clone();
@@ -1675,8 +1684,17 @@ impl Game {
         }
         self.push_prompts();
         let side = crate::road::flat_right(tangent);
-        let position = position + side * lane.offset_m;
-        let lean = (turn * telemetry.speed_mps * 0.18 + lane.lean_rad).clamp(-0.35, 0.35);
+        let lateral = lane.offset_m;
+        let lean = if course.is_trail() {
+            let filtered = self.trail_turn.follow(turn, dt, TRAIL_TURN_TAU_S);
+            camera::trail_corner_lean(filtered, telemetry.speed_mps, lane.lean_rad)
+        } else {
+            (turn * telemetry.speed_mps * 0.18 + lane.lean_rad).clamp(-0.35, 0.35)
+        };
+        let mut position = position + side * lateral;
+        if course.is_trail() {
+            position.y += crate::road::trail_tyre_lift_m(lateral);
+        }
         let ftp_w = f32::from(self.session().settings().ftp_w);
         if let Some(rider) = self.rider.as_mut() {
             let mut rider = rider.bind_mut();
@@ -1714,9 +1732,30 @@ impl Game {
         let camera_mode = self.camera_mode;
         if let (Some(camera), Some(transform)) = (self.camera.as_mut(), rider_xf) {
             let title_frame = self.shell.screen() == Screen::Title;
+            let trail_camera = course.is_trail()
+                && !title_frame
+                && matches!(
+                    camera_mode,
+                    CameraMode::Chase | CameraMode::Drone | CameraMode::Helicopter
+                );
+            let camera_transform = if trail_camera {
+                let flat = Vector3::new(tangent.x, 0.0, tangent.z);
+                let heading = if flat.length_squared() > 1.0e-8 {
+                    flat.normalized()
+                } else {
+                    Vector3::FORWARD
+                };
+                let yaw_target = heading.x.atan2(heading.z);
+                let yaw = self
+                    .trail_yaw
+                    .follow(yaw_target, dt, TRAIL_CAMERA_YAW_TAU_S);
+                trail_camera_transform(transform.origin, yaw)
+            } else {
+                transform
+            };
             camera
                 .bind_mut()
-                .follow(transform, dt, camera_mode, title_frame);
+                .follow(camera_transform, dt, camera_mode, title_frame);
         }
     }
 
@@ -2272,6 +2311,12 @@ impl Game {
         true
     }
 
+    fn reset_lane_for_course(&mut self, course: &Course) {
+        self.lane = pp_view::lane::Lane::new(lane_spec_for_course(course));
+        self.trail_turn.reset();
+        self.trail_yaw.reset();
+    }
+
     fn rebuild_world(&mut self, theme_name: &str) {
         if let Some(node) = self.base().get_node_or_null("World") {
             node.free();
@@ -2283,6 +2328,14 @@ impl Game {
         self.ensure_catalog_loaded();
         self.theme_name = theme.name.clone();
         self.theme_fallback = fallback;
+        let closed_course = if self.session().endless_route().is_some() {
+            None
+        } else {
+            self.session().course().cloned()
+        };
+        if let Some(course) = closed_course.as_ref() {
+            self.reset_lane_for_course(course);
+        }
         let catalog = self.catalog.as_ref().expect("catalog");
         world::build_environment(&mut world_root, &theme, catalog);
         let lap_m = self.session().telemetry().lap_distance_m;
@@ -2302,7 +2355,7 @@ impl Game {
                 hud.bind_mut().set_profile(&points, 0.0);
             }
         } else {
-            let course = self.session().course().expect("course").clone();
+            let course = closed_course.expect("course");
             let report = world::build_course(&mut world_root, &course, &theme, catalog);
             self.scatter_count = report.count;
             self.scatter_checksum = report.checksum;
@@ -3963,7 +4016,10 @@ fn place_ghost(
     };
     let offset = spec.offset_for_slot(ghost_slot);
     let (position, tangent) = pose(course, view.total_distance_m);
-    let origin = position + crate::road::flat_right(tangent) * offset;
+    let mut origin = position + crate::road::flat_right(tangent) * offset;
+    if course.is_trail() {
+        origin.y += crate::road::trail_tyre_lift_m(offset);
+    }
     let cadence = if speed < 0.8 {
         75.0
     } else {
@@ -4049,6 +4105,25 @@ fn preview_fish(distance_m: f64) -> Vec<crate::fish::FishSpot> {
             golden: slot == 2,
         })
         .collect()
+}
+
+fn lane_spec_for_course(course: &Course) -> pp_view::lane::LaneSpec {
+    if course.is_trail() {
+        pp_view::lane::LaneSpec::trail()
+    } else {
+        pp_view::lane::LaneSpec::right_lane(
+            crate::road::ASPHALT_WIDTH_M * 0.5,
+            crate::road::CENTER_LINE_HALF_M,
+            crate::road::EDGE_LINE_M,
+        )
+    }
+}
+
+/// Flat heading for trail chase cameras: world up, no roll or grade pitch.
+fn trail_camera_transform(origin: Vector3, yaw_rad: f32) -> Transform3D {
+    let forward = Vector3::new(yaw_rad.sin(), 0.0, yaw_rad.cos());
+    let right = Vector3::new(-forward.z, 0.0, forward.x);
+    Transform3D::new(Basis::from_cols(right, Vector3::UP, -forward), origin)
 }
 
 fn pose(course: &Course, lap_distance_m: f64) -> (Vector3, Vector3) {

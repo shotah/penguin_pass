@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 use std::str::FromStr;
 
-use pp_course::Course;
+use pp_course::{Course, CourseKind};
 use serde_json::{Value, json};
 
 use crate::error::RouteGenError;
@@ -11,7 +11,8 @@ use crate::geom::{self, Seg};
 use crate::grade::{self, Span};
 use crate::plan::{self, Style};
 use crate::rng::{self, Stream};
-use crate::spec::{self, RouteSpec, TerrainParams, ascent_tolerance_m};
+use crate::spec::{self, RouteSpec, TerrainParams, ascent_tolerance_m, trail_grade_params};
+use crate::weave::{self, TRAIL_RADIUS_FLOOR_M};
 
 /// A course produced by [`generate`].
 #[derive(Clone)]
@@ -80,11 +81,16 @@ impl std::fmt::Debug for GeneratedRoute {
 pub fn generate(spec: &RouteSpec) -> Result<GeneratedRoute, RouteGenError> {
     spec.validate()?;
     let params = spec.terrain.params();
+    let grade_params = if spec.kind == CourseKind::Trail {
+        trail_grade_params(params)
+    } else {
+        params
+    };
     let style = Style::of(spec.terrain);
     let mut last = String::from("no attempt");
     for attempt in 0..spec::MAX_ATTEMPTS {
         let seed = rng::mix_attempt(spec.seed, attempt);
-        match try_once(spec, &params, style, seed, attempt + 1) {
+        match try_once(spec, &params, &grade_params, style, seed, attempt + 1) {
             Ok(route) => return Ok(route),
             Err(reason) => last = reason,
         }
@@ -98,6 +104,7 @@ pub fn generate(spec: &RouteSpec) -> Result<GeneratedRoute, RouteGenError> {
 fn try_once(
     spec: &RouteSpec,
     params: &TerrainParams,
+    grade_params: &TerrainParams,
     style: Style,
     seed: u64,
     attempts: u32,
@@ -110,15 +117,64 @@ fn try_once(
         return Err("plan is too short to scale".to_string());
     }
     geom::scale(&mut plan.segs, h_target / h);
-    plan::radii_ok(&plan.segs, params)?;
-    let floor = params.switchback_radius_m.min(params.min_radius_m);
-    plan::check_shape(&plan.segs, plan.h0, spec.distance_m, floor)?;
+    let mut trail_woven = false;
+    if spec.kind == CourseKind::Trail {
+        let base = plan.segs.clone();
+        let mut sweep_cap = 1.0;
+        loop {
+            plan.segs.clone_from(&base);
+            weave::apply(&mut plan, seed, sweep_cap)?;
+            let (gap, herr) = geom::closure_error(&plan.segs, plan.h0);
+            if gap > 1.0e-4 || herr > 1.0e-6 {
+                return Err(format!(
+                    "trail weave broke closure (gap {gap:.6} m, heading {herr:.3e} rad)"
+                ));
+            }
+            weave::radii_ok_trail(&plan.segs)?;
+            if weave::longest_non_flat_line(&plan.segs) > weave::WEAVE_STRAIGHT_MIN_M + 1.0e-3 {
+                return Err(format!(
+                    "a {:.0} m straight was not woven",
+                    weave::longest_non_flat_line(&plan.segs)
+                ));
+            }
+            match plan::check_shape(
+                &plan.segs,
+                plan.h0,
+                spec.distance_m,
+                weave::TRAIL_RADIUS_FLOOR_M,
+            ) {
+                Ok(()) => {
+                    trail_woven = true;
+                    break;
+                }
+                Err(reason) => {
+                    sweep_cap *= 0.86;
+                    if sweep_cap < 0.28 {
+                        return Err(reason);
+                    }
+                }
+            }
+        }
+    } else {
+        plan::radii_ok(&plan.segs, params)?;
+        let floor = params.switchback_radius_m.min(params.min_radius_m);
+        plan::check_shape(&plan.segs, plan.h0, spec.distance_m, floor)?;
+    }
 
     let target = params.ascent_per_km * spec.distance_m / 1000.0;
-    let mut spans = grade::build(&plan.segs, target, params, style, &mut rng)?;
+    let mut spans = grade::build(&plan.segs, target, grade_params, style, &mut rng)?;
     fit_3d(&mut plan.segs, &mut spans, spec.distance_m)?;
-    plan::radii_ok(&plan.segs, params)?;
-    plan::check_shape(&plan.segs, plan.h0, spec.distance_m, floor)?;
+    let radius_floor = if spec.kind == CourseKind::Trail && trail_woven {
+        TRAIL_RADIUS_FLOOR_M
+    } else {
+        params.switchback_radius_m.min(params.min_radius_m)
+    };
+    if spec.kind == CourseKind::Trail && trail_woven {
+        weave::radii_ok_trail(&plan.segs)?;
+    } else {
+        plan::radii_ok(&plan.segs, params)?;
+    }
+    plan::check_shape(&plan.segs, plan.h0, spec.distance_m, radius_floor)?;
 
     let turn = rng.range(0.0, TAU);
     let mut placed = place_json(spec, &plan.segs, &spans, plan.h0, turn)?;
@@ -127,13 +183,18 @@ fn try_once(
         geom::scale(&mut plan.segs, k);
         grade::scale_lengths(&mut spans, k);
         grade::sync_length(&mut spans, geom::horiz(&plan.segs))?;
-        plan::radii_ok(&plan.segs, params)?;
-        plan::check_shape(&plan.segs, plan.h0, spec.distance_m, floor)?;
+        if spec.kind == CourseKind::Trail && trail_woven {
+            weave::radii_ok_trail(&plan.segs)?;
+        } else {
+            plan::radii_ok(&plan.segs, params)?;
+        }
+        plan::check_shape(&plan.segs, plan.h0, spec.distance_m, radius_floor)?;
         placed = place_json(spec, &plan.segs, &spans, plan.h0, turn)?;
     }
     if (placed.course.length_m() - spec.distance_m).abs() > 1.0 {
         return Err(format!("length is {:.3} m", placed.course.length_m()));
     }
+    let placed = finish_json(spec, placed)?;
     let ascent = f64::from(placed.course.total_ascent_m());
     let tol = ascent_tolerance_m(target);
     if target > 1.0 && (ascent - target).abs() > tol {
@@ -183,6 +244,126 @@ fn fit_3d(segs: &mut [Seg], spans: &mut [Span], distance_m: f64) -> Result<(), S
     }
     grade::sync_length(spans, geom::horiz(segs))?;
     Ok(())
+}
+
+fn surface_rng_seed(spec: &RouteSpec) -> u64 {
+    rng::mix_attempt(spec.seed.wrapping_add(0x5EED_5EED_5EED_5EED), 0)
+}
+
+fn finish_json(spec: &RouteSpec, placed: Placed) -> Result<Placed, String> {
+    if spec.kind != CourseKind::Trail {
+        return Ok(placed);
+    }
+    let spans = build_trail_surfaces(placed.course.length_m(), surface_rng_seed(spec))?;
+    let json = inject_trail(&placed.json, &spans)?;
+    let course = Course::from_str(&json).map_err(|err| err.to_string())?;
+    if !course.is_trail() {
+        return Err("generated course is not a trail".to_string());
+    }
+    Ok(Placed { json, course })
+}
+
+struct SurfacePiece {
+    length_m: f64,
+    gravel: bool,
+}
+
+fn build_trail_surfaces(length_m: f64, seed: u64) -> Result<Vec<SurfacePiece>, String> {
+    if length_m < 2_000.0 {
+        return Err("trail surface spans need at least 2 km".to_string());
+    }
+    let mut rng = Stream::new(seed);
+    let mut pieces = Vec::new();
+    let mut cursor = 0.0;
+    let mut gravel = true;
+    while cursor + 1.0e-9 < length_m {
+        let remain = length_m - cursor;
+        let len = if remain <= 250.0 {
+            remain
+        } else {
+            let want = rng.range(250.0, 600.0);
+            if want >= remain || remain - want < 80.0 {
+                remain
+            } else {
+                want
+            }
+        };
+        pieces.push(SurfacePiece {
+            length_m: len,
+            gravel,
+        });
+        cursor += len;
+        gravel = !gravel;
+    }
+    let sum: f64 = pieces.iter().map(|piece| piece.length_m).sum();
+    if (sum - length_m).abs() > 1.0e-3 {
+        return Err(format!("surface spans sum {sum} m, lap is {length_m} m"));
+    }
+    if pieces.len() >= 2
+        && let Some(tail) = pieces.pop_if(|piece| piece.length_m < 80.0)
+        && let Some(last) = pieces.last_mut()
+    {
+        last.length_m += tail.length_m;
+    }
+    ensure_both_surfaces(&mut pieces);
+    let again: f64 = pieces.iter().map(|piece| piece.length_m).sum();
+    if (again - length_m).abs() > 1.0e-3
+        && let Some(last) = pieces.last_mut()
+    {
+        last.length_m += length_m - again;
+    }
+    Ok(pieces)
+}
+
+fn ensure_both_surfaces(pieces: &mut Vec<SurfacePiece>) {
+    let has_gravel = pieces.iter().any(|piece| piece.gravel);
+    let has_dirt = pieces.iter().any(|piece| !piece.gravel);
+    if has_gravel && has_dirt {
+        return;
+    }
+    let Some((index, _)) = pieces.iter().enumerate().max_by(|a, b| {
+        a.1.length_m
+            .partial_cmp(&b.1.length_m)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    }) else {
+        return;
+    };
+    if pieces[index].length_m < 160.0 {
+        return;
+    }
+    let half = pieces[index].length_m * 0.5;
+    let tail = pieces[index].length_m - half;
+    pieces[index].length_m = half;
+    let alt = SurfacePiece {
+        length_m: tail,
+        gravel: !pieces[index].gravel,
+    };
+    pieces.insert(index + 1, alt);
+}
+
+fn inject_trail(json: &str, pieces: &[SurfacePiece]) -> Result<String, String> {
+    let mut value: Value = serde_json::from_str(json).map_err(|err| err.to_string())?;
+    let map = value
+        .as_object_mut()
+        .ok_or_else(|| "course json root is not an object".to_string())?;
+    map.insert("kind".to_owned(), json!("trail"));
+    let mut start = 0.0;
+    let surfaces: Vec<Value> = pieces
+        .iter()
+        .map(|piece| {
+            let entry = json!({
+                "start_m": start,
+                "length_m": piece.length_m,
+                "surface": if piece.gravel { "gravel" } else { "off-road" },
+            });
+            start += piece.length_m;
+            entry
+        })
+        .collect();
+    map.insert("surfaces".to_owned(), Value::Array(surfaces));
+    let mut text = serde_json::to_string_pretty(&value).map_err(|err| err.to_string())?;
+    text.push('\n');
+    Ok(text)
 }
 
 fn course_json(

@@ -318,6 +318,7 @@ fn spawn_one(parent: &mut Gd<Node3D>, site: &PlacedLandmark, index: usize, _them
         "pasture" => build_pasture(&mut root),
         "windmill" => build_windmill(&mut root),
         "hay_yard" => build_hay_yard(&mut root),
+        "hut" => {}
         _ => {}
     }
     parent.add_child(&root);

@@ -153,7 +153,11 @@ fn place(
     let position = course.position_at(bot.total_distance_m);
     let tangent = course.tangent_at(bot.total_distance_m);
     let forward = Vector3::new(tangent[0], tangent[1], tangent[2]);
-    let origin = Vector3::new(position[0], position[1], position[2]) + flat_right(forward) * offset;
+    let mut origin =
+        Vector3::new(position[0], position[1], position[2]) + flat_right(forward) * offset;
+    if course.is_trail() {
+        origin.y += 0.06 + crate::road::trail_tyre_lift_m(offset);
+    }
     let grade = if bot.standing { 9.0 } else { 0.0 };
     let cadence = if bot.standing {
         bot.cadence_rpm.min(60.0)

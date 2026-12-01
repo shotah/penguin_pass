@@ -106,8 +106,10 @@ The lines that fix them are under [Lines other files need](#lines-other-files-ne
 3. **The road is 2 cm above where the game puts the rider.** `Game` places
    the rider 0.06 m above the course line and the ribbon is drawn 0.08 m
    above it. `rider.rs` lifts the model by the difference
-   (`MODEL_ORIGIN`). `history/ingame-round2/contact-offset-ab.png` is the
-   tyre without and with the lift.
+   (`MODEL_ORIGIN`). On a trail the node is lowered further by the 0.22 m bed
+   clearance plus the tread drop, so the tyre still meets the ribbon; pavement
+   is unchanged. `history/ingame-round2/contact-offset-ab.png` is the tyre
+   without and with the lift.
 
 A camera at the rider's eyes is not better than the handlebar camera. From
 the eyes the bars are almost straight down, so the view is road and

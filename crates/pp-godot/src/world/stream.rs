@@ -271,6 +271,7 @@ impl EndlessWorld {
                 &self.material,
                 &chunk,
                 self.textured,
+                false,
             );
         } else {
             emit_field_chunk(
@@ -306,7 +307,7 @@ impl EndlessWorld {
         let to_m = dist_m + cfg.lookahead_m + FIELD_PAD_M;
         let samples = sample_path_window(self.route.as_ref(), from_m, to_m);
         let mut road_parent = parent.clone();
-        add_road(&mut road_parent, &samples, catalog);
+        add_road(&mut road_parent, None, &samples, catalog, &[], "");
         self.road = parent.try_get_node_as::<MeshInstance3D>("Road");
         self.pending_road_free = old;
         self.last_road_at_m = dist_m;

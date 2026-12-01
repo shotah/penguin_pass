@@ -110,9 +110,9 @@ the same pad inputs fall back to simulated power.
   asphalt; that sends gravel (pattern 7, intensity 40). Asphalt, the end of
   the ride, and releasing the link send surface 0 so the motor stops. The
   bytes are pycycling `set_neo_modes`. This bike has not confirmed the
-  shake yet. A course span can name another surface through
-  `surface_under` (wooden boards for a bridge, gravel for a whole trail)
-  without a new trainer command. See the roadmap in `README.md` and
+  shake yet. Penguin Pass names one course surface: wooden boards from
+  80 m to 91.6 m, through `Course::surface_at` and `surface_under`. The
+  shoulder rule is unchanged off that span. See the roadmap in `README.md` and
   `docs/trainer-trace-plan.md` for what is still open on that bike
   (standing-start feel, a traced ERG workout).
 - **Zwift controllers** (Play, Click, Ride). Buttons and steering, not

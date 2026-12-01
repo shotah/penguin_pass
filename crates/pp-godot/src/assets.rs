@@ -178,6 +178,33 @@ impl Catalog {
         props
     }
 
+    /// One manifest prop by id, using the same glTF cache as scatter layers.
+    pub fn prop(&self, id: &str) -> Option<ScatterProp> {
+        let index = *self.by_id.get(id)?;
+        let entry = &self.entries[index];
+        let path = entry.path.clone();
+        let lift = entry.lift_m;
+        if let Some(cached) = self.meshes.borrow().get(id) {
+            return cached.as_ref().map(|prop| ScatterProp {
+                mesh: prop.mesh.clone(),
+                lift: prop.lift,
+            });
+        }
+        let loaded = load_gltf(&path).map(|mesh| ScatterProp { mesh, lift });
+        if loaded.is_some() {
+            self.models_loaded.set(self.models_loaded.get() + 1);
+        }
+        if loaded.is_none() {
+            self.warn_once(id, &format!("could not load model '{id}' ({path})"));
+        }
+        let out = loaded.as_ref().map(|prop| ScatterProp {
+            mesh: prop.mesh.clone(),
+            lift: prop.lift,
+        });
+        self.meshes.borrow_mut().insert(id.to_owned(), loaded);
+        out
+    }
+
     /// Bind up to four ground textures. Returns whether any real image loaded.
     pub fn bind_ground(
         &self,
@@ -236,6 +263,48 @@ impl Catalog {
         material.set_shader_parameter(
             "gravel_tile",
             &self.tile_of("ground_gravel").unwrap_or(3.0).to_variant(),
+        );
+        material.set_shader_parameter(
+            "textured",
+            &(if loaded { 1.0_f32 } else { 0.0 }).to_variant(),
+        );
+        loaded
+    }
+
+    /// Bind the gravel ground texture for trail ribbon shaders.
+    pub fn bind_trail_gravel(&self, material: &mut Gd<godot::classes::ShaderMaterial>) -> bool {
+        let gravel = self.texture_of("ground_gravel", "albedo");
+        let loaded = gravel.is_some();
+        material.set_shader_parameter(
+            "gravel_tex",
+            &gravel
+                .unwrap_or_else(|| solid([0.48, 0.42, 0.32]))
+                .to_variant(),
+        );
+        material.set_shader_parameter(
+            "gravel_tile",
+            &self.tile_of("ground_gravel").unwrap_or(3.0).to_variant(),
+        );
+        material.set_shader_parameter(
+            "textured",
+            &(if loaded { 1.0_f32 } else { 0.0 }).to_variant(),
+        );
+        loaded
+    }
+
+    /// Bind the forest-floor texture as duff for trail dirt shaders.
+    pub fn bind_trail_duff(&self, material: &mut Gd<godot::classes::ShaderMaterial>) -> bool {
+        let duff = self.texture_of("ground_forest", "albedo");
+        let loaded = duff.is_some();
+        material.set_shader_parameter(
+            "duff_tex",
+            &duff
+                .unwrap_or_else(|| solid([0.34, 0.26, 0.16]))
+                .to_variant(),
+        );
+        material.set_shader_parameter(
+            "duff_tile",
+            &self.tile_of("ground_forest").unwrap_or(3.5).to_variant(),
         );
         material.set_shader_parameter(
             "textured",

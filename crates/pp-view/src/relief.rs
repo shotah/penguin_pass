@@ -10,6 +10,12 @@ use crate::roadbed::RoadIndex;
 
 /// Half-width of the flat bed: asphalt, verge, and about a metre of shoulder.
 pub const FLAT_M: f32 = 6.2;
+/// Ground under the ribbon sample sits this far below the sample height.
+pub const ROAD_BED_CLEARANCE_M: f32 = 0.22;
+/// Past the trail tread, ground sink fades out over this span.
+const TRAIL_SINK_FADE_M: f32 = 2.4;
+/// The rut sits this far under the ribbon so the mesh stays on top.
+const TRAIL_SINK_CLEARANCE_M: f32 = 0.12;
 /// Steepest bank, about 32 degrees. `tan` of the angle.
 pub const BANK_TAN: f32 = 0.62;
 
@@ -105,6 +111,26 @@ pub fn compose(
     let run = FLAT_M + 48.0 + delta.abs() / BANK_TAN;
     let t = smoothstep(FLAT_M, run, dist);
     road_y + delta * t
+}
+
+/// Extra vertical offset on a paved pose so tyres meet the concave trail tread.
+#[must_use]
+pub fn trail_contact_lift_m(tread_drop_m: f32) -> f32 {
+    -(ROAD_BED_CLEARANCE_M + tread_drop_m)
+}
+
+/// How far to lower terrain under the trail tread (metres).
+#[must_use]
+pub fn trail_ground_sink_m(distance_m: f32, tread_drop_m: f32, edge_m: f32) -> f32 {
+    if distance_m <= edge_m {
+        return tread_drop_m + TRAIL_SINK_CLEARANCE_M;
+    }
+    let fade_end = edge_m + TRAIL_SINK_FADE_M;
+    if distance_m >= fade_end {
+        return 0.0;
+    }
+    let at_edge = tread_drop_m + TRAIL_SINK_CLEARANCE_M;
+    at_edge * (1.0 - smoothstep(edge_m, fade_end, distance_m))
 }
 
 /// A fine vertex on a coarse edge takes the coarse edge's straight height.
@@ -327,6 +353,23 @@ mod tests {
         );
         let course = generate(&spec).expect("mountain").course().clone();
         assert_no_steps(&course, &Relief::default());
+    }
+
+    #[test]
+    fn trail_contact_lift_matches_bed_and_tread() {
+        assert!((trail_contact_lift_m(0.15) - (-0.37)).abs() < 1.0e-5);
+        assert!((trail_contact_lift_m(0.0) - (-0.22)).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn trail_ground_sink_matches_rut_and_fade() {
+        let edge = 1.65_f32;
+        assert!((trail_ground_sink_m(0.0, 0.15, edge) - 0.27).abs() < 1.0e-5);
+        assert!((trail_ground_sink_m(edge, 0.0, edge) - 0.12).abs() < 1.0e-5);
+        assert!(trail_ground_sink_m(edge + 2.4, 0.0, edge).abs() < 1.0e-5);
+        assert!(trail_ground_sink_m(edge + 3.2, 0.0, edge).abs() < 1.0e-5);
+        let mid = trail_ground_sink_m(edge + 1.2, 0.0, edge);
+        assert!(mid > 0.0 && mid < 0.12);
     }
 
     #[test]

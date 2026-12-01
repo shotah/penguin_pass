@@ -68,6 +68,15 @@ pub enum CourseChoice {
         /// Seed. The same seed and distance rebuild the same road.
         seed: u64,
     },
+    /// Gravel and dirt on the same terrain plan, with steeper grade caps.
+    Trail {
+        /// Terrain preset (shape and theme).
+        terrain: TerrainPreset,
+        /// Target length, in kilometres.
+        distance_km: u16,
+        /// Seed. The same seed and distance rebuild the same trail.
+        seed: u64,
+    },
     /// Seed-stable open road with no lap (`pp_routegen::EndlessRoute`).
     Endless {
         /// Seed. Same seed → same road forever.
@@ -94,6 +103,10 @@ impl CourseChoice {
             Self::Generated {
                 terrain: TerrainPreset::Desert,
                 ..
+            }
+            | Self::Trail {
+                terrain: TerrainPreset::Desert,
+                ..
             } => "desert",
             Self::Custom { .. } | Self::Endless { .. } => "alpine",
             _ => "alpine",
@@ -112,6 +125,11 @@ impl CourseChoice {
                 distance_km,
                 ..
             } => format!("{} {distance_km} km", terrain_title(*terrain)),
+            Self::Trail {
+                terrain,
+                distance_km,
+                ..
+            } => format!("{} gravel {distance_km} km", terrain_title(*terrain)),
             Self::Endless { .. } => "Endless Road".to_owned(),
         }
     }
@@ -143,7 +161,7 @@ impl CourseChoice {
             Self::PenguinPass => Some("penguin_pass"),
             Self::LonelyRoad => Some("lonely_road"),
             Self::Custom { id } => Some(id),
-            Self::Generated { .. } | Self::Endless { .. } => None,
+            Self::Generated { .. } | Self::Trail { .. } | Self::Endless { .. } => None,
         }
     }
 
@@ -156,8 +174,16 @@ impl CourseChoice {
             Self::Generated {
                 terrain: TerrainPreset::Mountain,
                 ..
+            }
+            | Self::Trail {
+                terrain: TerrainPreset::Mountain,
+                ..
             } => "energetic",
             Self::Generated {
+                terrain: TerrainPreset::Flat | TerrainPreset::Rolling | TerrainPreset::Desert,
+                ..
+            }
+            | Self::Trail {
                 terrain: TerrainPreset::Flat | TerrainPreset::Rolling | TerrainPreset::Desert,
                 ..
             } => "cruising",
@@ -169,7 +195,10 @@ impl CourseChoice {
     /// True when the catalog row can be rerolled from the course picker.
     #[must_use]
     pub fn is_rerollable(&self) -> bool {
-        matches!(self, Self::Generated { .. } | Self::Endless { .. })
+        matches!(
+            self,
+            Self::Generated { .. } | Self::Trail { .. } | Self::Endless { .. }
+        )
     }
 
     /// One sentence for the course picker overview.
@@ -206,6 +235,21 @@ impl CourseChoice {
             } => {
                 "Sun-baked red rock straights, wide canyon bends, and long desert drags beneath open skies."
             }
+            Self::Trail {
+                terrain: TerrainPreset::Rolling,
+                ..
+            } => {
+                "A gravel and dirt trail through hills and pines, a little steeper than the rolling road, with sharper descents."
+            }
+            Self::Trail {
+                terrain: TerrainPreset::Desert,
+                ..
+            } => {
+                "A gravel and dirt trail across the desert, a little steeper than the desert road, with sharper descents."
+            }
+            Self::Trail { .. } => {
+                "A gravel and dirt trail, a little steeper than the paved road, with sharper descents."
+            }
             Self::Custom { .. } => "",
             Self::Endless { .. } => {
                 "An unbounded eastbound road over rolling hills with no finish line and no lap to count."
@@ -232,11 +276,19 @@ impl CourseChoice {
         let terrain = TerrainPreset::parse(table.get("terrain")?.as_str()?)?;
         let distance_km = u16::try_from(positive_int(table.get("distance_km")?)?).ok()?;
         let seed = positive_int(table.get("seed")?)?;
-        Some(Self::Generated {
-            terrain,
-            distance_km,
-            seed,
-        })
+        if table.get("kind").and_then(toml::Value::as_str) == Some("trail") {
+            Some(Self::Trail {
+                terrain,
+                distance_km,
+                seed,
+            })
+        } else {
+            Some(Self::Generated {
+                terrain,
+                distance_km,
+                seed,
+            })
+        }
     }
 }
 
@@ -258,6 +310,18 @@ impl Serialize for CourseChoice {
                 map.serialize_entry("terrain", terrain.as_str())?;
                 map.serialize_entry("distance_km", distance_km)?;
                 map.serialize_entry("seed", seed)?;
+                map.end()
+            }
+            Self::Trail {
+                terrain,
+                distance_km,
+                seed,
+            } => {
+                let mut map = serializer.serialize_map(Some(4))?;
+                map.serialize_entry("terrain", terrain.as_str())?;
+                map.serialize_entry("distance_km", distance_km)?;
+                map.serialize_entry("seed", seed)?;
+                map.serialize_entry("kind", "trail")?;
                 map.end()
             }
             Self::Endless { seed } => {
@@ -315,6 +379,10 @@ const ROLLING_SEED: u64 = 3;
 const MOUNTAIN_SEED: u64 = 11;
 /// Documented desert seed.
 const DESERT_SEED: u64 = 7;
+/// Rolling gravel trail seed.
+const ROLLING_TRAIL_SEED: u64 = 13;
+/// Desert gravel trail seed.
+const DESERT_TRAIL_SEED: u64 = 17;
 /// Flat seed from the 2 km fingerprint, used here for the 10 km row.
 const FLAT_SEED: u64 = 1;
 /// Default endless picker row and saved-settings seed.
@@ -334,6 +402,30 @@ fn terrain_title(terrain: TerrainPreset) -> &'static str {
         TerrainPreset::Rolling => "Rolling",
         TerrainPreset::Mountain => "Mountain",
         TerrainPreset::Desert => "Desert",
+    }
+}
+
+pub(crate) fn route_spec_for_choice(choice: &CourseChoice) -> Result<RouteSpec, String> {
+    match choice {
+        CourseChoice::Generated {
+            terrain,
+            distance_km,
+            seed,
+        }
+        | CourseChoice::Trail {
+            terrain,
+            distance_km,
+            seed,
+        } => {
+            let distance_m = f64::from(*distance_km) * 1_000.0;
+            let mut spec =
+                RouteSpec::new(choice.label(), *seed, distance_m, Terrain::Preset(*terrain));
+            if matches!(choice, CourseChoice::Trail { .. }) {
+                spec = spec.trail();
+            }
+            Ok(spec)
+        }
+        _ => Err("not a generated route".to_owned()),
     }
 }
 
@@ -360,22 +452,18 @@ pub(crate) fn build_course(choice: &CourseChoice, custom: &[RouteEntry]) -> Resu
             .find(|entry| entry.id == *id)
             .map(|entry| entry.course.clone())
             .ok_or_else(|| format!("unknown route '{id}'")),
-        CourseChoice::Generated {
-            terrain,
-            distance_km,
-            seed,
-        } => {
-            let distance_m = f64::from(*distance_km) * 1_000.0;
-            let spec = RouteSpec::new(choice.label(), *seed, distance_m, Terrain::Preset(*terrain));
+        CourseChoice::Generated { .. } | CourseChoice::Trail { .. } => {
+            let spec = route_spec_for_choice(choice)?;
             generate(&spec)
                 .map(|route| route.course().clone())
                 .map_err(|err| format!("could not build {}: {err}", choice.label()))
                 .map(|course| {
+                    let bots = !matches!(choice, CourseChoice::Trail { .. });
                     course.with_meta(CourseMeta {
                         theme: choice.theme_name().to_owned(),
                         mood: choice.mood_name().to_owned(),
                         description: choice.description().to_owned(),
-                        bots: true,
+                        bots,
                     })
                 })
         }
@@ -486,7 +574,7 @@ fn option_from_endless(
     }
 }
 
-fn default_choices() -> [CourseChoice; 10] {
+fn default_choices() -> [CourseChoice; 12] {
     [
         CourseChoice::PenguinPass,
         CourseChoice::Generated {
@@ -499,6 +587,11 @@ fn default_choices() -> [CourseChoice; 10] {
             distance_km: 10,
             seed: ROLLING_SEED,
         },
+        CourseChoice::Trail {
+            terrain: TerrainPreset::Rolling,
+            distance_km: 10,
+            seed: ROLLING_TRAIL_SEED,
+        },
         CourseChoice::Generated {
             terrain: TerrainPreset::Mountain,
             distance_km: 10,
@@ -508,6 +601,11 @@ fn default_choices() -> [CourseChoice; 10] {
             terrain: TerrainPreset::Desert,
             distance_km: 10,
             seed: DESERT_SEED,
+        },
+        CourseChoice::Trail {
+            terrain: TerrainPreset::Desert,
+            distance_km: 10,
+            seed: DESERT_TRAIL_SEED,
         },
         CourseChoice::Generated {
             terrain: TerrainPreset::Flat,
@@ -782,15 +880,21 @@ mod tests {
         let catalog = build_default_catalog();
         let elapsed = started.elapsed();
         eprintln!("CATALOG_BUILD {elapsed:?}");
-        assert_eq!(catalog.len(), 10);
-        assert_eq!(catalog[6].name, "Rolling 20 km");
-        assert_eq!(catalog[7].name, "Desert 20 km");
-        assert_eq!(catalog[7].theme, "desert");
-        assert_eq!(catalog[8].name, "Endless Road");
-        assert_eq!(catalog[8].theme, "alpine");
-        assert!(!catalog[8].bots);
-        assert_eq!(catalog[9].name, "Lonely Road");
-        assert_eq!(catalog[9].theme, "farmland");
+        assert_eq!(catalog.len(), 12);
+        assert_eq!(catalog[3].name, "Rolling gravel 10 km");
+        assert_eq!(catalog[3].theme, "alpine");
+        assert!(!catalog[3].bots);
+        assert_eq!(catalog[6].name, "Desert gravel 10 km");
+        assert_eq!(catalog[6].theme, "desert");
+        assert!(!catalog[6].bots);
+        assert_eq!(catalog[8].name, "Rolling 20 km");
+        assert_eq!(catalog[9].name, "Desert 20 km");
+        assert_eq!(catalog[9].theme, "desert");
+        assert_eq!(catalog[10].name, "Endless Road");
+        assert_eq!(catalog[10].theme, "alpine");
+        assert!(!catalog[10].bots);
+        assert_eq!(catalog[11].name, "Lonely Road");
+        assert_eq!(catalog[11].theme, "farmland");
         for option in &catalog {
             eprintln!(
                 "CATALOG_ROW {} len {:.1} ascent {:.1} grade {:.2}..{:.2} theme {} points {}",
@@ -890,6 +994,28 @@ mod tests {
         };
         assert!(route.length_m().is_none());
         assert!(!route.wraps());
+    }
+
+    #[test]
+    fn rolling_trail_serializes_and_has_no_bots() {
+        let choice = CourseChoice::Trail {
+            terrain: TerrainPreset::Rolling,
+            distance_km: 10,
+            seed: ROLLING_TRAIL_SEED,
+        };
+        assert_eq!(choice.label(), "Rolling gravel 10 km");
+        assert_eq!(choice.mood_name(), "cruising");
+        let value = toml::Value::try_from(&choice).expect("serialize");
+        let table = value.as_table().expect("table");
+        assert_eq!(
+            table.get("kind").and_then(toml::Value::as_str),
+            Some("trail")
+        );
+        let back = CourseChoice::from_toml(&value).expect("parse");
+        assert_eq!(back, choice);
+        let course = build_course(&choice, &[]).expect("rolling gravel");
+        assert!(course.is_trail());
+        assert!(!course.bots());
     }
 
     #[test]

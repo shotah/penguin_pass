@@ -1,34 +1,39 @@
-//! Full road plus the gravel right shoulder.
+//! Full road plus the gravel right shoulder, or a three-position trail.
 //!
-//! [`SLOTS`] positions run from the left asphalt edge to the right shoulder.
-//! Slots `0..=PAVED_SLOTS - 1` stay on the paved asphalt. The last slot is
-//! the gravel right shoulder. A ride starts at [`START_SLOT`], the middle of
-//! the right-hand lane. A tap moves one slot. The offset eases over
-//! [`MOVE_S`].
+//! The road [`LaneSpec::right_lane`] uses [`SLOTS`] positions from the left
+//! asphalt edge to the gravel right shoulder. Slots `0..=PAVED_SLOTS - 1` stay
+//! on the paved asphalt. The last slot is the gravel right shoulder. A road ride
+//! starts at [`START_SLOT`], the middle of the right-hand lane. A trail
+//! [`LaneSpec::trail`] has three positions: left, center, and right, and starts
+//! in the center. A tap moves one slot. The offset eases over [`MOVE_S`].
 
 /// How long a slot change takes, in seconds.
 pub const MOVE_S: f32 = 0.3;
 
-/// How many positions the rider can hold, from the left edge to the shoulder.
+/// How many positions the rider can hold on the road, from the left edge to the shoulder.
 pub const SLOTS: u8 = 9;
 
-/// Paved positions. Slots `0..=7` stay on the asphalt. Slot `8` is gravel.
+/// Paved positions on the road. Slots `0..=7` stay on the asphalt. Slot `8` is gravel.
 pub const PAVED_SLOTS: u8 = 8;
 
-/// The slot a ride starts in: the middle of the right-hand lane.
+/// The slot a road ride starts in: the middle of the right-hand lane.
 pub const START_SLOT: u8 = 6;
 
 /// Where the rideable ribbon sits, in metres to the rider's right of centre.
 ///
-/// Negative is the rider's left. The ribbon covers the full asphalt and the
-/// gravel right shoulder.
+/// Negative is the rider's left. The road ribbon covers the full asphalt and the
+/// gravel right shoulder. A trail ribbon is three evenly spaced positions.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LaneSpec {
+    /// How many lane positions this spec exposes.
+    pub slots: u8,
+    /// The slot [`Lane::new`] starts on.
+    pub start_slot: u8,
     /// Left edge of the rideable ribbon, just inside the left white line.
     pub inner_m: f32,
-    /// Offset of [`START_SLOT`], the middle of the right-hand lane.
+    /// Offset of the start slot (road: middle of the right-hand lane).
     pub middle_m: f32,
-    /// Gravel right shoulder, past the right edge of the asphalt.
+    /// Outermost rideable offset (road: gravel right shoulder).
     pub outer_m: f32,
 }
 
@@ -42,14 +47,29 @@ impl LaneSpec {
     #[must_use]
     pub fn right_lane(asphalt_half_m: f32, center_half_m: f32, edge_m: f32) -> Self {
         let _ = (center_half_m, edge_m);
+        let slots = SLOTS;
         let inner = -(asphalt_half_m - 0.35).max(0.4);
         let outer = (asphalt_half_m + 0.35).max(inner + 0.4);
-        let last = f32::from(SLOTS - 1).max(1.0);
-        let middle = inner + (outer - inner) * (f32::from(START_SLOT.min(SLOTS - 1)) / last);
+        let last = f32::from(slots - 1).max(1.0);
+        let middle = inner + (outer - inner) * (f32::from(START_SLOT.min(slots - 1)) / last);
         Self {
+            slots,
+            start_slot: START_SLOT,
             inner_m: inner,
             middle_m: middle,
             outer_m: outer,
+        }
+    }
+
+    /// Three trail positions on a 1.65 m ribbon: left, center, right.
+    #[must_use]
+    pub fn trail() -> Self {
+        Self {
+            slots: 3,
+            start_slot: 1,
+            inner_m: -0.48,
+            middle_m: 0.0,
+            outer_m: 0.48,
         }
     }
 
@@ -61,11 +81,11 @@ impl LaneSpec {
 
     /// Metres right of centre for a fractional slot.
     ///
-    /// `0.0` is the left asphalt edge and [`SLOTS`]`- 1` is the gravel right
-    /// shoulder. Values outside that range clamp.
+    /// `0.0` is the left asphalt edge and `slots - 1` is the outermost position
+    /// (gravel shoulder on the road). Values outside that range clamp.
     #[must_use]
     pub fn offset_for_slot_fraction(self, slot: f32) -> f32 {
-        let last = f32::from(SLOTS - 1);
+        let last = f32::from(self.slots - 1);
         let t = if last > 0.0 {
             slot.clamp(0.0, last) / last
         } else {
@@ -76,12 +96,12 @@ impl LaneSpec {
 
     /// Lane fraction for an offset in metres.
     ///
-    /// `inner_m` maps to `0.0` and `outer_m` maps to [`SLOTS`]`- 1` (`8.0`
+    /// `inner_m` maps to `0.0` and `outer_m` maps to `slots - 1` (`8.0`
     /// on the full road). Offsets outside the ribbon clamp.
     #[must_use]
     pub fn slot_fraction(self, offset_m: f32) -> f32 {
         let span = (self.outer_m - self.inner_m).max(0.001);
-        ((offset_m - self.inner_m) / span).clamp(0.0, 1.0) * f32::from(SLOTS - 1)
+        ((offset_m - self.inner_m) / span).clamp(0.0, 1.0) * f32::from(self.slots - 1)
     }
 
     fn offset(self, slot: u8) -> f32 {
@@ -96,7 +116,7 @@ pub struct LanePose {
     pub offset_m: f32,
     /// Lean into the scoot, radians. Positive rolls to the rider's right.
     pub lean_rad: f32,
-    /// Slot index. 0 is the left asphalt edge, `SLOTS - 1` the right shoulder.
+    /// Slot index. On the road, 0 is the left asphalt edge and `slots - 1` the shoulder.
     pub slot: u8,
 }
 
@@ -112,26 +132,29 @@ pub struct Lane {
 }
 
 impl Lane {
-    /// Start in the middle of the right lane.
+    /// Start at this spec's [`LaneSpec::start_slot`].
     #[must_use]
     pub fn new(spec: LaneSpec) -> Self {
-        let middle = spec.middle_m;
+        let start = spec.start_slot;
+        let offset = spec.offset(start);
         Self {
             spec,
-            slot: START_SLOT,
-            from_m: middle,
-            to_m: middle,
+            slot: start,
+            from_m: offset,
+            to_m: offset,
             elapsed: MOVE_S,
-            last_m: middle,
+            last_m: offset,
         }
     }
 
     /// One slot to the left (`false`) or the right (`true`).
     ///
-    /// Right walks toward the gravel shoulder. A tap at either end does nothing.
+    /// Right walks toward the outer edge (gravel shoulder on the road). A tap at
+    /// either end does nothing.
     pub fn nudge(&mut self, toward_edge: bool) {
+        let max_slot = self.spec.slots - 1;
         let next = if toward_edge {
-            self.slot.saturating_add(1).min(SLOTS - 1)
+            self.slot.saturating_add(1).min(max_slot)
         } else {
             self.slot.saturating_sub(1)
         };
@@ -297,6 +320,50 @@ mod tests {
         assert!(done.lean_rad.abs() < 0.02);
         assert_eq!(done.slot, START_SLOT + 1);
         assert!(done.offset_m > start && done.offset_m < spec().outer_m);
+    }
+
+    #[test]
+    fn trail_starts_centered_with_three_slots() {
+        let spec = LaneSpec::trail();
+        assert_eq!(spec.slots, 3);
+        assert_eq!(spec.start_slot, 1);
+        let mut lane = Lane::new(spec);
+        let pose = lane.step(0.0);
+        assert_eq!(pose.slot, 1);
+        assert!((pose.offset_m).abs() < 0.001);
+    }
+
+    #[test]
+    fn trail_nudge_reaches_left_and_right_then_stops() {
+        let mut lane = Lane::new(LaneSpec::trail());
+        lane.nudge(false);
+        let left = settle(&mut lane);
+        assert_eq!(left.slot, 0);
+        assert!((left.offset_m - (-0.48)).abs() < 0.001);
+        lane.nudge(false);
+        assert_eq!(settle(&mut lane).slot, 0);
+
+        let mut lane = Lane::new(LaneSpec::trail());
+        lane.nudge(true);
+        let right = settle(&mut lane);
+        assert_eq!(right.slot, 2);
+        assert!((right.offset_m - 0.48).abs() < 0.001);
+        lane.nudge(true);
+        assert_eq!(settle(&mut lane).slot, 2);
+    }
+
+    #[test]
+    fn trail_fractional_slots_round_trip() {
+        let spec = LaneSpec::trail();
+        for slot in 0..=2 {
+            let offset = spec.offset_for_slot_fraction(f32::from(slot));
+            let back = spec.slot_fraction(offset);
+            assert!(
+                (back - f32::from(slot)).abs() < 1.0e-4,
+                "slot {slot} -> {offset} -> {back}"
+            );
+            assert!((offset - spec.offset_for_slot(slot)).abs() < 1.0e-5);
+        }
     }
 
     fn settle(lane: &mut Lane) -> LanePose {

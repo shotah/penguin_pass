@@ -32,6 +32,7 @@ mod rng;
 mod spec;
 mod survey;
 mod svg;
+mod weave;
 
 pub use endless::EndlessRoute;
 pub use error::RouteGenError;
@@ -40,7 +41,7 @@ pub use rng::fingerprint;
 pub use spec::{
     CENTERLINE_CLEARANCE_M, CLEARANCE_WINDOW_M, MAX_ATTEMPTS, MAX_DISTANCE_M, MAX_ELEVATION_M,
     MAX_FOOTPRINT_FRACTION, MIN_DISTANCE_M, MIN_FOOTPRINT_FRACTION, RouteSpec, SpecError, Terrain,
-    TerrainParams, TerrainPreset, ascent_tolerance_m,
+    TerrainParams, TerrainPreset, ascent_tolerance_m, trail_grade_params,
 };
 pub use survey::RouteSurvey;
 pub use svg::{render_contact_sheet, render_svg};

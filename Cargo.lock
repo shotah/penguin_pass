@@ -1528,6 +1528,7 @@ dependencies = [
 name = "pp-routegen"
 version = "0.1.6"
 dependencies = [
+ "pp-core",
  "pp-course",
  "rand",
  "serde_json",

@@ -2,7 +2,9 @@
 
 The ride stands on one height function, `Field::height`. Within 96 m of the
 centreline that is the exact relief formula, so the road bed and its banks are
-not a coarse grid. Past 192 m it is a baked sample of the same formula. The
+not a coarse grid. On a trail course, chunk quads near the centreline split to
+1 m and drop just under the ribbon; `Field::height` itself stays the bank-top
+bed. Road courses are unchanged. Past 192 m it is a baked sample of the same formula. The
 fade between them depends only on position.
 
 Corridor chunks cover the road. Outside them there is one far mesh: a 64 m
@@ -14,6 +16,11 @@ Every open edge has a skirt that drops 40 m, so a gap cannot show sky.
 The terrain shader hazes the outer fifth of that reach fully. Inside that,
 colour still comes from the theme: meadow, forest, rock, and snow in the
 alpine theme, sand and rock in the desert, chosen by height and slope.
+
+A course crossing cuts the ground under its span down to the deck drop: flat
+across 7.4 m (3.7 m each side of the centreline), banks that blend 8 m
+farther out to the sides only, and hard ends along the road so the asphalt
+approaches do not dip into the stream bed.
 
 Trees are the real models all the way out to the theme's visibility distance,
 about 400 m, and they fade into the fog. There is no second low-poly

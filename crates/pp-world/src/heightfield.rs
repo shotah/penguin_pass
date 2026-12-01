@@ -26,6 +26,27 @@ const NEAR_ROAD_M: f32 = 48.0;
 const FINE_M: f32 = 4.0;
 const COARSE_M: f32 = 8.0;
 
+/// Cuts the meadow under a bridge span. Blends only to the sides of the road.
+#[derive(Clone, Debug)]
+pub struct GroundNotch {
+    /// Centre of the span on the horizontal plane.
+    pub x: f32,
+    /// Centre north coordinate.
+    pub z: f32,
+    /// Unit direction along the road, horizontal.
+    pub dir_x: f32,
+    /// Unit direction along the road, horizontal.
+    pub dir_z: f32,
+    /// Half the span length along the road.
+    pub half_length_m: f32,
+    /// Half the deck width perpendicular to the road.
+    pub half_width_m: f32,
+    /// Ground height inside the flat floor.
+    pub floor_y: f32,
+    /// Blend only sideways, outside `half_width_m`. No blend along the road.
+    pub side_blend_m: f32,
+}
+
 /// Course samples arranged so a chunk can ask "how far is the road?" on its own.
 pub struct Field {
     origin_x: f32,
@@ -64,18 +85,26 @@ pub struct Field {
     snow_line: f32,
     /// Flat pads for landmarks, `(x, z, radius_m, height_m)`.
     pads: Vec<(f32, f32, f32, f32)>,
+    notches: Vec<GroundNotch>,
 }
 
 impl Field {
     /// Build the distance grids from ribbon samples.
     ///
     /// Callers pass the ribbon samples, which sit 0.08 m above the course.
-    /// The ground under the asphalt is lower so the two surfaces do not fight.
+    /// The ground under the asphalt is lower by [`relief::ROAD_BED_CLEARANCE_M`] so the
+    /// two surfaces do not fight.
     #[must_use]
     pub fn new(samples: &[[f32; 3]], seed: i32) -> Self {
         let lowered: Vec<[f32; 3]> = samples
             .iter()
-            .map(|sample| [sample[0], sample[1] - 0.22, sample[2]])
+            .map(|sample| {
+                [
+                    sample[0],
+                    sample[1] - relief::ROAD_BED_CLEARANCE_M,
+                    sample[2],
+                ]
+            })
             .collect();
         let samples = lowered.as_slice();
         let (min_x, max_x, min_z, max_z) = tight_bounds(samples);
@@ -169,6 +198,7 @@ impl Field {
             surface: vec![0.0],
             snow_line: 200.0,
             pads: Vec::new(),
+            notches: Vec::new(),
         }
     }
 
@@ -176,6 +206,11 @@ impl Field {
     /// inside 12 m of the centreline the height is left alone.
     pub fn set_pads(&mut self, pads: Vec<(f32, f32, f32, f32)>) {
         self.pads = pads;
+    }
+
+    /// Bridge and crossing cuts under the span. Applied after landmark pads.
+    pub fn set_notches(&mut self, notches: Vec<GroundNotch>) {
+        self.notches = notches;
     }
 
     /// Mountains for this theme, then one baked surface every level samples.
@@ -292,7 +327,34 @@ impl Field {
                 exact + (self.sample_surface(x, z) - exact) * fade
             }
         };
-        self.with_pads(x, z, base)
+        self.with_notches(x, z, self.with_pads(x, z, base))
+    }
+
+    fn with_notches(&self, x: f32, z: f32, height: f32) -> f32 {
+        if self.notches.is_empty() {
+            return height;
+        }
+        let mut out = height;
+        for notch in &self.notches {
+            let along = (x - notch.x) * notch.dir_x + (z - notch.z) * notch.dir_z;
+            if along.abs() > notch.half_length_m {
+                continue;
+            }
+            let perp_x = -notch.dir_z;
+            let perp_z = notch.dir_x;
+            let across = ((x - notch.x) * perp_x + (z - notch.z) * perp_z).abs();
+            if across <= notch.half_width_m {
+                out = notch.floor_y;
+            } else if across < notch.half_width_m + notch.side_blend_m {
+                let edge = relief::smoothstep(
+                    notch.half_width_m,
+                    notch.half_width_m + notch.side_blend_m,
+                    across,
+                );
+                out = notch.floor_y * (1.0 - edge) + height * edge;
+            }
+        }
+        out
     }
 
     fn with_pads(&self, x: f32, z: f32, height: f32) -> f32 {
@@ -575,5 +637,45 @@ mod tests {
         );
         let course = generate(&spec).expect("mountain").course().clone();
         assert_bed(&course);
+    }
+
+    #[test]
+    fn ground_notch_drops_the_span_centre() {
+        let samples = vec![[0.0_f32, 50.0, -100.0], [0.0, 50.0, 500.0]];
+        let mut field = Field::new(&samples, 7);
+        field.use_relief(Theme::builtin().relief, 7);
+        let centre_x = 0.0_f32;
+        let centre_z = 200.0_f32;
+        let natural_centre = field.height(centre_x, centre_z);
+        let past_along_z = 221.0_f32;
+        let natural_past = field.height(centre_x, past_along_z);
+        let outside_x = 30.0_f32;
+        let natural_outside = field.height(outside_x, centre_z);
+        field.set_notches(vec![GroundNotch {
+            x: centre_x,
+            z: centre_z,
+            dir_x: 0.0,
+            dir_z: 1.0,
+            half_length_m: 20.0,
+            half_width_m: 10.0,
+            floor_y: 30.0,
+            side_blend_m: 8.0,
+        }]);
+        assert!(
+            (field.height(centre_x, centre_z) - 30.0).abs() < 0.05,
+            "notch floor at centre"
+        );
+        assert!(
+            (field.height(centre_x, past_along_z) - natural_past).abs() < 0.05,
+            "past half_length keeps natural height"
+        );
+        assert!(
+            (field.height(outside_x, centre_z) - natural_outside).abs() < 0.05,
+            "outside side blend keeps natural height"
+        );
+        assert!(
+            natural_centre > 30.0,
+            "test setup: natural centre should sit above the notch floor ({natural_centre:.3})"
+        );
     }
 }

@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use pp_course::CourseKind;
+
 /// Shortest supported loop, in meters.
 pub const MIN_DISTANCE_M: f64 = 2_000.0;
 
@@ -134,6 +136,18 @@ impl TerrainPreset {
             Self::Desert => "desert",
         }
     }
+}
+
+/// Grade caps for a trail ride on top of a terrain preset.
+///
+/// The plan still uses the preset numbers; only the grade step sees this copy.
+#[must_use]
+pub fn trail_grade_params(base: TerrainParams) -> TerrainParams {
+    let mut params = base;
+    params.max_up_grade_pct = (params.max_up_grade_pct + 4.0).min(16.0);
+    params.max_down_grade_pct = (params.max_down_grade_pct + 8.0).min(20.0);
+    params.max_grade_rate = (params.max_grade_rate * 1.5).min(0.40);
+    params
 }
 
 impl fmt::Display for TerrainPreset {
@@ -276,6 +290,8 @@ pub struct RouteSpec {
     pub distance_m: f64,
     /// Terrain character.
     pub terrain: Terrain,
+    /// Road or gravel-and-dirt trail.
+    pub kind: CourseKind,
     /// Course name written into the JSON. Trimmed during validation.
     pub name: String,
 }
@@ -288,8 +304,16 @@ impl RouteSpec {
             seed,
             distance_m,
             terrain,
+            kind: CourseKind::Road,
             name: name.into(),
         }
+    }
+
+    /// Marks this spec as a trail (`kind` trail, steeper grade caps only).
+    #[must_use]
+    pub fn trail(mut self) -> Self {
+        self.kind = CourseKind::Trail;
+        self
     }
 
     /// Rejects a non-finite or out-of-range distance, a bad name, or terrain

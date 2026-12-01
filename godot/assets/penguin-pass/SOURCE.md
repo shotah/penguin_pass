@@ -67,3 +67,36 @@ flatpak run org.blender.Blender --background --python tools/models/pp_wheat.py
 ```
 
 Previews: `tools/models/previews/pp_wheat.png` and `pp_wheat_field.png`.
+
+## `pp_bridge`
+
+`tools/models/pp_bridge.py` builds one short stone-arch bridge. The deck is
+separate wooden planks. Stone parapets with a few merlons stand outside a
+6.4 m roadway. The granite courses match the merlons. Along the wall a block is
+0.55 m long and 0.32 m tall. Through the wall it is the 0.5 m thickness, so the
+end of a turret is one stone too. The faces are darker chiselled granite, with
+a bevel, a few tool marks, and moss in the joints. The sheet is 512×512 and
+holds sixteen stones. The arch feet sit on Z = 0. The plank top, the riding
+surface, is 2.15 m up. The span follows Blender Y, which is glTF Z. About
+11.6 m long, 7.4 m wide, and 3.5 m tall. Not placed.
+
+```text
+flatpak run org.blender.Blender --background --python tools/models/pp_bridge.py
+```
+
+Preview: `tools/models/previews/pp_bridge.png`.
+
+## `pp_hut`
+
+`tools/models/pp_hut.py` (Blender 5.3) builds a small alpine refuge hut beside the
+road. Stone walls reuse `textures/bridge_stone.png` with the same 4×4 block
+atlas as the bridge. Roof and door planks are `textures/hut_roof.png` and
+`textures/hut_door.png`. Faces are built inward and reversed before export so
+Godot culls the outward side. About 192 triangles, 5.0 m × 4.15 m footprint,
+4.69 m tall. Origin at ground centre, Z = 0 in Blender.
+
+```text
+flatpak run org.blender.Blender --background --python tools/models/pp_hut.py
+```
+
+Preview: `tools/models/previews/pp_hut.png`.

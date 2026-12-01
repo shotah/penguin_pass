@@ -1,8 +1,9 @@
 //! Scatter, guard rails, posts, and the start arch.
 //!
 //! Scatter is planned per chunk from the theme seed. Two runs with the same
-//! course and theme produce the same instances. Nothing is placed inside
-//! [`ROAD_KEEP_OUT_M`] of the centreline.
+//! course and theme produce the same instances. Road courses keep props
+//! outside 5 m of the centreline. A trail also grows grass tufts on the
+//! shoulders, from just outside the tyre line.
 
 use godot::classes::base_material_3d::Flags;
 use godot::classes::geometry_instance_3d::{ShadowCastingSetting, VisibilityRangeFadeMode};
@@ -18,7 +19,7 @@ use pp_world::{PlacedLandmark, ScatterSite, keeps_scatter};
 
 use crate::assets::{Catalog, ScatterProp};
 use crate::mesh_util::{add_box, standard_material};
-use crate::theme::{ROAD_KEEP_OUT_M, ScatterLayer, Theme};
+use crate::theme::{ScatterLayer, Theme};
 use crate::world::terrain::Field;
 
 /// One placed prop. Coordinates are meters.
@@ -52,10 +53,12 @@ pub fn build(
     placed: &[PlacedLandmark],
 ) -> ScatterReport {
     let sites = scatter_sites(placed);
-    let report = scatter_world(parent, field, theme, catalog, &sites);
-    add_furniture(parent, course, field);
-    add_arch(parent, course);
-    add_posts(parent, course);
+    let report = scatter_world(parent, field, theme, catalog, &sites, course.is_trail());
+    if !course.is_trail() {
+        add_furniture(parent, course, field);
+        add_arch(parent, course);
+        add_posts(parent, course);
+    }
     report
 }
 
@@ -64,23 +67,53 @@ pub fn recompute_checksum(
     field: &Field,
     theme: &Theme,
     placed: &[PlacedLandmark],
+    trail: bool,
 ) -> (i32, i64, i32) {
     let sites = scatter_sites(placed);
     let mut count = 0;
     let mut checksum = 0_i64;
     let mut violations = 0;
-    for layer in &theme.scatter {
+    for layer in scatter_layers(theme, trail) {
         visit_chunks(field, layer.max_road_m, |cx, cz| {
-            for instance in plan_chunk(field, theme, layer, cx, cz, &sites) {
+            for instance in plan_chunk(field, theme, &layer, cx, cz, &sites) {
                 count += 1;
-                checksum = checksum.wrapping_add(instance_hash(layer, &instance));
-                if field.road(instance.position.x, instance.position.z).0 < ROAD_KEEP_OUT_M {
+                checksum = checksum.wrapping_add(instance_hash(&layer, &instance));
+                if field.road(instance.position.x, instance.position.z).0 < layer.min_road_m {
                     violations += 1;
                 }
             }
         });
     }
     (count, checksum, violations)
+}
+
+/// Theme layers, plus grass tufts on the shoulders of a trail.
+///
+/// Roads keep the 5 m keep-out. A trail adds a second grass layer from just
+/// outside the tyre line out past the banks, so the verge is real tufts.
+fn scatter_layers(theme: &Theme, trail: bool) -> Vec<ScatterLayer> {
+    let mut layers = theme.scatter.clone();
+    if trail {
+        let shoulders: Vec<ScatterLayer> =
+            theme.scatter.iter().filter_map(shoulder_grass).collect();
+        layers.extend(shoulders);
+    }
+    layers
+}
+
+fn shoulder_grass(layer: &ScatterLayer) -> Option<ScatterLayer> {
+    if layer.kind != "grass" {
+        return None;
+    }
+    let mut tuft = layer.clone();
+    tuft.min_road_m = 1.2;
+    tuft.max_road_m = 2.4;
+    tuft.density_per_ha = 900.0;
+    tuft.scale = [0.22, 0.42];
+    tuft.cluster = 0.22;
+    tuft.seed = layer.seed.wrapping_add(91);
+    tuft.visibility_m = 40.0;
+    Some(tuft)
 }
 
 fn scatter_sites(placed: &[PlacedLandmark]) -> Vec<ScatterSite> {
@@ -102,6 +135,7 @@ fn scatter_world(
     theme: &Theme,
     catalog: &Catalog,
     sites: &[ScatterSite],
+    trail: bool,
 ) -> ScatterReport {
     let meshes = placeholder_meshes();
     let mut count = 0;
@@ -109,8 +143,8 @@ fn scatter_world(
     let mut checksum = 0_i64;
     let mut violations = 0;
     let mut seen_unknown = false;
-    for layer in &theme.scatter {
-        let library = catalog.props_for(layer);
+    for layer in scatter_layers(theme, trail) {
+        let library = catalog.props_for(&layer);
         let fallback = meshes.get(layer.kind.as_str()).map(|mesh| ScatterProp {
             mesh: mesh.clone().upcast(),
             lift: 0.0,
@@ -132,7 +166,7 @@ fn scatter_world(
         };
         visit_chunks(field, layer.max_road_m, |cx, cz| {
             let (layer_count, layer_trees, layer_checksum, layer_violations) =
-                spawn_chunk_scatter(parent, &plan, layer, cx, cz, &library, fallback.as_ref());
+                spawn_chunk_scatter(parent, &plan, &layer, cx, cz, &library, fallback.as_ref());
             count += layer_count;
             trees += layer_trees;
             checksum = checksum.wrapping_add(layer_checksum);
@@ -181,7 +215,7 @@ pub fn spawn_chunk_scatter(
             trees += 1;
         }
         checksum = checksum.wrapping_add(instance_hash(layer, instance));
-        if plan.field.road(instance.position.x, instance.position.z).0 < ROAD_KEEP_OUT_M {
+        if plan.field.road(instance.position.x, instance.position.z).0 < layer.min_road_m {
             violations += 1;
         }
     }
