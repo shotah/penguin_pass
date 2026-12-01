@@ -85,9 +85,11 @@ The title and pause menus cache the workout library and asset catalog
 instead of re-scanning `workouts/` or `res://assets/manifest.json` every
 frame. With ride-together open, `refresh_screens` paints only that overlay
 until lobby input or session roster changes (or a 2 Hz timer for drift).
-A course switch is still one synchronous world bake on the main thread; see
-`PENGUIN_PASS_WORLD` in the log. The pick defers two frames first so the
-loading banner can paint.
+A course switch runs a two-phase load: a background `pp-world-load` thread
+bakes pure-Rust meshes, then the main thread uploads into a detached
+`WorldStaging` node under a 5 ms/frame budget and swaps it in as `World` on
+one frame. The title and pause menus stay live while loading; `PENGUIN_PASS_WORLD_LOAD`
+logs bake and upload timings, and `PENGUIN_PASS_WORLD` still logs triangle counts at swap.
 Settings also has `Time of day`, `Weather`, `Other riders`, and `Strava`.
 `[` and `]` nudge a workout's intensity. The title `Workout` row picks a plan.
 

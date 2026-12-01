@@ -1,16 +1,15 @@
-//! Landmarks the rider can aim at, plus one peak that stays on the horizon.
+//! Landmarks the rider can aim at along the course.
 //!
-//! The places come from [`pp_world::place_landmarks`]. Box stand-ins are
-//! disabled until a real CC0 model replaces them.
-#![allow(dead_code)]
+//! The places come from [`pp_world::place_landmarks`].
 
 use godot::classes::mesh::PrimitiveType;
 use godot::classes::{ArrayMesh, MeshInstance3D, Shader, ShaderMaterial, SurfaceTool};
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::Course;
-use pp_world::{LandmarkRequest, PlacedLandmark, SiteKind, horizon_anchor, place_landmarks};
+use pp_world::{LandmarkRequest, PlacedLandmark, SiteKind, place_landmarks};
 
+use crate::assets::Catalog;
 use crate::mesh_util::{add_box, standard_material};
 use crate::theme::Theme;
 use crate::world::terrain::Field;
@@ -268,37 +267,50 @@ pub fn spawn(
     _field: &Field,
     _theme: &Theme,
     placed: &[PlacedLandmark],
+    catalog: &Catalog,
 ) {
     let mut group = Node3D::new_alloc();
     group.set_name("Landmarks");
     for (index, site) in placed.iter().enumerate() {
-        spawn_one(&mut group, site, index, _theme);
-        godot_print!(
-            "PENGUIN_PASS_LANDMARK id={} dist={:.0} x={:.1} z={:.1} yaw={:.2}",
-            site.id,
-            site.distance_m,
-            site.x,
-            site.z,
-            site.yaw
-        );
+        spawn_site(&mut group, site, index, _theme, catalog);
     }
     parent.add_child(&group);
 }
 
-fn spawn_one(parent: &mut Gd<Node3D>, site: &PlacedLandmark, index: usize, _theme: &Theme) {
+/// One landmark site for incremental staging upload.
+pub(crate) fn spawn_site(
+    group: &mut Gd<Node3D>,
+    site: &PlacedLandmark,
+    index: usize,
+    _theme: &Theme,
+    catalog: &Catalog,
+) {
+    spawn_one(group, site, index, catalog);
+    godot_print!(
+        "PENGUIN_PASS_LANDMARK id={} dist={:.0} x={:.1} z={:.1} yaw={:.2}",
+        site.id,
+        site.distance_m,
+        site.x,
+        site.z,
+        site.yaw
+    );
+}
+
+fn spawn_one(parent: &mut Gd<Node3D>, site: &PlacedLandmark, index: usize, catalog: &Catalog) {
     let mut root = Node3D::new_alloc();
     root.set_name(&format!("Landmark_{}_{index}", site.id));
     root.set_position(Vector3::new(site.x, site.ground_y, site.z));
     root.set_rotation(Vector3::new(0.0, site.yaw, 0.0));
     root.set_meta("reveal_m", &site.reveal_m.to_variant());
     match site.id.as_str() {
-        "village" => build_village_models(&mut root),
-        "mill" => build_mill(&mut root),
-        "statue" => build_statue(&mut root),
-        "bridge" | "arch" => build_bridge(&mut root),
-        "meadow" | "herd" | "animals" => build_animals(&mut root),
-        "camp" => build_camp(&mut root),
+        "village" => build_village_models(&mut root, catalog),
+        "mill" => build_mill(&mut root, catalog),
+        "statue" => build_statue(&mut root, catalog),
+        "bridge" | "arch" => build_bridge(&mut root, catalog),
+        "meadow" | "herd" | "animals" => build_animals(&mut root, catalog),
+        "camp" => build_camp(&mut root, catalog),
         "sign" => prop(
+            catalog,
             &mut root,
             "Sign",
             &format!("{NATURE}sign.glb"),
@@ -306,18 +318,26 @@ fn spawn_one(parent: &mut Gd<Node3D>, site: &PlacedLandmark, index: usize, _them
             0.2,
             12.0,
         ),
-        "tower" => build_castle(&mut root),
-        "waterfall" => build_waterfall_models(&mut root),
-        "cactus" | "cactus_b" => build_cacti(&mut root),
-        "ruins" | "temple" => build_temple_models(&mut root),
-        "ruin" => build_ruin(&mut root),
-        "wreck" => prop(&mut root, "Cart", MED_CART, Vector3::ZERO, 1.2, 3.6),
-        "barn" => build_barn(&mut root),
-        "silo_row" => build_silo_row(&mut root),
-        "farmstead" => build_farmstead(&mut root),
-        "pasture" => build_pasture(&mut root),
-        "windmill" => build_windmill(&mut root),
-        "hay_yard" => build_hay_yard(&mut root),
+        "tower" => build_castle(&mut root, catalog),
+        "waterfall" => build_waterfall_models(&mut root, catalog),
+        "cactus" | "cactus_b" => build_cacti(&mut root, catalog),
+        "ruins" | "temple" => build_temple_models(&mut root, catalog),
+        "ruin" => build_ruin(&mut root, catalog),
+        "wreck" => prop(
+            catalog,
+            &mut root,
+            "Cart",
+            MED_CART,
+            Vector3::ZERO,
+            1.2,
+            3.6,
+        ),
+        "barn" => build_barn(&mut root, catalog),
+        "silo_row" => build_silo_row(&mut root, catalog),
+        "farmstead" => build_farmstead(&mut root, catalog),
+        "pasture" => build_pasture(&mut root, catalog),
+        "windmill" => build_windmill(&mut root, catalog),
+        "hay_yard" => build_hay_yard(&mut root, catalog),
         "hut" => {}
         _ => {}
     }
@@ -333,15 +353,16 @@ const MED_CART: &str = "res://assets/landmarks/quaternius-medieval/models/cart.g
 const CASTLE_TOWER: &str = "res://assets/landmarks/kenney-castle/models/tower-square.glb";
 const STATUE: &str = "res://assets/landmarks/polyhaven-gothic-statue/gothic_statue.gltf";
 
-fn slope_at(field: &Field, x: f32, z: f32) -> f32 {
-    let step = 6.0;
-    let dx = field.height(x + step, z) - field.height(x - step, z);
-    let dz = field.height(x, z + step) - field.height(x, z - step);
-    (dx * dx + dz * dz).sqrt() / (2.0 * step)
-}
-
-fn prop(parent: &mut Gd<Node3D>, name: &str, path: &str, position: Vector3, yaw: f32, scale: f32) {
-    let Some(mesh) = load_model(path) else {
+fn prop(
+    catalog: &Catalog,
+    parent: &mut Gd<Node3D>,
+    name: &str,
+    path: &str,
+    position: Vector3,
+    yaw: f32,
+    scale: f32,
+) {
+    let Some(mesh) = catalog.model_at_path(path) else {
         godot_error!("Penguin Pass: landmark model missing {path}");
         return;
     };
@@ -358,7 +379,9 @@ fn fence_panel_step(scale: f32) -> f32 {
     scale * 0.76
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_fence_run(
+    catalog: &Catalog,
     root: &mut Gd<Node3D>,
     prefix: &str,
     start: Vector3,
@@ -379,11 +402,20 @@ fn build_fence_run(
     for i in 0..count {
         let along = step * (i as f32 + 0.5);
         let pos = Vector3::new(start.x + dx * along, start.y, start.z + dz * along);
-        prop(root, &format!("{prefix}{i}"), &path, pos, yaw, scale);
+        prop(
+            catalog,
+            root,
+            &format!("{prefix}{i}"),
+            &path,
+            pos,
+            yaw,
+            scale,
+        );
     }
 }
 
 fn build_fenced_pen(
+    catalog: &Catalog,
     root: &mut Gd<Node3D>,
     prefix: &str,
     cols: usize,
@@ -400,11 +432,21 @@ fn build_fenced_pen(
     let south = Vector3::new(-half_w, 0.0, half_d);
     if let Some(gate) = gate_col {
         if gate > 0 {
-            build_fence_run(root, &format!("{prefix}S"), south, 1.0, 0.0, gate, scale);
+            build_fence_run(
+                catalog,
+                root,
+                &format!("{prefix}S"),
+                south,
+                1.0,
+                0.0,
+                gate,
+                scale,
+            );
         }
         if gate + 1 < cols {
             let skip = step * (gate as f32 + 1.0);
             build_fence_run(
+                catalog,
                 root,
                 &format!("{prefix}Sg"),
                 Vector3::new(south.x + skip, south.y, south.z),
@@ -415,9 +457,19 @@ fn build_fenced_pen(
             );
         }
     } else {
-        build_fence_run(root, &format!("{prefix}S"), south, 1.0, 0.0, cols, scale);
+        build_fence_run(
+            catalog,
+            root,
+            &format!("{prefix}S"),
+            south,
+            1.0,
+            0.0,
+            cols,
+            scale,
+        );
     }
     build_fence_run(
+        catalog,
         root,
         &format!("{prefix}N"),
         Vector3::new(-half_w, 0.0, -half_d),
@@ -427,6 +479,7 @@ fn build_fenced_pen(
         scale,
     );
     build_fence_run(
+        catalog,
         root,
         &format!("{prefix}W"),
         Vector3::new(-half_w, 0.0, -half_d),
@@ -436,6 +489,7 @@ fn build_fenced_pen(
         scale,
     );
     build_fence_run(
+        catalog,
         root,
         &format!("{prefix}E"),
         Vector3::new(half_w, 0.0, -half_d),
@@ -446,33 +500,7 @@ fn build_fenced_pen(
     );
 }
 
-fn load_model(path: &str) -> Option<Gd<godot::classes::Mesh>> {
-    let mut document = godot::classes::GltfDocument::new_gd();
-    let state = godot::classes::GltfState::new_gd();
-    if document.append_from_file(path, &state) != godot::global::Error::OK {
-        return None;
-    }
-    let scene = document.generate_scene(&state)?;
-    let mesh = find_first_mesh(&scene);
-    scene.free();
-    mesh
-}
-
-fn find_first_mesh(node: &Gd<Node>) -> Option<Gd<godot::classes::Mesh>> {
-    if let Ok(mesh_node) = node.clone().try_cast::<MeshInstance3D>()
-        && let Some(mesh) = mesh_node.get_mesh()
-    {
-        return Some(mesh);
-    }
-    for child in node.get_children().iter_shared() {
-        if let Some(mesh) = find_first_mesh(&child) {
-            return Some(mesh);
-        }
-    }
-    None
-}
-
-fn build_village_models(root: &mut Gd<Node3D>) {
+fn build_village_models(root: &mut Gd<Node3D>, catalog: &Catalog) {
     // Twelve houses along the lane, then the bell tower as the tall point.
     let houses = [
         "house_1",
@@ -491,6 +519,7 @@ fn build_village_models(root: &mut Gd<Node3D>) {
         let yaw = if side < 0.0 { 1.35 } else { -1.35 } + (index as f32 * 0.08);
         let scale = 1.75 + (index % 4) as f32 * 0.12;
         prop(
+            catalog,
             root,
             &format!("{name}{index}"),
             &format!("{MED}{name}.gltf"),
@@ -500,6 +529,7 @@ fn build_village_models(root: &mut Gd<Node3D>) {
         );
     }
     prop(
+        catalog,
         root,
         "Church",
         &format!("{MED}bell_tower.gltf"),
@@ -508,6 +538,7 @@ fn build_village_models(root: &mut Gd<Node3D>) {
         3.1,
     );
     prop(
+        catalog,
         root,
         "Well",
         &format!("{MED}well.gltf"),
@@ -517,6 +548,7 @@ fn build_village_models(root: &mut Gd<Node3D>) {
     );
     const VILLAGE_FENCE: f32 = 3.8;
     build_fence_run(
+        catalog,
         root,
         "FenceL",
         Vector3::new(-3.2, 0.0, -18.0),
@@ -526,6 +558,7 @@ fn build_village_models(root: &mut Gd<Node3D>) {
         VILLAGE_FENCE,
     );
     build_fence_run(
+        catalog,
         root,
         "FenceR",
         Vector3::new(3.2, 0.0, -18.0),
@@ -538,6 +571,7 @@ fn build_village_models(root: &mut Gd<Node3D>) {
         let z = -18.0 + (i as f32 + 0.5) * fence_panel_step(VILLAGE_FENCE);
         if i % 2 == 0 {
             prop(
+                catalog,
                 root,
                 &format!("Hay{i}"),
                 &format!("{MED}hay.gltf"),
@@ -546,6 +580,7 @@ fn build_village_models(root: &mut Gd<Node3D>) {
                 10.0,
             );
             prop(
+                catalog,
                 root,
                 &format!("Barrel{i}"),
                 &format!("{MED}barrel.gltf"),
@@ -557,9 +592,10 @@ fn build_village_models(root: &mut Gd<Node3D>) {
     }
 }
 
-fn build_statue(root: &mut Gd<Node3D>) {
+fn build_statue(root: &mut Gd<Node3D>, catalog: &Catalog) {
     let scale = 6.0;
     prop(
+        catalog,
         root,
         "Plinth",
         &format!("{NATURE}statue_column.glb"),
@@ -569,6 +605,7 @@ fn build_statue(root: &mut Gd<Node3D>) {
     );
     // Mesh origin sits about 1.21 m above the feet. Scale makes a figure ~8 m tall.
     prop(
+        catalog,
         root,
         "Figure",
         STATUE,
@@ -578,8 +615,9 @@ fn build_statue(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_bridge(root: &mut Gd<Node3D>) {
+fn build_bridge(root: &mut Gd<Node3D>, catalog: &Catalog) {
     prop(
+        catalog,
         root,
         "Gate",
         &format!("{CASTLE}gate.glb"),
@@ -589,6 +627,7 @@ fn build_bridge(root: &mut Gd<Node3D>) {
     );
     for (index, x) in [-6.0_f32, 6.0].iter().enumerate() {
         prop(
+            catalog,
             root,
             &format!("Pier{index}"),
             CASTLE_TOWER,
@@ -599,11 +638,12 @@ fn build_bridge(root: &mut Gd<Node3D>) {
     }
 }
 
-fn build_animals(root: &mut Gd<Node3D>) {
+fn build_animals(root: &mut Gd<Node3D>, catalog: &Catalog) {
     const PEN_SCALE: f32 = 3.8;
-    build_fenced_pen(root, "Pen", 7, 5, PEN_SCALE, Some(3));
+    build_fenced_pen(catalog, root, "Pen", 7, 5, PEN_SCALE, Some(3));
 
     prop(
+        catalog,
         root,
         "CowA",
         &format!("{ANIMAL}cow.gltf"),
@@ -612,6 +652,7 @@ fn build_animals(root: &mut Gd<Node3D>) {
         0.27,
     );
     prop(
+        catalog,
         root,
         "CowB",
         &format!("{ANIMAL}cow.gltf"),
@@ -620,6 +661,7 @@ fn build_animals(root: &mut Gd<Node3D>) {
         0.26,
     );
     prop(
+        catalog,
         root,
         "Sheep0",
         &format!("{ANIMAL}sheep.gltf"),
@@ -628,6 +670,7 @@ fn build_animals(root: &mut Gd<Node3D>) {
         0.21,
     );
     prop(
+        catalog,
         root,
         "Sheep1",
         &format!("{ANIMAL}sheep.gltf"),
@@ -636,6 +679,7 @@ fn build_animals(root: &mut Gd<Node3D>) {
         0.20,
     );
     prop(
+        catalog,
         root,
         "Sheep2",
         &format!("{ANIMAL}sheep.gltf"),
@@ -644,6 +688,7 @@ fn build_animals(root: &mut Gd<Node3D>) {
         0.22,
     );
     prop(
+        catalog,
         root,
         "Hay",
         &format!("{MED}hay.gltf"),
@@ -652,6 +697,7 @@ fn build_animals(root: &mut Gd<Node3D>) {
         5.0,
     );
     prop(
+        catalog,
         root,
         "Trough",
         &format!("{MED}well.gltf"),
@@ -661,11 +707,11 @@ fn build_animals(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_mill(root: &mut Gd<Node3D>) {
+fn build_mill(root: &mut Gd<Node3D>, catalog: &Catalog) {
     // The Quaternius mill's hub points toward +X/+Z. Yaw 2.24 turns that
     // face toward the road (local -Z). The sails are not in the mesh.
     let scale = 2.5;
-    prop(root, "Mill", MED_MILL, Vector3::ZERO, 2.24, scale);
+    prop(catalog, root, "Mill", MED_MILL, Vector3::ZERO, 2.24, scale);
     let hub = Vector3::new(-0.05, 3.05, -2.14) * scale;
     let mut sails = sail_mesh();
     sails.set_name("Sails");
@@ -719,8 +765,9 @@ fn sail_mesh() -> Gd<MeshInstance3D> {
     node
 }
 
-fn build_camp(root: &mut Gd<Node3D>) {
+fn build_camp(root: &mut Gd<Node3D>, catalog: &Catalog) {
     prop(
+        catalog,
         root,
         "TentA",
         &format!("{NATURE}tent_detailedOpen.glb"),
@@ -729,6 +776,7 @@ fn build_camp(root: &mut Gd<Node3D>) {
         4.4,
     );
     prop(
+        catalog,
         root,
         "TentB",
         &format!("{NATURE}tent_smallOpen.glb"),
@@ -737,6 +785,7 @@ fn build_camp(root: &mut Gd<Node3D>) {
         4.0,
     );
     prop(
+        catalog,
         root,
         "Fire",
         &format!("{NATURE}campfire_logs.glb"),
@@ -745,6 +794,7 @@ fn build_camp(root: &mut Gd<Node3D>) {
         2.8,
     );
     prop(
+        catalog,
         root,
         "Logs",
         &format!("{NATURE}log_stack.glb"),
@@ -761,7 +811,7 @@ fn build_camp(root: &mut Gd<Node3D>) {
     root.add_child(&light);
 }
 
-fn build_cacti(root: &mut Gd<Node3D>) {
+fn build_cacti(root: &mut Gd<Node3D>, catalog: &Catalog) {
     for (i, (x, z)) in [
         (-3.0, 0.0),
         (1.5, 2.0),
@@ -778,6 +828,7 @@ fn build_cacti(root: &mut Gd<Node3D>) {
             "cactus_short.glb"
         };
         prop(
+            catalog,
             root,
             &format!("Cactus{i}"),
             &format!("{NATURE}{model}"),
@@ -788,7 +839,7 @@ fn build_cacti(root: &mut Gd<Node3D>) {
     }
 }
 
-fn build_ruin(root: &mut Gd<Node3D>) {
+fn build_ruin(root: &mut Gd<Node3D>, catalog: &Catalog) {
     for (index, (x, z, tilt)) in [
         (-6.0, 0.0, 0.0),
         (-2.0, 2.0, 0.9),
@@ -799,7 +850,7 @@ fn build_ruin(root: &mut Gd<Node3D>) {
     .enumerate()
     {
         let mut column = MeshInstance3D::new_alloc();
-        if let Some(mesh) = load_model(&format!("{NATURE}statue_column.glb")) {
+        if let Some(mesh) = catalog.model_at_path(&format!("{NATURE}statue_column.glb")) {
             column.set_mesh(&mesh);
         }
         column.set_name(&format!("Column{index}"));
@@ -809,6 +860,7 @@ fn build_ruin(root: &mut Gd<Node3D>) {
         root.add_child(&column);
     }
     prop(
+        catalog,
         root,
         "Fallen",
         &format!("{CASTLE}wall-narrow.glb"),
@@ -818,8 +870,9 @@ fn build_ruin(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_castle(root: &mut Gd<Node3D>) {
+fn build_castle(root: &mut Gd<Node3D>, catalog: &Catalog) {
     prop(
+        catalog,
         root,
         "Keep",
         CASTLE_TOWER,
@@ -828,6 +881,7 @@ fn build_castle(root: &mut Gd<Node3D>) {
         9.0,
     );
     prop(
+        catalog,
         root,
         "FlankL",
         CASTLE_TOWER,
@@ -836,6 +890,7 @@ fn build_castle(root: &mut Gd<Node3D>) {
         4.2,
     );
     prop(
+        catalog,
         root,
         "FlankR",
         &format!("{CASTLE}tower-base.glb"),
@@ -844,6 +899,7 @@ fn build_castle(root: &mut Gd<Node3D>) {
         3.6,
     );
     prop(
+        catalog,
         root,
         "Wall",
         &format!("{CASTLE}wall-narrow.glb"),
@@ -852,6 +908,7 @@ fn build_castle(root: &mut Gd<Node3D>) {
         3.4,
     );
     prop(
+        catalog,
         root,
         "Gate",
         &format!("{CASTLE}gate.glb"),
@@ -860,6 +917,7 @@ fn build_castle(root: &mut Gd<Node3D>) {
         2.8,
     );
     prop(
+        catalog,
         root,
         "Rubble",
         &format!("{CASTLE}rocks-large.glb"),
@@ -869,11 +927,12 @@ fn build_castle(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_temple_models(root: &mut Gd<Node3D>) {
+fn build_temple_models(root: &mut Gd<Node3D>, catalog: &Catalog) {
     for row in 0..2 {
         for index in 0..5 {
             let fallen = row == 1 && index == 3;
             prop(
+                catalog,
                 root,
                 &format!("Column{row}{index}"),
                 &format!("{NATURE}statue_column.glb"),
@@ -888,6 +947,7 @@ fn build_temple_models(root: &mut Gd<Node3D>) {
         }
     }
     prop(
+        catalog,
         root,
         "Arch",
         &format!("{CASTLE}gate.glb"),
@@ -896,6 +956,7 @@ fn build_temple_models(root: &mut Gd<Node3D>) {
         4.5,
     );
     prop(
+        catalog,
         root,
         "WallL",
         &format!("{CASTLE}wall-narrow.glb"),
@@ -904,6 +965,7 @@ fn build_temple_models(root: &mut Gd<Node3D>) {
         3.2,
     );
     prop(
+        catalog,
         root,
         "WallR",
         &format!("{CASTLE}wall-narrow.glb"),
@@ -912,6 +974,7 @@ fn build_temple_models(root: &mut Gd<Node3D>) {
         2.6,
     );
     prop(
+        catalog,
         root,
         "Steps",
         &format!("{MED}path_straight.gltf"),
@@ -921,8 +984,9 @@ fn build_temple_models(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_waterfall_models(root: &mut Gd<Node3D>) {
+fn build_waterfall_models(root: &mut Gd<Node3D>, catalog: &Catalog) {
     prop(
+        catalog,
         root,
         "CliffA",
         &format!("{NATURE}cliff_waterfall_rock.glb"),
@@ -931,6 +995,7 @@ fn build_waterfall_models(root: &mut Gd<Node3D>) {
         8.0,
     );
     prop(
+        catalog,
         root,
         "CliffB",
         &format!("{NATURE}cliff_waterfallTop_rock.glb"),
@@ -939,6 +1004,7 @@ fn build_waterfall_models(root: &mut Gd<Node3D>) {
         7.0,
     );
     prop(
+        catalog,
         root,
         "CliffC",
         &format!("{NATURE}cliff_large_rock.glb"),
@@ -947,6 +1013,7 @@ fn build_waterfall_models(root: &mut Gd<Node3D>) {
         6.0,
     );
     prop(
+        catalog,
         root,
         "CliffD",
         &format!("{NATURE}rock_largeA.glb"),
@@ -974,6 +1041,7 @@ fn build_waterfall_models(root: &mut Gd<Node3D>) {
     mist.set_position(Vector3::new(0.2, 1.6, 4.2));
     root.add_child(&mist);
     prop(
+        catalog,
         root,
         "Culvert",
         &format!("{NATURE}bridge_wood.glb"),
@@ -983,412 +1051,7 @@ fn build_waterfall_models(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_waterfall(root: &mut Gd<Node3D>) {
-    let rock = standard_material(Color::from_rgb(0.45, 0.44, 0.42), 0.9, 0.0);
-    add_box(
-        root,
-        "CliffL",
-        Vector3::new(8.0, 22.0, 6.0),
-        Vector3::new(-7.0, 11.0, 0.0),
-        &rock,
-    );
-    add_box(
-        root,
-        "CliffR",
-        Vector3::new(8.0, 18.0, 6.0),
-        Vector3::new(7.0, 9.0, 0.0),
-        &rock,
-    );
-    add_box(
-        root,
-        "Ledge",
-        Vector3::new(18.0, 3.0, 7.0),
-        Vector3::new(0.0, 20.0, -1.0),
-        &rock,
-    );
-    let mut sheet = quad(4.2, 18.0, water_material(Color::from_rgb(0.75, 0.92, 1.0)));
-    sheet.set_name("Water");
-    sheet.set_position(Vector3::new(0.0, 10.0, 1.2));
-    root.add_child(&sheet);
-    let mut mist = standard_material(Color::from_rgba(0.9, 0.95, 1.0, 0.45), 1.0, 0.0);
-    mist.set_transparency(godot::classes::base_material_3d::Transparency::ALPHA);
-    add_box(
-        root,
-        "Mist",
-        Vector3::new(7.0, 3.0, 5.0),
-        Vector3::new(0.0, 1.6, 2.0),
-        &mist,
-    );
-}
-
-fn build_village(root: &mut Gd<Node3D>) {
-    let wall = standard_material(Color::from_rgb(0.72, 0.55, 0.42), 0.85, 0.0);
-    let roof = standard_material(Color::from_rgb(0.45, 0.18, 0.14), 0.7, 0.0);
-    let church = standard_material(Color::from_rgb(0.85, 0.84, 0.80), 0.8, 0.0);
-    let spots = [
-        (-10.0, 4.0),
-        (-2.0, 8.0),
-        (8.0, 3.0),
-        (14.0, 9.0),
-        (-8.0, 12.0),
-    ];
-    for (index, (x, z)) in spots.iter().enumerate() {
-        add_box(
-            root,
-            &format!("House{index}"),
-            Vector3::new(6.0, 4.0, 5.0),
-            Vector3::new(*x, 2.0, *z),
-            &wall,
-        );
-        add_box(
-            root,
-            &format!("Roof{index}"),
-            Vector3::new(7.0, 2.2, 6.0),
-            Vector3::new(*x, 4.8, *z),
-            &roof,
-        );
-    }
-    add_box(
-        root,
-        "Church",
-        Vector3::new(7.0, 8.0, 10.0),
-        Vector3::new(2.0, 4.0, 16.0),
-        &church,
-    );
-    add_box(
-        root,
-        "Tower",
-        Vector3::new(3.2, 14.0, 3.2),
-        Vector3::new(2.0, 11.0, 20.0),
-        &church,
-    );
-    add_box(
-        root,
-        "Spire",
-        Vector3::new(0.6, 6.0, 0.6),
-        Vector3::new(2.0, 20.0, 20.0),
-        &roof,
-    );
-}
-
-fn build_cross(root: &mut Gd<Node3D>) {
-    let stone = standard_material(Color::from_rgb(0.55, 0.54, 0.52), 0.85, 0.0);
-    let wood = standard_material(Color::from_rgb(0.35, 0.24, 0.16), 0.8, 0.0);
-    let flag = standard_material(Color::from_rgb(0.75, 0.15, 0.18), 0.6, 0.0);
-    add_box(
-        root,
-        "Base",
-        Vector3::new(4.0, 1.2, 3.0),
-        Vector3::new(0.0, 0.6, 0.0),
-        &stone,
-    );
-    add_box(
-        root,
-        "Post",
-        Vector3::new(0.7, 14.0, 0.7),
-        Vector3::new(0.0, 8.0, 0.0),
-        &wood,
-    );
-    add_box(
-        root,
-        "Arm",
-        Vector3::new(5.2, 0.55, 0.55),
-        Vector3::new(0.0, 12.6, 0.0),
-        &wood,
-    );
-    add_box(
-        root,
-        "Flag",
-        Vector3::new(1.8, 1.1, 0.08),
-        Vector3::new(1.2, 8.6, 0.0),
-        &flag,
-    );
-    add_box(
-        root,
-        "Bench",
-        Vector3::new(2.4, 0.5, 0.6),
-        Vector3::new(2.6, 0.55, 1.5),
-        &wood,
-    );
-}
-
-fn build_turbines(root: &mut Gd<Node3D>) {
-    let mast = standard_material(Color::from_rgb(0.82, 0.84, 0.86), 0.4, 0.2);
-    for (index, x) in [-16.0_f32, 0.0, 18.0].iter().enumerate() {
-        add_box(
-            root,
-            &format!("Mast{index}"),
-            Vector3::new(1.1, 28.0, 1.1),
-            Vector3::new(*x, 14.0, 0.0),
-            &mast,
-        );
-        add_box(
-            root,
-            &format!("Nacelle{index}"),
-            Vector3::new(1.4, 1.2, 3.2),
-            Vector3::new(*x, 28.4, 0.6),
-            &mast,
-        );
-        let mut blades = blade_mesh();
-        blades.set_name(&format!("Blades{index}"));
-        blades.set_position(Vector3::new(*x, 28.4, 2.2));
-        root.add_child(&blades);
-    }
-}
-
-fn build_lake(root: &mut Gd<Node3D>) {
-    let mut water = quad(
-        48.0,
-        32.0,
-        water_material(Color::from_rgb(0.25, 0.55, 0.72)),
-    );
-    water.set_name("Lake");
-    water.set_rotation(Vector3::new(-std::f32::consts::FRAC_PI_2, 0.0, 0.0));
-    water.set_position(Vector3::new(0.0, 0.15, 6.0));
-    root.add_child(&water);
-    let reed = standard_material(Color::from_rgb(0.35, 0.48, 0.22), 0.9, 0.0);
-    for index in 0..5 {
-        let x = -10.0 + index as f32 * 5.0;
-        add_box(
-            root,
-            &format!("Reed{index}"),
-            Vector3::new(0.3, 1.6, 0.3),
-            Vector3::new(x, 0.8, -2.0),
-            &reed,
-        );
-    }
-}
-
-fn build_pylons(root: &mut Gd<Node3D>) {
-    let steel = standard_material(Color::from_rgb(0.55, 0.58, 0.62), 0.45, 0.35);
-    for (index, z) in [0.0_f32, 28.0, 60.0].iter().enumerate() {
-        let height = 16.0 - index as f32 * 1.5;
-        add_box(
-            root,
-            &format!("Pylon{index}"),
-            Vector3::new(1.4, height, 1.4),
-            Vector3::new(0.0, height * 0.5, *z),
-            &steel,
-        );
-        add_box(
-            root,
-            &format!("Arm{index}"),
-            Vector3::new(6.0, 0.35, 0.35),
-            Vector3::new(0.0, height - 1.0, *z),
-            &steel,
-        );
-    }
-    add_box(
-        root,
-        "Cable",
-        Vector3::new(0.15, 0.15, 62.0),
-        Vector3::new(0.0, 12.0, 30.0),
-        &steel,
-    );
-}
-
-fn build_herd(root: &mut Gd<Node3D>, _desert: bool) {
-    let wool = standard_material(Color::from_rgb(0.9, 0.9, 0.86), 0.95, 0.0);
-    let face = standard_material(Color::from_rgb(0.25, 0.2, 0.16), 0.8, 0.0);
-    for index in 0..7 {
-        let x = (index % 4) as f32 * 3.2 - 4.0;
-        let z = (index / 4) as f32 * 3.5;
-        add_box(
-            root,
-            &format!("Body{index}"),
-            Vector3::new(1.5, 1.0, 2.1),
-            Vector3::new(x, 0.9, z),
-            &wool,
-        );
-        add_box(
-            root,
-            &format!("Head{index}"),
-            Vector3::new(0.55, 0.55, 0.6),
-            Vector3::new(x, 1.3, z + 1.1),
-            &face,
-        );
-    }
-}
-
-fn build_arch(root: &mut Gd<Node3D>, desert: bool) {
-    let color = if desert {
-        Color::from_rgb(0.72, 0.48, 0.32)
-    } else {
-        Color::from_rgb(0.62, 0.62, 0.60)
-    };
-    let stone = standard_material(color, 0.9, 0.0);
-    add_box(
-        root,
-        "Left",
-        Vector3::new(1.4, 6.5, 1.6),
-        Vector3::new(-6.4, 3.25, 0.0),
-        &stone,
-    );
-    add_box(
-        root,
-        "Right",
-        Vector3::new(1.4, 6.5, 1.6),
-        Vector3::new(6.4, 3.25, 0.0),
-        &stone,
-    );
-    add_box(
-        root,
-        "Beam",
-        Vector3::new(14.5, 1.3, 2.2),
-        Vector3::new(0.0, 6.8, 0.0),
-        &stone,
-    );
-}
-
-fn build_temple(root: &mut Gd<Node3D>) {
-    let sand = standard_material(Color::from_rgb(0.78, 0.62, 0.40), 0.9, 0.0);
-    add_box(
-        root,
-        "Step1",
-        Vector3::new(22.0, 2.0, 22.0),
-        Vector3::new(0.0, 1.0, 8.0),
-        &sand,
-    );
-    add_box(
-        root,
-        "Step2",
-        Vector3::new(14.0, 2.2, 14.0),
-        Vector3::new(0.0, 3.0, 8.0),
-        &sand,
-    );
-    add_box(
-        root,
-        "Cella",
-        Vector3::new(8.0, 6.0, 8.0),
-        Vector3::new(0.0, 7.0, 8.0),
-        &sand,
-    );
-    for (index, x) in [-6.0_f32, 6.0].iter().enumerate() {
-        add_box(
-            root,
-            &format!("Column{index}"),
-            Vector3::new(1.2, 7.0, 1.2),
-            Vector3::new(*x, 5.5, 0.0),
-            &sand,
-        );
-    }
-}
-
-fn build_oasis(root: &mut Gd<Node3D>) {
-    let mut water = quad(
-        16.0,
-        12.0,
-        water_material(Color::from_rgb(0.20, 0.55, 0.62)),
-    );
-    water.set_name("Pool");
-    water.set_rotation(Vector3::new(-std::f32::consts::FRAC_PI_2, 0.0, 0.0));
-    water.set_position(Vector3::new(0.0, 0.1, 4.0));
-    root.add_child(&water);
-    let trunk = standard_material(Color::from_rgb(0.45, 0.30, 0.16), 0.85, 0.0);
-    let frond = standard_material(Color::from_rgb(0.20, 0.55, 0.18), 0.8, 0.0);
-    for (index, (x, z)) in [(-6.0, 2.0), (5.0, 1.0), (-2.0, 8.0), (3.0, 9.0), (7.0, 6.0)]
-        .iter()
-        .enumerate()
-    {
-        add_box(
-            root,
-            &format!("Palm{index}"),
-            Vector3::new(0.5, 7.0, 0.5),
-            Vector3::new(*x, 3.5, *z),
-            &trunk,
-        );
-        add_box(
-            root,
-            &format!("Frond{index}"),
-            Vector3::new(3.5, 1.2, 3.5),
-            Vector3::new(*x, 7.4, *z),
-            &frond,
-        );
-    }
-}
-
-fn build_dish(root: &mut Gd<Node3D>) {
-    let metal = standard_material(Color::from_rgb(0.75, 0.78, 0.82), 0.35, 0.55);
-    let hut = standard_material(Color::from_rgb(0.55, 0.50, 0.42), 0.9, 0.0);
-    add_box(
-        root,
-        "Pole",
-        Vector3::new(0.6, 10.0, 0.6),
-        Vector3::new(0.0, 5.0, 0.0),
-        &metal,
-    );
-    add_box(
-        root,
-        "Dish",
-        Vector3::new(8.0, 0.4, 8.0),
-        Vector3::new(0.0, 10.5, 1.5),
-        &metal,
-    );
-    add_box(
-        root,
-        "Hut",
-        Vector3::new(4.0, 2.6, 3.5),
-        Vector3::new(5.0, 1.3, -2.0),
-        &hut,
-    );
-}
-
-fn build_wreck(root: &mut Gd<Node3D>) {
-    let rust = standard_material(Color::from_rgb(0.45, 0.28, 0.18), 0.75, 0.25);
-    let dark = standard_material(Color::from_rgb(0.15, 0.15, 0.16), 0.6, 0.1);
-    add_box(
-        root,
-        "Cab",
-        Vector3::new(2.2, 2.2, 2.4),
-        Vector3::new(0.4, 1.6, 1.2),
-        &rust,
-    );
-    add_box(
-        root,
-        "Bed",
-        Vector3::new(2.4, 1.2, 4.2),
-        Vector3::new(-0.2, 1.1, -2.0),
-        &rust,
-    );
-    add_box(
-        root,
-        "Wheel",
-        Vector3::new(0.5, 1.1, 1.1),
-        Vector3::new(1.3, 0.6, -1.0),
-        &dark,
-    );
-}
-
-fn build_cactus(root: &mut Gd<Node3D>) {
-    let green = standard_material(Color::from_rgb(0.25, 0.55, 0.22), 0.8, 0.0);
-    for (index, (x, z, h)) in [
-        (-4.0, 0.0, 4.5),
-        (0.0, 3.0, 6.0),
-        (4.5, 1.0, 3.5),
-        (2.0, 6.0, 5.0),
-        (-2.0, 7.0, 3.0),
-    ]
-    .iter()
-    .enumerate()
-    {
-        add_box(
-            root,
-            &format!("Cactus{index}"),
-            Vector3::new(0.8, *h, 0.8),
-            Vector3::new(*x, h * 0.5, *z),
-            &green,
-        );
-        add_box(
-            root,
-            &format!("Arm{index}"),
-            Vector3::new(1.6, 0.45, 0.45),
-            Vector3::new(x + 0.8, h * 0.65, *z),
-            &green,
-        );
-    }
-}
-
-fn build_barn(root: &mut Gd<Node3D>) {
+fn build_barn(root: &mut Gd<Node3D>, catalog: &Catalog) {
     let red = standard_material(Color::from_rgb(0.55, 0.14, 0.11), 0.82, 0.0);
     let trim = standard_material(Color::from_rgb(0.92, 0.91, 0.88), 0.65, 0.0);
     let roof = standard_material(Color::from_rgb(0.38, 0.36, 0.34), 0.75, 0.0);
@@ -1450,6 +1113,7 @@ fn build_barn(root: &mut Gd<Node3D>) {
         &silo,
     );
     build_fence_run(
+        catalog,
         root,
         "Fence",
         Vector3::new(-8.0, 0.0, -6.0),
@@ -1459,6 +1123,7 @@ fn build_barn(root: &mut Gd<Node3D>) {
         3.8,
     );
     prop(
+        catalog,
         root,
         "Hay",
         &format!("{MED}hay.gltf"),
@@ -1467,6 +1132,7 @@ fn build_barn(root: &mut Gd<Node3D>) {
         11.0,
     );
     prop(
+        catalog,
         root,
         "Cart",
         MED_CART,
@@ -1476,7 +1142,7 @@ fn build_barn(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_silo_row(root: &mut Gd<Node3D>) {
+fn build_silo_row(root: &mut Gd<Node3D>, catalog: &Catalog) {
     let silo = standard_material(Color::from_rgb(0.58, 0.60, 0.63), 0.32, 0.5);
     let timber = standard_material(Color::from_rgb(0.45, 0.32, 0.22), 0.85, 0.0);
     for (name, x) in [("SiloL", -5.5_f32), ("SiloR", 5.5)] {
@@ -1503,6 +1169,7 @@ fn build_silo_row(root: &mut Gd<Node3D>) {
         &timber,
     );
     prop(
+        catalog,
         root,
         "Loader",
         &format!("{MED}stable.gltf"),
@@ -1511,6 +1178,7 @@ fn build_silo_row(root: &mut Gd<Node3D>) {
         2.0,
     );
     prop(
+        catalog,
         root,
         "HayA",
         &format!("{MED}hay.gltf"),
@@ -1519,6 +1187,7 @@ fn build_silo_row(root: &mut Gd<Node3D>) {
         10.0,
     );
     prop(
+        catalog,
         root,
         "HayB",
         &format!("{MED}hay.gltf"),
@@ -1527,6 +1196,7 @@ fn build_silo_row(root: &mut Gd<Node3D>) {
         9.0,
     );
     prop(
+        catalog,
         root,
         "Cart",
         MED_CART,
@@ -1536,8 +1206,9 @@ fn build_silo_row(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_farmstead(root: &mut Gd<Node3D>) {
+fn build_farmstead(root: &mut Gd<Node3D>, catalog: &Catalog) {
     prop(
+        catalog,
         root,
         "HouseA",
         &format!("{MED}house_1.gltf"),
@@ -1546,6 +1217,7 @@ fn build_farmstead(root: &mut Gd<Node3D>) {
         2.2,
     );
     prop(
+        catalog,
         root,
         "HouseB",
         &format!("{MED}house_3.gltf"),
@@ -1554,6 +1226,7 @@ fn build_farmstead(root: &mut Gd<Node3D>) {
         2.0,
     );
     prop(
+        catalog,
         root,
         "Stable",
         &format!("{MED}stable.gltf"),
@@ -1562,6 +1235,7 @@ fn build_farmstead(root: &mut Gd<Node3D>) {
         2.1,
     );
     prop(
+        catalog,
         root,
         "Mill",
         MED_MILL,
@@ -1573,6 +1247,7 @@ fn build_farmstead(root: &mut Gd<Node3D>) {
     sails.set_position(Vector3::new(6.0, 6.1, -4.3));
     root.add_child(&sails);
     prop(
+        catalog,
         root,
         "Well",
         &format!("{MED}well.gltf"),
@@ -1581,6 +1256,7 @@ fn build_farmstead(root: &mut Gd<Node3D>) {
         2.2,
     );
     build_fence_run(
+        catalog,
         root,
         "Fence",
         Vector3::new(0.0, 0.0, -8.0),
@@ -1590,6 +1266,7 @@ fn build_farmstead(root: &mut Gd<Node3D>) {
         3.8,
     );
     prop(
+        catalog,
         root,
         "Hay",
         &format!("{MED}hay.gltf"),
@@ -1598,6 +1275,7 @@ fn build_farmstead(root: &mut Gd<Node3D>) {
         9.5,
     );
     prop(
+        catalog,
         root,
         "Barrel",
         &format!("{MED}barrel.gltf"),
@@ -1607,11 +1285,12 @@ fn build_farmstead(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_pasture(root: &mut Gd<Node3D>) {
+fn build_pasture(root: &mut Gd<Node3D>, catalog: &Catalog) {
     const PASTURE_SCALE: f32 = 3.8;
-    build_fenced_pen(root, "Pasture", 9, 6, PASTURE_SCALE, Some(4));
+    build_fenced_pen(catalog, root, "Pasture", 9, 6, PASTURE_SCALE, Some(4));
 
     prop(
+        catalog,
         root,
         "CowA",
         &format!("{ANIMAL}cow.gltf"),
@@ -1620,6 +1299,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
         0.28,
     );
     prop(
+        catalog,
         root,
         "CowB",
         &format!("{ANIMAL}cow.gltf"),
@@ -1628,6 +1308,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
         0.27,
     );
     prop(
+        catalog,
         root,
         "CowC",
         &format!("{ANIMAL}cow.gltf"),
@@ -1636,6 +1317,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
         0.26,
     );
     prop(
+        catalog,
         root,
         "Sheep0",
         &format!("{ANIMAL}sheep.gltf"),
@@ -1644,6 +1326,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
         0.21,
     );
     prop(
+        catalog,
         root,
         "Sheep1",
         &format!("{ANIMAL}sheep.gltf"),
@@ -1652,6 +1335,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
         0.20,
     );
     prop(
+        catalog,
         root,
         "Sheep2",
         &format!("{ANIMAL}sheep.gltf"),
@@ -1660,6 +1344,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
         0.22,
     );
     prop(
+        catalog,
         root,
         "Hay",
         &format!("{MED}hay.gltf"),
@@ -1668,6 +1353,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
         5.0,
     );
     prop(
+        catalog,
         root,
         "HayB",
         &format!("{MED}hay.gltf"),
@@ -1676,6 +1362,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
         5.0,
     );
     prop(
+        catalog,
         root,
         "Trough",
         &format!("{MED}well.gltf"),
@@ -1685,7 +1372,7 @@ fn build_pasture(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_windmill(root: &mut Gd<Node3D>) {
+fn build_windmill(root: &mut Gd<Node3D>, catalog: &Catalog) {
     let wood = standard_material(Color::from_rgb(0.52, 0.40, 0.28), 0.8, 0.0);
     let steel = standard_material(Color::from_rgb(0.48, 0.50, 0.54), 0.45, 0.3);
     for (index, y, size) in [
@@ -1727,6 +1414,7 @@ fn build_windmill(root: &mut Gd<Node3D>) {
         &wood,
     );
     build_fence_run(
+        catalog,
         root,
         "Fence",
         Vector3::new(5.5, 0.0, -3.0),
@@ -1737,7 +1425,7 @@ fn build_windmill(root: &mut Gd<Node3D>) {
     );
 }
 
-fn build_hay_yard(root: &mut Gd<Node3D>) {
+fn build_hay_yard(root: &mut Gd<Node3D>, catalog: &Catalog) {
     let shed = standard_material(Color::from_rgb(0.55, 0.14, 0.11), 0.82, 0.0);
     add_box(
         root,
@@ -1752,6 +1440,7 @@ fn build_hay_yard(root: &mut Gd<Node3D>) {
         ("HayC", 3.0, -1.0, 0.8, 11.0),
     ] {
         prop(
+            catalog,
             root,
             name,
             &format!("{MED}hay.gltf"),
@@ -1761,6 +1450,7 @@ fn build_hay_yard(root: &mut Gd<Node3D>) {
         );
     }
     prop(
+        catalog,
         root,
         "Cart",
         MED_CART,
@@ -1769,6 +1459,7 @@ fn build_hay_yard(root: &mut Gd<Node3D>) {
         1.3,
     );
     build_fence_run(
+        catalog,
         root,
         "Fence",
         Vector3::new(6.0, 0.0, -4.0),
@@ -1776,129 +1467,6 @@ fn build_hay_yard(root: &mut Gd<Node3D>) {
         1.0,
         7,
         3.8,
-    );
-}
-
-fn add_horizon(parent: &mut Gd<Node3D>, course: &Course, field: &Field, theme: &Theme) {
-    if theme.name == "farmland" {
-        return;
-    }
-    let (x, z) = horizon_anchor(course, &theme.name, 3_600.0);
-    let ground = field.height(x, z);
-    let mut root = Node3D::new_alloc();
-    root.set_name("HorizonPeak");
-    root.set_position(Vector3::new(x, ground, z));
-    if theme.name == "desert" {
-        prop(
-            &mut root,
-            "Butte",
-            &format!("{CASTLE}rocks-large.glb"),
-            Vector3::new(0.0, 40.0, 0.0),
-            0.3,
-            220.0,
-        );
-        prop(
-            &mut root,
-            "Cap",
-            &format!("{CASTLE}rocks-large.glb"),
-            Vector3::new(0.0, 260.0, 0.0),
-            1.1,
-            160.0,
-        );
-    } else {
-        prop(
-            &mut root,
-            "Mass",
-            &format!("{NATURE}cliff_large_rock.glb"),
-            Vector3::ZERO,
-            0.4,
-            320.0,
-        );
-        prop(
-            &mut root,
-            "Horn",
-            &format!("{NATURE}rock_largeA.glb"),
-            Vector3::new(0.0, 220.0, 0.0),
-            0.2,
-            180.0,
-        );
-        prop(
-            &mut root,
-            "Snow",
-            &format!("{NATURE}cliff_large_rock.glb"),
-            Vector3::new(0.0, 420.0, 0.0),
-            0.8,
-            70.0,
-        );
-        let mut plume = quad(50.0, 280.0, smoke_material());
-        plume.set_name("Plume");
-        plume.set_position(Vector3::new(10.0, 620.0, 0.0));
-        root.add_child(&plume);
-    }
-    godot_print!("PENGUIN_PASS_LANDMARK id=horizon dist=0 x={x:.1} z={z:.1} yaw=0");
-    parent.add_child(&root);
-}
-
-fn build_horn(root: &mut Gd<Node3D>) {
-    let rock = standard_material(Color::from_rgb(0.42, 0.40, 0.38), 0.92, 0.0);
-    let snow = standard_material(Color::from_rgb(0.93, 0.95, 0.97), 0.7, 0.0);
-    add_box(
-        root,
-        "Flank",
-        Vector3::new(780.0, 140.0, 780.0),
-        Vector3::new(0.0, 70.0, 0.0),
-        &rock,
-    );
-    add_box(
-        root,
-        "Shoulder",
-        Vector3::new(360.0, 280.0, 360.0),
-        Vector3::new(0.0, 260.0, 0.0),
-        &rock,
-    );
-    add_box(
-        root,
-        "Horn",
-        Vector3::new(120.0, 560.0, 120.0),
-        Vector3::new(0.0, 640.0, 0.0),
-        &snow,
-    );
-    add_box(
-        root,
-        "Cap",
-        Vector3::new(48.0, 160.0, 48.0),
-        Vector3::new(0.0, 960.0, 0.0),
-        &snow,
-    );
-    let mut plume = quad(40.0, 220.0, smoke_material());
-    plume.set_name("Plume");
-    plume.set_position(Vector3::new(16.0, 1120.0, 0.0));
-    root.add_child(&plume);
-}
-
-fn build_butte(root: &mut Gd<Node3D>) {
-    let rock = standard_material(Color::from_rgb(0.72, 0.42, 0.28), 0.95, 0.0);
-    let cap = standard_material(Color::from_rgb(0.55, 0.32, 0.22), 0.9, 0.0);
-    add_box(
-        root,
-        "Talus",
-        Vector3::new(980.0, 90.0, 860.0),
-        Vector3::new(0.0, 45.0, 0.0),
-        &rock,
-    );
-    add_box(
-        root,
-        "Wall",
-        Vector3::new(520.0, 460.0, 440.0),
-        Vector3::new(0.0, 300.0, 0.0),
-        &rock,
-    );
-    add_box(
-        root,
-        "Top",
-        Vector3::new(560.0, 48.0, 480.0),
-        Vector3::new(0.0, 540.0, 0.0),
-        &cap,
     );
 }
 

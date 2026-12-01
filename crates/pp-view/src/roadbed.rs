@@ -16,6 +16,9 @@ const BLOCK_LEN: usize = 32;
 /// float rounding never skips a block that could hold a contributing sample.
 const BLOCK_MARGIN_M: f32 = 0.01;
 
+/// Coarse groups in [`RoadIndex::blend_heights`] before per-block reach tests.
+const SUPER_BLOCK_LEN: usize = 16;
+
 struct RoadBlock {
     cx: f32,
     cz: f32,
@@ -24,11 +27,20 @@ struct RoadBlock {
     len: usize,
 }
 
+struct RoadSuperBlock {
+    first: usize,
+    len: usize,
+    cx: f32,
+    cz: f32,
+    radius: f32,
+}
+
 /// Samples of a centreline, indexed on the ground plane.
 pub struct RoadIndex {
     samples: Vec<[f32; 3]>,
     cells: HashMap<(i32, i32), Vec<u32>>,
     blocks: Vec<RoadBlock>,
+    super_blocks: Vec<RoadSuperBlock>,
 }
 
 impl RoadIndex {
@@ -66,20 +78,40 @@ impl RoadIndex {
             });
             start += len;
         }
+        let mut super_blocks = Vec::new();
+        let mut at = 0_usize;
+        while at < blocks.len() {
+            let len = (blocks.len() - at).min(SUPER_BLOCK_LEN);
+            let slice = &blocks[at..at + len];
+            let count = len as f32;
+            let cx = slice.iter().map(|block| block.cx).sum::<f32>() / count;
+            let cz = slice.iter().map(|block| block.cz).sum::<f32>() / count;
+            let mut radius = 0.0_f32;
+            for block in slice {
+                let reach = block.radius + (block.cx - cx).hypot(block.cz - cz);
+                radius = radius.max(reach);
+            }
+            super_blocks.push(RoadSuperBlock {
+                first: at,
+                len,
+                cx,
+                cz,
+                radius,
+            });
+            at += len;
+        }
         Self {
             samples: samples.to_vec(),
             cells,
             blocks,
+            super_blocks,
         }
     }
 
-    fn block_dist_sq_lower_bound(&self, block: &RoadBlock, x: f32, z: f32) -> f32 {
-        let dx = block.cx - x;
-        let dz = block.cz - z;
-        let centre = (dx * dx + dz * dz).sqrt();
-        let d = (centre - block.radius).max(0.0) - BLOCK_MARGIN_M;
-        let d = d.max(0.0);
-        d * d
+    fn sphere_may_reach(&self, center_d2: f32, radius: f32, limit_sqrt: f32) -> bool {
+        let r_eff = radius + BLOCK_MARGIN_M;
+        let max_center = limit_sqrt + r_eff;
+        center_d2 <= max_center * max_center
     }
 
     /// Smooth road height. `(distance_m, tight_y, wide_y)`.
@@ -111,51 +143,78 @@ impl RoadIndex {
                 pass1_upper = d2;
             }
         }
-        for block in &self.blocks {
-            if self.block_dist_sq_lower_bound(block, x, z) > pass1_upper {
+        let pass1_limit_sqrt = pass1_upper.sqrt();
+        for super_block in &self.super_blocks {
+            let sdx = super_block.cx - x;
+            let sdz = super_block.cz - z;
+            let super_d2 = sdx * sdx + sdz * sdz;
+            if !self.sphere_may_reach(super_d2, super_block.radius, pass1_limit_sqrt) {
                 continue;
             }
-            for sample in &self.samples[block.start..block.start + block.len] {
-                let dx = sample[0] - x;
-                let dz = sample[2] - z;
-                let d2 = dx * dx + dz * dz;
-                if d2 < best_d {
-                    best_d = d2;
-                    best_y = sample[1];
+            for block in &self.blocks[super_block.first..super_block.first + super_block.len] {
+                let dx = block.cx - x;
+                let dz = block.cz - z;
+                let center_d2 = dx * dx + dz * dz;
+                if !self.sphere_may_reach(center_d2, block.radius, pass1_limit_sqrt) {
+                    continue;
+                }
+                for sample in &self.samples[block.start..block.start + block.len] {
+                    let dx = sample[0] - x;
+                    let dz = sample[2] - z;
+                    let d2 = dx * dx + dz * dz;
+                    if d2 < best_d {
+                        best_d = d2;
+                        best_y = sample[1];
+                    }
                 }
             }
+        }
+        if (-best_d * inv_far).exp() == 0.0_f32 {
+            return Some((best_d.sqrt(), best_y, best_y));
         }
         // A sample this much farther than the closest one weighs under 1e-7
         // of it in the wide blend, and less in the tight one. Skipping it
         // saves two `exp` calls and moves no height.
         let reach = best_d + 96_800.0;
         let tight_reach = best_d + 3_200.0;
-        for block in &self.blocks {
-            if self.block_dist_sq_lower_bound(block, x, z) > reach {
+        let reach_limit_sqrt = reach.sqrt();
+        for super_block in &self.super_blocks {
+            let sdx = super_block.cx - x;
+            let sdz = super_block.cz - z;
+            let super_d2 = sdx * sdx + sdz * sdz;
+            if !self.sphere_may_reach(super_d2, super_block.radius, reach_limit_sqrt) {
                 continue;
             }
-            for (offset, sample) in self.samples[block.start..block.start + block.len]
-                .iter()
-                .enumerate()
-            {
-                let index = block.start + offset;
-                let dx = sample[0] - x;
-                let dz = sample[2] - z;
-                let d2 = dx * dx + dz * dz;
-                if d2 > reach {
+            for block in &self.blocks[super_block.first..super_block.first + super_block.len] {
+                let dx = block.cx - x;
+                let dz = block.cz - z;
+                let center_d2 = dx * dx + dz * dz;
+                if !self.sphere_may_reach(center_d2, block.radius, reach_limit_sqrt) {
                     continue;
                 }
-                if d2 <= tight_reach {
-                    let wn = (-d2 * inv_near).exp();
-                    near_w += wn;
-                    near_y += wn * sample[1];
-                }
-                // Samples are 1 to 2 m apart and the wide blend is 55 m across,
-                // so every fourth sample carries it.
-                if index % 4 == 0 {
-                    let wf = (-d2 * inv_far).exp();
-                    far_w += wf;
-                    far_y += wf * sample[1];
+                for (offset, sample) in self.samples[block.start..block.start + block.len]
+                    .iter()
+                    .enumerate()
+                {
+                    let index = block.start + offset;
+                    let dx = sample[0] - x;
+                    let dz = sample[2] - z;
+                    let d2 = dx * dx + dz * dz;
+                    if d2 > reach {
+                        continue;
+                    }
+                    if d2 <= tight_reach {
+                        let wn = (-d2 * inv_near).exp();
+                        near_w += wn;
+                        near_y += wn * sample[1];
+                    }
+                    // Samples are 1 to 2 m apart and the wide blend is 55 m across,
+                    // so every fourth sample carries it.
+                    if index % 4 == 0 {
+                        let wf = (-d2 * inv_far).exp();
+                        far_w += wf;
+                        far_y += wf * sample[1];
+                    }
                 }
             }
         }
@@ -241,6 +300,48 @@ impl RoadIndex {
         found.then_some((best_d, best_y))
     }
 
+    /// Closest point-to-segment distance on the centreline within `radius_m`.
+    #[must_use]
+    pub fn nearest_segment_distance(&self, x: f32, z: f32, radius_m: f32) -> Option<f32> {
+        if self.samples.is_empty()
+            || !x.is_finite()
+            || !z.is_finite()
+            || !radius_m.is_finite()
+            || radius_m < 0.0
+        {
+            return None;
+        }
+        let search = radius_m + 4.0;
+        let radius_sq = radius_m * radius_m;
+        let min_x = cell_of(x - search);
+        let max_x = cell_of(x + search);
+        let min_z = cell_of(z - search);
+        let max_z = cell_of(z + search);
+        let mut best_d_sq = f32::MAX;
+        let gap_guard_sq = 6.0_f32 * 6.0_f32;
+        for iz in min_z..=max_z {
+            for ix in min_x..=max_x {
+                let Some(bucket) = self.cells.get(&(ix, iz)) else {
+                    continue;
+                };
+                for &index in bucket {
+                    let idx = index as usize;
+                    if idx > 0 {
+                        best_d_sq =
+                            segment_distance_sq(x, z, idx - 1, idx, &self.samples, gap_guard_sq)
+                                .min(best_d_sq);
+                    }
+                    if idx + 1 < self.samples.len() {
+                        best_d_sq =
+                            segment_distance_sq(x, z, idx, idx + 1, &self.samples, gap_guard_sq)
+                                .min(best_d_sq);
+                    }
+                }
+            }
+        }
+        (best_d_sq <= radius_sq).then_some(best_d_sq.sqrt())
+    }
+
     /// Every sample within `radius_m`. `visit` receives distance and height.
     pub fn visit_within(&self, x: f32, z: f32, radius_m: f32, mut visit: impl FnMut(f32, f32)) {
         if !x.is_finite() || !z.is_finite() || !radius_m.is_finite() || radius_m < 0.0 {
@@ -287,31 +388,58 @@ impl RoadIndex {
                 pass1_upper = d2;
             }
         }
-        for block in &self.blocks {
-            if self.block_dist_sq_lower_bound(block, x, z) > pass1_upper {
+        let pass1_limit_sqrt = pass1_upper.sqrt();
+        for super_block in &self.super_blocks {
+            let sdx = super_block.cx - x;
+            let sdz = super_block.cz - z;
+            let super_d2 = sdx * sdx + sdz * sdz;
+            if !self.sphere_may_reach(super_d2, super_block.radius, pass1_limit_sqrt) {
                 continue;
             }
-            for sample in &self.samples[block.start..block.start + block.len] {
-                let dx = sample[0] - x;
-                let dz = sample[2] - z;
-                let d2 = dx * dx + dz * dz;
-                if d2 < best_d {
-                    best_d = d2;
+            for block in &self.blocks[super_block.first..super_block.first + super_block.len] {
+                let dx = block.cx - x;
+                let dz = block.cz - z;
+                let center_d2 = dx * dx + dz * dz;
+                if !self.sphere_may_reach(center_d2, block.radius, pass1_limit_sqrt) {
+                    continue;
+                }
+                for sample in &self.samples[block.start..block.start + block.len] {
+                    let dx = sample[0] - x;
+                    let dz = sample[2] - z;
+                    let d2 = dx * dx + dz * dz;
+                    if d2 < best_d {
+                        best_d = d2;
+                    }
                 }
             }
         }
+        if (-best_d / (2.0 * 55.0 * 55.0)).exp() == 0.0_f32 {
+            return 0;
+        }
         let reach = best_d + 96_800.0;
+        let reach_limit_sqrt = reach.sqrt();
         let mut examined = 0_usize;
-        for block in &self.blocks {
-            if self.block_dist_sq_lower_bound(block, x, z) > reach {
+        for super_block in &self.super_blocks {
+            let sdx = super_block.cx - x;
+            let sdz = super_block.cz - z;
+            let super_d2 = sdx * sdx + sdz * sdz;
+            if !self.sphere_may_reach(super_d2, super_block.radius, reach_limit_sqrt) {
                 continue;
             }
-            for sample in &self.samples[block.start..block.start + block.len] {
-                let dx = sample[0] - x;
-                let dz = sample[2] - z;
-                let d2 = dx * dx + dz * dz;
-                if d2 <= reach {
-                    examined += 1;
+            for block in &self.blocks[super_block.first..super_block.first + super_block.len] {
+                let dx = block.cx - x;
+                let dz = block.cz - z;
+                let center_d2 = dx * dx + dz * dz;
+                if !self.sphere_may_reach(center_d2, block.radius, reach_limit_sqrt) {
+                    continue;
+                }
+                for sample in &self.samples[block.start..block.start + block.len] {
+                    let dx = sample[0] - x;
+                    let dz = sample[2] - z;
+                    let d2 = dx * dx + dz * dz;
+                    if d2 <= reach {
+                        examined += 1;
+                    }
                 }
             }
         }
@@ -346,6 +474,38 @@ pub fn leg_cap(distance_m: f32, road_y: f32) -> Option<f32> {
 
 fn cell_of(value: f32) -> i32 {
     (value / CELL_M).floor() as i32
+}
+
+fn segment_distance_sq(
+    x: f32,
+    z: f32,
+    a: usize,
+    b: usize,
+    samples: &[[f32; 3]],
+    gap_guard_sq: f32,
+) -> f32 {
+    let ax = samples[a][0];
+    let az = samples[a][2];
+    let bx = samples[b][0];
+    let bz = samples[b][2];
+    let abx = bx - ax;
+    let abz = bz - az;
+    let ab_len_sq = abx * abx + abz * abz;
+    if ab_len_sq > gap_guard_sq {
+        return f32::MAX;
+    }
+    if ab_len_sq < 1.0e-12 {
+        let dx = x - ax;
+        let dz = z - az;
+        return dx * dx + dz * dz;
+    }
+    let t = ((x - ax) * abx + (z - az) * abz) / ab_len_sq;
+    let t = t.clamp(0.0, 1.0);
+    let px = ax + abx * t;
+    let pz = az + abz * t;
+    let dx = x - px;
+    let dz = z - pz;
+    dx * dx + dz * dz
 }
 
 fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
@@ -581,6 +741,26 @@ mod tests {
     }
 
     #[test]
+    fn blend_heights_far_underflow_matches_reference() {
+        let samples = winding_20k_samples();
+        let index = RoadIndex::build(&samples);
+        let mid = samples[samples.len() / 2];
+        let offsets = [0.0_f32, 50.0, 200.0, 800.0, 2_000.0, 4_000.0, 6_000.0];
+        for offset in offsets {
+            assert_blend_bits_equal(&index, mid[0] + offset, mid[2] + offset);
+            assert_blend_bits_equal(&index, mid[0] - offset, mid[2] - offset);
+        }
+        let inv_far = 1.0_f32 / (2.0 * 55.0 * 55.0);
+        let mut probe_d2 = 600_000.0_f32;
+        while (-probe_d2 * inv_far).exp() != 0.0_f32 {
+            probe_d2 += 10_000.0;
+        }
+        let probe_d = probe_d2.sqrt();
+        assert_blend_bits_equal(&index, mid[0] + probe_d, mid[2]);
+        assert_blend_bits_equal(&index, mid[0], mid[2] + probe_d);
+    }
+
+    #[test]
     fn blend_heights_pass2_visits_few_samples_near_road() {
         let samples = winding_20k_samples();
         let index = RoadIndex::build(&samples);
@@ -612,6 +792,22 @@ mod tests {
         assert!(low < 5.0, "{low}");
         assert!(high < 5.0, "{high}");
         assert!(middle > 30.0, "{middle}");
+    }
+
+    #[test]
+    fn nearest_segment_distance_on_straight_spaced_samples() {
+        let samples = vec![[0.0_f32, 0.0, 0.0], [2.0, 0.0, 0.0], [4.0, 0.0, 0.0]];
+        let index = RoadIndex::build(&samples);
+        let mid = index.nearest_segment_distance(1.0, 0.0, 2.0).unwrap();
+        assert!(mid.abs() < 1.0e-5, "midpoint distance {mid}");
+        let lateral = index.nearest_segment_distance(1.0, 0.5, 2.0).unwrap();
+        assert!((lateral - 0.5).abs() < 1.0e-5, "lateral {lateral}");
+        assert!(index.nearest_segment_distance(1.0, 5.0, 1.0).is_none());
+        let point = index.nearest(1.0, 0.0, 2.0).unwrap().0;
+        assert!(
+            (point - 1.0).abs() < 1.0e-5,
+            "nearest sample still ~1 m: {point}"
+        );
     }
 
     #[test]

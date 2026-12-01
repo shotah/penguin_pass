@@ -1,7 +1,6 @@
 //! Flat road ribbon. Phase 2 feeds it the course centerline; phase 1 uses a straight line.
 
-use godot::classes::mesh::PrimitiveType;
-use godot::classes::{ArrayMesh, Shader, ShaderMaterial, SurfaceTool};
+use godot::classes::{ArrayMesh, Shader, ShaderMaterial};
 use godot::obj::Gd;
 use godot::prelude::*;
 
@@ -24,15 +23,11 @@ pub const TRAIL_WIDTH_M: f32 = 1.65;
 /// Centre tread sits this many metres below the sample (concave wear).
 pub const TRAIL_CENTER_DROP_M: f32 = 0.28;
 
-/// Terrain triangles closer than this to the centreline are omitted.
-/// The trail mesh is the surface there, so the ground cannot rise through it.
-pub const TRAIL_GROUND_CUT_M: f32 = 1.15;
-
 /// Full mesh strip from bank top to bank top (metres right of centre).
 pub const TRAIL_STRIP_WIDTH_M: f32 = 2.475;
 
 /// Cross-section: (lateral metres right of centre, drop below side-dirt height).
-const TRAIL_CROSS: [(f32, f32); 9] = [
+pub(crate) const TRAIL_CROSS: [(f32, f32); 9] = [
     (-0.86, 0.0),
     (-0.74, 0.10),
     (-0.64, 0.20),
@@ -401,11 +396,14 @@ pub fn trail_tyre_lift_m(offset_m: f32) -> f32 {
 /// How far to lower ground under the trail ribbon at this centreline distance.
 #[must_use]
 pub fn trail_ground_sink_m(distance_m: f32) -> f32 {
-    let tread = TRAIL_CROSS.last().expect("trail cross-section").0.abs();
-    let lateral = distance_m.min(tread);
-    // Wider than the ribbon, including the wandering banks, so the meadow
-    // does not rise through the dirt.
-    pp_view::relief::trail_ground_sink_m(distance_m, trail_cross_drop_m(lateral), 2.6)
+    let tread_drop = if distance_m <= 0.86 {
+        TRAIL_CENTER_DROP_M
+    } else if distance_m < 1.5 {
+        TRAIL_CENTER_DROP_M * (1.0 - (distance_m - 0.86) / (1.5 - 0.86))
+    } else {
+        0.0
+    };
+    pp_view::relief::trail_ground_sink_m(distance_m, tread_drop, 2.6)
 }
 
 fn trail_cross_drop_m(lateral_m: f32) -> f32 {
@@ -458,59 +456,16 @@ pub fn build_ribbon(samples: &[CenterSample], width_m: f32) -> Gd<ArrayMesh> {
     if samples.len() < 2 {
         return ArrayMesh::new_gd();
     }
-    let half = width_m * 0.5;
-    let mut left = Vec::with_capacity(samples.len());
-    let mut right = Vec::with_capacity(samples.len());
-    let mut normal = Vec::with_capacity(samples.len());
-    let mut distance = Vec::with_capacity(samples.len());
-    let mut travelled = 0.0_f32;
-    for (index, sample) in samples.iter().enumerate() {
-        if index > 0 {
-            travelled += samples[index - 1].position.distance_to(sample.position);
-        }
-        let tangent = unit_or(sample.tangent, Vector3::FORWARD);
-        let side = flat_right(tangent);
-        let mut up = side.cross(tangent);
-        if up.length_squared() < 1.0e-8 {
-            up = Vector3::UP;
-        } else {
-            up = up.normalized();
-            if up.y < 0.0 {
-                up = -up;
-            }
-        }
-        // `side` points to the rider's right. Left is the minus side.
-        left.push(sample.position - side * half);
-        right.push(sample.position + side * half);
-        normal.push(up);
-        distance.push(travelled);
-    }
-
-    let mut tool = SurfaceTool::new_gd();
-    tool.begin(PrimitiveType::TRIANGLES);
-    // Godot's front face is clockwise. Seen from above with the road running
-    // away, left-near, left-far, right-near is clockwise, so the top of the
-    // ribbon is the lit side and takes shadows.
-    for index in 0..samples.len() - 1 {
-        let next = index + 1;
-        let corners = [
-            (left[index], index, 0.0),
-            (left[next], next, 0.0),
-            (right[index], index, 1.0),
-            (left[next], next, 0.0),
-            (right[next], next, 1.0),
-            (right[index], index, 1.0),
-        ];
-        for (position, at, u) in corners {
-            push_vertex(
-                &mut tool,
-                position,
-                normal[at],
-                Vector2::new(u, distance[at]),
-            );
-        }
-    }
-    tool.commit().unwrap_or_else(ArrayMesh::new_gd)
+    let points: Vec<crate::world::bake::CenterPoint> = samples
+        .iter()
+        .map(|s| crate::world::bake::CenterPoint {
+            distance_m: s.distance_m,
+            position: [s.position.x, s.position.y, s.position.z],
+            tangent: [s.tangent.x, s.tangent.y, s.tangent.z],
+        })
+        .collect();
+    let data = crate::world::bake::build_road_ribbon_data(&points, width_m);
+    crate::mesh_util::upload_mesh(&data)
 }
 
 /// Build a trail ribbon: tread at `TRAIL_WIDTH_M`, banks out to [`TRAIL_STRIP_WIDTH_M`].
@@ -523,146 +478,19 @@ pub fn build_trail_ribbon(samples: &[CenterSample], width_m: f32) -> Gd<ArrayMes
         return ArrayMesh::new_gd();
     }
     debug_assert!((width_m - TRAIL_WIDTH_M).abs() < f32::EPSILON);
-    let edges = smoothed_trail_edges(samples);
-    let cross_count = TRAIL_CROSS.len();
-    let mut ring_pos = Vec::with_capacity(samples.len() * cross_count);
-    let mut ring_nrm = Vec::with_capacity(samples.len() * cross_count);
-    let mut ring_uv = Vec::with_capacity(samples.len() * cross_count);
-    let mut travelled = 0.0_f32;
-    for (index, sample) in samples.iter().enumerate() {
-        if index > 0 {
-            travelled += samples[index - 1].position.distance_to(sample.position);
-        }
-        let tangent = unit_or(sample.tangent, Vector3::FORWARD);
-        let side = flat_right(tangent);
-        let mut up = side.cross(tangent);
-        if up.length_squared() < 1.0e-8 {
-            up = Vector3::UP;
-        } else {
-            up = up.normalized();
-            if up.y < 0.0 {
-                up = -up;
-            }
-        }
-        let profile = trail_profile(edges[index].0, edges[index].1);
-        for (point, &(lateral, drop)) in profile.iter().enumerate() {
-            let position = sample.position + side * lateral - up * drop;
-            let (prev_lat, prev_drop) = if point == 0 {
-                profile[0]
-            } else {
-                profile[point - 1]
-            };
-            let (next_lat, next_drop) = if point + 1 == cross_count {
-                profile[cross_count - 1]
-            } else {
-                profile[point + 1]
-            };
-            let span = next_lat - prev_lat;
-            let slope = if span.abs() < 1.0e-4 {
-                0.0
-            } else {
-                (next_drop - prev_drop) / span
-            };
-            let mut normal = (up - side * slope).normalized();
-            if normal.y < 0.0 {
-                normal = -normal;
-            }
-            // Centre of the tread stays at UV 0.5 so the worn tracks do not
-            // slide when one edge is wider than the other.
-            let uv_x = lateral / TRAIL_STRIP_WIDTH_M + 0.5;
-            ring_pos.push(position);
-            ring_nrm.push(normal);
-            ring_uv.push(Vector2::new(uv_x, travelled));
-        }
-    }
-
-    let mut tool = SurfaceTool::new_gd();
-    tool.begin(PrimitiveType::TRIANGLES);
-    for index in 0..samples.len() - 1 {
-        let next = index + 1;
-        let cross = cross_count;
-        let base = index * cross;
-        let base_next = next * cross;
-        for col in 0..cross - 1 {
-            let corners = [
-                (
-                    ring_pos[base + col],
-                    ring_nrm[base + col],
-                    ring_uv[base + col],
-                ),
-                (
-                    ring_pos[base_next + col],
-                    ring_nrm[base_next + col],
-                    ring_uv[base_next + col],
-                ),
-                (
-                    ring_pos[base + col + 1],
-                    ring_nrm[base + col + 1],
-                    ring_uv[base + col + 1],
-                ),
-                (
-                    ring_pos[base_next + col],
-                    ring_nrm[base_next + col],
-                    ring_uv[base_next + col],
-                ),
-                (
-                    ring_pos[base_next + col + 1],
-                    ring_nrm[base_next + col + 1],
-                    ring_uv[base_next + col + 1],
-                ),
-                (
-                    ring_pos[base + col + 1],
-                    ring_nrm[base + col + 1],
-                    ring_uv[base + col + 1],
-                ),
-            ];
-            for (position, normal, uv) in corners {
-                push_vertex(&mut tool, position, normal, uv);
-            }
-        }
-    }
-    tool.generate_tangents();
-    tool.commit().unwrap_or_else(ArrayMesh::new_gd)
+    let points: Vec<crate::world::bake::CenterPoint> = samples
+        .iter()
+        .map(|s| crate::world::bake::CenterPoint {
+            distance_m: s.distance_m,
+            position: [s.position.x, s.position.y, s.position.z],
+            tangent: [s.tangent.x, s.tangent.y, s.tangent.z],
+        })
+        .collect();
+    let data = crate::world::bake::build_trail_ribbon_data(&points, width_m);
+    crate::mesh_util::upload_mesh(&data)
 }
 
-/// Half-widths of the tread, `(left, right)`, smoothed along the path.
-///
-/// Left and right are positive metres from the centre. A straight sits near
-/// 0.62 m and each edge wanders on its own. A left turn grows the right
-/// (outside) edge and tucks the left.
-fn smoothed_trail_edges(samples: &[CenterSample]) -> Vec<(f32, f32)> {
-    let mut distance = 0.0_f32;
-    let mut raw = Vec::with_capacity(samples.len());
-    for (index, sample) in samples.iter().enumerate() {
-        if index > 0 {
-            distance += samples[index - 1].position.distance_to(sample.position);
-        }
-        raw.push(raw_trail_edges(signed_curvature(samples, index), distance));
-    }
-    if raw.len() < 3 {
-        return raw;
-    }
-    let source = raw.clone();
-    for (index, edge) in raw.iter_mut().enumerate() {
-        let mut left = 0.0;
-        let mut right = 0.0;
-        let mut weight = 0.0;
-        let start = index.saturating_sub(2);
-        let end = (index + 2).min(source.len() - 1);
-        for (cursor, sample) in source.iter().enumerate().take(end + 1).skip(start) {
-            let tap = 3.0 - (cursor as isize - index as isize).unsigned_abs() as f32;
-            left += sample.0 * tap;
-            right += sample.1 * tap;
-            weight += tap;
-        }
-        *edge = (
-            (left / weight).clamp(0.56, 0.82),
-            (right / weight).clamp(0.56, 0.82),
-        );
-    }
-    raw
-}
-
+#[cfg(test)]
 fn raw_trail_edges(curvature: f32, distance_m: f32) -> (f32, f32) {
     let corner = (curvature.abs() / 0.035).clamp(0.0, 1.0);
     let base = 0.62 + corner * 0.02;
@@ -681,54 +509,13 @@ fn raw_trail_edges(curvature: f32, distance_m: f32) -> (f32, f32) {
 
 /// Lumpy offset in about `-1..=1`. The two sines are not a single wave, so
 /// the edge does not swell and shrink on a regular beat.
+#[cfg(test)]
 fn edge_wander(distance_m: f32, seed: f32) -> f32 {
     let along = distance_m;
     let a = (along * 0.37 + seed).sin();
     let b = (along * 0.13 + seed * 1.7).sin();
     let c = (along * 0.71 + seed * 0.41).sin();
     a * b * 0.65 + c * 0.35
-}
-
-/// Positive when the path is turning to the rider's left, in radians per metre.
-fn signed_curvature(samples: &[CenterSample], index: usize) -> f32 {
-    let prev = index.saturating_sub(1);
-    let next = (index + 1).min(samples.len() - 1);
-    if prev == next {
-        return 0.0;
-    }
-    let before = flat_heading(samples[prev].tangent);
-    let after = flat_heading(samples[next].tangent);
-    let turn = before.x * after.z - before.z * after.x;
-    let run = samples[prev]
-        .position
-        .distance_to(samples[next].position)
-        .max(0.5);
-    turn / run
-}
-
-fn flat_heading(tangent: Vector3) -> Vector3 {
-    unit_or(Vector3::new(tangent.x, 0.0, tangent.z), Vector3::FORWARD)
-}
-
-fn trail_profile(left_half: f32, right_half: f32) -> [(f32, f32); 9] {
-    let bank = 0.20;
-    [
-        (-(left_half + bank), 0.0),
-        (-(left_half + bank * 0.45), 0.04),
-        (-left_half, 0.11),
-        (-left_half * 0.5, 0.14),
-        (0.0, TRAIL_CENTER_DROP_M),
-        (right_half * 0.5, 0.14),
-        (right_half, 0.11),
-        (right_half + bank * 0.45, 0.04),
-        (right_half + bank, 0.0),
-    ]
-}
-
-fn push_vertex(tool: &mut Gd<SurfaceTool>, position: Vector3, normal: Vector3, uv: Vector2) {
-    tool.set_normal(normal);
-    tool.set_uv(uv);
-    tool.add_vertex(position);
 }
 
 fn unit_or(vector: Vector3, fallback: Vector3) -> Vector3 {
@@ -796,5 +583,13 @@ mod tests {
     fn trail_tyre_lift_centre_matches_tread() {
         assert!((trail_tyre_lift_m(0.0) - (-0.50)).abs() < 1.0e-5);
         assert!((trail_tyre_lift_m(1.65) - (-0.22)).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn trail_ground_sink_covers_segment_midpoint_and_fades_out() {
+        let bank = trail_ground_sink_m(0.707);
+        assert!((bank - 0.40).abs() < 0.02, "bank sink {bank}");
+        assert!(trail_ground_sink_m(5.0).abs() < 1.0e-5);
+        assert!(trail_ground_sink_m(6.0).abs() < 1.0e-5);
     }
 }

@@ -53,7 +53,7 @@ func _on_frame() -> void:
 	if _ran:
 		return
 	_ran = true
-	_exercise(_game, _version)
+	await _exercise(_game, _version)
 
 
 func _probe() -> String:
@@ -236,6 +236,8 @@ func _exercise(game: Node, version: String) -> void:
 	if not _ride_together(game):
 		return
 	if not _end_and_course(game):
+		return
+	if not await _async_course_load(game):
 		return
 	if game is Node:
 		game.free()
@@ -497,6 +499,111 @@ func _end_and_course(game: Node) -> bool:
 	if abs(float(game.course_length_m()) - penguin) > 1.0:
 		_fail("picking Penguin Pass did not switch back")
 		return false
+	return true
+
+
+func _async_course_load(game: Node) -> bool:
+	game.debug_show_title()
+	# Test 1 — instant non-blocking pick (Rolling 20 km, catalog index 8).
+	var t0: int = Time.get_ticks_msec()
+	game.debug_pick_course_async(8)
+	var pick_ms: int = Time.get_ticks_msec() - t0
+	if pick_ms >= 250:
+		_fail("async pick blocked %s ms (budget 250)" % pick_ms)
+		return false
+	if not game.debug_is_course_loading():
+		_fail("Rolling 20 km pick did not start loading")
+		return false
+	# Test 2 — live menu while loading.
+	game.debug_menu_open()
+	if not game.debug_menu_open_state():
+		_fail("settings did not open while course was loading")
+		return false
+	game.debug_menu_close()
+	if game.debug_menu_open_state():
+		_fail("settings did not close while course was loading")
+		return false
+	var max_frame_ms := 0
+	var rapid_timeout_ms := 30000 if OS.is_debug_build() else 120000
+	var load_timeout_ms := 120000 if OS.is_debug_build() else 300000
+	# Test 3 — rapid re-pick and cancellation (Desert 20 km -> Rolling gravel 10 km).
+	game.debug_pick_course_async(9)
+	await process_frame
+	game.debug_pick_course_async(3)
+	var frames := 0
+	var pump_start: int = Time.get_ticks_msec()
+	while game.debug_is_course_loading():
+		var frame_t0: int = Time.get_ticks_msec()
+		await process_frame
+		frames += 1
+		var dt_ms: int = Time.get_ticks_msec() - frame_t0
+		max_frame_ms = maxi(max_frame_ms, dt_ms)
+		if Time.get_ticks_msec() - pump_start > rapid_timeout_ms:
+			_fail("course load timed out after %s ms (%s frames)" % [rapid_timeout_ms, frames])
+			return false
+	if abs(float(game.course_length_m()) - 10000.0) > 1500.0:
+		_fail(
+			"Rolling gravel 10 km length %s" % game.course_length_m()
+		)
+		return false
+	if game.scatter_road_violations() != 0:
+		_fail("scatter on road after gravel 10 km: %s" % game.scatter_road_violations())
+		return false
+	if game.scatter_checksum() != game.debug_scatter_checksum_again():
+		_fail("scatter checksum mismatch after gravel 10 km")
+		return false
+	# Test 4 — Endless Road async pick (catalog index 10).
+	game.debug_pick_course_async(10)
+	await process_frame
+	if not game.debug_is_course_loading() and abs(float(game.course_length_m())) >= 1.0:
+		_fail("Endless Road pick did not start loading")
+		return false
+	pump_start = Time.get_ticks_msec()
+	frames = 0
+	while game.debug_is_course_loading():
+		var frame_t0: int = Time.get_ticks_msec()
+		await process_frame
+		frames += 1
+		var dt_ms: int = Time.get_ticks_msec() - frame_t0
+		max_frame_ms = maxi(max_frame_ms, dt_ms)
+		if Time.get_ticks_msec() - pump_start > load_timeout_ms:
+			_fail("Endless Road load timed out after %s ms" % load_timeout_ms)
+			return false
+	if abs(float(game.course_length_m())) >= 1.0:
+		_fail("Endless Road length should be 0, got %s" % game.course_length_m())
+		return false
+	game.debug_advance(0.1)
+	# Test 5 — start_when_ready while loading Lonely Road (catalog index 11).
+	game.debug_show_title()
+	game.debug_pick_course_async(11)
+	if not game.debug_is_course_loading():
+		_fail("Lonely Road pick did not start loading")
+		return false
+	game.debug_start_ride()
+	if str(game.debug_screen()) != "title":
+		_fail("start ride while loading left screen '%s', expected title" % game.debug_screen())
+		return false
+	pump_start = Time.get_ticks_msec()
+	frames = 0
+	while game.debug_is_course_loading():
+		var frame_t0: int = Time.get_ticks_msec()
+		await process_frame
+		frames += 1
+		var dt_ms: int = Time.get_ticks_msec() - frame_t0
+		max_frame_ms = maxi(max_frame_ms, dt_ms)
+		if Time.get_ticks_msec() - pump_start > load_timeout_ms:
+			_fail("Lonely Road load timed out after %s ms" % load_timeout_ms)
+			return false
+	await process_frame
+	if str(game.debug_screen()) != "ride":
+		_fail("start_when_ready did not enter ride: %s" % game.debug_screen())
+		return false
+	if float(game.course_length_m()) <= 15000.0:
+		_fail("Lonely Road length %s" % game.course_length_m())
+		return false
+	print(
+		"PENGUIN_PASS_ASYNC_OK pick_ms=%s max_upload_frame_ms=%s" % [pick_ms, max_frame_ms]
+	)
 	return true
 
 

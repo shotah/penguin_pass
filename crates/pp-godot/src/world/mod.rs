@@ -15,10 +15,13 @@ use godot::obj::Gd;
 use godot::prelude::*;
 
 pub(crate) mod atmosphere;
+pub(crate) mod bake;
 pub(crate) mod landmarks;
+pub(crate) mod loader;
 pub(crate) mod scenery;
 pub(crate) mod stream;
 pub(crate) mod terrain;
+pub(crate) mod upload;
 
 use crate::assets::Catalog;
 use crate::road::{self, CenterSample};
@@ -127,7 +130,11 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
     if let Some(hut) = terrain::penguin_pass_hut_landmark(course, &field) {
         placed.push(hut);
     }
-    scenery::recompute_checksum(&field, theme, &placed, course.is_trail()).1
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    match bake::plan_closed_scatter(&field, theme, &placed, course.is_trail(), &cancel) {
+        Ok((_, _, report)) => report.checksum,
+        Err(_) => scenery::recompute_checksum(&field, theme, &placed, course.is_trail()).1,
+    }
 }
 
 /// Road, terrain, trees, the start arch, and the kilometer posts.
@@ -137,17 +144,34 @@ pub fn build_course(
     theme: &Theme,
     catalog: &Catalog,
 ) -> ScatterReport {
-    let (samples, field, placed) = terrain::build(parent, course, theme, catalog);
-    let crossing_spans = terrain::crossing_travel_spans(course);
-    add_road(
-        parent,
-        Some(course),
-        &samples,
-        catalog,
-        &crossing_spans,
-        &theme.name,
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicU8};
+
+    let (_, textured) = terrain::terrain_material_for(catalog, theme);
+    let cancel = AtomicBool::new(false);
+    let progress = AtomicU8::new(0);
+    let prepared = bake::prepare_closed_world(
+        Arc::new(course.clone()),
+        theme.clone(),
+        textured,
+        &cancel,
+        &progress,
+    )
+    .expect("prepare closed world");
+    let started = godot::classes::Time::singleton().get_ticks_msec();
+    let (report, stats, _samples) = upload::upload_closed_world(parent, &prepared, catalog, theme);
+    let elapsed = godot::classes::Time::singleton().get_ticks_msec() - started;
+    godot_print!(
+        "PENGUIN_PASS_WORLD ms={} chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
+        elapsed,
+        stats.chunks,
+        stats.terrain_tris,
+        stats.fill_tris,
+        stats.backdrop_tris,
+        stats.road_tris,
+        stats.sample_count
     );
-    scenery::build(parent, course, &field, theme, catalog, &placed)
+    report
 }
 
 /// Sky and environment plus a streaming ground window for endless roads.

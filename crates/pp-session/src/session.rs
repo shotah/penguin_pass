@@ -1662,18 +1662,56 @@ impl Session {
     /// Returns a sentence when the route cannot be generated. Penguin Pass
     /// does not fail.
     pub fn set_course(&mut self, choice: CourseChoice) -> Result<(), String> {
-        if matches!(choice, CourseChoice::Endless { .. }) && self.room.is_some() {
-            return Err("Endless Road is not available in multiplayer yet.".to_owned());
-        }
         let reversed = if matches!(choice, CourseChoice::Endless { .. }) {
             false
         } else {
             self.settings.course_reversed
         };
+        let road = course_sel::prepare_road(&choice, reversed, &self.custom_routes)?;
+        self.install_prepared_road(choice, reversed, road)
+    }
+
+    /// Custom [`RouteEntry`] when `choice` is [`CourseChoice::Custom`].
+    #[must_use]
+    pub fn custom_route_for(&self, choice: &CourseChoice) -> Vec<RouteEntry> {
+        match choice {
+            CourseChoice::Custom { id } => self
+                .custom_routes
+                .iter()
+                .filter(|entry| entry.id == *id)
+                .cloned()
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Install geometry from [`course_sel::prepare_road`] without regenerating the route.
+    ///
+    /// # Errors
+    ///
+    /// Same multiplayer and endless rules as [`Self::set_course`].
+    pub fn install_prepared_road(
+        &mut self,
+        choice: CourseChoice,
+        reversed: bool,
+        road: course_sel::PreparedRoad,
+    ) -> Result<(), String> {
+        if matches!(choice, CourseChoice::Endless { .. }) && self.room.is_some() {
+            return Err("Endless Road is not available in multiplayer yet.".to_owned());
+        }
+        let applied_reversed = if matches!(choice, CourseChoice::Endless { .. }) {
+            false
+        } else {
+            reversed
+        };
         if let Some(seat) = self.room.as_ref() {
             if seat.ride_state() == pp_net::RideState::Gathering && seat.is_host() {
-                let road = course_sel::build_road(&choice, reversed, &self.custom_routes)?;
-                self.commit_road(road, choice.clone());
+                let direction_changed = self.settings.course_reversed != applied_reversed;
+                self.settings.course_reversed = applied_reversed;
+                self.commit_road(road.0, choice.clone());
+                if direction_changed && let Some(path) = self.settings_path.clone() {
+                    let _ = self.save_settings(&path);
+                }
                 let payload = self.course_payload();
                 if let Some(seat) = self.room.as_mut() {
                     let _ = seat.set_course(payload);
@@ -1684,8 +1722,12 @@ impl Session {
                 return Err("Only the host can change the course while gathering.".to_owned());
             }
         }
-        let road = course_sel::build_road(&choice, reversed, &self.custom_routes)?;
-        self.commit_road(road, choice);
+        let direction_changed = self.settings.course_reversed != applied_reversed;
+        self.settings.course_reversed = applied_reversed;
+        self.commit_road(road.0, choice);
+        if direction_changed && let Some(path) = self.settings_path.clone() {
+            let _ = self.save_settings(&path);
+        }
         Ok(())
     }
 
@@ -1717,12 +1759,8 @@ impl Session {
             return Ok(());
         }
         let choice = self.choice.clone();
-        let road = course_sel::build_road(&choice, reversed, &self.custom_routes)?;
-        self.settings.course_reversed = reversed;
-        self.commit_road(road, choice);
-        if let Some(path) = self.settings_path.clone() {
-            let _ = self.save_settings(&path);
-        }
+        let road = course_sel::prepare_road(&choice, reversed, &self.custom_routes)?;
+        self.install_prepared_road(choice, reversed, road)?;
         Ok(())
     }
 
@@ -6222,6 +6260,60 @@ mod tests {
         assert!(frame.lap_distance_m > 50.0);
         assert!(session.ride.path().length_m().is_none());
         assert!(!session.ride.path().wraps());
+    }
+
+    #[test]
+    fn install_prepared_road_matches_set_course() {
+        let handle = Handle::new();
+        let mut via_set = session_with(offline(), &handle);
+        via_set.hold_at_start();
+        let choices = [
+            CourseChoice::PenguinPass,
+            CourseChoice::Generated {
+                terrain: TerrainPreset::Rolling,
+                distance_km: 5,
+                seed: 11,
+            },
+            CourseChoice::Trail {
+                terrain: TerrainPreset::Rolling,
+                distance_km: 5,
+                seed: 13,
+            },
+            CourseChoice::Endless { seed: 42 },
+        ];
+        for choice in &choices {
+            let reversed = false;
+            let mut direct = session_with(offline(), &handle);
+            direct.hold_at_start();
+            direct.set_course(choice.clone()).expect("set");
+            let road = course_sel::prepare_road(choice, reversed, &[]).expect("prepare");
+            let mut installed = session_with(offline(), &handle);
+            installed.hold_at_start();
+            installed
+                .install_prepared_road(choice.clone(), reversed, road)
+                .expect("install");
+            assert_eq!(direct.course_choice(), installed.course_choice());
+            assert_eq!(
+                direct.course_facts().length_m,
+                installed.course_facts().length_m
+            );
+            assert_eq!(direct.course_reversed(), installed.course_reversed());
+        }
+        let mut forward = session_with(offline(), &handle);
+        forward.hold_at_start();
+        forward.set_course(CourseChoice::PenguinPass).expect("pass");
+        let road = course_sel::prepare_road(&CourseChoice::PenguinPass, true, &[]).expect("rev");
+        let mut reversed = session_with(offline(), &handle);
+        reversed.hold_at_start();
+        reversed
+            .install_prepared_road(CourseChoice::PenguinPass, true, road)
+            .expect("install reverse");
+        reversed.set_course_reversed(true).expect("set reverse");
+        assert!(reversed.course_reversed());
+        assert_eq!(
+            forward.course_facts().length_m,
+            reversed.course_facts().length_m
+        );
     }
 
     #[test]

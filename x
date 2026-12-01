@@ -55,7 +55,8 @@ run_cargo() {
 }
 
 usage() {
-    echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|run|scan|controllers|fetch|play|export|package|licenses|release}" >&2
+    echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|shots|run|scan|controllers|fetch|play|export|package|licenses|release}" >&2
+    echo "shots: ./x shots [DIR]  (default: target/shots/verify)" >&2
     echo "play:  ./x play [--windowed|--fullscreen] [--resolution WxH] [--quit-after N] [--scratch-data] [--] [game args]" >&2
     echo "release: ./x release [--dry-run|--no-push] {patch|minor|major|X.Y.Z}" >&2
     exit 1
@@ -170,8 +171,7 @@ cmd_typecheck() {
     fi
 }
 
-cmd_smoke() {
-    local log code
+refresh_extension_list() {
     # Script mode loads only the extensions named in .godot/extension_list.cfg.
     # `godot --import` is what normally writes that file, but Godot 4.7.2's
     # flatpak aborts (exit 134) while loading editor docks after the scan.
@@ -184,6 +184,11 @@ cmd_smoke() {
         [[ -e "$ext" ]] || continue
         printf 'res://%s\n' "$(basename "$ext")" >>"$ROOT/godot/.godot/extension_list.cfg"
     done
+}
+
+cmd_smoke() {
+    local log code
+    refresh_extension_list
     local -a godot_cmd
     if [[ -n "${GODOT:-}" ]]; then
         godot_cmd=("$GODOT")
@@ -208,6 +213,55 @@ cmd_smoke() {
         exit 1
     fi
     rm -f "$log"
+}
+
+cmd_shots() {
+    local out_dir="${1:-$ROOT/target/shots/verify}"
+    local settings_file="$out_dir/.scratch_settings.toml"
+    local log code name path
+    refresh_extension_list
+    mkdir -p "$out_dir"
+    cat >"$settings_file" <<'EOF'
+fullscreen = false
+dashboard_enabled = false
+time_of_day = "day"
+weather = "clear"
+EOF
+    local -a godot_cmd
+    if [[ -n "${GODOT:-}" ]]; then
+        godot_cmd=("$GODOT")
+    else
+        godot_cmd=(flatpak run org.godotengine.Godot)
+    fi
+    log=$(mktemp)
+    set +e
+    "${godot_cmd[@]}" --audio-driver Dummy --path "$ROOT/godot" \
+        --script res://tests/shot.gd -- \
+        --no-bluetooth --fake-trainer --no-sound \
+        --settings "$settings_file" --set --verify --dir "$out_dir" \
+        >"$log" 2>&1
+    code=$?
+    set -e
+    cat "$log"
+    local failed=0
+    if ! grep -q 'PENGUIN_PASS_SET_DONE' "$log"; then
+        echo "shots: Rust extension did not report PENGUIN_PASS_SET_DONE" >&2
+        failed=1
+    fi
+    for name in alpine-ride gravel-title gravel-ride desert-ride; do
+        path="$out_dir/$name.png"
+        if [[ ! -s "$path" ]]; then
+            echo "shots: missing or empty $path" >&2
+            failed=1
+        fi
+    done
+    rm -f "$log" "$settings_file"
+    if [[ "$failed" -ne 0 ]]; then
+        exit 1
+    fi
+    if [[ "$code" -ne 0 ]]; then
+        echo "shots: Godot exited $code after PENGUIN_PASS_SET_DONE (ignored)" >&2
+    fi
 }
 
 cmd_run() {
@@ -794,6 +848,12 @@ if [[ "${1:-}" == "controllers" ]]; then
     exit $?
 fi
 
+if [[ "${1:-}" == "shots" ]]; then
+    shift
+    cmd_shots "$@"
+    exit $?
+fi
+
 if [[ "${1:-}" == "play" ]]; then
     shift
     cmd_play "$@"
@@ -819,6 +879,7 @@ case "$1" in
     lint) cmd_lint ;;
     typecheck) cmd_typecheck ;;
     smoke) cmd_smoke ;;
+    shots) cmd_shots ;;
     run) cmd_run ;;
     fetch) cmd_fetch ;;
     export) cmd_export ;;

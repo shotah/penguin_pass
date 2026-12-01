@@ -89,3 +89,16 @@ CI calls the same `./x` subcommands as a local checkout. `PP_NATIVE=1` is the on
 | `GODOT=/path/to/godot ./x smoke` | smoke, after `./x build` |
 
 On this machine, leave `PP_NATIVE` unset. `./x` then uses the `penguin-pass-toolbox` image. A missing image fails with `error: toolbox image 'penguin-pass-toolbox' is not built. Run ./x toolbox`.
+
+## Visual verification screenshots
+
+`./x shots` (optional output directory, default `target/shots/verify/`) builds four deterministic 1280×800 daytime PNGs through `godot/tests/shot.gd` with `--verify`. Run it after visual, world, terrain, shader, or UI changes and inspect the files locally.
+
+| File | What it checks |
+| --- | --- |
+| `alpine-ride.png` | Default Penguin Pass ride at 120 m |
+| `gravel-title.png` | Title screen after async load of Rolling gravel 10 km |
+| `gravel-ride.png` | Same gravel course in ride at 200 m |
+| `desert-ride.png` | Desert 10 km after async pick and load at 200 m |
+
+The command fails if Godot does not print `PENGUIN_PASS_SET_DONE` or any PNG is missing or empty. Flatpak Godot may exit with status 139 during Vulkan shutdown after the set completes; `./x shots` treats that as success when the marker and files are present.

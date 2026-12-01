@@ -9,16 +9,12 @@ use godot::classes::base_material_3d::Flags;
 use godot::classes::geometry_instance_3d::{ShadowCastingSetting, VisibilityRangeFadeMode};
 use godot::classes::mesh::PrimitiveType;
 use godot::classes::multi_mesh::TransformFormat;
-use godot::classes::{
-    ArrayMesh, MeshInstance3D, MultiMesh, MultiMeshInstance3D, StandardMaterial3D, SurfaceTool,
-};
+use godot::classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, StandardMaterial3D, SurfaceTool};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_course::Course;
 use pp_world::{PlacedLandmark, ScatterSite, keeps_scatter};
 
 use crate::assets::{Catalog, ScatterProp};
-use crate::mesh_util::{add_box, standard_material};
 use crate::theme::{ScatterLayer, Theme};
 use crate::world::terrain::Field;
 
@@ -34,6 +30,7 @@ pub struct Instance {
 }
 
 /// Counts and a checksum of every accepted instance.
+#[derive(Clone, Debug)]
 pub struct ScatterReport {
     /// Instances actually placed.
     pub count: i32,
@@ -41,25 +38,6 @@ pub struct ScatterReport {
     pub checksum: i64,
     /// Instances that landed inside the road keep-out. Must stay zero.
     pub violations: i32,
-}
-
-/// Forest, furniture, and the banner.
-pub fn build(
-    parent: &mut Gd<Node3D>,
-    course: &Course,
-    field: &Field,
-    theme: &Theme,
-    catalog: &Catalog,
-    placed: &[PlacedLandmark],
-) -> ScatterReport {
-    let sites = scatter_sites(placed);
-    let report = scatter_world(parent, field, theme, catalog, &sites, course.is_trail());
-    if !course.is_trail() {
-        add_furniture(parent, course, field);
-        add_arch(parent, course);
-        add_posts(parent, course);
-    }
-    report
 }
 
 /// Plan every chunk again and checksum it. Used to prove the seed is stable.
@@ -91,7 +69,7 @@ pub fn recompute_checksum(
 ///
 /// Roads keep the 5 m keep-out. A trail adds a second grass layer from just
 /// outside the tyre line out past the banks, so the verge is real tufts.
-fn scatter_layers(theme: &Theme, trail: bool) -> Vec<ScatterLayer> {
+pub(crate) fn scatter_layers(theme: &Theme, trail: bool) -> Vec<ScatterLayer> {
     let mut layers = theme.scatter.clone();
     if trail {
         let shoulders: Vec<ScatterLayer> =
@@ -127,58 +105,6 @@ fn scatter_sites(placed: &[PlacedLandmark]) -> Vec<ScatterSite> {
             reveal_z: site.reveal_z,
         })
         .collect()
-}
-
-fn scatter_world(
-    parent: &mut Gd<Node3D>,
-    field: &Field,
-    theme: &Theme,
-    catalog: &Catalog,
-    sites: &[ScatterSite],
-    trail: bool,
-) -> ScatterReport {
-    let meshes = placeholder_meshes();
-    let mut count = 0;
-    let mut trees = 0;
-    let mut checksum = 0_i64;
-    let mut violations = 0;
-    let mut seen_unknown = false;
-    for layer in scatter_layers(theme, trail) {
-        let library = catalog.props_for(&layer);
-        let fallback = meshes.get(layer.kind.as_str()).map(|mesh| ScatterProp {
-            mesh: mesh.clone().upcast(),
-            lift: 0.0,
-        });
-        if library.is_empty() && fallback.is_none() {
-            if !seen_unknown {
-                godot_error!(
-                    "Penguin Pass: no placeholder mesh for scatter kind '{}'",
-                    layer.kind
-                );
-                seen_unknown = true;
-            }
-            continue;
-        }
-        let plan = ChunkScatterPlan {
-            field,
-            theme,
-            sites,
-        };
-        visit_chunks(field, layer.max_road_m, |cx, cz| {
-            let (layer_count, layer_trees, layer_checksum, layer_violations) =
-                spawn_chunk_scatter(parent, &plan, &layer, cx, cz, &library, fallback.as_ref());
-            count += layer_count;
-            trees += layer_trees;
-            checksum = checksum.wrapping_add(layer_checksum);
-            violations += layer_violations;
-        });
-    }
-    godot_print!("PENGUIN_PASS_SCATTER count={count} trees={trees}");
-    ScatterReport {
-        count,
-        checksum,
-        violations,
-    }
 }
 
 /// Field, theme, and landmark keep-outs for one chunk scatter pass.
@@ -241,7 +167,7 @@ pub fn spawn_chunk_scatter(
 
 /// Placeholder prop meshes reused while streaming scatter.
 pub struct ScatterMeshCache {
-    meshes: HashMapKind,
+    pub(crate) meshes: HashMapKind,
 }
 
 impl ScatterMeshCache {
@@ -283,6 +209,14 @@ fn chunk_within_scatter_range(field: &Field, max_road_m: f32, cx: i32, cz: i32) 
     let x = (cx as f32 + 0.5) * CHUNK_M;
     let z = (cz as f32 + 0.5) * CHUNK_M;
     field.road(x, z).0 <= limit
+}
+
+pub(crate) fn visit_chunks_public<F: FnMut(i32, i32)>(
+    field: &Field,
+    max_road_m: f32,
+    mut visit: F,
+) {
+    visit_chunks(field, max_road_m, &mut visit);
 }
 
 fn visit_chunks(field: &Field, max_road_m: f32, mut visit: impl FnMut(i32, i32)) {
@@ -339,11 +273,11 @@ fn keep_outer_tree(layer: &ScatterLayer, field: &Field, x: f32, z: f32) -> bool 
     bits % 5 < 3
 }
 
-fn variant_index(instance: &Instance, count: usize) -> usize {
+pub(crate) fn variant_index(instance: &Instance, count: usize) -> usize {
     pp_view::scatter::variant_index(instance.position.x, instance.position.z, count)
 }
 
-fn spawn_chunk(
+pub(crate) fn spawn_chunk(
     parent: &mut Gd<Node3D>,
     prop: &ScatterProp,
     layer: &ScatterLayer,
@@ -381,187 +315,6 @@ fn spawn_chunk(
     parent.add_child(&node);
 }
 
-fn add_furniture(parent: &mut Gd<Node3D>, course: &Course, field: &Field) {
-    // One strip, so a bend does not leave a gap or a beam across the lane.
-    // The old mesh put an 8 m bar on local Z, which is across the road.
-    let length = course.length_m();
-    let mut posts: Vec<Vector3> = Vec::new();
-    let mut distance = 0.0;
-    while distance < length {
-        let here = course.tangent_at(distance);
-        let ahead = course.tangent_at(distance + 10.0);
-        let turn = here[0] * ahead[2] - here[2] * ahead[0];
-        let at = course.position_at(distance);
-        let mut outward = Vector3::new(-here[2], 0.0, here[0]);
-        let span = outward.length();
-        if span < 1.0e-4 {
-            distance += 4.0;
-            continue;
-        }
-        outward /= span;
-        // Positive turn is to the left. The rail belongs on the outside.
-        if turn >= 0.0 {
-            outward = -outward;
-        }
-        let place = Vector3::new(at[0], 0.0, at[2]) + outward * 4.65;
-        let ground = field.height(place.x, place.z);
-        let drop = at[1] - ground;
-        if turn.abs() > 0.045 || drop > 1.3 {
-            posts.push(Vector3::new(place.x, ground, place.z));
-        }
-        distance += 4.0;
-    }
-    if posts.len() < 2 {
-        return;
-    }
-    let post_colour = Color::from_rgb(0.62, 0.64, 0.66);
-    let beam_colour = Color::from_rgb(0.78, 0.80, 0.82);
-    let mut tool = SurfaceTool::new_gd();
-    tool.begin(PrimitiveType::TRIANGLES);
-    let mut previous: Option<Vector3> = None;
-    for post in posts {
-        rail_post(&mut tool, post, post_colour);
-        if let Some(before) = previous {
-            let gap = before.distance_to(post);
-            if gap < 6.5 {
-                rail_beam(&mut tool, before, post, beam_colour);
-            }
-        }
-        previous = Some(post);
-    }
-    let mut mesh = tool.commit().unwrap_or_else(ArrayMesh::new_gd);
-    let mut material = StandardMaterial3D::new_gd();
-    material.set_flag(Flags::ALBEDO_FROM_VERTEX_COLOR, true);
-    material.set_roughness(0.55);
-    mesh.surface_set_material(0, &material);
-    let mut node = MeshInstance3D::new_alloc();
-    node.set_name("GuardRails");
-    node.set_mesh(&mesh);
-    parent.add_child(&node);
-}
-
-fn rail_post(tool: &mut Gd<SurfaceTool>, base: Vector3, color: Color) {
-    // 0.75 m above the verge, a little buried so it meets a slope.
-    box_tri(
-        tool,
-        base + Vector3::new(0.0, 0.32, 0.0),
-        Vector3::new(0.08, 0.95, 0.08),
-        color,
-    );
-}
-
-fn rail_beam(tool: &mut Gd<SurfaceTool>, from: Vector3, to: Vector3, color: Color) {
-    let mut along = to - from;
-    along.y = 0.0;
-    let length = along.length();
-    if length < 0.2 {
-        return;
-    }
-    along /= length;
-    let side = Vector3::new(-along.z, 0.0, along.x) * 0.035;
-    let up = Vector3::new(0.0, 0.04, 0.0);
-    let a = from + Vector3::new(0.0, 0.72, 0.0);
-    let b = to + Vector3::new(0.0, 0.72, 0.0);
-    let corners = [a - side - up, a + side - up, a + side + up, a - side + up];
-    let far = [b - side - up, b + side - up, b + side + up, b - side + up];
-    let quads = [
-        [0, 1, 2, 3],
-        [5, 4, 7, 6],
-        [0, 4, 7, 3],
-        [1, 5, 6, 2],
-        [3, 2, 6, 7],
-        [4, 5, 1, 0],
-    ];
-    let all = [
-        corners[0], corners[1], corners[2], corners[3], far[0], far[1], far[2], far[3],
-    ];
-    for face in quads {
-        let p = [all[face[0]], all[face[1]], all[face[2]], all[face[3]]];
-        let normal = (p[1] - p[0]).cross(p[3] - p[0]).normalized();
-        for vertex in [p[0], p[1], p[2], p[0], p[2], p[3]] {
-            tool.set_normal(normal);
-            tool.set_color(color);
-            tool.add_vertex(vertex);
-        }
-    }
-}
-
-fn add_arch(parent: &mut Gd<Node3D>, course: &Course) {
-    // Far enough ahead of the line that the chase camera sees it on the way in.
-    let at = course.position_at(18.0);
-    let tangent = course.tangent_at(18.0);
-    let mut arch = Node3D::new_alloc();
-    arch.set_name("StartArch");
-    let origin = Vector3::new(at[0], at[1] + 0.08, at[2]);
-    let forward = Vector3::new(tangent[0], 0.0, tangent[2]);
-    let aim = if forward.length_squared() < 1.0e-6 {
-        origin + Vector3::FORWARD
-    } else {
-        origin + forward.normalized()
-    };
-    arch.look_at_from_position(origin, aim);
-    let post = standard_material(Color::from_rgb(0.95, 0.95, 0.93), 0.45, 0.0);
-    let band = standard_material(Color::from_rgb(0.90, 0.28, 0.16), 0.5, 0.0);
-    add_box(
-        &mut arch,
-        "LeftPost",
-        Vector3::new(0.22, 4.6, 0.22),
-        Vector3::new(-4.0, 2.3, 0.0),
-        &post,
-    );
-    add_box(
-        &mut arch,
-        "RightPost",
-        Vector3::new(0.22, 4.6, 0.22),
-        Vector3::new(4.0, 2.3, 0.0),
-        &post,
-    );
-    add_box(
-        &mut arch,
-        "Beam",
-        Vector3::new(8.6, 0.28, 0.28),
-        Vector3::new(0.0, 4.7, 0.0),
-        &post,
-    );
-    add_box(
-        &mut arch,
-        "Band",
-        Vector3::new(6.2, 0.7, 0.08),
-        Vector3::new(0.0, 4.15, -0.16),
-        &band,
-    );
-    parent.add_child(&arch);
-}
-
-fn add_posts(parent: &mut Gd<Node3D>, course: &Course) {
-    let mut posts = Node3D::new_alloc();
-    posts.set_name("Posts");
-    let marker = standard_material(Color::from_rgb(0.95, 0.84, 0.35), 0.55, 0.0);
-    let reflector = standard_material(Color::from_rgb(0.9, 0.9, 0.85), 0.3, 0.1);
-    let length = course.length_m();
-    let mut distance = 20.0;
-    let mut index = 0;
-    while distance < length - 10.0 {
-        let at = course.position_at(distance);
-        let tangent = course.tangent_at(distance);
-        let right = Vector3::new(-tangent[2], 0.0, tangent[0]).normalized();
-        let base = Vector3::new(at[0], at[1] + 0.08, at[2]);
-        let marker_here = (distance % 500.0) < 20.0;
-        let material = if marker_here { &marker } else { &reflector };
-        let height = if marker_here { 1.5 } else { 0.7 };
-        add_box(
-            &mut posts,
-            &format!("Post{index}"),
-            Vector3::new(0.12, height, 0.12),
-            base + right * 4.6 + Vector3::new(0.0, height * 0.5, 0.0),
-            material,
-        );
-        distance += if marker_here { 480.0 } else { 24.0 };
-        index += 1;
-    }
-    parent.add_child(&posts);
-}
-
 fn placeholder_meshes() -> HashMapKind {
     let mut meshes = HashMapKind::default();
     meshes.insert("tree", tree_mesh());
@@ -572,7 +325,7 @@ fn placeholder_meshes() -> HashMapKind {
     meshes
 }
 
-struct HashMapKind {
+pub(crate) struct HashMapKind {
     pairs: Vec<(&'static str, Gd<ArrayMesh>)>,
 }
 
@@ -585,7 +338,7 @@ impl HashMapKind {
         self.pairs.push((kind, mesh));
     }
 
-    fn get(&self, kind: &str) -> Option<&Gd<ArrayMesh>> {
+    pub(crate) fn get(&self, kind: &str) -> Option<&Gd<ArrayMesh>> {
         self.pairs
             .iter()
             .find(|(name, _)| *name == kind)
@@ -693,42 +446,6 @@ fn cylinder(tool: &mut Gd<SurfaceTool>, y0: f32, y1: f32, radius: f32, color: Co
         let t1 = Vector3::new(a1.cos() * radius, y1, a1.sin() * radius);
         let normal = Vector3::new(a0.cos(), 0.0, a0.sin());
         for vertex in [b0, b1, t1, b0, t1, t0] {
-            tool.set_normal(normal);
-            tool.set_color(color);
-            tool.add_vertex(vertex);
-        }
-    }
-}
-
-fn box_tri(tool: &mut Gd<SurfaceTool>, center: Vector3, size: Vector3, color: Color) {
-    let hx = size.x * 0.5;
-    let hy = size.y * 0.5;
-    let hz = size.z * 0.5;
-    let corners = [
-        Vector3::new(-hx, -hy, -hz),
-        Vector3::new(hx, -hy, -hz),
-        Vector3::new(hx, hy, -hz),
-        Vector3::new(-hx, hy, -hz),
-        Vector3::new(-hx, -hy, hz),
-        Vector3::new(hx, -hy, hz),
-        Vector3::new(hx, hy, hz),
-        Vector3::new(-hx, hy, hz),
-    ];
-    let faces: [[usize; 4]; 6] = [
-        [0, 1, 2, 3],
-        [5, 4, 7, 6],
-        [4, 0, 3, 7],
-        [1, 5, 6, 2],
-        [3, 2, 6, 7],
-        [4, 5, 1, 0],
-    ];
-    for face in faces {
-        let a = center + corners[face[0]];
-        let b = center + corners[face[1]];
-        let c = center + corners[face[2]];
-        let d = center + corners[face[3]];
-        let normal = (b - a).cross(d - a).normalized();
-        for vertex in [a, b, c, a, c, d] {
             tool.set_normal(normal);
             tool.set_color(color);
             tool.add_vertex(vertex);

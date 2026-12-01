@@ -32,6 +32,7 @@ pub struct Catalog {
     by_id: HashMap<String, usize>,
     warned: RefCell<HashSet<String>>,
     meshes: RefCell<HashMap<String, Option<ScatterProp>>>,
+    path_meshes: RefCell<HashMap<String, Option<Gd<Mesh>>>>,
     images: RefCell<HashMap<String, Option<Gd<ImageTexture>>>>,
     models_loaded: Cell<i32>,
     textures_loaded: Cell<i32>,
@@ -70,6 +71,7 @@ impl Catalog {
             by_id: HashMap::new(),
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
+            path_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
@@ -107,6 +109,7 @@ impl Catalog {
             by_id,
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
+            path_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
@@ -203,6 +206,28 @@ impl Catalog {
         });
         self.meshes.borrow_mut().insert(id.to_owned(), loaded);
         out
+    }
+
+    /// Cached glTF mesh for a `res://` path (landmarks). Does not tune materials
+    /// and does not increment [`Self::loaded_models`].
+    pub fn model_at_path(&self, path: &str) -> Option<Gd<Mesh>> {
+        if let Some(cached) = self.path_meshes.borrow().get(path) {
+            return cached.clone();
+        }
+        let loaded = load_gltf_landmark(path);
+        self.path_meshes
+            .borrow_mut()
+            .insert(path.to_owned(), loaded.clone());
+        loaded
+    }
+
+    /// Whether any of the first four ground layers have a manifest texture entry.
+    pub fn has_ground_textures(&self, theme: &crate::theme::Theme) -> bool {
+        theme
+            .ground
+            .iter()
+            .take(4)
+            .any(|layer| self.entry(&layer.texture).is_some())
     }
 
     /// Bind up to four ground textures. Returns whether any real image loaded.
@@ -406,6 +431,19 @@ fn kind_matches(wanted: &str, have: &str) -> bool {
         return true;
     }
     wanted == "tree" && have.starts_with("tree")
+}
+
+fn load_gltf_landmark(path: &str) -> Option<Gd<Mesh>> {
+    let mut document = GltfDocument::new_gd();
+    let state = GltfState::new_gd();
+    let error = document.append_from_file(path, &state);
+    if error != Error::OK {
+        return None;
+    }
+    let scene = document.generate_scene(&state)?;
+    let mesh = find_mesh(&scene)?;
+    scene.free();
+    Some(mesh)
 }
 
 fn load_gltf(path: &str) -> Option<Gd<Mesh>> {

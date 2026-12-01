@@ -37,19 +37,14 @@ use pp_session::{JoinTarget, RideState, TogetherStatus, Visibility as NetVisibil
 use pp_view::camera::{
     self, CameraMode, ExpFollow, TRAIL_CAMERA_YAW_TAU_S, TRAIL_TURN_TAU_S, YawFollow,
 };
-use pp_view::shell::{CourseCard, Screen, Shell, ShellEffect};
+use pp_view::shell::{
+    CourseCard, CourseLoadStage, Screen, Shell, ShellEffect, course_loading_banner,
+};
 use pp_view::together::{
     self, NetNotice, NetTraceSnapshot, Page, Together, TogetherEffect, feed_from_status,
     net_status_line, net_trace_snapshot, rules_from_lobby, session_visibility, start_line_text,
     toast as net_toast,
 };
-
-/// Deferred course load so the title screen can paint before `rebuild_world`.
-struct PendingCourseLoad {
-    choice: CourseChoice,
-    reversed: bool,
-    frames_remaining: u8,
-}
 
 /// Root of the Penguin Pass scene. `main.tscn` is this one node.
 #[derive(GodotClass)]
@@ -99,6 +94,7 @@ pub struct Game {
     ghost_distance_m: f64,
     last: Telemetry,
     theme_name: String,
+    active_theme: crate::theme::Theme,
     theme_fallback: bool,
     scatter_count: i32,
     scatter_checksum: i64,
@@ -116,8 +112,9 @@ pub struct Game {
     /// real time, not a handful of uncapped frames, to drop playbacks.
     quit_at_ms: u64,
     sound: Option<Gd<crate::sound::SoundPlayer>>,
-    pending_course: Option<PendingCourseLoad>,
-    loading_course_label: Option<String>,
+    course_load: Option<world::loader::CourseLoadJob>,
+    course_load_gen: u64,
+    start_when_ready: bool,
     together: Option<Together>,
     find_refresh_s: f64,
     together_page: Page,
@@ -140,6 +137,12 @@ pub struct Game {
 
 #[godot_api]
 impl INode3D for Game {
+    fn exit_tree(&mut self) {
+        if let Some(job) = self.course_load.take() {
+            job.cancel_and_cleanup();
+        }
+    }
+
     fn init(base: Base<Node3D>) -> Self {
         Self {
             base,
@@ -189,6 +192,7 @@ impl INode3D for Game {
             ghost_distance_m: 0.0,
             last: Telemetry::default(),
             theme_name: String::new(),
+            active_theme: crate::theme::Theme::builtin(),
             theme_fallback: false,
             scatter_count: 0,
             scatter_checksum: 0,
@@ -202,8 +206,9 @@ impl INode3D for Game {
             ready_ms: 0,
             quit_at_ms: 0,
             sound: None,
-            pending_course: None,
-            loading_course_label: None,
+            course_load: None,
+            course_load_gen: 0,
+            start_when_ready: false,
             together: None,
             find_refresh_s: 0.0,
             together_page: Page::Hub,
@@ -286,6 +291,7 @@ impl INode3D for Game {
         let assets_ms = stamp(assets_mark);
         let world_mark = Time::singleton().get_ticks_msec();
         let (theme, fallback) = crate::theme::load_named(&theme_stem);
+        self.active_theme = theme.clone();
         if let Some(course) = course.as_ref() {
             self.reset_lane_for_course(course);
         }
@@ -457,7 +463,7 @@ impl INode3D for Game {
             self.confirm_menu_quit();
             return;
         }
-        self.advance_pending_course();
+        self.advance_course_load();
         self.advance_play_through();
         self.apply_net_boot();
         // A stalled frame should not fling the bike. Hold-to-repeat uses the same cap.
@@ -1030,6 +1036,7 @@ impl Game {
     #[func]
     pub fn debug_start_ride(&mut self) {
         if self.shell.screen() == Screen::Title {
+            self.shell = Shell::new(false);
             self.shell_command(Command::Accept, true);
         }
     }
@@ -1089,7 +1096,19 @@ impl Game {
             self.together_command(command, true);
         } else {
             self.shell_command(command, true);
-            self.flush_pending_course_sync();
+            self.flush_course_load_sync();
+        }
+    }
+
+    #[func]
+    pub fn debug_is_course_loading(&self) -> bool {
+        self.course_load.is_some()
+    }
+
+    #[func]
+    pub fn debug_pick_course_async(&mut self, index: i64) {
+        if index >= 0 {
+            self.pick_course(index as usize);
         }
     }
 
@@ -1190,9 +1209,6 @@ impl Game {
             return;
         };
         if !button.is_pressed() || button.get_button_index() != MouseButton::LEFT {
-            return;
-        }
-        if self.pending_course.is_some() {
             return;
         }
         let screen = self.shell.screen();
@@ -1536,9 +1552,8 @@ impl Game {
         let Some(stream) = self.endless_world.as_mut() else {
             return;
         };
-        let (theme, _) = crate::theme::load_named(&self.theme_name);
         let catalog = self.catalog.as_ref().expect("catalog");
-        stream.tick(&mut world_root, distance, &theme, catalog);
+        stream.tick(&mut world_root, distance, &self.active_theme, catalog);
     }
 
     fn status_sentence(&self, telemetry: &Telemetry) -> String {
@@ -1832,9 +1847,6 @@ impl Game {
     }
 
     fn poll_shell(&mut self, dt: f64) {
-        if self.pending_course.is_some() {
-            return;
-        }
         if self.together.is_some() {
             self.poll_together(dt);
             return;
@@ -1892,10 +1904,31 @@ impl Game {
             self.shell
                 .show_course_reversed(self.session().course_reversed());
         }
+        if matches!(command, Command::Back) && after == Screen::Title && self.start_when_ready {
+            self.start_when_ready = false;
+            if let Some(job) = self.course_load.as_ref() {
+                let (stage, pct) = job.current_progress();
+                self.paint_course_loading_banner(stage, pct);
+            }
+        }
         self.apply_shell(effect);
     }
 
     fn apply_shell(&mut self, effect: ShellEffect) {
+        if matches!(effect, ShellEffect::BeginRide | ShellEffect::RideAgain)
+            && self.course_load.is_some()
+        {
+            self.start_when_ready = true;
+            self.shell.stay_on_title();
+            if let Some(job) = self.course_load.as_ref() {
+                let (stage, pct) = job.current_progress();
+                self.paint_course_loading_banner(stage, pct);
+            }
+            let together = self.session().together();
+            self.refresh_screens(&together);
+            self.sync_music();
+            return;
+        }
         match effect {
             ShellEffect::None => {}
             ShellEffect::BeginRide | ShellEffect::RideAgain => {
@@ -2121,7 +2154,7 @@ impl Game {
             self.shell
                 .set_summary_results(self.last_summary_results.clone());
         }
-        let mut view = self.shell.view(
+        let view = self.shell.view(
             &course_label,
             &trainer,
             &detail,
@@ -2132,11 +2165,6 @@ impl Game {
                 .as_deref()
                 .unwrap_or("Not paired"),
         );
-        if let Some(label) = self.loading_course_label.as_ref()
-            && view.screen == Screen::Title
-        {
-            view.detail = format!("Loading {label}…");
-        }
         let profiles: Vec<Vec<(f32, f32)>> =
             cards.iter().map(|card| card.profile.clone()).collect();
         let figures = if self.shell.screen() == Screen::Summary {
@@ -2243,62 +2271,208 @@ impl Game {
                 .show_course_reversed(self.session().course_reversed());
             return;
         }
-        let label = choice.label_with_direction(reversed);
-        self.loading_course_label = Some(label.clone());
-        if let Some(screens) = self.screens.as_mut() {
-            screens.set_loading_banner(&format!("Loading {label}…"));
+        if let Some(job) = self.course_load.take() {
+            job.cancel_and_cleanup();
         }
-        self.pending_course = Some(PendingCourseLoad {
+        self.course_load_gen = self.course_load_gen.wrapping_add(1);
+        self.start_when_ready = false;
+
+        let label = choice.label_with_direction(reversed);
+        let theme_stem = self.theme_stem_for_choice(&choice);
+        let (theme, fallback) = crate::theme::load_named(&theme_stem);
+        self.ensure_catalog_loaded();
+        let catalog = self.catalog.as_ref().expect("catalog");
+        let textured = catalog.has_ground_textures(&theme);
+        let custom = self.session().custom_route_for(&choice);
+        let rider_distance_m = if matches!(choice, CourseChoice::Endless { .. }) {
+            pp_session::ENDLESS_START_M
+        } else {
+            self.session().telemetry().lap_distance_m
+        };
+        let load_gen = self.course_load_gen;
+        self.course_load = Some(world::loader::CourseLoadJob::start_local(
+            load_gen,
+            label.clone(),
+            theme.name.clone(),
+            theme,
+            fallback,
             choice,
             reversed,
-            frames_remaining: 2,
-        });
+            textured,
+            custom,
+            rider_distance_m,
+        ));
+        self.paint_course_loading_banner(CourseLoadStage::Route, 0);
     }
 
-    fn advance_pending_course(&mut self) {
-        let Some(mut pending) = self.pending_course.take() else {
+    fn theme_stem_for_choice(&self, choice: &CourseChoice) -> String {
+        if let CourseChoice::Custom { id } = choice {
+            return self
+                .session()
+                .custom_route_for(choice)
+                .into_iter()
+                .find(|entry| entry.id == *id)
+                .map(|entry| entry.course.theme().to_owned())
+                .unwrap_or_else(|| choice.theme_name().to_owned());
+        }
+        choice.theme_name().to_owned()
+    }
+
+    fn paint_course_loading_banner(&mut self, stage: CourseLoadStage, percent: u8) {
+        let label = self
+            .course_load
+            .as_ref()
+            .map(|job| job.label().to_owned())
+            .unwrap_or_default();
+        let text = course_loading_banner(&label, stage, percent, self.start_when_ready);
+        if let Some(screens) = self.screens.as_mut() {
+            screens.set_loading_banner(&text);
+        }
+    }
+
+    fn advance_course_load(&mut self) {
+        let generation = self.course_load_gen;
+        let Some(mut job) = self.course_load.take() else {
             return;
         };
-        if pending.frames_remaining > 0 {
-            pending.frames_remaining -= 1;
-            self.pending_course = Some(pending);
+        if job.generation() != generation {
+            job.cancel_and_cleanup();
             return;
         }
-        self.finish_pending_course(pending);
+        self.ensure_catalog_loaded();
+        let catalog = self.catalog.as_ref().expect("catalog");
+        let result = job.poll(catalog, world::loader::UPLOAD_BUDGET_US);
+        match result {
+            world::loader::PollResult::Idle => {
+                self.course_load = Some(job);
+            }
+            world::loader::PollResult::InProgress(stage, pct) => {
+                self.course_load = Some(job);
+                self.paint_course_loading_banner(stage, pct);
+                let together = self.session().together();
+                self.refresh_screens(&together);
+            }
+            world::loader::PollResult::Ready(completed) => {
+                self.finish_course_load(*completed);
+            }
+            world::loader::PollResult::Failed(err) => {
+                godot_error!("Penguin Pass: {err}");
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.toast(&err, 5.0);
+                    screens.clear_loading_banner();
+                }
+                self.start_when_ready = false;
+            }
+            world::loader::PollResult::Cancelled => {
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.clear_loading_banner();
+                }
+            }
+        }
     }
 
-    /// Headless smoke and screenshot hooks finish a pick in the same call.
-    fn flush_pending_course_sync(&mut self) {
-        let Some(pending) = self.pending_course.take() else {
+    fn flush_course_load_sync(&mut self) {
+        let Some(job) = self.course_load.take() else {
             return;
         };
-        self.finish_pending_course(pending);
+        self.ensure_catalog_loaded();
+        let catalog = self.catalog.as_ref().expect("catalog");
+        match job.flush_sync(catalog) {
+            Ok(completed) => self.finish_course_load(completed),
+            Err(err) => {
+                godot_error!("Penguin Pass: {err}");
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.toast(&err, 5.0);
+                    screens.clear_loading_banner();
+                }
+                self.start_when_ready = false;
+            }
+        }
     }
 
-    fn finish_pending_course(&mut self, pending: PendingCourseLoad) {
-        self.apply_course_load(pending.choice, pending.reversed);
-        self.loading_course_label = None;
+    fn finish_course_load(&mut self, mut completed: world::loader::CompletedWorld) {
+        if let world::loader::CourseLoadSource::LocalPick { choice, reversed } = &completed.source {
+            if let Some(road) = completed.prepared_road.take()
+                && let Err(err) =
+                    self.session_mut()
+                        .install_prepared_road(choice.clone(), *reversed, road)
+            {
+                completed.staging_world.free();
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.toast(&err, 5.0);
+                }
+                self.course_load = None;
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.clear_loading_banner();
+                }
+                self.start_when_ready = false;
+                return;
+            }
+            self.shell
+                .show_course_reversed(self.session().course_reversed());
+        }
+
+        if let Some(mut node) = self
+            .base()
+            .get_node_or_null("World")
+            .and_then(|n| n.try_cast::<Node3D>().ok())
+        {
+            node.set_name("WorldOld");
+            node.queue_free();
+        }
+        self.endless_world = None;
+        let mut staging = completed.staging_world;
+        staging.set_name("World");
+        self.base_mut().add_child(&staging);
+
+        self.active_theme = completed.theme;
+        self.theme_name = completed.theme_name;
+        self.theme_fallback = completed.theme_fallback;
+        self.scatter_count = completed.scatter_count;
+        self.scatter_checksum = completed.scatter_checksum;
+        self.scatter_violations = completed.scatter_violations;
+        self.endless_world = completed.endless_world;
+        if let Some(course) = completed.scene_course {
+            let length_m = course.length_m();
+            let profile: Vec<(f64, f32)> = course
+                .profile(20.0)
+                .iter()
+                .map(|point| (point.distance_m, point.elevation_m))
+                .collect();
+            self.reset_lane_for_course(&course);
+            self.scene_course = course;
+            if let Some(hud) = self.hud.as_mut() {
+                hud.bind_mut().set_profile(&profile, length_m);
+            }
+        } else if self.endless_world.is_some() {
+            self.scatter_count = 0;
+            self.scatter_checksum = 0;
+            self.scatter_violations = 0;
+            let points = world::stream::endless_profile_points(self.session().path());
+            if let Some(hud) = self.hud.as_mut() {
+                hud.bind_mut().set_profile(&points, 0.0);
+            }
+            self.sync_scene_course();
+        }
+        self.atmosphere = staging.try_get_node_as::<crate::world::Atmosphere>("Atmosphere");
+        self.sync_music_mood();
+        self.course_load = None;
         if let Some(screens) = self.screens.as_mut() {
             screens.clear_loading_banner();
         }
-    }
 
-    fn apply_course_load(&mut self, choice: CourseChoice, reversed: bool) {
-        let choice_changed = self.session().course_choice() != &choice;
-        if choice_changed && let Err(err) = self.session_mut().set_course(choice) {
-            godot_error!("Penguin Pass: {err}");
-            return;
+        if self.start_when_ready && self.shell.screen() == Screen::Title {
+            self.start_when_ready = false;
+            self.session_mut().hold_at_start();
+            self.session_mut().begin_ride();
+            self.shell.enter_ride_screen();
+            self.keys.set_target_power(150.0);
+            self.session_mut().set_sim_power(150);
+            self.restore_power_hint();
         }
-        if self.session().course_reversed() != reversed
-            && let Err(err) = self.session_mut().set_course_reversed(reversed)
-        {
-            godot_error!("Penguin Pass: {err}");
-            return;
-        }
-        self.shell
-            .show_course_reversed(self.session().course_reversed());
-        let theme = self.session().active_theme_name().to_owned();
-        self.rebuild_world(&theme);
+
+        let together = self.session().together();
+        self.refresh_screens(&together);
     }
 
     fn load_choice(&mut self, choice: pp_session::CourseChoice) -> bool {
@@ -2325,6 +2499,7 @@ impl Game {
         let mut world_root = Node3D::new_alloc();
         world_root.set_name("World");
         let (theme, fallback) = crate::theme::load_named(theme_name);
+        self.active_theme = theme.clone();
         self.ensure_catalog_loaded();
         self.theme_name = theme.name.clone();
         self.theme_fallback = fallback;
@@ -3033,6 +3208,9 @@ impl Game {
         if self.quit_at_ms > 0 {
             return;
         }
+        if let Some(job) = self.course_load.take() {
+            job.cancel_and_cleanup();
+        }
         self.release_music();
         self.quit_at_ms = Time::singleton().get_ticks_msec().saturating_add(400);
     }
@@ -3561,6 +3739,9 @@ impl Game {
             if self.together.is_some() {
                 self.close_together();
             }
+            if self.course_load.is_some() {
+                self.flush_course_load_sync();
+            }
             if self.shell.screen() == Screen::Title {
                 self.shell.enter_ride_screen();
                 self.keys.set_target_power(150.0);
@@ -3571,8 +3752,31 @@ impl Game {
     }
 
     fn rebuild_world_for_room(&mut self) {
-        let theme = self.session().active_theme_name().to_owned();
-        self.rebuild_world(&theme);
+        if let Some(job) = self.course_load.take() {
+            job.cancel_and_cleanup();
+        }
+        self.course_load_gen = self.course_load_gen.wrapping_add(1);
+        self.start_when_ready = false;
+        let Some(course) = self.session().course().cloned() else {
+            return;
+        };
+        let theme_stem = self.session().active_theme_name().to_owned();
+        let (theme, fallback) = crate::theme::load_named(&theme_stem);
+        self.ensure_catalog_loaded();
+        let catalog = self.catalog.as_ref().expect("catalog");
+        let textured = catalog.has_ground_textures(&theme);
+        let label = self.session().active_course_label_with_direction();
+        let load_gen = self.course_load_gen;
+        self.course_load = Some(world::loader::CourseLoadJob::start_room(
+            load_gen,
+            label,
+            theme.name.clone(),
+            theme,
+            fallback,
+            textured,
+            Arc::new(course),
+        ));
+        self.paint_course_loading_banner(CourseLoadStage::Terrain, 0);
         self.shell
             .show_course_reversed(self.session().course_reversed());
         let together = self.session().together();

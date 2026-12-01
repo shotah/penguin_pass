@@ -277,7 +277,6 @@ impl Hud {
     }
 
     /// Pull zone, connection, and the road ahead from the session.
-    #[allow(dead_code)] // `game.rs` calls this every frame once it is wired.
     ///
     /// Call this every frame after [`Self::apply_telemetry`]. A `None` sensor
     /// on the telemetry just applied stays a dash, so a forged missing
@@ -381,8 +380,6 @@ impl Hud {
         }
     }
 
-    /// Show the simulated-rider power hint again. Call this when the pause menu closes.
-    #[allow(dead_code)]
     /// Controller chip. `Off` draws nothing. `--no-hud` hides the whole layer.
     pub fn set_pad_badge(&mut self, badge: PadBadge) {
         if self.pad != badge {

@@ -14,11 +14,13 @@ use crate::assets::Catalog;
 use crate::theme::Theme;
 
 use super::add_road;
+use super::bake;
 use super::scenery::{ChunkScatterPlan, ScatterMeshCache, spawn_chunk_props};
 use super::terrain::{
-    emit_chunk, emit_field_chunk, field_from_samples, field_from_samples_streaming,
-    find_planned_chunk, sample_path_window, terrain_material_for,
+    emit_chunk, emit_field_chunk, field_from_samples_streaming, find_planned_chunk,
+    sample_path_window, terrain_material_for,
 };
+use super::upload;
 
 /// Road ribbon mesh window slides at this interval (two chunks).
 const ROAD_REFRESH_M: f64 = 256.0;
@@ -33,8 +35,8 @@ const REMESH_BUDGET_WITH_LOADS: usize = 1;
 /// Bake pad around the sampled centerline span: near radius, corridor,
 /// unload margin, field pad, and one chunk of slack (~1 km total).
 const STREAM_BAKE_REACH_M: f32 = 1_024.0;
-const ENDLESS_HAZE_START: f32 = 600.0;
-const ENDLESS_HAZE_END: f32 = 2_500.0;
+pub(crate) const ENDLESS_HAZE_START: f32 = 600.0;
+pub(crate) const ENDLESS_HAZE_END: f32 = 2_500.0;
 const ENDLESS_PROFILE_M: f64 = 10_000.0;
 
 /// Streaming terrain and road ribbon for one endless ride.
@@ -69,36 +71,118 @@ impl EndlessWorld {
         catalog: &Catalog,
         rider_distance_m: f64,
     ) -> Self {
+        use std::sync::atomic::{AtomicBool, AtomicU8};
+
+        let (_, textured) = terrain_material_for(catalog, theme);
+        let cancel = AtomicBool::new(false);
+        let progress = AtomicU8::new(0);
+        let prepared = bake::prepare_endless_world(
+            route,
+            theme.clone(),
+            textured,
+            rider_distance_m,
+            &cancel,
+            &progress,
+        )
+        .expect("prepare endless world");
+        Self::from_prepared(parent, prepared, catalog, theme, rider_distance_m)
+    }
+
+    pub(crate) fn from_prepared(
+        parent: &mut Gd<Node3D>,
+        prepared: bake::PreparedEndlessWorld,
+        catalog: &Catalog,
+        theme: &Theme,
+        rider_distance_m: f64,
+    ) -> Self {
         let mut chunk_root = Node3D::new_alloc();
         chunk_root.set_name("Terrain");
         parent.add_child(&chunk_root);
 
-        let (material, textured) = terrain_material_for(catalog, theme);
-        let seed_field = field_from_samples(&[], theme);
-        let ground_plan = plan(&seed_field);
-        let mut world = Self {
-            route,
-            planner: ChunkPlanner::default(),
+        let cfg = PlannerConfig::default();
+        let dist = rider_distance_m.max(0.0);
+        let from_m = (dist - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
+        let to_m = dist + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
+        let coords = prepared.primed_coords.clone();
+        let chunks = upload::upload_endless_primeds(
+            parent,
+            &prepared,
+            catalog,
+            theme,
+            &mut chunk_root,
+            &coords,
+        );
+        let (mut material, _) = upload::terrain_shader_material(catalog, theme, &prepared.field);
+        material.set_shader_parameter("haze_start", &ENDLESS_HAZE_START.to_variant());
+        material.set_shader_parameter("haze_end", &ENDLESS_HAZE_END.to_variant());
+        material.set_shader_parameter(
+            "textured",
+            &(if prepared.textured { 1.0_f32 } else { 0.0_f32 }).to_variant(),
+        );
+
+        let mut planner = ChunkPlanner::default();
+        let _ = planner.prime(prepared.route.as_ref(), dist);
+        let _profile = prepared.profile_points.as_slice();
+        let road = parent.try_get_node_as::<MeshInstance3D>("Road");
+
+        Self {
+            route: prepared.route,
+            planner,
             chunk_root,
-            chunks: HashMap::new(),
-            road: None,
-            last_road_at_m: f64::NAN,
-            field: seed_field,
-            ground_plan,
+            chunks,
+            road,
+            last_road_at_m: dist,
+            field: prepared.field,
+            ground_plan: prepared.ground_plan,
             material,
-            textured,
-            field_anchor_m: f64::NAN,
-            field_from_m: f64::NAN,
-            field_to_m: f64::NAN,
+            textured: prepared.textured,
+            field_anchor_m: dist,
+            field_from_m: from_m,
+            field_to_m: to_m,
             scatter_meshes: ScatterMeshCache::new(),
             pending_unload: Vec::new(),
             pending_remesh: Vec::new(),
             pending_road_free: None,
-        };
-        world.rebuild_field(rider_distance_m, theme, catalog, true);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_staged(
+        route: Arc<EndlessRoute>,
+        chunk_root: Gd<Node3D>,
+        chunks: HashMap<(i32, i32), Gd<Node3D>>,
+        road: Option<Gd<MeshInstance3D>>,
+        planner: ChunkPlanner,
+        field: pp_world::Field,
+        ground_plan: GroundPlan,
+        material: Gd<godot::classes::ShaderMaterial>,
+        textured: bool,
+        scatter_meshes: ScatterMeshCache,
+        rider_distance_m: f64,
+    ) -> Self {
+        let cfg = PlannerConfig::default();
         let dist = rider_distance_m.max(0.0);
-        world.refresh_road(parent, dist, catalog);
-        world
+        let from_m = (dist - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
+        let to_m = dist + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
+        Self {
+            route,
+            planner,
+            chunk_root,
+            chunks,
+            road,
+            last_road_at_m: dist,
+            field,
+            ground_plan,
+            material,
+            textured,
+            field_anchor_m: dist,
+            field_from_m: from_m,
+            field_to_m: to_m,
+            scatter_meshes,
+            pending_unload: Vec::new(),
+            pending_remesh: Vec::new(),
+            pending_road_free: None,
+        }
     }
 
     pub(crate) fn tick(

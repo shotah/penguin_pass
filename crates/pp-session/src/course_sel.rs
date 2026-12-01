@@ -85,6 +85,7 @@ pub enum CourseChoice {
 }
 
 /// A built-in loop, a generated course, or an endless centerline.
+#[derive(Clone)]
 pub(crate) enum BuiltRoad {
     Course(Course),
     Endless {
@@ -92,6 +93,63 @@ pub(crate) enum BuiltRoad {
         name: String,
         meta: CourseMeta,
     },
+}
+
+/// Route geometry built off the main thread. [`BuiltRoad`] wrapped for `Send` loading.
+#[derive(Clone)]
+pub struct PreparedRoad(pub(crate) BuiltRoad);
+
+const _: () = {
+    const fn assert_send<T: Send>() {}
+    let _ = assert_send::<PreparedRoad>;
+};
+
+impl PreparedRoad {
+    /// Loop or generated course, when this pick is not endless.
+    #[must_use]
+    pub fn course(&self) -> Option<&Course> {
+        match &self.0 {
+            BuiltRoad::Course(course) => Some(course),
+            BuiltRoad::Endless { .. } => None,
+        }
+    }
+
+    /// Endless centerline when the pick is [`CourseChoice::Endless`].
+    #[must_use]
+    pub fn endless_route(&self) -> Option<Arc<EndlessRoute>> {
+        match &self.0 {
+            BuiltRoad::Endless { route, .. } => Some(Arc::clone(route)),
+            BuiltRoad::Course(_) => None,
+        }
+    }
+
+    /// Theme id from course meta or endless meta (`alpine`, `desert`, `farmland`).
+    #[must_use]
+    pub fn theme_name(&self) -> &str {
+        match &self.0 {
+            BuiltRoad::Course(course) => course.theme(),
+            BuiltRoad::Endless { meta, .. } => &meta.theme,
+        }
+    }
+
+    /// True when the prepared road is an endless centerline.
+    #[must_use]
+    pub fn is_endless(&self) -> bool {
+        matches!(self.0, BuiltRoad::Endless { .. })
+    }
+}
+
+/// Build road geometry without installing it on a [`crate::Session`].
+///
+/// # Errors
+///
+/// Same errors as [`build_road`].
+pub fn prepare_road(
+    choice: &CourseChoice,
+    reversed: bool,
+    custom: &[RouteEntry],
+) -> Result<PreparedRoad, String> {
+    build_road(choice, reversed, custom).map(PreparedRoad)
 }
 
 impl CourseChoice {
@@ -392,9 +450,9 @@ const THUMBNAIL_POINTS: usize = 64;
 const MAP_POINTS: usize = 96;
 /// Catalog map and profile sample the first 10 km of an endless road.
 pub(crate) const ENDLESS_PREVIEW_M: f64 = 10_000.0;
-/// Lap distance on endless rides at spawn so lookbehind and the near radius
-/// leave asphalt and terrain behind the rider (`128 m + 384 m` planner defaults).
-pub(crate) const ENDLESS_START_M: f64 = 512.0;
+/// Lap distance at endless spawn so lookbehind and the near radius leave road
+/// and terrain behind the rider (`128 m + 384 m` planner defaults).
+pub const ENDLESS_START_M: f64 = 512.0;
 
 fn terrain_title(terrain: TerrainPreset) -> &'static str {
     match terrain {
@@ -1016,6 +1074,18 @@ mod tests {
         let course = build_course(&choice, &[]).expect("rolling gravel");
         assert!(course.is_trail());
         assert!(!course.bots());
+    }
+
+    #[test]
+    fn prepare_road_wraps_built_road() {
+        let pass = prepare_road(&CourseChoice::PenguinPass, false, &[]).expect("pass");
+        assert!(pass.course().is_some());
+        assert!(!pass.is_endless());
+        assert_eq!(pass.theme_name(), "alpine");
+        let endless =
+            prepare_road(&CourseChoice::Endless { seed: 2 }, false, &[]).expect("endless");
+        assert!(endless.endless_route().is_some());
+        assert!(endless.is_endless());
     }
 
     #[test]

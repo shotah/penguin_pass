@@ -111,11 +111,10 @@ pub fn plan(field: &Field) -> GroundPlan {
     let far = plan_far(
         field, span_min_x, span_max_x, span_min_z, span_max_z, &occupied,
     );
-    let borders = collect_borders(&chunks, &far, &occupied);
     GroundPlan {
         chunks,
         far,
-        borders,
+        borders: Vec::new(),
     }
 }
 
@@ -448,6 +447,7 @@ fn corner_height(field: &Field, x: f32, z: f32, inner: &Box2) -> (f32, bool) {
     (field.height(x, z), true)
 }
 
+#[cfg(test)]
 fn collect_borders(
     chunks: &[PlannedChunk],
     far: &PlannedFar,
@@ -487,6 +487,7 @@ fn collect_borders(
     borders
 }
 
+#[cfg(test)]
 fn chunk_edge_points(chunk: &PlannedChunk, edge: Edge) -> Vec<[f32; 3]> {
     let n = chunk.steps + 1;
     let origin_x = chunk.cx as f32 * CHUNK_M;
@@ -523,6 +524,7 @@ fn chunk_edge_points(chunk: &PlannedChunk, edge: Edge) -> Vec<[f32; 3]> {
     points
 }
 
+#[cfg(test)]
 fn push_far_border(borders: &mut Vec<Border>, chunk: &PlannedChunk, edge: Edge, far: &PlannedFar) {
     let left = chunk_edge_points(chunk, edge);
     if left.len() < 2 {
@@ -547,6 +549,7 @@ fn push_far_border(borders: &mut Vec<Border>, chunk: &PlannedChunk, edge: Edge, 
     borders.push(Border { left, right });
 }
 
+#[cfg(test)]
 fn on_segment(x: f32, z: f32, start: [f32; 3], end: [f32; 3]) -> bool {
     let dx = end[0] - start[0];
     let dz = end[2] - start[2];
@@ -563,47 +566,45 @@ fn on_segment(x: f32, z: f32, start: [f32; 3], end: [f32; 3]) -> bool {
     (x - px).hypot(z - pz) < 0.05
 }
 
-/// Height of a point by walking `chain` and lerping along it.
-#[must_use]
-#[allow(dead_code)]
-pub fn height_along(chain: &[[f32; 3]], distance: f32) -> Option<[f32; 3]> {
-    if chain.len() < 2 {
-        return None;
-    }
-    let mut walked = 0.0;
-    for pair in chain.windows(2) {
-        let dx = pair[1][0] - pair[0][0];
-        let dz = pair[1][2] - pair[0][2];
-        let len = dx.hypot(dz);
-        if walked + len + 1.0e-3 >= distance {
-            let t = if len < 1.0e-4 {
-                0.0
-            } else {
-                ((distance - walked) / len).clamp(0.0, 1.0)
-            };
-            return Some([
-                pair[0][0] + dx * t,
-                pair[0][1] + (pair[1][1] - pair[0][1]) * t,
-                pair[0][2] + dz * t,
-            ]);
-        }
-        walked += len;
-    }
-    chain.last().copied()
-}
-
-/// Length of a polyline in the horizontal plane.
-#[must_use]
-#[allow(dead_code)]
-pub fn chain_length(chain: &[[f32; 3]]) -> f32 {
-    chain.windows(2).fold(0.0, |sum, pair| {
-        sum + (pair[1][0] - pair[0][0]).hypot(pair[1][2] - pair[0][2])
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Height of a point by walking `chain` and lerping along it.
+    #[must_use]
+    fn height_along(chain: &[[f32; 3]], distance: f32) -> Option<[f32; 3]> {
+        if chain.len() < 2 {
+            return None;
+        }
+        let mut walked = 0.0;
+        for pair in chain.windows(2) {
+            let dx = pair[1][0] - pair[0][0];
+            let dz = pair[1][2] - pair[0][2];
+            let len = dx.hypot(dz);
+            if walked + len + 1.0e-3 >= distance {
+                let t = if len < 1.0e-4 {
+                    0.0
+                } else {
+                    ((distance - walked) / len).clamp(0.0, 1.0)
+                };
+                return Some([
+                    pair[0][0] + dx * t,
+                    pair[0][1] + (pair[1][1] - pair[0][1]) * t,
+                    pair[0][2] + dz * t,
+                ]);
+            }
+            walked += len;
+        }
+        chain.last().copied()
+    }
+
+    /// Length of a polyline in the horizontal plane.
+    #[must_use]
+    fn chain_length(chain: &[[f32; 3]]) -> f32 {
+        chain.windows(2).fold(0.0, |sum, pair| {
+            sum + (pair[1][0] - pair[0][0]).hypot(pair[1][2] - pair[0][2])
+        })
+    }
     use crate::heightfield::Field;
     use pp_course::Course;
     use pp_routegen::{RouteSpec, Terrain, TerrainPreset, generate};
@@ -622,8 +623,15 @@ mod tests {
         field
     }
 
+    fn plan_with_borders(field: &Field) -> GroundPlan {
+        let occupied: HashSet<(i32, i32)> = field.corridor().iter().copied().collect();
+        let mut plan = plan(field);
+        plan.borders = collect_borders(&plan.chunks, &plan.far, &occupied);
+        plan
+    }
+
     fn assert_plan(field: &Field) {
-        let plan = plan(field);
+        let plan = plan_with_borders(field);
         for chunk in &plan.chunks {
             let n = chunk.steps + 1;
             let origin_x = chunk.cx as f32 * CHUNK_M;

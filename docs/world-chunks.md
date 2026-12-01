@@ -196,9 +196,10 @@ uses fixed camera-distance uniforms (600 m / 2 500 m), not `Field::haze_radius`.
 Mid-ride field slides refresh `Field`, `GroundPlan`, and haze uniforms, then
 enqueue every loaded chunk for a budgeted remesh (up to two chunks per frame,
 one when new loads also run) so relief height matches the road without a full
-synchronous reprime. New spawns always use the refreshed plan. **Install**
-still frees every chunk,
-resets the planner, and primes before play. The session starts endless rides
+synchronous reprime. New spawns always use the refreshed plan. **Install** still frees every chunk, resets the planner, and primes before
+play; the initial primed window is uploaded incrementally into a detached
+staging node (same async loader as closed courses) before the world swap.
+The session starts endless rides
 at **512 m** along the path (`ENDLESS_START_M`: lookbehind plus near radius)
 so the odometer reads 0 while `lap_distance_m` leaves road and terrain
 behind the camera.

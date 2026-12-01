@@ -18,6 +18,9 @@ var _elapsed := 754.0
 var _camera := "chase"
 var _bench := false
 var _set := false
+var _verify := false
+var _wait_load_kind := ""
+var _load_started_ms := 0
 var _menus := false
 var _lanes := false
 var _polish := false
@@ -103,6 +106,7 @@ func _read_args() -> void:
 	_camera = _arg(args, "--camera", "chase")
 	_bench = args.has("--bench")
 	_set = args.has("--set")
+	_verify = args.has("--verify")
 	_menus = args.has("--menus")
 	_lanes = args.has("--lanes")
 	_polish = args.has("--polish")
@@ -148,6 +152,13 @@ func _on_drawn() -> void:
 
 
 func _views() -> Array:
+	if _verify:
+		return [
+			["alpine-ride", 120.0, false, 1280, 800, "ride"],
+			["gravel-title", 28.0, false, 1280, 800, "async-gravel-title"],
+			["gravel-ride", 200.0, false, 1280, 800, "ride"],
+			["desert-ride", 200.0, false, 1280, 800, "async-desert-ride"],
+		]
 	if _steam:
 		return [
 			["title-1080", 8.0, false, 1920, 1080, "title"],
@@ -471,6 +482,26 @@ func _pose(kind: String) -> void:
 func _on_set_frame(dt_ms: float) -> void:
 	if _seen < 3:
 		return
+	if _wait_load_kind != "":
+		if _game.debug_is_course_loading():
+			if Time.get_ticks_msec() - _load_started_ms > 60000:
+				push_error("async course load timed out for %s" % _wait_load_kind)
+				_release()
+				quit(1)
+			return
+		var view: Array = _views()[_view]
+		if _wait_load_kind == "async-gravel-title":
+			_game.debug_start_ride()
+			_game.debug_seek(28.0, 40.0, 0.0)
+			_game.debug_park_title()
+		elif _wait_load_kind == "async-desert-ride":
+			_game.debug_start_ride()
+			_game.debug_seek(float(view[1]), _power, 0.0)
+			_game.debug_set_first_person(false)
+		_wait_load_kind = ""
+		_view_samples.clear()
+		_settle = 1
+		return
 	if _settle == 0:
 		if _view >= _views().size():
 			if RenderingServer.frame_post_draw.is_connected(_on_drawn):
@@ -482,6 +513,20 @@ func _on_set_frame(dt_ms: float) -> void:
 		var view: Array = _views()[_view]
 		_viewport.size = Vector2i(int(view[3]), int(view[4]))
 		var kind := str(view[5]) if view.size() > 5 else "ride"
+		if kind == "async-gravel-title":
+			_game.debug_show_title()
+			_game.debug_pick_course_async(3)
+			_wait_load_kind = kind
+			_load_started_ms = Time.get_ticks_msec()
+			_settle = 1
+			return
+		if kind == "async-desert-ride":
+			_game.debug_show_title()
+			_game.debug_pick_course_async(5)
+			_wait_load_kind = kind
+			_load_started_ms = Time.get_ticks_msec()
+			_settle = 1
+			return
 		if kind != "title" and kind != "course":
 			_game.debug_start_ride()
 		_game.debug_seek(float(view[1]), _power, 0.0)

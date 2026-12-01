@@ -35,6 +35,37 @@ pub enum Screen {
     NetRiders,
 }
 
+/// Coarse world-build stage for the loading banner.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CourseLoadStage {
+    Route,
+    Terrain,
+    Meshes,
+    Scenery,
+    Uploading,
+}
+
+/// Loading banner text while a course builds in the background.
+#[must_use]
+pub fn course_loading_banner(
+    course: &str,
+    stage: CourseLoadStage,
+    percent: u8,
+    starting: bool,
+) -> String {
+    let mut text = match stage {
+        CourseLoadStage::Route => format!("Loading {course} — generating route…"),
+        CourseLoadStage::Terrain => format!("Loading {course} — shaping terrain…"),
+        CourseLoadStage::Meshes => format!("Loading {course} — building meshes…"),
+        CourseLoadStage::Scenery => format!("Loading {course} — placing scenery…"),
+        CourseLoadStage::Uploading => format!("Loading {course} ({percent}%)…"),
+    };
+    if starting {
+        text.push_str(" Starting when ready.");
+    }
+    text
+}
+
 /// What the game should do.
 ///
 /// `Menu` carries the whole settings value. That is larger than the other
@@ -326,6 +357,11 @@ impl Shell {
     /// Show the ride HUD after a shared start, without going through the title row.
     pub fn enter_ride_screen(&mut self) {
         self.screen = Screen::Riding;
+    }
+
+    /// Stay on the title while a course load finishes (start when ready).
+    pub fn stay_on_title(&mut self) {
+        self.screen = Screen::Title;
     }
 
     /// Move the highlight when the pointer is over a row.
@@ -1938,5 +1974,41 @@ mod tests {
             "Some saved lines are not shown."
         );
         assert!(!rows[METRICS_ROW_CAP - 1].header);
+    }
+
+    #[test]
+    fn course_loading_banner_stages() {
+        assert_eq!(
+            course_loading_banner("Desert 20 km", CourseLoadStage::Route, 0, false),
+            "Loading Desert 20 km — generating route…"
+        );
+        assert_eq!(
+            course_loading_banner("Penguin Pass", CourseLoadStage::Terrain, 0, false),
+            "Loading Penguin Pass — shaping terrain…"
+        );
+        assert_eq!(
+            course_loading_banner("Lonely Road", CourseLoadStage::Meshes, 0, false),
+            "Loading Lonely Road — building meshes…"
+        );
+        assert_eq!(
+            course_loading_banner("Rolling 10 km", CourseLoadStage::Scenery, 0, false),
+            "Loading Rolling 10 km — placing scenery…"
+        );
+        assert_eq!(
+            course_loading_banner("Endless Road", CourseLoadStage::Uploading, 64, false),
+            "Loading Endless Road (64%)…"
+        );
+    }
+
+    #[test]
+    fn course_loading_banner_starting_when_ready() {
+        assert_eq!(
+            course_loading_banner("Penguin Pass", CourseLoadStage::Uploading, 12, true),
+            "Loading Penguin Pass (12%)… Starting when ready."
+        );
+        assert_eq!(
+            course_loading_banner("Penguin Pass", CourseLoadStage::Meshes, 0, true),
+            "Loading Penguin Pass — building meshes… Starting when ready."
+        );
     }
 }

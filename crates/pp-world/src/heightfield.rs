@@ -56,10 +56,6 @@ pub struct Field {
     nz: i32,
     dist: Vec<f32>,
     road_y: Vec<f32>,
-    #[allow(dead_code)]
-    blend_w: Vec<f32>,
-    #[allow(dead_code)]
-    blend_y: Vec<f32>,
     roads: RoadIndex,
     corridor: Vec<(i32, i32)>,
     span_min_x: f32,
@@ -115,10 +111,8 @@ impl Field {
         let nz = ((max_z + GRID_PAD_M - origin_z) / cell).ceil() as i32 + 1;
         let nx = nx.max(1);
         let nz = nz.max(1);
-        let mut dist = vec![1.0e9_f32; (nx * nz) as usize];
+        let mut dist = vec![f32::INFINITY; (nx * nz) as usize];
         let mut road_y = vec![0.0_f32; (nx * nz) as usize];
-        let mut blend_w = vec![0.0_f32; (nx * nz) as usize];
-        let mut blend_y = vec![0.0_f32; (nx * nz) as usize];
         let reach = (340.0 / cell).ceil() as i32;
         for (step, sample) in samples.iter().enumerate() {
             if step % 2 != 0 && step + 1 != samples.len() {
@@ -135,18 +129,20 @@ impl Field {
                     }
                     let x = origin_x + ix as f32 * cell;
                     let z = origin_z + iz as f32 * cell;
-                    let d = ((sample[0] - x).powi(2) + (sample[2] - z).powi(2)).sqrt();
+                    let d2 = (sample[0] - x).powi(2) + (sample[2] - z).powi(2);
                     let index = (iz * nx + ix) as usize;
-                    if d < dist[index] {
-                        dist[index] = d;
+                    if d2 < dist[index] {
+                        dist[index] = d2;
                         road_y[index] = sample[1];
                     }
-                    if d < 120.0 {
-                        let w = 1.0 / (d * d + 24.0);
-                        blend_w[index] += w;
-                        blend_y[index] += w * sample[1];
-                    }
                 }
+            }
+        }
+        for value in &mut dist {
+            if value.is_finite() {
+                *value = value.sqrt();
+            } else {
+                *value = 1.0e9_f32;
             }
         }
         let polyline: Vec<[f64; 2]> = samples
@@ -172,8 +168,6 @@ impl Field {
             nz,
             dist,
             road_y,
-            blend_w,
-            blend_y,
             roads: RoadIndex::build(samples),
             corridor,
             span_min_x: min_x,
@@ -304,6 +298,17 @@ impl Field {
             return (far_distance, far_height);
         }
         (2_000.0, self.datum_y)
+    }
+
+    /// Horizontal distance to the nearest centreline segment, for trail meshing.
+    #[must_use]
+    pub fn road_segment_distance(&self, x: f32, z: f32) -> f32 {
+        if self.grid_road(x, z).0 <= 24.0
+            && let Some(dist) = self.roads.nearest_segment_distance(x, z, 24.0)
+        {
+            return dist;
+        }
+        self.road(x, z).0
     }
 
     /// Terrain height at a world position.
@@ -516,7 +521,7 @@ fn far_distance_grid(
     let nz = ((max_z + FAR_PAD_M - origin_z) / FAR_GRID_M).ceil() as i32 + 1;
     let nx = nx.max(1);
     let nz = nz.max(1);
-    let mut dist = vec![1.0e9_f32; (nx * nz) as usize];
+    let mut dist = vec![f32::INFINITY; (nx * nz) as usize];
     let mut road_y = vec![0.0_f32; (nx * nz) as usize];
     let reach = (FAR_PAD_M / FAR_GRID_M).ceil() as i32;
     for (step, sample) in samples.iter().enumerate() {
@@ -534,13 +539,20 @@ fn far_distance_grid(
                 }
                 let x = origin_x + ix as f32 * FAR_GRID_M;
                 let z = origin_z + iz as f32 * FAR_GRID_M;
-                let d = ((sample[0] - x).powi(2) + (sample[2] - z).powi(2)).sqrt();
+                let d2 = (sample[0] - x).powi(2) + (sample[2] - z).powi(2);
                 let index = (iz * nx + ix) as usize;
-                if d < dist[index] {
-                    dist[index] = d;
+                if d2 < dist[index] {
+                    dist[index] = d2;
                     road_y[index] = sample[1];
                 }
             }
+        }
+    }
+    for value in &mut dist {
+        if value.is_finite() {
+            *value = value.sqrt();
+        } else {
+            *value = 1.0e9_f32;
         }
     }
     (origin_x, origin_z, nx, nz, dist, road_y)
@@ -551,6 +563,10 @@ mod tests {
     use super::*;
     use pp_course::Course;
     use pp_routegen::{RouteSpec, Terrain, TerrainPreset, generate};
+    use pp_view::theme::Theme;
+    use std::time::Instant;
+
+    use crate::ground;
 
     fn field_for(course: &Course) -> Field {
         let mut raw = Vec::new();
@@ -637,6 +653,60 @@ mod tests {
         );
         let course = generate(&spec).expect("mountain").course().clone();
         assert_bed(&course);
+    }
+
+    #[test]
+    fn twenty_km_field_build_and_plan_stay_within_sane_time() {
+        let spec = RouteSpec::new(
+            "rolling20",
+            42,
+            20_000.0,
+            Terrain::Preset(TerrainPreset::Rolling),
+        );
+        let course = generate(&spec).expect("20 km rolling").course().clone();
+        let mut raw = Vec::new();
+        let mut distance = 0.0;
+        while distance < course.length_m() {
+            let position = course.position_at(distance);
+            raw.push([position[0], position[1] + 0.08, position[2]]);
+            distance += 2.0;
+        }
+        raw.push({
+            let position = course.position_at(0.0);
+            [position[0], position[1] + 0.08, position[2]]
+        });
+        let t0 = Instant::now();
+        let mut field = Field::new(&raw, 42);
+        let field_ms = t0.elapsed().as_secs_f64() * 1000.0;
+        let t1 = Instant::now();
+        field.use_relief(Theme::builtin().relief.clone(), 42);
+        let relief_ms = t1.elapsed().as_secs_f64() * 1000.0;
+        let t2 = Instant::now();
+        let _ = ground::plan(&field);
+        let plan_ms = t2.elapsed().as_secs_f64() * 1000.0;
+        eprintln!(
+            "20 km Field::new {:.1} ms, use_relief {:.1} ms, plan {:.1} ms",
+            field_ms, relief_ms, plan_ms
+        );
+        assert!(
+            field_ms + relief_ms + plan_ms < 60_000.0,
+            "20 km build took {:.1} ms total",
+            field_ms + relief_ms + plan_ms
+        );
+        assert_bed(&course);
+    }
+
+    #[test]
+    fn road_segment_distance_beats_sample_midpoint() {
+        let samples = vec![[0.0_f32, 10.0, 0.0], [2.0, 10.0, 0.0], [4.0, 10.0, 0.0]];
+        let field = Field::new(&samples, 1);
+        let seg = field.road_segment_distance(1.0, 0.0);
+        let point = field.road(1.0, 0.0).0;
+        assert!(seg < 1.0e-4, "segment distance {seg}");
+        assert!(
+            (point - 1.0).abs() < 0.05,
+            "point distance still ~1 m: {point}"
+        );
     }
 
     #[test]

@@ -290,7 +290,7 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 
 ## Commands
 
-`./x` usage: `toolbox`, `build`, `test`, `test-unit`, `test-integration`, `fmt`, `clippy`, `lint`, `typecheck`, `smoke`, `run`, `scan`, `controllers`, `fetch`, `play`, `export`, `package`, `licenses`, `release`.
+`./x` usage: `toolbox`, `build`, `test`, `test-unit`, `test-integration`, `fmt`, `clippy`, `lint`, `typecheck`, `smoke`, `shots`, `run`, `scan`, `controllers`, `fetch`, `play`, `export`, `package`, `licenses`, `release`.
 
 | Check | Command |
 | --- | --- |
@@ -298,7 +298,8 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 | Format and clippy | `./x lint` |
 | Typecheck | `./x typecheck` |
 | The game loads | `./x smoke` |
+| Visual verification PNGs | `./x shots` — after visual, world, terrain, shader, or UI changes; inspect `target/shots/verify/` |
 | Fast unit tests | `./x test-unit` |
 | Integration tests | `./x test-integration` |
 
-After a Rust change, run `./x typecheck` and `./x lint`, then the tests for the crate you touched. `./x test` is the full suite. `./x smoke` after a change that affects loading the extension or the scene.
+After a Rust change, run `./x typecheck` and `./x lint`, then the tests for the crate you touched. `./x test` is the full suite. `./x smoke` after a change that affects loading the extension or the scene. Run `./x shots` after visual, world, terrain, shader, or UI changes and inspect the PNGs in `target/shots/verify/`.
