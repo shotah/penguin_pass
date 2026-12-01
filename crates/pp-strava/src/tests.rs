@@ -58,6 +58,7 @@ fn endpoints_of(base: &str) -> Endpoints {
 struct Mock {
     base: String,
     stop: Arc<AtomicBool>,
+    server: Arc<tiny_http::Server>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -65,16 +66,15 @@ impl Mock {
     fn spawn(handler: impl Fn(tiny_http::Request) + Send + Sync + 'static) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let stop_worker = Arc::clone(&stop);
-        let (tx, rx) = std::sync::mpsc::channel();
+        let server = Arc::new(tiny_http::Server::http("127.0.0.1:0").expect("mock bind"));
+        let port = super::server_port(&server).expect("mock port");
+        let server_worker = Arc::clone(&server);
         let thread = thread::spawn(move || {
-            let server = tiny_http::Server::http("127.0.0.1:0").expect("mock bind");
-            let port = super::server_port(&server).expect("mock port");
-            let _ = tx.send(port);
             loop {
                 if stop_worker.load(Ordering::SeqCst) {
                     break;
                 }
-                match server.recv_timeout(Duration::from_millis(100)) {
+                match server_worker.recv_timeout(Duration::from_millis(100)) {
                     Ok(Some(request)) => {
                         if stop_worker.load(Ordering::SeqCst) {
                             break;
@@ -86,10 +86,10 @@ impl Mock {
                 }
             }
         });
-        let port = rx.recv_timeout(Duration::from_secs(2)).expect("mock port");
         Self {
             base: format!("http://127.0.0.1:{port}"),
             stop,
+            server,
             thread: Some(thread),
         }
     }
@@ -98,13 +98,7 @@ impl Mock {
 impl Drop for Mock {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        if let Some(port) = self
-            .base
-            .rsplit_once(':')
-            .and_then(|(_, port)| port.parse().ok())
-        {
-            super::pages::poke(port);
-        }
+        self.server.unblock();
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }

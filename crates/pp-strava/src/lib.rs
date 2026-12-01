@@ -293,19 +293,19 @@ impl StravaLink {
         };
         guard.redirect = redirect;
         guard.oauth_state = oauth_state;
-        guard.listen_port = Some(port);
         guard.connect_deadline = Some(Instant::now() + guard.connect_budget);
         guard.stop_listener = false;
-        guard.pending_server = Some(server);
+        let previous = guard.server.replace(Arc::new(server));
         guard.state = StravaState::Connecting { url: url.clone() };
         drop(guard);
+        drop(previous);
         let _ = self.tx.send(Cmd::Wake);
         Some(url)
     }
 
     /// Stop the browser flow and leave the saved keys and tokens as they are.
     pub fn cancel_connect(&self) {
-        let port = {
+        let server = {
             let mut guard = lock(&self.shared);
             if !matches!(guard.state, StravaState::Connecting { .. }) {
                 return;
@@ -314,14 +314,14 @@ impl StravaLink {
             guard.oauth_state.clear();
             guard.connect_deadline = None;
             guard.state = guard.rest_state();
-            guard.listen_port
+            guard.server.take()
         };
-        self.wake(port);
+        self.wake(server);
     }
 
     /// Forget tokens and keep the application keys.
     pub fn disconnect(&self) {
-        let port = {
+        let server = {
             let mut guard = lock(&self.shared);
             guard.store.clear_tokens();
             guard.warn_save();
@@ -330,9 +330,9 @@ impl StravaLink {
             guard.connect_deadline = None;
             guard.state = guard.rest_state();
             guard.events.push(StravaEvent::Disconnected);
-            guard.listen_port
+            guard.server.take()
         };
-        self.wake(port);
+        self.wake(server);
     }
 
     /// Queue one upload. The result arrives later as an event.
@@ -359,9 +359,9 @@ impl StravaLink {
         std::mem::take(&mut lock(&self.shared).events)
     }
 
-    fn wake(&self, port: Option<u16>) {
-        if let Some(port) = port {
-            pages::poke(port);
+    fn wake(&self, server: Option<Arc<tiny_http::Server>>) {
+        if let Some(server) = server {
+            server.unblock();
         }
         let _ = self.tx.send(Cmd::Wake);
     }
@@ -369,14 +369,14 @@ impl StravaLink {
 
 impl Drop for StravaLink {
     fn drop(&mut self) {
-        let port = {
+        let server = {
             let mut guard = lock(&self.shared);
             guard.shutdown = true;
             guard.stop_listener = true;
-            guard.listen_port
+            guard.server.take()
         };
-        if let Some(port) = port {
-            pages::poke(port);
+        if let Some(server) = server {
+            server.unblock();
         }
         let _ = self.tx.send(Cmd::Shutdown);
         if let Some(thread) = self.thread.take() {
@@ -429,8 +429,7 @@ struct Shared {
     poll_first: Duration,
     connect_budget: Duration,
     uploads: std::collections::VecDeque<Job>,
-    pending_server: Option<tiny_http::Server>,
-    listen_port: Option<u16>,
+    server: Option<Arc<tiny_http::Server>>,
     redirect: String,
     oauth_state: String,
     connect_deadline: Option<Instant>,
@@ -457,8 +456,7 @@ impl Shared {
             poll_first: POLL_FIRST,
             connect_budget: CONNECT_BUDGET,
             uploads: std::collections::VecDeque::new(),
-            pending_server: None,
-            listen_port: None,
+            server: None,
             redirect: String::new(),
             oauth_state: String::new(),
             connect_deadline: None,
@@ -497,61 +495,70 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 }
 
 fn worker(shared: Arc<Mutex<Shared>>, rx: Receiver<Cmd>) {
-    let mut server: Option<tiny_http::Server> = None;
+    let mut server: Option<Arc<tiny_http::Server>> = None;
     loop {
-        if lock(&shared).shutdown {
-            break;
-        }
-        if server.is_none() {
-            server = lock(&shared).pending_server.take();
-        }
-        let stop_listener = lock(&shared).stop_listener;
-        if stop_listener {
-            server = None;
+        let mut drop_servers: Vec<Arc<tiny_http::Server>> = Vec::new();
+        {
             let mut guard = lock(&shared);
-            guard.stop_listener = false;
-            guard.listen_port = None;
-            continue;
-        }
-        if server.is_some() {
-            if connect_expired(&shared) {
-                finish_failure(&shared, "Strava was not connected within five minutes.");
-                server = None;
+            if guard.shutdown {
+                if let Some(old) = guard.server.take() {
+                    drop_servers.push(old);
+                }
+                drop(guard);
+                if let Some(local) = server.take() {
+                    drop_servers.push(local);
+                }
+                drop(drop_servers);
+                break;
+            }
+            if guard.stop_listener {
+                guard.stop_listener = false;
+                if let Some(old) = guard.server.take() {
+                    drop_servers.push(old);
+                }
+                drop(guard);
+                if let Some(local) = server.take() {
+                    drop_servers.push(local);
+                }
+                drop(drop_servers);
                 continue;
             }
-            let received = if let Some(current) = server.as_ref() {
-                current.recv_timeout(Duration::from_millis(200))
-            } else {
-                continue;
+            let next_server = guard.server.clone();
+            drop(guard);
+            let same = match (&server, &next_server) {
+                (Some(current), Some(next)) => Arc::ptr_eq(current, next),
+                (None, None) => true,
+                _ => false,
             };
+            if !same {
+                if let Some(old) = server.take() {
+                    drop_servers.push(old);
+                }
+                server = next_server;
+            }
+        }
+        drop(drop_servers);
+
+        if let Some(current) = server.as_ref() {
+            if connect_expired(&shared) {
+                finish_failure(&shared, "Strava was not connected within five minutes.");
+                release_listener(&shared, &mut server);
+                continue;
+            }
+            let received = current.recv_timeout(Duration::from_millis(200));
             match received {
                 Ok(Some(request)) => {
                     let stop = handle_request(&shared, request);
                     let listener_stopping = lock(&shared).stop_listener;
                     if stop || listener_stopping {
-                        server = None;
-                        let mut guard = lock(&shared);
-                        guard.stop_listener = false;
-                        guard.listen_port = None;
+                        release_listener(&shared, &mut server);
                     }
                 }
                 Ok(None) => {}
                 Err(err)
                     if err.kind() == ErrorKind::TimedOut || err.kind() == ErrorKind::WouldBlock => {
                 }
-                Err(_) => {
-                    server = None;
-                    let mut guard = lock(&shared);
-                    guard.listen_port = None;
-                    if matches!(guard.state, StravaState::Connecting { .. }) && !guard.shutdown {
-                        guard.connect_deadline = None;
-                        guard.oauth_state.clear();
-                        guard.state = guard.rest_state();
-                        guard.events.push(StravaEvent::ConnectFailed {
-                            reason: "The local connection page closed.".to_owned(),
-                        });
-                    }
-                }
+                Err(_) => release_listener_closed(&shared, &mut server),
             }
             continue;
         }
@@ -567,6 +574,50 @@ fn worker(shared: Arc<Mutex<Shared>>, rx: Receiver<Cmd>) {
             Err(mpsc::RecvTimeoutError::Timeout) => {}
         }
     }
+}
+
+fn release_listener(shared: &Mutex<Shared>, server: &mut Option<Arc<tiny_http::Server>>) {
+    let local = server.take();
+    let Some(local) = local else {
+        return;
+    };
+    let mut guard = lock(shared);
+    if guard
+        .server
+        .as_ref()
+        .is_some_and(|shared| Arc::ptr_eq(shared, &local))
+    {
+        guard.server = None;
+        guard.stop_listener = false;
+    }
+    drop(guard);
+    drop(local);
+}
+
+fn release_listener_closed(shared: &Mutex<Shared>, server: &mut Option<Arc<tiny_http::Server>>) {
+    let local = server.take();
+    let Some(local) = local else {
+        return;
+    };
+    let mut guard = lock(shared);
+    if guard
+        .server
+        .as_ref()
+        .is_some_and(|shared| Arc::ptr_eq(shared, &local))
+    {
+        guard.server = None;
+        guard.stop_listener = false;
+        if matches!(guard.state, StravaState::Connecting { .. }) && !guard.shutdown {
+            guard.connect_deadline = None;
+            guard.oauth_state.clear();
+            guard.state = guard.rest_state();
+            guard.events.push(StravaEvent::ConnectFailed {
+                reason: "The local connection page closed.".to_owned(),
+            });
+        }
+    }
+    drop(guard);
+    drop(local);
 }
 
 fn connect_expired(shared: &Mutex<Shared>) -> bool {
@@ -594,10 +645,6 @@ fn handle_request(shared: &Mutex<Shared>, mut request: Request) -> bool {
     let url = request.url().to_owned();
     let method = request.method().as_str().to_owned();
     let path = url.split('?').next().unwrap_or(url.as_str()).to_owned();
-    if path == "/poke" {
-        pages::empty(request, 204);
-        return false;
-    }
     if method.eq_ignore_ascii_case("GET") && path == "/" {
         pages::html(request, 200, pages::FORM_PAGE);
         return false;
