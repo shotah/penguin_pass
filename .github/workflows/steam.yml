@@ -1,0 +1,355 @@
+name: Steam
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: >-
+          Steam branch to set live (leave blank to upload without setting live;
+          never 'default')
+        required: false
+        type: string
+        default: beta
+      preview:
+        description: SteamPipe preview mode (builds local manifest only, does not upload)
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: Build and verify all 3 Steam depots and VDFs without running steamcmd
+        required: false
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steam-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linux-steam:
+    name: linux (steam)
+    if: github.event_name == 'workflow_dispatch' || vars.STEAM_APP_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/rust-setup
+
+      - name: Build the release library
+        env:
+          PP_NATIVE: "1"
+          PROFILE: release
+          STEAM: "1"
+          PENGUIN_PASS_STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
+        run: ./x build
+
+      - name: Verify libsteam_api.so
+        run: |
+          set -euo pipefail
+          test -f godot/bin/libsteam_api.so
+
+      - name: Export the player
+        uses: ./.github/actions/godot-export
+        with:
+          target: linux
+
+      - name: Check glibc and Steam layout
+        run: |
+          set -euo pipefail
+          if ! command -v objdump >/dev/null || ! command -v readelf >/dev/null; then
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends binutils
+          fi
+          dir="dist/penguin-pass-linux-x86_64"
+          lib="$dir/libpp_godot.release.so"
+          if [[ ! -f "$lib" ]]; then
+            lib="$dir/bin/libpp_godot.release.so"
+          fi
+          sh ./packaging/flatpak/check-glibc.sh 2.41 \
+            "$dir/penguin-pass.x86_64" \
+            "$lib"
+          steam_so="$dir/libsteam_api.so"
+          if [[ ! -f "$steam_so" ]]; then
+            steam_so="$dir/bin/libsteam_api.so"
+          fi
+          if [[ ! -f "$steam_so" ]]; then
+            echo "linux-steam: missing libsteam_api.so in export" >&2
+            find "$dir" -print >&2
+            exit 1
+          fi
+          if ! readelf -d "$lib" | grep -qF "\$ORIGIN"; then
+            echo "linux-steam: libpp_godot.release.so lacks \$ORIGIN rpath" >&2
+            readelf -d "$lib" >&2 || true
+            exit 1
+          fi
+          if find "$dir" -name steam_appid.txt -print | grep -q .; then
+            echo "linux-steam: steam_appid.txt must not ship in the player export" >&2
+            find "$dir" -name steam_appid.txt -print >&2
+            exit 1
+          fi
+
+      - name: Zip the Linux Steam export
+        shell: bash
+        env:
+          ZIP_NAME: penguin-pass-steam-linux-x86_64.zip
+        run: |
+          set -euo pipefail
+          python3 - "$ZIP_NAME" <<'PY'
+          import os
+          import pathlib
+          import stat
+          import sys
+          import zipfile
+
+          name = sys.argv[1]
+          dist = pathlib.Path("dist")
+          dest = dist / name
+          folder = dist / "penguin-pass-linux-x86_64"
+          arc_root = folder.parent
+
+          def add_path(archive: zipfile.ZipFile, path: pathlib.Path, arcname: str) -> None:
+              st = os.lstat(path)
+              mode = st.st_mode & 0xFFFF
+              if stat.S_ISLNK(st.st_mode):
+                  info = zipfile.ZipInfo(arcname)
+                  info.create_system = 3
+                  info.external_attr = mode << 16
+                  archive.writestr(info, os.readlink(path))
+              elif stat.S_ISREG(st.st_mode):
+                  info = zipfile.ZipInfo.from_file(path, arcname)
+                  info.external_attr = mode << 16
+                  info.compress_type = zipfile.ZIP_DEFLATED
+                  with path.open("rb") as handle:
+                      archive.writestr(info, handle.read())
+
+          if not folder.is_dir():
+              raise SystemExit(f"missing export directory {folder}")
+
+          with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+              for path in sorted(folder.rglob("*"), key=lambda p: p.as_posix()):
+                  rel = path.relative_to(arc_root).as_posix()
+                  if path.is_symlink():
+                      add_path(archive, path, rel)
+                  elif path.is_file():
+                      add_path(archive, path, rel)
+
+          print(dest, dest.stat().st_size)
+          PY
+
+      - name: Upload the Linux Steam zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: penguin-pass-steam-linux-x86_64.zip
+          path: dist/penguin-pass-steam-linux-x86_64.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-steam:
+    name: windows (steam)
+    if: github.event_name == 'workflow_dispatch' || vars.STEAM_APP_ID != ''
+    uses: ./.github/workflows/desktop-player.yml
+    with:
+      os: windows-latest
+      label: windows-x86_64-steam
+      target: windows
+      lib: pp_godot.release.dll
+      zip_name: penguin-pass-steam-windows-x86_64.zip
+      steam: true
+      steam_app_id: ${{ vars.STEAM_APP_ID }}
+
+  macos-steam:
+    name: macos (steam)
+    if: github.event_name == 'workflow_dispatch' || vars.STEAM_APP_ID != ''
+    uses: ./.github/workflows/desktop-player.yml
+    with:
+      os: macos-latest
+      label: macos-universal-steam
+      target: macos
+      lib: libpp_godot.release.dylib
+      zip_name: penguin-pass-steam-macos-universal.zip
+      steam: true
+      steam_app_id: ${{ vars.STEAM_APP_ID }}
+
+  deploy:
+    name: deploy (steam)
+    if: github.event_name == 'workflow_dispatch' || vars.STEAM_APP_ID != ''
+    needs:
+      - linux-steam
+      - windows-steam
+      - macos-steam
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download the Linux Steam zip
+        uses: actions/download-artifact@v8
+        with:
+          name: penguin-pass-steam-linux-x86_64.zip
+          path: dist/zips
+
+      - name: Download the Windows Steam zip
+        uses: actions/download-artifact@v8
+        with:
+          name: penguin-pass-steam-windows-x86_64.zip
+          path: dist/zips
+
+      - name: Download the macOS Steam zip
+        uses: actions/download-artifact@v8
+        with:
+          name: penguin-pass-steam-macos-universal.zip
+          path: dist/zips
+
+      - name: Unpack Steam depot trees
+        run: |
+          set -euo pipefail
+          unzip -qo dist/zips/penguin-pass-steam-linux-x86_64.zip -d dist
+          unzip -qo dist/zips/penguin-pass-steam-windows-x86_64.zip -d dist
+          mkdir -p dist/penguin-pass-macos
+          unzip -qo dist/zips/penguin-pass-steam-macos-universal.zip -d dist/penguin-pass-macos
+
+      - name: Verify Steam depot trees
+        run: |
+          set -euo pipefail
+          linux_dir="dist/penguin-pass-linux-x86_64"
+          test -x "$linux_dir/penguin-pass.x86_64"
+          test -f "$linux_dir/penguin-pass.pck"
+          linux_lib="$linux_dir/libpp_godot.release.so"
+          if [[ ! -f "$linux_lib" ]]; then
+            linux_lib="$linux_dir/bin/libpp_godot.release.so"
+          fi
+          test -f "$linux_lib"
+          linux_steam="$linux_dir/libsteam_api.so"
+          if [[ ! -f "$linux_steam" ]]; then
+            linux_steam="$linux_dir/bin/libsteam_api.so"
+          fi
+          test -f "$linux_steam"
+
+          win_dir="dist/penguin-pass-windows-x86_64"
+          test -f "$win_dir/penguin-pass.exe"
+          test -f "$win_dir/penguin-pass.pck"
+          win_lib="$win_dir/pp_godot.release.dll"
+          if [[ ! -f "$win_lib" ]]; then
+            win_lib="$win_dir/bin/pp_godot.release.dll"
+          fi
+          test -f "$win_lib"
+          win_steam="$win_dir/steam_api64.dll"
+          if [[ ! -f "$win_steam" ]]; then
+            win_steam="$win_dir/bin/steam_api64.dll"
+          fi
+          test -f "$win_steam"
+
+          mac_app="dist/penguin-pass-macos/penguin-pass.app"
+          test -x "$mac_app/Contents/MacOS/Penguin Pass"
+          test -f "$mac_app/Contents/Resources/Penguin Pass.pck"
+          test -f "$mac_app/Contents/Frameworks/libpp_godot.release.dylib"
+          test -f "$mac_app/Contents/Frameworks/libsteam_api.dylib"
+          test -f "$mac_app/Contents/_CodeSignature/CodeResources"
+
+          if find dist/penguin-pass-linux-x86_64 dist/penguin-pass-windows-x86_64 dist/penguin-pass-macos \
+            -name steam_appid.txt -print 2>/dev/null | grep -q .; then
+            echo "deploy: steam_appid.txt must not appear in depot trees" >&2
+            find dist/penguin-pass-linux-x86_64 dist/penguin-pass-windows-x86_64 dist/penguin-pass-macos \
+              -name steam_appid.txt -print >&2
+            exit 1
+          fi
+
+      - name: Dry run VDF check
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: |
+          set -euo pipefail
+          vdf_out="$PWD/dist/steam-vdf-dry-run"
+          mkdir -p "$vdf_out"
+          "$GITHUB_WORKSPACE/tools/steam/render-vdf.sh" \
+            --out "$vdf_out" \
+            --app-id 999990 \
+            --linux-depot 999991 \
+            --windows-depot 999992 \
+            --macos-depot 999993 \
+            --content-root "$GITHUB_WORKSPACE/dist" \
+            --build-output "$GITHUB_WORKSPACE/dist/steam-build-output-dry-run" \
+            --branch beta \
+            --preview 0 \
+            --desc "Penguin Pass dry-run"
+          cat "$vdf_out/app_build.vdf"
+          echo "Dry-run VDF check succeeded."
+
+      - name: Upload to SteamPipe
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        env:
+          STEAM_APP_ID: ${{ vars.STEAM_APP_ID }}
+          STEAM_LINUX_DEPOT_ID: ${{ vars.STEAM_LINUX_DEPOT_ID }}
+          STEAM_WINDOWS_DEPOT_ID: ${{ vars.STEAM_WINDOWS_DEPOT_ID }}
+          STEAM_MACOS_DEPOT_ID: ${{ vars.STEAM_MACOS_DEPOT_ID }}
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_CONFIG_VDF: ${{ secrets.STEAM_CONFIG_VDF }}
+          EVENT_NAME: ${{ github.event_name }}
+          BRANCH_INPUT: ${{ inputs.branch }}
+          STEAM_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            STEAM_BRANCH="$BRANCH_INPUT"
+          else
+            STEAM_BRANCH="beta"
+          fi
+          check_nonempty() {
+            local name="$1"
+            local value="$2"
+            if [[ -z "$value" ]]; then
+              echo "Steam upload: missing $name. Set the matching GitHub Variable or Secret." >&2
+              exit 1
+            fi
+          }
+          check_nonempty "STEAM_APP_ID (repository variable STEAM_APP_ID)" "$STEAM_APP_ID"
+          check_nonempty "STEAM_LINUX_DEPOT_ID (repository variable STEAM_LINUX_DEPOT_ID)" "$STEAM_LINUX_DEPOT_ID"
+          check_nonempty "STEAM_WINDOWS_DEPOT_ID (repository variable STEAM_WINDOWS_DEPOT_ID)" "$STEAM_WINDOWS_DEPOT_ID"
+          check_nonempty "STEAM_MACOS_DEPOT_ID (repository variable STEAM_MACOS_DEPOT_ID)" "$STEAM_MACOS_DEPOT_ID"
+          check_nonempty "STEAM_USERNAME (repository secret STEAM_USERNAME)" "$STEAM_USERNAME"
+          check_nonempty "STEAM_CONFIG_VDF (repository secret STEAM_CONFIG_VDF)" "$STEAM_CONFIG_VDF"
+
+          vdf_out="$PWD/dist/steam-vdf"
+          mkdir -p "$vdf_out"
+          "$GITHUB_WORKSPACE/tools/steam/render-vdf.sh" \
+            --out "$vdf_out" \
+            --app-id "$STEAM_APP_ID" \
+            --linux-depot "$STEAM_LINUX_DEPOT_ID" \
+            --windows-depot "$STEAM_WINDOWS_DEPOT_ID" \
+            --macos-depot "$STEAM_MACOS_DEPOT_ID" \
+            --content-root "$GITHUB_WORKSPACE/dist" \
+            --build-output "$GITHUB_WORKSPACE/dist/steam-build-output" \
+            --branch "$STEAM_BRANCH" \
+            --preview "$STEAM_PREVIEW" \
+            --desc "Penguin Pass ${GITHUB_REF_NAME} (${GITHUB_SHA:0:7})"
+
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            lib32gcc-s1 ca-certificates curl
+          steamcmd_dir="$RUNNER_TEMP/steamcmd"
+          mkdir -p "$steamcmd_dir"
+          curl -fsSL -o "$steamcmd_dir/steamcmd_linux.tar.gz" \
+            https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz
+          tar -xzf "$steamcmd_dir/steamcmd_linux.tar.gz" -C "$steamcmd_dir"
+
+          mkdir -p "$HOME/.steam/steam/config" "$HOME/.local/share/Steam/config"
+          printf '%s' "$STEAM_CONFIG_VDF" | base64 -d > "$HOME/.steam/steam/config/config.vdf"
+          chmod 600 "$HOME/.steam/steam/config/config.vdf"
+          printf '%s' "$STEAM_CONFIG_VDF" | base64 -d > "$HOME/.local/share/Steam/config/config.vdf"
+          chmod 600 "$HOME/.local/share/Steam/config/config.vdf"
+
+          "$steamcmd_dir/steamcmd.sh" +login "$STEAM_USERNAME" \
+            +run_app_build "$vdf_out/app_build.vdf" +quit
+
+      - name: Clean up Steam auth cache
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f "$HOME/.steam/steam/config/config.vdf" "$HOME/.local/share/Steam/config/config.vdf"

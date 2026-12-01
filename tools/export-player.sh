@@ -105,7 +105,7 @@ for f in project.godot icon.svg main.tscn penguin_pass.gdextension export_preset
 done
 cp -a "$ROOT/godot/bin/$LIB" "$STAGE/bin/"
 HAS_STEAM_LIB=0
-if [[ "${STEAM:-}" == "1" ]] && [[ -f "$ROOT/godot/bin/$STEAM_LIB" ]]; then
+if [[ -f "$ROOT/godot/bin/$STEAM_LIB" ]]; then
     HAS_STEAM_LIB=1
     cp -a "$ROOT/godot/bin/$STEAM_LIB" "$STAGE/bin/"
     cat >>"$STAGE/penguin_pass.gdextension" <<EOF
@@ -265,7 +265,7 @@ case "$TARGET" in
         }
         if [[ "$HAS_STEAM_LIB" == "1" ]]; then
             [[ -f "$OUT/penguin-pass.app/Contents/Frameworks/libsteam_api.dylib" ]] || {
-                echo "export: libsteam_api.dylib missing in .app bundle (must be present before codesign; ensure STEAM=1 export with gdextension [dependencies])" >&2
+                echo "export: libsteam_api.dylib missing in .app bundle (must be present before codesign; check staged gdextension [dependencies])" >&2
                 exit 1
             }
         fi

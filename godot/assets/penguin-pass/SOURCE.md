@@ -88,15 +88,20 @@ Preview: `tools/models/previews/pp_bridge.png`.
 
 ## `pp_hut`
 
-`tools/models/pp_hut.py` (Blender 5.3) builds a small alpine refuge hut beside the
-road. Stone walls reuse `textures/bridge_stone.png` with the same 4×4 block
-atlas as the bridge. Roof and door planks are `textures/hut_roof.png` and
-`textures/hut_door.png`. Faces are built inward and reversed before export so
-Godot culls the outward side. About 192 triangles, 5.0 m × 4.15 m footprint,
-4.69 m tall. Origin at ground centre, Z = 0 in Blender.
+`tools/models/pp_hut.py` (Blender 5.3, updated 2026-12-01) builds a small alpine
+refuge hut beside the road. Stone walls, gables, stepped plinth, doorstep, and
+corbelled chimney reuse `textures/bridge_stone.png` with world-aligned 4×4 block
+UVs. Shingles are `textures/hut_roof.png` (512×512 seamless cedar/larch shakes),
+door/frames/shutters/purlins/soffits use `textures/hut_door.png` (512×512 warm
+weathered oak planks), and the 2×2 mullioned windows use `textures/hut_window.png`
+(256×256 alpine glass with sky reflection and warm interior tone). Faces are
+wound directly outward without post-hoc reversal and checked against the glTF
+Y-up axes (door on Blender `+Y` → glTF `-Z`, approaching gable on `+X`). About
+1,222 triangles, 5.24 m × 4.11 m footprint (radius 2.62 m), 4.73 m tall. Origin
+at ground centre, Z = 0 in Blender.
 
 ```text
-flatpak run org.blender.Blender --background --python tools/models/pp_hut.py
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_hut.py"
 ```
 
 Preview: `tools/models/previews/pp_hut.png`.

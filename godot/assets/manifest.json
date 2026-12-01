@@ -1455,32 +1455,32 @@
       "kind": "hut",
       "path": "res://assets/penguin-pass/models/pp_hut.gltf",
       "license": "CC0-1.0",
-      "triangles": 228,
-      "height_m": 4.69,
-      "footprint_radius_m": 2.5,
+      "triangles": 1222,
+      "height_m": 4.73,
+      "footprint_radius_m": 2.62,
       "origin_at_base": true,
       "lift_m": 0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 3,
+      "material_count": 4,
       "mesh_count": 1,
       "alpha_cutout": false,
       "vertex_color": false,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -2.5,
+        -2.62,
         0.0,
-        -2.15
+        -2.09
       ],
       "aabb_size_m": [
-        5.0,
-        4.69,
-        4.15
+        5.24,
+        4.73,
+        4.11
       ],
       "surfaces": [
         {
           "material": "Stone",
-          "triangles": 160,
+          "triangles": 364,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -1488,22 +1488,30 @@
         },
         {
           "material": "Roof",
-          "triangles": 32,
+          "triangles": 4,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": false
         },
         {
-          "material": "Door",
-          "triangles": 36,
+          "material": "Timber",
+          "triangles": 794,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        },
+        {
+          "material": "Window",
+          "triangles": 60,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": false
         }
       ],
-      "notes": "Small alpine refuge hut. Stone walls, gable roof, door on glTF +Z. Not placed."
+      "notes": "Small alpine refuge hut. Stepped stone plinth, stone walls and gables, open overhanging shingle roof with exposed purlins, recessed timber door on glTF -Z (Blender +Y), mullioned shuttered windows, and corbelled chimney. Placed on Penguin Pass at 170 m."
     },
     {
       "id": "ground_meadow",

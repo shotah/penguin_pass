@@ -178,8 +178,9 @@ links `pp-steam`, and copies the platform API library into `godot/bin/` (on
 Linux, `libsteam_api.so`). A plain `./x build` removes `godot/bin/libsteam_api.so`
 if it was left there.
 
-`tools/export-player.sh` ships the Steam API in each Steam export when
-`STEAM=1` and the file is present under `godot/bin/`:
+`tools/export-player.sh` ships the Steam API in the player export when the
+platform library is present in `godot/bin/` (`libsteam_api.so`,
+`steam_api64.dll`, or `libsteam_api.dylib`—no `STEAM=1` env var required):
 
 | OS | Shipped in the player folder |
 | --- | --- |
@@ -187,13 +188,14 @@ if it was left there.
 | Windows | `steam_api64.dll` beside `penguin-pass.exe` |
 | macOS | `libsteam_api.dylib` in `penguin-pass.app/Contents/Frameworks/` |
 
-The script copies [`godot/penguin_pass.gdextension`](godot/penguin_pass.gdextension)
+The script copies [`godot/penguin_pass.gdextension`](../godot/penguin_pass.gdextension)
 into a temporary export stage and **appends** a `[dependencies]` entry for the
 platform key (`linux.release.x86_64`, `windows.release.x86_64`, or
 `macos.release`). The committed gdextension file is unchanged, so Flatpak and
 non-Steam CI builds never list a missing `libsteam_api`. On macOS, Godot copies
 `libsteam_api.dylib` into `Contents/Frameworks/` before ad-hoc codesign; the
-export step errors if it is missing when `STEAM=1`.
+export step errors if that library was staged from `godot/bin/` but is missing
+from the signed `.app` bundle.
 
 [`crates/pp-godot/build.rs`](../crates/pp-godot/build.rs) adds linker rpath when
 the `steam` feature is enabled: `$ORIGIN` on Linux and `@loader_path` on macOS

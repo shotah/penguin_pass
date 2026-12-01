@@ -4,8 +4,9 @@ How Penguin Pass authors a static mesh in Blender and gets it into the
 game. Read this before generating a bush, a rock, a windmill, or any other
 prop. The worked examples are the boulder in
 [`tools/models/pp_boulder.py`](../tools/models/pp_boulder.py), the sage in
-[`tools/models/pp_bush.py`](../tools/models/pp_bush.py), and the bridge in
-[`tools/models/pp_bridge.py`](../tools/models/pp_bridge.py). Pack rules,
+[`tools/models/pp_bush.py`](../tools/models/pp_bush.py), the bridge in
+[`tools/models/pp_bridge.py`](../tools/models/pp_bridge.py), and the alpine
+refuge hut in [`tools/models/pp_hut.py`](../tools/models/pp_hut.py). Pack rules,
 licences, and the manifest live in [assets.md](assets.md).
 
 Blender authors the file. Godot only loads it. The rider, the road, the
@@ -67,10 +68,11 @@ Do not carpet the scatter with that many.
 ## Run Blender
 
 Flatpak Blender 5.3 is `org.blender.Blender`. It can read and write the
-repo. Headless:
+repo. Pass an absolute path to `--python` so Flatpak does not resolve a
+relative path against `/app/blender/`:
 
 ```text
-flatpak run org.blender.Blender --background --python tools/models/pp_boulder.py
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_boulder.py"
 ```
 
 Blender 5.3 notes from this machine:
@@ -247,13 +249,70 @@ What held up:
 - Look from the deck, not only from the three-quarter. A culled inner face
   does not show up in a shot of the outside.
 
-`pp_hut` is a small alpine refuge beside the road, from
-[`tools/models/pp_hut.py`](../tools/models/pp_hut.py). About 230 triangles.
-Stone reuses `bridge_stone.png` with the same per-block UV atlas. Roof and door
-timber colour is in `hut_roof.png` and `hut_door.png`, with
-`baseColorFactor` left white on export. Faces are built inward and reversed
-before export so the door wall points outward in Godot, the roof slopes point
-up, and the window wall points away from the centre.
+## A building (`pp_hut`)
+
+`pp_hut` is an alpine stone refuge beside the road, from
+[`tools/models/pp_hut.py`](../tools/models/pp_hut.py). About 1,222 triangles,
+5.24 m × 4.11 m footprint, 4.73 m tall, origin at ground centre (`Z = 0`).
+Stone reuses `bridge_stone.png`. Shingles are in `hut_roof.png`, warm oak
+doors/frames/shutters/purlins in `hut_door.png`, and painted glass panes in
+`hut_window.png`, all with `baseColorFactor` left white on export.
+
+The first pass on `pp_hut` hit almost every architectural trap that does not
+show up in a single box or a boulder. Do not repeat them on the next building.
+
+| Attempt | Why it failed |
+| --- | --- |
+| Stone overhang quads coplanar with the roof slopes | Z-fighting and grey stone strips bleeding straight through the brown roof along both gable ends. |
+| Closing the gable roof overhang with a full solid triangle at `ex0`/`ex1` | Entombed the stone gable wall inside a brown wooden tent wedge. A gable overhang is open underneath: close only the roof slab thickness (bargeboards / rake trim), leaving the recessed stone gable wall visible beneath. |
+| Copying `pp_bridge`'s `stone_uv` (`if dx > dy: divide by WALL`) and offsetting by `min(xs)`/`min(zs)` | On the bridge, `dx > dy` was a narrow merlon end (`WALL = 0.5 m`). On a building, the front and back walls run along X (`dx > dy`), so every front/back brick was squashed horizontally to `WALL` width, and per-box `min` offsets broke courses across door and window lintels. |
+| Sheared, axis-blind wood UVs (`p[0] * s + p[1] * 0.15`) plus a dark seam at `u = 0` | `+ p[1] * 0.15` smeared diagonal shadows across the roof slopes; the edge seam at `u = 0` drew black stripes across every tile repeat; `p[0]` stretched wood into flat bars on `±X` windows. |
+| Building faces inside-out and calling `bmesh.ops.reverse_faces` at the end | Easy to flip custom gable triangles or soffits the wrong way without noticing. |
+| Assuming Blender `+Y` exports to glTF `+Z` in `check_normals` | `export_yup=True` maps `(x, y, z)` to `(x, z, -y)`. Checking `c[2] > 1.45` tested the back wall while ignoring the door wall (`glTF -Z`). |
+| Near-black timber (`0.06..0.14`), flat dark window squares, and a floating beam shelf above the door | `crates/pp-godot/src/assets.rs` (`tune_prop_materials`) disables specular (`SpecularMode::DISABLED`, `metallic = 0`, `roughness >= 0.96`) on every loaded prop. Dark wood and untextured recessed squares turn into black holes under matte alpine daylight. |
+| Four dead-on overhead elevations (`0°/90°/180°/270°`) with the fill light behind the row | Hid overhang depth, recessed openings, and gable purlins, left every camera-facing wall in shadow, and mirrored left-to-right order when the camera sat on `+Y` looking `-Y`. |
+
+What held up:
+
+- **Wind outward directly.** Build boxes CCW from outside and pass an
+  `expected_normal` into a face helper (`add_face`) that reverses vertex order
+  whenever `dot(normal, expected_normal) < 0`. Skip post-hoc `reverse_faces`.
+- **Keep gables inside the roof slab.** End the stone gable triangle at the
+  outer wall plane (`X0`/`X1`) and tuck its peak a few centimetres inside the
+  roof slab's vertical thickness (`roof_bot_z` to `roof_top_z`). Never place
+  wall geometry on the outer roof plane or out at the overhang edges (`EX0`/`EX1`).
+- **Build real overhangs and framing.** Give the roof a real vertical thickness
+  (outer shingle slope, wood underside soffit, eave fascia, and narrow slanted
+  bargeboards along `EX0`/`EX1`), then run exposed ridge beam and purlins past
+  the bargeboards. Give front eaves enough vertical clearance above door and
+  window lintels so the headers read cleanly from eye level.
+- **Embed trim slightly to avoid coplanar back faces.** Sink door battens,
+  shutter battens, and surface-mounted loft frames 4–5 mm into their backing
+  surface instead of resting two opposite faces on the exact same plane.
+- **World-aligned stone UVs from face normals.** Pick the horizontal UV axis
+  from `abs(normal)` (`x` on `±Y` walls, `y` on `±X` walls, `(x, y)` on tops)
+  and divide directly by `BLOCK_W * 4` and `BLOCK_H * 4` with no per-box origin
+  reset. Every wall, lintel, plinth, gable, and all four chimney faces then
+  share identical block size and continuous running courses.
+- **True-scale, seam-free roof and beam UVs.** Map roof slopes by ridge
+  distance (`x`) and true slope distance (`slope_s`), with seamless modulo
+  shingle tiles (no dark `u = 0` border). Orient timber UVs along each beam's
+  longest dimension so grain runs lengthwise on lintels, sills, and purlins and
+  vertically on doors and shutters.
+- **Design for matte Godot shading.** Because `tune_prop_materials` turns off
+  specular on every prop, carry readability in mid-tone albedo contrast
+  (roof shingles vs warmer oak trim vs cool granite) and real geometric relief:
+  stepped plinth, doorstep, recessed door with jambs/lintel/battens, 2×2
+  mullioned windows with projecting sills, headers, shutters, and painted sky
+  reflection + warm interior tone, plus a corbelled chimney with a recessed
+  flue throat.
+- **Verify exported glTF axes and rider's-eye lighting.** Check outward normals
+  in exported glTF space (`Blender +Y → glTF -Z`, `Blender +X → glTF +X`,
+  `Blender +Z → glTF +Y`) across every major wall, roof slope, and door plane.
+  Render four three-quarter views from a gentle ~15–20° elevation with the
+  camera on `-Y` looking `+Y` (natural left-to-right order) and both sun and
+  fill light on the camera side, and inspect the hut in-game with `./x shots`
+  (or `shot.gd` at the placement distance).
 
 ## Textures
 

@@ -97,7 +97,13 @@ and then open ground, scaled up so the heads read as a field. The three Quaterni
 medium rocks are gone. The small pebbles are still in the pack and are not
 placed. `pp_bridge` is a short stone arch with a plank deck, from
 `tools/models/pp_bridge.py`. Penguin Pass places it at the 80 m crossing for
-11.6 m.
+11.6 m. `pp_hut` is an alpine stone refuge from `tools/models/pp_hut.py` (about
+1,222 triangles, 5.24 m × 4.11 m footprint, 4.73 m tall): stepped plinth and
+doorstep, stone walls and gables reusing `bridge_stone.png`, open overhanging
+shingle gable roof (`hut_roof.png`) with exposed timber purlins and bargeboards,
+recessed oak door and shuttered 2×2 windows (`hut_door.png`, `hut_window.png`),
+and a corbelled stone chimney. Penguin Pass places it at 170 m, 10 m left of the
+road, with the door (glTF `-Z`) facing the asphalt.
 
 ## What is in the library
 
