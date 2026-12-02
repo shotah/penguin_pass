@@ -2014,8 +2014,44 @@ impl Game {
                 self.session_mut().reroll(index);
             }
             ShellEffect::OpenRides => self.open_rides_folder(),
-            ShellEffect::PickWorkout(id) => {
+            ShellEffect::SelectWorkout(id) => {
                 self.session_mut().select_workout(id.as_deref());
+                self.invalidate_workout_cache();
+            }
+            ShellEffect::SelectPlan(plan_id) => {
+                if let Some(id) = plan_id.as_deref() {
+                    if let Some(plan) = pp_session::find_plan(id) {
+                        let progress = pp_session::PlanProgress {
+                            plan_id: id.to_owned(),
+                            completed: self.session().coach_snapshot().completed_plan_sessions,
+                        };
+                        let next = progress.next_session(plan);
+                        self.session_mut().select_training_plan(Some(id));
+                        if let Some((_, session)) = next {
+                            self.session_mut().select_workout(Some(session.workout_id));
+                            let workout_name = self
+                                .cached_workout_summaries
+                                .iter()
+                                .find(|w| w.id == session.workout_id)
+                                .map(|w| w.name.as_str())
+                                .unwrap_or(session.focus)
+                                .to_owned();
+                            if let Some(screens) = self.screens.as_mut() {
+                                screens.toast(
+                                    &format!("Plan: {} · Next: {workout_name}", plan.name),
+                                    4.0,
+                                );
+                            }
+                        } else if let Some(screens) = self.screens.as_mut() {
+                            screens.toast(&format!("Plan: {}", plan.name), 4.0);
+                        }
+                    }
+                } else {
+                    self.session_mut().select_training_plan(None);
+                    if let Some(screens) = self.screens.as_mut() {
+                        screens.toast("Training plan cleared", 3.0);
+                    }
+                }
                 self.invalidate_workout_cache();
             }
             ShellEffect::WorkoutBias(delta) => self.nudge_workout(delta),
@@ -2152,28 +2188,35 @@ impl Game {
             let workouts = &self.cached_workout_summaries;
             let plans = &self.cached_workout_plans;
             let ftp_w = self.session().settings().ftp_w;
-            let chosen = self.session().selected_workout_id().map(str::to_owned);
-            let workout_name = chosen
-                .as_ref()
-                .and_then(|id| workouts.iter().find(|plan| &plan.id == id))
-                .map(|plan| plan.name.clone())
-                .unwrap_or_else(|| "Free ride".to_owned());
-            let mut workout_rows = vec![pp_view::shell::ShellRow {
-                label: "Free ride".to_owned(),
-                detail: String::new(),
-                header: false,
-            }];
-            let mut workout_ids = vec![None];
-            for plan in workouts {
-                workout_rows.push(pp_view::shell::ShellRow {
-                    label: plan.name.clone(),
-                    detail: workout_detail(plan, plans, ftp_w),
-                    header: false,
-                });
-                workout_ids.push(Some(plan.id.clone()));
-            }
+            let chosen = self.session().selected_workout_id();
+            let coach = self.session().coach_snapshot();
+            let workout_catalog: Vec<(String, String, String)> = workouts
+                .iter()
+                .map(|plan| {
+                    (
+                        plan.name.clone(),
+                        workout_detail(plan, plans, ftp_w),
+                        plan.id.clone(),
+                    )
+                })
+                .collect();
+            let (workout_rows, workout_entries, plan_title) = pp_view::shell::plan_workout_rows(
+                coach.active_plan_id.as_deref(),
+                &coach.completed_plan_sessions,
+                chosen,
+                &workout_catalog,
+            );
+            let workout_name = plan_title.unwrap_or_else(|| {
+                chosen
+                    .and_then(|id| workouts.iter().find(|plan| plan.id == id))
+                    .map(|plan| plan.name.clone())
+                    .unwrap_or_else(|| "Free ride".to_owned())
+            });
             if screen == Screen::Workout {
-                let mut samples = vec![Vec::new()];
+                let plan_spark_count = pp_session::builtin_plans().len()
+                    + 1
+                    + usize::from(coach.active_plan_id.is_some());
+                let mut samples = vec![Vec::new(); plan_spark_count];
                 for plan in workouts {
                     samples.push(sample_bars(&plan.profile));
                 }
@@ -2182,7 +2225,7 @@ impl Game {
                 }
             }
             self.shell
-                .set_workouts(&workout_name, workout_rows, workout_ids);
+                .set_workouts(&workout_name, workout_rows, workout_entries);
         }
         let cards = self.course_cards();
         let totals = self.session().summary();

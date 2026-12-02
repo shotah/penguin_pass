@@ -4,8 +4,9 @@
 //! screen is up and what a press does. Godot only draws [`ShellView`].
 
 use pp_session::{
-    CoachSnapshot, CriticalPower, HeartProfile, HeartZoneMethod, PeakPowerCurve, RideLogEntry,
-    RideSummary, TrendDirection, heart_zone_bounds, power_zone,
+    CoachSnapshot, CriticalPower, HeartProfile, HeartZoneMethod, PeakPowerCurve, PlanProgress,
+    RideLogEntry, RideSummary, TrendDirection, builtin_plans, find_plan, heart_zone_bounds,
+    power_zone,
 };
 
 use crate::format::{format_clock, format_distance_km, format_elapsed, format_summary_laps};
@@ -101,7 +102,9 @@ pub enum ShellEffect {
     /// Flip the loaded course between forward and reverse.
     ToggleCourseDirection,
     /// Choose a workout. `None` is a free ride.
-    PickWorkout(Option<String>),
+    SelectWorkout(Option<String>),
+    /// Start or leave a structured training plan.
+    SelectPlan(Option<String>),
     /// Nudge workout targets by this many percent.
     WorkoutBias(i8),
     /// Skip the current workout step.
@@ -122,6 +125,17 @@ pub enum ShellEffect {
     NetInvite,
     /// Leave the multiplayer group from the pause menu.
     LeaveNetGroup,
+}
+
+/// One row on the workout picker.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorkoutEntry {
+    /// No structured workout.
+    FreeRide,
+    /// Start or clear a multi-week plan. `None` leaves the active plan.
+    Plan(Option<String>),
+    /// A single workout from the library.
+    Workout(String),
 }
 
 /// One line on the title, pause, summary, or course list.
@@ -350,7 +364,7 @@ pub struct Shell {
     trends_index: usize,
     trends_rows: Vec<ShellRow>,
     workout_name: String,
-    workout_ids: Vec<Option<String>>,
+    workout_entries: Vec<WorkoutEntry>,
     workout_rows: Vec<ShellRow>,
     summary_extra: Vec<ShellRow>,
     summary_ftp: Option<u16>,
@@ -381,7 +395,7 @@ impl Default for Shell {
             trends_index: 0,
             trends_rows: Vec::new(),
             workout_name: "Free ride".to_owned(),
-            workout_ids: Vec::new(),
+            workout_entries: Vec::new(),
             workout_rows: Vec::new(),
             summary_extra: Vec::new(),
             summary_ftp: None,
@@ -473,10 +487,15 @@ impl Shell {
     }
 
     /// Name shown on the title's Workout row, and the picker list.
-    pub fn set_workouts(&mut self, selected: &str, rows: Vec<ShellRow>, ids: Vec<Option<String>>) {
+    pub fn set_workouts(
+        &mut self,
+        selected: &str,
+        rows: Vec<ShellRow>,
+        entries: Vec<WorkoutEntry>,
+    ) {
         self.workout_name = selected.to_owned();
         self.workout_rows = rows;
-        self.workout_ids = ids;
+        self.workout_entries = entries;
     }
 
     /// Extra summary rows: an upload, then an FTP offer.
@@ -1006,7 +1025,7 @@ impl Shell {
     }
 
     fn workout_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
-        let count = self.workout_ids.len().max(1);
+        let count = self.workout_entries.len().max(1);
         match command {
             Command::Up => move_focus(&mut self.course_index, count, false, fresh),
             Command::Down => move_focus(&mut self.course_index, count, true, fresh),
@@ -1019,10 +1038,18 @@ impl Shell {
             }
             Command::Accept => {
                 let index = self.course_index.min(count - 1);
-                let id = self.workout_ids.get(index).cloned().unwrap_or(None);
+                let entry = self
+                    .workout_entries
+                    .get(index)
+                    .cloned()
+                    .unwrap_or(WorkoutEntry::FreeRide);
                 self.screen = Screen::Title;
                 self.title_index = 0;
-                return ShellEffect::PickWorkout(id);
+                return match entry {
+                    WorkoutEntry::FreeRide => ShellEffect::SelectWorkout(None),
+                    WorkoutEntry::Plan(id) => ShellEffect::SelectPlan(id),
+                    WorkoutEntry::Workout(id) => ShellEffect::SelectWorkout(Some(id)),
+                };
             }
             Command::Left | Command::Right => {}
         }
@@ -1197,6 +1224,97 @@ fn pause_detail(net: &ShellNet) -> &'static str {
     } else {
         "The ride keeps going underneath."
     }
+}
+
+/// Build workout picker rows: free ride, plans, optional leave, then library workouts.
+#[must_use]
+pub fn plan_workout_rows(
+    active_plan_id: Option<&str>,
+    completed: &[usize],
+    selected_workout_id: Option<&str>,
+    workouts: &[(String, String, String)],
+) -> (Vec<ShellRow>, Vec<WorkoutEntry>, Option<String>) {
+    let mut rows = vec![ShellRow {
+        label: "Free ride".to_owned(),
+        detail: String::new(),
+        header: false,
+    }];
+    let mut entries = vec![WorkoutEntry::FreeRide];
+    let mut title_name = None;
+
+    for plan in builtin_plans() {
+        let active = active_plan_id == Some(plan.id);
+        let total = plan.sessions.len();
+        let done = completed.len();
+        let detail = if active {
+            let progress = PlanProgress {
+                plan_id: plan.id.to_owned(),
+                completed: completed.to_vec(),
+            };
+            if progress.is_complete(plan) {
+                format!("Active · Complete ({total}/{total})")
+            } else if let Some((_, next)) = progress.next_session(plan) {
+                format!(
+                    "Active · Wk {} ({}/{}) · {}",
+                    next.week,
+                    done + 1,
+                    total,
+                    next.focus
+                )
+            } else {
+                format!("Active · Complete ({total}/{total})")
+            }
+        } else {
+            format!("4 wk · {total} rides")
+        };
+        rows.push(ShellRow {
+            label: format!("Plan · {}", plan.name),
+            detail,
+            header: false,
+        });
+        entries.push(WorkoutEntry::Plan(Some(plan.id.to_owned())));
+    }
+
+    if active_plan_id.is_some() {
+        rows.push(ShellRow {
+            label: "Leave training plan".to_owned(),
+            detail: "Keep progress, switch off plan".to_owned(),
+            header: false,
+        });
+        entries.push(WorkoutEntry::Plan(None));
+    }
+
+    for (name, detail, id) in workouts {
+        rows.push(ShellRow {
+            label: name.clone(),
+            detail: detail.clone(),
+            header: false,
+        });
+        entries.push(WorkoutEntry::Workout(id.clone()));
+    }
+
+    if let Some(plan_id) = active_plan_id
+        && let Some(plan) = find_plan(plan_id)
+    {
+        let progress = PlanProgress {
+            plan_id: plan_id.to_owned(),
+            completed: completed.to_vec(),
+        };
+        if let Some((_, next)) = progress.next_session(plan)
+            && selected_workout_id == Some(next.workout_id)
+        {
+            let total = plan.sessions.len();
+            title_name = Some(format!(
+                "{} · Wk {} ({}/{})",
+                plan.name,
+                next.week,
+                completed.len() + 1,
+                total
+            ));
+        }
+    }
+
+    (rows, entries, title_name)
 }
 
 fn row(label: &str, detail: &str) -> ShellRow {
@@ -1944,7 +2062,10 @@ mod tests {
         shell.set_workouts(
             "Free ride",
             vec![row("Free ride", ""), row("Easy spin", "30 min")],
-            vec![None, Some("easy".to_owned())],
+            vec![
+                WorkoutEntry::FreeRide,
+                WorkoutEntry::Workout("easy".to_owned()),
+            ],
         );
         for _ in 0..6 {
             shell.handle(Command::Down, true, &snap(), &[]);
@@ -1957,7 +2078,7 @@ mod tests {
         shell.handle(Command::Down, true, &snap(), &[]);
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
-            ShellEffect::PickWorkout(Some(id)) if id == "easy"
+            ShellEffect::SelectWorkout(Some(id)) if id == "easy"
         ));
         assert_eq!(shell.screen(), Screen::Title);
         assert_eq!(shell.title_index, 0);
@@ -2180,15 +2301,15 @@ mod tests {
     fn the_workout_picker_reaches_every_plan() {
         let mut shell = Shell::new(false);
         let mut rows = vec![row("Free ride", "")];
-        let mut ids = vec![None];
+        let mut entries = vec![WorkoutEntry::FreeRide];
         for index in 0..15 {
             rows.push(row(
                 &format!("Workout {index}"),
                 "45 min · 58 TSS · IF 0.88 · 540 kJ",
             ));
-            ids.push(Some(format!("w{index}")));
+            entries.push(WorkoutEntry::Workout(format!("w{index}")));
         }
-        shell.set_workouts("Free ride", rows, ids);
+        shell.set_workouts("Free ride", rows, entries);
         for _ in 0..6 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
@@ -2208,7 +2329,7 @@ mod tests {
         assert!(view.rows[15].detail.contains("kJ"));
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
-            ShellEffect::PickWorkout(Some(id)) if id == "w14"
+            ShellEffect::SelectWorkout(Some(id)) if id == "w14"
         ));
     }
 
@@ -2784,5 +2905,66 @@ mod tests {
             course_loading_banner("Penguin Pass", CourseLoadStage::Meshes, 0, true),
             "Loading Penguin Pass — building meshes… Starting when ready."
         );
+    }
+
+    #[test]
+    fn plan_workout_rows_show_active_progress_and_title() {
+        let workouts = vec![(
+            "Easy spin".to_owned(),
+            "30 min".to_owned(),
+            "easy-spin".to_owned(),
+        )];
+        let (rows, entries, title) =
+            plan_workout_rows(Some("base-builder"), &[0], Some("endurance-20"), &workouts);
+        assert_eq!(rows[0].label, "Free ride");
+        assert!(rows[1].label.starts_with("Plan · "));
+        assert!(rows[1].detail.contains("Active · Wk"));
+        assert!(matches!(
+            &entries[1],
+            WorkoutEntry::Plan(Some(id)) if id == "base-builder"
+        ));
+        assert!(rows.iter().any(|r| r.label == "Leave training plan"));
+        assert!(title.is_some());
+        assert!(title.unwrap().contains("Base Builder"));
+    }
+
+    #[test]
+    fn workout_picker_plan_selection_emits_select_plan() {
+        let mut shell = Shell::new(false);
+        let workouts = vec![(
+            "Easy spin".to_owned(),
+            String::new(),
+            "easy-spin".to_owned(),
+        )];
+        let (rows, entries, _) = plan_workout_rows(None, &[], None, &workouts);
+        shell.set_workouts("Free ride", rows, entries);
+        shell.screen = Screen::Workout;
+        shell.course_index = 1;
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::SelectPlan(Some(id)) if id == "base-builder"
+        ));
+    }
+
+    #[test]
+    fn workout_picker_leave_plan_emits_select_plan_none() {
+        let mut shell = Shell::new(false);
+        let workouts = vec![(
+            "Easy spin".to_owned(),
+            String::new(),
+            "easy-spin".to_owned(),
+        )];
+        let (rows, entries, _) = plan_workout_rows(Some("base-builder"), &[], None, &workouts);
+        let leave = entries
+            .iter()
+            .position(|e| *e == WorkoutEntry::Plan(None))
+            .expect("leave");
+        shell.set_workouts("Free ride", rows, entries);
+        shell.screen = Screen::Workout;
+        shell.course_index = leave;
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::SelectPlan(None)
+        ));
     }
 }

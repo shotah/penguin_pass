@@ -320,6 +320,7 @@ impl Hud {
         self.last.heart_profile = session.effective_heart_profile();
         self.last.distance_left_m = session.distance_left_m();
         self.last.is_loop = self.is_loop;
+        self.last.w_prime_fraction = session.coach_snapshot().w_prime_fraction;
         self.marker_m = telemetry.lap_distance_m;
         if (self.marker_m - self.ahead_at).abs() >= 2.5 {
             session.fill_ahead(1000.0, 1000.0 / 48.0, &mut self.ahead);
@@ -628,6 +629,7 @@ fn blank_model() -> (ConsoleModel, ConsoleInput, Chip, String) {
         heart_profile: pp_session::HeartProfile::default(),
         distance_left_m: 0.0,
         is_loop: true,
+        w_prime_fraction: 1.0,
     };
     let mut chip = Chip::default();
     chip.name.push_str("Simulated rider");
@@ -994,6 +996,46 @@ fn paint_hero(board: &mut ConsoleBoard, frame: DesignFrame) {
         &zone,
         frame.px(18.0),
         zone_color,
+    );
+    paint_w_prime_bar(board, frame, x, missing);
+}
+
+fn paint_w_prime_bar(board: &mut ConsoleBoard, frame: DesignFrame, x: f32, missing_power: bool) {
+    if missing_power || !board.model.w_prime_visible {
+        return;
+    }
+    let pct = board.model.w_prime_pct;
+    let frac = f32::from(pct) / 100.0;
+    let bar_y = frame.y(732.0);
+    let track_w = frame.len(100.0);
+    let track_h = frame.len(5.0).max(1.0);
+    let track = Rect2::new(Vector2::new(x, bar_y), Vector2::new(track_w, track_h));
+    let fill_color = if pct >= 50 {
+        GOOD
+    } else if pct >= 25 {
+        WARN
+    } else {
+        BAD
+    };
+    board
+        .base_mut()
+        .draw_rect(track, ui_style::with_alpha(SNOW, 0.16));
+    if frac > 0.0 {
+        let fill = Rect2::new(
+            Vector2::new(x, bar_y),
+            Vector2::new(track_w * frac, track_h),
+        );
+        board.base_mut().draw_rect(fill, fill_color);
+    }
+    let label = format!("W′ {pct}%");
+    let caption = ui_style::font_caption();
+    draw_text(
+        board,
+        &caption,
+        Vector2::new(x + track_w + frame.len(6.0), bar_y),
+        &label,
+        frame.px(14.0),
+        MIST,
     );
 }
 

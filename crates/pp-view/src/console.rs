@@ -87,6 +87,10 @@ pub struct ConsoleModel {
     pub last_unit: String,
     /// Connection chip.
     pub chip: Chip,
+    /// W′ balance fill, 0–100. Hidden unless [`Self::w_prime_visible`].
+    pub w_prime_pct: u8,
+    /// Show the matchbook bar when anaerobic capacity is drained.
+    pub w_prime_visible: bool,
 }
 
 /// Physics and sensor inputs for [`refresh`].
@@ -120,6 +124,8 @@ pub struct ConsoleInput {
     pub distance_left_m: f64,
     /// Closed course. The last row is the lap; otherwise distance left.
     pub is_loop: bool,
+    /// W′ remaining as a fraction of the rider's W′ capacity, `0.0..=1.0`.
+    pub w_prime_fraction: f32,
 }
 
 /// Fill `model` from `input` and `chip`. Returns whether any string changed.
@@ -171,6 +177,21 @@ pub fn refresh(
     dirty |= write_whole(&mut model.elevation, scratch, input.elevation_m);
     dirty |= write_last_row(model, scratch, input);
     dirty |= assign_chip(&mut model.chip, chip);
+    let frac = if input.w_prime_fraction.is_finite() {
+        input.w_prime_fraction.clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    let pct = (frac * 100.0).round() as u8;
+    let visible = input.power_w.is_some() && frac < 0.96;
+    if model.w_prime_pct != pct {
+        model.w_prime_pct = pct;
+        dirty = true;
+    }
+    if model.w_prime_visible != visible {
+        model.w_prime_visible = visible;
+        dirty = true;
+    }
     dirty
 }
 
@@ -465,6 +486,7 @@ mod tests {
             ftp_w: 200,
             distance_left_m: 2900.0,
             is_loop: true,
+            w_prime_fraction: 1.0,
         }
     }
 
@@ -652,5 +674,26 @@ mod tests {
         assert_eq!(model.heart_zone, 0);
         assert_eq!(model.heart_zone_tag, "");
         assert!(!refresh(&mut model, &mut scratch, &sample, &chip));
+    }
+
+    #[test]
+    fn w_prime_matchbook_hides_at_full_and_without_power() {
+        let mut model = ConsoleModel::default();
+        let mut scratch = String::new();
+        let chip = simulated();
+        let mut sample = input();
+        refresh(&mut model, &mut scratch, &sample, &chip);
+        assert!(!model.w_prime_visible);
+        assert_eq!(model.w_prime_pct, 100);
+
+        sample.w_prime_fraction = 0.72;
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert!(model.w_prime_visible);
+        assert_eq!(model.w_prime_pct, 72);
+
+        sample.power_w = None;
+        sample.power_3s_w = None;
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert!(!model.w_prime_visible);
     }
 }

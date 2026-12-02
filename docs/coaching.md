@@ -188,13 +188,25 @@ Each plan assumes **3–4 rides per week**: three build weeks and one recovery t
 
 Corrupt or missing `coach.toml` loads an empty profile; peaks and plans rebuild from rides.
 
+### In-game Training Plans picker
+
+The title **Workout** row opens the same list from the pause menu. Order: **Free ride**, the four built-in **Plan · …** rows (`base-builder`, `alpine-climber`, `ftp-booster`, `sprint-punch`), **Leave training plan** when a plan is active, then every built-in and imported workout.
+
+| Row detail (inactive plan) | `4 wk · {n} rides` |
+| Row detail (active plan) | `Active · Wk {w} ({done}/{total}) · {focus}` or `Active · Complete ({total}/{total})` |
+| Accept a plan | Sets the active plan, queues the next scheduled workout for the ride, and shows a toast |
+| Leave training plan | Clears the active plan id (toast: *Training plan cleared*) |
+
+When the selected workout matches the plan’s next session, the title row reads `{Plan name} · Wk {w} ({session}/{total})` instead of the workout name alone.
+
 ### In-ride cues
 
 While a structured workout runs (`WorkoutRun` in the session, same ERG path as today):
 
 - **Interval countdown**: audio ticks at 5, 4, 3, 2, 1 s before hard steps (existing sfx bus; levels in `docs/sound.md`)
 - **Zone hints**: cadence, power zone, and HR zone strings when the step's `textevent` cues are empty and coaching has a better individual target
-- **Climb pacing**: when grade and W′ balance imply unsustainable power, a short console hint (Phase 3 ties this to the W′ gauge)
+- **W′ matchbook on the console**: when measured power is present and W′ balance has dropped below **96%** of capacity, the ride console draws a compact bar and `W′ {n}%` label beside the power column (green ≥ 50%, amber 25–49%, red below 25%). Hidden during calm Z1–Z3 cruising at full capacity.
+- **Climb pacing**: when grade and W′ balance imply unsustainable power, a short console hint (additional copy in Phase 3)
 
 Cues are suggestions only. They never change ERG target watts except through the workout plan the rider already selected.
 

@@ -67,7 +67,9 @@ pub use pp_routegen::{EndlessRoute, TerrainPreset};
 pub use pp_segments::{SegmentKind, StoredCourse};
 pub use pp_strava::StravaState;
 pub use pp_trainer::{ConnectionState, DiscoveredTrainer, SessionMode, Trainer, TrainerError};
-pub use pp_workout::{WorkoutResult, WorkoutView};
+pub use pp_workout::{
+    PlanProgress, PlanSession, TrainingPlan, WorkoutResult, WorkoutView, builtin_plans, find_plan,
+};
 pub use readout::{LiveReadout, MAX_POWER_WINDOW_S, POWER_AVERAGE_WINDOW_S};
 pub use room::{TogetherResult, TogetherRider, TogetherStatus};
 pub use session::{

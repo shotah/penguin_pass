@@ -268,6 +268,7 @@ stands on its top edge.
 | Zone ladder | x 52, y 658 to 754. Seven segments 16 x 12, 2 px apart, radius 2, Z1 at the bottom. Current zone solid and 22 wide; the rest at 34 % |
 | Hero power | x 88, 88 px Bold. `W` 24 px Medium `mist`, 8 px after the digits |
 | Zone label | x 88, caption in the zone colour: `Z6 ANAEROBIC` |
+| W′ matchbook | x 88, y 732 when W′ &lt; 96 % of capacity: 100 px track (5 px, `snow` 16 %), fill in `good` / `warn` / `bad`, caption `W′ {n}%` 14 px to the right |
 | Cadence | x 336, 52 px Bold; label `rpm` |
 | Heart rate | x 452, 52 px Bold in the active HR zone colour when a strap reports and zones are known; label `bpm`, or `bpm · Z1`..`Z5` when tagged |
 | Speed | x 580, 52 px Bold; label `km/h` |
@@ -519,7 +520,7 @@ ships it becomes the sixth menu item and A opens the picker.
 | Trainer | Trainer pairing in settings |
 | Heart rate | Heart-rate pairing in settings |
 | Settings | Settings |
-| Workout | Workout picker |
+| Workout | Workout picker (free ride, four **Plan · …** rows, optional **Leave training plan**, then library workouts with sparklines) |
 | Quit | Quit confirm |
 | Progress | Progress screen |
 | Metrics | Metrics screen |
