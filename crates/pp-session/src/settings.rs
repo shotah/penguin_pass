@@ -8,6 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use pp_cast::CastQuality;
 use pp_core::RiderProfile;
 use serde::de::{self, Deserializer, Visitor};
 use serde::{Deserialize, Serialize};
@@ -104,6 +105,7 @@ const HEADER: &str = "\
 # share_heart: when true, heart rate is sent to other riders. Off when missing.
 # resting_hr_bpm, max_hr_bpm, and lthr_bpm personalize heart-rate zones. Omit when unknown.
 # resting_hr_bpm is 30 to 110. max_hr_bpm is 120 to 230. lthr_bpm is 100 to 215.
+# cast_quality is 1080p or 720p for Google Cast TV streaming. Missing loads as 1080p.
 ";
 
 /// Rider, trainer, and display preferences.
@@ -161,6 +163,12 @@ pub struct Settings {
         deserialize_with = "de_dashboard_port"
     )]
     pub dashboard_port: u16,
+    /// Google Cast HLS stream resolution. `1080p` or `720p`.
+    ///
+    /// Missing from older files, which load as `1080p`. Unknown text normalizes
+    /// to `1080p`.
+    #[serde(default = "default_cast_quality")]
+    pub cast_quality: String,
     /// Whether the game window starts in fullscreen. The session stores this;
     /// Godot applies it to the window.
     #[serde(default = "default_true")]
@@ -328,6 +336,7 @@ impl Default for Settings {
             last_trainer_id: None,
             dashboard_enabled: default_true(),
             dashboard_port: default_dashboard_port(),
+            cast_quality: default_cast_quality(),
             fullscreen: default_true(),
             control_trainer: default_true(),
             course: CourseChoice::PenguinPass,
@@ -376,6 +385,10 @@ const fn default_trainer_difficulty() -> f32 {
 
 const fn default_dashboard_port() -> u16 {
     DEFAULT_DASHBOARD_PORT
+}
+
+fn default_cast_quality() -> String {
+    CastQuality::FullHd1080.as_str().to_owned()
 }
 
 const fn default_true() -> bool {
@@ -526,6 +539,9 @@ impl Settings {
         settings.lthr_bpm = settings
             .lthr_bpm
             .map(|bpm| bpm.clamp(MIN_LTHR_BPM, MAX_LTHR_BPM));
+        settings.cast_quality = CastQuality::parse(settings.cast_quality.trim())
+            .as_str()
+            .to_owned();
         settings
     }
 
@@ -619,21 +635,11 @@ impl Settings {
     pub fn save(&self, path: impl AsRef<Path>) -> Result<(), SettingsError> {
         let path = path.as_ref();
         let body = encode(&self.normalized())?;
-        if let Some(parent) = path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            fs::create_dir_all(parent).map_err(SettingsError::CreateDir)?;
-        }
-        let tmp = temp_path(path);
-        if let Err(err) = fs::write(&tmp, body.as_bytes()) {
-            let _ = fs::remove_file(&tmp);
-            return Err(SettingsError::Write(err));
-        }
-        if let Err(err) = fs::rename(&tmp, path) {
-            let _ = fs::remove_file(&tmp);
-            return Err(SettingsError::Rename(err));
-        }
-        Ok(())
+        pp_core::atomic_write(path, body.as_bytes()).map_err(|err| match err {
+            pp_core::AtomicWriteError::CreateDir(source) => SettingsError::CreateDir(source),
+            pp_core::AtomicWriteError::Write(source) => SettingsError::Write(source),
+            pp_core::AtomicWriteError::Rename(source) => SettingsError::Rename(source),
+        })
     }
 }
 
@@ -756,6 +762,7 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
                 u16::from(MAX_MUSIC_VOLUME),
             )?,
             "music_folder" => expect_string(key, item)?,
+            "cast_quality" => expect_string(key, item)?,
             "rider" | "heart_rate_id" | "heart_rate_name" | "rides_folder" | "time_of_day"
             | "weather" | "display_name" => {
                 expect_string(key, item)?;
@@ -930,26 +937,6 @@ fn round_u16(value: f64, default: u16, min: u16, max: u16) -> u16 {
     }
     let whole = rounded as u16;
     whole.clamp(min, max)
-}
-
-fn temp_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .unwrap_or(std::ffi::OsStr::new("settings.toml"));
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0);
-    let unique = format!(
-        ".{}.{}.{}.tmp",
-        file_name.to_string_lossy(),
-        std::process::id(),
-        nanos
-    );
-    match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent.join(unique),
-        _ => PathBuf::from(unique),
-    }
 }
 
 struct LooseVisitor;
@@ -1288,6 +1275,7 @@ mod tests {
         assert!(!settings.course_reversed);
         assert_eq!(settings.display_name, "");
         assert!(!settings.share_heart);
+        assert_eq!(settings.cast_quality, "1080p");
 
         let profile = settings.rider_profile();
         let defaults = RiderProfile::default();
@@ -1340,6 +1328,7 @@ mod tests {
             resting_hr_bpm: None,
             max_hr_bpm: None,
             lthr_bpm: None,
+            cast_quality: "720p".to_owned(),
         };
 
         settings.save(&path).expect("save");
@@ -1761,6 +1750,41 @@ fullscreen = false
         assert!(warning.contains("resting_hr_bpm"), "{warning}");
         assert!(warning.contains("max_hr_bpm"), "{warning}");
         assert!(warning.contains("lthr_bpm"), "{warning}");
+    }
+
+    #[test]
+    fn cast_quality_defaults_round_trips_and_normalizes() {
+        let defaults = Settings::default();
+        assert_eq!(defaults.cast_quality, "1080p");
+
+        let dir = TempDir::new();
+        let path = dir.path().join("cast.toml");
+        let settings = Settings {
+            cast_quality: "720p".to_owned(),
+            ..Settings::default()
+        };
+        settings.save(&path).expect("save");
+        let loaded = Settings::load(&path);
+        assert_eq!(loaded.warning, None);
+        assert_eq!(loaded.settings.cast_quality, "720p");
+
+        let mixed = Settings {
+            cast_quality: "720P".to_owned(),
+            ..Settings::default()
+        };
+        assert_eq!(mixed.normalized().cast_quality, "720p");
+
+        let junk = Settings {
+            cast_quality: "  4k  ".to_owned(),
+            ..Settings::default()
+        };
+        assert_eq!(junk.normalized().cast_quality, "1080p");
+
+        let blank = Settings {
+            cast_quality: "   ".to_owned(),
+            ..Settings::default()
+        };
+        assert_eq!(blank.normalized().cast_quality, "1080p");
     }
 
     #[test]

@@ -3,7 +3,88 @@
 //! Units are plain SI-ish numbers. The field name carries the unit. There is
 //! no units library: other crates should use these fields as documented.
 
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde::{Deserialize, Serialize};
+
+/// Which step of [`atomic_write`] failed.
+#[derive(Debug)]
+pub enum AtomicWriteError {
+    /// Creating the parent directory failed.
+    CreateDir(io::Error),
+    /// Writing the temporary file failed.
+    Write(io::Error),
+    /// Renaming the temporary file over the destination failed.
+    Rename(io::Error),
+}
+
+impl fmt::Display for AtomicWriteError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CreateDir(err) => write!(formatter, "could not create parent directory: {err}"),
+            Self::Write(err) => write!(formatter, "could not write temporary file: {err}"),
+            Self::Rename(err) => write!(formatter, "could not replace destination file: {err}"),
+        }
+    }
+}
+
+impl std::error::Error for AtomicWriteError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::CreateDir(err) | Self::Write(err) | Self::Rename(err) => Some(err),
+        }
+    }
+}
+
+/// Replace `path` with `bytes` using a same-directory temporary file.
+///
+/// Creates the parent directory when it is missing and non-empty. The bytes
+/// are written to a unique sibling `.tmp` file first, then renamed over
+/// `path`. The temporary file is removed when the write or rename fails.
+///
+/// # Errors
+///
+/// Returns [`AtomicWriteError`] when the parent directory cannot be created,
+/// the temporary file cannot be written, or the rename fails.
+pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), AtomicWriteError> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent).map_err(AtomicWriteError::CreateDir)?;
+    }
+    let tmp = sibling_temp_path(path);
+    if let Err(err) = fs::write(&tmp, bytes) {
+        let _ = fs::remove_file(&tmp);
+        return Err(AtomicWriteError::Write(err));
+    }
+    if let Err(err) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(AtomicWriteError::Rename(err));
+    }
+    Ok(())
+}
+
+fn sibling_temp_path(path: &Path) -> PathBuf {
+    let file_name = path.file_name().unwrap_or(std::ffi::OsStr::new("file"));
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let unique = format!(
+        ".{}.{}.{}.tmp",
+        file_name.to_string_lossy(),
+        std::process::id(),
+        nanos
+    );
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join(unique),
+        _ => PathBuf::from(unique),
+    }
+}
 
 /// One reading from a trainer.
 ///
@@ -302,6 +383,81 @@ mod tests {
         assert_eq!(RoadSurface::Gravel.label(), "gravel");
         assert_eq!(RoadSurface::Ice.label(), "ice");
         assert_eq!(RoadSurface::WoodenBoards.label(), "wooden-boards");
+    }
+
+    #[test]
+    fn atomic_write_creates_nested_parent_directory() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let base = std::env::temp_dir().join(format!(
+            "pp-core-atomic-write-nested-{}-{stamp}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        let path = base.join("nested/deep/settings.toml");
+        atomic_write(&path, b"ok\n").expect("write");
+        assert_eq!(fs::read(&path).unwrap(), b"ok\n");
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn atomic_write_overwrites_without_leaving_temp_files() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let base = std::env::temp_dir().join(format!(
+            "pp-core-atomic-write-overwrite-{}-{stamp}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let path = base.join("settings.toml");
+        atomic_write(&path, b"first\n").expect("first write");
+        atomic_write(&path, b"second\n").expect("second write");
+        assert_eq!(fs::read(&path).unwrap(), b"second\n");
+        for entry in fs::read_dir(&base).unwrap() {
+            let name = entry.unwrap().file_name();
+            assert!(
+                !name.to_string_lossy().ends_with(".tmp"),
+                "leftover temp file: {}",
+                name.to_string_lossy()
+            );
+        }
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn atomic_write_removes_temp_when_rename_fails() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let base = std::env::temp_dir().join(format!(
+            "pp-core-atomic-write-rename-fail-{}-{stamp}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let blocker = base.join("blocker");
+        fs::create_dir(&blocker).unwrap();
+        let err = atomic_write(&blocker, b"data").expect_err("rename onto directory");
+        assert!(matches!(err, AtomicWriteError::Rename(_)));
+        for entry in fs::read_dir(&base).unwrap() {
+            let path = entry.unwrap().path();
+            if path == blocker {
+                assert!(path.is_dir());
+                continue;
+            }
+            assert!(
+                !path.extension().is_some_and(|ext| ext == "tmp"),
+                "leftover temp file: {}",
+                path.display()
+            );
+        }
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

@@ -1,8 +1,7 @@
 //! The Strava TOML file: keys, tokens, and uploaded file names.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::fs;
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
@@ -121,44 +120,17 @@ pub(crate) fn load(path: &Path) -> (Store, bool) {
 pub(crate) fn save(path: &Path, store: &Store) -> Result<(), StoreError> {
     let mut body = String::from(HEADER);
     body.push_str(&toml::to_string_pretty(store).map_err(StoreError::Encode)?);
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        fs::create_dir_all(parent).map_err(StoreError::CreateDir)?;
-    }
-    let tmp = temp_path(path);
-    match write_private(&tmp, body.as_bytes()) {
-        Ok(()) => {}
-        Err(err) => {
-            let _ = fs::remove_file(&tmp);
-            return Err(err);
-        }
-    }
-    if let Err(err) = fs::rename(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(StoreError::Rename(err));
-    }
-    Ok(())
-}
-
-fn write_private(path: &Path, bytes: &[u8]) -> Result<(), StoreError> {
-    let mut options = OpenOptions::new();
-    options.write(true).create(true).truncate(true);
+    pp_core::atomic_write(path, body.as_bytes()).map_err(|err| match err {
+        pp_core::AtomicWriteError::CreateDir(source) => StoreError::CreateDir(source),
+        pp_core::AtomicWriteError::Write(source) => StoreError::Write(source),
+        pp_core::AtomicWriteError::Rename(source) => StoreError::Rename(source),
+    })?;
     // Owner-only on Unix. Windows has no mode bits; the file stays in the
     // user's profile with the default ACL.
     #[cfg(unix)]
     {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600)).map_err(StoreError::Write)?;
     }
-    let mut file = options.open(path).map_err(StoreError::Write)?;
-    file.write_all(bytes).map_err(StoreError::Write)?;
-    file.sync_all().map_err(StoreError::Write)?;
     Ok(())
-}
-
-fn temp_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(format!(".{}.tmp", std::process::id()));
-    path.with_file_name(name)
 }

@@ -21,6 +21,8 @@ copies to `licenses/assets.md`.
 | ascii | 1.1.0 | Apache-2.0 OR MIT | https://github.com/tomprogrammer/rust-ascii |
 | async-trait | 0.1.92 | MIT OR Apache-2.0 | https://github.com/dtolnay/async-trait |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT | https://github.com/smol-rs/atomic-waker |
+| aws-lc-rs | 1.19.0 | ISC AND (Apache-2.0 OR ISC) | https://github.com/aws/aws-lc-rs |
+| aws-lc-sys | 0.47.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) | https://github.com/aws/aws-lc-rs |
 | axum | 0.8.9 | MIT | https://github.com/tokio-rs/axum |
 | axum-core | 0.5.6 | MIT | https://github.com/tokio-rs/axum |
 | base64 | 0.22.1 | MIT OR Apache-2.0 | https://github.com/marshallpierce/rust-base64 |
@@ -29,6 +31,7 @@ copies to `licenses/assets.md`.
 | bluez-async | 0.9.0 | MIT OR Apache-2.0 | https://github.com/bluez-rs/bluez-async/ |
 | bluez-generated | 0.4.0 | MIT OR Apache-2.0 | https://github.com/bluez-rs/bluez-async/ |
 | btleplug | 0.13.5 | MIT/Apache-2.0/BSD-3-Clause | https://github.com/deviceplug/btleplug |
+| byteorder | 1.5.0 | Unlicense OR MIT | https://github.com/BurntSushi/byteorder |
 | bytes | 1.12.2 | MIT | https://github.com/tokio-rs/bytes |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/cfg-if |
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/stream-ciphers |
@@ -116,6 +119,7 @@ copies to `licenses/assets.md`.
 | octets | 0.3.7 | BSD-2-Clause | https://github.com/cloudflare/quiche |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | https://github.com/matklad/once_cell |
 | opaque-debug | 0.3.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
+| openssl-probe | 0.2.2 | MIT OR Apache-2.0 | https://github.com/rustls/openssl-probe |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | https://github.com/Amanieu/parking_lot |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 | https://github.com/servo/rust-url/ |
 | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite |
@@ -123,25 +127,27 @@ copies to `licenses/assets.md`.
 | poly1305 | 0.8.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/universal-hashes |
 | postcard | 1.2.0 | MIT OR Apache-2.0 | https://github.com/jamesmunns/postcard |
 | potential_utf | 0.1.6 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| pp-arcade | 0.1.10 | MIT |  |
-| pp-bots | 0.1.10 | MIT |  |
-| pp-cast | 0.1.10 | MIT |  |
-| pp-controllers | 0.1.10 | MIT |  |
-| pp-core | 0.1.10 | MIT |  |
-| pp-course | 0.1.10 | MIT |  |
-| pp-ftms | 0.1.10 | MIT |  |
-| pp-net | 0.1.10 | MIT |  |
-| pp-record | 0.1.10 | MIT |  |
-| pp-rider | 0.1.10 | MIT |  |
-| pp-routegen | 0.1.10 | MIT |  |
-| pp-segments | 0.1.10 | MIT |  |
-| pp-session | 0.1.10 | MIT |  |
-| pp-strava | 0.1.10 | MIT |  |
-| pp-trainer | 0.1.10 | MIT |  |
-| pp-view | 0.1.10 | MIT |  |
-| pp-workout | 0.1.10 | MIT |  |
-| pp-world | 0.1.10 | MIT |  |
+| pp-arcade | 0.1.12 | MIT |  |
+| pp-bots | 0.1.12 | MIT |  |
+| pp-cast | 0.1.12 | MIT |  |
+| pp-controllers | 0.1.12 | MIT |  |
+| pp-core | 0.1.12 | MIT |  |
+| pp-course | 0.1.12 | MIT |  |
+| pp-ftms | 0.1.12 | MIT |  |
+| pp-net | 0.1.12 | MIT |  |
+| pp-record | 0.1.12 | MIT |  |
+| pp-rider | 0.1.12 | MIT |  |
+| pp-routegen | 0.1.12 | MIT |  |
+| pp-segments | 0.1.12 | MIT |  |
+| pp-session | 0.1.12 | MIT |  |
+| pp-strava | 0.1.12 | MIT |  |
+| pp-trainer | 0.1.12 | MIT |  |
+| pp-view | 0.1.12 | MIT |  |
+| pp-workout | 0.1.12 | MIT |  |
+| pp-world | 0.1.12 | MIT |  |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
+| protobuf | 3.7.2 | MIT | https://github.com/stepancheg/rust-protobuf/ |
+| protobuf-support | 3.7.2 | MIT | https://github.com/stepancheg/rust-protobuf/ |
 | quote | 1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
 | rand | 0.10.4 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 | https://github.com/rust-random/rand_core |
@@ -151,7 +157,9 @@ copies to `licenses/assets.md`.
 | renetcode | 2.0.0 | MIT OR Apache-2.0 | https://github.com/lucaspoffo/renet |
 | ring | 0.17.14 | Apache-2.0 AND ISC | https://github.com/briansmith/ring |
 | roxmltree | 0.20.0 | MIT OR Apache-2.0 | https://github.com/RazrFalcon/roxmltree |
+| rust_cast | 0.21.0 | MIT | https://github.com/azasypkin/rust-cast |
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/rustls |
+| rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | https://github.com/rustls/rustls-native-certs |
 | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | https://github.com/rustls/pki-types |
 | rustls-webpki | 0.103.17 | ISC | https://github.com/rustls/webpki |
 | rustyfit | 0.11.2 | BSD-3-Clause | https://github.com/muktihari/rustyfit |
@@ -172,10 +180,13 @@ copies to `licenses/assets.md`.
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | https://github.com/storyyeller/stable_deref_trait |
 | static_assertions | 1.1.0 | MIT OR Apache-2.0 | https://github.com/nvzqz/static-assertions-rs |
 | subtle | 2.6.1 | BSD-3-Clause | https://github.com/dalek-cryptography/subtle |
+| syn | 2.0.119 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
 | syn | 3.0.10 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
 | sync_wrapper | 1.0.2 | Apache-2.0 | https://github.com/Actyx/sync_wrapper |
 | synstructure | 0.14.0 | MIT | https://github.com/mystor/synstructure |
+| thiserror | 1.0.69 | MIT OR Apache-2.0 | https://github.com/dtolnay/thiserror |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | https://github.com/dtolnay/thiserror |
+| thiserror-impl | 1.0.69 | MIT OR Apache-2.0 | https://github.com/dtolnay/thiserror |
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | https://github.com/dtolnay/thiserror |
 | tiny_http | 0.12.0 | MIT OR Apache-2.0 | https://github.com/tiny-http/tiny-http |
 | tinystr | 0.8.5 | Unicode-3.0 | https://github.com/unicode-org/icu4x |

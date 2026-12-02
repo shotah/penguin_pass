@@ -3,7 +3,7 @@
 
 use godot::classes::{
     AudioEffect, AudioEffectCapture, AudioServer, AudioStream, AudioStreamOggVorbis,
-    AudioStreamPlayer, INode, Node, ProjectSettings,
+    AudioStreamPlayer, FileAccess, INode, Node, ProjectSettings,
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
@@ -468,8 +468,12 @@ fn free_player(player: Option<Gd<AudioStreamPlayer>>) {
 
 fn load_ogg(file: &str, looping: bool) -> Option<Gd<AudioStream>> {
     let path = format!("res://assets/sfx/{file}");
-    let mut clip = AudioStreamOggVorbis::load_from_file(&GString::from(path.as_str()))
-        .or_else(|| load_ogg_buffer(&path))?;
+    let gpath = GString::from(path.as_str());
+    if !FileAccess::file_exists(&gpath) {
+        return None;
+    }
+    let mut clip =
+        AudioStreamOggVorbis::load_from_file(&gpath).or_else(|| load_ogg_buffer(&path))?;
     clip.set_loop(looping);
     Some(clip.upcast())
 }

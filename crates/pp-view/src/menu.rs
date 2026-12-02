@@ -5,12 +5,130 @@
 //! [`MenuView`] and performs [`Action`].
 
 use pp_session::{
-    DashboardRun, MAX_BIKE_MASS_KG, MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM, MAX_RESTING_HR_BPM,
-    MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY, MIN_BIKE_MASS_KG, MIN_FTP_W, MIN_LTHR_BPM,
-    MIN_MAX_HR_BPM, MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
+    CastDeviceInfo, CastPhase, CastQuality, CastSnapshot, DashboardRun, MAX_BIKE_MASS_KG,
+    MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM, MAX_RESTING_HR_BPM, MAX_RIDER_MASS_KG,
+    MAX_TRAINER_DIFFICULTY, MIN_BIKE_MASS_KG, MIN_FTP_W, MIN_LTHR_BPM, MIN_MAX_HR_BPM,
+    MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
 };
 
-const MAIN_ROWS: usize = 29;
+/// One row on the main settings page, in display order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MainRow {
+    /// Trainer link and pairing.
+    Trainer,
+    /// Resistance follows the road.
+    ControlTrainer,
+    /// Trainer difficulty percent.
+    TrainerDifficulty,
+    /// Rider mass.
+    RiderWeight,
+    /// Bike mass.
+    BikeWeight,
+    /// Functional threshold power.
+    Ftp,
+    /// Rider preset.
+    Rider,
+    /// Kit selection.
+    Kit,
+    /// Zwift Click / Play / Ride.
+    ZwiftControllers,
+    /// Companion dashboard.
+    Dashboard,
+    /// Full screen toggle.
+    Fullscreen,
+    /// Music volume.
+    MusicVolume,
+    /// Ambient sound volume.
+    AmbientVolume,
+    /// Sound effects volume.
+    EffectsVolume,
+    /// Rider breathing sound.
+    RiderBreathing,
+    /// Custom music folder.
+    MusicFolder,
+    /// Restart the ride.
+    RestartRide,
+    /// Quit the game.
+    Quit,
+    /// Open the rides folder.
+    OpenRidesFolder,
+    /// Fish and powerups.
+    Arcade,
+    /// Best-lap ghost.
+    Ghost,
+    /// Time of day preset.
+    TimeOfDay,
+    /// Weather preset.
+    Weather,
+    /// Computer riders count.
+    BotsCount,
+    /// Strava connect row.
+    Strava,
+    /// Strava auto-upload.
+    StravaAutoUpload,
+    /// Resting heart rate.
+    RestingHr,
+    /// Max heart rate.
+    MaxHr,
+    /// Threshold heart rate.
+    ThresholdHr,
+    /// Google Cast TV streaming.
+    CastTv,
+}
+
+impl MainRow {
+    /// Every main page row, top to bottom.
+    pub const ALL: &[MainRow] = &[
+        MainRow::Trainer,
+        MainRow::ControlTrainer,
+        MainRow::TrainerDifficulty,
+        MainRow::RiderWeight,
+        MainRow::BikeWeight,
+        MainRow::Ftp,
+        MainRow::Rider,
+        MainRow::Kit,
+        MainRow::ZwiftControllers,
+        MainRow::Dashboard,
+        MainRow::Fullscreen,
+        MainRow::MusicVolume,
+        MainRow::AmbientVolume,
+        MainRow::EffectsVolume,
+        MainRow::RiderBreathing,
+        MainRow::MusicFolder,
+        MainRow::RestartRide,
+        MainRow::Quit,
+        MainRow::OpenRidesFolder,
+        MainRow::Arcade,
+        MainRow::Ghost,
+        MainRow::TimeOfDay,
+        MainRow::Weather,
+        MainRow::BotsCount,
+        MainRow::Strava,
+        MainRow::StravaAutoUpload,
+        MainRow::RestingHr,
+        MainRow::MaxHr,
+        MainRow::ThresholdHr,
+        MainRow::CastTv,
+    ];
+
+    /// Row index for this variant.
+    #[must_use]
+    pub fn index(self) -> usize {
+        Self::ALL
+            .iter()
+            .position(|&row| row == self)
+            .expect("main row in ALL")
+    }
+
+    /// Variant at `index`, if in range.
+    #[must_use]
+    pub fn from_index(index: usize) -> Option<Self> {
+        Self::ALL.get(index).copied()
+    }
+}
+
+/// Number of rows on the main settings page.
+pub const MAIN_ROW_COUNT: usize = MainRow::ALL.len();
 
 /// What the player just pressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +177,16 @@ pub enum Action {
     ForgetHeart,
     /// Connect, cancel, or disconnect Strava.
     Strava,
+    /// Open the Cast to TV page; the game should start mDNS scan.
+    OpenCast,
+    /// Leave the Cast page; the game can stop mDNS when idle.
+    CloseCast,
+    /// User chose Scan for TVs.
+    ScanCast,
+    /// User picked a discovered Cast device.
+    StartCast(String),
+    /// User chose Stop casting.
+    StopCast,
 }
 
 /// Which page is showing.
@@ -74,6 +202,8 @@ pub enum Page {
     ConfirmQuit,
     /// Heart-rate straps.
     Heart,
+    /// Chromecast / Google TV picker.
+    Cast,
 }
 
 /// One discovered trainer, already ordered or not.
@@ -138,6 +268,8 @@ pub struct Snapshot {
     pub in_group: bool,
     /// Steam is running and invites are available.
     pub steam_invites: bool,
+    /// Google Cast discovery and playback.
+    pub cast: CastSnapshot,
 }
 
 /// One rider the settings row can show. The id is what gets saved.
@@ -240,6 +372,7 @@ impl MenuState {
             Page::Main => self.main_command(command, snap),
             Page::Pairing => self.pairing_command(command, snap),
             Page::Heart => self.heart_command(command, snap),
+            Page::Cast => self.cast_command(command, snap),
             Page::ConfirmRestart => self.confirm(command, true),
             Page::ConfirmQuit => self.confirm(command, false),
         };
@@ -253,6 +386,7 @@ impl MenuState {
             Page::Main => self.main_view(snap),
             Page::Pairing => self.pairing_view(snap),
             Page::Heart => self.heart_view(snap),
+            Page::Cast => self.cast_view(snap),
             Page::ConfirmRestart => confirm_view(
                 "Restart the ride?",
                 "Distance and time go back to zero.",
@@ -269,40 +403,75 @@ impl MenuState {
     fn main_command(&mut self, command: Command, snap: &Snapshot) -> Action {
         match command {
             Command::Up => self.index = self.index.saturating_sub(1),
-            Command::Down => self.index = (self.index + 1).min(MAIN_ROWS - 1),
+            Command::Down => self.index = (self.index + 1).min(MAIN_ROW_COUNT - 1),
             Command::Back => self.close(),
-            Command::Accept => match self.index {
-                0 => {
-                    self.page = Page::Pairing;
-                    self.index = 0;
-                    self.selected_id.clear();
-                    return Action::Scan;
+            Command::Accept => {
+                let Some(row) = MainRow::from_index(self.index) else {
+                    return Action::None;
+                };
+                match row {
+                    MainRow::Trainer => {
+                        self.page = Page::Pairing;
+                        self.index = 0;
+                        self.selected_id.clear();
+                        return Action::Scan;
+                    }
+                    MainRow::MusicFolder => return Action::ChooseMusicFolder,
+                    MainRow::RestartRide => {
+                        self.page = Page::ConfirmRestart;
+                        self.index = 0;
+                    }
+                    MainRow::Quit => {
+                        self.page = Page::ConfirmQuit;
+                        self.index = 0;
+                    }
+                    MainRow::OpenRidesFolder => return Action::OpenRides,
+                    MainRow::CastTv => {
+                        self.page = Page::Cast;
+                        self.index = 0;
+                        return Action::OpenCast;
+                    }
+                    MainRow::Arcade | MainRow::Ghost | MainRow::StravaAutoUpload => {
+                        return Action::Apply(toggled(snap.settings.clone(), row));
+                    }
+                    MainRow::Strava => return Action::Strava,
+                    MainRow::ControlTrainer
+                    | MainRow::ZwiftControllers
+                    | MainRow::Dashboard
+                    | MainRow::Fullscreen
+                    | MainRow::RiderBreathing => {
+                        return Action::Apply(toggled(snap.settings.clone(), row));
+                    }
+                    MainRow::TrainerDifficulty
+                    | MainRow::RiderWeight
+                    | MainRow::BikeWeight
+                    | MainRow::Ftp
+                    | MainRow::Rider
+                    | MainRow::Kit
+                    | MainRow::MusicVolume
+                    | MainRow::AmbientVolume
+                    | MainRow::EffectsVolume
+                    | MainRow::TimeOfDay
+                    | MainRow::Weather
+                    | MainRow::BotsCount
+                    | MainRow::RestingHr
+                    | MainRow::MaxHr
+                    | MainRow::ThresholdHr => {}
                 }
-                15 => return Action::ChooseMusicFolder,
-                16 => {
-                    self.page = Page::ConfirmRestart;
-                    self.index = 0;
-                }
-                17 => {
-                    self.page = Page::ConfirmQuit;
-                    self.index = 0;
-                }
-                18 => return Action::OpenRides,
-                19 | 20 | 25 => return Action::Apply(toggled(snap.settings.clone(), self.index)),
-                24 => return Action::Strava,
-                1 | 8 | 9 | 10 | 14 => {
-                    return Action::Apply(toggled(snap.settings.clone(), self.index));
-                }
-                _ => {}
-            },
+            }
             Command::Left | Command::Right => {
-                if self.index == 15 && matches!(command, Command::Right) {
+                if MainRow::from_index(self.index) == Some(MainRow::MusicFolder)
+                    && matches!(command, Command::Right)
+                {
                     return Action::ChooseMusicFolder;
                 }
                 let increase = matches!(command, Command::Right);
+                let Some(row) = MainRow::from_index(self.index) else {
+                    return Action::None;
+                };
                 if let Some(settings) = stepped(
                     snap.settings.clone(),
-                    self.index,
+                    row,
                     increase,
                     &snap.riders,
                     &snap.kits,
@@ -367,6 +536,98 @@ impl MenuState {
             Command::Left | Command::Right => {}
         }
         Action::None
+    }
+
+    fn cast_command(&mut self, command: Command, snap: &Snapshot) -> Action {
+        let device_rows = snap.cast.devices.len();
+        let count = 2 + device_rows;
+        match command {
+            Command::Up => self.index = self.index.saturating_sub(1),
+            Command::Down => self.index = (self.index + 1).min(count.saturating_sub(1)),
+            Command::Back => {
+                self.page = Page::Main;
+                self.index = MainRow::CastTv.index();
+                return Action::CloseCast;
+            }
+            Command::Accept => match self.index {
+                0 => {
+                    let mut settings = snap.settings.clone();
+                    toggle_cast_quality(&mut settings);
+                    return Action::Apply(settings);
+                }
+                1 => {
+                    if matches!(
+                        snap.cast.phase,
+                        CastPhase::Connecting { .. } | CastPhase::Casting { .. }
+                    ) {
+                        return Action::StopCast;
+                    }
+                    return Action::ScanCast;
+                }
+                row => {
+                    if let Some(device) = snap.cast.devices.get(row - 2) {
+                        return Action::StartCast(device.id.clone());
+                    }
+                }
+            },
+            Command::Left | Command::Right if self.index == 0 => {
+                let mut settings = snap.settings.clone();
+                toggle_cast_quality(&mut settings);
+                return Action::Apply(settings);
+            }
+            Command::Left | Command::Right => {}
+        }
+        Action::None
+    }
+
+    fn cast_view(&mut self, snap: &Snapshot) -> MenuView {
+        let quality = CastQuality::parse(&snap.settings.cast_quality);
+        let mut lines = vec![
+            format!("Cast quality: {}", quality.label()),
+            if matches!(
+                snap.cast.phase,
+                CastPhase::Connecting { .. } | CastPhase::Casting { .. }
+            ) {
+                "Stop casting".to_owned()
+            } else {
+                "Scan for TVs".to_owned()
+            },
+        ];
+        for device in &snap.cast.devices {
+            lines.push(cast_device_label(device));
+        }
+        let index = self.index.min(lines.len().saturating_sub(1));
+        self.index = index;
+
+        let (detail, warn) = if index == 0 {
+            (
+                "1080p (16:9) matches most TVs; switch to 720p if the stream stutters.".to_owned(),
+                false,
+            )
+        } else if index >= 2 {
+            let device = &snap.cast.devices[index - 2];
+            (
+                format!(
+                    "Stream at {} to {} ({}:{}).",
+                    quality.label(),
+                    device.name,
+                    device.host,
+                    device.port
+                ),
+                false,
+            )
+        } else {
+            cast_page_status_detail(snap)
+        };
+
+        MenuView {
+            title: "Cast to TV".to_owned(),
+            lines,
+            detail,
+            selected: index,
+            bars: Vec::new(),
+            warn,
+        }
     }
 
     fn heart_view(&mut self, snap: &Snapshot) -> MenuView {
@@ -484,43 +745,47 @@ impl MenuState {
             resting_hr_line(settings.resting_hr_bpm),
             max_hr_line(settings.max_hr_bpm),
             lthr_line(settings.lthr_bpm),
+            cast_main_line(&snap.cast),
         ];
+        let (cast_warn, cast_detail) = cast_main_detail(&snap.cast);
         let detail = if !self.save_error.is_empty() {
             self.save_error.clone()
         } else {
-            match self.index {
-                2 => "How much of the hill the trainer makes you feel. On-screen speed always uses the real hill.".to_owned(),
-                6 => "Left and right change the rider.".to_owned(),
-                7 => "Colours on that rider. Left and right change it now. The polka-dot kit stays locked until the climb badge.".to_owned(),
-                8 => "Look for Zwift Click, Play, and Ride controllers.".to_owned(),
-                9 => dashboard_detail(snap),
-                0 => "Open this to scan and connect. The ride keeps going.".to_owned(),
-                11 => "How loud the music is. Left and right change it immediately.".to_owned(),
-                12 => "Birds, wind, and the odd bell or stream. Left and right change it immediately.".to_owned(),
-                13 => "The bike, the rush of air, and the ride's cues.".to_owned(),
-                14 => "A quiet breath that follows how hard you are working.".to_owned(),
-                15 => music_folder_detail(snap),
-                18 => "Show the folder of saved rides in the file manager.".to_owned(),
-                19 => "Fish to steer for, and the powerups they award.".to_owned(),
-                20 => "A pale rider on your best first lap.".to_owned(),
-                21 => "Day, a clock that moves with the ride, dawn, sunset, or night.".to_owned(),
-                22 => "Clear, a changing sky, cloud, rain, snow, or fog.".to_owned(),
-                23 => "Computer riders on the road. Off, or a small group.".to_owned(),
-                24 => "Open Strava in the browser, or disconnect.".to_owned(),
-                25 => "Send a saved ride when Strava is connected.".to_owned(),
-                26 => "Resting HR feeds Karvonen heart-rate reserve when threshold HR is not set. Left and right change it. Auto leaves it unset.".to_owned(),
-                27 => "Max HR sets percent-of-max zones when threshold and resting are not both set. Auto uses your highest sustained HR from rides.".to_owned(),
-                28 => "Threshold HR overrides Karvonen and max HR for zone boundaries. Auto leaves it unset.".to_owned(),
+            match MainRow::from_index(self.index) {
+                Some(MainRow::TrainerDifficulty) => "How much of the hill the trainer makes you feel. On-screen speed always uses the real hill.".to_owned(),
+                Some(MainRow::Rider) => "Left and right change the rider.".to_owned(),
+                Some(MainRow::Kit) => "Colours on that rider. Left and right change it now. The polka-dot kit stays locked until the climb badge.".to_owned(),
+                Some(MainRow::ZwiftControllers) => "Look for Zwift Click, Play, and Ride controllers.".to_owned(),
+                Some(MainRow::Dashboard) => dashboard_detail(snap),
+                Some(MainRow::Trainer) => "Open this to scan and connect. The ride keeps going.".to_owned(),
+                Some(MainRow::MusicVolume) => "How loud the music is. Left and right change it immediately.".to_owned(),
+                Some(MainRow::AmbientVolume) => "Birds, wind, and the odd bell or stream. Left and right change it immediately.".to_owned(),
+                Some(MainRow::EffectsVolume) => "The bike, the rush of air, and the ride's cues.".to_owned(),
+                Some(MainRow::RiderBreathing) => "A quiet breath that follows how hard you are working.".to_owned(),
+                Some(MainRow::MusicFolder) => music_folder_detail(snap),
+                Some(MainRow::OpenRidesFolder) => "Show the folder of saved rides in the file manager.".to_owned(),
+                Some(MainRow::Arcade) => "Fish to steer for, and the powerups they award.".to_owned(),
+                Some(MainRow::Ghost) => "A pale rider on your best first lap.".to_owned(),
+                Some(MainRow::TimeOfDay) => "Day, a clock that moves with the ride, dawn, sunset, or night.".to_owned(),
+                Some(MainRow::Weather) => "Clear, a changing sky, cloud, rain, snow, or fog.".to_owned(),
+                Some(MainRow::BotsCount) => "Computer riders on the road. Off, or a small group.".to_owned(),
+                Some(MainRow::Strava) => "Open Strava in the browser, or disconnect.".to_owned(),
+                Some(MainRow::StravaAutoUpload) => "Send a saved ride when Strava is connected.".to_owned(),
+                Some(MainRow::RestingHr) => "Resting HR feeds Karvonen heart-rate reserve when threshold HR is not set. Left and right change it. Auto leaves it unset.".to_owned(),
+                Some(MainRow::MaxHr) => "Max HR sets percent-of-max zones when threshold and resting are not both set. Auto uses your highest sustained HR from rides.".to_owned(),
+                Some(MainRow::ThresholdHr) => "Threshold HR overrides Karvonen and max HR for zone boundaries. Auto leaves it unset.".to_owned(),
+                Some(MainRow::CastTv) => cast_detail,
                 _ => String::new(),
             }
         };
+        let warn = matches!(MainRow::from_index(self.index), Some(MainRow::CastTv)) && cast_warn;
         MenuView {
             title: "Settings".to_owned(),
             selected: self.index.min(lines.len().saturating_sub(1)),
             lines,
             detail,
             bars: Vec::new(),
-            warn: false,
+            warn,
         }
     }
 
@@ -614,16 +879,16 @@ pub fn rank(devices: &[Device]) -> Vec<Device> {
     devices
 }
 
-fn toggled(mut settings: Settings, index: usize) -> Settings {
-    match index {
-        1 => settings.control_trainer = !settings.control_trainer,
-        14 => settings.rider_breathing = !settings.rider_breathing,
-        19 => settings.arcade = !settings.arcade,
-        20 => settings.ghost = !settings.ghost,
-        25 => settings.strava_auto_upload = !settings.strava_auto_upload,
-        8 => settings.zwift_controllers = !settings.zwift_controllers,
-        9 => settings.dashboard_enabled = !settings.dashboard_enabled,
-        10 => settings.fullscreen = !settings.fullscreen,
+fn toggled(mut settings: Settings, row: MainRow) -> Settings {
+    match row {
+        MainRow::ControlTrainer => settings.control_trainer = !settings.control_trainer,
+        MainRow::RiderBreathing => settings.rider_breathing = !settings.rider_breathing,
+        MainRow::Arcade => settings.arcade = !settings.arcade,
+        MainRow::Ghost => settings.ghost = !settings.ghost,
+        MainRow::StravaAutoUpload => settings.strava_auto_upload = !settings.strava_auto_upload,
+        MainRow::ZwiftControllers => settings.zwift_controllers = !settings.zwift_controllers,
+        MainRow::Dashboard => settings.dashboard_enabled = !settings.dashboard_enabled,
+        MainRow::Fullscreen => settings.fullscreen = !settings.fullscreen,
         _ => {}
     }
     settings
@@ -651,14 +916,21 @@ fn rider_name(snap: &Snapshot) -> String {
 
 fn stepped(
     mut settings: Settings,
-    index: usize,
+    row: MainRow,
     increase: bool,
     riders: &[RiderOption],
     kits: &[RiderOption],
 ) -> Option<Settings> {
-    match index {
-        1 | 8 | 9 | 10 | 14 | 19 | 20 | 25 => Some(toggled(settings, index)),
-        2 => {
+    match row {
+        MainRow::ControlTrainer
+        | MainRow::ZwiftControllers
+        | MainRow::Dashboard
+        | MainRow::Fullscreen
+        | MainRow::RiderBreathing
+        | MainRow::Arcade
+        | MainRow::Ghost
+        | MainRow::StravaAutoUpload => Some(toggled(settings, row)),
+        MainRow::TrainerDifficulty => {
             settings.trainer_difficulty = step_f32(
                 settings.trainer_difficulty,
                 0.05,
@@ -668,7 +940,7 @@ fn stepped(
             );
             Some(settings)
         }
-        3 => {
+        MainRow::RiderWeight => {
             settings.rider_mass_kg = step_f32(
                 settings.rider_mass_kg,
                 0.5,
@@ -678,7 +950,7 @@ fn stepped(
             );
             Some(settings)
         }
-        4 => {
+        MainRow::BikeWeight => {
             settings.bike_mass_kg = step_f32(
                 settings.bike_mass_kg,
                 0.5,
@@ -688,13 +960,13 @@ fn stepped(
             );
             Some(settings)
         }
-        5 => {
+        MainRow::Ftp => {
             let next = i32::from(settings.ftp_w) + if increase { 5 } else { -5 };
             settings.ftp_w = u16::try_from(next.clamp(i32::from(MIN_FTP_W), i32::from(MAX_FTP_W)))
                 .unwrap_or(MIN_FTP_W);
             Some(settings)
         }
-        6 => {
+        MainRow::Rider => {
             if riders.is_empty() {
                 return None;
             }
@@ -710,7 +982,7 @@ fn stepped(
             settings.rider = riders[next].id.clone();
             Some(settings)
         }
-        7 => {
+        MainRow::Kit => {
             if kits.is_empty() {
                 return None;
             }
@@ -726,32 +998,32 @@ fn stepped(
             settings.kit = kits[next].id.clone();
             Some(settings)
         }
-        21 => {
+        MainRow::TimeOfDay => {
             settings.time_of_day =
                 crate::extras::cycle_time(&settings.time_of_day, increase).to_owned();
             Some(settings)
         }
-        22 => {
+        MainRow::Weather => {
             settings.weather = crate::extras::cycle_weather(&settings.weather, increase).to_owned();
             Some(settings)
         }
-        23 => {
+        MainRow::BotsCount => {
             settings.bots_count = crate::extras::cycle_bots(settings.bots_count, increase);
             Some(settings)
         }
-        11 => {
+        MainRow::MusicVolume => {
             settings.music_volume = step_volume(settings.music_volume, increase);
             Some(settings)
         }
-        12 => {
+        MainRow::AmbientVolume => {
             settings.ambient_volume = step_volume(settings.ambient_volume, increase);
             Some(settings)
         }
-        13 => {
+        MainRow::EffectsVolume => {
             settings.effects_volume = step_volume(settings.effects_volume, increase);
             Some(settings)
         }
-        15 => {
+        MainRow::MusicFolder => {
             if !increase {
                 settings.music_folder = None;
                 Some(settings)
@@ -759,7 +1031,7 @@ fn stepped(
                 None
             }
         }
-        26 => {
+        MainRow::RestingHr => {
             settings.resting_hr_bpm = step_optional_hr(
                 settings.resting_hr_bpm,
                 increase,
@@ -769,7 +1041,7 @@ fn stepped(
             );
             Some(settings)
         }
-        27 => {
+        MainRow::MaxHr => {
             settings.max_hr_bpm = step_optional_hr(
                 settings.max_hr_bpm,
                 increase,
@@ -779,13 +1051,129 @@ fn stepped(
             );
             Some(settings)
         }
-        28 => {
+        MainRow::ThresholdHr => {
             settings.lthr_bpm =
                 step_optional_hr(settings.lthr_bpm, increase, 165, MIN_LTHR_BPM, MAX_LTHR_BPM);
             Some(settings)
         }
-        _ => None,
+        MainRow::Trainer
+        | MainRow::RestartRide
+        | MainRow::Quit
+        | MainRow::OpenRidesFolder
+        | MainRow::Strava
+        | MainRow::CastTv => None,
     }
+}
+
+fn toggle_cast_quality(settings: &mut Settings) {
+    settings.cast_quality = match CastQuality::parse(&settings.cast_quality) {
+        CastQuality::FullHd1080 => CastQuality::Hd720,
+        CastQuality::Hd720 => CastQuality::FullHd1080,
+    }
+    .as_str()
+    .to_owned();
+}
+
+fn cast_main_line(cast: &CastSnapshot) -> String {
+    match &cast.phase {
+        CastPhase::Idle | CastPhase::Scanning => "Cast to TV: Off".to_owned(),
+        CastPhase::Connecting { device_name } => {
+            format!("Cast to TV: Connecting to {device_name}…")
+        }
+        CastPhase::Casting {
+            device_name,
+            height,
+            ..
+        } => format!("Cast to TV: {device_name} ({height}p)"),
+        CastPhase::Error(_) => "Cast to TV: Error".to_owned(),
+    }
+}
+
+fn cast_main_detail(cast: &CastSnapshot) -> (bool, String) {
+    match &cast.phase {
+        CastPhase::Error(msg) => (true, msg.clone()),
+        CastPhase::Casting {
+            device_name,
+            width,
+            height,
+            ..
+        } => (
+            false,
+            format!(
+                "Streaming to {device_name} at {width}×{height} (16:9). Open to change or stop."
+            ),
+        ),
+        _ => (
+            false,
+            "Stream the 3D ride and HUD to a Chromecast or Google TV on this Wi-Fi at 16:9."
+                .to_owned(),
+        ),
+    }
+}
+
+fn cast_device_label(device: &CastDeviceInfo) -> String {
+    if device.model.is_empty() || device.model == device.name {
+        device.name.clone()
+    } else {
+        format!("{} · {}", device.name, device.model)
+    }
+}
+
+fn cast_page_status_detail(snap: &Snapshot) -> (String, bool) {
+    match &snap.cast.phase {
+        CastPhase::Error(msg) => (msg.clone(), true),
+        CastPhase::Connecting { device_name } => (
+            format!("Connecting to {device_name} and starting live video…"),
+            false,
+        ),
+        CastPhase::Casting {
+            device_name,
+            width,
+            height,
+            ..
+        } => (
+            format!(
+                "Casting to {device_name} at {width}×{height}. Press Accept on Stop casting to return to this screen."
+            ),
+            false,
+        ),
+        CastPhase::Scanning if snap.cast.devices.is_empty() => (
+            "Looking for Chromecast or Google TV devices on this Wi-Fi network…".to_owned(),
+            false,
+        ),
+        _ if snap.cast.devices.is_empty() => (
+            "No Cast TVs found yet. Select Scan for TVs to search again.".to_owned(),
+            false,
+        ),
+        _ => (String::new(), false),
+    }
+}
+
+/// Text lines for the local screen while single-render TV casting is active.
+pub fn cast_card_lines(
+    cast: &CastSnapshot,
+    power_w: f32,
+    speed_kph: f32,
+    grade_pct: f32,
+) -> (String, String, String) {
+    let headline = match &cast.phase {
+        CastPhase::Connecting { device_name } => format!("Connecting to {device_name}…"),
+        CastPhase::Casting {
+            device_name,
+            height,
+            ..
+        } => format!("Casting to {device_name} · {height}p"),
+        _ => String::new(),
+    };
+    let stats_line = format!(
+        "{:.0} W  ·  {:.1} km/h  ·  {:+.1}%",
+        power_w.round(),
+        speed_kph,
+        grade_pct
+    );
+    let hint_line =
+        "3D rendering moved to the TV (16:9). Open Settings → Cast to TV to stop.".to_owned();
+    (headline, stats_line, hint_line)
 }
 
 fn step_volume(value: u8, increase: bool) -> u8 {
@@ -956,6 +1344,7 @@ mod tests {
             strava: crate::extras::StravaRow::Connect,
             in_group: false,
             steam_invites: false,
+            cast: CastSnapshot::default(),
             devices: vec![
                 Device {
                     id: "FAKE:KICKR".to_owned(),
@@ -1184,5 +1573,102 @@ mod tests {
         assert_eq!(ranked[0].name, "Alpha");
         assert_eq!(signal(None), "no signal");
         assert_eq!(signal(Some(-80)), "weak");
+    }
+
+    #[test]
+    fn music_volume_stays_at_index_eleven_for_smoke_navigation() {
+        assert_eq!(MainRow::MusicVolume.index(), 11);
+        assert_eq!(MainRow::CastTv.index(), 29);
+    }
+
+    #[test]
+    fn cast_page_opens_toggles_quality_and_controls_devices() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        menu.index = MainRow::CastTv.index();
+        assert!(matches!(
+            menu.handle(Command::Accept, &snap()),
+            Action::OpenCast
+        ));
+        assert_eq!(menu.page(), Page::Cast);
+
+        let Action::Apply(settings) = menu.handle(Command::Right, &snap()) else {
+            panic!("cast quality");
+        };
+        assert_eq!(settings.cast_quality, "720p");
+
+        let mut with_720 = snap();
+        with_720.settings.cast_quality = "720p".to_owned();
+        let Action::Apply(settings) = menu.handle(Command::Accept, &with_720) else {
+            panic!("cast quality accept");
+        };
+        assert_eq!(settings.cast_quality, "1080p");
+
+        menu.index = 1;
+        assert!(matches!(
+            menu.handle(Command::Accept, &snap()),
+            Action::ScanCast
+        ));
+
+        let mut discovered = snap();
+        discovered.cast.devices.push(CastDeviceInfo {
+            id: "cast-living-room".to_owned(),
+            name: "Living Room TV".to_owned(),
+            model: "Chromecast".to_owned(),
+            host: "192.168.1.50".to_owned(),
+            port: 8009,
+        });
+        menu.handle(Command::Down, &discovered);
+        let Action::StartCast(id) = menu.handle(Command::Accept, &discovered) else {
+            panic!("start cast");
+        };
+        assert_eq!(id, "cast-living-room");
+
+        let mut casting = discovered.clone();
+        casting.cast.phase = CastPhase::Casting {
+            device_name: "Living Room TV".to_owned(),
+            width: 1920,
+            height: 1080,
+        };
+        menu.page = Page::Cast;
+        menu.index = 1;
+        assert!(matches!(
+            menu.handle(Command::Accept, &casting),
+            Action::StopCast
+        ));
+
+        menu.page = Page::Cast;
+        menu.index = 0;
+        assert!(matches!(
+            menu.handle(Command::Back, &casting),
+            Action::CloseCast
+        ));
+        assert_eq!(menu.page(), Page::Main);
+        assert_eq!(menu.index, MainRow::CastTv.index());
+    }
+
+    #[test]
+    fn cast_card_lines_format_headline_stats_and_hint() {
+        let cast = CastSnapshot {
+            phase: CastPhase::Casting {
+                device_name: "Living Room TV".to_owned(),
+                width: 1920,
+                height: 1080,
+            },
+            ..CastSnapshot::default()
+        };
+        let (headline, stats, hint) = cast_card_lines(&cast, 212.4, 31.26, 4.8);
+        assert_eq!(headline, "Casting to Living Room TV · 1080p");
+        assert_eq!(stats, "212 W  ·  31.3 km/h  ·  +4.8%");
+        assert!(hint.contains("Cast to TV"));
+
+        let connecting = CastSnapshot {
+            phase: CastPhase::Connecting {
+                device_name: "Kitchen TV".to_owned(),
+            },
+            ..CastSnapshot::default()
+        };
+        let (headline, _, _) = cast_card_lines(&connecting, 0.0, 0.0, 0.0);
+        assert_eq!(headline, "Connecting to Kitchen TV…");
     }
 }

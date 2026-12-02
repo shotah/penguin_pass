@@ -639,21 +639,11 @@ impl Profile {
         let mut profile = self.clone();
         profile.normalize();
         let body = encode(&profile)?;
-        if let Some(parent) = path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            fs::create_dir_all(parent).map_err(ProfileError::CreateDir)?;
-        }
-        let tmp = temp_path(path);
-        if let Err(err) = fs::write(&tmp, body.as_bytes()) {
-            let _ = fs::remove_file(&tmp);
-            return Err(ProfileError::Write(err));
-        }
-        if let Err(err) = fs::rename(&tmp, path) {
-            let _ = fs::remove_file(&tmp);
-            return Err(ProfileError::Rename(err));
-        }
-        Ok(())
+        pp_core::atomic_write(path, body.as_bytes()).map_err(|err| match err {
+            pp_core::AtomicWriteError::CreateDir(source) => ProfileError::CreateDir(source),
+            pp_core::AtomicWriteError::Write(source) => ProfileError::Write(source),
+            pp_core::AtomicWriteError::Rename(source) => ProfileError::Rename(source),
+        })
     }
 
     fn record(&mut self, outcome: &RideOutcome, duration: f64) {
@@ -848,26 +838,6 @@ fn bad_path(path: &Path) -> PathBuf {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent.join(name),
         _ => PathBuf::from(name),
-    }
-}
-
-fn temp_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .unwrap_or(std::ffi::OsStr::new("arcade.toml"));
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0);
-    let unique = format!(
-        ".{}.{}.{}.tmp",
-        file_name.to_string_lossy(),
-        std::process::id(),
-        nanos
-    );
-    match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent.join(unique),
-        _ => PathBuf::from(unique),
     }
 }
 

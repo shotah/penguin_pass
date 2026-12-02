@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -141,21 +141,11 @@ impl Records {
     pub fn save(&self, path: impl AsRef<Path>) -> Result<(), RecordsError> {
         let path = path.as_ref();
         let body = encode(self)?;
-        if let Some(parent) = path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            fs::create_dir_all(parent).map_err(RecordsError::CreateDir)?;
-        }
-        let tmp = temp_path(path);
-        if let Err(err) = fs::write(&tmp, body.as_bytes()) {
-            let _ = fs::remove_file(&tmp);
-            return Err(RecordsError::Write(err));
-        }
-        if let Err(err) = fs::rename(&tmp, path) {
-            let _ = fs::remove_file(&tmp);
-            return Err(RecordsError::Rename(err));
-        }
-        Ok(())
+        pp_core::atomic_write(path, body.as_bytes()).map_err(|err| match err {
+            pp_core::AtomicWriteError::CreateDir(source) => RecordsError::CreateDir(source),
+            pp_core::AtomicWriteError::Write(source) => RecordsError::Write(source),
+            pp_core::AtomicWriteError::Rename(source) => RecordsError::Rename(source),
+        })
     }
 
     /// Stored efforts whose lap length matches `length_m` within a millimetre.
@@ -347,26 +337,6 @@ fn quarantine(path: &Path) -> bool {
     fs::rename(path, bad).is_ok()
 }
 
-fn temp_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .unwrap_or(std::ffi::OsStr::new("segments.toml"));
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0);
-    let unique = format!(
-        ".{}.{}.{}.tmp",
-        file_name.to_string_lossy(),
-        std::process::id(),
-        nanos
-    );
-    match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent.join(unique),
-        _ => PathBuf::from(unique),
-    }
-}
-
 #[derive(Debug, Serialize, Deserialize)]
 struct FileBody {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -502,6 +472,8 @@ fn ghost_from(body: GhostBody, length_m: f64) -> Option<GhostTrace> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
     use crate::ghost::GhostRecorder;
 

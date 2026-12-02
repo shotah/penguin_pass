@@ -130,7 +130,6 @@ pub enum LoadStage {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LoadError {
     Cancelled,
-    #[allow(dead_code)] // Slice 4 async loader reports bake failures here.
     Failed(String),
 }
 
@@ -170,7 +169,6 @@ pub struct PreparedEndlessWorld {
     pub primed_coords: Vec<ChunkCoord>,
 }
 
-#[allow(dead_code)] // Slice 4 async loader uses this enum directly.
 pub enum PreparedWorld {
     Closed(Box<PreparedClosedWorld>),
     Endless(Box<PreparedEndlessWorld>),

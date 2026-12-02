@@ -96,7 +96,9 @@ page the browser shows when the stream drops.
 ## Limits
 
 The browser shows ride numbers and the lap profile. It does not show the
-game view. Casting that video is a later milestone.
+game view. Casting that video is a later milestone. The planned Google Cast design is in
+[google-cast.md](google-cast.md). To put the game picture on a TV today, use
+Steam Link or Remote Play; see [play.md](play.md).
 
 There is no password. Anyone on the same LAN who has the address can open
 the page. Do not forward the port onto the internet.

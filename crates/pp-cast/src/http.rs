@@ -5,9 +5,12 @@
 //! which the designer owns; the binary only embeds a copy at build time.
 
 use crate::CourseProfile;
+use crate::server::HlsSlot;
 use crate::status::RideStatus;
+use crate::tv::is_valid_hls_segment;
 use crate::zones::{grade_bands, power_zones};
-use axum::extract::State;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
 use axum::http::header;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse};
@@ -50,6 +53,7 @@ pub(crate) struct AppState {
     pub(crate) status: watch::Sender<RideStatus>,
     pub(crate) course: watch::Sender<CourseProfile>,
     pub(crate) shutdown: watch::Sender<bool>,
+    pub(crate) hls: HlsSlot,
 }
 
 #[derive(Serialize)]
@@ -75,11 +79,57 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/fonts/BarlowSemiCondensed-Bold.ttf", get(font_bold))
         .route("/fonts/OFL.txt", get(license))
         .route("/logo.svg", get(logo))
+        .route("/cast/stream.m3u8", get(cast_playlist))
+        .route("/cast/{segment}", get(cast_segment))
         .with_state(state)
 }
 
 fn no_store(response: impl IntoResponse) -> impl IntoResponse {
     ([(header::CACHE_CONTROL, "no-store")], response)
+}
+
+fn cors_no_store(response: impl IntoResponse) -> impl IntoResponse {
+    (
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+        ],
+        response,
+    )
+}
+
+async fn cast_playlist(State(state): State<AppState>) -> impl IntoResponse {
+    let Some(dir) = state.hls.get() else {
+        return cors_no_store(StatusCode::NOT_FOUND).into_response();
+    };
+    let path = dir.join("stream.m3u8");
+    match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+        Ok(Ok(bytes)) => cors_no_store((
+            [(header::CONTENT_TYPE, "application/vnd.apple.mpegurl")],
+            bytes,
+        ))
+        .into_response(),
+        _ => cors_no_store(StatusCode::NOT_FOUND).into_response(),
+    }
+}
+
+async fn cast_segment(
+    State(state): State<AppState>,
+    Path(segment): Path<String>,
+) -> impl IntoResponse {
+    if !is_valid_hls_segment(&segment) {
+        return cors_no_store(StatusCode::NOT_FOUND).into_response();
+    }
+    let Some(dir) = state.hls.get() else {
+        return cors_no_store(StatusCode::NOT_FOUND).into_response();
+    };
+    let path = dir.join(&segment);
+    match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+        Ok(Ok(bytes)) => {
+            cors_no_store(([(header::CONTENT_TYPE, "video/mp2t")], bytes)).into_response()
+        }
+        _ => cors_no_store(StatusCode::NOT_FOUND).into_response(),
+    }
 }
 
 fn font_bytes(bytes: &'static [u8]) -> impl IntoResponse {

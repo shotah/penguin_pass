@@ -57,6 +57,9 @@ pub use play::{
 pub use play::{WorkoutBar, WorkoutSummary};
 pub use pp_arcade::PowerupKind;
 pub use pp_bots::BotState;
+pub use pp_cast::{
+    CastDeviceInfo, CastPhase, CastQuality, CastSnapshot, CastVideoFrame, VideoPixelFormat,
+};
 pub use pp_core::{RiderProfile, Telemetry};
 pub use pp_course::Course;
 pub use pp_net::{

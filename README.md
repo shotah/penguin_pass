@@ -71,6 +71,9 @@ Details are in [docs/coaching.md](docs/coaching.md).
   upload uses your own API keys.
 - **Companion dashboard** — A web page on your LAN with live power, course
   position, and more for a phone or tablet.
+- **Play on a TV** — Stream the game to a television with Steam Link or Remote
+  Play from Game Mode ([docs/play.md](docs/play.md)). The companion dashboard is
+  telemetry only; it is not the game video.
 - **Ride together** — Host or join on your LAN, group or race, draft from
   other riders, no account required.
 - **Pace riders and draft** — Computer riders on the road whose slipstream
@@ -200,7 +203,7 @@ macOS on physical desktops. The milestone list is in
 | Workouts | [docs/workouts.md](docs/workouts.md) |
 | Trainers, Bluetooth, controllers | [docs/trainers.md](docs/trainers.md), [docs/bluetooth.md](docs/bluetooth.md), [docs/controllers.md](docs/controllers.md) |
 | Multiplayer | [docs/multiplayer.md](docs/multiplayer.md) |
-| Second screen | [docs/companion-dashboard.md](docs/companion-dashboard.md) |
+| Second screen, TV | [docs/companion-dashboard.md](docs/companion-dashboard.md), [docs/play.md](docs/play.md) (Steam Link / Remote Play), [docs/google-cast.md](docs/google-cast.md) (planned Cast) |
 | FIT, Strava, segments, arcade | [docs/recording.md](docs/recording.md), [docs/strava.md](docs/strava.md), [docs/segments.md](docs/segments.md), [docs/arcade.md](docs/arcade.md) |
 | Art and asset credits | [docs/assets.md](docs/assets.md) |
 | Build and contribute | [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) |

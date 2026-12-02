@@ -144,6 +144,18 @@ impl CameraRig {
             camera.look_at_from_position(pos, look);
         }
     }
+
+    /// World-space transform and lens of the active ride camera.
+    pub fn active_camera_state(&self) -> Option<(Transform3D, f32, f32, f32)> {
+        self.camera.as_ref().map(|cam| {
+            (
+                cam.get_global_transform(),
+                cam.get_fov(),
+                cam.get_near(),
+                cam.get_far(),
+            )
+        })
+    }
 }
 
 fn point(transform: Transform3D, local: Vector3) -> Vector3 {

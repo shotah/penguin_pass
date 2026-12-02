@@ -28,14 +28,21 @@
 //! # Ok::<(), pp_cast::CastError>(())
 //! ```
 
+mod cast_v2;
+mod hls;
 mod http;
 mod server;
 mod status;
+mod tv;
 mod zones;
 
-pub use server::{CastError, CastServer, DEFAULT_PORT};
+pub use cast_v2::TvCastManager;
+pub use server::{CastError, CastServer, DEFAULT_PORT, HlsSlot};
 pub use status::{
     LinkPhase, PowerupStatus, ResistanceMode, RideSource, RideStatus, SegmentStatus, WorkoutStatus,
+};
+pub use tv::{
+    CastDeviceInfo, CastPhase, CastQuality, CastSnapshot, CastVideoFrame, VideoPixelFormat,
 };
 pub use zones::{GradeBand, ZoneStep, grade_bands, grade_color, power_zones, zone_for_power};
 

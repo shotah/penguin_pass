@@ -169,6 +169,7 @@ pub struct Game {
     scene_course: Arc<Course>,
     endless_world: Option<world::stream::EndlessWorld>,
     pending_screenshots: VecDeque<PendingScreenshot>,
+    tv_cast: crate::tv_cast::TvCastRig,
 }
 
 #[godot_api]
@@ -177,6 +178,9 @@ impl INode3D for Game {
         if let Some(job) = self.course_load.take() {
             job.cancel_and_cleanup();
         }
+        let mut game_node = self.base_mut().clone();
+        let mut hud = self.hud.clone();
+        self.tv_cast.deactivate(&mut game_node, hud.as_mut());
     }
 
     fn init(base: Base<Node3D>) -> Self {
@@ -262,6 +266,7 @@ impl INode3D for Game {
             scene_course: Arc::new(Course::penguin_pass()),
             endless_world: None,
             pending_screenshots: VecDeque::new(),
+            tv_cast: crate::tv_cast::TvCastRig::new(),
         }
     }
 
@@ -950,8 +955,9 @@ impl Game {
     /// Close the settings menu and return to the ride.
     #[func]
     pub fn debug_menu_close(&mut self) {
-        if let Some(menu) = self.menu.as_mut() {
-            menu.close();
+        if let Some(mut menu) = self.menu.take() {
+            menu.close_with_session(self.session_mut());
+            self.menu = Some(menu);
         }
         self.shell.close_menus();
         self.restore_power_hint();
@@ -1013,8 +1019,9 @@ impl Game {
         self.session_mut().set_sim_power(0);
         self.fish_preview = false;
         self.shell = Shell::new(false);
-        if let Some(menu) = self.menu.as_mut() {
-            menu.close();
+        if let Some(mut menu) = self.menu.take() {
+            menu.close_with_session(self.session_mut());
+            self.menu = Some(menu);
         }
         self.sync_music();
     }
@@ -1024,8 +1031,9 @@ impl Game {
     pub fn debug_park_title(&mut self) {
         self.fish_preview = false;
         self.shell = Shell::new(false);
-        if let Some(menu) = self.menu.as_mut() {
-            menu.close();
+        if let Some(mut menu) = self.menu.take() {
+            menu.close_with_session(self.session_mut());
+            self.menu = Some(menu);
         }
         self.sync_music();
     }
@@ -1419,6 +1427,14 @@ impl Game {
         );
         if let Some(screens) = self.screens.as_mut() {
             screens.toast("Screenshot saved", 2.5);
+        }
+    }
+
+    /// Async GPU readback for a TV cast frame delivered the raw texels.
+    #[func]
+    fn on_tv_cast_frame(&mut self, data: PackedByteArray) {
+        if let Some(frame) = self.tv_cast.on_frame_data(data) {
+            self.session().push_tv_cast_frame(frame);
         }
     }
 
@@ -1831,6 +1847,29 @@ impl Game {
             camera
                 .bind_mut()
                 .follow(camera_transform, dt, camera_mode, title_frame);
+        }
+        self.sync_tv_cast(dt, telemetry);
+    }
+
+    fn sync_tv_cast(&mut self, dt: f64, telemetry: &Telemetry) {
+        let cast = self.session().tv_cast_status();
+        let camera_state = self
+            .camera
+            .as_ref()
+            .and_then(|camera| camera.bind().active_camera_state());
+        let game_gd = self.to_gd();
+        let mut game_node = self.base_mut().clone();
+        let mut hud = self.hud.clone();
+        if let Some(frame) = self.tv_cast.sync(
+            &mut game_node,
+            &game_gd,
+            hud.as_mut(),
+            camera_state,
+            &cast,
+            telemetry,
+            dt,
+        ) {
+            self.session().push_tv_cast_frame(frame);
         }
     }
 
@@ -4076,6 +4115,7 @@ fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
         riders: Vec::new(),
         kits: crate::menu::kit_options(session),
         strava: crate::menu::strava_row(&session.strava_state()),
+        cast: session.tv_cast_status(),
         in_group: net.room_open && net.ride_state != RideState::Finished,
         steam_invites: net.caps.steam && net.room_open,
     }
@@ -4130,15 +4170,11 @@ fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, String)> {
             ));
         }
     }
-    if let Some(pct) = totals.decoupling_pct.filter(|pct| pct.is_finite()) {
-        let note = if pct <= 5.0 {
-            "steady"
-        } else if pct <= 8.0 {
-            "moderate"
-        } else {
-            "high"
-        };
-        figures.push(("Cardiac drift".to_owned(), format!("{pct:+.1}% ({note})")));
+    if let Some(row) = pp_view::shell::summary_rows(totals)
+        .into_iter()
+        .find(|row| row.label == "Cardiac drift")
+    {
+        figures.push((row.label, row.detail));
     }
     for segment in &totals.segments {
         let mark = if segment.record { "record" } else { "" };

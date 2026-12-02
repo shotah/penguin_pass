@@ -17,9 +17,7 @@ use crate::ui_style::{self, Role, Surface};
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_session::{Session, Settings};
-use pp_view::menu::{Action, Device, MenuState, MenuView, Snapshot};
-
-const ROW_COUNT: usize = 29;
+use pp_view::menu::{Action, Device, MAIN_ROW_COUNT, MenuState, MenuView, Snapshot};
 
 /// What the player just pressed.
 pub use pp_view::menu::Command;
@@ -98,10 +96,10 @@ impl RideMenu {
         list.set_h_size_flags(SizeFlags::EXPAND_FILL);
         list.set_mouse_filter(MouseFilter::PASS);
 
-        let mut rows = Vec::with_capacity(ROW_COUNT);
-        let mut row_panels = Vec::with_capacity(ROW_COUNT);
-        let mut bars = Vec::with_capacity(ROW_COUNT);
-        for index in 0..ROW_COUNT {
+        let mut rows = Vec::with_capacity(MAIN_ROW_COUNT);
+        let mut row_panels = Vec::with_capacity(MAIN_ROW_COUNT);
+        let mut bars = Vec::with_capacity(MAIN_ROW_COUNT);
+        for index in 0..MAIN_ROW_COUNT {
             let mut row_panel = PanelContainer::new_alloc();
             row_panel.set_name(&format!("RowPanel{index}"));
             row_panel.set_custom_minimum_size(Vector2::new(0.0, 36.0));
@@ -251,8 +249,15 @@ impl RideMenu {
         self.layer.set_visible(false);
     }
 
+    /// Hide the overlay and stop an idle Cast device scan.
+    pub fn close_with_session(&mut self, session: &mut Session) {
+        self.close();
+        session.stop_tv_cast_scan();
+    }
+
     /// Apply one command. Saves when a value changes.
     pub fn handle(&mut self, command: Command, session: &mut Session, path: &Path) -> Effect {
+        let was_open = self.state.open;
         let status = self.controller_status.clone();
         let report = self.music_report.clone();
         let snap = snapshot(session, &report, &status);
@@ -263,6 +268,9 @@ impl RideMenu {
         // returned to the ride, so Escape looked like it did nothing.
         if !self.state.open {
             self.layer.set_visible(false);
+            if was_open {
+                session.stop_tv_cast_scan();
+            }
         }
         effect
     }
@@ -326,6 +334,26 @@ impl RideMenu {
                     apply_window_mode(fullscreen);
                 }
                 self.save(session, path);
+                Effect::None
+            }
+            Action::OpenCast => {
+                session.start_tv_cast_scan();
+                Effect::None
+            }
+            Action::CloseCast => {
+                session.stop_tv_cast_scan();
+                Effect::None
+            }
+            Action::ScanCast => {
+                session.start_tv_cast_scan();
+                Effect::None
+            }
+            Action::StartCast(id) => {
+                session.start_tv_cast(&id);
+                Effect::None
+            }
+            Action::StopCast => {
+                session.stop_tv_cast();
                 Effect::None
             }
         }
@@ -496,6 +524,7 @@ fn snapshot(session: &mut Session, music_report: &str, controller_status: &str) 
             .collect(),
         kits: kit_options(session),
         strava: strava_row(&session.strava_state()),
+        cast: session.tv_cast_status(),
         in_group: false,
         steam_invites: false,
         devices: session

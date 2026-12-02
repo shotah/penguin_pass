@@ -114,6 +114,11 @@ exec flatpak run io.github.shotah.PenguinPass --fullscreen "$@"
 6. On the TV, Steam Link or Remote Play streams it the same way as any
    other non-Steam shortcut.
 
+To stream at the TV's 16:9 resolution instead of the Deck's **1280×800**, set
+**Properties → General → Game Resolution** to **Native** (or **1920×1080**) in
+Game Mode and enable **Change desktop resolution to match streaming client** in
+Remote Play settings. Steps and context are in [play.md](play.md).
+
 ## Permissions
 
 Each line is one finish argument. This is the whole list.

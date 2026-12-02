@@ -778,62 +778,66 @@ impl Shell {
     }
 
     fn title_command(&mut self, command: Command, fresh: bool, _courses: usize) -> ShellEffect {
-        const N: usize = 11;
+        let count = TitleRow::ALL.len();
         match command {
-            Command::Up => move_focus(&mut self.title_index, N, false, fresh),
-            Command::Down => move_focus(&mut self.title_index, N, true, fresh),
-            Command::Accept => match self.title_index {
-                0 => {
-                    self.screen = Screen::Riding;
-                    return ShellEffect::BeginRide;
+            Command::Up => move_focus(&mut self.title_index, count, false, fresh),
+            Command::Down => move_focus(&mut self.title_index, count, true, fresh),
+            Command::Accept => {
+                let Some(row) = TitleRow::ALL.get(self.title_index).copied() else {
+                    return ShellEffect::None;
+                };
+                match row {
+                    TitleRow::StartRide => {
+                        self.screen = Screen::Riding;
+                        return ShellEffect::BeginRide;
+                    }
+                    TitleRow::RideTogether => return ShellEffect::OpenTogether,
+                    TitleRow::Course => {
+                        self.screen = Screen::Course;
+                    }
+                    TitleRow::Trainer => {
+                        self.settings_from_title = true;
+                        self.screen = Screen::Settings;
+                        self.menu.open_pairing();
+                        return ShellEffect::Menu(Action::Scan);
+                    }
+                    TitleRow::HeartRate => {
+                        self.settings_from_title = true;
+                        self.screen = Screen::Settings;
+                        self.menu.open_heart();
+                        return ShellEffect::Menu(Action::OpenHeart);
+                    }
+                    TitleRow::Settings => {
+                        self.settings_from_title = true;
+                        self.screen = Screen::Settings;
+                        self.menu.open_main();
+                    }
+                    TitleRow::Workout => {
+                        self.settings_from_title = true;
+                        self.course_index = 0;
+                        self.screen = Screen::Workout;
+                    }
+                    TitleRow::Quit => {
+                        self.screen = Screen::ConfirmQuit;
+                        self.confirm_index = 0;
+                    }
+                    TitleRow::Progress => {
+                        self.settings_from_title = true;
+                        self.progress_index = 0;
+                        self.screen = Screen::Progress;
+                    }
+                    TitleRow::Metrics => {
+                        self.settings_from_title = true;
+                        self.metrics_index = 0;
+                        self.screen = Screen::Metrics;
+                    }
+                    TitleRow::Trends => {
+                        self.settings_from_title = true;
+                        self.trends_index = 0;
+                        self.screen = Screen::Trends;
+                    }
                 }
-                1 => return ShellEffect::OpenTogether,
-                2 => {
-                    self.screen = Screen::Course;
-                }
-                3 => {
-                    self.settings_from_title = true;
-                    self.screen = Screen::Settings;
-                    self.menu.open_pairing();
-                    return ShellEffect::Menu(Action::Scan);
-                }
-                4 => {
-                    self.settings_from_title = true;
-                    self.screen = Screen::Settings;
-                    self.menu.open_heart();
-                    return ShellEffect::Menu(Action::OpenHeart);
-                }
-                5 => {
-                    self.settings_from_title = true;
-                    self.screen = Screen::Settings;
-                    self.menu.open_main();
-                }
-                6 => {
-                    self.settings_from_title = true;
-                    self.course_index = 0;
-                    self.screen = Screen::Workout;
-                }
-                7 => {
-                    self.screen = Screen::ConfirmQuit;
-                    self.confirm_index = 0;
-                }
-                8 => {
-                    self.settings_from_title = true;
-                    self.progress_index = 0;
-                    self.screen = Screen::Progress;
-                }
-                9 => {
-                    self.settings_from_title = true;
-                    self.metrics_index = 0;
-                    self.screen = Screen::Metrics;
-                }
-                10 => {
-                    self.settings_from_title = true;
-                    self.trends_index = 0;
-                    self.screen = Screen::Trends;
-                }
-                _ => {}
-            },
+            }
             Command::Back | Command::Left | Command::Right => {}
         }
         ShellEffect::None
@@ -1138,20 +1142,54 @@ impl Shell {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TitleRow {
+    StartRide,
+    RideTogether,
+    Course,
+    Trainer,
+    HeartRate,
+    Settings,
+    Workout,
+    Quit,
+    Progress,
+    Metrics,
+    Trends,
+}
+
+impl TitleRow {
+    const ALL: &[TitleRow] = &[
+        TitleRow::StartRide,
+        TitleRow::RideTogether,
+        TitleRow::Course,
+        TitleRow::Trainer,
+        TitleRow::HeartRate,
+        TitleRow::Settings,
+        TitleRow::Workout,
+        TitleRow::Quit,
+        TitleRow::Progress,
+        TitleRow::Metrics,
+        TitleRow::Trends,
+    ];
+}
+
 fn title_rows(course: &str, trainer: &str, heart: &str, workout: &str) -> Vec<ShellRow> {
-    vec![
-        row("Start ride", ""),
-        row("Ride together", ""),
-        row("Course", course),
-        row("Trainer", trainer),
-        row("Heart rate", heart),
-        row("Settings", ""),
-        row("Workout", workout),
-        row("Quit", ""),
-        row("Progress", ""),
-        row("Metrics", ""),
-        row("Trends", ""),
-    ]
+    TitleRow::ALL
+        .iter()
+        .map(|&kind| match kind {
+            TitleRow::StartRide => row("Start ride", ""),
+            TitleRow::RideTogether => row("Ride together", ""),
+            TitleRow::Course => row("Course", course),
+            TitleRow::Trainer => row("Trainer", trainer),
+            TitleRow::HeartRate => row("Heart rate", heart),
+            TitleRow::Settings => row("Settings", ""),
+            TitleRow::Workout => row("Workout", workout),
+            TitleRow::Quit => row("Quit", ""),
+            TitleRow::Progress => row("Progress", ""),
+            TitleRow::Metrics => row("Metrics", ""),
+            TitleRow::Trends => row("Trends", ""),
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1977,6 +2015,7 @@ mod tests {
             strava: crate::extras::StravaRow::Connect,
             in_group: false,
             steam_invites: false,
+            cast: pp_session::CastSnapshot::default(),
         }
     }
 

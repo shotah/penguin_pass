@@ -11,6 +11,8 @@ pp-core = { path = "../pp-core" }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 futures-util = "0.3"
 if-addrs = "0.13"
+mdns-sd = "=0.22.0"
+rust_cast = { version = "0.21", features = ["thread_safe"] }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 

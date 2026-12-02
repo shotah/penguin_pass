@@ -1006,9 +1006,9 @@ fn paint_w_prime_bar(board: &mut ConsoleBoard, frame: DesignFrame, x: f32, missi
     }
     let pct = board.model.w_prime_pct;
     let frac = f32::from(pct) / 100.0;
-    let bar_y = frame.y(732.0);
+    let bar_y = frame.y(756.0);
     let track_w = frame.len(100.0);
-    let track_h = frame.len(5.0).max(1.0);
+    let track_h = frame.len(4.0).max(1.0);
     let track = Rect2::new(Vector2::new(x, bar_y), Vector2::new(track_w, track_h));
     let fill_color = if pct >= 50 {
         GOOD
@@ -1032,9 +1032,9 @@ fn paint_w_prime_bar(board: &mut ConsoleBoard, frame: DesignFrame, x: f32, missi
     draw_text(
         board,
         &caption,
-        Vector2::new(x + track_w + frame.len(6.0), bar_y),
+        Vector2::new(x + track_w + frame.len(6.0), frame.y(762.0)),
         &label,
-        frame.px(14.0),
+        frame.px(13.0),
         MIST,
     );
 }

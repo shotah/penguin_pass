@@ -1,11 +1,13 @@
 //! Background thread that owns the HTTP server.
 
 use crate::http::{self, AppState};
+use crate::tv::pick_local_ip_for_peer;
 use crate::{CourseProfile, RideStatus};
 use pp_core::Telemetry;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::mpsc;
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -15,6 +17,24 @@ pub const DEFAULT_PORT: u16 = 7878;
 
 const START_TIMEOUT: Duration = Duration::from_secs(5);
 const JOIN_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Shared handle to the directory currently serving `/cast/*` HLS routes.
+#[derive(Clone, Default)]
+pub struct HlsSlot(Arc<RwLock<Option<PathBuf>>>);
+
+impl HlsSlot {
+    /// Point HTTP handlers at `dir`, or clear the slot when `None`.
+    pub fn set(&self, dir: Option<PathBuf>) {
+        if let Ok(mut slot) = self.0.write() {
+            *slot = dir;
+        }
+    }
+
+    /// Current HLS output directory, if any.
+    pub fn get(&self) -> Option<PathBuf> {
+        self.0.read().ok().and_then(|g| g.clone())
+    }
+}
 
 /// Why [`CastServer::start`] did not return a running server.
 #[derive(Debug)]
@@ -63,6 +83,7 @@ pub struct CastServer {
     course: watch::Sender<CourseProfile>,
     shutdown: Option<watch::Sender<bool>>,
     thread: Option<JoinHandle<()>>,
+    hls: HlsSlot,
 }
 
 impl std::fmt::Debug for CastServer {
@@ -96,11 +117,13 @@ impl CastServer {
         let (course, _course_rx) = watch::channel(config.course);
         let (shutdown, _) = watch::channel(false);
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
+        let hls = HlsSlot::default();
         let state = AppState {
             telemetry: telemetry.clone(),
             status: status.clone(),
             course: course.clone(),
             shutdown: shutdown.clone(),
+            hls: hls.clone(),
         };
 
         let thread = thread::Builder::new()
@@ -118,6 +141,7 @@ impl CastServer {
                 course,
                 shutdown: Some(shutdown),
                 thread: Some(thread),
+                hls,
             }),
             Err(_) => {
                 let _ = shutdown.send(true);
@@ -156,6 +180,23 @@ impl CastServer {
     /// operating system when the requested port was `0`.
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
+    }
+
+    /// Shared slot used while a live HLS directory is served under `/cast/`.
+    pub fn hls_slot(&self) -> HlsSlot {
+        self.hls.clone()
+    }
+
+    /// URL a Chromecast on the LAN should load for the live HLS playlist.
+    pub fn cast_stream_url_for_peer(&self, peer_host: &str, peer_port: u16) -> Option<String> {
+        let port = self.local_addr.port();
+        let ip = match self.local_addr.ip() {
+            IpAddr::V4(v4) if !v4.is_unspecified() => IpAddr::V4(v4),
+            IpAddr::V6(v6) if !v6.is_unspecified() => IpAddr::V6(v6),
+            _ => pick_local_ip_for_peer(peer_host, peer_port)
+                .or_else(|| first_url_host(self.urls().first()?))?,
+        };
+        Some(format_cast_stream_url(ip, port))
     }
 
     /// URLs a rider can open in a phone or tablet browser.
@@ -281,9 +322,27 @@ fn is_lan(ip: Ipv4Addr) -> bool {
     !ip.is_unspecified() && !ip.is_loopback() && !ip.is_link_local() && !ip.is_multicast()
 }
 
+fn format_cast_stream_url(ip: IpAddr, port: u16) -> String {
+    match ip {
+        IpAddr::V4(v4) => format!("http://{v4}:{port}/cast/stream.m3u8"),
+        IpAddr::V6(v6) => format!("http://[{v6}]:{port}/cast/stream.m3u8"),
+    }
+}
+
+fn first_url_host(url: &str) -> Option<IpAddr> {
+    let rest = url.strip_prefix("http://")?;
+    let (host, _) = rest.split_once('/')?;
+    if let Some(inner) = host.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        return inner.parse().ok();
+    }
+    let host = host.split(':').next()?;
+    host.parse().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::CourseProfile;
 
     #[test]
     fn specific_bind_is_the_only_url() {
@@ -326,5 +385,93 @@ mod tests {
         let bound = SocketAddr::from((Ipv4Addr::UNSPECIFIED, 7878));
         let urls = urls_for(bound, &[Ipv4Addr::LOCALHOST, Ipv4Addr::new(169, 254, 4, 4)]);
         assert_eq!(urls, vec!["http://127.0.0.1:7878/".to_owned()]);
+    }
+
+    fn cast_test_server() -> CastServer {
+        CastServer::start(crate::CastConfig {
+            bind: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            course: CourseProfile::default(),
+        })
+        .expect("cast test server")
+    }
+
+    #[tokio::test]
+    async fn cast_hls_inactive_returns_404() {
+        let server = cast_test_server();
+        let base = format!("http://127.0.0.1:{}/", server.local_addr().port());
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .expect("client");
+        let playlist = client
+            .get(format!("{base}cast/stream.m3u8"))
+            .send()
+            .await
+            .expect("playlist");
+        assert_eq!(playlist.status(), 404);
+        let segment = client
+            .get(format!("{base}cast/seg_00000.ts"))
+            .send()
+            .await
+            .expect("segment");
+        assert_eq!(segment.status(), 404);
+    }
+
+    #[tokio::test]
+    async fn cast_hls_active_returns_headers_and_body() {
+        let server = cast_test_server();
+        let dir = std::env::temp_dir().join(format!("pp-cast-http-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        std::fs::write(dir.join("stream.m3u8"), "#EXTM3U\nseg_00000.ts\n").expect("playlist");
+        std::fs::write(dir.join("seg_00000.ts"), b"ts-bytes").expect("segment");
+        server.hls_slot().set(Some(dir.clone()));
+
+        let base = format!("http://127.0.0.1:{}/", server.local_addr().port());
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .expect("client");
+        let playlist = client
+            .get(format!("{base}cast/stream.m3u8"))
+            .send()
+            .await
+            .expect("playlist");
+        assert_eq!(playlist.status(), 200);
+        assert_eq!(
+            playlist
+                .headers()
+                .get("content-type")
+                .and_then(|v| v.to_str().ok()),
+            Some("application/vnd.apple.mpegurl")
+        );
+        assert_eq!(
+            playlist
+                .headers()
+                .get("access-control-allow-origin")
+                .and_then(|v| v.to_str().ok()),
+            Some("*")
+        );
+        let segment = client
+            .get(format!("{base}cast/seg_00000.ts"))
+            .send()
+            .await
+            .expect("segment");
+        assert_eq!(segment.status(), 200);
+        assert_eq!(
+            segment
+                .headers()
+                .get("content-type")
+                .and_then(|v| v.to_str().ok()),
+            Some("video/mp2t")
+        );
+        let traversal = client
+            .get(format!("{base}cast/../secret"))
+            .send()
+            .await
+            .expect("traversal");
+        assert_eq!(traversal.status(), 404);
+        server.hls_slot().set(None);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

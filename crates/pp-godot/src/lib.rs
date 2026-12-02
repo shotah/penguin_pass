@@ -25,6 +25,7 @@ mod screens;
 mod sim;
 mod sound;
 mod theme;
+mod tv_cast;
 pub mod ui_style;
 mod world;
 

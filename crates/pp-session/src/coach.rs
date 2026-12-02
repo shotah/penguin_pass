@@ -828,21 +828,11 @@ impl CoachProfile {
     pub fn save(&self, path: impl AsRef<Path>) -> Result<(), CoachError> {
         let path = path.as_ref();
         let body = encode(self)?;
-        if let Some(parent) = path.parent()
-            && !parent.as_os_str().is_empty()
-        {
-            fs::create_dir_all(parent).map_err(CoachError::CreateDir)?;
-        }
-        let tmp = temp_path(path);
-        if let Err(err) = fs::write(&tmp, body.as_bytes()) {
-            let _ = fs::remove_file(&tmp);
-            return Err(CoachError::Write(err));
-        }
-        if let Err(err) = fs::rename(&tmp, path) {
-            let _ = fs::remove_file(&tmp);
-            return Err(CoachError::Rename(err));
-        }
-        Ok(())
+        pp_core::atomic_write(path, body.as_bytes()).map_err(|err| match err {
+            pp_core::AtomicWriteError::CreateDir(source) => CoachError::CreateDir(source),
+            pp_core::AtomicWriteError::Write(source) => CoachError::Write(source),
+            pp_core::AtomicWriteError::Rename(source) => CoachError::Rename(source),
+        })
     }
 }
 
@@ -866,26 +856,6 @@ pub enum CoachError {
 fn encode(profile: &CoachProfile) -> Result<String, CoachError> {
     let body = toml::to_string_pretty(profile).map_err(CoachError::Encode)?;
     Ok(format!("{HEADER}\n{body}"))
-}
-
-fn temp_path(path: &Path) -> PathBuf {
-    let file_name = path
-        .file_name()
-        .unwrap_or(std::ffi::OsStr::new("coach.toml"));
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0);
-    let unique = format!(
-        ".{}.{}.{}.tmp",
-        file_name.to_string_lossy(),
-        std::process::id(),
-        nanos
-    );
-    match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent.join(unique),
-        _ => PathBuf::from(unique),
-    }
 }
 
 /// Read-only coaching snapshot for the HUD and menus.

@@ -177,7 +177,9 @@ The script returns the game's exit code. Settings and the log use your
 normal directories, described below. `--scratch-data` is the switch that
 keeps a test run inside `dist/xdg/`.
 
-## Steam, as a non-Steam game
+## Playing on a TV (Steam Link and Remote Play)
+
+### Add Penguin Pass as a non-Steam game
 
 This puts the game in the library so Game Mode can see it and Steam Link or
 Remote Play can send it to a TV. These clicks were not run in Game Mode here.
@@ -199,6 +201,25 @@ Game Mode.
 
 Game Mode, Steam Link, and Remote Play were not tested from this session.
 What was tested is the desktop launch, written up at the bottom.
+
+### Matching the TV's resolution
+
+By default the Steam Deck runs games at **1280×800** (16:10). On a 16:9 TV
+that usually means letterboxing and a softer picture than the TV's native
+panel.
+
+In Steam Game Mode, open Penguin Pass → **Properties** → **General** →
+**Game Resolution** and set it to **Native** (or **1920×1080**). In Steam's
+**Remote Play** host settings, turn on **Change desktop resolution to match
+streaming client** so the Deck adopts the TV's size while you stream.
+
+`godot/project.godot` already sets `window/stretch/mode="canvas_items"` and
+`window/stretch/aspect="expand"`, so when the game runs at 1080p on a 16:9 TV
+the 3D view and HUD fill the screen without squashing the image.
+
+Steam Link and Remote Play work the same for this non-Steam shortcut and for a
+future store build. Casting the game video without Steam is not built yet; the
+design is in [google-cast.md](google-cast.md).
 
 ## Controls
 
@@ -256,7 +277,9 @@ does not start the game.
 - Pairing a trainer from inside Steam's Linux runtime container has not
   been tested. `./x play` does not connect to a trainer.
 - Game Mode and streaming to a TV were not tested here.
-- There is no Chromecast video. The settings menu is in the game; see `docs/game.md`.
+- There is no Google Cast video yet. The planned design is in
+  [google-cast.md](google-cast.md). The settings menu is in the game; see
+  `docs/game.md`.
 - The project window mode is still 1280x800 windowed. `./x play` asks
   Godot for full screen on the command line. A double-clicked export does
   not, until `project.godot` sets the window mode or the Steam launch

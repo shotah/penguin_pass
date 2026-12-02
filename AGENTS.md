@@ -275,6 +275,7 @@ The second screen:
 
 - [companion-dashboard.md](docs/companion-dashboard.md) — the LAN page
 - [dashboard.md](docs/dashboard.md) — status fields that page shows
+- [google-cast.md](docs/google-cast.md) — planned Google Cast TV streaming and TV-resolution rendering design
 
 Shipping:
 
