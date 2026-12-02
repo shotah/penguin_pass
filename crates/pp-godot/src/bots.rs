@@ -8,7 +8,6 @@ use pp_session::BotState;
 use crate::rider::Rider;
 use crate::road::flat_right;
 
-const TAG_M: f64 = 55.0;
 const HUMAN_BOT: u32 = 0x8000_0000;
 
 /// Remote human draw hints passed into [`BotField::sync`].
@@ -118,9 +117,9 @@ impl BotField {
         }
         let mut tag = Label3D::new_alloc();
         tag.set_name("Tag");
-        tag.set_font_size(32);
-        tag.set_pixel_size(0.02);
-        tag.set_position(Vector3::new(0.0, 2.15, 0.0));
+        tag.set_font_size(36);
+        tag.set_pixel_size(0.0085);
+        tag.set_position(Vector3::new(0.0, 2.02, 0.0));
         tag.set_billboard_mode(godot::classes::base_material_3d::BillboardMode::ENABLED);
         tag.set_modulate(crate::ui_style::SNOW);
         tag.set_outline_modulate(crate::ui_style::INK);
@@ -177,17 +176,30 @@ fn place(
         );
     }
     let gap = (bot.total_distance_m - rider_distance_m).abs();
+    let dist_alpha = pp_view::extras::rider_tag_alpha(gap);
     if bot.id & HUMAN_BOT != 0 {
         let Some(meta) = humans.iter().find(|human| human.bot_id == bot.id) else {
-            live.tag.set_visible(gap <= TAG_M);
+            live.tag.set_modulate(crate::ui_style::with_alpha(
+                crate::ui_style::SNOW,
+                dist_alpha,
+            ));
+            live.tag.set_outline_modulate(crate::ui_style::with_alpha(
+                crate::ui_style::INK,
+                dist_alpha,
+            ));
+            live.tag.set_visible(dist_alpha > 0.01);
             return;
         };
         let tag = pp_view::together::human_name_tag(&bot.name, meta.real_trainer, meta.stale);
         live.tag.set_text(&tag.text);
+        let tag_alpha = dist_alpha * meta.draw_alpha;
         live.tag.set_modulate(crate::ui_style::with_alpha(
             crate::ui_style::SNOW,
-            meta.draw_alpha,
+            tag_alpha,
         ));
+        live.tag
+            .set_outline_modulate(crate::ui_style::with_alpha(crate::ui_style::INK, tag_alpha));
+        live.tag.set_visible(tag_alpha > 0.01);
         if (live.mesh_alpha - meta.draw_alpha).abs() > f32::EPSILON {
             live.mesh_alpha = meta.draw_alpha;
             live.node.bind_mut().set_draw_alpha(meta.draw_alpha);
@@ -195,12 +207,18 @@ fn place(
     } else {
         live.tag
             .set_text(&pp_view::extras::bot_tag(&bot.name, bot.pace_wkg));
-        live.tag
-            .set_modulate(crate::ui_style::with_alpha(crate::ui_style::SNOW, 1.0));
+        live.tag.set_modulate(crate::ui_style::with_alpha(
+            crate::ui_style::SNOW,
+            dist_alpha,
+        ));
+        live.tag.set_outline_modulate(crate::ui_style::with_alpha(
+            crate::ui_style::INK,
+            dist_alpha,
+        ));
+        live.tag.set_visible(dist_alpha > 0.01);
         if live.mesh_alpha < 1.0 - f32::EPSILON {
             live.mesh_alpha = 1.0;
             live.node.bind_mut().set_draw_alpha(1.0);
         }
     }
-    live.tag.set_visible(gap <= TAG_M);
 }

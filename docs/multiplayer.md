@@ -54,6 +54,10 @@ On one Linux machine, on 2026-11-28:
   `riders=2 state=riding peers_drawn=1`.
 - `--net-fake-riders 5 --net-autostart` reached
   `riders=6 state=riding peers_drawn=5`.
+- Ride-together UI at **1280×800** and **1920×1080** via `./x shots` captures:
+  Hub, Address editor, Lobby, start Countdown, Pause **Riders** roster, and the
+  multiplayer HUD riders chip. Layout issues found in review were fixed in
+  `pp-view` / `pp-godot`.
 
 ### Not verified
 
@@ -62,7 +66,9 @@ On one Linux machine, on 2026-11-28:
   compiles and falls back cleanly; it has never run against Steam.
 - Two different machines over a real network or the internet. LAN discovery
   between two machines.
-- Nobody has looked at the ride-together screens on a real display.
+- Ride-together screens on a physical Steam Deck display or TV (captures only;
+  see [Verified](#verified)).
+- Live Steam client for the same UI flows (overlay invite, lobby list).
 - Windows and macOS.
 
 Facts about Steam, crates, and other services were read from their own
@@ -813,8 +819,10 @@ only, by default, keeps that from mattering.
 - Live Steam: lobbies, relay traffic, overlay invite, `+connect_lobby`
   through a real Steam launch, and owner hand-over between two accounts.
 - Two games on two machines, LAN mDNS between them, and internet play.
-- Ride-together screens on a physical display. Windows and macOS exports
-  with multiplayer.
+- Ride-together screens on a physical Deck or TV display, and live Steam for
+  those flows. Windows and macOS exports with multiplayer. Hub, Lobby, Address,
+  Countdown, Pause roster, and multiplayer HUD were visually reviewed at
+  1280×800 and 1920×1080 via captures; issues found were fixed.
 - `steamworks` 0.13.1 building inside the Steam Runtime 4 toolbox image,
   the `pp-godot/steam` feature, and Steam-absent fallback were checked on
   28 November 2026. Windows, macOS, live lobbies, overlay invites, relay

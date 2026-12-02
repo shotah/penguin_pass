@@ -269,7 +269,7 @@ stands on its top edge.
 | Hero power | x 88, 88 px Bold. `W` 24 px Medium `mist`, 8 px after the digits |
 | Zone label | x 88, caption in the zone colour: `Z6 ANAEROBIC` |
 | Cadence | x 336, 52 px Bold; label `rpm` |
-| Heart rate | x 452, 52 px Bold; label `bpm` |
+| Heart rate | x 452, 52 px Bold in the active HR zone colour when a strap reports and zones are known; label `bpm`, or `bpm · Z1`..`Z5` when tagged |
 | Speed | x 580, 52 px Bold; label `km/h` |
 | Grade | x 712, 52 px Bold in the gradient colour; label `% grade` |
 | Next kilometre | x 860 to 1050, y 664 to 722. Label `next 1 km` |
@@ -523,12 +523,25 @@ ships it becomes the sixth menu item and A opens the picker.
 | Quit | Quit confirm |
 | Progress | Progress screen |
 | Metrics | Metrics screen |
+| Trends | Trends screen |
 
 The Metrics page lists lifetime totals (rides, distance, time, ascent,
 fish, golden fish, best combo, streak, record rides), remembered routes,
 and saved segment records per course including a reverse entry and the
-standing-start lap. Up and down move. Back returns to the title. A full
-list stops at 48 lines and ends with More.
+standing-start lap. When `coach.toml` is present, a **Physiology** block
+shows phenotype, CP, W′, peak powers, heart-zone method, and cardiac-drift
+rollups. Up and down move. Back returns to the title. A full list stops at
+48 lines and ends with More.
+
+The **Trends** screen sits on the title menu after Metrics. A custom chart
+well at the top plots the last ten logged rides as zone-coloured power bars,
+with an aerobic **EF** sparkline and a dashed **FTP** reference when
+`settings.toml` has `ftp_w`. The coloured headline reflects whether recent
+rides are building, steady, or easing. Below the chart, the same scroll list
+as Metrics shows a **Trend summary** (average power, load, EF, heart rate,
+and volume deltas) and **Recent rides** (up to twelve lines with TSS and EF).
+Up and down move. Back returns to the title. The list budget leaves room for
+the chart so the title card fits the 1280×800 frame without clipping.
 
 ### Settings (pause menu)
 
@@ -886,6 +899,7 @@ is taller than it is wide.
 | Summary | `Ride again` | Nothing |
 | Course picker | The current course | Back to the title, keeping the last confirmed course |
 | Metrics | The first line | Back to the title |
+| Trends | The first line | Back to the title |
 
 In the ride: Menu opens settings, Y (or `C`) cycles the camera through
 chase, handlebars, drone, and helicopter, and

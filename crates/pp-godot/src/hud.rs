@@ -317,6 +317,7 @@ impl Hud {
         self.last.elapsed_s = telemetry.elapsed_s;
         self.last.lap = telemetry.lap;
         self.last.ftp_w = session.settings().ftp_w;
+        self.last.heart_profile = session.effective_heart_profile();
         self.last.distance_left_m = session.distance_left_m();
         self.last.is_loop = self.is_loop;
         self.marker_m = telemetry.lap_distance_m;
@@ -624,6 +625,7 @@ fn blank_model() -> (ConsoleModel, ConsoleInput, Chip, String) {
         elapsed_s: 0.0,
         lap: 0,
         ftp_w: DEFAULT_FTP_W,
+        heart_profile: pp_session::HeartProfile::default(),
         distance_left_m: 0.0,
         is_loop: true,
     };
@@ -1003,6 +1005,16 @@ fn paint_body(board: &mut ConsoleBoard, frame: DesignFrame) {
     let speed = board.model.speed.clone();
     let grade = board.model.grade.clone();
     let fonts = (&number, &unit);
+    let heart_color = if board.model.heart_zone > 0 {
+        ui_style::zone_color(board.model.heart_zone)
+    } else {
+        SNOW
+    };
+    let heart_label = if board.model.heart_zone_tag.is_empty() || heart == "—" {
+        "bpm".to_owned()
+    } else {
+        format!("bpm · {}", board.model.heart_zone_tag)
+    };
     cell(
         board,
         frame,
@@ -1022,9 +1034,9 @@ fn paint_body(board: &mut ConsoleBoard, frame: DesignFrame) {
         Cell {
             x: 452.0,
             value: &heart,
-            label: "bpm",
+            label: &heart_label,
             missing: heart == "—",
-            color: SNOW,
+            color: heart_color,
         },
     );
     cell(

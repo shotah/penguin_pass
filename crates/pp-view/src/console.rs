@@ -3,7 +3,8 @@
 use std::fmt::Write;
 
 use pp_session::{
-    ActiveSource, ConnectionStatus, LinkPhase, ResistanceMode, SIM_POWER_STEP_W, power_zone,
+    ActiveSource, ConnectionStatus, HeartProfile, LinkPhase, ResistanceMode, SIM_POWER_STEP_W,
+    heart_zone, power_zone,
 };
 
 use crate::format::MISSING;
@@ -60,6 +61,10 @@ pub struct ConsoleModel {
     pub cadence: String,
     /// Heart-rate digits, or an em dash.
     pub heart: String,
+    /// `0` means no heart-rate zone is shown.
+    pub heart_zone: u8,
+    /// `Z1`..`Z5`, or empty when [`Self::heart_zone`] is `0`.
+    pub heart_zone_tag: String,
     /// Speed. One decimal under 100 km/h.
     pub speed: String,
     /// Grade with a U+2212 minus, for the screen.
@@ -95,6 +100,8 @@ pub struct ConsoleInput {
     pub cadence_rpm: Option<f32>,
     /// Heart rate. `None` is an em dash.
     pub heart_rate_bpm: Option<u8>,
+    /// Resting, max, and threshold values for heart-rate zones.
+    pub heart_profile: HeartProfile,
     /// Speed in kilometres per hour.
     pub speed_kph: f32,
     /// Grade in percent. Positive is uphill.
@@ -141,6 +148,7 @@ pub fn refresh(
     dirty |= assign(&mut model.zone_label, label);
     dirty |= write_optional_count(&mut model.cadence, scratch, input.cadence_rpm);
     dirty |= write_heart(&mut model.heart, scratch, input.heart_rate_bpm);
+    dirty |= write_heart_zone(model, input);
     dirty |= write_speed(&mut model.speed, scratch, input.speed_kph);
     dirty |= write_grade(
         &mut model.grade,
@@ -312,6 +320,33 @@ fn write_optional_count(slot: &mut String, scratch: &mut String, value: Option<f
     assign_scratch(slot, scratch)
 }
 
+fn heart_zone_tag_for(index: u8) -> &'static str {
+    match index {
+        1 => "Z1",
+        2 => "Z2",
+        3 => "Z3",
+        4 => "Z4",
+        5 => "Z5",
+        _ => "",
+    }
+}
+
+fn write_heart_zone(model: &mut ConsoleModel, input: &ConsoleInput) -> bool {
+    let (zone, tag) = match input.heart_rate_bpm.filter(|bpm| *bpm > 0) {
+        Some(bpm) => match heart_zone(bpm, input.heart_profile) {
+            Some(zone) => (zone.index, heart_zone_tag_for(zone.index)),
+            None => (0, ""),
+        },
+        None => (0, ""),
+    };
+    let mut dirty = false;
+    if model.heart_zone != zone {
+        model.heart_zone = zone;
+        dirty = true;
+    }
+    dirty | assign(&mut model.heart_zone_tag, tag)
+}
+
 fn write_heart(slot: &mut String, scratch: &mut String, bpm: Option<u8>) -> bool {
     scratch.clear();
     match bpm {
@@ -420,6 +455,7 @@ mod tests {
             power_3s_w: Some(200.0),
             cadence_rpm: Some(85.0),
             heart_rate_bpm: None,
+            heart_profile: HeartProfile::default(),
             speed_kph: 28.04,
             grade_pct: 4.2,
             distance_m: 2100.0,
@@ -564,5 +600,57 @@ mod tests {
         assert_eq!(chip.kind, ChipKind::Reconnecting);
         assert_eq!(chip.detail, "Reconnecting");
         assert!(chip.kind.spins());
+    }
+
+    #[test]
+    fn heart_zones_follow_profile_and_clear_without_signal() {
+        let mut model = ConsoleModel::default();
+        let mut scratch = String::new();
+        let chip = simulated();
+
+        let lthr = HeartProfile {
+            resting_bpm: Some(50),
+            max_bpm: Some(190),
+            lthr_bpm: Some(170),
+        };
+        let mut sample = input();
+        sample.heart_profile = lthr;
+        sample.heart_rate_bpm = Some(138);
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert_eq!(model.heart_zone, 2);
+        assert_eq!(model.heart_zone_tag, "Z2");
+        assert!(!refresh(&mut model, &mut scratch, &sample, &chip));
+
+        sample.heart_profile = HeartProfile {
+            resting_bpm: Some(50),
+            max_bpm: Some(190),
+            lthr_bpm: None,
+        };
+        sample.heart_rate_bpm = Some(134);
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert_eq!(model.heart_zone, 1);
+        assert_eq!(model.heart_zone_tag, "Z1");
+
+        sample.heart_profile = HeartProfile {
+            resting_bpm: None,
+            max_bpm: Some(180),
+            lthr_bpm: None,
+        };
+        sample.heart_rate_bpm = Some(163);
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert_eq!(model.heart_zone, 5);
+        assert_eq!(model.heart_zone_tag, "Z5");
+
+        sample.heart_rate_bpm = None;
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert_eq!(model.heart_zone, 0);
+        assert_eq!(model.heart_zone_tag, "");
+
+        sample.heart_rate_bpm = Some(120);
+        sample.heart_profile = HeartProfile::default();
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert_eq!(model.heart_zone, 0);
+        assert_eq!(model.heart_zone_tag, "");
+        assert!(!refresh(&mut model, &mut scratch, &sample, &chip));
     }
 }

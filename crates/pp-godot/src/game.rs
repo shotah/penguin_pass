@@ -972,6 +972,7 @@ impl Game {
             Screen::Course => "course",
             Screen::Progress => "progress",
             Screen::Metrics => "metrics",
+            Screen::Trends => "trends",
             Screen::Workout => "workout",
             Screen::NetRiders => "net-riders",
         };
@@ -2131,9 +2132,18 @@ impl Game {
                         standing_start_date: course.standing_start_date,
                     })
                     .collect(),
+                coach: Some(self.session().coach_snapshot()),
             };
             let rows = pp_view::shell::metrics_rows(&snapshot);
             self.shell.set_metrics(rows);
+        }
+        if self.shell.screen() == Screen::Trends {
+            let coach = self.session().coach_snapshot();
+            let ftp_w = self.session().settings().ftp_w;
+            self.shell.set_trends(pp_view::shell::trends_rows(&coach));
+            if let Some(screens) = self.screens.as_mut() {
+                screens.set_trends_chart(pp_view::shell::trends_chart(&coach, ftp_w));
+            }
         }
         let screen = self.shell.screen();
         let needs_workouts = matches!(screen, Screen::Title | Screen::Workout | Screen::Pause);
@@ -2186,7 +2196,8 @@ impl Game {
             .as_ref()
             .and_then(|result| result.ramp_test_ftp_w)
             .filter(|watts| watts.is_finite() && *watts > 0.0)
-            .map(|watts| watts.round() as u16);
+            .map(|watts| watts.round() as u16)
+            .or(totals.suggested_ftp_w);
         self.shell.set_summary_extra(upload, ftp);
         let summary_line = format!(
             "{:.0} s · {:.2} km · {:.0} m up · {:.0} W avg",
@@ -4075,6 +4086,16 @@ fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, String)> {
                 format!("{:.0} W", watts.round()),
             ));
         }
+    }
+    if let Some(pct) = totals.decoupling_pct.filter(|pct| pct.is_finite()) {
+        let note = if pct <= 5.0 {
+            "steady"
+        } else if pct <= 8.0 {
+            "moderate"
+        } else {
+            "high"
+        };
+        figures.push(("Cardiac drift".to_owned(), format!("{pct:+.1}% ({note})")));
     }
     for segment in &totals.segments {
         let mark = if segment.record { "record" } else { "" };

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::course_sel::CourseChoice;
+use crate::zones::HeartProfile;
 
 /// Lowest accepted rider mass, in kilograms.
 pub const MIN_RIDER_MASS_KG: f32 = 30.0;
@@ -57,6 +58,19 @@ pub const MAX_MUSIC_VOLUME: u8 = 100;
 /// Default music volume, on a scale of 0 to 100.
 pub const DEFAULT_MUSIC_VOLUME: u8 = 60;
 
+/// Lowest accepted resting heart rate, in beats per minute.
+pub const MIN_RESTING_HR_BPM: u8 = 30;
+/// Highest accepted resting heart rate, in beats per minute.
+pub const MAX_RESTING_HR_BPM: u8 = 110;
+/// Lowest accepted maximum heart rate, in beats per minute.
+pub const MIN_MAX_HR_BPM: u8 = 120;
+/// Highest accepted maximum heart rate, in beats per minute.
+pub const MAX_MAX_HR_BPM: u8 = 230;
+/// Lowest accepted lactate-threshold heart rate, in beats per minute.
+pub const MIN_LTHR_BPM: u8 = 100;
+/// Highest accepted lactate-threshold heart rate, in beats per minute.
+pub const MAX_LTHR_BPM: u8 = 215;
+
 const HEADER: &str = "\
 # Penguin Pass settings
 #
@@ -88,6 +102,8 @@ const HEADER: &str = "\
 # strava_auto_upload: when true (the default), a saved ride is sent to Strava if the rider is connected.
 # display_name is the name other riders see. Blank or missing stays empty.
 # share_heart: when true, heart rate is sent to other riders. Off when missing.
+# resting_hr_bpm, max_hr_bpm, and lthr_bpm personalize heart-rate zones. Omit when unknown.
+# resting_hr_bpm is 30 to 110. max_hr_bpm is 120 to 230. lthr_bpm is 100 to 215.
 ";
 
 /// Rider, trainer, and display preferences.
@@ -273,6 +289,33 @@ pub struct Settings {
     /// Missing from older files, which load as `false`.
     #[serde(default = "default_share_heart")]
     pub share_heart: bool,
+    /// Resting heart rate, in beats per minute, for Karvonen zones.
+    ///
+    /// Missing from older files, which load as `None`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "de_resting_hr_bpm"
+    )]
+    pub resting_hr_bpm: Option<u8>,
+    /// Maximum heart rate, in beats per minute.
+    ///
+    /// Missing from older files, which load as `None`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "de_max_hr_bpm"
+    )]
+    pub max_hr_bpm: Option<u8>,
+    /// Lactate-threshold heart rate, in beats per minute.
+    ///
+    /// Missing from older files, which load as `None`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "de_lthr_bpm"
+    )]
+    pub lthr_bpm: Option<u8>,
 }
 
 impl Default for Settings {
@@ -308,6 +351,9 @@ impl Default for Settings {
             strava_auto_upload: default_true(),
             display_name: default_display_name(),
             share_heart: default_share_heart(),
+            resting_hr_bpm: None,
+            max_hr_bpm: None,
+            lthr_bpm: None,
         }
     }
 }
@@ -471,6 +517,15 @@ impl Settings {
         }) {
             settings.rides_folder = None;
         }
+        settings.resting_hr_bpm = settings
+            .resting_hr_bpm
+            .map(|bpm| bpm.clamp(MIN_RESTING_HR_BPM, MAX_RESTING_HR_BPM));
+        settings.max_hr_bpm = settings
+            .max_hr_bpm
+            .map(|bpm| bpm.clamp(MIN_MAX_HR_BPM, MAX_MAX_HR_BPM));
+        settings.lthr_bpm = settings
+            .lthr_bpm
+            .map(|bpm| bpm.clamp(MIN_LTHR_BPM, MAX_LTHR_BPM));
         settings
     }
 
@@ -498,6 +553,17 @@ impl Settings {
             cda_m2: defaults.cda_m2,
             crr: defaults.crr,
             ftp_w: settings.ftp_w,
+        }
+    }
+
+    /// Heart-rate inputs for [`crate::heart_zone`] and the coaching snapshot.
+    #[must_use]
+    pub fn heart_profile(&self) -> HeartProfile {
+        let settings = self.normalized();
+        HeartProfile {
+            resting_bpm: settings.resting_hr_bpm,
+            max_bpm: settings.max_hr_bpm,
+            lthr_bpm: settings.lthr_bpm,
         }
     }
 
@@ -695,6 +761,17 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
                 expect_string(key, item)?;
             }
             "bots_count" => note_u16(&mut notes, key, item, 8, 0, 24)?,
+            "resting_hr_bpm" => note_optional_u8(
+                &mut notes,
+                key,
+                item,
+                MIN_RESTING_HR_BPM,
+                MAX_RESTING_HR_BPM,
+            )?,
+            "max_hr_bpm" => {
+                note_optional_u8(&mut notes, key, item, MIN_MAX_HR_BPM, MAX_MAX_HR_BPM)?
+            }
+            "lthr_bpm" => note_optional_u8(&mut notes, key, item, MIN_LTHR_BPM, MAX_LTHR_BPM)?,
             "zwift_controllers" => expect_bool(key, item)?,
             _ => {}
         }
@@ -730,6 +807,25 @@ fn note_u16(
         notes.push(note);
     }
     Ok(())
+}
+
+fn note_optional_u8(
+    notes: &mut Vec<String>,
+    key: &str,
+    value: &toml::Value,
+    min: u8,
+    max: u8,
+) -> Result<(), String> {
+    let number = as_number(value).ok_or_else(|| format!("{key} must be a number"))?;
+    if let Some(note) = u8_note(key, number, min, max) {
+        notes.push(note);
+    }
+    Ok(())
+}
+
+fn u8_note(key: &str, value: f64, min: u8, max: u8) -> Option<String> {
+    let clamped = clamp_u8(value, min, max);
+    adjustment(key, value, f64::from(clamped), format!("{min}..={max}"))
 }
 
 fn f32_note(key: &str, value: f64, default: f32, min: f32, max: f32) -> Option<String> {
@@ -950,6 +1046,43 @@ fn de_music_volume<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::
         u16::from(MAX_MUSIC_VOLUME),
     )?;
     Ok(u8::try_from(volume).unwrap_or(DEFAULT_MUSIC_VOLUME))
+}
+
+fn clamp_u8(value: f64, min: u8, max: u8) -> u8 {
+    if value.is_nan() {
+        return min;
+    }
+    if value == f64::INFINITY {
+        return max;
+    }
+    if value == f64::NEG_INFINITY || value <= 0.0 {
+        return min;
+    }
+    if value >= f64::from(u8::MAX) {
+        return max;
+    }
+    (value.round() as u8).clamp(min, max)
+}
+
+fn de_optional_u8<'de, D: Deserializer<'de>>(
+    deserializer: D,
+    min: u8,
+    max: u8,
+) -> Result<Option<u8>, D::Error> {
+    let value = <Option<f64>>::deserialize(deserializer)?;
+    Ok(value.map(|number| clamp_u8(number, min, max)))
+}
+
+fn de_resting_hr_bpm<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u8>, D::Error> {
+    de_optional_u8(deserializer, MIN_RESTING_HR_BPM, MAX_RESTING_HR_BPM)
+}
+
+fn de_max_hr_bpm<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u8>, D::Error> {
+    de_optional_u8(deserializer, MIN_MAX_HR_BPM, MAX_MAX_HR_BPM)
+}
+
+fn de_lthr_bpm<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u8>, D::Error> {
+    de_optional_u8(deserializer, MIN_LTHR_BPM, MAX_LTHR_BPM)
 }
 
 /// Quote bare `nan` and `inf` tokens. Standard TOML rejects them, and a hand
@@ -1204,6 +1337,9 @@ mod tests {
             strava_auto_upload: false,
             display_name: String::new(),
             share_heart: false,
+            resting_hr_bpm: None,
+            max_hr_bpm: None,
+            lthr_bpm: None,
         };
 
         settings.save(&path).expect("save");
@@ -1577,6 +1713,54 @@ fullscreen = false
         assert_eq!(loaded.warning, None, "{:?}", loaded.warning);
         assert!(!loaded.settings.dashboard_enabled);
         assert_eq!(loaded.settings.dashboard_port, 9000);
+    }
+
+    #[test]
+    fn heart_profile_round_trip_omission_and_clamping() {
+        let dir = TempDir::new();
+        let path = dir.path().join("heart.toml");
+        let settings = Settings {
+            resting_hr_bpm: Some(55),
+            max_hr_bpm: Some(185),
+            lthr_bpm: Some(160),
+            ..Settings::default()
+        };
+        settings.save(&path).expect("save");
+        let text = fs::read_to_string(&path).expect("read");
+        assert!(text.contains("resting_hr_bpm = 55"), "{text}");
+        let loaded = Settings::load(&path);
+        assert_eq!(loaded.warning, None);
+        assert_eq!(loaded.settings.resting_hr_bpm, Some(55));
+        assert_eq!(loaded.settings.max_hr_bpm, Some(185));
+        assert_eq!(loaded.settings.lthr_bpm, Some(160));
+        assert_eq!(
+            loaded.settings.heart_profile(),
+            HeartProfile {
+                resting_bpm: Some(55),
+                max_bpm: Some(185),
+                lthr_bpm: Some(160),
+            }
+        );
+
+        let older = write(&dir, "older-heart.toml", "ftp_w = 210\n");
+        let legacy = Settings::load(&older);
+        assert_eq!(legacy.settings.resting_hr_bpm, None);
+        assert_eq!(legacy.settings.max_hr_bpm, None);
+        assert_eq!(legacy.settings.lthr_bpm, None);
+
+        let wild = write(
+            &dir,
+            "wild-heart.toml",
+            "resting_hr_bpm = 10\nmax_hr_bpm = 300\nlthr_bpm = 50\n",
+        );
+        let clamped = Settings::load(&wild);
+        assert_eq!(clamped.settings.resting_hr_bpm, Some(30));
+        assert_eq!(clamped.settings.max_hr_bpm, Some(230));
+        assert_eq!(clamped.settings.lthr_bpm, Some(100));
+        let warning = clamped.warning.expect("clamp notes");
+        assert!(warning.contains("resting_hr_bpm"), "{warning}");
+        assert!(warning.contains("max_hr_bpm"), "{warning}");
+        assert!(warning.contains("lthr_bpm"), "{warning}");
     }
 
     #[test]

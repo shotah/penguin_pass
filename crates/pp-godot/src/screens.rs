@@ -4,17 +4,21 @@
 //! drawing goes through it.
 
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
-use godot::classes::text_server::AutowrapMode;
+use godot::classes::text_server::{AutowrapMode, OverrunBehavior};
 use godot::classes::{
     CanvasLayer, ColorRect, Control, HBoxContainer, IControl, Image, ImageTexture, Label, Node3D,
-    PanelContainer, ScrollContainer, StyleBoxEmpty, TextureRect, VBoxContainer,
+    PanelContainer, ScrollContainer, StyleBoxEmpty, StyleBoxFlat, TextureRect, VBoxContainer,
 };
+use godot::global::HorizontalAlignment;
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
+use pp_session::TrendDirection;
 use pp_view::shell::{METRICS_ROW_CAP, Screen, ShellRow, ShellView};
 use pp_view::together::{self, TogetherView};
 
-use crate::ui_style::{self, Role, Surface};
+use crate::ui_style::{self, Role, Surface, Weight};
+
+const ROW_POOL: usize = 32;
 
 /// Expanded course row: map, meta, and description.
 #[derive(Clone, Debug, Default)]
@@ -56,6 +60,7 @@ pub struct Screens {
     progress_totals: Gd<Label>,
     progress_badges: Vec<BadgeBlock>,
     progress_page: ProgressPage,
+    trend_chart: Gd<TrendChart>,
     metrics_scroll: Gd<ScrollContainer>,
     metrics_blocks: Vec<MetricsRowBlock>,
     workout_samples: Vec<Vec<f32>>,
@@ -156,7 +161,7 @@ impl Screens {
         let mut route_maps = Vec::new();
         let mut course_meta = Vec::new();
         let mut course_desc = Vec::new();
-        for index in 0..16 {
+        for index in 0..ROW_POOL {
             let mut row_panel = PanelContainer::new_alloc();
             row_panel.set_name(&format!("ScreenPanel{index}"));
             row_panel.set_custom_minimum_size(Vector2::new(400.0, 40.0));
@@ -264,6 +269,11 @@ impl Screens {
         progress_scroll.add_child(&progress_list);
         box_.add_child(&progress_scroll);
 
+        let mut trend_chart = TrendChart::new_alloc();
+        trend_chart.set_name("TrendChart");
+        trend_chart.set_visible(false);
+        box_.add_child(&trend_chart);
+
         let mut metrics_scroll = ScrollContainer::new_alloc();
         metrics_scroll.set_name("MetricsScroll");
         metrics_scroll.set_custom_minimum_size(Vector2::new(480.0, 520.0));
@@ -274,6 +284,7 @@ impl Screens {
             .set_vertical_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
         let mut metrics_list = VBoxContainer::new_alloc();
         metrics_list.set_name("MetricsList");
+        metrics_list.set_h_size_flags(SizeFlags::EXPAND_FILL);
         metrics_list.add_theme_constant_override("separation", 4);
         metrics_list.set_mouse_filter(MouseFilter::PASS);
         let mut metrics_blocks = Vec::new();
@@ -348,7 +359,10 @@ impl Screens {
 
         let mut countdown = ui_style::label("", Role::Title);
         countdown.set_name("Countdown");
-        countdown.set_anchors_preset(LayoutPreset::CENTER);
+        countdown.set_anchors_preset(LayoutPreset::FULL_RECT);
+        countdown.set_anchor(godot::builtin::Side::BOTTOM, 0.55);
+        countdown.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        countdown.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
         countdown.add_theme_font_size_override("font_size", 120);
         countdown.add_theme_color_override("font_color", ui_style::SNOW);
         countdown.add_theme_color_override("font_outline_color", ui_style::INK);
@@ -382,6 +396,7 @@ impl Screens {
             progress_totals,
             progress_badges,
             progress_page: ProgressPage::default(),
+            trend_chart,
             metrics_scroll,
             metrics_blocks,
             workout_samples: Vec::new(),
@@ -455,8 +470,13 @@ impl Screens {
         self.layer.set_visible(true);
         self.scrim
             .set_color(ui_style::with_alpha(ui_style::INK, 0.66));
-        self.card
-            .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
+        let mut card_style = ui_style::surface(Surface::Menu);
+        ui_style::pad_box(
+            &mut card_style,
+            ui_style::space::PANEL as f32,
+            ui_style::space::PANEL as f32,
+        );
+        self.card.add_theme_stylebox_override("panel", &card_style);
         self.logo.set_visible(false);
         self.wordmark.set_visible(false);
         self.title.set_text(&view.title);
@@ -502,7 +522,10 @@ impl Screens {
         }
         self.row_scroll.set_visible(true);
         self.progress_scroll.set_visible(false);
+        self.metrics_scroll.set_visible(false);
+        self.trend_chart.set_visible(false);
         self.detail.set_text(&view.detail);
+        self.detail.set_visible(!view.detail.is_empty());
         self.detail
             .add_theme_color_override("font_outline_color", ui_style::INK);
         self.detail.add_theme_constant_override("outline_size", 0);
@@ -547,6 +570,12 @@ impl Screens {
         let height = content.y.min(budget).max(0.0);
         self.row_scroll
             .set_custom_minimum_size(Vector2::new(width, height));
+        let scroll_mode = if content.y > budget + 1.0 {
+            godot::classes::scroll_container::ScrollMode::AUTO
+        } else {
+            godot::classes::scroll_container::ScrollMode::SHOW_NEVER
+        };
+        self.row_scroll.set_vertical_scroll_mode(scroll_mode);
         if let Some(panel) = self
             .row_panels
             .get(view.selected)
@@ -644,16 +673,18 @@ impl Screens {
             }
         }
         let progress = view.screen == Screen::Progress;
-        let metrics = view.screen == Screen::Metrics;
-        self.row_scroll.set_visible(!progress && !metrics);
+        let trends = view.screen == Screen::Trends;
+        let metrics_like = view.screen == Screen::Metrics || trends;
+        self.row_scroll.set_visible(!progress && !metrics_like);
         self.progress_scroll.set_visible(progress);
-        self.metrics_scroll.set_visible(metrics);
+        self.trend_chart.set_visible(trends);
+        self.metrics_scroll.set_visible(metrics_like);
         if progress {
             for panel in &mut self.row_panels {
                 panel.set_visible(false);
             }
             self.paint_progress(view.selected);
-        } else if metrics {
+        } else if metrics_like {
             for panel in &mut self.row_panels {
                 panel.set_visible(false);
             }
@@ -695,10 +726,12 @@ impl Screens {
             self.fit_progress(view.selected);
             return;
         }
-        if view.screen == Screen::Metrics {
+        if matches!(view.screen, Screen::Metrics | Screen::Trends) {
             self.fit_metrics(view);
             return;
         }
+        self.row_scroll
+            .set_vertical_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
         let content = self.row_list_size();
         let budget = self.list_budget(view.screen);
         let viewport = self.viewport_size();
@@ -773,7 +806,11 @@ impl Screens {
         {
             chrome += 36.0 * 6.0;
         }
-        (self.viewport_size().y - chrome).max(180.0)
+        let mut budget = (self.viewport_size().y - chrome).max(180.0);
+        if screen == Screen::Trends {
+            budget = (budget - 168.0).max(120.0);
+        }
+        budget
     }
 
     fn viewport_size(&self) -> Vector2 {
@@ -799,6 +836,11 @@ impl Screens {
     /// Totals and badges for the Progress screen.
     pub fn set_progress_page(&mut self, page: ProgressPage) {
         self.progress_page = page;
+    }
+
+    /// Power bars and EF sparkline for the Trends screen.
+    pub fn set_trends_chart(&mut self, data: pp_view::shell::TrendsChartData) {
+        self.trend_chart.bind_mut().set_data(data);
     }
 
     fn paint_metrics(&mut self, rows: &[ShellRow], selected: usize) {
@@ -903,10 +945,17 @@ impl Screens {
             .and_then(|child| child.try_cast::<VBoxContainer>().ok())
             .map(|list| list.get_combined_minimum_size())
             .unwrap_or(Vector2::new(480.0, 0.0));
-        let budget = self.list_budget(Screen::Metrics);
+        let budget = self.list_budget(view.screen);
         let height = content.y.min(budget).max(0.0);
         self.metrics_scroll
             .set_custom_minimum_size(Vector2::new(480.0, height));
+        let scroll_mode = if content.y > budget + 1.0 {
+            godot::classes::scroll_container::ScrollMode::AUTO
+        } else {
+            godot::classes::scroll_container::ScrollMode::SHOW_NEVER
+        };
+        self.metrics_scroll.set_vertical_scroll_mode(scroll_mode);
+        self.metrics_scroll.set_h_scroll(0);
         if let Some(block) = self
             .metrics_blocks
             .get(view.selected)
@@ -1217,6 +1266,270 @@ impl RouteMap {
     }
 }
 
+/// GPU-drawn power bars and EF sparkline for the Trends screen.
+#[derive(GodotClass)]
+#[class(base = Control)]
+struct TrendChart {
+    base: Base<Control>,
+    data: pp_view::shell::TrendsChartData,
+}
+
+#[godot_api]
+impl IControl for TrendChart {
+    fn init(base: Base<Control>) -> Self {
+        Self {
+            base,
+            data: pp_view::shell::TrendsChartData::default(),
+        }
+    }
+
+    fn ready(&mut self) {
+        self.base_mut()
+            .set_custom_minimum_size(Vector2::new(480.0, 156.0));
+        self.base_mut().set_mouse_filter(MouseFilter::IGNORE);
+    }
+
+    fn draw(&mut self) {
+        let size = self.base().get_size();
+        let w = size.x;
+        let h = size.y;
+        if w < 8.0 || h < 8.0 {
+            return;
+        }
+        let data = self.data.clone();
+        let mut well = StyleBoxFlat::new_gd();
+        well.set_bg_color(ui_style::NIGHT);
+        well.set_corner_radius_all(10);
+        well.set_border_width_all(1);
+        well.set_border_color(ui_style::with_alpha(ui_style::SNOW, 0.12));
+        self.base_mut()
+            .draw_style_box(&well, Rect2::new(Vector2::ZERO, size));
+
+        let headline_font = ui_style::font_text(Weight::SemiBold);
+        let headline_color = match data.direction {
+            TrendDirection::Building => ui_style::GOOD,
+            TrendDirection::Steady => ui_style::SNOW,
+            TrendDirection::Easing => ui_style::WARN,
+            TrendDirection::NeedMoreRides => ui_style::MIST,
+        };
+        draw_chart_text(
+            self,
+            &headline_font,
+            Vector2::new(14.0, 22.0),
+            &data.headline,
+            15,
+            headline_color,
+            HorizontalAlignment::LEFT,
+        );
+
+        let has_ef = data.bars.iter().any(|bar| bar.ef_frac.is_some());
+        if has_ef {
+            let legend_font = ui_style::font_text(Weight::Medium);
+            draw_chart_text(
+                self,
+                &legend_font,
+                Vector2::new(w - 14.0, 22.0),
+                "Bars: W · Line: EF",
+                12,
+                ui_style::MIST,
+                HorizontalAlignment::RIGHT,
+            );
+        }
+
+        if data.bars.is_empty() {
+            let empty_font = ui_style::font_text(Weight::Medium);
+            draw_chart_text(
+                self,
+                &empty_font,
+                Vector2::new(w * 0.5, h * 0.5),
+                "Finish 2+ rides to chart power & efficiency trends",
+                15,
+                ui_style::MIST,
+                HorizontalAlignment::CENTER,
+            );
+            return;
+        }
+
+        let left = 14.0;
+        let right = w - 14.0;
+        let top = 48.0;
+        let bottom = 128.0;
+        let plot_h = bottom - top;
+
+        self.base_mut()
+            .draw_line_ex(
+                Vector2::new(left, bottom),
+                Vector2::new(right, bottom),
+                ui_style::with_alpha(ui_style::SNOW, 0.16),
+            )
+            .width(1.0)
+            .antialiased(true)
+            .done();
+
+        if let Some(ftp_frac) = data.ftp_frac {
+            let ftp_y = bottom - ftp_frac * plot_h;
+            draw_dashed_hline(
+                self,
+                ftp_y,
+                left,
+                right,
+                ui_style::with_alpha(ui_style::SUN, 0.45),
+                1.5,
+            );
+            let ftp_font = ui_style::font_text(Weight::Medium);
+            let label = format!("FTP {}", data.ftp_w);
+            draw_chart_text(
+                self,
+                &ftp_font,
+                Vector2::new(left + 2.0, ftp_y - 3.0),
+                &label,
+                11,
+                ui_style::with_alpha(ui_style::SUN, 0.78),
+                HorizontalAlignment::LEFT,
+            );
+        }
+
+        let n = data.bars.len();
+        let slot = (right - left) / (n.max(1) as f32);
+        let bar_w = (slot * 0.56).clamp(12.0, 34.0);
+        let tallest = data
+            .bars
+            .iter()
+            .enumerate()
+            .max_by(|a, b| {
+                a.1.power_frac
+                    .partial_cmp(&b.1.power_frac)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .map(|(index, _)| index);
+        let latest = n.saturating_sub(1);
+        let label_font = ui_style::font_text(Weight::Medium);
+        let watts_font = ui_style::font_text(Weight::SemiBold);
+
+        for (i, bar) in data.bars.iter().enumerate() {
+            let cx = left + slot * (i as f32 + 0.5);
+            let bh = (bar.power_frac * plot_h).max(4.0);
+            let fill_alpha = if i == latest { 1.0 } else { 0.88 };
+            let mut zone = ui_style::zone_color(bar.zone_index);
+            zone.a *= fill_alpha;
+            let x0 = cx - bar_w * 0.5;
+            let y0 = bottom - bh;
+            self.base_mut().draw_rect(
+                Rect2::new(Vector2::new(x0, y0), Vector2::new(bar_w, bh)),
+                zone,
+            );
+
+            let date_color = if i == latest {
+                ui_style::SNOW
+            } else {
+                ui_style::MIST
+            };
+            draw_chart_text(
+                self,
+                &label_font,
+                Vector2::new(cx, 144.0),
+                &bar.date_short,
+                12,
+                date_color,
+                HorizontalAlignment::CENTER,
+            );
+
+            let show_watts = i == latest || Some(i) == tallest;
+            if show_watts {
+                let watts = format!("{}", bar.power_w.round() as u16);
+                draw_chart_text(
+                    self,
+                    &watts_font,
+                    Vector2::new(cx, y0 - 4.0),
+                    &watts,
+                    12,
+                    ui_style::SNOW,
+                    HorizontalAlignment::CENTER,
+                );
+            }
+        }
+
+        let mut points: Vec<Vector2> = Vec::new();
+        for (i, bar) in data.bars.iter().enumerate() {
+            if let Some(ef_frac) = bar.ef_frac {
+                let cx = left + slot * (i as f32 + 0.5);
+                points.push(Vector2::new(cx, bottom - ef_frac * plot_h));
+            }
+        }
+        for window in points.windows(2) {
+            self.base_mut()
+                .draw_line_ex(window[0], window[1], ui_style::SNOW)
+                .width(2.0)
+                .antialiased(true)
+                .done();
+        }
+        for point in points {
+            self.base_mut().draw_circle(point, 3.5, ui_style::SUN);
+            self.base_mut().draw_circle(point, 1.5, ui_style::INK);
+        }
+    }
+}
+
+impl TrendChart {
+    pub fn set_data(&mut self, data: pp_view::shell::TrendsChartData) {
+        if self.data != data {
+            self.data = data;
+            self.base_mut().queue_redraw();
+        }
+    }
+}
+
+fn draw_chart_text(
+    chart: &mut TrendChart,
+    font: &Gd<godot::classes::Font>,
+    anchor: Vector2,
+    text: &str,
+    size: i32,
+    color: Color,
+    align: HorizontalAlignment,
+) {
+    let width = chart_text_width(font, text, size);
+    let pos = match align {
+        HorizontalAlignment::LEFT => anchor,
+        HorizontalAlignment::CENTER => Vector2::new(anchor.x - width * 0.5, anchor.y),
+        HorizontalAlignment::RIGHT => Vector2::new(anchor.x - width, anchor.y),
+        _ => anchor,
+    };
+    chart
+        .base_mut()
+        .draw_string_ex(font, pos, text)
+        .font_size(size)
+        .modulate(color)
+        .done();
+}
+
+fn chart_text_width(font: &Gd<godot::classes::Font>, text: &str, size: i32) -> f32 {
+    font.get_string_size_ex(text).font_size(size).done().x
+}
+
+fn draw_dashed_hline(
+    chart: &mut TrendChart,
+    y: f32,
+    left: f32,
+    right: f32,
+    color: Color,
+    width: f32,
+) {
+    let dash = 6.0;
+    let gap = 4.0;
+    let mut x = left;
+    while x < right {
+        let end = (x + dash).min(right);
+        chart
+            .base_mut()
+            .draw_line_ex(Vector2::new(x, y), Vector2::new(end, y), color)
+            .width(width)
+            .antialiased(true)
+            .done();
+        x += dash + gap;
+    }
+}
+
 fn route_accent(theme: &str) -> Color {
     match theme {
         "farmland" => Color::from_rgb(0.95, 0.78, 0.32),
@@ -1316,7 +1629,21 @@ pub struct ProgressBadge {
 }
 
 fn metrics_section_header(label: &str) -> bool {
-    matches!(label, "Totals" | "Routes" | "Records")
+    matches!(
+        label,
+        "Totals" | "Routes" | "Records" | "Physiology" | "Trend summary" | "Recent rides"
+    )
+}
+
+fn style_metrics_label(label: &mut Gd<Label>) {
+    label.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+}
+
+fn style_metrics_detail(detail: &mut Gd<Label>) {
+    detail.set_clip_text(true);
+    detail.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+    detail.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    detail.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
 }
 
 struct MetricsRowBlock {
@@ -1329,16 +1656,19 @@ impl MetricsRowBlock {
     fn new(parent: &mut Gd<VBoxContainer>, index: usize) -> Self {
         let mut panel = PanelContainer::new_alloc();
         panel.set_name(&format!("MetricsPanel{index}"));
-        panel.set_custom_minimum_size(Vector2::new(480.0, 40.0));
+        panel.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        panel.set_custom_minimum_size(Vector2::new(0.0, 40.0));
         panel.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
         let mut row_box = HBoxContainer::new_alloc();
+        row_box.set_h_size_flags(SizeFlags::EXPAND_FILL);
         row_box.add_theme_constant_override("separation", 8);
         let mut label = ui_style::label("", Role::MenuItem);
         label.set_name(&format!("MetricsLabel{index}"));
-        label.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        style_metrics_label(&mut label);
         let mut detail = ui_style::label("", Role::ListValue);
         detail.set_name(&format!("MetricsDetail{index}"));
         detail.add_theme_color_override("font_color", ui_style::MIST);
+        style_metrics_detail(&mut detail);
         row_box.add_child(&label);
         row_box.add_child(&detail);
         panel.add_child(&row_box);

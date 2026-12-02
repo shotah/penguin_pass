@@ -11,8 +11,10 @@ use pp_course::Course;
 use pp_strava::{Endpoints, StravaEvent, StravaLink, StravaState, UploadMeta};
 use pp_workout::{
     ErgGuide, Library, Workout, WorkoutEvent, WorkoutResult, WorkoutRun, WorkoutView,
+    personalize_workout,
 };
 
+use crate::coach::PeakPowerCurve;
 use crate::course_sel::CourseChoice;
 use crate::events::RideEvent;
 use crate::play::{WorkoutBar, WorkoutSummary};
@@ -73,17 +75,23 @@ impl Group {
         choice: &CourseChoice,
         count: u8,
         ftp_w: u16,
+        peaks: &PeakPowerCurve,
         dir: Option<&Path>,
     ) {
         self.peloton_count = u8::MAX;
         self.sync_count(course, choice, count);
-        self.restart_run(ftp_w, &load_workouts(dir));
+        self.restart_run(ftp_w, peaks, &load_workouts(dir));
     }
 
-    pub(crate) fn on_ride_start_endless(&mut self, ftp_w: u16, dir: Option<&Path>) {
+    pub(crate) fn on_ride_start_endless(
+        &mut self,
+        ftp_w: u16,
+        peaks: &PeakPowerCurve,
+        dir: Option<&Path>,
+    ) {
         self.peloton_count = 0;
         self.peloton = None;
-        self.restart_run(ftp_w, &load_workouts(dir));
+        self.restart_run(ftp_w, peaks, &load_workouts(dir));
     }
 
     pub(crate) fn sync_count(&mut self, course: &Course, choice: &CourseChoice, count: u8) {
@@ -137,7 +145,13 @@ impl Group {
         self.workout_id.as_deref()
     }
 
-    pub(crate) fn select(&mut self, id: Option<&str>, dir: Option<&Path>, ftp_w: u16) {
+    pub(crate) fn select(
+        &mut self,
+        id: Option<&str>,
+        dir: Option<&Path>,
+        ftp_w: u16,
+        peaks: &PeakPowerCurve,
+    ) {
         let Some(id) = id else {
             self.clear_workout();
             return;
@@ -147,8 +161,7 @@ impl Group {
             return;
         };
         self.workout_id = Some(workout.id.clone());
-        self.profile = bars(&workout);
-        self.start_run(&workout, ftp_w);
+        self.start_run(&workout, ftp_w, peaks);
     }
 
     pub(crate) fn set_bias(&mut self, percent: i8) {
@@ -361,7 +374,7 @@ impl Group {
         };
     }
 
-    fn restart_run(&mut self, ftp_w: u16, workouts: &[Workout]) {
+    fn restart_run(&mut self, ftp_w: u16, peaks: &PeakPowerCurve, workouts: &[Workout]) {
         let Some(id) = self.workout_id.clone() else {
             self.run = None;
             self.workout_name = None;
@@ -375,8 +388,7 @@ impl Group {
             self.clear_workout();
             return;
         };
-        self.profile = bars(workout);
-        self.start_run(workout, ftp_w);
+        self.start_run(workout, ftp_w, peaks);
     }
 
     fn clear_workout(&mut self) {
@@ -390,9 +402,17 @@ impl Group {
         self.result = None;
     }
 
-    fn start_run(&mut self, workout: &Workout, ftp_w: u16) {
+    fn start_run(&mut self, workout: &Workout, ftp_w: u16, peaks: &PeakPowerCurve) {
+        let personalized = personalize_workout(
+            workout,
+            f32::from(ftp_w),
+            peaks.peak_5s_w.map(f32::from),
+            peaks.peak_1m_w.map(f32::from),
+            peaks.peak_5m_w.map(f32::from),
+        );
         self.workout_name = Some(workout.name.clone());
-        self.run = Some(WorkoutRun::new(workout, f32::from(ftp_w)));
+        self.profile = bars(&personalized);
+        self.run = Some(WorkoutRun::new(&personalized, f32::from(ftp_w)));
         self.erg = ErgGuide::default();
         self.erg_hold = false;
         self.erg_w = None;
@@ -818,5 +838,86 @@ athlete = \"Ada Lovelace\"
         pass.set_sim_power(200);
         pass.tick(1.0);
         assert!(!pass.play().bots.is_empty());
+    }
+
+    #[test]
+    fn peak_curve_personalizes_sprints_and_leaves_ramp_tests_unchanged() {
+        use crate::coach::{CoachProfile, PeakPowerCurve};
+
+        fn sprint_target(session: &mut Session) -> f32 {
+            session.skip_workout_step();
+            session
+                .play()
+                .workout
+                .as_ref()
+                .and_then(|view| view.target_w)
+                .expect("sprint target after warmup")
+        }
+
+        let mut baseline = Session::new(quiet());
+        baseline.select_workout(Some("sprints"));
+        let stock = sprint_target(&mut baseline);
+
+        let dir = Temp::new();
+        let mut settings = quiet();
+        settings.ftp_w = 250;
+        CoachProfile {
+            peaks: PeakPowerCurve {
+                peak_5s_w: Some(1_200),
+                ..PeakPowerCurve::default()
+            },
+            ..CoachProfile::default()
+        }
+        .save(dir.0.join("coach.toml"))
+        .expect("coach");
+        settings
+            .save(dir.0.join("settings.toml"))
+            .expect("settings");
+        let mut tailored = Session::new(settings);
+        tailored.set_settings_path(dir.0.join("settings.toml"));
+        tailored.select_workout(Some("sprints"));
+        let scaled = sprint_target(&mut tailored);
+
+        assert!(
+            scaled > stock + 50.0,
+            "personalized sprint {scaled} W vs stock {stock} W"
+        );
+
+        let ramp_profile = |session: &mut Session| -> Vec<crate::play::WorkoutBar> {
+            session.select_workout(Some("ramp-test"));
+            session.play().workout_profile
+        };
+        let mut no_peaks = Session::new(quiet());
+        let stock_ramp = ramp_profile(&mut no_peaks);
+        let mut with_peaks = Session::new(quiet());
+        with_peaks.set_settings_path(dir.0.join("settings.toml"));
+        let peak_ramp = ramp_profile(&mut with_peaks);
+        assert_eq!(stock_ramp, peak_ramp, "ramp profile should stay canonical");
+    }
+
+    #[test]
+    fn finishing_the_next_plan_workout_marks_that_session_complete() {
+        let mut session = Session::new(quiet());
+        session.select_training_plan(Some("sprint-punch"));
+        session.select_workout(Some("easy-spin"));
+        let mut finished = false;
+        for _ in 0..12 {
+            session.skip_workout_step();
+            finished = session
+                .drain_events()
+                .iter()
+                .any(|event| matches!(event, RideEvent::WorkoutFinished { .. }));
+            if finished {
+                break;
+            }
+        }
+        assert!(finished, "easy spin should finish");
+        assert!(
+            session
+                .coach_snapshot()
+                .completed_plan_sessions
+                .contains(&0),
+            "first sprint-punch session should be marked done"
+        );
     }
 }

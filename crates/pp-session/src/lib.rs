@@ -21,6 +21,7 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod coach;
 mod connection;
 mod course_sel;
 mod events;
@@ -37,6 +38,11 @@ mod stats;
 mod trace;
 mod zones;
 
+pub use coach::{
+    CoachError, CoachProfile, CoachSnapshot, CriticalPower, MAX_RECENT_RIDES, PEAK_DURATIONS_S,
+    PeakPowerCurve, RideLogEntry, RiderPhenotype, TrendDirection, TrendSummary, compute_trends,
+    estimate_tss,
+};
 pub use connection::{ConnectionStatus, LinkPhase, ResistanceMode, plain_failure};
 pub use course_sel::{
     CourseChoice, CourseOption, ENDLESS_START_M, PreparedRoad, RidePhase, RouteEntry, prepare_road,
@@ -72,12 +78,15 @@ pub use session::{
 pub use settings::{
     DEFAULT_BIKE_MASS_KG, DEFAULT_DASHBOARD_PORT, DEFAULT_FTP_W, DEFAULT_MUSIC_VOLUME,
     DEFAULT_RIDER_MASS_KG, DEFAULT_TRAINER_DIFFICULTY, LoadedSettings, MAX_BIKE_MASS_KG,
-    MAX_DASHBOARD_PORT, MAX_FTP_W, MAX_MUSIC_VOLUME, MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY,
-    MIN_BIKE_MASS_KG, MIN_DASHBOARD_PORT, MIN_FTP_W, MIN_MUSIC_VOLUME, MIN_RIDER_MASS_KG,
-    MIN_TRAINER_DIFFICULTY, Settings, SettingsError,
+    MAX_DASHBOARD_PORT, MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM, MAX_MUSIC_VOLUME,
+    MAX_RESTING_HR_BPM, MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY, MIN_BIKE_MASS_KG,
+    MIN_DASHBOARD_PORT, MIN_FTP_W, MIN_LTHR_BPM, MIN_MAX_HR_BPM, MIN_MUSIC_VOLUME,
+    MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings, SettingsError,
 };
 pub use signal::{
     SIGNAL_FAIR_DBM, SIGNAL_GOOD_DBM, SIGNAL_STRONG_DBM, SIGNAL_WEAK_DBM, signal_bars, signal_word,
 };
 pub use stats::{LapRecord, MOVING_SPEED_MPS, RideSummary, SegmentResult};
-pub use zones::{PowerZone, power_zone};
+pub use zones::{
+    HeartProfile, HeartZone, HeartZoneMethod, PowerZone, heart_zone, heart_zone_bounds, power_zone,
+};

@@ -125,6 +125,9 @@ music_folder = "/home/rider/Music/rides"
 | `heart_rate_name` | absent | advertised name of that strap |
 | `display_name` | empty | any text; blank or missing stays empty |
 | `share_heart` | false | true sends heart rate to other riders |
+| `resting_hr_bpm` | absent | 30 to 110; optional heart-zone anchor |
+| `max_hr_bpm` | absent | 120 to 230; optional heart-zone anchor |
+| `lthr_bpm` | absent | 100 to 215; optional lactate-threshold HR for Z4/Z5 splits |
 
 Older settings files may still use `tv_dashboard_enabled` or
 `tv_dashboard_port`; those legacy keys are accepted on load.
@@ -224,7 +227,7 @@ The HUD refreshes numbers a few times a second. `tick` still runs every frame. T
 
 `settings.arcade` (default true) turns fish and powerups on. `settings.ghost` (default true) shows the stored ghost. With ghost display off, the ghost is still recorded. Both keys are missing from older settings files, which load as true.
 
-`records.toml` and `arcade.toml` sit next to the settings file. They are read and written only when a settings path, a rides directory, or `rides_folder` was given, so a test that sets none of those never touches a folder. A file that does not parse does not stop the ride. A failed save is one warning line.
+`records.toml`, `arcade.toml`, and `coach.toml` sit next to the settings file. They are read and written only when a settings path, a rides directory, or `rides_folder` was given, so a test that sets none of those never touches a folder. A file that does not parse does not stop the ride. A failed save is one warning line. `coach.toml` holds the rolling peak-power curve, fitted CP and W′, phenotype, and aerobic-decoupling rollups; see [`coaching.md`](coaching.md). Optional `resting_hr_bpm`, `max_hr_bpm`, and `lthr_bpm` in `settings.toml` personalize heart-rate zones when a strap is connected.
 
 The built-in loop's record key is `penguin_pass`. A generated route's record key is the terrain name, the distance in kilometres, and the seed, so two deserts do not share records. The badge for riding every course uses the terrain name alone (`flat`, `rolling`, `mountain`, `desert`) or `penguin_pass`. Fish on the built-in loop use seed 1. A generated route uses its own seed.
 

@@ -20,23 +20,39 @@ pub const RIBBON_WIDTH_M: f32 = 9.0;
 /// Gravel and dirt bed on a trail course, at its widest reference.
 pub const TRAIL_WIDTH_M: f32 = 1.65;
 
-/// Centre tread sits this many metres below the sample (concave wear).
-pub const TRAIL_CENTER_DROP_M: f32 = 0.28;
+/// Crown height at the trail centre (metres below the ribbon crown sample).
+/// Zero keeps the rideable tread flat with a gentle crown instead of a concave V-rut.
+pub const TRAIL_CENTER_DROP_M: f32 = 0.0;
 
 /// Full mesh strip from bank top to bank top (metres right of centre).
 pub const TRAIL_STRIP_WIDTH_M: f32 = 2.475;
 
+/// Symmetric vertical drops (metres below the trail crown) across the 9-vertex
+/// trail cross-section: outer skirt buried below the sunk terrain, soft shoulder,
+/// nearly flat gently-crowned rideable tread.
+pub(crate) const TRAIL_CROSS_DROPS: [f32; 9] = [
+    0.16,                // -(left_half + skirt): buried 4 cm below the -0.12 m sunk grass bed
+    0.07,                // -(left_half + shoulder): soft gravel edge sloping into grass
+    0.02,                // -left_half: outer edge of rideable tread
+    0.005,               // -left_half * 0.5: flat rideable tread
+    TRAIL_CENTER_DROP_M, // 0.0: gentle 2 cm crown at centre (zero V-seam)
+    0.005,               // +right_half * 0.5: flat rideable tread
+    0.02,                // +right_half: outer edge of rideable tread
+    0.07,                // +(right_half + shoulder): soft gravel edge sloping into grass
+    0.16,                // +(right_half + skirt): buried 4 cm below the -0.12 m sunk grass bed
+];
+
 /// Cross-section: (lateral metres right of centre, drop below side-dirt height).
 pub(crate) const TRAIL_CROSS: [(f32, f32); 9] = [
-    (-0.86, 0.0),
-    (-0.74, 0.10),
-    (-0.64, 0.20),
-    (-0.32, 0.24),
-    (0.0, TRAIL_CENTER_DROP_M),
-    (0.32, 0.24),
-    (0.64, 0.20),
-    (0.74, 0.10),
-    (0.86, 0.0),
+    (-0.94, TRAIL_CROSS_DROPS[0]),
+    (-0.78, TRAIL_CROSS_DROPS[1]),
+    (-0.64, TRAIL_CROSS_DROPS[2]),
+    (-0.32, TRAIL_CROSS_DROPS[3]),
+    (0.0, TRAIL_CROSS_DROPS[4]),
+    (0.32, TRAIL_CROSS_DROPS[5]),
+    (0.64, TRAIL_CROSS_DROPS[6]),
+    (0.78, TRAIL_CROSS_DROPS[7]),
+    (0.94, TRAIL_CROSS_DROPS[8]),
 ];
 
 /// Do not stitch ribbon quads when successive centre samples are farther apart than this.
@@ -422,7 +438,7 @@ pub fn trail_ground_sink_m(distance_m: f32) -> f32 {
 fn trail_cross_drop_m(lateral_m: f32) -> f32 {
     let edge = TRAIL_CROSS.last().expect("trail cross-section").0.abs();
     if lateral_m >= edge {
-        return 0.0;
+        return 0.12;
     }
     let center = TRAIL_CROSS.len() / 2;
     for idx in center..TRAIL_CROSS.len() - 1 {
@@ -594,15 +610,44 @@ mod tests {
 
     #[test]
     fn trail_tyre_lift_centre_matches_tread() {
-        assert!((trail_tyre_lift_m(0.0) - (-0.50)).abs() < 1.0e-5);
-        assert!((trail_tyre_lift_m(1.65) - (-0.22)).abs() < 1.0e-5);
+        assert!((trail_tyre_lift_m(0.0) - (-0.22)).abs() < 1.0e-5);
+        assert!(
+            (trail_tyre_lift_m(0.48) - (-0.22)).abs() < 0.02,
+            "flat tread lift {}",
+            trail_tyre_lift_m(0.48)
+        );
+        assert!((trail_tyre_lift_m(1.65) - (-0.34)).abs() < 1.0e-5);
     }
 
     #[test]
     fn trail_ground_sink_covers_segment_midpoint_and_fades_out() {
         let bank = trail_ground_sink_m(0.707);
-        assert!((bank - 0.40).abs() < 0.02, "bank sink {bank}");
+        assert!((bank - 0.12).abs() < 0.02, "bank sink {bank}");
         assert!(trail_ground_sink_m(5.0).abs() < 1.0e-5);
         assert!(trail_ground_sink_m(6.0).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn trail_cross_section_is_gently_crowned_not_v_shaped() {
+        let center = trail_cross_drop_m(0.0);
+        let mid_tread = trail_cross_drop_m(0.32);
+        let tread_edge = trail_cross_drop_m(0.64);
+        assert!(
+            center <= mid_tread && mid_tread <= tread_edge,
+            "crown ordering center={center} mid={mid_tread} edge={tread_edge}"
+        );
+        let mut min_drop = f32::MAX;
+        let mut max_drop = f32::MIN;
+        for step in 0..=24 {
+            let lateral = step as f32 * 0.02;
+            let drop = trail_cross_drop_m(lateral);
+            min_drop = min_drop.min(drop);
+            max_drop = max_drop.max(drop);
+        }
+        assert!(
+            max_drop - min_drop < 0.02,
+            "rideable tread variation {}",
+            max_drop - min_drop
+        );
     }
 }

@@ -31,6 +31,7 @@ mod builtin;
 mod erg;
 mod library;
 mod model;
+mod plan;
 mod run;
 mod zwo;
 
@@ -40,6 +41,9 @@ pub use erg::{
 pub use library::{Library, LoadWarning};
 pub use model::{
     Cue, Intensity, IntervalStep, OpenStep, ProfileBar, RampStep, SteadyStep, Step, Workout,
+};
+pub use plan::{
+    PlanProgress, PlanSession, TrainingPlan, builtin_plans, find_plan, personalize_workout,
 };
 pub use run::{
     BIAS_LIMIT, CUE_HOLD_S, ENDING_SOON_S, RAMP_TEST_FACTOR, RANGE_FLOOR_W, RANGE_FRACTION,

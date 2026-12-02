@@ -5,11 +5,12 @@
 //! [`MenuView`] and performs [`Action`].
 
 use pp_session::{
-    DashboardRun, MAX_BIKE_MASS_KG, MAX_FTP_W, MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY,
-    MIN_BIKE_MASS_KG, MIN_FTP_W, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
+    DashboardRun, MAX_BIKE_MASS_KG, MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM, MAX_RESTING_HR_BPM,
+    MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY, MIN_BIKE_MASS_KG, MIN_FTP_W, MIN_LTHR_BPM,
+    MIN_MAX_HR_BPM, MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
 };
 
-const MAIN_ROWS: usize = 26;
+const MAIN_ROWS: usize = 29;
 
 /// What the player just pressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -480,6 +481,9 @@ impl MenuState {
                 "Strava auto-upload    {}",
                 on_off(settings.strava_auto_upload)
             ),
+            resting_hr_line(settings.resting_hr_bpm),
+            max_hr_line(settings.max_hr_bpm),
+            lthr_line(settings.lthr_bpm),
         ];
         let detail = if !self.save_error.is_empty() {
             self.save_error.clone()
@@ -504,6 +508,9 @@ impl MenuState {
                 23 => "Computer riders on the road. Off, or a small group.".to_owned(),
                 24 => "Open Strava in the browser, or disconnect.".to_owned(),
                 25 => "Send a saved ride when Strava is connected.".to_owned(),
+                26 => "Resting HR feeds Karvonen heart-rate reserve when threshold HR is not set. Left and right change it. Auto leaves it unset.".to_owned(),
+                27 => "Max HR sets percent-of-max zones when threshold and resting are not both set. Auto uses your highest sustained HR from rides.".to_owned(),
+                28 => "Threshold HR overrides Karvonen and max HR for zone boundaries. Auto leaves it unset.".to_owned(),
                 _ => String::new(),
             }
         };
@@ -752,6 +759,31 @@ fn stepped(
                 None
             }
         }
+        26 => {
+            settings.resting_hr_bpm = step_optional_hr(
+                settings.resting_hr_bpm,
+                increase,
+                60,
+                MIN_RESTING_HR_BPM,
+                MAX_RESTING_HR_BPM,
+            );
+            Some(settings)
+        }
+        27 => {
+            settings.max_hr_bpm = step_optional_hr(
+                settings.max_hr_bpm,
+                increase,
+                185,
+                MIN_MAX_HR_BPM,
+                MAX_MAX_HR_BPM,
+            );
+            Some(settings)
+        }
+        28 => {
+            settings.lthr_bpm =
+                step_optional_hr(settings.lthr_bpm, increase, 165, MIN_LTHR_BPM, MAX_LTHR_BPM);
+            Some(settings)
+        }
         _ => None,
     }
 }
@@ -796,6 +828,46 @@ fn music_folder_detail(snap: &Snapshot) -> String {
 
 fn on_off(value: bool) -> &'static str {
     if value { "On" } else { "Off" }
+}
+
+fn resting_hr_line(bpm: Option<u8>) -> String {
+    optional_hr_line("Resting HR", bpm)
+}
+
+fn max_hr_line(bpm: Option<u8>) -> String {
+    optional_hr_line("Max HR", bpm)
+}
+
+fn lthr_line(bpm: Option<u8>) -> String {
+    optional_hr_line("Threshold HR", bpm)
+}
+
+fn optional_hr_line(label: &str, bpm: Option<u8>) -> String {
+    match bpm {
+        None => format!("{label}    Auto"),
+        Some(bpm) => format!("{label}    {bpm} bpm"),
+    }
+}
+
+fn step_optional_hr(value: Option<u8>, increase: bool, start: u8, min: u8, max: u8) -> Option<u8> {
+    match value {
+        None => {
+            if increase {
+                Some(start)
+            } else {
+                None
+            }
+        }
+        Some(v) => {
+            if increase {
+                Some((v + 1).min(max))
+            } else if v <= min {
+                None
+            } else {
+                Some(v - 1)
+            }
+        }
+    }
 }
 
 fn signal(rssi_dbm: Option<i16>) -> &'static str {
@@ -1032,6 +1104,54 @@ mod tests {
         menu.save_error = "Could not save settings: denied".to_owned();
         let view = menu.view(&snap());
         assert!(view.detail.contains("Could not save"));
+    }
+
+    #[test]
+    fn heart_settings_rows_render_and_step_to_auto() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        menu.index = 26;
+        let view = menu.view(&snap());
+        assert_eq!(view.lines[26], "Resting HR    Auto");
+        assert!(view.detail.contains("Karvonen"));
+
+        let Action::Apply(settings) = menu.handle(Command::Right, &snap()) else {
+            panic!("resting hr");
+        };
+        assert_eq!(settings.resting_hr_bpm, Some(60));
+        let mut next = snap();
+        next.settings = settings;
+        let view = menu.view(&next);
+        assert_eq!(view.lines[26], "Resting HR    60 bpm");
+
+        menu.index = 27;
+        let Action::Apply(settings) = menu.handle(Command::Right, &snap()) else {
+            panic!("max hr");
+        };
+        assert_eq!(settings.max_hr_bpm, Some(185));
+        next.settings = settings.clone();
+        let view = menu.view(&next);
+        assert_eq!(view.lines[27], "Max HR    185 bpm");
+
+        menu.index = 28;
+        let Action::Apply(settings) = menu.handle(Command::Right, &next) else {
+            panic!("lthr");
+        };
+        assert_eq!(settings.lthr_bpm, Some(165));
+
+        next.settings.resting_hr_bpm = Some(MIN_RESTING_HR_BPM);
+        menu.index = 26;
+        let Action::Apply(settings) = menu.handle(Command::Left, &next) else {
+            panic!("clear resting");
+        };
+        assert!(settings.resting_hr_bpm.is_none());
+
+        next.settings.lthr_bpm = Some(MIN_LTHR_BPM);
+        menu.index = 28;
+        let Action::Apply(settings) = menu.handle(Command::Left, &next) else {
+            panic!("clear lthr");
+        };
+        assert!(settings.lthr_bpm.is_none());
     }
 
     #[test]

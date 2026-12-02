@@ -3,8 +3,9 @@
 The ride stands on one height function, `Field::height`. Within 96 m of the
 centreline that is the exact relief formula, so the road bed and its banks are
 not a coarse grid. On a trail course, chunk quads near the centreline split to
-1 m and drop just under the ribbon; `Field::height` itself stays the bank-top
-bed. Road courses are unchanged. Past 192 m it is a baked sample of the same formula. The
+1 m and drop just under the ribbon; the trail ribbon uses a gently crowned flat
+tread whose outer skirt tucks into the sunk grass bed without a deep trench.
+`Field::height` itself stays the bank-top bed. Road courses are unchanged. Past 192 m it is a baked sample of the same formula. The
 fade between them depends only on position.
 
 Corridor chunks cover the road. Outside them there is one far mesh: a 64 m

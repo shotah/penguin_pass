@@ -75,6 +75,10 @@ pub struct RideSummary {
     pub workout_result: Option<pp_workout::WorkoutResult>,
     /// A FIT file from this ride was accepted by Strava.
     pub strava_uploaded: bool,
+    /// Aerobic decoupling (Pa:Hr), in percent, when the ride had enough paired samples.
+    pub decoupling_pct: Option<f32>,
+    /// Suggested FTP from a strong 20-minute peak, in watts.
+    pub suggested_ftp_w: Option<u16>,
 }
 
 /// One segment finish from the current ride, for the summary screen.
@@ -230,6 +234,8 @@ impl RideStats {
             segments: Vec::new(),
             workout_result: None,
             strava_uploaded: false,
+            decoupling_pct: None,
+            suggested_ftp_w: None,
         }
     }
 

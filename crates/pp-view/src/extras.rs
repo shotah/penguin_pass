@@ -95,6 +95,30 @@ pub fn bot_tag(name: &str, pace_wkg: Option<f32>) -> String {
     }
 }
 
+/// Distance (metres) where 3D rider nameplates begin fading out.
+pub const RIDER_TAG_FADE_START_M: f64 = 26.0;
+/// Distance (metres) beyond which 3D rider nameplates are hidden.
+pub const RIDER_TAG_MAX_M: f64 = 48.0;
+
+/// Opacity (`0.0..=1.0`) for a 3D rider nameplate at `gap_m` metres away.
+///
+/// Full opacity up to [`RIDER_TAG_FADE_START_M`], smooth linear fade to zero
+/// at [`RIDER_TAG_MAX_M`], and zero for non-finite or out-of-range gaps.
+#[must_use]
+pub fn rider_tag_alpha(gap_m: f64) -> f32 {
+    if !gap_m.is_finite() {
+        return 0.0;
+    }
+    let d = gap_m.abs();
+    if d <= RIDER_TAG_FADE_START_M {
+        1.0
+    } else if d >= RIDER_TAG_MAX_M {
+        0.0
+    } else {
+        ((RIDER_TAG_MAX_M - d) / (RIDER_TAG_MAX_M - RIDER_TAG_FADE_START_M)) as f32
+    }
+}
+
 /// `Sweet spot  2 of 3` when the plan has more than one step.
 #[must_use]
 pub fn workout_title(label: &str, index: usize, count: usize) -> String {
@@ -251,6 +275,17 @@ mod tests {
         assert_eq!(snapped_bots(7), 8);
         assert_eq!(draft_chip(4), None);
         assert_eq!(draft_chip(24), Some("Draft -24%".to_owned()));
+    }
+
+    #[test]
+    fn rider_tag_alpha_fades_with_distance() {
+        assert_eq!(rider_tag_alpha(0.0), 1.0);
+        assert_eq!(rider_tag_alpha(26.0), 1.0);
+        assert!((rider_tag_alpha(37.0) - 0.5).abs() < f32::EPSILON);
+        assert_eq!(rider_tag_alpha(48.0), 0.0);
+        assert_eq!(rider_tag_alpha(60.0), 0.0);
+        assert_eq!(rider_tag_alpha(-10.0), 1.0);
+        assert_eq!(rider_tag_alpha(f64::NAN), 0.0);
     }
 
     #[test]

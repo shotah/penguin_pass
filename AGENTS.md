@@ -256,6 +256,7 @@ The ride:
 - [arcade.md](docs/arcade.md) — fish, powerups, badges
 - [segments.md](docs/segments.md) — climbs, sprints, laps, records, ghost
 - [workouts.md](docs/workouts.md) — built-in workouts, `.zwo`, ERG
+- [coaching.md](docs/coaching.md) — CP/W′, HR zones, training plans, in-ride cues
 - [recording.md](docs/recording.md) — FIT file contents and where `rides/` goes
 - [strava.md](docs/strava.md) — player API keys and upload
 - [music.md](docs/music.md) — bundled tracks and the player's folder

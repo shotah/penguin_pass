@@ -39,20 +39,34 @@ sharper descents. Course notes and themes are in
 
 <img src="docs/img/shots/showcase/gravel-ride.png" alt="Rider on a gravel trail through pine forest, heading for an arch over the trail." width="400">
 
+### Personal physiology, HR zones & trends
+
+The game tracks your lifetime 5 s to 60 min peak power curve, fits
+Critical Power and W′, personalizes high-intensity workout intervals to
+your curve, colours your live heart rate by personal LTHR, Karvonen
+HRR, or auto-observed max HR zones, and charts your last rides on a
+Trends screen with average power, TSS load, and aerobic efficiency (EF).
+Details are in [docs/coaching.md](docs/coaching.md).
+
+<img src="docs/img/shots/showcase/coaching-trends.png" alt="Trends screen showing a bar and efficiency sparkline chart of recent rides with FTP reference line and trend summary." width="400">
+
 ## What you get
 
 - **Twelve courses** — Penguin Pass, Lonely Road, rolling and mountain
   routes, desert and flat roads, two gravel trails, and Endless Road where
   the world streams in and never laps.
 - **Structured training** — Fifteen built-in workouts with ERG mode, Zwift
-  `.zwo` import, and TSS, IF, and kJ on the summary.
+  `.zwo` import, four 4-week training plans, personalized sprint and VO₂
+  intervals from your peak curve, and TSS, IF, and kJ on the summary.
 - **Live numbers** — The ride console shows power with its training zone,
   cadence, heart rate, speed, grade, a profile of the next kilometre, and
   time, distance, elevation, and lap; the end-of-ride summary lists time,
   distance, climbing, average power, best power, average speed, and laps.
-- **Metrics page** — From the title menu, lifetime totals for rides,
-  distance, time, ascent, and day streak, plus saved bests for every
-  course segment, forward and reverse.
+- **Metrics & Trends** — From the title menu, view lifetime totals, your
+  Physiology block (peak curve, Critical Power, W′, personal HR zone
+  boundaries), saved segment bests forward and reverse, and a Trends page
+  charting recent power, TSS load, and aerobic efficiency across your
+  latest rides.
 - **Your ride, your data** — Every outing saves as a FIT file; Strava
   upload uses your own API keys.
 - **Companion dashboard** — A web page on your LAN with live power, course
@@ -106,6 +120,16 @@ An Aero powerup in full flow and a segment finish card on the HUD.
 <img src="docs/img/tv/round3-1080.png" alt="Companion dashboard web page with power, speed, grade, and the course profile." width="400"><br>
 The companion dashboard in a browser with power, grade, and the course
 profile.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/coaching-hr-zone.png" alt="Alpine climb with the ride console showing heart rate in zone colour and bpm · Z2 beside climb progress." width="400"><br>
+The ride console on a climb with live heart rate coloured by your personal zone and climb progress on the profile.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/coaching-metrics.png" alt="Metrics screen with Critical Power, W-prime, peak power curve, and LTHR heart-rate zone boundaries." width="400"><br>
+The Metrics screen with Critical Power, W′, your peak power curve, and personal heart-rate zone boundaries.
 </td>
 </tr>
 </table>

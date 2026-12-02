@@ -29,6 +29,9 @@ copy_asset "docs/img/shots/showcase/gravel-ride.png" "gravel-ride.png"
 copy_asset "docs/img/shots/showcase/gravel-title.png" "gravel-title.png"
 copy_asset "docs/img/shots/showcase/alpine-ride.png" "alpine-ride.png"
 copy_asset "docs/img/shots/showcase/desert-ride.png" "desert-ride.png"
+copy_asset "docs/img/shots/showcase/coaching-metrics.png" "coaching-metrics.png"
+copy_asset "docs/img/shots/showcase/coaching-hr-zone.png" "coaching-hr-zone.png"
+copy_asset "docs/img/shots/showcase/coaching-trends.png" "coaching-trends.png"
 
 # Model preview renders (asset toolkit page)
 for name in pp_water_chain pp_pines_lineup pp_rocks_shapes pp_bridge pp_hut pp_waterfall pp_bush_types; do

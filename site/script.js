@@ -65,6 +65,27 @@
       width: 1920,
       height: 1080,
     },
+    {
+      src: "assets/coaching-trends.png",
+      label: "Trends: recent ride power bars, FTP line, and aerobic efficiency",
+      tab: "Trends",
+      width: 1280,
+      height: 800,
+    },
+    {
+      src: "assets/coaching-hr-zone.png",
+      label: "Ride console with personal heart-rate zones",
+      tab: "HR zones",
+      width: 1280,
+      height: 800,
+    },
+    {
+      src: "assets/coaching-metrics.png",
+      label: "Rider physiology: Critical Power, W′ and HR zones",
+      tab: "Physiology",
+      width: 1280,
+      height: 800,
+    },
   ];
 
   const ATMOSPHERE = [

@@ -3,7 +3,12 @@
 //! Settings and pairing stay in [`crate::menu`]. This module decides which
 //! screen is up and what a press does. Godot only draws [`ShellView`].
 
-use crate::format::{format_clock, format_distance_km, format_elapsed};
+use pp_session::{
+    CoachSnapshot, CriticalPower, HeartProfile, HeartZoneMethod, PeakPowerCurve, RideLogEntry,
+    RideSummary, TrendDirection, heart_zone_bounds, power_zone,
+};
+
+use crate::format::{format_clock, format_distance_km, format_elapsed, format_summary_laps};
 use crate::menu::{Action, Command, MenuState, Snapshot};
 
 /// Where the player is.
@@ -29,6 +34,8 @@ pub enum Screen {
     Progress,
     /// Lifetime ride metrics from saved rides and records.
     Metrics,
+    /// Recent ride trends and chart.
+    Trends,
     /// Pick a workout, or a free ride.
     Workout,
     /// Rider names and gaps while in a group ride.
@@ -131,6 +138,53 @@ pub struct ShellRow {
 /// Maximum rows on the metrics screen before a trailing “More” line.
 pub const METRICS_ROW_CAP: usize = 48;
 
+/// One bar on the trends chart (oldest left → newest right).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrendBar {
+    /// Short date label or `#n` when the log date is missing.
+    pub date_short: String,
+    /// Average power for the ride, watts.
+    pub power_w: f32,
+    /// Bar height, `0.0..=1.0` against [`TrendsChartData::max_power_w`].
+    pub power_frac: f32,
+    /// Coggan zone index, `1..=7`.
+    pub zone_index: u8,
+    /// Aerobic efficiency, watts per bpm.
+    pub ef: Option<f32>,
+    /// Sparkline height when EF is known, `0.0..=1.0`.
+    pub ef_frac: Option<f32>,
+}
+
+/// Chart view-model for [`Screen::Trends`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct TrendsChartData {
+    /// One-line trend headline.
+    pub headline: String,
+    /// Overall direction from recent rides.
+    pub direction: TrendDirection,
+    /// FTP reference line height, `0.05..=0.95` of chart height.
+    pub ftp_frac: Option<f32>,
+    /// Functional threshold power, watts.
+    pub ftp_w: u16,
+    /// Scale for bar heights, watts.
+    pub max_power_w: f32,
+    /// Up to the last ten rides, oldest first.
+    pub bars: Vec<TrendBar>,
+}
+
+impl Default for TrendsChartData {
+    fn default() -> Self {
+        Self {
+            headline: String::new(),
+            direction: TrendDirection::NeedMoreRides,
+            ftp_frac: None,
+            ftp_w: 0,
+            max_power_w: 100.0,
+            bars: Vec::new(),
+        }
+    }
+}
+
 /// Inputs for [`metrics_rows`]: lifetime totals, remembered routes, and segment records.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MetricsSnapshot {
@@ -156,6 +210,8 @@ pub struct MetricsSnapshot {
     pub routes: Vec<String>,
     /// Per-course segment and ghost records.
     pub records: Vec<MetricsRecord>,
+    /// Coaching physiology from the saved profile, when loaded.
+    pub coach: Option<CoachSnapshot>,
 }
 
 impl Default for MetricsSnapshot {
@@ -172,6 +228,7 @@ impl Default for MetricsSnapshot {
             segment_records: 0,
             routes: Vec::new(),
             records: Vec::new(),
+            coach: None,
         }
     }
 }
@@ -290,6 +347,8 @@ pub struct Shell {
     progress_blurbs: Vec<String>,
     metrics_index: usize,
     metrics_rows: Vec<ShellRow>,
+    trends_index: usize,
+    trends_rows: Vec<ShellRow>,
     workout_name: String,
     workout_ids: Vec<Option<String>>,
     workout_rows: Vec<ShellRow>,
@@ -319,6 +378,8 @@ impl Default for Shell {
             progress_blurbs: Vec::new(),
             metrics_index: 0,
             metrics_rows: Vec::new(),
+            trends_index: 0,
+            trends_rows: Vec::new(),
             workout_name: "Free ride".to_owned(),
             workout_ids: Vec::new(),
             workout_rows: Vec::new(),
@@ -367,12 +428,13 @@ impl Shell {
     /// Move the highlight when the pointer is over a row.
     pub fn hover(&mut self, index: usize) {
         match self.screen {
-            Screen::Title => self.title_index = index.min(9),
+            Screen::Title => self.title_index = index.min(10),
             Screen::Pause => self.pause_index = index.min(pause_row_count(&self.net)),
             Screen::NetRiders => {}
             Screen::Workout => self.course_index = index,
             Screen::Progress => self.progress_index = index,
             Screen::Metrics => self.metrics_index = index,
+            Screen::Trends => self.trends_index = index,
             Screen::Summary => self.summary_index = index.min(2 + self.summary_extra.len()),
             Screen::ConfirmEnd | Screen::ConfirmQuit => {
                 self.confirm_index = index.min(1);
@@ -389,7 +451,7 @@ impl Shell {
             Screen::Title | Screen::Summary | Screen::Course | Screen::ConfirmQuit
         ) || (matches!(
             self.screen,
-            Screen::Progress | Screen::Metrics | Screen::Workout
+            Screen::Progress | Screen::Metrics | Screen::Trends | Screen::Workout
         ) && self.settings_from_title)
     }
 
@@ -441,6 +503,11 @@ impl Shell {
         self.metrics_rows = rows;
     }
 
+    /// Replace trends list rows without resetting focus.
+    pub fn set_trends(&mut self, rows: Vec<ShellRow>) {
+        self.trends_rows = rows;
+    }
+
     /// Rows for [`Screen::NetRiders`], built from [`crate::together::pause_roster_rows`].
     pub fn set_net_riders(&mut self, rows: Vec<ShellRow>) {
         self.net_riders = rows;
@@ -483,7 +550,7 @@ impl Shell {
         self.menu.close();
         if matches!(
             self.screen,
-            Screen::Progress | Screen::Metrics | Screen::Workout
+            Screen::Progress | Screen::Metrics | Screen::Trends | Screen::Workout
         ) {
             self.screen = if self.settings_from_title {
                 Screen::Title
@@ -526,6 +593,7 @@ impl Shell {
             Screen::Course => self.course_command(command, fresh, courses),
             Screen::Progress => self.progress_command(command, fresh),
             Screen::Metrics => self.metrics_command(command, fresh),
+            Screen::Trends => self.trends_command(command, fresh),
             Screen::Workout => self.workout_command(command, fresh),
         }
     }
@@ -662,6 +730,17 @@ impl Shell {
                     "Back returns to the title.",
                 )
             }
+            Screen::Trends => {
+                let count = self.trends_rows.len().max(1);
+                let index = self.trends_index.min(count - 1);
+                list_view(
+                    Screen::Trends,
+                    "Trends",
+                    &self.trends_rows,
+                    index,
+                    "Back returns to the title.",
+                )
+            }
             Screen::Workout => list_view(
                 Screen::Workout,
                 "Workout",
@@ -680,7 +759,7 @@ impl Shell {
     }
 
     fn title_command(&mut self, command: Command, fresh: bool, _courses: usize) -> ShellEffect {
-        const N: usize = 10;
+        const N: usize = 11;
         match command {
             Command::Up => move_focus(&mut self.title_index, N, false, fresh),
             Command::Down => move_focus(&mut self.title_index, N, true, fresh),
@@ -728,6 +807,11 @@ impl Shell {
                     self.settings_from_title = true;
                     self.metrics_index = 0;
                     self.screen = Screen::Metrics;
+                }
+                10 => {
+                    self.settings_from_title = true;
+                    self.trends_index = 0;
+                    self.screen = Screen::Trends;
                 }
                 _ => {}
             },
@@ -904,6 +988,23 @@ impl Shell {
         ShellEffect::None
     }
 
+    fn trends_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
+        let count = self.trends_rows.len().max(1);
+        match command {
+            Command::Up => move_focus(&mut self.trends_index, count, false, fresh),
+            Command::Down => move_focus(&mut self.trends_index, count, true, fresh),
+            Command::Back | Command::Accept => {
+                self.screen = if self.settings_from_title {
+                    Screen::Title
+                } else {
+                    Screen::Pause
+                };
+            }
+            Command::Left | Command::Right => {}
+        }
+        ShellEffect::None
+    }
+
     fn workout_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
         let count = self.workout_ids.len().max(1);
         match command {
@@ -1022,6 +1123,7 @@ fn title_rows(course: &str, trainer: &str, heart: &str, workout: &str) -> Vec<Sh
         row("Quit", ""),
         row("Progress", ""),
         row("Metrics", ""),
+        row("Trends", ""),
     ]
 }
 
@@ -1232,12 +1334,399 @@ fn effort_sort_key(segment_id: &str) -> (u8, i32, String) {
     }
 }
 
+fn heart_zone_method_label(method: HeartZoneMethod) -> &'static str {
+    match method {
+        HeartZoneMethod::Lthr => "LTHR",
+        HeartZoneMethod::Karvonen => "HRR",
+        HeartZoneMethod::MaxHr => "Max HR",
+    }
+}
+
+fn coach_peak_watts(watts: Option<u16>) -> String {
+    watts
+        .map(|watts| format!("{watts} W"))
+        .unwrap_or_else(|| "—".to_owned())
+}
+
+fn append_coach_peak_rows(rows: &mut Vec<ShellRow>, peaks: &PeakPowerCurve) {
+    let any = peaks.peak_5s_w.is_some()
+        || peaks.peak_15s_w.is_some()
+        || peaks.peak_1m_w.is_some()
+        || peaks.peak_5m_w.is_some()
+        || peaks.peak_20m_w.is_some()
+        || peaks.peak_60m_w.is_some();
+    if !any {
+        rows.push(row("Peak power", "Ride to build curve"));
+        return;
+    }
+    if peaks.peak_5s_w.is_some() || peaks.peak_15s_w.is_some() || peaks.peak_1m_w.is_some() {
+        let left = peaks.peak_5s_w.or(peaks.peak_15s_w);
+        let right = peaks.peak_1m_w;
+        rows.push(row(
+            "Peaks 5s / 1m",
+            &format!("{} · {}", coach_peak_watts(left), coach_peak_watts(right)),
+        ));
+    }
+    if peaks.peak_5m_w.is_some() || peaks.peak_20m_w.is_some() || peaks.peak_60m_w.is_some() {
+        rows.push(row(
+            "Peaks 5m / 20m",
+            &format!(
+                "{} · {}",
+                coach_peak_watts(peaks.peak_5m_w),
+                coach_peak_watts(peaks.peak_20m_w)
+            ),
+        ));
+    }
+}
+
+fn coach_heart_zones_detail(profile: HeartProfile) -> String {
+    match heart_zone_bounds(profile) {
+        Some((method, [z1, z2, z3, z4])) => {
+            format!("{} ({z1}/{z2}/{z3}/{z4})", heart_zone_method_label(method))
+        }
+        None => "Set Max HR or pair strap".to_owned(),
+    }
+}
+
+fn coach_critical_power_detail(cp: CriticalPower) -> String {
+    let est = if cp.estimated_from_curve {
+        ""
+    } else {
+        " (est.)"
+    };
+    format!(
+        "{} W · W′ {:.1} kJ{est}",
+        cp.cp_w,
+        cp.w_prime_j as f32 / 1000.0
+    )
+}
+
+fn append_physiology_rows(rows: &mut Vec<ShellRow>, coach: &CoachSnapshot) {
+    rows.push(header_row("Physiology", ""));
+    rows.push(row("Profile", coach.phenotype.label()));
+    rows.push(row(
+        "Critical power",
+        &coach_critical_power_detail(coach.cp),
+    ));
+    append_coach_peak_rows(rows, &coach.peaks);
+    rows.push(row(
+        "Heart zones",
+        &coach_heart_zones_detail(coach.heart_profile),
+    ));
+}
+
+fn cardiac_drift_note(pct: f32) -> &'static str {
+    if pct <= 5.0 {
+        "steady"
+    } else if pct <= 8.0 {
+        "moderate"
+    } else {
+        "high"
+    }
+}
+
+/// Label/detail rows for the ride summary screen.
+#[must_use]
+pub fn summary_rows(summary: &RideSummary) -> Vec<ShellRow> {
+    let speed = if summary.elapsed_s > 0.5 {
+        format!("{:.1}", summary.distance_m / summary.elapsed_s * 3.6)
+    } else {
+        "—".to_owned()
+    };
+    let lap_times: Vec<(u32, f64)> = summary
+        .laps
+        .iter()
+        .map(|lap| (lap.lap, lap.time_s))
+        .collect();
+    let mut rows = vec![
+        row("Time", &format_clock(summary.elapsed_s)),
+        row(
+            "Distance",
+            &format!("{:.2} km", summary.distance_m / 1000.0),
+        ),
+        row("Climbing", &format!("{:.0} m", summary.ascent_m)),
+        row(
+            "Average power",
+            &format!("{:.0} W", summary.average_power_w),
+        ),
+        row("Best power", &format!("{:.0} W", summary.max_power_w)),
+        row("Average speed", &format!("{speed} km/h")),
+        row("Laps", &format_summary_laps(&lap_times)),
+        row("Fish", &summary.fish.to_string()),
+        row("Best combo", &summary.best_combo.to_string()),
+    ];
+    if let Some(result) = &summary.workout_result {
+        rows.push(row(
+            "Workout",
+            &crate::extras::workout_result_line(result.in_range_fraction, result.average_power_w),
+        ));
+        if let Some(watts) = result.ramp_test_ftp_w.filter(|watts| watts.is_finite()) {
+            rows.push(row("Estimated FTP", &format!("{:.0} W", watts.round())));
+        }
+    }
+    for segment in &summary.segments {
+        let mark = if segment.record { "record" } else { "" };
+        rows.push(row(
+            &segment.name,
+            &format!("{}  {mark}", crate::arcade::segment_clock(segment.time_s)),
+        ));
+    }
+    if let Some(pct) = summary.decoupling_pct.filter(|pct| pct.is_finite()) {
+        let note = cardiac_drift_note(pct);
+        rows.push(row("Cardiac drift", &format!("{pct:+.1}% ({note})")));
+    }
+    rows
+}
+
 fn cap_metrics_rows(mut rows: Vec<ShellRow>) -> Vec<ShellRow> {
     if rows.len() > METRICS_ROW_CAP {
         rows.truncate(METRICS_ROW_CAP - 1);
         rows.push(row("More", "Some saved lines are not shown."));
     }
     rows
+}
+
+fn short_date(date: &str) -> String {
+    if date.len() >= 10
+        && date.as_bytes().get(4) == Some(&b'-')
+        && date.as_bytes().get(7) == Some(&b'-')
+    {
+        let month = &date[5..7];
+        let day = &date[8..10];
+        return format!("{month}/{day}");
+    }
+    if date.is_empty() {
+        "—".to_owned()
+    } else {
+        date.to_owned()
+    }
+}
+
+fn trend_date_short(date: &str, ordinal: usize) -> String {
+    if date.len() >= 10
+        && date.as_bytes().get(4) == Some(&b'-')
+        && date.as_bytes().get(7) == Some(&b'-')
+    {
+        let month = &date[5..7];
+        let day = &date[8..10];
+        return format!("{month}/{day}");
+    }
+    format!("#{ordinal}")
+}
+
+fn short_course(course: &str) -> String {
+    let trimmed = course.trim();
+    if trimmed.len() <= 18 {
+        trimmed.to_owned()
+    } else {
+        let mut out = trimmed[..18].to_owned();
+        out.push('…');
+        out
+    }
+}
+
+fn format_moving_compact(moving_s: f64) -> String {
+    let mins = (moving_s / 60.0).round() as i64;
+    if mins >= 60 {
+        let hours = mins / 60;
+        let rem = mins % 60;
+        format!("{hours}h{rem:02}m")
+    } else {
+        format!("{mins}m")
+    }
+}
+
+fn normalize_ef_frac(value: f32, min: f32, max: f32) -> f32 {
+    if !value.is_finite() {
+        return 0.5;
+    }
+    if (max - min).abs() < f32::EPSILON {
+        0.5
+    } else {
+        let t = ((value - min) / (max - min)).clamp(0.0, 1.0);
+        0.25 + t * 0.6
+    }
+}
+
+fn format_power_with_delta(power_w: f32, delta_w: Option<f32>) -> String {
+    let base = format!("{} W", power_w.round() as i32);
+    match delta_w.filter(|d| d.is_finite() && d.abs() >= 0.5) {
+        Some(delta) => format!("{base} ({delta:+.0} W)"),
+        None => base,
+    }
+}
+
+fn format_tss_with_delta(tss: f32, delta_pct: Option<f32>) -> String {
+    let base = format!("{} TSS", tss.round() as i32);
+    match delta_pct.filter(|p| p.is_finite() && p.abs() >= 0.05) {
+        Some(pct) => format!("{base} ({pct:+.0}%)"),
+        None => base,
+    }
+}
+
+fn format_ef_with_delta(ef: f32, delta_pct: Option<f32>) -> String {
+    let base = format!("{ef:.2} W/bpm");
+    match delta_pct.filter(|p| p.is_finite() && p.abs() >= 0.05) {
+        Some(pct) => format!("{base} ({pct:+.1}%)"),
+        None => base,
+    }
+}
+
+fn format_hr_with_delta(hr_bpm: f32, delta_bpm: Option<f32>) -> String {
+    let base = format!("{} bpm", hr_bpm.round() as i32);
+    match delta_bpm.filter(|d| d.is_finite() && d.abs() >= 0.5) {
+        Some(delta) => format!("{base} ({delta:+.0})"),
+        None => base,
+    }
+}
+
+fn recent_ride_detail(ride: &RideLogEntry) -> String {
+    let watts = ride.average_power_w.round() as i32;
+    let dist_km = ride.distance_m / 1000.0;
+    let detail = if let Some(hr) = ride.average_heart_rate_bpm.filter(|v| v.is_finite()) {
+        let hr = hr.round() as i32;
+        format!("{watts}W · {hr}bpm · {dist_km:.1}km")
+    } else if let Some(tss) = ride.tss.filter(|v| v.is_finite()) {
+        let tss = tss.round() as i32;
+        format!("{watts}W · {dist_km:.1}km · {tss} TSS")
+    } else {
+        format!(
+            "{watts}W · {dist_km:.1}km · {}",
+            format_moving_compact(ride.moving_s)
+        )
+    };
+    if detail.len() > 28 {
+        detail[..28].to_owned()
+    } else {
+        detail
+    }
+}
+
+/// Build chart data for [`Screen::Trends`].
+#[must_use]
+pub fn trends_chart(coach: &CoachSnapshot, ftp_w: u16) -> TrendsChartData {
+    let rides = &coach.recent_rides;
+    if rides.is_empty() {
+        return TrendsChartData {
+            headline: coach.trends.headline.clone(),
+            direction: coach.trends.direction,
+            ftp_frac: None,
+            ftp_w,
+            max_power_w: (f32::from(ftp_w) * 1.15).max(100.0),
+            bars: Vec::new(),
+        };
+    }
+    let take = rides.len().min(10);
+    let window = &rides[rides.len() - take..];
+    let highest = window
+        .iter()
+        .map(|ride| ride.average_power_w)
+        .fold(0.0f32, f32::max);
+    let max_power_w = highest.max(f32::from(ftp_w) * 1.15).max(100.0);
+    let ftp_frac = (f32::from(ftp_w) / max_power_w).clamp(0.05, 0.95);
+    let ef_values: Vec<f32> = window
+        .iter()
+        .filter_map(|ride| ride.efficiency_factor.filter(|value| value.is_finite()))
+        .collect();
+    let ef_min = ef_values.iter().copied().reduce(f32::min).unwrap_or(0.0);
+    let ef_max = ef_values.iter().copied().reduce(f32::max).unwrap_or(0.0);
+    let bars = window
+        .iter()
+        .enumerate()
+        .map(|(index, ride)| {
+            let ef = ride.efficiency_factor.filter(|value| value.is_finite());
+            TrendBar {
+                date_short: trend_date_short(&ride.date, index + 1),
+                power_w: ride.average_power_w,
+                power_frac: (ride.average_power_w / max_power_w).clamp(0.0, 1.0),
+                zone_index: power_zone(ride.average_power_w, ftp_w).index,
+                ef,
+                ef_frac: ef.map(|value| normalize_ef_frac(value, ef_min, ef_max)),
+            }
+        })
+        .collect();
+    TrendsChartData {
+        headline: coach.trends.headline.clone(),
+        direction: coach.trends.direction,
+        ftp_frac: Some(ftp_frac),
+        ftp_w,
+        max_power_w,
+        bars,
+    }
+}
+
+/// Build scrollable trends lines for [`Screen::Trends`].
+#[must_use]
+pub fn trends_rows(coach: &CoachSnapshot) -> Vec<ShellRow> {
+    let trends = &coach.trends;
+    let mut rows = Vec::new();
+
+    rows.push(header_row("Trend summary", ""));
+    rows.push(row("Trend", trends.direction.label()));
+    if trends.rides_count == 0 {
+        rows.push(row("Status", "Finish 2 rides to unlock trends"));
+    } else {
+        if let Some(power) = trends.avg_power_w {
+            rows.push(row(
+                "Avg power",
+                &format_power_with_delta(power, trends.power_delta_w),
+            ));
+        }
+        if let Some(tss) = trends.avg_tss {
+            rows.push(row(
+                "Avg load",
+                &format_tss_with_delta(tss, trends.tss_delta_pct),
+            ));
+        }
+        if let Some(ef) = trends.avg_ef {
+            rows.push(row(
+                "Aerobic EF",
+                &format_ef_with_delta(ef, trends.ef_delta_pct),
+            ));
+        }
+        if let Some(hr) = trends.avg_hr_bpm {
+            rows.push(row(
+                "Avg heart rate",
+                &format_hr_with_delta(hr, trends.hr_delta_bpm),
+            ));
+        }
+        rows.push(row(
+            "Recent volume",
+            &format!(
+                "{:.1} km · {}",
+                trends.total_distance_m / 1000.0,
+                format_elapsed(trends.total_moving_s)
+            ),
+        ));
+        if trends.total_ascent_m >= 1.0 {
+            rows.push(row(
+                "Recent climbing",
+                &format!(
+                    "{} m · {} rides",
+                    trends.total_ascent_m.round() as i64,
+                    trends.rides_count
+                ),
+            ));
+        }
+    }
+
+    rows.push(header_row("Recent rides", ""));
+    if coach.recent_rides.is_empty() {
+        rows.push(row("No rides yet", "Complete a ride over 1 min"));
+    } else {
+        for ride in coach.recent_rides.iter().rev().take(12) {
+            rows.push(row(
+                &format!(
+                    "{} · {}",
+                    short_date(&ride.date),
+                    short_course(&ride.course)
+                ),
+                &recent_ride_detail(ride),
+            ));
+        }
+    }
+
+    cap_metrics_rows(rows)
 }
 
 /// Build scrollable metrics lines for [`Screen::Metrics`].
@@ -1261,6 +1750,10 @@ pub fn metrics_rows(snapshot: &MetricsSnapshot) -> Vec<ShellRow> {
     rows.push(row("Best combo", &snapshot.best_combo.to_string()));
     rows.push(row("Streak", &format_streak_days(snapshot.streak_days)));
     rows.push(row("Record rides", &snapshot.segment_records.to_string()));
+
+    if let Some(coach) = &snapshot.coach {
+        append_physiology_rows(&mut rows, coach);
+    }
 
     rows.push(header_row("Routes", ""));
     if snapshot.routes.is_empty() {
@@ -1422,12 +1915,12 @@ mod tests {
     #[test]
     fn a_fresh_press_wraps_and_a_hold_stops() {
         let mut shell = Shell::new(false);
-        shell.title_index = 9;
+        shell.title_index = 10;
         shell.handle(Command::Down, true, &snap(), &[]);
         assert_eq!(shell.title_index, 0);
-        shell.title_index = 9;
+        shell.title_index = 10;
         shell.handle(Command::Down, false, &snap(), &[]);
-        assert_eq!(shell.title_index, 9);
+        assert_eq!(shell.title_index, 10);
     }
 
     #[test]
@@ -1847,6 +2340,174 @@ mod tests {
         assert!(view.rows.iter().all(|row| row.label != "Direction"));
     }
 
+    fn coach_from_rides(rides: Vec<RideLogEntry>) -> CoachSnapshot {
+        CoachSnapshot {
+            peaks: PeakPowerCurve::default(),
+            ride_peaks: PeakPowerCurve::default(),
+            cp: CriticalPower {
+                cp_w: 200,
+                w_prime_j: 20_000,
+                estimated_from_curve: true,
+            },
+            phenotype: pp_session::RiderPhenotype::AllRounder,
+            observed_max_hr_bpm: None,
+            heart_profile: HeartProfile::default(),
+            w_prime_fraction: 1.0,
+            active_plan_id: None,
+            completed_plan_sessions: Vec::new(),
+            recent_rides: rides.clone(),
+            trends: pp_session::compute_trends(&rides),
+        }
+    }
+
+    fn sample_log_ride(
+        date: &str,
+        course: &str,
+        power: f32,
+        hr: Option<f32>,
+        ef: Option<f32>,
+        tss: Option<f32>,
+    ) -> RideLogEntry {
+        RideLogEntry {
+            date: date.to_owned(),
+            course: course.to_owned(),
+            moving_s: 2_880.0,
+            distance_m: 24_800.0,
+            ascent_m: 320.0,
+            average_power_w: power,
+            max_power_w: power + 40.0,
+            average_heart_rate_bpm: hr,
+            tss,
+            efficiency_factor: ef,
+            ..RideLogEntry::default()
+        }
+    }
+
+    #[test]
+    fn title_trends_opens_and_back_returns() {
+        let mut shell = Shell::new(false);
+        for _ in 0..10 {
+            shell.handle(Command::Down, true, &snap(), &[]);
+        }
+        assert_eq!(shell.title_index, 10);
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::None
+        ));
+        assert_eq!(shell.screen(), Screen::Trends);
+        assert!(shell.holds_rider());
+        let view = shell.view("", "", "", &[], "", "");
+        assert_eq!(view.title, "Trends");
+        assert_eq!(view.detail, "Back returns to the title.");
+        shell.handle(Command::Back, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::Title);
+    }
+
+    #[test]
+    fn trends_chart_empty_and_six_rides() {
+        let empty = trends_chart(&coach_from_rides(vec![]), 200);
+        assert!(empty.bars.is_empty());
+        assert_eq!(empty.direction, TrendDirection::NeedMoreRides);
+        assert!(empty.max_power_w >= 100.0);
+
+        let rides = (0..6)
+            .map(|index| {
+                sample_log_ride(
+                    &format!("2026-11-{:02}", index + 1),
+                    "Penguin Pass",
+                    180.0 + index as f32 * 8.0,
+                    Some(140.0 + index as f32),
+                    Some(1.2 + index as f32 * 0.02),
+                    Some(60.0 + index as f32 * 3.0),
+                )
+            })
+            .collect();
+        let chart = trends_chart(&coach_from_rides(rides), 200);
+        assert_eq!(chart.bars.len(), 6);
+        assert_eq!(chart.bars[0].date_short, "11/01");
+        assert_eq!(chart.bars[5].date_short, "11/06");
+        assert!(
+            chart
+                .bars
+                .iter()
+                .all(|bar| (0.0..=1.0).contains(&bar.power_frac))
+        );
+        assert!(chart.ftp_frac.is_some());
+        let ftp_frac = chart.ftp_frac.unwrap();
+        assert!((0.05..=0.95).contains(&ftp_frac));
+        assert!(
+            chart
+                .bars
+                .iter()
+                .all(|bar| (1..=7).contains(&bar.zone_index))
+        );
+        assert!(chart.bars[5].ef_frac.is_some());
+        let ef_fracs: Vec<f32> = chart.bars.iter().filter_map(|bar| bar.ef_frac).collect();
+        assert_eq!(ef_fracs.len(), 6);
+        assert!(ef_fracs.iter().all(|frac| (0.25..=0.85).contains(frac)));
+    }
+
+    #[test]
+    fn trends_rows_empty_one_and_six_rides() {
+        let zero = trends_rows(&coach_from_rides(vec![]));
+        assert_eq!(zero[0].label, "Trend summary");
+        assert_eq!(zero[2].label, "Status");
+        let recent = zero
+            .iter()
+            .position(|line| line.label == "Recent rides")
+            .unwrap();
+        assert_eq!(zero[recent + 1].label, "No rides yet");
+
+        let one = trends_rows(&coach_from_rides(vec![sample_log_ride(
+            "2026-12-01",
+            "Lonely Road",
+            210.0,
+            Some(148.0),
+            Some(1.42),
+            Some(72.0),
+        )]));
+        assert_eq!(one[2].label, "Avg power");
+        assert_eq!(one[2].detail, "210 W");
+        let recent_one = one
+            .iter()
+            .position(|line| line.label == "Recent rides")
+            .unwrap();
+        assert!(one[recent_one + 1].label.starts_with("12/01 · Lonely Road"));
+        assert_eq!(one[recent_one + 1].detail, "210W · 148bpm · 24.8km");
+
+        let six_rides: Vec<_> = (0..6)
+            .map(|index| {
+                sample_log_ride(
+                    &format!("2026-11-{:02}", 20 + index),
+                    "Test course",
+                    200.0 + index as f32 * 5.0,
+                    Some(145.0),
+                    Some(1.35),
+                    Some(65.0),
+                )
+            })
+            .collect();
+        let coach = coach_from_rides(six_rides);
+        let rows = trends_rows(&coach);
+        assert_eq!(rows[0].label, "Trend summary");
+        assert_eq!(rows[1].detail, coach.trends.direction.label());
+        assert!(rows.iter().any(|line| line.label == "Avg power"));
+        let recent_six = rows
+            .iter()
+            .position(|line| line.label == "Recent rides")
+            .unwrap();
+        assert!(rows[recent_six + 1].label.starts_with("11/25"));
+        assert_eq!(rows[recent_six + 1].detail, "225W · 145bpm · 24.8km");
+        assert!(rows[recent_six + 2].label.starts_with("11/24"));
+        assert!(
+            rows.iter()
+                .find(|line| line.label == "Recent volume")
+                .unwrap()
+                .detail
+                .starts_with("148.8 km ·")
+        );
+    }
+
     #[test]
     fn title_metrics_opens_and_back_returns() {
         let mut shell = Shell::new(false);
@@ -1944,6 +2605,119 @@ mod tests {
         assert_eq!(rows[records + 4].detail, "1:30 · Jan 2");
         assert_eq!(rows[records + 5].label, "Standing start");
         assert_eq!(rows[records + 5].detail, "0:45 · Jan 3");
+    }
+
+    #[test]
+    fn metrics_rows_physiology_when_coach_loaded() {
+        let coach = CoachSnapshot {
+            peaks: PeakPowerCurve {
+                peak_5s_w: Some(820),
+                peak_1m_w: Some(410),
+                peak_5m_w: Some(290),
+                peak_20m_w: Some(245),
+                ..PeakPowerCurve::default()
+            },
+            ride_peaks: PeakPowerCurve::default(),
+            cp: CriticalPower {
+                cp_w: 240,
+                w_prime_j: 20_000,
+                estimated_from_curve: true,
+            },
+            phenotype: pp_session::RiderPhenotype::Sprinter,
+            observed_max_hr_bpm: None,
+            heart_profile: HeartProfile {
+                resting_bpm: None,
+                max_bpm: Some(180),
+                lthr_bpm: None,
+            },
+            w_prime_fraction: 1.0,
+            active_plan_id: None,
+            completed_plan_sessions: Vec::new(),
+            recent_rides: Vec::new(),
+            trends: pp_session::compute_trends(&[]),
+        };
+        let snapshot = MetricsSnapshot {
+            coach: Some(coach),
+            ..Default::default()
+        };
+        let rows = metrics_rows(&snapshot);
+        let physiology = rows
+            .iter()
+            .position(|line| line.label == "Physiology")
+            .unwrap();
+        assert!(rows[physiology].header);
+        assert_eq!(rows[physiology + 1].label, "Profile");
+        assert_eq!(rows[physiology + 1].detail, "Sprinter");
+        assert_eq!(rows[physiology + 2].label, "Critical power");
+        assert!(rows[physiology + 2].detail.contains("240 W"));
+        assert_eq!(rows[physiology + 3].label, "Peaks 5s / 1m");
+        assert_eq!(rows[physiology + 3].detail, "820 W · 410 W");
+        assert_eq!(rows[physiology + 4].label, "Peaks 5m / 20m");
+        assert_eq!(rows[physiology + 4].detail, "290 W · 245 W");
+        assert_eq!(rows[physiology + 5].label, "Heart zones");
+        assert!(rows[physiology + 5].detail.starts_with("Max HR ("));
+        let routes = rows.iter().position(|line| line.label == "Routes").unwrap();
+        assert!(routes > physiology + 5);
+    }
+
+    #[test]
+    fn metrics_rows_skips_physiology_without_coach() {
+        let rows = metrics_rows(&MetricsSnapshot::default());
+        assert!(rows.iter().all(|line| line.label != "Physiology"));
+    }
+
+    #[test]
+    fn summary_rows_cardiac_drift_thresholds() {
+        let mut summary = RideSummary {
+            elapsed_s: 3600.0,
+            moving_s: 3600.0,
+            distance_m: 40_000.0,
+            ascent_m: 500.0,
+            average_power_w: 180.0,
+            max_power_w: 400.0,
+            average_cadence_rpm: None,
+            average_heart_rate_bpm: None,
+            max_heart_rate_bpm: None,
+            laps: Vec::new(),
+            fish: 0,
+            best_combo: 0,
+            segments: Vec::new(),
+            workout_result: None,
+            strava_uploaded: false,
+            decoupling_pct: None,
+            suggested_ftp_w: None,
+        };
+        summary.decoupling_pct = Some(3.0);
+        let rows = summary_rows(&summary);
+        let drift = rows
+            .iter()
+            .find(|line| line.label == "Cardiac drift")
+            .unwrap();
+        assert_eq!(drift.detail, "+3.0% (steady)");
+
+        summary.decoupling_pct = Some(7.0);
+        let rows = summary_rows(&summary);
+        assert_eq!(
+            rows.iter()
+                .find(|line| line.label == "Cardiac drift")
+                .unwrap()
+                .detail,
+            "+7.0% (moderate)"
+        );
+
+        summary.decoupling_pct = Some(12.0);
+        let rows = summary_rows(&summary);
+        assert_eq!(
+            rows.iter()
+                .find(|line| line.label == "Cardiac drift")
+                .unwrap()
+                .detail,
+            "+12.0% (high)"
+        );
+
+        summary.decoupling_pct = None;
+        let rows = summary_rows(&summary);
+        assert!(rows.iter().all(|line| line.label != "Cardiac drift"));
     }
 
     #[test]

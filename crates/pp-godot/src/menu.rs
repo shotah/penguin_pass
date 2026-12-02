@@ -19,7 +19,7 @@ use godot::prelude::*;
 use pp_session::{Session, Settings};
 use pp_view::menu::{Action, Device, MenuState, MenuView, Snapshot};
 
-const ROW_COUNT: usize = 26;
+const ROW_COUNT: usize = 29;
 
 /// What the player just pressed.
 pub use pp_view::menu::Command;

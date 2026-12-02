@@ -956,6 +956,13 @@ fn fnv1a(text: &str) -> u64 {
     hash
 }
 
+/// Local calendar day as `YYYY-MM-DD`, using the same clock as badge streaks.
+#[must_use]
+pub(crate) fn local_date_iso() -> String {
+    let date = local_date(0);
+    format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+}
+
 fn local_date(offset_s: i32) -> LocalDate {
     let unix = SystemTime::now()
         .duration_since(UNIX_EPOCH)

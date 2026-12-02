@@ -15,7 +15,9 @@ use pp_course::{Course, PathSample, Ride};
 use pp_trainer::{
     ConnectionState, DiscoveredTrainer, HeartRateLink, SessionMode, SimTrainer, Trainer,
 };
+use pp_workout::{PlanProgress, find_plan};
 
+use crate::coach::{Coach, CoachSnapshot, RideLogEntry, estimate_tss};
 use crate::connection::{self, ConnectionStatus, LinkPhase, ResistanceMode};
 use crate::course_sel::{self, BuiltRoad, CourseChoice, CourseOption, RidePhase, RouteEntry};
 use crate::events::{EventQueue, RideEvent};
@@ -27,6 +29,7 @@ use crate::readout::{LiveReadout, PowerWindow};
 use crate::settings::{LoadedSettings, Settings};
 use crate::stats::RideStats;
 use crate::trace::{RideTrace, SampleStamp, TraceTick};
+use crate::zones::{self, HeartProfile, HeartZone};
 
 /// Smallest Zwift virtual gear sent over trainer service `0xFC82`.
 pub const MIN_VIRTUAL_GEAR: u8 = 1;
@@ -260,6 +263,7 @@ pub struct Session {
     last_saved_ride: Option<PathBuf>,
     utc_offset_s: i32,
     play_state: Play,
+    coach: Coach,
     group: Group,
     virtual_gear: u8,
     room: Option<crate::room::Seat>,
@@ -429,6 +433,7 @@ impl Session {
             last_saved_ride: None,
             utc_offset_s: 0,
             play_state: Play::new(),
+            coach: Coach::new(),
             group: Group::new(),
             virtual_gear: DEFAULT_VIRTUAL_GEAR,
             room: None,
@@ -725,6 +730,11 @@ impl Session {
         let (workout_events, erg) =
             self.group
                 .tick_workout(dt as f32, power_w, observed.cadence_rpm);
+        for event in &workout_events {
+            if matches!(event, RideEvent::WorkoutFinished { .. }) {
+                self.maybe_advance_training_plan();
+            }
+        }
         for event in workout_events {
             self.events.push(event);
         }
@@ -745,6 +755,14 @@ impl Session {
             .after_step(&telemetry, dt, self.effective_arcade())
         {
             self.events.push(event);
+        }
+        if self.phase == RidePhase::Riding {
+            self.coach.tick(
+                dt,
+                observed.power_w,
+                observed.heart_rate_bpm,
+                self.settings.ftp_w,
+            );
         }
         self.maybe_race_finish(&telemetry);
         self.record_sample(&telemetry);
@@ -1090,6 +1108,7 @@ impl Session {
         self.ride_ended = false;
         self.stats.clear();
         self.power.clear();
+        self.coach.reset_ride(self.settings.ftp_w);
         self.rebuild_ride();
         self.recorder = None;
     }
@@ -1941,6 +1960,8 @@ impl Session {
         summary.segments = segments;
         summary.workout_result = self.group.workout_result();
         summary.strava_uploaded = self.group.strava_uploaded();
+        summary.decoupling_pct = self.coach.decoupling_pct();
+        summary.suggested_ftp_w = self.coach.suggested_ftp_w();
         summary
     }
 
@@ -2013,7 +2034,9 @@ impl Session {
     /// An unknown id is ignored. The runner reloads from the start.
     pub fn select_workout(&mut self, id: Option<&str>) {
         let dir = self.bundle_dir();
-        self.group.select(id, dir.as_deref(), self.settings.ftp_w);
+        let peaks = &self.coach.profile.peaks;
+        self.group
+            .select(id, dir.as_deref(), self.settings.ftp_w, peaks);
     }
 
     /// Scale workout targets by this percent, clamped to `-25..=25`.
@@ -2026,6 +2049,11 @@ impl Session {
     /// End the current workout step and start the next one.
     pub fn skip_workout_step(&mut self) {
         let (events, erg) = self.group.skip();
+        for event in &events {
+            if matches!(event, RideEvent::WorkoutFinished { .. }) {
+                self.maybe_advance_training_plan();
+            }
+        }
         for event in events {
             self.events.push(event);
         }
@@ -2040,6 +2068,36 @@ impl Session {
         if let Some(path) = self.settings_path.clone() {
             let _ = self.save_settings(&path);
         }
+    }
+
+    /// Coaching snapshot: peaks, critical power, phenotype, and W′ balance.
+    #[must_use]
+    pub fn coach_snapshot(&self) -> CoachSnapshot {
+        let heart = self.effective_heart_profile();
+        self.coach.snapshot(heart, self.settings.ftp_w)
+    }
+
+    /// Heart profile with observed max heart rate as a fallback.
+    #[must_use]
+    pub fn effective_heart_profile(&self) -> HeartProfile {
+        self.coach
+            .effective_heart_profile(self.settings.heart_profile())
+    }
+
+    /// Personalized heart-rate zone for `bpm`.
+    #[must_use]
+    pub fn heart_zone(&self, bpm: u8) -> Option<HeartZone> {
+        zones::heart_zone(bpm, self.effective_heart_profile())
+    }
+
+    /// Select a structured training plan, or clear the plan when `plan_id` is `None`.
+    pub fn select_training_plan(&mut self, plan_id: Option<&str>) {
+        self.coach.select_plan(plan_id);
+    }
+
+    /// Mark a session index complete on the active plan.
+    pub fn mark_plan_session_done(&mut self, index: usize) {
+        self.coach.mark_plan_session_done(index);
     }
 
     /// Point Strava at these origins. Tests use a local server.
@@ -2095,6 +2153,54 @@ impl Session {
         self.together_leave();
         self.stats.finish();
         self.finish_play();
+        let _ = self.coach.finish_ride(self.settings.ftp_w);
+        if self.group.workout_result().is_some() {
+            self.maybe_advance_training_plan();
+        }
+        let summary = self.summary();
+        if summary.moving_s >= 60.0 || summary.distance_m >= 500.0 {
+            let peaks = self.coach.ride_peaks();
+            let tss = summary
+                .workout_result
+                .as_ref()
+                .and_then(|w| {
+                    estimate_tss(
+                        f64::from(w.completed_s),
+                        w.average_power_w,
+                        self.settings.ftp_w,
+                    )
+                })
+                .or_else(|| {
+                    estimate_tss(
+                        summary.moving_s,
+                        summary.average_power_w,
+                        self.settings.ftp_w,
+                    )
+                });
+            let efficiency_factor = summary
+                .average_heart_rate_bpm
+                .filter(|hr| *hr >= 60.0 && summary.average_power_w > 0.0)
+                .map(|hr| summary.average_power_w / hr);
+            let entry = RideLogEntry {
+                date: crate::play::local_date_iso(),
+                course: self.ride.name().to_owned(),
+                moving_s: summary.moving_s,
+                distance_m: summary.distance_m,
+                ascent_m: summary.ascent_m,
+                average_power_w: summary.average_power_w,
+                max_power_w: summary.max_power_w,
+                average_heart_rate_bpm: summary.average_heart_rate_bpm,
+                tss,
+                efficiency_factor,
+                decoupling_pct: summary.decoupling_pct,
+                peak_5s_w: peaks.peak_5s_w,
+                peak_1m_w: peaks.peak_1m_w,
+                peak_5m_w: peaks.peak_5m_w,
+                peak_20m_w: peaks.peak_20m_w,
+            };
+            self.coach.record_ride(entry);
+        }
+        self.coach.save_if_dirty();
         self.ride_ended = true;
         self.phase = RidePhase::Ended;
         self.send_flat_grade();
@@ -2747,6 +2853,7 @@ impl Session {
         let Some(dir) = self.bundle_dir() else {
             return;
         };
+        self.coach.attach(dir.clone(), self.settings.ftp_w);
         if self.play_state.has_dir() && self.ride.telemetry().distance_m > 1.0 {
             self.group.ensure_strava(&dir);
             return;
@@ -2770,11 +2877,36 @@ impl Session {
         if let Some(course) = self.ride.course() {
             let reversed = course.is_reversed();
             self.play_state.open(course, &choice, arcade, reversed);
+            let peaks = &self.coach.profile.peaks;
             self.group
-                .on_ride_start(course, &choice, count, ftp_w, dir.as_deref());
+                .on_ride_start(course, &choice, count, ftp_w, peaks, dir.as_deref());
         } else {
             self.play_state.open_endless(&choice, arcade);
-            self.group.on_ride_start_endless(ftp_w, dir.as_deref());
+            let peaks = &self.coach.profile.peaks;
+            self.group
+                .on_ride_start_endless(ftp_w, peaks, dir.as_deref());
+        }
+    }
+
+    fn maybe_advance_training_plan(&mut self) {
+        let Some(workout_id) = self.group.selected_workout_id() else {
+            return;
+        };
+        let Some(plan_id) = self.coach.active_plan_id() else {
+            return;
+        };
+        let Some(plan) = find_plan(plan_id) else {
+            return;
+        };
+        let progress = PlanProgress {
+            plan_id: plan_id.to_owned(),
+            completed: self.coach.profile.completed_plan_sessions.clone(),
+        };
+        let Some((next_idx, next_session)) = progress.next_session(plan) else {
+            return;
+        };
+        if next_session.workout_id == workout_id {
+            self.mark_plan_session_done(next_idx);
         }
     }
 
@@ -3826,6 +3958,7 @@ impl Session {
         if self.phase != RidePhase::Riding {
             return;
         }
+        self.coach.reset_ride(self.settings.ftp_w);
         self.open_play();
         let rider = self.rider();
         let trainer_name = if self.using_trainer {

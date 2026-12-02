@@ -17,7 +17,7 @@ use pp_world::{
 };
 
 use crate::road::{
-    RIBBON_WIDTH_M, SAMPLE_GAP_M, TRAIL_CENTER_DROP_M, TRAIL_CROSS, TRAIL_STRIP_WIDTH_M,
+    RIBBON_WIDTH_M, SAMPLE_GAP_M, TRAIL_CROSS, TRAIL_CROSS_DROPS, TRAIL_STRIP_WIDTH_M,
     TRAIL_WIDTH_M,
 };
 use crate::theme::{ScatterLayer, Theme};
@@ -1210,17 +1210,18 @@ pub fn build_trail_ribbon_data(samples: &[CenterPoint], width_m: f32) -> MeshDat
 }
 
 fn trail_profile(left_half: f32, right_half: f32) -> [(f32, f32); 9] {
-    let bank = 0.20;
+    let shoulder = 0.14;
+    let skirt = 0.30;
     [
-        (-(left_half + bank), 0.0),
-        (-(left_half + bank * 0.45), 0.04),
-        (-left_half, 0.11),
-        (-left_half * 0.5, 0.14),
-        (0.0, TRAIL_CENTER_DROP_M),
-        (right_half * 0.5, 0.14),
-        (right_half, 0.11),
-        (right_half + bank * 0.45, 0.04),
-        (right_half + bank, 0.0),
+        (-(left_half + skirt), TRAIL_CROSS_DROPS[0]),
+        (-(left_half + shoulder), TRAIL_CROSS_DROPS[1]),
+        (-left_half, TRAIL_CROSS_DROPS[2]),
+        (-left_half * 0.5, TRAIL_CROSS_DROPS[3]),
+        (0.0, TRAIL_CROSS_DROPS[4]),
+        (right_half * 0.5, TRAIL_CROSS_DROPS[5]),
+        (right_half, TRAIL_CROSS_DROPS[6]),
+        (right_half + shoulder, TRAIL_CROSS_DROPS[7]),
+        (right_half + skirt, TRAIL_CROSS_DROPS[8]),
     ]
 }
 
