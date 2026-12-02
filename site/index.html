@@ -3,20 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Penguin Pass — Native indoor cycling for Linux &amp; Steam Deck</title>
+    <title>Penguin Pass — Ride your smart trainer. Zero subscription.</title>
     <meta
       name="description"
-      content="Ride your smart trainer with zero subscription. Native Rust + Godot 4 indoor cycling with real hill resistance, ERG workouts, offline .fit rides, and MIT open source."
+      content="Free open-source indoor cycling for Linux and Steam Deck. A Zwift and MyWhoosh alternative: pair your smart trainer, track every mile, and save rides on your machine with no subscription or account."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://shotah.github.io/penguin_pass/" />
     <meta property="og:title" content="Penguin Pass — Ride your smart trainer. Zero subscription." />
     <meta
       property="og:description"
-      content="Native indoor cycling for Linux and Steam Deck. FTMS, FE-C, Wahoo, and Zwift trainer support. Offline .fit, optional Strava, and a built-in companion dashboard."
+      content="Free open-source indoor cycling for Linux and Steam Deck. A Zwift and MyWhoosh alternative with smart trainer support, tracked miles, and no subscription or account."
     />
-    <meta property="og:image" content="assets/header-capsule-920x430.png" />
+    <meta
+      property="og:image"
+      content="https://shotah.github.io/penguin_pass/assets/ride-together.png"
+    />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="assets/header-capsule-920x430.png" />
+    <meta
+      name="twitter:image"
+      content="https://shotah.github.io/penguin_pass/assets/ride-together.png"
+    />
     <link rel="icon" href="assets/shortcut-icon-256x256.png" type="image/png" />
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -30,8 +37,9 @@
           Penguin Pass
         </a>
         <ul class="nav-links" aria-label="Primary">
-          <li><a href="#features">Features</a></li>
+          <li><a href="#whats-new">What&apos;s new</a></li>
           <li><a href="#gallery">Gallery</a></li>
+          <li><a href="#features">Features</a></li>
           <li><a href="#trainers">Trainers</a></li>
           <li><a href="#download">Download</a></li>
           <li><a href="#contribute">Contribute</a></li>
@@ -47,8 +55,9 @@
 
     <nav class="nav-mobile" id="nav-mobile" aria-label="Mobile" hidden>
       <ul>
-        <li><a href="#features">Features</a></li>
+        <li><a href="#whats-new">What&apos;s new</a></li>
         <li><a href="#gallery">Gallery</a></li>
+        <li><a href="#features">Features</a></li>
         <li><a href="#trainers">Trainers</a></li>
         <li><a href="#download">Download</a></li>
         <li><a href="#contribute">Contribute</a></li>
@@ -64,33 +73,94 @@
           <div class="hero-copy">
             <h1>Ride your smart trainer. <em>Zero subscription.</em></h1>
             <p class="hero-sub">
-              Native Rust + Godot 4 indoor cycling with real hill resistance and ERG
-              workouts, offline <code>.fit</code> rides, Linux and Steam Deck first,
-              and MIT open source.
+              A free, open-source alternative to Zwift and MyWhoosh, built for Linux
+              and Steam Deck. Pair your smart trainer, pick a course, and put down the
+              miles. Every ride is tracked and saved on your machine, with no
+              subscription and no account.
             </p>
             <div class="hero-ctas">
-              <a class="btn btn-primary" href="https://github.com/shotah/penguin_pass/releases" rel="noopener"
-                >Download (GitHub Releases)</a
+              <a
+                class="btn btn-primary"
+                href="https://github.com/shotah/penguin_pass/releases/latest"
+                rel="noopener"
+                >Download</a
               >
               <a class="btn btn-secondary" href="https://github.com/shotah/penguin_pass" rel="noopener"
                 >Explore on GitHub</a
               >
             </div>
             <div class="pill-row" role="list">
-              <span class="pill" role="listitem">Free &amp; MIT Licensed</span>
-              <span class="pill" role="listitem">Offline-First</span>
-              <span class="pill" role="listitem">FTMS · FE-C · Wahoo · Zwift</span>
-              <span class="pill" role="listitem">Linux &amp; Steam Deck</span>
+              <span class="pill" role="listitem">Free and open source</span>
+              <span class="pill" role="listitem">No account</span>
+              <span class="pill" role="listitem">Linux and Steam Deck</span>
+              <span class="pill" role="listitem">Ride together</span>
             </div>
           </div>
           <figure class="hero-frame">
             <img
-              src="assets/alpine-peloton-1080.png"
+              src="assets/ride-together.png"
               width="1920"
               height="1080"
-              alt="Chase view on Penguin Pass with pace riders, fish pickups, and console HUD."
+              alt="Chase view on Penguin Pass with other riders ahead, name tags, a Riders chip, conifers, and a stone refuge hut."
             />
           </figure>
+        </div>
+      </section>
+
+      <section class="section" id="whats-new" aria-labelledby="whats-new-title">
+        <div class="section-inner">
+          <span class="section-label">Recent</span>
+          <h2 class="section-title" id="whats-new-title">What&apos;s new</h2>
+          <div class="features-grid whats-new-grid">
+            <article class="feature-card feature-card--media">
+              <img
+                class="feature-card-img"
+                src="assets/ride-together.png"
+                width="1920"
+                height="1080"
+                loading="lazy"
+                alt="Group ride on Penguin Pass with multiple riders and LAN multiplayer HUD."
+              />
+              <div class="feature-card-body">
+                <h3>Ride together</h3>
+                <p>
+                  Host or join a ride on your home network with up to sixteen riders.
+                  Draft off friends in group or race mode with no servers and no account.
+                  Verified between two copies on one machine; two machines on a real LAN
+                  is not confirmed yet.
+                </p>
+                <a
+                  class="feature-card-link"
+                  href="https://github.com/shotah/penguin_pass/blob/main/docs/multiplayer.md"
+                  rel="noopener"
+                  >Learn more</a
+                >
+              </div>
+            </article>
+            <article class="feature-card feature-card--media">
+              <img
+                class="feature-card-img"
+                src="assets/gravel-ride.png"
+                width="1280"
+                height="800"
+                loading="lazy"
+                alt="Rider on a gravel trail through pine forest, heading for an arch over the trail."
+              />
+              <div class="feature-card-body">
+                <h3>Gravel rides</h3>
+                <p>
+                  Gravel and dirt trails run a little steeper than the road courses,
+                  with sharper descents through forest or desert scenery.
+                </p>
+                <a
+                  class="feature-card-link"
+                  href="https://github.com/shotah/penguin_pass/blob/main/docs/course.md"
+                  rel="noopener"
+                  >Learn more</a
+                >
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 
@@ -99,15 +169,15 @@
           <span class="section-label">In-game</span>
           <h2 class="section-title" id="gallery-title">Screenshot gallery</h2>
           <p class="section-lead">
-            Real 1080p captures from the Steam art kit — peloton drafting, desert
-            volcanoes, structured workouts, and dynamic alpine weather.
+            Alpine loops, desert dusk, gravel forest trails, structured workouts,
+            and a companion dashboard on your phone or tablet.
           </p>
 
           <div class="gallery-tabs" role="tablist" aria-label="Screenshots" data-gallery-tabs></div>
 
           <div class="gallery-main" data-gallery-main>
-            <img src="assets/alpine-peloton-1080.png" alt="" width="1920" height="1080" data-gallery-image />
-            <div class="gallery-caption" data-gallery-caption>Alpine Peloton &amp; Drafting</div>
+            <img src="assets/ride-together.png" alt="" width="1920" height="1080" data-gallery-image />
+            <div class="gallery-caption" data-gallery-caption>Ride together on Penguin Pass</div>
           </div>
 
           <div class="gallery-thumbs" data-gallery-thumbs></div>
@@ -125,51 +195,56 @@
           <h2 class="section-title" id="features-title">Built for real rides</h2>
           <div class="features-grid">
             <article class="feature-card">
-              <h3>8 Courses (+ Reverse)</h3>
+              <h3>12 courses</h3>
               <p>
-                <strong>Penguin Pass</strong> (built-in 5&nbsp;km alpine loop),
-                <strong>Rolling</strong> 5 / 10 / 20&nbsp;km, <strong>Mountain</strong>
-                10&nbsp;km, <strong>Desert</strong> 10 / 20&nbsp;km, and <strong>Flat</strong>
-                10&nbsp;km — rerollable seeds, dynamic weather and time of day, and
-                reverse direction with separate personal bests.
+                Penguin Pass, Lonely Road, rolling and mountain routes, desert and
+                flat rides, two gravel trails, and Endless Road that never laps,
+                across alpine, desert, and farmland scenery. Reroll a generated
+                course for a new route, and ride most courses in reverse with
+                separate personal bests.
               </p>
             </article>
             <article class="feature-card">
-              <h3>15 Built-In Workouts + <code>.zwo</code></h3>
+              <h3>Workouts that hold your watts</h3>
               <p>
-                Recovery through VO₂max and an FTP ramp test with ERG resistance
-                control and live ±25% difficulty bias. Import Zwift
-                <code>.zwo</code> files or pick from bundled structured sessions.
+                Fifteen built-in structured sessions with ERG mode, plus import your
+                own Zwift <code>.zwo</code> files. Adjust difficulty on the fly while
+                the trainer keeps you on target.
               </p>
             </article>
             <article class="feature-card">
-              <h3>Real Smart-Trainer Physics</h3>
+              <h3>Every mile counted</h3>
               <p>
-                Grade simulation, aerodynamic drafting, pacing bots, timed sprint
-                and climb segments, and personal-best ghosts on every lap.
+                The ride console shows live power and training zone, cadence, heart rate,
+                speed, grade, and a profile of the next kilometre. The end-of-ride summary
+                lists time, distance, climbing, averages, bests, and laps. The Metrics
+                page keeps lifetime totals and saved bests for every course segment,
+                forward and reverse.
               </p>
             </article>
             <article class="feature-card">
-              <h3>Zwift Controllers &amp; Steam Deck</h3>
+              <h3>Your rides are yours</h3>
               <p>
-                Native BLE for Zwift Play, Click, and Ride — steering, menus,
-                powerups, and 24-speed virtual shifting. Full Steam Deck gamepad and
-                keyboard layouts.
+                Every session saves as a standard <code>.fit</code> file on your
+                machine. Upload to Strava only when you want, using your own API keys.
+                The companion dashboard shows live numbers and the course profile on a
+                phone or tablet on your home network.
               </p>
             </article>
             <article class="feature-card">
-              <h3>Offline <code>.fit</code> + Optional Strava</h3>
+              <h3>Ride together and draft</h3>
               <p>
-                Every ride saves locally as a standard <code>.fit</code> activity
-                file. Connect Strava only when you want one-click uploads with your
-                own API keys.
+                Host or join on your LAN, race or cruise with up to sixteen riders,
+                and feel the draft from pace bots or friends. Nine lane positions take
+                you from the paved edge onto the gravel shoulder.
               </p>
             </article>
             <article class="feature-card">
-              <h3>Built-In Companion Dashboard</h3>
+              <h3>Segments, ghosts, and fish</h3>
               <p>
-                Live telemetry and an elevation chart in any phone or tablet browser
-                on your LAN — zero companion app required.
+                Timed climbs, sprints, and laps come with a ghost of your best effort.
+                Collect fish for combos, pick up Feather, Aero, and Burst powerups, and
+                unlock badges and kits along the way.
               </p>
             </article>
           </div>
@@ -181,18 +256,17 @@
           <span class="section-label">Hardware</span>
           <h2 class="section-title" id="trainers-title">Supported smart trainers</h2>
           <p class="section-lead">
-            Honest protocol coverage from
+            Bluetooth smart trainers and heart-rate straps are supported. Full detail is
+            in
             <a href="https://github.com/shotah/penguin_pass/blob/main/docs/trainers.md" rel="noopener"
               >docs/trainers.md</a
-            >
-            — FTMS, Tacx FE-C, Wahoo WCPS, Zwift <code>0xFC82</code>, plus BLE heart-rate
-            straps and CSC cadence.
+            >.
           </p>
           <div class="trainer-legend">
             <span><span class="badge badge-ridden">Ridden</span> Verified on real hardware</span>
             <span
-              ><span class="badge badge-protocol">Protocol</span> Implemented — community
-              traces welcome</span
+              ><span class="badge badge-protocol">Supported</span> Implemented, waiting on a first ride
+              report</span
             >
           </div>
           <div class="trainers-wrap">
@@ -201,57 +275,59 @@
                 <tr>
                   <th>Family</th>
                   <th>Models</th>
-                  <th>Protocol</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td>
-                    Garmin / Tacx
-                    <span class="badge badge-ridden">Ridden</span>
-                  </td>
-                  <td>Neo 2T, Neo 3M, Flux S, Flux 2, Flow Smart</td>
-                  <td>Tacx FE-C or FTMS (Neo 2T: FE-C on real ride)</td>
+                  <td>Garmin / Tacx</td>
+                  <td>Neo 2T</td>
+                  <td><span class="badge badge-ridden">Ridden</span></td>
                 </tr>
                 <tr>
-                  <td>Zwift controllers <span class="badge badge-ridden">Ridden</span></td>
-                  <td>Play, Click, Ride (not listed in trainer scan)</td>
-                  <td>Zwift BLE — menus, steering, shifting</td>
+                  <td>Garmin / Tacx</td>
+                  <td>Neo 3M, Flux S, Flux 2, Flow Smart</td>
+                  <td><span class="badge badge-protocol">Supported</span></td>
                 </tr>
                 <tr>
-                  <td>Wahoo <span class="badge badge-protocol">Protocol</span></td>
+                  <td>Zwift controllers</td>
+                  <td>Play, Click, Ride</td>
+                  <td><span class="badge badge-ridden">Ridden</span></td>
+                </tr>
+                <tr>
+                  <td>Wahoo</td>
                   <td>KICKR v6, CORE, CORE 2, MOVE, v4, v5, SNAP (2020+)</td>
-                  <td>FTMS</td>
+                  <td><span class="badge badge-protocol">Supported</span></td>
                 </tr>
                 <tr>
-                  <td>Wahoo legacy <span class="badge badge-protocol">Protocol</span></td>
+                  <td>Wahoo legacy</td>
                   <td>KICKR v1–v3, early SNAP, KICKR BIKE</td>
-                  <td>Wahoo WCPS + Cycling Power</td>
+                  <td><span class="badge badge-protocol">Supported</span></td>
                 </tr>
                 <tr>
-                  <td>Zwift trainers <span class="badge badge-protocol">Protocol</span></td>
+                  <td>Zwift trainers</td>
                   <td>Hub, Hub One, Ride (Cog)</td>
-                  <td>FTMS; <code>0xFC82</code> fallback; 24-speed virtual gearing</td>
+                  <td><span class="badge badge-protocol">Supported</span></td>
                 </tr>
                 <tr>
-                  <td>JetBlack <span class="badge badge-protocol">Protocol</span></td>
+                  <td>JetBlack</td>
                   <td>Victory, Volt</td>
-                  <td>FTMS + Zwift service where advertised</td>
+                  <td><span class="badge badge-protocol">Supported</span></td>
                 </tr>
                 <tr>
-                  <td>Elite <span class="badge badge-protocol">Protocol</span></td>
-                  <td>Justo 2, Justo, Direto XR, Suito-T, Rivo, Avanti, …</td>
-                  <td>FTMS or FE-C</td>
+                  <td>Elite</td>
+                  <td>Justo 2, Justo, Direto XR, Suito-T, Rivo, Avanti, and others</td>
+                  <td><span class="badge badge-protocol">Supported</span></td>
                 </tr>
                 <tr>
-                  <td>Other FTMS <span class="badge badge-protocol">Protocol</span></td>
-                  <td>Saris H3/M2, Magene, Wattbike Atom, Stages SB20, IC4/C6, …</td>
-                  <td>FTMS</td>
+                  <td>Other FTMS</td>
+                  <td>Saris H3/M2, Magene, Wattbike Atom, Stages SB20, IC4/C6, and others</td>
+                  <td><span class="badge badge-protocol">Supported</span></td>
                 </tr>
                 <tr>
-                  <td>Heart rate &amp; cadence <span class="badge badge-protocol">Protocol</span></td>
-                  <td>Garmin HRM and compatible BLE straps; CSC sensors</td>
-                  <td>BLE Heart Rate; CSC <code>0x1816</code> fill-in cadence</td>
+                  <td>Heart rate &amp; cadence</td>
+                  <td>BLE heart-rate straps; cadence sensors</td>
+                  <td><span class="badge badge-protocol">Supported</span></td>
                 </tr>
               </tbody>
             </table>
@@ -265,31 +341,42 @@
           <h2 class="section-title" id="download-title">Download &amp; quick start</h2>
           <div class="download-grid">
             <article class="download-card">
-              <h3>Linux Flatpak</h3>
+              <h3>Linux and Steam Deck</h3>
               <p>
-                Single-file Flatpak built on every push to <code>main</code> and
-                attached to versioned releases. Install with
-                <code>flatpak install --user</code> after download.
+                Download the Flatpak from the latest numbered release, then install
+                and run it locally. Linux and Steam Deck are the tested platforms.
               </p>
-              <a class="btn btn-primary" href="https://github.com/shotah/penguin_pass/releases/latest" rel="noopener"
-                >Latest prerelease</a
+              <pre class="code-block" id="flatpak-snippet"><button type="button" class="copy-btn" data-copy-target="flatpak-snippet" aria-label="Copy">Copy</button>flatpak install --user ./penguin-pass-&lt;version&gt;-x86_64.flatpak
+flatpak run io.github.shotah.PenguinPass</pre>
+              <a
+                class="btn btn-primary"
+                href="https://github.com/shotah/penguin_pass/releases/latest"
+                rel="noopener"
+                >Latest release</a
               >
             </article>
             <article class="download-card">
-              <h3>Linux / Windows / macOS builds</h3>
-              <p>Cross-platform export artifacts and bundles on GitHub Releases as they ship.</p>
-              <a class="btn btn-secondary" href="https://github.com/shotah/penguin_pass/releases" rel="noopener"
-                >All releases</a
+              <h3>Windows and macOS</h3>
+              <p>
+                Each release includes a Windows zip and a universal macOS zip. These
+                builds come from CI and have not been tried on real Windows or macOS
+                hardware yet. Reports are welcome.
+              </p>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/shotah/penguin_pass/releases/latest"
+                rel="noopener"
+                >Download from latest release</a
               >
             </article>
             <article class="download-card coming-soon">
               <h3>Steam</h3>
-              <p>Coming soon — verified on Steam Linux Runtime 4.0. Store art kit is in the repo today.</p>
-              <span class="pill">Coming Soon</span>
+              <p>Coming soon. Penguin Pass is not on Steam yet.</p>
+              <span class="pill">Coming soon</span>
             </article>
             <article class="download-card">
               <h3>Build from source</h3>
-              <p>SteamOS or Linux with <code>podman</code>. One fetch, then play.</p>
+              <p>Linux with <code>podman</code>. Clone, fetch tooling once, then play.</p>
               <pre class="code-block" id="build-snippet"><button type="button" class="copy-btn" data-copy-target="build-snippet" aria-label="Copy">Copy</button>git clone https://github.com/shotah/penguin_pass.git
 cd penguin_pass
 ./x fetch && ./x play</pre>
@@ -303,13 +390,13 @@ cd penguin_pass
           <span class="section-label">Open source</span>
           <h2 class="section-title" id="contribute-title">Contribute</h2>
           <p class="section-lead">
-            Penguin Pass is MIT-licensed. Riders with Wahoo, Zwift, Elite, or JetBlack
-            trainers can help with <code>./x play --trace</code> captures. Developers
-            are welcome to open pull requests for art, sound, courses, and trainer
-            testing.
+            Penguin Pass is MIT-licensed. Trainer ride reports help verify more hardware.
+            Pull requests for art, sound, courses, and trainer testing are welcome, as
+            are issues on GitHub when you have something to share.
           </p>
           <div class="contribute-links">
             <a class="btn btn-secondary" href="https://github.com/shotah/penguin_pass" rel="noopener">Repository</a>
+            <a class="btn btn-ghost" href="toolkit.html">Asset toolkit</a>
             <a
               class="btn btn-ghost"
               href="https://github.com/shotah/penguin_pass/blob/main/CONTRIBUTING.md"
@@ -335,9 +422,11 @@ cd penguin_pass
 
     <footer class="site-footer">
       <p>
-        <strong>Penguin Pass</strong> — MIT License · Built with Rust &amp; Godot 4.7.2
+        <strong>Penguin Pass</strong> — MIT License · Built with Rust &amp; Godot 4
       </p>
       <p>
+        <a href="toolkit.html">Asset toolkit</a>
+        ·
         <a href="https://github.com/shotah/penguin_pass/blob/main/docs/assets.md" rel="noopener"
           >CC0 art credits</a
         >

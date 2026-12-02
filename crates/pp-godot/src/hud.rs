@@ -1891,8 +1891,8 @@ pub struct RideChrome {
     pub group_chip_label: String,
     /// Count beside the chip label.
     pub group_chip_detail: String,
-    /// Neighbour HUD lines.
-    pub group_neighbours: Vec<String>,
+    /// Neighbour HUD rows for the riders card.
+    pub group_neighbours: Vec<pp_view::together::GroupNeighbour>,
 }
 
 impl Default for RideChrome {
@@ -1962,16 +1962,7 @@ fn paint_chrome(board: &mut ConsoleBoard, frame: DesignFrame, mut left_y: f32, m
         paint_draft(board, frame, &text, &mut left_y);
     }
     if !board.chrome.group_chip_label.is_empty() {
-        let label = board.chrome.group_chip_label.clone();
-        let detail = board.chrome.group_chip_detail.clone();
-        paint_group_riders_chip(board, frame, &label, &detail, right_y);
-    }
-    let neighbours = board.chrome.group_neighbours.clone();
-    let layout = pp_view::together::GROUP_RIDE_HUD_LAYOUT;
-    let chip_y = layout.chip_y.max(right_y);
-    let neighbour_shift = chip_y - layout.chip_y;
-    for (index, line) in neighbours.iter().enumerate() {
-        paint_group_neighbour(board, frame, index, line, neighbour_shift);
+        paint_group_ride(board, frame, &mut right_y);
     }
     if !board.chrome.workout_title.is_empty() {
         paint_workout(board, frame, left_y);
@@ -2203,60 +2194,163 @@ fn paint_finish_card(board: &mut ConsoleBoard, frame: DesignFrame, title: &str, 
     );
 }
 
-fn paint_group_riders_chip(
-    board: &mut ConsoleBoard,
-    frame: DesignFrame,
-    label: &str,
-    detail: &str,
-    right_y: f32,
-) {
+fn paint_group_ride(board: &mut ConsoleBoard, frame: DesignFrame, right_y: &mut f32) {
     let layout = pp_view::together::GROUP_RIDE_HUD_LAYOUT;
-    let font = ui_style::font_text(Weight::SemiBold);
-    let label_w = measure(&font, label, frame.px(16.0));
-    let detail_w = if detail.is_empty() {
-        0.0
-    } else {
-        measure(&font, detail, frame.px(16.0)) + frame.len(8.0)
-    };
-    let width = label_w + detail_w + frame.len(28.0);
-    let x = frame.x(layout.chip_x);
-    let chip_y = layout.chip_y.max(right_y);
-    let y = frame.y(chip_y);
-    let height = frame.len(TOP_CHIP_H);
-    let text_y = y + frame.len(18.0) + frame.len(16.0) * 0.35;
-    paint_pill(board, frame, x, y, width, height);
-    draw_text(
-        board,
-        &font,
-        Vector2::new(x + frame.len(14.0), text_y),
-        label,
-        frame.px(16.0),
-        SNOW,
-    );
-    if !detail.is_empty() {
+    let label = board.chrome.group_chip_label.clone();
+    let detail = board.chrome.group_chip_detail.clone();
+    let neighbours = board.chrome.group_neighbours.clone();
+    let top_y = layout.min_y.max(*right_y);
+    let right = frame.x(layout.right_x);
+    let pad_x = frame.len(layout.pad_x);
+    let font_size = frame.px(layout.font_size);
+    let header_font = ui_style::font_text(Weight::SemiBold);
+    let name_font = ui_style::font_text(Weight::Medium);
+    let num_font = ui_style::font(Weight::SemiBold);
+
+    if neighbours.is_empty() {
+        let label_w = measure(&header_font, &label, font_size);
+        let detail_w = if detail.is_empty() {
+            0.0
+        } else {
+            measure(&num_font, &detail, font_size) + frame.len(8.0)
+        };
+        let width = label_w + detail_w + pad_x * 2.0;
+        let x = right - width;
+        let y = frame.y(top_y);
+        let height = frame.len(layout.pill_h);
+        let baseline = frame.y(layout.header_baseline_y(top_y, false));
+        paint_pill(board, frame, x, y, width, height);
         draw_text(
             board,
-            &font,
-            Vector2::new(x + frame.len(14.0) + label_w + frame.len(8.0), text_y),
-            detail,
-            frame.px(16.0),
-            MIST,
+            &header_font,
+            Vector2::new(x + pad_x, baseline),
+            &label,
+            font_size,
+            SNOW,
         );
+        if !detail.is_empty() {
+            draw_text(
+                board,
+                &num_font,
+                Vector2::new(x + pad_x + label_w + frame.len(8.0), baseline),
+                &detail,
+                font_size,
+                MIST,
+            );
+        }
+    } else {
+        let col_gap = frame.len(layout.column_gap);
+        let label_w = measure(&header_font, &label, font_size);
+        let detail_w = if detail.is_empty() {
+            0.0
+        } else {
+            measure(&num_font, &detail, font_size)
+        };
+        let header_w = label_w
+            + if detail.is_empty() {
+                0.0
+            } else {
+                col_gap + detail_w
+            };
+        let mut content_w = header_w;
+        for row in &neighbours {
+            let row_w = measure(&name_font, &row.name, font_size)
+                + col_gap
+                + measure(&num_font, &row.gap, font_size);
+            content_w = content_w.max(row_w);
+        }
+        let width = (content_w + pad_x * 2.0)
+            .clamp(frame.len(layout.min_card_w), frame.len(layout.max_card_w));
+        let x = right - width;
+        let y = frame.y(top_y);
+        let height = frame.len(layout.height(neighbours.len()));
+        paint_card(board, frame, x, y, width, height);
+        let header_y = frame.y(layout.header_baseline_y(top_y, true));
+        draw_text(
+            board,
+            &header_font,
+            Vector2::new(x + pad_x, header_y),
+            &label,
+            font_size,
+            SNOW,
+        );
+        if !detail.is_empty() {
+            draw_text_right(
+                board,
+                &num_font,
+                x + width - pad_x,
+                header_y,
+                &detail,
+                font_size,
+                MIST,
+            );
+        }
+        let div_y = frame.y(layout.divider_y(top_y));
+        board
+            .base_mut()
+            .draw_line_ex(
+                Vector2::new(x + pad_x, div_y),
+                Vector2::new(x + width - pad_x, div_y),
+                ui_style::with_alpha(SNOW, 0.14),
+            )
+            .width(frame.len(1.0).max(1.0))
+            .done();
+        for (index, row) in neighbours.iter().enumerate() {
+            let row_y = frame.y(layout.row_baseline_y(top_y, index));
+            let name_color = if row.stale { DUSK } else { SNOW };
+            let gap_color = if row.stale { DUSK } else { MIST };
+            let gap_w = measure(&num_font, &row.gap, font_size);
+            draw_text_right(
+                board,
+                &num_font,
+                x + width - pad_x,
+                row_y,
+                &row.gap,
+                font_size,
+                gap_color,
+            );
+            let avail = (width - pad_x * 2.0 - gap_w - col_gap).max(0.0);
+            let shown_name = ellipsize(&name_font, &row.name, font_size, avail);
+            draw_text(
+                board,
+                &name_font,
+                Vector2::new(x + pad_x, row_y),
+                &shown_name,
+                font_size,
+                name_color,
+            );
+        }
     }
+    *right_y = top_y + layout.height(neighbours.len()) + ui_style::space::GAP as f32;
 }
 
-fn paint_group_neighbour(
-    board: &mut ConsoleBoard,
-    frame: DesignFrame,
-    index: usize,
-    text: &str,
-    neighbour_shift: f32,
-) {
-    let layout = pp_view::together::GROUP_RIDE_HUD_LAYOUT;
-    let font = ui_style::font_text(Weight::Medium);
-    let x = frame.x(layout.neighbour_x);
-    let y = frame.y(layout.neighbour_y + neighbour_shift + layout.neighbour_step * index as f32);
-    draw_text(board, &font, Vector2::new(x, y), text, frame.px(16.0), SNOW);
+fn ellipsize(font: &Gd<godot::classes::Font>, text: &str, size: i32, max_width: f32) -> String {
+    if max_width <= 0.0 {
+        return String::new();
+    }
+    if measure(font, text, size) <= max_width {
+        return text.to_owned();
+    }
+    let mut prefix = text.to_owned();
+    while !prefix.is_empty() {
+        prefix.pop();
+        while !prefix.is_empty() && !prefix.is_char_boundary(prefix.len()) {
+            prefix.pop();
+        }
+        let candidate = if prefix.is_empty() {
+            "…".to_owned()
+        } else {
+            format!("{prefix}…")
+        };
+        if measure(font, &candidate, size) <= max_width {
+            return candidate;
+        }
+    }
+    if measure(font, "…", size) <= max_width {
+        "…".to_owned()
+    } else {
+        String::new()
+    }
 }
 
 fn paint_draft(board: &mut ConsoleBoard, frame: DesignFrame, text: &str, left_y: &mut f32) {

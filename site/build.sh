@@ -9,7 +9,7 @@ ASSETS="${DIST}/assets"
 rm -rf "${DIST}"
 mkdir -p "${ASSETS}"
 
-cp "${SCRIPT_DIR}/index.html" "${SCRIPT_DIR}/style.css" "${SCRIPT_DIR}/script.js" "${DIST}/"
+cp "${SCRIPT_DIR}/index.html" "${SCRIPT_DIR}/toolkit.html" "${SCRIPT_DIR}/style.css" "${SCRIPT_DIR}/script.js" "${DIST}/"
 touch "${DIST}/.nojekyll"
 
 copy_asset() {
@@ -23,23 +23,35 @@ copy_asset() {
   cp "${full_src}" "${ASSETS}/${dest_name}"
 }
 
+# Showcase captures
+copy_asset "docs/img/shots/showcase/ride-together.png" "ride-together.png"
+copy_asset "docs/img/shots/showcase/gravel-ride.png" "gravel-ride.png"
+copy_asset "docs/img/shots/showcase/gravel-title.png" "gravel-title.png"
+copy_asset "docs/img/shots/showcase/alpine-ride.png" "alpine-ride.png"
+copy_asset "docs/img/shots/showcase/desert-ride.png" "desert-ride.png"
+
+# Model preview renders (asset toolkit page)
+for name in pp_water_chain pp_pines_lineup pp_rocks_shapes pp_bridge pp_hut pp_waterfall pp_bush_types; do
+  copy_asset "tools/models/previews/${name}.png" "${name}.png"
+done
+
 # Steam screenshots → flat asset names
-for name in alpine-peloton-1080 desert-volcano-1080 workout-1080 progress-1080 title-1080; do
+for name in desert-volcano-1080 workout-1080 progress-1080; do
   copy_asset "docs/img/shots/steam/${name}.png" "${name}.png"
 done
+
+# Companion dashboard (TV layout capture)
+copy_asset "docs/img/tv/round3-1080.png" "companion-dashboard.png"
 
 # Atmosphere strip
 for name in alpine-dawn alpine-sunset alpine-night alpine-rain alpine-snow; do
   copy_asset "docs/img/world/atmosphere/${name}.png" "${name}.png"
 done
 
-# Brand marks
-copy_asset "docs/img/banner.svg" "banner.svg"
-copy_asset "docs/img/logo.svg" "logo.svg"
+# Brand mark
 copy_asset "packaging/steam/assets/shortcut-icon-256x256.png" "shortcut-icon-256x256.png"
-copy_asset "packaging/steam/assets/header-capsule-920x430.png" "header-capsule-920x430.png"
 
-echo "build: verifying asset references in index.html"
+echo "build: verifying asset references in index.html, toolkit.html, and script.js"
 missing=0
 while IFS= read -r ref; do
   [[ -z "${ref}" ]] && continue
@@ -48,7 +60,12 @@ while IFS= read -r ref; do
     echo "build: missing referenced file ${ref}" >&2
     missing=$((missing + 1))
   fi
-done < <(grep -oE 'assets/[a-zA-Z0-9_.-]+' "${DIST}/index.html" | sort -u)
+done < <(
+  {
+    grep -ohE 'src="assets/[a-zA-Z0-9_.-]+"' "${DIST}/index.html" "${DIST}/toolkit.html" | sed 's/^src="//;s/"$//'
+    grep -ohE '"assets/[a-zA-Z0-9_.-]+"' "${DIST}/script.js" | tr -d '"'
+  } | sort -u
+)
 
 if [[ "${missing}" -gt 0 ]]; then
   echo "build: ${missing} asset(s) missing" >&2
@@ -56,4 +73,3 @@ if [[ "${missing}" -gt 0 ]]; then
 fi
 
 echo "build: OK — output at ${DIST}"
-ls -la "${ASSETS}"

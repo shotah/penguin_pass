@@ -10,8 +10,11 @@ on:
       - main
     paths:
       - "site/**"
+      - "docs/img/shots/showcase/**"
       - "docs/img/shots/steam/**"
       - "docs/img/world/atmosphere/**"
+      - "docs/img/tv/**"
+      - "tools/models/previews/**"
       - "packaging/steam/assets/**"
       - ".github/workflows/pages.yml"
 

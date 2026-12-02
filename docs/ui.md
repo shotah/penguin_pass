@@ -309,6 +309,7 @@ is this same y 32.
 | Trainer | left edge x 32 | Mark, name (20 px SemiBold), state (18 px `mist`) |
 | Dashboard | right edge x 1248, y 76 (8 px below the menu chip; clears the centred climb/sprint panel and long left-side chips) | Screen icon, address (18 px `mist`). Absent when the dashboard is off |
 | Menu | right edge x 1248 | Menu glyph (or the keycap from the last device), prompt text from `ride_prompts`: keyboard `[Esc · Deck Start · Zwift On/Off] Menu`, Steam Deck `[Start] Menu`, Zwift `[On/Off] Menu` |
+| Riders | right edge x 1248, stacked below Menu, Dashboard, and Ghost | `Solo` or `Riders` plus count in a pill; when a nearby rider is ahead or behind, one 12 px corner card lists each name on the left and a tabular signed gap on the right |
 
 Multi-line HUD cards—the climb/sprint panel, finish card, and workout
 card—use the 12 px console corner radius. The powerup slot right-aligns
@@ -796,14 +797,16 @@ Results are one string per rider, not a screen: `1  Ada  20:03  186 W`.
 Under an hour the clock is `m:ss`. From an hour up it is `h:mm:ss`. A
 dropout is `—  Ada  —`. Missing power is left off the line.
 
-During the ride the HUD keeps two neighbour lines, the closest rider
-ahead and the closest behind, each `name  +12 m` or `name  −8 m`. Gap
-text uses a real minus sign, switches to kilometres from 1000 m, and
-reads an em dash when the value is not finite. Human name tags show the
-name and a `keyboard` marker when power is not from a trainer; a stale
-flag dims the tag without baking in a colour. The riders chip reads
-`Solo` when the other count is zero, and `Riders` plus that count
-otherwise. The pause menu gains **Riders**, **Invite** (Steam builds
+During a shared ride the HUD draws a right-aligned riders pill—or a
+single compact 12 px card when nearby riders are present—below the menu
+chip at x 1248. Inside the card the nearest rider ahead and/or behind
+each get one row: name on the left, tabular signed gap on the right
+(`+12 m`, `−8 m`, kilometres from 1000 m, or an em dash when not
+finite), dimmed when the network sample is stale. Gap text uses a real
+minus sign. Human name tags show the name and a `keyboard` marker when
+power is not from a trainer. The header reads `Solo` when the other count
+is zero, and `Riders` plus that count otherwise. The pause menu gains
+**Riders**, **Invite** (Steam builds
 only), and **Leave group** while the rider is in a group. **Riders**
 lists everyone sorted furthest ahead to furthest behind with a signed
 gap and `weak` when the sample is stale. The detail line then reads

@@ -552,8 +552,9 @@ from the editor rather than by typing a number. Until it lands, the Steam
 launch option `--fullscreen` covers the store build, and `./x play` passes
 `--fullscreen` itself.
 
-`README.md` command table, four rows: `./x fetch`, `./x play`, `./x export`,
-`./x package`.
+[`CONTRIBUTING.md`](../CONTRIBUTING.md) `./x` workflow table lists `./x fetch`,
+`./x play`, and `./x export`; `./x package` is in [release.md](release.md) and
+the [AGENTS.md](../AGENTS.md) command list.
 
 The Godot crate, one log line after assets load, so an export log can prove
 the counts instead of only the absence of errors:

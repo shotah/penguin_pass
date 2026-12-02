@@ -854,7 +854,7 @@ the placeholder. Under "Renderer and timing", "The script run does not sit
 on vsync" is not so on this display: `shot.gd --bench` averages 6.94 ms,
 which is 144 Hz, and 4.4 ms with vsync off.
 
-**`README.md`.** The layout table has no rows for `crates/pp-rider` and
+**Workspace map.** [`AGENTS.md`](../AGENTS.md) names `crates/pp-rider` and
 `tools/rider-preview`.
 
 ## What still falls short

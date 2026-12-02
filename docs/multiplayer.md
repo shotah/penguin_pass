@@ -704,7 +704,7 @@ unchanged.
 | Title | A "Ride together" row. It opens: Host a ride, Friends riding (join), Find a ride, Ride now, and on non-Steam builds Join an address. |
 | Lobby (the start line) | Rider list, course, mode, visibility, Invite, Start (host only) |
 | Pause | "Riders" (names, gap, connection), "Invite", "Leave group" |
-| HUD | A riders chip beside the trainer chip. A short list of the nearest riders ahead and behind with the gap. Name tags as bots have now. The draft chip is unchanged. |
+| HUD | A right-aligned riders chip or 12 px card below the menu chip at x 1248: header `Solo` or `Riders` plus count, then the nearest riders ahead and behind with signed gaps (name left, tabular gap right; stale rows dimmed). Name tags as bots have now. The draft chip is unchanged. |
 | Toasts | Joined, left, lost connection, new host, countdown, finished |
 | Summary | The results table |
 

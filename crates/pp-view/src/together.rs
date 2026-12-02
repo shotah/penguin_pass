@@ -966,28 +966,92 @@ pub fn nearby(own_distance_m: f64, lap_m: f64, riders: &[NearbyInput]) -> Vec<Ne
     lines
 }
 
-/// HUD positions for the riders chip and neighbour lines (1280×800 frame).
+/// Right-aligned riders pill/card on the 1280×800 HUD (design frame).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GroupRideHudLayout {
-    /// Riders chip, x.
-    pub chip_x: f32,
-    /// Riders chip, y.
-    pub chip_y: f32,
-    /// Neighbour lines, x.
-    pub neighbour_x: f32,
-    /// First neighbour, y.
-    pub neighbour_y: f32,
-    /// Vertical gap between neighbour lines.
-    pub neighbour_step: f32,
+    /// Right edge of the card, aligned with the Menu chip margin.
+    pub right_x: f32,
+    /// Top of the card when stacked under the Menu chip.
+    pub min_y: f32,
+    /// Minimum card width.
+    pub min_card_w: f32,
+    /// Maximum card width.
+    pub max_card_w: f32,
+    /// Horizontal padding inside the card.
+    pub pad_x: f32,
+    /// Gap between the header label and detail columns.
+    pub column_gap: f32,
+    /// Card height when there are no neighbour rows.
+    pub pill_h: f32,
+    /// Header band height when neighbour rows are shown.
+    pub header_h: f32,
+    /// Padding between the header and the first row.
+    pub rows_top_pad: f32,
+    /// Height of one neighbour row.
+    pub row_h: f32,
+    /// Padding below the last neighbour row.
+    pub rows_bottom_pad: f32,
+    /// Text size for the chip and neighbour rows.
+    pub font_size: f32,
+}
+
+impl GroupRideHudLayout {
+    /// Total card height for the given neighbour count.
+    #[must_use]
+    pub const fn height(&self, neighbour_count: usize) -> f32 {
+        if neighbour_count == 0 {
+            self.pill_h
+        } else {
+            self.header_h
+                + self.rows_top_pad
+                + self.row_h * neighbour_count as f32
+                + self.rows_bottom_pad
+        }
+    }
+
+    /// Baseline for the riders chip header, centred in the pill or header band.
+    #[must_use]
+    pub fn header_baseline_y(&self, top_y: f32, has_neighbours: bool) -> f32 {
+        let band = if has_neighbours {
+            self.header_h
+        } else {
+            self.pill_h
+        };
+        top_y + band * 0.5 + self.font_size * 0.35
+    }
+
+    /// Y of the divider between the header and neighbour rows.
+    #[must_use]
+    pub fn divider_y(&self, top_y: f32) -> f32 {
+        top_y + self.header_h
+    }
+
+    /// Baseline for neighbour row `index`.
+    #[must_use]
+    pub fn row_baseline_y(&self, top_y: f32, index: usize) -> f32 {
+        top_y
+            + self.header_h
+            + self.rows_top_pad
+            + self.row_h * index as f32
+            + self.row_h * 0.5
+            + self.font_size * 0.35
+    }
 }
 
 /// Layout for [`GroupRideHud`].
 pub const GROUP_RIDE_HUD_LAYOUT: GroupRideHudLayout = GroupRideHudLayout {
-    chip_x: 900.0,
-    chip_y: 72.0,
-    neighbour_x: 900.0,
-    neighbour_y: 112.0,
-    neighbour_step: 28.0,
+    right_x: 1248.0,
+    min_y: 76.0,
+    min_card_w: 196.0,
+    max_card_w: 280.0,
+    pad_x: 14.0,
+    column_gap: 16.0,
+    pill_h: 36.0,
+    header_h: 34.0,
+    rows_top_pad: 4.0,
+    row_h: 28.0,
+    rows_bottom_pad: 8.0,
+    font_size: 18.0,
 };
 
 /// One remote human for HUD gap math.
@@ -1001,15 +1065,26 @@ pub struct PeerSample {
     pub stale: bool,
 }
 
-/// Riders chip and neighbour strings for one HUD frame.
+/// One formatted neighbour row for the multiplayer HUD card.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupNeighbour {
+    /// Rider display name.
+    pub name: String,
+    /// Formatted signed gap (`+12 m`, `−8 m`, `+1.2 km`, or `—`).
+    pub gap: String,
+    /// The network sample is old; paint dimmed.
+    pub stale: bool,
+}
+
+/// Riders chip and neighbour rows for one HUD frame.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GroupRideHud {
     /// Chip label. Empty hides the chip.
     pub chip_label: String,
     /// Chip detail, usually a count.
     pub chip_detail: String,
-    /// At most two neighbour lines, formatted for drawing.
-    pub neighbours: Vec<String>,
+    /// At most two neighbour rows for drawing.
+    pub neighbours: Vec<GroupNeighbour>,
 }
 
 /// Map smoothed peers into [`NearbyInput`].
@@ -1062,7 +1137,11 @@ pub fn group_ride_hud(
     let (chip_label, chip_detail) = riders_chip(other_humans, riding_solo);
     let neighbours = nearby(own_distance_m, lap_m, &inputs)
         .iter()
-        .map(neighbour_line)
+        .map(|line| GroupNeighbour {
+            name: line.name.clone(),
+            gap: format_gap_m(line.gap_m, line.ahead),
+            stale: line.stale,
+        })
         .collect();
     GroupRideHud {
         chip_label,
@@ -3004,6 +3083,67 @@ mod tests {
         let hud = group_ride_hud(false, false, 2, 100.0, 1_000.0, &[]);
         assert!(hud.chip_label.is_empty());
         assert!(hud.neighbours.is_empty());
+    }
+
+    #[test]
+    fn group_ride_hud_returns_structured_neighbours() {
+        let hud = group_ride_hud(
+            true,
+            false,
+            2,
+            1_000.0,
+            5_000.0,
+            &[
+                PeerSample {
+                    name: "Ahead".to_owned(),
+                    distance_m: 1_012.0,
+                    stale: false,
+                },
+                PeerSample {
+                    name: "Behind".to_owned(),
+                    distance_m: 992.0,
+                    stale: true,
+                },
+            ],
+        );
+        assert_eq!(hud.chip_label, "Riders");
+        assert_eq!(hud.chip_detail, "2");
+        assert_eq!(hud.neighbours.len(), 2);
+        assert_eq!(hud.neighbours[0].name, "Ahead");
+        assert_eq!(hud.neighbours[0].gap, "+12 m");
+        assert!(!hud.neighbours[0].stale);
+        assert_eq!(hud.neighbours[1].name, "Behind");
+        assert_eq!(hud.neighbours[1].gap, "−8 m");
+        assert!(hud.neighbours[1].stale);
+
+        let no_peers = group_ride_hud(true, false, 0, 100.0, 1_000.0, &[]);
+        assert!(no_peers.neighbours.is_empty());
+
+        let solo = group_ride_hud(true, true, 0, 100.0, 1_000.0, &[]);
+        assert!(solo.neighbours.is_empty());
+
+        let closed = group_ride_hud(false, false, 2, 100.0, 1_000.0, &[]);
+        assert!(closed.neighbours.is_empty());
+    }
+
+    #[test]
+    fn group_ride_hud_layout_geometry() {
+        let layout = GROUP_RIDE_HUD_LAYOUT;
+        assert_eq!(layout.right_x, 1248.0);
+        assert!(layout.right_x - layout.max_card_w > 850.0 + 32.0);
+        assert!(layout.min_y >= 76.0);
+        assert_eq!(layout.height(0), layout.pill_h);
+
+        let top_y = layout.min_y;
+        for count in [1_usize, 2] {
+            let height = layout.height(count);
+            let divider = layout.divider_y(top_y);
+            let first_cap_top = layout.row_baseline_y(top_y, 0) - 0.70 * layout.font_size;
+            assert!(first_cap_top > divider);
+            let last_baseline = layout.row_baseline_y(top_y, count - 1);
+            assert!(last_baseline < top_y + height);
+            assert!(last_baseline > top_y);
+        }
     }
 
     #[test]

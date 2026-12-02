@@ -277,6 +277,7 @@ The second screen:
 
 Shipping:
 
+- [roadmap.md](docs/roadmap.md) — milestone checklist
 - [flatpak.md](docs/flatpak.md) — bundle and publish
 - [release.md](docs/release.md) — `./x release`
 - [steam-release.md](docs/steam-release.md) — Steamworks checklist

@@ -2,363 +2,208 @@
 
 <img src="docs/img/banner.svg" alt="Penguin Pass. A penguin in a red headband and cycling glasses beside a sunny green mountain pass road, and the words: Native indoor cycling. Smart trainers, mountains, Strava-ready." width="1280">
 
-A native indoor-cycling game built with Rust and Godot 4 for winter
-fitness riding, with FIT ride recording and Strava upload support.
+Penguin Pass is a free, open-source alternative to Zwift and MyWhoosh that
+runs natively on Linux and Steam Deck. Pair your smart trainer, pick a
+course, and put down the miles — the game tracks every ride, with no
+subscription and no account.
 
-It started out to give Linux and SteamOS riders a native trainer app
-without Wine, and targets SteamOS and Flatpak first — because the core
-is Rust and the front end is Godot 4, Windows and macOS ports are open
-too.
+[Website](https://shotah.github.io/penguin_pass/) ·
+[Download](https://github.com/shotah/penguin_pass/releases/latest) ·
+[Go deeper](#go-deeper) ·
+[Contribute](CONTRIBUTING.md)
 
-`./x fetch` once, then `./x play`. The title screen offers Start ride,
-Ride together, Course, Trainer, Settings, and Quit. With no trainer, Up and
-Down change power in 25 W steps.
+[![Latest release](https://img.shields.io/github/v/release/shotah/penguin_pass)](https://github.com/shotah/penguin_pass/releases/latest)
+[![CI](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml/badge.svg)](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Ride together** hosts a ride on a home network or joins one by address
-(see [`docs/multiplayer.md`](docs/multiplayer.md)). It has been checked
-between two copies on one machine. Steam matchmaking is built
-behind `STEAM=1 ./x build` and has not been tested against a live Steam
-client.
+<img src="docs/img/shots/showcase/ride-together.png" alt="Chase view on Penguin Pass with other riders ahead carrying name tags, a Riders chip, the stone hut, and conifers beside the road." width="800">
 
-The game speaks Bluetooth FTMS, Tacx FE-C, Wahoo's legacy trainer
-control, and the Zwift trainer service. Confirmed on a real Tacx Neo 2T
-(power and hill resistance) and real Zwift controllers. Which trainers
-that covers is in [`docs/trainers.md`](docs/trainers.md).
+## What's new
 
-## Status
+### Ride together
 
-Playable on the desktop and ridden on a real Tacx Neo 2T with Zwift
-controllers. Automated tests pass, each ride saves as a FIT file, and
-the Steam store art kit + cross-platform workflows are in place. It is
-not on Steam yet and no public release has been tagged. See
-[Roadmap](#roadmap) and `docs/trainer-trace-plan.md`.
+Host a ride on your home network, join by address, or pick a session that
+appears on the LAN. Group ride and race modes welcome up to sixteen riders,
+and their wheels give you a draft — with no servers and no account.
+Details are in [docs/multiplayer.md](docs/multiplayer.md). So far this has
+been checked between two copies of the game on one machine; riding
+together across two different machines on a real network has not been
+verified yet.
+
+### Gravel rides
+
+Leave the tarmac. The two gravel courses follow dirt trails through pine
+forest or open desert, a little steeper than the road version and with
+sharper descents. Course notes and themes are in
+[docs/course.md](docs/course.md).
+
+<img src="docs/img/shots/showcase/gravel-ride.png" alt="Rider on a gravel trail through pine forest, heading for an arch over the trail." width="400">
+
+## What you get
+
+- **Twelve courses** — Penguin Pass, Lonely Road, rolling and mountain
+  routes, desert and flat roads, two gravel trails, and Endless Road where
+  the world streams in and never laps.
+- **Structured training** — Fifteen built-in workouts with ERG mode, Zwift
+  `.zwo` import, and TSS, IF, and kJ on the summary.
+- **Live numbers** — The ride console shows power with its training zone,
+  cadence, heart rate, speed, grade, a profile of the next kilometre, and
+  time, distance, elevation, and lap; the end-of-ride summary lists time,
+  distance, climbing, average power, best power, average speed, and laps.
+- **Metrics page** — From the title menu, lifetime totals for rides,
+  distance, time, ascent, and day streak, plus saved bests for every
+  course segment, forward and reverse.
+- **Your ride, your data** — Every outing saves as a FIT file; Strava
+  upload uses your own API keys.
+- **Companion dashboard** — A web page on your LAN with live power, course
+  position, and more for a phone or tablet.
+- **Ride together** — Host or join on your LAN, group or race, draft from
+  other riders, no account required.
+- **Pace riders and draft** — Computer riders on the road whose slipstream
+  you can use, like a small peloton.
+- **Segments and ghosts** — Timed climbs, sprints, and laps with a personal-
+  best ghost on the next attempt.
+- **Gravel trails** — Forest and desert dirt courses, a little steeper than
+  the road with sharper descents.
+- **Sky and weather** — Dawn, day, sunset, and night with a headlight, plus
+  clear, cloudy, rain, snow or dust, and fog.
+- **Cameras and lanes** — Chase, handlebar, drone, and helicopter views, and
+  nine positions from the left edge out onto the gravel shoulder.
+- **Fish and powerups** — Collect fish for combos, earn Feather, Aero, and
+  Burst, and unlock badges and three kits.
+- **Music** — Seven bundled CC0 tracks or a folder of your own files, with
+  volume in settings.
 
 ## Screenshots
 
 <table>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/steam/title-1080.png" alt="Penguin Pass title screen on a sunny alpine road with the cycling penguin logo, rider on the road, and gamepad menu prompts." width="400"><br>
-Title screen on a sunny alpine pass, with gamepad-ready menus and live 3D backdrop.
+<img src="docs/img/shots/showcase/alpine-ride.png" alt="Alpine road with yellow fish pickups, the stone hut, and conifers." width="400"><br>
+An alpine road with fish to collect, the stone hut, and conifers.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/steam/alpine-peloton-1080.png" alt="Chase view on Penguin Pass with yellow fish pickups, a pace rider ahead, roadside cows, gamepad prompts, and the console HUD showing 180 watts in zone 3." width="400"><br>
-Riding Penguin Pass with fish pickups, pace riders, roadside pastures, and the console HUD.
-</td>
-</tr>
-<tr>
-<td width="400" valign="top">
-<img src="docs/img/shots/steam/workout-1080.png" alt="Structured ERG workout HUD in the upper left reading Warm up 1 of 3, 83 W, 2:42 remaining, colored interval bar, and live power readout below." width="400"><br>
-Structured workouts with ERG mode, interval countdown, and TSS/IF/kJ training load.
-</td>
-<td width="400" valign="top">
-<img src="docs/img/shots/lane-shoulder.png" alt="Rider pulled out onto the gravel right shoulder beside the white edge line on Penguin Pass with real pine forests on the hillside." width="400"><br>
-Full-width road movement across 9 positions — from the left edge out onto the gravel right shoulder.
+<img src="docs/img/shots/showcase/desert-ride.png" alt="Desert road at dusk curving toward a volcano cone on the horizon." width="400"><br>
+A desert road at dusk, curving toward the volcano on the horizon.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/world/landmarks/desert-ruins_0-reveal.png" alt="Desert road curving toward stone temple columns with a banded sandstone mesa and volcano cone on the horizon." width="400"><br>
-Desert theme with temple ruins, sandstone mesa, and volcano on the horizon.
+<img src="docs/img/shots/steam/workout-1080.png" alt="Workout panel reading Warm up 1 of 3 with a coloured interval bar." width="400"><br>
+A structured workout with the interval bar and countdown on screen.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-night.png" alt="Night ride on the alpine pass with a bike headlight illuminating the road, stars and moon above, and the snow peak in the distance." width="400"><br>
-Night riding with the bike headlight (part of the time-of-day and weather system).
+<img src="docs/img/world/atmosphere/alpine-night.png" alt="Night ride with the bike headlight on the road, stars and moon above." width="400"><br>
+A night ride with the headlight on the road under stars and moon.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/arcade/power-active.png" alt="Active Aero powerup with edge speed lines and slot ring on the right, plus a segment finish card reading Penguin Pass climb 11:10." width="400"><br>
-Timed segment finish card and an active Aero powerup.
+<img src="docs/img/shots/arcade/power-active.png" alt="Active Aero powerup and a segment finish card on the HUD." width="400"><br>
+An Aero powerup in full flow and a segment finish card on the HUD.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/tv/round3-1080.png" alt="Companion dashboard web page for Penguin Pass, a 5 km loop: 345 watts in zone 6 anaerobic, 11.8 km/h, 10 percent grade, 68 rpm, 176 bpm, and the course profile." width="400"><br>
-Companion dashboard, a web page on the LAN (now with live workout, segment, draft, fish, and powerup widgets).
+<img src="docs/img/tv/round3-1080.png" alt="Companion dashboard web page with power, speed, grade, and the course profile." width="400"><br>
+The companion dashboard in a browser with power, grade, and the course
+profile.
 </td>
 </tr>
 </table>
 
-## Why
+## Get it
 
-Zwift and MyWhoosh do not ship for Linux, and neither casts to a TV from
-a Steam Deck. Penguin Pass is a Godot 4 game with its core in Rust, so it
-runs natively on SteamOS and can ship on Steam.
+Download the latest build from
+[GitHub Releases](https://github.com/shotah/penguin_pass/releases/latest).
+On Linux or SteamOS, save the `.flatpak` file from that page, then install
+and run:
 
-## How it works
-
-```text
-Trainer  <-- BLE / FTMS or FE-C -->  pp-trainer  -->  pp-course (physics)
-                                         |                  |
-                                         v                  v
-                                     pp-godot (GDExtension, Godot 4 scene)
-                                         |
-                                         v
-                                     pp-cast  -->  phone / tablet browser
+```bash
+flatpak install --user ./penguin-pass-<version>-x86_64.flatpak
+flatpak run io.github.shotah.PenguinPass
 ```
 
-- A trainer reports power, cadence, and speed. The game owns the
-  physics: it turns that power into speed on the current slope, and
-  can send the grade back so climbs add resistance.
-- That send path is implemented for FTMS, Tacx FE-C, Wahoo WCPS, and the
-  Zwift trainer service. The Neo 2T is the trainer ridden so far. The
-  model list and what is still waiting on a real ride are in
-  [`docs/trainers.md`](docs/trainers.md).
-- With no trainer, a simulated rider drives the game from the keyboard.
-  Up and Down step power by 25 W. Hold either key and the step repeats.
-  Power stays between 0 and 1500 W.
+Windows and macOS zip files are built by CI. We have not run them on real
+Windows or macOS hardware; if you try one, we would love a short report.
+The game is not on Steam yet.
 
-## Courses
+To build from source on Linux with podman, run `./x fetch` once, then
+`./x play`. Setup and commands are in [CONTRIBUTING.md](CONTRIBUTING.md);
+playing locally is covered in [docs/play.md](docs/play.md).
 
-Ten courses, chosen in the game. Penguin Pass is the built-in 5 km loop
-(`godot/routes/penguin_pass/route.json`). Nine are generated: Rolling 5 km,
-Rolling 10 km, Rolling gravel 10 km (gravel ride on rolling terrain, forest),
-Mountain 10 km, Desert 10 km, Desert gravel 10 km (gravel ride on desert
-terrain), Flat 10 km, Rolling 20 km, and Desert 20 km. A generated route can
-be rerolled for a new seed.
-Alpine and desert are themes. The 3D world is built from the course at
-startup, so a new route does not need hand-built scenery. See
-`docs/course.md` and `docs/route-generator.md`.
+## What you need
 
-**Endless Road** is playable: the world streams in a sliding window around
-the rider. Full world streaming for very long *closed* generated routes is
-still one-shot at load.
+The game is built for a Bluetooth smart trainer. It speaks FTMS, Tacx FE-C,
+Wahoo legacy control, and the Zwift trainer service. So far we have ridden a
+real Tacx Neo 2T for power and hill resistance and used real Zwift
+controllers for lanes and menus. Other brands in the protocol list are
+implemented and waiting on a first real ride; heart-rate straps are built
+and tested, with a first strap ride still pending. The model list and
+protocol notes are in [docs/trainers.md](docs/trainers.md).
 
-## Layout
-
-| Path | What it holds |
-| --- | --- |
-| `AGENTS.md` | File map for people and coding agents: which crate, file, and doc to open |
-| `crates/pp-core` | Shared types: telemetry snapshot, units, rider profile |
-| `crates/pp-ftms` | Bluetooth GATT codec for FTMS, Cycling Power, FE-C, Wahoo, Zwift, CSC, and Heart Rate. No I/O |
-| `crates/pp-course` | Course data, grade lookup, bike physics |
-| `crates/pp-trainer` | `Trainer` trait, BLE trainer (BlueZ), simulated trainer |
-| `crates/pp-cast` | LAN companion dashboard: HTTP page plus live telemetry stream |
-| `crates/pp-session` | Ride loop without Godot: settings file, trainer connect, companion dashboard |
-| `crates/pp-world` | Which world chunks to load around the rider, and per-chunk seeds |
-| `crates/pp-rider` | The bike and rider as generated meshes, with pedalling poses |
-| `crates/pp-routegen` | Routes generated from a seed, a distance, and a terrain preset |
-| `crates/pp-view` | Interface logic without Godot: formatting, menu state, HUD values, theme parsing |
-| `crates/pp-godot` | GDExtension library: world, HUD, rider, camera |
-| `godot/` | Godot project: `project.godot`, scenes, export presets |
-| `godot/assets/` | CC0 models, textures, and sky. Credits in `docs/assets.md` |
-| `godot/assets/music/` | Seven bundled CC0 tracks, the manifest, and credits |
-| `docs/` | Design notes and the Steam release checklist |
-| `tools/` | Build container definition and helper scripts |
-| `tools/rider-preview/` | Standalone Godot project that renders the rider. It does not load the game library |
-| `tools/steam/` | SteamPipe upload templates. Placeholders only. See `docs/steam-release.md` |
-| `packaging/flatpak/` | Flatpak manifest and install scripts. A push to `main` is set up to publish a `latest` prerelease; `./x release` publishes a numbered release (`docs/release.md`). The workflow has not been run |
-
-## Requirements
-
-- SteamOS or another Linux with BlueZ
-- `podman` (ships with SteamOS)
-- `rustup` is optional on the host; the build runs in a container
-- Godot 4.7.2 via `./x fetch`, which downloads the official editor and
-  export templates, checks them against Godot's published sums, and
-  stores them in `tools/godot/`. `./x play` downloads the editor if it
-  is missing. `./x smoke` and `./x run` use the Godot flatpak unless
-  `GODOT` points at another binary
-
-SteamOS has no C compiler, so Rust cannot link on the host. All cargo
-commands run inside a build container based on the Steam Runtime 4 SDK.
-The same container produces binaries that are safe to ship on Steam.
-
-## Commands
-
-SteamOS does not ship `make` either, so the command runner is the `./x`
-script. The `Makefile` calls the same script on hosts that have `make`.
-
-| Command | What it does |
-| --- | --- |
-| `./x toolbox` | Build the build container (once) |
-| `./x build` | Build the GDExtension library into `godot/bin/` |
-| `./x test` | Run all Rust tests |
-| `./x fmt` | `cargo fmt --check` |
-| `./x clippy` | `cargo clippy -D warnings` |
-| `./x lint` | `./x fmt`, then `./x clippy` |
-| `./x typecheck` | `cargo check` across the workspace |
-| `./x smoke` | Load the game headless in Godot and check it starts |
-| `./x run` | Open the project with the Godot flatpak, with Bluetooth access |
-| `./x scan` | List nearby trainers over Bluetooth |
-| `./x fetch` | Download the official Godot editor and export templates, checksum-checked, into `tools/godot/` |
-| `./x play` | Build if needed and start the game full screen. `--windowed`, `--fullscreen`, `--resolution WxH`, `--quit-after N`, `--scratch-data`. Anything after `--` goes to the game |
-| `./x export` | Export the player build into `dist/penguin-pass-linux-x86_64/` |
-| `./x package` | Make a versioned `.tar.gz` of the export and print its SHA-256 |
-| `./x licenses` | Write `docs/third-party-licenses.md` from the crates the game ships |
-
-Narrow `test`, `fmt`, `clippy`, `lint`, and `typecheck` to one crate
-with `CRATE=`, for example `CRATE=pp-core ./x test`.
-`PROFILE=release ./x build` makes the release library.
-
-`PP_NATIVE=1` runs cargo on the host instead of in the build container.
-`GODOT=/path/to/godot ./x smoke` uses that binary instead of the Godot
-flatpak. CI sets both.
-
-## Checks
-
-After `git init`, run `lefthook install`. `pre-commit` runs `./x fmt`
-and `./x clippy` in parallel when Rust or Cargo files are staged.
-`pre-push` runs `./x typecheck`, then `./x test`. GitHub Actions runs
-`./x lint`, `./x typecheck`, `./x test`, and `./x smoke` on
-`ubuntu-latest`. Details are in `docs/dev-workflow.md`.
-
-## Riding
-
-`./x play` opens the title screen. Start ride, or pick a course first.
-Chase, handlebar, drone, and helicopter cameras, a pause menu, and an
-end-of-ride summary
-are in the game. Settings are saved between sessions: rider and bike
-weight, FTP, trainer difficulty, resistance on or off, the companion dashboard,
-full screen, music volume, and an optional music folder.
-
-Music is seven bundled CC0 tracks, or the player's own folder of mp3,
-ogg, or wav files.
+## Controls
 
 | Action | Keyboard | Steam Deck |
 | --- | --- | --- |
-| More power | Up, W | D-pad up, right trigger |
-| Less power | Down, S | D-pad down, left trigger |
+| Move one lane | Left, A / Right, D | D-pad left / right |
+| Use a powerup | Space, E | X |
 | Cycle camera (chase, handlebars, drone, helicopter) | C | Y |
 | Full screen | F11 | |
 | Menu | Esc | Start |
 
-Esc or Start opens the pause menu. Arrows move in the menu, Left and
-Right change a value, Enter or Space selects. `docs/play.md` covers a
-desktop entry and adding the game to Steam as a non-Steam game.
+Esc or Start opens the pause menu. Arrows move the highlight, Left and
+Right change a value, and Enter or Space confirms a choice.
 
-To look for a trainer, wake it, close any other app paired to it, and
-run `./x scan`. A trainer accepts one Bluetooth controller at a time.
-Connecting from the game has not been confirmed on hardware.
+## Where it stands
 
-## TV
+The game has been ridden for real on a Tacx Neo 2T, with power and hill
+resistance working, and steered with real Zwift controllers. Numbered
+builds are published on GitHub, and the companion dashboard has been
+checked in a desktop browser.
 
-Three tiers, in the order they arrive:
+Still waiting on confirmation: standing-start feel tuned from a traced ride,
+a first real Strava upload, ERG on the Neo 2T, the dashboard from a phone
+on the LAN, ride together between two machines on a real network, Steam
+lobbies against a live client, heart-rate on a real strap, and Windows or
+macOS on physical desktops. The milestone list is in
+[docs/roadmap.md](docs/roadmap.md).
 
-1. **Steam Link / Remote Play.** Streams a Steam game, including a
-   non-Steam shortcut. Install Steam Link on the TV and start the
-   shortcut from the library. Game Mode and streaming have not been
-   tried from this checkout.
-2. **Companion dashboard.** The game serves a web page on the LAN with live
-   power, speed, cadence, grade, and course position. Open it from a
-   browser on a phone or tablet while the game itself runs on your TV or
-   monitor. Checked on the desktop, not yet from a companion device on the
-   LAN.
-3. **Chromecast video.** Cast the game view itself. Not built yet.
+## Go deeper
 
-## Roadmap
+| Topic | Doc |
+| --- | --- |
+| Play, launch flags | [docs/play.md](docs/play.md) |
+| Courses, world, routes | [docs/course.md](docs/course.md), [docs/world.md](docs/world.md) |
+| Workouts | [docs/workouts.md](docs/workouts.md) |
+| Trainers, Bluetooth, controllers | [docs/trainers.md](docs/trainers.md), [docs/bluetooth.md](docs/bluetooth.md), [docs/controllers.md](docs/controllers.md) |
+| Multiplayer | [docs/multiplayer.md](docs/multiplayer.md) |
+| Second screen | [docs/companion-dashboard.md](docs/companion-dashboard.md) |
+| FIT, Strava, segments, arcade | [docs/recording.md](docs/recording.md), [docs/strava.md](docs/strava.md), [docs/segments.md](docs/segments.md), [docs/arcade.md](docs/arcade.md) |
+| Art and asset credits | [docs/assets.md](docs/assets.md) |
+| Build and contribute | [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) |
+| Flatpak, release, Steam | [docs/flatpak.md](docs/flatpak.md), [docs/release.md](docs/release.md), [docs/steam-release.md](docs/steam-release.md) |
+| Roadmap | [docs/roadmap.md](docs/roadmap.md) |
 
-- [x] M0: workspace, build container, Godot loads the Rust extension
-- [x] M1: FTMS codec, course data, bike physics, all with tests
-- [x] M2: simulated trainer
-- [x] M2: BLE trainer connection, over FTMS, Tacx FE-C, Wahoo proprietary
-  control (WCPS), the Zwift trainer service (`0xFC82`), or CSC cadence as a
-  fallback (see `docs/trainers.md`). Confirmed on a real Tacx Neo 2T so far:
-  reads power and controls hill resistance
-- [ ] M2: standing-start acceleration tuned from a traced ride on the
-  real trainer (see `docs/trainer-trace-plan.md`)
-- [x] M3: 5 km mountain loop, HUD, ride session
-- [x] M4: companion dashboard (checked in a desktop browser, not yet from a
-  phone or tablet on the LAN)
-- [x] M4: settings menu (rider and bike weight, FTP, trainer difficulty,
-  trainer pairing, companion dashboard on or off), saved between sessions
-- [x] M5: Steam export presets, release checklist, Steam store & library
-  art kit (`packaging/steam/assets/`, `docs/steam-assets.md`), and
-  Windows/macOS cross-platform CI + SteamPipe depots (`docs/cross-platform.md`,
-  untested on Windows/macOS hardware yet)
-- [ ] M5: Flatpak bundle built by GitHub Actions and published to GitHub
-  Releases. Export and bundle jobs run and pass on GitHub Actions
-  (`docs/flatpak.md`, `docs/release.md`); publishing the `latest` prerelease
-  and numbered `v*` releases is being finalized. A Flathub listing is a
-  separate, later step with its own rules
-- [x] M6: free CC0 art assets, textured terrain and road, a real rider
-- [x] M7: themes as data (alpine, desert) and a course picker
-- [x] M7: natural hillsides beside the road, with the road cut into them,
-  and real pine/broadleaf forests out to 400 m
-- [x] M7: horizon mountains (alpine snow horn, desert sandstone mesa and
-  volcano)
-- [x] M8: generated routes from a seed, in eight fixed presets up to 20 km
-- [ ] M8: any chosen distance, with the world streamed in chunks (endless
-  mode uses streaming; finite generated routes still build at load)
-- [x] M8: endless centerline ride with chunked terrain streaming
-- [x] M9: title screen, pause menu, ride summary, and a console HUD with
-  power zones
-- [x] M9: menus restyled with the shared style: title, pause, settings,
-  pairing, course picker, and summary (with dynamic keyboard/gamepad/Zwift
-  prompts)
-- [x] M9: music. Seven bundled CC0 tracks, or the player's own folder
-  of mp3, ogg, or wav, and a volume setting
-- [ ] M10: first ride through Steam: Game Mode, Steam Link, and Bluetooth
-  from inside the Steam runtime
-- [x] M11: a second rider (Sigrid) and a rider choice in settings
-- [x] M11: heart-rate straps over Bluetooth (Garmin HRM and others).
-  Built and tested; first real strap ride pending (see
-  `docs/trainer-trace-plan.md`)
-- [x] M11: Zwift controllers for lanes, power, and menus (confirmed on
-  real controllers)
-- [x] M11: full road-width lateral lane movement — 9 positions from the
-  left asphalt edge out onto the gravel right shoulder (fish and pace
-  riders stay on the paved road)
-- [x] M12: save each ride as a FIT activity file for Strava and other
-  sites
-- [x] M12: push rides to Strava with the rider's own API keys (built and
-  tested against a local mock; first real Strava upload pending — see
-  `docs/strava.md` and `docs/trainer-trace-plan.md`)
-- [x] M13: fish to collect in the lanes, with a combo count
-- [x] M13: timed climb, sprint, and lap segments with a ghost of the
-  best first lap
-- [x] M13: powerups (Feather, Aero, Burst) earned from fish and segments
-- [x] M13: badges, a Progress screen, and three unlockable kits
-- [x] M13: roadside landmarks (alpine village, windmill, pastures, camp,
-  gate, castle keep; desert temple ruins, cacti, wagon wreck; waterfalls
-  and statues still open for better CC0 models)
-- [x] M13: ridden on a real trainer (Tacx Neo 2T)
-- [x] M14: computer pace riders and drafting (`pp-bots`)
-- [x] M14: time of day (dawn, day, sunset, night with headlight, auto)
-  and weather (clear, cloudy, rain, snow/dust, fog, auto)
-- [x] M14: ride any course in reverse (Forward / Reverse toggle in the
-  Course picker, with separate `:rev` personal bests and ghost)
-- [x] M14: companion dashboard upgraded with live workout, timed segment,
-  drafting, fish/combo, powerup, and reverse status widgets
-- [x] M14: 15 built-in structured workouts (with TSS, IF, and kJ),
-  Zwift `.zwo` import, and ERG mode (built and tested; first real ERG
-  ride on the Neo 2T pending — see `docs/trainer-trace-plan.md`)
-- [x] M14: ambient nature, bike coasting, breathing, and UI sound effects
-  (26 CC0 sounds wired with volume sliders; first real listen pending —
-  see `docs/trainer-trace-plan.md`)
-- [x] M15: ride together on direct UDP (headless two-copy check on one
-  machine; see `docs/multiplayer.md`)
-- [ ] M15: Steam lobbies and relay against real Steam accounts
-- [ ] Later: Chromecast video, ANT+, Windows/macOS hardware testing
+## Contribute
 
-## Contributors wanted
+Penguin Pass is open source, and several areas still benefit from a human
+eye, ear, or ride:
 
-A lot of the code, tests, and plumbing here was built with coding
-agents, which got the game riding quickly — but several parts really
-benefit from a human eye, ear, or bike:
+- **Art and landmarks** — CC0 models and props that fit the world, following
+  the guide in [docs/blender-assets.md](docs/blender-assets.md). The
+  [asset toolkit page](https://shotah.github.io/penguin_pass/toolkit.html)
+  shows the library and the tooling so far.
+- **Sound and music** — Recordings and tracks that fit riding, under the
+  licences in [docs/assets.md](docs/assets.md).
+- **Courses and themes** — New route shapes and scenery beyond what ships
+  today.
+- **Trainer reports** — Ride another brand or a heart-rate strap and share
+  what works; `./x scan` and `./x play --trace` produce traces we can use.
+- **Windows and macOS** — Try the CI zip on a real desktop and tell us how
+  pairing, audio, and full screen behave.
 
-- **3D art and landmarks:** low-poly CC0 models that fit the world
-  (waterfalls, statues, roadside props, bridges, desert ruins, extra
-  riders and bikes, and custom kit textures like real KOM polka dots).
-- **Sound effects and music:** real CC0 recordings of bike sounds we
-  still lack (tyre hum, drivetrain whirr, a true freehub ratchet), extra
-  nature ambience (streams, hawks), and cycling-friendly music tracks.
-- **Courses and themes:** new route profiles, elevation curves, and
-  visual themes beyond alpine and desert.
-- **Hardware testing:** trying Bluetooth trainers beyond the Tacx Neo 2T
-  (Wahoo, Zwift Hub, JetBlack, Elite, and the others in
-  [`docs/trainers.md`](docs/trainers.md)), heart-rate straps, and Zwift
-  controllers, and reporting what works or breaks. `./x scan` and
-  `./x play --trace` are the reports that help.
-- **Windows and macOS support:** packaging, Bluetooth backend testing,
-  and CI builds so Penguin Pass isn't Linux-only.
-
-See `docs/assets.md` for how assets are licensed and credited (CC0 for
-art and audio) and `docs/play.md` to run a local build.
-
-## Steam
-
-Publishing needs a Steamworks partner account and an app ID. Those are
-owner tasks. See `docs/steam-release.md`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and pull requests. The
+repo lives at
+[github.com/shotah/penguin_pass](https://github.com/shotah/penguin_pass).
 
 ## License
 

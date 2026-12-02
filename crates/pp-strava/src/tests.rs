@@ -929,7 +929,15 @@ fn drop_stops_the_listener() {
     let port = port_of_url(&url);
     let started = Instant::now();
     drop(link);
-    assert!(started.elapsed() < Duration::from_secs(2));
+    // Closing the loopback socket is a self-connect inside tiny_http. On a
+    // busy Windows runner that handshake can take a little over two seconds.
+    // Five seconds still fails a drop that is stuck in the five-minute
+    // listener or a request timeout.
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "dropping the link took {:?}",
+        started.elapsed()
+    );
     let mut refused = false;
     for _ in 0..5 {
         let attempt = TcpStream::connect_timeout(
