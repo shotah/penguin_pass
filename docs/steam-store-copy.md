@@ -1,20 +1,22 @@
 # Steam store copy (Penguin Pass)
 
-Ready-to-paste sections for Steamworks. Pricing: **Free**. Licence: **MIT** (see `LICENSE`).
+Ready-to-paste sections for Steamworks. Pricing: **Paid Early Access ($4.99 USD)** (planned **$9.99 USD** at 1.0). Licence: **MIT** (see `LICENSE`).
 
-<!-- Short description character count: 215 (Steam limit 300) -->
+<!-- Short description character count: 208 (Steam limit 300) -->
 
 ## Short Description (paste block)
 
 ```text
-Native indoor cycling game for smart trainers. Free & open source (MIT)—no subscription, no account. Ride offline with real hill resistance, structured ERG workouts, and simulated power when no trainer is connected.
+Native indoor cycling game for smart trainers—one-time purchase, no subscription, no account. Ride offline with real hill resistance, structured ERG workouts, and simulated power when no trainer is connected.
 ```
 
 ## About This Game
 
 ```text
-[h2]Free indoor cycling—no subscription, no account[/h2]
-Turn your smart trainer into a native, offline-first cycling game. Penguin Pass is MIT-licensed and free: no monthly fee, no cloud lock-in, and no account required to ride.
+[h2]One-time purchase—no subscription, no account[/h2]
+Turn your smart trainer into a native, offline-first cycling game. Buy once on Steam—no monthly fee and no cloud account required to ride.
+
+The game is built on MIT-licensed source as a transparency and community-friendly engineering choice; your purchase supports continued development on Steam.
 
 [h2]Real smart-trainer resistance[/h2]
 Penguin Pass reads power and cadence and can drive climb resistance over Bluetooth Low Energy:
@@ -28,7 +30,7 @@ Penguin Pass reads power and cadence and can drive climb resistance over Bluetoo
 [*] Heart-rate straps over standard BLE heart-rate service
 [/list]
 
-Ridden and confirmed on a Garmin Tacx Neo 2T (power and hill resistance) with real Zwift Play, Click, and Ride controllers. Other trainers in the families listed in the repo ([code]docs/trainers.md[/code]) are supported via those same protocols—community BLE traces from [code]./x play --trace[/code] help the most.
+Ridden and confirmed on a Garmin Tacx Neo 2T (power and hill resistance) with real Zwift Play, Click, and Ride controllers. Other trainers in the supported protocol families are implemented and waiting on more real-world reports—share hardware feedback and BLE traces in the Steam Community Hub & Discussions.
 
 [h2]Twelve built-in courses (+ reverse)[/h2]
 [list]
@@ -46,32 +48,57 @@ Along the road: dynamic time of day (dawn, day, sunset, night with bike headligh
 [h2]15 structured workouts + .zwo import[/h2]
 Built-in plans from easy spins through sweet spot, threshold, VO₂-style intervals, sprints, and an FTP ramp test—15 workouts total with ERG target control, live ±25% difficulty bias, and training-load stats (TSS, IF, kJ).
 
-Drop custom Zwift [code].zwo[/code] files into the [code]workouts[/code] folder beside your saved settings (see [code]docs/workouts.md[/code]).
+Drop custom Zwift [code].zwo[/code] files into the [code]workouts[/code] folder beside your saved settings.
+
+[h2]Physiology, heart-rate zones, and trends[/h2]
+Track a lifetime 5 s to 60 min peak power curve, Critical Power and W′, and personalized high-intensity intervals from your curve. Live heart rate is coloured by personal LTHR, Karvonen HRR, or auto-observed max-HR zones. The Trends screen charts recent rides with average power, TSS load, and aerobic efficiency (EF).
 
 [h2]Ride together (multiplayer)[/h2]
 Ride solo or share a course with up to sixteen riders:
 
 [list]
-[*] Steam lobbies, friend invites, and an in-game open-ride list (Steam build)
-[*] LAN discovery (mDNS) and direct UDP when Steam is not running
-[*] Shared draft, pause roster, and race results—see [code]docs/multiplayer.md[/code]
+[*] Steam lobbies, friend invites, and an in-game open-ride list (Steam build; live Steam lobby testing still in progress)
+[*] LAN discovery (mDNS) and direct UDP when Steam is not running (verified headless on one machine; real LAN between two PCs not yet confirmed)
+[*] Shared draft, pause roster, and race results
 [/list]
 
 [h2]Ride your way[/h2]
 [list]
 [*] Each ride saves as an offline [code].fit[/code] activity file
-[*] Optional Strava upload with your own API keys
-[*] Built-in LAN companion dashboard—open live metrics in a phone or tablet browser on the same Wi-Fi; no extra app to install
+[*] Optional Strava upload with your own API keys (tested against a local mock; first live upload pending)
+[*] Built-in LAN companion dashboard—open live metrics in a phone or tablet browser on the same Wi-Fi; no extra app to install (checked in a desktop browser so far)
 [*] Zwift Play / Click / Ride controller support for lanes, power, and menus
 [*] Full keyboard, gamepad, and Steam Deck controls; chase, handlebar, drone, and helicopter cameras
 [/list]
 
 Without a trainer, Up and Down (or triggers) step simulated power in 25 W increments.
 
-[h2]Free & open source—contributors welcome[/h2]
-Source, issues, and traces: [url=https://github.com/shotah/penguin_pass]https://github.com/shotah/penguin_pass[/url]
+[h2]Community and hardware feedback[/h2]
+Early Access riders help harden Bluetooth pairing across trainers, heart-rate straps, and controllers. Post traces, pairing notes, and platform reports in Steam Community Hub & Discussions—we read them when prioritizing fixes and protocol coverage.
+```
 
-We welcome developers, 3D artists, Windows and macOS testers, and riders with Wahoo KICKR, Zwift Hub / Ride, JetBlack Victory, Elite, Saris, or other FTMS trainers—especially BLE traces from [code]./x scan[/code] and [code]./x play --trace[/code].
+## Early Access Questionnaire
+
+Ready-to-paste answers for Steamworks Early Access fields (no external links; no fixed release dates).
+
+```text
+Why Early Access?
+Penguin Pass already rides on real hardware—hill resistance and power on a Tacx Neo 2T, Zwift controllers, structured workouts, multiplayer plumbing, and offline FIT recording—but many trainer brands, heart-rate straps, ERG sessions, Strava upload, Steam lobbies, and Windows/macOS builds still need confirmation on riders' setups. Early Access lets paying players use the full game while we close those gaps with real-world feedback instead of shipping blind.
+
+Approximately how long will this game be in Early Access?
+We expect Early Access to run until core trainer and controller pairing is dependable across the protocol list, Steam Ride Together is reliable for typical home setups, and Windows/macOS builds are exercised on real desktops—not a fixed calendar date. Progress follows community reports and milestone updates, without promising a day-one launch for 1.0.
+
+How is the full version planned to differ from the Early Access version?
+1.0 aims for broader hardware confidence (more FTMS, FE-C, Wahoo, and Zwift-trainer families confirmed on real rides), finished Steam lobby and invite flow, ERG and heart-rate validated on common setups, companion dashboard checked from phones and tablets on LAN, standing-start feel tuned from traced rides, and polished audio, UI, and performance. Planned content growth includes endless-route streaming improvements, optional TV streaming features, and more landmarks and art where CC0 assets fit.
+
+What is the current state of the Early Access version?
+Playable end-to-end: twelve courses (plus reverse and Endless Road), fifteen built-in workouts with ERG and .zwo import, pace riders and drafting, fish and powerups, segments and ghosts, time of day and weather, offline FIT saves, optional Strava keys, LAN companion dashboard, Ride Together over direct UDP and LAN discovery, and Steam multiplayer hooks in Steam builds. Confirmed on a Tacx Neo 2T for power and grade; Zwift controllers confirmed. Still pending or partial: first real Strava upload, first real ERG trace on Neo 2T, heart-rate on a live strap, ride together between two machines on a real network, Steam lobbies against live Steam accounts, Windows/macOS on physical hardware, and dashboard from a phone browser.
+
+Will the game be priced differently during and after Early Access?
+Early Access launches at $4.99 USD. We plan to move the 1.0 store price toward $9.99 USD when Early Access ends, with advance notice in store news before any increase. Early Access purchasers keep their access; we do not plan to add subscriptions or required accounts.
+
+How are you planning on involving the Community in your development process?
+Use Steam Discussions and the Community Hub for trainer pairing results, controller notes, workout and multiplayer bugs, and wishlist features. We prioritize fixes from reproducible BLE traces and clear platform reports. Breaking changes get called out in patch notes. Riders who want deeper engineering conversation can use the MIT source under the shipped licence; store updates and feedback stay on Steam.
 ```
 
 ## Store Tags & Categories
@@ -80,11 +107,13 @@ Suggested Steam store tagging (adjust in Steamworks as needed):
 
 | Kind | Values |
 | --- | --- |
-| **Genre** | Sports, Racing, Simulation, Indie |
-| **Features** | Free To Play, Single-player, Multi-player, Online Co-Op, Partial Controller Support, Full Controller Support, Steam Cloud |
+| **Genre** | Sports, Racing, Simulation, Indie, Early Access |
+| **Features** | Early Access, Single-player, Multi-player, Online Co-Op, Partial Controller Support, Full Controller Support, Steam Cloud |
 | **Themes** | Cycling |
 
-Categories to enable where applicable: **Sports**, **Simulation**, **Free To Play**, **Single-player**, **Multi-player** (Ride Together: Steam lobbies, friend invites, LAN discovery, direct UDP), controller support flags, **Steam Cloud** (settings, records, arcade progress, and `rides/*.fit`—not `strava.toml`; see `docs/steam-release.md`).
+Categories to enable where applicable: **Sports**, **Simulation**, **Early Access**, **Single-player**, **Multi-player** (Ride Together: Steam lobbies, friend invites, LAN discovery, direct UDP), controller support flags, **Steam Cloud** (settings, records, arcade progress, and `rides/*.fit`—not `strava.toml`; see `docs/steam-release.md`).
+
+**Page notes:** Valve store guidelines do not allow external website URLs in the written description. Do not link to off-Steam free downloads on the store page—direct riders to the Steam Community instead.
 
 ## System Requirements
 
@@ -141,6 +170,8 @@ Capsules and library art (generated, Steam-required sizes):
 - `packaging/steam/assets/` — header, main, small, vertical, library capsule, library hero, library logo, shortcut icon, app icon
 - Source SVGs: `packaging/steam/assets/src/`
 - Capsule size table: `docs/steam-assets.md`
+
+**Gameplay trailer:** Ship at least one **1920×1080** gameplay trailer (Steam store video requirements) showing trainer HUD, a course ride, and pairing or workout flow where possible.
 
 Screenshots (1920×1080 for Steam store):
 

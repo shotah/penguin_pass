@@ -9,6 +9,10 @@ was not checked against a Valve or Godot page in that pass.
 
 ## 1. Steamworks account and the app fee
 
+**Current status.** Steamworks partner signup is submitted. Valve's bank,
+tax, and identity review is in progress (typically 15–30 days). The **$100**
+Steam Direct fee and the App ID come after that review passes.
+
 1. Sign up at [Steamworks](https://partner.steamgames.com/steamdirect).
    The paperwork asks for bank and tax details and identity verification.
    Valve says that review takes 15 to 30 days.
@@ -22,6 +26,25 @@ was not checked against a Valve or Godot page in that pass.
 3. Two waits, from the [Steam Direct signup page](https://partner.steamgames.com/steamdirect):
    21 days after the fee before the first release, and a public Coming Soon
    page up for at least two weeks before release.
+
+### Release model: Paid Early Access ($4.99)
+
+- **Price.** **$4.99 USD** during Early Access. Plan to move the base price
+  toward **$9.99 USD** at 1.0. Steam's minimum base price is **$0.99 USD**.
+- **Pricing cooldown.** After any price increase, Valve enforces a **30-day
+  cooldown** during which no discount can run, including a 1.0 launch discount.
+- **Early Access requirements.** Enable Early Access before release. Complete
+  the Early Access Q&A in [`docs/steam-store-copy.md`](steam-store-copy.md).
+  Ship a playable build and a **gameplay trailer**. Keep the public Coming Soon
+  page up for at least **14 days**. Steam shows a stale-game warning if more
+  than **12 months** pass without both a `default` branch build update and an
+  update announcement.
+- **Store page links and off-Steam binaries.** Valve's store page guidelines
+  forbid external links inside the written description. Do not promote or link
+  to off-Steam free downloadable binaries from the Steam store page. Be
+  cautious about setting the Steamworks Website field to a page that pushes
+  free competing downloads during Early Access review. GitHub Pages and
+  GitHub Releases live outside what SteamPipe uploads.
 
 ## 2. App ID and depots
 
@@ -438,7 +461,7 @@ STRIX1)`), `PENGUIN_PASS_ASSETS models=11 textures=7 sky=1`,
 a trainer from inside the runtime (and from Steam Game Mode), not just
 read-only Introspect and a fake-trainer launch.
 
-## 7. Store assets
+## 7. Store assets and trailers
 
 Sizes are from [Graphical Assets](https://partner.steamgames.com/doc/store/assets)
 (the page says the larger capsules have been required since August 2024).
@@ -460,9 +483,32 @@ Required:
 | Library header | 920 x 430 |
 
 `docs/img/shots/` already has 1280x800 pictures and one 1920x1080 TV shot.
-The store screenshots need to be at least 1920x1080. A trailer is not in
-that required table. Trailer file rules were not opened, so they are
-unverified.
+The store screenshots need to be at least 1920x1080.
+
+A trailer is required for the Steam release process. Early Access
+specifically requires a **gameplay** trailer. Rules are on Valve's
+[Trailer](https://partner.steamgames.com/doc/store/trailer) page.
+
+| Topic | Requirement |
+| --- | --- |
+| Resolution | Up to **1920 × 1080**; **16:9** preferred |
+| Frame rate | **30/29.97** or **60/59.94** fps |
+| Bitrate | **5,000+ Kbps** |
+| Container | `.mp4`, `.mov`, or `.wmv` |
+| Steam preset | **H.264** video (**20 Mbps**), **AAC** stereo audio (**192 Kbps**, **44.1 kHz** or **48 kHz**) |
+
+Categorize the first trailer as **Gameplay** and keep the in-game HUD visible.
+Upload ahead of release: Steam will not allow releasing while a trailer is
+still in the encoding queue.
+
+For repeatable 1920×1080 60 fps gameplay clips, run `./x trailer` (calls
+`tools/steam/make-trailer.sh` and `godot/tests/clip.gd`). It writes the
+full **1080p60** Steam upload master to `target/trailer/trailer.mp4`
+(gitignored), plus a smaller **720p30** web copy at `docs/img/trailer.mp4`
+and a poster frame at `docs/img/trailer-poster.jpg` for the README and
+GitHub Pages. Set `WRITE_WEB=0` to skip updating `docs/img/`. Example:
+`./x trailer sunrise multiplayer`. Desktop capture or Godot
+`--write-movie` still works; encode to the H.264/AAC preset above.
 
 ## 8. Licences and credits
 
@@ -536,7 +582,6 @@ pasting a guessed table into the store page.
   double-free line. Those runs passed `--no-bluetooth --fake-trainer`,
   `--audio-driver Dummy`, and a temp `--settings` file.
 - Deck text height and any future text entry in settings.
-- Trailer encoding rules.
 - A full third-party Rust licence list (the command is above).
 - Whether this Steam Deck's host glibc, rather than the runtime container,
   is what a store install will use. On this machine the host glibc is 2.43

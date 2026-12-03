@@ -8,6 +8,7 @@ course, and put down the miles — the game tracks every ride, with no
 subscription and no account.
 
 [Website](https://shotah.github.io/penguin_pass/) ·
+[Trailer](https://shotah.github.io/penguin_pass/#trailer) ·
 [Download](https://github.com/shotah/penguin_pass/releases/latest) ·
 [Go deeper](#go-deeper) ·
 [Contribute](CONTRIBUTING.md)
@@ -17,6 +18,12 @@ subscription and no account.
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <img src="docs/img/shots/showcase/ride-together.png" alt="Chase view on Penguin Pass with other riders ahead carrying name tags, a Riders chip, the stone hut, and conifers beside the road." width="800">
+
+## Gameplay trailer
+
+<a href="https://shotah.github.io/penguin_pass/#trailer"><img src="docs/img/trailer-poster.jpg" alt="Penguin Pass gameplay trailer — click to watch on the website." width="800"></a>
+
+▶ [Watch the 38-second gameplay trailer on the website](https://shotah.github.io/penguin_pass/#trailer) (or open [docs/img/trailer.mp4](docs/img/trailer.mp4) directly). Regenerated with `./x trailer`.
 
 ## What's new
 
@@ -151,7 +158,10 @@ flatpak run io.github.shotah.PenguinPass
 
 Windows and macOS zip files are built by CI. We have not run them on real
 Windows or macOS hardware; if you try one, we would love a short report.
-The game is not on Steam yet.
+Steam Early Access ($4.99 USD) is coming soon
+(Steamworks partner review is in progress). The Steam edition adds automatic
+updates, Steam Cloud, and Steam multiplayer lobbies; details are in
+[docs/steam-release.md](docs/steam-release.md).
 
 To build from source on Linux with podman, run `./x fetch` once, then
 `./x play`. Setup and commands are in [CONTRIBUTING.md](CONTRIBUTING.md);

@@ -54,6 +54,10 @@ done
 # Brand mark
 copy_asset "packaging/steam/assets/shortcut-icon-256x256.png" "shortcut-icon-256x256.png"
 
+# Gameplay trailer
+copy_asset "docs/img/trailer.mp4" "trailer.mp4"
+copy_asset "docs/img/trailer-poster.jpg" "trailer-poster.jpg"
+
 echo "build: verifying asset references in index.html, toolkit.html, and script.js"
 missing=0
 while IFS= read -r ref; do
@@ -66,6 +70,7 @@ while IFS= read -r ref; do
 done < <(
   {
     grep -ohE 'src="assets/[a-zA-Z0-9_.-]+"' "${DIST}/index.html" "${DIST}/toolkit.html" | sed 's/^src="//;s/"$//'
+    grep -ohE 'poster="assets/[a-zA-Z0-9_.-]+"' "${DIST}/index.html" "${DIST}/toolkit.html" | sed 's/^poster="//;s/"$//'
     grep -ohE '"assets/[a-zA-Z0-9_.-]+"' "${DIST}/script.js" | tr -d '"'
   } | sort -u
 )

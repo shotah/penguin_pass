@@ -55,8 +55,9 @@ run_cargo() {
 }
 
 usage() {
-    echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|shots|run|scan|controllers|fetch|play|export|package|licenses|release}" >&2
+    echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|shots|trailer|run|scan|controllers|fetch|play|export|package|licenses|release}" >&2
     echo "shots: ./x shots [DIR]  (default: target/shots/verify)" >&2
+    echo "trailer: ./x trailer [scenes...]  (writes target/trailer/trailer.mp4 and docs/img/trailer.mp4)" >&2
     echo "play:  ./x play [--windowed|--fullscreen] [--resolution WxH] [--quit-after N] [--scratch-data] [--] [game args]" >&2
     echo "release: ./x release [--dry-run|--no-push] {patch|minor|major|X.Y.Z}" >&2
     exit 1
@@ -262,6 +263,10 @@ EOF
     if [[ "$code" -ne 0 ]]; then
         echo "shots: Godot exited $code after PENGUIN_PASS_SET_DONE (ignored)" >&2
     fi
+}
+
+cmd_trailer() {
+    "$ROOT/tools/steam/make-trailer.sh" "$@"
 }
 
 cmd_run() {
@@ -854,6 +859,12 @@ if [[ "${1:-}" == "shots" ]]; then
     exit $?
 fi
 
+if [[ "${1:-}" == "trailer" ]]; then
+    shift
+    cmd_trailer "$@"
+    exit $?
+fi
+
 if [[ "${1:-}" == "play" ]]; then
     shift
     cmd_play "$@"
@@ -880,6 +891,7 @@ case "$1" in
     typecheck) cmd_typecheck ;;
     smoke) cmd_smoke ;;
     shots) cmd_shots ;;
+    trailer) cmd_trailer ;;
     run) cmd_run ;;
     fetch) cmd_fetch ;;
     export) cmd_export ;;

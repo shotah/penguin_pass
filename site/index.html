@@ -37,6 +37,7 @@
           Penguin Pass
         </a>
         <ul class="nav-links" aria-label="Primary">
+          <li><a href="#trailer">Trailer</a></li>
           <li><a href="#whats-new">What&apos;s new</a></li>
           <li><a href="#gallery">Gallery</a></li>
           <li><a href="#features">Features</a></li>
@@ -55,6 +56,7 @@
 
     <nav class="nav-mobile" id="nav-mobile" aria-label="Mobile" hidden>
       <ul>
+        <li><a href="#trailer">Trailer</a></li>
         <li><a href="#whats-new">What&apos;s new</a></li>
         <li><a href="#gallery">Gallery</a></li>
         <li><a href="#features">Features</a></li>
@@ -104,6 +106,32 @@
               alt="Chase view on Penguin Pass with other riders ahead, name tags, a Riders chip, conifers, and a stone refuge hut."
             />
           </figure>
+        </div>
+      </section>
+
+      <section class="section" id="trailer" aria-labelledby="trailer-title">
+        <div class="section-inner">
+          <span class="section-label">Gameplay trailer</span>
+          <h2 class="section-title" id="trailer-title">See Penguin Pass in motion</h2>
+          <p class="section-lead">
+            Alpine sunrises, Ride Together climbs, pine forest gravel trails, structured ERG
+            workouts, desert dusk, and night rides&mdash;all rendered live in-engine.
+          </p>
+          <div class="trailer-frame">
+            <video
+              class="trailer-video"
+              controls
+              playsinline
+              preload="metadata"
+              width="1280"
+              height="720"
+              poster="assets/trailer-poster.jpg"
+            >
+              <source src="assets/trailer.mp4" type="video/mp4" />
+              Your browser does not support embedded video.
+              <a href="assets/trailer.mp4">Download the gameplay trailer (MP4)</a>.
+            </video>
+          </div>
         </div>
       </section>
 
@@ -396,7 +424,7 @@ flatpak run io.github.shotah.PenguinPass</pre>
             </article>
             <article class="download-card coming-soon">
               <h3>Steam</h3>
-              <p>Coming soon. Penguin Pass is not on Steam yet.</p>
+              <p>Paid Early Access ($4.99) is coming soon — with automatic updates, Steam Cloud, and Steam lobbies.</p>
               <span class="pill">Coming soon</span>
             </article>
             <article class="download-card">

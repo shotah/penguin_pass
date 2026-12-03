@@ -396,6 +396,21 @@ main {
   vertical-align: middle;
 }
 
+.trailer-frame {
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--slate-700);
+  background: #000;
+}
+
+.trailer-video {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 16 / 9;
+}
+
 /* —— Gallery —— */
 .gallery-tabs {
   display: flex;

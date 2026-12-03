@@ -1,0 +1,210 @@
+extends SceneTree
+
+## Stream raw RGB8 frames from the ride (for ffmpeg).
+##
+## User args (after --):
+##   --raw PATH (required)
+##   --width N --height N --frames N --settle N
+##   --distance M --power W --camera chase|first|drone|helicopter
+##   --course penguin_pass|gravel|desert
+##   --workout N
+##   --fish --net
+
+var _raw := ""
+var _width := 1920
+var _height := 1080
+var _frames := 360
+var _settle := 30
+var _distance := 120.0
+var _power := 240.0
+var _camera := "chase"
+var _course := "penguin_pass"
+var _workout := -1
+var _fish := false
+var _net := false
+
+var _seen := 0
+var _phase := "boot"
+var _settle_left := 0
+var _captured := 0
+var _load_started_ms := 0
+var _net_started_ms := 0
+var _setup_done := false
+var _out_file: FileAccess
+
+var _viewport: SubViewport
+var _game: Node
+
+
+func _init() -> void:
+	_read_args()
+	if _raw.is_empty():
+		push_error("--raw is required")
+		quit(1)
+		return
+	var user_args := OS.get_cmdline_user_args()
+	if not user_args.has("--fake-trainer") and not user_args.has("--no-bluetooth"):
+		OS.set_environment("PENGUIN_PASS_FAKE_TRAINER", "1")
+		OS.set_environment("PENGUIN_PASS_DASHBOARD_PORT", "0")
+		OS.set_environment("PENGUIN_PASS_DASHBOARD_LOOPBACK", "1")
+	if _net:
+		_net_started_ms = Time.get_ticks_msec()
+	_viewport = SubViewport.new()
+	_viewport.name = "ClipViewport"
+	_viewport.size = Vector2i(_width, _height)
+	_viewport.own_world_3d = true
+	_viewport.transparent_bg = false
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_viewport.msaa_3d = SubViewport.MSAA_2X
+	_viewport.handle_input_locally = true
+	root.add_child(_viewport)
+	var packed := load("res://main.tscn") as PackedScene
+	if packed == null:
+		push_error("main.tscn failed to load")
+		quit(1)
+		return
+	_game = packed.instantiate()
+	_viewport.add_child(_game)
+	process_frame.connect(_on_frame)
+
+
+func _release() -> void:
+	if _out_file != null:
+		_out_file.close()
+		_out_file = null
+	if _game != null and is_instance_valid(_game):
+		_game.free()
+		_game = null
+	if _viewport != null and is_instance_valid(_viewport):
+		_viewport.free()
+		_viewport = null
+
+
+func _read_args() -> void:
+	var args := OS.get_cmdline_user_args()
+	_raw = _arg(args, "--raw", "")
+	_width = int(_arg(args, "--width", str(_width)))
+	_height = int(_arg(args, "--height", str(_height)))
+	_frames = int(_arg(args, "--frames", str(_frames)))
+	_settle = int(_arg(args, "--settle", str(_settle)))
+	_distance = float(_arg(args, "--distance", str(_distance)))
+	_power = float(_arg(args, "--power", str(_power)))
+	_camera = _arg(args, "--camera", _camera)
+	_course = _arg(args, "--course", _course)
+	_workout = int(_arg(args, "--workout", str(_workout)))
+	_fish = args.has("--fish")
+	_net = args.has("--net")
+
+
+func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
+	var index := args.find(name)
+	if index >= 0 and index + 1 < args.size():
+		return args[index + 1]
+	return fallback
+
+
+func _start_course_load() -> void:
+	if _course == "gravel":
+		_game.debug_show_title()
+		_game.debug_pick_course_async(3)
+		_load_started_ms = Time.get_ticks_msec()
+		_phase = "loading"
+		return
+	if _course == "desert":
+		_game.debug_show_title()
+		_game.debug_load_course("desert", 10, 7)
+		_load_started_ms = Time.get_ticks_msec()
+		_phase = "loading"
+		return
+	_apply_ride_setup()
+	_settle_left = _settle
+	_phase = "settling"
+
+
+func _apply_ride_setup() -> void:
+	if _workout >= 0:
+		_game.debug_select_workout(_workout)
+	_game.debug_start_ride()
+	_game.debug_seek(_distance, _power, 0.0)
+	_game.debug_set_camera(_camera)
+	if _fish:
+		_game.debug_show_fish()
+
+
+func _open_raw() -> bool:
+	_out_file = FileAccess.open(_raw, FileAccess.WRITE)
+	if _out_file == null:
+		push_error("failed to open --raw %s" % _raw)
+		_release()
+		quit(1)
+		return false
+	return true
+
+
+func _write_frame() -> void:
+	var image := _viewport.get_texture().get_image()
+	if image == null or image.get_width() == 0:
+		push_error("viewport image was empty")
+		_release()
+		quit(1)
+		return
+	if image.get_format() != Image.FORMAT_RGB8:
+		image.convert(Image.FORMAT_RGB8)
+	_out_file.store_buffer(image.get_data())
+	_captured += 1
+	if _captured < _frames:
+		return
+	_out_file.close()
+	_out_file = null
+	print("PENGUIN_PASS_CLIP_DONE frames=%d width=%d height=%d" % [_captured, _width, _height])
+	_release()
+	quit(0)
+
+
+func _on_frame() -> void:
+	_seen += 1
+	if _net:
+		if not _setup_done:
+			if Time.get_ticks_msec() - _net_started_ms > 60000:
+				push_error("net ride did not start within 60s (screen=%s together=%s)" % [
+					_game.debug_screen(),
+					_game.debug_together_open(),
+				])
+				_release()
+				quit(1)
+				return
+			if str(_game.debug_screen()) != "ride" or _game.debug_together_open():
+				return
+			if _distance > 0.0:
+				_game.debug_seek(_distance, _power, 0.0)
+			else:
+				_game.debug_set_target_power(_power)
+			_game.debug_set_camera(_camera)
+			_setup_done = true
+			_settle_left = _settle
+			_phase = "settling"
+	elif _seen == 2 and _phase == "boot":
+		_start_course_load()
+
+	if _phase == "loading":
+		if _game.debug_is_course_loading():
+			if Time.get_ticks_msec() - _load_started_ms > 60000:
+				push_error("course load timed out for %s" % _course)
+				_release()
+				quit(1)
+			return
+		_apply_ride_setup()
+		_settle_left = _settle
+		_phase = "settling"
+
+	if _phase == "settling":
+		if _settle_left > 0:
+			_settle_left -= 1
+			return
+		if not _open_raw():
+			return
+		_phase = "capture"
+		return
+
+	if _phase == "capture":
+		_write_frame()

@@ -21,6 +21,10 @@ Milestone checklist for Penguin Pass. Player-facing status lives in
   art kit (`packaging/steam/assets/`, `docs/steam-assets.md`), and
   Windows/macOS cross-platform CI + SteamPipe depots (`docs/cross-platform.md`,
   untested on Windows/macOS hardware yet)
+- [ ] M5: Paid Early Access ($4.99) launch (`docs/steam-release.md`,
+  `docs/steam-store-copy.md`); Steamworks partner tax/bank review in progress
+  (15–30 days)
+- [ ] M5: 1920×1080 gameplay trailer
 - [x] M5: Flatpak bundle built by GitHub Actions and published to GitHub
   Releases for numbered versions (`docs/flatpak.md`, `docs/release.md`).
   A Flathub listing is a separate, later step with its own rules

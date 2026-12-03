@@ -293,7 +293,7 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 
 ## Commands
 
-`./x` usage: `toolbox`, `build`, `test`, `test-unit`, `test-integration`, `fmt`, `clippy`, `lint`, `typecheck`, `smoke`, `shots`, `run`, `scan`, `controllers`, `fetch`, `play`, `export`, `package`, `licenses`, `release`.
+`./x` usage: `toolbox`, `build`, `test`, `test-unit`, `test-integration`, `fmt`, `clippy`, `lint`, `typecheck`, `smoke`, `shots`, `trailer`, `run`, `scan`, `controllers`, `fetch`, `play`, `export`, `package`, `licenses`, `release`.
 
 | Check | Command |
 | --- | --- |
@@ -302,6 +302,7 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 | Typecheck | `./x typecheck` |
 | The game loads | `./x smoke` |
 | Visual verification PNGs | `./x shots` — after visual, world, terrain, shader, or UI changes; inspect `target/shots/verify/` |
+| Steam + web gameplay trailer | `./x trailer` — renders `target/trailer/trailer.mp4` (1080p60 Steam master) and `docs/img/trailer.mp4` (720p30 web copy) |
 | Fast unit tests | `./x test-unit` |
 | Integration tests | `./x test-integration` |
 
