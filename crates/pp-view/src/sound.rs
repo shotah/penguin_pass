@@ -90,11 +90,17 @@ pub enum Clip {
     UiSelect,
     /// The menu stepped back.
     UiBack,
+    /// Roadside crowd cheer one-shot.
+    CrowdCheer,
+    /// Roadside crowd applause one-shot.
+    CrowdApplause,
+    /// Roadside spectator murmur loop.
+    CrowdAmbience,
 }
 
 impl Clip {
     /// Every clip the game tries to load. Order is the index.
-    pub const ALL: [Clip; 28] = [
+    pub const ALL: [Clip; 31] = [
         Clip::AlpineBirds,
         Clip::AlpineBreeze,
         Clip::DesertWind,
@@ -123,6 +129,9 @@ impl Clip {
         Clip::UiMove,
         Clip::UiSelect,
         Clip::UiBack,
+        Clip::CrowdCheer,
+        Clip::CrowdApplause,
+        Clip::CrowdAmbience,
     ];
 
     /// File name under `res://assets/sfx/`.
@@ -157,6 +166,9 @@ impl Clip {
             Clip::UiMove => "ui-move.ogg",
             Clip::UiSelect => "ui-select.ogg",
             Clip::UiBack => "ui-back.ogg",
+            Clip::CrowdCheer => "crowd-cheer.ogg",
+            Clip::CrowdApplause => "crowd-applause.ogg",
+            Clip::CrowdAmbience => "crowd-ambience.ogg",
         }
     }
 
@@ -173,6 +185,7 @@ impl Clip {
                 | Clip::WindRush
                 | Clip::Breath
                 | Clip::Stream
+                | Clip::CrowdAmbience
         )
     }
 
@@ -188,6 +201,9 @@ impl Clip {
                 | Clip::Cowbell
                 | Clip::Stream
                 | Clip::Hawk
+                | Clip::CrowdCheer
+                | Clip::CrowdApplause
+                | Clip::CrowdAmbience
         )
     }
 
@@ -221,13 +237,15 @@ pub enum Layer {
     Breath,
     /// Running water under a bridge or crossing.
     Stream,
+    /// Roadside spectators and finish-line crowds.
+    Crowd,
 }
 
 const LAYER_COUNT: usize = Layer::ALL.len();
 
 impl Layer {
     /// Draw order, and the index into a mix.
-    pub const ALL: [Layer; 10] = [
+    pub const ALL: [Layer; 11] = [
         Layer::Birds,
         Layer::Breeze,
         Layer::DesertWind,
@@ -238,6 +256,7 @@ impl Layer {
         Layer::WindRush,
         Layer::Breath,
         Layer::Stream,
+        Layer::Crowd,
     ];
 
     /// Short name for the log line.
@@ -254,6 +273,7 @@ impl Layer {
             Layer::WindRush => "wind-rush",
             Layer::Breath => "breath",
             Layer::Stream => "stream",
+            Layer::Crowd => "crowd",
         }
     }
 
@@ -271,6 +291,7 @@ impl Layer {
             Layer::WindRush => Some(Clip::WindRush),
             Layer::Breath => Some(Clip::Breath),
             Layer::Stream => Some(Clip::Stream),
+            Layer::Crowd => Some(Clip::CrowdAmbience),
         }
     }
 
@@ -347,6 +368,8 @@ pub struct RideInput {
     pub breathing: bool,
     /// Nearest water crossing, 0 (far) to 1 (on the bridge).
     pub water_proximity: f32,
+    /// Nearest roadside crowd, 0 (far) to 1 (beside the fans).
+    pub crowd_proximity: f32,
 }
 
 /// Target the player should be at, after smoothing.
@@ -413,6 +436,8 @@ pub struct Director {
     rng: u64,
     /// Cowbell and hawk. Seconds until the next try.
     wait: [f32; 2],
+    crowd_cheer_cooldown: f32,
+    crowd_cheer_alt: u32,
     pending: [Option<Cue>; 8],
     pending_len: usize,
 }
@@ -434,6 +459,8 @@ impl Director {
             was_paused: false,
             rng,
             wait,
+            crowd_cheer_cooldown: 0.0,
+            crowd_cheer_alt: 0,
             pending: [None; 8],
             pending_len: 0,
         }
@@ -442,6 +469,18 @@ impl Director {
     /// Queue a stinger. A full queue drops the oldest.
     pub fn push(&mut self, event: SoundEvent) {
         self.enqueue(cue_for(event));
+        if matches!(
+            event,
+            SoundEvent::SegmentFinished { .. } | SoundEvent::LapCompleted
+        ) && self.crowd_cheer_cooldown <= 6.0
+        {
+            self.crowd_cheer_cooldown = 12.0;
+            self.enqueue(Cue {
+                clip: Clip::CrowdCheer,
+                gain: 0.62,
+                pitch: 1.0,
+            });
+        }
     }
 
     /// Advance one frame.
@@ -555,6 +594,25 @@ impl Director {
                     clip: *clip,
                     gain: 0.45,
                     pitch: 1.0,
+                });
+            }
+        }
+        if input.riding && !input.paused {
+            self.crowd_cheer_cooldown = (self.crowd_cheer_cooldown - dt).max(0.0);
+            let crowd = finite(input.crowd_proximity).clamp(0.0, 1.0);
+            if crowd >= 0.45 && self.crowd_cheer_cooldown <= 0.0 {
+                let clip = if self.crowd_cheer_alt.is_multiple_of(2) {
+                    Clip::CrowdCheer
+                } else {
+                    Clip::CrowdApplause
+                };
+                let pitch = 0.96 + (self.crowd_cheer_alt % 5) as f32 * 0.0225;
+                self.crowd_cheer_alt = self.crowd_cheer_alt.wrapping_add(1);
+                self.crowd_cheer_cooldown = 12.0;
+                self.enqueue(Cue {
+                    clip,
+                    gain: (0.48 + 0.34 * crowd).min(0.85),
+                    pitch,
                 });
             }
         }
@@ -686,6 +744,18 @@ pub fn water_proximity(distance_m: f32) -> f32 {
     1.0 - t * t * (3.0 - 2.0 * t)
 }
 
+/// Loudness from horizontal distance to the nearest roadside crowd, metres.
+#[must_use]
+pub fn crowd_proximity(distance_m: f32) -> f32 {
+    if !distance_m.is_finite() || distance_m >= 54.0 {
+        return 0.0;
+    }
+    if distance_m <= 16.0 {
+        return 1.0;
+    }
+    ((54.0 - distance_m) / (54.0 - 16.0)).clamp(0.0, 1.0)
+}
+
 /// How open the slope and the height are, from 0 to 1. Cheap on purpose.
 #[must_use]
 pub fn exposure(elevation_m: f32, grade_pct: f32) -> f32 {
@@ -777,6 +847,7 @@ fn ride(
         paused,
         breathing: true,
         water_proximity: 0.0,
+        crowd_proximity: 0.0,
     }
 }
 
@@ -798,6 +869,7 @@ fn targets(input: &RideInput, coasting: bool) -> [(f32, f32); LAYER_COUNT] {
     };
     let on_bike = input.riding && !input.paused;
     let water = finite(input.water_proximity).clamp(0.0, 1.0);
+    let crowd = finite(input.crowd_proximity).clamp(0.0, 1.0);
     let mut out = [(0.0, 1.0); LAYER_COUNT];
     if input.theme == Ambience::Alpine {
         out[Layer::Birds.index()] = ((0.58 * (1.0 - 0.22 * open) * place), 1.0);
@@ -831,6 +903,7 @@ fn targets(input: &RideInput, coasting: bool) -> [(f32, f32); LAYER_COUNT] {
         }
     }
     out[Layer::Stream.index()] = (water * 0.72 * place, 1.0);
+    out[Layer::Crowd.index()] = (crowd * 0.62 * place, 1.0);
     out
 }
 
@@ -1067,8 +1140,138 @@ mod tests {
         assert!(!Clip::Hawk.required());
         assert!(Clip::Stream.required());
         assert!(Clip::Stream.loops());
-        assert_eq!(Layer::ALL.len(), 10);
+        assert_eq!(Layer::ALL.len(), 11);
         assert!(Clip::Fish.required());
+    }
+
+    #[test]
+    fn crowd_clips_are_loaded_with_expected_flags() {
+        assert_eq!(Clip::ALL.len(), 31);
+        assert!(Clip::ALL.contains(&Clip::CrowdAmbience));
+        assert!(Clip::ALL.contains(&Clip::CrowdCheer));
+        assert!(Clip::ALL.contains(&Clip::CrowdApplause));
+
+        assert_eq!(Clip::CrowdAmbience.file(), "crowd-ambience.ogg");
+        assert_eq!(Clip::CrowdCheer.file(), "crowd-cheer.ogg");
+        assert_eq!(Clip::CrowdApplause.file(), "crowd-applause.ogg");
+
+        assert!(Clip::CrowdAmbience.loops());
+        assert!(!Clip::CrowdCheer.loops());
+        assert!(!Clip::CrowdApplause.loops());
+
+        for clip in [Clip::CrowdAmbience, Clip::CrowdCheer, Clip::CrowdApplause] {
+            assert!(clip.ambient());
+            assert!(clip.required());
+        }
+        assert_eq!(Layer::Crowd.name(), "crowd");
+        assert_eq!(Layer::Crowd.clip(), Some(Clip::CrowdAmbience));
+    }
+
+    #[test]
+    fn crowd_proximity_distance_curve() {
+        assert_eq!(crowd_proximity(-5.0), 1.0);
+        assert_eq!(crowd_proximity(0.0), 1.0);
+        assert_eq!(crowd_proximity(16.0), 1.0);
+        assert_eq!(crowd_proximity(54.0), 0.0);
+        assert_eq!(crowd_proximity(120.0), 0.0);
+        assert_eq!(crowd_proximity(f32::NAN), 0.0);
+        assert_eq!(crowd_proximity(f32::INFINITY), 0.0);
+        let mid = crowd_proximity(35.0);
+        assert!((mid - 0.5).abs() < 0.01, "{mid}");
+        assert!(crowd_proximity(20.0) > crowd_proximity(40.0));
+    }
+
+    #[test]
+    fn crowd_layer_follows_crowd_proximity() {
+        let mut by_fans = alpine();
+        by_fans.crowd_proximity = 1.0;
+        let loud = settled(&by_fans, false);
+        assert!((loud.layer(Layer::Crowd).level - 0.62).abs() < 0.02);
+
+        let mut paused = by_fans;
+        paused.paused = true;
+        let ducked = settled(&paused, false);
+        assert!(ducked.layer(Layer::Crowd).level < loud.layer(Layer::Crowd).level * 0.5);
+
+        let mut alone = alpine();
+        alone.crowd_proximity = 0.0;
+        let quiet = settled(&alone, false);
+        assert!(quiet.layer(Layer::Crowd).level < 0.05);
+    }
+
+    #[test]
+    fn entering_crowd_triggers_cheer_with_cooldown() {
+        let mut director = Director::new(5);
+        let mut input = alpine();
+        input.crowd_proximity = 0.4;
+        // Below threshold: no crowd cheer.
+        for _ in 0..20 {
+            let mix = director.step(&input, 0.1);
+            assert!(
+                !mix.cues()
+                    .iter()
+                    .flatten()
+                    .any(|cue| matches!(cue.clip, Clip::CrowdCheer | Clip::CrowdApplause))
+            );
+        }
+
+        // Cross threshold: first cheer fires immediately.
+        input.crowd_proximity = 0.8;
+        let first_mix = director.step(&input, 0.1);
+        let first_cue = first_mix
+            .cues()
+            .iter()
+            .flatten()
+            .find(|cue| matches!(cue.clip, Clip::CrowdCheer | Clip::CrowdApplause))
+            .copied()
+            .expect("first crowd cheer");
+        assert_eq!(first_cue.clip, Clip::CrowdCheer);
+        assert!(first_cue.gain >= 0.48 && first_cue.gain <= 0.85);
+        assert!(first_cue.pitch >= 0.96 && first_cue.pitch <= 1.05);
+
+        // During the 12s cooldown, no second crowd one-shot fires.
+        for _ in 0..115 {
+            let mix = director.step(&input, 0.1);
+            assert!(
+                !mix.cues()
+                    .iter()
+                    .flatten()
+                    .any(|cue| matches!(cue.clip, Clip::CrowdCheer | Clip::CrowdApplause))
+            );
+        }
+
+        // Once cooldown elapses, the next one-shot alternates to CrowdApplause.
+        let mut second_cue = None;
+        for _ in 0..10 {
+            let mix = director.step(&input, 0.1);
+            if let Some(cue) = mix
+                .cues()
+                .iter()
+                .flatten()
+                .find(|cue| matches!(cue.clip, Clip::CrowdCheer | Clip::CrowdApplause))
+                .copied()
+            {
+                second_cue = Some(cue);
+                break;
+            }
+        }
+        let second_cue = second_cue.expect("second crowd cue after cooldown");
+        assert_eq!(second_cue.clip, Clip::CrowdApplause);
+
+        // SegmentFinished & LapCompleted add a celebratory CrowdCheer when cooldown <= 6s.
+        let mut finish_director = Director::new(7);
+        finish_director.push(SoundEvent::SegmentFinished { record: false });
+        let mix = finish_director.step(&alpine(), 0.1);
+        let clips: Vec<Clip> = mix.cues().iter().flatten().map(|cue| cue.clip).collect();
+        assert!(clips.contains(&Clip::SegmentFinish));
+        assert!(clips.contains(&Clip::CrowdCheer));
+
+        let mut lap_director = Director::new(8);
+        lap_director.push(SoundEvent::LapCompleted);
+        let mix = lap_director.step(&alpine(), 0.1);
+        let clips: Vec<Clip> = mix.cues().iter().flatten().map(|cue| cue.clip).collect();
+        assert!(clips.contains(&Clip::LapBell));
+        assert!(clips.contains(&Clip::CrowdCheer));
     }
 
     #[test]

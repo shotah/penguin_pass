@@ -547,6 +547,8 @@ pub(crate) fn upload_closed_world(
         upload_posts(parent, &prepared.posts, catalog);
     }
 
+    super::crowds::spawn_course_crowds(parent, course, &prepared.field, theme, catalog);
+
     stats.road_tris = prepared.samples.len().saturating_sub(1) as i32 * 2;
 
     let samples: Vec<CenterSample> = prepared

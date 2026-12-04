@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use godot::classes::base_material_3d::{DiffuseMode, Flags, SpecularMode, Transparency};
 use godot::classes::mesh::ArrayType;
 use godot::classes::{
-    GltfDocument, GltfState, Image, ImageTexture, Material, Mesh, MeshInstance3D, Node,
+    GltfDocument, GltfState, Image, ImageTexture, Material, Mesh, MeshInstance3D, Node, Node3D,
     StandardMaterial3D,
 };
 use godot::global::Error;
@@ -29,12 +29,32 @@ pub struct ScatterProp {
     pub footprint_radius_m: f32,
 }
 
+/// One rigid named sub-mesh extracted from a multi-part glTF prop.
+#[derive(Clone)]
+pub struct NamedPart {
+    /// Node name from the glTF hierarchy (e.g. `Body`, `Head`, `LegFL`).
+    pub name: String,
+    /// Matte-tuned mesh resource in the part's local joint space.
+    pub mesh: Gd<Mesh>,
+    /// Rest pivot offset relative to the model's root origin (metres).
+    pub rest_offset: Vector3,
+}
+
+/// Multi-part rigid glTF prop whose parts animate around their glTF pivots.
+#[derive(Clone)]
+pub struct PartProp {
+    pub parts: Vec<NamedPart>,
+    #[allow(dead_code)]
+    pub footprint_radius_m: f32,
+}
+
 /// Parsed manifest plus a cache of meshes and images loaded so far.
 pub struct Catalog {
     entries: Vec<Entry>,
     by_id: HashMap<String, usize>,
     warned: RefCell<HashSet<String>>,
     meshes: RefCell<HashMap<String, Option<ScatterProp>>>,
+    part_meshes: RefCell<HashMap<String, Option<PartProp>>>,
     images: RefCell<HashMap<String, Option<Gd<ImageTexture>>>>,
     models_loaded: Cell<i32>,
     textures_loaded: Cell<i32>,
@@ -75,6 +95,7 @@ impl Catalog {
             by_id: HashMap::new(),
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
+            part_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
@@ -112,6 +133,7 @@ impl Catalog {
             by_id,
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
+            part_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
@@ -221,6 +243,30 @@ impl Catalog {
             footprint_radius_m: prop.footprint_radius_m,
         });
         self.meshes.borrow_mut().insert(id.to_owned(), loaded);
+        out
+    }
+
+    /// One multi-part rigid glTF prop by id, preserving named sub-meshes and pivots.
+    pub fn part_prop(&self, id: &str) -> Option<PartProp> {
+        let index = *self.by_id.get(id)?;
+        let entry = &self.entries[index];
+        let path = entry.path.clone();
+        let footprint_radius_m = entry.footprint_radius_m;
+        if let Some(cached) = self.part_meshes.borrow().get(id) {
+            return cached.clone();
+        }
+        let loaded = load_gltf_parts(&path).map(|parts| PartProp {
+            parts,
+            footprint_radius_m,
+        });
+        if loaded.is_some() {
+            self.models_loaded.set(self.models_loaded.get() + 1);
+        }
+        if loaded.is_none() {
+            self.warn_once(id, &format!("could not load model '{id}' ({path})"));
+        }
+        let out = loaded.clone();
+        self.part_meshes.borrow_mut().insert(id.to_owned(), loaded);
         out
     }
 
@@ -455,6 +501,53 @@ fn load_gltf(path: &str) -> Option<Gd<Mesh>> {
     scene.free();
     tune_prop_materials(&mut mesh);
     Some(mesh)
+}
+
+fn load_gltf_parts(path: &str) -> Option<Vec<NamedPart>> {
+    let mut document = GltfDocument::new_gd();
+    let state = GltfState::new_gd();
+    let error = document.append_from_file(path, &state);
+    if error != Error::OK {
+        return None;
+    }
+    // Same shutdown double-free guard as `load_gltf`: extract meshes and node
+    // offsets, then free the unattached scene graph immediately.
+    let scene = document.generate_scene(&state)?;
+    let mut parts = Vec::new();
+    collect_gltf_parts(&scene, Vector3::ZERO, true, &mut parts);
+    scene.free();
+    for part in &mut parts {
+        tune_prop_materials(&mut part.mesh);
+    }
+    (!parts.is_empty()).then_some(parts)
+}
+
+fn collect_gltf_parts(
+    node: &Gd<Node>,
+    parent_offset: Vector3,
+    is_root: bool,
+    out: &mut Vec<NamedPart>,
+) {
+    let local_offset = if is_root {
+        Vector3::ZERO
+    } else if let Ok(node3d) = node.clone().try_cast::<Node3D>() {
+        node3d.get_position()
+    } else {
+        Vector3::ZERO
+    };
+    let offset = parent_offset + local_offset;
+    if let Ok(mesh_node) = node.clone().try_cast::<MeshInstance3D>()
+        && let Some(mesh) = mesh_node.get_mesh()
+    {
+        out.push(NamedPart {
+            name: mesh_node.get_name().to_string(),
+            mesh,
+            rest_offset: offset,
+        });
+    }
+    for child in node.get_children().iter_shared() {
+        collect_gltf_parts(&child, offset, false, out);
+    }
 }
 
 fn tune_prop_materials(mesh: &mut Gd<Mesh>) {

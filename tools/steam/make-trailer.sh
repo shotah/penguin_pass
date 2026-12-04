@@ -65,7 +65,12 @@ scene_time_of_day() {
 }
 
 scene_weather() {
-  echo clear
+  case "$1" in
+    sunrise | multiplayer | gravel | desert) echo light-clouds ;;
+    workout) echo cloudy ;;
+    night) echo clear ;;
+    *) echo light-clouds ;;
+  esac
 }
 
 scene_bots() {
@@ -115,10 +120,10 @@ scene_godot_args() {
       args+=(--course desert --distance 200 --power 240 --camera drone)
       ;;
     workout)
-      args+=(--course penguin_pass --distance 60 --power 83 --camera chase --workout 0)
+      args+=(--course penguin_pass --distance 2740 --power 150 --camera chase --workout 0)
       ;;
     night)
-      args+=(--course penguin_pass --distance 220 --power 240 --camera chase)
+      args+=(--course penguin_pass --distance 16400 --power 210 --camera chase)
       ;;
     *)
       echo "unknown scene: $scene" >&2
@@ -148,7 +153,8 @@ capture_scene() {
   bots=$(scene_bots "$scene")
   course=$(scene_course "$scene")
 
-  work_dir=$(mktemp -d "${TMPDIR:-/tmp}/pp-trailer-${scene}-XXXXXX")
+  mkdir -p "$OUT_DIR/tmp"
+  work_dir=$(mktemp -d "${TMPDIR:-$OUT_DIR/tmp}/pp-trailer-${scene}-XXXXXX")
   local raw="$work_dir/frames.raw"
   local settings="$work_dir/settings.toml"
   cat >"$settings" <<EOF
@@ -159,7 +165,7 @@ weather = "$weather"
 bots_count = $bots
 EOF
 
-  godot_log=$(mktemp "${TMPDIR:-/tmp}/pp-clip-${scene}-XXXXXX.log")
+  godot_log=$(mktemp "${TMPDIR:-$OUT_DIR/tmp}/pp-clip-${scene}-XXXXXX.log")
   local -a extra_net=()
   if [[ "$scene" == "multiplayer" ]]; then
     extra_net=(--net-fake-riders 5 --net-autostart)

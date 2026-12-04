@@ -15,6 +15,7 @@ pub struct Banners {
     key: String,
     start_mesh: Option<Gd<Mesh>>,
     finish_mesh: Option<Gd<Mesh>>,
+    fans: crate::world::crowds::FanMeshSet,
 }
 
 impl Banners {
@@ -28,6 +29,7 @@ impl Banners {
             key: String::new(),
             start_mesh: catalog.prop("pp_segment_arch").map(|p| p.mesh),
             finish_mesh: catalog.prop("pp_finish_arch").map(|p| p.mesh),
+            fans: crate::world::crowds::FanMeshSet::from_catalog(catalog),
         }
     }
 
@@ -118,6 +120,11 @@ impl Banners {
                 -0.20,
                 std::f32::consts::PI,
             );
+        }
+
+        if chequer {
+            let seed = distance_m.to_bits().wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4152_4348;
+            crate::world::crowds::spawn_finish_arch_crowd(&mut node, &self.fans, seed);
         }
 
         self.root.add_child(&node);

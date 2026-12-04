@@ -19,6 +19,12 @@ only builds geometry that deforms to the course spline (terrain, road ribbon,
 curve guard rails), the 22-part IK rider (`pp-rider`), and dynamic `Label3D`
 text.
 
+> **Model authoring rule:** Never use Composer (`composer-2.5` or
+> `composer-2.5-fast`) to author or modify 3D models (`tools/models/*.py`,
+> procedural geometry, or textures). 3D model authoring must always be done by
+> **Gemini 4 Neon** (directly in the current session when running on Gemini 4
+> Neon, or delegated exclusively to a `gemini-4-neon-*` model—never Composer).
+
 ## Where a new prop goes
 
 | What | Path |
@@ -77,8 +83,8 @@ leave it as a follow-up fix:
 
 | Asset category | Required depth below `Z = 0.0` | How to anchor it | Manifest flags |
 | --- | --- | --- | --- |
-| Tall trees (`pp_pine_*`, `pp_broadleaf_*`) | **`-1.80 m` to `-2.60 m`** (`-1.8 m` saplings, `-2.0`..`-2.4 m` standard, `-2.6 m` giants) | Continue the fluted trunk & root buttresses below `Z = 0`, flaring slightly wider, with continuous bark UVs, safe dark-bark AO (`>= 0.58` sRGB), and a closed downward bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
-| Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`) | **`-0.45 m`** | Solid tapered woody root-stem / darkened lower foliage skirt below `Z = 0`, closed at the bottom. | `origin_at_base: false`, `lift_m: 0.0` |
+| Tall trees (`pp_pine_*`, `pp_broadleaf_*`, `pp_dead_tree_*`) | **`-1.80 m` to `-2.60 m`** (`-1.8 m` saplings, `-2.0`..`-2.4 m` standard, `-2.6 m` giants; dead snags `-1.8`..`-2.4 m`) | Continue the fluted trunk & root buttresses below `Z = 0`, flaring slightly wider, with continuous bark UVs, safe dark-bark AO (`>= 0.58` sRGB), and a closed downward bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
+| Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`, `pp_dead_bush_*`) | **`-0.45 m`** | Solid tapered woody root-stem / darkened lower foliage skirt below `Z = 0`, closed at the bottom. | `origin_at_base: false`, `lift_m: 0.0` |
 | Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **`-0.50 m`** cobbles, **`-1.60 m`** rocks, **`-5.50 m`** cliffs | Flared solid bedrock skirt below `Z = 0` with continuous rock UVs and closed bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
 | Buildings, village props, walls, fences, arches, markers | **`-0.80 m`** (fences, fountains, posts, delineators) to **`-1.20 m`..`-2.00 m`** (houses, church, winery, farmhouse, stone walls, arches) | Extend battered stone plinths, masonry footings, or timber post roots cleanly below `Z = 0` with continuous world-aligned stone/wood UVs. | `origin_at_base: false`, `lift_m: 0.0` |
 | Horizon landmark (`pp_mount_penguin`) | **`-45.0 m`** bedrock skirt | Solid rear mountain-insertion mass and buried granite skirt below the penguin-head cliff for embedding into course mountains; crown reads +145 m above datum. | `origin_at_base: false`, `lift_m: 0.0` |
@@ -277,6 +283,48 @@ and `foliage_autumn.png` (maple cushions on `pp_broadleaf_4`).
 [`tools/models/pp_jungle.py`](../tools/models/pp_jungle.py) (`2,332–3,570`
 triangles, `kind: tree_jungle`, buried bases `-1.8`..`-2.8 m`), sharing
 `jungle_bark.png` and `jungle_foliage.png`.
+
+## Deadwood (`pp_deadwood`)
+
+[`tools/models/pp_deadwood.py`](../tools/models/pp_deadwood.py) (Blender 5.3,
+2026-12-04) exports seven CC0 dead scatter props: four standing snags
+(`pp_dead_tree_alpine_1`, `pp_dead_tree_alpine_2`, `pp_dead_tree_desert_1`,
+`pp_dead_tree_desert_2`, `kind: tree_dead`, `1,270`–`1,804` tris, solid fluted
+trunks and buried root buttresses `-1.80`..`-2.40 m`) and three dead woody
+shrubs (`pp_dead_bush_desert_1`, `pp_dead_bush_desert_2`, `pp_dead_bush_alpine`,
+`kind: bush`, `1,138`–`1,748` tris, pure three-generation branching skeletons,
+buried rootstocks `-0.45 m`, zero alpha cards). All use `origin_at_base: false`,
+`lift_m: 0.0`. Biome textures: 512×512 seamless matte `deadwood_alpine.png`
+(silver-grey timberline bark and pale heartwood) and `deadwood_desert.png`
+(sun-bleached bone-ochre / canyon-taupe cracked juniper and driftwood). Scattered
+on `alpine.json`, `desert.json`, and `farmland.json`. Previews:
+`tools/models/previews/pp_deadwood_lineup.png`, `pp_deadwood_detail.png`,
+`pp_deadwood_roots.png`.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_deadwood.py"
+```
+
+## Multi-part rigid animated glTFs (`pp_animals`, `pp_fans`)
+
+[`tools/models/pp_animals.py`](../tools/models/pp_animals.py) exports four
+pasture quadrupeds (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) as
+multi-part rigid glTFs rather than single merged meshes. Each file contains 7
+named mesh nodes (`Body`, `Head`, `Tail`, `LegFL`, `LegFR`, `LegBL`, `LegBR`)
+facing glTF `-Z` with hooves at `Y = 0.0` and each part's local origin at its
+anatomical joint pivot. Unlike static scatter props, node `translation`s are
+intentionally preserved on export so `Catalog::part_prop` in
+`crates/pp-godot/src/assets.rs` can extract each part's matte-tuned `Mesh` and
+`rest_offset` and `PastureHerd` (`crates/pp-godot/src/world/animals.rs`) can
+animate each joint directly from `pp_world::Herd`.
+
+[`tools/models/pp_fans_base.py`](../tools/models/pp_fans_base.py) and
+[`tools/models/pp_fans.py`](../tools/models/pp_fans.py) use the same multi-part
+rigid pipeline to export five cheering roadside spectators (`pp_fan_alpine`,
+`pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`), each with 5
+named joint-pivoted mesh nodes (`Legs`, `Torso`, `Head`, `ArmL`, `ArmR`) facing
+glTF `-Z` with soles at `Y = 0.0`, animated by `CrowdGroup`
+(`crates/pp-godot/src/world/crowds.rs`) from `pp_world::Crowd`.
 
 ## Horizon peak (`pp_mount_penguin`)
 

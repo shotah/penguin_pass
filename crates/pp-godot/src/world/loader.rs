@@ -752,6 +752,13 @@ impl WorldUploader {
                     if let Some(ref arch) = prepared.arch {
                         upload::upload_start_arch(&mut self.staging_world, arch, catalog);
                     }
+                    super::crowds::spawn_course_crowds(
+                        &mut self.staging_world,
+                        &prepared.course,
+                        &prepared.field,
+                        &self.theme,
+                        catalog,
+                    );
                     state.arch_done = true;
                     if !prepared.trail {
                         state.steps_done += 1;

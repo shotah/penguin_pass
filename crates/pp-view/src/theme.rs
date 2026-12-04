@@ -475,4 +475,67 @@ mod tests {
         assert!(theme.scatter.iter().all(|layer| layer.min_road_m >= 5.0));
         assert!(theme.relief.snow_line_m > 1_000.0);
     }
+
+    #[test]
+    fn deadwood_scatter_layers_match_the_manifest() {
+        #[derive(serde::Deserialize)]
+        struct Manifest {
+            assets: Vec<ManifestAsset>,
+        }
+        #[derive(serde::Deserialize)]
+        struct ManifestAsset {
+            id: String,
+        }
+        let manifest: Manifest =
+            serde_json::from_str(include_str!("../../../godot/assets/manifest.json")).unwrap();
+        let manifest_ids: std::collections::HashSet<&str> = manifest
+            .assets
+            .iter()
+            .map(|asset| asset.id.as_str())
+            .collect();
+
+        let themes = [
+            ("alpine", include_str!("../../../godot/themes/alpine.json")),
+            ("desert", include_str!("../../../godot/themes/desert.json")),
+            (
+                "farmland",
+                include_str!("../../../godot/themes/farmland.json"),
+            ),
+        ];
+        for (name, text) in themes {
+            let theme = Theme::parse(text).unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert!(
+                theme
+                    .scatter
+                    .iter()
+                    .all(|layer| layer.min_road_m >= ROAD_KEEP_OUT_M),
+                "{name} scatter must keep the road clear"
+            );
+            assert!(
+                theme
+                    .scatter
+                    .iter()
+                    .any(|layer| { layer.ids.iter().any(|id| id.starts_with("pp_dead_tree_")) }),
+                "{name} must scatter dead trees"
+            );
+            assert!(
+                theme
+                    .scatter
+                    .iter()
+                    .any(|layer| { layer.ids.iter().any(|id| id.starts_with("pp_dead_bush_")) }),
+                "{name} must scatter dead bushes"
+            );
+            for id in theme
+                .scatter
+                .iter()
+                .flat_map(|layer| layer.ids.iter())
+                .filter(|id| id.starts_with("pp_dead_"))
+            {
+                assert!(
+                    manifest_ids.contains(id.as_str()),
+                    "{name} references missing manifest id {id}"
+                );
+            }
+        }
+    }
 }

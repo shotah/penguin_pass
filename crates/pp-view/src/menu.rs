@@ -861,8 +861,10 @@ impl MenuState {
                 Some(MainRow::OpenRidesFolder) => "Show the folder of saved rides in the file manager.".to_owned(),
                 Some(MainRow::Arcade) => "Fish to steer for, and the powerups they award.".to_owned(),
                 Some(MainRow::Ghost) => "A pale rider on your best first lap.".to_owned(),
-                Some(MainRow::TimeOfDay) => "Day, a clock that moves with the ride, dawn, sunset, or night.".to_owned(),
-                Some(MainRow::Weather) => "Clear, a changing sky, cloud, rain, snow, or fog.".to_owned(),
+                Some(MainRow::TimeOfDay) => "A live day and night cycle, or hold at day, dawn, sunset, or night.".to_owned(),
+                Some(MainRow::Weather) => {
+                    "Sunny, drifting weather, light to heavy clouds, rain, snow, or fog.".to_owned()
+                }
                 Some(MainRow::BotsCount) => "Computer riders on the road. Off, or a small group.".to_owned(),
                 Some(MainRow::BotRiders) => {
                     "Classic keeps computer riders grounded. All mixes in Penguin, Goblin, Orc, Yeti, and Cyber-Rider.".to_owned()

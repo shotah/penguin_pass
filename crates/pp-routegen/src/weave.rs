@@ -5,7 +5,7 @@
 
 #[cfg(test)]
 use crate::geom::horiz;
-use crate::geom::{Role, Seg, angle_diff, end_pose};
+use crate::geom::{Role, Seg, angle_diff, end_pose, sample_arc};
 use crate::plan::Plan;
 use crate::rng::{self, Stream};
 
@@ -15,27 +15,25 @@ pub(crate) const WEAVE_STRAIGHT_MIN_M: f64 = 40.0;
 /// Smallest arc radius on a trail centerline.
 pub(crate) const TRAIL_RADIUS_FLOOR_M: f64 = 14.0;
 
-/// Cell arc radius, in meters.
-const CELL_RADIUS_M: f64 = 26.0;
+/// Upper bound for any non-flat straight segment produced by weaving.
+pub(crate) const MAX_TRAIL_STRAIGHT_M: f64 = 220.0;
 
-/// Minimum and maximum sweep magnitude per arc in a cell, in radians.
-const SWEEP_LO: f64 = 0.34;
-const SWEEP_HI: f64 = 0.72;
+/// Minimum and maximum sweep magnitude per arc, in radians.
+const SWEEP_LO: f64 = 0.20;
+const SWEEP_HI: f64 = 0.70;
 
-/// Target forward metres per cell when picking a cell count.
-const TARGET_CELL_CHORD_M: f64 = 50.0;
+/// Lateral corridor half-width scale.
+const Z_CAP_SCALE: f64 = 13.0;
 
-/// Maximum tail straight appended to hit the chord budget, in meters.
-const MAX_TAIL_LINE_M: f64 = 8.0;
+/// Minimum arc radius when constructing weave pieces (before 3D scaling).
+const WEAVE_RADIUS_MIN_M: f64 = 20.0;
 
-/// Replace long non-flat straights with oscillating arcs and short lines.
-///
-/// `sweep_cap` scales the maximum sweep down from [`SWEEP_HI`] toward
-/// [`SWEEP_LO`] when clearance is tight. Per-straight `flip` uses `seed` and
-/// the segment index so retries do not advance the main route stream.
+/// Replace long non-flat straights with a seeded corridor random walk.
 pub fn apply(plan: &mut Plan, seed: u64, sweep_cap: f64) -> Result<(), String> {
-    let sweep_hi = sweep_max(sweep_cap);
-    let mut out = Vec::with_capacity(plan.segs.len() * 4);
+    let t = sweep_cap.clamp(0.28, 1.0);
+    let sweep_hi = SWEEP_LO + (SWEEP_HI - SWEEP_LO) * t;
+    let z_cap = Z_CAP_SCALE * t;
+    let mut out = Vec::with_capacity(plan.segs.len() * 8);
     for (index, seg) in plan.segs.iter().copied().enumerate() {
         match seg {
             Seg::Line { length, role }
@@ -45,8 +43,7 @@ pub fn apply(plan: &mut Plan, seed: u64, sweep_cap: f64) -> Result<(), String> {
                     seed.wrapping_add(0x7E4A_7E15_7E4A_7E15),
                     (index as u32).saturating_add(1),
                 ));
-                let flip = if local.coin() { 1.0 } else { -1.0 };
-                let woven = tri_arc_weave(length, role, flip, sweep_hi)?;
+                let woven = corridor_weave(length, role, &mut local, sweep_hi, z_cap)?;
                 out.extend(woven);
             }
             other => out.push(other),
@@ -56,115 +53,413 @@ pub fn apply(plan: &mut Plan, seed: u64, sweep_cap: f64) -> Result<(), String> {
     Ok(())
 }
 
-fn sweep_max(sweep_cap: f64) -> f64 {
-    let t = sweep_cap.clamp(0.28, 1.0);
-    SWEEP_LO + (SWEEP_HI - SWEEP_LO) * t
-}
-
-/// One three-arc cell: `+s`, `-2s`, `+s`, ending on the spine (heading 0, z 0).
-fn cell_segments(sweep: f64, flip: f64, role: Role) -> [Seg; 3] {
-    [
-        Seg::arc(CELL_RADIUS_M, flip * sweep, role),
-        Seg::arc(CELL_RADIUS_M, flip * -2.0 * sweep, role),
-        Seg::arc(CELL_RADIUS_M, flip * sweep, role),
-    ]
-}
-
-fn cell_advance(sweep: f64, role: Role) -> f64 {
-    let segs = cell_segments(sweep, 1.0, role);
-    end_pose(&segs, 0.0).0
-}
-
-fn cell_closes(sweep: f64, flip: f64, role: Role) -> bool {
-    let segs = cell_segments(sweep, flip, role);
-    let (x, z, h) = end_pose(&segs, 0.0);
-    x > 0.0 && z.abs() < 1.0e-6 && angle_diff(h, 0.0).abs() < 1.0e-6
-}
-
-fn solve_sweep_for_advance(target: f64, role: Role, sweep_hi: f64) -> Option<f64> {
-    if sweep_hi + 1.0e-9 < SWEEP_LO {
-        return None;
-    }
-    let adv_lo = cell_advance(SWEEP_LO, role);
-    let adv_hi = cell_advance(sweep_hi, role);
-    if target < adv_lo - 1.0e-6 || target > adv_hi + 1.0e-6 {
-        return None;
-    }
-    let mut lo = SWEEP_LO;
-    let mut hi = sweep_hi;
-    for _ in 0..48 {
-        let mid = 0.5 * (lo + hi);
-        let adv = cell_advance(mid, role);
-        if (adv - target).abs() < 1.0e-6 {
-            return Some(mid);
-        }
-        if adv < target {
-            lo = mid;
-        } else {
-            hi = mid;
+fn advance_seg(x: f64, z: f64, h: f64, seg: Seg) -> (f64, f64, f64) {
+    match seg {
+        Seg::Line { length, .. } => (x + length * h.cos(), z + length * h.sin(), h),
+        Seg::Arc { radius, angle, .. } => {
+            let (nx, nz, nh) = sample_arc(x, z, h, radius, angle, radius * angle.abs());
+            (nx, nz, nh)
         }
     }
-    let mid = 0.5 * (lo + hi);
-    if (cell_advance(mid, role) - target).abs() < 1.0e-3 {
-        Some(mid)
+}
+
+/// Walk `piece` from `(x0, z0, h0)`; returns end pose and peak `|z|`.
+fn walk_piece(piece: &[Seg], x0: f64, z0: f64, h0: f64) -> (f64, f64, f64, f64) {
+    let mut x = x0;
+    let mut z = z0;
+    let mut h = h0;
+    let mut peak = z0.abs();
+    for &seg in piece {
+        if let Seg::Arc { radius, angle, .. } = seg
+            && h * (h + angle) < 0.0
+        {
+            let (_, mid_z, _) = sample_arc(x, z, h, radius, angle, radius * h.abs());
+            peak = peak.max(mid_z.abs());
+        }
+        (x, z, h) = advance_seg(x, z, h, seg);
+        peak = peak.max(z.abs());
+    }
+    (x, z, h, peak)
+}
+
+fn return_jog_params(abs_z: f64, sweep_hi: f64) -> Option<(f64, f64)> {
+    if abs_z < 1.0e-9 {
+        return None;
+    }
+    let denom = 2.0 * (1.0 - sweep_hi.cos());
+    let r = (abs_z / denom).max(WEAVE_RADIUS_MIN_M);
+    let c = (1.0 - abs_z / (2.0 * r)).clamp(-1.0, 1.0);
+    let s = c.acos();
+    if s < 1.0e-4 {
+        return None;
+    }
+    Some((r, s))
+}
+
+/// Symmetric 2-arc jog that returns lateral offset `z` to the spine.
+fn return_jog_for_z(z: f64, sweep_hi: f64, role: Role) -> Option<(Vec<Seg>, f64)> {
+    let sign_z = z.signum();
+    let abs_z = z.abs();
+    let (r, s) = return_jog_params(abs_z, sweep_hi)?;
+    if s > sweep_hi + 1.0e-6 {
+        return None;
+    }
+    let jog = [
+        Seg::arc(r, -sign_z * s, role),
+        Seg::arc(r, sign_z * s, role),
+    ];
+    let (dx, z1, h1, _) = walk_piece(&jog, 0.0, z, 0.0);
+    if z1.abs() < 1.0e-4 && angle_diff(h1, 0.0).abs() < 1.0e-4 {
+        Some((jog.to_vec(), dx))
     } else {
         None
     }
 }
 
-fn tri_arc_weave(
-    length: f64,
-    role: Role,
-    flip_first: f64,
-    sweep_hi: f64,
-) -> Result<Vec<Seg>, String> {
-    if !cell_closes(0.5 * (SWEEP_LO + sweep_hi), flip_first, role) {
-        return Err("weave cell does not close".to_string());
+fn return_min_dx(abs_z: f64, sweep_hi: f64) -> f64 {
+    let Some((r, s)) = return_jog_params(abs_z, sweep_hi) else {
+        return 0.0;
+    };
+    2.0 * r * s.sin()
+}
+
+fn pick_dir(local: &mut Stream, z: f64, z_cap: f64, dir_hint: f64) -> f64 {
+    let mut dir = if local.coin() { 1.0 } else { -1.0 };
+    if z.abs() > 0.65 * z_cap {
+        let toward = -z.signum();
+        if toward != 0.0 && local.f64() < 0.75 {
+            dir = toward;
+        }
     }
-    let n0 = isize::max(1, (length / TARGET_CELL_CHORD_M).round() as isize);
-    for delta in 0..24_i32 {
-        let step = if delta == 0 {
-            0
+    if dir_hint != 0.0 && local.f64() < 0.15 {
+        dir = dir_hint;
+    }
+    dir
+}
+
+fn piece_fits(z: f64, h: f64, piece: &[Seg], z_cap: f64) -> bool {
+    let (_, _, h1, peak) = walk_piece(piece, 0.0, z, h);
+    peak <= z_cap + 1.0e-6
+        && angle_diff(h1, 0.0).abs() < 1.0e-4
+        && angle_diff(h, 0.0).abs() < 1.0e-4
+}
+
+fn sample_straight_len(local: &mut Stream) -> f64 {
+    let u = local.f64();
+    if u < 0.35 {
+        local.range(22.0, 55.0)
+    } else if u < 0.80 {
+        local.range(55.0, 115.0)
+    } else {
+        local.range(115.0, 175.0)
+    }
+}
+
+fn try_s_jog(
+    local: &mut Stream,
+    z: f64,
+    h: f64,
+    z_cap: f64,
+    sweep_hi: f64,
+    dir_hint: f64,
+    role: Role,
+) -> Option<(Vec<Seg>, f64)> {
+    for _ in 0..14 {
+        let mut dir = pick_dir(local, z, z_cap, dir_hint);
+        let r1 = local.range(20.0, 54.0);
+        let r2 = local.range(20.0, 54.0);
+        let s = local.range(0.18, sweep_hi);
+        let d_diag = if local.f64() < 0.30 {
+            local.range(6.0, 18.0)
         } else {
-            ((delta + 1) / 2) * if delta % 2 == 0 { -1 } else { 1 }
+            0.0
         };
-        let n = (n0 + step as isize).max(1) as usize;
-        let target = length / n as f64;
-        let Some(sweep) = solve_sweep_for_advance(target, role, sweep_hi) else {
-            continue;
-        };
-        if !cell_closes(sweep, flip_first, role) {
-            continue;
+        let mut segs = vec![Seg::arc(r1, dir * s, role), Seg::arc(r2, -dir * s, role)];
+        if d_diag > 1.0e-6 {
+            segs.insert(1, Seg::line(d_diag, role));
         }
-        let mut segs = Vec::with_capacity(n * 3 + 1);
-        let mut flip = flip_first;
-        for _ in 0..n {
-            segs.extend_from_slice(&cell_segments(sweep, flip, role));
-            flip = -flip;
-        }
-        let mut pose = end_pose(&segs, 0.0);
-        let mut diff = length - pose.0;
-        if diff > 1.0e-3 {
-            if diff > MAX_TAIL_LINE_M {
+        if !piece_fits(z, h, &segs, z_cap) {
+            dir = -dir.signum();
+            segs = vec![Seg::arc(r1, dir * s, role), Seg::arc(r2, -dir * s, role)];
+            if d_diag > 1.0e-6 {
+                segs.insert(1, Seg::line(d_diag, role));
+            }
+            if !piece_fits(z, h, &segs, z_cap) {
                 continue;
             }
-            segs.push(Seg::line(diff, role));
-            pose = end_pose(&segs, 0.0);
-            diff = length - pose.0;
         }
-        if diff < -1.0e-3 {
-            continue;
-        }
-        let (x, z, h) = pose;
-        if z.abs() > 1.0e-3 || angle_diff(h, 0.0).abs() > 1.0e-4 {
-            continue;
-        }
-        if (x - length).abs() > 1.0e-3 {
-            continue;
-        }
-        return Ok(segs);
+        return Some((segs, dir));
     }
-    Err(format!("could not weave a {length:.1} m straight"))
+    None
+}
+
+fn try_chicane(
+    local: &mut Stream,
+    z: f64,
+    h: f64,
+    z_cap: f64,
+    sweep_hi: f64,
+    dir_hint: f64,
+    role: Role,
+) -> Option<(Vec<Seg>, f64)> {
+    for _ in 0..14 {
+        let mut dir = pick_dir(local, z, z_cap, dir_hint);
+        let r1 = local.range(19.0, 50.0);
+        let r2 = local.range(19.0, 50.0);
+        let r3 = local.range(19.0, 50.0);
+        let s1 = local.range(0.20, sweep_hi);
+        let s2 = local.range(0.20, sweep_hi);
+        let d1 = if local.f64() < 0.30 {
+            local.range(6.0, 15.0)
+        } else {
+            0.0
+        };
+        let d2 = if local.f64() < 0.30 {
+            local.range(6.0, 15.0)
+        } else {
+            0.0
+        };
+        let mut segs = vec![
+            Seg::arc(r1, dir * s1, role),
+            Seg::arc(r2, -dir * (s1 + s2), role),
+            Seg::arc(r3, dir * s2, role),
+        ];
+        if d2 > 1.0e-6 {
+            segs.insert(2, Seg::line(d2, role));
+        }
+        if d1 > 1.0e-6 {
+            segs.insert(1, Seg::line(d1, role));
+        }
+        if !piece_fits(z, h, &segs, z_cap) {
+            dir = -dir.signum();
+            segs = vec![
+                Seg::arc(r1, dir * s1, role),
+                Seg::arc(r2, -dir * (s1 + s2), role),
+                Seg::arc(r3, dir * s2, role),
+            ];
+            if d2 > 1.0e-6 {
+                segs.insert(2, Seg::line(d2, role));
+            }
+            if d1 > 1.0e-6 {
+                segs.insert(1, Seg::line(d1, role));
+            }
+            if !piece_fits(z, h, &segs, z_cap) {
+                continue;
+            }
+        }
+        return Some((segs, dir));
+    }
+    None
+}
+
+fn try_turn(
+    local: &mut Stream,
+    z: f64,
+    h: f64,
+    z_cap: f64,
+    sweep_hi: f64,
+    dir_hint: f64,
+    role: Role,
+) -> Option<(Vec<Seg>, f64)> {
+    if local.f64() < 0.45 {
+        try_chicane(local, z, h, z_cap, sweep_hi, dir_hint, role)
+    } else {
+        try_s_jog(local, z, h, z_cap, sweep_hi, dir_hint, role)
+    }
+}
+
+fn try_compact_turn(
+    local: &mut Stream,
+    z: f64,
+    h: f64,
+    z_cap: f64,
+    role: Role,
+) -> Option<(Vec<Seg>, f64)> {
+    let dir = -z.signum();
+    if dir == 0.0 {
+        return None;
+    }
+    for _ in 0..10 {
+        let r1 = local.range(20.0, 30.0);
+        let r2 = local.range(20.0, 30.0);
+        let s = local.range(0.18, 0.38);
+        let segs = vec![Seg::arc(r1, dir * s, role), Seg::arc(r2, -dir * s, role)];
+        if piece_fits(z, h, &segs, z_cap) {
+            return Some((segs, dir));
+        }
+    }
+    None
+}
+
+fn append_segs(segs: &mut Vec<Seg>, piece: &[Seg]) {
+    for &seg in piece {
+        let role = seg.role();
+        if let Some(len) = seg.line_length()
+            && let Some(Seg::Line {
+                length: last_len,
+                role: last_role,
+            }) = segs.last_mut()
+            && *last_role == role
+        {
+            *last_len += len;
+        } else if let Some(len) = seg.line_length() {
+            segs.push(Seg::line(len, role));
+        } else {
+            segs.push(seg);
+        }
+    }
+}
+
+fn current_pose(segs: &[Seg]) -> (f64, f64, f64) {
+    end_pose(segs, 0.0)
+}
+
+fn corridor_weave(
+    length: f64,
+    role: Role,
+    local: &mut Stream,
+    sweep_hi: f64,
+    z_cap: f64,
+) -> Result<Vec<Seg>, String> {
+    let mut segs: Vec<Seg> = Vec::new();
+    let mut after_straight = false;
+    let mut last_dir = 0.0_f64;
+
+    loop {
+        let (x, z, h) = current_pose(&segs);
+        if x + 1.0e-3 >= length {
+            break;
+        }
+        let remaining = length - x;
+        let want_turn = if after_straight {
+            true
+        } else if segs.is_empty() {
+            local.f64() < 0.35
+        } else {
+            local.f64() >= 0.76
+        };
+
+        if want_turn {
+            let mut placed = false;
+            for attempt in 0..18 {
+                let candidate = if attempt >= 12 {
+                    try_compact_turn(local, z, h, z_cap, role)
+                } else {
+                    try_turn(local, z, h, z_cap, sweep_hi, last_dir, role)
+                };
+                let Some((piece, dir)) = candidate else {
+                    break;
+                };
+                let (x1, z1, h1, _) = walk_piece(&piece, x, z, h);
+                let need_return = return_min_dx(z1.abs(), sweep_hi);
+                if x1 + need_return > length - 1.0e-3 {
+                    continue;
+                }
+                if angle_diff(h1, 0.0).abs() > 1.0e-4 {
+                    continue;
+                }
+                append_segs(&mut segs, &piece);
+                last_dir = dir;
+                after_straight = false;
+                placed = true;
+                break;
+            }
+            if placed {
+                continue;
+            }
+            if after_straight {
+                break;
+            }
+        }
+
+        let need_return = return_min_dx(z.abs(), sweep_hi);
+        let max_line = (length - x - need_return - 1.0e-3).max(0.0);
+        if max_line < 1.0e-3 {
+            break;
+        }
+        let mut straight_cap = sample_straight_len(local).min(175.0);
+        if remaining > MAX_TRAIL_STRAIGHT_M + 1.0e-3 {
+            straight_cap = straight_cap.min(MAX_TRAIL_STRAIGHT_M * 0.85);
+        }
+        let line_len = straight_cap.min(max_line);
+        if line_len < 12.0 {
+            if let Some((piece, dir)) = try_turn(local, z, h, z_cap, sweep_hi, last_dir, role) {
+                let (x1, z1, h1, _) = walk_piece(&piece, x, z, h);
+                let need_return = return_min_dx(z1.abs(), sweep_hi);
+                if x1 + need_return <= length - 1.0e-3 && angle_diff(h1, 0.0).abs() < 1.0e-4 {
+                    append_segs(&mut segs, &piece);
+                    last_dir = dir;
+                    after_straight = false;
+                    continue;
+                }
+            }
+            break;
+        }
+        append_segs(&mut segs, &[Seg::line(line_len, role)]);
+        after_straight = true;
+    }
+
+    let (x, z, h) = current_pose(&segs);
+    if z.abs() > 1.0e-6 || angle_diff(h, 0.0).abs() > 1.0e-4 {
+        if angle_diff(h, 0.0).abs() > 1.0e-4 {
+            return Err(format!(
+                "cannot return to spine with heading {h:.4} rad at z={z:.4}"
+            ));
+        }
+        let Some((jog, jog_dx)) = return_jog_for_z(z, sweep_hi, role) else {
+            return Err(format!(
+                "could not close lateral offset z={z:.4} on {length:.1} m chord"
+            ));
+        };
+        if x + jog_dx > length + 1.0e-3 {
+            return Err(format!(
+                "return jog needs {jog_dx:.2} m but only {:.2} m remain on {length:.1} m chord",
+                length - x
+            ));
+        }
+        append_segs(&mut segs, &jog);
+    }
+
+    let (end_x, _end_z, _end_h) = current_pose(&segs);
+    let rem = length - end_x;
+    if rem > 1.0e-4 {
+        if rem > MAX_TRAIL_STRAIGHT_M + 1.0e-3 {
+            return Err(format!(
+                "woven tail straight {rem:.1} m exceeds MAX_TRAIL_STRAIGHT_M on {length:.1} m chord"
+            ));
+        }
+        if let Some(Seg::Line {
+            length: last_len,
+            role: last_role,
+        }) = segs.last()
+            && *last_role == role
+            && *last_len + rem > MAX_TRAIL_STRAIGHT_M + 1.0e-3
+        {
+            return Err(format!(
+                "merging {rem:.1} m tail would exceed MAX_TRAIL_STRAIGHT_M on {length:.1} m chord"
+            ));
+        }
+        append_segs(&mut segs, &[Seg::line(rem, role)]);
+    }
+
+    let (end_x, end_z, end_h) = current_pose(&segs);
+    if end_z.abs() > 1.0e-3 {
+        return Err(format!("weave end z={end_z:.6}"));
+    }
+    if angle_diff(end_h, 0.0).abs() > 1.0e-4 {
+        return Err(format!("weave end heading={end_h:.6}"));
+    }
+    if (end_x - length).abs() > 1.0e-3 {
+        return Err(format!("weave end x={end_x:.4} vs length {length:.4}"));
+    }
+    for seg in &segs {
+        if let Some(angle) = seg.angle()
+            && angle.abs() < 1.0e-4
+        {
+            return Err("degenerate arc in weave".to_string());
+        }
+    }
+    Ok(segs)
 }
 
 /// Every arc at least [`TRAIL_RADIUS_FLOOR_M`], including hairpins.
@@ -200,6 +495,48 @@ fn arc_length_fraction(segs: &[Seg]) -> f64 {
     arcs / total
 }
 
+#[cfg(test)]
+#[must_use]
+fn distinct_arc_radii(segs: &[Seg]) -> usize {
+    let mut radii = Vec::new();
+    for seg in segs {
+        if let Some(r) = seg.radius() {
+            let rounded = (r * 10.0).round() / 10.0;
+            if !radii.iter().any(|v: &f64| (*v - rounded).abs() < 0.5) {
+                radii.push(rounded);
+            }
+        }
+    }
+    radii.len()
+}
+
+#[cfg(test)]
+fn turn_directions_non_alternating(segs: &[Seg]) -> bool {
+    let signs: Vec<f64> = segs
+        .iter()
+        .filter_map(|seg| seg.angle().map(|a| a.signum()))
+        .collect();
+    if signs.len() < 3 {
+        return true;
+    }
+    let mut same_adjacent = 0;
+    for w in signs.windows(2) {
+        if w[0] == w[1] {
+            same_adjacent += 1;
+        }
+    }
+    same_adjacent > 0 || {
+        let mut alt = true;
+        for w in signs.windows(2) {
+            if w[0] == 0.0 || w[1] == 0.0 || w[0] != -w[1] {
+                alt = false;
+                break;
+            }
+        }
+        !alt
+    }
+}
+
 /// Longest straight that is not tagged flat in the plan.
 #[must_use]
 pub fn longest_non_flat_line(segs: &[Seg]) -> f64 {
@@ -216,25 +553,44 @@ mod tests {
     use super::*;
     use crate::geom::closure_error;
 
-    #[test]
-    fn tri_cell_closes_on_spine() {
-        for &s in &[0.34, 0.5, 0.72] {
-            assert!(cell_closes(s, 1.0, Role::Valley), "s={s}");
-            assert!(cell_closes(s, -1.0, Role::Valley), "s={s} neg");
-        }
+    fn weave_chord(length: f64, role: Role) -> Vec<Seg> {
+        let mut local = Stream::new(42);
+        corridor_weave(length, role, &mut local, SWEEP_HI, Z_CAP_SCALE).expect("weave")
     }
 
     #[test]
     fn weave_straight_length_and_closure() {
-        for &length in &[120.0, 620.0, 956.0] {
-            let segs = tri_arc_weave(length, Role::Valley, 1.0, SWEEP_HI).expect("weave");
+        for &length in &[60.0, 120.0, 620.0, 956.0, 2_000.0] {
+            let segs = weave_chord(length, Role::Valley);
             let (x, z, h) = end_pose(&segs, 0.0);
             assert!(z.abs() < 1.0e-3, "z={z} at {length}");
             assert!(angle_diff(h, 0.0).abs() < 1.0e-4);
             assert!((x - length).abs() < 1.0e-3);
-            assert!(horiz(&segs) > length);
-            assert!(longest_non_flat_line(&segs) <= MAX_TAIL_LINE_M + 1.0e-3);
+            assert!(horiz(&segs) > length * 0.98);
+            let longest = longest_non_flat_line(&segs);
+            if length >= 80.0 {
+                assert!(
+                    longest > WEAVE_STRAIGHT_MIN_M - 1.0,
+                    "longest {longest} at {length}"
+                );
+            }
+            assert!(
+                longest <= MAX_TRAIL_STRAIGHT_M + 1.0,
+                "longest {longest} at {length}"
+            );
         }
+    }
+
+    #[test]
+    fn weave_mix_and_variety() {
+        let segs = weave_chord(956.0, Role::Valley);
+        let arc_frac = arc_length_fraction(&segs);
+        assert!((0.25..=0.50).contains(&arc_frac), "arc fraction {arc_frac}");
+        assert!(distinct_arc_radii(&segs) >= 3, "need varied radii");
+        assert!(
+            turn_directions_non_alternating(&segs),
+            "turns should not strictly alternate"
+        );
     }
 
     #[test]
@@ -248,7 +604,13 @@ mod tests {
         let after = closure_error(&plan.segs, plan.h0);
         assert!(after.0 < 1.0e-4, "gap {}", after.0);
         assert!(after.1 < 1.0e-6);
-        assert!(longest_non_flat_line(&plan.segs) < WEAVE_STRAIGHT_MIN_M + 1.0);
-        assert!(arc_length_fraction(&plan.segs) > 0.5);
+        let longest = longest_non_flat_line(&plan.segs);
+        assert!(
+            longest > WEAVE_STRAIGHT_MIN_M,
+            "expected mixed straights, got {longest}"
+        );
+        assert!(longest <= MAX_TRAIL_STRAIGHT_M + 1.0);
+        let arc_frac = arc_length_fraction(&plan.segs);
+        assert!((0.20..=0.50).contains(&arc_frac), "arc fraction {arc_frac}");
     }
 }

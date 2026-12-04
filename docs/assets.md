@@ -27,10 +27,13 @@ credits and the Steam page.
 | Penguin Pass conifers (`pp_pine_1`–`pp_pine_8`) | Penguin Pass | CC0 1.0 | `tools/models/pp_pines.py` | Eight alpine spruce/pine/larch/fir silhouettes with solid matte scalloped tiers and deep buried root buttresses (`-1.8`..`-2.6 m`, `origin_at_base: false`, `lift_m: 0.0`) sharing `pine_bark.png` and `pine_foliage.png` |
 | Penguin Pass broadleaf trees (`pp_broadleaf_1`–`pp_broadleaf_5`) | Penguin Pass | CC0 1.0 | `tools/models/pp_foliage.py` | Roadside broadleaf silhouettes with sculpted leaf cushions and buried buttresses (`-2.0`..`-2.5 m`); `foliage_broadleaf.png`, `foliage_birch_bark.png`, `foliage_autumn.png` |
 | Penguin Pass jungle trees (`pp_jungle_1`–`pp_jungle_4`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle.py` | Tropical kapok, coconut palm, strangler fig, and palmetto (`2,332`–`3,570` tris); `jungle_bark.png`, `jungle_foliage.png` |
+| Penguin Pass deadwood (`pp_dead_tree_*`, `pp_dead_bush_*`) | Penguin Pass | CC0 1.0 | `tools/models/pp_deadwood.py` | Four standing dead trees and three dead woody shrubs (`1,138`–`1,804` tris, buried roots, zero alpha cards); `deadwood_alpine.png`, `deadwood_desert.png`; `alpine.json`, `desert.json`, `farmland.json` |
 | Penguin Pass Mount Penguin (`pp_mount_penguin`) | Penguin Pass | CC0 1.0 | `tools/models/pp_mount_penguin.py` | 16,306-tri snow-covered penguin-head cliff (190 m AABB, +145 m crown, −45.0 m bedrock skirt); `mount_penguin_rock.png` (1024×1024) |
 | Penguin Pass rocks (`pp_rock_*`, `pp_cliff_*`, 21 glTFs) | Penguin Pass | CC0 1.0 | `tools/models/pp_rocks.py` | Six rock archetypes × three stone types plus three cliff buttresses; buried bedrock skirts (`origin_at_base: false`, `lift_m: 0.0`) |
 | Penguin Pass desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`) | Penguin Pass | CC0 1.0 | `tools/models/pp_desert_flora.py` | Desert cactus scatter and sandstone arch landmarks |
 | Penguin Pass wooden fences (`pp_fence`, `pp_fence_post`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fence.py` | Modular alpine post-and-rail pasture fences and corner posts |
+| Penguin Pass pasture animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) | Penguin Pass | CC0 1.0 | `tools/models/pp_animals.py` | Four multi-part rigid animated quadrupeds (7 named joint-pivoted meshes each, hooves at `Y = 0`) for alpine meadows/herds and farmland pastures/barnyards |
+| Penguin Pass roadside fans (`pp_fan_alpine`, `pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fans.py` | Five multi-part rigid animated spectators (5 named joint-pivoted meshes each, soles at `Y = 0`) for start/finish crowds, segment finish arches, villages, and roadside cheer pockets |
 | Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
 | Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
 | Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Ridable alpine stone-arch bridge (radial voussoirs, entrance piers, flush timber deck & wheel-guard curbs). Penguin Pass at 80 m for 11.6 m |
@@ -88,7 +91,8 @@ and matte `pine_foliage.png`), and preview sheets (`tools/models/previews/pp_pin
 `pp_pines_detail.png`). `pp_grass_1`/`pp_grass_2`, `pp_broadleaf_1`–`pp_broadleaf_5`
 (`pp_foliage.py`, plus `foliage_birch_bark.png` and `foliage_autumn.png`),
 `pp_jungle_1`–`pp_jungle_4` (`pp_jungle.py`, `jungle_bark.png`, `jungle_foliage.png`),
-and the undergrowth kit — `pp_shrub_alpine_a`/`b`,
+`pp_dead_tree_*` and `pp_dead_bush_*` (`pp_deadwood.py`, `deadwood_alpine.png`,
+`deadwood_desert.png`), and the undergrowth kit — `pp_shrub_alpine_a`/`b`,
 `pp_shrub_flowering`, `pp_fern`, `pp_flowers_alpine_a`/`b`, `pp_desert_sage`
 (`pp_undergrowth.py`) — replace Quaternius grass, bush, and flower scatter ids in
 `alpine.json` and desert scrub. Large `pp_cliff_granite_a`/`b` and
@@ -140,6 +144,16 @@ a granite embankment so the water can vanish into a roadside bank without
 flattening a meadow basin. Penguin Pass places `pp_creek_tunnel → pp_creek → pp_creek_tunnel` at the 80 m
 bridge crossing so the stream emerges from an uphill stone culvert, runs under
 the bridge, and vanishes into a matching culvert on the meadow side.
+Four multi-part rigid pasture animals (`pp_cow_holstein`, `pp_cow_brown`,
+`pp_sheep`, `pp_pig` from `tools/models/pp_animals.py`) export 7 named
+joint-pivoted meshes (`Body`, `Head`, `Tail`, `LegFL`, `LegFR`, `LegBL`,
+`LegBR`, hooves at `Y = 0`, facing `-Z`) loaded via `Catalog::part_prop` and
+animated in-game by `pp_world::Herd` and `PastureHerd`.
+Five multi-part rigid roadside fans (`pp_fan_alpine`, `pp_fan_jersey`,
+`pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual` from `tools/models/pp_fans.py`)
+export 5 named joint-pivoted meshes (`Legs`, `Torso`, `Head`, `ArmL`, `ArmR`,
+soles at `Y = 0`, facing `-Z`) loaded via `Catalog::part_prop` and animated
+in-game by `pp_world::Crowd` and `CrowdGroup`.
 
 ## What is in the library
 
@@ -448,6 +462,9 @@ coasting layer uses the spoke recording below and is not a freehub.
 | `ui-move.ogg` | `click_001.ogg` | Kenney | CC0 1.0 | Same treatment. |
 | `ui-select.ogg` | `confirmation_001.ogg` | Kenney | CC0 1.0 | Same treatment. |
 | `ui-back.ogg` | `back_001.ogg` | Kenney | CC0 1.0 | Same treatment. |
+| `crowd-cheer.ogg` | https://commons.wikimedia.org/wiki/File:Clapping_hurray.ogg | starlite (PDSounds record 38) | Public domain, stated on the file page | 4.8 s mono trim (1.0–5.8 s), 40 ms fade-in / 120 ms fade-out, peak 0.38, Ogg Vorbis q3. Seam gap 1. |
+| `crowd-applause.ogg` | https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav | Sandermotions | CC0 1.0, stated on the file page | 4.8 s mono trim (0.7–5.5 s), 40 ms fade-in / 120 ms fade-out, peak 0.40, Ogg Vorbis q3. Seam gap 2. |
+| `crowd-ambience.ogg` | https://commons.wikimedia.org/wiki/File:Slow_starting_applause.ogg | stephan (PDSounds record 331) | Public domain, stated on the file page | 12 s seamless crossfaded mono loop from 8.0–21.5 s (80 Hz high-pass, 1.5 s equal-power loop crossfade, 40 ms end fades), peak 0.40, Ogg Vorbis q3. Seam gap 16. |
 
 `hawk.ogg` is not in the folder. Hawk calls found on Commons were CC-BY-SA.
 The "Birds and Wind" pack on

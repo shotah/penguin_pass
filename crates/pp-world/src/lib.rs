@@ -26,7 +26,9 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod animals;
 mod atmosphere;
+mod crowds;
 mod error;
 mod grid;
 mod ground;
@@ -36,11 +38,16 @@ mod planner;
 mod route;
 mod seed;
 
+pub use animals::{
+    AnimalActivity, AnimalPose, AnimalSpecies, HeightPatch, Herd, ObstacleDisc, PastureBounds,
+};
 pub use atmosphere::{
-    AUTO_DAY_SECONDS, AUTO_START_HOUR, AtmosphereState, DAY_HOUR, PrecipKind, TimeOfDay, Weather,
-    WeatherMix, atmosphere_at, hour_at, mix_atmosphere, rainbow_sun_factor, resolve_weather,
+    AUTO_DAY_SECONDS, AUTO_START_HOUR, AtmosphereState, DAY_HOUR, DEFAULT_MOON_PHASE,
+    LUNAR_SYNODIC_DAYS, PrecipKind, TimeOfDay, Weather, WeatherMix, atmosphere_at,
+    atmosphere_at_lunar, hour_at, mix_atmosphere, rainbow_sun_factor, resolve_weather,
     ride_atmosphere,
 };
+pub use crowds::{CheerStyle, Crowd, FanPlacement, FanPose, FanVariant};
 pub use error::WorldError;
 pub use grid::{ChunkBounds, ChunkCoord, ChunkGrid};
 pub use ground::{GroundPlan, GroundVertex, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan};

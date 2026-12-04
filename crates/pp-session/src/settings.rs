@@ -97,8 +97,8 @@ const HEADER: &str = "\
 # arcade: when true (the default), the ride has fish and powerups.
 # ghost: when true (the default), the ride shows the stored ghost. Recording continues either way.
 # kit is default, or a kit id such as kit-sunrise. Missing or blank loads as default.
-# time_of_day is day, auto, dawn, sunset, or night. Missing loads as day.
-# weather is clear, auto, cloudy, rain, snow, or fog. Missing loads as clear.
+# time_of_day is auto, day, dawn, sunset, or night. Missing loads as auto.
+# weather is clear, auto, light-clouds, cloudy, heavy-clouds, rain, snow, or fog. Missing loads as clear.
 # bots_count is how many computer riders to put on the road, from 0 to 24. 0 turns them off.
 # bot_riders is classic or all. classic keeps the grounded human peloton. all mixes in unlockable riders.
 # bike is the cosmetic frame id: all-rounder, aero, gravel, classic-steel, or tt.
@@ -429,7 +429,7 @@ fn default_kit() -> String {
 }
 
 fn default_time_of_day() -> String {
-    "day".to_owned()
+    "auto".to_owned()
 }
 
 fn default_weather() -> String {
@@ -1301,7 +1301,7 @@ mod tests {
         assert_eq!(settings.rides_folder, None);
         assert!(settings.arcade);
         assert!(settings.ghost);
-        assert_eq!(settings.time_of_day, "day");
+        assert_eq!(settings.time_of_day, "auto");
         assert_eq!(settings.weather, "clear");
         assert_eq!(settings.bots_count, 8);
         assert_eq!(settings.bot_riders, "classic");
@@ -1526,7 +1526,7 @@ mod tests {
         assert_eq!(loaded.settings.rides_folder, None);
         assert!(loaded.settings.arcade);
         assert!(loaded.settings.ghost);
-        assert_eq!(loaded.settings.time_of_day, "day");
+        assert_eq!(loaded.settings.time_of_day, "auto");
         assert_eq!(loaded.settings.weather, "clear");
         assert_eq!(loaded.settings.bots_count, 8);
         assert!(loaded.settings.strava_auto_upload);

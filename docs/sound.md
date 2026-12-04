@@ -16,6 +16,13 @@ the rider to the nearest crossing midpoint and fades the layer in within 55 m,
 loudest on the deck. The loop is seamless and runs continuously while the mix
 is up; level follows proximity, not a random timer.
 
+A roadside crowd layer (`crowd-ambience.ogg`) fades in within 54 m of any
+roadside spectator cluster or segment finish arch (full level within 16 m) on
+the `Ambient` bus, ducking on pause and menus. Entering close range while
+riding triggers alternating cheer and applause one-shots (`crowd-cheer.ogg`,
+`crowd-applause.ogg`) on a 12-second cooldown, and finishing a segment or lap
+adds a celebratory cheer alongside the stinger.
+
 Desert rides get a drier wind loop and a bed of cicadas with crickets under
 them. A hawk is scheduled the same way. No CC0 hawk call was found. The
 calls on Wikimedia Commons were CC-BY-SA, so they were not taken.

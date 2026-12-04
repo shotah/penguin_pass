@@ -131,9 +131,9 @@ fn try_once(
                 ));
             }
             weave::radii_ok_trail(&plan.segs)?;
-            if weave::longest_non_flat_line(&plan.segs) > weave::WEAVE_STRAIGHT_MIN_M + 1.0e-3 {
+            if weave::longest_non_flat_line(&plan.segs) > weave::MAX_TRAIL_STRAIGHT_M + 1.0e-3 {
                 return Err(format!(
-                    "a {:.0} m straight was not woven",
+                    "a {:.0} m straight exceeds trail weave cap",
                     weave::longest_non_flat_line(&plan.segs)
                 ));
             }

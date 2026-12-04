@@ -110,6 +110,48 @@ flowers; desert scatters `pp_desert_sage` as low scrub.
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_undergrowth.py"
 ```
 
+## Deadwood (`pp_dead_tree_*`, `pp_dead_bush_*`)
+
+`tools/models/pp_deadwood.py` (Blender 5.3, 2026-12-04) authors four standing
+dead trees (`kind: tree_dead`, `origin_at_base: false`, `lift_m: 0.0`, solid
+fluted trunks and buried root buttresses to `-1.80`..`-2.40 m`, `1,270`–`1,804`
+triangles) and three dead woody shrubs (`kind: bush`, same manifest flags,
+pure three-generation branching skeletons with buried rootstocks to `-0.45 m`,
+zero alpha cards, `1,138`–`1,748` triangles):
+
+- `pp_dead_tree_alpine_1` — wind-sculpted timberline bristlecone / krummholz snag
+  (6.9 m above ground, root −2.10 m, 1,738 tris).
+- `pp_dead_tree_alpine_2` — tall lightning-split standing alpine pine snag (9.7 m,
+  root −2.40 m, 1,804 tris).
+- `pp_dead_tree_desert_1` — sun-bleached gnarled desert juniper / ironwood snag
+  (5.5 m, root −1.90 m, 1,536 tris).
+- `pp_dead_tree_desert_2` — leaning weathered canyon snag with fractured companion
+  stump (4.3 m, root −1.80 m, 1,270 tris).
+- `pp_dead_bush_desert_1` — arid desert tumbleweed / dry bramble tangle (1.10 m,
+  root −0.45 m, 1,748 tris).
+- `pp_dead_bush_desert_2` — sprawling sun-bleached desert creosote / dry sage
+  skeleton (0.98 m, root −0.45 m, 1,138 tris).
+- `pp_dead_bush_alpine` — wind-blasted silver-grey mountain-top krummholz dead
+  shrub (0.99 m, root −0.45 m, 1,160 tris).
+
+- `textures/deadwood_alpine.png` (512×512 seamless weathered silver-grey mountain
+  timberline bark and pale heartwood grain).
+- `textures/deadwood_desert.png` (512×512 seamless sun-bleached warm bone-ochre /
+  canyon-taupe cracked juniper and arid driftwood).
+
+Both textures are self-contained procedural CC0 images. Scattered on `desert.json`
+(desert dead trees and dry scrub), `alpine.json` (high mountain-top / timberline
+dead trees and dead shrubs plus sparse forest snags), and `farmland.json` (sparse
+weathered field-edge snags and dry roadside scrub).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_deadwood.py"
+```
+
+Previews: `tools/models/previews/pp_deadwood_lineup.png`,
+`tools/models/previews/pp_deadwood_detail.png`, and
+`tools/models/previews/pp_deadwood_roots.png`.
+
 ## Cliff outcrops (`pp_cliff_granite_a`, `pp_cliff_granite_b`, `pp_cliff_sandstone_a`)
 
 Exported from `tools/models/pp_rocks.py` as large buttress shapes (464–632
@@ -301,3 +343,74 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fenc
 ```
 
 Preview: `tools/models/previews/pp_fence.png`.
+## Farm & alpine animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`)
+
+`tools/models/pp_animals.py` (Blender 5.3, 2026-12-04) builds four sculpted
+faceted pasture animals as seven-part rigid glTFs (`Body`, `Head`, `Tail`,
+`LegFL`, `LegFR`, `LegBL`, `LegBR`) with joint pivot translations preserved in
+glTF Y-up space (facing glTF `-Z`, standing hooves at `Y = 0.0`,
+`origin_at_base: true`, `lift_m: 0.0`):
+
+- `pp_cow_holstein` — Holstein dairy cow (1,324 triangles, `0.69 × 1.50 × 2.24 m`):
+  asymmetric charcoal-slate patches on dairy cream, rosy-tan muzzle, ivory-tan
+  horns, cupped ears, udder with 4 teats, alpine leather collar and brass cowbell.
+- `pp_cow_brown` — Alpine Swiss Brown / Simmental cow (1,324 triangles,
+  `0.69 × 1.50 × 2.24 m`): warm chestnut/caramel hide, creamy white facial blaze,
+  belly, lower stockings, and tail tuft, brass alpine cowbell.
+- `pp_sheep` — chunky woolly alpine sheep (1,440 triangles, `0.60 × 0.81 × 1.18 m`):
+  layered overlapping `subdivisions=2` faceted ivory-cream wool cushions,
+  charcoal-brown face, drooping ears, forehead wool cap, slender legs, and
+  stubby woolly tail.
+- `pp_pig` — stocky farm pig (846 triangles, `0.50 × 0.69 × 1.20 m`): plump
+  faceted barrel torso in warm dusty terracotta-pink, upturned snout disc with
+  recessed nostrils, forward-folding floppy ears, dark split-hoof trotters, and
+  3D corkscrew curly tail.
+- `textures/animal_coat.png` (512×512 shared subtle neutral matte coat grain).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_animals.py"
+```
+
+Previews: `tools/models/previews/pp_animals_lineup.png`,
+`pp_animals_detail.png`, `pp_animals_poses.png`.
+
+## Roadside cheering fans (`pp_fan_alpine`, `pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`)
+
+`tools/models/pp_fans_base.py` and `tools/models/pp_fans.py` (Blender 5.3,
+2026-12-04) build five sculpted stylized roadside spectators as five-part rigid
+glTFs (`Legs`, `Torso`, `Head`, `ArmL`, `ArmR`) with joint pivot translations
+preserved in glTF Y-up space (facing glTF `-Z`, standing shoe soles at
+`Y = 0.0`, `kind: crowd`, `origin_at_base: true`, `lift_m: 0.0`):
+
+- `pp_fan_alpine` — classic alpine cycling fan (2,384 triangles,
+  `0.668 × 1.787 × 0.301 m`): forest-pine quilted puffy jacket, warm cream knit
+  scarf, sun-gold ribbed knit beanie, charcoal trousers, tan boots, and brass
+  alpine cowbell with leather strap & clapper in right hand.
+- `pp_fan_jersey` — cycling super-fan (1,752 triangles,
+  `1.006 × 1.781 × 0.294 m`): fitted ember-orange mountain jersey with cream
+  chest stripe, navy athletic shorts, cream cycling socks, slate sneakers,
+  navy/ember cycling cap, and wooden-pole sun-gold/ember triangular race pennant
+  flag.
+- `pp_fan_hiker` — alpine hiker spectator (1,928 triangles,
+  `0.563 × 1.667 × 0.426 m`): glacier-teal windbreaker with high collar,
+  sculpted warm-ochre alpine daypack with shoulder straps, olive-khaki trekking
+  pants, dark hiking boots, dark-chestnut hair with faceted ponytail, and empty
+  clapping/waving hands.
+- `pp_fan_winter` — mountain-pass winter fan (2,176 triangles,
+  `0.841 × 1.918 × 0.313 m`): crimson-berry mid-hip winter parka with warm
+  cream fleece collar trim, dark slate trousers, dark brown boots, navy knit
+  bobble hat with cream pom-pom, and hand-held cream cardboard cheer sign with
+  navy & sun-gold chevron.
+- `pp_fan_casual` — sunny valley villager fan (2,004 triangles,
+  `0.596 × 1.721 × 0.407 m`): ochre-mustard cardigan with cream shirt collar &
+  V-neck insert, slate-denim trousers, brown shoes, wide-brim woven sun hat with
+  navy hatband ribbon, and empty clapping/waving hands.
+- `textures/fan_fabric.png` (512×512 shared subtle neutral matte fabric/knit
+  grain).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fans.py"
+```
+
+Previews: `tools/models/previews/pp_fans_lineup.png`,
+`pp_fans_detail.png`, `pp_fans_poses.png`.

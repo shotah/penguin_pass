@@ -147,20 +147,21 @@ fn trail_fingerprints() {
             13_u64,
             10_000.0,
             TerrainPreset::Rolling,
-            0x0675_4ac3_0005_3698_u64,
+            0x225a_2ac9_1370_59fa_u64,
         ),
         (
             "Desert gravel 10 km",
             17,
             10_000.0,
             TerrainPreset::Desert,
-            0xf5a1_db7d_e264_2a40,
+            0x6b17_7ad7_1185_4304,
         ),
     ];
     for (name, seed, distance, preset, expected) in cases {
         let spec = RouteSpec::new(name, seed, distance, Terrain::Preset(preset)).trail();
         let route = generate(&spec).expect(name);
-        let got = fingerprint(route.json());
+        let json = route.json();
+        let got = fingerprint(json);
         assert_eq!(got, expected, "{name} fingerprint changed to {got:016x}");
         assert!(route.course().is_trail());
         let fp_b = fingerprint(generate(&spec).expect(name).json());

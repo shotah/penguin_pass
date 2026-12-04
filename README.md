@@ -17,7 +17,7 @@ subscription and no account.
 [![CI](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml/badge.svg)](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<img src="docs/img/shots/showcase/ride-together.png" alt="Chase view on Penguin Pass with other riders ahead carrying name tags, a Riders chip, the stone hut, and conifers beside the road." width="800">
+<img src="docs/img/shots/showcase/ride-together.png" alt="Chase view on Penguin Pass with other riders ahead carrying name tags, a Riders chip, 3D trout pickups, alpine meadow trees, and volumetric clouds." width="800">
 
 ## Gameplay trailer
 
@@ -27,23 +27,40 @@ subscription and no account.
 
 ## What's new
 
-### Detailed moon, snowfall & post-rain rainbows
+### Live day & night, Sun, Moon, volumetric clouds & weather
 
-The sky now features a high-detail waxing gibbous Moon with recognizable
-lunar maria, sculpted craters, Tycho ejecta rays, cool night earthshine,
-and a soft silver halo — glowing brightly at night, crisp at dusk, and
-faintly visible against clear daytime skies. Snow weather blankets the
-terrain and road shoulders under swirling flakes, and clearing rain in
-daylight draws a double rainbow across the horizon. Details are in
+Rides default to a live day-and-night cycle (`auto`): a sky-anchored Sun arcs
+across 24 hours every 30 minutes of ride time, rising and setting behind alpine
+peaks and desert mesas. A cratered Moon orbits on its own schedule with real
+Sun-lit phases, earthshine, and a soft halo; clear nights wheel a rotating
+starfield around the celestial pole. Each ride seeds traveling random 3D
+volumetric cumulus clouds; cloud decks run Sunny, Light, Medium, or Heavy, with
+fog, snowfall, rain, and post-rain double rainbows. Details are in
 [docs/world.md](docs/world.md).
 
 <table>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/moon-night.png" alt="Night ride with bike headlight on the road and a detailed cratered moon with earthshine and a soft halo in the sky." width="400">
+<img src="docs/img/world/atmosphere/alpine-dawn.png" alt="Alpine sunrise with the rising Sun glowing through golden volumetric morning clouds over a snowy summit road." width="400">
+<br>
+Alpine sunrise with rising Sun and morning volumetric clouds.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/desert-sunset.png" alt="Desert road at sunset with red-rock mesas and the detailed cratered moon in the twilight sky." width="400">
+<img src="docs/img/world/atmosphere/alpine-sunset.png" alt="Alpine sunset with the setting Sun breaking through rose-gold volumetric clouds over a descent." width="400">
+<br>
+Alpine sunset with setting Sun and rose-gold volumetric clouds.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/desert-sunset.png" alt="Desert sunset over red-rock mesas, saguaro cacti, and peach-violet volumetric clouds." width="400">
+<br>
+Desert sunset over red-rock mesas and volumetric clouds.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/moon-night.png" alt="Moonlit night ride under the cratered Moon, silver halo, and rotating starry sky with bike headlight on the mountain road." width="400">
+<br>
+Moonlit night ride under the cratered Moon and starry sky.
 </td>
 </tr>
 </table>
@@ -78,7 +95,7 @@ forest or open desert, a little steeper than the road version and with
 sharper descents. Course notes and themes are in
 [docs/course.md](docs/course.md).
 
-<img src="docs/img/shots/showcase/gravel-ride.png" alt="Rider on a gravel trail through pine forest, heading for an arch over the trail." width="400">
+<img src="docs/img/shots/showcase/gravel-ride.png" alt="Rider on a gravel trail through alpine meadows and forest, heading under the Climb 2 timber arch." width="400">
 
 ### Personal physiology, HR zones & trends
 
@@ -125,9 +142,12 @@ Details are in [docs/coaching.md](docs/coaching.md).
   best ghost on the next attempt.
 - **Gravel trails** — Forest and desert dirt courses, a little steeper than
   the road with sharper descents.
-- **Sky and weather** — Dawn, day, sunset, and night with a headlight and
-  a detailed cratered Moon, plus clear, cloudy, rain with post-rain double
-  rainbows, accumulating snow (or desert dust), and fog.
+- **Sky and weather** — Live day-and-night cycle (default `auto`) with a
+  sky-anchored Sun, an independently orbiting cratered Moon with real phases,
+  and a rotating starry night sky, plus dawn, day, sunset, and night presets,
+  a headlight, traveling volumetric cumulus clouds, Sunny / Light / Medium /
+  Heavy cloud decks, rain with post-rain double rainbows, snowfall (or desert
+  dust), and fog.
 - **Cameras and lanes** — Chase, handlebar, drone, and helicopter views, and
   nine positions from the left edge out onto the gravel shoulder.
 - **Fish and powerups** — Collect fish for combos, earn Feather, Aero, and
@@ -140,22 +160,32 @@ Details are in [docs/coaching.md](docs/coaching.md).
 <table>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/alpine-ride.png" alt="Alpine road with yellow fish pickups, the stone hut, and conifers." width="400"><br>
+<img src="docs/img/shots/showcase/alpine-ride.png" alt="Alpine climb on Penguin Pass approaching the valley village and church spire beneath snowy peaks and volumetric clouds." width="400"><br>
 An alpine road with fish to collect, the stone hut, and conifers.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/desert-ride.png" alt="Desert road curving past red rock mesas and cacti toward a volcano cone under a faint daytime moon." width="400"><br>
+<img src="docs/img/shots/showcase/desert-ride.png" alt="Desert road curving past red rock mesas and cacti toward a volcano cone under drifting volumetric clouds." width="400"><br>
 A desert road curving past mesas and cacti toward the volcano under a daytime moon.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/steam/workout-1080.png" alt="Workout panel reading Warm up 1 of 3 with a coloured interval bar." width="400"><br>
+<img src="docs/img/shots/steam/workout-1080.png" alt="Structured ERG workout panel reading Easy spin 2 of 3 with target wattage and a coloured interval bar on the alpine climb." width="400"><br>
 A structured workout with the interval bar and countdown on screen.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/moon-night.png" alt="Night ride with the bike headlight on the road and the detailed cratered moon glowing above." width="400"><br>
-A night ride with the headlight on the road under the detailed cratered moon.
+<img src="docs/img/world/atmosphere/moon-night.png" alt="Moonlit night ride with rotating starry sky, cratered Moon with silver halo, and bike headlight on the mountain road." width="400"><br>
+A moonlit night ride under a rotating starry sky and the cratered Moon.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/alpine-clouds.png" alt="Daytime blue alpine sky with sculpted 3D volumetric cumulus clouds drifting over the valley descent." width="400"><br>
+Volumetric cumulus clouds drifting across an alpine sky.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/alpine-fog.png" alt="Cool mountain fog shrouding the alpine peak and valley behind the village and road." width="400"><br>
+Mountain fog shrouding the alpine valley and peak.
 </td>
 </tr>
 <tr>
@@ -170,7 +200,7 @@ A post-rain double rainbow arching over the alpine climb.
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/arcade/power-active.png" alt="Active Aero powerup and a segment finish card on the HUD." width="400"><br>
+<img src="docs/img/shots/arcade/power-active.png" alt="Active Aero slipstream powerup with speed lines, countdown ring, and 3D trout pickups ahead on the climb." width="400"><br>
 An Aero powerup in full flow and a segment finish card on the HUD.
 </td>
 <td width="400" valign="top">

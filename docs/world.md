@@ -60,7 +60,17 @@ enforces a hard world-space road-corridor clearance rule in `landmarks.rs`:
 ribbon half-width + `3.0 m` verge margin) and snaps its Y elevation to
 `field.height(wx, wz)`. Pastures, meadows, barns, and hay yards use wooden
 fences (`pp_fence` + `pp_fence_post`), while village lanes and stone courtyards
-use `pp_stone_wall`. A vista sits ahead of a bend, on the outside, past the
+use `pp_stone_wall`. Alpine meadows/herds (`animals`, `meadow`, `herd`) and
+farmland pastures, barns, farmsteads, and hay yards spawn live animated herds
+(`pp_world::Herd` driving `PastureHerd` nodes with `pp_cow_holstein`,
+`pp_cow_brown`, `pp_sheep`, and `pp_pig`) that graze, wander within obstacle-free
+walkable pasture bounds, follow the terrain slope, and look toward passing
+riders while distance-culling ticks beyond 165 m. Roadside cheering fan crowds
+(`pp_world::Crowd` driving `CrowdGroup` nodes with `pp_fan_alpine`,
+`pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, and `pp_fan_casual`) line the
+start/finish arch, segment finish arches, village lanes, and sprinkled roadside
+cheer pockets along climbs and crests, waving, clapping, and tracking passing
+riders while distance-culling ticks beyond 165 m. A vista sits ahead of a bend, on the outside, past the
 apex. A roadside site is 13 to 26 m from the centreline. A crest site is what
 the road climbs toward. Something that spans the road (`arch` in desert) stands
 on the centreline, past the first 700 m, so the rider goes through it. Trees,
@@ -73,31 +83,64 @@ horizon amphitheatre (`r = bound_r + 520 m .. bound_r + 2,250 m`, roughly
 radius), and `pp_mount_penguin` sits on the north-west rim facing back toward
 the valley start. Long or tall bridge crossings spawn `pp_viaduct` pitched to
 match the crossing's start-to-end road grade with a deep gorge notch and open
-`pp_creek` chain below; short valley spans keep `pp_bridge` with stone culverts. Valley cloud wisps hover near
-445 m world elevation (scaled down on short low courses) while the `Atmosphere`
-node follows the rider horizontally. The desert horizon keeps the sandstone mesa and adds a dark cone
+`pp_creek` chain below; short valley spans keep `pp_bridge` with stone culverts.
+The desert horizon keeps the sandstone mesa and adds a dark cone
 with a crater, a leaning smoke column, and a warm rim. Neither has to be in
 view from the summit.
 
 Time of day and weather live in `pp_world`. `hour_at(time, ride_seconds)`
-maps `Auto` onto a full day every 30 minutes of ride time, starting at 08:00,
-and maps Dawn, Day, Sunset, and Night onto fixed hours. `resolve_weather`
-keeps a chosen weather, or drifts `Auto` across clear, cloudy, rain, cloudy,
-snow, and fog. `atmosphere_at(theme, hour, weather)` returns sun elevation
-and azimuth, procedural gradient sky colours (all built-in themes use
-`"panorama": "none"`), fog, ambient shadow tint, stylized cloud shading, stars,
-precipitation, wetness, snow cover, rainbow strength, and headlight.
+maps [`TimeOfDay::Auto`] (the default) onto a full 24-hour solar day every
+30 minutes of ride time, starting at 08:00, and maps Dawn, Day, Sunset, and
+Night onto fixed hours. During `Auto`, the Moon advances on its own inclined
+synodic cycle (`LUNAR_SYNODIC_DAYS = 8` solar days, `DEFAULT_MOON_PHASE = 0.38`),
+so the Sun and Moon rise, arc, and set in world celestial coordinates rather
+than staying locked opposite each other or shifting with the rider's heading.
+`resolve_weather` keeps a chosen concrete weather, or walks [`Weather::Auto`]
+through eight stages every six minutes of ride time (clear, heavy clouds, rain,
+light clouds, medium cloud cover, snow, fog, then light clouds again), blending
+across the last part of each step. The course seed rotates where the cycle
+starts. `atmosphere_at_lunar(theme, hour, weather, moon_phase)` and
+`atmosphere_at(theme, hour, weather)` (which uses `DEFAULT_MOON_PHASE`) return
+sun and moon elevation and azimuth, lunar phase and illumination, procedural
+gradient sky colours (all built-in themes use `"panorama": "none"`), fog, ambient
+shadow tint, stylized cloud lit and shadow colours, volumetric
+[`cloud_coverage`], [`cloud_density`], and [`cloud_wind_mps`] (world-space wind
+in m/s, east and north), valley mist strength ([`valley_cloud_opacity`]), stars,
+precipitation, wetness, snow cover, rainbow strength, headlight, and cool
+directional moonlight energy (`moon_energy`) when the Sun is below the horizon
+and the Moon is up. Fog uses dense mountain mist (`fog_density = 0.0022`) and
+raises valley mist layers.
 `ride_atmosphere` does all three and raises a post-rain rainbow during daylight
 as `Auto` clears out of rain. Noon on a clear day is the theme's current look.
 Snow on the desert theme is dust (with zero snow cover); on alpine and farmland
 themes, snow falls around the rider and dusts flatter terrain slopes and road
 shoulders while keeping the central riding lanes clear.
-The `Atmosphere` node under the world applies that state to the sun, sky, fog,
-terrain haze and snow cover, drifting flat-shaded sky clouds and valley cloud
-wisps, a detailed procedural lunar sphere (with maria, sculpted craters, ejecta
-rays, waxing gibbous terminator, earthshine, and a soft night/twilight halo),
-an antisolar post-rain rainbow arch (triggered both by `Auto` after rain
-and when switching manually out of rain during daylight), road wetness and snow
-shoulders, a headlight, and the precipitation quads. `Atmosphere::default_atmosphere()`
-is clear alpine noon, and the world build applies clear noon for whichever theme
-is loaded.
+The `Atmosphere` node under the world applies that state to world-space
+directional lighting: a glowing Sun disc and atmospheric corona, a procedural
+lunar sphere and halo whose lit terminator and phase track the real Sun
+direction, a full-sky rotating starfield (`MultiMeshInstance3D`) that wheels
+around the celestial pole, and soft directional moonlight at night. It follows
+the rider horizontally for sky, fog, terrain haze, and snow cover. High clouds
+are an upper-hemisphere raymarched volumetric dome (`Clouds`, 12.5 km radius)
+instead of a spinning ring of faceted meshes. A per-session [`cloud_seed`] from
+wall-clock time picks the macro cloud shapes; [`cloud_wind_mps`] drives linear
+travel with gentle rider XZ parallax, and shown coverage and density ease toward
+each weather target. The shader uses 4-octave 3D fBm macro shapes with 3-octave
+billow erosion, 16-step raymarching with interleaved gradient noise jitter,
+three-sample directional Beer-Powder self-shadowing, Henyey-Greenstein backlit
+silver lining, and a rose-gold underside bounce when the sun is low. Soft
+feathered valley mist wisps (`CloudWisps`) drift in a wrapped box at the valley
+deck elevation (about 445 m on high passes, scaled down on short low courses)
+and appear only when [`valley_cloud_opacity`] is above 0.35. An antisolar
+post-rain rainbow arch (triggered both by `Auto` after rain and when switching
+manually out of rain during daylight) sits beside road wetness and snow
+shoulders, a headlight, and the precipitation quads. `Atmosphere::default_atmosphere()` is clear alpine
+noon, and the world build applies clear noon for whichever theme is loaded.
+
+[`TimeOfDay::Auto`]: ../crates/pp-world/src/atmosphere.rs
+[`Weather::Auto`]: ../crates/pp-world/src/atmosphere.rs
+[`cloud_coverage`]: ../crates/pp-world/src/atmosphere.rs
+[`cloud_density`]: ../crates/pp-world/src/atmosphere.rs
+[`cloud_wind_mps`]: ../crates/pp-world/src/atmosphere.rs
+[`valley_cloud_opacity`]: ../crates/pp-world/src/atmosphere.rs
+[`cloud_seed`]: ../crates/pp-godot/src/world/atmosphere.rs

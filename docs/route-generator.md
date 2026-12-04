@@ -132,21 +132,29 @@ Those four road fingerprints are unchanged by the trail ride kind.
 sets `CourseKind::Trail`. A trail keeps the terrain preset’s grades and
 theme, but the horizontal path **weaves**: one start/finish straight stays
 flat (about 150 m total across the seam) for the grade profile; everywhere
-else, long straights are replaced by repeating three-arc weave cells (26 m
-radius, sweep chosen so each cell closes on the spine) with side-to-side
-`flip` alternation; interior non-flat straights stay under about 40 m, with arc
-radius at least 14 m. Road specs never enter that weave step. The grade step
-also sees raised caps on trails: uphill `+4` percentage points (capped at 16),
-downhill `+8` (capped at 20), and grade rate `×1.5` (capped at 0.40). After
-the loop closes, the generator lays alternating gravel and off-road spans on
-the 3D lap. Road specs do not write `kind` or `surfaces`.
+else, straights longer than about 40 m become a seeded `corridor_weave`
+random walk inside a lateral corridor of ±13 m (scaled by `sweep_cap`) that
+returns exactly to the spine. Straight runs are tiered short, medium, and
+long up to about 175 m (220 m after a tail merge), mixed with two-arc S-jogs
+(radii 20–54 m) and three-arc chicanes (radii 19–50 m), sometimes with short
+diagonal legs; turn direction is independent each time, biased back toward the
+spine near the corridor edge rather than strict alternation, with sweeps from
+0.20 to 0.70 rad scaled by `sweep_cap`. Chord starts are straight about 65%
+of the time; after a turn, about 76% straight and 24% chain another turn,
+for roughly 55–61% straight and 39–45% curved on the flagship 10 km gravel
+routes, with arc radius at least 14 m. Road specs never enter that weave
+step. The grade step also sees raised caps on trails: uphill `+4` percentage
+points (capped at 16), downhill `+8` (capped at 20), and grade rate `×1.5`
+(capped at 0.40). After the loop closes, the generator lays alternating
+gravel and off-road spans on the 3D lap. Road specs do not write `kind` or
+`surfaces`.
 
 Published gravel rides (FNV-1a 64 of the JSON):
 
 | Route | Fingerprint |
 | --- | --- |
-| Rolling gravel 10 km, seed 13 | `06754ac300053698` |
-| Desert gravel 10 km, seed 17 | `f5a1db7de2642a40` |
+| Rolling gravel 10 km, seed 13 | `225a2ac9137059fa` |
+| Desert gravel 10 km, seed 17 | `6b177ad711854304` |
 
 ## Pictures
 

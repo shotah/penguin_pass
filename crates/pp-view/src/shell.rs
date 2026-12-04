@@ -2479,7 +2479,7 @@ mod tests {
         else {
             panic!("time of day");
         };
-        assert_eq!(settings.time_of_day, "auto");
+        assert_eq!(settings.time_of_day, "day");
         shell.handle(Command::Down, true, &snap(), &[]);
         let ShellEffect::Menu(Action::Apply(settings)) =
             shell.handle(Command::Right, true, &snap(), &[])

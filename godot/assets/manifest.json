@@ -3689,6 +3689,646 @@
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "notes": "Standalone chunky alpine pasture corner and gateway anchor post (+1.22 m cap, -0.80 m buried root). tools/models/pp_fence.py."
+    },
+    {
+      "id": "pp_cow_holstein",
+      "pack": "penguin-pass",
+      "kind": "animal",
+      "path": "res://assets/penguin-pass/models/pp_cow_holstein.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1324,
+      "height_m": 1.5,
+      "footprint_radius_m": 1.32,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.345,
+        -0.0,
+        -1.32
+      ],
+      "aabb_size_m": [
+        0.69,
+        1.5,
+        2.24
+      ],
+      "surfaces": [
+        {
+          "material": "AnimalCoat",
+          "triangles": 1324,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 7-part rigid Holstein dairy cow (~2.15 m long, facing glTF -Z, standing hooves at Y = 0.0). Asymmetric charcoal-slate patches on warm dairy cream, rosy-tan muzzle, ivory-tan horns, cupped ears, udder with 4 teats, alpine leather collar & brass cowbell. Preserves joint pivot translations on Body, Head, Tail, LegFL, LegFR, LegBL, LegBR. tools/models/pp_animals.py."
+    },
+    {
+      "id": "pp_cow_brown",
+      "pack": "penguin-pass",
+      "kind": "animal",
+      "path": "res://assets/penguin-pass/models/pp_cow_brown.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1324,
+      "height_m": 1.5,
+      "footprint_radius_m": 1.32,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.345,
+        -0.0,
+        -1.32
+      ],
+      "aabb_size_m": [
+        0.69,
+        1.5,
+        2.24
+      ],
+      "surfaces": [
+        {
+          "material": "AnimalCoat",
+          "triangles": 1324,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 7-part rigid Alpine Swiss Brown / Simmental mountain cow (~2.15 m long, facing glTF -Z, standing hooves at Y = 0.0). Warm chestnut/caramel hide, creamy white facial blaze, belly, lower stockings, and tail tuft, brass alpine cowbell. Preserves joint pivot translations on Body, Head, Tail, LegFL, LegFR, LegBL, LegBR. tools/models/pp_animals.py."
+    },
+    {
+      "id": "pp_sheep",
+      "pack": "penguin-pass",
+      "kind": "animal",
+      "path": "res://assets/penguin-pass/models/pp_sheep.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1440,
+      "height_m": 0.808,
+      "footprint_radius_m": 0.66,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.295,
+        -0.0,
+        -0.66
+      ],
+      "aabb_size_m": [
+        0.595,
+        0.808,
+        1.18
+      ],
+      "surfaces": [
+        {
+          "material": "AnimalCoat",
+          "triangles": 1440,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 7-part rigid chunky woolly alpine sheep (~1.18 m long, facing glTF -Z, standing hooves at Y = 0.0). Layered overlapping subdivisions=2 faceted ivory-cream wool cushions, dark charcoal-brown face, drooping ears, forehead wool cap, slender legs, and stubby woolly tail. Preserves joint pivot translations on Body, Head, Tail, LegFL, LegFR, LegBL, LegBR. tools/models/pp_animals.py."
+    },
+    {
+      "id": "pp_pig",
+      "pack": "penguin-pass",
+      "kind": "animal",
+      "path": "res://assets/penguin-pass/models/pp_pig.gltf",
+      "license": "CC0-1.0",
+      "triangles": 846,
+      "height_m": 0.686,
+      "footprint_radius_m": 0.64,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.25,
+        -0.0,
+        -0.64
+      ],
+      "aabb_size_m": [
+        0.5,
+        0.686,
+        1.202
+      ],
+      "surfaces": [
+        {
+          "material": "AnimalCoat",
+          "triangles": 846,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 7-part rigid stocky farm pig (~1.15 m long, facing glTF -Z, standing hooves at Y = 0.0). Plump faceted barrel torso, warm dusty terracotta-pink hide, upturned snout disc with recessed nostrils, forward-folding floppy ears, dark split-hoof trotters, and 3D corkscrew curly tail. Preserves joint pivot translations on Body, Head, Tail, LegFL, LegFR, LegBL, LegBR. tools/models/pp_animals.py."
+    },
+    {
+      "id": "pp_dead_tree_alpine_1",
+      "pack": "penguin-pass",
+      "kind": "tree_dead",
+      "path": "res://assets/penguin-pass/models/pp_dead_tree_alpine_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1738,
+      "height_m": 9.015,
+      "footprint_radius_m": 3.158,
+      "aabb_min_m": [
+        -1.399,
+        -2.1,
+        -1.811
+      ],
+      "aabb_size_m": [
+        4.345,
+        9.015,
+        3.267
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Dead_Alpine",
+          "triangles": 1738,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Wind-sculpted timberline bristlecone / krummholz snag (6.9 m above ground, buried roots to -2.10 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_dead_tree_alpine_2",
+      "pack": "penguin-pass",
+      "kind": "tree_dead",
+      "path": "res://assets/penguin-pass/models/pp_dead_tree_alpine_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1804,
+      "height_m": 12.109,
+      "footprint_radius_m": 2.416,
+      "aabb_min_m": [
+        -1.85,
+        -2.4,
+        -1.965
+      ],
+      "aabb_size_m": [
+        3.57,
+        12.109,
+        3.662
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Dead_Alpine",
+          "triangles": 1804,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Tall lightning-split standing alpine pine snag (9.7 m above ground, buried roots to -2.40 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_dead_tree_desert_1",
+      "pack": "penguin-pass",
+      "kind": "tree_dead",
+      "path": "res://assets/penguin-pass/models/pp_dead_tree_desert_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1536,
+      "height_m": 7.378,
+      "footprint_radius_m": 2.947,
+      "aabb_min_m": [
+        -2.894,
+        -1.9,
+        -1.954
+      ],
+      "aabb_size_m": [
+        5.601,
+        7.378,
+        4.512
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Dead_Desert",
+          "triangles": 1536,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Sun-bleached gnarled desert juniper / ironwood snag (5.5 m above ground, buried roots to -1.90 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_dead_tree_desert_2",
+      "pack": "penguin-pass",
+      "kind": "tree_dead",
+      "path": "res://assets/penguin-pass/models/pp_dead_tree_desert_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1270,
+      "height_m": 6.119,
+      "footprint_radius_m": 2.78,
+      "aabb_min_m": [
+        -1.598,
+        -1.8,
+        -1.984
+      ],
+      "aabb_size_m": [
+        4.22,
+        6.119,
+        3.49
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Dead_Desert",
+          "triangles": 1270,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Leaning weathered canyon snag with fractured companion stump (4.3 m above ground, buried roots to -1.80 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_dead_bush_desert_1",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_dead_bush_desert_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1748,
+      "height_m": 1.552,
+      "footprint_radius_m": 1.009,
+      "aabb_min_m": [
+        -0.851,
+        -0.45,
+        -0.922
+      ],
+      "aabb_size_m": [
+        1.802,
+        1.552,
+        1.91
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Wood_Dead_Desert",
+          "triangles": 1748,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Arid desert tumbleweed / dry bramble tangle (1.1 m above ground, buried rootstock to -0.45 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_dead_bush_desert_2",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_dead_bush_desert_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1138,
+      "height_m": 1.427,
+      "footprint_radius_m": 1.11,
+      "aabb_min_m": [
+        -0.892,
+        -0.45,
+        -0.989
+      ],
+      "aabb_size_m": [
+        1.893,
+        1.427,
+        2.01
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Wood_Dead_Desert",
+          "triangles": 1138,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Sprawling sun-bleached desert creosote / dry sage skeleton (0.98 m above ground, buried rootstock to -0.45 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_dead_bush_alpine",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_dead_bush_alpine.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1160,
+      "height_m": 1.438,
+      "footprint_radius_m": 1.606,
+      "aabb_min_m": [
+        -0.352,
+        -0.45,
+        -0.679
+      ],
+      "aabb_size_m": [
+        1.939,
+        1.438,
+        1.489
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Wood_Dead_Alpine",
+          "triangles": 1160,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Wind-blasted mountain-top krummholz dead shrub (0.99 m above ground, buried rootstock to -0.45 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_fan_alpine",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_alpine.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2384,
+      "height_m": 1.787,
+      "footprint_radius_m": 0.385,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.315,
+        -0.0,
+        -0.167
+      ],
+      "aabb_size_m": [
+        0.668,
+        1.787,
+        0.301
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 2384,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 5-part rigid cheering alpine cycling fan (~1.72 m, facing glTF -Z, soles at Y = 0.0). Forest-pine quilted puffy jacket with overlapping waist hem, warm cream knit scarf, sun-gold ribbed knit beanie, charcoal trousers, tan boots, and brass alpine cowbell in right hand. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_jersey",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_jersey.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1752,
+      "height_m": 1.781,
+      "footprint_radius_m": 0.695,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.318,
+        0.0,
+        -0.176
+      ],
+      "aabb_size_m": [
+        1.006,
+        1.781,
+        0.294
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 1752,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 5-part rigid cheering cycling super-fan (~1.76 m, facing glTF -Z, soles at Y = 0.0). Fitted ember-orange mountain jersey with cream chest stripe, navy shorts, cream cycling socks, slate sneakers, navy & ember cycling cap, and sun-gold/ember triangular race pennant flag on wooden pole. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_hiker",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_hiker.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1928,
+      "height_m": 1.667,
+      "footprint_radius_m": 0.293,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.282,
+        -0.0,
+        -0.151
+      ],
+      "aabb_size_m": [
+        0.563,
+        1.667,
+        0.426
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 1928,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 5-part rigid cheering alpine hiker spectator (~1.66 m, facing glTF -Z, soles at Y = 0.0). Glacier-teal windbreaker with high collar and dark-teal waist hem/zip, sculpted warm-ochre alpine daypack with shoulder straps, olive-khaki trekking pants, dark hiking boots, dark-chestnut hair with faceted ponytail, and empty clapping/waving hands. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_winter",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_winter.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2176,
+      "height_m": 1.918,
+      "footprint_radius_m": 0.522,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.329,
+        -0.0,
+        -0.162
+      ],
+      "aabb_size_m": [
+        0.841,
+        1.918,
+        0.313
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 2176,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 5-part rigid cheering mountain-pass winter fan (~1.78 m, facing glTF -Z, soles at Y = 0.0). Crimson-berry mid-hip winter parka with warm cream fleece collar trim, dark slate trousers, dark brown boots, navy knit bobble hat with cream pom-pom, and hand-held cream cardboard cheer sign with navy & sun-gold chevron. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_casual",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_casual.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2004,
+      "height_m": 1.721,
+      "footprint_radius_m": 0.307,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.298,
+        0.0,
+        -0.196
+      ],
+      "aabb_size_m": [
+        0.596,
+        1.721,
+        0.407
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 2004,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 5-part rigid cheering sunny valley villager fan (~1.68 m, facing glTF -Z, soles at Y = 0.0). Ochre-mustard cardigan with cream shirt collar & V-neck insert, slate-denim trousers, brown shoes, wide-brim woven sun hat with navy hatband ribbon, and empty clapping/waving hands. tools/models/pp_fans.py."
     }
   ]
 }

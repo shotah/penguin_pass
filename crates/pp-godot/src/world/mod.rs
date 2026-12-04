@@ -3,7 +3,7 @@
 //! [`build_environment`] is the alpine morning. [`build_course`] lays the road,
 //! the heightfield, the trees, and the start line on top of a [`Course`].
 
-use godot::classes::directional_light_3d::ShadowMode;
+use godot::classes::directional_light_3d::{ShadowMode, SkyMode};
 use godot::classes::environment::{
     AmbientSource, BgMode, FogMode, GlowBlendMode, ReflectionSource, ToneMapper,
 };
@@ -16,8 +16,10 @@ use godot::classes::{
 use godot::obj::Gd;
 use godot::prelude::*;
 
+pub(crate) mod animals;
 pub(crate) mod atmosphere;
 pub(crate) mod bake;
+pub(crate) mod crowds;
 pub(crate) mod landmarks;
 pub(crate) mod loader;
 pub(crate) mod scenery;
@@ -128,6 +130,7 @@ pub fn build_environment(parent: &mut Gd<Node3D>, theme: &Theme, catalog: &Catal
 
     let mut sun = DirectionalLight3D::new_alloc();
     sun.set_name("Sun");
+    sun.set_sky_mode(SkyMode::LIGHT_ONLY);
     sun.set_rotation_degrees(Vector3::new(theme.sun.pitch, theme.sun.yaw, 0.0));
     sun.set_color(crate::theme::rgb(theme.sun.color));
     sun.set_param(LightParam::ENERGY, theme.sun.energy);

@@ -255,7 +255,8 @@ scoped in [rider-direction.md](rider-direction.md).
 | Conifers (`pp_pines`) | Good grounded silhouette | Consider bolder, less noisy bough cards to match faceted rocks |
 | Sky (`kloppenheim_06_puresky` HDR in alpine) | Photoreal clouds clash with matte props | Move all themes to procedural gradient sky; optional stylized graphic clouds |
 | Terrain (`TERRAIN_SHADER` + Poly Haven / ambientCG photo maps) | Photo grass and gravel clash | Matte stylized colour-graded ground shader, soft macro variation, stronger aerial depth bands |
-| Remaining Quaternius / Kenney scatter (`grass_common_short`, `dead_tree_*`, `bush_common_flowers`, `common_tree_*`) | Mixed saturation and spindly forms | Replace gradually with `pp_*` stylized tufts, sage, broadleaf, deadwood |
+| Remaining Quaternius / Kenney scatter (`grass_common_short`, `bush_common_flowers`, `common_tree_*`) | Mixed saturation and spindly forms | Replace gradually with `pp_*` stylized tufts, sage, and broadleaf |
+| Deadwood scatter | Stylized `pp_dead_tree_*` and `pp_dead_bush_*` (`pp_deadwood.py`) ship on `alpine.json`, `desert.json`, and `farmland.json` | Tune desert/alpine deadwood density and palette against terrain matte bands |
 | Horizon silhouettes (snow horn, desert mesas, volcano) | Present but not fully graphic | Simplify into bold faceted layered peaks and mesas that catch aerial haze cleanly |
 | Arcade props (fish, segment banners) | Readable but not fully palette-locked | Align colours and shading with the graphic palette |
 

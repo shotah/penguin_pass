@@ -15,17 +15,25 @@ pub const AUTO_START_HOUR: f32 = 8.0;
 /// Clock hour of [`TimeOfDay::Day`]. Noon, matching the built-in sun pitch.
 pub const DAY_HOUR: f32 = 12.0;
 
+/// Default waxing-gibous phase (~86% lit). Rises mid-afternoon, high at night, sets ~03:00.
+pub const DEFAULT_MOON_PHASE: f32 = 0.38;
+
+/// Independent lunar synodic cycle length in solar days during [`TimeOfDay::Auto`].
+pub const LUNAR_SYNODIC_DAYS: f32 = 8.0;
+
 /// Seconds per step in [`Weather::Auto`].
 const AUTO_CYCLE_S: f32 = 6.0 * 60.0;
 
 /// Concrete weathers walked by [`Weather::Auto`].
-const AUTO_STATES: [Weather; 6] = [
+const AUTO_STATES: [Weather; 8] = [
     Weather::Clear,
-    Weather::Cloudy,
+    Weather::HeavyClouds,
     Weather::Rain,
+    Weather::LightClouds,
     Weather::Cloudy,
     Weather::Snow,
     Weather::Fog,
+    Weather::LightClouds,
 ];
 
 /// How the ride clock is chosen.
@@ -50,8 +58,12 @@ pub enum Weather {
     Auto,
     /// The built-in look.
     Clear,
-    /// Grey light, no precipitation.
+    /// Light scattered cumulus and bright sunshine.
+    LightClouds,
+    /// Grey light, medium cloud cover, no precipitation.
     Cloudy,
+    /// Heavy overcast sky, dense cloud deck, muted diffused light.
+    HeavyClouds,
     /// Rain and a wet road.
     Rain,
     /// Snow, or dust on a desert theme.
@@ -97,6 +109,16 @@ pub struct AtmosphereState {
     pub sun_color: [f32; 3],
     /// Directional light energy.
     pub sun_energy: f32,
+    /// Degrees above the horizon. Negative is below the horizon.
+    pub moon_elevation_deg: f32,
+    /// Godot yaw degrees in world sky coordinates.
+    pub moon_azimuth_deg: f32,
+    /// `0.0..1.0`: new, first quarter, full, last quarter at 0, 0.25, 0.5, 0.75.
+    pub moon_phase: f32,
+    /// `0.0..1.0` lit fraction from phase.
+    pub moon_illumination: f32,
+    /// Soft cool moonlight energy when the sun is down and the moon is up.
+    pub moon_energy: f32,
     /// Sky top colour (sRGB 0..1).
     pub sky_zenith: [f32; 3],
     /// Sky horizon colour (sRGB 0..1).
@@ -129,6 +151,12 @@ pub struct AtmosphereState {
     pub cloud_opacity: f32,
     /// Opacity multiplier for lower valley cloud wisps (`0..1`).
     pub valley_cloud_opacity: f32,
+    /// `0.0..1.0` fraction of sky covered by volumetric clouds.
+    pub cloud_coverage: f32,
+    /// `0.0..1.0` vertical thickness / optical density of volumetric clouds.
+    pub cloud_density: f32,
+    /// Linear world-space wind `[east_mps, north_mps]` driving volumetric cloud travel.
+    pub cloud_wind_mps: [f32; 2],
     /// 0 hides stars. 1 is a full night sky.
     pub stars: f32,
     /// What is falling.
@@ -160,8 +188,8 @@ pub fn hour_at(time: TimeOfDay, ride_s: f32) -> f32 {
 
 /// Resolve `weather` at `ride_s`. A concrete weather stays put.
 ///
-/// [`Weather::Auto`] walks a fixed cycle (clear, cloudy, rain, cloudy, snow,
-/// fog) and blends across the last part of each step. `seed` rotates where
+/// [`Weather::Auto`] walks a fixed cycle and blends across the last part of each
+/// step. `seed` rotates where
 /// the cycle starts. The same seed and time always return the same mix.
 #[must_use]
 pub fn resolve_weather(weather: Weather, ride_s: f32, seed: u32) -> WeatherMix {
@@ -187,16 +215,28 @@ pub fn rainbow_sun_factor(sun_elevation_deg: f32) -> f32 {
     smoothstep(1.5, 10.0, sun_elevation_deg) * (1.0 - smoothstep(42.0, 58.0, sun_elevation_deg))
 }
 
-/// Atmosphere for one theme, one hour, and one weather.
+/// Atmosphere for one theme, one hour, one weather, and one moon phase.
 ///
 /// [`Weather::Auto`] is treated as clear. Use [`resolve_weather`] and
 /// [`mix_atmosphere`] to drift. `theme_name == "desert"` turns snow into dust.
 #[must_use]
-pub fn atmosphere_at(theme_name: &str, hour: f32, weather: Weather) -> AtmosphereState {
+pub fn atmosphere_at_lunar(
+    theme_name: &str,
+    hour: f32,
+    weather: Weather,
+    moon_phase: f32,
+) -> AtmosphereState {
     let hour = wrap_hour(hour);
     let look = look_for(theme_name);
-    let elevation = sun_elevation_deg(hour) * look.elevation / 34.0;
-    let azimuth = look.azimuth + azimuth_offset_deg(hour);
+    let sun_ha = (hour - DAY_HOUR) / 24.0 * std::f32::consts::TAU;
+    let (elevation, azimuth) = celestial_angles(sun_ha, 0.0, look.elevation, look.azimuth);
+    let moon_phase = wrap_unit(moon_phase);
+    let moon_illumination = 0.5 * (1.0 - (moon_phase * std::f32::consts::TAU).cos());
+    let moon_hour = wrap_hour(hour - moon_phase * 24.0);
+    let moon_ha = (moon_hour - DAY_HOUR) / 24.0 * std::f32::consts::TAU;
+    let moon_decl_deg = 10.0 * (moon_phase * std::f32::consts::TAU + 0.7).sin();
+    let (moon_elevation_deg, moon_azimuth_deg) =
+        celestial_angles(moon_ha, moon_decl_deg, look.elevation, look.azimuth);
     let day_t = smoothstep(8.0, 26.0, elevation);
     let warm_t = smoothstep(-1.0, 7.0, elevation) * (1.0 - smoothstep(12.0, 28.0, elevation));
     let night_sun = [0.35, 0.42, 0.62];
@@ -246,7 +286,10 @@ pub fn atmosphere_at(theme_name: &str, hour: f32, weather: Weather) -> Atmospher
         )
     };
     let sun_color = lerp3(lerp3(night_sun, look.sun_color, day_t), warm_sun, warm_t);
-    let sun_energy = look.sun_energy * smoothstep(-4.0, 18.0, elevation);
+    let sun_energy = look.sun_energy * smoothstep(-1.5, 18.0, elevation);
+    let night_moon_gate = smoothstep(-1.5, -7.5, elevation);
+    let moon_elev_factor = smoothstep(0.0, 22.0, moon_elevation_deg);
+    let moon_energy = 0.24 * night_moon_gate * moon_elev_factor * (0.12 + 0.88 * moon_illumination);
     let sky_t = smoothstep(-6.0, 14.0, elevation);
     let night_zenith = [0.04, 0.06, 0.14];
     let night_horizon = [0.09, 0.11, 0.20];
@@ -301,6 +344,11 @@ pub fn atmosphere_at(theme_name: &str, hour: f32, weather: Weather) -> Atmospher
         sun_azimuth_deg: azimuth,
         sun_color,
         sun_energy,
+        moon_elevation_deg,
+        moon_azimuth_deg,
+        moon_phase,
+        moon_illumination,
+        moon_energy,
         sky_zenith: zenith,
         sky_horizon: horizon,
         sky_ground: ground,
@@ -321,6 +369,9 @@ pub fn atmosphere_at(theme_name: &str, hour: f32, weather: Weather) -> Atmospher
         cloud_shadow,
         cloud_opacity,
         valley_cloud_opacity,
+        cloud_coverage: look.cloud_coverage,
+        cloud_density: look.cloud_density,
+        cloud_wind_mps: look.cloud_wind_mps,
         stars: smoothstep(1.0, -12.0, elevation),
         precipitation: PrecipKind::None,
         precip_intensity: 0.0,
@@ -333,6 +384,14 @@ pub fn atmosphere_at(theme_name: &str, hour: f32, weather: Weather) -> Atmospher
     state
 }
 
+/// Atmosphere for one theme, one hour, and one weather.
+///
+/// Uses [`DEFAULT_MOON_PHASE`]. See [`atmosphere_at_lunar`].
+#[must_use]
+pub fn atmosphere_at(theme_name: &str, hour: f32, weather: Weather) -> AtmosphereState {
+    atmosphere_at_lunar(theme_name, hour, weather, DEFAULT_MOON_PHASE)
+}
+
 /// Blend two atmospheres. Precipitation switches at the midpoint so rain and
 /// snow are not drawn together.
 #[must_use]
@@ -341,9 +400,14 @@ pub fn mix_atmosphere(from: &AtmosphereState, to: &AtmosphereState, t: f32) -> A
     let mut mixed = AtmosphereState {
         hour: lerp(from.hour, to.hour, t),
         sun_elevation_deg: lerp(from.sun_elevation_deg, to.sun_elevation_deg, t),
-        sun_azimuth_deg: lerp(from.sun_azimuth_deg, to.sun_azimuth_deg, t),
+        sun_azimuth_deg: lerp_angle_deg(from.sun_azimuth_deg, to.sun_azimuth_deg, t),
         sun_color: lerp3(from.sun_color, to.sun_color, t),
         sun_energy: lerp(from.sun_energy, to.sun_energy, t),
+        moon_elevation_deg: lerp(from.moon_elevation_deg, to.moon_elevation_deg, t),
+        moon_azimuth_deg: lerp_angle_deg(from.moon_azimuth_deg, to.moon_azimuth_deg, t),
+        moon_phase: lerp_unit(from.moon_phase, to.moon_phase, t),
+        moon_illumination: lerp(from.moon_illumination, to.moon_illumination, t),
+        moon_energy: lerp(from.moon_energy, to.moon_energy, t),
         sky_zenith: lerp3(from.sky_zenith, to.sky_zenith, t),
         sky_horizon: lerp3(from.sky_horizon, to.sky_horizon, t),
         sky_ground: lerp3(from.sky_ground, to.sky_ground, t),
@@ -360,6 +424,9 @@ pub fn mix_atmosphere(from: &AtmosphereState, to: &AtmosphereState, t: f32) -> A
         cloud_shadow: lerp3(from.cloud_shadow, to.cloud_shadow, t),
         cloud_opacity: lerp(from.cloud_opacity, to.cloud_opacity, t),
         valley_cloud_opacity: lerp(from.valley_cloud_opacity, to.valley_cloud_opacity, t),
+        cloud_coverage: lerp(from.cloud_coverage, to.cloud_coverage, t),
+        cloud_density: lerp(from.cloud_density, to.cloud_density, t),
+        cloud_wind_mps: lerp2(from.cloud_wind_mps, to.cloud_wind_mps, t),
         stars: lerp(from.stars, to.stars, t),
         precipitation: PrecipKind::None,
         precip_intensity: 0.0,
@@ -388,9 +455,15 @@ pub fn ride_atmosphere(
     seed: u32,
 ) -> AtmosphereState {
     let hour = hour_at(time, ride_s);
+    let moon_phase = match time {
+        TimeOfDay::Auto => {
+            wrap_unit(DEFAULT_MOON_PHASE + (ride_s / AUTO_DAY_SECONDS) / LUNAR_SYNODIC_DAYS)
+        }
+        _ => DEFAULT_MOON_PHASE,
+    };
     let mix = resolve_weather(weather, ride_s, seed);
-    let from = atmosphere_at(theme_name, hour, mix.from);
-    let to = atmosphere_at(theme_name, hour, mix.to);
+    let from = atmosphere_at_lunar(theme_name, hour, mix.from, moon_phase);
+    let to = atmosphere_at_lunar(theme_name, hour, mix.to, moon_phase);
     let mut state = mix_atmosphere(&from, &to, mix.t);
     if weather == Weather::Auto {
         state.rainbow = 0.92
@@ -430,8 +503,22 @@ fn concrete(weather: Weather) -> Weather {
 fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
     match weather {
         Weather::Clear | Weather::Auto => {}
+        Weather::LightClouds => {
+            state.sun_energy *= 0.90;
+            state.moon_energy *= 0.88;
+            state.sky_energy *= 0.96;
+            state.sky_zenith = lerp3(state.sky_zenith, [0.34, 0.48, 0.62], 0.18);
+            state.sky_horizon = lerp3(state.sky_horizon, [0.74, 0.78, 0.82], 0.16);
+            state.fog_density *= 1.18;
+            state.cloud_coverage = 0.38;
+            state.cloud_density = 0.52;
+            state.cloud_wind_mps = [22.0, -9.0];
+            state.cloud_opacity = (state.cloud_opacity + 0.04).min(0.95);
+            state.valley_cloud_opacity = (state.valley_cloud_opacity + 0.04).min(0.32);
+        }
         Weather::Cloudy => {
             state.sun_energy *= 0.68;
+            state.moon_energy *= 0.68;
             state.sky_energy *= 0.85;
             state.sky_zenith = lerp3(state.sky_zenith, [0.42, 0.48, 0.56], 0.45);
             state.sky_horizon = lerp3(state.sky_horizon, [0.64, 0.68, 0.72], 0.4);
@@ -443,9 +530,32 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
             state.cloud_shadow = lerp3(state.cloud_shadow, [0.50, 0.56, 0.64], 0.55);
             state.cloud_opacity = (state.cloud_opacity + 0.08).min(0.96);
             state.valley_cloud_opacity = (state.valley_cloud_opacity + 0.12).min(0.42);
+            state.cloud_coverage = 0.64;
+            state.cloud_density = 0.72;
+            state.cloud_wind_mps = [30.0, -12.0];
+        }
+        Weather::HeavyClouds => {
+            state.sun_energy *= 0.44;
+            state.moon_energy *= 0.42;
+            state.sky_energy *= 0.74;
+            state.sky_zenith = lerp3(state.sky_zenith, [0.28, 0.33, 0.41], 0.62);
+            state.sky_horizon = lerp3(state.sky_horizon, [0.48, 0.53, 0.59], 0.58);
+            state.sun_color = lerp3(state.sun_color, [0.76, 0.80, 0.86], 0.42);
+            state.fog_density = state.fog_density * 2.2 + 0.00008;
+            state.fog_color = lerp3(state.fog_color, [0.50, 0.55, 0.62], 0.58);
+            state.ambient_color = lerp3(state.ambient_color, [0.22, 0.28, 0.38], 0.55);
+            state.ambient_energy *= 0.80;
+            state.cloud_lit = lerp3(state.cloud_lit, [0.60, 0.65, 0.72], 0.72);
+            state.cloud_shadow = lerp3(state.cloud_shadow, [0.32, 0.37, 0.45], 0.72);
+            state.cloud_opacity = (state.cloud_opacity + 0.10).min(0.98);
+            state.valley_cloud_opacity = (state.valley_cloud_opacity + 0.18).min(0.48);
+            state.cloud_coverage = 0.88;
+            state.cloud_density = 0.94;
+            state.cloud_wind_mps = [38.0, -16.0];
         }
         Weather::Rain => {
             state.sun_energy *= 0.42;
+            state.moon_energy *= 0.42;
             state.sky_energy *= 0.72;
             state.sky_zenith = lerp3(state.sky_zenith, [0.22, 0.28, 0.36], 0.55);
             state.sky_horizon = lerp3(state.sky_horizon, [0.42, 0.48, 0.54], 0.5);
@@ -461,10 +571,14 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
             state.precipitation = PrecipKind::Rain;
             state.precip_intensity = 0.72;
             state.wetness = 0.78;
+            state.cloud_coverage = 0.92;
+            state.cloud_density = 0.96;
+            state.cloud_wind_mps = [44.0, -18.0];
         }
         Weather::Snow if desert => {
             state.snow_cover = 0.0;
             state.sun_energy *= 0.75;
+            state.moon_energy *= 0.75;
             state.sky_zenith = lerp3(state.sky_zenith, [0.64, 0.56, 0.46], 0.25);
             state.sky_horizon = lerp3(state.sky_horizon, [0.80, 0.66, 0.48], 0.35);
             state.fog_density = state.fog_density * 2.4 + 0.00012;
@@ -474,10 +588,14 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
             state.precipitation = PrecipKind::Dust;
             state.precip_intensity = 0.5;
             state.wetness = 0.0;
+            state.cloud_coverage = 0.25;
+            state.cloud_density = 0.35;
+            state.cloud_wind_mps = [48.0, -12.0];
         }
         Weather::Snow => {
             state.snow_cover = 0.78;
             state.sun_energy *= 0.72;
+            state.moon_energy *= 0.72;
             state.sky_energy *= 0.9;
             state.sky_zenith = lerp3(state.sky_zenith, [0.55, 0.63, 0.74], 0.35);
             state.sky_horizon = lerp3(state.sky_horizon, [0.78, 0.82, 0.86], 0.4);
@@ -491,19 +609,26 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
             state.precipitation = PrecipKind::Snow;
             state.precip_intensity = 0.82;
             state.wetness = 0.18;
+            state.cloud_coverage = 0.84;
+            state.cloud_density = 0.86;
+            state.cloud_wind_mps = [28.0, -14.0];
         }
         Weather::Fog => {
             state.sun_energy *= 0.42;
+            state.moon_energy *= 0.42;
             state.sky_energy *= 0.72;
             state.sky_zenith = lerp3(state.sky_zenith, state.fog_color, 0.55);
             state.sky_horizon = lerp3(state.sky_horizon, [0.70, 0.74, 0.78], 0.6);
-            state.fog_density = 0.0012;
+            state.fog_density = 0.0022;
             state.fog_color = lerp3(state.fog_color, [0.70, 0.74, 0.78], 0.7);
             state.fog_aerial = 0.55;
             state.ambient_energy *= 0.85;
             state.cloud_opacity *= 0.35;
-            state.valley_cloud_opacity = 0.45;
+            state.valley_cloud_opacity = 0.58;
             state.wetness = 0.08;
+            state.cloud_coverage = 0.72;
+            state.cloud_density = 0.65;
+            state.cloud_wind_mps = [10.0, -4.0];
         }
     }
 }
@@ -529,6 +654,9 @@ struct Look {
     cloud_shadow: [f32; 3],
     cloud_opacity: f32,
     valley_cloud_opacity: f32,
+    cloud_coverage: f32,
+    cloud_density: f32,
+    cloud_wind_mps: [f32; 2],
 }
 
 fn look_for(theme: &str) -> Look {
@@ -554,6 +682,9 @@ fn look_for(theme: &str) -> Look {
             cloud_shadow: [0.80, 0.74, 0.68],
             cloud_opacity: 0.30,
             valley_cloud_opacity: 0.0,
+            cloud_coverage: 0.08,
+            cloud_density: 0.24,
+            cloud_wind_mps: [18.0, -7.0],
         }
     } else if theme == "farmland" {
         Look {
@@ -577,6 +708,9 @@ fn look_for(theme: &str) -> Look {
             cloud_shadow: [0.74, 0.80, 0.86],
             cloud_opacity: 0.84,
             valley_cloud_opacity: 0.0,
+            cloud_coverage: 0.18,
+            cloud_density: 0.36,
+            cloud_wind_mps: [16.0, -5.0],
         }
     } else {
         Look {
@@ -600,18 +734,78 @@ fn look_for(theme: &str) -> Look {
             cloud_shadow: [0.71, 0.80, 0.86],
             cloud_opacity: 0.90,
             valley_cloud_opacity: 0.22,
+            cloud_coverage: 0.16,
+            cloud_density: 0.34,
+            cloud_wind_mps: [14.0, -6.0],
         }
     }
 }
 
-fn sun_elevation_deg(hour: f32) -> f32 {
-    let angle = (hour - 6.0) / 12.0 * std::f32::consts::PI;
-    angle.sin() * 34.0
+fn celestial_angles(
+    hour_angle_rad: f32,
+    decl_deg: f32,
+    noon_elev_deg: f32,
+    noon_azim_deg: f32,
+) -> (f32, f32) {
+    let alpha = noon_elev_deg.to_radians();
+    let decl = decl_deg.to_radians();
+    let west = decl.cos() * hour_angle_rad.sin();
+    let up = decl.cos() * hour_angle_rad.cos() * alpha.sin() + decl.sin() * alpha.cos();
+    let south = decl.cos() * hour_angle_rad.cos() * alpha.cos() - decl.sin() * alpha.sin();
+    let elev_deg = up.clamp(-1.0, 1.0).asin().to_degrees();
+    let azim_deg = wrap_deg(noon_azim_deg - west.atan2(south).to_degrees());
+    (elev_deg, azim_deg)
 }
 
-fn azimuth_offset_deg(hour: f32) -> f32 {
-    let angle = (hour - 12.0) / 12.0 * std::f32::consts::PI;
-    angle.sin() * 75.0
+fn wrap_deg(deg: f32) -> f32 {
+    if !deg.is_finite() {
+        return 0.0;
+    }
+    let mut wrapped = deg % 360.0;
+    if wrapped > 180.0 {
+        wrapped -= 360.0;
+    }
+    if wrapped < -180.0 {
+        wrapped += 360.0;
+    }
+    wrapped
+}
+
+fn wrap_unit(x: f32) -> f32 {
+    if !x.is_finite() {
+        return 0.0;
+    }
+    let mut wrapped = x % 1.0;
+    if wrapped < 0.0 {
+        wrapped += 1.0;
+    }
+    wrapped
+}
+
+fn lerp_angle_deg(a: f32, b: f32, t: f32) -> f32 {
+    let a = wrap_deg(a);
+    let b = wrap_deg(b);
+    let mut diff = b - a;
+    if diff > 180.0 {
+        diff -= 360.0;
+    }
+    if diff < -180.0 {
+        diff += 360.0;
+    }
+    wrap_deg(a + diff * t)
+}
+
+fn lerp_unit(a: f32, b: f32, t: f32) -> f32 {
+    let a = wrap_unit(a);
+    let b = wrap_unit(b);
+    let mut diff = b - a;
+    if diff > 0.5 {
+        diff -= 1.0;
+    }
+    if diff < -0.5 {
+        diff += 1.0;
+    }
+    wrap_unit(a + diff * t)
 }
 
 fn wrap_hour(hour: f32) -> f32 {
@@ -640,6 +834,10 @@ fn lerp3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
         lerp(a[1], b[1], t),
         lerp(a[2], b[2], t),
     ]
+}
+
+fn lerp2(a: [f32; 2], b: [f32; 2], t: f32) -> [f32; 2] {
+    [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]
 }
 
 #[cfg(test)]
@@ -832,5 +1030,206 @@ mod tests {
 
         let night_post_rain = ride_atmosphere("alpine", TimeOfDay::Night, Weather::Auto, 754.0, 1);
         assert!(close(night_post_rain.rainbow, 0.0));
+    }
+
+    fn azimuth_at_hour(hour: f32) -> f32 {
+        atmosphere_at("alpine", hour, Weather::Clear).sun_azimuth_deg
+    }
+
+    fn unwrap_azimuth_along(hours: &[f32]) -> Vec<f32> {
+        let mut out = Vec::with_capacity(hours.len());
+        let mut prev = azimuth_at_hour(hours[0]);
+        out.push(prev);
+        for &hour in &hours[1..] {
+            let next = azimuth_at_hour(hour);
+            let step = wrap_deg(next - prev);
+            prev = out.last().copied().unwrap() + step;
+            out.push(prev);
+        }
+        out
+    }
+
+    #[test]
+    fn sun_azimuth_sweeps_east_through_north_without_popping() {
+        let key_hours = [6.0_f32, 12.0, 18.0, 24.0];
+        let unwrapped = unwrap_azimuth_along(&key_hours);
+        for window in unwrapped.windows(2) {
+            assert!(
+                window[1] < window[0],
+                "azimuth should march east→south→west→north: {:?}",
+                unwrapped
+            );
+        }
+
+        let mut hour = 0.0;
+        let mut prev = azimuth_at_hour(hour);
+        while hour < 24.0 {
+            hour += 0.25;
+            let next = azimuth_at_hour(hour);
+            let step = wrap_deg(next - prev);
+            assert!(
+                step.abs() < 45.0,
+                "azimuth popped {prev} -> {next} at hour {hour}"
+            );
+            assert!(
+                step < 0.01,
+                "azimuth should advance around the horizon at hour {hour}"
+            );
+            prev = next;
+        }
+    }
+
+    #[test]
+    fn moon_advances_independently_during_auto_day() {
+        let ride_start = ride_atmosphere("alpine", TimeOfDay::Auto, Weather::Clear, 0.0, 0);
+        let ride_end = ride_atmosphere(
+            "alpine",
+            TimeOfDay::Auto,
+            Weather::Clear,
+            AUTO_DAY_SECONDS,
+            0,
+        );
+        assert!(close(
+            ride_start.sun_elevation_deg,
+            ride_end.sun_elevation_deg
+        ));
+        assert!(close(ride_start.sun_azimuth_deg, ride_end.sun_azimuth_deg));
+        let phase_step = wrap_unit(ride_end.moon_phase - ride_start.moon_phase);
+        assert!(
+            close(phase_step, 1.0 / LUNAR_SYNODIC_DAYS),
+            "phase step {phase_step}"
+        );
+        assert!(
+            (ride_end.moon_azimuth_deg - ride_start.moon_azimuth_deg).abs() > 0.5
+                || (ride_end.moon_elevation_deg - ride_start.moon_elevation_deg).abs() > 0.5,
+            "moon sky position should shift across one auto day"
+        );
+    }
+
+    #[test]
+    fn default_moon_visible_at_sunset_and_night() {
+        let sunset = atmosphere_at_lunar(
+            "alpine",
+            hour_at(TimeOfDay::Sunset, 0.0),
+            Weather::Clear,
+            DEFAULT_MOON_PHASE,
+        );
+        let night = atmosphere_at_lunar(
+            "alpine",
+            hour_at(TimeOfDay::Night, 0.0),
+            Weather::Clear,
+            DEFAULT_MOON_PHASE,
+        );
+        assert!(sunset.moon_elevation_deg > 0.0);
+        assert!(night.moon_elevation_deg > 5.0);
+        assert!(night.moon_energy > 0.02);
+        assert!(sunset.moon_illumination > 0.75);
+
+        let day = atmosphere_at_lunar("alpine", DAY_HOUR, Weather::Clear, DEFAULT_MOON_PHASE);
+        assert!(close(day.moon_energy, 0.0));
+
+        let new_moon_night = atmosphere_at_lunar(
+            "alpine",
+            hour_at(TimeOfDay::Night, 0.0),
+            Weather::Clear,
+            0.0,
+        );
+        assert!(new_moon_night.moon_energy < day.moon_energy + 0.001);
+
+        let below_horizon =
+            atmosphere_at_lunar("alpine", hour_at(TimeOfDay::Day, 0.0), Weather::Clear, 0.75);
+        assert!(below_horizon.moon_elevation_deg < 0.0);
+        assert!(close(below_horizon.moon_energy, 0.0));
+    }
+
+    #[test]
+    fn sun_and_moon_energy_never_overlap() {
+        let mut hour = 0.0;
+        while hour < 24.0 {
+            let state = atmosphere_at("alpine", hour, Weather::Clear);
+            assert!(
+                state.sun_energy < 1e-6 || state.moon_energy < 1e-6,
+                "both lit at hour {hour}: sun {} moon {}",
+                state.sun_energy,
+                state.moon_energy
+            );
+            hour += 0.1;
+        }
+    }
+
+    #[test]
+    fn celestial_noon_matches_zero_declination() {
+        let elev34 = celestial_angles(0.0, 0.0, 34.0, -62.0);
+        assert!(close(elev34.0, 34.0));
+        assert!(close(elev34.1, -62.0));
+    }
+
+    #[test]
+    fn moon_illumination_follows_phase() {
+        let full = atmosphere_at_lunar("alpine", DAY_HOUR, Weather::Clear, 0.5);
+        assert!(close(full.moon_illumination, 1.0));
+        let new = atmosphere_at_lunar("alpine", DAY_HOUR, Weather::Clear, 0.0);
+        assert!(close(new.moon_illumination, 0.0));
+    }
+
+    #[test]
+    fn volumetric_cloud_coverage_and_density_progress_with_weather() {
+        let clear = atmosphere_at("alpine", DAY_HOUR, Weather::Clear);
+        let light = atmosphere_at("alpine", DAY_HOUR, Weather::LightClouds);
+        let cloudy = atmosphere_at("alpine", DAY_HOUR, Weather::Cloudy);
+        let heavy = atmosphere_at("alpine", DAY_HOUR, Weather::HeavyClouds);
+        let rain = atmosphere_at("alpine", DAY_HOUR, Weather::Rain);
+
+        assert!(clear.cloud_coverage < light.cloud_coverage);
+        assert!(light.cloud_coverage < cloudy.cloud_coverage);
+        assert!(cloudy.cloud_coverage < heavy.cloud_coverage);
+        assert!(heavy.cloud_coverage <= rain.cloud_coverage);
+
+        assert!(clear.cloud_density < light.cloud_density);
+        assert!(light.cloud_density < cloudy.cloud_density);
+        assert!(cloudy.cloud_density < heavy.cloud_density);
+        assert!(heavy.cloud_density <= rain.cloud_density);
+    }
+
+    #[test]
+    fn sun_energy_drops_through_cloud_gradations() {
+        let clear = atmosphere_at("alpine", DAY_HOUR, Weather::Clear);
+        let light = atmosphere_at("alpine", DAY_HOUR, Weather::LightClouds);
+        let cloudy = atmosphere_at("alpine", DAY_HOUR, Weather::Cloudy);
+        let heavy = atmosphere_at("alpine", DAY_HOUR, Weather::HeavyClouds);
+
+        assert!(clear.sun_energy > light.sun_energy);
+        assert!(light.sun_energy > cloudy.sun_energy);
+        assert!(cloudy.sun_energy > heavy.sun_energy);
+    }
+
+    #[test]
+    fn fog_raises_mist_and_keeps_gentle_wind() {
+        let clear = atmosphere_at("alpine", DAY_HOUR, Weather::Clear);
+        let fog = atmosphere_at("alpine", DAY_HOUR, Weather::Fog);
+
+        assert!(fog.fog_density > clear.fog_density);
+        assert!(close(fog.fog_density, 0.0022));
+        assert!(fog.valley_cloud_opacity > clear.valley_cloud_opacity);
+        assert!(close(fog.valley_cloud_opacity, 0.58));
+        assert!(close(fog.cloud_wind_mps[0], 10.0));
+        assert!(close(fog.cloud_wind_mps[1], -4.0));
+        assert!(fog.cloud_wind_mps[0].abs() < 20.0);
+    }
+
+    #[test]
+    fn mix_atmosphere_blends_volumetric_cloud_fields() {
+        let clear = atmosphere_at("alpine", DAY_HOUR, Weather::Clear);
+        let rainy = atmosphere_at("alpine", DAY_HOUR, Weather::Rain);
+        let mid = mix_atmosphere(&clear, &rainy, 0.5);
+
+        assert!(mid.cloud_coverage > clear.cloud_coverage);
+        assert!(mid.cloud_coverage < rainy.cloud_coverage);
+        assert!(mid.cloud_density > clear.cloud_density);
+        assert!(mid.cloud_density < rainy.cloud_density);
+        assert!(mid.cloud_wind_mps[0] > clear.cloud_wind_mps[0]);
+        assert!(mid.cloud_wind_mps[0] < rainy.cloud_wind_mps[0]);
+        assert!(mid.cloud_wind_mps[1] < clear.cloud_wind_mps[1]);
+        assert!(mid.cloud_wind_mps[1] > rainy.cloud_wind_mps[1]);
     }
 }

@@ -52,7 +52,7 @@ done
 copy_asset "docs/img/tv/round3-1080.png" "companion-dashboard.png"
 
 # Atmosphere strip
-for name in alpine-dawn alpine-sunset desert-sunset alpine-night moon-night alpine-rain alpine-rainbow alpine-snow; do
+for name in alpine-dawn alpine-sunset desert-sunset alpine-night moon-night alpine-clouds alpine-fog alpine-rain alpine-rainbow alpine-snow; do
   copy_asset "docs/img/world/atmosphere/${name}.png" "${name}.png"
 done
 

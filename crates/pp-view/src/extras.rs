@@ -1,37 +1,48 @@
 //! Text for the sky, the bots, workouts, and Strava.
 
-const TIMES: [&str; 5] = ["day", "auto", "dawn", "sunset", "night"];
-const WEATHERS: [&str; 6] = ["clear", "auto", "cloudy", "rain", "snow", "fog"];
+const TIMES: [&str; 5] = ["auto", "day", "dawn", "sunset", "night"];
+const WEATHERS: [&str; 8] = [
+    "clear",
+    "auto",
+    "light-clouds",
+    "cloudy",
+    "heavy-clouds",
+    "rain",
+    "snow",
+    "fog",
+];
 const BOT_COUNTS: [u8; 4] = [0, 4, 8, 12];
 
-/// Label for a time-of-day id. Unknown ids read as Day.
+/// Label for a time-of-day id. Unknown ids read as Auto.
 #[must_use]
 pub fn time_label(id: &str) -> &'static str {
     match id {
-        "auto" => "Auto",
+        "day" => "Day",
         "dawn" => "Dawn",
         "sunset" => "Sunset",
         "night" => "Night",
-        _ => "Day",
+        _ => "Auto",
     }
 }
 
 /// The next or previous time-of-day id.
 #[must_use]
 pub fn cycle_time(id: &str, next: bool) -> &'static str {
-    step(&TIMES[..], id, next, "day")
+    step(&TIMES[..], id, next, "auto")
 }
 
-/// Label for a weather id. Unknown ids read as Clear.
+/// Label for a weather id. Unknown ids read as Sunny.
 #[must_use]
 pub fn weather_label(id: &str) -> &'static str {
     match id {
         "auto" => "Auto",
-        "cloudy" => "Cloudy",
+        "light-clouds" => "Light clouds",
+        "cloudy" => "Medium clouds",
+        "heavy-clouds" => "Heavy clouds",
         "rain" => "Rain",
         "snow" => "Snow",
         "fog" => "Fog",
-        _ => "Clear",
+        _ => "Sunny",
     }
 }
 
@@ -273,10 +284,18 @@ mod tests {
     #[test]
     fn time_and_weather_step_and_wrap() {
         assert_eq!(time_label("dawn"), "Dawn");
-        assert_eq!(time_label("nope"), "Day");
-        assert_eq!(cycle_time("night", true), "day");
-        assert_eq!(cycle_time("day", false), "night");
+        assert_eq!(time_label("nope"), "Auto");
+        assert_eq!(cycle_time("night", true), "auto");
+        assert_eq!(cycle_time("auto", false), "night");
+        assert_eq!(weather_label("clear"), "Sunny");
+        assert_eq!(weather_label("light-clouds"), "Light clouds");
+        assert_eq!(weather_label("cloudy"), "Medium clouds");
+        assert_eq!(weather_label("heavy-clouds"), "Heavy clouds");
         assert_eq!(weather_label("fog"), "Fog");
+        assert_eq!(cycle_weather("auto", true), "light-clouds");
+        assert_eq!(cycle_weather("light-clouds", true), "cloudy");
+        assert_eq!(cycle_weather("cloudy", true), "heavy-clouds");
+        assert_eq!(cycle_weather("heavy-clouds", true), "rain");
         assert_eq!(cycle_weather("fog", true), "clear");
         assert_eq!(cycle_weather("clear", false), "fog");
     }

@@ -270,6 +270,24 @@ fn longest_non_flat_line_m(course: &Course, json: &str) -> f64 {
     longest
 }
 
+fn distinct_arc_radii_from_json(json: &str) -> usize {
+    let value: Value = serde_json::from_str(json).expect("json");
+    let Some(segs) = value["segments"].as_array() else {
+        return 0;
+    };
+    let mut radii = Vec::new();
+    for seg in segs {
+        if seg["type"].as_str() == Some("arc") {
+            let r = seg["radius_m"].as_f64().unwrap_or(0.0);
+            let rounded = (r * 10.0).round() / 10.0;
+            if !radii.iter().any(|v: &f64| (*v - rounded).abs() < 0.5) {
+                radii.push(rounded);
+            }
+        }
+    }
+    radii.len()
+}
+
 fn both_surfaces(course: &Course) {
     let mut gravel = false;
     let mut dirt = false;
@@ -282,6 +300,56 @@ fn both_surfaces(course: &Course) {
         }
     }
     assert!(gravel && dirt, "trail needs gravel and dirt spans");
+}
+
+fn assert_trail_rideable(
+    preset: TerrainPreset,
+    seed: u64,
+    distance_m: f64,
+    fine_clearance: bool,
+    label: &str,
+) {
+    let base = preset.params();
+    let grade = trail_grade_params(base);
+    let built = generate(&trail_spec(label, seed, distance_m, preset)).unwrap_or_else(|err| {
+        panic!("{label} seed {seed} {distance_m} m: {err}");
+    });
+    let json = built.json();
+    let course = Course::from_str(json).expect("json parses");
+    assert!(course.is_trail(), "{label}");
+    both_surfaces(&course);
+    assert!((course.length_m() - distance_m).abs() < 1.0, "{label}");
+    let target = grade.ascent_per_km * distance_m / 1000.0;
+    let ascent = f64::from(course.total_ascent_m());
+    assert!(
+        (ascent - target).abs() <= ascent_tolerance_m(target) + 0.2,
+        "{label} ascent {ascent} vs {target}"
+    );
+    grade_ok(&course, &grade);
+    radius_ok(&course, 14.0);
+    footprint_ok(&course, distance_m);
+    let step = if fine_clearance { 4.0 } else { 18.0 };
+    clearance_ok(&course, step);
+
+    let longest = longest_non_flat_line_m(&course, json);
+    assert!(
+        (40.0..=230.0).contains(&longest),
+        "{label} longest non-flat line {longest:.1} m"
+    );
+    let arc_frac = arc_fraction_from_json(json);
+    let arc_hi = match preset {
+        TerrainPreset::Flat | TerrainPreset::Rolling => 0.52,
+        TerrainPreset::Desert => 0.56,
+        TerrainPreset::Mountain => 0.58,
+    };
+    assert!(
+        (0.20..=arc_hi).contains(&arc_frac),
+        "{label} arc fraction {arc_frac:.3}"
+    );
+    assert!(
+        distinct_arc_radii_from_json(json) >= 3,
+        "{label} needs varied turn radii"
+    );
 }
 
 fn assert_rideable(preset: TerrainPreset, seed: u64, distance_m: f64, fine_clearance: bool) {
@@ -315,42 +383,46 @@ fn assert_rideable(preset: TerrainPreset, seed: u64, distance_m: f64, fine_clear
 
 #[test]
 fn rolling_gravel_ten_km_seed_thirteen() {
-    let grade = trail_grade_params(TerrainPreset::Rolling.params());
-    let built = generate(&trail_spec(
-        "Rolling gravel 10 km",
+    assert_trail_rideable(
+        TerrainPreset::Rolling,
         13,
         10_000.0,
-        TerrainPreset::Rolling,
-    ))
-    .expect("rolling gravel");
-    let course = Course::from_str(built.json()).expect("json");
-    assert!(course.is_trail());
-    both_surfaces(&course);
-    grade_ok(&course, &grade);
+        true,
+        "Rolling gravel 10 km",
+    );
 }
 
 #[test]
 fn desert_gravel_ten_km_seed_seventeen() {
-    let base = TerrainPreset::Desert.params();
-    let grade = trail_grade_params(base);
-    let built = generate(&trail_spec(
-        "Desert gravel 10 km",
+    assert_trail_rideable(
+        TerrainPreset::Desert,
         17,
         10_000.0,
-        TerrainPreset::Desert,
-    ))
-    .expect("desert gravel");
-    let course = Course::from_str(built.json()).expect("json");
-    assert!(course.is_trail());
-    both_surfaces(&course);
-    grade_ok(&course, &grade);
-    assert!(
-        longest_non_flat_line_m(&course, built.json()) < 40.5,
-        "longest weave straight"
+        true,
+        "Desert gravel 10 km",
     );
-    assert!(
-        arc_fraction_from_json(built.json()) > 0.55,
-        "trail should be mostly arcs"
+}
+
+#[test]
+fn trail_presets_at_five_and_ten_km() {
+    let started = Instant::now();
+    for preset in [
+        TerrainPreset::Flat,
+        TerrainPreset::Rolling,
+        TerrainPreset::Mountain,
+        TerrainPreset::Desert,
+    ] {
+        for distance_m in [5_000.0, 10_000.0] {
+            for seed in [0_u64, 3, 7, 13, 17, 21] {
+                let fine = seed < 3;
+                let label = format!("{preset:?} trail {distance_m} m s{seed}");
+                assert_trail_rideable(preset, seed, distance_m, fine, &label);
+            }
+        }
+    }
+    eprintln!(
+        "trail property suite {:.1}s",
+        started.elapsed().as_secs_f64()
     );
 }
 

@@ -3709,9 +3709,9 @@ impl Game {
         let telemetry = self.session().telemetry();
         let settings = self.session().settings();
         let screen = self.shell.screen();
-        let water_proximity = self
-            .session()
-            .course()
+        let course = self.session().course();
+        let rider_pos = course.map(|course| course.position_at(telemetry.distance_m));
+        let water_proximity = course
             .map(|course| {
                 let crossings = course.crossings();
                 if crossings.is_empty() {
@@ -3728,6 +3728,10 @@ impl Game {
                 }
                 pp_view::sound::water_proximity(nearest_m)
             })
+            .unwrap_or(0.0);
+        let crowd_proximity = rider_pos
+            .map(|rider| self.nearest_crowd_distance_m(rider[0], rider[2]))
+            .map(pp_view::sound::crowd_proximity)
             .unwrap_or(0.0);
         pp_view::sound::RideInput {
             speed_mps: telemetry.speed_mps,
@@ -3752,7 +3756,45 @@ impl Game {
             ),
             breathing: settings.rider_breathing,
             water_proximity,
+            crowd_proximity,
         }
+    }
+
+    fn nearest_crowd_distance_m(&self, rider_x: f32, rider_z: f32) -> f32 {
+        let mut nearest_m = f32::INFINITY;
+        if let Some(crowds) = self.base().try_get_node_as::<Node3D>("World/Crowds") {
+            let children = crowds.get_children();
+            for child in children.iter_shared() {
+                let Ok(node) = child.try_cast::<Node3D>() else {
+                    continue;
+                };
+                let pos = node.get_global_position();
+                let dx = rider_x - pos.x;
+                let dz = rider_z - pos.z;
+                nearest_m = nearest_m.min((dx * dx + dz * dz).sqrt());
+            }
+        }
+        if let Some(banners) = self.base().try_get_node_as::<Node3D>("Banners") {
+            let children = banners.get_children();
+            for child in children.iter_shared() {
+                let Ok(node) = child.try_cast::<Node3D>() else {
+                    continue;
+                };
+                let name = node.get_name().to_string();
+                if !name.starts_with("Finish")
+                    && node
+                        .try_get_node_as::<godot::classes::Node>("NameFront")
+                        .is_some()
+                {
+                    continue;
+                }
+                let pos = node.get_global_position();
+                let dx = rider_x - pos.x;
+                let dz = rider_z - pos.z;
+                nearest_m = nearest_m.min((dx * dx + dz * dz).sqrt());
+            }
+        }
+        nearest_m
     }
 
     fn note_sound_event(&mut self, event: &pp_session::RideEvent) {
@@ -4732,18 +4774,20 @@ fn place_ghost(
 
 fn parse_time(id: &str) -> pp_world::TimeOfDay {
     match id {
-        "auto" => pp_world::TimeOfDay::Auto,
+        "day" => pp_world::TimeOfDay::Day,
         "dawn" => pp_world::TimeOfDay::Dawn,
         "sunset" => pp_world::TimeOfDay::Sunset,
         "night" => pp_world::TimeOfDay::Night,
-        _ => pp_world::TimeOfDay::Day,
+        _ => pp_world::TimeOfDay::Auto,
     }
 }
 
 fn parse_weather(id: &str) -> pp_world::Weather {
     match id {
         "auto" => pp_world::Weather::Auto,
-        "cloudy" => pp_world::Weather::Cloudy,
+        "light-clouds" | "light" => pp_world::Weather::LightClouds,
+        "cloudy" | "medium-clouds" | "medium" => pp_world::Weather::Cloudy,
+        "heavy-clouds" | "heavy" | "overcast" => pp_world::Weather::HeavyClouds,
         "rain" => pp_world::Weather::Rain,
         "snow" => pp_world::Weather::Snow,
         "fog" => pp_world::Weather::Fog,

@@ -6,10 +6,14 @@ use godot::classes::MeshInstance3D;
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::Course;
-use pp_world::{LandmarkRequest, PlacedLandmark, SiteKind, place_landmarks};
+use pp_world::{
+    AnimalSpecies, LandmarkRequest, ObstacleDisc, PastureBounds, PlacedLandmark, SiteKind,
+    place_landmarks,
+};
 
 use crate::assets::Catalog;
 use crate::theme::Theme;
+use crate::world::animals;
 use crate::world::terrain::Field;
 
 struct Kind {
@@ -606,6 +610,13 @@ fn build_village_models(placer: &mut LandmarkPlacer<'_>) {
             1.0,
         );
     }
+    super::crowds::spawn_village_crowd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        site_seed(placer.site) ^ 0x5649_4C4C,
+    );
 }
 
 fn build_mill(placer: &mut LandmarkPlacer<'_>) {
@@ -645,6 +656,21 @@ fn build_arch(placer: &mut LandmarkPlacer<'_>) {
     manifest_prop(placer, "Arch", "pp_desert_arch", Vector3::ZERO, 0.0, 1.0);
 }
 
+fn site_seed(site: &PlacedLandmark) -> u64 {
+    let mut hash: u64 = 0x517C_C1B7_2722_0A95;
+    for value in [
+        u64::from(site.x.to_bits()),
+        u64::from(site.z.to_bits()),
+        site.distance_m.to_bits(),
+    ] {
+        hash = hash.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ value;
+    }
+    for byte in site.id.as_bytes() {
+        hash = hash.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ u64::from(*byte);
+    }
+    hash
+}
+
 fn build_animals(placer: &mut LandmarkPlacer<'_>) {
     build_fence_pen(placer, "Pen", 7, 5, Some(3));
     manifest_prop(
@@ -678,6 +704,51 @@ fn build_animals(placer: &mut LandmarkPlacer<'_>) {
         Vector3::new(6.0, 0.0, 5.0),
         0.5,
         1.0,
+    );
+    let species: &[AnimalSpecies] = if placer.site.id == "herd" {
+        &[
+            AnimalSpecies::CowBrown,
+            AnimalSpecies::CowBrown,
+            AnimalSpecies::CowHolstein,
+            AnimalSpecies::CowBrown,
+            AnimalSpecies::CowHolstein,
+        ]
+    } else {
+        &[
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::CowBrown,
+            AnimalSpecies::CowBrown,
+        ]
+    };
+    let bounds = PastureBounds {
+        min_x: -12.6,
+        max_x: 12.6,
+        min_z: -8.6,
+        max_z: 8.6,
+        obstacles: vec![
+            ObstacleDisc {
+                x: 0.0,
+                z: 0.0,
+                radius_m: 2.4,
+            },
+            ObstacleDisc {
+                x: 6.0,
+                z: 5.0,
+                radius_m: 1.8,
+            },
+        ],
+    };
+    animals::spawn_herd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        site_seed(placer.site),
+        species,
+        bounds,
     );
 }
 
@@ -871,6 +942,26 @@ fn build_barn(placer: &mut LandmarkPlacer<'_>) {
         1.0,
     );
     build_fence_run(placer, "Fence", Vector3::new(-10.0, 0.0, -7.0), 0.0, 1.0, 6);
+    let bounds = PastureBounds {
+        min_x: 4.5,
+        max_x: 11.5,
+        min_z: -5.5,
+        max_z: 5.5,
+        obstacles: vec![ObstacleDisc {
+            x: -2.0,
+            z: 0.0,
+            radius_m: 5.5,
+        }],
+    };
+    animals::spawn_herd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        site_seed(placer.site),
+        &[AnimalSpecies::Pig, AnimalSpecies::Pig, AnimalSpecies::Pig],
+        bounds,
+    );
 }
 
 fn build_silo_row(placer: &mut LandmarkPlacer<'_>) {
@@ -920,6 +1011,43 @@ fn build_farmstead(placer: &mut LandmarkPlacer<'_>) {
         1.0,
     );
     build_stone_wall_run(placer, "Wall", Vector3::new(-8.0, 0.0, -6.0), 1.0, 0.0, 5);
+    let bounds = PastureBounds {
+        min_x: -7.5,
+        max_x: 8.5,
+        min_z: -4.5,
+        max_z: 9.5,
+        obstacles: vec![
+            ObstacleDisc {
+                x: -5.0,
+                z: 3.0,
+                radius_m: 5.5,
+            },
+            ObstacleDisc {
+                x: 6.0,
+                z: 2.0,
+                radius_m: 5.5,
+            },
+            ObstacleDisc {
+                x: 1.0,
+                z: -1.0,
+                radius_m: 2.4,
+            },
+        ],
+    };
+    animals::spawn_herd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        site_seed(placer.site),
+        &[
+            AnimalSpecies::CowHolstein,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Pig,
+        ],
+        bounds,
+    );
 }
 
 fn build_pasture(placer: &mut LandmarkPlacer<'_>) {
@@ -948,6 +1076,60 @@ fn build_pasture(placer: &mut LandmarkPlacer<'_>) {
         0.9,
         1.0,
     );
+    let seed = site_seed(placer.site);
+    let species: &[AnimalSpecies] = match seed % 3 {
+        0 => &[
+            AnimalSpecies::CowHolstein,
+            AnimalSpecies::CowHolstein,
+            AnimalSpecies::CowBrown,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+        ],
+        1 => &[
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Sheep,
+            AnimalSpecies::Pig,
+            AnimalSpecies::Pig,
+        ],
+        _ => &[
+            AnimalSpecies::CowBrown,
+            AnimalSpecies::CowHolstein,
+            AnimalSpecies::Pig,
+            AnimalSpecies::Pig,
+            AnimalSpecies::Pig,
+            AnimalSpecies::Sheep,
+        ],
+    };
+    let bounds = PastureBounds {
+        min_x: -16.6,
+        max_x: 16.6,
+        min_z: -10.6,
+        max_z: 10.6,
+        obstacles: vec![
+            ObstacleDisc {
+                x: 0.0,
+                z: 0.0,
+                radius_m: 2.4,
+            },
+            ObstacleDisc {
+                x: 7.0,
+                z: -3.0,
+                radius_m: 1.8,
+            },
+        ],
+    };
+    animals::spawn_herd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        seed,
+        species,
+        bounds,
+    );
 }
 
 fn build_windmill(placer: &mut LandmarkPlacer<'_>) {
@@ -974,6 +1156,33 @@ fn build_hay_yard(placer: &mut LandmarkPlacer<'_>) {
     );
     wheat_cluster(placer, "Hay", 1.0, 0.0, 0.2);
     build_fence_run(placer, "Fence", Vector3::new(5.0, 0.0, -4.0), 0.0, 1.0, 5);
+    let bounds = PastureBounds {
+        min_x: -2.0,
+        max_x: 4.0,
+        min_z: -5.0,
+        max_z: 7.0,
+        obstacles: vec![
+            ObstacleDisc {
+                x: -5.0,
+                z: 0.0,
+                radius_m: 5.2,
+            },
+            ObstacleDisc {
+                x: 1.0,
+                z: 0.0,
+                radius_m: 2.4,
+            },
+        ],
+    };
+    animals::spawn_herd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        site_seed(placer.site),
+        &[AnimalSpecies::Pig, AnimalSpecies::Pig, AnimalSpecies::Sheep],
+        bounds,
+    );
 }
 
 #[cfg(test)]
