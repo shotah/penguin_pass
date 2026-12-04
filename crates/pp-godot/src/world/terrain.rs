@@ -799,9 +799,13 @@ mod crossing_tests {
         let mut field = Field::new(&raw, 0);
         field.use_relief(pp_view::theme::Theme::builtin().relief.clone(), 0);
         let notches = notches_for_crossings(&course, &field);
-        assert_eq!(notches.len(), 1);
+        assert_eq!(notches.len(), 4);
         assert!((notches[0].half_width_m - 8.4).abs() < 0.01);
         assert!((notches[0].side_blend_m - 3.8).abs() < 0.01);
+        for viaduct in &notches[1..] {
+            assert!((viaduct.half_width_m - 28.0).abs() < 0.01);
+            assert!((viaduct.side_blend_m - 14.0).abs() < 0.01);
+        }
     }
 
     #[test]
