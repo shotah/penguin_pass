@@ -38,8 +38,9 @@ Draft, lane easing, and the two-bike-length gap stay as they are.
 | Field | Meaning |
 | --- | --- |
 | `name` | The floating tag. Stable for the life of the game. |
-| `preset` | `nils` or `sigrid`. |
+| `preset` | Tier-1 id: `nils`, `sigrid`, `henrik`, `maya`, or `tomas`. With **Bot riders: All**, indices 2, 5, 7, 9, and 11 use `penguin`, `goblin`, `orc`, `yeti`, and `cyber` instead. |
 | `kit` | `default`, `kit-sunrise`, `kit-glacier`, `kit-kom-dots`, `kit-fuchsia`, `kit-lime`, `kit-plum`, `kit-pear`, `kit-cobalt`, `kit-mint`, `kit-rose`, or `kit-olive`. |
+| `bike` | Cosmetic frame id: `all-rounder`, `aero`, `gravel`, `classic-steel`, or `tt`. Physics and bot watts are unchanged. |
 | `mass_kg` | Body mass. The bike is still 9 kg. Drag area still moves a little with mass, around 0.32 m². |
 | `flat_wkg` | Watts per kilogram of body mass on level ground. The tag shows this number. |
 | `climb_bias` | Fraction of power added at an 8% grade. Negative fades. Uphill only. |
@@ -83,10 +84,10 @@ road.
 
 | | Who | Body | Flat | 8% climb | Pass | Look |
 | --- | --- | --- | --- | --- | --- | --- |
-| Signe | Climber. With the group on the flat, gone once the road tips up. | sigrid, kom-dots, 58 kg, 3.6 W/kg, bias +0.30, surge 0.02, slot 3 | 209 W, 35.9 km/h | 272 W, 16.6 km/h | patient | |
-| Lars | Diesel. Motors on the flat, fades as soon as it steepens. | nils, sunrise, 92 kg, 3.3 W/kg, bias −0.25, surge 0.02, slot 5 | 304 W, 38.8 km/h | 228 W, 9.7 km/h | early | |
-| Linnea | Cannot climb. Near a moderate rider on the flat, then she falls apart. | sigrid, default, 70 kg, 2.6 W/kg, bias −0.40, surge 0.03, slot 6 | 182 W, 33.4 km/h | 109 W, 6.0 km/h | patient | |
-| Otto | Steady. The reference person. | nils, glacier, 76 kg, 2.8 W/kg, bias 0, surge 0, slot 4 | 213 W, 35.0 km/h | 213 W, 10.7 km/h | patient | |
+| Signe | Climber. With the group on the flat, gone once the road tips up. | sigrid, kom-dots, classic-steel, 58 kg, 3.6 W/kg, bias +0.30, surge 0.02, slot 3 | 209 W, 35.9 km/h | 272 W, 16.6 km/h | patient | |
+| Lars | Diesel. Motors on the flat, fades as soon as it steepens. | nils, sunrise, aero, 92 kg, 3.3 W/kg, bias −0.25, surge 0.02, slot 5 | 304 W, 38.8 km/h | 228 W, 9.7 km/h | early | |
+| Linnea | Cannot climb. Near a moderate rider on the flat, then she falls apart. | maya, default, gravel, 70 kg, 2.6 W/kg, bias −0.40, surge 0.03, slot 6 | 182 W, 33.4 km/h | 109 W, 6.0 km/h | patient | |
+| Otto | Steady. The reference person. | tomas, glacier, all-rounder, 76 kg, 2.8 W/kg, bias 0, surge 0, slot 4 | 213 W, 35.0 km/h | 213 W, 10.7 km/h | patient | |
 
 A default rider at 200 W holds 34.2 km/h on the flat and 10.2 km/h at
 250 W on 8%. Signe is a little quicker than that 200 W rider on the
@@ -98,24 +99,31 @@ Count 8 adds the manners.
 
 | | Who | Body | Flat | 8% climb | Pass |
 | --- | --- | --- | --- | --- | --- |
-| Freya | Puncher. A slow wave of ±14%, and she stands when it peaks on a grade. | sigrid, sunrise, 64 kg, 3.2 W/kg, bias +0.10, surge 0.14, slot 2 | 205 W, 35.3 km/h | 225 W, 13.0 km/h | early |
-| Hugo | Sits near the player's pace, then takes the line on the way past. | nils, default, 80 kg, 2.5 W/kg, bias −0.05, surge 0.02, slot 5 | 200 W, 33.9 km/h | 190 W, 9.2 km/h | cutting |
-| Ingrid | Quietly fast everywhere, a little better uphill. | sigrid, fuchsia, 68 kg, 3.4 W/kg, bias +0.08, surge 0.02, slot 3 | 231 W, 36.6 km/h | 250 W, 13.6 km/h | patient |
-| Peder | Heavy. Holds the flat with Otto, then walks the steep ones. | nils, kom-dots, 98 kg, 2.4 W/kg, bias −0.20, surge 0.02, slot 7 | 235 W, 34.9 km/h | 188 W, 7.6 km/h | patient |
+| Freya | Puncher. A slow wave of ±14%, and she stands when it peaks on a grade. | sigrid, sunrise, aero, 64 kg, 3.2 W/kg, bias +0.10, surge 0.14, slot 2 | 205 W, 35.3 km/h | 225 W, 13.0 km/h | early |
+| Hugo | Sits near the player's pace, then takes the line on the way past. | nils, default, tt, 80 kg, 2.5 W/kg, bias −0.05, surge 0.02, slot 5 | 200 W, 33.9 km/h | 190 W, 9.2 km/h | cutting |
+| Ingrid | Quietly fast everywhere, a little better uphill. | henrik, fuchsia, all-rounder, 68 kg, 3.4 W/kg, bias +0.08, surge 0.02, slot 3 | 231 W, 36.6 km/h | 250 W, 13.6 km/h | patient |
+| Peder | Heavy. Holds the flat with Otto, then walks the steep ones. | henrik, kom-dots, gravel, 98 kg, 2.4 W/kg, bias −0.20, surge 0.02, slot 7 | 235 W, 34.9 km/h | 188 W, 7.6 km/h | patient |
 
 Count 12 fills the lap.
 
 | | Who | Body | Flat | 8% climb | Pass |
 | --- | --- | --- | --- | --- | --- |
-| Astrid | Pure climber. Dropped on the flat, then she rides away with Signe. | sigrid, glacier, 52 kg, 3.2 W/kg, bias +0.45, surge 0.02, slot 2 | 166 W, 33.5 km/h | 241 W, 16.2 km/h | patient |
-| Jonas | Attacker. Fastest on the flat, comes past in a wave, caught on the climb. | nils, plum, 86 kg, 3.7 W/kg, bias −0.32, surge 0.10, slot 4 | 318 W, 39.9 km/h | 216 W, 9.8 km/h | early |
-| Hanna | Smooth tempo. No wave. | sigrid, lime, 73 kg, 3.1 W/kg, bias +0.04, surge 0, slot 6 | 226 W, 36.0 km/h | 235 W, 12.2 km/h | patient |
-| Leif | Moves across early and sits in the slot next to the player. | nils, cobalt, 77 kg, 2.9 W/kg, bias −0.08, surge 0.06, slot 1 | 223 W, 35.5 km/h | 205 W, 10.2 km/h | cutting |
+| Astrid | Pure climber. Dropped on the flat, then she rides away with Signe. | sigrid, glacier, classic-steel, 52 kg, 3.2 W/kg, bias +0.45, surge 0.02, slot 2 | 166 W, 33.5 km/h | 241 W, 16.2 km/h | patient |
+| Jonas | Attacker. Fastest on the flat, comes past in a wave, caught on the climb. | nils, plum, aero, 86 kg, 3.7 W/kg, bias −0.32, surge 0.10, slot 4 | 318 W, 39.9 km/h | 216 W, 9.8 km/h | early |
+| Hanna | Smooth tempo. No wave. | maya, lime, all-rounder, 73 kg, 3.1 W/kg, bias +0.04, surge 0, slot 6 | 226 W, 36.0 km/h | 235 W, 12.2 km/h | patient |
+| Leif | Moves across early and sits in the slot next to the player. | tomas, cobalt, gravel, 77 kg, 2.9 W/kg, bias −0.08, surge 0.06, slot 1 | 223 W, 35.5 km/h | 205 W, 10.2 km/h | cutting |
 
-Two bodies and twelve kits give every rider a distinct preset and kit
-pair. Signe keeps kom-dots; Ingrid wears fuchsia. Freya keeps sunrise;
-Hanna wears lime. Hugo keeps default; Jonas wears plum. Otto keeps
-glacier; Leif wears cobalt. The tag is still the sure mark inside 55 m.
+Five Tier-1 builds, twelve kits, and varied cosmetic frames give every
+rider a distinct look. Signe keeps kom-dots on classic steel; Ingrid
+wears fuchsia on an all-rounder. Freya keeps sunrise on an aero bike;
+Hanna wears lime. Hugo rides a TT frame; Jonas wears plum on aero. Otto
+keeps glacier; Leif wears cobalt on gravel. The tag is still the sure mark
+inside 55 m.
+
+With **Bot riders: All**, Linnea becomes Penguin (cast index 2), Hugo
+Goblin (5), Peder Orc (7), Jonas Yeti (9), and Leif Cyber-Rider (11);
+their watts, kits, and bikes stay as in the table unless a replacement
+slot cycles another Tier-2 id.
 
 ## Passing
 

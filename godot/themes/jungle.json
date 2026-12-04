@@ -1,0 +1,53 @@
+{
+  "name": "jungle",
+  "seed": 29,
+  "time_of_day": "day",
+  "weather": "clear",
+  "sky": {
+    "top": [0.12, 0.44, 0.56],
+    "horizon": [0.68, 0.85, 0.78],
+    "ground_horizon": [0.34, 0.54, 0.40],
+    "ground_bottom": [0.14, 0.28, 0.19],
+    "curve": 0.10,
+    "energy": 1.08,
+    "panorama": "none"
+  },
+  "sun": {
+    "pitch": -42.0,
+    "yaw": -46.0,
+    "energy": 1.32,
+    "color": [1.0, 0.95, 0.80],
+    "shadow_distance": 280.0
+  },
+  "fog": {
+    "density": 0.00038,
+    "aerial": 0.62,
+    "color": [0.54, 0.74, 0.66],
+    "energy": 0.90
+  },
+  "ground": [
+    {"name": "jungle_floor", "color": [0.16, 0.36, 0.16], "texture": "ground_forest", "normal": "", "altitude": [-40.0, 260.0], "slope": [0.0, 0.48], "blend": 24.0},
+    {"name": "mossy_slope", "color": [0.12, 0.31, 0.18], "texture": "ground_meadow", "normal": "", "altitude": [140.0, 720.0], "slope": [0.0, 0.58], "blend": 28.0},
+    {"name": "rock", "color": [0.28, 0.31, 0.29], "texture": "ground_rock", "normal": "", "altitude": [-40.0, 1400.0], "slope": [0.34, 1.4], "blend": 0.12}
+  ],
+  "relief": {
+    "amplitude_m": 220.0,
+    "wavelength_m": 1200.0,
+    "octaves": 3,
+    "snow_line_m": 4000.0,
+    "terraced": false,
+    "terrace_m": 40.0,
+    "side_m": 22.0
+  },
+  "scatter": [
+    {"kind": "tree", "ids": ["pp_jungle_1", "pp_jungle_3"], "density_per_ha": 92.0, "altitude": [-40.0, 720.0], "max_slope": 0.68, "min_road_m": 8.5, "max_road_m": 195.0, "scale": [0.9, 1.35], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.48, "cluster_frequency": 0.016, "seed": 11, "visibility_m": 420.0},
+    {"kind": "tree", "ids": ["pp_jungle_2", "pp_jungle_4"], "density_per_ha": 115.0, "altitude": [-40.0, 620.0], "max_slope": 0.70, "min_road_m": 7.0, "max_road_m": 170.0, "scale": [0.85, 1.25], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.45, "cluster_frequency": 0.02, "seed": 17, "visibility_m": 380.0},
+    {"kind": "bush", "ids": ["pp_jungle_4", "pp_fern", "pp_shrub_flowering"], "density_per_ha": 140.0, "altitude": [-40.0, 650.0], "max_slope": 0.75, "min_road_m": 5.8, "max_road_m": 65.0, "scale": [0.85, 1.35], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.35, "cluster_frequency": 0.03, "seed": 23, "visibility_m": 180.0},
+    {"kind": "bush", "ids": ["pp_fern", "pp_shrub_flowering"], "density_per_ha": 180.0, "altitude": [-40.0, 650.0], "max_slope": 0.78, "min_road_m": 5.4, "max_road_m": 26.0, "scale": [0.75, 1.25], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.25, "cluster_frequency": 0.04, "seed": 29, "visibility_m": 120.0},
+    {"kind": "grass", "ids": ["pp_grass_1", "pp_grass_2"], "density_per_ha": 420.0, "altitude": [-40.0, 650.0], "max_slope": 0.70, "min_road_m": 5.2, "max_road_m": 18.0, "scale": [0.8, 1.3], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.2, "cluster_frequency": 0.05, "seed": 31, "visibility_m": 55.0},
+    {"kind": "rock", "ids": ["pp_rock_crag_basalt", "pp_rock_slab_basalt", "pp_rock_crag_granite", "pp_rock_slab_granite"], "density_per_ha": 9.5, "altitude": [-20.0, 1000.0], "max_slope": 1.05, "min_road_m": 10.5, "max_road_m": 125.0, "scale": [1.1, 2.2], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.50, "cluster_frequency": 0.016, "seed": 37, "visibility_m": 340.0},
+    {"kind": "rock", "ids": ["pp_rock_block_a_basalt", "pp_rock_block_b_basalt", "pp_rock_cluster_basalt", "pp_rock_block_a_granite", "pp_rock_cluster_granite"], "density_per_ha": 30.0, "altitude": [-20.0, 1000.0], "max_slope": 0.95, "min_road_m": 6.5, "max_road_m": 72.0, "scale": [0.55, 1.35], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.35, "cluster_frequency": 0.022, "seed": 43, "visibility_m": 220.0},
+    {"kind": "rock", "ids": ["pp_rock_cobble_basalt", "pp_rock_cobble_granite"], "density_per_ha": 52.0, "altitude": [-20.0, 1000.0], "max_slope": 0.90, "min_road_m": 5.4, "max_road_m": 20.0, "scale": [0.45, 0.95], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.30, "cluster_frequency": 0.035, "seed": 53, "visibility_m": 80.0}
+  ],
+  "landmarks": []
+}

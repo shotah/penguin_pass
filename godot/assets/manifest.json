@@ -1218,6 +1218,150 @@
       "notes": "Alpine conifer pp_pine_5 \u2014 solid matte scalloped tiers with buried 5-lobe root buttresses to -1.8 m. Built by tools/models/pp_pines.py."
     },
     {
+      "id": "pp_pine_6",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_pine_6.gltf",
+      "license": "CC0-1.0",
+      "triangles": 904,
+      "height_m": 10.9,
+      "footprint_radius_m": 4.164,
+      "aabb_min_m": [
+        -1.125,
+        -2.3,
+        -2.885
+      ],
+      "aabb_size_m": [
+        5.09,
+        10.9,
+        5.333
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Pine",
+          "triangles": 316,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Pine",
+          "triangles": 588,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Wind-sculpted timberline flag pine (8.6 m above ground, S-curved trunk + 4 deadwood stubs + leeward bough shelves, -2.3 m buried roots). tools/models/pp_pines.py."
+    },
+    {
+      "id": "pp_pine_7",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_pine_7.gltf",
+      "license": "CC0-1.0",
+      "triangles": 956,
+      "height_m": 11.7,
+      "footprint_radius_m": 2.796,
+      "aabb_min_m": [
+        -2.463,
+        -2.3,
+        -2.424
+      ],
+      "aabb_size_m": [
+        5.122,
+        11.7,
+        5.074
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Pine",
+          "triangles": 246,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Pine",
+          "triangles": 710,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Golden alpine larch (9.4 m above ground, airy upswept golden-ochre tiers, -2.3 m buried roots). tools/models/pp_pines.py."
+    },
+    {
+      "id": "pp_pine_8",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_pine_8.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1156,
+      "height_m": 14.4,
+      "footprint_radius_m": 3.529,
+      "aabb_min_m": [
+        -3.222,
+        -2.6,
+        -2.447
+      ],
+      "aabb_size_m": [
+        6.007,
+        14.4,
+        5.163
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Pine",
+          "triangles": 336,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Pine",
+          "triangles": 820,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Twin-trunk old-growth mountain fir (11.8 m & 8.2 m bifurcated leaders, -2.6 m buried roots). tools/models/pp_pines.py."
+    },
+    {
       "id": "pp_pond",
       "pack": "penguin-pass",
       "kind": "water",
@@ -1835,6 +1979,342 @@
       "notes": "Tall alpine broadleaf tree (13 sculpted leaf cushions, 12-sided fluted trunk + 6 root buttresses buried to -2.4 m). tools/models/pp_foliage.py."
     },
     {
+      "id": "pp_broadleaf_3",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_broadleaf_3.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2940,
+      "height_m": 10.892,
+      "footprint_radius_m": 3.645,
+      "aabb_min_m": [
+        -3.543,
+        -2.1,
+        -2.667
+      ],
+      "aabb_size_m": [
+        6.893,
+        10.892,
+        5.261
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Birch",
+          "triangles": 1058,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Broadleaf",
+          "triangles": 1882,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Silver birch multi-stem clump (3 pale lenticel-banded stems, 13 sunlit chartreuse leaf cushions, -2.1 m buried roots). tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_broadleaf_4",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_broadleaf_4.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2844,
+      "height_m": 10.278,
+      "footprint_radius_m": 3.847,
+      "aabb_min_m": [
+        -3.846,
+        -2.2,
+        -3.325
+      ],
+      "aabb_size_m": [
+        7.372,
+        10.278,
+        6.423
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Broadleaf",
+          "triangles": 786,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Autumn",
+          "triangles": 2058,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Autumn amber mountain maple (14 gold-ochre/amber sculpted leaf cushions, 12-sided oak trunk + 5 buttresses buried to -2.2 m). tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_broadleaf_5",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_broadleaf_5.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3304,
+      "height_m": 12.895,
+      "footprint_radius_m": 4.969,
+      "aabb_min_m": [
+        -4.876,
+        -2.5,
+        -4.256
+      ],
+      "aabb_size_m": [
+        9.688,
+        12.895,
+        8.217
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Broadleaf",
+          "triangles": 924,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Broadleaf",
+          "triangles": 2380,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Towering ancient spreading oak (10.4 m tall x 9.7 m wide, 16 heritage olive leaf cushions, 6 buttresses buried to -2.5 m). tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_jungle_1",
+      "pack": "penguin-pass",
+      "kind": "tree_jungle",
+      "path": "res://assets/penguin-pass/models/pp_jungle_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3570,
+      "height_m": 15.979,
+      "footprint_radius_m": 6.61,
+      "aabb_min_m": [
+        -6.462,
+        -2.8,
+        -5.918
+      ],
+      "aabb_size_m": [
+        12.887,
+        15.979,
+        12.344
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Jungle",
+          "triangles": 1268,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Jungle",
+          "triangles": 2302,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Towering buttressed rainforest kapok (13.2 m above ground, 6 plank-buttresses buried to -2.8 m, 15 umbrella leaf cushions, 4 liana vines). tools/models/pp_jungle.py."
+    },
+    {
+      "id": "pp_jungle_2",
+      "pack": "penguin-pass",
+      "kind": "tree_jungle",
+      "path": "res://assets/penguin-pass/models/pp_jungle_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2796,
+      "height_m": 12.441,
+      "footprint_radius_m": 5.755,
+      "aabb_min_m": [
+        -1.576,
+        -2.2,
+        -3.641
+      ],
+      "aabb_size_m": [
+        7.044,
+        12.441,
+        7.586
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Jungle",
+          "triangles": 560,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Jungle",
+          "triangles": 2236,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Sweeping curved coconut palm (10.2 m above ground, ringed S-curved trunk, coconuts, 11 thick opaque 3D fronds, -2.2 m root bulb). tools/models/pp_jungle.py."
+    },
+    {
+      "id": "pp_jungle_3",
+      "pack": "penguin-pass",
+      "kind": "tree_jungle",
+      "path": "res://assets/penguin-pass/models/pp_jungle_3.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3374,
+      "height_m": 11.984,
+      "footprint_radius_m": 5.428,
+      "aabb_min_m": [
+        -5.256,
+        -2.5,
+        -5.22
+      ],
+      "aabb_size_m": [
+        10.38,
+        11.984,
+        10.132
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Jungle",
+          "triangles": 1116,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Jungle",
+          "triangles": 2258,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Gnarled strangler fig / banyan (9.5 m above ground, 7 descending aerial prop roots buried to -2.5 m, 15 tropical canopy cushions). tools/models/pp_jungle.py."
+    },
+    {
+      "id": "pp_jungle_4",
+      "pack": "penguin-pass",
+      "kind": "tree_jungle",
+      "path": "res://assets/penguin-pass/models/pp_jungle_4.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2332,
+      "height_m": 7.724,
+      "footprint_radius_m": 3.48,
+      "aabb_min_m": [
+        -2.597,
+        -1.8,
+        -2.828
+      ],
+      "aabb_size_m": [
+        5.962,
+        7.724,
+        5.743
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Jungle",
+          "triangles": 316,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Jungle",
+          "triangles": 2016,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Understory giant banana-palmetto cluster (5.9 m above ground, twin fibrous stems buried to -1.8 m, 14 broad wind-split 3D fronds). tools/models/pp_jungle.py."
+    },
+    {
       "id": "pp_shrub_alpine_a",
       "pack": "penguin-pass",
       "kind": "bush",
@@ -2288,18 +2768,18 @@
       "kind": "landmark",
       "path": "res://assets/penguin-pass/models/pp_mount_penguin.gltf",
       "license": "CC0-1.0",
-      "triangles": 2694,
-      "height_m": 165.0,
-      "footprint_radius_m": 126.255,
+      "triangles": 16306,
+      "height_m": 190.0,
+      "footprint_radius_m": 122.426,
       "aabb_min_m": [
-        -126.251,
-        -0.0,
-        -79.225
+        -122.062,
+        -45.0,
+        -74.063
       ],
       "aabb_size_m": [
-        243.523,
-        165.0,
-        177.203
+        240.366,
+        190.0,
+        191.688
       ],
       "material_count": 1,
       "mesh_count": 1,
@@ -2309,18 +2789,18 @@
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 2694,
+          "triangles": 16306,
           "cull_disabled": false,
           "vertex_color": true,
-          "transparency": "disabled",
-          "alpha_scissor_threshold": 0.0
+          "transparency": "none",
+          "alpha_scissor_threshold": null
         }
       ],
-      "origin_at_base": true,
+      "origin_at_base": false,
       "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "notes": "Mount Penguin horizon peak. tools/models/pp_mount_penguin.py."
+      "notes": "High-resolution snow-covered alpine granite cliff shaped like a penguin head (+145 m above datum, -45 m buried bedrock skirt & rear mountain-insertion mass for embedding into course mountains). tools/models/pp_mount_penguin.py."
     },
     {
       "id": "pp_milestone",

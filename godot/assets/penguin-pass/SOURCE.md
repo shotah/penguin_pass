@@ -5,22 +5,23 @@
 - The pack's own notice is `LICENSE.txt` in this directory.
 - Generated: 2026-11-29
 
-## `pp_pine_1` .. `pp_pine_5` (5 alpine conifers)
+## `pp_pine_1` .. `pp_pine_8` (8 alpine conifers)
 
-`tools/models/pp_pines.py` (Blender 5.3, regenerated 2026-12-03) builds five
+`tools/models/pp_pines.py` (Blender 5.3, regenerated 2026-12-03) builds eight
 stylized alpine conifers with **solid matte scalloped tier foliage** (no alpha
-cutout) and deep buried 5-lobe root buttresses so trunks never float on 35°
-slopes: `pp_pine_1` compact 9.1 m (root −2.2 m), `pp_pine_2` 8.2 m (−2.2 m),
-`pp_pine_3` 8.8 m (−2.2 m), `pp_pine_4` hero 10.9 m (−2.6 m), `pp_pine_5`
-wind-swept 7.1 m (−1.8 m), 396–656 triangles each (`origin_at_base: false`,
-`lift_m: 0.0`):
+cutout) and deep buried root buttresses so trunks never float on 35° slopes:
+`pp_pine_1` compact 9.1 m (root −2.2 m), `pp_pine_2` 8.2 m (−2.2 m), `pp_pine_3`
+8.8 m (−2.2 m), `pp_pine_4` hero 10.9 m (−2.6 m), `pp_pine_5` wind-swept 7.1 m
+(−1.8 m), `pp_pine_6` timberline flag pine 10.9 m (−2.3 m), `pp_pine_7` golden
+alpine larch 11.7 m (−2.3 m), `pp_pine_8` twin-trunk mountain fir 14.4 m
+(−2.6 m), 396–1,156 triangles each (`origin_at_base: false`, `lift_m: 0.0`):
 
 - `textures/pine_bark.png` (512×512 seamless furrowed reddish-cinnamon bark).
 - `textures/pine_foliage.png` (512×512 matte pine foliage — exported OPAQUE).
 
 Both textures are self-contained procedural CC0 images. Trunks and tier stacks
 use opaque single-sided `Bark_Pine` and `Leaves_Pine` with per-vertex `COLOR_0`
-inner-crown AO. Scattered on `alpine.json` (with `pp_broadleaf_1` / `pp_broadleaf_2`).
+inner-crown AO. Scattered on `alpine.json` (with `pp_broadleaf_1`–`pp_broadleaf_5`).
 
 ```text
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_pines.py" -- --export
@@ -54,18 +55,44 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_rock
 Previews: `tools/models/previews/pp_rocks_shapes.png` and
 `tools/models/previews/pp_rocks_matrix.png`.
 
-## Foliage (`pp_grass_1` .. `pp_grass_2`, `pp_broadleaf_1` .. `pp_broadleaf_2`)
+## Foliage (`pp_grass_1` .. `pp_grass_2`, `pp_broadleaf_1` .. `pp_broadleaf_5`)
 
 `tools/models/pp_foliage.py` (Blender 5.3, regenerated 2026-12-03) authors low
-meadow grass tufts (`54–72` triangles, ground origin) and two higher-detail
+meadow grass tufts (`54–72` triangles, ground origin) and five higher-detail
 alpine broadleaf roadside trees (`pp_broadleaf_1`: 2,334 triangles, 11 sculpted
 `subdivisions=2` leaf cushions, 10-sided fluted trunk + 5 root buttresses buried
 to −2.0 m; `pp_broadleaf_2`: 2,748 triangles, 13 cushions, 12-sided fluted trunk
-+ 6 root buttresses buried to −2.4 m; `origin_at_base: false`, `lift_m: 0.0`).
++ 6 root buttresses buried to −2.4 m; `pp_broadleaf_3`: silver birch clump,
+2,940 triangles, `Bark_Birch` + chartreuse cushions, roots −2.1 m;
+`pp_broadleaf_4`: autumn maple, 2,844 triangles, `Foliage_Autumn`, roots
+−2.2 m; `pp_broadleaf_5`: spreading oak, 3,304 triangles, roots −2.5 m;
+`origin_at_base: false`, `lift_m: 0.0`):
+
+- `textures/foliage_broadleaf.png` (512×512 summer broadleaf cushions).
+- `textures/foliage_birch_bark.png` (512×512 pale lenticel-banded birch bark).
+- `textures/foliage_autumn.png` (512×512 gold-ochre autumn foliage).
+
 `alpine.json` and `farmland.json` scatter grass, broadleafs, and pines.
 
 ```text
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_foliage.py"
+```
+
+## Jungle trees (`pp_jungle_1` .. `pp_jungle_4`)
+
+`tools/models/pp_jungle.py` (Blender 5.3) authors four tropical hero trees for
+future jungle or warm-coast themes (`kind: tree_jungle` in `manifest.json`):
+`pp_jungle_1` buttressed kapok (3,570 triangles, roots −2.8 m),
+`pp_jungle_2` curved coconut palm (2,796 triangles, −2.2 m root bulb),
+`pp_jungle_3` strangler fig / banyan (3,374 triangles, aerial props −2.5 m),
+`pp_jungle_4` banana-palmetto understory (2,332 triangles, −1.8 m);
+all `origin_at_base: false`, `lift_m: 0.0`.
+
+- `textures/jungle_bark.png` (512×512 fibrous tropical bark).
+- `textures/jungle_foliage.png` (512×512 opaque jungle canopy cushions).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle.py"
 ```
 
 ## Undergrowth (`pp_shrub_*`, `pp_fern`, `pp_flowers_*`, `pp_desert_sage`)
@@ -109,8 +136,11 @@ triangles, 27 m tall). Authored for future course placement; registered in
 
 ## `pp_mount_penguin`
 
-`tools/models/pp_mount_penguin.py` — stylized 165 m horizon peak (~2,694
-triangles) for distant skyline reads. `kind: landmark`.
+`tools/models/pp_mount_penguin.py` — high-resolution 190 m snow-covered alpine
+granite cliff shaped like a penguin head (16,306 triangles, crown +145 m above
+datum, −45.0 m buried bedrock skirt and rear mountain-insertion mass for
+embedding into course mountains). Self-contained 1024×1024 `mount_penguin_rock.png`.
+`kind: landmark`; `origin_at_base: false`, `lift_m: 0.0`.
 
 ## Arcade fish (`pp_fish`, `pp_fish_gold`)
 

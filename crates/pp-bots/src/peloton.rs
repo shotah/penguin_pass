@@ -210,6 +210,7 @@ fn snapshot(rider: &Rider) -> BotState {
         name: rider.name.clone(),
         preset: rider.preset.clone(),
         kit: rider.kit.clone(),
+        bike: rider.bike.clone(),
         total_distance_m: rider.distance_m,
         speed_mps: rider.speed_mps,
         power_w: rider.power_w,

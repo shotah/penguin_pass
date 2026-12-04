@@ -9,6 +9,8 @@
 #                  style, closeups, arraymesh, steer, stand, tuck, compare
 #   BIKE_ONLY=1    leave the rider out
 #   PRESET=id      which rider to export (default nils, the reference)
+#   BIKE=id        bike variant passed to export_glb (default all-rounder)
+#   KIT=id         kit passed to export_glb (default default)
 #   PREFIX=text    prepended to each PNG name, so a second rider does not
 #                  overwrite the pictures already in docs/img/rider
 #   PP_NATIVE=1    run cargo on the host instead of in the build container
@@ -55,9 +57,20 @@ fi
 if [[ -n "${PRESET:-}" ]]; then
     extra+=(--preset "$PRESET")
 fi
+if [[ -n "${KIT:-}" ]]; then
+    extra+=(--kit "$KIT")
+fi
+if [[ -n "${BIKE:-}" ]]; then
+    extra+=(--bike "$BIKE")
+fi
+
+bike_extra=()
+if [[ -n "${BIKE:-}" ]]; then
+    bike_extra+=(--bike "$BIKE")
+fi
 
 "$EXPORT" --out "$GLB/rest.glb" --crank 25 --wheel 20 "${extra[@]}"
-"$EXPORT" --out "$GLB/bike.glb" --crank 25 --wheel 20 --bike-only
+"$EXPORT" --out "$GLB/bike.glb" --crank 25 --wheel 20 --bike-only "${bike_extra[@]}"
 "$EXPORT" --out "$GLB/chase.glb" --crank 55 --wheel 140 --effort 0.5 "${extra[@]}"
 for deg in 0 45 90 135 180 225 270 315; do
     "$EXPORT" --out "$GLB/strip-$(printf '%03d' "$deg").glb" \

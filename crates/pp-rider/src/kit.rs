@@ -1,6 +1,6 @@
 //! Colours laid over a rider. A kit does not change the body or the bike fit.
 
-use crate::style::RiderStyle;
+use crate::style::{KitPattern, RiderStyle};
 
 /// One set of jersey, shorts, and helmet colours.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,6 +24,8 @@ struct KitColors {
     shorts: [f32; 3],
     /// Helmet shell.
     helmet: [f32; 3],
+    /// Graphic jersey pattern.
+    pattern: KitPattern,
 }
 
 impl Kit {
@@ -53,8 +55,7 @@ impl Kit {
 
     /// Paint `base` with this kit. `default` returns `base` unchanged.
     ///
-    /// Skin, the bike, and the shoes stay with the rider. The style has no
-    /// dot pattern, so KOM dots is a white kit with red trim.
+    /// Skin, the bike, and the shoes stay with the rider.
     #[must_use]
     pub fn paint(self, base: RiderStyle) -> RiderStyle {
         let Some(colors) = self.colors else {
@@ -66,6 +67,7 @@ impl Kit {
             jersey_accent: colors.trim,
             bibs: colors.shorts,
             helmet: colors.helmet,
+            pattern: colors.pattern,
             ..base
         }
     }
@@ -86,6 +88,7 @@ const SUNRISE: Kit = Kit {
         trim: [0.72, 0.16, 0.08],
         shorts: [0.28, 0.08, 0.06],
         helmet: [1.0, 0.72, 0.20],
+        pattern: KitPattern::Hoops,
     }),
 };
 
@@ -98,10 +101,11 @@ const GLACIER: Kit = Kit {
         trim: [0.18, 0.42, 0.62],
         shorts: [0.10, 0.22, 0.34],
         helmet: [0.82, 0.93, 0.98],
+        pattern: KitPattern::Chevron,
     }),
 };
 
-/// White cloth and a red collar, cuff, and pocket band. No dot texture exists.
+/// White cloth with crisp geometric red polka dots across the back, shoulders, and sleeves.
 const KOM_DOTS: Kit = Kit {
     id: "kit-kom-dots",
     name: "KOM dots",
@@ -111,6 +115,7 @@ const KOM_DOTS: Kit = Kit {
         trim: [0.86, 0.12, 0.16],
         shorts: [0.97, 0.97, 0.96],
         helmet: [0.97, 0.97, 0.96],
+        pattern: KitPattern::PolkaDots,
     }),
 };
 
@@ -123,6 +128,7 @@ const FUCHSIA: Kit = Kit {
         trim: [0.15, 0.08, 0.18],
         shorts: [0.28, 0.06, 0.24],
         helmet: [0.95, 0.05, 0.95],
+        pattern: KitPattern::Chevron,
     }),
 };
 
@@ -135,6 +141,7 @@ const LIME: Kit = Kit {
         trim: [0.08, 0.22, 0.08],
         shorts: [0.08, 0.22, 0.06],
         helmet: [0.28, 0.95, 0.05],
+        pattern: KitPattern::DiagonalSash,
     }),
 };
 
@@ -147,6 +154,7 @@ const PLUM: Kit = Kit {
         trim: [0.96, 0.78, 0.20],
         shorts: [0.20, 0.05, 0.12],
         helmet: [0.70, 0.05, 0.42],
+        pattern: KitPattern::DiagonalSash,
     }),
 };
 
@@ -159,6 +167,7 @@ const PEAR: Kit = Kit {
         trim: [0.20, 0.28, 0.08],
         shorts: [0.16, 0.20, 0.06],
         helmet: [0.82, 0.95, 0.28],
+        pattern: KitPattern::ClassicBand,
     }),
 };
 
@@ -171,6 +180,7 @@ const COBALT: Kit = Kit {
         trim: [0.95, 0.80, 0.20],
         shorts: [0.06, 0.06, 0.20],
         helmet: [0.05, 0.05, 0.95],
+        pattern: KitPattern::Hoops,
     }),
 };
 
@@ -183,6 +193,7 @@ const MINT: Kit = Kit {
         trim: [0.05, 0.22, 0.16],
         shorts: [0.05, 0.20, 0.14],
         helmet: [0.05, 0.95, 0.55],
+        pattern: KitPattern::DiagonalSash,
     }),
 };
 
@@ -195,6 +206,7 @@ const ROSE: Kit = Kit {
         trim: [0.45, 0.08, 0.22],
         shorts: [0.28, 0.10, 0.16],
         helmet: [0.95, 0.55, 0.70],
+        pattern: KitPattern::Chevron,
     }),
 };
 
@@ -207,6 +219,7 @@ const OLIVE: Kit = Kit {
         trim: [0.95, 0.55, 0.12],
         shorts: [0.16, 0.16, 0.05],
         helmet: [0.55, 0.55, 0.05],
+        pattern: KitPattern::ClassicBand,
     }),
 };
 
@@ -281,6 +294,23 @@ mod tests {
         let kom = Kit::get("kit-kom-dots").paint(nils);
         assert!(kom.jersey_primary[0] > 0.9);
         assert!(kom.jersey_accent[0] > 0.7 && kom.jersey_accent[1] < 0.3);
+        assert_eq!(kom.pattern, KitPattern::PolkaDots);
+        assert_eq!(
+            Kit::get("kit-sunrise").paint(nils).pattern,
+            KitPattern::Hoops
+        );
+        assert_eq!(
+            Kit::get("kit-glacier").paint(nils).pattern,
+            KitPattern::Chevron
+        );
+        assert_eq!(
+            Kit::get("kit-lime").paint(nils).pattern,
+            KitPattern::DiagonalSash
+        );
+        assert_eq!(
+            Kit::get("kit-pear").paint(nils).pattern,
+            KitPattern::ClassicBand
+        );
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! The built model: every part's mesh plus the rig that poses them.
 
+use crate::bike::BikeKind;
 use crate::build::{RiderBuild, RiderPreset};
 use crate::mesh::{Part, PartId};
 use crate::pose::{Pose, PoseInput, solve};
@@ -34,7 +35,13 @@ impl RiderModel {
     /// vertex for vertex.
     #[must_use]
     pub fn build_preset(preset: &RiderPreset) -> Self {
-        Self::build_with(&preset.style, &preset.build)
+        Self::build_preset_with_bike(preset, BikeKind::AllRounder)
+    }
+
+    /// Generate every mesh for one [`RiderPreset`] on a given [`BikeKind`].
+    #[must_use]
+    pub fn build_preset_with_bike(preset: &RiderPreset, bike: BikeKind) -> Self {
+        Self::build_with_bike(&preset.style, &preset.build, bike)
     }
 
     /// Generate every mesh in the colours of `style` and the proportions of `build`.
@@ -43,18 +50,27 @@ impl RiderModel {
     /// for vertex. The reference build is what [`Self::build`] uses.
     #[must_use]
     pub fn build_with(style: &RiderStyle, build: &RiderBuild) -> Self {
-        let rig = if *build == RiderBuild::default() {
+        Self::build_with_bike(style, build, BikeKind::AllRounder)
+    }
+
+    /// Generate every mesh for `style`, `build`, and `bike`.
+    ///
+    /// Two calls with equal inputs give equal models, vertex for vertex.
+    #[must_use]
+    pub fn build_with_bike(style: &RiderStyle, build: &RiderBuild, bike: BikeKind) -> Self {
+        let rig = (if *build == RiderBuild::default() {
             Rig::new()
         } else {
             Rig::from_build(build)
-        };
+        })
+        .with_bike(bike);
         let parts = PartId::ALL
             .iter()
             .map(|&id| match id {
-                PartId::Frame => bike::frame(style, &rig),
-                PartId::ForkBars => bike::fork_bars(style, &rig),
-                PartId::FrontWheel | PartId::RearWheel => bike::wheel(style, id),
-                PartId::Crankset => bike::crankset(),
+                PartId::Frame => bike::frame_for(style, &rig, bike),
+                PartId::ForkBars => bike::fork_bars_for(style, &rig, bike),
+                PartId::FrontWheel | PartId::RearWheel => bike::wheel_for(style, id, bike),
+                PartId::Crankset => bike::crankset_for(bike),
                 PartId::PedalL | PartId::PedalR => bike::pedal(id),
                 _ => body::part(style, build, id),
             })

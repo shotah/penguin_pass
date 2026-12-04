@@ -716,17 +716,17 @@ mod tests {
             .collect();
         assert_eq!(climbs.len(), 1, "{}", report(&course, &segments));
         assert!(
-            (climbs[0].start_m - 6_744.0).abs() < 5.0,
+            (climbs[0].start_m - 6_996.0).abs() < 5.0,
             "{}",
             report(&course, &segments)
         );
         assert!(
-            (climbs[0].end_m - 11_322.0).abs() < 5.0,
+            (climbs[0].end_m - 12_192.0).abs() < 5.0,
             "{}",
             report(&course, &segments)
         );
         assert!(
-            (climbs[0].length_m(course.length_m()) - 4_578.0).abs() < 10.0,
+            (climbs[0].length_m(course.length_m()) - 5_196.0).abs() < 10.0,
             "{}",
             report(&course, &segments)
         );

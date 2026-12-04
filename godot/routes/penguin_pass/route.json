@@ -9,422 +9,506 @@
     {
       "drop_m": 26.0,
       "length_m": 44.0,
-      "start_m": 6079.0,
+      "start_m": 6511.957223322967,
       "surface": "smooth"
     },
     {
       "drop_m": 26.0,
       "length_m": 44.0,
-      "start_m": 11204.0,
+      "start_m": 10489.403308563877,
       "surface": "smooth"
     },
     {
       "drop_m": 26.0,
       "length_m": 44.0,
-      "start_m": 19098.0,
+      "start_m": 20410.602908846893,
       "surface": "smooth"
     }
   ],
-  "description": "25 km flagship alpine pass: valley village, forest switchbacks, high viaducts, pass saddle, and a sweeping descent back to the start arch.",
+  "description": "25 km flagship alpine grand tour: valley village, winding forest gorge, mid-climb viaduct, upper pass hairpins, panoramic alpine ridge, and a fast flowing descent back to the start arch.",
   "grade": [
     {
       "grade_pct": 0.0,
-      "length_m": 1230.2068234620583,
-      "type": "hold"
-    },
-    {
-      "length_m": 188.49555921538757,
-      "to_grade_pct": 5.4,
-      "type": "smooth"
-    },
-    {
-      "length_m": 36.0,
-      "to_grade_pct": 8.6,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": 8.6,
-      "length_m": 1158.2068234620583,
+      "length_m": 1194.0576864860734,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": 5.2,
+      "to_grade_pct": 1.7,
       "type": "smooth"
     },
     {
-      "grade_pct": 5.2,
-      "length_m": 152.49555921538757,
+      "grade_pct": 1.7,
+      "length_m": 1508.3947135868304,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": 9.2,
+      "to_grade_pct": 6.2,
       "type": "smooth"
     },
     {
-      "grade_pct": 9.2,
-      "length_m": 1194.2068234620583,
+      "grade_pct": 6.2,
+      "length_m": 650.7778004339493,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": 5.2,
+      "to_grade_pct": 8.1,
       "type": "smooth"
     },
     {
-      "grade_pct": 5.2,
-      "length_m": 152.49555921538757,
+      "grade_pct": 8.1,
+      "length_m": 710.7854189093014,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": 8.8,
+      "to_grade_pct": 9.7,
       "type": "smooth"
     },
     {
-      "grade_pct": 8.8,
-      "length_m": 1194.2068234620583,
+      "grade_pct": 9.7,
+      "length_m": 1551.7823385478332,
       "type": "hold"
     },
     {
-      "length_m": 36.0,
-      "to_grade_pct": 5.2,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": 5.2,
-      "length_m": 152.49555921538757,
-      "type": "hold"
-    },
-    {
-      "length_m": 36.0,
+      "length_m": 52.49999999999999,
       "to_grade_pct": 2.0,
       "type": "smooth"
     },
     {
       "grade_pct": 2.0,
-      "length_m": 1194.2068234620583,
+      "length_m": 1313.7824731820203,
       "type": "hold"
     },
     {
-      "length_m": 36.0,
-      "to_grade_pct": 5.2,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": 5.2,
-      "length_m": 152.49555921538757,
-      "type": "hold"
-    },
-    {
-      "length_m": 36.0,
+      "length_m": 51.13636363636363,
       "to_grade_pct": 9.5,
       "type": "smooth"
     },
     {
       "grade_pct": 9.5,
-      "length_m": 1194.2068234620583,
+      "length_m": 1299.4630882887932,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": 5.2,
+      "to_grade_pct": 7.4,
       "type": "smooth"
     },
     {
-      "grade_pct": 5.2,
-      "length_m": 152.49555921538757,
+      "grade_pct": 7.4,
+      "length_m": 172.74137853852153,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": 9.8,
+      "to_grade_pct": 10.1,
       "type": "smooth"
     },
     {
-      "grade_pct": 9.8,
-      "length_m": 1194.2068234620583,
+      "grade_pct": 10.1,
+      "length_m": 1348.4338843328896,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": 5.2,
+      "to_grade_pct": 7.6,
       "type": "smooth"
     },
     {
-      "grade_pct": 5.2,
-      "length_m": 188.49555921538757,
+      "grade_pct": 7.6,
+      "length_m": 215.54816262130043,
       "type": "hold"
     },
     {
-      "length_m": 39.54545454545454,
-      "to_grade_pct": 11.0,
+      "length_m": 36.0,
+      "to_grade_pct": 2.6,
       "type": "smooth"
     },
     {
-      "grade_pct": 11.0,
-      "length_m": 1115.6613689166038,
+      "grade_pct": 2.6,
+      "length_m": 289.0,
       "type": "hold"
     },
     {
-      "length_m": 75.0,
+      "length_m": 55.0,
+      "to_grade_pct": 10.9,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 10.9,
+      "length_m": 1249.0166925631092,
+      "type": "hold"
+    },
+    {
+      "length_m": 85.0,
       "to_grade_pct": 0.0,
       "type": "smooth"
     },
     {
       "amplitude_pct": 4.5,
       "cycles": 2,
-      "length_m": 2894.011133882055,
+      "length_m": 3133.724697918775,
       "type": "wave"
     },
     {
-      "length_m": 80.0,
-      "to_grade_pct": -7.902927311460904,
+      "length_m": 65.0,
+      "to_grade_pct": -9.716331075247831,
       "type": "smooth"
     },
     {
-      "grade_pct": -7.902927311460904,
-      "length_m": 147.89378290154264,
+      "grade_pct": -9.716331075247831,
+      "length_m": 1695.8394727448303,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -10.349071479294041,
+      "to_grade_pct": -9.311483947112505,
       "type": "smooth"
     },
     {
-      "grade_pct": -10.349071479294041,
-      "length_m": 1627.804310419997,
+      "grade_pct": -9.311483947112505,
+      "length_m": 1808.172690009069,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -8.279257183435233,
+      "to_grade_pct": -6.882401178300547,
       "type": "smooth"
     },
     {
-      "grade_pct": -8.279257183435233,
-      "length_m": 227.89378290154264,
+      "grade_pct": -6.882401178300547,
+      "length_m": 1246.4460470472332,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -7.902927311460904,
+      "to_grade_pct": -8.90663681897718,
       "type": "smooth"
     },
     {
-      "grade_pct": -7.902927311460904,
-      "length_m": 1663.804310419997,
+      "grade_pct": -8.90663681897718,
+      "length_m": 175.0,
       "type": "hold"
     },
     {
-      "grade_pct": -7.902927311460904,
-      "length_m": 263.89378290154264,
+      "length_m": 55.0,
+      "to_grade_pct": -2.1254474227104634,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -2.1254474227104634,
+      "length_m": 220.0,
       "type": "hold"
     },
     {
-      "grade_pct": -7.902927311460904,
-      "length_m": 720.9021552099985,
+      "length_m": 55.0,
+      "to_grade_pct": -9.716331075247831,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -9.716331075247831,
+      "length_m": 175.0,
+      "type": "hold"
+    },
+    {
+      "grade_pct": -9.716331075247831,
+      "length_m": 1655.397137658656,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -1.8816493598716437,
+      "to_grade_pct": -8.603001472875684,
       "type": "smooth"
     },
     {
-      "grade_pct": -1.8816493598716437,
-      "length_m": 150.0,
+      "grade_pct": -8.603001472875684,
+      "length_m": 1433.0054473465243,
       "type": "hold"
     },
     {
-      "length_m": 36.0,
-      "to_grade_pct": -7.902927311460904,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": -7.902927311460904,
-      "length_m": 720.9021552099985,
-      "type": "hold"
-    },
-    {
-      "grade_pct": -7.902927311460904,
-      "length_m": 263.89378290154264,
-      "type": "hold"
-    },
-    {
-      "grade_pct": -7.902927311460904,
-      "length_m": 1663.804310419997,
-      "type": "hold"
-    },
-    {
-      "grade_pct": -7.902927311460904,
-      "length_m": 35.94689145077132,
-      "type": "hold"
-    },
-    {
-      "length_m": 36.0,
-      "to_grade_pct": -5.174535739647021,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": -5.174535739647021,
-      "length_m": 120.0,
-      "type": "hold"
-    },
-    {
-      "length_m": 36.0,
-      "to_grade_pct": -7.902927311460904,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": -7.902927311460904,
-      "length_m": 35.94689145077132,
-      "type": "hold"
-    },
-    {
-      "grade_pct": -7.902927311460904,
-      "length_m": 1593.804310419997,
-      "type": "hold"
-    },
-    {
-      "length_m": 70.0,
+      "length_m": 85.0,
       "to_grade_pct": 0.0,
       "type": "smooth"
     },
     {
       "grade_pct": 0.0,
-      "length_m": 1230.2068234620601,
+      "length_m": 950.0,
       "type": "hold"
     }
   ],
   "name": "Penguin Pass",
   "segments": [
     {
-      "length_m": 1230.2068234620583,
+      "length_m": 600.0,
       "type": "line"
     },
     {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 60.0,
+      "angle_rad": -0.6108652381980153,
+      "radius_m": 480.0,
       "type": "arc"
     },
     {
-      "length_m": 1230.2068234620583,
+      "length_m": 336.84237215102604,
       "type": "line"
     },
     {
-      "angle_rad": 3.141592653589793,
-      "radius_m": 60.0,
+      "angle_rad": 0.4363323129985824,
+      "radius_m": 360.0,
       "type": "arc"
     },
     {
-      "length_m": 1230.2068234620583,
+      "length_m": 336.84237215102604,
       "type": "line"
     },
     {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 60.0,
+      "angle_rad": -0.8726646259971648,
+      "radius_m": 340.0,
       "type": "arc"
     },
     {
-      "length_m": 1230.2068234620583,
+      "length_m": 376.47088652173494,
       "type": "line"
     },
     {
-      "angle_rad": 3.141592653589793,
-      "radius_m": 60.0,
+      "angle_rad": -0.5235987755982988,
+      "radius_m": 380.0,
       "type": "arc"
     },
     {
-      "length_m": 1230.2068234620583,
+      "length_m": 178.32831466819025,
       "type": "line"
     },
     {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 60.0,
+      "angle_rad": -0.6981317007977318,
+      "radius_m": 260.0,
       "type": "arc"
     },
     {
-      "length_m": 1230.2068234620583,
+      "length_m": 505.26355822653903,
       "type": "line"
     },
     {
-      "angle_rad": 3.141592653589793,
-      "radius_m": 60.0,
+      "angle_rad": 0.9599310885968813,
+      "radius_m": 200.0,
       "type": "arc"
     },
     {
-      "length_m": 1230.2068234620583,
+      "length_m": 554.7992011899252,
       "type": "line"
     },
     {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 60.0,
+      "angle_rad": -0.8726646259971648,
+      "radius_m": 220.0,
       "type": "arc"
     },
     {
-      "length_m": 1230.2068234620583,
+      "length_m": 574.6134583752797,
       "type": "line"
     },
     {
-      "length_m": 2894.011133882055,
-      "type": "line"
-    },
-    {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 84.0,
+      "angle_rad": -1.9198621771937625,
+      "radius_m": 120.0,
       "type": "arc"
     },
     {
-      "length_m": 1663.804310419997,
+      "length_m": 554.7992011899252,
       "type": "line"
     },
     {
-      "angle_rad": 3.141592653589793,
-      "radius_m": 84.0,
+      "angle_rad": 1.3089969389957472,
+      "radius_m": 240.0,
       "type": "arc"
     },
     {
-      "length_m": 1663.804310419997,
+      "length_m": 920.0,
       "type": "line"
     },
     {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 84.0,
+      "angle_rad": 0.6108652381980153,
+      "radius_m": 300.0,
       "type": "arc"
     },
     {
-      "length_m": 1663.804310419997,
+      "length_m": 772.7560302288243,
       "type": "line"
     },
     {
-      "angle_rad": 3.141592653589793,
-      "radius_m": 84.0,
+      "angle_rad": -0.6108652381980153,
+      "radius_m": 240.0,
       "type": "arc"
     },
     {
-      "length_m": 1663.804310419997,
+      "length_m": 416.0994008924439,
       "type": "line"
     },
     {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 84.0,
+      "angle_rad": 2.2689280275926285,
+      "radius_m": 92.0,
       "type": "arc"
     },
     {
-      "length_m": 1663.804310419997,
+      "length_m": 792.5702874141789,
       "type": "line"
     },
     {
-      "length_m": 1230.2068234620583,
+      "angle_rad": -0.5235987755982988,
+      "radius_m": 260.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 455.72791526315285,
+      "type": "line"
+    },
+    {
+      "angle_rad": -2.2689280275926285,
+      "radius_m": 95.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 380.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.4363323129985824,
+      "radius_m": 260.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 500.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 460.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 560.0,
+      "type": "line"
+    },
+    {
+      "length_m": 1121.1754368444422,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.6108652381980153,
+      "radius_m": 520.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 455.72791526315285,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.5235987755982988,
+      "radius_m": 420.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 435.91365807779835,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.9599310885968813,
+      "radius_m": 360.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 237.77108622425365,
+      "type": "line"
+    },
+    {
+      "length_m": 812.3845445995333,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.7853981633974483,
+      "radius_m": 320.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 733.1275158581154,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.8726646259971648,
+      "radius_m": 280.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 693.4990014874065,
+      "type": "line"
+    },
+    {
+      "angle_rad": -1.1344640137963142,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 634.0562299313431,
+      "type": "line"
+    },
+    {
+      "angle_rad": -1.9198621771937625,
+      "radius_m": 165.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 634.0562299313431,
+      "type": "line"
+    },
+    {
+      "angle_rad": 1.6580627893946132,
+      "radius_m": 200.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 680.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.7853981633974483,
+      "radius_m": 320.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 241.86583909293904,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.9599310885968813,
+      "radius_m": 340.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 871.8273161555967,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.7853981633974483,
+      "radius_m": 380.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1109.5984023798503,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.26179938779915,
+      "radius_m": 420.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 950.0,
       "type": "line"
     }
   ],
   "start": {
     "heading_rad": 3.141592653589793,
-    "x": -843.902099609375,
-    "z": -420.0
+    "x": -1614.816162109375,
+    "z": -2444.885208129883
   }
 }

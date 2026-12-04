@@ -13,12 +13,15 @@ pub const DEFAULT_COUNT: u8 = 8;
 pub struct BotConfig {
     /// Riders on the road. `0` turns the field off.
     pub count: u8,
+    /// When `true`, mix Tier-2 unlockable presets into the cast.
+    pub all_riders: bool,
 }
 
 impl Default for BotConfig {
     fn default() -> Self {
         Self {
             count: DEFAULT_COUNT,
+            all_riders: false,
         }
     }
 }
@@ -27,12 +30,16 @@ impl Default for BotConfig {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Limits {
     pub count: u8,
+    pub all_riders: bool,
 }
 
 impl Limits {
     pub fn from_config(config: BotConfig) -> Self {
         let raw = config.count.min(24);
         let count = if raw == 0 { 0 } else { raw.min(12) };
-        Self { count }
+        Self {
+            count,
+            all_riders: config.all_riders,
+        }
     }
 }

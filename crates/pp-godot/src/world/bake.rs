@@ -255,25 +255,46 @@ fn course_bounding_radius(course: &Course, center_x: f32, center_z: f32) -> f32 
     radius
 }
 
+const ALPINE_HORIZON_PEAKS: i32 = 10;
+const ALPINE_HORIZON_INNER_PAD_M: f32 = 520.0;
+const ALPINE_HORIZON_OUTER_PAD_M: f32 = 2_250.0;
+
+fn wrap_angle_delta(angle: f32, target: f32) -> f32 {
+    let mut delta = angle - target;
+    while delta > std::f32::consts::PI {
+        delta -= std::f32::consts::TAU;
+    }
+    while delta < -std::f32::consts::PI {
+        delta += std::f32::consts::TAU;
+    }
+    delta
+}
+
+fn alpine_peak_angle(index: i32) -> f32 {
+    index as f32 / ALPINE_HORIZON_PEAKS as f32 * std::f32::consts::TAU
+        + peak_hash(index as f32, 0.7) * 0.38
+}
+
+fn alpine_horizon_radius(bound_r: f32, angle: f32, radial: f32) -> f32 {
+    let inner_r = bound_r + ALPINE_HORIZON_INNER_PAD_M;
+    let outer_r = bound_r + ALPINE_HORIZON_OUTER_PAD_M;
+    let shoulder = (angle * 3.0).sin() * 0.16 + (angle * 5.0).cos() * 0.07;
+    let noise = peak_hash(angle, radial) * 0.08;
+    let ring_bulge = (1.0 + shoulder * 0.24 + noise * 0.1).max(0.75);
+    inner_r + (outer_r - inner_r) * radial * ring_bulge
+}
+
 fn alpine_peak_envelope(angle: f32, radial: f32) -> f32 {
-    const PEAKS: i32 = 10;
     let mut ridge = 0.0_f32;
-    for index in 0..PEAKS {
-        let peak_angle = index as f32 / PEAKS as f32 * std::f32::consts::TAU
-            + peak_hash(index as f32, 0.7) * 0.38;
+    for index in 0..ALPINE_HORIZON_PEAKS {
+        let peak_angle = alpine_peak_angle(index);
         let peak_top = 1_250.0 + peak_hash(index as f32, 1.9) * 550.0;
         let shoulder = 0.22 + peak_hash(index as f32, 2.6) * 0.34;
-        let mut delta = angle - peak_angle;
-        while delta > std::f32::consts::PI {
-            delta -= std::f32::consts::TAU;
-        }
-        while delta < -std::f32::consts::PI {
-            delta += std::f32::consts::TAU;
-        }
+        let delta = wrap_angle_delta(angle, peak_angle);
         let ang = delta.abs() / shoulder;
         let spike = (1.0 - ang * ang).clamp(0.0, 1.0).powf(1.35);
-        let stepped = (spike * 5.0).floor() / 5.0;
-        ridge = ridge.max(peak_top * stepped);
+        let crest = spike.powf(1.15);
+        ridge = ridge.max(peak_top * crest);
     }
     let rim = smoothstep(0.0, 0.42, radial) * (1.0 - smoothstep(0.76, 1.0, radial));
     ridge * rim
@@ -286,7 +307,7 @@ fn alpine_horizon_color(height_above_ground: f32) -> [f32; 4] {
         1 => [0.42, 0.38, 0.34],
         _ => [0.36, 0.33, 0.30],
     };
-    let snow = smoothstep(1_050.0, 1_520.0, height_above_ground);
+    let snow = smoothstep(760.0, 1_180.0, height_above_ground);
     lerp_rgb(granite, [0.94, 0.96, 0.98], snow)
 }
 
@@ -306,11 +327,9 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
         0.0
     };
     let peak_h = if desert { 620.0 } else { 1_650.0 };
-    let inner_r = bound_r + 520.0;
-    let outer_r = bound_r + 2_250.0;
     let base_r = if desert { 1_600.0 } else { 720.0 };
     let rings = if alpine { 24_i32 } else { 26_i32 };
-    let sectors = if alpine { 48_i32 } else { 40_i32 };
+    let sectors = if alpine { 72_i32 } else { 40_i32 };
     let mut grid: Vec<[f32; 3]> = Vec::with_capacity(((rings + 1) * (sectors + 1)) as usize);
     for ir in 0..=rings {
         let radial = ir as f32 / rings as f32;
@@ -325,10 +344,9 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
                     peak_h * (1.0 - drop),
                 )
             } else if alpine {
-                let ring_bulge = (1.0 + shoulder * 0.24 + noise * 0.1).max(0.75);
                 // Strictly exterior annular ring: zero triangles ever overlap the course.
                 (
-                    inner_r + (outer_r - inner_r) * radial * ring_bulge,
+                    alpine_horizon_radius(bound_r, angle, radial),
                     alpine_peak_envelope(angle, radial),
                 )
             } else {
@@ -393,20 +411,39 @@ pub fn plan_mount_penguin(
     let (center_x, center_z) = course_center_xz(course);
     let bound_r = course_bounding_radius(course, center_x, center_z);
     let start = course.position_at(0.0);
-    let to_center_x = center_x - start[0];
-    let to_center_z = center_z - start[2];
-    let inward = (-to_center_x).atan2(-to_center_z);
-    let rim_angle = inward + 0.62;
-    let rim_r = bound_r + 880.0 + peak_hash(bound_r, rim_angle) * 160.0;
-    let px = center_x + rim_angle.cos() * rim_r;
-    let pz = center_z + rim_angle.sin() * rim_r;
+    let tangent = course.tangent_at(0.0);
+    let tlen = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+        .sqrt()
+        .max(0.001);
+    let look_dist = bound_r + ALPINE_HORIZON_INNER_PAD_M + 600.0;
+    let look_x = start[0] + (tangent[0] / tlen) * look_dist;
+    let look_z = start[2] + (tangent[2] / tlen) * look_dist;
+    let sightline = (look_z - center_z).atan2(look_x - center_x);
+
+    let mut best_angle = alpine_peak_angle(0);
+    let mut best_delta = wrap_angle_delta(best_angle, sightline).abs();
+    for index in 1..ALPINE_HORIZON_PEAKS {
+        let candidate = alpine_peak_angle(index);
+        let delta = wrap_angle_delta(candidate, sightline).abs();
+        if delta < best_delta {
+            best_delta = delta;
+            best_angle = candidate;
+        }
+    }
+
+    let radial = 0.30_f32;
+    let rim_r = alpine_horizon_radius(bound_r, best_angle, radial);
+    let px = center_x + best_angle.cos() * rim_r;
+    let pz = center_z + best_angle.sin() * rim_r;
     let ground = field.height(px, pz);
-    let scale = (3.2 + peak_hash(px, pz) * 1.0).clamp(3.2, 4.2);
-    let face_x = center_x - px;
-    let face_z = center_z - pz;
+    let scale = (3.8 + peak_hash(px, pz) * 0.2).clamp(3.6, 4.4);
+    let peak_h = alpine_peak_envelope(best_angle, radial);
+    let py = ground + (peak_h * 0.52).max(520.0);
+    let face_x = start[0] * 0.5 + center_x * 0.5 - px;
+    let face_z = start[2] * 0.5 + center_z * 0.5 - pz;
     let yaw = (-face_x).atan2(-face_z);
     Some(PreparedMountPenguin {
-        position: [px, ground, pz],
+        position: [px, py, pz],
         yaw,
         scale,
     })
@@ -2088,5 +2125,46 @@ mod trail_mesh_tests {
                 "horizon vertex at r={r:.1} encroaches inside course radius {bound_r:.1}"
             );
         }
+    }
+
+    #[test]
+    fn mount_penguin_embeds_into_alpine_mountain_flank() {
+        use super::*;
+        let course = Course::penguin_pass();
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 4.0;
+        }
+        let field = Field::new(&raw, 1);
+        let alpine =
+            crate::theme::Theme::parse(include_str!("../../../../godot/themes/alpine.json"))
+                .expect("alpine theme");
+        let desert =
+            crate::theme::Theme::parse(include_str!("../../../../godot/themes/desert.json"))
+                .expect("desert theme");
+        assert!(plan_mount_penguin(&course, &field, &desert).is_none());
+
+        let mount = plan_mount_penguin(&course, &field, &alpine).expect("alpine mount penguin");
+        let (cx, cz) = course_center_xz(&course);
+        let bound_r = course_bounding_radius(&course, cx, cz);
+        let r = (mount.position[0] - cx).hypot(mount.position[2] - cz);
+        assert!(
+            r >= bound_r + ALPINE_HORIZON_INNER_PAD_M,
+            "mount penguin at r={r:.1} is inside horizon inner ring"
+        );
+        assert!(
+            (3.6..=4.4).contains(&mount.scale),
+            "scale {} out of heroic range",
+            mount.scale
+        );
+        let ground = field.height(mount.position[0], mount.position[2]);
+        assert!(
+            mount.position[1] > ground + 500.0,
+            "mount penguin y={} should sit high on the mountain flank above ground {ground}",
+            mount.position[1]
+        );
     }
 }

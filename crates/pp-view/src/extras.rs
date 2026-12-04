@@ -51,6 +51,22 @@ pub fn bots_label(count: u8) -> String {
     }
 }
 
+/// Label for the Bot riders settings row.
+#[must_use]
+pub fn bot_riders_label(mode: &str) -> &'static str {
+    if mode == "all" { "All" } else { "Classic" }
+}
+
+/// Flip between classic and all computer-rider casts.
+#[must_use]
+pub fn toggle_bot_riders(mode: &str) -> String {
+    if mode == "all" {
+        "classic".to_owned()
+    } else {
+        "all".to_owned()
+    }
+}
+
 /// Step the other-riders row through Off, 4, 8, and 12.
 #[must_use]
 pub fn cycle_bots(count: u8, next: bool) -> u8 {
@@ -263,6 +279,14 @@ mod tests {
         assert_eq!(weather_label("fog"), "Fog");
         assert_eq!(cycle_weather("fog", true), "clear");
         assert_eq!(cycle_weather("clear", false), "fog");
+    }
+
+    #[test]
+    fn bot_riders_toggle_between_classic_and_all() {
+        assert_eq!(bot_riders_label("classic"), "Classic");
+        assert_eq!(bot_riders_label("all"), "All");
+        assert_eq!(toggle_bot_riders("classic"), "all");
+        assert_eq!(toggle_bot_riders("all"), "classic");
     }
 
     #[test]

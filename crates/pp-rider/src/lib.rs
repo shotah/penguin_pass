@@ -56,12 +56,13 @@ mod style;
 mod tests;
 
 pub use animate::{RideAnimator, RideSample};
-pub use build::{RiderBuild, RiderPreset};
+pub use bike::BikeKind;
+pub use build::{HairStyle, HelmetStyle, RiderBuild, RiderPreset, RiderSpecies};
 pub use kit::Kit;
 pub use mesh::{Material, Part, PartId, Surface};
 pub use model::RiderModel;
 pub use pose::{Anchors, MAX_STEER_RAD, PartTransform, Pose, PoseInput};
-pub use style::{RiderStyle, StyleColor};
+pub use style::{KitPattern, RiderStyle, StyleColor};
 
 /// Outer radius of a wheel with its tyre, in meters. Divide the distance
 /// travelled by this to get [`PoseInput::wheel_angle_rad`].

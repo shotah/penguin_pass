@@ -8,7 +8,7 @@ The bike model is `pp-course`'s. Each bot has a body mass, a 9 kg bike, rolling 
 
 ## What the session calls
 
-Build the field when the course loads. `count` picks how many of the twelve cast members ride: 4, 8, 12, or 0 for an empty road. The seed only sets each rider's wave phase and a ±12 m start jitter. Names, kits, and watts come from the cast table.
+Build the field when the course loads. `count` picks how many of the twelve cast members ride: 4, 8, 12, or 0 for an empty road. The seed only sets each rider's wave phase and a ±12 m start jitter. Names, kits, cosmetic bike frames, presets, and watts come from the cast table. `BotConfig::all_riders` mirrors settings `bot_riders`: `classic` keeps every bot on a Tier-1 human preset; `all` swaps five cast slots to Tier-2 characters (Penguin, Goblin, Orc, Yeti, Cyber-Rider) per [bot-cast.md](bot-cast.md).
 
 ```text
 peloton = Peloton::new(&course, seed, BotConfig::default())
@@ -82,7 +82,7 @@ Two riders in the same slot stay at least two bike lengths apart (3.6 m). Side b
 
 ## What a rider looks like
 
-Each rider has a stable id, a fixed name, body mass, preset (`nils` or `sigrid`), and kit. Cadence is `76 + 4 * W/kg`, minus `1.7` rpm per percent of uphill grade, plus a personal offset, clamped 55–110. Standing is a short flag on a steep grade or when the rider's wave peaks on a grade of at least 2%.
+Each rider has a stable id, a fixed name, body mass, preset id, kit id, and cosmetic bike frame id (`all-rounder`, `aero`, `gravel`, `classic-steel`, or `tt`). By default the preset is one of the five Tier-1 humans (`nils`, `sigrid`, `henrik`, `maya`, `tomas`). With **Bot riders: All** in Settings (`bot_riders = "all"`), five peloton slots use Tier-2 presets instead; the player can still ride any character in **Rider & bike**. Cadence is `76 + 4 * W/kg`, minus `1.7` rpm per percent of uphill grade, plus a personal offset, clamped 55–110. Standing is a short flag on a steep grade or when the rider's wave peaks on a grade of at least 2%.
 
 ## Events
 
@@ -101,7 +101,7 @@ For each entry in `riders()`:
 
 - Place the bike with `course.position_at(total_distance_m)`.
 - Set the lateral offset from `slot` the same way the player's eased slot is turned into metres.
-- Build the body from `preset` and `kit`.
+- Build the body from `preset`, `kit`, and `bike`.
 - Drive the legs from `cadence_rpm`, the speed, and `standing`.
 - `name` and `pace_wkg` feed the floating tag.
 

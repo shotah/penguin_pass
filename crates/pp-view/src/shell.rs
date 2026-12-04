@@ -135,6 +135,8 @@ pub enum ShellEffect {
     StepRider(bool),
     /// Next (`true`) or previous (`false`) kit on the rider and bike screen.
     StepKit(bool),
+    /// Next (`true`) or previous (`false`) bike on the rider and bike screen.
+    StepBike(bool),
 }
 
 /// One row on the workout picker.
@@ -749,13 +751,13 @@ impl Shell {
                 let rows = [
                     row("Rider", &format!("◀ {} ▶", self.rider_name)),
                     row("Kit", &format!("◀ {} ▶", self.kit_name)),
-                    row("Bike", &self.bike_name),
+                    row("Bike", &format!("◀ {} ▶", self.bike_name)),
                 ];
                 let detail = match self.rider_bike_index {
                     0 => "Left and right change the rider. Your live rider updates on the road.",
                     1 => "Colours on your rider. The polka-dot kit unlocks with the climb badge.",
                     _ => {
-                        "Cosmetic bike frames (Aero, Gravel, Classic Steel, TT) are planned in Rider R1."
+                        "Cosmetic bike frame: All-Rounder, Aero, Gravel, Classic Steel, or TT. Speed and power stay the same."
                     }
                 };
                 list_view(
@@ -1058,6 +1060,7 @@ impl Shell {
                 return match self.rider_bike_index {
                     0 => ShellEffect::StepRider(right),
                     1 => ShellEffect::StepKit(right),
+                    2 => ShellEffect::StepBike(right),
                     _ => ShellEffect::None,
                 };
             }
@@ -1065,6 +1068,7 @@ impl Shell {
                 return match self.rider_bike_index {
                     0 => ShellEffect::StepRider(true),
                     1 => ShellEffect::StepKit(true),
+                    2 => ShellEffect::StepBike(true),
                     _ => ShellEffect::None,
                 };
             }
@@ -2256,6 +2260,7 @@ mod tests {
             heart_line: String::new(),
             riders: Vec::new(),
             kits: Vec::new(),
+            bikes: Vec::new(),
             strava: crate::extras::StravaRow::Connect,
             in_group: false,
             steam_invites: false,
@@ -3337,7 +3342,7 @@ mod tests {
         assert_eq!(view.title, "Rider & bike");
         assert_eq!(view.rows[0].detail, "◀ Nils ▶");
         assert_eq!(view.rows[1].detail, "◀ Default ▶");
-        assert_eq!(view.rows[2].detail, "All-Rounder Road");
+        assert_eq!(view.rows[2].detail, "◀ All-Rounder Road ▶");
         assert!(view.detail.contains("Left and right"));
         assert!(matches!(
             shell.handle(Command::Right, true, &snap(), &[]),
@@ -3360,20 +3365,27 @@ mod tests {
         ));
         shell.handle(Command::Down, true, &snap(), &[]);
         let bike = shell.view("", "", "", &[], "", "");
-        assert!(bike.detail.contains("Rider R1"));
+        assert!(
+            bike.detail
+                .contains("Cosmetic bike frame: All-Rounder, Aero, Gravel")
+        );
         assert!(matches!(
             shell.handle(Command::Right, true, &snap(), &[]),
-            ShellEffect::None
+            ShellEffect::StepBike(true)
+        ));
+        assert!(matches!(
+            shell.handle(Command::Left, true, &snap(), &[]),
+            ShellEffect::StepBike(false)
         ));
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
-            ShellEffect::None
+            ShellEffect::StepBike(true)
         ));
         shell.set_rider_bike("Ada", "Polka", "Aero");
         let named = shell.view("", "", "", &[], "", "");
         assert_eq!(named.rows[0].detail, "◀ Ada ▶");
         assert_eq!(named.rows[1].detail, "◀ Polka ▶");
-        assert_eq!(named.rows[2].detail, "Aero");
+        assert_eq!(named.rows[2].detail, "◀ Aero ▶");
         shell.handle(Command::Back, true, &snap(), &[]);
         assert_eq!(shell.screen(), Screen::Title);
         assert_eq!(shell.title_index, 3);

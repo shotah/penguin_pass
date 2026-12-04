@@ -6,6 +6,7 @@
 
 use glam::{Quat, Vec3};
 
+use crate::bike::BikeKind;
 use crate::build::RiderBuild;
 
 /// Outer radius of the wheel with its tyre (700c x 30), in meters.
@@ -181,6 +182,8 @@ pub(crate) struct Rig {
     pub eye: Vec3,
     /// Centre of the bar inside a closed hand, in hand space.
     pub grip: Vec3,
+    /// Which bike geometry the mesh builders and pose solver use.
+    pub bike: BikeKind,
 }
 
 impl Rig {
@@ -263,7 +266,15 @@ impl Rig {
             ankle: Vec3::from_array(build.ankle),
             eye: Vec3::from_array(build.eye),
             grip: Vec3::from_array(build.grip),
+            bike: BikeKind::AllRounder,
         }
+    }
+
+    /// Replace the bike variant without changing the rider fit.
+    #[must_use]
+    pub fn with_bike(mut self, bike: BikeKind) -> Self {
+        self.bike = bike;
+        self
     }
 
     /// Grip point on a brake hood with the bars straight. `side` is +1 for

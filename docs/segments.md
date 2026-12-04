@@ -40,11 +40,11 @@ On the built-in 25 km Penguin Pass loop, the mid-climb breather splits the ascen
 
 | Segment | Start | End | Length | Average grade |
 | --- | ---: | ---: | ---: | ---: |
-| Lap | 0 | 24 993 | 24 993 m | 0% |
-| Climb 2 | 1 266 | 5 831 | 4 565 m | +8.0% |
-| Penguin Pass climb | 6 744 | 11 322 | 4 578 m | +8.8% |
-| Climb 3 | 11 322 | 11 920 | 598 m | +3.2% |
-| Climb 4 | 12 670 | 13 358 | 688 m | +3.0% |
+| Lap | 0 | 25 002 | 25 002 m | 0% |
+| Climb 2 | 2 599 | 5 965 | 3 366 m | +7.9% |
+| Penguin Pass climb | 6 996 | 12 192 | 5 196 m | +8.9% |
+| Climb 3 | 12 192 | 12 853 | 661 m | +3.2% |
+| Climb 4 | 13 665 | 14 411 | 746 m | +3.0% |
 | Sprint | 0 | 300 | 300 m | 0% |
 
 The published generated routes, at the seeds in `docs/route-generator.md` and the course picker:

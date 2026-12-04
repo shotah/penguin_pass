@@ -512,11 +512,25 @@ stay right of x 500 so the menu never covers it.
 The course card is a line of information today. When the course picker
 ships it becomes the sixth menu item and A opens the picker.
 
+### Rider & bike
+
+Opened from the title row **Rider & bike** (subtitle shows rider name and
+kit). Three rows: **Rider** `◀ … ▶`, **Kit** `◀ … ▶`, and **Bike**
+`◀ … ▶`. Left and right cycle the choice; Accept on Bike applies the frame
+to settings. The chase camera moves to a front-right showcase
+(`MenuFrame::RiderShowcase`): drive-side bike and rider on the right half
+of the 1280×800 frame, clear of the left menu panel. Choices write
+`rider`, `kit`, and `bike` in `settings.toml` and rebuild the parked
+preview rider immediately. Detail under **Bike** names the five cosmetic
+frames (All-Rounder, Aero, Gravel, Classic Steel, TT) and states that
+speed and power are unchanged.
+
 | Row | Accept |
 | --- | --- |
 | Start ride | Begin the loaded course |
 | Ride together | Open the ride-together hub |
 | Course | Course picker |
+| Rider & bike | Rider, kit, and cosmetic bike chooser (see below) |
 | Trainer | Trainer pairing in settings |
 | Heart rate | Heart-rate pairing in settings |
 | Settings | Settings |
@@ -576,6 +590,7 @@ Rows, top to bottom. First row at y 108.
 | Rider weight | value | 30.0 to 200.0 kg, step 0.5, default 75.0 kg | Your weight in riding kit. Heavier riders climb slower at the same power. |
 | Bike weight | value | 4.0 to 30.0 kg, step 0.5, default 9.0 kg | Bike plus bottles. Added to rider weight to work out your speed. |
 | FTP | value | 50 to 600 W, step 5, default 200 W | The power you can hold for an hour. It sets the power zones on the ride screen. |
+| Bot riders | toggle | `Classic` (default) or `All` | `Classic`: computer riders use the five grounded human presets. `All`: the peloton mixes in Penguin, Goblin, Orc, Yeti, and Cyber-Rider. Your own rider choice in **Rider & bike** is separate. |
 | Companion dashboard | toggle | default on; address or error beside it | Ride numbers on a phone or tablet on the same Wi-Fi. Open the address in its browser. |
 | Full screen | toggle | | Fill the whole display. Off puts the game in a window. |
 | Restart ride | action | opens the confirm dialog | Go back to the start line. Time and distance return to zero. |

@@ -974,8 +974,8 @@ mod tests {
         let cfg = PlannerConfig::default();
         let mut planner = ChunkPlanner::try_new(ChunkGrid::default(), cfg).unwrap();
         let prime_len = planner.prime(&course, 0.0).len();
-        assert_eq!(prime_len, 50);
-        assert_eq!(prime_len.div_ceil(cfg.max_loads_per_update), 13);
+        assert_eq!(prime_len, 47);
+        assert_eq!(prime_len.div_ceil(cfg.max_loads_per_update), 12);
         assert_eq!(planner.route_samples_per_update(), 15);
         let mut max_loaded = planner.loaded().count();
         let step = (80.0 / 3.6) / 60.0;

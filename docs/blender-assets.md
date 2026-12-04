@@ -81,7 +81,8 @@ leave it as a follow-up fix:
 | Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`) | **`-0.45 m`** | Solid tapered woody root-stem / darkened lower foliage skirt below `Z = 0`, closed at the bottom. | `origin_at_base: false`, `lift_m: 0.0` |
 | Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **`-0.50 m`** cobbles, **`-1.60 m`** rocks, **`-5.50 m`** cliffs | Flared solid bedrock skirt below `Z = 0` with continuous rock UVs and closed bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
 | Buildings, village props, walls, fences, arches, markers | **`-0.80 m`** (fences, fountains, posts, delineators) to **`-1.20 m`..`-2.00 m`** (houses, church, winery, farmhouse, stone walls, arches) | Extend battered stone plinths, masonry footings, or timber post roots cleanly below `Z = 0` with continuous world-aligned stone/wood UVs. | `origin_at_base: false`, `lift_m: 0.0` |
-| Datum-contract exceptions (`pp_bridge`, `pp_viaduct`, `pp_water`, `pp_mount_penguin`, small grass/flower tufts) | `0.0 m` (or `-0.12 m` stem if helpful) | Only when contact at `Z = 0` is part of a rideable deck / modular water port contract or tiny flat groundcover. | `origin_at_base: true`, `lift_m: 0.0` |
+| Horizon landmark (`pp_mount_penguin`) | **`-45.0 m`** bedrock skirt | Solid rear mountain-insertion mass and buried granite skirt below the penguin-head cliff for embedding into course mountains; crown reads +145 m above datum. | `origin_at_base: false`, `lift_m: 0.0` |
+| Datum-contract exceptions (`pp_bridge`, `pp_viaduct`, `pp_water`, small grass/flower tufts) | `0.0 m` (or `-0.12 m` stem if helpful) | Only when contact at `Z = 0` is part of a rideable deck / modular water port contract or tiny flat groundcover. | `origin_at_base: true`, `lift_m: 0.0` |
 
 **Preview gate:** Keep the turntable studio floor at `Z = 0.0` so flat-ground
 seating reads clearly, AND verify buried roots/foundations on a **35° test
@@ -101,7 +102,8 @@ on first authoring:
 | Asset category | Target triangles | Craftsmanship & geometry standard |
 | --- | --- | --- |
 | Broadleaf / foliage trees (`pp_broadleaf_*`) | **2,200 – 3,800** | 11–16 overlapping multi-scale `subdivisions=2` sculpted faceted leaf cushions (never 4–5 coarse `subdivisions=1` blobs), 10–12-sided fluted trunk, 5–6 root buttresses, visible primary + secondary branches, deep buried roots (`-2.0`..`-2.4 m`). |
-| Alpine conifers (`pp_pine_*`) | **600 – 1,200** | Solid opaque flat-shaded scalloped tiered skirts with concave drape, secondary bough sub-lobes, closed undersides & spire cap (zero alpha-cutout cards), fluted trunk + lower deadwood stubs + deep buried roots (`-1.8`..`-2.6 m`). |
+| Alpine conifers (`pp_pine_*`) | **600 – 1,200** | Solid opaque flat-shaded scalloped tiered skirts with concave drape, secondary bough sub-lobes, closed undersides & spire cap (zero alpha-cutout cards), fluted trunk + lower deadwood stubs + deep buried roots (`-1.8`..`-2.6 m`). Eight variants (`pp_pine_1`–`pp_pine_8`). |
+| Jungle trees (`pp_jungle_*`) | **2,300 – 3,600** | Buttressed trunks, aerial prop roots, or thick opaque 3D palm/frond geometry; umbrella or wind-split canopy cushions; buried bases (`-1.8`..`-2.8 m`). |
 | Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`) | **900 – 1,800** | 12–18 overlapping `subdivisions=2` sculpted faceted foliage puffs/sprigs (never coarse `subdivisions=1` green rocks), visible woody base stems/twigs, multi-petal sculpted blooms on flowering bushes, `-0.45 m` buried base. |
 | Grass tufts, ferns, wildflowers | **80 – 450** | Curved multi-segment opaque 3D blades/fronds and multi-petal blooms (zero hair-thin alpha cards that shimmer at 800p). |
 | Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **300 – 800** | Multi-lobe stepped cleavage planes (`bmesh.ops.bisect_plane`), secondary fracture ledges, 1-segment chamfer bevels on sharp ridges, buried bedrock skirts (`-0.5`..`-5.5 m`). |
@@ -253,11 +255,36 @@ What held up:
 
 ## Conifers (`pp_pines`)
 
-`pp_pine_1`–`pp_pine_5` are five stylized solid-mesh alpine conifers from
-[`tools/models/pp_pines.py`](../tools/models/pp_pines.py) (`7.1–10.9 m` above
-ground, `396–656` triangles each, buried 5-lobe root buttresses down to
+`pp_pine_1`–`pp_pine_8` are eight stylized solid-mesh alpine conifers from
+[`tools/models/pp_pines.py`](../tools/models/pp_pines.py) (`7.1–14.4 m` above
+ground, `396–1,156` triangles each, buried root buttresses down to
 `-1.8 m`..`-2.6 m`, `origin_at_base: false`, `lift_m: 0.0`), sharing
 self-contained 512×512 matte `pine_bark.png` and `pine_foliage.png` textures.
+Adds timberline flag pine (`pp_pine_6`), golden larch (`pp_pine_7`), and
+twin-trunk mountain fir (`pp_pine_8`).
+
+## Broadleaf trees (`pp_foliage`)
+
+`pp_broadleaf_1`–`pp_broadleaf_5` are roadside broadleaf heroes from
+[`tools/models/pp_foliage.py`](../tools/models/pp_foliage.py) (`2,334–3,304`
+triangles, buried buttresses `-2.0`..`-2.5 m`). Shared and variant textures:
+`foliage_broadleaf.png`, `foliage_birch_bark.png` (birch bark on `pp_broadleaf_3`),
+and `foliage_autumn.png` (maple cushions on `pp_broadleaf_4`).
+
+## Jungle trees (`pp_jungle`)
+
+`pp_jungle_1`–`pp_jungle_4` are tropical hero trees from
+[`tools/models/pp_jungle.py`](../tools/models/pp_jungle.py) (`2,332–3,570`
+triangles, `kind: tree_jungle`, buried bases `-1.8`..`-2.8 m`), sharing
+`jungle_bark.png` and `jungle_foliage.png`.
+
+## Horizon peak (`pp_mount_penguin`)
+
+[`tools/models/pp_mount_penguin.py`](../tools/models/pp_mount_penguin.py) rebuilds
+Mount Penguin as a **16,306-triangle** snow-covered penguin-head granite cliff
+(190 m tall AABB, crown +145 m above datum, **−45.0 m** buried bedrock skirt and
+rear insertion mass, 1024×1024 `mount_penguin_rock.png`, `origin_at_base: false`,
+`lift_m: 0.0`).
 
 | Attempt | Why it failed |
 | --- | --- |

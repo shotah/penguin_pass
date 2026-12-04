@@ -18,6 +18,14 @@ const FOV_LAMBDA: f64 = 6.5;
 /// the descent shrinks by more than about a quarter.
 const CHASE_LAG_CAP_M: f32 = 2.4;
 
+/// Fixed framing for title and rider-customization menus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuFrame {
+    None,
+    Title,
+    RiderShowcase,
+}
+
 /// Camera that follows a rider transform. Not parented to the bike, so the
 /// smoother is the only motion on top of the rider.
 #[derive(GodotClass)]
@@ -105,9 +113,10 @@ impl CameraRig {
         rider_global: Transform3D,
         dt: f64,
         mode: CameraMode,
-        title_frame: bool,
+        menu_frame: MenuFrame,
         ctx: &ChaseContext,
     ) {
+        let menu_shot = menu_frame != MenuFrame::None;
         let entering_drone = mode == CameraMode::Drone && self.mode != CameraMode::Drone;
         if mode != self.mode {
             self.mode = mode;
@@ -121,7 +130,7 @@ impl CameraRig {
             self.drone_orbit = 0.0;
             self.initialized = false;
         }
-        if dt > 0.0 && !title_frame {
+        if dt > 0.0 && !menu_shot {
             self.free_look.step(dt);
         }
 
@@ -131,55 +140,64 @@ impl CameraRig {
         }
         self.was_looking_back = self.free_look.looking_back;
 
-        let (desired_pos, desired_look, fov) = if title_frame && mode == CameraMode::Chase {
-            // Left of the rider, looking back at them, so the title menu
-            // (left side) does not cover the bike.
-            (
-                point(rider_global, Vector3::new(-3.4, 1.7, 4.2)),
-                point(rider_global, Vector3::new(0.2, 0.85, 0.0)),
-                50.0,
-            )
-        } else if mode == CameraMode::Handlebar {
-            let cam_local = Vector3::new(0.0, 1.62, 1.55);
-            let mut look_local = Vector3::new(0.0, 1.05, -5.5);
-            if !title_frame && self.free_look.is_active() {
-                let (yaw, pitch) = self.free_look.handlebar_angles();
-                look_local = rotate_handlebar_look(cam_local, look_local, yaw, pitch);
-            }
-            (
-                point(rider_global, cam_local),
-                point(rider_global, look_local),
-                66.0,
-            )
-        } else if mode == CameraMode::Chase {
-            let mut frame = self.chase.frame(ctx, dt);
-            if !title_frame && self.free_look.is_active() {
-                frame = self.free_look.apply_to_aerial(frame);
-            }
-            aerial_pose(rider_global, &frame)
-        } else if mode == CameraMode::Scenic {
-            let (mut frame, did_cut) = self.scenic.step(dt, ctx.viaduct_weight);
-            if did_cut {
-                force_snap = true;
-            }
-            if !title_frame && self.free_look.is_active() {
-                frame = self.free_look.apply_to_aerial(frame);
-            }
-            aerial_pose(rider_global, &frame)
-        } else if mode == CameraMode::Drone {
-            let mut frame = camera::drone_frame(self.drone_orbit);
-            if !title_frame && self.free_look.is_active() {
-                frame = self.free_look.apply_to_aerial(frame);
-            }
-            aerial_pose(rider_global, &frame)
-        } else {
-            let mut frame = camera::helicopter_frame();
-            if !title_frame && self.free_look.is_active() {
-                frame = self.free_look.apply_to_aerial(frame);
-            }
-            aerial_pose(rider_global, &frame)
-        };
-        let extra_fov = if title_frame {
+        let (desired_pos, desired_look, fov) =
+            if menu_frame == MenuFrame::Title && mode == CameraMode::Chase {
+                // Left of the rider, looking back at them, so the title menu
+                // (left side) does not cover the bike.
+                (
+                    point(rider_global, Vector3::new(-3.4, 1.7, 4.2)),
+                    point(rider_global, Vector3::new(0.2, 0.85, 0.0)),
+                    50.0,
+                )
+            } else if menu_frame == MenuFrame::RiderShowcase && mode == CameraMode::Chase {
+                // Front-right close-up: rider and drive-side bike on the right half
+                // of the frame, clear of the left menu panel.
+                (
+                    point(rider_global, Vector3::new(2.08, 1.28, -2.38)),
+                    point(rider_global, Vector3::new(0.54, 0.84, 0.24)),
+                    40.0,
+                )
+            } else if mode == CameraMode::Handlebar {
+                let cam_local = Vector3::new(0.0, 1.62, 1.55);
+                let mut look_local = Vector3::new(0.0, 1.05, -5.5);
+                if !menu_shot && self.free_look.is_active() {
+                    let (yaw, pitch) = self.free_look.handlebar_angles();
+                    look_local = rotate_handlebar_look(cam_local, look_local, yaw, pitch);
+                }
+                (
+                    point(rider_global, cam_local),
+                    point(rider_global, look_local),
+                    66.0,
+                )
+            } else if mode == CameraMode::Chase {
+                let mut frame = self.chase.frame(ctx, dt);
+                if !menu_shot && self.free_look.is_active() {
+                    frame = self.free_look.apply_to_aerial(frame);
+                }
+                aerial_pose(rider_global, &frame)
+            } else if mode == CameraMode::Scenic {
+                let (mut frame, did_cut) = self.scenic.step(dt, ctx.viaduct_weight);
+                if did_cut {
+                    force_snap = true;
+                }
+                if !menu_shot && self.free_look.is_active() {
+                    frame = self.free_look.apply_to_aerial(frame);
+                }
+                aerial_pose(rider_global, &frame)
+            } else if mode == CameraMode::Drone {
+                let mut frame = camera::drone_frame(self.drone_orbit);
+                if !menu_shot && self.free_look.is_active() {
+                    frame = self.free_look.apply_to_aerial(frame);
+                }
+                aerial_pose(rider_global, &frame)
+            } else {
+                let mut frame = camera::helicopter_frame();
+                if !menu_shot && self.free_look.is_active() {
+                    frame = self.free_look.apply_to_aerial(frame);
+                }
+                aerial_pose(rider_global, &frame)
+            };
+        let extra_fov = if menu_shot {
             0.0
         } else if matches!(
             mode,
@@ -190,13 +208,13 @@ impl CameraRig {
             self.boost_fov_deg
         };
         let target_fov = fov + extra_fov;
-        let snap_fov = !self.initialized || dt <= 0.0 || title_frame || force_snap;
+        let snap_fov = !self.initialized || dt <= 0.0 || menu_shot || force_snap;
         // The handlebar camera rides on the bike. Smoothing its position
         // leaves it behind the rider's back at speed.
         let snap = !self.initialized
             || dt <= 0.0
             || mode == CameraMode::Handlebar
-            || title_frame
+            || menu_shot
             || force_snap;
         if snap {
             self.smoothed_pos = desired_pos;

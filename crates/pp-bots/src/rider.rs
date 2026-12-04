@@ -2,7 +2,7 @@
 
 use pp_core::RiderProfile;
 
-use crate::cast::{CAST, CastRow, PassManner};
+use crate::cast::{CAST, CastRow, PassManner, cast_preset};
 use crate::config::Limits;
 use crate::rng::Rng;
 
@@ -16,6 +16,7 @@ pub(crate) struct Rider {
     pub name: String,
     pub preset: String,
     pub kit: String,
+    pub bike: String,
     pub mass_kg: f32,
     pub profile: RiderProfile,
     pub distance_m: f64,
@@ -72,12 +73,26 @@ pub(crate) fn build_cast(
         let frac = (index as f64 + 0.5) / n as f64;
         let mut distance = frac * lap;
         distance += rng.range(-12.0, 12.0);
-        riders.push(make_from_row(roster, rng, row, distance));
+        riders.push(make_from_row(
+            roster,
+            rng,
+            index,
+            row,
+            distance,
+            limits.all_riders,
+        ));
     }
     riders
 }
 
-fn make_from_row(roster: &mut Roster, rng: &mut Rng, row: &CastRow, distance_m: f64) -> Rider {
+fn make_from_row(
+    roster: &mut Roster,
+    rng: &mut Rng,
+    cast_index: usize,
+    row: &CastRow,
+    distance_m: f64,
+    all_riders: bool,
+) -> Rider {
     let id = roster.alloc_id();
     let mass = row.mass_kg;
     let period = 55.0 + f64::from(rng.index(5)) * 14.0;
@@ -85,8 +100,9 @@ fn make_from_row(roster: &mut Roster, rng: &mut Rng, row: &CastRow, distance_m: 
     Rider {
         id,
         name: row.name.to_string(),
-        preset: row.preset.to_string(),
+        preset: cast_preset(cast_index, row, all_riders).to_string(),
         kit: row.kit.to_string(),
+        bike: row.bike.to_string(),
         mass_kg: mass,
         profile: profile_for(mass),
         distance_m,

@@ -6,34 +6,38 @@ build the mesh and calls `Ride::step` each frame.
 
 ## Penguin Pass
 
-Flagship 25 km alpine loop ([flagship-penguin-pass.md](flagship-penguin-pass.md)).
-The start line sits in the valley village on a flat sprint, heading west.
-Seven lower and upper switchback legs (60 m alpine hairpins) climb past a
-mid-climb viaduct breather to an 11% summit kick, a rolling pass saddle
-crests near 803 m, and a sweeping five-leg descent (84 m hairpins) returns
-through a gorge viaduct to the village straight.
+Flagship 25 km alpine grand tour loop ([flagship-penguin-pass.md](flagship-penguin-pass.md)).
+The start line sits in the valley village on a flat sprint, heading west across
+the wooden creek bridge. Flowing meadow river bends lead into a winding forest
+gorge climb, a panoramic mid-climb balcony and stone viaduct breather, an upper
+alpine ascent with two wide-spaced signature pass hairpins (`92 m` and `95 m`),
+a high gorge stone viaduct, and a `10.9%` summit kick to the rolling pass
+saddle near 788 m. From the ridge, a fast, flowing canyon descent with sweeping
+S-bends, a bold mountain-shoulder horseshoe, and a gorge viaduct carries riders
+back to the valley finish straight.
 
 | | |
 | --- | --- |
-| Lap length | 24 992.7 m along the 3D centerline |
-| Total ascent | 823.5 m (equals the descent) |
-| Named climb segment | 6 744–11 322 m (4 578 m, +8.8% average); lower climb 1 266–5 831 m (+8.0%) |
-| Elevation | 0 m at the line, crest 802.8 m at 11 919 m |
-| Grade | −10.35% to +11.00%, sampled every 1 m |
-| Steepest grade change | 0.25 percentage points per meter |
-| Minimum horizontal radius | 60.0 m (climb hairpins 60 m, descent hairpins 84 m) |
-| Minimum plan clearance | 120.0 m, ignoring stretches within 220 m along the centerline |
-| Footprint | 4 268.2 m east-west by 840.0 m north-south, centered on the origin |
-| Crossings | Valley creek bridge at 120 m; three 44 m stone viaducts at 6 079 m, 11 204 m, and 19 098 m |
+| Lap length | 25 001.9 m along the 3D centerline |
+| Total ascent | 810.8 m (equals the descent) |
+| Named climb segment | 6 996–12 192 m (5 196 m, +8.88% average); lower climb 2 599–5 965 m (+7.87%) |
+| Elevation | 0 m at the line, crest 788.4 m at 12 853 m |
+| Grade | −9.72% to +10.90%, sampled every 1 m |
+| Steepest grade change | 0.23 percentage points per meter |
+| Minimum horizontal radius | 92.0 m (two wide-spaced pass hairpins at 92 m and 95 m; sweeping curves 120–520 m) |
+| Minimum plan clearance | 172.1 m ignoring stretches within 220 m; 247.8 m between distinct road legs (>400 m along centerline) |
+| Footprint | 7 432.6 m east-west by 5 518.7 m north-south, centered on the origin |
+| Crossings | Valley creek bridge at 120 m; three 44 m stone viaducts at 6 512 m, 10 489 m, and 20 411 m |
 
-Acts along the lap: valley base and sprint (~0–1.2 km and the closing
-~1.2 km flat), lower forest switchbacks (~1.2–5.6 km), mid-climb viaduct
-breather (~5.6–6.9 km at 2.0%), upper alpine hairpins (~6.9–11.1 km
-finishing with an 11.0% summit kick), rolling pass saddle (~11.2–14.1 km,
-±4.5% waves with summit-ridge viaduct), and sweeping descent (~14.1–23.7 km
-starting with a −10.35% chute and a −1.88% gorge viaduct shelf). A default
-rider at a steady 200 W takes about 77 minutes for the lap, about 58 minutes
-on the climb.
+Acts along the lap: valley village, creek bridge, sprint, and flowing meadow
+river bends (~0–2.8 km), winding forest gorge (~2.8–5.8 km), mid-climb viaduct
+balcony breather (~5.8–7.1 km at 2.0%), upper alpine ascent with two wide-spaced
+signature pass hairpins, high stone viaduct shelf (2.6%), and 10.9% summit kick
+(~7.1–12.0 km), panoramic curved high alpine ridge (~12.0–15.2 km, ±4.5% waves),
+fast flowing canyon descent (~15.2–24.0 km with sweeping S-bends, a bold canyon
+horseshoe easing to −6.88%, and a −2.13% gorge viaduct shelf), and the closing
+950 m flat village straight. A default rider at a steady 200 W takes about
+77 minutes for the lap, about 55 minutes on the climb.
 
 Distance below is meters along the 3D centerline. The grade spans in
 the file are measured along horizontal distance, which is a few tenths
@@ -42,36 +46,40 @@ is percent, positive uphill.
 
 ```text
 3D m   grade
-   0   .......... valley sprint & creek bridge
-1300   ########.. lower forest switchbacks
-5700   ##........ mid-climb breather & viaduct 1
-7000   #########. upper alpine hairpins
-10000  ########## 11% summit kick
-11200  ####...... summit viaduct 2 & pass saddle
-14300  ########## steep upper descent chute
-19100  ##........ gorge viaduct 3 shelf
-20000  ########.. sweeping lower descent
-23700  .......... village sprint
+   0   .......... valley village, creek bridge & sprint
+1300   ##........ flowing meadow river approach
+2800   ########.. winding forest gorge climb
+5800   ##........ mid-climb balcony breather & viaduct 1
+7200   #########. upper alpine ascent & two signature pass hairpins
+10500  ###....... high gorge viaduct 2 balcony
+10700  ########## 10.9% summit kick
+12000  ####...... panoramic curved high alpine ridge
+15200  ########## fast sweeping canyon descent
+18800  #######... mountain-shoulder horseshoe & overlook
+20400  ##........ gorge viaduct 3 shelf
+20700  #########. sweeping lower canyon descent
+24000  .......... village finish straight
 ```
 
 | Distance (m) | Elevation (m) | Grade (%) |
 | --- | --- | --- |
 | 0 | 0.00 | 0.00 |
 | 120 | 0.00 | 0.00 |
-| 1 500 | 11.47 | 8.60 |
-| 3 000 | 134.67 | 9.20 |
-| 5 000 | 307.44 | 8.80 |
-| 6 100 | 368.16 | 2.00 |
-| 8 000 | 479.96 | 9.50 |
-| 10 500 | 710.04 | 11.00 |
-| 11 200 | 782.03 | 0.08 |
-| 11 900 | 802.72 | 0.38 |
-| 14 500 | 749.06 | −10.35 |
-| 17 000 | 514.63 | −7.90 |
-| 19 100 | 357.08 | −1.88 |
-| 21 900 | 140.20 | −5.19 |
-| 23 700 | 2.17 | −7.65 |
-| 24 993 | 0.00 | 0.00 |
+| 1 500 | 4.89 | 1.70 |
+| 3 000 | 41.31 | 6.20 |
+| 5 000 | 207.14 | 9.70 |
+| 6 500 | 298.19 | 2.00 |
+| 8 000 | 390.58 | 9.50 |
+| 10 500 | 616.93 | 2.60 |
+| 11 500 | 708.81 | 10.90 |
+| 12 853 | 788.35 | 0.00 |
+| 15 500 | 740.48 | −9.72 |
+| 17 500 | 549.09 | −9.31 |
+| 19 500 | 379.45 | −6.88 |
+| 20 500 | 313.43 | −2.13 |
+| 22 000 | 177.85 | −9.72 |
+| 24 000 | 1.16 | −5.70 |
+| 25 002 | 0.00 | 0.00 |
 
 ## Coordinates
 
@@ -161,7 +169,7 @@ Each entry has `start_m`, `length_m`, and `drop_m` in 3D centreline metres
 stay inside one lap without wrapping past the start line; spans must not
 overlap. A crossing does not change the grade profile. Penguin Pass names
 four crossings: the valley creek bridge at 120 m (`wooden-boards`, 11.6 m),
-and three alpine viaduct decks at about 6.4 km, 10.9 km, and 19.9 km
+and three alpine viaduct decks at about 6.5 km, 10.5 km, and 20.4 km
 (`smooth`, 44 m each, 26 m gorge drop). Omitted or empty `crossings` is valid.
 
 `surfaces` is an optional array of gravel and dirt spans along the 3D centreline

@@ -296,13 +296,13 @@ def generate_birch_bark_texture(out_dir: str) -> str:
         hh = lerp(0.0045, 0.0105, hash1(k * 11.9, 521.0))
         strength = lerp(0.58, 0.92, hash1(k * 17.3, 523.0))
         marks.append((cu, cv, hw, hh, strength, False))
-    # Bolder diamond/wedge branch-scar knots (read clearly from ride distance)
+    # Bolder horizontal-stretched branch-scar knots (read clearly from ride distance)
     for k in range(10):
         cu = hash1(k * 19.1, 541.0)
         cv = hash1(k * 37.7, 547.0)
-        hw = lerp(0.075, 0.155, hash1(k * 23.3, 557.0))
-        hh = lerp(0.014, 0.024, hash1(k * 31.1, 563.0))
-        strength = lerp(0.82, 0.96, hash1(k * 41.9, 569.0))
+        hw = lerp(0.085, 0.175, hash1(k * 23.3, 557.0))
+        hh = lerp(0.010, 0.017, hash1(k * 31.1, 563.0))
+        strength = lerp(0.80, 0.94, hash1(k * 41.9, 569.0))
         marks.append((cu, cv, hw, hh, strength, True))
 
     buf = [0.0] * (n * n * 4)
@@ -321,8 +321,11 @@ def generate_birch_bark_texture(out_dir: str) -> str:
 
             # Soft horizontal papery seam accent
             peel_wave = fbm_periodic(u, v, 3, 24, 2, 587.0)
-            if peel_wave > 0.72:
-                col = lerp3(col, peel_tan, smoothstep(0.72, 0.88, peel_wave) * 0.35)
+            if peel_wave > 0.70:
+                col = lerp3(col, peel_tan, smoothstep(0.70, 0.88, peel_wave) * 0.40)
+
+            # Organic wobble for hand-painted lenticel shapes
+            wob = (fbm_periodic(u, v, 8, 8, 2, 593.0) - 0.5) * 0.008
 
             # Composite wrapped horizontal lenticel dashes & dark knots
             dark_w = 0.0
@@ -332,7 +335,7 @@ def generate_birch_bark_texture(out_dir: str) -> str:
                     du -= 1.0
                 elif du < -0.5:
                     du += 1.0
-                dv = v - cv
+                dv = v - cv + wob
                 if dv > 0.5:
                     dv -= 1.0
                 elif dv < -0.5:
@@ -340,14 +343,14 @@ def generate_birch_bark_texture(out_dir: str) -> str:
                 au = abs(du) / hw
                 if au >= 1.15:
                     continue
-                # Slight tapered lens thickness: thicker at center, tapering toward ends
-                taper = max(0.28, 1.0 - 0.65 * au * au) if not is_knot else max(0.22, 1.0 - 0.78 * au)
+                # Organic tapered horizontal band: slightly fuller center, smooth rounded ends
+                taper = max(0.24, 1.0 - 0.72 * au * au) if not is_knot else max(0.20, 1.0 - 0.74 * (au ** 1.5))
                 av = abs(dv) / (hh * taper)
                 if av >= 1.25:
                     continue
-                d = math.hypot(au * 0.92, av)
+                d = math.hypot(au * 0.90, av)
                 if d < 1.0:
-                    w = smoothstep(1.0, 0.30, d) * strength
+                    w = smoothstep(1.0, 0.34, d) * strength
                     if w > dark_w:
                         dark_w = w
 
@@ -630,17 +633,32 @@ def _bark_ao_color(
 ) -> tuple[float, float, float, float]:
     """Safe bark vertex AO that deepens smoothly on buried roots without crushing black."""
     if bark_style == "birch":
-        # Pale chalky cream-silver upper birch trunks with dark mossy base collar (Z < 0.95 m)
+        # Pale chalky cream-silver upper birch trunks with dark mossy base collar (Z < 1.15 m)
         base = lerp(col_start, col_end, t_along)
-        if z_m < 0.95:
-            collar_t = smoothstep(0.95, -0.35, z_m)
-            # Dark mossy charcoal-olive collar & buried root crown (>= 0.58 sRGB)
-            r = lerp(base, 0.59, collar_t)
-            g = lerp(base * 0.99, 0.62, collar_t)
-            b = lerp(base * 0.97, 0.57, collar_t)
-            return (clamp01(max(0.58, r)), clamp01(max(0.58, g)), clamp01(max(0.56, b)), 1.0)
+        if z_m < 1.15:
+            collar_t = smoothstep(1.15, 0.05, z_m)
+            # Dark mossy charcoal-olive collar & buried root crown (>= 0.54 sRGB on pale birch tex -> luma >= 0.16)
+            r = lerp(base, 0.54, collar_t)
+            g = lerp(base * 0.99, 0.57, collar_t)
+            b = lerp(base * 0.97, 0.52, collar_t)
+            return (clamp01(max(0.54, r)), clamp01(max(0.56, g)), clamp01(max(0.52, b)), 1.0)
         b_val = clamp01(max(0.76, base))
         return (b_val, clamp01(b_val * 0.995), clamp01(b_val * 0.98), 1.0)
+
+    if bark_style in ("maple", "oak"):
+        # Calibrated buried-root AO floor (>= 0.68 sRGB) so pine_bark grooves stay >= 0.155 sRGB luma
+        base = lerp(col_start, col_end, t_along)
+        if root_depth_m > 0.0 and z_m < 0.35:
+            depth_t = smoothstep(0.35, -root_depth_m, z_m)
+            base = lerp(base, 0.68, depth_t * 0.85)
+            r = max(0.68, base)
+            g = max(0.66, base * lerp(0.98, 0.95, depth_t))
+            b = max(0.65, base * lerp(0.95, 0.92, depth_t))
+            return (clamp01(r), clamp01(g), clamp01(b), 1.0)
+        b_val = max(0.70, base)
+        if bark_style == "oak":
+            return (clamp01(b_val * 0.97), clamp01(b_val * 0.95), clamp01(b_val * 0.91), 1.0)
+        return (clamp01(b_val), clamp01(b_val * 0.98), clamp01(b_val * 0.95), 1.0)
 
     base = lerp(col_start, col_end, t_along)
     if root_depth_m > 0.0 and z_m < 0.35:
@@ -652,8 +670,6 @@ def _bark_ao_color(
         b = max(0.55, base * lerp(0.95, 0.92, depth_t))
         return (clamp01(r), clamp01(g), clamp01(b), 1.0)
     b_val = max(0.66, base)
-    if bark_style == "oak":
-        return (clamp01(b_val * 0.96), clamp01(b_val * 0.93), clamp01(b_val * 0.89), 1.0)
     return (clamp01(b_val), clamp01(b_val * 0.98), clamp01(b_val * 0.95), 1.0)
 
 
@@ -993,10 +1009,10 @@ def _add_cleaved_crown_puff(
             warmth = clamp01(0.50 * up_bias + 0.30 * global_h + 0.20 * local_h + warm_shift * 0.38)
             if leaf_palette == "birch_chartreuse":
                 # Airy sunlit spring chartreuse / bright birch meadow-green
-                val_b = lerp(0.66, 1.0, light_mix) * puff_tone
-                r = clamp01(max(0.64, val_b * lerp(0.92, 1.18, warmth)))
-                g = clamp01(max(0.68, val_b * lerp(0.98, 1.10, 0.5 * local_h + 0.5 * global_h)))
-                b = clamp01(max(0.58, val_b * lerp(1.04, 0.72, warmth)))
+                val_b = lerp(0.68, 1.0, light_mix) * puff_tone
+                r = clamp01(max(0.66, val_b * lerp(0.98, 1.28, warmth)))
+                g = clamp01(max(0.70, val_b * lerp(1.00, 1.14, 0.5 * local_h + 0.5 * global_h)))
+                b = clamp01(max(0.58, val_b * lerp(0.94, 0.64, warmth)))
             elif leaf_palette == "autumn_maple":
                 # Paired with foliage_autumn.png: warm gold-ochre tops -> burnished amber -> cool russet AO
                 val_a = lerp(0.64, 1.0, light_mix) * puff_tone
@@ -1005,10 +1021,10 @@ def _add_cleaved_crown_puff(
                 b = clamp01(max(0.58, val_a * lerp(0.96, 0.80, warmth)))
             elif leaf_palette == "heritage_olive":
                 # Rich deep-olive / heritage forest-sage with warm sunlit crown facets
-                val_o = lerp(0.59, 0.98, light_mix) * puff_tone
-                r = clamp01(max(0.58, val_o * lerp(0.84, 1.08, warmth)))
-                g = clamp01(max(0.60, val_o * lerp(0.88, 0.98, 0.5 * local_h + 0.5 * global_h)))
-                b = clamp01(max(0.58, val_o * lerp(1.08, 0.74, warmth)))
+                val_o = lerp(0.57, 0.94, light_mix) * puff_tone
+                r = clamp01(max(0.58, val_o * lerp(0.80, 1.04, warmth)))
+                g = clamp01(max(0.59, val_o * lerp(0.84, 0.94, 0.5 * local_h + 0.5 * global_h)))
+                b = clamp01(max(0.59, val_o * lerp(1.06, 0.72, warmth)))
             else:
                 r = clamp01(max(0.58, val * lerp(0.86, 1.12, warmth)))
                 g = clamp01(max(0.62, val * lerp(0.93, 1.05, 0.5 * local_h + 0.5 * global_h)))
@@ -1270,6 +1286,460 @@ BROADLEAF_SPECS = [
             (Vector((-0.18, 1.98, 6.10)), (1.04, 0.96, 0.78), 0.92, -0.26),  # Far-rear outer sprig
         ],
     ),
+    # 3. pp_broadleaf_3: ~8.85 m Silver Birch Clump (Multi-Stem Alpine Birch)
+    #    - 3 slender diverging curved silver-white birch trunks emerging from a
+    #      shared flared mossy root crown buried solidly to Z = -2.10 m
+    #    - 6 slender primary limbs + 6 secondary twigs
+    #    - 13 airy layered subdivisions=2 sculpted spring-chartreuse leaf cushions
+    dict(
+        id="pp_broadleaf_3",
+        seed=811,
+        root_depth_m=2.10,
+        trunk_sides=10,
+        root_lobes=5,
+        bark_style="birch",
+        leaf_palette="birch_chartreuse",
+        bark_mat_key="birch",
+        leaf_mat_key="broadleaf",
+        trunk_col=(0.95, 0.90),
+        limb_col=(0.92, 0.84),
+        sec_col=(0.88, 0.80),
+        # Shared flared mossy root crown -> Tall central-rear primary birch stem
+        trunk=[
+            (Vector((0.00, 0.00, -2.10)), 0.34),
+            (Vector((0.00, 0.00, -1.25)), 0.36),
+            (Vector((0.00, 0.00, -0.45)), 0.39),
+            (Vector((0.00, 0.00, 0.00)), 0.36),
+            (Vector((0.04, 0.04, 0.55)), 0.21),
+            (Vector((0.10, 0.14, 1.60)), 0.148),
+            (Vector((0.18, 0.24, 3.00)), 0.122),
+            (Vector((0.22, 0.28, 4.50)), 0.096),
+            (Vector((0.16, 0.22, 6.00)), 0.072),
+            (Vector((0.08, 0.14, 7.35)), 0.048),
+        ],
+        # Two sibling diverging curved birch stems fused solidly inside the root crown
+        extra_trunks=[
+            # Stem 2: Graceful S-curved sweeping left birch stem
+            (
+                8,
+                [
+                    Vector((-0.07, 0.02, -0.75)),
+                    Vector((-0.18, 0.05, 0.15)),
+                    Vector((-0.56, 0.12, 1.25)),
+                    Vector((-0.98, 0.18, 2.55)),
+                    Vector((-1.24, 0.18, 3.95)),
+                    Vector((-1.34, 0.10, 5.30)),
+                    Vector((-1.36, 0.02, 6.45)),
+                ],
+                [0.20, 0.175, 0.138, 0.112, 0.088, 0.064, 0.044],
+            ),
+            # Stem 3: Slender S-curved arching right-front birch stem
+            (
+                8,
+                [
+                    Vector((0.08, -0.05, -0.75)),
+                    Vector((0.20, -0.11, 0.15)),
+                    Vector((0.56, -0.25, 1.20)),
+                    Vector((0.92, -0.40, 2.40)),
+                    Vector((1.16, -0.48, 3.65)),
+                    Vector((1.28, -0.52, 4.75)),
+                    Vector((1.34, -0.50, 5.60)),
+                ],
+                [0.19, 0.165, 0.128, 0.102, 0.080, 0.058, 0.040],
+            ),
+        ],
+        primary_limbs=[
+            # 1. Off Stem 1 going rear-right
+            (
+                [
+                    Vector((0.20, 0.26, 3.85)),
+                    Vector((0.68, 0.58, 4.48)),
+                    Vector((1.12, 0.86, 5.05)),
+                    Vector((1.46, 1.06, 5.55)),
+                ],
+                [0.095, 0.074, 0.056, 0.038],
+            ),
+            # 2. Off Stem 1 going high-right
+            (
+                [
+                    Vector((0.19, 0.25, 5.15)),
+                    Vector((0.56, 0.14, 5.72)),
+                    Vector((0.90, 0.04, 6.22)),
+                    Vector((1.16, -0.06, 6.65)),
+                ],
+                [0.088, 0.068, 0.052, 0.036],
+            ),
+            # 3. Off Stem 1 going rear-left
+            (
+                [
+                    Vector((0.18, 0.24, 4.40)),
+                    Vector((-0.24, 0.68, 5.00)),
+                    Vector((-0.60, 1.08, 5.50)),
+                    Vector((-0.88, 1.38, 5.92)),
+                ],
+                [0.090, 0.070, 0.052, 0.036],
+            ),
+            # 4. Off Stem 2 going far-left cascading bough
+            (
+                [
+                    Vector((-1.12, 0.18, 3.45)),
+                    Vector((-1.50, -0.05, 3.96)),
+                    Vector((-1.86, -0.26, 4.42)),
+                    Vector((-2.12, -0.44, 4.78)),
+                ],
+                [0.092, 0.072, 0.054, 0.036],
+            ),
+            # 5. Off Stem 2 going front-left airy limb
+            (
+                [
+                    Vector((-1.26, 0.15, 4.45)),
+                    Vector((-1.14, -0.34, 4.92)),
+                    Vector((-1.00, -0.78, 5.32)),
+                    Vector((-0.88, -1.16, 5.64)),
+                ],
+                [0.082, 0.062, 0.046, 0.032],
+            ),
+            # 6. Off Stem 3 going far-right airy bough
+            (
+                [
+                    Vector((1.06, -0.45, 3.25)),
+                    Vector((1.44, -0.60, 3.72)),
+                    Vector((1.78, -0.74, 4.14)),
+                    Vector((2.06, -0.84, 4.48)),
+                ],
+                [0.084, 0.064, 0.048, 0.034],
+            ),
+        ],
+        secondary_limbs=[
+            # 1a. Off Stem 1 high-left crown twig
+            (
+                [Vector((0.14, 0.20, 6.10)), Vector((-0.42, 0.16, 6.75)), Vector((-0.86, 0.14, 7.22))],
+                [0.064, 0.046, 0.030],
+            ),
+            # 2a. Off Stem 1 front-center twig
+            (
+                [Vector((0.20, 0.26, 4.75)), Vector((0.04, -0.48, 5.45)), Vector((-0.08, -1.02, 6.00))],
+                [0.066, 0.048, 0.032],
+            ),
+            # 3a. Off Stem 2 rear-left upper twig
+            (
+                [Vector((-1.26, 0.12, 4.95)), Vector((-1.58, 0.72, 5.55)), Vector((-1.82, 1.12, 6.02))],
+                [0.062, 0.044, 0.030],
+            ),
+            # 4a. Off Stem 3 front-low twig
+            (
+                [Vector((1.08, -0.46, 3.80)), Vector((0.86, -1.06, 4.32)), Vector((0.68, -1.48, 4.68))],
+                [0.060, 0.044, 0.030],
+            ),
+            # 5a. Off Limb 1 rising into high-right cushion
+            (
+                [Vector((0.90, 0.72, 4.78)), Vector((1.06, 0.34, 5.72)), Vector((1.16, 0.02, 6.45))],
+                [0.056, 0.042, 0.028],
+            ),
+            # 6a. Off Stem 2 inner fork rising toward central crown
+            (
+                [Vector((-1.20, 0.14, 4.60)), Vector((-0.96, 0.14, 5.75)), Vector((-0.82, 0.14, 6.85))],
+                [0.058, 0.042, 0.028],
+            ),
+        ],
+        puffs=[
+            # 13 airy, layered spring-chartreuse birch leaf cushions
+            (Vector((0.08, 0.14, 7.64)), (1.36, 1.28, 1.20), 1.03, 0.42),  # 1. Sunlit birch crown spire
+            (Vector((-0.88, 0.14, 7.30)), (1.18, 1.10, 0.96), 1.01, 0.24),  # 2. High-left airy crest
+            (Vector((1.18, -0.06, 6.74)), (1.24, 1.14, 0.98), 1.02, 0.36),  # 3. High-right sunlit cushion
+            (Vector((-1.38, 0.02, 6.56)), (1.28, 1.18, 1.02), 0.98, 0.12),  # 4. Left-stem main dome
+            (Vector((1.48, 1.08, 5.66)), (1.22, 1.14, 0.96), 0.95, -0.14),  # 5. Rear-right layered dome
+            (Vector((-0.88, 1.40, 6.00)), (1.20, 1.12, 0.94), 0.94, -0.18),  # 6. Rear-left mid-high dome
+            (Vector((-0.08, -1.04, 6.08)), (1.16, 1.08, 0.92), 1.00, 0.22),  # 7. Front-center airy pad
+            (Vector((1.38, -0.50, 5.70)), (1.24, 1.14, 0.96), 1.01, 0.30),  # 8. Right-stem main dome
+            (Vector((-2.14, -0.44, 4.86)), (1.18, 1.08, 0.88), 0.95, -0.08),  # 9. Far-left cascading pad
+            (Vector((-0.88, -1.18, 5.70)), (1.04, 0.96, 0.82), 0.98, 0.14),  # 10. Front-left mid sprig
+            (Vector((-1.82, 1.14, 6.08)), (1.06, 0.98, 0.84), 0.93, -0.20),  # 11. Rear-left outer sprig
+            (Vector((2.08, -0.84, 4.54)), (1.14, 1.04, 0.86), 0.99, 0.24),  # 12. Far-right lower pad
+            (Vector((0.68, -1.50, 4.74)), (1.00, 0.92, 0.78), 0.97, 0.16),  # 13. Front-right lower accent
+        ],
+    ),
+    # 4. pp_broadleaf_4: ~8.15 m Autumn Amber Mountain Maple / Chestnut
+    #    - Sturdy gnarled 12-sided dark oak-brown trunk + 5 root buttresses buried to Z = -2.20 m
+    #    - 5 thick spreading primary limbs + 6 secondary twigs
+    #    - 14 lush overlapping subdivisions=2 leaf cushions in sunlit gold-ochre,
+    #      burnished amber, and deep terracotta-russet underside AO (foliage_autumn.png)
+    dict(
+        id="pp_broadleaf_4",
+        seed=919,
+        root_depth_m=2.20,
+        trunk_sides=12,
+        root_lobes=5,
+        bark_style="maple",
+        leaf_palette="autumn_maple",
+        bark_mat_key="bark",
+        leaf_mat_key="autumn",
+        trunk=[
+            (Vector((0.00, 0.00, -2.20)), 0.36),
+            (Vector((0.00, 0.00, -1.40)), 0.38),
+            (Vector((0.00, 0.00, -0.55)), 0.41),
+            (Vector((0.00, 0.00, 0.00)), 0.37),
+            (Vector((0.06, -0.03, 0.62)), 0.30),
+            (Vector((0.14, -0.06, 1.38)), 0.255),
+            (Vector((0.08, -0.02, 2.20)), 0.225),
+            (Vector((-0.04, 0.03, 2.98)), 0.195),
+        ],
+        primary_limbs=[
+            # 1. Left sweeping maple bough
+            (
+                [
+                    Vector((-0.01, 0.01, 2.62)),
+                    Vector((-0.78, -0.22, 3.36)),
+                    Vector((-1.56, -0.44, 4.08)),
+                    Vector((-2.18, -0.60, 4.56)),
+                ],
+                [0.155, 0.120, 0.088, 0.056],
+            ),
+            # 2. Right sweeping sunlit bough
+            (
+                [
+                    Vector((-0.03, 0.02, 2.74)),
+                    Vector((0.74, 0.14, 3.52)),
+                    Vector((1.52, 0.28, 4.34)),
+                    Vector((2.14, 0.38, 4.94)),
+                ],
+                [0.152, 0.118, 0.086, 0.055],
+            ),
+            # 3. Front-left low lantern bough
+            (
+                [
+                    Vector((0.02, -0.01, 2.52)),
+                    Vector((-0.28, -0.76, 3.28)),
+                    Vector((-0.54, -1.44, 3.96)),
+                    Vector((-0.72, -1.84, 4.40)),
+                ],
+                [0.138, 0.104, 0.076, 0.050],
+            ),
+            # 4. Rear spreading bough
+            (
+                [
+                    Vector((-0.04, 0.03, 2.86)),
+                    Vector((0.14, 0.78, 3.74)),
+                    Vector((0.30, 1.48, 4.58)),
+                    Vector((0.42, 1.88, 5.12)),
+                ],
+                [0.140, 0.106, 0.078, 0.050],
+            ),
+            # 5. Strong central maple crown leader
+            (
+                [
+                    Vector((-0.04, 0.03, 2.94)),
+                    Vector((-0.12, 0.06, 4.22)),
+                    Vector((-0.04, 0.08, 5.45)),
+                    Vector((0.04, 0.05, 6.46)),
+                ],
+                [0.152, 0.116, 0.086, 0.056],
+            ),
+        ],
+        secondary_limbs=[
+            # 1a. Off Limb 1 upper-left shoulder
+            (
+                [Vector((-1.14, -0.32, 3.72)), Vector((-1.34, 0.28, 4.62)), Vector((-1.46, 0.62, 5.46))],
+                [0.088, 0.064, 0.042],
+            ),
+            # 1b. Off Limb 1 front-left sprig
+            (
+                [Vector((-1.08, -0.30, 3.66)), Vector((-1.52, -0.96, 4.02)), Vector((-1.82, -1.38, 4.26))],
+                [0.084, 0.060, 0.040],
+            ),
+            # 2a. Off Limb 2 upper-right dome
+            (
+                [Vector((1.12, 0.21, 3.94)), Vector((1.28, 0.04, 4.96)), Vector((1.36, -0.08, 5.84))],
+                [0.090, 0.064, 0.042],
+            ),
+            # 2b. Off Limb 2 front-right bough
+            (
+                [Vector((1.02, 0.19, 3.82)), Vector((1.42, -0.62, 4.26)), Vector((1.74, -1.16, 4.56))],
+                [0.084, 0.060, 0.040],
+            ),
+            # 4a. Off Limb 4 rear-left shoulder
+            (
+                [Vector((0.22, 1.12, 4.16)), Vector((-0.48, 1.46, 4.82)), Vector((-1.04, 1.66, 5.26))],
+                [0.084, 0.060, 0.040],
+            ),
+            # 5a. Off Leader 5 upper-front-left crown
+            (
+                [Vector((-0.08, 0.07, 4.78)), Vector((-0.64, -0.58, 5.48)), Vector((-0.98, -0.98, 5.88))],
+                [0.088, 0.062, 0.042],
+            ),
+        ],
+        puffs=[
+            # 14 lush overlapping autumn amber / gold-ochre / terracotta-russet cushions
+            (Vector((0.04, 0.05, 6.76)), (1.76, 1.66, 1.38), 1.03, 0.44),  # 1. Grand sunlit golden crown dome
+            (Vector((0.76, -0.36, 6.96)), (1.06, 0.98, 0.82), 1.04, 0.48),  # 2. Sunlit gold crest tuft
+            (Vector((1.36, -0.08, 5.96)), (1.50, 1.40, 1.16), 1.01, 0.34),  # 3. Upper-right golden-amber shoulder
+            (Vector((-1.46, 0.62, 5.56)), (1.46, 1.36, 1.12), 0.96, -0.08),  # 4. Upper-left burnished amber dome
+            (Vector((-0.98, -0.98, 5.96)), (1.36, 1.26, 1.04), 0.99, 0.22),  # 5. Upper-front-left amber dome
+            (Vector((0.42, 1.88, 5.22)), (1.44, 1.34, 1.10), 0.93, -0.24),  # 6. Rear-upper deep amber mass
+            (Vector((2.16, 0.38, 5.02)), (1.42, 1.30, 1.02), 1.00, 0.28),  # 7. Far-right sunlit lantern bough
+            (Vector((-2.20, -0.60, 4.62)), (1.42, 1.32, 1.00), 0.94, -0.16),  # 8. Far-left copper-amber bough
+            (Vector((1.76, -1.16, 4.62)), (1.28, 1.18, 0.94), 0.97, 0.16),  # 9. Front-right mid bough pad
+            (Vector((-0.72, -1.84, 4.46)), (1.30, 1.20, 0.94), 0.95, 0.04),  # 10. Front-left low lantern pad
+            (Vector((-1.04, 1.66, 5.30)), (1.26, 1.16, 0.92), 0.91, -0.30),  # 11. Rear-left russet cushion
+            (Vector((-1.82, -1.38, 4.30)), (1.06, 0.98, 0.80), 0.92, -0.18),  # 12. Front-left outer sprig
+            (Vector((0.74, -1.62, 5.18)), (1.12, 1.04, 0.86), 0.99, 0.24),  # 13. Front-right sunlit accent pad
+            (Vector((1.46, 1.48, 5.44)), (1.18, 1.08, 0.88), 0.95, -0.10),  # 14. Rear-right outer shoulder
+        ],
+    ),
+    # 5. pp_broadleaf_5: ~10.4 m Towering Ancient Spreading Oak / Elm (~9.1 m wide canopy)
+    #    - Massive 12-sided fluted trunk + 6 deep gnarled buttress roots buried to Z = -2.50 m
+    #    - 6 wide cantilevered horizontal boughs + 8 visible secondary forks
+    #    - 16 overlapping multi-scale subdivisions=2 heritage olive-sage leaf cushions
+    dict(
+        id="pp_broadleaf_5",
+        seed=1031,
+        root_depth_m=2.50,
+        trunk_sides=12,
+        root_lobes=6,
+        bark_style="oak",
+        leaf_palette="heritage_olive",
+        bark_mat_key="bark",
+        leaf_mat_key="broadleaf",
+        root_reach_scale=1.18,
+        root_top_z_scale=1.22,
+        trunk=[
+            (Vector((0.00, 0.00, -2.50)), 0.47),
+            (Vector((0.00, 0.00, -1.60)), 0.50),
+            (Vector((0.00, 0.00, -0.68)), 0.54),
+            (Vector((0.00, 0.00, 0.00)), 0.49),
+            (Vector((-0.04, 0.02, 0.78)), 0.39),
+            (Vector((-0.10, 0.05, 1.78)), 0.33),
+            (Vector((-0.12, 0.06, 2.82)), 0.29),
+            (Vector((-0.06, 0.04, 3.88)), 0.25),
+        ],
+        primary_limbs=[
+            # 1. Massive left cantilevered horizontal bough
+            (
+                [
+                    Vector((-0.10, 0.05, 3.36)),
+                    Vector((-1.18, -0.18, 3.96)),
+                    Vector((-2.28, -0.34, 4.44)),
+                    Vector((-3.16, -0.46, 4.84)),
+                ],
+                [0.215, 0.165, 0.118, 0.074],
+            ),
+            # 2. Massive right high spreading bough
+            (
+                [
+                    Vector((-0.06, 0.04, 3.58)),
+                    Vector((1.16, 0.24, 4.38)),
+                    Vector((2.26, 0.44, 5.14)),
+                    Vector((3.14, 0.60, 5.68)),
+                ],
+                [0.210, 0.160, 0.116, 0.072],
+            ),
+            # 3. Wide front-right spreading bough
+            (
+                [
+                    Vector((-0.07, 0.04, 3.45)),
+                    Vector((0.58, -1.04, 4.38)),
+                    Vector((1.18, -2.02, 5.14)),
+                    Vector((1.58, -2.62, 5.56)),
+                ],
+                [0.175, 0.132, 0.096, 0.062],
+            ),
+            # 4. Wide front-left spreading bough
+            (
+                [
+                    Vector((-0.09, 0.05, 3.40)),
+                    Vector((-0.72, -1.02, 4.22)),
+                    Vector((-1.38, -1.96, 4.86)),
+                    Vector((-1.82, -2.48, 5.20)),
+                ],
+                [0.170, 0.128, 0.092, 0.060],
+            ),
+            # 5. Wide rear cathedral bough
+            (
+                [
+                    Vector((-0.06, 0.05, 3.68)),
+                    Vector((-0.42, 1.14, 4.72)),
+                    Vector((-0.82, 2.18, 5.66)),
+                    Vector((-1.08, 2.74, 6.22)),
+                ],
+                [0.180, 0.136, 0.098, 0.062],
+            ),
+            # 6. Majestic central oak crown leader
+            (
+                [
+                    Vector((-0.06, 0.04, 3.82)),
+                    Vector((0.04, 0.14, 5.45)),
+                    Vector((0.08, 0.20, 7.05)),
+                    Vector((0.02, 0.16, 8.48)),
+                ],
+                [0.200, 0.152, 0.110, 0.070],
+            ),
+        ],
+        secondary_limbs=[
+            # 1a. Off Left bough 1 upward left dome
+            (
+                [Vector((-1.56, -0.25, 4.28)), Vector((-1.88, 0.28, 5.52)), Vector((-2.10, 0.62, 6.58))],
+                [0.115, 0.080, 0.048],
+            ),
+            # 1b. Off Left bough 1 rear-left outer arm
+            (
+                [Vector((-1.74, -0.28, 4.40)), Vector((-2.34, 0.72, 4.98)), Vector((-2.78, 1.38, 5.38))],
+                [0.105, 0.074, 0.045],
+            ),
+            # 2a. Off Right bough 2 upward right dome
+            (
+                [Vector((1.52, 0.34, 4.82)), Vector((1.78, 0.16, 6.18)), Vector((1.96, 0.04, 7.38))],
+                [0.118, 0.082, 0.048],
+            ),
+            # 2b. Off Right bough 2 front-right cantilevered spur
+            (
+                [Vector((1.62, 0.36, 4.90)), Vector((2.32, -0.78, 5.26)), Vector((2.78, -1.48, 5.52))],
+                [0.108, 0.076, 0.046],
+            ),
+            # 3a. Off Front-right bough 3 center-front arch
+            (
+                [Vector((0.86, -1.52, 4.76)), Vector((0.24, -2.08, 5.58)), Vector((-0.18, -2.38, 6.18))],
+                [0.102, 0.072, 0.044],
+            ),
+            # 5a. Off Rear bough 5 rear-right spreading arm
+            (
+                [Vector((-0.56, 1.56, 5.12)), Vector((0.48, 2.02, 5.96)), Vector((1.28, 2.28, 6.54))],
+                [0.108, 0.076, 0.046],
+            ),
+            # 6a. Off Central leader 6 high-left oak dome
+            (
+                [Vector((0.05, 0.16, 6.12)), Vector((-0.86, 0.28, 7.12)), Vector((-1.42, 0.34, 7.82))],
+                [0.116, 0.080, 0.048],
+            ),
+            # 6b. Off Central leader 6 high-rear-right oak dome
+            (
+                [Vector((0.07, 0.18, 6.55)), Vector((0.86, 1.02, 7.42)), Vector((1.36, 1.48, 7.96))],
+                [0.112, 0.078, 0.046],
+            ),
+        ],
+        puffs=[
+            # 16 overlapping multi-scale heritage olive-sage ancient oak cushions (~9.4 m wide x ~10.4 m tall)
+            # Broad, stately spreading crown domes (4)
+            (Vector((0.02, 0.16, 9.02)), (2.18, 2.02, 1.40), 1.02, 0.44),  # 1. Towering sunlit oak crown
+            (Vector((1.24, -0.34, 8.76)), (1.42, 1.30, 0.94), 1.03, 0.48),  # 2. High-right sunlit crest tuft
+            (Vector((-1.58, 0.34, 8.06)), (1.84, 1.70, 1.24), 0.97, -0.10),  # 3. High-left heritage dome
+            (Vector((1.48, 1.48, 8.12)), (1.74, 1.62, 1.18), 0.95, -0.18),  # 4. High-rear-right dome
+            # Upper-mid broad shoulders (4)
+            (Vector((2.14, 0.04, 7.42)), (1.82, 1.68, 1.18), 1.00, 0.32),  # 5. Upper-right sunlit shoulder
+            (Vector((-2.28, 0.62, 6.66)), (1.76, 1.62, 1.16), 0.95, -0.16),  # 6. Upper-left shoulder
+            (Vector((1.34, 2.28, 6.64)), (1.64, 1.50, 1.12), 0.92, -0.28),  # 7. Rear-right broad cushion
+            (Vector((-0.18, -2.38, 6.26)), (1.58, 1.44, 1.06), 0.98, 0.14),  # 8. Front-center elevated cushion
+            # Wide cantilevered outer bough pads (6)
+            (Vector((-3.20, -0.46, 4.94)), (1.60, 1.46, 1.02), 0.93, -0.20),  # 9. Far-left cantilevered pad
+            (Vector((3.18, 0.60, 5.78)), (1.60, 1.46, 1.02), 0.99, 0.26),  # 10. Far-right cantilevered pad
+            (Vector((2.86, -1.48, 5.54)), (1.46, 1.34, 0.98), 0.97, 0.20),  # 11. Front-right outer pad
+            (Vector((-2.86, 1.38, 5.38)), (1.48, 1.36, 0.98), 0.91, -0.30),  # 12. Rear-left outer pad
+            (Vector((1.62, -2.62, 5.62)), (1.48, 1.36, 0.98), 0.98, 0.18),  # 13. Front-right spreading pad
+            (Vector((-1.86, -2.48, 5.24)), (1.46, 1.34, 0.96), 0.93, -0.14),  # 14. Front-left spreading pad
+            # Rear & mid-front cathedral framing cushions (2)
+            (Vector((-1.08, 2.74, 6.30)), (1.54, 1.42, 1.04), 0.91, -0.32),  # 15. Far-rear cathedral pad
+            (Vector((-1.32, -1.48, 6.70)), (1.40, 1.28, 0.96), 0.96, 0.04),  # 16. Mid-front-left connecting brow
+        ],
+    ),
 ]
 
 
@@ -1290,6 +1760,11 @@ def build_broadleaf(
     seed = spec["seed"]
     root_depth_m = spec["root_depth_m"]
     lobe_phase = hash1(seed, 3.3) * math.tau
+    bark_style = spec.get("bark_style", "default")
+    leaf_palette = spec.get("leaf_palette", "alpine_emerald")
+    trunk_col_start, trunk_col_end = spec.get("trunk_col", (0.83, 0.73))
+    limb_col_start, limb_col_end = spec.get("limb_col", (0.78, 0.70))
+    sec_col_start, sec_col_end = spec.get("sec_col", (0.75, 0.68))
 
     # 1. Detailed sculptural 10-12-sided fluted trunk extending solidly down to -root_depth_m
     t_pts = [p for p, _ in spec["trunk"]]
@@ -1302,15 +1777,36 @@ def build_broadleaf(
         t_rads,
         sides=spec["trunk_sides"],
         seed=seed,
-        col_start=0.83,
-        col_end=0.73,
+        col_start=trunk_col_start,
+        col_end=trunk_col_end,
         root_lobes=spec["root_lobes"],
         lobe_phase=lobe_phase,
         root_depth_m=root_depth_m,
         flatten_bottom_z=-root_depth_m,
         cap_bottom=True,
         cap_top=True,
+        bark_style=bark_style,
     )
+
+    # 1b. Optional extra diverging stems for multi-stem clumps (e.g. Silver Birch)
+    for ei, (e_sides, e_pts, e_rads) in enumerate(spec.get("extra_trunks", [])):
+        _add_tube_chain(
+            bm,
+            uv_layer,
+            col_layer,
+            e_pts,
+            e_rads,
+            sides=e_sides,
+            seed=seed + 19.0 * (ei + 1),
+            col_start=trunk_col_start,
+            col_end=trunk_col_end,
+            root_lobes=0,
+            root_depth_m=root_depth_m,
+            cap_bottom=True,
+            cap_top=True,
+            uv_v_offset=0.41 * (ei + 1),
+            bark_style=bark_style,
+        )
 
     # 2. 5-6 flared root buttresses gripping the hillside down to -root_depth_m
     collar_radius = next(r for p, r in spec["trunk"] if abs(p.z) < 0.05)
@@ -1323,6 +1819,9 @@ def build_broadleaf(
         base_radius=collar_radius,
         root_depth_m=root_depth_m,
         seed=seed + 29.0,
+        bark_style=bark_style,
+        reach_scale=spec.get("root_reach_scale", 1.0),
+        top_z_scale=spec.get("root_top_z_scale", 1.0),
     )
 
     # 3. Primary spreading fork boughs
@@ -1335,11 +1834,12 @@ def build_broadleaf(
             l_rads,
             sides=5,
             seed=seed + 37.0 * (li + 1),
-            col_start=0.78,
-            col_end=0.70,
+            col_start=limb_col_start,
+            col_end=limb_col_end,
             cap_bottom=True,
             cap_top=True,
             uv_v_offset=0.25 * li,
+            bark_style=bark_style,
         )
 
     # 4. Secondary fork branches tucking into mid & outer canopy clusters
@@ -1352,11 +1852,12 @@ def build_broadleaf(
             s_rads,
             sides=4,
             seed=seed + 71.0 * (si + 1),
-            col_start=0.75,
-            col_end=0.68,
+            col_start=sec_col_start,
+            col_end=sec_col_end,
             cap_bottom=True,
             cap_top=True,
             uv_v_offset=0.35 * si,
+            bark_style=bark_style,
         )
 
     # 5. Sculpted multi-cluster subdivisions=2 faceted canopy cushions
@@ -1380,6 +1881,7 @@ def build_broadleaf(
             puff_tone=tone,
             warm_shift=warm_shift,
             seed=seed + 101.3 * (pi + 1),
+            leaf_palette=leaf_palette,
         )
 
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY")
@@ -1456,14 +1958,55 @@ def _read_indices_accessor(doc: dict, blob: bytes, acc_idx: int) -> list[int]:
     return [struct.unpack_from(fmt, blob, start + i * stride)[0] for i in range(acc["count"])]
 
 
+def _lin_to_srgb(c: float) -> float:
+    c = clamp01(c)
+    return 12.92 * c if c <= 0.0031308 else 1.055 * (c ** (1.0 / 2.4)) - 0.055
+
+
+def _srgb_to_lin(c: float) -> float:
+    c = clamp01(c)
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _read_vec2_accessor(doc: dict, blob: bytes, acc_idx: int) -> list[tuple[float, float]]:
+    acc = doc["accessors"][acc_idx]
+    bv = doc["bufferViews"][acc["bufferView"]]
+    start = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+    stride = bv.get("byteStride", 8)
+    return [struct.unpack_from("<2f", blob, start + i * stride) for i in range(acc["count"])]
+
+
+def _read_color0_accessor(doc: dict, blob: bytes, acc_idx: int) -> list[tuple[float, float, float]]:
+    cacc = doc["accessors"][acc_idx]
+    cbv = doc["bufferViews"][cacc["bufferView"]]
+    cstart = cbv.get("byteOffset", 0) + cacc.get("byteOffset", 0)
+    ctype = cacc["componentType"]
+    comps = 4 if cacc["type"] == "VEC4" else 3
+    out: list[tuple[float, float, float]] = []
+    if ctype == 5123:
+        cstride = cbv.get("byteStride", comps * 2)
+        for i in range(cacc["count"]):
+            vals = struct.unpack_from(f"<{comps}H", blob, cstart + i * cstride)
+            out.append((vals[0] / 65535.0, vals[1] / 65535.0, vals[2] / 65535.0))
+    elif ctype == 5126:
+        cstride = cbv.get("byteStride", comps * 4)
+        for i in range(cacc["count"]):
+            vals = struct.unpack_from(f"<{comps}f", blob, cstart + i * cstride)
+            out.append((vals[0], vals[1], vals[2]))
+    elif ctype == 5121:
+        cstride = cbv.get("byteStride", comps)
+        for i in range(cacc["count"]):
+            vals = struct.unpack_from(f"<{comps}B", blob, cstart + i * cstride)
+            out.append((vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0))
+    return out
+
+
 def inspect_gltf(path: str, expected_min_y: float = 0.0) -> dict:
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     with open(path[:-5] + ".bin", "rb") as bf:
         blob = bf.read()
 
-    accessors = doc["accessors"]
-    views = doc["bufferViews"]
     mins = [math.inf, math.inf, math.inf]
     maxs = [-math.inf, -math.inf, -math.inf]
     max_r = 0.0
@@ -1473,17 +2016,37 @@ def inspect_gltf(path: str, expected_min_y: float = 0.0) -> dict:
     materials = []
     c0_min = 1.0
     c0_max = 0.0
+    srgb_luma_min = 1.0
+    srgb_luma_max = 0.0
+    has_c0 = True
     has_c1 = False
     outward_ok = 0
     outward_total = 0
+
+    # Cache loaded texture pixel buffers (in sRGB 0..1) for accurate effective sRGB luma audit
+    tex_pixels: dict[str, tuple[int, int, list[float]]] = {}
+    base_dir = os.path.dirname(path)
+    for img_entry in doc.get("images", []):
+        uri = img_entry.get("uri", "")
+        if not uri:
+            continue
+        full_tex = os.path.normpath(os.path.join(base_dir, uri))
+        if os.path.isfile(full_tex) and uri not in tex_pixels:
+            bimg = bpy.data.images.load(full_tex, check_existing=True)
+            w, h = bimg.size[0], bimg.size[1]
+            tex_pixels[uri] = (w, h, list(bimg.pixels[:]))
 
     for prim in doc["meshes"][0]["primitives"]:
         attrs = prim["attributes"]
         if "COLOR_1" in attrs:
             has_c1 = True
+        if "COLOR_0" not in attrs:
+            has_c0 = False
         positions = _read_vec3_accessor(doc, blob, attrs["POSITION"])
         normals = _read_vec3_accessor(doc, blob, attrs["NORMAL"])
         indices = _read_indices_accessor(doc, blob, prim["indices"])
+        uvs = _read_vec2_accessor(doc, blob, attrs["TEXCOORD_0"]) if "TEXCOORD_0" in attrs else []
+        cols = _read_color0_accessor(doc, blob, attrs["COLOR_0"]) if "COLOR_0" in attrs else []
         total_verts += len(positions)
 
         for x, y, z in positions:
@@ -1502,34 +2065,35 @@ def inspect_gltf(path: str, expected_min_y: float = 0.0) -> dict:
             if geo_n.dot(avg_n) > 0.0:
                 outward_ok += 1
 
-        if "COLOR_0" in attrs:
-            cacc = accessors[attrs["COLOR_0"]]
-            cbv = views[cacc["bufferView"]]
-            cstart = cbv.get("byteOffset", 0) + cacc.get("byteOffset", 0)
-            ctype = cacc["componentType"]
-            comps = 4 if cacc["type"] == "VEC4" else 3
-            if ctype == 5123:
-                cstride = cbv.get("byteStride", comps * 2)
-                for i in range(cacc["count"]):
-                    vals = struct.unpack_from(f"<{comps}H", blob, cstart + i * cstride)
-                    c0_min = min(c0_min, min(vals[:3]) / 65535.0)
-                    c0_max = max(c0_max, max(vals[:3]) / 65535.0)
-            elif ctype == 5126:
-                cstride = cbv.get("byteStride", comps * 4)
-                for i in range(cacc["count"]):
-                    vals = struct.unpack_from(f"<{comps}f", blob, cstart + i * cstride)
-                    c0_min = min(c0_min, min(vals[:3]))
-                    c0_max = max(c0_max, max(vals[:3]))
-            elif ctype == 5121:
-                cstride = cbv.get("byteStride", comps)
-                for i in range(cacc["count"]):
-                    vals = struct.unpack_from(f"<{comps}B", blob, cstart + i * cstride)
-                    c0_min = min(c0_min, min(vals[:3]) / 255.0)
-                    c0_max = max(c0_max, max(vals[:3]) / 255.0)
+        mat = doc["materials"][prim["material"]]
+        tex_uri = None
+        pbr = mat.get("pbrMetallicRoughness", {})
+        if "baseColorTexture" in pbr:
+            tex_idx = pbr["baseColorTexture"]["index"]
+            img_idx = doc["textures"][tex_idx]["source"]
+            tex_uri = doc["images"][img_idx].get("uri")
+        tex_data = tex_pixels.get(tex_uri) if tex_uri else None
+
+        for vi, col_lin in enumerate(cols):
+            c0_min = min(c0_min, min(col_lin))
+            c0_max = max(c0_max, max(col_lin))
+            if tex_data is not None and vi < len(uvs):
+                tw, th, pix = tex_data
+                u, v = uvs[vi]
+                px = int(math.floor(_fract(u) * tw)) % tw
+                # glTF UV v=0 is top of image; Blender Image.pixels row 0 is bottom
+                py = int(math.floor(_fract(1.0 - v) * th)) % th
+                pi = (py * tw + px) * 4
+                tr, tg, tb = _srgb_to_lin(pix[pi]), _srgb_to_lin(pix[pi + 1]), _srgb_to_lin(pix[pi + 2])
+                sr = _lin_to_srgb(tr * col_lin[0])
+                sg = _lin_to_srgb(tg * col_lin[1])
+                sb = _lin_to_srgb(tb * col_lin[2])
+                luma = 0.2126 * sr + 0.7152 * sg + 0.0722 * sb
+                srgb_luma_min = min(srgb_luma_min, luma)
+                srgb_luma_max = max(srgb_luma_max, luma)
 
         tris = len(indices) // 3
         total_tris += tris
-        mat = doc["materials"][prim["material"]]
         materials.append(mat["name"])
         surfaces.append(
             dict(
@@ -1558,6 +2122,9 @@ def inspect_gltf(path: str, expected_min_y: float = 0.0) -> dict:
         lift_m=0.0,
         c0_min=round(c0_min, 3),
         c0_max=round(c0_max, 3),
+        srgb_luma_min=round(srgb_luma_min, 3),
+        srgb_luma_max=round(srgb_luma_max, 3),
+        has_c0=has_c0,
         has_c1=has_c1,
         normals_ok=f"{outward_ok}/{outward_total}",
         materials=materials,
@@ -1567,10 +2134,11 @@ def inspect_gltf(path: str, expected_min_y: float = 0.0) -> dict:
     print(
         f"  {stats['path']}: tris={total_tris} verts={total_verts} "
         f"size={size} y=[{stats['min_y_m']}..{stats['max_y_m']}]m r={stats['footprint_radius_m']}m "
-        f"c0=[{stats['c0_min']}..{stats['c0_max']}] has_c1={has_c1} normals={stats['normals_ok']}"
+        f"c0=[{stats['c0_min']}..{stats['c0_max']}] srgb_luma=[{stats['srgb_luma_min']}..{stats['srgb_luma_max']}] "
+        f"has_c0={has_c0} has_c1={has_c1} normals={stats['normals_ok']}"
     )
-    if has_c1 or c0_min > 0.95 or c0_min < 0.18:
-        raise RuntimeError(f"COLOR_0 verification failed on {path}: c0=[{c0_min}..{c0_max}], has_c1={has_c1}")
+    if not has_c0 or has_c1 or c0_min > 0.95 or c0_min < 0.18:
+        raise RuntimeError(f"COLOR_0 verification failed on {path}: c0=[{c0_min}..{c0_max}], has_c0={has_c0}, has_c1={has_c1}")
     if abs(mins[1] - expected_min_y) > 0.01:
         raise RuntimeError(f"Base grounding failed on {path}: y_min={mins[1]} (expected {expected_min_y})")
     if outward_ok != outward_total:
@@ -1674,6 +2242,56 @@ def _clear_preview_extras() -> None:
             bpy.data.objects.remove(ob, do_unlink=True)
 
 
+def _setup_preview_scene(filepath: str, res_x: int, res_y: int) -> bpy.types.Scene:
+    scene = bpy.context.scene
+    scene.render.resolution_x = res_x
+    scene.render.resolution_y = res_y
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.filepath = filepath
+    scene.render.film_transparent = False
+    scene.view_settings.view_transform = "Standard"
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 32
+    scene.cycles.use_denoising = True
+
+    world = scene.world or bpy.data.worlds.new("FoliagePreviewWorld")
+    scene.world = world
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs[0].default_value = (0.56, 0.71, 0.84, 1.0)
+        bg.inputs[1].default_value = 0.72
+    return scene
+
+
+def _stack_pngs_vertical(top_path: str, bot_path: str, out_path: str) -> None:
+    """Combine two equal-width PNG renders vertically into one PNG via Blender."""
+    top_img = bpy.data.images.load(top_path, check_existing=False)
+    bot_img = bpy.data.images.load(bot_path, check_existing=False)
+    w = top_img.size[0]
+    ht = top_img.size[1]
+    hb = bot_img.size[1]
+    if bot_img.size[0] != w:
+        raise RuntimeError(f"Width mismatch stacking previews: {w} vs {bot_img.size[0]}")
+
+    # Blender Image.pixels is bottom-to-top: bottom image goes first, then top image
+    combined = list(bot_img.pixels[:]) + list(top_img.pixels[:])
+    out_img = bpy.data.images.new("_prev_stacked", w, ht + hb, alpha=True)
+    out_img.pixels.foreach_set(combined)
+    out_img.update()
+    out_img.file_format = "PNG"
+    out_img.filepath_raw = out_path
+    out_img.save()
+
+    bpy.data.images.remove(out_img)
+    bpy.data.images.remove(top_img)
+    bpy.data.images.remove(bot_img)
+    for tmp in (top_path, bot_path):
+        if os.path.isfile(tmp):
+            os.remove(tmp)
+    print(f"wrote {out_path}")
+
+
 def render_lineup(
     grass_objs: list[bpy.types.Object],
     broadleaf_objs: list[bpy.types.Object],
@@ -1683,36 +2301,43 @@ def render_lineup(
         ob.hide_render = True
 
     _clear_preview_extras()
-    # Warm matte gravel-sage preview plinth so both green grass tufts and broadleaf crowns pop cleanly
+    # Warm matte gravel-sage preview plinth so grass tufts, birch bark, amber maple, and olive oak pop cleanly
     ground_mat = _make_flat_mat("_prev_ground_mat", (0.50, 0.52, 0.44, 1.0))
     scale_mat = _make_flat_mat("_prev_scale_mat", (0.95, 0.34, 0.08, 1.0))
 
-    bpy.ops.mesh.primitive_plane_add(size=160.0, location=(0.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_plane_add(size=240.0, location=(0.0, 0.0, 0.0))
     ground = bpy.context.active_object
     ground.name = "_prev_ground"
     ground.data.materials.append(ground_mat)
 
-    # Back row: both broadleaf trees (with generous headroom) + 1.8 m reference cylinder
-    for idx, (src, pos_x, rot_z) in enumerate(zip(broadleaf_objs, (-4.1, 3.9), (0.25, -0.35))):
+    # Full 5-tree broadleaf lineup: pp_broadleaf_1 .. pp_broadleaf_5 + 1.8 m reference cylinder
+    tree_layout = [
+        (-16.6, 0.25),  # pp_broadleaf_1
+        (-8.6, -0.35),  # pp_broadleaf_2
+        (-0.8, 0.12),   # pp_broadleaf_3 (Silver Birch Clump)
+        (7.0, -0.22),   # pp_broadleaf_4 (Autumn Amber Maple)
+        (16.2, 0.18),   # pp_broadleaf_5 (Ancient Spreading Oak)
+    ]
+    for idx, (src, (pos_x, rot_z)) in enumerate(zip(broadleaf_objs, tree_layout)):
         dup = src.copy()
         dup.data = src.data
         dup.name = f"_prev_bl_{idx}"
-        dup.location = (pos_x, 2.2, 0.0)
+        dup.location = (pos_x, 2.0, 0.0)
         dup.rotation_euler = (0.0, 0.0, rot_z)
         dup.hide_render = False
         bpy.context.collection.objects.link(dup)
 
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.19, depth=1.8, location=(-0.1, 1.6, 0.9))
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.19, depth=1.8, location=(-4.6, 0.4, 0.9))
     ref = bpy.context.active_object
     ref.name = "_prev_ref"
     ref.data.materials.append(scale_mat)
 
-    # Closer foreground row: grass clumps clearly framed in front (left: pp_grass_1 x2, right: pp_grass_2 x2)
+    # Foreground row: grass clumps clearly framed in front (left: pp_grass_1 x2, right: pp_grass_2 x2)
     grass_placements = [
-        (grass_objs[0], (-3.2, -7.2, 0.0), 0.2),
-        (grass_objs[0], (-1.4, -7.8, 0.0), 2.1),
-        (grass_objs[1], (1.2, -7.8, 0.0), 0.4),
-        (grass_objs[1], (3.1, -7.2, 0.0), 2.4),
+        (grass_objs[0], (-6.4, -22.5, 0.0), 0.2),
+        (grass_objs[0], (-2.2, -23.4, 0.0), 2.1),
+        (grass_objs[1], (2.2, -23.4, 0.0), 0.4),
+        (grass_objs[1], (6.4, -22.5, 0.0), 2.4),
     ]
     for idx, (src, loc, rot_z) in enumerate(grass_placements):
         dup = src.copy()
@@ -1735,34 +2360,160 @@ def render_lineup(
     cam.name = "_prev_cam"
     cam.data.type = "PERSP"
     cam.data.lens = 35.0
-    target = Vector((0.0, -0.8, 3.2))
-    cam.location = Vector((0.0, -21.8, 4.4))
+    target = Vector((0.2, 1.0, 4.3))
+    cam.location = Vector((0.2, -45.5, 6.2))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    cam.data.clip_end = 250.0
+    cam.data.clip_end = 350.0
 
-    scene = bpy.context.scene
-    scene.render.resolution_x = 1440
-    scene.render.resolution_y = 820
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.filepath = os.path.join(PREVIEW_DIR, "pp_foliage_lineup.png")
-    scene.render.film_transparent = False
-    scene.view_settings.view_transform = "Standard"
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
-    scene.cycles.samples = 32
-    scene.cycles.use_denoising = True
-
-    world = scene.world or bpy.data.worlds.new("FoliagePreviewWorld")
-    scene.world = world
-    bg = world.node_tree.nodes.get("Background")
-    if bg:
-        bg.inputs[0].default_value = (0.56, 0.71, 0.84, 1.0)
-        bg.inputs[1].default_value = 0.72
-
+    scene = _setup_preview_scene(os.path.join(PREVIEW_DIR, "pp_foliage_lineup.png"), 1600, 820)
     scene.camera = cam
     bpy.context.view_layer.update()
     bpy.ops.render.render(write_still=True)
     print(f"wrote {scene.render.filepath}")
+
+    _clear_preview_extras()
+    for ob in grass_objs + broadleaf_objs:
+        ob.hide_render = False
+
+
+def render_broadleaf_new(
+    grass_objs: list[bpy.types.Object],
+    broadleaf_objs: list[bpy.types.Object],
+) -> None:
+    """Render tools/models/previews/pp_broadleaf_new.png:
+    Top panel: hero close-up of pp_broadleaf_3, pp_broadleaf_4, pp_broadleaf_5 + 1.8m scale cylinder.
+    Bottom panel: 35-deg alpine slope grounding check (left) + translucent Z=0 buried-root X-ray (right).
+    """
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    for ob in grass_objs + broadleaf_objs:
+        ob.hide_render = True
+
+    new_trees = broadleaf_objs[2:5]  # pp_broadleaf_3, pp_broadleaf_4, pp_broadleaf_5
+    ground_mat = _make_flat_mat("_prev_ground_mat_new", (0.48, 0.51, 0.42, 1.0))
+    scale_mat = _make_flat_mat("_prev_scale_mat_new", (0.95, 0.34, 0.08, 1.0))
+
+    top_tmp = os.path.join(PREVIEW_DIR, "_pp_broadleaf_new_top.png")
+    bot_tmp = os.path.join(PREVIEW_DIR, "_pp_broadleaf_new_bot.png")
+
+    # --- Top panel: Hero close-up of pp_broadleaf_3, pp_broadleaf_4, pp_broadleaf_5 ---
+    _clear_preview_extras()
+    bpy.ops.mesh.primitive_plane_add(size=180.0, location=(0.0, 0.0, 0.0))
+    ground = bpy.context.active_object
+    ground.name = "_prev_ground"
+    ground.data.materials.append(ground_mat)
+
+    hero_layout = [
+        (-8.4, 0.10),  # pp_broadleaf_3 (Silver Birch Clump)
+        (-0.5, -0.20),  # pp_broadleaf_4 (Autumn Amber Maple)
+        (8.8, 0.15),   # pp_broadleaf_5 (Ancient Spreading Oak)
+    ]
+    for idx, (src, (pos_x, rot_z)) in enumerate(zip(new_trees, hero_layout)):
+        dup = src.copy()
+        dup.data = src.data
+        dup.name = f"_prev_hero_{idx}"
+        dup.location = (pos_x, 0.0, 0.0)
+        dup.rotation_euler = (0.0, 0.0, rot_z)
+        dup.hide_render = False
+        bpy.context.collection.objects.link(dup)
+
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.19, depth=1.8, location=(-4.4, -1.6, 0.9))
+    ref = bpy.context.active_object
+    ref.name = "_prev_ref"
+    ref.data.materials.append(scale_mat)
+
+    bpy.ops.object.light_add(type="SUN")
+    sun = bpy.context.active_object
+    sun.name = "_prev_sun"
+    sun.data.energy = 3.0
+    sun.data.color = (1.0, 0.95, 0.87)
+    sun.rotation_euler = (math.radians(54.0), math.radians(10.0), math.radians(-34.0))
+
+    bpy.ops.object.camera_add()
+    cam = bpy.context.active_object
+    cam.name = "_prev_cam"
+    cam.data.type = "PERSP"
+    cam.data.lens = 38.0
+    target = Vector((0.6, 0.0, 4.9))
+    cam.location = Vector((0.6, -32.2, 5.4))
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.clip_end = 300.0
+
+    scene = _setup_preview_scene(top_tmp, 1440, 760)
+    scene.camera = cam
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+
+    # --- Bottom panel: 35-deg slope check (left) + translucent Z = 0.0 buried-root X-ray (right) ---
+    _clear_preview_extras()
+    glass_mat = bpy.data.materials.new(name="_prev_datum_mat")
+    gnodes = glass_mat.node_tree.nodes
+    glinks = glass_mat.node_tree.links
+    gnodes.clear()
+    gout = gnodes.new(type="ShaderNodeOutputMaterial")
+    gmix = gnodes.new(type="ShaderNodeMixShader")
+    gmix.inputs["Fac"].default_value = 0.42
+    gtrans = gnodes.new(type="ShaderNodeBsdfTransparent")
+    gdiff = gnodes.new(type="ShaderNodeBsdfDiffuse")
+    gdiff.inputs["Color"].default_value = (0.38, 0.50, 0.28, 1.0)
+    glinks.new(gtrans.outputs["BSDF"], gmix.inputs[1])
+    glinks.new(gdiff.outputs["BSDF"], gmix.inputs[2])
+    glinks.new(gmix.outputs["Shader"], gout.inputs["Surface"])
+
+    # Left: steep 35-deg alpine slope descending toward +X
+    slope_ang = math.radians(35.0)
+    slope_cx, slope_cz = -6.6, -0.45
+    bpy.ops.mesh.primitive_plane_add(size=15.0, location=(slope_cx, 0.0, slope_cz))
+    slope = bpy.context.active_object
+    slope.name = "_prev_slope"
+    slope.rotation_euler = (0.0, slope_ang, 0.0)
+    slope.data.materials.append(ground_mat)
+
+    for idx, (src, pos_x) in enumerate(zip(new_trees, (-10.2, -6.6, -2.8))):
+        slope_z = slope_cz - (pos_x - slope_cx) * math.tan(slope_ang)
+        dup = src.copy()
+        dup.data = src.data
+        dup.name = f"_prev_slope_bl_{idx}"
+        dup.location = (pos_x, 0.0, slope_z)
+        dup.hide_render = False
+        bpy.context.collection.objects.link(dup)
+
+    # Right: translucent Z = 0.0 datum plane showing full buried root crowns & buttresses
+    bpy.ops.mesh.primitive_plane_add(size=13.0, location=(6.6, 0.0, 0.0))
+    datum = bpy.context.active_object
+    datum.name = "_prev_datum"
+    datum.data.materials.append(glass_mat)
+
+    for idx, (src, pos_x) in enumerate(zip(new_trees, (2.9, 6.6, 10.4))):
+        dup = src.copy()
+        dup.data = src.data
+        dup.name = f"_prev_xray_bl_{idx}"
+        dup.location = (pos_x, 0.0, 0.0)
+        dup.hide_render = False
+        bpy.context.collection.objects.link(dup)
+
+    bpy.ops.object.light_add(type="SUN")
+    sun = bpy.context.active_object
+    sun.name = "_prev_sun"
+    sun.data.energy = 3.0
+    sun.data.color = (1.0, 0.95, 0.87)
+    sun.rotation_euler = (math.radians(52.0), math.radians(8.0), math.radians(-26.0))
+
+    bpy.ops.object.camera_add()
+    cam = bpy.context.active_object
+    cam.name = "_prev_cam"
+    cam.data.type = "PERSP"
+    cam.data.lens = 40.0
+    target = Vector((0.2, 0.0, 0.1))
+    cam.location = Vector((0.2, -31.5, 1.5))
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.clip_end = 300.0
+
+    scene = _setup_preview_scene(bot_tmp, 1440, 600)
+    scene.camera = cam
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+
+    _stack_pngs_vertical(top_tmp, bot_tmp, os.path.join(PREVIEW_DIR, "pp_broadleaf_new.png"))
 
     _clear_preview_extras()
     for ob in grass_objs + broadleaf_objs:
@@ -1781,12 +2532,20 @@ def main() -> None:
 
     clear_scene()
     bark_path = ensure_bark_texture(tex_dir)
+    birch_bark_path = generate_birch_bark_texture(tex_dir)
     grass_path = generate_grass_texture(tex_dir)
     broadleaf_path = generate_broadleaf_texture(tex_dir)
+    autumn_path = generate_autumn_texture(tex_dir)
 
-    bark_mat = _make_opaque_mat("Bark_Broadleaf", bark_path)
+    bark_mats = {
+        "bark": _make_opaque_mat("Bark_Broadleaf", bark_path),
+        "birch": _make_opaque_mat("Bark_Birch", birch_bark_path),
+    }
+    leaf_mats = {
+        "broadleaf": _make_opaque_mat("Foliage_Broadleaf", broadleaf_path),
+        "autumn": _make_opaque_mat("Foliage_Autumn", autumn_path),
+    }
     grass_mat = _make_opaque_mat("Grass", grass_path)
-    leaf_mat = _make_opaque_mat("Foliage_Broadleaf", broadleaf_path)
 
     grass_objs: list[bpy.types.Object] = []
     for spec in GRASS_SPECS:
@@ -1797,7 +2556,9 @@ def main() -> None:
 
     broadleaf_objs: list[bpy.types.Object] = []
     for spec in BROADLEAF_SPECS:
-        obj = build_broadleaf(spec, bark_mat, leaf_mat)
+        b_mat = bark_mats[spec.get("bark_mat_key", "bark")]
+        l_mat = leaf_mats[spec.get("leaf_mat_key", "broadleaf")]
+        obj = build_broadleaf(spec, b_mat, l_mat)
         broadleaf_objs.append(obj)
         tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
         print(f"built {spec['id']}: tris={tris}")
@@ -1807,12 +2568,20 @@ def main() -> None:
         all_stats = []
         for spec, obj in zip(GRASS_SPECS, grass_objs):
             all_stats.append(export_asset(obj, spec["id"], {"grass": GRASS_TEX_NAME}, expected_min_y=0.0))
+        tex_name_by_key = {
+            "bark": BARK_TEX_NAME,
+            "birch": BIRCH_BARK_TEX_NAME,
+            "broadleaf": BROADLEAF_TEX_NAME,
+            "autumn": AUTUMN_TEX_NAME,
+        }
         for spec, obj in zip(BROADLEAF_SPECS, broadleaf_objs):
+            bk = spec.get("bark_mat_key", "bark")
+            lk = spec.get("leaf_mat_key", "broadleaf")
             all_stats.append(
                 export_asset(
                     obj,
                     spec["id"],
-                    {"bark": BARK_TEX_NAME, "broadleaf": BROADLEAF_TEX_NAME},
+                    {bk: tex_name_by_key[bk], lk: tex_name_by_key[lk]},
                     expected_min_y=-spec["root_depth_m"],
                 )
             )
@@ -1824,6 +2593,7 @@ def main() -> None:
         print(f"wrote {stats_path}")
 
     render_lineup(grass_objs, broadleaf_objs)
+    render_broadleaf_new(grass_objs, broadleaf_objs)
 
 
 if __name__ == "__main__":

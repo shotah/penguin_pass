@@ -47,8 +47,12 @@ const STAND_OFF_GRADE_PCT: f32 = 6.0;
 const STAND_ON_CADENCE_RPM: f32 = 68.0;
 /// A standing rider sits again above this cadence, in rpm.
 const STAND_OFF_CADENCE_RPM: f32 = 76.0;
+/// The rider stands for an explosive sprint at or above this power ratio.
+const STAND_ON_POWER_RATIO: f32 = 1.65;
+/// A sprinting rider sits again below this power ratio.
+const STAND_OFF_POWER_RATIO: f32 = 1.35;
 /// Time to get out of the saddle or back into it, in seconds.
-const STAND_BLEND_S: f32 = 0.6;
+const STAND_BLEND_S: f32 = 0.70;
 
 /// The rider tucks at or above this speed, in meters per second (45 km/h).
 const TUCK_ON_SPEED_MPS: f32 = 12.5;
@@ -57,7 +61,7 @@ const TUCK_OFF_SPEED_MPS: f32 = 10.5;
 /// The rider tucks only on a descent at least this steep, in percent.
 const TUCK_ON_GRADE_PCT: f32 = -2.0;
 /// Time to drop into the tuck or sit up from it, in seconds.
-const TUCK_BLEND_S: f32 = 0.8;
+const TUCK_BLEND_S: f32 = 0.85;
 
 /// Shortest time between two changes of posture, in seconds.
 const POSTURE_DWELL_S: f32 = 1.0;
@@ -202,7 +206,7 @@ impl RideAnimator {
 
         let grade = finite_or_zero(sample.grade_pct);
         self.since_switch_s += dt;
-        self.update_stand(grade, cadence, cut);
+        self.update_stand(grade, cadence, power_ratio, cut);
         self.update_tuck(grade, settled_coast, coasting, cut);
         self.update_foot(coasting, cut);
 
@@ -237,9 +241,9 @@ impl RideAnimator {
             wheel_angle_rad: self.wheel_rad.rem_euclid(TAU) as f32,
             steer_rad: self.steer_rad,
             effort: self.effort,
-            stand: smoothstep(self.stand),
-            tuck: smoothstep(self.tuck),
-            foot_down: smoothstep(self.foot_down),
+            stand: smootherstep(self.stand),
+            tuck: smootherstep(self.tuck),
+            foot_down: smootherstep(self.foot_down),
         }
     }
 
@@ -287,12 +291,27 @@ impl RideAnimator {
         }
     }
 
-    fn update_stand(&mut self, grade: f32, cadence: Option<f32>, cut: bool) {
-        let wanted = if self.standing {
+    fn update_stand(
+        &mut self,
+        grade: f32,
+        cadence: Option<f32>,
+        power_ratio: Option<f32>,
+        cut: bool,
+    ) {
+        let climb_wanted = if self.standing {
             grade >= STAND_OFF_GRADE_PCT && cadence.is_some_and(|rpm| rpm <= STAND_OFF_CADENCE_RPM)
         } else {
             grade >= STAND_ON_GRADE_PCT && cadence.is_some_and(|rpm| rpm < STAND_ON_CADENCE_RPM)
         };
+        let sprint_wanted = cadence.is_some()
+            && power_ratio.is_some_and(|ratio| {
+                if self.standing {
+                    ratio >= STAND_OFF_POWER_RATIO
+                } else {
+                    ratio >= STAND_ON_POWER_RATIO
+                }
+            });
+        let wanted = climb_wanted || sprint_wanted;
         if wanted != self.standing && (cut || self.since_switch_s >= POSTURE_DWELL_S) {
             self.standing = wanted;
             self.since_switch_s = 0.0;
@@ -356,9 +375,9 @@ fn ramp(value: f32, on: bool, dt: f32, duration_s: f32, cut: bool) -> f32 {
     }
 }
 
-fn smoothstep(t: f32) -> f32 {
+fn smootherstep(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 }
 
 fn finite_or_zero(value: f32) -> f32 {
@@ -803,5 +822,71 @@ mod tests {
             out
         };
         assert_eq!(run(), run());
+    }
+
+    #[test]
+    fn rider_stands_for_an_explosive_sprint_with_hysteresis() {
+        let sprint = |ratio: f32| RideSample {
+            cadence_rpm: Some(95.0),
+            grade_pct: 0.0,
+            power_ratio: Some(ratio),
+            ..RideSample::default()
+        };
+        let mut animator = RideAnimator::new();
+        ride(&mut animator, sprint(1.2), 11.0, 2.0);
+        assert!(!animator.is_standing());
+
+        // Surge past 1.65x FTP: rider gets out of the saddle smoothly.
+        let mut last = 0.0_f32;
+        let mut sample = sprint(1.75);
+        sample.distance_m = animator.wheel_angle_rad() * f64::from(WHEEL_RADIUS);
+        for _ in 0..120 {
+            sample.distance_m += 14.0 * DT;
+            let stand = animator.step(&sample, DT).stand;
+            assert!(stand >= last && stand - last < 0.05);
+            last = stand;
+        }
+        assert!(animator.is_standing());
+        assert_eq!(last, 1.0);
+
+        // Inside the hysteresis band (1.35..1.65): stays standing.
+        ride(&mut animator, sprint(1.45), 14.0, 2.0);
+        assert!(animator.is_standing());
+        assert_eq!(animator.pose_input().stand, 1.0);
+
+        // Ease off below 1.35x FTP: sits back down.
+        ride(&mut animator, sprint(1.15), 12.0, 2.0);
+        assert!(!animator.is_standing());
+        assert_eq!(animator.pose_input().stand, 0.0);
+
+        // High power without a cadence reading still does not stand.
+        let mut blind = RideAnimator::new();
+        ride(
+            &mut blind,
+            RideSample {
+                power_ratio: Some(2.0),
+                ..RideSample::default()
+            },
+            14.0,
+            2.0,
+        );
+        assert!(!blind.is_standing());
+    }
+
+    #[test]
+    fn smootherstep_eases_smoothly_at_both_ends() {
+        assert_eq!(smootherstep(-0.5), 0.0);
+        assert_eq!(smootherstep(0.0), 0.0);
+        assert_eq!(smootherstep(0.5), 0.5);
+        assert_eq!(smootherstep(1.0), 1.0);
+        assert_eq!(smootherstep(1.5), 1.0);
+        let mut prev = 0.0;
+        for i in 1..=100 {
+            let t = i as f32 / 100.0;
+            let y = smootherstep(t);
+            assert!(y >= prev);
+            assert!((y + smootherstep(1.0 - t) - 1.0).abs() < 1.0e-5);
+            prev = y;
+        }
     }
 }

@@ -4,6 +4,7 @@ use std::f32::consts::PI;
 
 use glam::{Mat3, Quat, Vec3};
 
+use crate::bike::{AERO_EXT_GRIP_FROM_CLAMP, BikeKind};
 use crate::mesh::PartId;
 use crate::rig::{CRANK_LENGTH, DROP_FROM_CLAMP, DROP_SLOPE, Frame, HOOD_FROM_CLAMP, PEDAL_X, Rig};
 
@@ -14,15 +15,23 @@ pub const MAX_STEER_RAD: f32 = 0.45;
 /// Hip rock at no effort and the extra at full effort, in radians.
 const HIP_ROCK: (f32, f32) = (0.022, 0.030);
 /// Torso roll at full effort, in radians.
-const SWAY_ROLL: f32 = 0.055;
+const SWAY_ROLL: f32 = 0.068;
 /// Torso yaw at full effort, in radians.
-const SWAY_YAW: f32 = 0.030;
+const SWAY_YAW: f32 = 0.038;
 /// Torso nod at full effort, in radians. It runs at twice the cadence.
-const SWAY_NOD: f32 = 0.014;
+const SWAY_NOD: f32 = 0.020;
+/// Subtle 2x-cadence pelvis breathing pitch at full effort, in radians.
+const PELVIS_NOD: f32 = 0.014;
 /// How much of the steering angle the shoulders follow.
 const STEER_FOLLOW: f32 = 0.45;
 /// Bike roll at full stand, in radians, away from the pushing leg.
-const STAND_ROCK: f32 = 0.085;
+const STAND_ROCK: f32 = 0.115;
+/// Standing vertical hip bounce amplitude, in meters (2x cadence).
+const STAND_HIP_BOUNCE: f32 = 0.018;
+/// Standing lateral hip counter-shift amplitude, in meters (1x cadence).
+const STAND_HIP_SHIFT_X: f32 = 0.012;
+/// Standing rhythmic torso pitch pump amplitude, in radians (2x cadence).
+const STAND_TORSO_PUMP: f32 = 0.032;
 /// Fraction of the straight arm length the elbow is allowed to reach.
 const ARM_REACH: f32 = 0.985;
 /// Bottom of the shoe sole above the cleat, in foot space, in meters. Matches
@@ -229,10 +238,10 @@ impl Posture {
 
     fn standing(rig: &Rig) -> Self {
         Self {
-            hip: rig.hip_seated + Vec3::new(0.0, 0.050, -0.165),
-            pelvis_pitch: 18.0_f32.to_radians(),
-            torso_pitch: 37.0_f32.to_radians(),
-            head_pitch: 9.0_f32.to_radians(),
+            hip: rig.hip_seated + Vec3::new(0.0, 0.064, -0.230),
+            pelvis_pitch: 14.0_f32.to_radians(),
+            torso_pitch: 35.0_f32.to_radians(),
+            head_pitch: 8.0_f32.to_radians(),
         }
     }
 
@@ -257,12 +266,15 @@ impl Posture {
 
 /// Toe-down angle of the foot, in radians, for a crank at `theta`.
 ///
-/// The foot is nearly level through the power phase and points down most
-/// late in the upstroke, the way riders ankle.
+/// Two-harmonic cycling ankling: the heel drops gently through the early
+/// power phase (`0°..65°`), plantarflexes smoothly through bottom dead center
+/// (`95°..165°`), and relaxes smoothly over the top recovery (`240°..340°`).
+/// Standing adds extra ankle extension.
 fn toe_down(theta: f32, stand: f32) -> f32 {
-    let mean = 16.0_f32.to_radians() + stand * 6.0_f32.to_radians();
-    let swing = 11.0_f32.to_radians();
-    mean + swing * (theta - 195.0_f32.to_radians()).cos()
+    let mean = 15.0_f32.to_radians() + stand * 5.0_f32.to_radians();
+    let primary = -7.8_f32.to_radians() * (theta - 10.0_f32.to_radians()).cos();
+    let harmonic = 3.2_f32.to_radians() * (2.0 * (theta - 130.0_f32.to_radians())).cos();
+    mean + primary + harmonic
 }
 
 /// Where a two-bone chain bends.
@@ -301,7 +313,7 @@ fn bone(from: Vec3, to: Vec3, out: Vec3, front_out: bool) -> Frame {
 /// Placement of the right hand relative to the bar clamp, bars straight.
 /// The hand's origin is the wrist. `grip_local` is the centre of the bar
 /// inside the closed hand.
-fn hand_on_bar(tuck: f32, grip_local: Vec3) -> Frame {
+fn hand_on_bar(tuck: f32, grip_local: Vec3, bike: BikeKind) -> Frame {
     // On the hood: the wrist behind and above it, the palm turned inward,
     // the fingers round the hood's body.
     let hood = Frame::new(
@@ -310,6 +322,23 @@ fn hand_on_bar(tuck: f32, grip_local: Vec3) -> Frame {
     );
     if tuck <= 0.0 {
         return hood;
+    }
+    if bike == BikeKind::TimeTrial {
+        // Aero tuck: hands reach forward on the ski-bend aero extensions.
+        // Palms face inward (-X for right hand, +X for left via mirroring),
+        // thumbs point up and forward along the extension, and the dark
+        // glove back faces outward and slightly upward.
+        let grip_rot = Quat::from_rotation_y(0.10)
+            * Quat::from_rotation_x(0.40)
+            * Quat::from_rotation_z(-1.25);
+        let aero = Frame::new(AERO_EXT_GRIP_FROM_CLAMP - grip_rot * grip_local, grip_rot);
+        if tuck >= 1.0 {
+            return aero;
+        }
+        return Frame::new(
+            hood.pos.lerp(aero.pos, tuck),
+            hood.rot.slerp(aero.rot, tuck),
+        );
     }
     // In the drops: the fist closed round the front of the hook, where the
     // brake lever is in reach, knuckles along the bar, the palm inward.
@@ -322,8 +351,14 @@ fn hand_on_bar(tuck: f32, grip_local: Vec3) -> Frame {
             along_bar.cross(Vec3::X),
         ));
     let drop = Frame::new(DROP_FROM_CLAMP - grip * grip_local, grip);
+    if tuck >= 1.0 {
+        return drop;
+    }
+    // Sweep outward around the bar curve during the hoods-to-drops blend so
+    // the hand clears the tube instead of passing through it.
+    let arc = (tuck * PI).sin() * Vec3::new(0.025, 0.0, -0.015);
     Frame::new(
-        hood.pos.lerp(drop.pos, tuck),
+        hood.pos.lerp(drop.pos, tuck) + arc,
         hood.rot.slerp(drop.rot, tuck),
     )
 }
@@ -353,25 +388,35 @@ pub(crate) fn solve(rig: &Rig, input: &PoseInput) -> Solved {
     frames[PartId::RearWheel.index()] = bike.then(Frame::new(rig.rear_axle, spin));
     frames[PartId::Crankset.index()] = bike.then(Frame::new(rig.bb, Quat::from_rotation_x(-crank)));
 
-    // Posture, with the standing bob: highest when a leg is straight.
+    // Posture, with standing vertical rhythm and lateral hip counter-balance
+    // (both strictly linear in `stand` and zero-mean over a revolution).
     let mut posture = Posture::seated(rig)
         .toward(Posture::standing(rig), stand)
         .toward(Posture::tucked(rig), tuck);
-    posture.hip.y -= stand * 0.016 * cos2;
+    if rig.bike == BikeKind::TimeTrial && tuck > 0.0 {
+        // Aero extensions sit far ahead of the hoods: slide the hips and
+        // shoulders forward so the arms reach without shoulder pull.
+        posture.hip += Vec3::new(0.0, -0.006 * tuck, -0.052 * tuck);
+        posture.torso_pitch += 0.12 * tuck;
+    }
+    posture.hip.y += stand * STAND_HIP_BOUNCE * (2.0 * crank - 0.55).cos();
+    posture.hip.x += stand * STAND_HIP_SHIFT_X * sin1;
     posture.hip.x -= HIP_SHIFT_FOOT_DOWN * foot_down;
     posture.hip.y -= HIP_SETTLE_FOOT_DOWN * foot_down;
 
-    // Pelvis: the hip on the pushing side drops a few millimetres.
+    // Pelvis: the hip on the pushing side drops a few millimetres, with a
+    // subtle 2x-cadence breathing pitch under effort.
     let rock = (HIP_ROCK.0 + HIP_ROCK.1 * effort) * sin1 * (1.0 - 0.5 * stand);
-    let pelvis_pitch = Quat::from_rotation_x(-posture.pelvis_pitch);
+    let pelvis_nod = effort * PELVIS_NOD * cos2;
+    let pelvis_pitch = Quat::from_rotation_x(-(posture.pelvis_pitch + pelvis_nod));
     let pelvis = Frame::new(posture.hip, Quat::from_rotation_z(-rock) * pelvis_pitch);
     frames[PartId::Pelvis.index()] = pelvis;
 
-    // Torso: sways with effort, follows the bars a little, and stays over
-    // the bike when it rocks.
-    let roll = effort * SWAY_ROLL * sin1 + 0.35 * bike_roll;
+    // Torso: sways with effort, follows the bars a little, and stays balanced
+    // over the road while the bike rocks underneath during standing efforts.
+    let roll = effort * SWAY_ROLL * sin1 * (1.0 - 0.65 * stand) + 0.15 * bike_roll;
     let yaw = -effort * SWAY_YAW * (crank + 0.6).sin() - STEER_FOLLOW * steer;
-    let nod = -effort * SWAY_NOD * cos2;
+    let nod = -effort * SWAY_NOD * cos2 - stand * STAND_TORSO_PUMP * (2.0 * crank - 0.40).cos();
     let waist = posture.hip + pelvis_pitch * Vec3::new(0.0, rig.waist_up, 0.0);
     let torso = Frame::new(
         waist,
@@ -392,7 +437,7 @@ pub(crate) fn solve(rig: &Rig, input: &PoseInput) -> Solved {
         shoulder: [Vec3::ZERO; 2],
         shoulder_reach: [0.0; 2],
     };
-    let hand_right = hand_on_bar(tuck, rig.grip);
+    let hand_right = hand_on_bar(tuck, rig.grip, rig.bike);
     let clamp = Frame::new(rig.bar_clamp, Quat::IDENTITY);
 
     for (i, side) in [-1.0_f32, 1.0].into_iter().enumerate() {
@@ -440,9 +485,9 @@ pub(crate) fn solve(rig: &Rig, input: &PoseInput) -> Solved {
         };
         let ankle = foot.point(rig.ankle);
         // The knee leads forward and tucks in a little over the top. Out of
-        // the saddle it opens out instead, to clear the rocking top tube.
+        // the saddle it opens gracefully to clear the rocking top tube.
         let top = 0.5 * (1.0 - sin);
-        let inward = 0.06 * top * (1.0 - stand) - 0.12 * stand;
+        let inward = 0.06 * top * (1.0 - stand) - (0.12 + 0.04 * (1.0 - top)) * stand;
         let pole = if plant_left {
             bike.rot * Vec3::new(-0.22, 0.12, -0.85)
         } else {
@@ -480,7 +525,11 @@ pub(crate) fn solve(rig: &Rig, input: &PoseInput) -> Solved {
             shoulder += (wrist - shoulder).normalize() * gap;
             joints.shoulder_reach[i] = gap;
         }
-        let pole = Vec3::new(side * 0.30, -1.0, 0.40);
+        let pole = Vec3::new(
+            side * (0.24 - 0.10 * tuck + 0.08 * stand),
+            -1.0,
+            0.36 + 0.14 * tuck,
+        );
         let (elbow, out) = two_bone(shoulder, wrist, rig.upper_arm, rig.forearm, pole);
         let (upper_id, fore_id, hand_id) = if left {
             (PartId::UpperArmL, PartId::ForearmL, PartId::HandL)
@@ -567,5 +616,139 @@ mod tests {
         let a = frame.point(local);
         let b = frame.mirrored_x().point(mirrored_local);
         assert!(b.distance(Vec3::new(-a.x, a.y, a.z)) < 1.0e-6);
+    }
+
+    #[test]
+    fn toe_down_has_two_harmonic_ankling_profile() {
+        let power = toe_down(30.0_f32.to_radians(), 0.0).to_degrees();
+        let scrape = toe_down(150.0_f32.to_radians(), 0.0).to_degrees();
+        let recovery = toe_down(270.0_f32.to_radians(), 0.0).to_degrees();
+        assert!((4.0..=7.0).contains(&power), "early power {power:.1} deg");
+        assert!((21.0..=25.0).contains(&scrape), "scrape {scrape:.1} deg");
+        assert!(
+            (13.0..=19.0).contains(&recovery),
+            "recovery {recovery:.1} deg"
+        );
+        let standing_extra = (toe_down(1.2, 1.0) - toe_down(1.2, 0.0)).to_degrees();
+        assert!(
+            (standing_extra - 5.0).abs() < 1.0e-4,
+            "standing extra {standing_extra:.2} deg"
+        );
+        // Periodic every 2*PI.
+        for deg in (0..360).step_by(15) {
+            let a = (deg as f32).to_radians();
+            assert!((toe_down(a, 0.0) - toe_down(a + 2.0 * PI, 0.0)).abs() < 1.0e-5);
+        }
+    }
+
+    #[test]
+    fn hand_on_bar_sweeps_outward_between_hood_and_drop() {
+        let grip = crate::rig::GRIP_LOCAL;
+        let hood = hand_on_bar(0.0, grip, BikeKind::AllRounder);
+        let mid = hand_on_bar(0.5, grip, BikeKind::AllRounder);
+        let drop = hand_on_bar(1.0, grip, BikeKind::AllRounder);
+        let linear_mid = hood.pos.lerp(drop.pos, 0.5);
+        assert!(
+            mid.pos.x > linear_mid.x + 0.02,
+            "mid.x {} should arc outward past {}",
+            mid.pos.x,
+            linear_mid.x
+        );
+    }
+
+    #[test]
+    fn standing_biomechanics_keep_knees_elbows_and_rock_in_athletic_range() {
+        for preset in crate::RiderPreset::all() {
+            let rig = Rig::from_build(&preset.build);
+            let (mut knee_min, mut knee_max) = (f32::MAX, f32::MIN);
+            let (mut elbow_min, mut elbow_max) = (f32::MAX, f32::MIN);
+            let mut max_reach = 0.0_f32;
+            for deg in 0..360 {
+                let input = PoseInput {
+                    crank_angle_rad: (deg as f32).to_radians(),
+                    steer_rad: 0.1 * (deg as f32 * 0.05).sin(),
+                    effort: 1.0,
+                    stand: 1.0,
+                    ..PoseInput::default()
+                };
+                let solved = solve(&rig, &input);
+                for (i, (thigh_id, shin_id, upper_id, fore_id, hand_id)) in [
+                    (
+                        PartId::ThighL,
+                        PartId::ShinL,
+                        PartId::UpperArmL,
+                        PartId::ForearmL,
+                        PartId::HandL,
+                    ),
+                    (
+                        PartId::ThighR,
+                        PartId::ShinR,
+                        PartId::UpperArmR,
+                        PartId::ForearmR,
+                        PartId::HandR,
+                    ),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let hip = solved.frames[thigh_id.index()].pos;
+                    let knee = solved.frames[shin_id.index()].pos;
+                    let ankle =
+                        solved.frames[shin_id.index()].point(Vec3::new(0.0, -rig.shin, 0.0));
+                    let knee_deg = (hip - knee).angle_between(ankle - knee).to_degrees();
+                    knee_min = knee_min.min(knee_deg);
+                    knee_max = knee_max.max(knee_deg);
+
+                    let shoulder = solved.frames[upper_id.index()].pos;
+                    let elbow = solved.frames[fore_id.index()].pos;
+                    let wrist = solved.frames[hand_id.index()].pos;
+                    let elbow_deg = (shoulder - elbow).angle_between(wrist - elbow).to_degrees();
+                    elbow_min = elbow_min.min(elbow_deg);
+                    elbow_max = elbow_max.max(elbow_deg);
+                    max_reach = max_reach.max(solved.joints.shoulder_reach[i]);
+                }
+            }
+            println!(
+                "{} standing: knee {:.1}..{:.1} deg, elbow {:.1}..{:.1} deg, max shoulder reach {:.1} mm, rock {:.1} deg",
+                preset.name,
+                knee_min,
+                knee_max,
+                elbow_min,
+                elbow_max,
+                max_reach * 1000.0,
+                STAND_ROCK.to_degrees()
+            );
+            assert!(
+                knee_max < 164.0 && knee_min > 65.0,
+                "{}: standing knee {knee_min:.1}..{knee_max:.1} deg",
+                preset.name
+            );
+            assert!(
+                max_reach < 0.015,
+                "{}: shoulder pulled {max_reach} m",
+                preset.name
+            );
+            if preset.id == "sigrid" {
+                assert!(max_reach == 0.0, "sigrid: shoulder pulled {max_reach} m");
+            }
+            assert!(
+                elbow_min > 85.0 && elbow_max < 168.0,
+                "{}: standing elbow {elbow_min:.1}..{elbow_max:.1} deg",
+                preset.name
+            );
+
+            // Hips counter-shift slightly toward the pushing leg while bike rocks away.
+            let right_push = solve(
+                &rig,
+                &PoseInput {
+                    crank_angle_rad: PI * 0.5,
+                    effort: 1.0,
+                    stand: 1.0,
+                    ..PoseInput::default()
+                },
+            );
+            assert!(right_push.frames[PartId::Pelvis.index()].pos.x > 0.008);
+            assert!((right_push.frames[PartId::Frame.index()].rot * Vec3::Y).x < -0.10);
+        }
     }
 }

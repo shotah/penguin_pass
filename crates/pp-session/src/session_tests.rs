@@ -317,7 +317,7 @@ fn grade_span(course: &Course) -> (f32, f32) {
 
 fn ride_until(session: &mut Session, handle: &Handle, target: f32) {
     handle.set_power(1500);
-    for _ in 0..800 {
+    for _ in 0..1_200 {
         let frame = session.tick(1.0);
         if target > 0.0 && frame.grade_pct >= target {
             return;

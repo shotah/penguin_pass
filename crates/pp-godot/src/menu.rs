@@ -841,6 +841,18 @@ pub fn kit_options(session: &Session) -> Vec<pp_view::menu::RiderOption> {
         .collect()
 }
 
+/// Menu rows for each cosmetic [`pp_rider::BikeKind`].
+pub(crate) fn bike_options() -> Vec<pp_view::menu::RiderOption> {
+    pp_rider::BikeKind::all()
+        .iter()
+        .copied()
+        .map(|kind| pp_view::menu::RiderOption {
+            id: kind.id().to_owned(),
+            name: kind.name().to_owned(),
+        })
+        .collect()
+}
+
 fn snapshot(session: &mut Session, music_report: &str, controller_status: &str) -> Snapshot {
     let status = session.status();
     let connection = session.connection();
@@ -880,6 +892,7 @@ fn snapshot(session: &mut Session, music_report: &str, controller_status: &str) 
             })
             .collect(),
         kits: kit_options(session),
+        bikes: bike_options(),
         strava: strava_row(&session.strava_state()),
         cast: session.tv_cast_status(),
         in_group: false,

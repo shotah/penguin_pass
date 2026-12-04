@@ -1,6 +1,22 @@
-//! Player-selectable colours.
+//! Player-selectable colours and jersey patterns.
 
-/// Colours of the kit and the bike.
+/// Graphic jersey pattern built from crisp colour-split geometry panels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum KitPattern {
+    /// Refined chest and back racing band with crisp accent piping.
+    #[default]
+    ClassicBand,
+    /// Bold alpine V-chevron across the back and chest.
+    Chevron,
+    /// Crisp diagonal racing sash wrapping across torso back and front.
+    DiagonalSash,
+    /// Dual horizontal racing stripes/hoops across torso and sleeves.
+    Hoops,
+    /// Crisp geometric polka dots across the back, shoulders, and sleeves.
+    PolkaDots,
+}
+
+/// Colours and graphic pattern of the kit and the bike.
 ///
 /// Every colour is sRGB red, green, blue, each in 0..=1, the same numbers a
 /// colour picker shows. [`RiderStyle::default`] is the penguin kit: black
@@ -32,6 +48,8 @@ pub struct RiderStyle {
     pub tyre: [f32; 3],
     /// Tyre sidewall. Tan by default; set it to `tyre` for all-black tyres.
     pub tyre_wall: [f32; 3],
+    /// Graphic pattern laid across the jersey.
+    pub pattern: KitPattern,
 }
 
 impl Default for RiderStyle {
@@ -49,6 +67,7 @@ impl Default for RiderStyle {
             bar_tape: [0.09, 0.09, 0.10],
             tyre: [0.06, 0.06, 0.065],
             tyre_wall: [0.78, 0.62, 0.42],
+            pattern: KitPattern::ClassicBand,
         }
     }
 }

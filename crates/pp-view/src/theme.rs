@@ -466,4 +466,13 @@ mod tests {
         );
         assert!(theme.scatter.iter().all(|layer| layer.min_road_m >= 5.0));
     }
+
+    #[test]
+    fn the_jungle_file_parses_and_keeps_the_road_clear() {
+        let theme = Theme::parse(include_str!("../../../godot/themes/jungle.json")).unwrap();
+        assert_eq!(theme.name, "jungle");
+        assert!(!theme.scatter.is_empty());
+        assert!(theme.scatter.iter().all(|layer| layer.min_road_m >= 5.0));
+        assert!(theme.relief.snow_line_m > 1_000.0);
+    }
 }

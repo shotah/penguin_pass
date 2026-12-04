@@ -74,3 +74,31 @@ pub(crate) const LIPS: Paint = fixed([0.46, 0.24, 0.21], 0.6, 0.0);
 pub(crate) const SOLE: Paint = fixed([0.05, 0.05, 0.055], 0.6, 0.0);
 /// Seams on the jersey pockets.
 pub(crate) const SEAM: Paint = fixed([0.30, 0.31, 0.34], 0.8, 0.0);
+/// Subtle rear panel seam on bib shorts.
+pub(crate) const BIB_SEAM: Paint = fixed([0.16, 0.17, 0.20], 0.72, 0.0);
+/// Front jersey zipper strip.
+pub(crate) const ZIPPER: Paint = fixed([0.22, 0.23, 0.26], 0.48, 0.45);
+/// Top brow rim and temples of cycling shield sunglasses.
+pub(crate) const EYEGLASS_RIM: Paint = fixed([0.09, 0.095, 0.11], 0.42, 0.15);
+/// Emperor Penguin dark slate-black plumage.
+pub(crate) const PENGUIN_BLACK: Paint = fixed([0.12, 0.13, 0.16], 0.74, 0.0);
+/// Emperor Penguin warm snow-white belly and throat plumage.
+pub(crate) const PENGUIN_WHITE: Paint = fixed([0.93, 0.94, 0.95], 0.80, 0.0);
+/// Emperor Penguin golden-orange cheek/auricular neck patch.
+pub(crate) const PENGUIN_GOLD: Paint = fixed([0.96, 0.68, 0.16], 0.72, 0.0);
+/// Emperor Penguin coral-orange lower beak plate.
+pub(crate) const PENGUIN_BEAK: Paint = fixed([0.88, 0.42, 0.12], 0.48, 0.0);
+/// Sport goggle lens for the penguin.
+pub(crate) const GOGGLE_LENS: Paint = fixed([0.14, 0.34, 0.52], 0.12, 0.50);
+/// Sport goggle elastic strap.
+pub(crate) const GOGGLE_STRAP: Paint = fixed([0.14, 0.15, 0.18], 0.78, 0.0);
+/// Ivory lower tusks for the Orc.
+pub(crate) const IVORY: Paint = fixed([0.90, 0.87, 0.78], 0.52, 0.0);
+/// Faceted matte snow-white fur for the Alpine Yeti.
+pub(crate) const YETI_FUR: Paint = fixed([0.88, 0.91, 0.95], 0.88, 0.0);
+/// Bright alpine-orange knit neck scarf for the Alpine Yeti.
+pub(crate) const YETI_SCARF: Paint = fixed([0.94, 0.42, 0.10], 0.86, 0.0);
+/// Crisp retro-futuristic cyan visor band for the Cyber-Rider.
+pub(crate) const CYBER_VISOR: Paint = fixed([0.22, 0.86, 0.94], 0.12, 0.35);
+/// Matte dark-indigo aero tech panels for the Cyber-Rider.
+pub(crate) const CYBER_SUIT_DARK: Paint = fixed([0.14, 0.13, 0.24], 0.58, 0.18);

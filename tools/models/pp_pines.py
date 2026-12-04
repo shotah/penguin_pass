@@ -547,12 +547,72 @@ def _foliage_vcol(
     is_lobe: bool,
     is_underside: bool,
     jitter: float,
+    palette: str = "standard",
 ) -> tuple[float, float, float, float]:
     """Calibrated sRGB vertex colour for solid matte pine foliage.
 
-    Keeps all painted sRGB values >= 0.64 so glTF linear COLOR_0 stays >= ~0.36
-    (rich cool pine depth in undersides & lower tiers without ever crushing black).
+    Keeps painted sRGB luminance safely inside [0.54..0.84] on pp_pine_6..8
+    (and >= 0.64 on pp_pine_1..5) so glTF linear COLOR_0 gives rich depth
+    without black crush or blown-out highlights.
     """
+    if palette == "blue_spruce":
+        # Weathered cool alpine blue-spruce / slate-pine (pp_pine_6)
+        if is_underside:
+            base = lerp(0.60, 0.69, tier_u) * lerp(0.93, 1.0, radial_u)
+            return (
+                clamp01(max(0.54, base * 0.88)),
+                clamp01(max(0.64, base * 1.01)),
+                clamp01(min(0.92, max(0.76, base * 1.18))),
+                1.0,
+            )
+        tier_grad = lerp(0.74, 0.84, smoothstep(0.0, 0.88, tier_u))
+        rad_grad = lerp(0.84, 1.0, smoothstep(0.0, 0.88, radial_u))
+        lobe_boost = 1.03 if is_lobe else 0.94
+        v = tier_grad * rad_grad * lobe_boost * jitter
+        r = clamp01(min(0.74, max(0.56, v * 0.84)))
+        g = clamp01(min(0.85, max(0.66, v * 1.00)))
+        b = clamp01(min(0.96, max(0.78, v * 1.15)))
+        return (r, g, b, 1.0)
+
+    if palette == "golden_larch":
+        # Warm Dolomites/Swiss travel-poster golden-ochre / sunlit-amber-olive (pp_pine_7)
+        # Calibrated so COLOR_0 srgb_luma stays strictly in [0.54..0.77] (inside 0.20..0.78)
+        if is_underside:
+            base = lerp(0.80, 0.88, tier_u) * lerp(0.95, 1.0, radial_u)
+            return (
+                clamp01(min(0.92, max(0.76, base * 1.00))),
+                clamp01(min(0.66, max(0.52, base * 0.71))),
+                clamp01(min(0.24, max(0.18, base * 0.25))),
+                1.0,
+            )
+        tier_grad = lerp(0.90, 1.0, smoothstep(0.0, 0.88, tier_u))
+        rad_grad = lerp(0.86, 1.0, smoothstep(0.0, 0.88, radial_u))
+        lobe_boost = 1.03 if is_lobe else 0.94
+        v = tier_grad * rad_grad * lobe_boost * jitter
+        r = clamp01(min(1.00, max(0.84, v * 1.04)))
+        g = clamp01(min(0.75, max(0.56, v * 0.72)))
+        b = clamp01(min(0.24, max(0.16, v * 0.20)))
+        return (r, g, b, 1.0)
+
+    if palette == "emerald_fir":
+        # Deep cool old-growth emerald-pine / blue-fir (pp_pine_8)
+        if is_underside:
+            base = lerp(0.59, 0.68, tier_u) * lerp(0.93, 1.0, radial_u)
+            return (
+                clamp01(max(0.48, base * 0.82)),
+                clamp01(max(0.66, base * 1.05)),
+                clamp01(min(0.86, max(0.68, base * 1.12))),
+                1.0,
+            )
+        tier_grad = lerp(0.73, 0.84, smoothstep(0.0, 0.88, tier_u))
+        rad_grad = lerp(0.84, 1.0, smoothstep(0.0, 0.88, radial_u))
+        lobe_boost = 1.03 if is_lobe else 0.94
+        v = tier_grad * rad_grad * lobe_boost * jitter
+        r = clamp01(min(0.68, max(0.50, v * 0.78)))
+        g = clamp01(min(0.87, max(0.68, v * 1.04)))
+        b = clamp01(min(0.90, max(0.70, v * 1.08)))
+        return (r, g, b, 1.0)
+
     if is_underside:
         # Cool-tinted deep pine underside AO
         base = lerp(0.66, 0.76, tier_u) * lerp(0.92, 1.0, radial_u)
@@ -593,30 +653,47 @@ def _add_solid_tier(
     tier_u: float,
     is_apex: bool,
     seed: float,
+    palette: str = "standard",
+    wind_vec: tuple[float, float] = (0.0, 0.0),
+    upsweep_m: float = 0.0,
+    uv_v_range: tuple[float, float] = (0.10, 0.96),
 ) -> None:
     """Build one closed, sculpted, scalloped solid conifer tier.
 
     Uses 2*n_lobes perimeter stations (alternating protruding bough lobes and
     tucked notched valleys) with a 2-segment concave bell drape from top collar
-    -> mid shoulder -> flared drooping rim, plus a closed shadowed underside
-    returning cleanly to the trunk axis.
+    -> mid shoulder -> flared drooping (or gently upswept) rim, plus a closed
+    shadowed underside returning cleanly to the trunk axis.
     """
     n_pts = n_lobes * 2
     angles: list[float] = []
     lobe_scales: list[float] = []
     lobe_droops: list[float] = []
+    wind_len = math.hypot(wind_vec[0], wind_vec[1])
+    wx_n = wind_vec[0] / wind_len if wind_len > 1e-6 else 0.0
+    wy_n = wind_vec[1] / wind_len if wind_len > 1e-6 else 0.0
 
     for i in range(n_pts):
         is_lobe = (i % 2) == 0
         base_a = yaw_offset + (i / n_pts) * math.tau
         ang_jit = (hash1(seed + i * 7.3, 1.1) - 0.5) * (math.tau / n_pts) * (0.28 if is_lobe else 0.18)
-        angles.append(base_a + ang_jit)
+        a = base_a + ang_jit
+        angles.append(a)
+
+        # Directional wind flagging: shear windward side, elongate leeward boughs
+        wind_mult = 1.0
+        if wind_len > 1e-6:
+            proj = math.cos(a) * wx_n + math.sin(a) * wy_n
+            if proj >= 0.0:
+                wind_mult = 1.0 + wind_len * (0.85 * proj + 0.15 * proj * proj)
+            else:
+                wind_mult = max(0.36, 1.0 + wind_len * 0.92 * proj)
 
         if is_lobe:
-            r_scale = 0.90 + 0.22 * hash1(seed + i * 11.7, 2.3)
+            r_scale = (0.90 + 0.22 * hash1(seed + i * 11.7, 2.3)) * wind_mult
             d_scale = 0.85 + 0.32 * hash1(seed + i * 13.1, 3.7)
         else:
-            r_scale = notch_ratio * (0.93 + 0.14 * hash1(seed + i * 11.7, 4.1))
+            r_scale = notch_ratio * (0.93 + 0.14 * hash1(seed + i * 11.7, 4.1)) * lerp(1.0, wind_mult, 0.82)
             d_scale = -notch_lift_m / max(droop_m, 0.05)
         lobe_scales.append(r_scale)
         lobe_droops.append(d_scale)
@@ -624,6 +701,12 @@ def _add_solid_tier(
     ring_mid: list[bmesh.types.BMVert] = []
     ring_rim: list[bmesh.types.BMVert] = []
     ring_top: list[bmesh.types.BMVert] = []
+
+    # Shift rim and mid centers slightly leeward for dramatic wind-flagged trees
+    lee_shift_mid = Vector((wind_vec[0] * r_mid * 0.28, wind_vec[1] * r_mid * 0.28, 0.0))
+    lee_shift_rim = Vector((wind_vec[0] * r_rim * 0.36, wind_vec[1] * r_rim * 0.36, 0.0))
+    c_mid_eff = center_mid + lee_shift_mid
+    c_rim_eff = center_rim + lee_shift_rim
 
     apex_v: bmesh.types.BMVert | None = None
     if is_apex:
@@ -638,8 +721,8 @@ def _add_solid_tier(
             ring_top.append(bm.verts.new(p))
 
     # Subtle deterministic organic tier tilt (2-4 deg) breaks ruler-flat ring regularity
-    tilt_x = (hash1(seed, 19.7) - 0.5) * 0.08
-    tilt_y = (hash1(seed, 23.1) - 0.5) * 0.08
+    tilt_x = (hash1(seed, 19.7) - 0.5) * 0.08 + wind_vec[0] * 0.10
+    tilt_y = (hash1(seed, 23.1) - 0.5) * 0.08 + wind_vec[1] * 0.10
 
     for i in range(n_pts):
         is_lobe = (i % 2) == 0
@@ -648,32 +731,47 @@ def _add_solid_tier(
         mid_scale = lerp(1.0, lobe_scales[i], 0.58)
         rm = r_mid * mid_scale
         dx_m, dy_m = math.cos(a) * rm, math.sin(a) * rm
-        zm = (
-            center_mid.z
-            + dx_m * tilt_x
-            + dy_m * tilt_y
-            - (droop_m * 0.22 * lobe_droops[i] if is_lobe else -notch_lift_m * 0.25)
-        )
-        pm = Vector((center_mid.x + dx_m, center_mid.y + dy_m, max(0.44, zm)))
+        if upsweep_m > 1e-4:
+            # Graceful alpine larch scoop: dip softly at mid-bough, then sweep tips upward
+            mid_drop = droop_m * 0.52 * (lobe_droops[i] if is_lobe else 0.30)
+            zm = c_mid_eff.z + dx_m * tilt_x + dy_m * tilt_y - mid_drop
+        else:
+            zm = (
+                c_mid_eff.z
+                + dx_m * tilt_x
+                + dy_m * tilt_y
+                - (droop_m * 0.22 * lobe_droops[i] if is_lobe else -notch_lift_m * 0.25)
+            )
+        pm = Vector((c_mid_eff.x + dx_m, c_mid_eff.y + dy_m, max(0.44, zm)))
         ring_mid.append(bm.verts.new(pm))
 
-        # Rim carries full scalloped bough reach and crisp downward droop at lobe tips
+        # Rim carries full scalloped bough reach and crisp downward droop (or upswept tip curl)
         rr = r_rim * lobe_scales[i]
         dx_r, dy_r = math.cos(a) * rr, math.sin(a) * rr
-        if is_lobe:
-            zr = center_rim.z + dx_r * tilt_x + dy_r * tilt_y - droop_m * lobe_droops[i]
+        if upsweep_m > 1e-4:
+            if is_lobe:
+                zr = c_rim_eff.z + dx_r * tilt_x + dy_r * tilt_y + upsweep_m * (0.75 + 0.45 * hash1(seed + i * 5.7, 8.3))
+            else:
+                zr = c_rim_eff.z + dx_r * tilt_x + dy_r * tilt_y - droop_m * 0.28 + notch_lift_m * 0.5
         else:
-            zr = center_rim.z + dx_r * tilt_x + dy_r * tilt_y + notch_lift_m
+            if is_lobe:
+                zr = c_rim_eff.z + dx_r * tilt_x + dy_r * tilt_y - droop_m * lobe_droops[i]
+            else:
+                zr = c_rim_eff.z + dx_r * tilt_x + dy_r * tilt_y + notch_lift_m
         # Keep lowest drooping tips cleanly above the exposed root flare
         zr = max(0.42, zr)
-        pr = Vector((center_rim.x + dx_r, center_rim.y + dy_r, zr))
+        pr = Vector((c_rim_eff.x + dx_r, c_rim_eff.y + dy_r, zr))
         ring_rim.append(bm.verts.new(pr))
 
     # Closed underside apex tucked inside the tier core (higher than outer tips for crisp skirt shadow)
-    under_z = max(0.28, center_rim.z + droop_m * 0.22)
+    under_z = max(0.28, c_rim_eff.z + (droop_m * 0.22 if upsweep_m <= 1e-4 else -droop_m * 0.35))
     under_v = bm.verts.new(Vector((center_rim.x, center_rim.y, under_z)))
 
     tier_jit = 0.94 + 0.10 * hash1(seed, 9.3)
+    v_lo, v_hi = uv_v_range
+    v_mid = lerp(v_lo, v_hi, 0.49)
+    v_under_rim = lerp(v_lo, v_hi, 0.40)
+    v_under_in = lerp(v_lo, v_hi, 0.05)
 
     # 1) Upper slope: top collar (or apex) -> mid shoulder
     for i in range(n_pts):
@@ -685,13 +783,13 @@ def _add_solid_tier(
         jit_i = tier_jit * (0.96 + 0.08 * hash1(seed + i, 5.1))
         jit_j = tier_jit * (0.96 + 0.08 * hash1(seed + j, 5.1))
 
-        cm_i = _foliage_vcol(tier_u, 0.52, is_lobe_i, False, jit_i)
-        cm_j = _foliage_vcol(tier_u, 0.52, is_lobe_j, False, jit_j)
+        cm_i = _foliage_vcol(tier_u, 0.52, is_lobe_i, False, jit_i, palette=palette)
+        cm_j = _foliage_vcol(tier_u, 0.52, is_lobe_j, False, jit_j, palette=palette)
 
         if is_apex and apex_v is not None:
-            ct = _foliage_vcol(1.0, 0.95, True, False, 1.0)
+            ct = _foliage_vcol(1.0, 0.95, True, False, 1.0, palette=palette)
             fc = (apex_v.co + ring_mid[i].co + ring_mid[j].co) / 3.0
-            out = Vector((fc.x - center_mid.x, fc.y - center_mid.y, 0.35 * r_mid))
+            out = Vector((fc.x - c_mid_eff.x, fc.y - c_mid_eff.y, 0.35 * r_mid))
             _add_face_outward(
                 bm,
                 (ring_mid[i], ring_mid[j], apex_v),
@@ -699,15 +797,15 @@ def _add_solid_tier(
                 1,
                 uv_layer,
                 col_layer,
-                ((u0, 0.52), (u1, 0.52), ((u0 + u1) * 0.5, 0.98)),
+                ((u0, v_mid), (u1, v_mid), ((u0 + u1) * 0.5, min(0.99, v_hi + 0.02))),
                 (cm_i, cm_j, ct),
             )
         else:
-            ct_i = _foliage_vcol(tier_u, 0.14, is_lobe_i, False, jit_i)
-            ct_j = _foliage_vcol(tier_u, 0.14, is_lobe_j, False, jit_j)
+            ct_i = _foliage_vcol(tier_u, 0.14, is_lobe_i, False, jit_i, palette=palette)
+            ct_j = _foliage_vcol(tier_u, 0.14, is_lobe_j, False, jit_j, palette=palette)
             va, vb, vc, vd = ring_mid[i], ring_mid[j], ring_top[j], ring_top[i]
             fc = (va.co + vb.co + vc.co + vd.co) * 0.25
-            out = Vector((fc.x - center_mid.x, fc.y - center_mid.y, 0.45 * (r_mid - r_top)))
+            out = Vector((fc.x - c_mid_eff.x, fc.y - c_mid_eff.y, 0.45 * (r_mid - r_top)))
             _add_face_outward(
                 bm,
                 (va, vb, vc, vd),
@@ -715,11 +813,11 @@ def _add_solid_tier(
                 1,
                 uv_layer,
                 col_layer,
-                ((u0, 0.52), (u1, 0.52), (u1, 0.10), (u0, 0.10)),
+                ((u0, v_mid), (u1, v_mid), (u1, v_lo), (u0, v_lo)),
                 (cm_i, cm_j, ct_j, ct_i),
             )
 
-    # 2) Lower bell flare: mid shoulder -> scalloped drooping rim
+    # 2) Lower bell flare: mid shoulder -> scalloped drooping (or upswept) rim
     for i in range(n_pts):
         j = (i + 1) % n_pts
         is_lobe_i = (i % 2) == 0
@@ -729,14 +827,14 @@ def _add_solid_tier(
         jit_i = tier_jit * (0.96 + 0.08 * hash1(seed + i, 5.1))
         jit_j = tier_jit * (0.96 + 0.08 * hash1(seed + j, 5.1))
 
-        cm_i = _foliage_vcol(tier_u, 0.52, is_lobe_i, False, jit_i)
-        cm_j = _foliage_vcol(tier_u, 0.52, is_lobe_j, False, jit_j)
-        cr_i = _foliage_vcol(tier_u, 0.96, is_lobe_i, False, jit_i)
-        cr_j = _foliage_vcol(tier_u, 0.96, is_lobe_j, False, jit_j)
+        cm_i = _foliage_vcol(tier_u, 0.52, is_lobe_i, False, jit_i, palette=palette)
+        cm_j = _foliage_vcol(tier_u, 0.52, is_lobe_j, False, jit_j, palette=palette)
+        cr_i = _foliage_vcol(tier_u, 0.96, is_lobe_i, False, jit_i, palette=palette)
+        cr_j = _foliage_vcol(tier_u, 0.96, is_lobe_j, False, jit_j, palette=palette)
 
         va, vb, vc, vd = ring_rim[i], ring_rim[j], ring_mid[j], ring_mid[i]
         fc = (va.co + vb.co + vc.co + vd.co) * 0.25
-        out = Vector((fc.x - center_rim.x, fc.y - center_rim.y, 0.55 * (r_rim - r_mid)))
+        out = Vector((fc.x - c_rim_eff.x, fc.y - c_rim_eff.y, 0.55 * (r_rim - r_mid)))
         _add_face_outward(
             bm,
             (va, vb, vc, vd),
@@ -744,20 +842,20 @@ def _add_solid_tier(
             1,
             uv_layer,
             col_layer,
-            ((u0, 0.96), (u1, 0.96), (u1, 0.52), (u0, 0.52)),
+            ((u0, v_hi), (u1, v_hi), (u1, v_mid), (u0, v_mid)),
             (cr_i, cr_j, cm_j, cm_i),
         )
 
     # 3) Closed shadowed underside: rim -> inner under_v (normal pointing downward)
-    c_u_in = _foliage_vcol(tier_u, 0.10, False, True, 1.0)
+    c_u_in = _foliage_vcol(tier_u, 0.10, False, True, 1.0, palette=palette)
     for i in range(n_pts):
         j = (i + 1) % n_pts
         is_lobe_i = (i % 2) == 0
         is_lobe_j = (j % 2) == 0
         u0 = i / n_pts
         u1 = (i + 1) / n_pts
-        c_u_i = _foliage_vcol(tier_u, 0.85, is_lobe_i, True, 1.0)
-        c_u_j = _foliage_vcol(tier_u, 0.85, is_lobe_j, True, 1.0)
+        c_u_i = _foliage_vcol(tier_u, 0.85, is_lobe_i, True, 1.0, palette=palette)
+        c_u_j = _foliage_vcol(tier_u, 0.85, is_lobe_j, True, 1.0, palette=palette)
         _add_face_outward(
             bm,
             (ring_rim[j], ring_rim[i], under_v),
@@ -765,8 +863,406 @@ def _add_solid_tier(
             1,
             uv_layer,
             col_layer,
-            ((u1, 0.45), (u0, 0.45), ((u0 + u1) * 0.5, 0.05)),
+            ((u1, v_under_rim), (u0, v_under_rim), ((u0 + u1) * 0.5, v_under_in)),
             (c_u_j, c_u_i, c_u_in),
+        )
+
+
+def _add_fluted_trunk_spine(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    stations: list[tuple[Vector, float]],
+    sides: int,
+    seed: int,
+    canopy_start_z: float,
+    root_depth: float,
+    base_r_for_uv: float,
+    add_buried_roots: bool = True,
+    add_top_cap: bool = True,
+    lobe_strength: float = 1.0,
+    base_oval_x: float = 1.0,
+    bark_tint: tuple[float, float, float] = (1.0, 0.98, 0.95),
+) -> None:
+    """Build a sculpted fluted trunk (or leader branch) along arbitrary 3D spine stations.
+
+    When add_buried_roots is True, extends solid 5-lobe bark-textured buttresses
+    down to Z = -root_depth with a closed downward bottom cap and continuous UVs.
+    """
+    rings: list[list[bmesh.types.BMVert]] = []
+    ring_zs: list[float] = []
+    ring_centers: list[Vector] = []
+    lobe_phase = hash1(seed, 3.1) * math.tau
+    base_r = stations[0][1]
+
+    if add_buried_roots:
+        buried_stations = (
+            (-root_depth, 1.40),
+            (-root_depth * 0.34, 1.24),
+        )
+        for bz, b_flare in buried_stations:
+            ring = []
+            for si in range(sides):
+                ang = (si / sides) * math.tau
+                lobe = 0.5 + 0.5 * math.cos(ang * 5.0 + lobe_phase)
+                r = base_r * (1.0 + b_flare * lobe_strength * (0.28 + 0.54 * lobe))
+                r *= 0.95 + 0.10 * hash2(0, si, seed + 17.0)
+                vx = math.cos(ang) * r * base_oval_x
+                vy = math.sin(ang) * r
+                ring.append(bm.verts.new(Vector((vx, vy, bz))))
+            rings.append(ring)
+            ring_zs.append(bz)
+            ring_centers.append(Vector((0.0, 0.0, bz)))
+
+    for ri, (pt, rad) in enumerate(stations):
+        if ri < len(stations) - 1:
+            tang = (stations[ri + 1][0] - pt).normalized()
+        else:
+            tang = (pt - stations[ri - 1][0]).normalized()
+        # Keep ring horizontal near Z=0 for crisp ground collar; orient along lean higher up
+        if add_buried_roots and pt.z <= 0.05:
+            u_ax = Vector((1.0, 0.0, 0.0))
+            v_ax = Vector((0.0, 1.0, 0.0))
+        else:
+            # Stable right-handed frame around tangent keeping azimuth consistent
+            u_ax = Vector((1.0, 0.0, 0.0))
+            u_ax = (u_ax - tang * u_ax.dot(tang))
+            if u_ax.length < 1e-4:
+                u_ax = Vector((0.0, 1.0, 0.0))
+            u_ax.normalize()
+            v_ax = tang.cross(u_ax).normalized()
+
+        flare = (max(0.0, 1.0 - pt.z / 1.45) ** 2.0) if add_buried_roots else 0.0
+        oval = lerp(base_oval_x, 1.0, smoothstep(0.0, 1.6, pt.z)) if add_buried_roots else 1.0
+        ring = []
+        for si in range(sides):
+            ang = (si / sides) * math.tau
+            lobe = 0.5 + 0.5 * math.cos(ang * 5.0 + lobe_phase)
+            flute = 1.0 + (0.045 * math.cos(ang * 5.0 + lobe_phase))
+            r = rad * flute * (1.0 + flare * lobe_strength * (0.28 + 0.54 * lobe))
+            r *= 0.95 + 0.10 * hash2(ri, si, seed + 17.0)
+            local = u_ax * (math.cos(ang) * r * oval) + v_ax * (math.sin(ang) * r)
+            pos = pt + local
+            if add_buried_roots and ri == 0:
+                pos.z = 0.0
+            ring.append(bm.verts.new(pos))
+        rings.append(ring)
+        ring_zs.append(0.0 if (add_buried_roots and ri == 0) else pt.z)
+        ring_centers.append(Vector((pt.x, pt.y, 0.0 if (add_buried_roots and ri == 0) else pt.z)))
+
+    circumference = math.tau * base_r_for_uv
+    v_scale = max(circumference * 1.35, 0.65)
+
+    def bark_col(z: float) -> tuple[float, float, float, float]:
+        if z < 0.0:
+            d = clamp01(-z / max(root_depth, 1e-6))
+            b = lerp(0.76, 0.62, smoothstep(0.0, 1.0, d))
+        else:
+            ground_ao = lerp(0.76, 0.84, smoothstep(0.0, 1.1, z))
+            canopy_ao = lerp(
+                1.0,
+                0.78,
+                smoothstep(canopy_start_z - 0.5, canopy_start_z + 0.8, z),
+            )
+            b = max(0.64, min(0.84, ground_ao * canopy_ao))
+        return (
+            clamp01(b * bark_tint[0]),
+            clamp01(b * bark_tint[1]),
+            clamp01(b * bark_tint[2]),
+            1.0,
+        )
+
+    for ri in range(len(rings) - 1):
+        z0 = ring_zs[ri]
+        z1 = ring_zs[ri + 1]
+        p_mid = (ring_centers[ri] + ring_centers[ri + 1]) * 0.5
+        v0 = z0 / v_scale
+        v1 = z1 / v_scale
+        c0 = bark_col(z0)
+        c1 = bark_col(z1)
+        for si in range(sides):
+            sj = (si + 1) % sides
+            u0 = si / sides
+            u1 = (si + 1) / sides
+            va, vb, vc, vd = rings[ri][si], rings[ri][sj], rings[ri + 1][sj], rings[ri + 1][si]
+            fc = (va.co + vb.co + vc.co + vd.co) * 0.25
+            out_dir = fc - p_mid
+            _add_face_outward(
+                bm,
+                (va, vb, vc, vd),
+                out_dir,
+                0,
+                uv_layer,
+                col_layer,
+                ((u0, v0), (u1, v0), (u1, v1), (u0, v1)),
+                (c0, c0, c1, c1),
+            )
+
+    if add_buried_roots:
+        bot_v = bm.verts.new(Vector((0.0, 0.0, -root_depth)))
+        c_bot = bark_col(-root_depth)
+        bot_ring = rings[0]
+        for si in range(sides):
+            sj = (si + 1) % sides
+            a0 = (si / sides) * math.tau
+            a1 = (sj / sides) * math.tau
+            _add_face_outward(
+                bm,
+                (bot_ring[sj], bot_ring[si], bot_v),
+                Vector((0.0, 0.0, -1.0)),
+                0,
+                uv_layer,
+                col_layer,
+                (
+                    (0.5 + 0.4 * math.cos(a1), 0.5 + 0.4 * math.sin(a1)),
+                    (0.5 + 0.4 * math.cos(a0), 0.5 + 0.4 * math.sin(a0)),
+                    (0.5, 0.5),
+                ),
+                (c_bot, c_bot, c_bot),
+            )
+    else:
+        # Close lower base of forked secondary leader cleanly inside the crotch
+        bot_center = stations[0][0] - Vector((0.0, 0.0, 0.08))
+        bot_v = bm.verts.new(bot_center)
+        c_bot = bark_col(stations[0][0].z)
+        for si in range(sides):
+            sj = (si + 1) % sides
+            _add_face_outward(
+                bm,
+                (rings[0][sj], rings[0][si], bot_v),
+                Vector((0.0, 0.0, -1.0)),
+                0,
+                uv_layer,
+                col_layer,
+                ((0.0, 0.0), (0.5, 0.0), (0.25, 0.5)),
+                (c_bot, c_bot, c_bot),
+            )
+
+    if add_top_cap:
+        top_pt, top_rad = stations[-1]
+        prev_pt = stations[-2][0]
+        top_dir = (top_pt - prev_pt).normalized()
+        tip_v = bm.verts.new(top_pt + top_dir * max(0.08, top_rad * 0.6))
+        c_top = bark_col(top_pt.z)
+        top_ring = rings[-1]
+        for si in range(sides):
+            sj = (si + 1) % sides
+            _add_face_outward(
+                bm,
+                (top_ring[si], top_ring[sj], tip_v),
+                top_dir,
+                0,
+                uv_layer,
+                col_layer,
+                ((0.0, 0.0), (0.5, 0.0), (0.25, 0.5)),
+                (c_top, c_top, c_top),
+            )
+
+
+def _add_gnarled_stub(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    origin: Vector,
+    yaw: float,
+    length: float,
+    r0: float,
+    seed: float,
+    pitch_z: float = 0.08,
+    kink_yaw: float = 0.32,
+    bark_tint: tuple[float, float, float] = (1.0, 0.98, 0.95),
+) -> None:
+    """Crooked 3-segment 5-sided gnarled deadwood stub (bold enough for 800p, 35 tris)."""
+    sides = 5
+    dir0 = Vector((math.cos(yaw), math.sin(yaw), pitch_z - 0.12)).normalized()
+    yaw1 = yaw + kink_yaw * (1.0 if hash1(seed, 1.3) > 0.5 else -1.0)
+    dir1 = Vector((math.cos(yaw1), math.sin(yaw1), pitch_z + 0.16)).normalized()
+    yaw2 = yaw1 - kink_yaw * 0.65 * (1.0 if hash1(seed, 2.7) > 0.5 else -1.0)
+    dir2 = Vector((math.cos(yaw2), math.sin(yaw2), pitch_z + 0.34)).normalized()
+
+    p0 = origin - Vector((math.cos(yaw), math.sin(yaw), 0.0)) * (r0 * 0.65)
+    p1 = origin + dir0 * (length * 0.38)
+    p2 = p1 + dir1 * (length * 0.34)
+    p3 = p2 + dir2 * (length * 0.28)
+    pts = [p0, p1, p2, p3]
+    rads = [r0, r0 * 0.78, max(0.052, r0 * 0.58), max(0.044, r0 * 0.42)]
+
+    rings = []
+    for idx, (pt, rad) in enumerate(zip(pts, rads)):
+        tang = (pts[idx + 1] - pt).normalized() if idx < len(pts) - 1 else (pt - pts[idx - 1]).normalized()
+        u_ax, v_ax = _orthonormal_frame(tang)
+        ring = []
+        for si in range(sides):
+            a = (si / sides) * math.tau
+            ring.append(bm.verts.new(pt + (u_ax * math.cos(a) + v_ax * math.sin(a)) * rad))
+        rings.append(ring)
+
+    cols = [
+        (clamp01(0.72 * bark_tint[0]), clamp01(0.72 * bark_tint[1]), clamp01(0.72 * bark_tint[2]), 1.0),
+        (clamp01(0.77 * bark_tint[0]), clamp01(0.77 * bark_tint[1]), clamp01(0.77 * bark_tint[2]), 1.0),
+        (clamp01(0.81 * bark_tint[0]), clamp01(0.81 * bark_tint[1]), clamp01(0.81 * bark_tint[2]), 1.0),
+        (clamp01(0.84 * bark_tint[0]), clamp01(0.84 * bark_tint[1]), clamp01(0.84 * bark_tint[2]), 1.0),
+    ]
+    for idx in range(len(rings) - 1):
+        mid_pt = (pts[idx] + pts[idx + 1]) * 0.5
+        c0, c1 = cols[idx], cols[idx + 1]
+        for si in range(sides):
+            sj = (si + 1) % sides
+            va, vb, vc, vd = rings[idx][si], rings[idx][sj], rings[idx + 1][sj], rings[idx + 1][si]
+            fc = (va.co + vb.co + vc.co + vd.co) * 0.25
+            _add_face_outward(
+                bm,
+                (va, vb, vc, vd),
+                fc - mid_pt,
+                0,
+                uv_layer,
+                col_layer,
+                (
+                    (si / sides, idx * 0.35),
+                    ((si + 1) / sides, idx * 0.35),
+                    ((si + 1) / sides, (idx + 1) * 0.35),
+                    (si / sides, (idx + 1) * 0.35),
+                ),
+                (c0, c0, c1, c1),
+            )
+
+    tip_c = bm.verts.new(p3 + dir2 * (rads[-1] * 0.45))
+    c_tip = cols[-1]
+    for si in range(sides):
+        sj = (si + 1) % sides
+        _add_face_outward(
+            bm,
+            (rings[-1][si], rings[-1][sj], tip_c),
+            dir2,
+            0,
+            uv_layer,
+            col_layer,
+            ((0.0, 0.0), (0.5, 0.0), (0.25, 0.5)),
+            (c_tip, c_tip, c_tip),
+        )
+
+
+def _add_sub_bough(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    root_pos: Vector,
+    yaw: float,
+    length: float,
+    half_w: float,
+    thick: float,
+    mid_dz: float,
+    tip_dz: float,
+    tier_u: float,
+    seed: float,
+    palette: str,
+    uv_v_range: tuple[float, float] = (0.15, 0.96),
+) -> None:
+    """Build a solid opaque flat-shaded secondary bough sub-lobe (20 tris, 100% outward-wound).
+
+    Anchored inside the parent tier/trunk at root_pos and sweeping outward into
+    a hooded 5-sided faceted conifer spray with a crisp tip and shaded underside.
+    """
+    fwd = Vector((math.cos(yaw), math.sin(yaw), 0.0))
+    side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
+    up = Vector((0.0, 0.0, 1.0))
+
+    # Hooded 5-point profile: top ridge (0), left wing (1), left-under (2), right-under (3), right wing (4)
+    profile = (
+        (0.00, 0.62),
+        (-1.00, 0.04),
+        (-0.46, -0.44),
+        (0.46, -0.44),
+        (1.00, 0.04),
+    )
+
+    p_root = root_pos.copy()
+    p_mid = root_pos + fwd * (length * 0.38) + up * mid_dz
+    p_out = root_pos + fwd * (length * 0.76) + up * lerp(mid_dz, tip_dz, 0.55)
+    p_tip = root_pos + fwd * length + up * tip_dz
+    # Keep bough cleanly above ground collar
+    p_mid.z = max(0.55, p_mid.z)
+    p_out.z = max(0.52, p_out.z)
+    p_tip.z = max(0.50, p_tip.z)
+
+    v_root = bm.verts.new(p_root)
+    v_tip = bm.verts.new(p_tip)
+
+    ring_mid = []
+    ring_out = []
+    for sx, sz in profile:
+        ring_mid.append(bm.verts.new(p_mid + side * (sx * half_w * 0.88) + up * (sz * thick * 1.05)))
+        ring_out.append(bm.verts.new(p_out + side * (sx * half_w * 1.00) + up * (sz * thick * 0.72)))
+
+    jit = 0.96 + 0.08 * hash1(seed, 5.3)
+    v_lo, v_hi = uv_v_range
+    v_m = lerp(v_lo, v_hi, 0.45)
+    v_o = lerp(v_lo, v_hi, 0.78)
+
+    def vcol(pt_idx: int, rad_u: float) -> tuple[float, float, float, float]:
+        is_under = pt_idx in (2, 3)
+        is_ridge = pt_idx == 0
+        return _foliage_vcol(tier_u, rad_u, is_ridge, is_under, jit, palette=palette)
+
+    c_root_up = _foliage_vcol(tier_u, 0.18, False, False, jit, palette=palette)
+    c_root_un = _foliage_vcol(tier_u, 0.16, False, True, jit, palette=palette)
+    c_tip_up = _foliage_vcol(tier_u, 0.96, True, False, jit, palette=palette)
+
+    n = 5
+    # 1) Root cap cone -> ring_mid (5 tris)
+    for i in range(n):
+        j = (i + 1) % n
+        u0, u1 = i / n, (i + 1) / n
+        va, vb, vc = v_root, ring_mid[j], ring_mid[i]
+        fc = (va.co + vb.co + vc.co) / 3.0
+        out = fc - lerp(0.0, 1.0, 0.5) * (p_mid - p_root) - p_root
+        is_un = (i == 2)
+        c_r = c_root_un if is_un else c_root_up
+        _add_face_outward(
+            bm,
+            (va, vb, vc),
+            out,
+            1,
+            uv_layer,
+            col_layer,
+            (((u0 + u1) * 0.5, v_lo), (u1, v_m), (u0, v_m)),
+            (c_r, vcol(j, 0.48), vcol(i, 0.48)),
+        )
+
+    # 2) Mid -> outer shoulder (5 quads = 10 tris)
+    p_seg_mid = (p_mid + p_out) * 0.5
+    for i in range(n):
+        j = (i + 1) % n
+        u0, u1 = i / n, (i + 1) / n
+        va, vb, vc, vd = ring_mid[i], ring_mid[j], ring_out[j], ring_out[i]
+        fc = (va.co + vb.co + vc.co + vd.co) * 0.25
+        _add_face_outward(
+            bm,
+            (va, vb, vc, vd),
+            fc - p_seg_mid,
+            1,
+            uv_layer,
+            col_layer,
+            ((u0, v_m), (u1, v_m), (u1, v_o), (u0, v_o)),
+            (vcol(i, 0.48), vcol(j, 0.48), vcol(j, 0.80), vcol(i, 0.80)),
+        )
+
+    # 3) Outer shoulder -> tip (5 tris)
+    p_tip_ref = (p_out + p_tip) * 0.5
+    for i in range(n):
+        j = (i + 1) % n
+        u0, u1 = i / n, (i + 1) / n
+        va, vb, vc = ring_out[i], ring_out[j], v_tip
+        fc = (va.co + vb.co + vc.co) / 3.0
+        _add_face_outward(
+            bm,
+            (va, vb, vc),
+            fc - p_tip_ref,
+            1,
+            uv_layer,
+            col_layer,
+            ((u0, v_o), (u1, v_o), ((u0 + u1) * 0.5, v_hi)),
+            (vcol(i, 0.80), vcol(j, 0.80), c_tip_up),
         )
 
 
@@ -880,7 +1376,618 @@ PINE_SPECS = [
         stub_count=0,
         stub_z_range=(0.09, 0.14),
     ),
+    # 6. pp_pine_6: Wind-Sculpted Timberline Flag Pine (~8.6 m above ground, -2.30 m buried root)
+    dict(
+        id="pp_pine_6",
+        archetype="flag_pine",
+        seed=631,
+        height=8.60,
+        root_depth=2.30,
+        base_r=0.26,
+        top_r=0.055,
+        palette="blue_spruce",
+    ),
+    # 7. pp_pine_7: Golden Alpine Larch (~9.4 m above ground, -2.30 m buried root)
+    dict(
+        id="pp_pine_7",
+        archetype="alpine_larch",
+        seed=739,
+        height=9.40,
+        root_depth=2.30,
+        base_r=0.23,
+        top_r=0.045,
+        palette="golden_larch",
+    ),
+    # 8. pp_pine_8: Twin-Trunk Old-Growth Mountain Fir (~11.8 m above ground, -2.60 m buried root)
+    dict(
+        id="pp_pine_8",
+        archetype="twin_fir",
+        seed=853,
+        height=11.80,
+        root_depth=2.60,
+        base_r=0.42,
+        top_r=0.055,
+        palette="emerald_fir",
+    ),
 ]
+
+
+def _build_flag_pine(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    spec: dict,
+) -> None:
+    """Build pp_pine_6: gnarled S-curved wind-sculpted timberline flag pine."""
+    seed = spec["seed"]
+    height = spec["height"]
+    root_depth = spec["root_depth"]
+    base_r = spec["base_r"]
+    top_r = spec["top_r"]
+    palette = spec["palette"]
+    uv_v = (0.06, 0.78)
+    bark_tint = (0.95, 0.94, 0.97)  # slightly wind-bleached cool alpine timberline bark
+
+    def flag_spine(t: float) -> Vector:
+        # Sweeping S-curved wind-sculpted trunk bracing against -X wind, flagging toward +X
+        x = 1.12 * (t ** 1.28) - 0.36 * math.sin(t * math.pi * 1.65)
+        y = 0.22 * math.sin(t * math.pi * 1.35) - 0.10 * (t ** 1.45)
+        return Vector((x, y, height * t))
+
+    ts = [0.0, 0.07, 0.16, 0.27, 0.39, 0.52, 0.65, 0.76, 0.86]
+    stations = [
+        (flag_spine(t), lerp(base_r, top_r, (t / 0.86) ** 0.88))
+        for t in ts
+    ]
+    _add_fluted_trunk_spine(
+        bm,
+        uv_layer,
+        col_layer,
+        stations=stations,
+        sides=8,
+        seed=seed,
+        canopy_start_z=height * 0.35,
+        root_depth=root_depth,
+        base_r_for_uv=base_r,
+        add_buried_roots=True,
+        add_top_cap=True,
+        lobe_strength=1.08,
+        bark_tint=bark_tint,
+    )
+
+    # 4 crooked exposed lower deadwood stubs (mostly windward -X and flanks, all clearly visible)
+    stub_defs = [
+        (0.12, math.radians(164.0), 1.04, 0.18, 0.38),
+        (0.19, math.radians(-136.0), 0.90, 0.12, 0.34),
+        (0.26, math.radians(130.0), 0.88, 0.20, 0.36),
+        (0.32, math.radians(-174.0), 0.92, 0.16, 0.40),
+    ]
+    for si, (st, yaw, length, pitch, kink) in enumerate(stub_defs):
+        p = flag_spine(st)
+        r0 = lerp(base_r, top_r, st) * 0.54
+        _add_gnarled_stub(
+            bm,
+            uv_layer,
+            col_layer,
+            origin=p,
+            yaw=yaw,
+            length=length,
+            r0=r0,
+            seed=seed + si * 23.7,
+            pitch_z=pitch,
+            kink_yaw=kink,
+            bark_tint=bark_tint,
+        )
+
+    # 5 dramatic asymmetric wind-flagged scalloped conifer bough tiers
+    n_tiers = 5
+    canopy_start = 0.35
+    top_rim_frac = 0.84
+    tier_dt = (top_rim_frac - canopy_start) / (n_tiers - 1)
+    max_r = 2.18
+    tier_lobes = [8, 8, 7, 7, 6]
+    # Organic stepped windward/leeward profile so the windward silhouette breaks into gnarled steps
+    tier_env_scale = [1.06, 0.90, 0.84, 0.56, 0.31]
+    tier_wind_mags = [0.54, 0.42, 0.50, 0.38, 0.24]
+
+    for ti in range(n_tiers):
+        u_tier = ti / (n_tiers - 1)
+        is_apex = ti == (n_tiers - 1)
+        t_rim = lerp(canopy_start, top_rim_frac, u_tier ** 0.94)
+        # Slightly airier vertical gap between tiers so stepped wind-flag shelves read clearly
+        t_top = 1.0 if is_apex else min(top_rim_frac + 0.04, t_rim + tier_dt * 1.12)
+        t_mid = lerp(t_rim, t_top, 0.46)
+
+        r_rim = max_r * tier_env_scale[ti]
+        r_top = 0.0 if is_apex else r_rim * 0.24
+        r_mid = lerp(r_rim, r_top, 0.52)
+
+        c_top = flag_spine(t_top)
+        c_mid = flag_spine(t_mid)
+        c_rim = flag_spine(t_rim)
+        droop_m = r_rim * 0.25 * lerp(1.10, 0.72, u_tier)
+        notch_lift_m = droop_m * 0.48
+        wind_vec = (tier_wind_mags[ti], 0.08 * math.sin(ti * 1.9 + 0.4))
+
+        _add_solid_tier(
+            bm,
+            uv_layer,
+            col_layer,
+            center_top=c_top,
+            center_mid=c_mid,
+            center_rim=c_rim,
+            r_top=r_top,
+            r_mid=r_mid,
+            r_rim=r_rim,
+            n_lobes=tier_lobes[ti],
+            yaw_offset=ti * GOLDEN_ANGLE + 0.25,
+            notch_ratio=0.64,
+            droop_m=droop_m,
+            notch_lift_m=notch_lift_m,
+            tier_u=u_tier,
+            is_apex=is_apex,
+            seed=seed + ti * 41.3,
+            palette=palette,
+            wind_vec=wind_vec,
+            uv_v_range=uv_v,
+        )
+
+        # Broad sculpted leeward cantilevered bough shelves on tiers 0..3 (12 total; clean apex)
+        if not is_apex:
+            sub_yaws = [-0.62, -0.08, 0.48]
+            for bi, rel_yaw in enumerate(sub_yaws):
+                yaw = rel_yaw + (hash1(seed + ti * 19.0 + bi * 7.1, 3.3) - 0.5) * 0.22
+                anchor = c_mid + Vector((
+                    wind_vec[0] * r_mid * 0.30 + math.cos(yaw) * r_rim * 0.28,
+                    wind_vec[1] * r_mid * 0.30 + math.sin(yaw) * r_rim * 0.28,
+                    -droop_m * 0.14,
+                ))
+                b_len = r_rim * lerp(1.06, 0.90, u_tier) * (0.92 + 0.18 * hash1(seed + ti * 11 + bi, 5.7))
+                half_w = max(0.32, r_rim * 0.36)
+                thick = max(0.22, r_rim * 0.22)
+                mid_dz = -droop_m * 0.24
+                tip_dz = -droop_m * 0.80
+                _add_sub_bough(
+                    bm,
+                    uv_layer,
+                    col_layer,
+                    root_pos=anchor,
+                    yaw=yaw,
+                    length=b_len,
+                    half_w=half_w,
+                    thick=thick,
+                    mid_dz=mid_dz,
+                    tip_dz=tip_dz,
+                    tier_u=u_tier,
+                    seed=seed + ti * 31.1 + bi * 13.7,
+                    palette=palette,
+                    uv_v_range=uv_v,
+                )
+
+
+def _build_alpine_larch(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    spec: dict,
+) -> None:
+    """Build pp_pine_7: tall graceful golden alpine larch with upswept airy boughs."""
+    seed = spec["seed"]
+    height = spec["height"]
+    root_depth = spec["root_depth"]
+    base_r = spec["base_r"]
+    top_r = spec["top_r"]
+    palette = spec["palette"]
+    # Sample warmer sunlit half of pine_foliage.png so golden-ochre COLOR_0 pops cleanly
+    uv_v = (0.60, 0.99)
+    # Keep bark slightly muted so overall glTF srgb_luma stays strictly in [0.20..0.78]
+    bark_tint = (0.91, 0.86, 0.80)
+
+    def larch_spine(t: float) -> Vector:
+        x = 0.16 * (t ** 1.35) + 0.11 * math.sin(t * math.pi)
+        y = -0.09 * (t ** 1.30) + 0.08 * math.sin(t * math.pi * 1.3)
+        return Vector((x, y, height * t))
+
+    ts = [0.0, 0.07, 0.16, 0.28, 0.42, 0.56, 0.70, 0.80, 0.87]
+    stations = [
+        (larch_spine(t), lerp(base_r, top_r, (t / 0.87) ** 0.86))
+        for t in ts
+    ]
+    _add_fluted_trunk_spine(
+        bm,
+        uv_layer,
+        col_layer,
+        stations=stations,
+        sides=8,
+        seed=seed,
+        canopy_start_z=height * 0.22,
+        root_depth=root_depth,
+        base_r_for_uv=base_r,
+        add_buried_roots=True,
+        add_top_cap=True,
+        lobe_strength=0.96,
+        bark_tint=bark_tint,
+    )
+
+    # 2 fine lower dry larch stubs below the airy golden crown
+    for si, (st, yaw, length) in enumerate([(0.13, 0.65, 0.68), (0.19, -2.15, 0.60)]):
+        p = larch_spine(st)
+        r0 = lerp(base_r, top_r, st) * 0.46
+        _add_gnarled_stub(
+            bm,
+            uv_layer,
+            col_layer,
+            origin=p,
+            yaw=yaw,
+            length=length,
+            r0=r0,
+            seed=seed + si * 29.1,
+            pitch_z=0.14,
+            kink_yaw=0.22,
+            bark_tint=bark_tint,
+        )
+
+    # 7 airy, slightly upswept-at-the-tips scalloped tiered boughs
+    n_tiers = 7
+    canopy_start = 0.22
+    top_rim_frac = 0.86
+    tier_dt = (top_rim_frac - canopy_start) / (n_tiers - 1)
+    max_r = 2.34
+    tier_lobes = [8, 8, 7, 7, 7, 6, 5]
+
+    for ti in range(n_tiers):
+        u_tier = ti / (n_tiers - 1)
+        is_apex = ti == (n_tiers - 1)
+        t_rim = lerp(canopy_start, top_rim_frac, u_tier ** 0.96)
+        # Airier tier spacing (less heavy skirt overlap) for authentic graceful alpine larch look
+        t_top = 1.0 if is_apex else min(top_rim_frac + 0.04, t_rim + tier_dt * 1.05)
+        t_mid = lerp(t_rim, t_top, 0.46)
+
+        # Slender graceful larch taper: slightly fuller lower-mid belly, delicate spire
+        env = (1.0 - 0.75 * (u_tier ** 0.90)) * (1.0 + 0.08 * math.sin(u_tier * math.pi))
+        if is_apex:
+            env = 0.25
+        step_wave = 1.0 + 0.05 * math.sin(ti * 2.1 + 1.4)
+        r_rim = max_r * env * step_wave
+        r_top = 0.0 if is_apex else r_rim * 0.22
+        r_mid = lerp(r_rim, r_top, 0.56)
+
+        c_top = larch_spine(t_top)
+        c_mid = larch_spine(t_mid)
+        c_rim = larch_spine(t_rim)
+        droop_m = r_rim * 0.18 * lerp(1.05, 0.70, u_tier)
+        upsweep_m = r_rim * 0.14 * lerp(1.0, 0.55, u_tier)
+        notch_lift_m = droop_m * 0.40
+
+        _add_solid_tier(
+            bm,
+            uv_layer,
+            col_layer,
+            center_top=c_top,
+            center_mid=c_mid,
+            center_rim=c_rim,
+            r_top=r_top,
+            r_mid=r_mid,
+            r_rim=r_rim,
+            n_lobes=tier_lobes[ti],
+            yaw_offset=ti * GOLDEN_ANGLE + 0.55,
+            notch_ratio=0.66,
+            droop_m=droop_m,
+            notch_lift_m=notch_lift_m,
+            tier_u=u_tier,
+            is_apex=is_apex,
+            seed=seed + ti * 37.9,
+            palette=palette,
+            upsweep_m=upsweep_m,
+            uv_v_range=uv_v,
+        )
+
+        # Broad graceful upswept secondary larch bough fans on lower & mid tiers (12 total; crisp clean spire)
+        if ti <= 4:
+            n_sub = 3 if ti <= 1 else 2
+            for bi in range(n_sub):
+                yaw = ti * GOLDEN_ANGLE + (bi / n_sub) * math.tau + 0.35 + (hash1(seed + ti * 13 + bi, 2.7) - 0.5) * 0.38
+                anchor = c_mid + Vector((
+                    math.cos(yaw) * r_rim * 0.28,
+                    math.sin(yaw) * r_rim * 0.28,
+                    -droop_m * 0.32,
+                ))
+                b_len = r_rim * lerp(0.84, 0.72, u_tier) * (0.92 + 0.16 * hash1(seed + ti * 17 + bi, 6.1))
+                half_w = max(0.28, r_rim * 0.34)
+                thick = max(0.16, r_rim * 0.18)
+                # Graceful concave larch scoop: dip mid-bough softly, sweep outer tip gently up
+                mid_dz = -droop_m * 0.42
+                tip_dz = upsweep_m * 0.52 - droop_m * 0.18
+                _add_sub_bough(
+                    bm,
+                    uv_layer,
+                    col_layer,
+                    root_pos=anchor,
+                    yaw=yaw,
+                    length=b_len,
+                    half_w=half_w,
+                    thick=thick,
+                    mid_dz=mid_dz,
+                    tip_dz=tip_dz,
+                    tier_u=u_tier,
+                    seed=seed + ti * 43.3 + bi * 17.9,
+                    palette=palette,
+                    uv_v_range=uv_v,
+                )
+
+
+def _build_twin_fir(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    spec: dict,
+) -> None:
+    """Build pp_pine_8: monumental twin-trunk old-growth mountain fir (11.8 m & 8.2 m)."""
+    seed = spec["seed"]
+    height = spec["height"]
+    root_depth = spec["root_depth"]
+    base_r = spec["base_r"]
+    palette = spec["palette"]
+    uv_v = (0.04, 0.72)
+    bark_tint = (0.94, 0.92, 0.90)
+
+    # 1. Massive buttressed shared lower trunk (Z = -2.60 .. +1.68 m) tapering cleanly into the twin crotch
+    base_stations = [
+        (Vector((0.0, 0.0, 0.0)), base_r),
+        (Vector((0.0, 0.0, 0.55)), base_r * 0.88),
+        (Vector((0.01, -0.01, 1.15)), base_r * 0.76),
+        (Vector((0.01, -0.01, 1.66)), base_r * 0.60),
+    ]
+    _add_fluted_trunk_spine(
+        bm,
+        uv_layer,
+        col_layer,
+        stations=base_stations,
+        sides=8,
+        seed=seed,
+        canopy_start_z=2.55,
+        root_depth=root_depth,
+        base_r_for_uv=base_r,
+        add_buried_roots=True,
+        add_top_cap=True,
+        lobe_strength=1.16,
+        base_oval_x=1.22,
+        bark_tint=bark_tint,
+    )
+
+    # 2. Primary towering leader (Z = 1.28 .. 11.80 m, trunk to 10.45 m)
+    def primary_spine(t: float) -> Vector:
+        # t in [0, 1] maps Z from 1.28 m to 11.80 m
+        z = lerp(1.28, height, t)
+        x = -0.14 - 0.44 * math.sin(t * math.pi * 0.90) - 0.24 * (t ** 1.2)
+        y = 0.04 + 0.14 * math.sin(t * math.pi * 1.1)
+        return Vector((x, y, z))
+
+    p_ts = [0.0, 0.14, 0.30, 0.48, 0.66, 0.80, 0.88]
+    p_stations = [
+        (primary_spine(t), lerp(0.28, 0.055, (t / 0.88) ** 0.86))
+        for t in p_ts
+    ]
+    _add_fluted_trunk_spine(
+        bm,
+        uv_layer,
+        col_layer,
+        stations=p_stations,
+        sides=7,
+        seed=seed + 11,
+        canopy_start_z=2.65,
+        root_depth=root_depth,
+        base_r_for_uv=base_r,
+        add_buried_roots=False,
+        add_top_cap=True,
+        lobe_strength=0.40,
+        bark_tint=bark_tint,
+    )
+
+    # 3. Sweeping co-dominant secondary trunk (Z = 1.28 .. 8.20 m, trunk to 7.15 m)
+    sec_height = 8.20
+
+    def secondary_spine(t: float) -> Vector:
+        # Sweeps gracefully outward toward +X/-Y then curves upright into a lush second spire
+        z = lerp(1.28, sec_height, t)
+        sweep = math.sin(min(1.0, t * 1.25) * (math.pi * 0.5))
+        x = 0.16 + 1.32 * (sweep ** 1.05) + 0.18 * (t ** 1.5)
+        y = -0.04 - 0.28 * sweep + 0.06 * math.sin(t * math.pi)
+        return Vector((x, y, z))
+
+    s_ts = [0.0, 0.18, 0.38, 0.58, 0.76, 0.86]
+    s_stations = [
+        (secondary_spine(t), lerp(0.23, 0.048, (t / 0.86) ** 0.85))
+        for t in s_ts
+    ]
+    _add_fluted_trunk_spine(
+        bm,
+        uv_layer,
+        col_layer,
+        stations=s_stations,
+        sides=6,
+        seed=seed + 23,
+        canopy_start_z=2.45,
+        root_depth=root_depth,
+        base_r_for_uv=base_r,
+        add_buried_roots=False,
+        add_top_cap=True,
+        lobe_strength=0.30,
+        bark_tint=bark_tint,
+    )
+
+    # 4. 2 gnarled lower old-growth deadwood stubs on the heavy lower trunk/fork
+    _add_gnarled_stub(
+        bm,
+        uv_layer,
+        col_layer,
+        origin=Vector((-0.24, 0.14, 1.52)),
+        yaw=math.radians(150.0),
+        length=0.84,
+        r0=0.11,
+        seed=seed + 41.0,
+        pitch_z=0.06,
+        kink_yaw=0.28,
+        bark_tint=bark_tint,
+    )
+    _add_gnarled_stub(
+        bm,
+        uv_layer,
+        col_layer,
+        origin=secondary_spine(0.16),
+        yaw=math.radians(-42.0),
+        length=0.72,
+        r0=0.095,
+        seed=seed + 53.0,
+        pitch_z=0.10,
+        kink_yaw=0.26,
+        bark_tint=bark_tint,
+    )
+
+    # 5. Primary leader lush scalloped bough tiers (7 tiers, Z = 2.65 .. 11.80 m)
+    p_tiers = 7
+    p_start = 0.13
+    p_top_rim = 0.86
+    p_dt = (p_top_rim - p_start) / (p_tiers - 1)
+    p_max_r = 2.58
+    p_lobes = [7, 7, 7, 6, 6, 6, 5]
+
+    for ti in range(p_tiers):
+        u_tier = ti / (p_tiers - 1)
+        is_apex = ti == (p_tiers - 1)
+        t_rim = lerp(p_start, p_top_rim, u_tier ** 0.96)
+        t_top = 1.0 if is_apex else min(p_top_rim + 0.04, t_rim + p_dt * 1.24)
+        t_mid = lerp(t_rim, t_top, 0.48)
+
+        env = 1.0 - 0.74 * (u_tier ** 0.90)
+        if is_apex:
+            env = 0.25
+        r_rim = p_max_r * env * (1.0 + 0.045 * math.sin(ti * 2.2 + 0.9))
+        r_top = 0.0 if is_apex else r_rim * 0.26
+        r_mid = lerp(r_rim, r_top, 0.54)
+
+        c_top = primary_spine(t_top)
+        c_mid = primary_spine(t_mid)
+        c_rim = primary_spine(t_rim)
+        droop_m = r_rim * 0.23 * lerp(1.10, 0.72, u_tier)
+        notch_lift_m = droop_m * 0.46
+
+        _add_solid_tier(
+            bm,
+            uv_layer,
+            col_layer,
+            center_top=c_top,
+            center_mid=c_mid,
+            center_rim=c_rim,
+            r_top=r_top,
+            r_mid=r_mid,
+            r_rim=r_rim,
+            n_lobes=p_lobes[ti],
+            yaw_offset=ti * GOLDEN_ANGLE + 0.20,
+            notch_ratio=0.69,
+            droop_m=droop_m,
+            notch_lift_m=notch_lift_m,
+            tier_u=u_tier,
+            is_apex=is_apex,
+            seed=seed + ti * 39.7,
+            palette=palette,
+            uv_v_range=uv_v,
+        )
+
+        # 4 broad cascading lower-skirt sub-boughs on the monumental primary base tiers (0..1)
+        if ti < 2:
+            sub_yaws = [math.radians(155.0 + ti * 46.0), math.radians(-128.0 + ti * 44.0)]
+            for bi, yaw in enumerate(sub_yaws):
+                anchor = c_mid + Vector((math.cos(yaw) * r_rim * 0.30, math.sin(yaw) * r_rim * 0.30, -droop_m * 0.14))
+                _add_sub_bough(
+                    bm,
+                    uv_layer,
+                    col_layer,
+                    root_pos=anchor,
+                    yaw=yaw,
+                    length=r_rim * 0.86,
+                    half_w=max(0.36, r_rim * 0.34),
+                    thick=max(0.24, r_rim * 0.22),
+                    mid_dz=-droop_m * 0.26,
+                    tip_dz=-droop_m * 0.88,
+                    tier_u=u_tier,
+                    seed=seed + ti * 51.3 + bi * 19.1,
+                    palette=palette,
+                    uv_v_range=uv_v,
+                )
+
+    # 6. Co-dominant secondary leader lush scalloped bough tiers (5 tiers, Z = 2.45 .. 8.20 m)
+    s_tiers = 5
+    s_start = 0.16
+    s_top_rim = 0.84
+    s_dt = (s_top_rim - s_start) / (s_tiers - 1)
+    s_max_r = 1.88
+    s_lobes = [6, 6, 6, 5, 5]
+
+    for ti in range(s_tiers):
+        u_tier = ti / (s_tiers - 1)
+        is_apex = ti == (s_tiers - 1)
+        t_rim = lerp(s_start, s_top_rim, u_tier ** 0.95)
+        t_top = 1.0 if is_apex else min(s_top_rim + 0.05, t_rim + s_dt * 1.24)
+        t_mid = lerp(t_rim, t_top, 0.48)
+
+        env = 1.0 - 0.70 * (u_tier ** 0.90)
+        if is_apex:
+            env = 0.28
+        r_rim = s_max_r * env * (1.0 + 0.05 * math.sin(ti * 2.5 + 1.1))
+        r_top = 0.0 if is_apex else r_rim * 0.26
+        r_mid = lerp(r_rim, r_top, 0.54)
+
+        c_top = secondary_spine(t_top)
+        c_mid = secondary_spine(t_mid)
+        c_rim = secondary_spine(t_rim)
+        droop_m = r_rim * 0.23 * lerp(1.06, 0.74, u_tier)
+        notch_lift_m = droop_m * 0.46
+
+        _add_solid_tier(
+            bm,
+            uv_layer,
+            col_layer,
+            center_top=c_top,
+            center_mid=c_mid,
+            center_rim=c_rim,
+            r_top=r_top,
+            r_mid=r_mid,
+            r_rim=r_rim,
+            n_lobes=s_lobes[ti],
+            yaw_offset=ti * GOLDEN_ANGLE + 1.15,
+            notch_ratio=0.69,
+            droop_m=droop_m,
+            notch_lift_m=notch_lift_m,
+            tier_u=u_tier * 0.86,
+            is_apex=is_apex,
+            seed=seed + 200 + ti * 41.3,
+            palette=palette,
+            # Gentle outward reach away from the primary leader so both crowns read distinctly
+            wind_vec=(0.16, -0.05),
+            uv_v_range=uv_v,
+        )
+
+        # 2 broad cascading lower sub-boughs sweeping off the outer flank of the co-dominant crown
+        if ti == 0:
+            for bi, yaw in enumerate([math.radians(-38.0), math.radians(28.0)]):
+                anchor = c_mid + Vector((math.cos(yaw) * r_rim * 0.30, math.sin(yaw) * r_rim * 0.30, -droop_m * 0.14))
+                _add_sub_bough(
+                    bm,
+                    uv_layer,
+                    col_layer,
+                    root_pos=anchor,
+                    yaw=yaw,
+                    length=r_rim * 0.84,
+                    half_w=max(0.32, r_rim * 0.34),
+                    thick=max(0.22, r_rim * 0.22),
+                    mid_dz=-droop_m * 0.24,
+                    tip_dz=-droop_m * 0.82,
+                    tier_u=u_tier * 0.86,
+                    seed=seed + 260 + ti * 37.1 + bi * 13.7,
+                    palette=palette,
+                    uv_v_range=uv_v,
+                )
 
 
 def build_pine(
@@ -899,106 +2006,114 @@ def build_pine(
     uv_layer = bm.loops.layers.uv.new("UVMap")
     col_layer = bm.loops.layers.color.new("Col")
 
-    seed = spec["seed"]
+    archetype = spec.get("archetype", "standard")
     height = spec["height"]
     root_depth = spec["root_depth"]
-    lean = spec["lean"]
-    curve = spec["curve"]
-    canopy_start = spec["canopy_start"]
 
-    # 1. Sturdy flat-shaded tapered trunk with 5-lobe root flare at Z = 0 and buried roots
-    _add_trunk(
-        bm,
-        uv_layer,
-        col_layer,
-        height=height,
-        trunk_top_frac=spec["trunk_top_frac"],
-        base_r=spec["base_r"],
-        top_r=spec["top_r"],
-        lean=lean,
-        curve=curve,
-        canopy_start_frac=canopy_start,
-        seed=seed,
-        root_depth=root_depth,
-    )
+    if archetype == "flag_pine":
+        _build_flag_pine(bm, uv_layer, col_layer, spec)
+    elif archetype == "alpine_larch":
+        _build_alpine_larch(bm, uv_layer, col_layer, spec)
+    elif archetype == "twin_fir":
+        _build_twin_fir(bm, uv_layer, col_layer, spec)
+    else:
+        seed = spec["seed"]
+        lean = spec["lean"]
+        curve = spec["curve"]
+        canopy_start = spec["canopy_start"]
 
-    # 2. Optional bold faceted branch stubs (for high-trunk mountain pine silhouette)
-    stub_n = spec["stub_count"]
-    sz0, sz1 = spec["stub_z_range"]
-    for si in range(stub_n):
-        f = (si + 0.45) / max(stub_n, 1)
-        t = lerp(sz0, sz1, f)
-        p = _spine_point(t, height, lean[0], lean[1], curve[0], curve[1])
-        yaw = si * GOLDEN_ANGLE + hash1(si, seed + 61.0) * 1.4
-        stub_len = lerp(0.55, 0.80, f) * (0.90 + 0.20 * hash1(si, seed + 71.0))
-        r0 = lerp(spec["base_r"], spec["top_r"], t) * 0.50
-        _add_branch_stub(bm, uv_layer, col_layer, p, yaw, stub_len, r0, seed + si * 19.3)
-
-    # 3. Stacked solid-mesh scalloped conifer tiers overlapping up to a closed apex spire
-    n_tiers = spec["n_tiers"]
-    max_r = spec["max_radius"]
-    droop_ratio = spec["droop_ratio"]
-    notch_ratio = spec["notch_ratio"]
-    canopy_span = 1.0 - canopy_start
-    # Keep top apex spire compact (~14-16% of tree height) so the silhouette tapers evenly
-    top_rim_frac = lerp(0.83, 0.86, smoothstep(5.0, 9.0, float(n_tiers)))
-
-    tier_dt = (top_rim_frac - canopy_start) / max(n_tiers - 1, 1)
-
-    for ti in range(n_tiers):
-        u_tier = ti / max(n_tiers - 1, 1)
-        is_apex = ti == (n_tiers - 1)
-
-        t_rim = lerp(canopy_start, top_rim_frac, u_tier ** 0.96)
-        if is_apex:
-            t_top = 1.0
-        else:
-            # Tuck upper collar cleanly inside the wide lower belly of the tier above
-            # so the penultimate collar never pokes through the narrow apex spire.
-            t_top = min(top_rim_frac + (1.0 - top_rim_frac) * 0.28, t_rim + tier_dt * 1.22)
-        t_mid = lerp(t_rim, t_top, 0.48)
-
-        # Taper envelope: full broad lower skirt, slight organic step variation, crisp apex spire
-        env = 1.0 - 0.74 * (u_tier ** 0.92)
-        if ti == 0:
-            env *= 1.02
-        elif is_apex:
-            env = 0.27
-        step_wave = 1.0 + 0.045 * math.sin(ti * 2.1 + hash1(seed, 4.7) * 4.0)
-        r_rim = max_r * env * step_wave
-        # Concave bell profile: mid-shoulder sits slightly inside linear cone so the skirt flares gracefully
-        r_top = 0.0 if is_apex else r_rim * 0.26
-        r_mid = lerp(r_rim, r_top, 0.54)
-
-        n_lobes = int(round(lerp(spec["base_lobes"], spec["top_lobes"], u_tier)))
-        yaw_offset = ti * GOLDEN_ANGLE + hash1(seed, ti * 13.7 + 1.9) * 0.45
-
-        c_top = _spine_point(t_top, height, lean[0], lean[1], curve[0], curve[1])
-        c_mid = _spine_point(t_mid, height, lean[0], lean[1], curve[0], curve[1])
-        c_rim = _spine_point(t_rim, height, lean[0], lean[1], curve[0], curve[1])
-
-        droop_m = r_rim * droop_ratio * lerp(1.08, 0.72, u_tier)
-        notch_lift_m = droop_m * 0.48
-
-        _add_solid_tier(
+        # 1. Sturdy flat-shaded tapered trunk with 5-lobe root flare at Z = 0 and buried roots
+        _add_trunk(
             bm,
             uv_layer,
             col_layer,
-            center_top=c_top,
-            center_mid=c_mid,
-            center_rim=c_rim,
-            r_top=r_top,
-            r_mid=r_mid,
-            r_rim=r_rim,
-            n_lobes=n_lobes,
-            yaw_offset=yaw_offset,
-            notch_ratio=notch_ratio,
-            droop_m=droop_m,
-            notch_lift_m=notch_lift_m,
-            tier_u=u_tier,
-            is_apex=is_apex,
-            seed=seed + ti * 43.1,
+            height=height,
+            trunk_top_frac=spec["trunk_top_frac"],
+            base_r=spec["base_r"],
+            top_r=spec["top_r"],
+            lean=lean,
+            curve=curve,
+            canopy_start_frac=canopy_start,
+            seed=seed,
+            root_depth=root_depth,
         )
+
+        # 2. Optional bold faceted branch stubs (for high-trunk mountain pine silhouette)
+        stub_n = spec["stub_count"]
+        sz0, sz1 = spec["stub_z_range"]
+        for si in range(stub_n):
+            f = (si + 0.45) / max(stub_n, 1)
+            t = lerp(sz0, sz1, f)
+            p = _spine_point(t, height, lean[0], lean[1], curve[0], curve[1])
+            yaw = si * GOLDEN_ANGLE + hash1(si, seed + 61.0) * 1.4
+            stub_len = lerp(0.55, 0.80, f) * (0.90 + 0.20 * hash1(si, seed + 71.0))
+            r0 = lerp(spec["base_r"], spec["top_r"], t) * 0.50
+            _add_branch_stub(bm, uv_layer, col_layer, p, yaw, stub_len, r0, seed + si * 19.3)
+
+        # 3. Stacked solid-mesh scalloped conifer tiers overlapping up to a closed apex spire
+        n_tiers = spec["n_tiers"]
+        max_r = spec["max_radius"]
+        droop_ratio = spec["droop_ratio"]
+        notch_ratio = spec["notch_ratio"]
+        # Keep top apex spire compact (~14-16% of tree height) so the silhouette tapers evenly
+        top_rim_frac = lerp(0.83, 0.86, smoothstep(5.0, 9.0, float(n_tiers)))
+
+        tier_dt = (top_rim_frac - canopy_start) / max(n_tiers - 1, 1)
+
+        for ti in range(n_tiers):
+            u_tier = ti / max(n_tiers - 1, 1)
+            is_apex = ti == (n_tiers - 1)
+
+            t_rim = lerp(canopy_start, top_rim_frac, u_tier ** 0.96)
+            if is_apex:
+                t_top = 1.0
+            else:
+                # Tuck upper collar cleanly inside the wide lower belly of the tier above
+                # so the penultimate collar never pokes through the narrow apex spire.
+                t_top = min(top_rim_frac + (1.0 - top_rim_frac) * 0.28, t_rim + tier_dt * 1.22)
+            t_mid = lerp(t_rim, t_top, 0.48)
+
+            # Taper envelope: full broad lower skirt, slight organic step variation, crisp apex spire
+            env = 1.0 - 0.74 * (u_tier ** 0.92)
+            if ti == 0:
+                env *= 1.02
+            elif is_apex:
+                env = 0.27
+            step_wave = 1.0 + 0.045 * math.sin(ti * 2.1 + hash1(seed, 4.7) * 4.0)
+            r_rim = max_r * env * step_wave
+            # Concave bell profile: mid-shoulder sits slightly inside linear cone so the skirt flares gracefully
+            r_top = 0.0 if is_apex else r_rim * 0.26
+            r_mid = lerp(r_rim, r_top, 0.54)
+
+            n_lobes = int(round(lerp(spec["base_lobes"], spec["top_lobes"], u_tier)))
+            yaw_offset = ti * GOLDEN_ANGLE + hash1(seed, ti * 13.7 + 1.9) * 0.45
+
+            c_top = _spine_point(t_top, height, lean[0], lean[1], curve[0], curve[1])
+            c_mid = _spine_point(t_mid, height, lean[0], lean[1], curve[0], curve[1])
+            c_rim = _spine_point(t_rim, height, lean[0], lean[1], curve[0], curve[1])
+
+            droop_m = r_rim * droop_ratio * lerp(1.08, 0.72, u_tier)
+            notch_lift_m = droop_m * 0.48
+
+            _add_solid_tier(
+                bm,
+                uv_layer,
+                col_layer,
+                center_top=c_top,
+                center_mid=c_mid,
+                center_rim=c_rim,
+                r_top=r_top,
+                r_mid=r_mid,
+                r_rim=r_rim,
+                n_lobes=n_lobes,
+                yaw_offset=yaw_offset,
+                notch_ratio=notch_ratio,
+                droop_m=droop_m,
+                notch_lift_m=notch_lift_m,
+                tier_u=u_tier,
+                is_apex=is_apex,
+                seed=seed + ti * 43.1,
+            )
 
     # Triangulate cleanly; keep Z = 0 at the ground collar with buried root at -root_depth
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY")
@@ -1128,6 +2243,7 @@ def export_pine(obj: bpy.types.Object, spec: dict) -> dict:
         path,
         expected_min_y=-spec["root_depth"],
         expected_max_y=spec["height"],
+        archetype=spec.get("archetype", "standard"),
     )
 
 
@@ -1163,6 +2279,7 @@ def inspect_gltf(
     path: str,
     expected_min_y: float,
     expected_max_y: float,
+    archetype: str = "standard",
 ) -> dict:
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
@@ -1179,6 +2296,9 @@ def inspect_gltf(
     surfaces = []
     c0_min = 1.0
     c0_max = 0.0
+    luma_min = 1.0
+    luma_max = 0.0
+    has_c0 = False
     has_c1 = False
     outward_ok = 0
     outward_total = 0
@@ -1216,6 +2336,7 @@ def inspect_gltf(
                     raise RuntimeError(f"Bottom cap normal not downward on {path}: {avg_n}")
 
         if "COLOR_0" in attrs:
+            has_c0 = True
             cacc = accessors[attrs["COLOR_0"]]
             cbv = views[cacc["bufferView"]]
             cstart = cbv.get("byteOffset", 0) + cacc.get("byteOffset", 0)
@@ -1225,20 +2346,32 @@ def inspect_gltf(
                 cstride = cbv.get("byteStride", comps * 2)
                 for i in range(cacc["count"]):
                     vals = struct.unpack_from(f"<{comps}H", blob, cstart + i * cstride)
-                    c0_min = min(c0_min, min(vals[:3]) / 65535.0)
-                    c0_max = max(c0_max, max(vals[:3]) / 65535.0)
+                    rgb = (vals[0] / 65535.0, vals[1] / 65535.0, vals[2] / 65535.0)
+                    c0_min = min(c0_min, min(rgb))
+                    c0_max = max(c0_max, max(rgb))
+                    lum = srgb_luma(linear_to_srgb(rgb[0]), linear_to_srgb(rgb[1]), linear_to_srgb(rgb[2]))
+                    luma_min = min(luma_min, lum)
+                    luma_max = max(luma_max, lum)
             elif ctype == 5126:  # FLOAT
                 cstride = cbv.get("byteStride", comps * 4)
                 for i in range(cacc["count"]):
                     vals = struct.unpack_from(f"<{comps}f", blob, cstart + i * cstride)
-                    c0_min = min(c0_min, min(vals[:3]))
-                    c0_max = max(c0_max, max(vals[:3]))
+                    rgb = (vals[0], vals[1], vals[2])
+                    c0_min = min(c0_min, min(rgb))
+                    c0_max = max(c0_max, max(rgb))
+                    lum = srgb_luma(linear_to_srgb(rgb[0]), linear_to_srgb(rgb[1]), linear_to_srgb(rgb[2]))
+                    luma_min = min(luma_min, lum)
+                    luma_max = max(luma_max, lum)
             elif ctype == 5121:  # UNSIGNED_BYTE
                 cstride = cbv.get("byteStride", comps)
                 for i in range(cacc["count"]):
                     vals = struct.unpack_from(f"<{comps}B", blob, cstart + i * cstride)
-                    c0_min = min(c0_min, min(vals[:3]) / 255.0)
-                    c0_max = max(c0_max, max(vals[:3]) / 255.0)
+                    rgb = (vals[0] / 255.0, vals[1] / 255.0, vals[2] / 255.0)
+                    c0_min = min(c0_min, min(rgb))
+                    c0_max = max(c0_max, max(rgb))
+                    lum = srgb_luma(linear_to_srgb(rgb[0]), linear_to_srgb(rgb[1]), linear_to_srgb(rgb[2]))
+                    luma_min = min(luma_min, lum)
+                    luma_max = max(luma_max, lum)
 
         tris = len(indices) // 3
         total_tris += tris
@@ -1274,6 +2407,8 @@ def inspect_gltf(
         lift_m=0.0,
         c0_min=round(c0_min, 3),
         c0_max=round(c0_max, 3),
+        srgb_luma=[round(luma_min, 3), round(luma_max, 3)],
+        has_c0=has_c0,
         has_c1=has_c1,
         normals_ok=f"{outward_ok}/{outward_total}",
         bottom_cap_tris=bottom_cap_tris,
@@ -1283,14 +2418,23 @@ def inspect_gltf(
         f"  {stats['path']}: tris={total_tris} verts={total_verts} "
         f"(bark={surfaces[0]['triangles']}, leaves={surfaces[1]['triangles']}) "
         f"size={size} y=[{stats['min_y_m']}..{stats['max_y_m']}] r={stats['footprint_radius_m']}m "
-        f"c0=[{stats['c0_min']}..{stats['c0_max']}] has_c1={has_c1} "
+        f"c0=[{stats['c0_min']}..{stats['c0_max']}] srgb_luma={stats['srgb_luma']} "
+        f"has_c0={has_c0} has_c1={has_c1} "
         f"normals={stats['normals_ok']} bot_cap={bottom_cap_tris} "
         f"origin_at_base=False lift_m=0.0"
     )
-    if has_c1 or c0_min > 0.95 or c0_min < 0.18:
+    if not has_c0 or has_c1 or c0_min > 0.95:
         raise RuntimeError(
-            f"COLOR_0 verification failed on {path}: c0_min={c0_min}, c0_max={c0_max}, has_c1={has_c1}"
+            f"COLOR_0 verification failed on {path}: c0_min={c0_min}, c0_max={c0_max}, has_c0={has_c0}, has_c1={has_c1}"
         )
+    if archetype == "standard":
+        if c0_min < 0.18:
+            raise RuntimeError(f"COLOR_0 c0_min too dark on {path}: {c0_min}")
+    else:
+        if luma_min < 0.15 or luma_max > 0.855:
+            raise RuntimeError(
+                f"COLOR_0 srgb_luma out of [0.15..0.85] on {path}: [{luma_min:.3f}..{luma_max:.3f}]"
+            )
     if abs(mins[1] - expected_min_y) > 0.005:
         raise RuntimeError(
             f"Buried root depth failed on {path}: y_min={mins[1]} != {expected_min_y}"
@@ -1362,14 +2506,14 @@ def render_previews(pines: list[bpy.types.Object]) -> None:
     ground_mat = _make_flat_mat("_prev_ground_mat", (0.36, 0.48, 0.25, 1.0))
     scale_mat = _make_flat_mat("_prev_scale_mat", (0.95, 0.34, 0.08, 1.0))
 
-    # --- 1) Full lineup sheet (all 5 pines + 1.8m orange scale cylinder + shadows) ---
+    # --- 1) Full lineup sheet (all 8 pines + 1.8m orange scale cylinder + shadows) ---
     _clear_preview_extras()
-    bpy.ops.mesh.primitive_plane_add(size=180.0, location=(0.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_plane_add(size=240.0, location=(0.0, 0.0, 0.0))
     ground = bpy.context.active_object
     ground.name = "_prev_ground"
     ground.data.materials.append(ground_mat)
 
-    spacing = 6.2
+    spacing = 6.3
     x0 = -spacing * (len(pines) - 1) * 0.5
     for idx, src in enumerate(pines):
         dup = src.copy()
@@ -1379,7 +2523,7 @@ def render_previews(pines: list[bpy.types.Object]) -> None:
         dup.hide_render = False
         bpy.context.collection.objects.link(dup)
 
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.19, depth=1.8, location=(x0 - 2.9, 0.0, 0.9))
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.19, depth=1.8, location=(x0 - 3.0, 0.0, 0.9))
     ref = bpy.context.active_object
     ref.name = "_prev_ref"
     ref.data.materials.append(scale_mat)
@@ -1395,35 +2539,35 @@ def render_previews(pines: list[bpy.types.Object]) -> None:
     cam = bpy.context.active_object
     cam.name = "_prev_cam"
     cam.data.type = "PERSP"
-    cam.data.lens = 38.0
-    target = Vector((-0.4, 0.0, 4.6))
-    cam.location = Vector((-0.4, -39.5, 11.2))
+    cam.data.lens = 36.0
+    target = Vector((0.2, 0.0, 5.2))
+    cam.location = Vector((0.2, -57.5, 13.5))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    cam.data.clip_end = 350.0
+    cam.data.clip_end = 400.0
 
-    scene = _setup_preview_scene(os.path.join(PREVIEW_DIR, "pp_pines_lineup.png"), 1440, 760)
+    scene = _setup_preview_scene(os.path.join(PREVIEW_DIR, "pp_pines_lineup.png"), 1600, 760)
     scene.camera = cam
     bpy.context.view_layer.update()
     bpy.ops.render.render(write_still=True)
     print(f"wrote {scene.render.filepath}")
 
-    # --- 2) Rider's-eye close-up of pp_pine_4 (towering hero) & pp_pine_3 (high-trunk) ---
+    # --- 2) Hero close-up of the 3 new pines (pp_pine_6, pp_pine_7, pp_pine_8) ---
     _clear_preview_extras()
-    bpy.ops.mesh.primitive_plane_add(size=120.0, location=(0.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_plane_add(size=140.0, location=(0.0, 0.0, 0.0))
     ground = bpy.context.active_object
     ground.name = "_prev_ground"
     ground.data.materials.append(ground_mat)
 
-    for pos_x, rot_z, src_idx in ((-3.5, 0.35, 3), (3.6, -0.45, 2)):
+    for pos_x, rot_z, src_idx in ((-7.2, 0.12, 5), (0.0, 0.25, 6), (7.2, -0.18, 7)):
         dup = pines[src_idx].copy()
         dup.data = pines[src_idx].data
-        dup.name = f"_prev_detail_{src_idx}"
+        dup.name = f"_prev_new_{src_idx}"
         dup.location = (pos_x, 0.0, 0.0)
         dup.rotation_euler = (0.0, 0.0, rot_z)
         dup.hide_render = False
         bpy.context.collection.objects.link(dup)
 
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.19, depth=1.8, location=(-7.0, 0.0, 0.9))
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.19, depth=1.8, location=(-10.6, 0.0, 0.9))
     ref = bpy.context.active_object
     ref.name = "_prev_ref"
     ref.data.materials.append(scale_mat)
@@ -1433,25 +2577,25 @@ def render_previews(pines: list[bpy.types.Object]) -> None:
     sun.name = "_prev_sun"
     sun.data.energy = 3.0
     sun.data.color = (1.0, 0.95, 0.87)
-    sun.rotation_euler = (math.radians(56.0), math.radians(10.0), math.radians(-32.0))
+    sun.rotation_euler = (math.radians(54.0), math.radians(10.0), math.radians(-30.0))
 
     bpy.ops.object.camera_add()
     cam = bpy.context.active_object
     cam.name = "_prev_cam"
     cam.data.type = "PERSP"
     cam.data.lens = 40.0
-    target = Vector((-0.6, 0.0, 5.2))
-    cam.location = Vector((-0.4, -23.5, 4.6))
+    target = Vector((0.2, 0.0, 5.5))
+    cam.location = Vector((0.2, -31.5, 6.4))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.clip_end = 250.0
 
-    scene = _setup_preview_scene(os.path.join(PREVIEW_DIR, "pp_pines_detail.png"), 1280, 820)
+    scene = _setup_preview_scene(os.path.join(PREVIEW_DIR, "pp_pines_new.png"), 1440, 860)
     scene.camera = cam
     bpy.context.view_layer.update()
     bpy.ops.render.render(write_still=True)
     print(f"wrote {scene.render.filepath}")
 
-    # --- 3) Buried root & 35-deg alpine slope diagnostic (pp_pines_roots.png) ---
+    # --- 3) Buried root & 35-deg alpine slope diagnostic for pp_pine_6..8 (pp_pines_roots.png) ---
     _clear_preview_extras()
     # Translucent Z = 0.0 datum sheet on the right + opaque 35-deg hillside slope on the left
     glass_mat = bpy.data.materials.new(name="_prev_datum_mat")
@@ -1468,17 +2612,17 @@ def render_previews(pines: list[bpy.types.Object]) -> None:
     glinks.new(gdiff.outputs["BSDF"], gmix.inputs[2])
     glinks.new(gmix.outputs["Shader"], gout.inputs["Surface"])
 
-    # Left: steep 35-deg alpine hillside slope passing through (-5.5, 0, 0) & (-1.2, 0, -3.01)
+    # Left: steep 35-deg alpine hillside slope with pp_pine_6, pp_pine_7, pp_pine_8
     slope_ang = math.radians(35.0)
-    bpy.ops.mesh.primitive_plane_add(size=12.0, location=(-3.6, 0.0, -1.33))
+    slope_cx, slope_cz = -7.6, -1.55
+    bpy.ops.mesh.primitive_plane_add(size=20.0, location=(slope_cx, 0.0, slope_cz))
     slope = bpy.context.active_object
     slope.name = "_prev_slope"
     slope.rotation_euler = (0.0, slope_ang, 0.0)
     slope.data.materials.append(ground_mat)
 
-    for pos_x, src_idx in ((-5.5, 3), (-1.8, 2)):
-        # Compute exact Z of the 35-deg plane at pos_x (slope descends toward +X)
-        slope_z = -1.33 - (pos_x - (-3.6)) * math.tan(slope_ang)
+    for pos_x, src_idx in ((-11.6, 7), (-7.0, 6), (-2.8, 5)):
+        slope_z = slope_cz - (pos_x - slope_cx) * math.tan(slope_ang)
         dup = pines[src_idx].copy()
         dup.data = pines[src_idx].data
         dup.name = f"_prev_slope_tree_{src_idx}"
@@ -1486,13 +2630,13 @@ def render_previews(pines: list[bpy.types.Object]) -> None:
         dup.hide_render = False
         bpy.context.collection.objects.link(dup)
 
-    # Right: translucent Z = 0.0 datum plane showing full buried root collars for pp_pine_4 & pp_pine_5
-    bpy.ops.mesh.primitive_plane_add(size=10.0, location=(5.2, 0.0, 0.0))
+    # Right: translucent Z = 0.0 datum plane showing full buried root collars for pp_pine_6, 7, 8
+    bpy.ops.mesh.primitive_plane_add(size=18.0, location=(9.0, 0.0, 0.0))
     datum = bpy.context.active_object
     datum.name = "_prev_datum"
     datum.data.materials.append(glass_mat)
 
-    for pos_x, src_idx in ((3.2, 3), (6.8, 4)):
+    for pos_x, src_idx in ((3.0, 5), (9.0, 6), (14.4, 7)):
         dup = pines[src_idx].copy()
         dup.data = pines[src_idx].data
         dup.name = f"_prev_xray_tree_{src_idx}"
@@ -1511,13 +2655,13 @@ def render_previews(pines: list[bpy.types.Object]) -> None:
     cam = bpy.context.active_object
     cam.name = "_prev_cam"
     cam.data.type = "PERSP"
-    cam.data.lens = 42.0
-    target = Vector((0.8, 0.0, 0.6))
-    cam.location = Vector((0.8, -21.0, 2.2))
+    cam.data.lens = 36.0
+    target = Vector((1.2, 0.0, 1.2))
+    cam.location = Vector((1.2, -36.5, 3.8))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     cam.data.clip_end = 250.0
 
-    scene = _setup_preview_scene(os.path.join(PREVIEW_DIR, "pp_pines_roots.png"), 1280, 720)
+    scene = _setup_preview_scene(os.path.join(PREVIEW_DIR, "pp_pines_roots.png"), 1440, 760)
     scene.camera = cam
     bpy.context.view_layer.update()
     bpy.ops.render.render(write_still=True)

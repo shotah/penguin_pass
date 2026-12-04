@@ -100,6 +100,8 @@ const HEADER: &str = "\
 # time_of_day is day, auto, dawn, sunset, or night. Missing loads as day.
 # weather is clear, auto, cloudy, rain, snow, or fog. Missing loads as clear.
 # bots_count is how many computer riders to put on the road, from 0 to 24. 0 turns them off.
+# bot_riders is classic or all. classic keeps the grounded human peloton. all mixes in unlockable riders.
+# bike is the cosmetic frame id: all-rounder, aero, gravel, classic-steel, or tt.
 # strava_auto_upload: when true (the default), a saved ride is sent to Strava if the rider is connected.
 # display_name is the name other riders see. Blank or missing stays empty.
 # share_heart: when true, heart rate is sent to other riders. Off when missing.
@@ -281,6 +283,17 @@ pub struct Settings {
     /// Missing from older files, which load as 8.
     #[serde(default = "default_bots_count")]
     pub bots_count: u8,
+    /// Computer rider cast. `classic` is the grounded human peloton. `all`
+    /// mixes in Tier-2 unlockable presets on the road.
+    ///
+    /// Missing from older files, which load as `classic`.
+    #[serde(default = "default_bot_riders")]
+    pub bot_riders: String,
+    /// Cosmetic bicycle frame id for the player.
+    ///
+    /// Missing from older files, which load as `all-rounder`.
+    #[serde(default = "default_bike")]
+    pub bike: String,
     /// Upload a saved FIT ride when Strava is connected.
     ///
     /// Missing from older files, which load as `true`.
@@ -357,6 +370,8 @@ impl Default for Settings {
             time_of_day: default_time_of_day(),
             weather: default_weather(),
             bots_count: default_bots_count(),
+            bot_riders: default_bot_riders(),
+            bike: default_bike(),
             strava_auto_upload: default_true(),
             display_name: default_display_name(),
             share_heart: default_share_heart(),
@@ -423,6 +438,14 @@ fn default_weather() -> String {
 
 const fn default_bots_count() -> u8 {
     8
+}
+
+fn default_bot_riders() -> String {
+    "classic".to_owned()
+}
+
+fn default_bike() -> String {
+    "all-rounder".to_owned()
 }
 
 fn default_rider_name() -> String {
@@ -508,6 +531,16 @@ impl Settings {
             settings.weather = settings.weather.trim().to_owned();
         }
         settings.bots_count = settings.bots_count.min(24);
+        if settings.bike.trim().is_empty() {
+            settings.bike = default_bike();
+        } else {
+            settings.bike = settings.bike.trim().to_owned();
+        }
+        settings.bot_riders = if settings.bot_riders.trim().eq_ignore_ascii_case("all") {
+            "all".to_owned()
+        } else {
+            "classic".to_owned()
+        };
         if settings.display_name.trim().is_empty() {
             settings.display_name.clear();
         }
@@ -764,7 +797,7 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
             "music_folder" => expect_string(key, item)?,
             "cast_quality" => expect_string(key, item)?,
             "rider" | "heart_rate_id" | "heart_rate_name" | "rides_folder" | "time_of_day"
-            | "weather" | "display_name" => {
+            | "weather" | "display_name" | "bike" | "bot_riders" => {
                 expect_string(key, item)?;
             }
             "bots_count" => note_u16(&mut notes, key, item, 8, 0, 24)?,
@@ -1271,6 +1304,8 @@ mod tests {
         assert_eq!(settings.time_of_day, "day");
         assert_eq!(settings.weather, "clear");
         assert_eq!(settings.bots_count, 8);
+        assert_eq!(settings.bot_riders, "classic");
+        assert_eq!(settings.bike, "all-rounder");
         assert!(settings.strava_auto_upload);
         assert!(!settings.course_reversed);
         assert_eq!(settings.display_name, "");
@@ -1322,6 +1357,8 @@ mod tests {
             time_of_day: "sunset".to_owned(),
             weather: "rain".to_owned(),
             bots_count: 3,
+            bot_riders: "all".to_owned(),
+            bike: "aero".to_owned(),
             strava_auto_upload: false,
             display_name: String::new(),
             share_heart: false,
@@ -1349,6 +1386,8 @@ mod tests {
         assert!(text.contains("sunset"), "{text}");
         assert!(text.contains("rain"), "{text}");
         assert!(text.contains("bots_count"), "{text}");
+        assert!(text.contains("bot_riders"), "{text}");
+        assert!(text.contains("bike"), "{text}");
         assert!(text.contains("strava_auto_upload"), "{text}");
         assert!(text.contains("course_reversed = true"), "{text}");
         assert!(tmp_files(path.parent().expect("parent")).is_empty());
@@ -1493,6 +1532,32 @@ mod tests {
         assert!(loaded.settings.strava_auto_upload);
         assert!(!loaded.settings.course_reversed);
         assert!(loaded.settings.missing_music_folder().is_none());
+    }
+
+    #[test]
+    fn bike_and_bot_riders_normalize_blanks() {
+        let blank_bike = Settings {
+            bike: "   ".to_owned(),
+            ..Settings::default()
+        };
+        assert_eq!(blank_bike.normalized().bike, "all-rounder");
+
+        let all_caps = Settings {
+            bot_riders: "  ALL  ".to_owned(),
+            ..Settings::default()
+        };
+        assert_eq!(all_caps.normalized().bot_riders, "all");
+
+        let dir = TempDir::new();
+        let path = write(
+            &dir,
+            "bike-bot.toml",
+            "bike = \"\"\nbot_riders = \"classic\"\n",
+        );
+        let loaded = Settings::load(&path);
+        assert_eq!(loaded.settings.bike, "all-rounder");
+        assert_eq!(loaded.settings.bot_riders, "classic");
+        assert!(loaded.warning.is_none());
     }
 
     #[test]

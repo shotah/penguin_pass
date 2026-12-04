@@ -26,7 +26,7 @@ use pp_core::{Telemetry, TrainerSample};
 use pp_course::{Course, PathSample};
 use pp_session::{Session, Settings};
 
-use crate::camera::CameraRig;
+use crate::camera::{CameraRig, MenuFrame};
 use crate::fake_trainer::FakeHub;
 use crate::hud::Hud;
 use crate::input_map;
@@ -1459,6 +1459,20 @@ impl Game {
         self.sync_rider_preset();
     }
 
+    /// Show the named cosmetic bicycle frame.
+    #[func]
+    pub fn debug_set_bike(&mut self, id: GString) -> bool {
+        let id = id.to_string();
+        if pp_rider::BikeKind::get(&id).id() != id {
+            return false;
+        }
+        let mut settings = self.session().settings().clone();
+        settings.bike = id;
+        self.session_mut().apply_settings(settings);
+        self.sync_rider_preset();
+        true
+    }
+
     /// Milliseconds spent in `ready`, matching `PENGUIN_PASS_READY_MS`.
     #[func]
     pub fn debug_ready_ms(&self) -> i64 {
@@ -1935,9 +1949,13 @@ impl Game {
             scenic_spots: &self.scenic_spots,
         });
         if let (Some(camera), Some(transform)) = (self.camera.as_mut(), rider_xf) {
-            let title_frame = self.shell.screen() == Screen::Title;
+            let menu_frame = match self.shell.screen() {
+                Screen::Title => MenuFrame::Title,
+                Screen::RiderBike => MenuFrame::RiderShowcase,
+                _ => MenuFrame::None,
+            };
             let trail_camera = course.is_trail()
-                && !title_frame
+                && menu_frame == MenuFrame::None
                 && matches!(
                     camera_mode,
                     CameraMode::Chase
@@ -1957,7 +1975,7 @@ impl Game {
             };
             let mut cam = camera.bind_mut();
             cam.set_boost_fov(boost_visual.fov_boost_deg);
-            cam.follow(camera_transform, dt, camera_mode, title_frame, &chase_ctx);
+            cam.follow(camera_transform, dt, camera_mode, menu_frame, &chase_ctx);
         }
         self.sync_tv_cast(dt, telemetry);
     }
@@ -2065,14 +2083,20 @@ impl Game {
         }
     }
 
-    /// Step the saved rider or kit and redraw the parked rider immediately.
-    fn apply_rider_step(&mut self, rider: bool, increase: bool) {
+    /// Step the saved rider, kit, or bike and redraw the parked rider immediately.
+    fn apply_rider_step(&mut self, field: RiderBikeField, increase: bool) {
         let snap = menu_snapshot(self.session());
         let mut settings = snap.settings;
-        if rider {
-            settings.rider = step_named(&settings.rider, &snap.riders, increase);
-        } else {
-            settings.kit = step_named(&settings.kit, &snap.kits, increase);
+        match field {
+            RiderBikeField::Rider => {
+                settings.rider = step_named(&settings.rider, &snap.riders, increase);
+            }
+            RiderBikeField::Kit => {
+                settings.kit = step_named(&settings.kit, &snap.kits, increase);
+            }
+            RiderBikeField::Bike => {
+                settings.bike = step_named(&settings.bike, &snap.bikes, increase);
+            }
         }
         self.session_mut().apply_settings(settings);
         self.sync_rider_preset();
@@ -2267,8 +2291,13 @@ impl Game {
                     screens.toast("Ride restarted", 2.0);
                 }
             }
-            ShellEffect::StepRider(increase) => self.apply_rider_step(true, increase),
-            ShellEffect::StepKit(increase) => self.apply_rider_step(false, increase),
+            ShellEffect::StepRider(increase) => {
+                self.apply_rider_step(RiderBikeField::Rider, increase)
+            }
+            ShellEffect::StepKit(increase) => self.apply_rider_step(RiderBikeField::Kit, increase),
+            ShellEffect::StepBike(increase) => {
+                self.apply_rider_step(RiderBikeField::Bike, increase)
+            }
             ShellEffect::LeaveNetGroup => {
                 self.session_mut().together_leave();
                 self.close_together();
@@ -2467,8 +2496,8 @@ impl Game {
         let snap = menu_snapshot(self.session());
         let rider_name = named_option(&snap.riders, &snap.settings.rider);
         let kit_name = named_option(&snap.kits, &snap.settings.kit);
-        self.shell
-            .set_rider_bike(rider_name, kit_name, "All-Rounder Road");
+        let bike_name = named_option(&snap.bikes, &snap.settings.bike);
+        self.shell.set_rider_bike(rider_name, kit_name, bike_name);
         let net = pp_view::shell::ShellNet {
             in_group: snap.in_group,
             steam_invites: snap.steam_invites,
@@ -2884,12 +2913,16 @@ impl Game {
     fn sync_rider_preset(&mut self) {
         let id = self.session().settings().rider.clone();
         let kit = self.session().settings().kit.clone();
+        let bike = self.session().settings().bike.clone();
         if let Some(rider) = self.rider.as_mut() {
             let mut rider = rider.bind_mut();
             if rider.preset_id() != id {
                 rider.set_preset(&id);
             }
             rider.set_kit(&kit);
+            if rider.bike_id() != bike {
+                rider.set_bike(&bike);
+            }
         }
     }
 
@@ -4272,6 +4305,12 @@ fn human_bot_metas(session: &Session) -> Vec<crate::bots::BotHumanMeta> {
         .collect()
 }
 
+enum RiderBikeField {
+    Rider,
+    Kit,
+    Bike,
+}
+
 fn rider_options() -> Vec<pp_view::menu::RiderOption> {
     pp_rider::RiderPreset::all()
         .into_iter()
@@ -4336,6 +4375,7 @@ fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
         heart_line: String::new(),
         riders: rider_options(),
         kits: crate::menu::kit_options(session),
+        bikes: crate::menu::bike_options(),
         strava: crate::menu::strava_row(&session.strava_state()),
         cast: session.tv_cast_status(),
         in_group: net.room_open && net.ride_state != RideState::Finished,

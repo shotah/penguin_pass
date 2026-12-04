@@ -15,7 +15,9 @@ use godot::classes::{
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
-use pp_rider::{Part, PartId, PoseInput, RideAnimator, RideSample, RiderModel, RiderPreset};
+use pp_rider::{
+    BikeKind, Part, PartId, PoseInput, RideAnimator, RideSample, RiderModel, RiderPreset,
+};
 use pp_view::arcade::BoostVisual;
 
 use crate::mesh_util::standard_material;
@@ -69,6 +71,8 @@ pub struct Rider {
     preset_id: String,
     /// Kit id. `default` keeps the preset's own colours.
     kit_id: String,
+    /// Cosmetic frame id from [`BikeKind`].
+    bike_id: String,
     /// World-space 3D slipstream ribbons & road wake while a powerup is active.
     boost_root: Option<Gd<Node3D>>,
     boost_ribbon_mat: Option<Gd<ShaderMaterial>>,
@@ -95,6 +99,7 @@ impl INode3D for Rider {
             draw_alpha: 1.0,
             preset_id: String::from(RiderPreset::nils().id),
             kit_id: String::from("default"),
+            bike_id: BikeKind::default().id().to_owned(),
             boost_root: None,
             boost_ribbon_mat: None,
             boost_wake_mat: None,
@@ -207,6 +212,12 @@ impl Rider {
     #[func(rename = set_preset)]
     pub fn set_preset_gd(&mut self, id: GString) -> bool {
         self.set_preset(&id.to_string())
+    }
+
+    /// Godot name for [`Rider::set_bike`]. Unknown ids do nothing.
+    #[func(rename = set_bike)]
+    pub fn set_bike_gd(&mut self, id: GString) -> bool {
+        self.set_bike(&id.to_string())
     }
 
     /// Draw this rider as the ghost: pale blue, see-through, no shadow.
@@ -444,6 +455,32 @@ impl Rider {
         }
     }
 
+    /// Id of the cosmetic bicycle frame currently shown.
+    pub fn bike_id(&self) -> &str {
+        self.bike_id.as_str()
+    }
+
+    /// Switch to the bicycle frame `id`.
+    ///
+    /// Returns false when `id` is not a [`BikeKind`]. The meshes are rebuilt in
+    /// place when the rider is already built. Before the node is ready the
+    /// choice is stored and used when the meshes are first built.
+    pub fn set_bike(&mut self, id: &str) -> bool {
+        let bike = BikeKind::get(id);
+        if bike.id() != id {
+            return false;
+        }
+        if self.bike_id == id && self.model.is_some() {
+            return true;
+        }
+        self.bike_id = id.to_owned();
+        if self.built {
+            self.discard_meshes();
+            self.assemble();
+        }
+        true
+    }
+
     /// Lay `kit_id` over the current rider. Unknown ids keep the rider's colours.
     pub fn set_kit(&mut self, kit_id: &str) {
         let kit_id = if kit_id.trim().is_empty() {
@@ -478,7 +515,8 @@ impl Rider {
     fn assemble(&mut self) {
         let preset = RiderPreset::get(&self.preset_id).unwrap_or_else(RiderPreset::nils);
         let style = pp_rider::Kit::get(&self.kit_id).paint(preset.style);
-        let model = RiderModel::build_with(&style, &preset.build);
+        let bike = BikeKind::get(&self.bike_id);
+        let model = RiderModel::build_with_bike(&style, &preset.build, bike);
         let mut materials: Vec<(pp_rider::Material, Gd<StandardMaterial3D>)> = Vec::new();
         for part in model.parts() {
             let mut node = MeshInstance3D::new_alloc();

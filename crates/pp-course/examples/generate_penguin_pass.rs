@@ -1,10 +1,19 @@
 //! Generate `godot/routes/penguin_pass/route.json`.
 //!
-//! The flagship 25 km closed loop: valley sprint, lower forest switchbacks,
-//! upper alpine hairpins, a rolling pass saddle, a sweeping descent, and the
-//! valley return. Straights and circular arcs keep radii exact; the template
-//! scales to `25_000` m with about 800 m of ascent. The arc sampler matches
-//! `sample_arc` in `src/course.rs`.
+//! The flagship 25 km alpine grand tour closed loop:
+//!   Act 1: Valley village, wooden creek bridge, and flowing meadow S-bends
+//!   Act 2: Winding forest gorge, scenic bends, and mid-climb viaduct balcony
+//!   Act 3: Upper alpine ascent with two wide-spaced signature pass hairpins,
+//!          a high stone viaduct, and the 10.9% summit kick
+//!   Act 4: Panoramic curved high alpine ridge traverse (~800 m crest)
+//!   Act 5: Fast, flowing canyon descent (zero switchback ladder) with a bold
+//!          mountain-shoulder horseshoe and gorge viaduct
+//!   Act 6: Sweeping valley return straightening onto the flat finish straight
+//!
+//! Straights and circular arcs keep radii exact; the two orthogonal closure
+//! straights close the loop analytically to sub-millimetre accuracy while the
+//! scale factor `k` fits the 3D centerline to `25_000` m. The arc sampler
+//! matches `sample_arc` in `src/course.rs`.
 
 use std::env;
 use std::f64::consts::{PI, TAU};
@@ -16,16 +25,8 @@ use pp_core::{RiderProfile, TrainerSample};
 use pp_course::{Course, MAX_SPEED_MPS, Ride, acceleration_mps2};
 use serde_json::{Value, json};
 
-const R_CLIMB: f64 = 60.0;
-const R_DESC: f64 = 84.0;
-const LEG_CLIMB: f64 = 1_220.0;
-const LEG_DESC: f64 = 1_650.0;
-const FLAT_HALF: f64 = 1_220.0;
-const CLIMB_LEGS: u32 = 7;
-const DESC_LEGS: u32 = 5;
-/// Hairpin radii stay at real alpine scale; only straights and the ridge scale with `k`.
-const SCALE_RADIUS: bool = false;
-const MIN_PLAN_CLEARANCE_M: f64 = 110.0;
+const MIN_PLAN_CLEARANCE_220_M: f64 = 155.0;
+const MIN_DISTINCT_LEG_CLEARANCE_M: f64 = 240.0;
 const TARGET_LENGTH_M: f64 = 25_000.0;
 const TARGET_ASCENT_MIN: f64 = 780.0;
 const TARGET_ASCENT_MAX: f64 = 850.0;
@@ -36,16 +37,145 @@ const VALLEY_BRIDGE_START_M: f64 = 120.0;
 const VALLEY_BRIDGE_LEN_M: f64 = 11.6;
 const VALLEY_BRIDGE_DROP_M: f64 = 2.15;
 
+#[derive(Clone, Copy)]
+enum Step {
+    /// Straight segment scaled by `k`.
+    Line(f64),
+    /// Straight segment whose length stays fixed (unscaled by `k`).
+    FixedLine(f64),
+    /// First closure straight (oriented roughly East on the high ridge).
+    ClosureA,
+    /// Second closure straight (oriented roughly South on the lower descent).
+    ClosureB,
+    /// Circular arc with fixed alpine radius (metres) and signed turn (degrees).
+    Arc(f64, f64),
+    /// Named horizontal distance marker.
+    Mark(&'static str),
+}
+
+/// Organic 25 km alpine grand-tour plan.
+///
+/// Heading starts at 180 deg (-X, west) and turns a net -360 deg clockwise in
+/// `(x, z)` back to 180 deg. The sum of all arc angles is exactly -360 deg:
+///   Act 1: -35 + 25 - 50 - 30 = -90 deg   (180 -> 90, North)
+///   Act 2: -40 + 55 - 50 - 110 + 75 + 35 = -35 deg (90 -> 55, NE)
+///   Act 3: -35 + 140 - 25 - 145 + 25 - 20 = -60 deg (55 -> -5, East)
+///   Act 4: -35 + 30 - 55 = -60 deg        (-5 -> -65, SSE)
+///   Act 5: -45 + 50 - 65 - 110 + 95 + 45 - 55 - 45 + 15 = -115 deg (-65 -> -180, West)
+///   Total: -90 - 35 - 60 - 60 - 115 = -360 deg.
+const PLAN: &[Step] = &[
+    // --- Act 1: Valley village & flowing meadow river approach (~0 - 2.8 km) ---
+    Step::FixedLine(600.0), // Village start straight, wooden creek bridge at 120 m, 0-300 m sprint
+    Step::Arc(480.0, -35.0),
+    Step::Line(340.0),
+    Step::Mark("flat1_end"),
+    Step::Arc(360.0, 25.0),
+    Step::Line(340.0),
+    Step::Arc(340.0, -50.0),
+    Step::Line(380.0),
+    Step::Arc(380.0, -30.0),
+    Step::Line(180.0),
+    Step::Mark("climb_start"),
+    // --- Act 2: Winding forest gorge & mid-climb viaduct balcony (~2.8 - 7.4 km) ---
+    Step::Arc(260.0, -40.0),
+    Step::Line(510.0),
+    Step::Mark("pitch1_end"),
+    Step::Arc(200.0, 55.0),
+    Step::Line(560.0),
+    Step::Mark("pitch2_end"),
+    Step::Arc(220.0, -50.0),
+    Step::Line(580.0),
+    Step::Arc(120.0, -110.0), // Big scenic sweeping mountain bend
+    Step::Line(560.0),
+    Step::Mark("breather_start"),
+    Step::Arc(240.0, 75.0),
+    Step::Mark("viaduct1_start"),
+    Step::FixedLine(920.0), // Panoramic mid-climb balcony & Stone Viaduct 1
+    Step::Mark("viaduct1_end"),
+    Step::Arc(300.0, 35.0),
+    Step::Mark("breather_end"),
+    // --- Act 3: Upper alpine ascent & signature hairpin pair (~7.4 - 12.0 km) ---
+    Step::Line(780.0),
+    Step::Arc(240.0, -35.0),
+    Step::Line(420.0),
+    Step::Mark("hairpin1_start"),
+    Step::Arc(92.0, 130.0), // Signature Pass Hairpin 1 (wide-spaced alpine spur)
+    Step::Mark("hairpin1_end"),
+    Step::Line(800.0),
+    Step::Arc(260.0, -30.0),
+    Step::Line(460.0),
+    Step::Mark("hairpin2_start"),
+    Step::Arc(95.0, -130.0), // Signature Pass Hairpin 2
+    Step::Mark("hairpin2_end"),
+    Step::Mark("viaduct2_start"),
+    Step::FixedLine(380.0), // High alpine gorge balcony & Stone Viaduct 2
+    Step::Mark("viaduct2_end"),
+    Step::Mark("kick_start"),
+    Step::Arc(260.0, 25.0),
+    Step::FixedLine(500.0),
+    Step::Arc(460.0, -20.0),
+    Step::FixedLine(560.0), // 10.9% summit kick up to the Pass Saddle
+    Step::Mark("ridge_start"),
+    // --- Act 4: Panoramic high alpine ridge traverse (~12.0 - 14.8 km) ---
+    Step::ClosureA, // Heading -5 deg (East) — exact X closure
+    Step::Arc(520.0, -35.0),
+    Step::Line(460.0),
+    Step::Arc(420.0, 30.0),
+    Step::Line(440.0),
+    Step::Arc(360.0, -55.0),
+    Step::Line(240.0),
+    Step::Mark("descent_start"),
+    // --- Act 5: Thrilling, fast, flowing alpine canyon descent (~14.8 - 24.0 km) ---
+    Step::Line(820.0),
+    Step::Arc(320.0, -45.0),
+    Step::Line(740.0),
+    Step::Mark("desc_chute1_end"),
+    Step::Arc(280.0, 50.0),
+    Step::Line(700.0),
+    Step::Arc(240.0, -65.0),
+    Step::Line(640.0),
+    Step::Mark("desc_ease_start"),
+    Step::Arc(165.0, -110.0), // Bold mountain-shoulder canyon horseshoe
+    Step::Line(640.0),
+    Step::Arc(200.0, 95.0),
+    Step::Mark("desc_ease_end"),
+    Step::Mark("viaduct3_start"),
+    Step::FixedLine(680.0), // Descent gorge shelf & Stone Viaduct 3
+    Step::Mark("viaduct3_end"),
+    Step::Arc(320.0, 45.0),
+    Step::ClosureB, // Heading -95 deg (South) — exact Z closure (orthogonal to ClosureA)
+    Step::Arc(340.0, -55.0),
+    Step::Line(880.0),
+    Step::Mark("desc_chute2_end"),
+    Step::Arc(380.0, -45.0),
+    Step::Line(1_120.0),
+    Step::Arc(420.0, 15.0),
+    Step::Mark("flat2_start"),
+    // --- Act 6: Valley meadow return & flat finish straight (~23.8 - 25.0 km) ---
+    Step::FixedLine(950.0),
+    Step::Mark("end"),
+];
+
 struct Built {
     segments: Vec<Value>,
     pieces: Vec<Piece>,
-    s_climb: f64,
-    s_ridge: f64,
-    s_descent: f64,
-    s_flat2: f64,
+    marks: Vec<(&'static str, f64)>,
     total_h: f64,
     end_x: f64,
     end_z: f64,
+    end_heading: f64,
+    heading_a: f64,
+    heading_b: f64,
+}
+
+impl Built {
+    fn mark(&self, name: &str) -> Result<f64, String> {
+        self.marks
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, s)| *s)
+            .ok_or_else(|| format!("missing plan mark '{name}'"))
+    }
 }
 
 struct Piece {
@@ -139,19 +269,6 @@ impl Builder {
         self.heading = heading;
         self.s += radius * angle.abs();
     }
-
-    fn ladder(&mut self, legs: u32, leg: f64, radius: f64) {
-        let mut turn_left = true;
-        for i in 0..legs {
-            self.line(leg);
-            if i + 1 == legs {
-                break;
-            }
-            let angle = if turn_left { PI } else { -PI };
-            self.arc(radius, angle);
-            turn_left = !turn_left;
-        }
-    }
 }
 
 fn sample_arc(
@@ -176,85 +293,93 @@ fn sample_arc(
     )
 }
 
-fn build_inner(ridge: f64, k: f64, climb_scale: f64, desc_scale: f64, ridge_sep: f64) -> Built {
-    let rc = if SCALE_RADIUS { R_CLIMB * k } else { R_CLIMB };
-    let rd = if SCALE_RADIUS { R_DESC * k } else { R_DESC };
-    let leg_c = LEG_CLIMB * k * climb_scale;
-    let leg_d = LEG_DESC * k * desc_scale;
-    let half = FLAT_HALF * k;
-    let ridge = ridge * k;
+fn build_plan(k: f64, len_a: f64, len_b: f64) -> Built {
     let mut b = Builder::start_west();
-    b.line(half);
-    b.mark("climb");
-    b.arc(rc, -PI);
-    b.ladder(CLIMB_LEGS, leg_c, rc);
-    b.mark("ridge");
-    b.line(ridge);
-    if ridge_sep > 0.0 {
-        b.line(ridge_sep * k);
-    }
-    b.mark("descent");
-    b.arc(rd, -PI);
-    b.ladder(DESC_LEGS, leg_d, rd);
-    b.mark("flat2");
-    b.line(half);
-    b.mark("end");
+    let mut heading_a = 0.0;
+    let mut heading_b = 0.0;
+    let total_arcs = PLAN
+        .iter()
+        .filter(|step| matches!(step, Step::Arc(_, _)))
+        .count();
+    let mut seen_arcs = 0usize;
+    let mut angle_sum = 0.0;
 
-    let mark = |name: &str| -> f64 {
-        b.marks
-            .iter()
-            .find(|(n, _)| *n == name)
-            .map(|(_, s)| *s)
-            .unwrap_or(0.0)
-    };
+    for &step in PLAN {
+        match step {
+            Step::Line(len) => b.line(len * k),
+            Step::FixedLine(len) => b.line(len),
+            Step::ClosureA => {
+                heading_a = b.heading;
+                b.line(len_a);
+            }
+            Step::ClosureB => {
+                heading_b = b.heading;
+                b.line(len_b);
+            }
+            Step::Arc(radius, deg) => {
+                seen_arcs += 1;
+                let angle = if seen_arcs == total_arcs {
+                    // Close heading to -TAU to machine precision.
+                    -TAU - angle_sum
+                } else {
+                    deg.to_radians()
+                };
+                angle_sum += angle;
+                b.arc(radius, angle);
+            }
+            Step::Mark(name) => b.mark(name),
+        }
+    }
+
     Built {
         segments: b.segments,
         pieces: b.pieces,
-        s_climb: mark("climb"),
-        s_ridge: mark("ridge"),
-        s_descent: mark("descent"),
-        s_flat2: mark("flat2"),
+        marks: b.marks,
         total_h: b.s,
         end_x: b.x,
         end_z: b.z,
+        end_heading: b.heading,
+        heading_a,
+        heading_b,
     }
 }
 
-fn build(ridge: f64, k: f64, climb_scale: f64, desc_scale: f64, ridge_sep: f64) -> Built {
-    build_inner(ridge, k, climb_scale, desc_scale, ridge_sep)
-}
-
-fn closure_gap_at(k: f64, ridge: f64, climb_scale: f64, desc_scale: f64, ridge_sep: f64) -> f64 {
-    let closed = build_inner(ridge, k, climb_scale, desc_scale, ridge_sep);
-    closed.end_x.hypot(closed.end_z)
-}
-
-fn solve_geometry_at(k: f64) -> Result<(f64, f64, f64, f64), String> {
-    // Exact analytical closure:
-    //   dZ = 2 * (CLIMB_LEGS * R_CLIMB - DESC_LEGS * R_DESC) == 0 (7 * 60 == 5 * 84 == 420)
-    //   dX = (-FLAT_HALF + LEG_CLIMB + ridge - LEG_DESC - FLAT_HALF) * k == 0
-    //   => ridge = 2 * FLAT_HALF + LEG_DESC - LEG_CLIMB
-    let ridge = 2.0 * FLAT_HALF + LEG_DESC - LEG_CLIMB;
-    let gap = closure_gap_at(k, ridge, 1.0, 1.0, 0.0);
-    if gap > 1e-3 {
+fn solve_closure(k: f64) -> Result<(f64, f64), String> {
+    let probe = build_plan(k, 0.0, 0.0);
+    let heading_err = angle_diff(probe.end_heading, PI).abs();
+    if heading_err > 1e-9 {
         return Err(format!(
-            "plan does not close at k={k:.4}: gap {gap} m ridge {ridge}"
+            "plan heading does not close: err {heading_err} rad"
         ));
     }
-    Ok((ridge, 1.0, 1.0, 0.0))
+    let ca = probe.heading_a.cos();
+    let sa = probe.heading_a.sin();
+    let cb = probe.heading_b.cos();
+    let sb = probe.heading_b.sin();
+    let det = ca * sb - sa * cb;
+    if det.abs() < 0.2 {
+        return Err(format!("ill-conditioned closure system: det {det}"));
+    }
+    let len_a = (-probe.end_x * sb + probe.end_z * cb) / det;
+    let len_b = (ca * (-probe.end_z) - sa * (-probe.end_x)) / det;
+    if len_a < 180.0 || len_b < 180.0 {
+        return Err(format!(
+            "closure straights too short at k={k:.4}: len_a={len_a:.1} m, len_b={len_b:.1} m"
+        ));
+    }
+    let closed = build_plan(k, len_a, len_b);
+    let gap = closed.end_x.hypot(closed.end_z);
+    if gap > 1e-6 {
+        return Err(format!(
+            "plan failed to close at k={k:.4}: gap {gap} m (len_a={len_a:.1}, len_b={len_b:.1})"
+        ));
+    }
+    Ok((len_a, len_b))
 }
 
 fn angle_diff(a: f64, b: f64) -> f64 {
     let d = (a - b).rem_euclid(TAU);
     if d > PI { d - TAU } else { d }
-}
-
-fn section_pieces(built: &Built, start: f64, end: f64) -> Vec<&Piece> {
-    built
-        .pieces
-        .iter()
-        .filter(|piece| piece.s0 >= start - 1.0e-6 && piece.s0 < end - 1.0e-6)
-        .collect()
 }
 
 fn transition_len(delta: f64) -> f64 {
@@ -324,256 +449,6 @@ fn push_grade(out: &mut Vec<Span>, prev: &mut f64, grade: f64, length: f64) {
     *prev = grade;
 }
 
-fn climb_spans(pieces: &[&Piece]) -> Result<Vec<Span>, String> {
-    if pieces.len() < 4 {
-        return Err(format!("climb has only {} pieces", pieces.len()));
-    }
-    let climb_len: f64 = pieces.iter().map(|piece| piece.length).sum();
-    let origin = pieces[0].s0;
-    let breather = pieces
-        .iter()
-        .enumerate()
-        .filter(|(_, piece)| piece.is_arc)
-        .min_by(|(_, a), (_, b)| {
-            let mid_a = (a.s0 + a.length * 0.5) - origin;
-            let mid_b = (b.s0 + b.length * 0.5) - origin;
-            (mid_a - climb_len * 0.48)
-                .abs()
-                .partial_cmp(&(mid_b - climb_len * 0.48).abs())
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .map(|(index, _)| index)
-        .ok_or_else(|| "climb has no hairpin for the breather".to_string())?;
-
-    let line_grades = [
-        8.6, 9.2, 8.8, 9.5, 9.8, 9.6, 10.3, 10.6, 10.4, 10.8, 10.9, 11.0,
-    ];
-    let mut line_i = 0usize;
-    let mut prev = 0.0;
-    let mut out = Vec::new();
-    let last = pieces.len() - 1;
-    for (index, piece) in pieces.iter().enumerate().take(last) {
-        let grade = if piece.is_arc {
-            if index == 0 { 5.4 } else { 5.2 }
-        } else if index > 0 && index - 1 == breather && pieces[index - 1].is_arc {
-            2.0
-        } else {
-            let grade = line_grades[line_i.min(line_grades.len() - 1)];
-            line_i += 1;
-            grade
-        };
-        if index == 0 && piece.is_arc {
-            out.push(Span::Smooth {
-                length: piece.length,
-                to: grade,
-            });
-            prev = grade;
-        } else {
-            push_grade(&mut out, &mut prev, grade, piece.length);
-        }
-    }
-
-    let last_len = pieces[last].length;
-    let kick = 11.0;
-    let viaduct_breather = 0.0;
-    let trans = transition_len(kick - prev).min(last_len * 0.18);
-    let ramp = transition_len(kick).max(70.0).min(last_len * 0.28);
-    let hold = last_len - trans - ramp - viaduct_breather;
-    if hold < 120.0 {
-        return Err(format!(
-            "kick hold is {hold:.1} m; the last climb straight is too short ({last_len:.1} m)"
-        ));
-    }
-    if viaduct_breather > 40.0 {
-        out.push(Span::Smooth {
-            length: trans.min(last_len * 0.1),
-            to: 1.8,
-        });
-        out.push(Span::Hold {
-            length: viaduct_breather,
-            grade: 1.8,
-        });
-        let kick_trans = transition_len(kick - 1.8).min(40.0);
-        out.push(Span::Smooth {
-            length: kick_trans,
-            to: kick,
-        });
-        out.push(Span::Hold {
-            length: hold,
-            grade: kick,
-        });
-    } else {
-        out.push(Span::Smooth {
-            length: trans,
-            to: kick,
-        });
-        out.push(Span::Hold {
-            length: hold,
-            grade: kick,
-        });
-    }
-    out.push(Span::Smooth {
-        length: ramp,
-        to: 0.0,
-    });
-    let sum: f64 = out.iter().map(Span::length).sum();
-    if (sum - climb_len).abs() > 1.0e-4 {
-        let fix = climb_len - sum;
-        if let Some(Span::Hold { length, .. }) = out
-            .iter_mut()
-            .find(|span| matches!(span, Span::Hold { length, .. } if *length > 80.0))
-        {
-            *length += fix;
-        } else {
-            return Err(format!("climb spans sum to {sum}, section is {climb_len}"));
-        }
-    }
-    Ok(out)
-}
-
-fn descent_spans(pieces: &[&Piece]) -> Result<Vec<Span>, String> {
-    if pieces.is_empty() {
-        return Err("descent has no pieces".to_string());
-    }
-    let descent_len: f64 = pieces.iter().map(|piece| piece.length).sum();
-    let descent_origin = pieces.first().map(|piece| piece.s0).unwrap_or(0.0);
-    let viaduct_target = descent_origin + descent_len * 0.48;
-    let viaduct_anchor = pieces
-        .iter()
-        .enumerate()
-        .filter(|(_, piece)| !piece.is_arc && piece.length > 520.0)
-        .min_by(|(_, a), (_, b)| {
-            let mid_a = a.s0 + a.length * 0.5;
-            let mid_b = b.s0 + b.length * 0.5;
-            (mid_a - viaduct_target)
-                .abs()
-                .partial_cmp(&(mid_b - viaduct_target).abs())
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .map(|(index, _)| index);
-    let easing = pieces
-        .iter()
-        .enumerate()
-        .filter(|(_, piece)| piece.is_arc && piece.length >= 120.0)
-        .max_by(|(_, a), (_, b)| {
-            a.length
-                .partial_cmp(&b.length)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        })
-        .map(|(index, _)| index);
-    let mut prev = 0.0;
-    let mut out = Vec::new();
-    let shoulders = [-8.4, -11.0, -8.8, -8.4];
-    let mut shoulder_i = 0usize;
-    for (index, piece) in pieces.iter().enumerate() {
-        let is_last = index + 1 == pieces.len();
-        if viaduct_anchor == Some(index) && piece.length > 520.0 {
-            let breather = 150.0;
-            let shoulder = shoulders[shoulder_i.min(shoulders.len() - 1)];
-            shoulder_i += 1;
-            let trans = 36.0;
-            let side = (piece.length - breather - 2.0 * trans) / 2.0;
-            if side < 80.0 {
-                push_grade(&mut out, &mut prev, shoulder, piece.length);
-                continue;
-            }
-            push_grade(&mut out, &mut prev, shoulder, side);
-            out.push(Span::Smooth {
-                length: trans,
-                to: -2.0,
-            });
-            out.push(Span::Hold {
-                length: breather,
-                grade: -2.0,
-            });
-            out.push(Span::Smooth {
-                length: trans,
-                to: shoulder,
-            });
-            out.push(Span::Hold {
-                length: side,
-                grade: shoulder,
-            });
-            prev = shoulder;
-            continue;
-        }
-        if easing == Some(index) && piece.length > 200.0 {
-            // Keep a protected 120 m easing so the transitions cannot eat it.
-            let ease_hold = 120.0;
-            let trans = 36.0;
-            let side = (piece.length - ease_hold - 2.0 * trans) / 2.0;
-            let shoulder = shoulders[shoulder_i.min(shoulders.len() - 1)];
-            shoulder_i += 1;
-            push_grade(&mut out, &mut prev, shoulder, side);
-            out.push(Span::Smooth {
-                length: trans,
-                to: -5.5,
-            });
-            out.push(Span::Hold {
-                length: ease_hold,
-                grade: -5.5,
-            });
-            out.push(Span::Smooth {
-                length: trans,
-                to: shoulder,
-            });
-            out.push(Span::Hold {
-                length: side,
-                grade: shoulder,
-            });
-            prev = shoulder;
-            continue;
-        }
-        let grade = shoulders[shoulder_i.min(shoulders.len() - 1)];
-        shoulder_i += 1;
-        if is_last {
-            let ramp = transition_len(grade).max(70.0).min(piece.length * 0.35);
-            let body = piece.length - ramp;
-            push_grade(&mut out, &mut prev, grade, body);
-            out.push(Span::Smooth {
-                length: ramp,
-                to: 0.0,
-            });
-            prev = 0.0;
-        } else if index == 0 {
-            out.push(Span::Smooth {
-                length: piece.length.clamp(50.0, 80.0).min(piece.length),
-                to: grade,
-            });
-            let used = match out.last() {
-                Some(Span::Smooth { length, .. }) => *length,
-                _ => 0.0,
-            };
-            prev = grade;
-            if piece.length - used > 1.0 {
-                out.push(Span::Hold {
-                    length: piece.length - used,
-                    grade,
-                });
-            }
-        } else {
-            push_grade(&mut out, &mut prev, grade, piece.length);
-        }
-    }
-    let sum: f64 = out.iter().map(Span::length).sum();
-    if (sum - descent_len).abs() > 1.0e-4 {
-        return Err(format!(
-            "descent spans sum to {sum}, section is {descent_len}"
-        ));
-    }
-    // Absorb a rounding remainder into the longest hold.
-    if (sum - descent_len).abs() > 1.0e-9 {
-        let fix = descent_len - sum;
-        if let Some(Span::Hold { length, .. }) = out
-            .iter_mut()
-            .find(|span| matches!(span, Span::Hold { length, .. } if *length > 50.0))
-        {
-            *length += fix;
-        }
-    }
-    Ok(out)
-}
-
 fn scale_grades(spans: &mut [Span], alpha: f64) {
     for span in spans {
         match span {
@@ -584,11 +459,186 @@ fn scale_grades(spans: &mut [Span], alpha: f64) {
     }
 }
 
+fn build_climb_spans(built: &Built) -> Result<Vec<Span>, String> {
+    let s_flat1 = built.mark("flat1_end")?;
+    let s_climb = built.mark("climb_start")?;
+    let s_p1 = built.mark("pitch1_end")?;
+    let s_p2 = built.mark("pitch2_end")?;
+    let s_b0 = built.mark("breather_start")?;
+    let s_b1 = built.mark("breather_end")?;
+    let s_h1_0 = built.mark("hairpin1_start")?;
+    let s_h1_1 = built.mark("hairpin1_end")?;
+    let s_h2_0 = built.mark("hairpin2_start")?;
+    let s_h2_1 = built.mark("hairpin2_end")?;
+    let s_v2_0 = built.mark("viaduct2_start")?;
+    let s_v2_1 = built.mark("viaduct2_end")?;
+    let s_ridge = built.mark("ridge_start")?;
+
+    let mut out = Vec::new();
+    let mut prev = 0.0;
+
+    // Act 1: flat village straight, then gentle meadow approach (<= 1.7%, below climb_bounds threshold).
+    out.push(Span::Hold {
+        length: s_flat1,
+        grade: 0.0,
+    });
+    push_grade(&mut out, &mut prev, 1.7, s_climb - s_flat1);
+
+    // Act 2: progressive forest gorge climb -> mid-climb 2.0% breather & Stone Viaduct 1.
+    push_grade(&mut out, &mut prev, 6.2, s_p1 - s_climb);
+    push_grade(&mut out, &mut prev, 8.1, s_p2 - s_p1);
+    push_grade(&mut out, &mut prev, 9.7, s_b0 - s_p2);
+
+    // Protected ~1,380 m breather at 2.0% across the mid-climb balcony (including Stone Viaduct 1).
+    let breather_len = s_b1 - s_b0;
+    let b_in = transition_len(2.0 - prev).min(70.0);
+    out.push(Span::Smooth {
+        length: b_in,
+        to: 2.0,
+    });
+    out.push(Span::Hold {
+        length: breather_len - b_in,
+        grade: 2.0,
+    });
+    prev = 2.0;
+
+    // Act 3: upper alpine ascent, two wide-spaced signature hairpins, Stone Viaduct 2 balcony, and summit kick.
+    push_grade(&mut out, &mut prev, 9.5, s_h1_0 - s_b1);
+    push_grade(&mut out, &mut prev, 7.4, s_h1_1 - s_h1_0);
+    push_grade(&mut out, &mut prev, 10.1, s_h2_0 - s_h1_1);
+    push_grade(&mut out, &mut prev, 7.6, s_h2_1 - s_h2_0);
+
+    // High Stone Viaduct 2 straight: 2.6% shelf (>= 2.5% so pp-segments keeps the upper climb unbroken,
+    // <= 3.0% so crossing_on_straight places the viaduct cleanly on the straight).
+    let v2_len = s_v2_1 - s_v2_0;
+    let v2_in = transition_len(2.6 - prev).min(60.0);
+    let v2_out = 55.0;
+    let v2_hold = v2_len - v2_in - v2_out;
+    if v2_hold < 140.0 {
+        return Err(format!("viaduct 2 straight too short: hold {v2_hold:.1} m"));
+    }
+    out.push(Span::Smooth {
+        length: v2_in,
+        to: 2.6,
+    });
+    out.push(Span::Hold {
+        length: v2_hold,
+        grade: 2.6,
+    });
+    let kick_grade = 10.9;
+    out.push(Span::Smooth {
+        length: v2_out,
+        to: kick_grade,
+    });
+
+    // Summit kick (~1,280 m at 10.9%) smoothly cresting to 0.0% at the Pass Saddle.
+    let kick_total = s_ridge - s_v2_1;
+    let crest_ramp = 85.0;
+    let kick_hold = kick_total - crest_ramp;
+    if kick_hold < 1_050.0 {
+        return Err(format!("summit kick too short: {kick_hold:.1} m"));
+    }
+    out.push(Span::Hold {
+        length: kick_hold,
+        grade: kick_grade,
+    });
+    out.push(Span::Smooth {
+        length: crest_ramp,
+        to: 0.0,
+    });
+
+    let sum: f64 = out.iter().map(Span::length).sum();
+    if (sum - s_ridge).abs() > 1.0e-4 {
+        return Err(format!("climb spans sum to {sum}, expected {s_ridge}"));
+    }
+    Ok(out)
+}
+
+fn build_descent_spans(built: &Built) -> Result<Vec<Span>, String> {
+    let s_d0 = built.mark("descent_start")?;
+    let s_c1 = built.mark("desc_chute1_end")?;
+    let s_e0 = built.mark("desc_ease_start")?;
+    let s_e1 = built.mark("desc_ease_end")?;
+    let s_v3_0 = built.mark("viaduct3_start")?;
+    let s_v3_1 = built.mark("viaduct3_end")?;
+    let s_c2 = built.mark("desc_chute2_end")?;
+    let s_flat2 = built.mark("flat2_start")?;
+
+    let mut out = Vec::new();
+
+    // Upper steep descent chute (-9.6%).
+    let entry_ramp = 65.0;
+    out.push(Span::Smooth {
+        length: entry_ramp,
+        to: -9.6,
+    });
+    out.push(Span::Hold {
+        length: (s_c1 - s_d0) - entry_ramp,
+        grade: -9.6,
+    });
+    let mut prev = -9.6;
+
+    // Fast canyon S-bends (-9.2%).
+    push_grade(&mut out, &mut prev, -9.2, s_e0 - s_c1);
+
+    // Bold mountain-shoulder horseshoe & panoramic easing (-6.8%).
+    push_grade(&mut out, &mut prev, -6.8, s_e1 - s_e0);
+
+    // Descent gorge Stone Viaduct 3 shelf (-2.1%, stays < -1.0% and |grade| <= 3.0%).
+    let v3_len = s_v3_1 - s_v3_0;
+    let v3_in = 55.0;
+    let v3_hold = 220.0;
+    let v3_out = 55.0;
+    let v3_side = (v3_len - v3_in - v3_hold - v3_out) / 2.0;
+    if v3_side < 80.0 {
+        return Err(format!("viaduct 3 straight too short: side {v3_side:.1} m"));
+    }
+    push_grade(&mut out, &mut prev, -8.8, v3_side);
+    out.push(Span::Smooth {
+        length: v3_in,
+        to: -2.1,
+    });
+    out.push(Span::Hold {
+        length: v3_hold,
+        grade: -2.1,
+    });
+    out.push(Span::Smooth {
+        length: v3_out,
+        to: -9.6,
+    });
+    out.push(Span::Hold {
+        length: v3_side,
+        grade: -9.6,
+    });
+    prev = -9.6;
+
+    // Fast lower canyon sweepers (-9.6%) into sweeping valley exit (-8.5% -> 0.0%).
+    push_grade(&mut out, &mut prev, -9.6, s_c2 - s_v3_1);
+
+    let exit_len = s_flat2 - s_c2;
+    let exit_ramp = 85.0;
+    push_grade(&mut out, &mut prev, -8.5, exit_len - exit_ramp);
+    out.push(Span::Smooth {
+        length: exit_ramp,
+        to: 0.0,
+    });
+
+    let sum: f64 = out.iter().map(Span::length).sum();
+    let expected = s_flat2 - s_d0;
+    if (sum - expected).abs() > 1.0e-4 {
+        return Err(format!("descent spans sum to {sum}, expected {expected}"));
+    }
+    Ok(out)
+}
+
 fn balance(built: &Built) -> Result<Vec<Span>, String> {
-    let climb_pieces = section_pieces(built, built.s_climb, built.s_ridge);
-    let descent_pieces = section_pieces(built, built.s_descent, built.s_flat2);
-    let climb = climb_spans(&climb_pieces)?;
-    let mut descent = descent_spans(&descent_pieces)?;
+    let s_ridge = built.mark("ridge_start")?;
+    let s_descent = built.mark("descent_start")?;
+    let s_flat2 = built.mark("flat2_start")?;
+
+    let climb = build_climb_spans(built)?;
+    let mut descent = build_descent_spans(built)?;
+
     let climb_rise = rise_of(&climb);
     let descent_drop = -rise_of(&descent);
     if descent_drop < 1.0 || climb_rise < 1.0 {
@@ -598,6 +648,7 @@ fn balance(built: &Built) -> Result<Vec<Span>, String> {
     }
     let alpha = climb_rise / descent_drop;
     scale_grades(&mut descent, alpha);
+
     let steepest = descent.iter().fold(0.0_f64, |steep, span| {
         let grade = match *span {
             Span::Hold { grade, .. } => grade,
@@ -606,18 +657,15 @@ fn balance(built: &Built) -> Result<Vec<Span>, String> {
         };
         steep.min(grade)
     });
-    if steepest < -10.65 {
+    if steepest < -10.5 {
         return Err(format!(
             "balanced descent reaches {steepest:.2}%, steeper than -10.5% (scale {alpha:.3})"
         ));
     }
-    let ridge_len = built.s_descent - built.s_ridge;
-    let cycles = if ridge_len >= 900.0 { 2 } else { 1 };
+
+    let ridge_len = s_descent - s_ridge;
+    let cycles = if ridge_len >= 1_200.0 { 2 } else { 1 };
     let mut spans = Vec::new();
-    spans.push(Span::Hold {
-        length: built.s_climb,
-        grade: 0.0,
-    });
     spans.extend(climb);
     spans.push(Span::Wave {
         length: ridge_len,
@@ -626,9 +674,10 @@ fn balance(built: &Built) -> Result<Vec<Span>, String> {
     });
     spans.extend(descent);
     spans.push(Span::Hold {
-        length: built.total_h - built.s_flat2,
+        length: built.total_h - s_flat2,
         grade: 0.0,
     });
+
     let sum: f64 = spans.iter().map(Span::length).sum();
     if (sum - built.total_h).abs() > 1.0e-4 {
         return Err(format!("grade profile covers {sum} m of {}", built.total_h));
@@ -683,7 +732,7 @@ fn course_json(
 ) -> Value {
     json!({
         "name": "Penguin Pass",
-        "description": "25 km flagship alpine pass: valley village, forest switchbacks, high viaducts, pass saddle, and a sweeping descent back to the start arch.",
+        "description": "25 km flagship alpine grand tour: valley village, winding forest gorge, mid-climb viaduct, upper pass hairpins, panoramic alpine ridge, and a fast flowing descent back to the start arch.",
         "start": {"x": start_x, "z": start_z, "heading_rad": PI},
         "segments": built.segments,
         "grade": spans.iter().map(Span::json).collect::<Vec<_>>(),
@@ -720,7 +769,7 @@ fn crossing_on_straight(
 ) -> Result<f64, String> {
     const ARC_MARGIN_M: f64 = 40.0;
     const GRADE_LIMIT: f64 = 3.0;
-    const WINDOW_M: f64 = 900.0;
+    const WINDOW_M: f64 = 500.0;
     let length = course.length_m();
     let mut best: Option<(f64, f64)> = None;
     let mut start = (target_m - WINDOW_M).max(ARC_MARGIN_M);
@@ -738,7 +787,7 @@ fn crossing_on_straight(
                 }
             }
         }
-        start += 3.0;
+        start += 2.0;
     }
     best.map(|(start, _)| start).ok_or_else(|| {
         format!("no straight deck near {target_m:.0} m (±{WINDOW_M:.0} m, grade ≤{GRADE_LIMIT}%)")
@@ -746,9 +795,13 @@ fn crossing_on_straight(
 }
 
 fn build_crossings(built: &Built, course: &Course) -> Result<Vec<Value>, String> {
-    let v1 = crossing_on_straight(built, course, 6_100.0, VIADUCT_LENGTH_M)?;
-    let v2 = crossing_on_straight(built, course, 10_925.0, VIADUCT_LENGTH_M)?;
-    let v3 = crossing_on_straight(built, course, 19_200.0, VIADUCT_LENGTH_M)?;
+    let v1_mid = 0.5 * (built.mark("viaduct1_start")? + built.mark("viaduct1_end")?);
+    let v2_mid = 0.5 * (built.mark("viaduct2_start")? + built.mark("viaduct2_end")?);
+    let v3_mid = 0.5 * (built.mark("viaduct3_start")? + built.mark("viaduct3_end")?);
+
+    let v1 = crossing_on_straight(built, course, v1_mid, VIADUCT_LENGTH_M)?;
+    let v2 = crossing_on_straight(built, course, v2_mid, VIADUCT_LENGTH_M)?;
+    let v3 = crossing_on_straight(built, course, v3_mid, VIADUCT_LENGTH_M)?;
     Ok(vec![
         json!({
             "start_m": VALLEY_BRIDGE_START_M,
@@ -819,20 +872,11 @@ fn print_spans(spans: &[Span]) {
     }
 }
 
-fn fit() -> Result<(f64, f64, f64, f64, f64), String> {
-    let mut k = 0.98;
-    let mut ridge;
-    let mut climb_scale;
-    let mut desc_scale;
-    let mut ridge_sep;
-    let mut best: Option<(f64, f64, f64, f64, f64, f64)> = None;
-    for _ in 0..10 {
-        let solved = solve_geometry_at(k)?;
-        ridge = solved.0;
-        climb_scale = solved.1;
-        desc_scale = solved.2;
-        ridge_sep = solved.3;
-        let built = build(ridge, k, climb_scale, desc_scale, ridge_sep);
+fn fit() -> Result<(f64, f64, f64), String> {
+    let mut k = 1.00;
+    for _ in 0..16 {
+        let (len_a, len_b) = solve_closure(k)?;
+        let built = build_plan(k, len_a, len_b);
         let spans = balance(&built)?;
         let value = course_json(&built, &spans, 0.0, 0.0, &[]);
         let text = serde_json::to_string(&value).map_err(|err| err.to_string())?;
@@ -840,38 +884,20 @@ fn fit() -> Result<(f64, f64, f64, f64, f64), String> {
         let length = course.length_m();
         let ascent = f64::from(course.total_ascent_m());
         println!(
-            "fit k={k:.6} ridge={ridge:.1} ridge_sep={ridge_sep:.1} climb_scale={climb_scale:.4} desc_scale={desc_scale:.4} length={length:.3} ascent={ascent:.3}"
+            "fit k={k:.6} len_a={len_a:.1} len_b={len_b:.1} length={length:.3} ascent={ascent:.3}"
         );
         let length_err = (length - TARGET_LENGTH_M).abs();
-        if length_err < 10.0 && (TARGET_ASCENT_MIN..=TARGET_ASCENT_MAX).contains(&ascent) {
-            return Ok((k, ridge, climb_scale, desc_scale, ridge_sep));
+        if length_err < 2.0 && (TARGET_ASCENT_MIN..=TARGET_ASCENT_MAX).contains(&ascent) {
+            return Ok((k, len_a, len_b));
         }
-        if (TARGET_ASCENT_MIN..=TARGET_ASCENT_MAX).contains(&ascent)
-            && best
-                .as_ref()
-                .is_none_or(|(err, _, _, _, _, _)| length_err < *err)
-        {
-            best = Some((length_err, k, ridge, climb_scale, desc_scale, ridge_sep));
-        }
-        if (length - TARGET_LENGTH_M).abs() < 10.0 && ascent < TARGET_ASCENT_MIN {
-            return Err(format!(
-                "length reached {length:.1} m but ascent {ascent:.1} m is below {TARGET_ASCENT_MIN}"
-            ));
-        }
-        k *= TARGET_LENGTH_M / length;
-        let bounds = 0.70..1.35;
+        // Adjust k toward TARGET_LENGTH_M (damped because fixed straights/arcs don't scale).
+        k *= 1.0 + (TARGET_LENGTH_M - length) / length * 1.15;
+        let bounds = 0.65..1.45;
         if !k.is_finite() || !bounds.contains(&k) {
             return Err(format!(
-                "scale factor diverged to {k} (expected {:?} for length)",
-                bounds
+                "scale factor diverged to {k} (expected {bounds:?})"
             ));
         }
-    }
-    if let Some((err, k, ridge, climb_scale, desc_scale, ridge_sep)) = best
-        && err <= 280.0
-    {
-        println!("fit using best candidate within {err:.1} m of lap length");
-        return Ok((k, ridge, climb_scale, desc_scale, ridge_sep));
     }
     Err(format!("fit did not reach {TARGET_LENGTH_M} m"))
 }
@@ -892,6 +918,35 @@ fn bbox(course: &Course) -> (f64, f64, f64, f64) {
         max_z = max_z.max(z);
     }
     (min_x, max_x, min_z, max_z)
+}
+
+fn min_plan_clearance(course: &Course, consecutive_m: f64) -> (f64, usize, usize) {
+    let length = course.length_m();
+    let stride = 2.0;
+    let m = (length / stride).round() as usize;
+    let mut pts = Vec::with_capacity(m);
+    for i in 0..m {
+        let p = course.position_at(i as f64 * stride);
+        pts.push((f64::from(p[0]), f64::from(p[2])));
+    }
+    let mut min_sq = f64::MAX;
+    let mut pair = (0usize, 0usize);
+    for i in 0..m {
+        for j in (i + 1)..m {
+            let along = (j - i) as f64 * stride;
+            if along.min(length - along) <= consecutive_m {
+                continue;
+            }
+            let dx = pts[j].0 - pts[i].0;
+            let dz = pts[j].1 - pts[i].1;
+            let dsq = dx * dx + dz * dz;
+            if dsq < min_sq {
+                min_sq = dsq;
+                pair = (i * 2, j * 2);
+            }
+        }
+    }
+    (min_sq.sqrt(), pair.0, pair.1)
 }
 
 fn spec_failures(course: &Course) -> Vec<String> {
@@ -947,58 +1002,36 @@ fn spec_failures(course: &Course) -> Vec<String> {
             min_radius = min_radius.min(horiz / dh);
         }
     }
-    if min_g < -10.6 || max_g > 11.1 {
+    if min_g < -10.5 || max_g > 11.1 {
         failures.push(format!("grade {min_g}..{max_g}"));
     }
     if max_jump > 1.01 {
         failures.push(format!("grade jump {max_jump}"));
     }
-    if min_radius < 36.0 {
+    if min_radius < 60.0 {
         failures.push(format!("radius {min_radius}"));
     }
 
-    let stride = 2.0;
-    let m = (length / stride).round() as usize;
-    let mut pts = Vec::with_capacity(m);
-    for i in 0..m {
-        let p = course.position_at(i as f64 * stride);
-        pts.push((f64::from(p[0]), f64::from(p[2])));
-    }
-    let mut min_sq = f64::MAX;
-    let mut pair = (0usize, 0usize);
-    // Ignore pairs within one 180° hairpin arc (pi * 60 m ≈ 189 m) so we measure
-    // separation between distinct legs rather than chord distance along the same bend.
-    let consecutive = 220.0;
-    for i in 0..m {
-        for j in (i + 1)..m {
-            let along = (j - i) as f64 * stride;
-            if along.min(length - along) <= consecutive {
-                continue;
-            }
-            let dx = pts[j].0 - pts[i].0;
-            let dz = pts[j].1 - pts[i].1;
-            let dsq = dx * dx + dz * dz;
-            if dsq < min_sq {
-                min_sq = dsq;
-                pair = (i, j);
-            }
-        }
-    }
-    let clearance = min_sq.sqrt();
-    if clearance < MIN_PLAN_CLEARANCE_M {
+    let (clear_220, a220, b220) = min_plan_clearance(course, 220.0);
+    if clear_220 < MIN_PLAN_CLEARANCE_220_M {
         failures.push(format!(
-            "clearance {clearance:.2} m between samples {} and {} (min {MIN_PLAN_CLEARANCE_M})",
-            pair.0, pair.1
+            "clearance@220m {clear_220:.2} m between {a220} m and {b220} m (min {MIN_PLAN_CLEARANCE_220_M})"
+        ));
+    }
+    let (clear_400, a400, b400) = min_plan_clearance(course, 400.0);
+    if clear_400 < MIN_DISTINCT_LEG_CLEARANCE_M {
+        failures.push(format!(
+            "distinct-leg clearance@400m {clear_400:.2} m between {a400} m and {b400} m (min {MIN_DISTINCT_LEG_CLEARANCE_M})"
         ));
     }
     println!(
-        "spec length={length:.3} ascent={ascent:.3} grade={min_g:.2}..{max_g:.2} jump={max_jump:.3} radius={min_radius:.2} clearance={clearance:.2} box={dx:.1}x{dz:.1} center=({cx:.2},{cz:.2})"
+        "spec length={length:.3} ascent={ascent:.3} grade={min_g:.2}..{max_g:.2} jump={max_jump:.3} radius={min_radius:.2} clear@220m={clear_220:.2}({a220}..{b220}) clear@400m={clear_400:.2}({a400}..{b400}) box={dx:.1}x{dz:.1} center=({cx:.2},{cz:.2})"
     );
     failures
 }
 
 fn ascii_map(course: &Course) -> String {
-    let n = 500;
+    let n = 600;
     let mut pts = Vec::with_capacity(n);
     let mut min_x = f64::MAX;
     let mut max_x = f64::MIN;
@@ -1015,7 +1048,7 @@ fn ascii_map(course: &Course) -> String {
         pts.push((x, z));
     }
     let cols = 72;
-    let rows = 28;
+    let rows = 30;
     let mut grid = vec![vec![' '; cols]; rows];
     for (i, (x, z)) in pts.iter().enumerate() {
         let c = ((*x - min_x) / (max_x - min_x).max(1.0) * (cols - 1) as f64).round() as usize;
@@ -1096,7 +1129,7 @@ fn region_bounds(course: &Course) -> (f64, f64, f64, f64) {
     let mut descent_start = climb_end;
     d = climb_end;
     while d < length {
-        if f64::from(course.grade_pct_at(d)) < -2.0 {
+        if f64::from(course.grade_pct_at(d)) < -8.0 {
             descent_start = d;
             break;
         }
@@ -1170,7 +1203,7 @@ fn publish(text: &str, crossings: &[Value]) -> Result<(), Box<dyn std::error::Er
     let course = Course::from_str(&loaded)?;
     println!("{}", ascii_map(&course));
     println!("distance_m elevation_m grade_pct");
-    println!("{}", elevation_table(&course, 100.0));
+    println!("{}", elevation_table(&course, 500.0));
     let mut crest = 0.0f32;
     let mut crest_at = 0.0;
     let mut d = 0.0;
@@ -1205,11 +1238,9 @@ fn publish(text: &str, crossings: &[Value]) -> Result<(), Box<dyn std::error::Er
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (k, ridge, climb_scale, desc_scale, ridge_sep) = fit()?;
-    println!(
-        "solved ridge = {ridge:.3} m ridge_sep = {ridge_sep:.3} at k = {k:.6} (climb_scale {climb_scale:.4}, desc_scale {desc_scale:.4})"
-    );
-    let built = build(ridge, k, climb_scale, desc_scale, ridge_sep);
+    let (k, len_a, len_b) = fit()?;
+    println!("solved len_a = {len_a:.3} m len_b = {len_b:.3} m at k = {k:.6}");
+    let built = build_plan(k, len_a, len_b);
     let spans = balance(&built)?;
     print_spans(&spans);
     let rough = course_json(&built, &spans, 0.0, 0.0, &[]);

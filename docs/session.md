@@ -119,7 +119,10 @@ music_folder = "/home/rider/Music/rides"
 | `course` | `penguin_pass` | `"penguin_pass"`, or `{ terrain, distance_km, seed }` |
 | `music_volume` | 60 | 0 to 100 |
 | `music_folder` | absent | path to the rider's music folder |
-| `rider` | `nils` | any name; `nils` and `sigrid` are the usual ones |
+| `rider` | `nils` | preset id from [`RiderPreset::all()`](../crates/pp-rider/src/build.rs); unknown text is kept |
+| `kit` | `default` | `default` or a kit id such as `kit-sunrise`; blank loads as `default` |
+| `bike` | `all-rounder` | cosmetic frame id: `all-rounder`, `aero`, `gravel`, `classic-steel`, or `tt`; unknown text is kept and falls back to All-Rounder at load when blank |
+| `bot_riders` | `classic` | `classic` (Tier-1 human bots only) or `all` (mix in Penguin, Goblin, Orc, Yeti, Cyber-Rider on the peloton) |
 | `zwift_controllers` | false | true or false |
 | `heart_rate_id` | absent | Bluetooth address of a heart-rate strap |
 | `heart_rate_name` | absent | advertised name of that strap |
@@ -138,7 +141,7 @@ Older settings files may still use `tv_dashboard_enabled` or
 
 `music_volume` is the playback level Godot applies, from 0 to 100. `music_folder` is the rider's own folder of music files. An older file without these keys loads volume 60 and no folder. A folder that is not on disk is kept. `Settings::missing_music_folder` returns that path so the menu can say it is missing.
 
-`rider` is the on-screen rider. A missing key loads `nils`. Any other text is kept. `zwift_controllers` loads `false` when the key is missing. `heart_rate_id` and `heart_rate_name` remember a strap. Delete them, or call `forget_heart_rate`, to forget it. An older file without these keys loads `nils`, controllers off, and no strap.
+`rider` is the on-screen rider preset. A missing key loads `nils`. Any other text is kept. `kit` is the jersey paint; missing or blank loads `default`. `bike` is the cosmetic frame; missing or blank loads `all-rounder`. `bot_riders` loads `classic` when missing; only `all` (any casing) selects the expanded bot cast—anything else normalizes to `classic`. `zwift_controllers` loads `false` when the key is missing. `heart_rate_id` and `heart_rate_name` remember a strap. Delete them, or call `forget_heart_rate`, to forget it. An older file without these keys loads `nils`, `default` kit, `all-rounder` bike, `classic` bot riders, controllers off, and no strap.
 
 `display_name` is the name other riders see. A missing or blank value loads as empty. The settings file does not invent a name. `share_heart` loads `false` when the key is missing. When it is true, the room sample includes heart rate.
 
@@ -239,7 +242,7 @@ At the end of a ride the session adds the distance, ascent, time, fish, best com
 
 ## Bots, workouts, and Strava
 
-`settings.bots_count` is how many cast riders share the road, from 0 to 24, default 8. The peloton takes the first four, eight, or twelve names from the pinned table; counts above twelve still mean twelve on the road. `0` leaves the local peloton empty. On a solo ride `play().bots` is then empty and the draft saving is 0. Otherwise the peloton is rebuilt when the course loads, the ride restarts, or the count changes. In a shared ride the draft factor is the smaller of that peloton and any remote rider. A client passes a count of 0 into the peloton for the ticks it is a guest, and does not write that 0 back to settings. The built-in loop uses seed 1. A generated route uses its route seed. The seed no longer chooses who is on the road; it only jitters start spacing and the power-wave phase. Each riding frame multiplies the bike's drag area by the draft factor, after any powerup drag scale, then steps the bike, then moves the bots. `draft_saving_pct` is `(1 - draft_factor) * 100`, rounded, and capped at 40.
+`settings.bots_count` is how many cast riders share the road, from 0 to 24, default 8. The peloton takes the first four, eight, or twelve names from the pinned table; counts above twelve still mean twelve on the road. With `bot_riders` at `classic`, every bot uses a Tier-1 human preset from the cast table (`nils`, `sigrid`, `henrik`, `maya`, or `tomas`). With `bot_riders` at `all`, fixed slots in the twelve-rider table swap to Penguin, Goblin, Orc, Yeti, and Cyber-Rider; extra slots can cycle those characters too. Each bot still carries its own cosmetic `bike` id from the cast row. Player `bike` and `bot_riders` changes apply when the peloton is next rebuilt (course load, restart, or count change). `0` leaves the local peloton empty. On a solo ride `play().bots` is then empty and the draft saving is 0. Otherwise the peloton is rebuilt when the course loads, the ride restarts, or the count changes. In a shared ride the draft factor is the smaller of that peloton and any remote rider. A client passes a count of 0 into the peloton for the ticks it is a guest, and does not write that 0 back to settings. The built-in loop uses seed 1. A generated route uses its route seed. The seed no longer chooses who is on the road; it only jitters start spacing and the power-wave phase. Each riding frame multiplies the bike's drag area by the draft factor, after any powerup drag scale, then steps the bike, then moves the bots. `draft_saving_pct` is `(1 - draft_factor) * 100`, rounded, and capped at 40.
 
 `settings.time_of_day` is `day` (the default), `auto`, `dawn`, `sunset`, or `night`. `settings.weather` is `clear` (the default), `auto`, `cloudy`, `rain`, `snow`, or `fog`. Older files load those defaults.
 

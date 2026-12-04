@@ -37,6 +37,7 @@ struct Live {
     tag: Gd<Label3D>,
     preset: String,
     kit: String,
+    bike: String,
     mesh_alpha: f32,
 }
 
@@ -79,6 +80,10 @@ impl BotField {
                     live.node.bind_mut().set_kit(&bot.kit);
                     live.kit.clone_from(&bot.kit);
                 }
+                if live.bike != bot.bike {
+                    live.node.bind_mut().set_bike(&bot.bike);
+                    live.bike.clone_from(&bot.bike);
+                }
                 place(
                     &mut live,
                     bot,
@@ -114,6 +119,7 @@ impl BotField {
             let mut rider = node.bind_mut();
             rider.set_preset(&bot.preset);
             rider.set_kit(&bot.kit);
+            rider.set_bike(&bot.bike);
         }
         let mut tag = Label3D::new_alloc();
         tag.set_name("Tag");
@@ -132,6 +138,7 @@ impl BotField {
             tag,
             preset: bot.preset.clone(),
             kit: bot.kit.clone(),
+            bike: bot.bike.clone(),
             mesh_alpha: 1.0,
         };
         place(&mut live, bot, humans, course, lane, rider_distance_m, dt);

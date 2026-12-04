@@ -11,12 +11,14 @@ use crate::rig::{
     WHEEL_RADIUS,
 };
 use crate::{
-    MAX_STEER_RAD, PartId, PartTransform, Pose, PoseInput, RiderModel, RiderPreset, RiderStyle,
-    StyleColor,
+    BikeKind, Kit, KitPattern, MAX_STEER_RAD, PartId, PartTransform, Pose, PoseInput, RiderModel,
+    RiderPreset, RiderStyle, StyleColor,
 };
 
 /// Triangle budget for the whole bike and rider.
 const TRIANGLE_BUDGET: usize = 20_000;
+/// Upper bound for named presets and bike-variant builds.
+const PRESET_TRIANGLE_BUDGET: usize = 22_000;
 
 fn model() -> RiderModel {
     RiderModel::build(&RiderStyle::default())
@@ -1512,10 +1514,34 @@ fn time_poses(model: &RiderModel) -> f64 {
 #[test]
 fn presets_name_both_riders_and_nils_is_the_reference_model() {
     let all = RiderPreset::all();
-    assert_eq!(all.map(|preset| preset.id), ["nils", "sigrid"]);
-    assert_eq!(all.map(|preset| preset.name), ["Nils", "Sigrid"]);
+    assert_eq!(
+        all.map(|preset| preset.id),
+        [
+            "nils", "sigrid", "henrik", "maya", "tomas", "penguin", "goblin", "orc", "yeti",
+            "cyber"
+        ]
+    );
+    assert_eq!(
+        all.map(|preset| preset.name),
+        [
+            "Nils",
+            "Sigrid",
+            "Henrik",
+            "Maya",
+            "Tomas",
+            "Emperor Penguin",
+            "Goblin",
+            "Orc",
+            "Alpine Yeti",
+            "Cyber-Rider",
+        ]
+    );
     assert!(RiderPreset::get("no-such-rider").is_none());
+    for (i, preset) in all.into_iter().enumerate() {
+        assert_eq!(preset.is_classic(), i < 5, "{}", preset.id);
+    }
     let nils = RiderPreset::nils();
+    assert_eq!(all[0].id, "nils");
     assert_eq!(
         RiderModel::build_preset(&nils).parts(),
         RiderModel::build(&RiderStyle::default()).parts()
@@ -1524,6 +1550,241 @@ fn presets_name_both_riders_and_nils_is_the_reference_model() {
         RiderModel::build_preset(&RiderPreset::sigrid()).parts(),
         RiderModel::build(&RiderStyle::default()).parts()
     );
+}
+
+fn assert_closed_outward_shells(model: &RiderModel, context: &str) {
+    for part in model.parts() {
+        assert!(
+            !part.surfaces().is_empty(),
+            "{context} {}: no geometry",
+            part.name()
+        );
+        check::assert_part_valid(part);
+        for shell in check::shells(part) {
+            assert!(
+                shell.closed,
+                "{context} {}: open shell of {} triangles near {:?}",
+                part.name(),
+                shell.triangles,
+                shell.sample
+            );
+            assert!(
+                shell.volume_m3 > 0.0,
+                "{context} {}: inward-facing shell of {} triangles near {:?}",
+                part.name(),
+                shell.triangles,
+                shell.sample
+            );
+        }
+    }
+}
+
+fn assert_preset_pose_ik(model: &RiderModel, context: &str) {
+    let rig = model.rig();
+    for (name, mode) in riding_modes() {
+        let (knee_low, knee_high) = if mode.stand > 0.0 {
+            (60.0, 165.0)
+        } else {
+            (60.0, 155.0)
+        };
+        let mut furthest_reach = 0.0_f32;
+        for step in 0..360 {
+            let input = PoseInput {
+                crank_angle_rad: (step as f32).to_radians(),
+                steer_rad: 0.1 * (step as f32 * 0.05).sin(),
+                ..mode
+            };
+            let pose = model.pose(&input);
+            let joints = solve(rig, &input).joints;
+            for (i, side) in [-1.0_f32, 1.0].into_iter().enumerate() {
+                let label = format!("{context} {name}, {step} deg, side {side}");
+                let (hip, knee, ankle) = leg_joints_of(&pose, side, rig.shin);
+                let [_, _, _, foot] = leg(side);
+                assert!(
+                    (hip.distance(knee) - rig.thigh).abs() < 1.0e-4,
+                    "{label}: thigh"
+                );
+                assert!(
+                    (knee.distance(ankle) - rig.shin).abs() < 1.0e-4,
+                    "{label}: shin"
+                );
+                assert!(
+                    ankle.distance(place(&pose, foot, rig.ankle)) < 1.0e-4,
+                    "{label}: ankle"
+                );
+                let span = hip.distance(ankle);
+                assert!(
+                    span < rig.thigh + rig.shin - 1.0e-3,
+                    "{label}: leg locked ({span} m)"
+                );
+                let knee_angle = (hip - knee).angle_between(ankle - knee).to_degrees();
+                assert!(
+                    (knee_low..=knee_high).contains(&knee_angle),
+                    "{label}: knee {knee_angle}"
+                );
+
+                let [upper, fore, hand] = arm(side);
+                let (shoulder, elbow, wrist) = (
+                    origin(&pose, upper),
+                    origin(&pose, fore),
+                    origin(&pose, hand),
+                );
+                assert!(
+                    (shoulder.distance(elbow) - rig.upper_arm).abs() < 1.0e-4,
+                    "{label}: upper arm"
+                );
+                assert!(
+                    (elbow.distance(wrist) - rig.forearm).abs() < 1.0e-4,
+                    "{label}: forearm"
+                );
+                let elbow_angle = (shoulder - elbow).angle_between(wrist - elbow).to_degrees();
+                assert!(
+                    (80.0..172.0).contains(&elbow_angle),
+                    "{label}: elbow {elbow_angle}"
+                );
+                furthest_reach = furthest_reach.max(joints.shoulder_reach[i]);
+            }
+        }
+        assert!(
+            furthest_reach < 0.05,
+            "{context} {name}: shoulder pulled {furthest_reach} m"
+        );
+    }
+}
+
+#[test]
+fn every_preset_has_valid_closed_outward_shells_within_triangle_budget() {
+    for preset in RiderPreset::all() {
+        let model = RiderModel::build_preset(&preset);
+        assert_closed_outward_shells(&model, preset.id);
+        let total = model.triangle_count();
+        println!("{}/triangles: {total}", preset.id);
+        assert!(
+            total <= PRESET_TRIANGLE_BUDGET,
+            "{}: {total} triangles over budget {PRESET_TRIANGLE_BUDGET}",
+            preset.id
+        );
+    }
+}
+
+#[test]
+fn every_preset_pose_ik_is_valid_across_riding_modes() {
+    for preset in RiderPreset::all() {
+        let model = RiderModel::build_preset(&preset);
+        assert_preset_pose_ik(&model, preset.id);
+    }
+}
+
+#[test]
+fn every_preset_recolouring_changes_only_matching_surfaces() {
+    for preset in RiderPreset::all() {
+        let base_style = preset.style;
+        let base = RiderModel::build_preset(&preset);
+        let new_rgb = [0.31, 0.72, 0.13];
+        for color in StyleColor::ALL {
+            let mut style = base_style;
+            style.set_color(color, new_rgb);
+            let model = RiderModel::build_with(&style, &preset.build);
+            let mut changed = 0;
+            for (before, after) in base.parts().iter().zip(model.parts()) {
+                for (b, a) in before.surfaces().iter().zip(after.surfaces()) {
+                    assert_eq!(b.positions, a.positions, "{} {color:?}", preset.id);
+                    assert_eq!(b.normals, a.normals);
+                    assert_eq!(b.indices, a.indices);
+                    if b.style_color == Some(color) {
+                        assert_eq!(a.material.base_color, new_rgb);
+                        changed += 1;
+                    } else {
+                        assert_eq!(b.material.base_color, a.material.base_color);
+                    }
+                }
+            }
+            assert!(changed > 0, "{} {color:?}", preset.id);
+        }
+    }
+}
+
+#[test]
+fn every_bike_kind_with_nils_is_valid_and_poses_cleanly() {
+    let preset = RiderPreset::nils();
+    for &bike in BikeKind::all() {
+        let model = RiderModel::build_with_bike(&preset.style, &preset.build, bike);
+        assert_closed_outward_shells(&model, bike.id());
+        assert!(
+            model.triangle_count() <= PRESET_TRIANGLE_BUDGET,
+            "{}: over triangle budget",
+            bike.id()
+        );
+        assert_preset_pose_ik(&model, bike.id());
+    }
+}
+
+#[test]
+fn time_trial_tuck_hands_stay_on_aero_extensions_with_valid_arm_ik() {
+    let preset = RiderPreset::nils();
+    let model = RiderModel::build_with_bike(&preset.style, &preset.build, BikeKind::TimeTrial);
+    let rig = model.rig();
+    let mode = PoseInput {
+        tuck: 1.0,
+        ..PoseInput::default()
+    };
+    for step in 0..360 {
+        let input = PoseInput {
+            crank_angle_rad: (step as f32).to_radians(),
+            steer_rad: 0.1 * (step as f32 * 0.05).sin(),
+            ..mode
+        };
+        let pose = model.pose(&input);
+        let joints = solve(rig, &input).joints;
+        for (i, side) in [-1.0_f32, 1.0].into_iter().enumerate() {
+            let [upper, fore, hand] = arm(side);
+            let wrist = origin(&pose, hand);
+            let grip = place(&pose, hand, GRIP_LOCAL);
+            let hood = Vec3::from_array(if side < 0.0 {
+                pose.anchors.hood_l
+            } else {
+                pose.anchors.hood_r
+            });
+            let to_tape = model
+                .part(PartId::ForkBars)
+                .surfaces()
+                .iter()
+                .filter(|s| s.style_color == Some(StyleColor::BarTape))
+                .flat_map(|s| &s.positions)
+                .map(|p| place(&pose, PartId::ForkBars, Vec3::from_array(*p)).distance(grip))
+                .fold(f32::MAX, f32::min);
+            let context = format!("TT tuck {step} deg, side {side}");
+            assert!(to_tape < 0.025, "{context}: grip {to_tape} m from tape");
+            assert!(
+                grip.z < hood.z - 0.10,
+                "{context}: grip not forward on aero extensions"
+            );
+            let shoulder = origin(&pose, upper);
+            let elbow = origin(&pose, fore);
+            assert!(
+                (shoulder.distance(elbow) - rig.upper_arm).abs() < 1.0e-4,
+                "{context}"
+            );
+            assert!(
+                (elbow.distance(wrist) - rig.forearm).abs() < 1.0e-4,
+                "{context}"
+            );
+            assert!(joints.shoulder_reach[i] < 0.05, "{context}: shoulder pull");
+        }
+    }
+}
+
+#[test]
+fn every_kit_on_nils_has_valid_closed_manifold_shells() {
+    let preset = RiderPreset::nils();
+    for kit in Kit::all() {
+        let style = kit.paint(preset.style);
+        let model = RiderModel::build_with(&style, &preset.build);
+        assert_closed_outward_shells(&model, kit.id);
+        if kit.id == "kit-kom-dots" {
+            assert_eq!(style.pattern, KitPattern::PolkaDots);
+        }
+    }
 }
 
 #[test]

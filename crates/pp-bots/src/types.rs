@@ -33,12 +33,17 @@ pub struct BotState {
     pub id: u32,
     /// Given name from the built-in list.
     pub name: String,
-    /// Rider preset id, `nils` or `sigrid`.
+    /// Rider preset id, such as `nils`, `sigrid`, `henrik`, `maya`, or `tomas`.
+    /// With Bot riders set to All, some cast members use Tier-2 ids such as
+    /// `penguin`, `goblin`, `orc`, `yeti`, or `cyber`.
     pub preset: String,
     /// Kit id: one of `default`, `kit-sunrise`, `kit-glacier`, `kit-kom-dots`,
     /// `kit-fuchsia`, `kit-lime`, `kit-plum`, `kit-pear`, `kit-cobalt`,
     /// `kit-mint`, `kit-rose`, or `kit-olive`.
     pub kit: String,
+    /// Cosmetic bicycle frame id, such as `all-rounder`, `aero`, `gravel`,
+    /// `classic-steel`, or `tt`. Physics and pace are unchanged.
+    pub bike: String,
     /// Odometer, in metres, on the same scale as the player.
     pub total_distance_m: f64,
     /// Speed from the bike model, in metres per second.

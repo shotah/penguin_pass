@@ -44,6 +44,8 @@ pub enum MainRow {
     Weather,
     /// Computer riders count.
     BotsCount,
+    /// Classic or all computer-rider presets.
+    BotRiders,
     /// Fish and powerups.
     Arcade,
     /// Best-lap ghost.
@@ -89,6 +91,7 @@ impl MainRow {
         MainRow::TimeOfDay,
         MainRow::Weather,
         MainRow::BotsCount,
+        MainRow::BotRiders,
         MainRow::Arcade,
         MainRow::Ghost,
         MainRow::Fullscreen,
@@ -152,6 +155,7 @@ const SECTIONS: &[(&str, &[MainRow])] = &[
             MainRow::TimeOfDay,
             MainRow::Weather,
             MainRow::BotsCount,
+            MainRow::BotRiders,
             MainRow::Arcade,
             MainRow::Ghost,
         ],
@@ -352,6 +356,8 @@ pub struct Snapshot {
     pub riders: Vec<RiderOption>,
     /// `default` plus the kits this profile has unlocked.
     pub kits: Vec<RiderOption>,
+    /// Cosmetic bike frames in menu order.
+    pub bikes: Vec<RiderOption>,
     /// What the Strava row should say.
     pub strava: crate::extras::StravaRow,
     /// The ride is in a multiplayer room.
@@ -565,6 +571,12 @@ impl MenuState {
                         return Action::Apply(toggled(snap.settings.clone(), row));
                     }
                     MainRow::Strava => return Action::Strava,
+                    MainRow::BotRiders => {
+                        let mut settings = snap.settings.clone();
+                        settings.bot_riders =
+                            crate::extras::toggle_bot_riders(&settings.bot_riders);
+                        return Action::Apply(settings);
+                    }
                     MainRow::TrainerDifficulty
                     | MainRow::RiderWeight
                     | MainRow::BikeWeight
@@ -852,6 +864,9 @@ impl MenuState {
                 Some(MainRow::TimeOfDay) => "Day, a clock that moves with the ride, dawn, sunset, or night.".to_owned(),
                 Some(MainRow::Weather) => "Clear, a changing sky, cloud, rain, snow, or fog.".to_owned(),
                 Some(MainRow::BotsCount) => "Computer riders on the road. Off, or a small group.".to_owned(),
+                Some(MainRow::BotRiders) => {
+                    "Classic keeps computer riders grounded. All mixes in Penguin, Goblin, Orc, Yeti, and Cyber-Rider.".to_owned()
+                }
                 Some(MainRow::Strava) => "Open Strava in the browser, or disconnect.".to_owned(),
                 Some(MainRow::StravaAutoUpload) => "Send a saved ride when Strava is connected.".to_owned(),
                 Some(MainRow::RestingHr) => "Resting HR feeds Karvonen heart-rate reserve when threshold HR is not set. Left and right change it. Auto leaves it unset.".to_owned(),
@@ -1021,6 +1036,10 @@ fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
             "Other riders    ◀ {} ▶",
             crate::extras::bots_label(settings.bots_count)
         ),
+        MainRow::BotRiders => format!(
+            "Bot riders    ◀ {} ▶",
+            crate::extras::bot_riders_label(&settings.bot_riders)
+        ),
         MainRow::Arcade => format!("Fish and powerups    {}", on_off(settings.arcade)),
         MainRow::Ghost => format!("Ghost    {}", on_off(settings.ghost)),
         MainRow::Fullscreen => format!("Full screen    {}", on_off(settings.fullscreen)),
@@ -1107,6 +1126,10 @@ fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> Option<Setti
         }
         MainRow::BotsCount => {
             settings.bots_count = crate::extras::cycle_bots(settings.bots_count, increase);
+            Some(settings)
+        }
+        MainRow::BotRiders => {
+            settings.bot_riders = crate::extras::toggle_bot_riders(&settings.bot_riders);
             Some(settings)
         }
         MainRow::MusicVolume => {
@@ -1449,6 +1472,10 @@ mod tests {
             kits: vec![RiderOption {
                 id: "default".to_owned(),
                 name: "Default".to_owned(),
+            }],
+            bikes: vec![RiderOption {
+                id: "all-rounder".to_owned(),
+                name: "All-Rounder Road".to_owned(),
             }],
             strava: crate::extras::StravaRow::Connect,
             in_group: false,
@@ -1810,6 +1837,10 @@ mod tests {
             )
         );
         assert_eq!(
+            view.lines[display_index(MainRow::BotRiders)],
+            "Bot riders    ◀ Classic ▶"
+        );
+        assert_eq!(
             view.lines[display_index(MainRow::HeartRate)],
             "Heart rate    Pair strap"
         );
@@ -1858,6 +1889,33 @@ mod tests {
         assert!(menu.open);
         assert_eq!(menu.page(), Page::Main);
         assert_eq!(menu.index, MainRow::HeartRate.index());
+    }
+
+    #[test]
+    fn bot_riders_row_toggles_with_accept_and_arrows() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        menu.index = MainRow::BotRiders.index();
+        let view = menu.view(&snap());
+        assert_eq!(
+            view.lines[display_index(MainRow::BotRiders)],
+            "Bot riders    ◀ Classic ▶"
+        );
+        assert!(view.detail.contains("Penguin, Goblin"));
+
+        if let Action::Apply(settings) = menu.handle(Command::Accept, &snap()) {
+            assert_eq!(settings.bot_riders, "all");
+        } else {
+            panic!("accept should apply all riders");
+        }
+
+        let mut snap_all = snap();
+        snap_all.settings.bot_riders = "all".to_owned();
+        if let Action::Apply(settings) = menu.handle(Command::Right, &snap_all) {
+            assert_eq!(settings.bot_riders, "classic");
+        } else {
+            panic!("right should toggle bot riders");
+        }
     }
 
     #[test]

@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use pp_bots::PlayerInput;
+use pp_bots::{BotConfig, PlayerInput};
 use pp_cast::{
     CastConfig, CastServer, CastSnapshot, CastVideoFrame, CourseProfile, HlsSlot,
     ProfilePoint as CastPoint, TvCastManager,
@@ -2994,8 +2994,17 @@ impl Session {
             let reversed = course.is_reversed();
             self.play_state.open(course, &choice, arcade, reversed);
             let peaks = &self.coach.profile.peaks;
-            self.group
-                .on_ride_start(course, &choice, count, ftp_w, peaks, dir.as_deref());
+            self.group.on_ride_start(
+                course,
+                &choice,
+                BotConfig {
+                    count,
+                    all_riders: self.settings.bot_riders == "all",
+                },
+                ftp_w,
+                peaks,
+                dir.as_deref(),
+            );
         } else {
             self.play_state.open_endless(&choice, arcade);
             let peaks = &self.coach.profile.peaks;
@@ -3621,7 +3630,14 @@ impl Session {
             let count = rules.bot_count;
             let choice = self.choice.clone();
             if let Some(course) = self.ride.course() {
-                self.group.sync_count(course, &choice, count);
+                self.group.sync_count(
+                    course,
+                    &choice,
+                    BotConfig {
+                        count,
+                        all_riders: self.settings.bot_riders == "all",
+                    },
+                );
             }
         }
     }
@@ -3937,6 +3953,7 @@ impl Session {
                 name,
                 preset: remote.preset.clone(),
                 kit: remote.kit.clone(),
+                bike: "all-rounder".to_owned(),
                 total_distance_m: crate::room::align_distance(remote.distance_m, own, lap),
                 speed_mps: remote.speed_mps,
                 power_w: f32::from(remote.power_w),
@@ -3995,7 +4012,14 @@ impl Session {
         let count = self.peloton_count();
         let choice = self.choice.clone();
         if let Some(course) = self.ride.course() {
-            self.group.sync_count(course, &choice, count);
+            self.group.sync_count(
+                course,
+                &choice,
+                BotConfig {
+                    count,
+                    all_riders: self.settings.bot_riders == "all",
+                },
+            );
         }
         let draft = self.combined_draft(&self.player_input(&before, power_w));
         let mut profile = if assisted {

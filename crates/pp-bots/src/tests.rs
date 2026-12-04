@@ -5,7 +5,7 @@ use std::str::FromStr;
 use pp_core::RiderProfile;
 use pp_course::{Course, MAX_SPEED_MPS, acceleration_mps2};
 
-use crate::cast::{CAST, CastRow};
+use crate::cast::{CAST, CastRow, replacement_preset};
 
 const DEFAULT_NAMES: [&str; 8] = [
     "Signe", "Lars", "Linnea", "Otto", "Freya", "Hugo", "Ingrid", "Peder",
@@ -84,6 +84,7 @@ fn rider_for_row(row: &CastRow) -> Rider {
         name: row.name.to_string(),
         preset: row.preset.to_string(),
         kit: row.kit.to_string(),
+        bike: row.bike.to_string(),
         mass_kg: row.mass_kg,
         profile: RiderProfile {
             rider_mass_kg: row.mass_kg,
@@ -332,7 +333,14 @@ fn scripted(course: &Course, seed: u64, dt: f32, seconds: f32) -> Vec<crate::Bot
 #[test]
 fn zero_count_is_an_empty_road() {
     let course = Course::penguin_pass();
-    let mut peloton = Peloton::new(&course, 1, BotConfig { count: 0 });
+    let mut peloton = Peloton::new(
+        &course,
+        1,
+        BotConfig {
+            count: 0,
+            all_riders: false,
+        },
+    );
     let player = player_at(0.0, 0.0, 200.0);
     assert!(peloton.riders().is_empty());
     assert!(peloton.tick(1.0 / 60.0, &player).is_empty());
@@ -393,9 +401,61 @@ fn no_two_cast_members_share_preset_and_kit() {
 }
 
 #[test]
+fn cast_bikes_flow_into_bot_state() {
+    let peloton = Peloton::new(&flat_loop(5_000.0), 3, BotConfig::default());
+    for (index, rider) in peloton.riders().iter().enumerate() {
+        assert_eq!(rider.bike, CAST[index].bike);
+        assert!(!rider.bike.is_empty());
+    }
+}
+
+#[test]
+fn all_riders_false_keeps_human_presets_true_swaps_tier_two() {
+    let course = flat_loop(5_000.0);
+    let classic = Peloton::new(
+        &course,
+        3,
+        BotConfig {
+            count: 12,
+            all_riders: false,
+        },
+    );
+    let mixed = Peloton::new(
+        &course,
+        3,
+        BotConfig {
+            count: 12,
+            all_riders: true,
+        },
+    );
+    assert_eq!(classic.riders()[2].preset, "maya");
+    assert_eq!(mixed.riders()[2].preset, "penguin");
+    assert_eq!(classic.riders()[5].preset, "nils");
+    assert_eq!(mixed.riders()[5].preset, "goblin");
+    assert_eq!(mixed.riders()[7].preset, "orc");
+    assert_eq!(mixed.riders()[9].preset, "yeti");
+    assert_eq!(mixed.riders()[11].preset, "cyber");
+    assert_eq!(classic.riders()[0].preset, mixed.riders()[0].preset);
+}
+
+#[test]
+fn replacement_preset_rotates_tier_two_when_all_riders() {
+    let row = &CAST[0];
+    assert_eq!(replacement_preset(0, row, false, 0), "sigrid");
+    assert_eq!(replacement_preset(0, row, true, 0), "penguin");
+    assert_eq!(replacement_preset(1, row, true, 1), "goblin");
+    assert_eq!(replacement_preset(2, row, true, 0), "penguin");
+    assert_eq!(replacement_preset(4, row, true, 4), "cyber");
+    assert_eq!(replacement_preset(4, row, true, 5), "penguin");
+}
+
+#[test]
 fn cutters_sit_beside_the_player_then_ease_home() {
     let course = flat_loop(500.0);
-    let limits = Limits::from_config(BotConfig { count: 6 });
+    let limits = Limits::from_config(BotConfig {
+        count: 6,
+        all_riders: false,
+    });
     let mut rng = Rng::new(3);
     let mut roster = Roster::new();
     let mut riders = build_cast(&mut roster, &mut rng, &limits, 500.0);
@@ -413,7 +473,14 @@ fn cutters_sit_beside_the_player_then_ease_home() {
     let slot = cut_slot(hugo_index, &riders, &player, 5.0).expect("neighbour slot");
     assert!((slot - player.slot).abs() >= 0.5);
     assert!((slot - player.slot).abs() <= 1.6);
-    let mut peloton = Peloton::new(&course, 12, BotConfig { count: 6 });
+    let mut peloton = Peloton::new(
+        &course,
+        12,
+        BotConfig {
+            count: 6,
+            all_riders: false,
+        },
+    );
     let mut player = player_at(0.0, 2.5, 50.0);
     player.slot = 5.0;
     let dt = 1.0 / 60.0;

@@ -146,16 +146,16 @@ func _commands() -> Array[String]:
 	steps.append("ride")
 	steps.append("back")
 	steps.append("shot|26-pause-workout|pause|Settings|")
-	# Settings focusable rows are 0..26. Down skips section headers.
+	# Settings focusable rows are 0..27. Down skips section headers.
 	# Top is Trainer. Mid is Other riders (row 13, World & ride).
-	# Bottom is Open rides folder (row 26).
+	# Bottom is Open rides folder (row 27).
 	steps.append("home")
 	_repeat(steps, "down", 10)
 	steps.append("accept")
 	steps.append("shot|14-settings-top|settings|Settings||Trainer    ")
 	_repeat(steps, "down", 13)
 	steps.append("shot|15-settings-mid|settings|Settings||Other riders")
-	_repeat(steps, "down", 13)
+	_repeat(steps, "down", 14)
 	steps.append("shot|16-settings-bottom|settings|Settings||Open rides folder")
 	# Trainer on the title is index 5 and opens pairing directly.
 	steps.append("home")
@@ -167,11 +167,11 @@ func _commands() -> Array[String]:
 	_repeat(steps, "down", 6)
 	steps.append("accept")
 	steps.append("shot|18-heart-rate|settings|Heart rate|")
-	# Cast to TV is settings row 23, opened from Settings on the title.
+	# Cast to TV is settings row 24, opened from Settings on the title.
 	steps.append("home")
 	_repeat(steps, "down", 10)
 	steps.append("accept")
-	_repeat(steps, "down", 23)
+	_repeat(steps, "down", 24)
 	steps.append("accept")
 	steps.append("shot|19-cast-tv|settings|Cast to TV|")
 	return steps

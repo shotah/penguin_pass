@@ -24,7 +24,10 @@ credits and the Steam page.
 | Sand 01 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/sand_01 | Desert sand |
 | Kloppenheim 06 (Pure Sky) | Greg Zaal, sky edits by Jarod Guest, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/kloppenheim_06_puresky | Sky |
 | Penguin Pass original 3D kit (`godot/assets/penguin-pass/`) | Penguin Pass | CC0 1.0 | `tools/models/*.py` | Every placed mesh: conifers, broadleafs, grass, shrubs, rocks, cliffs, village kit, road props, water, fish, desert saguaros/arch, wheat, hut, viaduct, mount penguin — indexed in `manifest.json` |
-| Penguin Pass conifers (`pp_pine_1`–`pp_pine_5`) | Penguin Pass | CC0 1.0 | `tools/models/pp_pines.py` | Five alpine spruce/pine silhouettes with solid matte scalloped tiers and deep buried root buttresses (`-1.8`..`-2.6 m`, `origin_at_base: false`, `lift_m: 0.0`) sharing `pine_bark.png` and `pine_foliage.png` |
+| Penguin Pass conifers (`pp_pine_1`–`pp_pine_8`) | Penguin Pass | CC0 1.0 | `tools/models/pp_pines.py` | Eight alpine spruce/pine/larch/fir silhouettes with solid matte scalloped tiers and deep buried root buttresses (`-1.8`..`-2.6 m`, `origin_at_base: false`, `lift_m: 0.0`) sharing `pine_bark.png` and `pine_foliage.png` |
+| Penguin Pass broadleaf trees (`pp_broadleaf_1`–`pp_broadleaf_5`) | Penguin Pass | CC0 1.0 | `tools/models/pp_foliage.py` | Roadside broadleaf silhouettes with sculpted leaf cushions and buried buttresses (`-2.0`..`-2.5 m`); `foliage_broadleaf.png`, `foliage_birch_bark.png`, `foliage_autumn.png` |
+| Penguin Pass jungle trees (`pp_jungle_1`–`pp_jungle_4`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle.py` | Tropical kapok, coconut palm, strangler fig, and palmetto (`2,332`–`3,570` tris); `jungle_bark.png`, `jungle_foliage.png` |
+| Penguin Pass Mount Penguin (`pp_mount_penguin`) | Penguin Pass | CC0 1.0 | `tools/models/pp_mount_penguin.py` | 16,306-tri snow-covered penguin-head cliff (190 m AABB, +145 m crown, −45.0 m bedrock skirt); `mount_penguin_rock.png` (1024×1024) |
 | Penguin Pass rocks (`pp_rock_*`, `pp_cliff_*`, 21 glTFs) | Penguin Pass | CC0 1.0 | `tools/models/pp_rocks.py` | Six rock archetypes × three stone types plus three cliff buttresses; buried bedrock skirts (`origin_at_base: false`, `lift_m: 0.0`) |
 | Penguin Pass desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`) | Penguin Pass | CC0 1.0 | `tools/models/pp_desert_flora.py` | Desert cactus scatter and sandstone arch landmarks |
 | Penguin Pass wooden fences (`pp_fence`, `pp_fence_post`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fence.py` | Modular alpine post-and-rail pasture fences and corner posts |
@@ -76,19 +79,22 @@ in `crates/pp-godot/src/world/terrain.rs`.
 How a new mesh is built, exported, and checked is in
 [blender-assets.md](blender-assets.md).
 
-The five `pp_pine_1`–`pp_pine_5` conifers live in `godot/assets/penguin-pass/`
+The eight `pp_pine_1`–`pp_pine_8` conifers live in `godot/assets/penguin-pass/`
 and replace the removed Quaternius pines in `alpine.json`. Flatpak Blender 5.3 runs
-`tools/models/pp_pines.py -- --export` to regenerate all 5 glTFs (7.1–10.9 m
-tall, 361–621 triangles each, solid matte scalloped tiers, `alpha_cutout: false`,
-flush root bases on Z = 0), two self-contained 512×512 textures (`pine_bark.png`
-and matte `pine_bough.png`), and preview sheets (`tools/models/previews/pp_pines_lineup.png`,
-`pp_pines_detail.png`). `pp_grass_1`/`pp_grass_2`, `pp_broadleaf_1`/`pp_broadleaf_2`
-(`pp_foliage.py`), and the undergrowth kit — `pp_shrub_alpine_a`/`b`,
+`tools/models/pp_pines.py -- --export` to regenerate all 8 glTFs (7.1–14.4 m
+tall, 396–1,156 triangles each, solid matte scalloped tiers, `alpha_cutout: false`,
+buried root buttresses), two self-contained 512×512 textures (`pine_bark.png`
+and matte `pine_foliage.png`), and preview sheets (`tools/models/previews/pp_pines_lineup.png`,
+`pp_pines_detail.png`). `pp_grass_1`/`pp_grass_2`, `pp_broadleaf_1`–`pp_broadleaf_5`
+(`pp_foliage.py`, plus `foliage_birch_bark.png` and `foliage_autumn.png`),
+`pp_jungle_1`–`pp_jungle_4` (`pp_jungle.py`, `jungle_bark.png`, `jungle_foliage.png`),
+and the undergrowth kit — `pp_shrub_alpine_a`/`b`,
 `pp_shrub_flowering`, `pp_fern`, `pp_flowers_alpine_a`/`b`, `pp_desert_sage`
 (`pp_undergrowth.py`) — replace Quaternius grass, bush, and flower scatter ids in
 `alpine.json` and desert scrub. Large `pp_cliff_granite_a`/`b` and
 `pp_cliff_sandstone_a` outcrops (`pp_rocks.py`) sit on sparse cliff scatter
-layers. `pp_viaduct`, `pp_mount_penguin`, `pp_fish`/`pp_fish_gold`, road props
+layers. `pp_viaduct`, rebuilt `pp_mount_penguin` (16,306 triangles, −45 m buried
+bedrock skirt, `origin_at_base: false`), `pp_fish`/`pp_fish_gold`, road props
 (`pp_milestone`, `pp_delineator`, `pp_segment_arch`, `pp_finish_arch`), and the
 alpine village kit (`pp_start_arch`, `pp_house_1`/`pp_house_2`, `pp_church`,
 `pp_farmhouse`, `pp_winery`, `pp_stone_wall`, `pp_fountain`) are registered in

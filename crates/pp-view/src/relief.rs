@@ -53,7 +53,7 @@ impl Default for Relief {
             terrace_m: 40.0,
             rise_near_m: 40.0,
             rise_far_m: 1_200.0,
-            side_m: 26.0,
+            side_m: 32.0,
         }
     }
 }
@@ -100,7 +100,7 @@ pub fn compose(
         let mesa = smoothstep(80.0, 240.0, dist);
         far = (field_y + side + far) * (1.0 - mesa) + stepped * mesa - field_y - side;
     }
-    let detail = value_noise(x / 70.0, z / 70.0, seed.wrapping_add(41)) * 1.3;
+    let detail = value_noise(x / 55.0, z / 55.0, seed.wrapping_add(41)) * 2.2;
     // One smooth surface. The run of the bank grows with the height
     // difference, so the slope stays under the cap and never steps.
     let natural = field_y + side + far + detail;
@@ -161,9 +161,9 @@ fn road_field(roads: &RoadIndex, x: f32, z: f32) -> (f32, f32, f32) {
 fn sidehill(x: f32, z: f32, seed: u32) -> f32 {
     // Two long octaves. A road crossing this is a sidehill: up one side, down
     // the other, and the high side changes over a few hundred metres.
-    let broad = value_noise(x / 640.0, z / 640.0, seed.wrapping_add(5));
-    let mid = value_noise(x / 280.0, z / 280.0, seed.wrapping_add(19));
-    broad * 0.78 + mid * 0.22
+    let broad = value_noise(x / 520.0, z / 520.0, seed.wrapping_add(5));
+    let mid = value_noise(x / 210.0, z / 210.0, seed.wrapping_add(19));
+    broad * 0.62 + mid * 0.38
 }
 
 fn warp(x: f32, z: f32, seed: u32) -> (f32, f32) {

@@ -42,7 +42,8 @@
           1.0,
           1.0
         ]
-      }
+      },
+      "alphaMode": "OPAQUE"
     }
   ],
   "meshes": [
@@ -78,74 +79,74 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 8041,
+      "count": 48778,
       "max": [
-        117.27162170410156,
-        165,
-        97.97865295410156
+        118.3042984008789,
+        145,
+        117.6246566772461
       ],
       "min": [
-        -126.2509765625,
-        -9.5367431640625e-07,
-        -79.22482299804688
+        -122.06163787841797,
+        -45.00000762939453,
+        -74.06314849853516
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 8041,
+      "count": 48778,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 8041,
+      "count": 48778,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 8041,
+      "count": 48778,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 8082,
+      "count": 48918,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 96492,
+      "byteLength": 585336,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 96492,
-      "byteOffset": 96492,
+      "byteLength": 585336,
+      "byteOffset": 585336,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 64328,
-      "byteOffset": 192984,
+      "byteLength": 390224,
+      "byteOffset": 1170672,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 64328,
-      "byteOffset": 257312,
+      "byteLength": 390224,
+      "byteOffset": 1560896,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 16164,
-      "byteOffset": 321640,
+      "byteLength": 97836,
+      "byteOffset": 1951120,
       "target": 34963
     }
   ],
@@ -157,7 +158,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 337804,
+      "byteLength": 2048956,
       "uri": "pp_mount_penguin.bin"
     }
   ]

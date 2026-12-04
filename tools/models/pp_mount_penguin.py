@@ -1,18 +1,14 @@
 # SPDX-License-Identifier: CC0-1.0
-"""Mount Penguin (Penguin Rushmore) — monumental faceted alpine peak.
+"""Mount Penguin — high-res snow-covered alpine granite cliff shaped like a penguin head.
 
-Sculpts a single unified, outward-wound, flat-shaded granite massif (~240 m wide
-x ~180 m deep x ~165 m tall) with sweeping snow-blanketed alpine shoulders,
-jagged flanking rock buttresses, and a noble carved granite penguin head and
-beak rising organically from the central summit buttress.
-
-Coordinate & orientation contract:
-- Built at hero scale: ~240 m wide (Blender X) x ~180 m deep (Blender Y) x ~165 m tall (Blender Z).
-- Base skirt grounded flat at Blender Z = 0.0 m (glTF Y = 0.0 m), origin_at_base = true, lift_m = 0.0.
-- Sculpted penguin bust faces Blender +Y, which exports to glTF -Z (matching pp_hut).
-- One mesh, one matte material (`Rock`), self-contained 512x512 seamless granite
-  grain texture (`../textures/mount_penguin_rock.png`), and linear `COLOR_0`
-  vertex colours (no `COLOR_1`, `baseColorFactor` = [1, 1, 1, 1]).
+Designed to be embedded directly into a sloped alpine course mountain flank:
+- Above datum (Z = 0..+145 m): broad sheer stratified granite cliff walls, bold
+  asymmetric flanking crag shoulders, diagonal snow-filled glacial couloirs, and
+  a monumental Mount-Rushmore-style carved granite penguin head with wind-carved
+  snow cap, overhanging brow ledges, deep recessed cliff-niche eye alcoves, and
+  a noble angular granite beak prow facing Blender +Y (glTF -Z).
+- Below datum (Z = -45..0 m): solid stratified bedrock skirt (origin_at_base=false).
+- Rear (-Y to ~-108 m): broad sweeping rock-and-snow mountain-insertion spine.
 
 Run:
   flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_mount_penguin.py"
@@ -23,11 +19,11 @@ from __future__ import annotations
 import json
 import math
 import os
-import struct
 import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -35,53 +31,35 @@ MODELS_DIR = os.path.join(ROOT, "godot", "assets", "penguin-pass", "models")
 TEX_DIR = os.path.join(ROOT, "godot", "assets", "penguin-pass", "textures")
 PREVIEW_DIR = os.path.join(ROOT, "tools", "models", "previews")
 
-TEX_NAME = "mount_penguin_rock.png"
 MODEL_ID = "pp_mount_penguin"
-TEX_SIZE = 512
+TEX_NAME = "mount_penguin_rock.png"
+TEX_SIZE = 1024
+TEX_MEAN_SRGB = 0.940
 
-# Region face tags (stored in a BMesh int face layer during construction).
-REG_MOUNTAIN = 0
-REG_CHEST = 1
-REG_HEAD = 2
-REG_BROW = 3
-REG_EYE = 4
-REG_BEAK_TOP = 5
-REG_BEAK_SIDE = 6
-REG_BEAK_UNDER = 7
+# Face region tags
+REG_CLIFF = 0
+REG_HEAD = 1
+REG_BROW = 2
+REG_EYE = 3
+REG_BEAK_TOP = 4
+REG_BEAK_SIDE = 5
+REG_BEAK_UNDER = 6
+REG_BEAK_MOUTH = 7
 REG_THROAT = 8
 REG_BUTTRESS = 9
+REG_CRAG = 10
 
-# Palette targets (sRGB hex from docs/art-direction.md & Mount Penguin brief).
-# Compensated for texture mean sRGB ~0.935 when written to linear COLOR_0.
-TEX_MEAN_SRGB = 0.935
-
-COL_SNOW_SRGB = (0.925, 0.945, 0.965)        # #ECF1F6 summit snow
-COL_SNOW_SHADE_SRGB = (0.835, 0.875, 0.925)  # cool alpine snow shadow
-COL_GRANITE_LIGHT_SRGB = (0.615, 0.656, 0.702)
-COL_GRANITE_SRGB = (0.490, 0.533, 0.580)     # #7D8894 mountain rock
-COL_GRANITE_MID_SRGB = (0.420, 0.464, 0.514)
-COL_BEAK_TOP_SRGB = (0.595, 0.638, 0.688)    # crisp sunlit / frosted beak ridge
-COL_BEAK_SIDE_SRGB = (0.365, 0.404, 0.451)   # #5D6773 sculpted beak granite
-COL_CREVICE_SRGB = (0.298, 0.337, 0.388)     # #4C5663 shadowed crevices / under-beak
-COL_EYE_SRGB = (0.232, 0.272, 0.328)         # recessed eye socket slate (lum ~0.27 >= 0.18)
-
-
-def _fract(x: float) -> float:
-    return x - math.floor(x)
-
-
-def hash1(seed: float) -> float:
-    return _fract(math.sin(seed * 127.1 + 311.7) * 43758.5453123)
-
-
-def hash2(x: float, y: float, salt: float = 0.0) -> float:
-    return _fract(math.sin(x * 127.1 + y * 311.7 + salt * 74.7) * 43758.5453123)
-
-
-def hash3(x: float, y: float, z: float, salt: float = 0.0) -> float:
-    return _fract(
-        math.sin(x * 127.1 + y * 311.7 + z * 74.7 + salt * 19.19) * 43758.5453123
-    )
+# Stylized Alpine Travel-Poster palette (sRGB, calibrated for 0.18..0.94 final luma)
+COL_SNOW = np.array([0.926, 0.944, 0.962])        # #ECF1F6 crisp lit alpine snow
+COL_SNOW_SHADE = np.array([0.760, 0.828, 0.904])  # #C2D3E6 cool glacier snow shadow
+COL_GRANITE_LT = np.array([0.580, 0.625, 0.674])  # sunlit alpine granite planes
+COL_GRANITE = np.array([0.486, 0.530, 0.580])     # #7D8894 mountain rock
+COL_GRANITE_WARM = np.array([0.525, 0.556, 0.594])  # sunlit warm-slate granite stratum
+COL_GRANITE_DK = np.array([0.360, 0.410, 0.472])  # cool-slate deep granite bed
+COL_BEAK_TOP = np.array([0.600, 0.648, 0.700])    # frosted granite beak crest
+COL_BEAK_SIDE = np.array([0.345, 0.394, 0.456])   # chiseled dark granite beak flank
+COL_CREVICE = np.array([0.252, 0.302, 0.372])     # deep rock overhang / under-beak shadow
+COL_EYE = np.array([0.198, 0.250, 0.326])         # recessed eye alcove slate (luma ~0.24 >= 0.18)
 
 
 def clamp(v: float, lo: float, hi: float) -> float:
@@ -92,107 +70,77 @@ def lerp(a: float, b: float, t: float) -> float:
     return a + (b - a) * t
 
 
-def smoothstep(e0: float, e1: float, x: float) -> float:
-    if abs(e1 - e0) < 1e-8:
-        return 1.0 if x >= e1 else 0.0
-    t = clamp((x - e0) / (e1 - e0), 0.0, 1.0)
+def sstep_np(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - e0) / (e1 - e0 + 1e-12), 0.0, 1.0)
     return t * t * (3.0 - 2.0 * t)
 
 
-def mix3(
-    a: tuple[float, float, float],
-    b: tuple[float, float, float],
-    t: float,
-) -> tuple[float, float, float]:
-    return (
-        a[0] + (b[0] - a[0]) * t,
-        a[1] + (b[1] - a[1]) * t,
-        a[2] + (b[2] - a[2]) * t,
-    )
+def srgb_to_lin_np(c: np.ndarray) -> np.ndarray:
+    c = np.clip(c, 0.0, 1.0)
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
 
-def srgb_to_linear(c: float) -> float:
+def srgb_to_lin_scalar(c: float) -> float:
     c = clamp(c, 0.0, 1.0)
-    if c <= 0.04045:
-        return c / 12.92
-    return ((c + 0.055) / 1.055) ** 2.4
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
-def srgb_rgb_to_vc_linear(
-    rgb: tuple[float, float, float],
-) -> tuple[float, float, float]:
-    """Convert desired final sRGB albedo into linear COLOR_0 compensating for texture brightness."""
-    tex_lin = srgb_to_linear(TEX_MEAN_SRGB)
-    return (
-        clamp(srgb_to_linear(rgb[0]) / tex_lin, 0.0, 1.0),
-        clamp(srgb_to_linear(rgb[1]) / tex_lin, 0.0, 1.0),
-        clamp(srgb_to_linear(rgb[2]) / tex_lin, 0.0, 1.0),
-    )
+def hash1(s: float) -> float:
+    v = math.sin(s * 127.1 + 311.7) * 43758.5453123
+    return v - math.floor(v)
 
 
-def value_noise_periodic(u: float, v: float, period: int, salt: float) -> float:
-    """Seamlessly tileable 2D value noise on [0, 1)^2 with integer period."""
-    fx = (u * period) % period
-    fy = (v * period) % period
-    ix = int(math.floor(fx))
-    iy = int(math.floor(fy))
-    tx = fx - ix
-    ty = fy - iy
-    sx = tx * tx * (3.0 - 2.0 * tx)
-    sy = ty * ty * (3.0 - 2.0 * ty)
-    x0, x1 = ix % period, (ix + 1) % period
-    y0, y1 = iy % period, (iy + 1) % period
-    n00 = hash2(x0, y0, salt)
-    n10 = hash2(x1, y0, salt)
-    n01 = hash2(x0, y1, salt)
-    n11 = hash2(x1, y1, salt)
-    a = n00 * (1.0 - sx) + n10 * sx
-    b = n01 * (1.0 - sx) + n11 * sx
-    return a * (1.0 - sy) + b * sy
+def _hash3_np(ix: np.ndarray, iy: np.ndarray, iz: np.ndarray, salt: float) -> np.ndarray:
+    v = np.sin(ix * 127.1 + iy * 311.7 + iz * 74.7 + salt * 19.19) * 43758.5453123
+    return v - np.floor(v)
 
 
-def fbm_periodic(
-    u: float, v: float, base_period: int, octaves: int, salt: float
-) -> float:
-    total = 0.0
-    amp = 0.5
-    norm = 0.0
-    period = base_period
-    for i in range(octaves):
-        total += amp * value_noise_periodic(u, v, period, salt + i * 19.3)
-        norm += amp
-        amp *= 0.5
-        period *= 2
-    return total / norm
-
-
-def fbm3_simple(x: float, y: float, z: float, salt: float = 0.0) -> float:
-    """Smooth deterministic 3D value noise for rock variation & snowline organic breakup."""
-    def sample(px: float, py: float, pz: float, s: float) -> float:
-        ix, iy, iz = math.floor(px), math.floor(py), math.floor(pz)
+def fbm3_np(x: np.ndarray, y: np.ndarray, z: np.ndarray, salt: float = 0.0) -> np.ndarray:
+    """Fast vectorized 3-octave smooth 3D value noise."""
+    def _vnoise(px, py, pz, s):
+        ix, iy, iz = np.floor(px), np.floor(py), np.floor(pz)
         tx, ty, tz = px - ix, py - iy, pz - iz
         sx = tx * tx * (3.0 - 2.0 * tx)
         sy = ty * ty * (3.0 - 2.0 * ty)
         sz = tz * tz * (3.0 - 2.0 * tz)
-        c000 = hash3(ix, iy, iz, s)
-        c100 = hash3(ix + 1, iy, iz, s)
-        c010 = hash3(ix, iy + 1, iz, s)
-        c110 = hash3(ix + 1, iy + 1, iz, s)
-        c001 = hash3(ix, iy, iz + 1, s)
-        c101 = hash3(ix + 1, iy, iz + 1, s)
-        c011 = hash3(ix, iy + 1, iz + 1, s)
-        c111 = hash3(ix + 1, iy + 1, iz + 1, s)
-        x00 = lerp(c000, c100, sx)
-        x10 = lerp(c010, c110, sx)
-        x01 = lerp(c001, c101, sx)
-        x11 = lerp(c011, c111, sx)
-        return lerp(lerp(x00, x10, sy), lerp(x01, x11, sy), sz)
+        c000 = _hash3_np(ix, iy, iz, s)
+        c100 = _hash3_np(ix + 1, iy, iz, s)
+        c010 = _hash3_np(ix, iy + 1, iz, s)
+        c110 = _hash3_np(ix + 1, iy + 1, iz, s)
+        c001 = _hash3_np(ix, iy, iz + 1, s)
+        c101 = _hash3_np(ix + 1, iy, iz + 1, s)
+        c011 = _hash3_np(ix, iy + 1, iz + 1, s)
+        c111 = _hash3_np(ix + 1, iy + 1, iz + 1, s)
+        x00 = c000 + (c100 - c000) * sx
+        x10 = c010 + (c110 - c010) * sx
+        x01 = c001 + (c101 - c001) * sx
+        x11 = c011 + (c111 - c011) * sx
+        return (x00 + (x10 - x00) * sy) * (1.0 - sz) + (x01 + (x11 - x01) * sy) * sz
 
     return (
-        0.58 * sample(x, y, z, salt)
-        + 0.28 * sample(x * 2.07 + 3.1, y * 2.07 - 1.7, z * 2.07 + 5.3, salt + 11.7)
-        + 0.14 * sample(x * 4.13 - 2.3, y * 4.13 + 4.9, z * 4.13 - 3.1, salt + 29.3)
+        0.58 * _vnoise(x, y, z, salt)
+        + 0.28 * _vnoise(x * 2.07 + 3.1, y * 2.07 - 1.7, z * 2.07 + 5.3, salt + 11.7)
+        + 0.14 * _vnoise(x * 4.13 - 2.3, y * 4.13 + 4.9, z * 4.13 - 3.1, salt + 29.3)
     )
+
+
+def worley_slab_np(x: np.ndarray, y: np.ndarray, z: np.ndarray, salt: float = 5.0) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorized 3D Voronoi (F1, F2-F1) for broad bold chiseled granite slabs & crisp cracks."""
+    ix, iy, iz = np.floor(x), np.floor(y), np.floor(z)
+    f1 = np.full_like(x, 1e6, dtype=np.float64)
+    f2 = np.full_like(x, 1e6, dtype=np.float64)
+    for dx in (-1.0, 0.0, 1.0):
+        for dy in (-1.0, 0.0, 1.0):
+            for dz in (-1.0, 0.0, 1.0):
+                cx, cy, cz = ix + dx, iy + dy, iz + dz
+                px = cx + 0.18 + 0.64 * _hash3_np(cx, cy, cz, salt)
+                py = cy + 0.18 + 0.64 * _hash3_np(cx, cy, cz, salt + 13.7)
+                pz = cz + 0.18 + 0.64 * _hash3_np(cx, cy, cz, salt + 27.3)
+                d = np.sqrt((x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2)
+                m1 = d < f1
+                f2 = np.where(m1, f1, np.minimum(f2, d))
+                f1 = np.where(m1, d, f1)
+    return np.clip(f1, 0.0, 1.5), np.clip(f2 - f1, 0.0, 1.0)
 
 
 def clear_scene() -> None:
@@ -201,70 +149,466 @@ def clear_scene() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Self-contained 512x512 seamless matte alpine granite grain texture
+# 1024x1024 Seamless Stylized Matte Granite & Snow Grain Texture (NumPy)
 # ---------------------------------------------------------------------------
+
+
+def _periodic_vnoise_2d(u: np.ndarray, v: np.ndarray, period: int, salt: float) -> np.ndarray:
+    fx = (u * period) % period
+    fy = (v * period) % period
+    ix = np.floor(fx).astype(np.int32)
+    iy = np.floor(fy).astype(np.int32)
+    tx, ty = fx - ix, fy - iy
+    sx = tx * tx * (3.0 - 2.0 * tx)
+    sy = ty * ty * (3.0 - 2.0 * ty)
+    x0, x1 = ix % period, (ix + 1) % period
+    y0, y1 = iy % period, (iy + 1) % period
+
+    def h2(a, b):
+        val = np.sin(a * 127.1 + b * 311.7 + salt * 74.7) * 43758.5453123
+        return val - np.floor(val)
+
+    a = h2(x0, y0) * (1.0 - sx) + h2(x1, y0) * sx
+    b = h2(x0, y1) * (1.0 - sx) + h2(x1, y1) * sx
+    return a * (1.0 - sy) + b * sy
 
 
 def paint_rock_texture(out_dir: str) -> str:
-    """Paint clean, worm-free, high-value neutral matte alpine rock grain (512x512).
-
-    Centred near sRGB ~0.935 (gentle broad tonal variation + soft mineral grain,
-    range ~0.88..0.98, ZERO contour-ring camo lines) so linear COLOR_0 cleanly
-    separates pure alpine snow (#ECF1F6), cool granite (#7D8894), darker beak
-    granite (#5D6773), and shadowed crevices (#4C5663).
-    """
+    """Generate seamless 1024x1024 matte granite & snow grain PNG via atomic rename."""
     os.makedirs(out_dir, exist_ok=True)
-    size = TEX_SIZE
-    img = bpy.data.images.new(TEX_NAME, size, size, alpha=False)
-    buf = [0.0] * (size * size * 4)
+    n = TEX_SIZE
+    lin = np.linspace(0.0, 1.0, n, endpoint=False)
+    uu, vv = np.meshgrid(lin, lin)
 
-    for y in range(size):
-        v = y / size
-        row = y * size
-        for x in range(size):
-            u = x / size
-            broad = fbm_periodic(u, v, 4, 3, 3.1)
-            med = fbm_periodic(u, v, 12, 3, 17.4)
-            fine = value_noise_periodic(u, v, 48, 31.9)
+    broad = (
+        0.55 * _periodic_vnoise_2d(uu, vv, 4, 3.1)
+        + 0.30 * _periodic_vnoise_2d(uu, vv, 8, 9.7)
+        + 0.15 * _periodic_vnoise_2d(uu, vv, 16, 17.3)
+    )
+    med = (
+        0.60 * _periodic_vnoise_2d(uu, vv, 16, 23.4)
+        + 0.40 * _periodic_vnoise_2d(uu, vv, 32, 41.9)
+    )
+    warp = _periodic_vnoise_2d(uu, vv, 6, 55.2) * 0.10
+    strata = np.sin((vv + warp) * math.tau * 5.0) * 0.5 + 0.5
+    fine = _periodic_vnoise_2d(uu, vv, 96, 83.5)
 
-            val = (
-                0.892
-                + 0.052 * broad
-                + 0.028 * med
-                + 0.018 * (fine - 0.5)
-            )
-            if fine > 0.90:
-                val += 0.014
-            elif fine < 0.09:
-                val -= 0.016
+    val = (
+        0.906
+        + 0.042 * broad
+        + 0.022 * med
+        + 0.012 * (strata - 0.5)
+        + 0.014 * (fine - 0.5)
+    )
+    val = np.where(fine > 0.92, val + 0.010, val)
+    val = np.where(fine < 0.08, val - 0.012, val)
 
-            r = clamp(val * 0.996, 0.86, 0.982)
-            g = clamp(val * 1.000, 0.86, 0.985)
-            b = clamp(val * 1.005, 0.86, 0.990)
+    rgba = np.empty((n, n, 4), dtype=np.float32)
+    rgba[..., 0] = np.clip(val * 0.996, 0.876, 0.986)
+    rgba[..., 1] = np.clip(val * 1.000, 0.880, 0.989)
+    rgba[..., 2] = np.clip(val * 1.005, 0.884, 0.993)
+    rgba[..., 3] = 1.0
 
-            i = (row + x) * 4
-            buf[i] = r
-            buf[i + 1] = g
-            buf[i + 2] = b
-            buf[i + 3] = 1.0
-
-    img.pixels.foreach_set(buf)
+    final_path = os.path.join(out_dir, TEX_NAME)
+    tmp_path = os.path.join(out_dir, f".{TEX_NAME}.tmp.png")
+    img = bpy.data.images.new(TEX_NAME + "_gen", n, n, alpha=False)
+    img.pixels.foreach_set(rgba.ravel())
     img.file_format = "PNG"
-    path = os.path.join(out_dir, TEX_NAME)
-    img.filepath_raw = path
+    img.filepath_raw = tmp_path
     img.save()
-    img.reload()
-    print(f"wrote {path}")
-    return path
+    bpy.data.images.remove(img)
+    os.replace(tmp_path, final_path)
+    print(f"wrote {final_path} ({n}x{n}, mean={float(val.mean()):.4f})")
+    return final_path
 
 
 # ---------------------------------------------------------------------------
-# Cleaved rock buttress helper (same fracture-plane grammar as pp_rocks.py)
+# High-Resolution Sculpted Stratified Granite Cliff + Penguin Head Massif
+# ---------------------------------------------------------------------------
+
+N_ANG = 128
+
+# 60 vertical rings from Z = -45.0 m (bedrock skirt) to Z = +145.0 m (summit snow cap)
+Z_LEVELS = (
+    # Bedrock insertion skirt (-45..0 m): 9 rings
+    [-45.0, -38.5, -32.0, -25.5, -19.0, -13.0, -7.5, -3.0, 0.0]
+    # Broad sheer stratified granite cliff wall & flanking shoulders (0..82 m): 20 rings
+    + [4.0, 8.2, 12.5, 16.8, 21.2, 25.6, 30.0, 34.4, 38.8, 43.2,
+       47.6, 52.0, 56.4, 60.8, 65.2, 69.6, 73.8, 77.6, 81.0, 84.2]
+    # Throat overhang, faceted cheekbones & beak socket (87..113.5 m): 11 rings
+    # BEAK_BOT_RING = 30 (Z=89.6), BEAK_TOP_RING = 39 (Z=112.4) -> 9 vertical spans
+    + [87.0, 89.6, 92.2, 94.8, 97.4, 100.0, 102.6, 105.2, 107.8, 110.2, 112.4]
+    # Recessed cliff-niche eye alcoves & overhanging granite brow (114..128.5 m): 10 rings
+    + [114.2, 115.8, 117.4, 119.0, 120.6, 122.2, 123.8, 125.4, 127.0, 128.6]
+    # Smooth wind-carved snow-blanketed crown dome (130.5..144.9 m): 10 rings
+    + [130.6, 132.7, 134.8, 136.9, 138.9, 140.7, 142.3, 143.6, 144.4, 144.9]
+)
+BEAK_BOT_RING = 33   # Z = 97.4 m (clean noble beak height, solid granite chin below!)
+BEAK_TOP_RING = 39   # Z = 112.4 m
+BEAK_HALF_J = 8      # j in [-8..+8] -> 16 angular spans
+
+
+def _couloir_mask(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> np.ndarray:
+    """Two wide sweeping diagonal glacial snow couloirs slicing down the granite flanks."""
+    front_side = sstep_np(-26.0, 8.0, y)
+    # Left sweeping diagonal couloir from (-22, 92) down-left to (-88, -6)
+    d1 = np.abs((x + 22.0) + 0.68 * (92.0 - z))
+    m1 = np.exp(-((d1 / 12.5) ** 2)) * sstep_np(-18.0, 8.0, z) * (1.0 - sstep_np(84.0, 100.0, z))
+    # Right sweeping diagonal couloir from (+24, 84) down-right to (+90, -10)
+    d2 = np.abs((x - 24.0) - 0.70 * (84.0 - z))
+    m2 = np.exp(-((d2 / 13.0) ** 2)) * sstep_np(-18.0, 6.0, z) * (1.0 - sstep_np(76.0, 94.0, z))
+    # Subtle lower diagonal snow terrace cutting across the lower-left cliff prow
+    d3 = np.abs((x + 8.0) + 0.92 * (46.0 - z))
+    m3 = np.exp(-((d3 / 9.5) ** 2)) * sstep_np(-20.0, 2.0, z) * (1.0 - sstep_np(40.0, 56.0, z))
+    return np.clip(front_side * np.maximum(np.maximum(m1, m2), 0.72 * m3), 0.0, 1.0)
+
+
+def _evaluate_shell_grid() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Vectorized NumPy evaluation of the broad sheer granite cliff + noble penguin head."""
+    z_arr = np.array(Z_LEVELS, dtype=np.float64)[:, None]  # (R, 1)
+    j_arr = np.arange(N_ANG, dtype=np.float64)[None, :]    # (1, A)
+    phi = (math.tau / N_ANG) * j_arr                       # 0 at +Y (penguin front)
+
+    sx = np.sin(phi)
+    cy = np.cos(phi)
+    ang = np.arctan2(sx, cy)
+    abs_ang = np.abs(ang)
+    side = np.where(sx >= 0.0, 1.0, -1.0)
+
+    front_w = np.maximum(0.0, cy) ** 1.35
+    back_w = np.maximum(0.0, -cy) ** 1.15
+    flank_w = np.abs(sx) ** 1.15
+
+    # ------------------------------------------------------------------
+    # 1. Broad, Sweeping Asymmetric Alpine Cliff Wall & Rear Insertion Mass
+    #    Wide jagged shoulders (-95..+95 m) that merge into a mountain flank
+    #    — NOT a narrow vertical barrel and NOT a smooth cone!
+    # ------------------------------------------------------------------
+    skirt_flare = 1.0 + 0.08 * sstep_np(0.0, -45.0, z_arr)
+    left_m = sstep_np(0.15, -0.35, sx)
+    right_m = sstep_np(-0.15, 0.35, sx)
+
+    # Broad cliff flanks stay wide and sweep outward into the mountain slope
+    t_cliff = sstep_np(-20.0, 108.0, z_arr)
+    rx_cliff = (
+        94.0 * ((1.0 - 0.58 * t_cliff) ** 0.78)
+        + left_m * flank_w * np.exp(-((z_arr - 52.0) / 38.0) ** 2) * 22.0
+        + right_m * flank_w * np.exp(-((z_arr - 38.0) / 36.0) ** 2) * 18.0
+    ) * skirt_flare
+    # Broad cliff shoulders step down dramatically above Z = 76 m to unveil the penguin head
+    shoulder_step = 1.0 - 0.66 * sstep_np(64.0, 102.0, z_arr) * flank_w
+    rx_cliff = rx_cliff * np.maximum(0.32, shoulder_step)
+
+    # Sheer front granite cliff face (+Y): steep angular rock wall with asymmetric lower prow
+    ry_front = (
+        48.0 * (1.0 - 0.24 * sstep_np(-25.0, 86.0, z_arr))
+        + front_w * np.exp(-((z_arr - 32.0) / 34.0) ** 2) * 11.0
+    ) * skirt_flare
+
+    # Deep solid rear mountain-insertion mass (-Y to -108 m) for zero-gap 30-55 deg embedding
+    ry_back = (
+        106.0 * ((1.0 - 0.66 * sstep_np(-15.0, 128.0, z_arr)) ** 0.65)
+        + back_w * np.exp(-((z_arr - 58.0) / 46.0) ** 2) * 18.0
+    ) * skirt_flare
+
+    ry_cliff = np.where(cy >= 0.0, ry_front, ry_back)
+    r_cliff = 1.0 / np.hypot(sx / np.maximum(rx_cliff, 1.0), cy / np.maximum(ry_cliff, 1.0))
+
+    # ------------------------------------------------------------------
+    # 2. Monumental Noble Carved Penguin Head (Z = 80..145 m)
+    # ------------------------------------------------------------------
+    head_y_off = np.where(
+        z_arr < 118.0,
+        5.5 + 4.5 * sstep_np(64.0, 118.0, z_arr),
+        10.0 - 11.0 * sstep_np(118.0, 145.0, z_arr),
+    )
+
+    t_neck = sstep_np(56.0, 88.0, z_arr)
+    t_mid = sstep_np(88.0, 118.0, z_arr)
+    t_dome = np.clip((z_arr - 122.0) / (145.0 - 122.0), 0.0, 1.0)
+    dome = np.sqrt(np.maximum(0.0, 1.0 - (t_dome ** 2.22)))
+
+    bx_lower = (44.0 - 10.5 * t_neck) * (1.0 - 0.09 * t_mid) + 2.4 * np.sin(t_mid * math.pi)
+    byf_lower = (39.0 - 6.0 * t_neck) + 2.2 * t_mid
+    # Smooth snowy nape ridge sweeping back into the mountain behind the penguin head
+    byb_lower = (62.0 - 14.0 * t_neck) - 9.0 * t_mid
+
+    # Match dome base radii smoothly to lower head at z=122 m (C1-continuous temple/nape!)
+    bx = np.where(z_arr <= 122.0, bx_lower, 30.485 * dome)
+    byf = np.where(z_arr <= 122.0, byf_lower, 35.2 * dome)
+    byb = np.where(z_arr <= 122.0, byb_lower, 39.0 * dome)
+    by = np.where(cy >= 0.0, byf, byb)
+
+    x_head = sx * bx
+    y_head = cy * by + head_y_off * sstep_np(52.0, 96.0, z_arr)
+
+    r_head = np.hypot(x_head, y_head)
+    k_blend = 16.0 - 10.0 * sstep_np(58.0, 110.0, z_arr)
+    r_max = np.maximum(r_cliff, r_head)
+    r_min = np.minimum(r_cliff, r_head)
+    r_comb = r_max + k_blend * np.log1p(np.exp((r_min - r_max) / np.maximum(k_blend, 1.0))) * 0.44
+
+    head_lock = sstep_np(84.0, 108.0, z_arr) * (1.0 - 0.45 * back_w * (1.0 - sstep_np(114.0, 134.0, z_arr)))
+    x = sx * r_comb * (1.0 - head_lock) + x_head * head_lock
+    y = cy * r_comb * (1.0 - head_lock) + y_head * head_lock
+    z = np.broadcast_to(z_arr, x.shape).copy()
+
+    # ------------------------------------------------------------------
+    # 3. Monumental Mount-Rushmore Sculpted Facial Planes (Regal & Clean!)
+    # ------------------------------------------------------------------
+    # (a) Subtle sculpted chin/throat tuck (NO giant screaming open-mouth cave!)
+    throat_v = np.exp(-((z - 84.5) / 5.5) ** 2)
+    throat_h = np.exp(-(np.abs(abs_ang / 0.34) ** 2.2))
+    y -= 3.2 * throat_v * throat_h
+
+    # (b) Sweeping steep diagonal granite cliff prow descending smoothly from chest
+    prow_v = sstep_np(-30.0, 12.0, z) * (1.0 - sstep_np(52.0, 78.0, z))
+    prow_ang = ang + 0.16 * np.sin(z * 0.028) - 0.10
+    prow_h = np.exp(-((prow_ang / 0.52) ** 2)) + 0.58 * np.exp(-(((ang + 0.62) / 0.36) ** 2))
+    y += 7.5 * prow_v * prow_h
+
+    # (c) Noble faceted granite cheekbones & clean temple planes
+    cheek_v = np.exp(-((z - 103.5) / 6.8) ** 2)
+    cheek_h = np.exp(-(np.abs((abs_ang - 0.64) / 0.28) ** 2.0))
+    x += side * 3.8 * cheek_v * cheek_h
+    y += 3.8 * cheek_v * cheek_h
+
+    # (d) Crisp recessed cliff-niche eye alcoves (forward-angled, clean temples behind!)
+    eye_v = np.exp(-(np.abs((z - 117.6) / 2.65) ** 2.4))
+    eye_h = np.exp(-(np.abs((abs_ang - 0.53) / 0.19) ** 2.6))
+    eye_depth = 7.4 * eye_v * eye_h
+    x -= side * eye_depth * 0.52
+    y -= eye_depth * 0.85
+    # Crisp lower orbital granite cheek shelf directly beneath eye niche
+    z += 0.9 * np.exp(-((z - 114.0) / 1.5) ** 2) * eye_h
+
+    # (e) Regal sculpted granite brow ridge integrated smoothly into forehead (NO mushroom visor!)
+    brow_v = np.exp(-(np.abs((z - 123.6) / 3.2) ** 2.0))
+    brow_h = (
+        0.65 * np.exp(-((abs_ang / 0.28) ** 2))
+        + 0.95 * np.exp(-(np.abs((abs_ang - 0.52) / 0.26) ** 2.0))
+    )
+    brow_mask = brow_v * brow_h
+    x += side * 1.4 * brow_mask * sstep_np(0.10, 0.40, abs_ang)
+    y += 4.2 * brow_mask
+    z += (0.8 * np.exp(-(((abs_ang - 0.56) / 0.20) ** 2)) - 0.4 * np.exp(-((abs_ang / 0.16) ** 2))) * brow_v
+
+    # (f) Smooth wind-carved snow dome flowing naturally over the forehead & crown
+    crown_m = sstep_np(127.0, 138.0, z) * (1.0 - sstep_np(143.5, 145.0, z))
+    y += 1.5 * crown_m * np.maximum(0.0, cy)
+
+    # ------------------------------------------------------------------
+    # 4. Crisp Alpine Granite Cliff Geology (El Capitan / Matterhorn planes!)
+    #    - Gentle tilted geological strata ledges (NO stacked horizontal pillows!)
+    #    - Broad bold chiseled Voronoi granite slabs & sharp dihedral fractures
+    #    - Wide sweeping diagonal snow-filled glacial couloirs
+    #    - Full 360-deg sculpted head protection (ZERO temple sideburn flaps!)
+    # ------------------------------------------------------------------
+    head_protect = sstep_np(80.0, 96.0, z)
+    face_protect = (
+        sstep_np(80.0, 94.0, z)
+        * (1.0 - sstep_np(127.0, 134.0, z))
+        * (1.0 - sstep_np(0.88, 1.42, abs_ang))
+    )
+    crown_protect = sstep_np(123.0, 133.0, z)
+    # Keep the entire penguin head 360 deg cleanly sculpted (gentle 0.14 rock relief on nape/sides)
+    cliff_amp = np.clip(1.0 - 0.86 * head_protect - 0.08 * crown_protect, 0.06, 1.0)
+    top_fade = 1.0 - sstep_np(142.0, 144.9, z)
+
+    # (i) Subtle tilted diagonal geological strata ledges (period ~34 m, crisp 14 deg tilt)
+    strata_warp = (fbm3_np(x * 0.008, y * 0.008, z * 0.008, 7.3) - 0.5) * 0.50
+    strata_coord = z / 34.0 + x * 0.0075 + strata_warp
+    s_frac = strata_coord - np.floor(strata_coord)
+    bench = (sstep_np(0.0, 0.16, s_frac) - 0.85 * sstep_np(0.76, 0.96, s_frac)) - 0.35
+    strata_disp = 3.6 * bench * cliff_amp * top_fade
+
+    # (ii) Bold asymmetric vertical/diagonal alpine granite arêtes & dihedral ribs
+    arete1 = 1.0 - np.abs(np.sin(phi * 3.0 + 0.45 + z * 0.004))
+    arete2 = 1.0 - np.abs(np.sin(phi * 5.0 - 1.10 - z * 0.005))
+    arete3 = 1.0 - np.abs(np.sin(phi * 8.0 + 0.80 + z * 0.003))
+    arete_disp = ((arete1 * 0.50 + arete2 * 0.32 + arete3 * 0.18) - 0.52) * 16.0 * cliff_amp * top_fade
+
+    # (iii) Broad 3D Voronoi chiseled granite rock planes & crisp fracture cracks
+    f1_mac, edge_mac = worley_slab_np(x * 0.018, y * 0.018, z * 0.016, salt=19.4)
+    slab_disp = (6.8 * (sstep_np(0.08, 0.55, edge_mac) - 0.5) - 4.2 * (1.0 - sstep_np(0.0, 0.14, edge_mac))) * cliff_amp * top_fade
+
+    _, edge_sec = worley_slab_np(x * 0.036 + 3.1, y * 0.036 - 2.2, z * 0.028, salt=41.8)
+    sec_disp = (2.4 * (sstep_np(0.10, 0.50, edge_sec) - 0.5) - 1.6 * (1.0 - sstep_np(0.0, 0.12, edge_sec))) * cliff_amp * top_fade
+
+    # (iv) Wide sweeping diagonal snow-filled glacial couloirs
+    coul = _couloir_mask(x, y, z)
+    coul_carve = -12.5 * coul * (1.0 - 0.92 * face_protect)
+
+    # (v) Crisp subtle Rushmore stone facets on the face + smooth wind-drift on snow crown
+    n_face = (fbm3_np(np.abs(x) * 0.030, y * 0.030, z * 0.030, 31.7) - 0.5) * 1.6 * face_protect
+    n_crown = (fbm3_np(x * 0.024, y * 0.024, z * 0.024, 61.3) - 0.5) * 2.0 * crown_protect * top_fade
+
+    rad_disp = strata_disp + arete_disp + slab_disp + sec_disp + coul_carve + n_face + n_crown
+    z_disp = (bench * 1.4 + (f1_mac - 0.5) * 2.6) * cliff_amp * top_fade * sstep_np(-43.0, -32.0, z)
+
+    rad = np.hypot(x, y)
+    inv_r = 1.0 / np.maximum(rad, 1e-3)
+    x = x + (x * inv_r) * rad_disp
+    y = y + (y * inv_r) * rad_disp
+    z = np.maximum(-45.0, z + z_disp)
+    z[0, :] = -45.0
+
+    return x, y, z
+
+
+# ---------------------------------------------------------------------------
+# Mesh Construction Helpers (Outward-Wound Watertight)
+# ---------------------------------------------------------------------------
+
+
+def _add_tri(bm, v0, v1, v2, out_hint: Vector, reg_layer, region: int) -> None:
+    if v0 == v1 or v1 == v2 or v2 == v0:
+        return
+    n = (v1.co - v0.co).cross(v2.co - v0.co)
+    if n.length_squared < 1e-8:
+        return
+    verts = (v0, v1, v2) if n.dot(out_hint) >= 0.0 else (v0, v2, v1)
+    try:
+        f = bm.faces.new(verts)
+        f.smooth = False
+        f[reg_layer] = region
+    except ValueError:
+        pass
+
+
+def _add_quad(bm, v00, v10, v11, v01, out_hint: Vector, reg_layer, region: int, flip: bool = False) -> None:
+    if not flip:
+        _add_tri(bm, v00, v10, v11, out_hint, reg_layer, region)
+        _add_tri(bm, v00, v11, v01, out_hint, reg_layer, region)
+    else:
+        _add_tri(bm, v00, v10, v01, out_hint, reg_layer, region)
+        _add_tri(bm, v10, v11, v01, out_hint, reg_layer, region)
+
+
+def _graft_granite_beak(bm, rings, reg_layer) -> None:
+    """Graft a noble, stout, chiseled granite Emperor-Penguin beak prow (~640 tris)
+    watertight into the front face opening (BEAK_BOT_RING..BEAK_TOP_RING, j in [-8..+8])."""
+    r_bot, r_top = BEAK_BOT_RING, BEAK_TOP_RING
+    hj = BEAK_HALF_J
+
+    def rv(r: int, js: int):
+        return rings[r][js % N_ANG]
+
+    collar = []
+    for js in range(0, hj + 1):
+        collar.append(rv(r_top, js))
+    for r in range(r_top - 1, r_bot - 1, -1):
+        collar.append(rv(r, hj))
+    for js in range(hj - 1, -hj - 1, -1):
+        collar.append(rv(r_bot, js))
+    for r in range(r_bot + 1, r_top + 1):
+        collar.append(rv(r, -hj))
+    for js in range(-hj + 1, 0):
+        collar.append(rv(r_top, js))
+
+    n_col = len(collar)
+    y_root = max(rv(r_top, 0).co.y, rv(r_bot, 0).co.y)
+    z_top = rv(r_top, 0).co.z
+    z_bot = rv(r_bot, 0).co.z
+    z_mouth = lerp(z_bot, z_top, 0.42)
+    w_root = abs(rv((r_top + r_bot) // 2, hj).co.x)
+    h_up = z_top - z_mouth
+    h_dn = z_mouth - z_bot
+
+    n_sec = 20
+
+    def _beak_station(t: float) -> list[Vector]:
+        """Stout, noble Emperor-Penguin granite prow cross-section (less thin hawk needle!)."""
+        # Proud forward projection: ~29.5 m with bold sculpted stone volume
+        y_base = y_root + 29.5 * (t ** 0.90)
+        # Regal gently arched upper culmen curving cleanly down toward the tip
+        arch_z = -4.2 * (t ** 1.85) - 1.2 * t
+        # Fuller, stouter taper so beak looks like monumental carved granite from every angle
+        w = lerp(w_root * 0.98, 2.35, t ** 0.92)
+        hu = lerp(h_up * 1.02, 2.15, t ** 0.95)
+        hd = lerp(h_dn * 0.96, 1.55, t ** 0.88)
+
+        half = [
+            (0.00, +2.4 * (1.0 - 0.45 * t), +1.00 * hu + arch_z),        # 0: broad snow-crested culmen
+            (0.28, +1.8 * (1.0 - 0.45 * t), +0.90 * hu + arch_z),        # 1: upper snow bevel
+            (0.58, +1.0 * (1.0 - 0.45 * t), +0.68 * hu + arch_z),        # 2: upper granite shoulder
+            (0.84, +0.3,                    +0.38 * hu + arch_z),        # 3: upper side facet
+            (1.00, -0.2,                    +0.12 * hu + arch_z),        # 4: bold cheek-beak corner
+            (0.98, -0.5,                    -0.02 * hd + arch_z),        # 5: upper jaw overhang
+            (0.82, -1.2 * (1.0 - 0.25 * t), -0.14 * hd + arch_z * 0.96), # 6: crisp mouth cleft seam
+            (0.86, -1.5 * (1.0 - 0.25 * t), -0.30 * hd + arch_z * 0.94), # 7: sturdy lower mandible
+            (0.70, -2.1 * (1.0 - 0.25 * t), -0.62 * hd + arch_z * 0.90), # 8: angled under-jaw plane
+            (0.38, -2.6 * (1.0 - 0.25 * t), -0.90 * hd + arch_z * 0.88), # 9: under-chin bevel
+            (0.00, -2.9 * (1.0 - 0.25 * t), -1.00 * hd + arch_z * 0.86), # 10: sturdy chin keel
+        ]
+        pts = []
+        for idx in range(n_sec):
+            if idx <= 10:
+                xn, yo, zr = half[idx]
+                sx_s = 1.0
+            else:
+                xn, yo, zr = half[20 - idx]
+                sx_s = -1.0
+            px = sx_s * xn * w
+            py = y_base + yo
+            pz = z_mouth + zr
+            pts.append(Vector((px, py, pz)))
+        return pts
+
+    ts = [0.09, 0.20, 0.32, 0.44, 0.56, 0.68, 0.80, 0.91, 1.00]
+    stations = [[bm.verts.new(p) for p in _beak_station(t)] for t in ts]
+
+    def _seg_reg(k: int) -> int:
+        sk = k if k < 10 else 19 - k
+        if sk in (0, 1):
+            return REG_BEAK_TOP
+        if sk in (2, 3, 4):
+            return REG_BEAK_SIDE
+        if sk == 5:
+            return REG_BEAK_MOUTH
+        return REG_BEAK_UNDER
+
+    def _out_hint(va, vb, vc) -> Vector:
+        c = (va.co + vb.co + vc.co) / 3.0
+        h = Vector((c.x, 0.32 * max(0.0, c.y - y_root), c.z - z_mouth))
+        return h.normalized() if h.length_squared > 1e-4 else Vector((0.0, 1.0, 0.0))
+
+    st0 = stations[0]
+    col_map = [int(round(i * n_sec / n_col)) % n_sec for i in range(n_col)]
+    for i in range(n_col):
+        i_next = (i + 1) % n_col
+        c0, c1 = collar[i], collar[i_next]
+        s_idx0, s_idx1 = col_map[i], col_map[i_next]
+        s0, s1 = st0[s_idx0], st0[s_idx1]
+        reg = _seg_reg(s_idx0)
+        if s_idx0 == s_idx1:
+            _add_tri(bm, c0, c1, s0, _out_hint(c0, c1, s0), reg_layer, reg)
+        else:
+            _add_tri(bm, c0, c1, s0, _out_hint(c0, c1, s0), reg_layer, reg)
+            _add_tri(bm, c1, s1, s0, _out_hint(c1, s1, s0), reg_layer, reg)
+
+    for si in range(len(stations) - 1):
+        ra, rb = stations[si], stations[si + 1]
+        for k in range(n_sec):
+            kn = (k + 1) % n_sec
+            reg = _seg_reg(k)
+            hint = _out_hint(ra[k], rb[k], rb[kn])
+            _add_quad(bm, ra[k], ra[kn], rb[kn], rb[k], hint, reg_layer, reg, flip=(k >= 10))
+
+    # Chiseled monumental stone tip (broad graphic prow, zero needle spike!)
+    last = stations[-1]
+    tip_c = bm.verts.new(Vector((0.0, y_root + 30.8, z_mouth - 5.4)))
+    for k in range(n_sec):
+        kn = (k + 1) % n_sec
+        _add_tri(bm, last[k], last[kn], tip_c, Vector((0.0, 1.0, -0.15)), reg_layer, _seg_reg(k))
+
+
+# ---------------------------------------------------------------------------
+# Bold Cleaved Flanking Alpine Cliff Bastions & Emergent Crown Crags
 # ---------------------------------------------------------------------------
 
 
 def _bisect_solid(bm: bmesh.types.BMesh, plane_co: Vector, plane_no: Vector) -> None:
-    """Slice a solid manifold bmesh by a half-space and cleanly cap the cut."""
     n = plane_no.normalized()
     res = bmesh.ops.bisect_plane(
         bm,
@@ -272,7 +616,6 @@ def _bisect_solid(bm: bmesh.types.BMesh, plane_co: Vector, plane_no: Vector) -> 
         dist=1e-3,
         plane_co=plane_co,
         plane_no=n,
-        use_snap_center=False,
         clear_outer=True,
         clear_inner=False,
     )
@@ -284,626 +627,159 @@ def _bisect_solid(bm: bmesh.types.BMesh, plane_co: Vector, plane_no: Vector) -> 
             pass
 
 
-def build_buttress_crag(
+def _build_cliff_bastion(
     seed: int,
     radii: tuple[float, float, float],
     offset: tuple[float, float, float],
     rot_deg: tuple[float, float, float],
-    side_cuts: int = 9,
-    top_cuts: int = 5,
-    taper_tilt: tuple[float, float] = (0.18, 0.42),
+    side_cuts: int = 12,
+    top_cuts: int = 7,
+    z_floor: float = -45.0,
 ) -> bmesh.types.BMesh:
-    """Carve one steep, well-faceted alpine granite ridge buttress via fracture planes."""
+    """Carve a crisp, jagged, multi-faceted granite cliff spur extending cleanly to z_floor."""
     rx, ry, rz = radii
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=max(rx, ry, rz) * 4.0)
-    bmesh.ops.translate(bm, verts=bm.verts[:], vec=Vector((0.0, 0.0, rz * 0.48)))
-    _bisect_solid(bm, Vector((0.0, 0.0, -4.0)), Vector((0.0, 0.0, -1.0)))
+    bmesh.ops.create_cube(bm, size=max(rx, ry, rz) * 4.4)
+    bmesh.ops.translate(bm, verts=bm.verts[:], vec=Vector((0.0, 0.0, rz * 0.40)))
+    _bisect_solid(bm, Vector((0.0, 0.0, -70.0)), Vector((0.0, 0.0, -1.0)))
 
     for i in range(side_cuts):
-        base_ang = (i / side_cuts) * math.tau
-        ang = base_ang + (hash1(seed * 17.3 + i * 5.1) - 0.5) * (math.tau / side_cuts) * 0.48
-        tilt = lerp(taper_tilt[0], taper_tilt[1], hash1(seed * 23.1 + i * 7.7))
-        n = Vector((
-            math.cos(ang) * math.cos(tilt),
-            math.sin(ang) * math.cos(tilt),
-            math.sin(tilt),
-        )).normalized()
+        ang = (i / side_cuts) * math.tau + (hash1(seed * 17.3 + i * 5.1) - 0.5) * (math.tau / side_cuts) * 0.45
+        tilt = lerp(0.10, 0.34, hash1(seed * 23.1 + i * 7.7))
+        n = Vector((math.cos(ang) * math.cos(tilt), math.sin(ang) * math.cos(tilt), math.sin(tilt))).normalized()
         r_dir = 1.0 / math.hypot(math.cos(ang) / rx, math.sin(ang) / ry)
         d = r_dir * (0.78 + 0.22 * hash1(seed * 31.7 + i * 11.3))
-        _bisect_solid(bm, n * d + Vector((0.0, 0.0, rz * 0.18)), n)
+        _bisect_solid(bm, n * d + Vector((0.0, 0.0, rz * 0.14)), n)
 
     for i in range(top_cuts):
         ang = hash1(seed * 53.9 + i * 13.7) * math.tau
-        elev = 0.52 + 0.52 * hash1(seed * 59.1 + i * 17.3)
-        n = Vector((
-            math.cos(ang) * math.cos(elev),
-            math.sin(ang) * math.cos(elev),
-            math.sin(elev),
-        )).normalized()
+        elev = 0.46 + 0.58 * hash1(seed * 59.1 + i * 17.3)
+        n = Vector((math.cos(ang) * math.cos(elev), math.sin(ang) * math.cos(elev), math.sin(elev))).normalized()
         r_dir = 1.0 / math.hypot(math.cos(ang) / rx, math.sin(ang) / ry)
-        d = (r_dir * math.cos(elev) + rz * math.sin(elev)) * (
-            0.78 + 0.18 * hash1(seed * 67.3 + i * 19.1)
-        )
+        d = (r_dir * math.cos(elev) + rz * math.sin(elev)) * (0.76 + 0.20 * hash1(seed * 67.3 + i * 19.1))
         _bisect_solid(bm, n * d, n)
 
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.45)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.35)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
 
     rot_m = Euler(tuple(math.radians(a) for a in rot_deg), "XYZ").to_matrix().to_4x4()
-    xform = Matrix.Translation(Vector(offset)) @ rot_m
-    bmesh.ops.transform(bm, matrix=xform, verts=bm.verts[:])
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(Vector(offset)) @ rot_m, verts=bm.verts[:])
 
-    # Slice cleanly at Z = 0.0 so buttresses sit flush with the base skirt.
-    _bisect_solid(bm, Vector((0.0, 0.0, 0.0)), Vector((0.0, 0.0, -1.0)))
+    _bisect_solid(bm, Vector((0.0, 0.0, z_floor)), Vector((0.0, 0.0, -1.0)))
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     return bm
 
 
-# ---------------------------------------------------------------------------
-# Unified Mount Penguin Massif + Sculpted Granite Penguin Bust
-# ---------------------------------------------------------------------------
-
-N_ANG = 40
-
-
-def _add_tri_outward(
-    bm: bmesh.types.BMesh,
-    v0: bmesh.types.BMVert,
-    v1: bmesh.types.BMVert,
-    v2: bmesh.types.BMVert,
-    out_hint: Vector,
-    reg_layer,
-    region: int,
-) -> bmesh.types.BMFace | None:
-    if v0 == v1 or v1 == v2 or v2 == v0:
-        return None
-    n = (v1.co - v0.co).cross(v2.co - v0.co)
-    if n.length_squared < 1e-8:
-        return None
-    verts = (v0, v1, v2) if n.dot(out_hint) >= 0.0 else (v0, v2, v1)
-    try:
-        f = bm.faces.new(verts)
-        f.smooth = False
-        f[reg_layer] = region
-        return f
-    except ValueError:
-        return None
-
-
-def _add_quad_triangulated(
-    bm: bmesh.types.BMesh,
-    v00: bmesh.types.BMVert,
-    v10: bmesh.types.BMVert,
-    v11: bmesh.types.BMVert,
-    v01: bmesh.types.BMVert,
-    out_hint: Vector,
-    reg_layer,
-    region: int,
-    diag_flip: bool = False,
-) -> None:
-    if not diag_flip:
-        _add_tri_outward(bm, v00, v10, v11, out_hint, reg_layer, region)
-        _add_tri_outward(bm, v00, v11, v01, out_hint, reg_layer, region)
-    else:
-        _add_tri_outward(bm, v00, v10, v01, out_hint, reg_layer, region)
-        _add_tri_outward(bm, v10, v11, v01, out_hint, reg_layer, region)
-
-
-def _eval_ring_point(
-    ring_idx: int,
-    z_base: float,
-    j: int,
-) -> Vector:
-    """Evaluate one vertex of the unified mountain massif + carved penguin bust."""
-    sym_j = min(j, N_ANG - j)
-    phi_base = math.tau * j / N_ANG
-    stagger_mask = (1.0 - smoothstep(88.0, 120.0, z_base)) * smoothstep(2.0, 5.0, float(sym_j))
-    if ring_idx > 0 and (ring_idx % 2 == 1):
-        phi = phi_base + 0.40 * (math.tau / N_ANG) * stagger_mask
-    else:
-        phi = phi_base
-
-    sx = math.sin(phi)
-    cy = math.cos(phi)
-    side = 1.0 if sx >= 0.0 else -1.0
-    abs_phi = abs(math.atan2(sx, cy))
-
-    # ------------------------------------------------------------------
-    # 1. Broad Sweeping Faceted Alpine Mountain Massif (Z = 0..148 m)
-    # ------------------------------------------------------------------
-    # Calibrated cleanly to ~240 m wide (X: -120..+120) x ~180 m deep (Y: -94..+86) x 165 m tall.
-    front_weight = max(0.0, cy) ** 1.6
-    back_weight = max(0.0, -cy) ** 1.15
-    shoulder_weight = math.sin(abs_phi) ** 1.2
-
-    apron_flare = 1.0 + 0.08 * (1.0 - smoothstep(0.0, 16.0, z_base))
-
-    # Sweeping alpine shoulders swell proudly between Z = 55..100 m before plunging
-    # in dramatic faceted cliffs to the ~240 m base!
-    left_side = smoothstep(0.15, -0.35, sx)
-    right_side = smoothstep(-0.15, 0.35, sx)
-
-    mtn_t_x = smoothstep(0.0, 132.0, z_base)
-    rx_mtn = (
-        98.0 * ((1.0 - mtn_t_x) ** 0.82)
-        + left_side * (shoulder_weight ** 1.3) * math.exp(-((z_base - 76.0) / 38.0) ** 2) * 32.0
-        + right_side * (shoulder_weight ** 1.35) * math.exp(-((z_base - 66.0) / 36.0) ** 2) * 26.0
-    ) * apron_flare
-
-    # Front chest cliff rises steeply & heroically to the throat overhang (Z ~ 108 m).
-    ry_front_mtn = (
-        70.0 * ((1.0 - smoothstep(0.0, 114.0, z_base)) ** 0.78)
-        + front_weight * math.exp(-((z_base - 54.0) / 38.0) ** 2) * 10.0
-    ) * apron_flare
-
-    # Sweeping snowy alpine back ridge flows directly down from the penguin's nape!
-    ry_back_mtn = (
-        78.0 * ((1.0 - smoothstep(0.0, 152.0, z_base)) ** 0.76)
-        + back_weight * math.exp(-((z_base - 88.0) / 46.0) ** 2) * 34.0
-    ) * apron_flare
-
-    ry_mtn = ry_front_mtn if cy >= 0.0 else ry_back_mtn
-
-    if rx_mtn > 1.0 and ry_mtn > 1.0:
-        r_mtn_dir = 1.0 / math.hypot(sx / rx_mtn, cy / ry_mtn)
-    else:
-        r_mtn_dir = 0.0
-
-    # Bold ridged alpine arêtes & carved couloirs radiating down the flanks!
-    ridge1 = 1.0 - abs(math.sin(phi * 4.0 + 0.50))
-    ridge2 = 1.0 - abs(math.sin(phi * 7.0 - 0.85))
-    ridge3 = 1.0 - abs(math.sin(phi * 11.0 + 1.45))
-    arete_profile = (ridge1 * 0.50 + ridge2 * 0.30 + ridge3 * 0.20) - 0.52
-    arete_mask = (1.0 - 0.45 * front_weight) * (1.0 - smoothstep(94.0, 136.0, z_base))
-    r_mtn = r_mtn_dir * (1.0 + 0.25 * arete_profile * arete_mask)
-
-    # ------------------------------------------------------------------
-    # 2. Monumental Integrated Penguin Bust (Broad Neck -> Head -> Dome)
-    # ------------------------------------------------------------------
-    if z_base < 106.0:
-        head_y_offset = lerp(5.0, 4.5, smoothstep(50.0, 106.0, z_base))
-    elif z_base < 144.0:
-        head_y_offset = lerp(4.5, 6.2, smoothstep(106.0, 144.0, z_base))
-    else:
-        head_y_offset = lerp(6.2, -1.8, smoothstep(144.0, 165.0, z_base))
-
-    if z_base <= 102.0:
-        t = smoothstep(20.0, 102.0, z_base)
-        bx = lerp(56.0, 38.0, t)
-        by_f = lerp(54.0, 31.5, t)
-        by_b = lerp(64.0, 44.5, t)
-    elif z_base <= 122.0:
-        t = smoothstep(102.0, 122.0, z_base)
-        bx = lerp(38.0, 32.0, t)
-        by_f = lerp(31.5, 27.5, t)
-        by_b = lerp(44.5, 36.0, t)
-    elif z_base <= 143.0:
-        t = smoothstep(122.0, 143.0, z_base)
-        bx = lerp(32.0, 27.0, t) + 1.4 * math.sin(t * math.pi)
-        by_f = lerp(27.5, 29.0, t)
-        by_b = lerp(36.0, 28.0, t)
-    else:
-        t = clamp((z_base - 143.0) / (165.0 - 143.0), 0.0, 1.0)
-        dome = math.sqrt(max(0.0, 1.0 - (t ** 2.20)))
-        bx = 27.0 * dome
-        by_f = 29.0 * dome
-        by_b = 28.0 * dome
-
-    by = by_f if cy >= 0.0 else by_b
-    x_bust = sx * bx
-    y_bust = cy * by + head_y_offset * smoothstep(55.0, 114.0, z_base)
-    r_bust = math.hypot(x_bust, y_bust)
-
-    blend_k = lerp(18.0, 6.0, smoothstep(70.0, 134.0, z_base))
-    if r_mtn > 0.01 and r_bust > 0.01:
-        r_max = max(r_mtn, r_bust)
-        r_min = min(r_mtn, r_bust)
-        r_comb = r_max + blend_k * math.log1p(math.exp((r_min - r_max) / max(blend_k, 1.0))) * 0.45
-    else:
-        r_comb = max(r_mtn, r_bust)
-
-    head_lock = smoothstep(112.0, 132.0, z_base) * (
-        1.0 - 0.42 * back_weight * (1.0 - smoothstep(134.0, 150.0, z_base))
-    )
-    x = lerp(sx * r_comb, x_bust, head_lock)
-    y = lerp(cy * r_comb, y_bust, head_lock)
-    z = z_base
-
-    # ------------------------------------------------------------------
-    # 3. Sculpted Facial Relief: Throat Recess, Faceted Cheekbones,
-    #    Sleek Recessed Eye Hollows, and Noble Overhanging Brow Arch!
-    # ------------------------------------------------------------------
-    if 96.0 <= z_base <= 119.0 and sym_j <= 4:
-        throat_v = math.exp(-((z_base - 110.0) / 7.2) ** 2)
-        throat_h = clamp(1.0 - (sym_j / 4.2) ** 2, 0.0, 1.0)
-        y -= 7.5 * throat_v * throat_h
-
-    if 8.0 <= z_base <= 102.0 and sym_j <= 6:
-        chest_v = math.sin(smoothstep(8.0, 102.0, z_base) * math.pi)
-        chest_h = math.cos((sym_j / 6.5) * (math.pi * 0.5)) ** 1.3
-        rib = 1.0 + 0.22 * math.cos(sym_j * 1.8)
-        y += 8.5 * chest_v * chest_h * rib
-
-    if 122.0 <= z_base <= 135.5 and 3 <= sym_j <= 8:
-        ck_v = math.exp(-((z_base - 129.0) / 4.8) ** 2)
-        ck_h = math.exp(-((sym_j - 5.2) / 2.0) ** 2)
-        x += side * 3.4 * ck_v * ck_h
-        y += 3.0 * ck_v * ck_h
-
-    if 134.5 <= z_base <= 143.5 and 3 <= sym_j <= 7:
-        eye_v = math.exp(-((z_base - 138.8) / 2.8) ** 2)
-        eye_h = math.exp(-((sym_j - 4.8) / 1.25) ** 2)
-        recess = 6.8 * eye_v * eye_h
-        x -= side * recess * 0.74
-        y -= recess * 0.67
-        if sym_j == 4:
-            z -= 1.0 * eye_v
-        elif sym_j == 6:
-            z += 0.9 * eye_v
-
-    if 141.5 <= z_base <= 151.0 and sym_j <= 8:
-        brow_v = math.exp(-((z_base - 145.2) / 3.2) ** 2)
-        brow_h = 0.42 * math.exp(-(sym_j / 2.8) ** 2) + 0.92 * math.exp(-((sym_j - 4.6) / 2.1) ** 2)
-        x += side * 2.8 * brow_v * brow_h * smoothstep(0.0, 2.2, float(sym_j))
-        y += 4.2 * brow_v * brow_h
-        if sym_j in (4, 5):
-            z += 0.8 * brow_v
-
-    # ------------------------------------------------------------------
-    # 4. Crisp Angular Granite Cleavage Displacement
-    # ------------------------------------------------------------------
-    if ring_idx > 0 and z_base < 163.5:
-        n1 = fbm3_simple(x * 0.030, y * 0.030, z * 0.034, 9.1) - 0.5
-        n2 = fbm3_simple(x * 0.058 + 4.7, y * 0.058 - 2.9, z * 0.058, 23.4) - 0.5
-        v_hash = hash2(ring_idx * 13.7, j * 7.3, 41.2) - 0.5
-
-        in_face_detail = (114.0 <= z_base <= 149.0) and (sym_j <= 7)
-        if in_face_detail:
-            nsym = fbm3_simple(abs(x) * 0.044, y * 0.044, z * 0.044, 31.1) - 0.5
-            rad_j = nsym * 1.5
-            z_j = nsym * 0.65
-        elif z_base >= 149.0:
-            rad_j = n1 * 2.4 + n2 * 1.0
-            z_j = n2 * 1.2
-        else:
-            amp_mtn = lerp(11.0, 5.2, smoothstep(8.0, 118.0, z_base))
-            rad_j = (n1 * 0.65 + n2 * 0.35) * amp_mtn + v_hash * lerp(4.0, 1.8, smoothstep(8.0, 118.0, z_base))
-            z_j = (n2 * 4.8 + v_hash * 3.8) * (1.0 - smoothstep(88.0, 118.0, z_base))
-
-        rad = math.hypot(x, y)
-        if rad > 1e-3:
-            x += (x / rad) * rad_j
-            y += (y / rad) * rad_j
-        z = max(0.0, z + z_j)
-
-    if ring_idx == 0:
-        z = 0.0
-
-    return Vector((x, y, z))
-
-
-def _graft_sculpted_beak(
-    bm: bmesh.types.BMesh,
-    rings: list[list[bmesh.types.BMVert]],
-    beak_bot_ring: int,
-    beak_top_ring: int,
-    reg_layer,
-) -> None:
-    """Build a proud, stout, unmistakable sculpted granite penguin beak integrated
-    watertight into the front face opening (j in {-2, -1, 0, +1, +2})."""
-    r_bot = beak_bot_ring
-    r_top = beak_top_ring
-    assert r_top - r_bot == 4, f"Expected 4 beak vertical spans, got {r_top - r_bot}"
-
-    def rv(r: int, j_signed: int) -> bmesh.types.BMVert:
-        return rings[r][j_signed % N_ANG]
-
-    collar_top_c = rv(r_top, 0)
-    y_face = collar_top_c.co.y
-    z_top_root = collar_top_c.co.z
-    z_bot_root = rv(r_bot, 0).co.z
-    z_mid_mouth = lerp(z_bot_root, z_top_root, 0.47)
-
-    rv(r_top, 0).co.y += 1.0
-    rv(r_top, 1).co.y += 0.8
-    rv(r_top, -1).co.y += 0.8
-
-    y1 = y_face + 7.6
-    st1_pts = [
-        Vector((0.0,   y1 + 2.4, z_top_root - 1.1)),
-        Vector((7.6,   y1 + 0.5, z_top_root - 3.9)),
-        Vector((11.4,  y1 + 0.0, z_mid_mouth + 0.8)),
-        Vector((7.6,   y1 - 2.0, z_mid_mouth - 4.4)),
-        Vector((0.0,   y1 - 2.8, z_bot_root + 1.0)),
-        Vector((-7.6,  y1 - 2.0, z_mid_mouth - 4.4)),
-        Vector((-11.4, y1 + 0.0, z_mid_mouth + 0.8)),
-        Vector((-7.6,  y1 + 0.5, z_top_root - 3.9)),
-    ]
-
-    y2 = y_face + 15.8
-    st2_pts = [
-        Vector((0.0,  y2 + 2.2, z_top_root - 4.1)),
-        Vector((4.6,  y2 + 0.7, z_top_root - 6.3)),
-        Vector((7.3,  y2 + 0.2, z_mid_mouth + 0.0)),
-        Vector((4.1,  y2 - 2.4, z_mid_mouth - 3.9)),
-        Vector((0.0,  y2 - 3.2, z_mid_mouth - 4.9)),
-        Vector((-4.1, y2 - 2.4, z_mid_mouth - 3.9)),
-        Vector((-7.3, y2 + 0.2, z_mid_mouth + 0.0)),
-        Vector((-4.6, y2 + 0.7, z_top_root - 6.3)),
-    ]
-
-    y3 = y_face + 22.0
-    st3_pts = [
-        Vector((0.0,  y3 + 1.4, z_top_root - 7.7)),
-        Vector((2.1,  y3 + 0.3, z_top_root - 9.1)),
-        Vector((3.3,  y3 - 0.2, z_mid_mouth - 1.0)),
-        Vector((1.7,  y3 - 3.0, z_mid_mouth - 3.4)),
-        Vector((0.0,  y3 - 3.5, z_mid_mouth - 4.0)),
-        Vector((-1.7, y3 - 3.0, z_mid_mouth - 3.4)),
-        Vector((-3.3, y3 - 0.2, z_mid_mouth - 1.0)),
-        Vector((-2.1, y3 + 0.3, z_top_root - 9.1)),
-    ]
-
-    y_tip = y_face + 26.2
-    tip_top = bm.verts.new(Vector((0.0, y_tip - 0.4, z_mid_mouth - 0.3)))
-    tip_l = bm.verts.new(Vector((1.25, y_tip - 1.0, z_mid_mouth - 1.7)))
-    tip_r = bm.verts.new(Vector((-1.25, y_tip - 1.0, z_mid_mouth - 1.7)))
-    tip_bot = bm.verts.new(Vector((0.0, y_tip - 2.3, z_mid_mouth - 2.7)))
-
-    st1 = [bm.verts.new(p) for p in st1_pts]
-    st2 = [bm.verts.new(p) for p in st2_pts]
-    st3 = [bm.verts.new(p) for p in st3_pts]
-
-    def beak_seg_region(k: int) -> int:
-        if k in (0, 7):
-            return REG_BEAK_TOP
-        if k in (1, 6):
-            return REG_BEAK_SIDE
-        return REG_BEAK_UNDER
-
-    def seg_hint(va: bmesh.types.BMVert, vb: bmesh.types.BMVert, vc: bmesh.types.BMVert) -> Vector:
-        c = (va.co + vb.co + vc.co) / 3.0
-        h = Vector((c.x, 0.35 * max(0.0, c.y - y_face), c.z - z_mid_mouth))
-        if h.length_squared < 1e-4:
-            return Vector((0.0, 1.0, 0.0))
-        return h.normalized()
-
-    collar_ring = [
-        rv(r_top, 0),
-        rv(r_top, 1),
-        rv(r_top, 2),
-        rv(r_top - 1, 2),
-        rv(r_top - 2, 2),
-        rv(r_top - 3, 2),
-        rv(r_bot, 2),
-        rv(r_bot, 1),
-        rv(r_bot, 0),
-        rv(r_bot, -1),
-        rv(r_bot, -2),
-        rv(r_bot + 1, -2),
-        rv(r_bot + 2, -2),
-        rv(r_bot + 3, -2),
-        rv(r_top, -2),
-        rv(r_top, -1),
-    ]
-    for k in range(8):
-        c0 = collar_ring[(2 * k) % 16]
-        c1 = collar_ring[(2 * k + 1) % 16]
-        c2 = collar_ring[(2 * k + 2) % 16]
-        s0 = st1[k]
-        s1 = st1[(k + 1) % 8]
-        reg = beak_seg_region(k)
-        _add_tri_outward(bm, c0, c1, s0, seg_hint(c0, c1, s0), reg_layer, reg)
-        _add_tri_outward(bm, c1, s1, s0, seg_hint(c1, s1, s0), reg_layer, reg)
-        _add_tri_outward(bm, c1, c2, s1, seg_hint(c1, c2, s1), reg_layer, reg)
-
-    for ring_a, ring_b in ((st1, st2), (st2, st3)):
-        for k in range(8):
-            k_next = (k + 1) % 8
-            va0, va1 = ring_a[k], ring_a[k_next]
-            vb0, vb1 = ring_b[k], ring_b[k_next]
-            reg = beak_seg_region(k)
-            hint = seg_hint(va0, vb0, vb1)
-            flip = k >= 4
-            _add_quad_triangulated(bm, va0, va1, vb1, vb0, hint, reg_layer, reg, diag_flip=flip)
-
-    tip_fwd = Vector((0.0, 1.0, 0.0))
-    _add_tri_outward(bm, st3[0], st3[1], tip_top, Vector((0.3, 0.6, 0.8)), reg_layer, REG_BEAK_TOP)
-    _add_tri_outward(bm, st3[7], st3[0], tip_top, Vector((-0.3, 0.6, 0.8)), reg_layer, REG_BEAK_TOP)
-    _add_tri_outward(bm, st3[1], st3[2], tip_l, Vector((0.8, 0.5, 0.2)), reg_layer, REG_BEAK_SIDE)
-    _add_tri_outward(bm, st3[1], tip_l, tip_top, Vector((0.6, 0.6, 0.4)), reg_layer, REG_BEAK_SIDE)
-    _add_tri_outward(bm, st3[6], st3[7], tip_r, Vector((-0.8, 0.5, 0.2)), reg_layer, REG_BEAK_SIDE)
-    _add_tri_outward(bm, st3[7], tip_top, tip_r, Vector((-0.6, 0.6, 0.4)), reg_layer, REG_BEAK_SIDE)
-    _add_tri_outward(bm, st3[2], st3[3], tip_l, Vector((0.7, 0.3, -0.7)), reg_layer, REG_BEAK_UNDER)
-    _add_tri_outward(bm, st3[3], tip_bot, tip_l, Vector((0.5, 0.2, -0.9)), reg_layer, REG_BEAK_UNDER)
-    _add_tri_outward(bm, st3[3], st3[4], tip_bot, Vector((0.2, 0.1, -1.0)), reg_layer, REG_BEAK_UNDER)
-    _add_tri_outward(bm, st3[4], st3[5], tip_bot, Vector((-0.2, 0.1, -1.0)), reg_layer, REG_BEAK_UNDER)
-    _add_tri_outward(bm, st3[5], st3[6], tip_r, Vector((-0.7, 0.3, -0.7)), reg_layer, REG_BEAK_UNDER)
-    _add_tri_outward(bm, st3[5], tip_r, tip_bot, Vector((-0.5, 0.2, -0.9)), reg_layer, REG_BEAK_UNDER)
-    _add_tri_outward(bm, tip_top, tip_l, tip_bot, tip_fwd, reg_layer, REG_BEAK_SIDE)
-    _add_tri_outward(bm, tip_top, tip_bot, tip_r, tip_fwd, reg_layer, REG_BEAK_SIDE)
-
-
-def _classify_shell_quad(
-    r_idx: int,
-    z_mid: float,
-    j: int,
-    j_next: int,
-) -> int:
-    """Assign sculptural region tag to each mountain/head shell face."""
-    sj0 = min(j, N_ANG - j)
-    sj1 = min(j_next, N_ANG - j_next)
-    sj_min = min(sj0, sj1)
-    sj_max = max(sj0, sj1)
-
-    if 134.8 <= z_mid <= 142.8 and 3 <= sj_min and sj_max <= 6:
+def _classify_face(z_mid: float, j: int, j_next: int) -> int:
+    sj = min(min(j, N_ANG - j), min(j_next, N_ANG - j_next))
+    sj_max = max(min(j, N_ANG - j), min(j_next, N_ANG - j_next))
+    ang_min = sj * (math.tau / N_ANG)
+    ang_max = sj_max * (math.tau / N_ANG)
+    if 114.2 <= z_mid <= 121.2 and 0.34 <= ang_min and ang_max <= 0.78:
         return REG_EYE
-    if 142.8 < z_mid <= 149.2 and sj_max <= 6:
+    if 121.2 < z_mid <= 127.6 and ang_max <= 0.92:
         return REG_BROW
-    if 101.0 <= z_mid <= 118.0 and sj_max <= 4:
+    if 78.0 <= z_mid <= 90.0 and ang_max <= 0.42:
         return REG_THROAT
-    if z_mid >= 116.0:
+    if z_mid >= 88.0:
         return REG_HEAD
-    if z_mid >= 16.0 and sj_max <= 5:
-        return REG_CHEST
-    return REG_MOUNTAIN
+    return REG_CLIFF
 
 
 def build_mount_penguin() -> tuple[bpy.types.Object, list[int]]:
-    """Construct the complete Mount Penguin mesh and return (object, face_regions)."""
     bm = bmesh.new()
     reg_layer = bm.faces.layers.int.new("region")
 
-    z_levels = [
-        0.0,     # 0: grounded flared base skirt
-        10.0,    # 1: lower talus skirt
-        21.0,    # 2: lower alpine cliff band
-        33.0,    # 3: lower buttress belt
-        45.0,    # 4: lower-mid mountain massif
-        57.0,    # 5: mid alpine slopes
-        69.0,    # 6: mid-upper shoulder slope
-        80.0,    # 7: upper shoulder massif
-        91.0,    # 8: high snow shoulder crest
-        101.0,   # 9: shoulder-to-neck granite massif
-        109.0,   # 10: lower throat / broad neck
-        115.0,   # 11: beak bottom collar (r_bot = 11)
-        120.2,   # 12: lower beak / chin
-        125.5,   # 13: mouth line / cheeks
-        131.0,   # 14: upper beak / lower eye rim
-        136.0,   # 15: beak top collar (r_top = 15) / lower eye hollow
-        139.4,   # 16: deep recessed eye socket center
-        142.8,   # 17: upper eye hollow / under-brow
-        146.2,   # 18: overhanging brow arch peak
-        150.2,   # 19: forehead / upper temples
-        154.8,   # 20: lower snow crown dome
-        159.2,   # 21: mid snow crown dome
-        162.6,   # 22: upper snow crown cap ring
-        164.3,   # 23: crown apex ring
+    gx, gy, gz = _evaluate_shell_grid()
+    n_rings = len(Z_LEVELS)
+
+    rings = [
+        [bm.verts.new(Vector((float(gx[r, j]), float(gy[r, j]), float(gz[r, j])))) for j in range(N_ANG)]
+        for r in range(n_rings)
     ]
-    beak_bot_ring = 11
-    beak_top_ring = 15
 
-    rings: list[list[bmesh.types.BMVert]] = []
-    for r_idx, zb in enumerate(z_levels):
-        ring_verts = []
+    beak_open_js = set(range(0, BEAK_HALF_J)) | set(range(N_ANG - BEAK_HALF_J, N_ANG))
+
+    for r in range(n_rings - 1):
+        r0, r1 = rings[r], rings[r + 1]
+        z_mid = 0.5 * (Z_LEVELS[r] + Z_LEVELS[r + 1])
         for j in range(N_ANG):
-            co = _eval_ring_point(r_idx, zb, j)
-            ring_verts.append(bm.verts.new(co))
-        rings.append(ring_verts)
-
-    beak_open_js = {N_ANG - 2, N_ANG - 1, 0, 1}
-
-    for r_idx in range(len(rings) - 1):
-        r0 = rings[r_idx]
-        r1 = rings[r_idx + 1]
-        z_mid = 0.5 * (z_levels[r_idx] + z_levels[r_idx + 1])
-        for j in range(N_ANG):
-            if beak_bot_ring <= r_idx < beak_top_ring and j in beak_open_js:
+            if BEAK_BOT_RING <= r < BEAK_TOP_RING and j in beak_open_js:
                 continue
-            j_next = (j + 1) % N_ANG
-            v00, v10 = r0[j], r0[j_next]
-            v01, v11 = r1[j], r1[j_next]
-
+            jn = (j + 1) % N_ANG
+            v00, v10, v01, v11 = r0[j], r0[jn], r1[j], r1[jn]
             mid = (v00.co + v10.co + v11.co + v01.co) * 0.25
-            out_hint = Vector((mid.x, mid.y, 0.22 * max(0.0, mid.z - 80.0)))
+            out_hint = Vector((mid.x, mid.y, 0.28 * max(0.0, mid.z - 80.0)))
             if out_hint.length_squared < 1e-4:
                 out_hint = Vector((0.0, 1.0, 0.0))
+            reg = _classify_face(z_mid, j, jn)
+            flip = (j >= N_ANG // 2) if z_mid >= 84.0 else (((r + j) % 2) == 1)
+            _add_quad(bm, v00, v10, v11, v01, out_hint, reg_layer, reg, flip=flip)
 
-            region = _classify_shell_quad(r_idx, z_mid, j, j_next)
-            if z_mid >= 114.0:
-                diag_flip = j >= (N_ANG // 2)
-            else:
-                diag_flip = ((r_idx + j + int(hash2(r_idx, j, 5.1) * 2.0)) % 2) == 1
-
-            _add_quad_triangulated(bm, v00, v10, v11, v01, out_hint, reg_layer, region, diag_flip=diag_flip)
-
+    crown_apex = bm.verts.new(Vector((0.0, -1.0, 145.0)))
     top_ring = rings[-1]
-    crown_apex = bm.verts.new(Vector((0.0, -1.6, 165.0)))
     for j in range(N_ANG):
-        j_next = (j + 1) % N_ANG
-        _add_tri_outward(
-            bm,
-            top_ring[j],
-            top_ring[j_next],
-            crown_apex,
-            Vector((0.0, 0.0, 1.0)),
-            reg_layer,
-            REG_HEAD,
-        )
+        _add_tri(bm, top_ring[j], top_ring[(j + 1) % N_ANG], crown_apex, Vector((0.0, 0.0, 1.0)), reg_layer, REG_HEAD)
 
-    base_center = bm.verts.new(Vector((0.0, -4.0, 0.0)))
+    base_center = bm.verts.new(Vector((0.0, -24.0, -45.0)))
     bot_ring = rings[0]
     for j in range(N_ANG):
-        j_next = (j + 1) % N_ANG
-        _add_tri_outward(
-            bm,
-            bot_ring[j_next],
-            bot_ring[j],
-            base_center,
-            Vector((0.0, 0.0, -1.0)),
-            reg_layer,
-            REG_MOUNTAIN,
-        )
+        _add_tri(bm, bot_ring[(j + 1) % N_ANG], bot_ring[j], base_center, Vector((0.0, 0.0, -1.0)), reg_layer, REG_CLIFF)
 
-    _graft_sculpted_beak(bm, rings, beak_bot_ring, beak_top_ring, reg_layer)
+    _graft_granite_beak(bm, rings, reg_layer)
 
-    # ------------------------------------------------------------------
-    # Interlocking Cleaved Alpine Granite Shoulder Ridges & Steep Cliff Ribs
-    # Steeper, well-faceted alpine rock ribs embedded deeply inside the
-    # ~240 m (X) x ~180 m (Y) footprint (zero splayed bottom shark-fins!).
-    # ------------------------------------------------------------------
-    buttress_specs = [
-        # --- Sweeping Left Shoulder & Alpine Wing (-X, reaches ~-120 m) ---
-        (101, (30.0, 26.0, 108.0), (-48.0, -16.0, 0.0), (4.0, 12.0, -14.0)),
-        (107, (28.0, 24.0, 86.0),  (-74.0, -8.0,  0.0), (-3.0, 14.0, 22.0)),
-        (113, (24.0, 20.0, 58.0),  (-94.0, 0.0,   0.0), (3.0, 14.0, -24.0)),
-        (127, (24.0, 22.0, 78.0),  (-44.0, 20.0,  0.0), (8.0, 10.0, -30.0)),
-        # --- Asymmetric Right Shoulder & Craggy Arête (+X, reaches ~+118 m) ---
-        (203, (29.0, 25.0, 98.0),  (46.0, -16.0,  0.0), (-4.0, -11.0, 16.0)),
-        (211, (26.0, 24.0, 78.0),  (72.0, -8.0,   0.0), (4.0, -13.0, -18.0)),
-        (223, (23.0, 20.0, 52.0),  (92.0, 0.0,    0.0), (-3.0, -14.0, 24.0)),
-        (233, (24.0, 22.0, 72.0),  (42.0, 20.0,   0.0), (-7.0, -10.0, 28.0)),
-        # --- Steep Faceted Front Chest / Gorge Cliff Ribs (+Y, reaches ~+82 m) ---
-        (307, (20.0, 20.0, 84.0),  (-22.0, 34.0,  0.0), (10.0, 6.0, 14.0)),
-        (313, (20.0, 20.0, 82.0),  (22.0,  32.0,  0.0), (9.0, -7.0, -16.0)),
-        (331, (19.0, 20.0, 56.0),  (-2.0,  50.0,  0.0), (11.0, 2.0, -6.0)),
-        # --- Broad Sweeping Back Alpine Spine & Rear Shoulder Crags (-Y down to ~-92 m) ---
-        (401, (32.0, 30.0, 124.0), (-18.0, -44.0, 0.0), (-10.0, 6.0, 14.0)),
-        (409, (30.0, 28.0, 118.0), (20.0,  -44.0, 0.0), (-9.0, -7.0, -18.0)),
-        (421, (28.0, 26.0, 86.0),  (-4.0,  -64.0, 0.0), (-12.0, 2.0, 6.0)),
-        (433, (26.0, 24.0, 74.0),  (-48.0, -44.0, 0.0), (-9.0, 12.0, -22.0)),
-        (443, (26.0, 24.0, 70.0),  (48.0,  -44.0, 0.0), (-8.0, -12.0, 20.0)),
+    # Bold asymmetric jagged alpine cliff buttresses fanning outward into the mountain flanks
+    # (transforms silhouette from vertical barrel into sweeping Dolomites/El-Capitan cliff wall!)
+    bastions = [
+        # Sweeping Left Alpine Cliff Shoulders & Jagged Crag Spurs (-X to ~-104 m)
+        (101, (32.0, 30.0, 134.0), (-64.0, -16.0, -45.0), (4.0, 11.0, -14.0)),
+        (109, (28.0, 26.0, 108.0), (-84.0, -28.0, -45.0), (-3.0, 14.0, 20.0)),
+        (117, (24.0, 22.0, 96.0),  (-52.0, 16.0,  -45.0), (8.0, 9.0, -26.0)),
+        (127, (24.0, 24.0, 76.0),  (-94.0, -10.0, -45.0), (4.0, 16.0, -18.0)),
+        # Sweeping Right Alpine Cliff Shoulders & Jagged Crag Spurs (+X to ~+102 m)
+        (203, (30.0, 28.0, 122.0), (62.0, -16.0,  -45.0), (-4.0, -10.0, 16.0)),
+        (211, (26.0, 24.0, 98.0),  (82.0, -28.0,  -45.0), (3.0, -14.0, -18.0)),
+        (223, (22.0, 22.0, 86.0),  (50.0, 16.0,   -45.0), (-7.0, -8.0, 24.0)),
+        (233, (23.0, 22.0, 70.0),  (92.0, -12.0,  -45.0), (-3.0, -16.0, 22.0)),
+        # Broad Front Lower Granite Cliff Prow Buttresses (+Y)
+        (301, (22.0, 22.0, 92.0),  (-26.0, 34.0,  -45.0), (10.0, 6.0, 12.0)),
+        (311, (21.0, 20.0, 84.0),  (28.0,  32.0,  -45.0), (9.0, -7.0, -14.0)),
+        # Broad Rear Mountain-Insertion Ridge Mass (-Y)
+        (401, (36.0, 34.0, 150.0), (-26.0, -68.0, -45.0), (-9.0, 6.0, 12.0)),
+        (409, (36.0, 34.0, 144.0), (26.0,  -68.0, -45.0), (-8.0, -6.0, -14.0)),
     ]
-
-    for seed, radii, offset, rot_deg in buttress_specs:
-        crag = build_buttress_crag(
-            seed=seed,
-            radii=radii,
-            offset=offset,
-            rot_deg=rot_deg,
-            side_cuts=9,
-            top_cuts=5,
-            taper_tilt=(0.18, 0.42),
-        )
-        v_map = {v.index: bm.verts.new(v.co.copy()) for v in crag.verts}
+    for seed, radii, offset, rot_deg in bastions:
+        crag = _build_cliff_bastion(seed, radii, offset, rot_deg, side_cuts=12, top_cuts=7, z_floor=-45.0)
+        vmap = {v.index: bm.verts.new(v.co.copy()) for v in crag.verts}
         for f in crag.faces:
             try:
-                nf = bm.faces.new([v_map[v.index] for v in f.verts])
+                nf = bm.faces.new([vmap[v.index] for v in f.verts])
                 nf.smooth = False
                 nf[reg_layer] = REG_BUTTRESS
             except ValueError:
                 pass
         crag.free()
 
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    zs = [v.co.z for v in bm.verts]
-    z_min = min(zs)
-    if abs(z_min) > 1e-4:
-        bmesh.ops.translate(bm, verts=bm.verts[:], vec=Vector((0.0, 0.0, -z_min)))
+    # 2 subtle exposed dark-granite crown crags anchoring the rear summit nape snowpack
+    crown_crags = [
+        (501, (6.5, 5.5, 9.5), (-11.0, -24.0, 129.0), (-8.0, 12.0, -16.0)),
+        (509, (6.0, 5.5, 9.0), (12.0,  -23.0, 128.5), (-7.0, -11.0, 18.0)),
+    ]
+    for seed, radii, offset, rot_deg in crown_crags:
+        crag = _build_cliff_bastion(seed, radii, offset, rot_deg, side_cuts=8, top_cuts=5, z_floor=126.0)
+        vmap = {v.index: bm.verts.new(v.co.copy()) for v in crag.verts}
+        for f in crag.faces:
+            try:
+                nf = bm.faces.new([vmap[v.index] for v in f.verts])
+                nf.smooth = False
+                nf[reg_layer] = REG_CRAG
+            except ValueError:
+                pass
+        crag.free()
 
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     for f in bm.faces:
         f.smooth = False
 
@@ -917,48 +793,35 @@ def build_mount_penguin() -> tuple[bpy.types.Object, list[int]]:
 
     obj = bpy.data.objects.new(MODEL_ID, mesh)
     bpy.context.collection.objects.link(obj)
-
-    xs = [v.co.x for v in mesh.vertices]
-    ys = [v.co.y for v in mesh.vertices]
-    zs = [v.co.z for v in mesh.vertices]
-    tris = sum(len(p.vertices) - 2 for p in mesh.polygons)
-    print(
-        f"built {MODEL_ID}: tris={tris} "
-        f"X=[{min(xs):.1f}, {max(xs):.1f}] ({max(xs)-min(xs):.1f}m) "
-        f"Y=[{min(ys):.1f}, {max(ys):.1f}] ({max(ys)-min(ys):.1f}m) "
-        f"Z=[{min(zs):.1f}, {max(zs):.1f}] ({max(zs)-min(zs):.1f}m)"
-    )
     return obj, face_regions
 
 
 # ---------------------------------------------------------------------------
-# UVs & Snow / Alpine Granite / Sculpted Face Vertex Colours (COLOR_0)
+# UVs & Clean Travel-Poster Snowfields + Stratified Granite Vertex Colours
 # ---------------------------------------------------------------------------
 
 
 def assign_uvs(obj: bpy.types.Object) -> None:
-    """Clean macro-scale triplanar UVs so matte rock grain never tiles visibly."""
     mesh = obj.data
     if not mesh.uv_layers:
         mesh.uv_layers.new(name="UVMap")
     uv_data = mesh.uv_layers.active.data
-    uv_scale = 0.016
+    scale = 0.014
     for poly in mesh.polygons:
         n = poly.normal
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
         for li in poly.loop_indices:
             co = mesh.vertices[mesh.loops[li].vertex_index].co
             if az >= ax and az >= ay:
-                u, v = co.x * uv_scale, co.y * uv_scale
+                uv_data[li].uv = (co.x * scale, co.y * scale)
             elif ay >= ax:
-                u, v = co.x * uv_scale, co.z * uv_scale
+                uv_data[li].uv = (co.x * scale, co.z * scale)
             else:
-                u, v = co.y * uv_scale, co.z * uv_scale
-            uv_data[li].uv = (u, v)
+                uv_data[li].uv = (co.y * scale, co.z * scale)
 
 
 def paint_vertex_colors(obj: bpy.types.Object, face_regions: list[int]) -> None:
-    """Paint coherent snow mantle, cool alpine granite, darker beak, and recessed eye slate."""
+    """Vectorized NumPy lush alpine snowfields + bold stratified granite COLOR_0."""
     mesh = obj.data
     for layer in list(mesh.color_attributes):
         mesh.color_attributes.remove(layer)
@@ -966,96 +829,117 @@ def paint_vertex_colors(obj: bpy.types.Object, face_regions: list[int]) -> None:
     mesh.color_attributes.active_color_index = 0
     mesh.color_attributes.render_color_index = 0
 
-    for poly_idx, poly in enumerate(mesh.polygons):
-        reg = face_regions[poly_idx] if poly_idx < len(face_regions) else REG_MOUNTAIN
-        fn = poly.normal
-        c = poly.center
+    n_poly = len(mesh.polygons)
+    centers = np.array([tuple(p.center) for p in mesh.polygons], dtype=np.float64)
+    normals = np.array([tuple(p.normal) for p in mesh.polygons], dtype=np.float64)
+    regs = np.array(face_regions[:n_poly], dtype=np.int32)
 
-        facet_rng = hash3(
-            round(c.x * 0.35),
-            round(c.y * 0.35),
-            round(c.z * 0.35),
-            float(poly_idx % 97) * 0.13,
-        )
-        snow_noise = fbm3_simple(c.x * 0.020, c.y * 0.020, c.z * 0.024, 41.7) - 0.5
+    cx, cy, cz = centers[:, 0], centers[:, 1], centers[:, 2]
+    nz = normals[:, 2]
 
-        if reg == REG_EYE:
-            srgb = mix3(COL_EYE_SRGB, COL_CREVICE_SRGB, 0.20 * facet_rng)
-        elif reg == REG_BEAK_UNDER:
-            srgb = mix3(COL_EYE_SRGB, COL_CREVICE_SRGB, 0.42 + 0.22 * facet_rng)
-        elif reg == REG_BEAK_SIDE:
-            srgb = mix3(COL_BEAK_SIDE_SRGB, COL_GRANITE_MID_SRGB, 0.18 * facet_rng)
-        elif reg == REG_BEAK_TOP:
-            frost = smoothstep(0.28, 0.68, fn.z) * smoothstep(24.0, 48.0, c.y)
-            base_beak = mix3(COL_BEAK_SIDE_SRGB, COL_BEAK_TOP_SRGB, 0.75 + 0.22 * facet_rng)
-            srgb = mix3(base_beak, COL_SNOW_SRGB, 0.78 * frost)
-        elif reg == REG_THROAT:
-            srgb = mix3(COL_CREVICE_SRGB, COL_BEAK_SIDE_SRGB, 0.38 + 0.25 * facet_rng)
-        elif reg == REG_BROW:
-            if fn.z > 0.56 + 0.08 * snow_noise and c.z > 146.5:
-                srgb = mix3(COL_SNOW_SHADE_SRGB, COL_SNOW_SRGB, 0.70 + 0.26 * facet_rng)
-            else:
-                srgb = mix3(COL_GRANITE_MID_SRGB, COL_GRANITE_LIGHT_SRGB, 0.35 + 0.45 * facet_rng)
-        else:
-            snow_amount = 0.0
+    idx = np.arange(n_poly, dtype=np.float64)
+    facet_rng = np.sin(np.round(cx * 0.35) * 127.1 + np.round(cy * 0.35) * 311.7 + np.round(cz * 0.35) * 74.7 + (idx % 97) * 0.13) * 43758.5453
+    facet_rng = facet_rng - np.floor(facet_rng)
+    snow_noise = fbm3_np(cx * 0.018, cy * 0.018, cz * 0.022, 41.7) - 0.5
+    couloir = _couloir_mask(cx, cy, cz)
 
-            if reg == REG_HEAD:
-                # Full rounded snow-capped penguin crown draping naturally down the back nape
-                # directly into the sweeping snow-covered mountain back & shoulders!
-                if c.z > 144.8 and fn.z > (0.22 + 0.10 * snow_noise):
-                    snow_amount = smoothstep(0.20 + 0.10 * snow_noise, 0.42 + 0.10 * snow_noise, fn.z)
-                elif c.z > 112.0 and c.y < -6.0 and fn.z > (0.24 + 0.10 * snow_noise):
-                    snow_amount = smoothstep(0.22, 0.48, fn.z) * smoothstep(-4.0, -18.0, c.y)
-            elif reg == REG_CHEST:
-                # Monumental carved granite front chest cliff stays crisp exposed rock,
-                # with only high alpine snow ledges on flat steps.
-                if c.z > 54.0 and fn.z > (0.72 + 0.06 * snow_noise):
-                    snow_amount = 0.85
-            else:
-                # Sweeping snowfields blanketing both broad shoulders & the back alpine ridge,
-                # breaking cleanly against steep exposed vertical granite cliff walls!
-                back_and_shoulder_bias = (
-                    0.18 * smoothstep(16.0, -28.0, c.y)
-                    + 0.13 * smoothstep(22.0, 62.0, abs(c.x))
-                )
-                alt_factor = smoothstep(28.0, 90.0, c.z)
-                snow_thresh = 0.54 - back_and_shoulder_bias - 0.14 * alt_factor + 0.11 * snow_noise
-                if c.z > 26.0 and fn.z > snow_thresh:
-                    snow_amount = smoothstep(snow_thresh, snow_thresh + 0.12, fn.z) * smoothstep(24.0, 50.0, c.z)
+    # Broad monumental geological strata rock banding (clean alpine slate vs sunlit warm granite)
+    strata_band = np.sin((cz / 38.0 + cx * 0.0045) * math.tau) * 0.5 + 0.5
+    base_rock = (
+        COL_GRANITE_DK[None, :] * (1.0 - strata_band[:, None])
+        + COL_GRANITE_WARM[None, :] * strata_band[:, None]
+    )
+    rock_lt = np.clip(0.32 + 0.48 * nz + 0.20 * facet_rng, 0.0, 1.0)[:, None]
+    rock = base_rock * (1.0 - rock_lt * 0.48) + COL_GRANITE_LT[None, :] * (rock_lt * 0.48)
+    under_m = sstep_np(-0.06, -0.46, nz)[:, None]
+    rock = rock * (1.0 - 0.55 * under_m) + COL_CREVICE[None, :] * (0.55 * under_m)
 
-            if fn.z < -0.10:
-                rock_srgb = mix3(COL_CREVICE_SRGB, COL_GRANITE_MID_SRGB, 0.28 + 0.24 * facet_rng)
-            elif fn.z < 0.28:
-                rock_srgb = mix3(COL_GRANITE_MID_SRGB, COL_GRANITE_SRGB, 0.30 + 0.58 * facet_rng)
-            else:
-                rock_srgb = mix3(COL_GRANITE_SRGB, COL_GRANITE_LIGHT_SRGB, 0.28 + 0.58 * facet_rng)
+    # Smooth cool darkening on the buried bedrock skirt below Z = 2 m
+    skirt_m = sstep_np(4.0, -34.0, cz)[:, None]
+    rock = rock * (1.0 - 0.32 * skirt_m) + COL_GRANITE_DK[None, :] * (0.32 * skirt_m)
 
-            if c.z < 22.0:
-                base_u = (1.0 - clamp(c.z / 22.0, 0.0, 1.0)) ** 1.3
-                rock_srgb = mix3(rock_srgb, COL_CREVICE_SRGB, 0.42 * base_u)
+    # Coherent, lush, graphic alpine snowfields (ZERO checkerboard noise!):
+    # 1. Thick wind-carved summit snow cap crowning the penguin head & draping down the back nape
+    cap_snow = sstep_np(125.5, 130.5, cz) * sstep_np(0.14 + 0.08 * snow_noise, 0.34 + 0.08 * snow_noise, nz)
+    nape_snow = sstep_np(84.0, 114.0, cz) * sstep_np(-2.0, -24.0, cy) * sstep_np(0.18, 0.42, nz)
+    # 2. Wide sweeping snow-filled diagonal glacial couloirs
+    coul_snow = sstep_np(0.28, 0.60, couloir) * sstep_np(0.14 + 0.08 * snow_noise, 0.38, nz) * sstep_np(-12.0, 8.0, cz)
+    # 3. Broad snow-blanketed shoulder benches, cliff terraces, & rear mountain slopes
+    shoulder_bias = 0.24 * sstep_np(16.0, -34.0, cy) + 0.18 * sstep_np(38.0, 84.0, np.abs(cx))
+    alt_bias = 0.14 * sstep_np(0.0, 92.0, cz)
+    thresh = 0.55 - shoulder_bias - alt_bias + 0.09 * snow_noise
+    ledge_snow = sstep_np(thresh, thresh + 0.14, nz) * sstep_np(-8.0, 14.0, cz)
 
-            if snow_amount > 0.05:
-                sn_t = smoothstep(0.16, 0.50, snow_amount)
-                snow_col = mix3(COL_SNOW_SHADE_SRGB, COL_SNOW_SRGB, 0.62 + 0.38 * clamp(fn.z, 0.0, 1.0))
-                srgb = mix3(rock_srgb, snow_col, sn_t)
-            else:
-                srgb = rock_srgb
+    snow_amt = np.maximum.reduce([cap_snow, nape_snow, coul_snow, ledge_snow])
+    snow_lit = np.clip(0.38 + 0.62 * np.clip(nz, 0.0, 1.0) + 0.08 * (facet_rng - 0.5), 0.0, 1.0)[:, None]
+    snow_col = COL_SNOW_SHADE[None, :] * (1.0 - snow_lit) + COL_SNOW[None, :] * snow_lit
 
-        vc_lin = srgb_rgb_to_vc_linear(srgb)
-        for li in poly.loop_indices:
-            layer.data[li].color = (vc_lin[0], vc_lin[1], vc_lin[2], 1.0)
+    srgb = rock * (1.0 - snow_amt[:, None]) + snow_col * snow_amt[:, None]
+
+    # Sculptural facial region accents for iconic Rushmore readability!
+    m_eye = regs == REG_EYE
+    srgb[m_eye] = (
+        COL_EYE[None, :] * (1.0 - 0.24 * facet_rng[m_eye, None])
+        + COL_CREVICE[None, :] * (0.24 * facet_rng[m_eye, None])
+    )
+
+    m_brow = regs == REG_BROW
+    brow_sn = sstep_np(0.34 + 0.06 * snow_noise[m_brow], 0.52, nz[m_brow])[:, None]
+    brow_rock = (
+        COL_GRANITE[None, :] * (1.0 - 0.42 * facet_rng[m_brow, None])
+        + COL_GRANITE_LT[None, :] * (0.42 * facet_rng[m_brow, None])
+    )
+    srgb[m_brow] = brow_rock * (1.0 - brow_sn) + snow_col[m_brow] * brow_sn
+
+    m_throat = regs == REG_THROAT
+    srgb[m_throat] = (
+        COL_GRANITE_DK[None, :] * (1.0 - 0.38 * facet_rng[m_throat, None])
+        + COL_GRANITE[None, :] * (0.38 * facet_rng[m_throat, None])
+    )
+
+    m_btop = regs == REG_BEAK_TOP
+    frost = sstep_np(0.32, 0.64, nz[m_btop]) * sstep_np(24.0, 52.0, cy[m_btop])
+    btop_base = COL_BEAK_SIDE[None, :] * 0.22 + COL_BEAK_TOP[None, :] * 0.78
+    srgb[m_btop] = btop_base * (1.0 - 0.82 * frost[:, None]) + COL_SNOW[None, :] * (0.82 * frost[:, None])
+
+    m_bside = regs == REG_BEAK_SIDE
+    srgb[m_bside] = (
+        COL_BEAK_SIDE[None, :] * (1.0 - 0.32 * facet_rng[m_bside, None])
+        + COL_GRANITE[None, :] * (0.32 * facet_rng[m_bside, None])
+    )
+
+    m_bmouth = regs == REG_BEAK_MOUTH
+    srgb[m_bmouth] = COL_EYE[None, :] * 0.55 + COL_CREVICE[None, :] * 0.45
+
+    m_bunder = regs == REG_BEAK_UNDER
+    srgb[m_bunder] = (
+        COL_EYE[None, :] * (0.48 - 0.16 * facet_rng[m_bunder, None])
+        + COL_CREVICE[None, :] * (0.52 + 0.16 * facet_rng[m_bunder, None])
+    )
+
+    m_crag = regs == REG_CRAG
+    crag_sn = sstep_np(0.68, 0.85, nz[m_crag])[:, None]
+    srgb[m_crag] = COL_GRANITE_DK[None, :] * (1.0 - 0.45 * crag_sn) + COL_SNOW_SHADE[None, :] * (0.45 * crag_sn)
+
+    tex_lin = srgb_to_lin_scalar(TEX_MEAN_SRGB)
+    vc_lin = np.clip(srgb_to_lin_np(srgb) / tex_lin, 0.0, 1.0)
+
+    loop_totals = np.array([p.loop_total for p in mesh.polygons], dtype=np.int32)
+    loop_rgb = np.repeat(vc_lin, loop_totals, axis=0)
+    loop_rgba = np.ones((len(mesh.loops), 4), dtype=np.float32)
+    loop_rgba[:, :3] = loop_rgb
+    layer.data.foreach_set("color", loop_rgba.ravel())
 
 
 def make_material(image_path: str) -> bpy.types.Material:
     mat = bpy.data.materials.new(name="Rock")
-    nodes = mat.node_tree.nodes
-    links = mat.node_tree.links
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
     nodes.clear()
-    out = nodes.new(type="ShaderNodeOutputMaterial")
-    bsdf = nodes.new(type="ShaderNodeBsdfPrincipled")
-    tex = nodes.new(type="ShaderNodeTexImage")
-    mult = nodes.new(type="ShaderNodeMixRGB")
-    vc = nodes.new(type="ShaderNodeVertexColor")
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    tex = nodes.new("ShaderNodeTexImage")
+    mult = nodes.new("ShaderNodeMixRGB")
+    vc = nodes.new("ShaderNodeVertexColor")
     tex.image = bpy.data.images.load(image_path, check_existing=True)
     tex.image.reload()
     mult.blend_type = "MULTIPLY"
@@ -1073,7 +957,7 @@ def make_material(image_path: str) -> bpy.types.Material:
 
 
 # ---------------------------------------------------------------------------
-# glTF Export & Automated Verification (bounds, tris, normals, COLOR_0)
+# glTF Export & Strict Automated Verification
 # ---------------------------------------------------------------------------
 
 
@@ -1120,6 +1004,7 @@ def export_gltf(obj: bpy.types.Object) -> str:
 
     for mat in doc.get("materials", []):
         mat["name"] = "Rock"
+        mat["alphaMode"] = "OPAQUE"
         mat["doubleSided"] = False
         pbr = mat.setdefault("pbrMetallicRoughness", {})
         pbr["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
@@ -1134,315 +1019,360 @@ def export_gltf(obj: bpy.types.Object) -> str:
 
 
 def inspect_gltf(path: str) -> dict:
-    """Measure exact glTF bounds, triangles, COLOR_0 range, and outward normal check."""
+    """Measure glTF geometry, outward winding, signed volume, material, and sRGB luma range."""
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     with open(path[:-5] + ".bin", "rb") as bf:
         blob = bf.read()
 
-    accessors = doc["accessors"]
-    views = doc["bufferViews"]
+    accessors, views = doc["accessors"], doc["bufferViews"]
     prim = doc["meshes"][0]["primitives"][0]
     attrs = prim["attributes"]
 
-    p_acc = accessors[attrs["POSITION"]]
-    p_bv = views[p_acc["bufferView"]]
-    p_start = p_bv.get("byteOffset", 0) + p_acc.get("byteOffset", 0)
-    p_stride = p_bv.get("byteStride", 12)
-    mins = [math.inf, math.inf, math.inf]
-    maxs = [-math.inf, -math.inf, -math.inf]
-    max_r = 0.0
-    positions = []
-    for i in range(p_acc["count"]):
-        x, y, z = struct.unpack_from("<3f", blob, p_start + i * p_stride)
-        positions.append((x, y, z))
-        mins[0], mins[1], mins[2] = min(mins[0], x), min(mins[1], y), min(mins[2], z)
-        maxs[0], maxs[1], maxs[2] = max(maxs[0], x), max(maxs[1], y), max(maxs[2], z)
-        max_r = max(max_r, math.hypot(x, z))
+    def read_vec3(acc_idx: int) -> np.ndarray:
+        acc = accessors[acc_idx]
+        bv = views[acc["bufferView"]]
+        start = bv.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        return np.frombuffer(blob, dtype="<f4", count=acc["count"] * 3, offset=start).reshape(-1, 3)
 
-    n_acc = accessors[attrs["NORMAL"]]
-    n_bv = views[n_acc["bufferView"]]
-    n_start = n_bv.get("byteOffset", 0) + n_acc.get("byteOffset", 0)
-    n_stride = n_bv.get("byteStride", 12)
-    crown_up_ok = 0
-    crown_total = 0
-    beak_fwd_ok = 0
-    beak_total = 0
-    for i in range(n_acc["count"]):
-        nx, ny, nz = struct.unpack_from("<3f", blob, n_start + i * n_stride)
-        px, py, pz = positions[i]
-        if py > maxs[1] - 4.0:
-            crown_total += 1
-            if ny > 0.35:
-                crown_up_ok += 1
-        if py > 110.0 and pz < -45.0:  # glTF -Z is Blender +Y (beak tip!)
-            beak_total += 1
-            if nz < 0.25:
-                beak_fwd_ok += 1
+    pos = read_vec3(attrs["POSITION"])
+    nrm = read_vec3(attrs["NORMAL"])
+    assert np.all(np.isfinite(pos)) and np.all(np.isfinite(nrm)), "Non-finite geometry!"
+
+    i_acc = accessors[prim["indices"]]
+    i_bv = views[i_acc["bufferView"]]
+    i_start = i_bv.get("byteOffset", 0) + i_acc.get("byteOffset", 0)
+    idtype = {5121: "<u1", 5123: "<u2", 5125: "<u4"}[i_acc["componentType"]]
+    indices = np.frombuffer(blob, dtype=idtype, count=i_acc["count"], offset=i_start).reshape(-1, 3)
+
+    v0, v1, v2 = pos[indices[:, 0]], pos[indices[:, 1]], pos[indices[:, 2]]
+    face_cross = np.cross(v1 - v0, v2 - v0)
+    signed_vol = float(np.sum(np.einsum("ij,ij->i", v0, face_cross)) / 6.0)
+    face_len = np.linalg.norm(face_cross, axis=1, keepdims=True)
+    valid = (face_len[:, 0] > 1e-8)
+    face_n = face_cross[valid] / face_len[valid]
+    stored_n = nrm[indices[valid, 0]]
+    winding_ok = int(np.sum(np.einsum("ij,ij->i", face_n, stored_n) > 0.90))
+    winding_total = int(np.sum(valid))
+
+    mins = pos.min(axis=0)
+    maxs = pos.max(axis=0)
+    crown_m = pos[:, 1] > (maxs[1] - 4.0)
+    crown_ok = f"{int(np.sum(nrm[crown_m, 1] > 0.30))}/{int(np.sum(crown_m))}"
+    beak_m = (pos[:, 1] > 88.0) & (pos[:, 2] < -48.0)
+    beak_ok = f"{int(np.sum(nrm[beak_m, 2] < 0.25))}/{int(np.sum(beak_m))}"
+    base_m = pos[:, 1] < (mins[1] + 0.5)
+    base_ok = f"{int(np.sum(nrm[base_m, 1] < -0.50))}/{int(np.sum(base_m))}"
 
     has_c0 = "COLOR_0" in attrs
     has_c1 = "COLOR_1" in attrs
-    c0_min = 1.0
-    c0_max = 0.0
-    if has_c0:
-        cacc = accessors[attrs["COLOR_0"]]
-        cbv = views[cacc["bufferView"]]
-        cstart = cbv.get("byteOffset", 0) + cacc.get("byteOffset", 0)
-        ctype = cacc["componentType"]
-        ncomp = 4 if cacc["type"] == "VEC4" else 3
-        if ctype == 5123:
-            cstride = cbv.get("byteStride") or (ncomp * 2)
-            for i in range(cacc["count"]):
-                vals = struct.unpack_from(f"<{ncomp}H", blob, cstart + i * cstride)
-                c0_min = min(c0_min, min(vals[:3]) / 65535.0)
-                c0_max = max(c0_max, max(vals[:3]) / 65535.0)
-        elif ctype == 5121:
-            cstride = cbv.get("byteStride") or ncomp
-            for i in range(cacc["count"]):
-                vals = struct.unpack_from(f"<{ncomp}B", blob, cstart + i * cstride)
-                c0_min = min(c0_min, min(vals[:3]) / 255.0)
-                c0_max = max(c0_max, max(vals[:3]) / 255.0)
-        elif ctype == 5126:
-            cstride = cbv.get("byteStride") or (ncomp * 4)
-            for i in range(cacc["count"]):
-                vals = struct.unpack_from(f"<{ncomp}f", blob, cstart + i * cstride)
-                c0_min = min(c0_min, min(vals[:3]))
-                c0_max = max(c0_max, max(vals[:3]))
+    if not has_c0 or has_c1:
+        raise RuntimeError(f"Bad COLOR attrs: has_c0={has_c0}, has_c1={has_c1}")
 
-    if not has_c0 or has_c1 or c0_min > 0.85 or c0_max < 0.70:
-        raise RuntimeError(
-            f"{path}: bad COLOR_0 has_c0={has_c0} has_c1={has_c1} "
-            f"c0_min={c0_min:.3f} c0_max={c0_max:.3f}"
-        )
+    c_acc = accessors[attrs["COLOR_0"]]
+    c_bv = views[c_acc["bufferView"]]
+    c_start = c_bv.get("byteOffset", 0) + c_acc.get("byteOffset", 0)
+    ncomp = 4 if c_acc["type"] == "VEC4" else 3
+    ctype = c_acc["componentType"]
+    if ctype == 5123:
+        c_lin = np.frombuffer(blob, dtype="<u2", count=c_acc["count"] * ncomp, offset=c_start).reshape(-1, ncomp)[:, :3] / 65535.0
+    elif ctype == 5121:
+        c_lin = np.frombuffer(blob, dtype="<u1", count=c_acc["count"] * ncomp, offset=c_start).reshape(-1, ncomp)[:, :3] / 255.0
+    else:
+        c_lin = np.frombuffer(blob, dtype="<f4", count=c_acc["count"] * ncomp, offset=c_start).reshape(-1, ncomp)[:, :3]
 
-    tris = accessors[prim["indices"]]["count"] // 3
-    size = [round(maxs[i] - mins[i], 3) for i in range(3)]
+    tex_lin = srgb_to_lin_scalar(TEX_MEAN_SRGB)
+    eff_lin = np.clip(c_lin * tex_lin, 0.0, 1.0)
+    eff_srgb = np.where(eff_lin <= 0.0031308, 12.92 * eff_lin, 1.055 * (eff_lin ** (1.0 / 2.4)) - 0.055)
+    luma = 0.2126 * eff_srgb[:, 0] + 0.7152 * eff_srgb[:, 1] + 0.0722 * eff_srgb[:, 2]
+
+    max_r = float(np.max(np.hypot(pos[:, 0], pos[:, 2])))
+    mat = doc["materials"][0]
+    pbr = mat["pbrMetallicRoughness"]
     stats = {
-        "triangles": tris,
-        "height_m": round(size[1], 3),
+        "triangles": int(indices.shape[0]),
+        "vertices": int(pos.shape[0]),
+        "aabb_min_m": [round(float(v), 3) for v in mins],
+        "aabb_size_m": [round(float(maxs[i] - mins[i]), 3) for i in range(3)],
+        "height_m": round(float(maxs[1] - mins[1]), 3),
         "footprint_radius_m": round(max_r, 3),
-        "aabb_min_m": [round(v, 3) for v in mins],
-        "aabb_size_m": size,
-        "c0_min": round(c0_min, 3),
-        "c0_max": round(c0_max, 3),
-        "crown_normals_ok": f"{crown_up_ok}/{crown_total}",
-        "beak_tip_normals_ok": f"{beak_fwd_ok}/{beak_total}",
+        "srgb_luma_min": round(float(luma.min()), 4),
+        "srgb_luma_max": round(float(luma.max()), 4),
+        "c0_lin_min": round(float(c_lin.min()), 4),
+        "c0_lin_max": round(float(c_lin.max()), 4),
+        "has_c0": has_c0,
+        "has_c1": has_c1,
+        "signed_volume_m3": round(signed_vol, 1),
+        "winding_matches_normal": f"{winding_ok}/{winding_total}",
+        "crown_normals_ok": crown_ok,
+        "beak_tip_normals_ok": beak_ok,
+        "base_cap_normals_ok": base_ok,
+        "material": {
+            "name": mat.get("name"),
+            "alphaMode": mat.get("alphaMode"),
+            "doubleSided": mat.get("doubleSided"),
+            "roughnessFactor": pbr.get("roughnessFactor"),
+            "metallicFactor": pbr.get("metallicFactor"),
+            "baseColorFactor": pbr.get("baseColorFactor"),
+            "texture_uri": doc["images"][0]["uri"],
+        },
     }
-    print(f"glTF stats: {json.dumps(stats, indent=2)}")
+    print("GLTF_STATS:")
+    print(json.dumps(stats, indent=2))
+    assert signed_vol > 0.0, f"Mesh inverted! signed_vol={signed_vol}"
+    assert winding_ok == winding_total, f"Normal winding mismatch: {winding_ok}/{winding_total}"
     return stats
 
 
 # ---------------------------------------------------------------------------
-# Preview Rendering (Hero 3/4 Viaduct View + 4-Panel Contact Sheet)
+# Preview Rendering: Embedded in Realistic Snow-and-Granite Test Mountain
 # ---------------------------------------------------------------------------
 
 
-def _setup_preview_lighting_and_sky(scene: bpy.types.Scene) -> list[bpy.types.Object]:
-    """Alpine travel-poster morning sky gradient, raking sun, and cool sky fill."""
+def _build_test_mountain() -> bpy.types.Object:
+    """High-res temporary preview-only alpine mountain slope (38-45 deg flank)
+    to verify seamless mountain-insertion blending (never exported to glTF)."""
+    nx, ny = 140, 116
+    xs = np.linspace(-460.0, 460.0, nx)
+    ys = np.linspace(-360.0, 260.0, ny)
+    xx, yy = np.meshgrid(xs, ys)
+
+    # Sweeping ~35-42 deg snow-and-granite alpine mountain flank rising behind Mount Penguin
+    slope_z = -0.54 * yy + 10.0
+    # Sweeping alpine flank ridges embracing the cliff left and right
+    wing_l = 64.0 * np.exp(-(((xx + 205.0) / 130.0) ** 2 + ((yy + 95.0) / 155.0) ** 2))
+    wing_r = 56.0 * np.exp(-(((xx - 210.0) / 135.0) ** 2 + ((yy + 100.0) / 155.0) ** 2))
+    # High alpine twin peaks rising majestically behind Mount Penguin
+    peak1 = 148.0 * np.exp(-(((xx + 135.0) / 155.0) ** 2 + ((yy + 235.0) / 135.0) ** 2))
+    peak2 = 122.0 * np.exp(-(((xx - 160.0) / 160.0) ** 2 + ((yy + 225.0) / 140.0) ** 2))
+    # Valley plunge directly below the cliff face (+Y)
+    front_bowl = -38.0 * np.exp(-((xx / 115.0) ** 2 + ((yy - 55.0) / 85.0) ** 2))
+
+    # Crisp alpine ridge relief
+    n1 = (fbm3_np(xx * 0.007, yy * 0.007, np.zeros_like(xx), 13.1) - 0.5) * 42.0
+    n2 = (1.0 - np.abs(fbm3_np(xx * 0.015, yy * 0.015, np.zeros_like(xx), 29.7) - 0.5) * 2.0) * 14.0
+    zz = slope_z + wing_l + wing_r + peak1 + peak2 + front_bowl + n1 + n2 - 28.0
+    zz = np.maximum(zz, -135.0)
+
+    bm = bmesh.new()
+    verts = [[bm.verts.new(Vector((float(xx[iy, ix]), float(yy[iy, ix]), float(zz[iy, ix])))) for ix in range(nx)] for iy in range(ny)]
+    for iy in range(ny - 1):
+        for ix in range(nx - 1):
+            v00, v10, v11, v01 = verts[iy][ix], verts[iy][ix + 1], verts[iy + 1][ix + 1], verts[iy + 1][ix]
+            f1 = bm.faces.new((v00, v10, v11))
+            f2 = bm.faces.new((v00, v11, v01))
+            f1.smooth = False
+            f2.smooth = False
+
+    # Keep CCW +Z outward normals on open terrain sheet (do NOT call recalc_face_normals!)
+    bm.normal_update()
+    mesh = bpy.data.meshes.new("_preview_test_mountain")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+
+    layer = mesh.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="CORNER")
+    centers = np.array([tuple(p.center) for p in mesh.polygons], dtype=np.float64)
+    normals = np.array([tuple(p.normal) for p in mesh.polygons], dtype=np.float64)
+    cz, nz = centers[:, 2], normals[:, 2]
+    # Lush alpine snowfields & exposed granite ridges matching Penguin Pass alpine palette
+    sn_n = fbm3_np(centers[:, 0] * 0.012, centers[:, 1] * 0.012, cz * 0.015, 77.3) - 0.5
+    sn_th = 0.64 - 0.28 * sstep_np(-30.0, 110.0, cz) + 0.10 * sn_n
+    sn = sstep_np(sn_th, sn_th + 0.14, nz)[:, None]
+    meadow = sstep_np(-45.0, -105.0, cz)[:, None] * sstep_np(0.68, 0.88, nz)[:, None]
+    rock_c = COL_GRANITE[None, :] * (0.76 + 0.24 * np.clip(nz, 0.0, 1.0))[:, None]
+    snow_c = COL_SNOW_SHADE[None, :] * (1.0 - np.clip(nz, 0.0, 1.0))[:, None] + COL_SNOW[None, :] * np.clip(nz, 0.0, 1.0)[:, None]
+    mead_c = np.array([[0.306, 0.431, 0.212]])
+    col = rock_c * (1.0 - sn) + snow_c * sn
+    col = col * (1.0 - meadow * 0.75) + mead_c * (meadow * 0.75)
+    lin = srgb_to_lin_np(col)
+    loop_rgb = np.repeat(lin, [p.loop_total for p in mesh.polygons], axis=0)
+    rgba = np.ones((len(mesh.loops), 4), dtype=np.float32)
+    rgba[:, :3] = loop_rgb
+    layer.data.foreach_set("color", rgba.ravel())
+
+    mat = bpy.data.materials.new("_TestMountainMat")
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    vc = nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Col"
+    bsdf.inputs["Roughness"].default_value = 0.96
+    bsdf.inputs["Metallic"].default_value = 0.0
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.0
+    links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+
+    obj = bpy.data.objects.new("_preview_test_mountain", mesh)
+    obj.data.materials.append(mat)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def _build_datum_plane() -> bpy.types.Object:
+    bpy.ops.mesh.primitive_plane_add(size=320.0, location=(0.0, -18.0, 0.0))
+    plane = bpy.context.active_object
+    plane.name = "_preview_datum_z0"
+    mat = bpy.data.materials.new("_DatumMat")
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Base Color"].default_value = (0.14, 0.74, 0.80, 1.0)
+    bsdf.inputs["Alpha"].default_value = 0.34
+    bsdf.inputs["Roughness"].default_value = 0.9
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    if hasattr(mat, "blend_method"):
+        mat.blend_method = "BLEND"
+    plane.data.materials.append(mat)
+    return plane
+
+
+def _setup_preview_lighting(scene: bpy.types.Scene) -> list[bpy.types.Object]:
     world = scene.world or bpy.data.worlds.new("AlpinePreview")
     scene.world = world
-    nodes = world.node_tree.nodes
-    links = world.node_tree.links
+    nodes, links = world.node_tree.nodes, world.node_tree.links
     nodes.clear()
     out = nodes.new("ShaderNodeOutputWorld")
     bg = nodes.new("ShaderNodeBackground")
     ramp = nodes.new("ShaderNodeValToRGB")
     sep = nodes.new("ShaderNodeSeparateXYZ")
-    texcoord = nodes.new("ShaderNodeTexCoord")
+    tc = nodes.new("ShaderNodeTexCoord")
 
-    # Alpine sky gradient matching art-direction.md (#9DBAC8 horizon -> #3B6D8C zenith)
     ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (
-        srgb_to_linear(0.616),
-        srgb_to_linear(0.729),
-        srgb_to_linear(0.784),
-        1.0,
-    )
-    ramp.color_ramp.elements[1].position = 0.52
-    ramp.color_ramp.elements[1].color = (
-        srgb_to_linear(0.231),
-        srgb_to_linear(0.427),
-        srgb_to_linear(0.549),
-        1.0,
-    )
-    links.new(texcoord.outputs["Generated"], sep.inputs["Vector"])
+    ramp.color_ramp.elements[0].color = (srgb_to_lin_scalar(0.616), srgb_to_lin_scalar(0.729), srgb_to_lin_scalar(0.784), 1.0)
+    ramp.color_ramp.elements[1].position = 0.50
+    ramp.color_ramp.elements[1].color = (srgb_to_lin_scalar(0.231), srgb_to_lin_scalar(0.427), srgb_to_lin_scalar(0.549), 1.0)
+    links.new(tc.outputs["Generated"], sep.inputs["Vector"])
     links.new(sep.outputs["Z"], ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], bg.inputs["Color"])
-    bg.inputs["Strength"].default_value = 0.85
+    bg.inputs["Strength"].default_value = 0.88
     links.new(bg.outputs["Background"], out.inputs["Surface"])
 
-    # Morning alpine sun shining from upper-front-left of hero camera (+X, -Y, +Z -> toward -X, +Y, -Z):
-    # Lights the sweeping snowy shoulder & crown brightly while raking across the faceted granite face
-    # and casting deep shadows into the recessed eye socket and beneath the protruding beak!
     bpy.ops.object.light_add(type="SUN")
     sun = bpy.context.active_object
-    sun.data.energy = 3.6
+    sun.data.energy = 3.5
     sun.data.color = (1.0, 0.96, 0.89)
     sun.data.angle = math.radians(1.2)
-    sun.rotation_euler = (math.radians(44), math.radians(10), math.radians(52))
+    sun.rotation_euler = (math.radians(44), math.radians(10), math.radians(46))
 
-    # Cool alpine sky bounce from opposite front-right so shadows hold cool slate tone.
     bpy.ops.object.light_add(type="SUN")
     fill = bpy.context.active_object
-    fill.data.energy = 0.72
+    fill.data.energy = 0.82
     fill.data.color = (0.58, 0.76, 0.98)
-    fill.rotation_euler = (math.radians(58), 0.0, math.radians(-125))
-
-    bpy.ops.mesh.primitive_plane_add(size=5000.0, location=(0.0, 0.0, -0.2))
-    ground = bpy.context.active_object
-    gmat = bpy.data.materials.new("ValleyGround")
-    gbsdf = gmat.node_tree.nodes.get("Principled BSDF")
-    if gbsdf:
-        gbsdf.inputs["Base Color"].default_value = (
-            srgb_to_linear(0.38),
-            srgb_to_linear(0.47),
-            srgb_to_linear(0.56),
-            1.0,
-        )
-        gbsdf.inputs["Roughness"].default_value = 0.98
-    ground.data.materials.append(gmat)
-
-    return [sun, fill, ground]
+    fill.rotation_euler = (math.radians(58), 0.0, math.radians(-128))
+    return [sun, fill]
 
 
-def _render_view(
-    scene: bpy.types.Scene,
-    cam_loc: Vector,
-    target: Vector,
-    lens_mm: float,
-    res_x: int,
-    res_y: int,
-    out_path: str,
-    samples: int = 24,
-) -> None:
+def _render_view(scene, cam_loc: Vector, target: Vector, lens_mm: float, rx: int, ry: int, out_path: str, samples: int = 24) -> None:
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     bpy.ops.object.camera_add(location=cam_loc)
     cam = bpy.context.active_object
     cam.data.type = "PERSP"
     cam.data.lens = lens_mm
     cam.data.clip_start = 1.0
-    cam.data.clip_end = 5000.0
+    cam.data.clip_end = 6000.0
 
-    forward = (target - cam_loc).normalized()
-    right = forward.cross(Vector((0.0, 0.0, 1.0))).normalized()
-    up = right.cross(forward).normalized()
-    cam.rotation_euler = Matrix((right, up, -forward)).transposed().to_quaternion().to_euler()
+    fwd = (target - cam_loc).normalized()
+    right = fwd.cross(Vector((0.0, 0.0, 1.0))).normalized()
+    up = right.cross(fwd).normalized()
+    cam.rotation_euler = Matrix((right, up, -fwd)).transposed().to_quaternion().to_euler()
     scene.camera = cam
 
-    scene.render.resolution_x = res_x
-    scene.render.resolution_y = res_y
+    scene.render.resolution_x = rx
+    scene.render.resolution_y = ry
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = out_path
     scene.render.film_transparent = False
-
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "None"
-    scene.view_settings.exposure = -0.15
+    scene.view_settings.exposure = -0.18
 
-    for eng in ("CYCLES", "BLENDER_EEVEE"):
-        try:
-            scene.render.engine = eng
-            if eng == "CYCLES":
-                scene.cycles.device = "CPU"
-                scene.cycles.samples = samples
-                scene.cycles.use_denoising = False
-            bpy.ops.render.render(write_still=True)
-            print(f"rendered {out_path} ({eng})")
-            break
-        except Exception as exc:
-            print(f"render {eng} failed: {exc}", file=sys.stderr)
-
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = False
+    bpy.ops.render.render(write_still=True)
+    print(f"rendered {out_path}")
     bpy.data.objects.remove(cam, do_unlink=True)
 
 
-def _stitch_2x2(panel_paths: list[str], out_path: str, pw: int, ph: int) -> None:
-    """Composite 4 equal-size PNGs into one crisp 2x2 contact sheet with dark dividers."""
-    out_w = pw * 2
-    out_h = ph * 2
-    out_buf = [0.0] * (out_w * out_h * 4)
-
-    offsets = [
-        (0, ph),    # top-left
-        (pw, ph),   # top-right
-        (0, 0),     # bottom-left
-        (pw, 0),    # bottom-right
-    ]
-    for p_path, (ox, oy) in zip(panel_paths, offsets):
+def _stitch_2x2(panels: list[str], out_path: str, pw: int, ph: int) -> None:
+    ow, oh = pw * 2, ph * 2
+    out = np.zeros((oh, ow, 4), dtype=np.float32)
+    offsets = [(0, ph), (pw, ph), (0, 0), (pw, 0)]
+    for p_path, (ox, oy) in zip(panels, offsets):
         im = bpy.data.images.load(p_path, check_existing=False)
-        px = list(im.pixels)
-        for y in range(ph):
-            src_row = y * pw * 4
-            dst_row = ((oy + y) * out_w + ox) * 4
-            out_buf[dst_row : dst_row + pw * 4] = px[src_row : src_row + pw * 4]
+        arr = np.array(im.pixels[:], dtype=np.float32).reshape(ph, pw, 4)
+        out[oy : oy + ph, ox : ox + pw] = arr
         bpy.data.images.remove(im)
-
-    div = (0.08, 0.11, 0.16, 1.0)
-    for y in range(out_h):
-        for x in range(pw - 2, pw + 2):
-            i = (y * out_w + x) * 4
-            out_buf[i : i + 4] = div
-    for y in range(ph - 2, ph + 2):
-        for x in range(out_w):
-            i = (y * out_w + x) * 4
-            out_buf[i : i + 4] = div
-
-    sheet = bpy.data.images.new("views_sheet", out_w, out_h, alpha=False)
-    sheet.pixels.foreach_set(out_buf)
+    out[:, pw - 2 : pw + 2] = (0.08, 0.11, 0.16, 1.0)
+    out[ph - 2 : ph + 2, :] = (0.08, 0.11, 0.16, 1.0)
+    sheet = bpy.data.images.new("views_sheet", ow, oh, alpha=False)
+    sheet.pixels.foreach_set(out.ravel())
     sheet.file_format = "PNG"
     sheet.filepath_raw = out_path
     sheet.save()
     bpy.data.images.remove(sheet)
-    print(f"stitched {out_path} ({out_w}x{out_h})")
+    print(f"stitched {out_path} ({ow}x{oh})")
 
 
 def render_previews() -> None:
     scene = bpy.context.scene
-    helpers = _setup_preview_lighting_and_sky(scene)
+    helpers = _setup_preview_lighting(scene)
+    test_mtn = _build_test_mountain()
+    datum = _build_datum_plane()
 
-    # 1. Hero preview: 3/4 dramatic view from below (like riding across the high viaduct!)
+    # 1. Hero 3/4 rider's-eye view EMBEDDED in the sloped snow-and-granite test mountain
+    datum.hide_render = True
+    test_mtn.hide_render = False
     _render_view(
         scene,
-        cam_loc=Vector((265.0, 200.0, 26.0)),
-        target=Vector((0.0, 2.0, 82.0)),
-        lens_mm=34.0,
-        res_x=1600,
-        res_y=900,
+        cam_loc=Vector((270.0, 260.0, 20.0)),
+        target=Vector((-8.0, -14.0, 62.0)),
+        lens_mm=32.0,
+        rx=1600,
+        ry=900,
         out_path=os.path.join(PREVIEW_DIR, "pp_mount_penguin_hero.png"),
         samples=32,
     )
 
     # 2. 4-panel verification sheet:
-    #    TL: Straight-on Front (+Y, valley approach)
-    #    TR: 3/4 Viaduct view (+X, +Y -> beak pointing right)
-    #    BL: 3/4 Opposite view (-X, +Y -> beak pointing left)
-    #    BR: Distant valley silhouette (~1,200 m away, telephoto -> 3 km readability test!)
+    #    TL: Front view embedded in mountain slope
+    #    TR: 3/4 Right view embedded in mountain slope
+    #    BL: 3/4 Left view embedded in mountain slope
+    #    BR: Standalone unembedded cliff silhouette with translucent Z=0 datum plane
     pw, ph = 900, 540
-    tmp_panels = [
-        os.path.join(PREVIEW_DIR, "_tmp_front.png"),
-        os.path.join(PREVIEW_DIR, "_tmp_34_right.png"),
-        os.path.join(PREVIEW_DIR, "_tmp_34_left.png"),
-        os.path.join(PREVIEW_DIR, "_tmp_distant.png"),
-    ]
-    panel_cams = [
-        (Vector((0.0, 380.0, 50.0)), Vector((0.0, 0.0, 82.0)), 38.0),
-        (Vector((275.0, 215.0, 54.0)), Vector((0.0, 2.0, 80.0)), 36.0),
-        (Vector((-275.0, 215.0, 54.0)), Vector((0.0, 2.0, 80.0)), 36.0),
-        (Vector((260.0, 1180.0, 36.0)), Vector((0.0, 0.0, 82.0)), 88.0),
-    ]
-    for p_path, (loc, tgt, lens) in zip(tmp_panels, panel_cams):
+    tmp = [os.path.join(PREVIEW_DIR, f"_tmp_p{i}.png") for i in range(4)]
+
+    for p_path, loc, tgt, lens in [
+        (tmp[0], Vector((0.0, 390.0, 40.0)),    Vector((0.0, -12.0, 64.0)), 34.0),
+        (tmp[1], Vector((285.0, 245.0, 44.0)),  Vector((-6.0, -12.0, 62.0)), 32.0),
+        (tmp[2], Vector((-285.0, 245.0, 44.0)), Vector((6.0, -12.0, 62.0)),  32.0),
+    ]:
         _render_view(scene, loc, tgt, lens, pw, ph, p_path, samples=20)
 
-    _stitch_2x2(
-        tmp_panels,
-        os.path.join(PREVIEW_DIR, "pp_mount_penguin_views.png"),
-        pw,
-        ph,
+    test_mtn.hide_render = True
+    datum.hide_render = False
+    _render_view(
+        scene,
+        cam_loc=Vector((330.0, 195.0, 30.0)),
+        target=Vector((0.0, -18.0, 48.0)),
+        lens_mm=30.0,
+        rx=pw,
+        ry=ph,
+        out_path=tmp[3],
+        samples=20,
     )
-    for p_path in tmp_panels:
+
+    _stitch_2x2(tmp, os.path.join(PREVIEW_DIR, "pp_mount_penguin_views.png"), pw, ph)
+    for p_path in tmp:
         if os.path.isfile(p_path):
             os.remove(p_path)
 
-    for ob in helpers:
+    for ob in helpers + [test_mtn, datum]:
         bpy.data.objects.remove(ob, do_unlink=True)
 
 
@@ -1456,47 +1386,8 @@ def main() -> int:
     obj.data.materials.append(make_material(tex_path))
 
     gltf_path = export_gltf(obj)
-    stats = inspect_gltf(gltf_path)
+    inspect_gltf(gltf_path)
     render_previews()
-
-    manifest_entry = {
-        "id": MODEL_ID,
-        "pack": "penguin-pass",
-        "kind": "landmark",
-        "path": f"res://assets/penguin-pass/models/{MODEL_ID}.gltf",
-        "license": "CC0-1.0",
-        "triangles": stats["triangles"],
-        "height_m": stats["height_m"],
-        "footprint_radius_m": stats["footprint_radius_m"],
-        "origin_at_base": True,
-        "lift_m": 0,
-        "up_axis": "Y",
-        "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-        "material_count": 1,
-        "mesh_count": 1,
-        "alpha_cutout": False,
-        "vertex_color": True,
-        "vertex_color_use_as_albedo": True,
-        "aabb_min_m": stats["aabb_min_m"],
-        "aabb_size_m": stats["aabb_size_m"],
-        "surfaces": [
-            {
-                "material": "Rock",
-                "triangles": stats["triangles"],
-                "transparency": "none",
-                "alpha_scissor_threshold": None,
-                "cull_disabled": False,
-                "vertex_color": True,
-            }
-        ],
-        "notes": (
-            "Monumental faceted granite Mount Penguin (Penguin Rushmore) peak "
-            "from tools/models/pp_mount_penguin.py. Sculpted penguin bust faces "
-            "glTF -Z (Blender +Y)."
-        ),
-    }
-    print("MANIFEST_ENTRY_JSON:")
-    print(json.dumps(manifest_entry, indent=2))
     print("PP_MOUNT_PENGUIN_OK")
     return 0
 

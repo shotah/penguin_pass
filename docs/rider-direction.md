@@ -90,12 +90,13 @@ species.
 
 ## Phased follow-up (after flagship Penguin Pass)
 
-1. **R1 — `BikeKind` frame & wheel variants** in `crates/pp-rider/src/bike.rs`
-   (All-Rounder, Aero, Gravel, Classic Steel) + Bike selector row in settings
-   (`pp-session`, `pp-view`).
-2. **R2 — Expanded human cast & graphic kit patterns** (builds, skin tones,
-   hair/helmet variants, sash/hoop/chevron jersey geometry).
-3. **R3 — First flagship unlockable rider: Emperor Penguin** (tied to the 25 km
-   Penguin Pass summit badge), plus the `Bot riders: Classic / All` preference.
-4. **R4 — Fun character pack & TT / Outrun bikes** (Goblin, Orc, Yeti, Cyber
-   Rider, TT frame, Outrun frame paired with the hidden Synthwave course).
+Status against the plan above. Technical detail lives in [rider.md](rider.md).
+
+| Phase | Planned | Status |
+| --- | --- | --- |
+| **R1** | `BikeKind` frame and wheel variants (All-Rounder, Aero, Gravel, Classic Steel) plus a bike selector | **Done.** Five cosmetic [`BikeKind`](../crates/pp-rider/src/bike.rs) ids, shared rig geometry, and the **Rider & bike** screen (`◀ Bike ▶` row). Settings key `bike` (default `all-rounder`). |
+| **R2** | Expanded human cast and graphic kit patterns | **Done.** Five Tier-1 humans (`nils`, `sigrid`, `henrik`, `maya`, `tomas`) with six [`HelmetStyle`](../crates/pp-rider/src/build.rs) and six [`HairStyle`](../crates/pp-rider/src/build.rs) variants, plus five geometric [`KitPattern`](../crates/pp-rider/src/style.rs) panels on the jersey. |
+| **R3** | Emperor Penguin and `Bot riders: Classic / All` | **Done.** Tier-2 **Emperor Penguin** (`penguin`) in the player cast; Settings row **Bot riders** (`bot_riders`, default `classic`) keeps bots on Tier-1 humans unless set to `all`. |
+| **R4** | Character pack, TT bike, Outrun Light-Cycle | **Partly done.** **Goblin**, **Orc**, **Alpine Yeti**, **Cyber-Rider**, and the **TT / Triathlon** frame (`tt`) ship in [`RiderPreset::all()`](../crates/pp-rider/src/build.rs). **Outrun Light-Cycle** for the hidden Synthwave course remains **planned** (no `BikeKind` yet). |
+
+Unlock badges tied to summit, sprint, and course milestones are still a product follow-up; every rider and frame in the table above is selectable in **Rider & bike** today. The honesty rule and art-direction guardrails above are unchanged: bikes and riders stay cosmetic.

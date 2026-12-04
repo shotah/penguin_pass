@@ -33,6 +33,7 @@ pub(crate) enum ErgSend {
 pub(crate) struct Group {
     peloton: Option<Peloton>,
     peloton_count: u8,
+    peloton_all_riders: bool,
     peloton_seed: u64,
     peloton_len: f64,
     workout_id: Option<String>,
@@ -53,6 +54,7 @@ impl Group {
         Self {
             peloton: None,
             peloton_count: u8::MAX,
+            peloton_all_riders: false,
             peloton_seed: 0,
             peloton_len: -1.0,
             workout_id: None,
@@ -73,13 +75,13 @@ impl Group {
         &mut self,
         course: &Course,
         choice: &CourseChoice,
-        count: u8,
+        bots: BotConfig,
         ftp_w: u16,
         peaks: &PeakPowerCurve,
         dir: Option<&Path>,
     ) {
         self.peloton_count = u8::MAX;
-        self.sync_count(course, choice, count);
+        self.sync_count(course, choice, bots);
         self.restart_run(ftp_w, peaks, &load_workouts(dir));
     }
 
@@ -94,17 +96,29 @@ impl Group {
         self.restart_run(ftp_w, peaks, &load_workouts(dir));
     }
 
-    pub(crate) fn sync_count(&mut self, course: &Course, choice: &CourseChoice, count: u8) {
-        let count = if !course.bots() { 0 } else { count.min(24) };
+    pub(crate) fn sync_count(&mut self, course: &Course, choice: &CourseChoice, bots: BotConfig) {
+        let count = if !course.bots() {
+            0
+        } else {
+            bots.count.min(24)
+        };
         let seed = seed_of(choice);
         let len = course.length_m();
         if self.peloton_count == count
+            && self.peloton_all_riders == bots.all_riders
             && self.peloton_seed == seed
             && (self.peloton_len - len).abs() < 1.0e-3
         {
             return;
         }
-        self.rebuild_peloton(course, seed, count);
+        self.rebuild_peloton(
+            course,
+            seed,
+            BotConfig {
+                count,
+                all_riders: bots.all_riders,
+            },
+        );
     }
 
     pub(crate) fn draft_factor(&self, player: &PlayerInput) -> f32 {
@@ -363,14 +377,15 @@ impl Group {
         self.uploaded
     }
 
-    fn rebuild_peloton(&mut self, course: &Course, seed: u64, count: u8) {
-        self.peloton_count = count.min(24);
+    fn rebuild_peloton(&mut self, course: &Course, seed: u64, bots: BotConfig) {
+        self.peloton_count = bots.count.min(24);
+        self.peloton_all_riders = bots.all_riders;
         self.peloton_seed = seed;
         self.peloton_len = course.length_m();
-        self.peloton = if count == 0 {
+        self.peloton = if bots.count == 0 {
             None
         } else {
-            Some(Peloton::new(course, seed, BotConfig { count }))
+            Some(Peloton::new(course, seed, bots))
         };
     }
 
@@ -812,6 +827,28 @@ athlete = \"Ada Lovelace\"
         drop(off);
         stop.store(true, Ordering::SeqCst);
         let _ = worker.join();
+    }
+
+    #[test]
+    fn bot_riders_all_swaps_peloton_presets() {
+        let mut session = Session::new(Settings {
+            bots_count: 12,
+            dashboard_enabled: false,
+            ..Settings::default()
+        });
+        session
+            .set_course(CourseChoice::PenguinPass)
+            .expect("penguin pass");
+        session.set_sim_power(200);
+        session.tick(1.0);
+        assert_eq!(session.play().bots[2].preset, "maya");
+
+        let mut updated = session.settings().clone();
+        updated.bot_riders = "all".to_owned();
+        session.apply_settings(updated);
+        session.tick(1.0);
+        assert_eq!(session.play().bots[2].preset, "penguin");
+        assert_eq!(session.play().bots[5].preset, "goblin");
     }
 
     #[test]

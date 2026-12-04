@@ -1165,7 +1165,7 @@ mod tests {
             |event| matches!(event, RideEvent::SegmentEntered { name } if name == "Penguin Pass climb"),
         );
         assert!(
-            (6_700.0..6_850.0).contains(&entered),
+            (6_950.0..7_100.0).contains(&entered),
             "climb entry at {entered}"
         );
 

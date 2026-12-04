@@ -3,7 +3,7 @@
 //! ```text
 //! export_glb --out rider.glb [--crank DEG] [--wheel DEG] [--steer DEG]
 //!            [--effort 0..1] [--stand 0..1] [--tuck 0..1] [--bike-only]
-//!            [--preset ID] [--stats]
+//!            [--preset ID] [--bike ID] [--kit ID] [--stats]
 //! ```
 //!
 //! One node per part, named as the part, carrying the pose as its transform.
@@ -19,7 +19,7 @@ use std::path::PathBuf;
 use gltf::json;
 use gltf::json::validation::Checked::Valid;
 use gltf::json::validation::USize64;
-use pp_rider::{Material, PartId, PoseInput, RiderModel, RiderPreset, Surface};
+use pp_rider::{BikeKind, Kit, Material, PartId, PoseInput, RiderModel, RiderPreset, Surface};
 
 struct Args {
     out: PathBuf,
@@ -27,6 +27,8 @@ struct Args {
     bike_only: bool,
     stats: bool,
     preset: String,
+    bike: String,
+    kit: String,
 }
 
 fn parse_args() -> Result<Args, Box<dyn Error>> {
@@ -35,6 +37,8 @@ fn parse_args() -> Result<Args, Box<dyn Error>> {
     let mut bike_only = false;
     let mut stats = false;
     let mut preset = String::from("nils");
+    let mut bike = String::from("all-rounder");
+    let mut kit = String::from("default");
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         if flag == "--bike-only" {
@@ -60,6 +64,8 @@ fn parse_args() -> Result<Args, Box<dyn Error>> {
             "--stand" => input.stand = number()?,
             "--tuck" => input.tuck = number()?,
             "--preset" => preset = value,
+            "--bike" => bike = value,
+            "--kit" => kit = value,
             _ => return Err(format!("unknown argument {flag}").into()),
         }
     }
@@ -69,6 +75,8 @@ fn parse_args() -> Result<Args, Box<dyn Error>> {
         bike_only,
         stats,
         preset,
+        bike,
+        kit,
     })
 }
 
@@ -209,7 +217,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args = parse_args()?;
     let preset =
         RiderPreset::get(&args.preset).ok_or_else(|| format!("unknown preset {}", args.preset))?;
-    let model = RiderModel::build_preset(&preset);
+    let style = Kit::get(&args.kit).paint(preset.style);
+    let model = RiderModel::build_with_bike(&style, &preset.build, BikeKind::get(&args.bike));
     let pose = model.pose(&args.input);
 
     let mut writer = Writer {

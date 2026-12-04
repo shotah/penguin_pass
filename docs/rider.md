@@ -1,8 +1,8 @@
 # Road bike and rider model
 
 `crates/pp-rider` generates the cyclist and the bike the player watches.
-Planned future rider builds, unlockable character riders, and bike frame
-variants live in [rider-direction.md](rider-direction.md).
+Cast expansion, cosmetic frames, and what is still planned live in
+[rider-direction.md](rider-direction.md).
 It has no Godot dependency. `RiderModel::build` makes the meshes once, as
 rigid named parts. `RiderModel::pose` gives every part a transform for a
 crank angle, with the feet locked to the pedals and the hands to the bars.
@@ -11,10 +11,11 @@ Everything is procedural: there is no modelling tool and no asset file.
 It is in the game. `crates/pp-godot/src/rider.rs` builds the 22 parts as
 `ArrayMesh` nodes in `ready` and poses them in `Rider::place`, through
 `RideAnimator`, which turns the ride's distance, cadence, lean, and grade
-into a pose input. There are two riders. Nils is the one this file was
-written around. [Sigrid](#two-riders) is the second. [In the game](#in-the-game)
-has the pictures of Nils and what they showed. [Godot integration](#godot-integration)
-has how `rider.rs` uses the crate and the lines the settings still need.
+into a pose input. The player picks a [rider, kit, and bike frame](#riders-kits-and-bike-frames)
+from the title **Rider & bike** screen; settings store `rider`, `kit`, and
+`bike`. Nils on the all-rounder frame is still the reference this file was
+written around. [In the game](#in-the-game) has pictures of that build.
+[Godot integration](#godot-integration) has how `rider.rs` uses the crate.
 
 ## In the game
 
@@ -234,13 +235,59 @@ Earlier rounds are kept in `docs/img/rider/history/`: `round1-bike` (frame
 and wheels only), `round1`, `round2`, `round3`, and `round4` (the set as it
 stood before the kit and the shoulders changed for the game).
 
-## Two riders
+## Riders, kits, and bike frames
 
-`RiderPreset` is a build and a kit. `RiderPreset::all` returns Nils, then
-Sigrid. `RiderModel::build` is Nils's proportions in whatever colours it is
-given. `RiderModel::build_preset` uses both. Nils's meshes are the same
-bytes as before: the same export of the reference pose matches the previous
-file.
+`RiderPreset` is a stable id, a display name, a [`RiderBuild`](../crates/pp-rider/src/build.rs)
+(proportions, species, helmet, hair), and a [`RiderStyle`](../crates/pp-rider/src/style.rs)
+(colours plus a [`KitPattern`](../crates/pp-rider/src/style.rs)). `RiderPreset::all()`
+returns ten presets in menu order: five Tier-1 humans, then five Tier-2
+characters. [`RiderPreset::is_classic`](../crates/pp-rider/src/build.rs) is
+`true` when `RiderSpecies::Human`; bots default to classic humans unless
+settings `bot_riders` is `all` (see [bots.md](bots.md)).
+
+| Tier | Id | Name | Notes |
+| --- | --- | --- | --- |
+| 1 | `nils` | Nils | Reference build and default kit (`ClassicBand`) |
+| 1 | `sigrid` | Sigrid | Climber; braid (`HairStyle::Braid`), chevron jersey |
+| 1 | `henrik` | Henrik | Tall climber; casquette, short beard, diagonal sash |
+| 1 | `maya` | Maya | Compact sprinter; aero shell, hoops |
+| 1 | `tomas` | Tomas | Puncheur; vented road helmet, classic band |
+| 2 | `penguin` | Emperor Penguin | `RiderSpecies::Penguin`, penguin cap |
+| 2 | `goblin` | Goblin | Pointed ears, cheeky brow |
+| 2 | `orc` | Orc | Broad sprinter, tusks |
+| 2 | `yeti` | Alpine Yeti | Snow fur, orange beanie (`HelmetStyle::Beanie`) |
+| 2 | `cyber` | Cyber-Rider | Visor aero helmet, matte suit |
+
+[`HelmetStyle`](../crates/pp-rider/src/build.rs): `VentedRoad`, `AeroShell`,
+`Casquette`, `Beanie`, `VisorAero`, `PenguinCap`. [`HairStyle`](../crates/pp-rider/src/build.rs):
+`Short`, `Braid`, `HighBun`, `Ponytail`, `ShortBeard`, `None`. Jersey
+geometry patterns: `ClassicBand`, `Chevron`, `DiagonalSash`, `Hoops`,
+`PolkaDots` (colour-split panels, no textures).
+
+### `BikeKind`
+
+Five cosmetic frames share wheelbase, tyre radius, saddle height, and bar
+clamp so IK and physics stay identical ([honesty rule](rider-direction.md)):
+
+| Name | Id |
+| --- | --- |
+| All-Rounder Road | `all-rounder` |
+| Aero Race | `aero` |
+| Gravel / Adventure | `gravel` |
+| Classic Steel | `classic-steel` |
+| TT / Triathlon | `tt` |
+
+[`RiderModel::build_with_bike`](../crates/pp-rider/src/model.rs) and
+`build_preset_with_bike` take a [`BikeKind`](../crates/pp-rider/src/bike.rs).
+`build_preset` still defaults to All-Rounder. The built [`Rig`](../crates/pp-rider/src/rig.rs)
+stores `bike: BikeKind` via `Rig::with_bike`; pose and mesh builders read it.
+On `tt`, a full tuck blends hand targets from the hoods to the aero-extension
+grip (`AERO_EXT_GRIP_FROM_CLAMP` in `bike.rs`).
+
+`RiderModel::build` is Nils's proportions in whatever colours it is given.
+`build_with(style, build)` is the same with All-Rounder geometry. Nils's
+meshes on the all-rounder frame are the same bytes as before on the reference
+pose.
 
 | | Nils | Sigrid |
 | --- | --- | --- |
@@ -249,31 +296,20 @@ file.
 | Eyes, at rest | 1.518 m | 1.412 m |
 | Saddle, along the seat tube | 0.742 m | 0.684 m |
 | Reach / stack | 0.390 / 0.565 m | 0.356 / 0.530 m |
-| Triangles | 18,966 | 19,162 |
+| Triangles (all-rounder) | 18,966 | 19,162 |
 
 Sigrid is an athletic road cyclist in the same stylisation: narrower
 shoulders, a waist, hips wider relative to the shoulders, a shorter torso
 for the length of the legs, smaller hands and feet, and a braid out from
 under the back of the helmet. The braid is part of the head, so it does not
-swing on its own. The frame is the same shape, a little smaller, so the
-legs and the arms reach without the shoulders being pulled. On the left
-below, Nils. On the right, Sigrid. Same pose, one camera.
+swing on its own.
 
 ![Nils and Sigrid, chase and rear](img/rider/riders-compare.png)
 
-The game's chase camera on the 8.6 % climb, about 4 m behind her. The
-title is still drawn over the ride in this build; the rider is the picture.
-
-![Sigrid on the climb](img/rider/rider2-ingame-climb-chase.png)
-
-The rest of her set is `rider2-turnaround.png`, `rider2-chase.png`,
-`rider2-pedal-stroke.png`, `rider2-stand.png`, `rider2-tuck.png`,
-`rider2-first-person.png`, and `rider2-ingame-*.png`. Earlier rounds are
-in `docs/img/rider/history/rider2-round1` to `rider2-round4`.
-
-In a tuck the braid lies in the flat back instead of hanging clear of it.
-The head stays upright while the torso folds, and the braid is one rigid
-piece with the head.
+Further preview sets use the `PREFIX=` and `PRESET=` flags on
+[`render.sh`](../tools/rider-preview/render.sh); Sigrid's ingame pictures
+remain `rider2-ingame-*.png` in `docs/img/rider/`. In a tuck the braid lies
+in the flat back instead of hanging clear of it.
 
 ## Conventions
 
@@ -325,8 +361,10 @@ pub const MAX_STEER_RAD: f32 = 0.45;
 
 impl RiderModel {
     pub fn build(style: &RiderStyle) -> Self; // reference proportions
-    pub fn build_preset(preset: &RiderPreset) -> Self;
-    pub fn build_with(style: &RiderStyle, build: &RiderBuild) -> Self;
+    pub fn build_preset(preset: &RiderPreset) -> Self; // all-rounder frame
+    pub fn build_preset_with_bike(preset: &RiderPreset, bike: BikeKind) -> Self;
+    pub fn build_with(style: &RiderStyle, build: &RiderBuild) -> Self; // all-rounder frame
+    pub fn build_with_bike(style: &RiderStyle, build: &RiderBuild, bike: BikeKind) -> Self;
     pub fn parts(&self) -> &[Part];
     pub fn part(&self, id: PartId) -> &Part;
     pub fn triangle_count(&self) -> usize;
@@ -341,11 +379,20 @@ pub struct RiderPreset {
     pub build: RiderBuild,
     pub style: RiderStyle,
 }
+impl BikeKind {
+    pub fn all() -> &'static [BikeKind]; // menu order, five variants
+    pub fn id(self) -> &'static str;
+    pub fn name(self) -> &'static str;
+    pub fn get(id: &str) -> BikeKind; // unknown id -> All-Rounder
+}
+
 impl RiderPreset {
-    pub fn all() -> [RiderPreset; 2]; // Nils, then Sigrid
+    pub fn all() -> [RiderPreset; 10]; // five humans, then five characters
     pub fn get(id: &str) -> Option<RiderPreset>;
+    pub fn is_classic(&self) -> bool;
     pub fn nils() -> Self;
     pub fn sigrid() -> Self;
+    // henrik, maya, tomas, penguin, goblin, orc, yeti, cyber
 }
 
 pub struct RideSample {
@@ -452,11 +499,11 @@ proportions. Equal builds and equal styles still match vertex for vertex.
 What the pose does:
 
 - **Cranks and pedals.** The crankset turns by `crank_angle_rad`. Each pedal
-  stays on its axle and tilts with the foot: 5 degrees toe-down in the
-  power phase, 27 degrees half-way up the upstroke. With `foot_down`, the
-  left pedal stays clipped on the crank while the left foot blends off it
-  onto the road to the rider's left; the pelvis shifts slightly toward that
-  foot so the thigh stays on the hip socket.
+  stays on its axle and tilts with natural ankling (`toe_down` in
+  `pose.rs`: two harmonics of the crank angle, plus a little extra toe-down
+  when standing). With `foot_down`, the left pedal stays clipped on the crank
+  while the left foot blends off it onto the road to the rider's left; the
+  pelvis shifts slightly toward that foot so the thigh stays on the hip socket.
 - **Legs.** Two-bone inverse kinematics from the hip to the ankle. Thigh
   0.445 m, shin 0.440 m, never stretched. The knee leads forward and comes
   in 23 mm over the top of the stroke. Knee angle seated: 67.5 to
@@ -473,12 +520,13 @@ What the pose does:
   facing up the road.
 - **Wheels.** Both turn by `wheel_angle_rad` about their axles. The front
   one also turns with the steering.
-- **Stand.** Hips 50 mm up and 165 mm forward, bobbing 16 mm each way at
-  twice the cadence. The bike rolls up to 4.9 degrees on its tyres, away from the
-  pushing leg, and the knees open out to clear the top tube.
-- **Tuck.** Hands close round the front of the hooks, back about 18 degrees
-  flatter, head down. The cranks are level if the caller holds
-  `crank_angle_rad` at 0.
+- **Stand.** Blends toward a standing posture with smoother vertical hip bounce,
+  lateral **counter-rock** on the hips, torso pump, and bike roll away from the
+  pushing leg; elbow IK poles open slightly so the arms bend on the bars.
+- **Tuck.** Hands move from the hoods toward the drops—or toward the **TT aero
+  extension** grips when `Rig::bike` is `TimeTrial`—with a flatter back and head
+  down. `animate.rs` eases `stand` and `tuck` with **smootherstep** after the
+  dwell timers fire.
 
 Lean into corners is not handled. The caller rotates the whole model.
 
@@ -503,14 +551,17 @@ steering, effort, and posture jump to where the sample puts them.
 
 | Posture | Comes on | Goes off |
 | --- | --- | --- |
-| Stand | Grade at or above 8 % and pedalling below 68 rpm | Grade below 6 %, cadence above 76 rpm, or not pedalling |
+| Stand (climb) | Grade at or above 8 % and pedalling below 68 rpm | Grade below 6 %, cadence above 76 rpm, or not pedalling |
+| Stand (sprint) | `power_ratio` at or above 1.65 while pedalling | Below 1.35, or not pedalling |
 | Tuck | Coasting for 0.35 s at or above 45 km/h on a grade of -2 % or steeper | Pedalling, or below 38 km/h |
 
 The two thresholds of each pair are apart, and a posture is held for at
-least a second, so a ride hovering at a threshold does not flicker. Getting
-out of the saddle takes 0.6 s and dropping into the tuck 0.8 s, both
-eased. Standing wins over tucking. With no cadence sensor the rider never
-stands, and counts as coasting unless `power_ratio` says otherwise.
+least a second, so a ride hovering at a threshold does not flicker. Standing
+and tuck blends take about 0.7 s and 0.85 s (`STAND_BLEND_S`, `TUCK_BLEND_S`),
+with smootherstep on the pose input. Standing wins over tucking. With no
+cadence sensor the climb stand rule does not apply; sprint standing still
+uses `power_ratio` when given, and the rider counts as coasting unless
+`power_ratio` says otherwise.
 
 Speed comes from `speed_mps` when given. Otherwise it is estimated from
 the change in distance, ignoring any step of more than 6 m as a seek.
@@ -648,7 +699,13 @@ It builds `examples/export_glb.rs` in the build container, exports one
 ONLY=chase,closeups tools/rider-preview/render.sh   # some jobs only
 OUT=$PWD/docs/img/rider/history/next tools/rider-preview/render.sh
 BIKE_ONLY=1 tools/rider-preview/render.sh           # leave the rider out
+PRESET=sigrid BIKE=aero KIT=kit-glacier tools/rider-preview/render.sh
 ```
+
+`PRESET`, `BIKE`, and `KIT` are passed through to
+[`export_glb`](../crates/pp-rider/examples/export_glb.rs) as `--preset`,
+`--bike`, and `--kit` (defaults `nils`, `all-rounder`, `default`).
+`PREFIX=` avoids overwriting the reference PNG set.
 
 Jobs: `turnaround`, `chase`, `first`, `strip`, `style`, `closeups`,
 `arraymesh`, `steer`, `stand`, `tuck`, `compare`.
@@ -676,7 +733,8 @@ To export one pose by hand:
 
 ```text
 target/debug/examples/export_glb --out rider.glb \
-  --crank 55 --wheel 140 --steer 0 --effort 0.5 --stand 0 --tuck 0 --stats
+  --crank 55 --wheel 140 --steer 0 --effort 0.5 --stand 0 --tuck 0 \
+  --preset nils --bike tt --kit default --stats
 ```
 
 The `.glb` has one node per part, named as the part, plus empty nodes
@@ -736,125 +794,23 @@ drawn as shadows only.
 | `stand_blend()`, `tuck_blend()`, `steer_angle()`, `effort()` | What the pose is using this frame, for tests and pictures. |
 | `debug_override_cadence(rpm)` | Replaces the cadence `place` is given; negative clears it. The simulated rider always spins at 85 rpm, so this is how a picture shows a slow grind. |
 | `set_preset(id) -> bool` | Rebuild the meshes for that preset id. Unknown ids do nothing and return false. The same id does not rebuild. Godot and Rust share the name; Rust takes `&str`. |
+| `set_bike(id) -> bool` | Rebuild for a [`BikeKind`] id. Unknown ids do nothing. |
+| `set_kit(id)` | Recolour from a kit id without changing geometry. |
 | `preset_id() -> str` | The id currently shown. `nils` until something else is chosen. |
+| `bike_id() -> str` | The cosmetic frame id currently shown. `all-rounder` by default. |
 
-### Lines other files need
+### Settings and menus
 
-The handlebar snap and the road winding are in `camera.rs` and `road.rs`.
-`ROAD_SHADER` albedo is darker so the lit asphalt stays near the
-climb-chase frame. `set_ride_state` is called from `Game`. The pictures
-above this section were taken before that library was rebuilt.
+Player choices live in [`settings.toml`](session.md): `rider`, `kit`, and
+`bike` (defaults `nils`, `default`, `all-rounder`), plus `bot_riders`
+(`classic` or `all`) for the peloton. The title **Rider & bike** screen
+([ui.md](ui.md)) cycles rider, kit, and bike and uses
+`MenuFrame::RiderShowcase` in `camera.rs` for the front-right preview.
+Settings **Bot riders** toggles `classic` vs `all`.
 
-**`crates/pp-godot/src/camera.rs`, in `CameraRig::follow`.** The snap is
-`!self.initialized || dt <= 0.0 || mode == Handlebar || title_frame`. Chase aim is
-`(0.0, 0.05, -1.2)` so the bike sits above a bottom-quarter console, and
-the chase lag is capped at 2.4 m.
-
-**`crates/pp-godot/src/road.rs`, in `build_ribbon`.** The corner order is
-
-```text
-left[index], left[next], right[index]
-left[next],  right[next], right[index]
-```
-
-so the top of the ribbon is the front face. `cull_disabled` is gone.
-
-**`crates/pp-godot/src/game.rs`, in `present`.** `set_ride_state` is called
-before `place`. `ingame.sh` checks it through the running game. The rider
-preset is applied in the same block, before `set_ride_state`:
-
-```rust
-let rider_id = self.session().settings().rider.clone();
-// inside `if let Some(rider) = self.rider.as_mut()`
-let _ = rider.set_preset(&rider_id);
-```
-
-`set_preset` does nothing when the id is already showing, so this is cheap
-every frame and the settings row takes effect at once.
-
-**`crates/pp-session/src/settings.rs`.** A field on `Settings`, missing
-files load as Nils:
-
-```rust
-/// Preset id of the rider. `nils` or `sigrid`. Unknown text is kept.
-#[serde(default = "default_rider")]
-pub rider: String,
-```
-
-```rust
-fn default_rider() -> String {
-    "nils".to_owned()
-}
-```
-
-Add `rider: default_rider(),` to `Default`. The full struct literal in
-`round_trip_through_a_temp_file` needs the field too. `..Settings::default()`
-literals do not.
-
-**`crates/pp-view/src/menu.rs`.** `MAIN_ROWS` becomes 13. The new row is
-index 6, after FTP, and the rows after it move down by one. Music volume
-is 9, the music folder is 10, Restart is 11, Quit is 12. `toggled` matches
-`1 | 7 | 8`. The quit test that sets `menu.index = 11` sets `12`.
-
-```rust
-const RIDER_IDS: [&str; 2] = ["nils", "sigrid"];
-
-fn rider_name(id: &str) -> &'static str {
-    match id {
-        "sigrid" => "Sigrid",
-        _ => "Nils",
-    }
-}
-
-fn cycle_rider(id: &str, increase: bool) -> &'static str {
-    let index = RIDER_IDS.iter().position(|known| *known == id).unwrap_or(0);
-    let next = if increase {
-        (index + 1) % RIDER_IDS.len()
-    } else {
-        (index + RIDER_IDS.len() - 1) % RIDER_IDS.len()
-    };
-    RIDER_IDS[next]
-}
-```
-
-In `main_view`, after the FTP line:
-
-```rust
-format!("Rider    {}", rider_name(&settings.rider)),
-```
-
-Detail when `self.index == 6`:
-
-```rust
-"Who is on the bike. Left and right change rider immediately.".to_owned()
-```
-
-FTP stays at index 5. In `stepped`, add index 6 and move the music
-volume arm from 8 to 9:
-
-```rust
-6 => {
-    settings.rider = cycle_rider(&settings.rider, increase).to_owned();
-    Some(settings)
-}
-```
-
-**`crates/pp-godot/src/menu.rs`.** `ROW_COUNT` becomes 13 so the new line
-has a label. The row text still comes from `pp-view`.
-
-**`crates/pp-godot/src/mesh_util.rs`.** `add_cylinder`, `add_sphere`, and
-`add_tube` are gone, and so is the `const _` block in `rider.rs`.
-`MODEL_ORIGIN` stays at 0.02 m.
-
-**`crates/pp-godot/src/game.rs`, in `pose`** (optional). The rider is
-placed at `position[1] + 0.06` and the road is drawn at `+ 0.08`
-(`world/terrain.rs`). If the 0.06 becomes 0.08, set `MODEL_ORIGIN` in
-`rider.rs` to zero.
-
-**`docs/game.md`.** Under "Rough edges", the first two sentences describe
-the placeholder. Under "Renderer and timing", "The script run does not sit
-on vsync" is not so on this display: `shot.gd --bench` averages 6.94 ms,
-which is 144 Hz, and 4.4 ms with vsync off.
+In `game.rs`, each `present` applies `set_preset`, `set_kit`, and
+`set_bike` from the session settings before `set_ride_state` and `place`.
+Bots call the same trio from each cast row's `preset`, `kit`, and `bike`.
 
 **Workspace map.** [`AGENTS.md`](../AGENTS.md) names `crates/pp-rider` and
 `tools/rider-preview`.
