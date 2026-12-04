@@ -136,11 +136,32 @@ jobs:
       - name: Install the freedesktop runtime
         run: |
           set -euo pipefail
-          flatpak remote-add --user --if-not-exists freedesktop \
-            https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user -y --noninteractive freedesktop \
-            "org.freedesktop.Platform//${RUNTIME_VERSION}" \
-            "org.freedesktop.Sdk//${RUNTIME_VERSION}"
+          platform="org.freedesktop.Platform/x86_64/${RUNTIME_VERSION}"
+          sdk="org.freedesktop.Sdk/x86_64/${RUNTIME_VERSION}"
+          if flatpak info --user "$platform" >/dev/null 2>&1 \
+            && flatpak info --user "$sdk" >/dev/null 2>&1; then
+            echo "runtime cached: $platform and $sdk"
+            exit 0
+          fi
+          retry() {
+            local attempt=1
+            until "$@"; do
+              if [[ "$attempt" -ge 3 ]]; then
+                return 1
+              fi
+              echo "retry ${attempt}/3 after error: $*" >&2
+              sleep $((attempt * 5))
+              attempt=$((attempt + 1))
+            done
+          }
+          remotes=$(flatpak remotes --user --columns=name)
+          if ! grep -qx freedesktop <<<"$remotes"; then
+            retry flatpak remote-add --user --if-not-exists freedesktop \
+              https://dl.flathub.org/repo/flathub.flatpakrepo
+          fi
+          retry flatpak install --user -y --noninteractive freedesktop \
+            "$platform" \
+            "$sdk"
 
       - name: Stamp the metainfo version
         run: |
@@ -176,7 +197,6 @@ jobs:
             --force-clean \
             --arch=x86_64 \
             --repo="$RUNNER_TEMP/repo" \
-            --install-deps-from=freedesktop \
             --state-dir="$RUNNER_TEMP/flatpak-builder" \
             "$RUNNER_TEMP/build" \
             packaging/flatpak/io.github.shotah.PenguinPass.yml

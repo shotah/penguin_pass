@@ -40,7 +40,9 @@ are in the runtime. The job log lists every `NEEDED` library.
 The first install also downloads this runtime (a few hundred megabytes)
 if it is not already installed. The bundle records the public
 repository that publishes the runtime, so `flatpak install` can fetch
-it. The workflow only downloads that runtime. It does not publish the
+it. The workflow caches the runtime and SDK in GitHub Actions, skips
+Flathub when both are already installed from the cache, and retries
+transient Flathub fetch errors on a cold cache. It does not publish the
 app anywhere.
 
 ## Run the workflow
