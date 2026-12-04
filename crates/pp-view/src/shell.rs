@@ -41,6 +41,10 @@ pub enum Screen {
     Workout,
     /// Rider names and gaps while in a group ride.
     NetRiders,
+    /// Rider, kit, and bike on the title. The rider stays parked.
+    RiderBike,
+    /// Confirm restarting the current ride from the pause menu.
+    ConfirmRestart,
 }
 
 /// Coarse world-build stage for the loading banner.
@@ -125,6 +129,12 @@ pub enum ShellEffect {
     NetInvite,
     /// Leave the multiplayer group from the pause menu.
     LeaveNetGroup,
+    /// Start the same course again from the pause menu. Distance and time reset.
+    RestartRide,
+    /// Next (`true`) or previous (`false`) rider on the rider and bike screen.
+    StepRider(bool),
+    /// Next (`true`) or previous (`false`) kit on the rider and bike screen.
+    StepKit(bool),
 }
 
 /// One row on the workout picker.
@@ -334,15 +344,8 @@ pub fn course_card_facts(card: &CourseCard) -> String {
     }
 }
 
-fn course_picker_shows_direction(courses: &[CourseCard], focus: usize) -> bool {
-    if focus >= courses.len() {
-        return true;
-    }
-    !courses[focus].endless
-}
-
-fn course_picker_row_count(courses: &[CourseCard], focus: usize) -> usize {
-    courses.len() + usize::from(course_picker_shows_direction(courses, focus))
+fn course_picker_row_count(courses: &[CourseCard]) -> usize {
+    courses.len() + 1
 }
 
 /// The screen stack.
@@ -366,6 +369,17 @@ pub struct Shell {
     workout_name: String,
     workout_entries: Vec<WorkoutEntry>,
     workout_rows: Vec<ShellRow>,
+    /// Cursor on [`Screen::Workout`]. Independent of [`Self::course_index`].
+    workout_index: usize,
+    /// Pause shows intensity and skip rows while a workout is running.
+    workout_active: bool,
+    /// Cursor on [`Screen::NetRiders`]. Independent of [`Self::pause_index`].
+    net_riders_index: usize,
+    /// Cursor on [`Screen::RiderBike`].
+    rider_bike_index: usize,
+    rider_name: String,
+    kit_name: String,
+    bike_name: String,
     summary_extra: Vec<ShellRow>,
     summary_ftp: Option<u16>,
     summary_upload: bool,
@@ -397,6 +411,13 @@ impl Default for Shell {
             workout_name: "Free ride".to_owned(),
             workout_entries: Vec::new(),
             workout_rows: Vec::new(),
+            workout_index: 0,
+            workout_active: false,
+            net_riders_index: 0,
+            rider_bike_index: 0,
+            rider_name: "Nils".to_owned(),
+            kit_name: "Default".to_owned(),
+            bike_name: "All-Rounder Road".to_owned(),
             summary_extra: Vec::new(),
             summary_ftp: None,
             summary_upload: false,
@@ -442,15 +463,33 @@ impl Shell {
     /// Move the highlight when the pointer is over a row.
     pub fn hover(&mut self, index: usize) {
         match self.screen {
-            Screen::Title => self.title_index = index.min(10),
-            Screen::Pause => self.pause_index = index.min(pause_row_count(&self.net)),
-            Screen::NetRiders => {}
-            Screen::Workout => self.course_index = index,
+            Screen::Title => self.title_index = index.min(TitleRow::ALL.len() - 1),
+            Screen::Pause => {
+                let last = pause_row_count(&self.net, self.workout_active).saturating_sub(1);
+                self.pause_index = index.min(last);
+            }
+            Screen::NetRiders => {
+                let last = self.net_riders.len().saturating_sub(1);
+                self.net_riders_index = index.min(last);
+            }
+            Screen::Workout => {
+                let last = self.workout_rows.len().saturating_sub(1);
+                self.workout_index = index.min(last);
+            }
+            Screen::RiderBike => self.rider_bike_index = index.min(2),
             Screen::Progress => self.progress_index = index,
-            Screen::Metrics => self.metrics_index = index,
-            Screen::Trends => self.trends_index = index,
+            Screen::Metrics => {
+                if self.metrics_rows.get(index).is_some_and(|row| !row.header) {
+                    self.metrics_index = index;
+                }
+            }
+            Screen::Trends => {
+                if self.trends_rows.get(index).is_some_and(|row| !row.header) {
+                    self.trends_index = index;
+                }
+            }
             Screen::Summary => self.summary_index = index.min(2 + self.summary_extra.len()),
-            Screen::ConfirmEnd | Screen::ConfirmQuit => {
+            Screen::ConfirmEnd | Screen::ConfirmQuit | Screen::ConfirmRestart => {
                 self.confirm_index = index.min(1);
             }
             Screen::Course => self.course_index = index,
@@ -462,7 +501,11 @@ impl Shell {
     pub fn holds_rider(&self) -> bool {
         matches!(
             self.screen,
-            Screen::Title | Screen::Summary | Screen::Course | Screen::ConfirmQuit
+            Screen::Title
+                | Screen::Summary
+                | Screen::Course
+                | Screen::ConfirmQuit
+                | Screen::RiderBike
         ) || (matches!(
             self.screen,
             Screen::Progress | Screen::Metrics | Screen::Trends | Screen::Workout
@@ -498,6 +541,18 @@ impl Shell {
         self.workout_entries = entries;
     }
 
+    /// Pause shows intensity and skip while a structured workout is running.
+    pub fn set_workout_active(&mut self, active: bool) {
+        self.workout_active = active;
+    }
+
+    /// Names on the title row and the rider and bike screen.
+    pub fn set_rider_bike(&mut self, rider: &str, kit: &str, bike: &str) {
+        self.rider_name = rider.to_owned();
+        self.kit_name = kit.to_owned();
+        self.bike_name = bike.to_owned();
+    }
+
     /// Extra summary rows: an upload, then an FTP offer.
     pub fn set_summary_extra(&mut self, upload: bool, ftp_w: Option<u16>) {
         self.summary_upload = upload;
@@ -517,14 +572,28 @@ impl Shell {
         self.progress_blurbs = blurbs;
     }
 
-    /// Replace metrics list rows without resetting focus.
+    /// Replace metrics list rows. Focus stays put when that row is still selectable.
     pub fn set_metrics(&mut self, rows: Vec<ShellRow>) {
         self.metrics_rows = rows;
+        if !self
+            .metrics_rows
+            .get(self.metrics_index)
+            .is_some_and(|row| !row.header)
+        {
+            self.metrics_index = first_selectable(&self.metrics_rows);
+        }
     }
 
-    /// Replace trends list rows without resetting focus.
+    /// Replace trends list rows. Focus stays put when that row is still selectable.
     pub fn set_trends(&mut self, rows: Vec<ShellRow>) {
         self.trends_rows = rows;
+        if !self
+            .trends_rows
+            .get(self.trends_index)
+            .is_some_and(|row| !row.header)
+        {
+            self.trends_index = first_selectable(&self.trends_rows);
+        }
     }
 
     /// Rows for [`Screen::NetRiders`], built from [`crate::together::pause_roster_rows`].
@@ -564,12 +633,32 @@ impl Shell {
         self.menu.open_main();
     }
 
+    /// Quit from the title or settings, or confirm the end of a ride.
+    pub fn open_quit_confirm(&mut self) {
+        if !matches!(
+            self.screen,
+            Screen::Title | Screen::Riding | Screen::Pause | Screen::Settings
+        ) {
+            return;
+        }
+        self.confirm_index = 0;
+        self.screen = if matches!(self.screen, Screen::Riding | Screen::Pause) {
+            Screen::ConfirmEnd
+        } else {
+            Screen::ConfirmQuit
+        };
+    }
+
     /// Close every menu and ride.
     pub fn close_menus(&mut self) {
         self.menu.close();
         if matches!(
             self.screen,
-            Screen::Progress | Screen::Metrics | Screen::Trends | Screen::Workout
+            Screen::Progress
+                | Screen::Metrics
+                | Screen::Trends
+                | Screen::Workout
+                | Screen::RiderBike
         ) {
             self.screen = if self.settings_from_title {
                 Screen::Title
@@ -614,6 +703,8 @@ impl Shell {
             Screen::Metrics => self.metrics_command(command, fresh),
             Screen::Trends => self.trends_command(command, fresh),
             Screen::Workout => self.workout_command(command, fresh),
+            Screen::RiderBike => self.rider_bike_command(command, fresh),
+            Screen::ConfirmRestart => self.confirm_restart(command),
         }
     }
 
@@ -632,20 +723,20 @@ impl Shell {
             Screen::Title => list_view(
                 Screen::Title,
                 "",
-                &title_rows(course_name, trainer, heart, &self.workout_name),
+                &self.title_rows(course_name, trainer, heart),
                 self.title_index,
                 course_detail,
             ),
             Screen::Pause => list_view(
                 Screen::Pause,
                 "Paused",
-                &pause_rows(heart, net),
+                &pause_rows(trainer, heart, net, self.workout_active),
                 self.pause_index,
                 pause_detail(net),
             ),
             Screen::NetRiders => {
                 let count = self.net_riders.len().max(1);
-                let index = self.pause_index.min(count - 1);
+                let index = self.net_riders_index.min(count - 1);
                 list_view(
                     Screen::NetRiders,
                     "Riders",
@@ -654,6 +745,34 @@ impl Shell {
                     "The ride keeps going. Other riders do not pause.",
                 )
             }
+            Screen::RiderBike => {
+                let rows = [
+                    row("Rider", &format!("◀ {} ▶", self.rider_name)),
+                    row("Kit", &format!("◀ {} ▶", self.kit_name)),
+                    row("Bike", &self.bike_name),
+                ];
+                let detail = match self.rider_bike_index {
+                    0 => "Left and right change the rider. Your live rider updates on the road.",
+                    1 => "Colours on your rider. The polka-dot kit unlocks with the climb badge.",
+                    _ => {
+                        "Cosmetic bike frames (Aero, Gravel, Classic Steel, TT) are planned in Rider R1."
+                    }
+                };
+                list_view(
+                    Screen::RiderBike,
+                    "Rider & bike",
+                    &rows,
+                    self.rider_bike_index,
+                    detail,
+                )
+            }
+            Screen::ConfirmRestart => list_view(
+                Screen::ConfirmRestart,
+                "Restart this ride?",
+                &[row("Keep riding", ""), row("Restart ride", "")],
+                self.confirm_index,
+                "Distance and time go back to zero.",
+            ),
             Screen::ConfirmEnd => list_view(
                 Screen::ConfirmEnd,
                 "End this ride?",
@@ -695,21 +814,18 @@ impl Shell {
                     .iter()
                     .map(|card| row(&card.name, &course_card_facts(card)))
                     .collect();
-                let direction_at =
-                    course_picker_shows_direction(courses, self.course_index).then_some(rows.len());
-                if direction_at.is_some() {
-                    rows.push(row(
-                        "Direction",
-                        if self.course_reversed {
-                            "Reverse"
-                        } else {
-                            "Forward"
-                        },
-                    ));
-                }
+                let direction_at = rows.len();
+                rows.push(row(
+                    "Direction",
+                    if self.course_reversed {
+                        "Reverse"
+                    } else {
+                        "Forward"
+                    },
+                ));
                 let detail = if courses.is_empty() {
                     "Building course…".to_owned()
-                } else if direction_at.is_some_and(|index| self.course_index >= index) {
+                } else if self.course_index >= direction_at {
                     "Left, right, or accept flips direction for your next pick.".to_owned()
                 } else if courses
                     .get(self.course_index)
@@ -764,8 +880,8 @@ impl Shell {
                 Screen::Workout,
                 "Workout",
                 &self.workout_rows,
-                self.course_index,
-                "Free ride, or a plan. Accept starts it from the title.",
+                self.workout_index,
+                "Free ride, a plan, or a workout. Accept selects it for your next ride.",
             ),
             Screen::Riding | Screen::Settings => ShellView {
                 screen: self.screen,
@@ -814,8 +930,13 @@ impl Shell {
                     }
                     TitleRow::Workout => {
                         self.settings_from_title = true;
-                        self.course_index = 0;
+                        self.workout_index = 0;
                         self.screen = Screen::Workout;
+                    }
+                    TitleRow::RiderBike => {
+                        self.settings_from_title = true;
+                        self.rider_bike_index = 0;
+                        self.screen = Screen::RiderBike;
                     }
                     TitleRow::Quit => {
                         self.screen = Screen::ConfirmQuit;
@@ -828,12 +949,12 @@ impl Shell {
                     }
                     TitleRow::Metrics => {
                         self.settings_from_title = true;
-                        self.metrics_index = 0;
+                        self.metrics_index = first_selectable(&self.metrics_rows);
                         self.screen = Screen::Metrics;
                     }
                     TitleRow::Trends => {
                         self.settings_from_title = true;
-                        self.trends_index = 0;
+                        self.trends_index = first_selectable(&self.trends_rows);
                         self.screen = Screen::Trends;
                     }
                 }
@@ -844,7 +965,7 @@ impl Shell {
     }
 
     fn pause_command(&mut self, command: Command, fresh: bool, _snap: &Snapshot) -> ShellEffect {
-        let kinds = pause_row_kinds(&self.net);
+        let kinds = pause_row_kinds(&self.net, self.workout_active);
         let count = kinds.len();
         match command {
             Command::Up => move_focus(&mut self.pause_index, count, false, fresh),
@@ -884,11 +1005,16 @@ impl Shell {
                     }
                     PauseRow::Riders => {
                         self.screen = Screen::NetRiders;
-                        self.pause_index = 0;
+                        self.net_riders_index = 0;
                         ShellEffect::OpenNetRiders
                     }
                     PauseRow::Invite => ShellEffect::NetInvite,
                     PauseRow::LeaveGroup => ShellEffect::LeaveNetGroup,
+                    PauseRow::RestartRide => {
+                        self.screen = Screen::ConfirmRestart;
+                        self.confirm_index = 0;
+                        ShellEffect::None
+                    }
                     PauseRow::EndRide => {
                         self.screen = Screen::ConfirmEnd;
                         self.confirm_index = 0;
@@ -913,13 +1039,60 @@ impl Shell {
     fn net_riders_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
         let count = self.net_riders.len();
         match command {
-            Command::Up => move_focus(&mut self.pause_index, count.max(1), false, fresh),
-            Command::Down => move_focus(&mut self.pause_index, count.max(1), true, fresh),
+            Command::Up => move_focus(&mut self.net_riders_index, count.max(1), false, fresh),
+            Command::Down => move_focus(&mut self.net_riders_index, count.max(1), true, fresh),
             Command::Back => {
                 self.screen = Screen::Pause;
-                self.pause_index = 0;
             }
             Command::Accept | Command::Left | Command::Right => {}
+        }
+        ShellEffect::None
+    }
+
+    fn rider_bike_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
+        match command {
+            Command::Up => move_focus(&mut self.rider_bike_index, 3, false, fresh),
+            Command::Down => move_focus(&mut self.rider_bike_index, 3, true, fresh),
+            Command::Left | Command::Right => {
+                let right = command == Command::Right;
+                return match self.rider_bike_index {
+                    0 => ShellEffect::StepRider(right),
+                    1 => ShellEffect::StepKit(right),
+                    _ => ShellEffect::None,
+                };
+            }
+            Command::Accept => {
+                return match self.rider_bike_index {
+                    0 => ShellEffect::StepRider(true),
+                    1 => ShellEffect::StepKit(true),
+                    _ => ShellEffect::None,
+                };
+            }
+            Command::Back => {
+                self.screen = Screen::Title;
+            }
+        }
+        ShellEffect::None
+    }
+
+    fn confirm_restart(&mut self, command: Command) -> ShellEffect {
+        match command {
+            Command::Left | Command::Right | Command::Up | Command::Down => {
+                self.confirm_index = if self.confirm_index == 0 { 1 } else { 0 };
+            }
+            Command::Back => {
+                self.screen = Screen::Pause;
+                self.confirm_index = 0;
+            }
+            Command::Accept => {
+                let yes = self.confirm_index == 1;
+                self.confirm_index = 0;
+                if yes {
+                    self.screen = Screen::Riding;
+                    return ShellEffect::RestartRide;
+                }
+                self.screen = Screen::Pause;
+            }
         }
         ShellEffect::None
     }
@@ -995,10 +1168,15 @@ impl Shell {
     }
 
     fn metrics_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
-        let count = self.metrics_rows.len().max(1);
         match command {
-            Command::Up => move_focus(&mut self.metrics_index, count, false, fresh),
-            Command::Down => move_focus(&mut self.metrics_index, count, true, fresh),
+            Command::Up => {
+                self.metrics_index =
+                    next_selectable(&self.metrics_rows, self.metrics_index, false, fresh);
+            }
+            Command::Down => {
+                self.metrics_index =
+                    next_selectable(&self.metrics_rows, self.metrics_index, true, fresh);
+            }
             Command::Back | Command::Accept => {
                 self.screen = if self.settings_from_title {
                     Screen::Title
@@ -1012,10 +1190,15 @@ impl Shell {
     }
 
     fn trends_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
-        let count = self.trends_rows.len().max(1);
         match command {
-            Command::Up => move_focus(&mut self.trends_index, count, false, fresh),
-            Command::Down => move_focus(&mut self.trends_index, count, true, fresh),
+            Command::Up => {
+                self.trends_index =
+                    next_selectable(&self.trends_rows, self.trends_index, false, fresh);
+            }
+            Command::Down => {
+                self.trends_index =
+                    next_selectable(&self.trends_rows, self.trends_index, true, fresh);
+            }
             Command::Back | Command::Accept => {
                 self.screen = if self.settings_from_title {
                     Screen::Title
@@ -1031,8 +1214,8 @@ impl Shell {
     fn workout_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
         let count = self.workout_entries.len().max(1);
         match command {
-            Command::Up => move_focus(&mut self.course_index, count, false, fresh),
-            Command::Down => move_focus(&mut self.course_index, count, true, fresh),
+            Command::Up => move_focus(&mut self.workout_index, count, false, fresh),
+            Command::Down => move_focus(&mut self.workout_index, count, true, fresh),
             Command::Back => {
                 self.screen = if self.settings_from_title {
                     Screen::Title
@@ -1041,7 +1224,7 @@ impl Shell {
                 };
             }
             Command::Accept => {
-                let index = self.course_index.min(count - 1);
+                let index = self.workout_index.min(count - 1);
                 let entry = self
                     .workout_entries
                     .get(index)
@@ -1102,11 +1285,9 @@ impl Shell {
         fresh: bool,
         courses: &[CourseCard],
     ) -> ShellEffect {
-        // `courses` is the catalog. Direction is last when the focused row is not endless.
+        // `courses` is the catalog. Direction is always the last row.
         let count = courses.len();
-        let total = course_picker_row_count(courses, self.course_index);
-        let direction_at =
-            course_picker_shows_direction(courses, self.course_index).then_some(count);
+        let total = course_picker_row_count(courses);
         if self.course_index >= total {
             self.course_index = total.saturating_sub(1);
         }
@@ -1118,7 +1299,7 @@ impl Shell {
             }
             Command::Accept => {
                 let index = self.course_index.min(total.saturating_sub(1));
-                if direction_at == Some(index) {
+                if index == count {
                     self.course_reversed = !self.course_reversed;
                     return ShellEffect::None;
                 }
@@ -1127,7 +1308,7 @@ impl Shell {
             }
             Command::Left | Command::Right => {
                 let index = self.course_index.min(total.saturating_sub(1));
-                if direction_at == Some(index) {
+                if index == count {
                     if fresh {
                         self.course_reversed = !self.course_reversed;
                     }
@@ -1140,56 +1321,62 @@ impl Shell {
         }
         ShellEffect::None
     }
+
+    fn title_rows(&self, course: &str, trainer: &str, heart: &str) -> Vec<ShellRow> {
+        TitleRow::ALL
+            .iter()
+            .map(|&kind| match kind {
+                TitleRow::StartRide => row("Start ride", ""),
+                TitleRow::Course => row("Course", course),
+                TitleRow::Workout => row("Workout", &self.workout_name),
+                TitleRow::RiderBike => row(
+                    "Rider & bike",
+                    &format!("{} · {}", self.rider_name, self.kit_name),
+                ),
+                TitleRow::RideTogether => row("Ride together", ""),
+                TitleRow::Trainer => row("Trainer", trainer),
+                TitleRow::HeartRate => row("Heart rate", heart),
+                TitleRow::Progress => row("Progress", ""),
+                TitleRow::Metrics => row("Metrics", ""),
+                TitleRow::Trends => row("Trends", ""),
+                TitleRow::Settings => row("Settings", ""),
+                TitleRow::Quit => row("Quit", ""),
+            })
+            .collect()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TitleRow {
     StartRide,
-    RideTogether,
     Course,
+    Workout,
+    RiderBike,
+    RideTogether,
     Trainer,
     HeartRate,
-    Settings,
-    Workout,
-    Quit,
     Progress,
     Metrics,
     Trends,
+    Settings,
+    Quit,
 }
 
 impl TitleRow {
     const ALL: &[TitleRow] = &[
         TitleRow::StartRide,
-        TitleRow::RideTogether,
         TitleRow::Course,
+        TitleRow::Workout,
+        TitleRow::RiderBike,
+        TitleRow::RideTogether,
         TitleRow::Trainer,
         TitleRow::HeartRate,
-        TitleRow::Settings,
-        TitleRow::Workout,
-        TitleRow::Quit,
         TitleRow::Progress,
         TitleRow::Metrics,
         TitleRow::Trends,
+        TitleRow::Settings,
+        TitleRow::Quit,
     ];
-}
-
-fn title_rows(course: &str, trainer: &str, heart: &str, workout: &str) -> Vec<ShellRow> {
-    TitleRow::ALL
-        .iter()
-        .map(|&kind| match kind {
-            TitleRow::StartRide => row("Start ride", ""),
-            TitleRow::RideTogether => row("Ride together", ""),
-            TitleRow::Course => row("Course", course),
-            TitleRow::Trainer => row("Trainer", trainer),
-            TitleRow::HeartRate => row("Heart rate", heart),
-            TitleRow::Settings => row("Settings", ""),
-            TitleRow::Workout => row("Workout", workout),
-            TitleRow::Quit => row("Quit", ""),
-            TitleRow::Progress => row("Progress", ""),
-            TitleRow::Metrics => row("Metrics", ""),
-            TitleRow::Trends => row("Trends", ""),
-        })
-        .collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1206,15 +1393,18 @@ enum PauseRow {
     IntensityDown,
     IntensityUp,
     SkipWorkout,
+    RestartRide,
 }
 
-fn pause_row_kinds(net: &ShellNet) -> Vec<PauseRow> {
-    let mut kinds = vec![
-        PauseRow::Resume,
-        PauseRow::Trainer,
-        PauseRow::Heart,
-        PauseRow::Settings,
-    ];
+fn pause_row_kinds(net: &ShellNet, workout_active: bool) -> Vec<PauseRow> {
+    let mut kinds = vec![PauseRow::Resume];
+    if workout_active {
+        kinds.extend([
+            PauseRow::IntensityDown,
+            PauseRow::IntensityUp,
+            PauseRow::SkipWorkout,
+        ]);
+    }
     if net.in_group {
         kinds.push(PauseRow::Riders);
         if net.steam_invites {
@@ -1223,25 +1413,28 @@ fn pause_row_kinds(net: &ShellNet) -> Vec<PauseRow> {
         kinds.push(PauseRow::LeaveGroup);
     }
     kinds.extend([
-        PauseRow::EndRide,
+        PauseRow::Trainer,
+        PauseRow::Heart,
+        PauseRow::Settings,
         PauseRow::Progress,
-        PauseRow::IntensityDown,
-        PauseRow::IntensityUp,
-        PauseRow::SkipWorkout,
     ]);
+    if !net.in_group {
+        kinds.push(PauseRow::RestartRide);
+    }
+    kinds.push(PauseRow::EndRide);
     kinds
 }
 
-fn pause_row_count(net: &ShellNet) -> usize {
-    pause_row_kinds(net).len()
+fn pause_row_count(net: &ShellNet, workout_active: bool) -> usize {
+    pause_row_kinds(net, workout_active).len()
 }
 
-fn pause_rows(heart: &str, net: &ShellNet) -> Vec<ShellRow> {
-    pause_row_kinds(net)
+fn pause_rows(trainer: &str, heart: &str, net: &ShellNet, workout_active: bool) -> Vec<ShellRow> {
+    pause_row_kinds(net, workout_active)
         .into_iter()
         .map(|kind| match kind {
             PauseRow::Resume => row("Resume", ""),
-            PauseRow::Trainer => row("Trainer", ""),
+            PauseRow::Trainer => row("Trainer", trainer),
             PauseRow::Heart => row("Heart rate", heart),
             PauseRow::Settings => row("Settings", ""),
             PauseRow::Riders => row("Riders", ""),
@@ -1252,6 +1445,7 @@ fn pause_rows(heart: &str, net: &ShellNet) -> Vec<ShellRow> {
             PauseRow::IntensityDown => row("Intensity −5%", ""),
             PauseRow::IntensityUp => row("Intensity +5%", ""),
             PauseRow::SkipWorkout => row("Skip interval", ""),
+            PauseRow::RestartRide => row("Restart ride", ""),
         })
         .collect()
 }
@@ -1739,7 +1933,7 @@ fn format_hr_with_delta(hr_bpm: f32, delta_bpm: Option<f32>) -> String {
 fn recent_ride_detail(ride: &RideLogEntry) -> String {
     let watts = ride.average_power_w.round() as i32;
     let dist_km = ride.distance_m / 1000.0;
-    let detail = if let Some(hr) = ride.average_heart_rate_bpm.filter(|v| v.is_finite()) {
+    if let Some(hr) = ride.average_heart_rate_bpm.filter(|v| v.is_finite()) {
         let hr = hr.round() as i32;
         format!("{watts}W · {hr}bpm · {dist_km:.1}km")
     } else if let Some(tss) = ride.tss.filter(|v| v.is_finite()) {
@@ -1750,11 +1944,6 @@ fn recent_ride_detail(ride: &RideLogEntry) -> String {
             "{watts}W · {dist_km:.1}km · {}",
             format_moving_compact(ride.moving_s)
         )
-    };
-    if detail.len() > 28 {
-        detail[..28].to_owned()
-    } else {
-        detail
     }
 }
 
@@ -1968,6 +2157,61 @@ fn list_view(
     }
 }
 
+fn first_selectable(rows: &[ShellRow]) -> usize {
+    rows.iter().position(|row| !row.header).unwrap_or(0)
+}
+
+fn next_selectable(rows: &[ShellRow], current: usize, down: bool, fresh: bool) -> usize {
+    let selectable: Vec<usize> = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, row)| !row.header)
+        .map(|(index, _)| index)
+        .collect();
+    if selectable.is_empty() {
+        return current;
+    }
+    let Some(pos) = selectable.iter().position(|&index| index == current) else {
+        let stepped = if down {
+            selectable.iter().copied().find(|&index| index > current)
+        } else {
+            selectable
+                .iter()
+                .copied()
+                .rev()
+                .find(|&index| index < current)
+        };
+        return stepped.unwrap_or(if fresh {
+            if down {
+                selectable[0]
+            } else {
+                selectable[selectable.len() - 1]
+            }
+        } else {
+            current
+        });
+    };
+    if down {
+        if pos + 1 >= selectable.len() {
+            if fresh {
+                selectable[0]
+            } else {
+                selectable[pos]
+            }
+        } else {
+            selectable[pos + 1]
+        }
+    } else if pos == 0 {
+        if fresh {
+            selectable[selectable.len() - 1]
+        } else {
+            selectable[0]
+        }
+    } else {
+        selectable[pos - 1]
+    }
+}
+
 fn move_focus(index: &mut usize, count: usize, down: bool, fresh: bool) {
     if count == 0 {
         return;
@@ -1992,7 +2236,7 @@ fn move_focus(index: &mut usize, count: usize, down: bool, fresh: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::Snapshot;
+    use crate::menu::{MainRow, Snapshot};
     use pp_session::Settings;
 
     fn snap() -> Snapshot {
@@ -2031,13 +2275,17 @@ mod tests {
         assert!(shell.shows_hud());
         shell.handle(Command::Back, true, &snap(), &[]);
         assert_eq!(shell.screen(), Screen::Pause);
-        let view = shell.view("Penguin Pass", "Not paired", "", &[], "", "");
+        let view = shell.view("Penguin Pass", "Not paired", "", &[], "", "72 bpm");
         assert_eq!(view.rows[0].label, "Resume");
-        assert_eq!(view.rows[4].label, "End ride");
-        shell.handle(Command::Down, true, &snap(), &[]);
-        shell.handle(Command::Down, true, &snap(), &[]);
-        shell.handle(Command::Down, true, &snap(), &[]);
-        shell.handle(Command::Down, true, &snap(), &[]);
+        assert_eq!(view.rows[1].label, "Trainer");
+        assert_eq!(view.rows[1].detail, "Not paired");
+        assert_eq!(view.rows[2].detail, "72 bpm");
+        assert_eq!(view.rows[view.rows.len() - 2].label, "Restart ride");
+        assert_eq!(view.rows.last().expect("end").label, "End ride");
+        let end = view.rows.len() - 1;
+        for _ in 0..end {
+            shell.handle(Command::Down, true, &snap(), &[]);
+        }
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::None
@@ -2072,12 +2320,13 @@ mod tests {
     #[test]
     fn a_fresh_press_wraps_and_a_hold_stops() {
         let mut shell = Shell::new(false);
-        shell.title_index = 10;
+        let last = shell.view("", "", "", &[], "", "").rows.len() - 1;
+        shell.title_index = last;
         shell.handle(Command::Down, true, &snap(), &[]);
         assert_eq!(shell.title_index, 0);
-        shell.title_index = 10;
+        shell.title_index = last;
         shell.handle(Command::Down, false, &snap(), &[]);
-        assert_eq!(shell.title_index, 10);
+        assert_eq!(shell.title_index, last);
     }
 
     #[test]
@@ -2091,8 +2340,14 @@ mod tests {
         ));
         assert_eq!(shell.screen(), Screen::Title);
         let view = shell.view("Penguin Pass", "Searching", "5.0 km", &[], "", "");
-        assert_eq!(view.rows[2].detail, "Penguin Pass");
-        assert_eq!(view.rows[3].detail, "Searching");
+        assert_eq!(view.rows.len(), 12);
+        assert_eq!(view.rows[1].label, "Course");
+        assert_eq!(view.rows[1].detail, "Penguin Pass");
+        assert_eq!(view.rows[3].label, "Rider & bike");
+        assert_eq!(view.rows[3].detail, "Nils · Default");
+        assert_eq!(view.rows[5].label, "Trainer");
+        assert_eq!(view.rows[5].detail, "Searching");
+        assert_eq!(view.rows.last().expect("quit").label, "Quit");
     }
 
     #[test]
@@ -2106,7 +2361,7 @@ mod tests {
                 WorkoutEntry::Workout("easy".to_owned()),
             ],
         );
-        for _ in 0..6 {
+        for _ in 0..2 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         assert!(matches!(
@@ -2121,7 +2376,7 @@ mod tests {
         ));
         assert_eq!(shell.screen(), Screen::Title);
         assert_eq!(shell.title_index, 0);
-        for _ in 0..6 {
+        for _ in 0..2 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         shell.handle(Command::Accept, true, &snap(), &[]);
@@ -2131,7 +2386,7 @@ mod tests {
             ShellEffect::None
         ));
         assert_eq!(shell.screen(), Screen::Title);
-        shell.title_index = 8;
+        shell.title_index = 7;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::None
@@ -2155,22 +2410,28 @@ mod tests {
         assert!(shell.shows_hud());
         shell.handle(Command::Back, true, &snap(), &[]);
         assert_eq!(shell.screen(), Screen::Pause);
-        shell.pause_index = 5;
+        shell.pause_index = 4;
         shell.handle(Command::Accept, true, &snap(), &[]);
         assert_eq!(shell.screen(), Screen::Progress);
         shell.handle(Command::Back, true, &snap(), &[]);
         assert_eq!(shell.screen(), Screen::Pause);
-        shell.pause_index = 6;
+        shell.set_workout_active(true);
+        let workout_pause = shell.view("", "Paired", "", &[], "", "");
+        assert_eq!(workout_pause.rows[1].label, "Intensity −5%");
+        assert_eq!(workout_pause.rows[2].label, "Intensity +5%");
+        assert_eq!(workout_pause.rows[3].label, "Skip interval");
+        assert_eq!(workout_pause.rows[4].detail, "Paired");
+        shell.pause_index = 1;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::WorkoutBias(-5)
         ));
-        shell.pause_index = 7;
+        shell.pause_index = 2;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::WorkoutBias(5)
         ));
-        shell.pause_index = 8;
+        shell.pause_index = 3;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::SkipWorkout
@@ -2192,7 +2453,12 @@ mod tests {
     #[test]
     fn settings_from_the_title_cycles_the_new_rows_and_back_returns() {
         let mut shell = Shell::new(false);
-        for _ in 0..5 {
+        let settings_row = TitleRow::ALL
+            .iter()
+            .position(|&row| row == TitleRow::Settings)
+            .expect("settings");
+        assert_eq!(settings_row, 10);
+        for _ in 0..settings_row {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         assert!(matches!(
@@ -2200,7 +2466,7 @@ mod tests {
             ShellEffect::None
         ));
         assert_eq!(shell.screen(), Screen::Settings);
-        for _ in 0..21 {
+        for _ in 0..MainRow::TimeOfDay.index() {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         let ShellEffect::Menu(Action::Apply(settings)) =
@@ -2223,7 +2489,10 @@ mod tests {
             panic!("riders");
         };
         assert_eq!(settings.bots_count, 4);
-        shell.handle(Command::Down, true, &snap(), &[]);
+        let to_strava = MainRow::Strava.index() - MainRow::BotsCount.index();
+        for _ in 0..to_strava {
+            shell.handle(Command::Down, true, &snap(), &[]);
+        }
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::Menu(Action::Strava)
@@ -2252,11 +2521,10 @@ mod tests {
             "",
             "",
         );
-        assert_eq!(titled.rows[1].label, "Ride together");
-        assert_eq!(titled.rows[2].label, "Course");
-        assert_eq!(titled.rows[2].detail, "Penguin Pass (Reverse)");
+        assert_eq!(titled.rows[1].label, "Course");
+        assert_eq!(titled.rows[1].detail, "Penguin Pass (Reverse)");
+        assert_eq!(titled.rows[4].label, "Ride together");
 
-        shell.handle(Command::Down, true, &snap(), &course_cards(8));
         shell.handle(Command::Down, true, &snap(), &course_cards(8));
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &course_cards(8)),
@@ -2349,7 +2617,7 @@ mod tests {
             entries.push(WorkoutEntry::Workout(format!("w{index}")));
         }
         shell.set_workouts("Free ride", rows, entries);
-        for _ in 0..6 {
+        for _ in 0..2 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
         assert!(matches!(
@@ -2363,6 +2631,10 @@ mod tests {
         let view = shell.view("", "", "", &[], "", "");
         assert_eq!(view.rows.len(), 16);
         assert_eq!(view.selected, 15);
+        assert_eq!(
+            view.detail,
+            "Free ride, a plan, or a workout. Accept selects it for your next ride."
+        );
         assert!(view.rows[15].detail.contains("TSS"));
         assert!(view.rows[15].detail.contains("IF"));
         assert!(view.rows[15].detail.contains("kJ"));
@@ -2376,8 +2648,10 @@ mod tests {
     fn title_ride_together_opens_the_hub() {
         let mut shell = Shell::new(false);
         let title = shell.view("", "", "", &[], "", "");
-        assert_eq!(title.rows[1].label, "Ride together");
-        shell.handle(Command::Down, true, &snap(), &[]);
+        assert_eq!(title.rows[4].label, "Ride together");
+        for _ in 0..4 {
+            shell.handle(Command::Down, true, &snap(), &[]);
+        }
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::OpenTogether
@@ -2389,9 +2663,25 @@ mod tests {
     fn pause_group_rows_and_rider_list() {
         let mut shell = Shell::new(true);
         shell.handle(Command::Back, true, &snap(), &[]);
-        let solo = shell.view("", "", "", &[], "", "");
+        let solo = shell.view("", "Not paired", "", &[], "", "72 bpm");
         assert_eq!(solo.detail, "The ride keeps going underneath.");
-        assert_eq!(solo.rows.len(), 9);
+        assert_eq!(
+            solo.rows
+                .iter()
+                .map(|row| row.label.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "Resume",
+                "Trainer",
+                "Heart rate",
+                "Settings",
+                "Progress",
+                "Restart ride",
+                "End ride",
+            ]
+        );
+        assert_eq!(solo.rows[1].detail, "Not paired");
+        assert_eq!(solo.rows[2].detail, "72 bpm");
         let mut snap = snap();
         snap.in_group = true;
         snap.steam_invites = true;
@@ -2404,29 +2694,38 @@ mod tests {
             grouped.detail,
             "The ride keeps going. Other riders do not pause."
         );
-        assert_eq!(grouped.rows[4].label, "Riders");
-        assert_eq!(grouped.rows[5].label, "Invite");
-        shell.set_net_riders(vec![row("Ada", "+12 m")]);
+        assert_eq!(grouped.rows[1].label, "Riders");
+        assert_eq!(grouped.rows[2].label, "Invite");
+        assert_eq!(grouped.rows[3].label, "Leave group");
+        assert!(grouped.rows.iter().all(|row| row.label != "Restart ride"));
+        assert_eq!(grouped.rows.last().expect("end").label, "End ride");
+        shell.set_net_riders(vec![row("Ada", "+12 m"), row("Bea", "+40 m")]);
         shell.set_net(ShellNet {
             in_group: snap.in_group,
             steam_invites: snap.steam_invites,
         });
-        for _ in 0..4 {
-            shell.handle(Command::Down, true, &snap, &[]);
-        }
+        shell.handle(Command::Down, true, &snap, &[]);
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap, &[]),
             ShellEffect::OpenNetRiders
         ));
         assert_eq!(shell.screen(), Screen::NetRiders);
+        shell.handle(Command::Down, true, &snap, &[]);
+        assert_eq!(shell.view("", "", "", &[], "", "").selected, 1);
+        let pause_focus = shell.pause_index;
         shell.handle(Command::Back, true, &snap, &[]);
         assert_eq!(shell.screen(), Screen::Pause);
-        shell.pause_index = 5;
+        assert_eq!(shell.pause_index, pause_focus);
+        assert_eq!(
+            shell.view("", "", "", &[], "", "").rows[shell.pause_index].label,
+            "Riders"
+        );
+        shell.pause_index = 2;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap, &[]),
             ShellEffect::NetInvite
         ));
-        shell.pause_index = 6;
+        shell.pause_index = 3;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap, &[]),
             ShellEffect::LeaveNetGroup
@@ -2477,11 +2776,13 @@ mod tests {
         shell.screen = Screen::Course;
         let view = shell.view("", "", "", std::slice::from_ref(&card), "", "");
         assert_eq!(view.rows[0].detail, "Endless · 420 m up · 6%");
-        assert_eq!(view.rows.len(), 1);
+        assert_eq!(view.rows.len(), 2);
+        assert_eq!(view.rows[1].label, "Direction");
+        assert_eq!(view.rows[1].detail, "Forward");
     }
 
     #[test]
-    fn endless_course_picker_row_omits_direction() {
+    fn endless_course_picker_keeps_direction_row() {
         let mut cards = course_cards(8);
         cards.push(CourseCard {
             name: "Endless Road".to_owned(),
@@ -2495,9 +2796,15 @@ mod tests {
         let mut shell = Shell::new(false);
         shell.screen = Screen::Course;
         shell.course_index = 8;
-        let view = shell.view("", "", "", &cards, "", "");
-        assert_eq!(view.rows.len(), 9);
-        assert!(view.rows.iter().all(|row| row.label != "Direction"));
+        let focused = shell.view("", "", "", &cards, "", "");
+        assert_eq!(focused.rows.len(), 10);
+        assert_eq!(focused.rows[9].label, "Direction");
+        assert_eq!(focused.rows[9].detail, "Forward");
+        assert!(focused.detail.contains("forward only"));
+        shell.course_index = 0;
+        let other = shell.view("", "", "", &cards, "", "");
+        assert_eq!(other.rows.len(), focused.rows.len());
+        assert_eq!(other.rows[9].label, "Direction");
     }
 
     fn coach_from_rides(rides: Vec<RideLogEntry>) -> CoachSnapshot {
@@ -2546,10 +2853,10 @@ mod tests {
     #[test]
     fn title_trends_opens_and_back_returns() {
         let mut shell = Shell::new(false);
-        for _ in 0..10 {
+        for _ in 0..9 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
-        assert_eq!(shell.title_index, 10);
+        assert_eq!(shell.title_index, 9);
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::None
@@ -2671,10 +2978,10 @@ mod tests {
     #[test]
     fn title_metrics_opens_and_back_returns() {
         let mut shell = Shell::new(false);
-        for _ in 0..9 {
+        for _ in 0..8 {
             shell.handle(Command::Down, true, &snap(), &[]);
         }
-        assert_eq!(shell.title_index, 9);
+        assert_eq!(shell.title_index, 8);
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::None
@@ -2978,11 +3285,13 @@ mod tests {
         let (rows, entries, _) = plan_workout_rows(None, &[], None, &workouts);
         shell.set_workouts("Free ride", rows, entries);
         shell.screen = Screen::Workout;
-        shell.course_index = 1;
+        shell.course_index = 4;
+        shell.workout_index = 1;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::SelectPlan(Some(id)) if id == "base-builder"
         ));
+        assert_eq!(shell.course_index, 4);
     }
 
     #[test]
@@ -3000,10 +3309,177 @@ mod tests {
             .expect("leave");
         shell.set_workouts("Free ride", rows, entries);
         shell.screen = Screen::Workout;
-        shell.course_index = leave;
+        shell.course_index = 2;
+        shell.workout_index = leave;
         assert!(matches!(
             shell.handle(Command::Accept, true, &snap(), &[]),
             ShellEffect::SelectPlan(None)
         ));
+        assert_eq!(shell.course_index, 2);
+    }
+
+    #[test]
+    fn rider_bike_steps_and_back_keeps_the_title_row() {
+        let mut shell = Shell::new(false);
+        for _ in 0..3 {
+            shell.handle(Command::Down, true, &snap(), &[]);
+        }
+        let title = shell.view("", "", "", &[], "", "");
+        assert_eq!(title.rows[3].label, "Rider & bike");
+        assert_eq!(title.rows[3].detail, "Nils · Default");
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::None
+        ));
+        assert_eq!(shell.screen(), Screen::RiderBike);
+        assert!(shell.holds_rider());
+        let view = shell.view("", "", "", &[], "", "");
+        assert_eq!(view.title, "Rider & bike");
+        assert_eq!(view.rows[0].detail, "◀ Nils ▶");
+        assert_eq!(view.rows[1].detail, "◀ Default ▶");
+        assert_eq!(view.rows[2].detail, "All-Rounder Road");
+        assert!(view.detail.contains("Left and right"));
+        assert!(matches!(
+            shell.handle(Command::Right, true, &snap(), &[]),
+            ShellEffect::StepRider(true)
+        ));
+        assert!(matches!(
+            shell.handle(Command::Left, true, &snap(), &[]),
+            ShellEffect::StepRider(false)
+        ));
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::StepRider(true)
+        ));
+        shell.handle(Command::Down, true, &snap(), &[]);
+        let kit = shell.view("", "", "", &[], "", "");
+        assert!(kit.detail.contains("polka-dot"));
+        assert!(matches!(
+            shell.handle(Command::Right, true, &snap(), &[]),
+            ShellEffect::StepKit(true)
+        ));
+        shell.handle(Command::Down, true, &snap(), &[]);
+        let bike = shell.view("", "", "", &[], "", "");
+        assert!(bike.detail.contains("Rider R1"));
+        assert!(matches!(
+            shell.handle(Command::Right, true, &snap(), &[]),
+            ShellEffect::None
+        ));
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::None
+        ));
+        shell.set_rider_bike("Ada", "Polka", "Aero");
+        let named = shell.view("", "", "", &[], "", "");
+        assert_eq!(named.rows[0].detail, "◀ Ada ▶");
+        assert_eq!(named.rows[1].detail, "◀ Polka ▶");
+        assert_eq!(named.rows[2].detail, "Aero");
+        shell.handle(Command::Back, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::Title);
+        assert_eq!(shell.title_index, 3);
+        assert_eq!(
+            shell.view("", "", "", &[], "", "").rows[3].detail,
+            "Ada · Polka"
+        );
+    }
+
+    #[test]
+    fn confirm_restart_keeps_riding_first() {
+        let mut shell = Shell::new(true);
+        shell.handle(Command::Back, true, &snap(), &[]);
+        let pause = shell.view("", "", "", &[], "", "");
+        let restart = pause
+            .rows
+            .iter()
+            .position(|row| row.label == "Restart ride")
+            .expect("restart");
+        for _ in 0..restart {
+            shell.handle(Command::Down, true, &snap(), &[]);
+        }
+        shell.handle(Command::Accept, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::ConfirmRestart);
+        let confirm = shell.view("", "", "", &[], "", "");
+        assert_eq!(confirm.title, "Restart this ride?");
+        assert_eq!(confirm.rows[0].label, "Keep riding");
+        assert_eq!(confirm.rows[1].label, "Restart ride");
+        assert_eq!(confirm.selected, 0);
+        assert_eq!(confirm.detail, "Distance and time go back to zero.");
+        shell.handle(Command::Accept, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::Pause);
+        shell.handle(Command::Accept, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::ConfirmRestart);
+        shell.handle(Command::Back, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::Pause);
+        shell.handle(Command::Accept, true, &snap(), &[]);
+        shell.handle(Command::Right, true, &snap(), &[]);
+        assert!(matches!(
+            shell.handle(Command::Accept, true, &snap(), &[]),
+            ShellEffect::RestartRide
+        ));
+        assert_eq!(shell.screen(), Screen::Riding);
+    }
+
+    #[test]
+    fn open_quit_confirm_from_title_ride_and_pause() {
+        let mut shell = Shell::new(false);
+        shell.open_quit_confirm();
+        assert_eq!(shell.screen(), Screen::ConfirmQuit);
+        assert_eq!(shell.view("", "", "", &[], "", "").selected, 0);
+        shell.screen = Screen::Riding;
+        shell.open_quit_confirm();
+        assert_eq!(shell.screen(), Screen::ConfirmEnd);
+        shell.screen = Screen::Pause;
+        shell.open_quit_confirm();
+        assert_eq!(shell.screen(), Screen::ConfirmEnd);
+        shell.screen = Screen::Settings;
+        shell.open_quit_confirm();
+        assert_eq!(shell.screen(), Screen::ConfirmQuit);
+        shell.screen = Screen::Summary;
+        shell.open_quit_confirm();
+        assert_eq!(shell.screen(), Screen::Summary);
+    }
+
+    #[test]
+    fn metrics_and_trends_skip_header_rows() {
+        let mut shell = Shell::new(false);
+        let metrics = metrics_rows(&MetricsSnapshot::default());
+        assert!(metrics[0].header);
+        shell.metrics_index = 0;
+        shell.set_metrics(metrics);
+        assert_eq!(shell.metrics_index, 1);
+        shell.screen = Screen::Title;
+        shell.title_index = 8;
+        shell.handle(Command::Accept, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::Metrics);
+        let opened = shell.view("", "", "", &[], "", "");
+        assert_eq!(opened.selected, 1);
+        assert!(!opened.rows[opened.selected].header);
+        shell.hover(0);
+        assert_eq!(shell.view("", "", "", &[], "", "").selected, 1);
+        let last = shell
+            .metrics_rows
+            .iter()
+            .rposition(|row| !row.header)
+            .expect("selectable");
+        shell.metrics_index = last;
+        shell.handle(Command::Down, true, &snap(), &[]);
+        assert_eq!(shell.metrics_index, 1);
+        shell.handle(Command::Up, false, &snap(), &[]);
+        assert_eq!(shell.metrics_index, 1);
+
+        let trends = trends_rows(&coach_from_rides(Vec::new()));
+        assert!(trends[0].header);
+        shell.set_trends(trends);
+        shell.screen = Screen::Title;
+        shell.settings_from_title = true;
+        shell.title_index = 9;
+        shell.handle(Command::Accept, true, &snap(), &[]);
+        assert_eq!(shell.screen(), Screen::Trends);
+        assert_eq!(shell.trends_index, 1);
+        assert!(!shell.trends_rows[shell.trends_index].header);
+        shell.hover(0);
+        assert_eq!(shell.trends_index, 1);
+        shell.handle(Command::Down, true, &snap(), &[]);
+        assert!(!shell.trends_rows[shell.trends_index].header);
     }
 }

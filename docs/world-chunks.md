@@ -157,10 +157,10 @@ Measured with that config:
 
 | | |
 | --- | --- |
-| `prime` at the Penguin Pass start line | 41 chunks |
-| Updates to stream that prime under the load budget | 11 |
+| `prime` at the Penguin Pass start line | 50 chunks |
+| Updates to stream that prime under the load budget | 13 |
 | Route samples per `update` or `prime` | 15 |
-| Loaded chunks over a full Penguin Pass lap at 80 km/h and 60 updates per second | at most 55 |
+| Loaded chunks over a full Penguin Pass lap at 80 km/h and 60 updates per second | at most 59 |
 | Loaded chunks over a 200 km straight endless road | at most 54 |
 
 The lap starts from `prime`. After it, the loaded set is the desired set

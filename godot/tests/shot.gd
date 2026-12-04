@@ -297,6 +297,7 @@ func _pose(kind: String) -> void:
 			_game.debug_seek(28.0, 40.0, 0.0)
 			_game.debug_park_title()
 		else:
+			# Course is title index 1.
 			_game.debug_show_title()
 			_game.debug_menu_action("down")
 			_game.debug_menu_action("accept")
@@ -344,7 +345,8 @@ func _pose(kind: String) -> void:
 		_game.debug_start_ride()
 		_game.debug_seek(2625.0, 220.0, 0.0)
 		_game.debug_press_back()
-		for _step in 4:
+		# End ride is pause index 6 on a free ride.
+		for _step in 6:
 			_game.debug_menu_action("down")
 		_game.debug_menu_action("accept")
 		_game.debug_menu_action("right")
@@ -355,7 +357,8 @@ func _pose(kind: String) -> void:
 		_game.debug_seek(180.0, 180.0, 0.0)
 	elif kind == "workout-picker":
 		_game.debug_show_title()
-		for _step in 5:
+		# Workout is title index 2.
+		for _step in 2:
 			_game.debug_menu_action("down")
 		_game.debug_menu_action("accept")
 	elif kind == "workout-hud":
@@ -365,7 +368,8 @@ func _pose(kind: String) -> void:
 		_game.debug_seek(80.0, 180.0, 0.0)
 	elif kind == "settings-extras":
 		_game.debug_show_title()
-		for _step in 4:
+		# Settings is title index 10. Music folder is settings row 21.
+		for _step in 10:
 			_game.debug_menu_action("down")
 		_game.debug_menu_action("accept")
 		for _step in 21:
@@ -404,6 +408,7 @@ func _pose(kind: String) -> void:
 		_game.debug_seek(reveal, 180.0, 0.0)
 	elif kind == "progress":
 		_game.debug_show_title()
+		# Progress is title index 7.
 		for _step in 7:
 			_game.debug_menu_action("down")
 		_game.debug_menu_action("accept")
@@ -414,17 +419,17 @@ func _pose(kind: String) -> void:
 		if kind == "saved":
 			_game.debug_advance(80.0)
 		_game.debug_press_back()
-		for _step in 4:
+		# End ride is pause index 6 on a free ride.
+		for _step in 6:
 			_game.debug_menu_action("down")
 		_game.debug_menu_action("accept")
 		_game.debug_menu_action("right")
 		_game.debug_menu_action("accept")
 	elif kind == "summary":
+		# End ride is pause index 6 on a free ride.
 		_game.debug_menu_action("back")
-		_game.debug_menu_action("down")
-		_game.debug_menu_action("down")
-		_game.debug_menu_action("down")
-		_game.debug_menu_action("down")
+		for _step in 6:
+			_game.debug_menu_action("down")
 		_game.debug_menu_action("accept")
 		_game.debug_menu_action("right")
 		_game.debug_menu_action("accept")
@@ -436,18 +441,17 @@ func _pose(kind: String) -> void:
 		_game.debug_set_rider("sigrid")
 	elif kind == "heart":
 		_game.debug_show_title()
-		_game.debug_menu_action("down")
-		_game.debug_menu_action("down")
-		_game.debug_menu_action("down")
+		# Heart rate is title index 6.
+		for _step in 6:
+			_game.debug_menu_action("down")
 		_game.debug_menu_action("accept")
 	elif kind == "confirm":
 		_game.debug_show_title()
 		_game.debug_start_ride()
 		_game.debug_press_back()
-		_game.debug_menu_action("down")
-		_game.debug_menu_action("down")
-		_game.debug_menu_action("down")
-		_game.debug_menu_action("down")
+		# End ride is pause index 6 on a free ride.
+		for _step in 6:
+			_game.debug_menu_action("down")
 		_game.debug_menu_action("accept")
 	elif kind == "badge":
 		_game.debug_start_ride()
@@ -463,7 +467,8 @@ func _pose(kind: String) -> void:
 		_game.debug_set_lane(slot)
 	elif kind == "rider-row":
 		_game.debug_menu_open()
-		for _step in 6:
+		# Rider weight is settings row 5.
+		for _step in 5:
 			_game.debug_menu_action("down")
 	elif kind == "pairing":
 		_game.debug_menu_open()

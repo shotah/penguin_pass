@@ -1,713 +1,17 @@
 {
-  "generator": "Measured in Godot 4.7.2 mobile renderer with GLTFDocument and Image.load on 2026-11-20.",
+  "generator": "Measured from glTF geometry on 2026-12-03; rocks/cliffs use buried bedrock skirts.",
   "assets": [
-    {
-      "id": "common_tree_3",
-      "pack": "quaternius-stylized-nature",
-      "kind": "tree_broadleaf",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/common_tree_3.gltf",
-      "license": "CC0-1.0",
-      "triangles": 3505,
-      "height_m": 9.425,
-      "footprint_radius_m": 2.121,
-      "origin_at_base": false,
-      "lift_m": 0.243,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -1.986,
-        -0.243,
-        -2.061
-      ],
-      "aabb_size_m": [
-        4.063,
-        9.425,
-        4.241
-      ],
-      "surfaces": [
-        {
-          "material": "Bark_NormalTree",
-          "triangles": 1705,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        },
-        {
-          "material": "Leaves_NormalTree",
-          "triangles": 1800,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Above the rough 1500-triangle tree guide (3505). Pivot is 0.243 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "common_tree_4",
-      "pack": "quaternius-stylized-nature",
-      "kind": "tree_broadleaf",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/common_tree_4.gltf",
-      "license": "CC0-1.0",
-      "triangles": 4066,
-      "height_m": 9.438,
-      "footprint_radius_m": 1.913,
-      "origin_at_base": false,
-      "lift_m": 0.243,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -1.797,
-        -0.243,
-        -2.08
-      ],
-      "aabb_size_m": [
-        3.826,
-        9.438,
-        3.755
-      ],
-      "surfaces": [
-        {
-          "material": "Bark_NormalTree",
-          "triangles": 3280,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        },
-        {
-          "material": "Leaves_NormalTree",
-          "triangles": 786,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Above the rough 1500-triangle tree guide (4066). Pivot is 0.243 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "common_tree_5",
-      "pack": "quaternius-stylized-nature",
-      "kind": "tree_broadleaf",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/common_tree_5.gltf",
-      "license": "CC0-1.0",
-      "triangles": 3182,
-      "height_m": 7.006,
-      "footprint_radius_m": 2.11,
-      "origin_at_base": false,
-      "lift_m": 0.243,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -1.912,
-        -0.243,
-        -2.162
-      ],
-      "aabb_size_m": [
-        3.671,
-        7.006,
-        4.22
-      ],
-      "surfaces": [
-        {
-          "material": "Bark_NormalTree",
-          "triangles": 1882,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        },
-        {
-          "material": "Leaves_NormalTree",
-          "triangles": 1300,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Above the rough 1500-triangle tree guide (3182). Pivot is 0.243 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "dead_tree_4",
-      "pack": "quaternius-stylized-nature",
-      "kind": "tree_dead",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/dead_tree_4.gltf",
-      "license": "CC0-1.0",
-      "triangles": 5702,
-      "height_m": 12.771,
-      "footprint_radius_m": 3.98,
-      "origin_at_base": false,
-      "lift_m": 0.336,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -3.363,
-        -0.336,
-        -3.599
-      ],
-      "aabb_size_m": [
-        7.961,
-        12.771,
-        7.732
-      ],
-      "surfaces": [
-        {
-          "material": "Bark_DeadTree",
-          "triangles": 5702,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Above the rough 1500-triangle tree guide (5702). Pivot is 0.336 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "dead_tree_5",
-      "pack": "quaternius-stylized-nature",
-      "kind": "tree_dead",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/dead_tree_5.gltf",
-      "license": "CC0-1.0",
-      "triangles": 5648,
-      "height_m": 16.437,
-      "footprint_radius_m": 4.207,
-      "origin_at_base": false,
-      "lift_m": 0.336,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -3.971,
-        -0.336,
-        -4.797
-      ],
-      "aabb_size_m": [
-        8.356,
-        16.437,
-        8.413
-      ],
-      "surfaces": [
-        {
-          "material": "Bark_DeadTree",
-          "triangles": 5648,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Above the rough 1500-triangle tree guide (5648). Pivot is 0.336 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "bush_common_flowers",
-      "pack": "quaternius-stylized-nature",
-      "kind": "bush",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/bush_common_flowers.gltf",
-      "license": "CC0-1.0",
-      "triangles": 1368,
-      "height_m": 1.582,
-      "footprint_radius_m": 0.983,
-      "origin_at_base": false,
-      "lift_m": 0.235,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.923,
-        -0.235,
-        -0.974
-      ],
-      "aabb_size_m": [
-        1.915,
-        1.582,
-        1.965
-      ],
-      "surfaces": [
-        {
-          "material": "Leaves_NormalTree",
-          "triangles": 900,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        },
-        {
-          "material": "Flowers",
-          "triangles": 468,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Above the rough 500-triangle bush guide (1368). Pivot is 0.235 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "plant_1_big",
-      "pack": "quaternius-stylized-nature",
-      "kind": "bush",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/plant_1_big.gltf",
-      "license": "CC0-1.0",
-      "triangles": 360,
-      "height_m": 2.348,
-      "footprint_radius_m": 0.977,
-      "origin_at_base": true,
-      "lift_m": 0.035,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.871,
-        -0.035,
-        -1.036
-      ],
-      "aabb_size_m": [
-        1.807,
-        2.348,
-        1.954
-      ],
-      "surfaces": [
-        {
-          "material": "Leaves",
-          "triangles": 360,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Leafy undergrowth plant from the same atlas as the ferns and clovers. Pivot is 0.035 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "fern_1",
-      "pack": "quaternius-stylized-nature",
-      "kind": "bush",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/fern_1.gltf",
-      "license": "CC0-1.0",
-      "triangles": 288,
-      "height_m": 0.84,
-      "footprint_radius_m": 1.413,
-      "origin_at_base": false,
-      "lift_m": 0.077,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -1.381,
-        -0.077,
-        -1.279
-      ],
-      "aabb_size_m": [
-        2.827,
-        0.84,
-        2.652
-      ],
-      "surfaces": [
-        {
-          "material": "Leaves",
-          "triangles": 288,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Fern. Filed as bush because the scatter kinds have no fern value. Pivot is 0.077 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "grass_common_short",
-      "pack": "quaternius-stylized-nature",
-      "kind": "grass",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/grass_common_short.gltf",
-      "license": "CC0-1.0",
-      "triangles": 155,
-      "height_m": 1.334,
-      "footprint_radius_m": 0.369,
-      "origin_at_base": true,
-      "lift_m": 0.022,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.356,
-        -0.022,
-        -0.479
-      ],
-      "aabb_size_m": [
-        0.639,
-        1.334,
-        0.737
-      ],
-      "surfaces": [
-        {
-          "material": "Grass",
-          "triangles": 155,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Modeled blades, not a card. Above the rough 50-triangle tuft guide (155). Pivot is 0.022 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "grass_common_tall",
-      "pack": "quaternius-stylized-nature",
-      "kind": "grass",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/grass_common_tall.gltf",
-      "license": "CC0-1.0",
-      "triangles": 326,
-      "height_m": 1.873,
-      "footprint_radius_m": 0.497,
-      "origin_at_base": true,
-      "lift_m": 0.031,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.404,
-        -0.031,
-        -0.479
-      ],
-      "aabb_size_m": [
-        0.895,
-        1.873,
-        0.993
-      ],
-      "surfaces": [
-        {
-          "material": "Grass",
-          "triangles": 326,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Modeled blades, not a card. Above the rough 50-triangle tuft guide (326). Pivot is 0.031 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "grass_wispy_short",
-      "pack": "quaternius-stylized-nature",
-      "kind": "grass",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/grass_wispy_short.gltf",
-      "license": "CC0-1.0",
-      "triangles": 494,
-      "height_m": 1.072,
-      "footprint_radius_m": 0.661,
-      "origin_at_base": false,
-      "lift_m": 0.086,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.728,
-        -0.086,
-        -0.583
-      ],
-      "aabb_size_m": [
-        1.322,
-        1.072,
-        1.21
-      ],
-      "surfaces": [
-        {
-          "material": "Grass",
-          "triangles": 494,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Modeled blades, not a card. Above the rough 50-triangle tuft guide (494). Pivot is 0.086 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "grass_wispy_tall",
-      "pack": "quaternius-stylized-nature",
-      "kind": "grass",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/grass_wispy_tall.gltf",
-      "license": "CC0-1.0",
-      "triangles": 622,
-      "height_m": 1.672,
-      "footprint_radius_m": 0.797,
-      "origin_at_base": true,
-      "lift_m": 0.036,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": false,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.739,
-        -0.036,
-        -0.819
-      ],
-      "aabb_size_m": [
-        1.54,
-        1.672,
-        1.594
-      ],
-      "surfaces": [
-        {
-          "material": "Grass",
-          "triangles": 622,
-          "transparency": "none",
-          "alpha_scissor_threshold": null,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Modeled blades, not a card. Above the rough 50-triangle tuft guide (622). Pivot is 0.036 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "flower_3_single",
-      "pack": "quaternius-stylized-nature",
-      "kind": "flower",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/flower_3_single.gltf",
-      "license": "CC0-1.0",
-      "triangles": 285,
-      "height_m": 2.068,
-      "footprint_radius_m": 0.453,
-      "origin_at_base": true,
-      "lift_m": 0.018,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.481,
-        -0.018,
-        -0.521
-      ],
-      "aabb_size_m": [
-        0.907,
-        2.068,
-        0.878
-      ],
-      "surfaces": [
-        {
-          "material": "Leaves",
-          "triangles": 270,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        },
-        {
-          "material": "Flowers",
-          "triangles": 15,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": ""
-    },
-    {
-      "id": "flower_3_group",
-      "pack": "quaternius-stylized-nature",
-      "kind": "flower",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/flower_3_group.gltf",
-      "license": "CC0-1.0",
-      "triangles": 755,
-      "height_m": 2.055,
-      "footprint_radius_m": 0.796,
-      "origin_at_base": true,
-      "lift_m": 0.035,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.614,
-        -0.035,
-        -0.802
-      ],
-      "aabb_size_m": [
-        1.488,
-        2.055,
-        1.591
-      ],
-      "surfaces": [
-        {
-          "material": "Leaves",
-          "triangles": 710,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        },
-        {
-          "material": "Flowers",
-          "triangles": 45,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Pivot is 0.035 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "flower_4_single",
-      "pack": "quaternius-stylized-nature",
-      "kind": "flower",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/flower_4_single.gltf",
-      "license": "CC0-1.0",
-      "triangles": 642,
-      "height_m": 2.419,
-      "footprint_radius_m": 0.536,
-      "origin_at_base": true,
-      "lift_m": 0.03,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.505,
-        -0.03,
-        -0.402
-      ],
-      "aabb_size_m": [
-        1.072,
-        2.419,
-        0.773
-      ],
-      "surfaces": [
-        {
-          "material": "Leaves",
-          "triangles": 162,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        },
-        {
-          "material": "Flowers",
-          "triangles": 480,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Pivot is 0.03 m above the lowest vertex. Lift the instance by lift_m so the base sits on the ground."
-    },
-    {
-      "id": "clover_1",
-      "pack": "quaternius-stylized-nature",
-      "kind": "flower",
-      "path": "res://assets/third_party/quaternius-stylized-nature/models/clover_1.gltf",
-      "license": "CC0-1.0",
-      "triangles": 379,
-      "height_m": 1.145,
-      "footprint_radius_m": 0.398,
-      "origin_at_base": true,
-      "lift_m": 0.013,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 1,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
-      "aabb_min_m": [
-        -0.502,
-        -0.013,
-        -0.4
-      ],
-      "aabb_size_m": [
-        0.796,
-        1.145,
-        0.764
-      ],
-      "surfaces": [
-        {
-          "material": "Leaves",
-          "triangles": 379,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.2,
-          "cull_disabled": true,
-          "vertex_color": true
-        }
-      ],
-      "notes": "Low clover patch. Filed as flower."
-    },
     {
       "id": "pp_rock_block_a_granite",
       "pack": "penguin-pass",
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_block_a_granite.gltf",
       "license": "CC0-1.0",
-      "triangles": 184,
-      "height_m": 1.45,
-      "footprint_radius_m": 0.974,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 298,
+      "height_m": 3.05,
+      "footprint_radius_m": 1.166,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -716,26 +20,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -0.974,
-        0.0,
-        -0.748
+        -1.13,
+        -1.6,
+        -0.867
       ],
       "aabb_size_m": [
-        1.948,
-        1.45,
-        1.496
+        2.222,
+        3.05,
+        1.742
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 184,
+          "triangles": 298,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Angular fractured boulder (block_a, granite) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (block_a, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_block_a_sandstone",
@@ -743,11 +47,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_block_a_sandstone.gltf",
       "license": "CC0-1.0",
-      "triangles": 184,
-      "height_m": 1.45,
-      "footprint_radius_m": 0.974,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 298,
+      "height_m": 3.05,
+      "footprint_radius_m": 1.166,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -756,26 +60,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -0.974,
-        0.0,
-        -0.748
+        -1.13,
+        -1.6,
+        -0.867
       ],
       "aabb_size_m": [
-        1.948,
-        1.45,
-        1.496
+        2.222,
+        3.05,
+        1.742
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 184,
+          "triangles": 298,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Angular fractured boulder (block_a, sandstone) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (block_a, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_block_a_basalt",
@@ -783,11 +87,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_block_a_basalt.gltf",
       "license": "CC0-1.0",
-      "triangles": 184,
-      "height_m": 1.45,
-      "footprint_radius_m": 0.974,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 298,
+      "height_m": 3.05,
+      "footprint_radius_m": 1.166,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -796,26 +100,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -0.974,
-        0.0,
-        -0.748
+        -1.13,
+        -1.6,
+        -0.867
       ],
       "aabb_size_m": [
-        1.948,
-        1.45,
-        1.496
+        2.222,
+        3.05,
+        1.742
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 184,
+          "triangles": 298,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Angular fractured boulder (block_a, basalt) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (block_a, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_block_b_granite",
@@ -823,11 +127,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_block_b_granite.gltf",
       "license": "CC0-1.0",
-      "triangles": 220,
-      "height_m": 1.28,
-      "footprint_radius_m": 1.194,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 342,
+      "height_m": 2.88,
+      "footprint_radius_m": 1.492,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -836,26 +140,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.194,
-        0.0,
-        -0.914
+        -1.401,
+        -1.6,
+        -1.083
       ],
       "aabb_size_m": [
-        2.388,
-        1.28,
-        1.827
+        2.82,
+        2.88,
+        2.161
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 220,
+          "triangles": 342,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Broad asymmetric boulder (block_b, granite) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (block_b, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_block_b_sandstone",
@@ -863,11 +167,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_block_b_sandstone.gltf",
       "license": "CC0-1.0",
-      "triangles": 220,
-      "height_m": 1.28,
-      "footprint_radius_m": 1.194,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 342,
+      "height_m": 2.88,
+      "footprint_radius_m": 1.492,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -876,26 +180,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.194,
-        0.0,
-        -0.914
+        -1.401,
+        -1.6,
+        -1.083
       ],
       "aabb_size_m": [
-        2.388,
-        1.28,
-        1.827
+        2.82,
+        2.88,
+        2.161
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 220,
+          "triangles": 342,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Broad asymmetric boulder (block_b, sandstone) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (block_b, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_block_b_basalt",
@@ -903,11 +207,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_block_b_basalt.gltf",
       "license": "CC0-1.0",
-      "triangles": 220,
-      "height_m": 1.28,
-      "footprint_radius_m": 1.194,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 342,
+      "height_m": 2.88,
+      "footprint_radius_m": 1.492,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -916,26 +220,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.194,
-        0.0,
-        -0.914
+        -1.401,
+        -1.6,
+        -1.083
       ],
       "aabb_size_m": [
-        2.388,
-        1.28,
-        1.827
+        2.82,
+        2.88,
+        2.161
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 220,
+          "triangles": 342,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Broad asymmetric boulder (block_b, basalt) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (block_b, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_crag_granite",
@@ -943,11 +247,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_crag_granite.gltf",
       "license": "CC0-1.0",
-      "triangles": 184,
-      "height_m": 2.5,
-      "footprint_radius_m": 1.281,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 262,
+      "height_m": 4.1,
+      "footprint_radius_m": 1.553,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -956,26 +260,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.281,
-        0.0,
-        -1.043
+        -1.447,
+        -1.6,
+        -1.253
       ],
       "aabb_size_m": [
-        2.563,
-        2.5,
-        2.086
+        2.873,
+        4.1,
+        2.488
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 184,
+          "triangles": 262,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Tall jagged rock outcrop (crag, granite) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (crag, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_crag_sandstone",
@@ -983,11 +287,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_crag_sandstone.gltf",
       "license": "CC0-1.0",
-      "triangles": 184,
-      "height_m": 2.5,
-      "footprint_radius_m": 1.281,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 262,
+      "height_m": 4.1,
+      "footprint_radius_m": 1.553,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -996,26 +300,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.281,
-        0.0,
-        -1.043
+        -1.447,
+        -1.6,
+        -1.253
       ],
       "aabb_size_m": [
-        2.563,
-        2.5,
-        2.086
+        2.873,
+        4.1,
+        2.488
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 184,
+          "triangles": 262,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Tall jagged rock outcrop (crag, sandstone) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (crag, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_crag_basalt",
@@ -1023,11 +327,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_crag_basalt.gltf",
       "license": "CC0-1.0",
-      "triangles": 184,
-      "height_m": 2.5,
-      "footprint_radius_m": 1.281,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 262,
+      "height_m": 4.1,
+      "footprint_radius_m": 1.553,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1036,26 +340,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.281,
-        0.0,
-        -1.043
+        -1.447,
+        -1.6,
+        -1.253
       ],
       "aabb_size_m": [
-        2.563,
-        2.5,
-        2.086
+        2.873,
+        4.1,
+        2.488
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 184,
+          "triangles": 262,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Tall jagged rock outcrop (crag, basalt) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (crag, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_slab_granite",
@@ -1063,11 +367,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_slab_granite.gltf",
       "license": "CC0-1.0",
-      "triangles": 262,
-      "height_m": 1.18,
-      "footprint_radius_m": 1.466,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 386,
+      "height_m": 2.78,
+      "footprint_radius_m": 1.828,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1076,26 +380,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.466,
-        0.0,
-        -1.154
+        -1.641,
+        -1.6,
+        -1.327
       ],
       "aabb_size_m": [
-        2.931,
-        1.18,
-        2.308
+        3.304,
+        2.78,
+        2.649
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 262,
+          "triangles": 386,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Stepped flat-topped rock ledge (slab, granite) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (slab, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_slab_sandstone",
@@ -1103,11 +407,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_slab_sandstone.gltf",
       "license": "CC0-1.0",
-      "triangles": 262,
-      "height_m": 1.18,
-      "footprint_radius_m": 1.466,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 386,
+      "height_m": 2.78,
+      "footprint_radius_m": 1.828,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1116,26 +420,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.466,
-        0.0,
-        -1.154
+        -1.641,
+        -1.6,
+        -1.327
       ],
       "aabb_size_m": [
-        2.931,
-        1.18,
-        2.308
+        3.304,
+        2.78,
+        2.649
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 262,
+          "triangles": 386,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Stepped flat-topped rock ledge (slab, sandstone) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (slab, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_slab_basalt",
@@ -1143,11 +447,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_slab_basalt.gltf",
       "license": "CC0-1.0",
-      "triangles": 262,
-      "height_m": 1.18,
-      "footprint_radius_m": 1.466,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 386,
+      "height_m": 2.78,
+      "footprint_radius_m": 1.828,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1156,26 +460,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.466,
-        0.0,
-        -1.154
+        -1.641,
+        -1.6,
+        -1.327
       ],
       "aabb_size_m": [
-        2.931,
-        1.18,
-        2.308
+        3.304,
+        2.78,
+        2.649
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 262,
+          "triangles": 386,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Stepped flat-topped rock ledge (slab, basalt) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (slab, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_cluster_granite",
@@ -1183,11 +487,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_cluster_granite.gltf",
       "license": "CC0-1.0",
-      "triangles": 308,
-      "height_m": 1.12,
-      "footprint_radius_m": 1.019,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 450,
+      "height_m": 2.72,
+      "footprint_radius_m": 1.221,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1196,26 +500,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.019,
-        0.0,
-        -0.869
+        -1.17,
+        -1.6,
+        -0.973
       ],
       "aabb_size_m": [
-        2.039,
-        1.12,
-        1.738
+        2.31,
+        2.72,
+        1.928
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 308,
+          "triangles": 450,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Three nested angular stones (cluster, granite) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (cluster, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_cluster_sandstone",
@@ -1223,11 +527,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_cluster_sandstone.gltf",
       "license": "CC0-1.0",
-      "triangles": 308,
-      "height_m": 1.12,
-      "footprint_radius_m": 1.019,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 450,
+      "height_m": 2.72,
+      "footprint_radius_m": 1.221,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1236,26 +540,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.019,
-        0.0,
-        -0.869
+        -1.17,
+        -1.6,
+        -0.973
       ],
       "aabb_size_m": [
-        2.039,
-        1.12,
-        1.738
+        2.31,
+        2.72,
+        1.928
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 308,
+          "triangles": 450,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Three nested angular stones (cluster, sandstone) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (cluster, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_cluster_basalt",
@@ -1263,11 +567,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_cluster_basalt.gltf",
       "license": "CC0-1.0",
-      "triangles": 308,
-      "height_m": 1.12,
-      "footprint_radius_m": 1.019,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 450,
+      "height_m": 2.72,
+      "footprint_radius_m": 1.221,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1276,26 +580,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -1.019,
-        0.0,
-        -0.869
+        -1.17,
+        -1.6,
+        -0.973
       ],
       "aabb_size_m": [
-        2.039,
-        1.12,
-        1.738
+        2.31,
+        2.72,
+        1.928
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 308,
+          "triangles": 450,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Three nested angular stones (cluster, basalt) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (cluster, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_cobble_granite",
@@ -1303,11 +607,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_cobble_granite.gltf",
       "license": "CC0-1.0",
-      "triangles": 164,
-      "height_m": 0.42,
-      "footprint_radius_m": 0.409,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 258,
+      "height_m": 0.92,
+      "footprint_radius_m": 0.491,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1316,26 +620,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -0.409,
-        0.0,
-        -0.315
+        -0.46,
+        -0.5,
+        -0.365
       ],
       "aabb_size_m": [
-        0.818,
-        0.42,
-        0.629
+        0.912,
+        0.92,
+        0.733
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 164,
+          "triangles": 258,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Small angular roadside stone pair (cobble, granite) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (cobble, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_cobble_sandstone",
@@ -1343,11 +647,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_cobble_sandstone.gltf",
       "license": "CC0-1.0",
-      "triangles": 164,
-      "height_m": 0.42,
-      "footprint_radius_m": 0.409,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 258,
+      "height_m": 0.92,
+      "footprint_radius_m": 0.491,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1356,26 +660,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -0.409,
-        0.0,
-        -0.315
+        -0.46,
+        -0.5,
+        -0.365
       ],
       "aabb_size_m": [
-        0.818,
-        0.42,
-        0.629
+        0.912,
+        0.92,
+        0.733
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 164,
+          "triangles": 258,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Small angular roadside stone pair (cobble, sandstone) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (cobble, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_rock_cobble_basalt",
@@ -1383,11 +687,11 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_rock_cobble_basalt.gltf",
       "license": "CC0-1.0",
-      "triangles": 164,
-      "height_m": 0.42,
-      "footprint_radius_m": 0.409,
-      "origin_at_base": true,
-      "lift_m": 0,
+      "triangles": 258,
+      "height_m": 0.92,
+      "footprint_radius_m": 0.491,
+      "origin_at_base": false,
+      "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "material_count": 1,
@@ -1396,26 +700,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -0.409,
-        0.0,
-        -0.315
+        -0.46,
+        -0.5,
+        -0.365
       ],
       "aabb_size_m": [
-        0.818,
-        0.42,
-        0.629
+        0.912,
+        0.92,
+        0.733
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 164,
+          "triangles": 258,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Small angular roadside stone pair (cobble, basalt) from tools/models/pp_rocks.py."
+      "notes": "Angular rock (cobble, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
     },
     {
       "id": "pp_bush_forest",
@@ -1679,47 +983,47 @@
       "kind": "tree_conifer",
       "path": "res://assets/penguin-pass/models/pp_pine_1.gltf",
       "license": "CC0-1.0",
-      "triangles": 921,
-      "height_m": 7.55,
-      "footprint_radius_m": 2.58,
-      "origin_at_base": true,
-      "lift_m": 0.0,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
+      "triangles": 506,
+      "height_m": 11.3,
+      "footprint_radius_m": 2.052,
       "aabb_min_m": [
-        -2.371,
-        0.0,
-        -2.502
+        -2.03,
+        -2.2,
+        -1.78
       ],
       "aabb_size_m": [
-        4.512,
-        7.55,
-        4.587
+        3.952,
+        11.3,
+        3.47
       ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
       "surfaces": [
         {
           "material": "Bark_Pine",
-          "triangles": 333,
-          "transparency": "disabled",
-          "alpha_scissor_threshold": 0.0,
+          "triangles": 126,
           "cull_disabled": false,
-          "vertex_color": true
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         },
         {
           "material": "Leaves_Pine",
-          "triangles": 588,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.35,
-          "cull_disabled": true,
-          "vertex_color": true
+          "triangles": 380,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         }
       ],
-      "notes": "Compact 7.55 m alpine spruce with flared root base on Z = 0, exposed lower trunk, dead twigs, and shingled curved bough fronds. Built by tools/models/pp_pines.py."
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine conifer pp_pine_1 \u2014 solid matte scalloped tiers with buried 5-lobe root buttresses to -2.2 m. Built by tools/models/pp_pines.py."
     },
     {
       "id": "pp_pine_2",
@@ -1727,47 +1031,47 @@
       "kind": "tree_conifer",
       "path": "res://assets/penguin-pass/models/pp_pine_2.gltf",
       "license": "CC0-1.0",
-      "triangles": 897,
-      "height_m": 7.65,
-      "footprint_radius_m": 3.346,
-      "origin_at_base": true,
-      "lift_m": 0.0,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
+      "triangles": 504,
+      "height_m": 10.4,
+      "footprint_radius_m": 2.861,
       "aabb_min_m": [
-        -3.211,
-        0.0,
-        -2.628
+        -2.305,
+        -2.2,
+        -2.395
       ],
       "aabb_size_m": [
-        6.474,
-        7.65,
-        5.828
+        5.154,
+        10.4,
+        4.964
       ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
       "surfaces": [
         {
           "material": "Bark_Pine",
-          "triangles": 197,
-          "transparency": "disabled",
-          "alpha_scissor_threshold": 0.0,
+          "triangles": 126,
           "cull_disabled": false,
-          "vertex_color": true
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         },
         {
           "material": "Leaves_Pine",
-          "triangles": 700,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.35,
-          "cull_disabled": true,
-          "vertex_color": true
+          "triangles": 378,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         }
       ],
-      "notes": "Broad low-skirted 7.65 m young alpine spruce with curved trunk base on Z = 0 and sweeping lower boughs. Built by tools/models/pp_pines.py."
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine conifer pp_pine_2 \u2014 solid matte scalloped tiers with buried 5-lobe root buttresses to -2.2 m. Built by tools/models/pp_pines.py."
     },
     {
       "id": "pp_pine_3",
@@ -1775,47 +1079,47 @@
       "kind": "tree_conifer",
       "path": "res://assets/penguin-pass/models/pp_pine_3.gltf",
       "license": "CC0-1.0",
-      "triangles": 849,
-      "height_m": 7.65,
-      "footprint_radius_m": 2.299,
-      "origin_at_base": true,
-      "lift_m": 0.0,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
+      "triangles": 446,
+      "height_m": 11.0,
+      "footprint_radius_m": 2.233,
       "aabb_min_m": [
-        -1.956,
-        0.0,
-        -1.993
+        -1.962,
+        -2.2,
+        -1.819
       ],
       "aabb_size_m": [
-        4.246,
-        7.65,
-        4.068
+        3.794,
+        11.0,
+        3.635
       ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
       "surfaces": [
         {
           "material": "Bark_Pine",
-          "triangles": 397,
-          "transparency": "disabled",
-          "alpha_scissor_threshold": 0.0,
+          "triangles": 176,
           "cull_disabled": false,
-          "vertex_color": true
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         },
         {
           "material": "Leaves_Pine",
-          "triangles": 452,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.35,
-          "cull_disabled": true,
-          "vertex_color": true
+          "triangles": 270,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         }
       ],
-      "notes": "High-legged 7.65 m mountain pine with tall bare trunk, prominent forked dead lower limbs, and compact upper crown. Built by tools/models/pp_pines.py."
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine conifer pp_pine_3 \u2014 solid matte scalloped tiers with buried 5-lobe root buttresses to -2.2 m. Built by tools/models/pp_pines.py."
     },
     {
       "id": "pp_pine_4",
@@ -1823,47 +1127,47 @@
       "kind": "tree_conifer",
       "path": "res://assets/penguin-pass/models/pp_pine_4.gltf",
       "license": "CC0-1.0",
-      "triangles": 1169,
-      "height_m": 10.4,
-      "footprint_radius_m": 3.44,
-      "origin_at_base": true,
-      "lift_m": 0.0,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
+      "triangles": 656,
+      "height_m": 13.5,
+      "footprint_radius_m": 2.83,
       "aabb_min_m": [
-        -2.994,
-        0.0,
-        -3.222
+        -2.799,
+        -2.6,
+        -2.606
       ],
       "aabb_size_m": [
-        5.927,
-        10.4,
-        6.178
+        5.354,
+        13.5,
+        5.161
       ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
       "surfaces": [
         {
           "material": "Bark_Pine",
-          "triangles": 373,
-          "transparency": "disabled",
-          "alpha_scissor_threshold": 0.0,
+          "triangles": 126,
           "cull_disabled": false,
-          "vertex_color": true
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         },
         {
           "material": "Leaves_Pine",
-          "triangles": 796,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.35,
-          "cull_disabled": true,
-          "vertex_color": true
+          "triangles": 530,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         }
       ],
-      "notes": "Tall 10.4 m mature hero alpine spruce with flared root buttress, gnarled dead lower limbs, and broad tiered boughs. Built by tools/models/pp_pines.py."
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine conifer pp_pine_4 \u2014 solid matte scalloped tiers with buried 5-lobe root buttresses to -2.6 m. Built by tools/models/pp_pines.py."
     },
     {
       "id": "pp_pine_5",
@@ -1871,47 +1175,47 @@
       "kind": "tree_conifer",
       "path": "res://assets/penguin-pass/models/pp_pine_5.gltf",
       "license": "CC0-1.0",
-      "triangles": 985,
-      "height_m": 9.0,
-      "footprint_radius_m": 3.331,
-      "origin_at_base": true,
-      "lift_m": 0.0,
-      "up_axis": "Y",
-      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "material_count": 2,
-      "mesh_count": 1,
-      "alpha_cutout": true,
-      "vertex_color": true,
-      "vertex_color_use_as_albedo": false,
+      "triangles": 396,
+      "height_m": 8.9,
+      "footprint_radius_m": 2.355,
       "aabb_min_m": [
-        -2.642,
-        0.0,
-        -3.139
+        -1.987,
+        -1.8,
+        -2.224
       ],
       "aabb_size_m": [
-        5.757,
-        9.0,
-        5.952
+        4.238,
+        8.9,
+        4.029
       ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
       "surfaces": [
         {
           "material": "Bark_Pine",
-          "triangles": 237,
-          "transparency": "disabled",
-          "alpha_scissor_threshold": 0.0,
+          "triangles": 126,
           "cull_disabled": false,
-          "vertex_color": true
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         },
         {
           "material": "Leaves_Pine",
-          "triangles": 748,
-          "transparency": "alpha_scissor",
-          "alpha_scissor_threshold": 0.35,
-          "cull_disabled": true,
-          "vertex_color": true
+          "triangles": 270,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
         }
       ],
-      "notes": "Broad 9.0 m wind-swept alpine spruce with gently arched upper leader and lush tiered foliage. Built by tools/models/pp_pines.py."
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine conifer pp_pine_5 \u2014 solid matte scalloped tiers with buried 5-lobe root buttresses to -1.8 m. Built by tools/models/pp_pines.py."
     },
     {
       "id": "pp_pond",
@@ -1959,7 +1263,7 @@
           "vertex_color": true
         }
       ],
-      "notes": "Modular alpine mountain tarn with faceted granite rim boulders and one symmetric creek port at Blender +Y (glTF -Z) = 5.0 m, Z = 0.0 m. Place at yaw 0° to start a creek or 180° to end one. Built by tools/models/pp_water.py."
+      "notes": "Modular alpine mountain tarn with faceted granite rim boulders and one symmetric creek port at Blender +Y (glTF -Z) = 5.0 m, Z = 0.0 m. Place at yaw 0\u00b0 to start a creek or 180\u00b0 to end one. Built by tools/models/pp_water.py."
     },
     {
       "id": "pp_creek",
@@ -2122,6 +1426,86 @@
       "notes": "Modular alpine stone-arch culvert tunnel with a single creek port at Blender Y = +4.0 m (glTF Z = -4.0 m, exact PORT_BED / PORT_WATER_XS match). Place at 180 deg yaw to send a creek into a dark vaulted culvert under a granite embankment without carving a pond basin; 0 deg yaw lets a creek emerge from a hillside. Built by tools/models/pp_water.py."
     },
     {
+      "id": "pp_fish",
+      "pack": "penguin-pass",
+      "kind": "collectible",
+      "path": "res://assets/penguin-pass/models/pp_fish.gltf",
+      "license": "CC0-1.0",
+      "triangles": 162,
+      "height_m": 0.181,
+      "footprint_radius_m": 0.23,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.23,
+        -0.091,
+        -0.058
+      ],
+      "aabb_size_m": [
+        0.46,
+        0.181,
+        0.116
+      ],
+      "surfaces": [
+        {
+          "material": "Fish",
+          "triangles": 162,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 3D faceted origami collectible fish (glacier-silver body, sun-gold beveled fins, centered at origin) from tools/models/pp_fish.py."
+    },
+    {
+      "id": "pp_fish_gold",
+      "pack": "penguin-pass",
+      "kind": "collectible",
+      "path": "res://assets/penguin-pass/models/pp_fish_gold.gltf",
+      "license": "CC0-1.0",
+      "triangles": 226,
+      "height_m": 0.309,
+      "footprint_radius_m": 0.31,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.31,
+        -0.154,
+        -0.157
+      ],
+      "aabb_size_m": [
+        0.62,
+        0.309,
+        0.313
+      ],
+      "surfaces": [
+        {
+          "material": "Fish",
+          "triangles": 226,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 3D faceted origami golden boost fish (0.62 x 0.244 x 0.156 m fish body in sun gold + ivory belly + ember fins, with tilted diamond-pointed octagonal sun-gold waist halo, centered at origin) from tools/models/pp_fish.py."
+    },
+    {
       "id": "ground_meadow",
       "pack": "ambientcg-grass001",
       "kind": "ground_texture",
@@ -2273,6 +1657,1558 @@
       ],
       "format": "hdr",
       "notes": "Kloppenheim 06 pure sky, 2K equirectangular. Partly cloudy sunrise. No ground in the panorama."
+    },
+    {
+      "id": "pp_grass_1",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_grass_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 54,
+      "height_m": 0.54,
+      "footprint_radius_m": 0.4,
+      "aabb_min_m": [
+        -0.36,
+        0.0,
+        -0.358
+      ],
+      "aabb_size_m": [
+        0.659,
+        0.54,
+        0.638
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Grass",
+          "triangles": 54,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Low alpine meadow grass tuft. tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_grass_2",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_grass_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 72,
+      "height_m": 0.72,
+      "footprint_radius_m": 0.54,
+      "aabb_min_m": [
+        -0.493,
+        0.0,
+        -0.416
+      ],
+      "aabb_size_m": [
+        0.963,
+        0.72,
+        0.898
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Grass",
+          "triangles": 72,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Taller alpine meadow grass tuft. tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_broadleaf_1",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_broadleaf_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2334,
+      "height_m": 9.539,
+      "footprint_radius_m": 3.644,
+      "aabb_min_m": [
+        -3.478,
+        -2.0,
+        -2.776
+      ],
+      "aabb_size_m": [
+        6.89,
+        9.539,
+        5.427
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Broadleaf",
+          "triangles": 730,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Broadleaf",
+          "triangles": 1604,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Compact alpine broadleaf tree (11 sculpted leaf cushions, 10-sided fluted trunk + 5 root buttresses buried to -2.0 m). tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_broadleaf_2",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_broadleaf_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2748,
+      "height_m": 11.031,
+      "footprint_radius_m": 3.956,
+      "aabb_min_m": [
+        -3.736,
+        -2.4,
+        -3.151
+      ],
+      "aabb_size_m": [
+        7.576,
+        11.031,
+        6.101
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Broadleaf",
+          "triangles": 836,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Broadleaf",
+          "triangles": 1912,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Tall alpine broadleaf tree (13 sculpted leaf cushions, 12-sided fluted trunk + 6 root buttresses buried to -2.4 m). tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_shrub_alpine_a",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_shrub_alpine_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1308,
+      "height_m": 1.508,
+      "footprint_radius_m": 0.836,
+      "aabb_min_m": [
+        -0.792,
+        -0.45,
+        -0.651
+      ],
+      "aabb_size_m": [
+        1.574,
+        1.508,
+        1.398
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bush_Alpine",
+          "triangles": 1308,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine shrub variant A (14 sculpted foliage puffs, woody stems, buried base to -0.45 m). tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_shrub_alpine_b",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_shrub_alpine_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1316,
+      "height_m": 1.192,
+      "footprint_radius_m": 0.906,
+      "aabb_min_m": [
+        -0.883,
+        -0.45,
+        -0.715
+      ],
+      "aabb_size_m": [
+        1.777,
+        1.192,
+        1.393
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bush_Alpine_Juniper",
+          "triangles": 1316,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine shrub variant B (14 layered juniper pads, creeping woody stems, buried base to -0.45 m). tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_shrub_flowering",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_shrub_flowering.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1492,
+      "height_m": 1.509,
+      "footprint_radius_m": 0.807,
+      "aabb_min_m": [
+        -0.778,
+        -0.45,
+        -0.63
+      ],
+      "aabb_size_m": [
+        1.57,
+        1.509,
+        1.277
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bush_Flowering",
+          "triangles": 1492,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Flowering alpine shrub (12 sculpted puffs, 19 5-petal blossoms, buried base to -0.45 m). tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_fern",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fern.gltf",
+      "license": "CC0-1.0",
+      "triangles": 216,
+      "height_m": 0.635,
+      "footprint_radius_m": 0.6,
+      "aabb_min_m": [
+        -0.548,
+        0.0,
+        -0.557
+      ],
+      "aabb_size_m": [
+        1.125,
+        0.635,
+        1.059
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Fern_Alpine",
+          "triangles": 216,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine fern clump. tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_flowers_alpine_a",
+      "pack": "penguin-pass",
+      "kind": "flower",
+      "path": "res://assets/penguin-pass/models/pp_flowers_alpine_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 257,
+      "height_m": 0.453,
+      "footprint_radius_m": 0.461,
+      "aabb_min_m": [
+        -0.416,
+        0.0,
+        -0.392
+      ],
+      "aabb_size_m": [
+        0.863,
+        0.453,
+        0.808
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Flower_Alpine_Warm",
+          "triangles": 257,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine wildflower patch A. tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_flowers_alpine_b",
+      "pack": "penguin-pass",
+      "kind": "flower",
+      "path": "res://assets/penguin-pass/models/pp_flowers_alpine_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 272,
+      "height_m": 0.421,
+      "footprint_radius_m": 0.479,
+      "aabb_min_m": [
+        -0.441,
+        0.0,
+        -0.449
+      ],
+      "aabb_size_m": [
+        0.869,
+        0.421,
+        0.891
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Flower_Alpine_Gentian",
+          "triangles": 272,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine wildflower patch B. tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_desert_sage",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_desert_sage.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1392,
+      "height_m": 1.274,
+      "footprint_radius_m": 0.715,
+      "aabb_min_m": [
+        -0.67,
+        -0.45,
+        -0.617
+      ],
+      "aabb_size_m": [
+        1.374,
+        1.274,
+        1.233
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bush_Desert_Sage",
+          "triangles": 1392,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Desert sage scrub (gnarled branching rootstock, 14 sculpted sage tufts, buried base to -0.45 m). tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_cliff_granite_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_granite_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 464,
+      "height_m": 13.7,
+      "footprint_radius_m": 4.617,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.107,
+        -5.5,
+        -3.208
+      ],
+      "aabb_size_m": [
+        8.224,
+        13.7,
+        6.369
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 464,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Large granite cliff buttress. Buried bedrock skirt to -5.5 m. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_cliff_granite_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_granite_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 596,
+      "height_m": 16.7,
+      "footprint_radius_m": 6.518,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -6.479,
+        -5.5,
+        -4.393
+      ],
+      "aabb_size_m": [
+        12.948,
+        16.7,
+        8.695
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 596,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Large granite cliff buttress. Buried bedrock skirt to -5.5 m. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_cliff_sandstone_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_sandstone_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 632,
+      "height_m": 14.7,
+      "footprint_radius_m": 5.402,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.229,
+        -5.5,
+        -3.851
+      ],
+      "aabb_size_m": [
+        10.593,
+        14.7,
+        7.787
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 632,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Large sandstone cliff buttress. Buried bedrock skirt to -5.5 m. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_viaduct",
+      "pack": "penguin-pass",
+      "kind": "bridge",
+      "path": "res://assets/penguin-pass/models/pp_viaduct.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2414,
+      "height_m": 27.12,
+      "footprint_radius_m": 22.474,
+      "aabb_min_m": [
+        -4.59,
+        0.0,
+        -22.0
+      ],
+      "aabb_size_m": [
+        9.18,
+        27.12,
+        44.0
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 2390,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Deck",
+          "triangles": 24,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Stone viaduct segment. tools/models/pp_viaduct.py."
+    },
+    {
+      "id": "pp_mount_penguin",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_mount_penguin.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2694,
+      "height_m": 165.0,
+      "footprint_radius_m": 126.255,
+      "aabb_min_m": [
+        -126.251,
+        -0.0,
+        -79.225
+      ],
+      "aabb_size_m": [
+        243.523,
+        165.0,
+        177.203
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 2694,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Mount Penguin horizon peak. tools/models/pp_mount_penguin.py."
+    },
+    {
+      "id": "pp_milestone",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_milestone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 188,
+      "height_m": 1.73,
+      "footprint_radius_m": 0.195,
+      "aabb_min_m": [
+        -0.165,
+        -0.55,
+        -0.135
+      ],
+      "aabb_size_m": [
+        0.33,
+        1.73,
+        0.27
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 118,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Paint",
+          "triangles": 70,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Kilometre milestone marker with buried footing. tools/models/pp_road_props.py."
+    },
+    {
+      "id": "pp_delineator",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_delineator.gltf",
+      "license": "CC0-1.0",
+      "triangles": 92,
+      "height_m": 1.4,
+      "footprint_radius_m": 0.067,
+      "aabb_min_m": [
+        -0.064,
+        -0.5,
+        -0.048
+      ],
+      "aabb_size_m": [
+        0.128,
+        1.4,
+        0.096
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Paint",
+          "triangles": 92,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Road-edge delineator post with buried footing. tools/models/pp_road_props.py."
+    },
+    {
+      "id": "pp_segment_arch",
+      "pack": "penguin-pass",
+      "kind": "arch",
+      "path": "res://assets/penguin-pass/models/pp_segment_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 686,
+      "height_m": 8.317,
+      "footprint_radius_m": 4.472,
+      "aabb_min_m": [
+        -4.45,
+        -2.4,
+        -0.52
+      ],
+      "aabb_size_m": [
+        8.9,
+        8.317,
+        1.04
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 216,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 270,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Paint",
+          "triangles": 200,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Climb/sprint segment start arch with buried stone footings. tools/models/pp_road_props.py."
+    },
+    {
+      "id": "pp_finish_arch",
+      "pack": "penguin-pass",
+      "kind": "arch",
+      "path": "res://assets/penguin-pass/models/pp_finish_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 972,
+      "height_m": 8.35,
+      "footprint_radius_m": 4.472,
+      "aabb_min_m": [
+        -4.45,
+        -2.4,
+        -0.52
+      ],
+      "aabb_size_m": [
+        8.9,
+        8.35,
+        1.04
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 216,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 228,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Paint",
+          "triangles": 528,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Segment finish arch with buried stone footings. tools/models/pp_road_props.py."
+    },
+    {
+      "id": "pp_start_arch",
+      "pack": "penguin-pass",
+      "kind": "arch",
+      "path": "res://assets/penguin-pass/models/pp_start_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1540,
+      "height_m": 10.944,
+      "footprint_radius_m": 5.254,
+      "aabb_min_m": [
+        -5.18,
+        -2.4,
+        -1.8
+      ],
+      "aabb_size_m": [
+        10.36,
+        10.944,
+        3.6
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 216,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 852,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 24,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Paint",
+          "triangles": 448,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Course start arch with buried stone footings. tools/models/pp_start_arch.py."
+    },
+    {
+      "id": "pp_house_1",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_house_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1230,
+      "height_m": 8.82,
+      "footprint_radius_m": 5.328,
+      "aabb_min_m": [
+        -4.06,
+        -1.2,
+        -3.39
+      ],
+      "aabb_size_m": [
+        8.12,
+        8.82,
+        6.98
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 90,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 266,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 864,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 10,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine chalet. tools/models/pp_houses.py."
+    },
+    {
+      "id": "pp_house_2",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_house_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1259,
+      "height_m": 10.44,
+      "footprint_radius_m": 5.21,
+      "aabb_min_m": [
+        -3.24,
+        -1.2,
+        -4.22
+      ],
+      "aabb_size_m": [
+        6.48,
+        10.44,
+        8.7
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 90,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 249,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 906,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 14,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine townhouse. tools/models/pp_houses.py."
+    },
+    {
+      "id": "pp_church",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_church.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1948,
+      "height_m": 22.95,
+      "footprint_radius_m": 8.021,
+      "aabb_min_m": [
+        -4.46,
+        -1.2,
+        -7.413
+      ],
+      "aabb_size_m": [
+        10.15,
+        22.95,
+        15.283
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 1056,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 404,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 447,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 41,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine village church. tools/models/pp_church.py."
+    },
+    {
+      "id": "pp_farmhouse",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_farmhouse.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1576,
+      "height_m": 10.004,
+      "footprint_radius_m": 7.522,
+      "aabb_min_m": [
+        -6.1,
+        -1.2,
+        -4.99
+      ],
+      "aabb_size_m": [
+        12.74,
+        10.004,
+        9.99
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 120,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 367,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 1075,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 14,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine farmhouse. tools/models/pp_farmhouse.py."
+    },
+    {
+      "id": "pp_winery",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_winery.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1587,
+      "height_m": 9.06,
+      "footprint_radius_m": 6.928,
+      "aabb_min_m": [
+        -5.44,
+        -1.2,
+        -4.29
+      ],
+      "aabb_size_m": [
+        11.133,
+        9.06,
+        8.448
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 308,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 8,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 845,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 12,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Accent",
+          "triangles": 302,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "VineFoliage",
+          "triangles": 112,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine winery. tools/models/pp_winery.py."
+    },
+    {
+      "id": "pp_stone_wall",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_stone_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 372,
+      "height_m": 2.5,
+      "footprint_radius_m": 3.029,
+      "aabb_min_m": [
+        -3.0,
+        -1.2,
+        -0.52
+      ],
+      "aabb_size_m": [
+        6.0,
+        2.5,
+        1.04
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 372,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "6 m tileable stone wall module. tools/models/pp_village_props.py."
+    },
+    {
+      "id": "pp_fountain",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fountain.gltf",
+      "license": "CC0-1.0",
+      "triangles": 522,
+      "height_m": 2.75,
+      "footprint_radius_m": 1.592,
+      "aabb_min_m": [
+        -1.44,
+        -0.8,
+        -0.82
+      ],
+      "aabb_size_m": [
+        2.88,
+        2.75,
+        1.64
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 272,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Accent",
+          "triangles": 250,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Village plaza fountain. tools/models/pp_village_props.py."
+    },
+    {
+      "id": "pp_saguaro_1",
+      "pack": "penguin-pass",
+      "kind": "cactus",
+      "path": "res://assets/penguin-pass/models/pp_saguaro_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 384,
+      "height_m": 4.8,
+      "footprint_radius_m": 1.433,
+      "aabb_min_m": [
+        -1.432,
+        0.0,
+        -0.455
+      ],
+      "aabb_size_m": [
+        2.724,
+        4.8,
+        0.843
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Cactus_Desert",
+          "triangles": 384,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Classic 2-arm faceted saguaro cactus with vertical ribs. tools/models/pp_desert_flora.py."
+    },
+    {
+      "id": "pp_saguaro_2",
+      "pack": "penguin-pass",
+      "kind": "cactus",
+      "path": "res://assets/penguin-pass/models/pp_saguaro_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 384,
+      "height_m": 3.401,
+      "footprint_radius_m": 1.337,
+      "aabb_min_m": [
+        -1.331,
+        0.0,
+        -0.467
+      ],
+      "aabb_size_m": [
+        2.516,
+        3.401,
+        1.221
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Cactus_Desert",
+          "triangles": 384,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Asymmetric 1-arm saguaro with barrel and prickly-pear companion cluster. tools/models/pp_desert_flora.py."
+    },
+    {
+      "id": "pp_desert_arch",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_desert_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 486,
+      "height_m": 11.0,
+      "footprint_radius_m": 7.195,
+      "aabb_min_m": [
+        -7.0,
+        -1.5,
+        -2.842
+      ],
+      "aabb_size_m": [
+        14.0,
+        11.0,
+        5.684
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Rock_Sandstone_Arch",
+          "triangles": 486,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Natural red-rock stratified sandstone desert arch with buried rock feet (-1.5 m). tools/models/pp_desert_flora.py."
+    },
+    {
+      "id": "pp_fence",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_fence.gltf",
+      "license": "CC0-1.0",
+      "triangles": 402,
+      "height_m": 1.92,
+      "footprint_radius_m": 2.001,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.098
+      ],
+      "aabb_size_m": [
+        4.0,
+        1.92,
+        0.196
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Timber",
+          "triangles": 402,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 4.00 m alpine post-and-rail timber pasture fence along glTF X (-2.00..+2.00 m, +1.12 m above ground) with buried post roots to -0.80 m. tools/models/pp_fence.py."
+    },
+    {
+      "id": "pp_fence_post",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_fence_post.gltf",
+      "license": "CC0-1.0",
+      "triangles": 78,
+      "height_m": 2.02,
+      "footprint_radius_m": 0.134,
+      "aabb_min_m": [
+        -0.106,
+        -0.8,
+        -0.106
+      ],
+      "aabb_size_m": [
+        0.212,
+        2.02,
+        0.212
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Timber",
+          "triangles": 78,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Standalone chunky alpine pasture corner and gateway anchor post (+1.22 m cap, -0.80 m buried root). tools/models/pp_fence.py."
     }
   ]
 }

@@ -11,7 +11,9 @@ use pp_session::{
     MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
 };
 
-/// One row on the main settings page, in display order.
+/// One row on the main settings page, in focus order.
+///
+/// Section titles are not rows. [`SECTIONS`] inserts them into [`MenuView::lines`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MainRow {
     /// Trainer link and pairing.
@@ -20,20 +22,32 @@ pub enum MainRow {
     ControlTrainer,
     /// Trainer difficulty percent.
     TrainerDifficulty,
+    /// Heart-rate strap list.
+    HeartRate,
+    /// Zwift Click / Play / Ride.
+    ZwiftControllers,
     /// Rider mass.
     RiderWeight,
     /// Bike mass.
     BikeWeight,
     /// Functional threshold power.
     Ftp,
-    /// Rider preset.
-    Rider,
-    /// Kit selection.
-    Kit,
-    /// Zwift Click / Play / Ride.
-    ZwiftControllers,
-    /// Companion dashboard.
-    Dashboard,
+    /// Resting heart rate.
+    RestingHr,
+    /// Max heart rate.
+    MaxHr,
+    /// Threshold heart rate.
+    ThresholdHr,
+    /// Time of day preset.
+    TimeOfDay,
+    /// Weather preset.
+    Weather,
+    /// Computer riders count.
+    BotsCount,
+    /// Fish and powerups.
+    Arcade,
+    /// Best-lap ghost.
+    Ghost,
     /// Full screen toggle.
     Fullscreen,
     /// Music volume.
@@ -46,69 +60,48 @@ pub enum MainRow {
     RiderBreathing,
     /// Custom music folder.
     MusicFolder,
-    /// Restart the ride.
-    RestartRide,
-    /// Quit the game.
-    Quit,
-    /// Open the rides folder.
-    OpenRidesFolder,
-    /// Fish and powerups.
-    Arcade,
-    /// Best-lap ghost.
-    Ghost,
-    /// Time of day preset.
-    TimeOfDay,
-    /// Weather preset.
-    Weather,
-    /// Computer riders count.
-    BotsCount,
+    /// Companion dashboard.
+    Dashboard,
+    /// Google Cast TV streaming.
+    CastTv,
     /// Strava connect row.
     Strava,
     /// Strava auto-upload.
     StravaAutoUpload,
-    /// Resting heart rate.
-    RestingHr,
-    /// Max heart rate.
-    MaxHr,
-    /// Threshold heart rate.
-    ThresholdHr,
-    /// Google Cast TV streaming.
-    CastTv,
+    /// Open the rides folder.
+    OpenRidesFolder,
 }
 
 impl MainRow {
-    /// Every main page row, top to bottom.
+    /// Every main page row, top to bottom. Section headers are not included.
     pub const ALL: &[MainRow] = &[
         MainRow::Trainer,
         MainRow::ControlTrainer,
         MainRow::TrainerDifficulty,
+        MainRow::HeartRate,
+        MainRow::ZwiftControllers,
         MainRow::RiderWeight,
         MainRow::BikeWeight,
         MainRow::Ftp,
-        MainRow::Rider,
-        MainRow::Kit,
-        MainRow::ZwiftControllers,
-        MainRow::Dashboard,
+        MainRow::RestingHr,
+        MainRow::MaxHr,
+        MainRow::ThresholdHr,
+        MainRow::TimeOfDay,
+        MainRow::Weather,
+        MainRow::BotsCount,
+        MainRow::Arcade,
+        MainRow::Ghost,
         MainRow::Fullscreen,
         MainRow::MusicVolume,
         MainRow::AmbientVolume,
         MainRow::EffectsVolume,
         MainRow::RiderBreathing,
         MainRow::MusicFolder,
-        MainRow::RestartRide,
-        MainRow::Quit,
-        MainRow::OpenRidesFolder,
-        MainRow::Arcade,
-        MainRow::Ghost,
-        MainRow::TimeOfDay,
-        MainRow::Weather,
-        MainRow::BotsCount,
+        MainRow::Dashboard,
+        MainRow::CastTv,
         MainRow::Strava,
         MainRow::StravaAutoUpload,
-        MainRow::RestingHr,
-        MainRow::MaxHr,
-        MainRow::ThresholdHr,
-        MainRow::CastTv,
+        MainRow::OpenRidesFolder,
     ];
 
     /// Row index for this variant.
@@ -127,8 +120,105 @@ impl MainRow {
     }
 }
 
-/// Number of rows on the main settings page.
+/// Number of focusable rows on the main settings page.
 pub const MAIN_ROW_COUNT: usize = MainRow::ALL.len();
+
+/// Section title, then the rows under it. Headers are not focusable.
+const SECTIONS: &[(&str, &[MainRow])] = &[
+    (
+        "Hardware",
+        &[
+            MainRow::Trainer,
+            MainRow::ControlTrainer,
+            MainRow::TrainerDifficulty,
+            MainRow::HeartRate,
+            MainRow::ZwiftControllers,
+        ],
+    ),
+    (
+        "Rider & zones",
+        &[
+            MainRow::RiderWeight,
+            MainRow::BikeWeight,
+            MainRow::Ftp,
+            MainRow::RestingHr,
+            MainRow::MaxHr,
+            MainRow::ThresholdHr,
+        ],
+    ),
+    (
+        "World & ride",
+        &[
+            MainRow::TimeOfDay,
+            MainRow::Weather,
+            MainRow::BotsCount,
+            MainRow::Arcade,
+            MainRow::Ghost,
+        ],
+    ),
+    (
+        "Audio & display",
+        &[
+            MainRow::Fullscreen,
+            MainRow::MusicVolume,
+            MainRow::AmbientVolume,
+            MainRow::EffectsVolume,
+            MainRow::RiderBreathing,
+            MainRow::MusicFolder,
+        ],
+    ),
+    (
+        "Connected & files",
+        &[
+            MainRow::Dashboard,
+            MainRow::CastTv,
+            MainRow::Strava,
+            MainRow::StravaAutoUpload,
+            MainRow::OpenRidesFolder,
+        ],
+    ),
+];
+
+/// Lines on the main page, including one header per section.
+#[must_use]
+pub fn main_display_count() -> usize {
+    SECTIONS.iter().map(|(_, rows)| 1 + rows.len()).sum()
+}
+
+/// Display line for a focusable row. The line is never a section header.
+#[must_use]
+pub fn display_index(row: MainRow) -> usize {
+    let mut display = 0;
+    for (_, rows) in SECTIONS {
+        display += 1;
+        for candidate in *rows {
+            if *candidate == row {
+                return display;
+            }
+            display += 1;
+        }
+    }
+    display
+}
+
+/// Focusable row at a display line. `None` when that line is a header or past the end.
+#[must_use]
+fn row_at_display(display_index: usize) -> Option<MainRow> {
+    let mut display = 0;
+    for (_, rows) in SECTIONS {
+        if display == display_index {
+            return None;
+        }
+        display += 1;
+        for row in *rows {
+            if display == display_index {
+                return Some(*row);
+            }
+            display += 1;
+        }
+    }
+    None
+}
 
 /// What the player just pressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -288,6 +378,9 @@ pub struct MenuView {
     pub title: String,
     /// Row text, without the selection marker.
     pub lines: Vec<String>,
+    /// Parallel to [`Self::lines`]. `true` is a section header, which is not focusable.
+    /// Non-main pages are empty or all `false`.
+    pub headers: Vec<bool>,
     /// Explanation under the rows.
     pub detail: String,
     /// Highlighted row.
@@ -308,6 +401,8 @@ pub struct MenuState {
     selected_id: String,
     /// Shown when a save fails. The game sets this.
     pub save_error: String,
+    /// Pairing or Heart was opened from Title or Pause, so Back closes the menu.
+    direct_subpage: bool,
 }
 
 impl Default for MenuState {
@@ -318,38 +413,62 @@ impl Default for MenuState {
             index: 0,
             selected_id: String::new(),
             save_error: String::new(),
+            direct_subpage: false,
         }
     }
 }
 
 impl MenuState {
-    /// Open the pairing page and clear the remembered row.
+    /// Open the pairing page from Title or Pause. Back closes the menu.
     pub fn open_pairing(&mut self) {
         self.open = true;
         self.page = Page::Pairing;
         self.index = 0;
         self.selected_id.clear();
+        self.direct_subpage = true;
     }
 
-    /// Show the main page.
+    /// Show the main page at the first row.
     pub fn open_main(&mut self) {
         self.open = true;
         self.page = Page::Main;
         self.index = 0;
+        self.direct_subpage = false;
     }
 
-    /// Open the heart-rate list.
+    /// Open the heart-rate list from Title or Pause. Back closes the menu.
     pub fn open_heart(&mut self) {
         self.open = true;
         self.page = Page::Heart;
         self.index = 0;
         self.selected_id.clear();
+        self.direct_subpage = true;
     }
 
-    /// Move the highlight. A mouse hover uses this.
-    pub fn hover(&mut self, index: usize) {
-        if self.open {
-            self.index = index;
+    /// Move the highlight. A mouse hover passes a display line.
+    ///
+    /// On the main page, header lines are ignored so focus stays on a [`MainRow`].
+    pub fn hover(&mut self, display_index: usize) {
+        if !self.open {
+            return;
+        }
+        if self.page == Page::Main {
+            if let Some(row) = row_at_display(display_index) {
+                self.index = row.index();
+            }
+        } else {
+            self.index = display_index;
+        }
+    }
+
+    /// Display lines for the main page, including section headers.
+    /// Other pages depend on the snapshot, so this returns 0 there.
+    #[must_use]
+    pub fn display_row_count(&self) -> usize {
+        if self.page == Page::Main {
+            main_display_count()
+        } else {
+            0
         }
     }
 
@@ -390,11 +509,15 @@ impl MenuState {
             Page::ConfirmRestart => confirm_view(
                 "Restart the ride?",
                 "Distance and time go back to zero.",
+                "Keep riding",
+                "Restart ride",
                 self.index,
             ),
             Page::ConfirmQuit => confirm_view(
                 "Quit Penguin Pass?",
                 "The ride stops. Settings are already saved.",
+                "Keep playing",
+                "Quit",
                 self.index,
             ),
         }
@@ -414,40 +537,38 @@ impl MenuState {
                         self.page = Page::Pairing;
                         self.index = 0;
                         self.selected_id.clear();
+                        self.direct_subpage = false;
                         return Action::Scan;
                     }
+                    MainRow::HeartRate => {
+                        self.page = Page::Heart;
+                        self.index = 0;
+                        self.selected_id.clear();
+                        self.direct_subpage = false;
+                        return Action::OpenHeart;
+                    }
                     MainRow::MusicFolder => return Action::ChooseMusicFolder,
-                    MainRow::RestartRide => {
-                        self.page = Page::ConfirmRestart;
-                        self.index = 0;
-                    }
-                    MainRow::Quit => {
-                        self.page = Page::ConfirmQuit;
-                        self.index = 0;
-                    }
                     MainRow::OpenRidesFolder => return Action::OpenRides,
                     MainRow::CastTv => {
                         self.page = Page::Cast;
                         self.index = 0;
                         return Action::OpenCast;
                     }
-                    MainRow::Arcade | MainRow::Ghost | MainRow::StravaAutoUpload => {
-                        return Action::Apply(toggled(snap.settings.clone(), row));
-                    }
-                    MainRow::Strava => return Action::Strava,
-                    MainRow::ControlTrainer
+                    MainRow::Arcade
+                    | MainRow::Ghost
+                    | MainRow::StravaAutoUpload
+                    | MainRow::ControlTrainer
                     | MainRow::ZwiftControllers
                     | MainRow::Dashboard
                     | MainRow::Fullscreen
                     | MainRow::RiderBreathing => {
                         return Action::Apply(toggled(snap.settings.clone(), row));
                     }
+                    MainRow::Strava => return Action::Strava,
                     MainRow::TrainerDifficulty
                     | MainRow::RiderWeight
                     | MainRow::BikeWeight
                     | MainRow::Ftp
-                    | MainRow::Rider
-                    | MainRow::Kit
                     | MainRow::MusicVolume
                     | MainRow::AmbientVolume
                     | MainRow::EffectsVolume
@@ -469,13 +590,7 @@ impl MenuState {
                 let Some(row) = MainRow::from_index(self.index) else {
                     return Action::None;
                 };
-                if let Some(settings) = stepped(
-                    snap.settings.clone(),
-                    row,
-                    increase,
-                    &snap.riders,
-                    &snap.kits,
-                ) {
+                if let Some(settings) = stepped(snap.settings.clone(), row, increase) {
                     return Action::Apply(settings);
                 }
             }
@@ -496,8 +611,7 @@ impl MenuState {
                 Action::None
             }
             Command::Back => {
-                self.page = Page::Main;
-                self.index = 0;
+                self.leave_subpage(MainRow::Trainer);
                 Action::None
             }
             Command::Accept => {
@@ -523,10 +637,7 @@ impl MenuState {
         match command {
             Command::Up => self.index = self.index.saturating_sub(1),
             Command::Down => self.index = (self.index + 1).min(count.saturating_sub(1)),
-            Command::Back => {
-                self.page = Page::Main;
-                self.index = 0;
-            }
+            Command::Back => self.leave_subpage(MainRow::HeartRate),
             Command::Accept => {
                 if self.index >= snap.straps.len() {
                     return Action::ForgetHeart;
@@ -583,7 +694,7 @@ impl MenuState {
     fn cast_view(&mut self, snap: &Snapshot) -> MenuView {
         let quality = CastQuality::parse(&snap.settings.cast_quality);
         let mut lines = vec![
-            format!("Cast quality: {}", quality.label()),
+            format!("Cast quality    {}", quality.label()),
             if matches!(
                 snap.cast.phase,
                 CastPhase::Connecting { .. } | CastPhase::Casting { .. }
@@ -622,6 +733,7 @@ impl MenuState {
 
         MenuView {
             title: "Cast to TV".to_owned(),
+            headers: plain_headers(lines.len()),
             lines,
             detail,
             selected: index,
@@ -644,6 +756,7 @@ impl MenuState {
         self.index = index;
         MenuView {
             title: "Heart rate".to_owned(),
+            headers: plain_headers(lines.len()),
             lines,
             detail: snap.heart_line.clone(),
             selected: index,
@@ -662,10 +775,10 @@ impl MenuState {
                 self.index = 0;
             }
             Command::Accept => {
-                let yes = self.index == 0;
+                let confirm = self.index == 1;
                 self.page = Page::Main;
                 self.index = 0;
-                if yes {
+                if confirm {
                     return if restart {
                         Action::Restart
                     } else {
@@ -675,6 +788,16 @@ impl MenuState {
             }
         }
         Action::None
+    }
+
+    fn leave_subpage(&mut self, return_row: MainRow) {
+        if self.direct_subpage {
+            self.direct_subpage = false;
+            self.close();
+        } else {
+            self.page = Page::Main;
+            self.index = return_row.index();
+        }
     }
 
     fn sync_pairing_cursor(&mut self, snap: &Snapshot) {
@@ -692,69 +815,29 @@ impl MenuState {
     }
 
     fn main_view(&self, snap: &Snapshot) -> MenuView {
-        let settings = &snap.settings;
-        let lines = vec![
-            format!("Trainer    {}", snap.status_line),
-            format!(
-                "Resistance follows the road    {}",
-                on_off(settings.control_trainer)
-            ),
-            format!(
-                "Trainer difficulty    {}%",
-                (settings.trainer_difficulty * 100.0).round() as i32
-            ),
-            format!("Rider weight    {:.1} kg", settings.rider_mass_kg),
-            format!("Bike weight    {:.1} kg", settings.bike_mass_kg),
-            format!("FTP    {} W", settings.ftp_w),
-            format!("Rider    ◀ {} ▶", rider_name(snap)),
-            format!("Kit    ◀ {} ▶", kit_name(snap)),
-            format!(
-                "Zwift controllers    {}{}",
-                on_off(settings.zwift_controllers),
-                zwift_note(snap)
-            ),
-            format!("Companion dashboard    {}", dashboard_value(snap)),
-            format!("Full screen    {}", on_off(settings.fullscreen)),
-            format!("Music volume    {}%", settings.music_volume),
-            format!("Ambient sound    {}%", settings.ambient_volume),
-            format!("Sound effects    {}%", settings.effects_volume),
-            format!("Rider breathing    {}", on_off(settings.rider_breathing)),
-            format!("Music folder    {}", music_folder_line(snap)),
-            "Restart ride".to_owned(),
-            "Quit".to_owned(),
-            "Open rides folder".to_owned(),
-            format!("Fish and powerups    {}", on_off(settings.arcade)),
-            format!("Ghost    {}", on_off(settings.ghost)),
-            format!(
-                "Time of day    ◀ {} ▶",
-                crate::extras::time_label(&settings.time_of_day)
-            ),
-            format!(
-                "Weather    ◀ {} ▶",
-                crate::extras::weather_label(&settings.weather)
-            ),
-            format!(
-                "Other riders    ◀ {} ▶",
-                crate::extras::bots_label(settings.bots_count)
-            ),
-            crate::extras::strava_line(&strava_row(snap)),
-            format!(
-                "Strava auto-upload    {}",
-                on_off(settings.strava_auto_upload)
-            ),
-            resting_hr_line(settings.resting_hr_bpm),
-            max_hr_line(settings.max_hr_bpm),
-            lthr_line(settings.lthr_bpm),
-            cast_main_line(&snap.cast),
-        ];
+        let focus = self.index.min(MAIN_ROW_COUNT - 1);
+        let focus_row = MainRow::from_index(focus);
+        let mut lines = Vec::with_capacity(main_display_count());
+        let mut headers = Vec::with_capacity(main_display_count());
+        let mut selected = 0;
+        for (title, rows) in SECTIONS {
+            lines.push((*title).to_owned());
+            headers.push(true);
+            for row in *rows {
+                if Some(*row) == focus_row {
+                    selected = lines.len();
+                }
+                lines.push(main_row_line(*row, snap));
+                headers.push(false);
+            }
+        }
         let (cast_warn, cast_detail) = cast_main_detail(&snap.cast);
         let detail = if !self.save_error.is_empty() {
             self.save_error.clone()
         } else {
-            match MainRow::from_index(self.index) {
+            match focus_row {
                 Some(MainRow::TrainerDifficulty) => "How much of the hill the trainer makes you feel. On-screen speed always uses the real hill.".to_owned(),
-                Some(MainRow::Rider) => "Left and right change the rider.".to_owned(),
-                Some(MainRow::Kit) => "Colours on that rider. Left and right change it now. The polka-dot kit stays locked until the climb badge.".to_owned(),
+                Some(MainRow::HeartRate) => "Open this to scan for a strap. The ride keeps going.".to_owned(),
                 Some(MainRow::ZwiftControllers) => "Look for Zwift Click, Play, and Ride controllers.".to_owned(),
                 Some(MainRow::Dashboard) => dashboard_detail(snap),
                 Some(MainRow::Trainer) => "Open this to scan and connect. The ride keeps going.".to_owned(),
@@ -778,12 +861,13 @@ impl MenuState {
                 _ => String::new(),
             }
         };
-        let warn = matches!(MainRow::from_index(self.index), Some(MainRow::CastTv)) && cast_warn;
+        let warn = matches!(focus_row, Some(MainRow::CastTv)) && cast_warn;
         MenuView {
             title: "Settings".to_owned(),
-            selected: self.index.min(lines.len().saturating_sub(1)),
             lines,
+            headers,
             detail,
+            selected,
             bars: Vec::new(),
             warn,
         }
@@ -856,6 +940,7 @@ impl MenuState {
         };
         MenuView {
             title: "Trainers".to_owned(),
+            headers: plain_headers(lines.len()),
             lines,
             detail,
             selected: index,
@@ -898,29 +983,74 @@ fn strava_row(snap: &Snapshot) -> crate::extras::StravaRow {
     snap.strava.clone()
 }
 
-fn kit_name(snap: &Snapshot) -> String {
-    snap.kits
-        .iter()
-        .find(|kit| kit.id == snap.settings.kit)
-        .map(|kit| kit.name.clone())
-        .unwrap_or_else(|| "Default".to_owned())
+fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
+    let settings = &snap.settings;
+    match row {
+        MainRow::Trainer => format!("Trainer    {}", snap.status_line),
+        MainRow::ControlTrainer => format!(
+            "Resistance follows the road    {}",
+            on_off(settings.control_trainer)
+        ),
+        MainRow::TrainerDifficulty => format!(
+            "Trainer difficulty    ◀ {}% ▶",
+            (settings.trainer_difficulty * 100.0).round() as i32
+        ),
+        MainRow::HeartRate => format!("Heart rate    {}", heart_status(snap)),
+        MainRow::ZwiftControllers => format!(
+            "Zwift controllers    {}{}",
+            on_off(settings.zwift_controllers),
+            zwift_note(snap)
+        ),
+        MainRow::RiderWeight => {
+            format!("Rider weight    ◀ {:.1} kg ▶", settings.rider_mass_kg)
+        }
+        MainRow::BikeWeight => format!("Bike weight    ◀ {:.1} kg ▶", settings.bike_mass_kg),
+        MainRow::Ftp => format!("FTP    ◀ {} W ▶", settings.ftp_w),
+        MainRow::RestingHr => resting_hr_line(settings.resting_hr_bpm),
+        MainRow::MaxHr => max_hr_line(settings.max_hr_bpm),
+        MainRow::ThresholdHr => lthr_line(settings.lthr_bpm),
+        MainRow::TimeOfDay => format!(
+            "Time of day    ◀ {} ▶",
+            crate::extras::time_label(&settings.time_of_day)
+        ),
+        MainRow::Weather => format!(
+            "Weather    ◀ {} ▶",
+            crate::extras::weather_label(&settings.weather)
+        ),
+        MainRow::BotsCount => format!(
+            "Other riders    ◀ {} ▶",
+            crate::extras::bots_label(settings.bots_count)
+        ),
+        MainRow::Arcade => format!("Fish and powerups    {}", on_off(settings.arcade)),
+        MainRow::Ghost => format!("Ghost    {}", on_off(settings.ghost)),
+        MainRow::Fullscreen => format!("Full screen    {}", on_off(settings.fullscreen)),
+        MainRow::MusicVolume => format!("Music volume    ◀ {}% ▶", settings.music_volume),
+        MainRow::AmbientVolume => format!("Ambient sound    ◀ {}% ▶", settings.ambient_volume),
+        MainRow::EffectsVolume => format!("Sound effects    ◀ {}% ▶", settings.effects_volume),
+        MainRow::RiderBreathing => {
+            format!("Rider breathing    {}", on_off(settings.rider_breathing))
+        }
+        MainRow::MusicFolder => format!("Music folder    {}", music_folder_line(snap)),
+        MainRow::Dashboard => format!("Companion dashboard    {}", dashboard_value(snap)),
+        MainRow::CastTv => cast_main_line(&snap.cast),
+        MainRow::Strava => crate::extras::strava_line(&strava_row(snap)),
+        MainRow::StravaAutoUpload => format!(
+            "Strava auto-upload    {}",
+            on_off(settings.strava_auto_upload)
+        ),
+        MainRow::OpenRidesFolder => "Open rides folder".to_owned(),
+    }
 }
 
-fn rider_name(snap: &Snapshot) -> String {
-    snap.riders
-        .iter()
-        .find(|rider| rider.id == snap.settings.rider)
-        .map(|rider| rider.name.clone())
-        .unwrap_or_else(|| snap.settings.rider.clone())
+fn heart_status(snap: &Snapshot) -> &str {
+    if snap.heart_line.is_empty() {
+        "Pair strap"
+    } else {
+        snap.heart_line.as_str()
+    }
 }
 
-fn stepped(
-    mut settings: Settings,
-    row: MainRow,
-    increase: bool,
-    riders: &[RiderOption],
-    kits: &[RiderOption],
-) -> Option<Settings> {
+fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> Option<Settings> {
     match row {
         MainRow::ControlTrainer
         | MainRow::ZwiftControllers
@@ -964,38 +1094,6 @@ fn stepped(
             let next = i32::from(settings.ftp_w) + if increase { 5 } else { -5 };
             settings.ftp_w = u16::try_from(next.clamp(i32::from(MIN_FTP_W), i32::from(MAX_FTP_W)))
                 .unwrap_or(MIN_FTP_W);
-            Some(settings)
-        }
-        MainRow::Rider => {
-            if riders.is_empty() {
-                return None;
-            }
-            let pos = riders
-                .iter()
-                .position(|rider| rider.id == settings.rider)
-                .unwrap_or(0);
-            let next = if increase {
-                (pos + 1) % riders.len()
-            } else {
-                (pos + riders.len() - 1) % riders.len()
-            };
-            settings.rider = riders[next].id.clone();
-            Some(settings)
-        }
-        MainRow::Kit => {
-            if kits.is_empty() {
-                return None;
-            }
-            let pos = kits
-                .iter()
-                .position(|kit| kit.id == settings.kit)
-                .unwrap_or(0);
-            let next = if increase {
-                (pos + 1) % kits.len()
-            } else {
-                (pos + kits.len() - 1) % kits.len()
-            };
-            settings.kit = kits[next].id.clone();
             Some(settings)
         }
         MainRow::TimeOfDay => {
@@ -1057,8 +1155,7 @@ fn stepped(
             Some(settings)
         }
         MainRow::Trainer
-        | MainRow::RestartRide
-        | MainRow::Quit
+        | MainRow::HeartRate
         | MainRow::OpenRidesFolder
         | MainRow::Strava
         | MainRow::CastTv => None,
@@ -1076,16 +1173,16 @@ fn toggle_cast_quality(settings: &mut Settings) {
 
 fn cast_main_line(cast: &CastSnapshot) -> String {
     match &cast.phase {
-        CastPhase::Idle | CastPhase::Scanning => "Cast to TV: Off".to_owned(),
+        CastPhase::Idle | CastPhase::Scanning => "Cast to TV    Off".to_owned(),
         CastPhase::Connecting { device_name } => {
-            format!("Cast to TV: Connecting to {device_name}…")
+            format!("Cast to TV    Connecting to {device_name}…")
         }
         CastPhase::Casting {
             device_name,
             height,
             ..
-        } => format!("Cast to TV: {device_name} ({height}p)"),
-        CastPhase::Error(_) => "Cast to TV: Error".to_owned(),
+        } => format!("Cast to TV    {device_name} ({height}p)"),
+        CastPhase::Error(_) => "Cast to TV    Error".to_owned(),
     }
 }
 
@@ -1232,9 +1329,13 @@ fn lthr_line(bpm: Option<u8>) -> String {
 
 fn optional_hr_line(label: &str, bpm: Option<u8>) -> String {
     match bpm {
-        None => format!("{label}    Auto"),
-        Some(bpm) => format!("{label}    {bpm} bpm"),
+        None => format!("{label}    ◀ Auto ▶"),
+        Some(bpm) => format!("{label}    ◀ {bpm} bpm ▶"),
     }
+}
+
+fn plain_headers(len: usize) -> Vec<bool> {
+    vec![false; len]
 }
 
 fn step_optional_hr(value: Option<u8>, increase: bool, start: u8, min: u8, max: u8) -> Option<u8> {
@@ -1298,10 +1399,18 @@ fn dashboard_detail(snap: &Snapshot) -> String {
     }
 }
 
-fn confirm_view(title: &str, detail: &str, index: usize) -> MenuView {
+fn confirm_view(
+    title: &str,
+    detail: &str,
+    safe_label: &str,
+    action_label: &str,
+    index: usize,
+) -> MenuView {
+    let lines = vec![safe_label.to_owned(), action_label.to_owned()];
     MenuView {
         title: title.to_owned(),
-        lines: vec!["Yes".to_owned(), "No".to_owned()],
+        headers: plain_headers(lines.len()),
+        lines,
         detail: detail.to_owned(),
         selected: index.min(1),
         bars: Vec::new(),
@@ -1373,40 +1482,74 @@ mod tests {
     }
 
     #[test]
-    fn the_rider_row_shows_the_display_name_and_cycles_ids() {
-        let mut menu = MenuState::default();
-        menu.open_main();
-        menu.index = 6;
-        let view = menu.view(&snap());
-        assert_eq!(view.lines[6], "Rider    ◀ Nils ▶");
-        assert!(view.detail.contains("Left and right"));
-        let Action::Apply(settings) = menu.handle(Command::Right, &snap()) else {
-            panic!("rider");
-        };
-        assert_eq!(settings.rider, "sigrid");
-        let mut next = snap();
-        next.settings = settings;
-        let view = menu.view(&next);
-        assert_eq!(view.lines[6], "Rider    ◀ Sigrid ▶");
+    fn grouped_rows_follow_section_order() {
+        assert_eq!(MAIN_ROW_COUNT, MainRow::ALL.len());
+        assert_eq!(main_display_count(), MAIN_ROW_COUNT + SECTIONS.len());
+        let mut flat = Vec::new();
+        let mut previous = None;
+        for (_, rows) in SECTIONS {
+            flat.extend_from_slice(rows);
+            for row in *rows {
+                if let Some(before) = previous {
+                    assert!(row.index() > before);
+                }
+                previous = Some(row.index());
+            }
+        }
+        assert_eq!(flat.as_slice(), MainRow::ALL);
+        assert_eq!(previous, Some(MAIN_ROW_COUNT - 1));
+        assert!(MainRow::HeartRate.index() > MainRow::TrainerDifficulty.index());
+        assert!(MainRow::HeartRate.index() < MainRow::ZwiftControllers.index());
     }
 
     #[test]
-    fn the_kit_row_lists_only_the_kits_it_was_given() {
+    fn section_headers_are_skipped_by_focus() {
         let mut menu = MenuState::default();
         menu.open_main();
-        let mut snap = snap();
-        snap.kits.push(RiderOption {
-            id: "kit-sunrise".to_owned(),
-            name: "Sunrise".to_owned(),
-        });
-        menu.index = 7;
-        let view = menu.view(&snap);
-        assert_eq!(view.lines[7], "Kit    ◀ Default ▶");
-        let Action::Apply(settings) = menu.handle(Command::Right, &snap) else {
-            panic!("kit");
-        };
-        assert_eq!(settings.kit, "kit-sunrise");
-        assert_eq!(settings.rider, "nils");
+        assert_eq!(menu.display_row_count(), main_display_count());
+        let view = menu.view(&snap());
+        assert_eq!(view.headers.len(), view.lines.len());
+        let titles: Vec<_> = view
+            .lines
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| view.headers[*index])
+            .map(|(_, line)| line.as_str())
+            .collect();
+        assert_eq!(
+            titles,
+            [
+                "Hardware",
+                "Rider & zones",
+                "World & ride",
+                "Audio & display",
+                "Connected & files",
+            ]
+        );
+        assert!(!view.headers[view.selected]);
+        assert_eq!(view.selected, display_index(MainRow::Trainer));
+        assert!(view.lines.iter().all(|line| {
+            !line.starts_with("Rider    ") && !line.starts_with("Kit    ") && line != "Quit"
+        }));
+
+        menu.hover(0);
+        assert_eq!(menu.index, MainRow::Trainer.index());
+        menu.hover(display_index(MainRow::Ftp));
+        assert_eq!(menu.index, MainRow::Ftp.index());
+        menu.hover(0);
+        assert_eq!(menu.index, MainRow::Ftp.index());
+
+        menu.index = MainRow::Trainer.index();
+        menu.handle(Command::Up, &snap());
+        assert_eq!(menu.index, MainRow::Trainer.index());
+        for _ in 0..MAIN_ROW_COUNT {
+            let view = menu.view(&snap());
+            assert!(!view.headers[view.selected]);
+            menu.handle(Command::Down, &snap());
+        }
+        assert_eq!(menu.index, MainRow::OpenRidesFolder.index());
+        menu.handle(Command::Down, &snap());
+        assert_eq!(menu.index, MainRow::OpenRidesFolder.index());
     }
 
     #[test]
@@ -1419,7 +1562,7 @@ mod tests {
             panic!("difficulty");
         };
         assert!((settings.trainer_difficulty - 0.45).abs() < 0.001);
-        menu.handle(Command::Down, &snap());
+        menu.index = MainRow::RiderWeight.index();
         let mut current = snap();
         current.settings = settings;
         let Action::Apply(settings) = menu.handle(Command::Right, &current) else {
@@ -1427,14 +1570,14 @@ mod tests {
         };
         assert!((settings.rider_mass_kg - 75.5).abs() < 0.01);
         current.settings.ftp_w = MAX_FTP_W;
-        menu.index = 5;
+        menu.index = MainRow::Ftp.index();
         let Action::Apply(settings) = menu.handle(Command::Right, &current) else {
             panic!("ftp");
         };
         assert_eq!(settings.ftp_w, MAX_FTP_W);
-        menu.index = 0;
+        menu.index = MainRow::Trainer.index();
         menu.handle(Command::Up, &current);
-        assert_eq!(menu.index, 0);
+        assert_eq!(menu.index, MainRow::Trainer.index());
     }
 
     #[test]
@@ -1465,24 +1608,47 @@ mod tests {
     }
 
     #[test]
-    fn confirm_yes_quits_and_no_returns_and_bluetooth_has_a_plain_hint() {
+    fn confirms_default_to_the_safe_row() {
         let mut menu = MenuState::default();
         menu.open_main();
-        menu.index = 17;
-        menu.handle(Command::Accept, &snap());
-        assert_eq!(menu.page(), Page::ConfirmQuit);
-        menu.handle(Command::Down, &snap());
+        menu.page = Page::ConfirmQuit;
+        menu.index = 0;
+        let view = menu.view(&snap());
+        assert_eq!(
+            view.lines,
+            vec!["Keep playing".to_owned(), "Quit".to_owned()]
+        );
+        assert_eq!(view.selected, 0);
+        assert!(view.headers.iter().all(|header| !header));
         assert!(matches!(
             menu.handle(Command::Accept, &snap()),
             Action::None
         ));
         assert_eq!(menu.page(), Page::Main);
-        menu.index = 17;
-        menu.handle(Command::Accept, &snap());
+
+        menu.page = Page::ConfirmQuit;
+        menu.index = 1;
         assert!(matches!(
             menu.handle(Command::Accept, &snap()),
             Action::Quit
         ));
+
+        menu.page = Page::ConfirmRestart;
+        menu.index = 0;
+        let view = menu.view(&snap());
+        assert_eq!(view.lines[0], "Keep riding");
+        assert_eq!(view.lines[1], "Restart ride");
+        assert_eq!(view.selected, 0);
+        menu.index = 1;
+        assert!(matches!(
+            menu.handle(Command::Accept, &snap()),
+            Action::Restart
+        ));
+    }
+
+    #[test]
+    fn bluetooth_failure_has_a_plain_hint() {
+        let mut menu = MenuState::default();
         let mut offline = snap();
         offline.status_line = "Bluetooth unavailable: off".to_owned();
         offline.devices.clear();
@@ -1499,9 +1665,12 @@ mod tests {
     fn heart_settings_rows_render_and_step_to_auto() {
         let mut menu = MenuState::default();
         menu.open_main();
-        menu.index = 26;
+        menu.index = MainRow::RestingHr.index();
         let view = menu.view(&snap());
-        assert_eq!(view.lines[26], "Resting HR    Auto");
+        assert_eq!(
+            view.lines[display_index(MainRow::RestingHr)],
+            "Resting HR    ◀ Auto ▶"
+        );
         assert!(view.detail.contains("Karvonen"));
 
         let Action::Apply(settings) = menu.handle(Command::Right, &snap()) else {
@@ -1511,32 +1680,38 @@ mod tests {
         let mut next = snap();
         next.settings = settings;
         let view = menu.view(&next);
-        assert_eq!(view.lines[26], "Resting HR    60 bpm");
+        assert_eq!(
+            view.lines[display_index(MainRow::RestingHr)],
+            "Resting HR    ◀ 60 bpm ▶"
+        );
 
-        menu.index = 27;
+        menu.index = MainRow::MaxHr.index();
         let Action::Apply(settings) = menu.handle(Command::Right, &snap()) else {
             panic!("max hr");
         };
         assert_eq!(settings.max_hr_bpm, Some(185));
         next.settings = settings.clone();
         let view = menu.view(&next);
-        assert_eq!(view.lines[27], "Max HR    185 bpm");
+        assert_eq!(
+            view.lines[display_index(MainRow::MaxHr)],
+            "Max HR    ◀ 185 bpm ▶"
+        );
 
-        menu.index = 28;
+        menu.index = MainRow::ThresholdHr.index();
         let Action::Apply(settings) = menu.handle(Command::Right, &next) else {
             panic!("lthr");
         };
         assert_eq!(settings.lthr_bpm, Some(165));
 
         next.settings.resting_hr_bpm = Some(MIN_RESTING_HR_BPM);
-        menu.index = 26;
+        menu.index = MainRow::RestingHr.index();
         let Action::Apply(settings) = menu.handle(Command::Left, &next) else {
             panic!("clear resting");
         };
         assert!(settings.resting_hr_bpm.is_none());
 
         next.settings.lthr_bpm = Some(MIN_LTHR_BPM);
-        menu.index = 28;
+        menu.index = MainRow::ThresholdHr.index();
         let Action::Apply(settings) = menu.handle(Command::Left, &next) else {
             panic!("clear lthr");
         };
@@ -1576,9 +1751,163 @@ mod tests {
     }
 
     #[test]
-    fn music_volume_stays_at_index_eleven_for_smoke_navigation() {
-        assert_eq!(MainRow::MusicVolume.index(), 11);
-        assert_eq!(MainRow::CastTv.index(), 29);
+    fn steppers_and_heart_rate_use_the_value_gap() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        let sample = snap();
+        let settings = &sample.settings;
+        let view = menu.view(&sample);
+        assert_eq!(
+            view.lines[display_index(MainRow::TrainerDifficulty)],
+            format!(
+                "Trainer difficulty    ◀ {}% ▶",
+                (settings.trainer_difficulty * 100.0).round() as i32
+            )
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::RiderWeight)],
+            format!("Rider weight    ◀ {:.1} kg ▶", settings.rider_mass_kg)
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::BikeWeight)],
+            format!("Bike weight    ◀ {:.1} kg ▶", settings.bike_mass_kg)
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::Ftp)],
+            format!("FTP    ◀ {} W ▶", settings.ftp_w)
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::MusicVolume)],
+            format!("Music volume    ◀ {}% ▶", settings.music_volume)
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::AmbientVolume)],
+            format!("Ambient sound    ◀ {}% ▶", settings.ambient_volume)
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::EffectsVolume)],
+            format!("Sound effects    ◀ {}% ▶", settings.effects_volume)
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::TimeOfDay)],
+            format!(
+                "Time of day    ◀ {} ▶",
+                crate::extras::time_label(&settings.time_of_day)
+            )
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::Weather)],
+            format!(
+                "Weather    ◀ {} ▶",
+                crate::extras::weather_label(&settings.weather)
+            )
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::BotsCount)],
+            format!(
+                "Other riders    ◀ {} ▶",
+                crate::extras::bots_label(settings.bots_count)
+            )
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::HeartRate)],
+            "Heart rate    Pair strap"
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::ThresholdHr)],
+            "Threshold HR    ◀ Auto ▶"
+        );
+
+        let mut paired = sample.clone();
+        paired.heart_line = "Connected".to_owned();
+        let view = menu.view(&paired);
+        assert_eq!(
+            view.lines[display_index(MainRow::HeartRate)],
+            "Heart rate    Connected"
+        );
+    }
+
+    #[test]
+    fn direct_hardware_pages_close_and_settings_pages_return() {
+        let mut menu = MenuState::default();
+        menu.open_pairing();
+        assert!(matches!(menu.handle(Command::Back, &snap()), Action::None));
+        assert!(!menu.open);
+
+        menu.open_heart();
+        menu.handle(Command::Back, &snap());
+        assert!(!menu.open);
+
+        menu.open_main();
+        menu.index = MainRow::Trainer.index();
+        assert!(matches!(
+            menu.handle(Command::Accept, &snap()),
+            Action::Scan
+        ));
+        menu.handle(Command::Back, &snap());
+        assert!(menu.open);
+        assert_eq!(menu.page(), Page::Main);
+        assert_eq!(menu.index, MainRow::Trainer.index());
+
+        menu.index = MainRow::HeartRate.index();
+        assert!(matches!(
+            menu.handle(Command::Accept, &snap()),
+            Action::OpenHeart
+        ));
+        menu.handle(Command::Back, &snap());
+        assert!(menu.open);
+        assert_eq!(menu.page(), Page::Main);
+        assert_eq!(menu.index, MainRow::HeartRate.index());
+    }
+
+    #[test]
+    fn cast_row_uses_the_four_space_gap() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        let view = menu.view(&snap());
+        let line = &view.lines[display_index(MainRow::CastTv)];
+        assert_eq!(line, "Cast to TV    Off");
+        assert!(!line.contains(':'));
+
+        let mut connecting = snap();
+        connecting.cast.phase = CastPhase::Connecting {
+            device_name: "Kitchen TV".to_owned(),
+        };
+        let view = menu.view(&connecting);
+        assert_eq!(
+            view.lines[display_index(MainRow::CastTv)],
+            "Cast to TV    Connecting to Kitchen TV…"
+        );
+
+        let mut casting = snap();
+        casting.cast.phase = CastPhase::Casting {
+            device_name: "Living Room TV".to_owned(),
+            width: 1920,
+            height: 1080,
+        };
+        let view = menu.view(&casting);
+        assert_eq!(
+            view.lines[display_index(MainRow::CastTv)],
+            "Cast to TV    Living Room TV (1080p)"
+        );
+
+        let mut failed = snap();
+        failed.cast.phase = CastPhase::Error("no route".to_owned());
+        let view = menu.view(&failed);
+        assert_eq!(
+            view.lines[display_index(MainRow::CastTv)],
+            "Cast to TV    Error"
+        );
+
+        menu.index = MainRow::CastTv.index();
+        menu.handle(Command::Accept, &snap());
+        let view = menu.view(&snap());
+        assert_eq!(
+            view.lines[0],
+            format!("Cast quality    {}", CastQuality::default().label())
+        );
+        assert!(view.lines[0].starts_with("Cast quality    "));
+        assert!(!view.lines[0].contains("Cast quality:"));
     }
 
     #[test]

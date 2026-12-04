@@ -198,6 +198,7 @@ pub fn spawn_chunk_props(
             .map(|mesh| ScatterProp {
                 mesh: mesh.clone().upcast(),
                 lift: 0.0,
+                footprint_radius_m: 0.0,
             });
         if library.is_empty() && fallback.is_none() {
             continue;

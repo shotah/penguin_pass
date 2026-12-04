@@ -27,6 +27,40 @@ subscription and no account.
 
 ## What's new
 
+### Detailed moon, snowfall & post-rain rainbows
+
+The sky now features a high-detail waxing gibbous Moon with recognizable
+lunar maria, sculpted craters, Tycho ejecta rays, cool night earthshine,
+and a soft silver halo — glowing brightly at night, crisp at dusk, and
+faintly visible against clear daytime skies. Snow weather blankets the
+terrain and road shoulders under swirling flakes, and clearing rain in
+daylight draws a double rainbow across the horizon. Details are in
+[docs/world.md](docs/world.md).
+
+<table>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/moon-night.png" alt="Night ride with bike headlight on the road and a detailed cratered moon with earthshine and a soft halo in the sky." width="400">
+</td>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/desert-sunset.png" alt="Desert road at sunset with red-rock mesas and the detailed cratered moon in the twilight sky." width="400">
+</td>
+</tr>
+</table>
+
+### Redesigned menus & Rider & bike
+
+The title menu is a set of dedicated screens. The Course picker is two
+panes: the route list on one side, a live map and elevation profile on
+the other. Settings is grouped into five sections. Metrics, Trends, and
+Progress are full-width panels. **Rider & bike** is its own screen, with
+a live 3D preview of your rider, kit, and bike, ready for upcoming bike
+frames and unlockable characters. Layout rules are in
+[docs/menu_style_guide.md](docs/menu_style_guide.md); the character and
+frame plan is in [docs/rider-direction.md](docs/rider-direction.md).
+
+<img src="docs/img/shots/showcase/rider-bike.png" alt="Rider and bike screen over a live 3D rider, with kit and bike choices in the left panel." width="400">
+
 ### Ride together
 
 Host a ride on your home network, join by address, or pick a session that
@@ -59,7 +93,7 @@ Details are in [docs/coaching.md](docs/coaching.md).
 
 ## What you get
 
-- **Twelve courses** — Penguin Pass, Lonely Road, rolling and mountain
+- **Twelve courses** — Penguin Pass (25 km alpine flagship), Lonely Road, rolling and mountain
   routes, desert and flat roads, two gravel trails, and Endless Road where
   the world streams in and never laps.
 - **Structured training** — Fifteen built-in workouts with ERG mode, Zwift
@@ -74,6 +108,8 @@ Details are in [docs/coaching.md](docs/coaching.md).
   boundaries), saved segment bests forward and reverse, and a Trends page
   charting recent power, TSS load, and aerobic efficiency across your
   latest rides.
+- **Rider & bike** — Preview your rider, kit, and bike on a live 3D model
+  from the title menu.
 - **Your ride, your data** — Every outing saves as a FIT file; Strava
   upload uses your own API keys.
 - **Companion dashboard** — A web page on your LAN with live power, course
@@ -89,8 +125,9 @@ Details are in [docs/coaching.md](docs/coaching.md).
   best ghost on the next attempt.
 - **Gravel trails** — Forest and desert dirt courses, a little steeper than
   the road with sharper descents.
-- **Sky and weather** — Dawn, day, sunset, and night with a headlight, plus
-  clear, cloudy, rain, snow or dust, and fog.
+- **Sky and weather** — Dawn, day, sunset, and night with a headlight and
+  a detailed cratered Moon, plus clear, cloudy, rain with post-rain double
+  rainbows, accumulating snow (or desert dust), and fog.
 - **Cameras and lanes** — Chase, handlebar, drone, and helicopter views, and
   nine positions from the left edge out onto the gravel shoulder.
 - **Fish and powerups** — Collect fish for combos, earn Feather, Aero, and
@@ -107,8 +144,8 @@ Details are in [docs/coaching.md](docs/coaching.md).
 An alpine road with fish to collect, the stone hut, and conifers.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/desert-ride.png" alt="Desert road at dusk curving toward a volcano cone on the horizon." width="400"><br>
-A desert road at dusk, curving toward the volcano on the horizon.
+<img src="docs/img/shots/showcase/desert-ride.png" alt="Desert road curving past red rock mesas and cacti toward a volcano cone under a faint daytime moon." width="400"><br>
+A desert road curving past mesas and cacti toward the volcano under a daytime moon.
 </td>
 </tr>
 <tr>
@@ -117,8 +154,18 @@ A desert road at dusk, curving toward the volcano on the horizon.
 A structured workout with the interval bar and countdown on screen.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-night.png" alt="Night ride with the bike headlight on the road, stars and moon above." width="400"><br>
-A night ride with the headlight on the road under stars and moon.
+<img src="docs/img/world/atmosphere/moon-night.png" alt="Night ride with the bike headlight on the road and the detailed cratered moon glowing above." width="400"><br>
+A night ride with the headlight on the road under the detailed cratered moon.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/alpine-snow.png" alt="Alpine road blanketed in fresh snow under falling snowflakes." width="400"><br>
+Snowfall blanketing the alpine valley and road verges in white.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/alpine-rainbow.png" alt="Double rainbow arching over an alpine climb as rain clears." width="400"><br>
+A post-rain double rainbow arching over the alpine climb.
 </td>
 </tr>
 <tr>
@@ -140,6 +187,26 @@ The ride console on a climb with live heart rate coloured by your personal zone 
 <td width="400" valign="top">
 <img src="docs/img/shots/showcase/coaching-metrics.png" alt="Metrics screen with Critical Power, W-prime, peak power curve, and LTHR heart-rate zone boundaries." width="400"><br>
 The Metrics screen with Critical Power, W′, your peak power curve, and personal heart-rate zone boundaries.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/course-picker.png" alt="Two-pane Course picker with a route map, elevation sparkline, and a list of courses." width="400"><br>
+Two-pane Course picker with route map, elevation sparkline, and direction toggle.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/workout-picker.png" alt="Workout picker listing 4-week plans and ERG workouts with colour-coded zone sparklines." width="400"><br>
+Workout picker with 4-week training plans and colour-coded zone profiles.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/progress.png" alt="Full-width Progress screen with badges, elapsed time, and a highlighted focus row." width="400"><br>
+Progress screen tracking lifetime totals, badges, and unlock milestones.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/settings.png" alt="Centered Settings menu grouped into five sections." width="400"><br>
+Grouped Settings menu for smart trainers, rider zones, weather, audio, and Strava.
 </td>
 </tr>
 </table>

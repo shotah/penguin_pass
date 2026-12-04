@@ -1,26 +1,32 @@
 //! Title, pause, summary, course list, confirm, and toasts.
 //!
-//! Colours are the `docs/ui.md` tokens. When `ui_style` is present the
-//! drawing goes through it.
+//! Colours and surfaces come from `ui_style`. Each shell screen uses one
+//! layout tier: title rail, rider panel, standard menu, wide data card, or
+//! confirm dialog.
 
+use godot::builtin::Side;
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
+use godot::classes::scroll_container::ScrollMode;
 use godot::classes::text_server::{AutowrapMode, OverrunBehavior};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, HBoxContainer, IControl, Image, ImageTexture, Label, Node3D,
-    PanelContainer, ScrollContainer, StyleBoxEmpty, StyleBoxFlat, TextureRect, VBoxContainer,
+    CanvasLayer, ColorRect, Control, HBoxContainer, IControl, Image, ImageTexture, Label,
+    MarginContainer, Node, Node3D, PanelContainer, ScrollContainer, StyleBoxEmpty, StyleBoxFlat,
+    TextureRect, VBoxContainer,
 };
 use godot::global::HorizontalAlignment;
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_session::TrendDirection;
 use pp_view::shell::{METRICS_ROW_CAP, Screen, ShellRow, ShellView};
-use pp_view::together::{self, TogetherView};
+use pp_view::together::{self, Page, TogetherView};
 
 use crate::ui_style::{self, Role, Surface, Weight};
 
-const ROW_POOL: usize = 32;
+const TREND_CHART_H: f32 = 184.0;
+const COURSE_MAP_H: f32 = 192.0;
+const SCROLL_GUTTER: i32 = 16;
 
-/// Expanded course row: map, meta, and description.
+/// Expanded course preview for the course picker's right pane.
 #[derive(Clone, Debug, Default)]
 pub struct CoursePreview {
     /// Normalized top-down route polyline.
@@ -35,33 +41,58 @@ pub struct CoursePreview {
     pub reversed: bool,
 }
 
+/// Which overlay was painted last, so scroll resets on a real screen change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shown {
+    Shell(Screen),
+    Together(Page),
+}
+
 /// Overlay for every screen that is not the settings list.
 pub struct Screens {
     layer: Gd<CanvasLayer>,
     scrim: Gd<ColorRect>,
     card: Gd<PanelContainer>,
+    split: Gd<HBoxContainer>,
+    column: Gd<VBoxContainer>,
+    lockup: Gd<HBoxContainer>,
     logo: Gd<TextureRect>,
     wordmark: Gd<Label>,
     title: Gd<Label>,
     rows: Vec<Gd<Label>>,
+    row_details: Vec<Gd<Label>>,
     row_panels: Vec<Gd<PanelContainer>>,
+    spark_pills: Vec<Gd<PanelContainer>>,
     row_scroll: Gd<ScrollContainer>,
+    row_list: Gd<VBoxContainer>,
+    row_tail: Gd<Control>,
     detail: Gd<Label>,
     hints: Gd<Label>,
-    figures: Vec<Gd<Label>>,
+    figures: Vec<FigureLine>,
+    figure_scroll: Gd<ScrollContainer>,
+    figure_list: Gd<VBoxContainer>,
+    figure_tail: Gd<Control>,
     saved: Gd<Label>,
     saved_folder: Gd<Label>,
     sparks: Vec<[Gd<ColorRect>; 12]>,
-    course_overviews: Vec<Gd<HBoxContainer>>,
-    route_maps: Vec<Gd<RouteMap>>,
-    course_meta: Vec<Gd<Label>>,
-    course_desc: Vec<Gd<Label>>,
+    course_pane: Gd<PanelContainer>,
+    course_heading: Gd<Label>,
+    course_meta: Gd<Label>,
+    course_map: Gd<RouteMap>,
+    course_elev: Gd<Label>,
+    course_sparks: Vec<Gd<ColorRect>>,
+    course_desc: Gd<Label>,
+    course_shown: usize,
     progress_scroll: Gd<ScrollContainer>,
+    progress_list: Gd<VBoxContainer>,
     progress_totals: Gd<Label>,
+    progress_tail: Gd<Control>,
     progress_badges: Vec<BadgeBlock>,
     progress_page: ProgressPage,
     trend_chart: Gd<TrendChart>,
     metrics_scroll: Gd<ScrollContainer>,
+    metrics_list: Gd<VBoxContainer>,
+    metrics_tail: Gd<Control>,
     metrics_blocks: Vec<MetricsRowBlock>,
     workout_samples: Vec<Vec<f32>>,
     toast_panel: Gd<PanelContainer>,
@@ -71,6 +102,9 @@ pub struct Screens {
     loading_banner: Option<String>,
     countdown: Gd<Label>,
     together_active: bool,
+    pointer_target: Option<Gd<crate::game::Game>>,
+    shown: Option<Shown>,
+    layout_screen: Screen,
 }
 
 impl Screens {
@@ -89,31 +123,27 @@ impl Screens {
 
         let mut card = PanelContainer::new_alloc();
         card.set_name("Card");
-        card.set_position(Vector2::new(24.0, 24.0));
+        card.set_position(Vector2::new(48.0, 24.0));
         card.set_mouse_filter(MouseFilter::IGNORE);
-        let mut card_style = ui_style::surface(Surface::Menu);
-        ui_style::pad_box(
-            &mut card_style,
-            ui_style::space::PANEL as f32,
-            ui_style::space::PANEL as f32,
-        );
-        card.add_theme_stylebox_override("panel", &card_style);
+        style_card(&mut card, None);
 
-        let mut box_ = VBoxContainer::new_alloc();
-        box_.set_name("Rows");
-        box_.set_custom_minimum_size(Vector2::new(440.0, 0.0));
-        box_.add_theme_constant_override("separation", 4);
+        let mut column = VBoxContainer::new_alloc();
+        column.set_name("Rows");
+        column.add_theme_constant_override("separation", 4);
+        column.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        column.set_v_size_flags(SizeFlags::EXPAND_FILL);
 
-        let mut lockup = godot::classes::HBoxContainer::new_alloc();
+        let mut lockup = HBoxContainer::new_alloc();
         lockup.set_name("Lockup");
         lockup.add_theme_constant_override("separation", 16);
-        lockup.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_BEGIN);
+        lockup.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+        lockup.set_mouse_filter(MouseFilter::IGNORE);
 
         let mut logo = TextureRect::new_alloc();
         logo.set_name("Logo");
         logo.set_custom_minimum_size(Vector2::new(84.0, 84.0));
-        logo.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
-        logo.set_v_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
+        logo.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        logo.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         logo.set_expand_mode(godot::classes::texture_rect::ExpandMode::IGNORE_SIZE);
         logo.set_stretch_mode(godot::classes::texture_rect::StretchMode::KEEP_ASPECT_CENTERED);
         if let Some(texture) = load_logo() {
@@ -136,212 +166,165 @@ impl Screens {
         wordmark.add_theme_constant_override("shadow_offset_x", 0);
         wordmark.add_theme_constant_override("shadow_offset_y", 4);
         wordmark.add_theme_constant_override("shadow_outline_size", 6);
-        wordmark.set_v_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
+        wordmark.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         lockup.add_child(&wordmark);
-        box_.add_child(&lockup);
+        column.add_child(&lockup);
 
         let mut title = ui_style::label("", Role::Title);
         title.set_name("ScreenTitle");
-        box_.add_child(&title);
+        title.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        column.add_child(&title);
 
-        let mut row_scroll = ScrollContainer::new_alloc();
-        row_scroll.set_name("RowScroll");
-        row_scroll
-            .set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
-        row_scroll
-            .set_vertical_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
-        let mut row_list = VBoxContainer::new_alloc();
-        row_list.set_name("RowList");
-        row_list.add_theme_constant_override("separation", 4);
-        row_list.set_mouse_filter(MouseFilter::PASS);
-        let mut rows = Vec::new();
-        let mut row_panels = Vec::new();
-        let mut sparks = Vec::new();
-        let mut course_overviews = Vec::new();
-        let mut route_maps = Vec::new();
-        let mut course_meta = Vec::new();
-        let mut course_desc = Vec::new();
-        for index in 0..ROW_POOL {
-            let mut row_panel = PanelContainer::new_alloc();
-            row_panel.set_name(&format!("ScreenPanel{index}"));
-            row_panel.set_custom_minimum_size(Vector2::new(400.0, 40.0));
-            row_panel.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-            let mut row_box = VBoxContainer::new_alloc();
-            row_box.add_theme_constant_override("separation", 6);
-
-            let mut row_header = HBoxContainer::new_alloc();
-            row_header.set_name(&format!("ScreenRowHeader{index}"));
-            let mut label = ui_style::label("", Role::MenuItem);
-            label.set_name(&format!("ScreenRow{index}"));
-            label.set_h_size_flags(SizeFlags::EXPAND_FILL);
-            row_header.add_child(&label);
-
-            let mut spark_box = HBoxContainer::new_alloc();
-            spark_box.set_name(&format!("ScreenSparks{index}"));
-            spark_box.set_custom_minimum_size(Vector2::new(68.0, 32.0));
-            spark_box.set_v_size_flags(SizeFlags::SHRINK_CENTER);
-            spark_box.add_theme_constant_override("separation", 2);
-            let spark: [Gd<ColorRect>; 12] = std::array::from_fn(|_| {
-                let mut mark = ColorRect::new_alloc();
-                mark.set_custom_minimum_size(Vector2::new(4.0, 8.0));
-                mark.set_color(ui_style::SNOW);
-                mark.set_v_size_flags(SizeFlags::SHRINK_END);
-                mark.set_visible(false);
-                mark
-            });
-            for mark in &spark {
-                spark_box.add_child(mark);
-            }
-            row_header.add_child(&spark_box);
-            row_box.add_child(&row_header);
-
-            let mut overview = HBoxContainer::new_alloc();
-            overview.set_name(&format!("ScreenOverview{index}"));
-            overview.add_theme_constant_override("separation", 14);
-            overview.set_visible(false);
-            let mut route_map = RouteMap::new_alloc();
-            route_map.set_name(&format!("ScreenRouteMap{index}"));
-            overview.add_child(&route_map);
-
-            let mut overview_text = VBoxContainer::new_alloc();
-            overview_text.set_h_size_flags(SizeFlags::EXPAND_FILL);
-            overview_text.add_theme_constant_override("separation", 4);
-            let mut meta_label = ui_style::label("", Role::Unit);
-            meta_label.set_name(&format!("ScreenMeta{index}"));
-            meta_label
-                .add_theme_color_override("font_color", ui_style::with_alpha(ui_style::INK, 0.78));
-            let mut desc_label = ui_style::label("", Role::Caption);
-            desc_label.set_name(&format!("ScreenDesc{index}"));
-            desc_label.add_theme_color_override("font_color", ui_style::INK);
-            desc_label.set_autowrap_mode(AutowrapMode::WORD_SMART);
-            desc_label.set_custom_minimum_size(Vector2::new(260.0, 0.0));
-            overview_text.add_child(&meta_label);
-            overview_text.add_child(&desc_label);
-            overview.add_child(&overview_text);
-            row_box.add_child(&overview);
-
-            row_panel.add_child(&row_box);
-            row_panel.set_mouse_filter(MouseFilter::PASS);
-            let row: Gd<Control> = row_panel.clone().upcast();
-            ui_style::ignore_pointer_descendants(&row);
-            row_list.add_child(&row_panel);
-            sparks.push(spark);
-            course_overviews.push(overview);
-            route_maps.push(route_map);
-            course_meta.push(meta_label);
-            course_desc.push(desc_label);
-            rows.push(label);
-            row_panels.push(row_panel);
-        }
-        let mut row_tail = godot::classes::Control::new_alloc();
-        row_tail.set_name("RowTail");
-        row_tail.set_custom_minimum_size(Vector2::new(0.0, 16.0));
-        row_tail.set_mouse_filter(MouseFilter::IGNORE);
-        row_list.add_child(&row_tail);
-        row_scroll.add_child(&row_list);
-        box_.add_child(&row_scroll);
-
-        let mut figures = Vec::new();
-        let mut progress_scroll = ScrollContainer::new_alloc();
-        progress_scroll.set_name("ProgressScroll");
-        progress_scroll.set_custom_minimum_size(Vector2::new(480.0, 520.0));
-        progress_scroll.set_visible(false);
-        progress_scroll
-            .set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
-        progress_scroll
-            .set_vertical_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
-        let mut progress_list = VBoxContainer::new_alloc();
-        progress_list.set_name("ProgressList");
-        progress_list.add_theme_constant_override("separation", 10);
-        let mut progress_totals = ui_style::label("", Role::Body);
-        progress_totals.set_name("ProgressTotals");
-        progress_totals.add_theme_color_override("font_color", ui_style::MIST);
-        progress_list.add_child(&progress_totals);
-        let mut progress_badges = Vec::new();
-        for index in 0..24 {
-            progress_badges.push(BadgeBlock::new(&mut progress_list, index));
-        }
-        let mut progress_tail = godot::classes::Control::new_alloc();
-        progress_tail.set_name("ProgressTail");
-        progress_tail.set_custom_minimum_size(Vector2::new(0.0, 24.0));
-        progress_tail.set_mouse_filter(MouseFilter::IGNORE);
-        progress_list.add_child(&progress_tail);
-        progress_scroll.add_child(&progress_list);
-        box_.add_child(&progress_scroll);
-
-        let mut trend_chart = TrendChart::new_alloc();
-        trend_chart.set_name("TrendChart");
-        trend_chart.set_visible(false);
-        box_.add_child(&trend_chart);
-
-        let mut metrics_scroll = ScrollContainer::new_alloc();
-        metrics_scroll.set_name("MetricsScroll");
-        metrics_scroll.set_custom_minimum_size(Vector2::new(480.0, 520.0));
-        metrics_scroll.set_visible(false);
-        metrics_scroll
-            .set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
-        metrics_scroll
-            .set_vertical_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
-        let mut metrics_list = VBoxContainer::new_alloc();
-        metrics_list.set_name("MetricsList");
-        metrics_list.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        metrics_list.add_theme_constant_override("separation", 4);
-        metrics_list.set_mouse_filter(MouseFilter::PASS);
-        let mut metrics_blocks = Vec::new();
-        for index in 0..METRICS_ROW_CAP {
-            metrics_blocks.push(MetricsRowBlock::new(&mut metrics_list, index));
-        }
-        let mut metrics_tail = godot::classes::Control::new_alloc();
-        metrics_tail.set_name("MetricsTail");
-        metrics_tail.set_custom_minimum_size(Vector2::new(0.0, 24.0));
-        metrics_tail.set_mouse_filter(MouseFilter::IGNORE);
-        metrics_list.add_child(&metrics_tail);
-        metrics_scroll.add_child(&metrics_list);
-        box_.add_child(&metrics_scroll);
-
-        for index in 0..14 {
-            let mut figure = ui_style::label("", Role::ListValue);
-            figure.set_name(&format!("Figure{index}"));
-            figure.set_visible(false);
-            box_.add_child(&figure);
-            figures.push(figure);
-        }
+        let (mut figure_scroll, mut figure_list) = scrolling("SummaryScroll", 6);
+        figure_scroll.set_visible(false);
+        let figure_tail = tail("SummaryTail", 8.0);
+        figure_list.add_child(&figure_tail);
+        column.add_child(&figure_scroll);
 
         let mut saved = ui_style::label("", Role::Caption);
         saved.set_name("SavedRide");
         saved.set_visible(false);
-        box_.add_child(&saved);
+        saved.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        column.add_child(&saved);
         let mut saved_folder = ui_style::label("", Role::Unit);
         saved_folder.set_name("SavedFolder");
         saved_folder.set_visible(false);
-        box_.add_child(&saved_folder);
+        saved_folder.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        column.add_child(&saved_folder);
+
+        let mut split = HBoxContainer::new_alloc();
+        split.set_name("Split");
+        split.add_theme_constant_override("separation", 16);
+        split.set_h_size_flags(SizeFlags::EXPAND_FILL);
+
+        let (row_scroll, mut row_list) = scrolling("RowScroll", 4);
+        let row_tail = tail("RowTail", 16.0);
+        row_list.add_child(&row_tail);
+        split.add_child(&row_scroll);
+
+        let mut course_pane = PanelContainer::new_alloc();
+        course_pane.set_name("CoursePane");
+        course_pane.set_visible(false);
+        course_pane.set_mouse_filter(MouseFilter::IGNORE);
+        course_pane.set_clip_contents(true);
+        let mut course_style = ui_style::surface(Surface::Well);
+        ui_style::pad_box(&mut course_style, 16.0, 16.0);
+        course_pane.add_theme_stylebox_override("panel", &course_style);
+        course_pane.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        course_pane.set_v_size_flags(SizeFlags::EXPAND_FILL);
+
+        let mut course_scroll = ScrollContainer::new_alloc();
+        course_scroll.set_name("CoursePreviewScroll");
+        course_scroll.set_horizontal_scroll_mode(ScrollMode::SHOW_NEVER);
+        course_scroll.set_vertical_scroll_mode(ScrollMode::AUTO);
+        course_scroll.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        course_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        let mut course_box = VBoxContainer::new_alloc();
+        course_box.set_name("CoursePreview");
+        course_box.add_theme_constant_override("separation", 8);
+        course_box.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        course_box.set_mouse_filter(MouseFilter::IGNORE);
+
+        let mut course_heading = ui_style::label("", Role::Headline);
+        course_heading.set_name("CourseHeading");
+        course_heading.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        course_box.add_child(&course_heading);
+
+        let mut course_meta = ui_style::label("", Role::Unit);
+        course_meta.set_name("CourseMeta");
+        course_meta.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        course_box.add_child(&course_meta);
+
+        let mut course_map = RouteMap::new_alloc();
+        course_map.set_name("CourseRouteMap");
+        course_box.add_child(&course_map);
+
+        let mut course_elev = ui_style::label("Elevation", Role::Caption);
+        course_elev.set_name("CourseElevation");
+        course_box.add_child(&course_elev);
+
+        let mut course_spark_row = HBoxContainer::new_alloc();
+        course_spark_row.set_name("CourseSparks");
+        course_spark_row.add_theme_constant_override("separation", 3);
+        course_spark_row.set_custom_minimum_size(Vector2::new(0.0, 48.0));
+        let mut course_sparks = Vec::with_capacity(12);
+        for _ in 0..12 {
+            let mut mark = ColorRect::new_alloc();
+            mark.set_custom_minimum_size(Vector2::new(10.0, 8.0));
+            mark.set_color(ui_style::with_alpha(ui_style::SNOW, 0.86));
+            mark.set_v_size_flags(SizeFlags::SHRINK_END);
+            mark.set_mouse_filter(MouseFilter::IGNORE);
+            mark.set_visible(false);
+            course_spark_row.add_child(&mark);
+            course_sparks.push(mark);
+        }
+        course_box.add_child(&course_spark_row);
+
+        let mut course_desc = ui_style::label("", Role::Body);
+        course_desc.set_name("CourseDescription");
+        course_desc.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        course_desc.add_theme_color_override("font_color", ui_style::MIST);
+        course_box.add_child(&course_desc);
+
+        course_scroll.add_child(&course_box);
+        course_pane.add_child(&course_scroll);
+        split.add_child(&course_pane);
+        column.add_child(&split);
+
+        let (mut progress_scroll, mut progress_list) = scrolling("ProgressScroll", 10);
+        progress_scroll.set_visible(false);
+        let mut progress_totals = ui_style::label("", Role::Body);
+        progress_totals.set_name("ProgressTotals");
+        progress_totals.add_theme_color_override("font_color", ui_style::MIST);
+        progress_totals.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        progress_list.add_child(&progress_totals);
+        let progress_tail = tail("ProgressTail", 16.0);
+        progress_list.add_child(&progress_tail);
+        column.add_child(&progress_scroll);
+
+        let mut trend_chart = TrendChart::new_alloc();
+        trend_chart.set_name("TrendChart");
+        trend_chart.set_visible(false);
+        trend_chart.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        column.add_child(&trend_chart);
+
+        let (mut metrics_scroll, mut metrics_list) = scrolling("MetricsScroll", 4);
+        metrics_scroll.set_visible(false);
+        let mut metrics_blocks = Vec::with_capacity(METRICS_ROW_CAP);
+        for index in 0..METRICS_ROW_CAP {
+            metrics_blocks.push(MetricsRowBlock::new(&mut metrics_list, index));
+        }
+        let metrics_tail = tail("MetricsTail", 16.0);
+        metrics_list.add_child(&metrics_tail);
+        column.add_child(&metrics_scroll);
 
         let mut detail = ui_style::label("", Role::Body);
         detail.set_name("ScreenDetail");
         detail.add_theme_color_override("font_color", ui_style::MIST);
-        box_.add_child(&detail);
+        detail.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        column.add_child(&detail);
 
         let mut hints = ui_style::label(
             &pp_view::prompts::menu_footer(pp_view::prompts::InputMode::Keyboard),
             Role::Unit,
         );
         hints.set_name("Hints");
-        box_.add_child(&hints);
+        hints.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        column.add_child(&hints);
 
-        card.add_child(&box_);
+        card.add_child(&column);
         layer.add_child(&card);
 
         let mut toast_panel = PanelContainer::new_alloc();
         toast_panel.set_name("ToastPanel");
-        // Top-right, growing left, so it stays off the menu column.
-        toast_panel.set_anchor(godot::builtin::Side::LEFT, 1.0);
-        toast_panel.set_anchor(godot::builtin::Side::RIGHT, 1.0);
-        toast_panel.set_anchor(godot::builtin::Side::TOP, 0.0);
-        toast_panel.set_anchor(godot::builtin::Side::BOTTOM, 0.0);
-        toast_panel.set_offset(godot::builtin::Side::LEFT, -24.0);
-        toast_panel.set_offset(godot::builtin::Side::RIGHT, -24.0);
-        toast_panel.set_offset(godot::builtin::Side::TOP, 24.0);
-        toast_panel.set_offset(godot::builtin::Side::BOTTOM, 72.0);
+        toast_panel.set_anchor(Side::LEFT, 1.0);
+        toast_panel.set_anchor(Side::RIGHT, 1.0);
+        toast_panel.set_anchor(Side::TOP, 0.0);
+        toast_panel.set_anchor(Side::BOTTOM, 0.0);
+        toast_panel.set_offset(Side::LEFT, -24.0);
+        toast_panel.set_offset(Side::RIGHT, -24.0);
+        toast_panel.set_offset(Side::TOP, 24.0);
+        toast_panel.set_offset(Side::BOTTOM, 72.0);
         toast_panel.set_h_grow_direction(godot::classes::control::GrowDirection::BEGIN);
         toast_panel.set_v_grow_direction(godot::classes::control::GrowDirection::END);
         let mut toast_style = ui_style::surface(Surface::Dialog);
@@ -360,8 +343,8 @@ impl Screens {
         let mut countdown = ui_style::label("", Role::Title);
         countdown.set_name("Countdown");
         countdown.set_anchors_preset(LayoutPreset::FULL_RECT);
-        countdown.set_anchor(godot::builtin::Side::BOTTOM, 0.55);
-        countdown.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        countdown.set_anchor(Side::BOTTOM, 0.55);
+        countdown.set_horizontal_alignment(HorizontalAlignment::CENTER);
         countdown.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
         countdown.add_theme_font_size_override("font_size", 120);
         countdown.add_theme_color_override("font_color", ui_style::SNOW);
@@ -376,28 +359,46 @@ impl Screens {
             layer,
             scrim,
             card,
+            split,
+            column,
+            lockup,
             logo,
             wordmark,
             title,
-            rows,
-            row_panels,
+            rows: Vec::new(),
+            row_details: Vec::new(),
+            row_panels: Vec::new(),
+            spark_pills: Vec::new(),
             row_scroll,
+            row_list,
+            row_tail,
             detail,
             hints,
-            figures,
+            figures: Vec::new(),
+            figure_scroll,
+            figure_list,
+            figure_tail,
             saved,
             saved_folder,
-            sparks,
-            course_overviews,
-            route_maps,
+            sparks: Vec::new(),
+            course_pane,
+            course_heading,
             course_meta,
+            course_map,
+            course_elev,
+            course_sparks,
             course_desc,
+            course_shown: 0,
             progress_scroll,
+            progress_list,
             progress_totals,
-            progress_badges,
+            progress_tail,
+            progress_badges: Vec::new(),
             progress_page: ProgressPage::default(),
             trend_chart,
             metrics_scroll,
+            metrics_list,
+            metrics_tail,
             metrics_blocks,
             workout_samples: Vec::new(),
             toast_panel,
@@ -407,6 +408,9 @@ impl Screens {
             loading_banner: None,
             countdown,
             together_active: false,
+            pointer_target: None,
+            shown: None,
+            layout_screen: Screen::Title,
         }
     }
 
@@ -430,24 +434,16 @@ impl Screens {
     }
 
     /// Tell each row to report hover and a left click.
+    ///
+    /// The target is kept so rows created after this call (the pool grows with
+    /// the view) connect the same way.
     pub fn bind_pointer(&mut self, game: &Gd<crate::game::Game>) {
+        self.pointer_target = Some(game.clone());
         for (index, panel) in self.row_panels.iter().enumerate() {
-            let mut panel = panel.clone();
-            let index = Variant::from(index as i64);
-            let hover = Callable::from_object_method(game, "on_screen_hover")
-                .bind(std::slice::from_ref(&index));
-            let click = Callable::from_object_method(game, "on_screen_click").bind(&[index]);
-            let _ = panel.connect(&StringName::from("mouse_entered"), &hover);
-            let _ = panel.connect(&StringName::from("gui_input"), &click);
+            self.connect_screen_row(panel, index);
         }
         for (index, block) in self.metrics_blocks.iter().enumerate() {
-            let mut panel = block.panel.clone();
-            let index = Variant::from(index as i64);
-            let hover = Callable::from_object_method(game, "on_screen_hover")
-                .bind(std::slice::from_ref(&index));
-            let click = Callable::from_object_method(game, "on_screen_click").bind(&[index]);
-            let _ = panel.connect(&StringName::from("mouse_entered"), &hover);
-            let _ = panel.connect(&StringName::from("gui_input"), &click);
+            self.connect_screen_row(&block.panel, index);
         }
     }
 
@@ -467,63 +463,32 @@ impl Screens {
     /// Draw the ride-together screens with the same row list as the shell.
     pub fn show_together(&mut self, view: &TogetherView) {
         self.together_active = true;
+        self.layout_screen = Screen::Pause;
         self.layer.set_visible(true);
-        self.scrim
-            .set_color(ui_style::with_alpha(ui_style::INK, 0.66));
-        let mut card_style = ui_style::surface(Surface::Menu);
-        ui_style::pad_box(
-            &mut card_style,
-            ui_style::space::PANEL as f32,
-            ui_style::space::PANEL as f32,
-        );
-        self.card.add_theme_stylebox_override("panel", &card_style);
+        self.lockup.set_visible(false);
         self.logo.set_visible(false);
         self.wordmark.set_visible(false);
         self.title.set_text(&view.title);
         self.title.set_visible(!view.title.is_empty());
-        let address = view.page == together::Page::Address;
-        for (index, label) in self.rows.iter_mut().enumerate() {
-            let Some(row) = view.rows.get(index) else {
-                label.set_visible(false);
-                if let Some(panel) = self.row_panels.get_mut(index) {
-                    panel.set_visible(false);
-                }
-                continue;
-            };
-            let text = if address {
-                let cursor = view.cursor.unwrap_or(0);
-                together::address_row_label(&row.label, cursor)
-            } else if row.detail.is_empty() {
-                row.label.clone()
-            } else {
-                format!("{}    {}", row.label, row.detail)
-            };
+        let address = view.page == Page::Address;
+        self.ensure_rows(view.rows.len());
+        for (index, row) in view.rows.iter().enumerate() {
             let focused = index == view.selected;
-            label.set_text(&text);
-            label.set_visible(true);
-            label.add_theme_color_override(
-                "font_color",
-                if focused {
-                    ui_style::INK
-                } else {
-                    ui_style::SNOW
-                },
-            );
-            label.add_theme_color_override("font_outline_color", ui_style::INK);
-            label.add_theme_constant_override("outline_size", 0);
-            if let Some(panel) = self.row_panels.get_mut(index) {
-                panel.set_visible(true);
-                if focused {
-                    panel.add_theme_stylebox_override("panel", &ui_style::focus_style());
-                } else {
-                    panel.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-                }
+            if address {
+                let cursor = view.cursor.unwrap_or(0);
+                let text = together::address_row_label(&row.label, cursor);
+                self.style_row(index, &text, "", focused, false, false);
+            } else {
+                self.style_row(index, &row.label, &row.detail, focused, false, false);
             }
         }
+        self.hide_unused_rows(view.rows.len());
         self.row_scroll.set_visible(true);
         self.progress_scroll.set_visible(false);
         self.metrics_scroll.set_visible(false);
         self.trend_chart.set_visible(false);
+        self.figure_scroll.set_visible(false);
+        self.course_pane.set_visible(false);
         self.detail.set_text(&view.detail);
         self.detail.set_visible(!view.detail.is_empty());
         self.detail
@@ -533,56 +498,11 @@ impl Screens {
             .add_theme_color_override("font_outline_color", ui_style::INK);
         self.hints.add_theme_constant_override("outline_size", 0);
         self.hints.set_visible(true);
-        self.paint_profiles(
-            &ShellView {
-                screen: Screen::Title,
-                title: String::new(),
-                rows: Vec::new(),
-                selected: 0,
-                detail: String::new(),
-            },
-            &[],
-        );
-        self.paint_course_overviews(
-            &ShellView {
-                screen: Screen::Title,
-                title: String::new(),
-                rows: Vec::new(),
-                selected: 0,
-                detail: String::new(),
-            },
-            &[],
-        );
         self.paint_workout_bars(Screen::Title);
-        self.paint_figures(Screen::Title, &[]);
         self.saved.set_visible(false);
         self.saved_folder.set_visible(false);
-        self.fit_together_scroll(view);
-        self.fit_card();
-    }
-
-    fn fit_together_scroll(&mut self, view: &TogetherView) {
-        let content = self.row_list_size();
-        let budget = self.list_budget(Screen::Title);
-        let viewport = self.viewport_size();
-        let max_width = (viewport.x - 96.0).max(440.0);
-        let width = content.x.max(440.0).min(max_width);
-        let height = content.y.min(budget).max(0.0);
-        self.row_scroll
-            .set_custom_minimum_size(Vector2::new(width, height));
-        let scroll_mode = if content.y > budget + 1.0 {
-            godot::classes::scroll_container::ScrollMode::AUTO
-        } else {
-            godot::classes::scroll_container::ScrollMode::SHOW_NEVER
-        };
-        self.row_scroll.set_vertical_scroll_mode(scroll_mode);
-        if let Some(panel) = self
-            .row_panels
-            .get(view.selected)
-            .filter(|panel| panel.is_visible())
-        {
-            scroll_clearance(&mut self.row_scroll, panel, 8.0);
-        }
+        self.apply_layout();
+        self.finish_open(Shown::Together(view.page), view.selected);
     }
 
     /// Leave the ride-together row list so the shell can paint again.
@@ -606,88 +526,35 @@ impl Screens {
         if !visible {
             return;
         }
-        let scrim = match view.screen {
-            Screen::Title => 0.0,
-            Screen::Summary | Screen::Course => 0.74,
-            Screen::ConfirmEnd | Screen::ConfirmQuit => 0.6,
-            _ => 0.66,
-        };
-        self.scrim
-            .set_color(ui_style::with_alpha(ui_style::INK, scrim));
+        self.layout_screen = view.screen;
         let on_title = view.screen == Screen::Title;
-        if on_title {
-            self.card.set_position(Vector2::new(24.0, 24.0));
-            self.card
-                .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-        } else {
-            self.card.set_position(Vector2::new(24.0, 24.0));
-            let mut card_style = ui_style::surface(Surface::Menu);
-            ui_style::pad_box(
-                &mut card_style,
-                ui_style::space::PANEL as f32,
-                ui_style::space::PANEL as f32,
-            );
-            self.card.add_theme_stylebox_override("panel", &card_style);
-        }
+        self.lockup.set_visible(on_title);
         let show_logo = on_title && self.logo.get_texture().is_some();
         self.logo.set_visible(show_logo);
         self.wordmark.set_visible(on_title);
         self.title.set_text(&view.title);
         self.title.set_visible(!view.title.is_empty());
-        for (index, label) in self.rows.iter_mut().enumerate() {
-            let Some(row) = view.rows.get(index) else {
-                label.set_visible(false);
-                if let Some(panel) = self.row_panels.get_mut(index) {
-                    panel.set_visible(false);
-                }
-                continue;
-            };
-            let text = if row.detail.is_empty() {
-                row.label.clone()
-            } else {
-                format!("{}    {}", row.label, row.detail)
-            };
-            let focused = index == view.selected;
-            label.set_text(&text);
-            label.set_visible(true);
-            label.add_theme_color_override(
-                "font_color",
-                if focused {
-                    ui_style::INK
-                } else {
-                    ui_style::SNOW
-                },
-            );
-            label.add_theme_color_override("font_outline_color", ui_style::INK);
-            label.add_theme_constant_override(
-                "outline_size",
-                if on_title && !focused { 6 } else { 0 },
-            );
-            if let Some(panel) = self.row_panels.get_mut(index) {
-                panel.set_visible(true);
-                if focused {
-                    panel.add_theme_stylebox_override("panel", &ui_style::focus_style());
-                } else {
-                    panel.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-                }
-            }
+
+        let list_screen = !matches!(
+            view.screen,
+            Screen::Progress | Screen::Metrics | Screen::Trends
+        );
+        if list_screen {
+            self.show_shell_rows(&view.rows, view.selected, on_title);
+        } else {
+            self.hide_unused_rows(0);
         }
+        self.row_scroll.set_visible(list_screen);
+
         let progress = view.screen == Screen::Progress;
         let trends = view.screen == Screen::Trends;
         let metrics_like = view.screen == Screen::Metrics || trends;
-        self.row_scroll.set_visible(!progress && !metrics_like);
         self.progress_scroll.set_visible(progress);
         self.trend_chart.set_visible(trends);
         self.metrics_scroll.set_visible(metrics_like);
         if progress {
-            for panel in &mut self.row_panels {
-                panel.set_visible(false);
-            }
             self.paint_progress(view.selected);
         } else if metrics_like {
-            for panel in &mut self.row_panels {
-                panel.set_visible(false);
-            }
             self.paint_metrics(&view.rows, view.selected);
         }
         let detail = self
@@ -696,6 +563,7 @@ impl Screens {
             .filter(|_| on_title)
             .unwrap_or(view.detail.as_str());
         self.detail.set_text(detail);
+        self.detail.set_visible(!detail.is_empty());
         let outline = if on_title { 6 } else { 0 };
         self.detail
             .add_theme_color_override("font_outline_color", ui_style::INK);
@@ -705,120 +573,16 @@ impl Screens {
             .add_theme_color_override("font_outline_color", ui_style::INK);
         self.hints
             .add_theme_constant_override("outline_size", outline);
-        self.hints
-            .set_visible(!matches!(view.screen, Screen::Riding | Screen::Settings));
-        self.paint_profiles(view, profiles);
-        self.paint_course_overviews(view, course_previews);
+        self.hints.set_visible(true);
+        self.paint_course_pane(view, profiles, course_previews);
         self.paint_workout_bars(view.screen);
         self.paint_figures(view.screen, figures);
         if view.screen != Screen::Summary {
             self.saved.set_visible(false);
             self.saved_folder.set_visible(false);
         }
-        self.fit_scrolls(view);
-        self.fit_card();
-    }
-
-    /// Keep the focused row on screen, and stop the progress list in the gap
-    /// under a full row so the bottom line is not sliced.
-    fn fit_scrolls(&mut self, view: &ShellView) {
-        if view.screen == Screen::Progress {
-            self.fit_progress(view.selected);
-            return;
-        }
-        if matches!(view.screen, Screen::Metrics | Screen::Trends) {
-            self.fit_metrics(view);
-            return;
-        }
-        self.row_scroll
-            .set_vertical_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
-        let content = self.row_list_size();
-        let budget = self.list_budget(view.screen);
-        let viewport = self.viewport_size();
-        let max_width = (viewport.x - 96.0).max(440.0);
-        let width = if view.screen == Screen::Course {
-            content.x.clamp(560.0, 640.0).min(max_width)
-        } else {
-            content.x.max(440.0).min(max_width)
-        };
-        let height = content.y.min(budget).max(0.0);
-        self.row_scroll
-            .set_custom_minimum_size(Vector2::new(width, height));
-        if let Some(panel) = self
-            .row_panels
-            .get(view.selected)
-            .filter(|panel| panel.is_visible())
-        {
-            scroll_clearance(&mut self.row_scroll, panel, 8.0);
-        }
-    }
-
-    fn fit_progress(&mut self, selected: usize) {
-        const SEP: f32 = 10.0;
-        // Shorter than the row gap, so the clip lands in the gap, not the text.
-        const CLEARANCE: f32 = 8.0;
-        let available = self.list_budget(Screen::Progress);
-        let mut bottom = self.progress_totals.get_combined_minimum_size().y;
-        for block in &self.progress_badges {
-            if !block.box_.is_visible() {
-                break;
-            }
-            let next = bottom + SEP + block.box_.get_combined_minimum_size().y;
-            if next + CLEARANCE > available && bottom > 1.0 {
-                break;
-            }
-            bottom = next;
-        }
-        let height = (bottom + CLEARANCE).min(available).max(160.0);
-        self.progress_scroll
-            .set_custom_minimum_size(Vector2::new(480.0, height));
-        if let Some(block) = self
-            .progress_badges
-            .get(selected)
-            .filter(|block| block.box_.is_visible())
-        {
-            scroll_clearance(&mut self.progress_scroll, &block.box_, CLEARANCE);
-        }
-    }
-
-    fn row_list_size(&self) -> Vector2 {
-        self.row_scroll
-            .get_child(0)
-            .and_then(|child| child.try_cast::<VBoxContainer>().ok())
-            .map(|list| list.get_combined_minimum_size())
-            .unwrap_or(Vector2::new(440.0, 0.0))
-    }
-
-    fn list_budget(&self, screen: Screen) -> f32 {
-        let mut chrome = 24.0 + 20.0 + (ui_style::space::PANEL as f32) * 2.0;
-        if screen == Screen::Title && self.logo.is_visible() {
-            chrome += 84.0;
-        }
-        if self.title.is_visible() {
-            chrome += 44.0;
-        }
-        chrome += 32.0 + 28.0 + 24.0;
-        if screen == Screen::Summary
-            && self
-                .figures
-                .first()
-                .is_some_and(|figure| figure.is_visible())
-        {
-            chrome += 36.0 * 6.0;
-        }
-        let mut budget = (self.viewport_size().y - chrome).max(180.0);
-        if screen == Screen::Trends {
-            budget = (budget - 168.0).max(120.0);
-        }
-        budget
-    }
-
-    fn viewport_size(&self) -> Vector2 {
-        self.layer
-            .get_viewport()
-            .map(|viewport| viewport.get_visible_rect().size)
-            .filter(|size| size.x > 1.0 && size.y > 1.0)
-            .unwrap_or(Vector2::new(1280.0, 800.0))
+        self.apply_layout();
+        self.finish_open(Shown::Shell(view.screen), view.selected);
     }
 
     /// Twelve samples per workout row. Empty means no bars.
@@ -841,169 +605,6 @@ impl Screens {
     /// Power bars and EF sparkline for the Trends screen.
     pub fn set_trends_chart(&mut self, data: pp_view::shell::TrendsChartData) {
         self.trend_chart.bind_mut().set_data(data);
-    }
-
-    fn paint_metrics(&mut self, rows: &[ShellRow], selected: usize) {
-        for (index, block) in self.metrics_blocks.iter_mut().enumerate() {
-            let Some(row) = rows.get(index) else {
-                block.panel.set_visible(false);
-                continue;
-            };
-            block.panel.set_visible(true);
-            let focused = index == selected;
-            let section = row.header && metrics_section_header(&row.label);
-            if section {
-                block.label.set_text(&row.label.to_uppercase());
-                ui_style::style_label(&mut block.label, Role::Caption);
-                if row.detail.is_empty() {
-                    block.detail.set_visible(false);
-                } else {
-                    block.detail.set_text(&row.detail);
-                    block.detail.set_visible(true);
-                }
-                if focused {
-                    block
-                        .label
-                        .add_theme_color_override("font_color", ui_style::INK);
-                    block
-                        .detail
-                        .add_theme_color_override("font_color", ui_style::INK);
-                    block
-                        .panel
-                        .add_theme_stylebox_override("panel", &ui_style::focus_style());
-                } else {
-                    block
-                        .label
-                        .add_theme_color_override("font_color", ui_style::MIST);
-                    block
-                        .detail
-                        .add_theme_color_override("font_color", ui_style::MIST);
-                    block
-                        .panel
-                        .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-                }
-            } else if row.header {
-                block.label.set_text(&row.label);
-                ui_style::style_label(&mut block.label, Role::MenuItem);
-                block.detail.set_text(&row.detail);
-                block.detail.set_visible(!row.detail.is_empty());
-                if focused {
-                    block
-                        .label
-                        .add_theme_color_override("font_color", ui_style::INK);
-                    block
-                        .detail
-                        .add_theme_color_override("font_color", ui_style::INK);
-                    block
-                        .panel
-                        .add_theme_stylebox_override("panel", &ui_style::focus_style());
-                } else {
-                    block
-                        .label
-                        .add_theme_color_override("font_color", ui_style::MIST);
-                    block
-                        .detail
-                        .add_theme_color_override("font_color", ui_style::MIST);
-                    block
-                        .panel
-                        .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-                }
-            } else {
-                block.label.set_text(&row.label);
-                ui_style::style_label(&mut block.label, Role::MenuItem);
-                block.detail.set_text(&row.detail);
-                block.detail.set_visible(!row.detail.is_empty());
-                if focused {
-                    block
-                        .label
-                        .add_theme_color_override("font_color", ui_style::INK);
-                    block
-                        .detail
-                        .add_theme_color_override("font_color", ui_style::INK);
-                    block
-                        .panel
-                        .add_theme_stylebox_override("panel", &ui_style::focus_style());
-                } else {
-                    block
-                        .label
-                        .add_theme_color_override("font_color", ui_style::SNOW);
-                    block
-                        .detail
-                        .add_theme_color_override("font_color", ui_style::MIST);
-                    block
-                        .panel
-                        .add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-                }
-            }
-        }
-    }
-
-    fn fit_metrics(&mut self, view: &ShellView) {
-        let content = self
-            .metrics_scroll
-            .get_child(0)
-            .and_then(|child| child.try_cast::<VBoxContainer>().ok())
-            .map(|list| list.get_combined_minimum_size())
-            .unwrap_or(Vector2::new(480.0, 0.0));
-        let budget = self.list_budget(view.screen);
-        let height = content.y.min(budget).max(0.0);
-        self.metrics_scroll
-            .set_custom_minimum_size(Vector2::new(480.0, height));
-        let scroll_mode = if content.y > budget + 1.0 {
-            godot::classes::scroll_container::ScrollMode::AUTO
-        } else {
-            godot::classes::scroll_container::ScrollMode::SHOW_NEVER
-        };
-        self.metrics_scroll.set_vertical_scroll_mode(scroll_mode);
-        self.metrics_scroll.set_h_scroll(0);
-        if let Some(block) = self
-            .metrics_blocks
-            .get(view.selected)
-            .filter(|block| block.panel.is_visible())
-        {
-            scroll_clearance(&mut self.metrics_scroll, &block.panel, 8.0);
-        }
-    }
-
-    fn paint_progress(&mut self, selected: usize) {
-        self.progress_totals.set_text(&self.progress_page.totals);
-        let badges = self.progress_page.badges.clone();
-        for (index, block) in self.progress_badges.iter_mut().enumerate() {
-            let Some(badge) = badges.get(index) else {
-                block.box_.set_visible(false);
-                continue;
-            };
-            block.box_.set_visible(true);
-            let mark = if badge.earned { "    ✓" } else { "" };
-            block.title.set_text(&format!("{}{mark}", badge.name));
-            block.title.add_theme_color_override(
-                "font_color",
-                if badge.earned {
-                    ui_style::GOOD
-                } else if index == selected {
-                    ui_style::SUN
-                } else {
-                    ui_style::SNOW
-                },
-            );
-            block.blurb.set_text(&badge.description);
-            block.blurb.set_visible(!badge.description.is_empty());
-            let width = 440.0 * badge.fraction.clamp(0.0, 1.0);
-            block.fill.set_size(Vector2::new(width, 8.0));
-            block.fill.set_visible(width > 1.0);
-            if badge.kit.is_empty() {
-                block.kit.set_visible(false);
-            } else {
-                block.kit.set_text(&badge.kit);
-                block.kit.set_visible(true);
-            }
-        }
-    }
-
-    /// Drop any leftover height from the previous screen.
-    fn fit_card(&mut self) {
-        let minimum = self.card.get_combined_minimum_size();
-        self.card.set_size(minimum);
     }
 
     /// The file line under the summary figures. `None` hides it.
@@ -1032,100 +633,6 @@ impl Screens {
         self.fit_card();
     }
 
-    fn paint_profiles(&mut self, view: &ShellView, profiles: &[Vec<(f32, f32)>]) {
-        let show = view.screen == Screen::Course;
-        for (index, group) in self.sparks.iter_mut().enumerate() {
-            let profile = if show { profiles.get(index) } else { None };
-            let heights = profile.map(|profile| spark_heights(profile));
-            let focused = index == view.selected;
-            let bar_color = if focused {
-                ui_style::with_alpha(ui_style::INK, 0.78)
-            } else {
-                ui_style::with_alpha(ui_style::SNOW, 0.78)
-            };
-            for (bar, mark) in group.iter_mut().enumerate() {
-                let Some(heights) = heights else {
-                    mark.set_visible(false);
-                    continue;
-                };
-                mark.set_visible(true);
-                let height = 6.0 + heights[bar] * 28.0;
-                mark.set_custom_minimum_size(Vector2::new(4.0, height));
-                mark.set_color(bar_color);
-            }
-        }
-    }
-
-    fn paint_course_overviews(&mut self, view: &ShellView, course_previews: &[CoursePreview]) {
-        let on_course = view.screen == Screen::Course;
-        for index in 0..self.course_overviews.len() {
-            let show = on_course && index == view.selected && course_previews.get(index).is_some();
-            self.course_overviews[index].set_visible(show);
-            if !show {
-                continue;
-            }
-            let Some(preview) = course_previews.get(index) else {
-                continue;
-            };
-            self.route_maps[index].bind_mut().set_route(
-                &preview.map_points,
-                &preview.theme,
-                preview.reversed,
-            );
-            self.course_meta[index].set_text(&preview.meta);
-            self.course_desc[index].set_text(&preview.description);
-        }
-    }
-
-    fn paint_workout_bars(&mut self, screen: Screen) {
-        let show = screen == Screen::Workout;
-        for (index, group) in self.sparks.iter_mut().enumerate() {
-            let samples = if show {
-                self.workout_samples.get(index)
-            } else {
-                None
-            };
-            for (bar, mark) in group.iter_mut().enumerate() {
-                let Some(value) = samples.and_then(|row| row.get(bar)).copied() else {
-                    if show {
-                        mark.set_visible(false);
-                    }
-                    continue;
-                };
-                mark.set_visible(true);
-                let height = if value < 0.0 {
-                    8.0
-                } else {
-                    8.0 + value.clamp(0.15, 1.5) * 20.0
-                };
-                mark.set_custom_minimum_size(Vector2::new(6.0, height));
-                mark.set_color(if value < 0.0 {
-                    ui_style::MIST
-                } else if value < 0.76 {
-                    ui_style::GOOD
-                } else if value < 0.91 {
-                    ui_style::WARN
-                } else if value < 1.06 {
-                    ui_style::SUN
-                } else {
-                    ui_style::BAD
-                });
-            }
-        }
-    }
-
-    fn paint_figures(&mut self, screen: Screen, figures: &[(String, String)]) {
-        let show = screen == Screen::Summary && !figures.is_empty();
-        for (index, label) in self.figures.iter_mut().enumerate() {
-            if let Some((caption, value)) = figures.get(index).filter(|_| show) {
-                label.set_text(&format!("{caption}    {value}"));
-                label.set_visible(true);
-            } else {
-                label.set_visible(false);
-            }
-        }
-    }
-
     /// Show one toast. A later call replaces it. `--no-hud` leaves this silent.
     pub fn toast(&mut self, text: &str, seconds: f64) {
         if !self.toasts {
@@ -1146,9 +653,928 @@ impl Screens {
             self.toast_panel.set_visible(false);
         }
     }
+
+    fn connect_screen_row(&self, panel: &Gd<PanelContainer>, index: usize) {
+        let Some(game) = self.pointer_target.clone() else {
+            return;
+        };
+        let mut panel = panel.clone();
+        let index = Variant::from(index as i64);
+        let hover = Callable::from_object_method(&game, "on_screen_hover")
+            .bind(std::slice::from_ref(&index));
+        let click = Callable::from_object_method(&game, "on_screen_click").bind(&[index]);
+        let _ = panel.connect(&StringName::from("mouse_entered"), &hover);
+        let _ = panel.connect(&StringName::from("gui_input"), &click);
+    }
+
+    fn ensure_rows(&mut self, count: usize) {
+        while self.rows.len() < count {
+            let index = self.rows.len();
+            let built = make_row(index);
+            self.row_list.add_child(&built.panel);
+            let at = self.row_tail.get_index();
+            self.row_list
+                .move_child(&built.panel.clone().upcast::<Node>(), at);
+            self.connect_screen_row(&built.panel, index);
+            self.rows.push(built.label);
+            self.row_details.push(built.detail);
+            self.row_panels.push(built.panel);
+            self.spark_pills.push(built.pill);
+            self.sparks.push(built.sparks);
+        }
+    }
+
+    fn ensure_metrics(&mut self, count: usize) {
+        while self.metrics_blocks.len() < count {
+            let index = self.metrics_blocks.len();
+            let block = MetricsRowBlock::new(&mut self.metrics_list, index);
+            let at = self.metrics_tail.get_index();
+            self.metrics_list
+                .move_child(&block.panel.clone().upcast::<Node>(), at);
+            self.connect_screen_row(&block.panel, index);
+            self.metrics_blocks.push(block);
+        }
+    }
+
+    fn ensure_badges(&mut self, count: usize) {
+        while self.progress_badges.len() < count {
+            let index = self.progress_badges.len();
+            let block = BadgeBlock::new(index);
+            self.progress_list.add_child(&block.panel);
+            let at = self.progress_tail.get_index();
+            self.progress_list
+                .move_child(&block.panel.clone().upcast::<Node>(), at);
+            self.progress_badges.push(block);
+        }
+    }
+
+    fn ensure_figures(&mut self, count: usize) {
+        while self.figures.len() < count {
+            let index = self.figures.len();
+            let line = make_figure(index);
+            self.figure_list.add_child(&line.row);
+            let at = self.figure_tail.get_index();
+            self.figure_list
+                .move_child(&line.row.clone().upcast::<Node>(), at);
+            self.figures.push(line);
+        }
+    }
+
+    fn show_shell_rows(&mut self, rows: &[ShellRow], selected: usize, on_title: bool) {
+        self.ensure_rows(rows.len());
+        for (index, row) in rows.iter().enumerate() {
+            self.style_row(
+                index,
+                &row.label,
+                &row.detail,
+                index == selected,
+                on_title,
+                row.header,
+            );
+        }
+        self.hide_unused_rows(rows.len());
+    }
+
+    fn hide_unused_rows(&mut self, used: usize) {
+        for index in used..self.rows.len() {
+            self.row_panels[index].set_visible(false);
+            self.rows[index].set_visible(false);
+            self.row_details[index].set_visible(false);
+            self.spark_pills[index].set_visible(false);
+        }
+    }
+
+    fn style_row(
+        &mut self,
+        index: usize,
+        text: &str,
+        detail: &str,
+        focused: bool,
+        on_title: bool,
+        header: bool,
+    ) {
+        let hot = focused && !header;
+        let mut panel = self.row_panels[index].clone();
+        let mut label = self.rows[index].clone();
+        let mut value = self.row_details[index].clone();
+        panel.set_visible(true);
+        label.set_visible(true);
+        label.set_text(text);
+        if header {
+            ui_style::style_label(&mut label, Role::Caption);
+        } else {
+            ui_style::style_label(&mut label, Role::MenuItem);
+        }
+        let label_color = if header {
+            ui_style::MIST
+        } else if hot {
+            ui_style::INK
+        } else {
+            ui_style::SNOW
+        };
+        label.add_theme_color_override("font_color", label_color);
+        let outline = if on_title && !hot { 6 } else { 0 };
+        label.add_theme_color_override("font_outline_color", ui_style::INK);
+        label.add_theme_constant_override("outline_size", outline);
+        if detail.is_empty() || header {
+            value.set_visible(false);
+        } else {
+            value.set_text(detail);
+            value.set_visible(true);
+            value.add_theme_color_override(
+                "font_color",
+                if hot { ui_style::INK } else { ui_style::MIST },
+            );
+            value.add_theme_color_override("font_outline_color", ui_style::INK);
+            value.add_theme_constant_override("outline_size", outline);
+        }
+        if hot {
+            panel.add_theme_stylebox_override("panel", &ui_style::focus_style());
+        } else if header {
+            panel.add_theme_stylebox_override("panel", &header_row_style());
+        } else {
+            panel.add_theme_stylebox_override("panel", &idle_row_style());
+        }
+    }
+
+    fn paint_metrics(&mut self, rows: &[ShellRow], selected: usize) {
+        self.ensure_metrics(rows.len());
+        for index in 0..self.metrics_blocks.len() {
+            let Some(row) = rows.get(index) else {
+                self.metrics_blocks[index].panel.set_visible(false);
+                continue;
+            };
+            let focused = index == selected && !row.header;
+            let mut panel = self.metrics_blocks[index].panel.clone();
+            let mut label = self.metrics_blocks[index].label.clone();
+            let mut detail = self.metrics_blocks[index].detail.clone();
+            panel.set_visible(true);
+            label.set_visible(true);
+            if row.header {
+                label.set_text(&row.label);
+                ui_style::style_label(&mut label, Role::Caption);
+                label.add_theme_color_override("font_color", ui_style::MIST);
+                panel.add_theme_stylebox_override("panel", &header_row_style());
+                panel.set_custom_minimum_size(Vector2::new(0.0, 32.0));
+                panel.set_mouse_filter(MouseFilter::IGNORE);
+                if row.detail.is_empty() {
+                    detail.set_visible(false);
+                } else {
+                    detail.set_text(&row.detail);
+                    detail.set_visible(true);
+                    detail.add_theme_color_override("font_color", ui_style::MIST);
+                }
+            } else {
+                label.set_text(&row.label);
+                ui_style::style_label(&mut label, Role::MenuItem);
+                detail.set_text(&row.detail);
+                detail.set_visible(!row.detail.is_empty());
+                panel.set_mouse_filter(MouseFilter::PASS);
+                let label_color = if focused {
+                    ui_style::INK
+                } else {
+                    ui_style::SNOW
+                };
+                let detail_color = if focused {
+                    ui_style::INK
+                } else {
+                    ui_style::MIST
+                };
+                label.add_theme_color_override("font_color", label_color);
+                detail.add_theme_color_override("font_color", detail_color);
+                if focused {
+                    panel.add_theme_stylebox_override("panel", &ui_style::focus_style());
+                } else {
+                    panel.add_theme_stylebox_override("panel", &idle_row_style());
+                }
+                panel.set_custom_minimum_size(Vector2::new(0.0, 44.0));
+            }
+        }
+    }
+
+    fn paint_progress(&mut self, selected: usize) {
+        self.progress_totals.set_text(&self.progress_page.totals);
+        let badges = self.progress_page.badges.clone();
+        self.ensure_badges(badges.len());
+        let wrap = (self.content_width(Screen::Progress) - SCROLL_GUTTER as f32 - 24.0).max(80.0);
+        for index in 0..self.progress_badges.len() {
+            let Some(badge) = badges.get(index) else {
+                self.progress_badges[index].panel.set_visible(false);
+                continue;
+            };
+            let focused = index == selected;
+            let mut panel = self.progress_badges[index].panel.clone();
+            let mut title = self.progress_badges[index].title.clone();
+            let mut blurb = self.progress_badges[index].blurb.clone();
+            let mut track = self.progress_badges[index].track.clone();
+            let mut fill = self.progress_badges[index].fill.clone();
+            let mut kit = self.progress_badges[index].kit.clone();
+            panel.set_visible(true);
+            let mark = if badge.earned { "    ✓" } else { "" };
+            title.set_text(&format!("{}{mark}", badge.name));
+            blurb.set_text(&badge.description);
+            blurb.set_visible(!badge.description.is_empty());
+            blurb.set_custom_minimum_size(Vector2::new(wrap, 0.0));
+            let fraction = badge.fraction.clamp(0.0, 1.0);
+            fill.set_anchor(Side::RIGHT, fraction);
+            fill.set_visible(fraction > 0.01);
+            if badge.kit.is_empty() {
+                kit.set_visible(false);
+            } else {
+                kit.set_text(&badge.kit);
+                kit.set_visible(true);
+            }
+            if focused {
+                panel.add_theme_stylebox_override("panel", &ui_style::focus_style());
+                title.add_theme_color_override("font_color", ui_style::INK);
+                blurb.add_theme_color_override("font_color", ui_style::INK);
+                kit.add_theme_color_override("font_color", ui_style::INK);
+                track.set_color(ui_style::with_alpha(ui_style::INK, 0.35));
+                fill.set_color(ui_style::NIGHT);
+            } else {
+                panel.add_theme_stylebox_override("panel", &idle_row_style());
+                title.add_theme_color_override(
+                    "font_color",
+                    if badge.earned {
+                        ui_style::GOOD
+                    } else {
+                        ui_style::SNOW
+                    },
+                );
+                blurb.add_theme_color_override("font_color", ui_style::MIST);
+                kit.add_theme_color_override("font_color", ui_style::MIST);
+                track.set_color(ui_style::with_alpha(ui_style::SNOW, 0.22));
+                fill.set_color(ui_style::SUN);
+            }
+        }
+    }
+
+    fn paint_course_pane(
+        &mut self,
+        view: &ShellView,
+        profiles: &[Vec<(f32, f32)>],
+        previews: &[CoursePreview],
+    ) {
+        let on_course = view.screen == Screen::Course;
+        self.course_pane.set_visible(on_course);
+        if !on_course {
+            return;
+        }
+        if view.selected < previews.len() {
+            self.course_shown = view.selected;
+        }
+        if previews.is_empty() {
+            self.course_heading.set_text("");
+            self.course_meta.set_text("");
+            self.course_desc.set_text("");
+            self.course_elev.set_visible(false);
+            self.course_map.bind_mut().set_route(&[], "", false);
+            for mark in &mut self.course_sparks {
+                mark.set_visible(false);
+            }
+            return;
+        }
+        let index = self.course_shown.min(previews.len() - 1);
+        let preview = &previews[index];
+        let heading = view
+            .rows
+            .get(index)
+            .map(|row| row.label.clone())
+            .unwrap_or_default();
+        let meta = preview.meta.clone();
+        let description = preview.description.clone();
+        let points = preview.map_points.clone();
+        let theme = preview.theme.clone();
+        let reversed = preview.reversed;
+        let heights = profiles.get(index).map(|profile| spark_heights(profile));
+        self.course_heading.set_text(&heading);
+        self.course_meta.set_text(&meta);
+        self.course_desc.set_text(&description);
+        self.course_elev.set_visible(heights.is_some());
+        self.course_map
+            .bind_mut()
+            .set_route(&points, &theme, reversed);
+        for (bar, mark) in self.course_sparks.iter_mut().enumerate() {
+            let Some(heights) = heights else {
+                mark.set_visible(false);
+                continue;
+            };
+            mark.set_visible(true);
+            let height = 8.0 + heights[bar] * 36.0;
+            mark.set_custom_minimum_size(Vector2::new(10.0, height));
+            mark.set_color(ui_style::with_alpha(ui_style::SNOW, 0.86));
+        }
+    }
+
+    fn paint_workout_bars(&mut self, screen: Screen) {
+        let show = screen == Screen::Workout;
+        for index in 0..self.sparks.len() {
+            let row_visible = self
+                .row_panels
+                .get(index)
+                .is_some_and(|panel| panel.is_visible());
+            let samples = if show && row_visible {
+                self.workout_samples.get(index).cloned()
+            } else {
+                None
+            };
+            let active = samples.as_ref().is_some_and(|row| !row.is_empty());
+            self.spark_pills[index].set_visible(show && row_visible && active);
+            for (bar, mark) in self.sparks[index].iter_mut().enumerate() {
+                let Some(value) = samples.as_ref().and_then(|row| row.get(bar)).copied() else {
+                    mark.set_visible(false);
+                    continue;
+                };
+                mark.set_visible(true);
+                mark.set_custom_minimum_size(Vector2::new(5.0, workout_bar_height(value)));
+                mark.set_color(workout_bar_color(value));
+            }
+        }
+    }
+
+    fn paint_figures(&mut self, screen: Screen, figures: &[(String, String)]) {
+        let show = screen == Screen::Summary && !figures.is_empty();
+        self.figure_scroll.set_visible(show);
+        if !show {
+            return;
+        }
+        self.ensure_figures(figures.len());
+        for index in 0..self.figures.len() {
+            if let Some((caption, value)) = figures.get(index) {
+                self.figures[index].row.set_visible(true);
+                self.figures[index].caption.set_text(caption);
+                self.figures[index].value.set_text(value);
+            } else {
+                self.figures[index].row.set_visible(false);
+            }
+        }
+    }
+
+    /// Resize after the saved-file line appears.
+    fn fit_card(&mut self) {
+        if self.layer.is_visible() {
+            self.apply_layout();
+        }
+    }
+
+    fn content_width(&self, screen: Screen) -> f32 {
+        let outer = panel_width(screen, self.viewport_size());
+        if screen == Screen::Title {
+            outer
+        } else {
+            (outer - ui_style::space::PANEL as f32 * 2.0).max(160.0)
+        }
+    }
+
+    fn apply_layout(&mut self) {
+        let screen = if self.together_active {
+            Screen::Pause
+        } else {
+            self.layout_screen
+        };
+        let vp = self.viewport_size();
+        self.reset_flex();
+        self.paint_card_chrome(screen);
+        let width = panel_width(screen, vp);
+        let x = panel_x(screen, vp, width);
+        let inner = if screen == Screen::Title {
+            width
+        } else {
+            (width - ui_style::space::PANEL as f32 * 2.0).max(160.0)
+        };
+        self.apply_wrap_width(inner);
+        self.column
+            .set_custom_minimum_size(Vector2::new(inner, 0.0));
+        match screen {
+            Screen::Title => {
+                // Twelve title rows fit in 800 px. AUTO still draws a track
+                // when the list is only a pixel taller than the viewport.
+                self.row_scroll
+                    .set_vertical_scroll_mode(ScrollMode::SHOW_NEVER);
+                self.layout_fit(width, x, vp, title_y, (vp.y - 40.0).max(200.0));
+            }
+            Screen::RiderBike => self.layout_fit(width, x, vp, rider_y, (vp.y - 124.0).max(200.0)),
+            Screen::Pause | Screen::NetRiders => {
+                self.layout_fit(width, x, vp, standard_y, standard_max(vp.y))
+            }
+            Screen::ConfirmEnd | Screen::ConfirmQuit | Screen::ConfirmRestart => {
+                self.layout_fit(width, x, vp, confirm_y, (vp.y - 96.0).max(180.0));
+            }
+            Screen::Course => self.layout_course(width, vp, inner),
+            Screen::Summary => self.layout_summary(width, vp),
+            Screen::Trends => self.layout_trends(width, vp, inner),
+            Screen::Metrics => self.layout_fill(width, vp, screen, Fill::Metrics),
+            Screen::Progress => self.layout_fill(width, vp, screen, Fill::Progress),
+            Screen::Workout => self.layout_fill(width, vp, screen, Fill::Rows),
+            Screen::Riding | Screen::Settings => {}
+        }
+    }
+
+    fn reset_flex(&mut self) {
+        let shrink = SizeFlags::SHRINK_BEGIN;
+        self.split.set_v_size_flags(shrink);
+        self.row_scroll.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        self.row_scroll.set_v_size_flags(shrink);
+        self.row_scroll.set_vertical_scroll_mode(ScrollMode::AUTO);
+        self.row_scroll.set_custom_minimum_size(Vector2::ZERO);
+        self.figure_scroll.set_v_size_flags(shrink);
+        self.figure_scroll.set_custom_minimum_size(Vector2::ZERO);
+        self.progress_scroll.set_v_size_flags(shrink);
+        self.progress_scroll.set_custom_minimum_size(Vector2::ZERO);
+        self.metrics_scroll.set_v_size_flags(shrink);
+        self.metrics_scroll.set_custom_minimum_size(Vector2::ZERO);
+        self.trend_chart.set_v_size_flags(shrink);
+        if !self.trend_chart.is_visible() {
+            self.trend_chart.set_custom_minimum_size(Vector2::ZERO);
+        }
+        self.course_pane.set_v_size_flags(shrink);
+        self.course_pane.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        self.course_pane.set_custom_minimum_size(Vector2::ZERO);
+    }
+
+    fn paint_card_chrome(&mut self, screen: Screen) {
+        self.scrim
+            .set_color(ui_style::with_alpha(ui_style::INK, scrim_alpha(screen)));
+        let surface = match screen {
+            Screen::Title => None,
+            Screen::ConfirmEnd | Screen::ConfirmQuit | Screen::ConfirmRestart => {
+                Some(Surface::Dialog)
+            }
+            _ => Some(Surface::Menu),
+        };
+        style_card(&mut self.card, surface);
+    }
+
+    fn apply_wrap_width(&mut self, width: f32) {
+        let wide = Vector2::new(width, 0.0);
+        self.title.set_custom_minimum_size(wide);
+        self.detail.set_custom_minimum_size(wide);
+        self.hints.set_custom_minimum_size(wide);
+        self.saved.set_custom_minimum_size(wide);
+        self.saved_folder.set_custom_minimum_size(wide);
+        let totals = (width - SCROLL_GUTTER as f32).max(80.0);
+        self.progress_totals
+            .set_custom_minimum_size(Vector2::new(totals, 0.0));
+    }
+
+    fn layout_fit(
+        &mut self,
+        width: f32,
+        x: f32,
+        vp: Vector2,
+        y_of: fn(f32, f32) -> f32,
+        max_h: f32,
+    ) {
+        let height = self.fit_height(width, max_h);
+        let y = pin_y(vp.y, y_of(vp.y, height), height);
+        self.place(x, y, width, height);
+    }
+
+    /// Card hugs the row list, then the list scrolls once the tier max is hit.
+    fn fit_height(&mut self, width: f32, max_h: f32) -> f32 {
+        let content = self.row_list.get_combined_minimum_size().y;
+        self.row_scroll
+            .set_custom_minimum_size(Vector2::new(0.0, content));
+        self.card.set_custom_minimum_size(Vector2::new(width, 0.0));
+        let measured = self.card.get_combined_minimum_size().y.max(120.0);
+        if measured <= max_h {
+            return measured;
+        }
+        let scroll_h = (content - (measured - max_h)).max(72.0);
+        self.row_scroll
+            .set_custom_minimum_size(Vector2::new(0.0, scroll_h));
+        max_h
+    }
+
+    fn layout_course(&mut self, width: f32, vp: Vector2, inner: f32) {
+        let height = wide_height(Screen::Course, vp.y);
+        let (left, right) = course_columns(inner);
+        self.split.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        self.row_scroll.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+        self.row_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        self.row_scroll
+            .set_custom_minimum_size(Vector2::new(left, 0.0));
+        self.course_pane.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        self.course_pane.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        self.course_pane
+            .set_custom_minimum_size(Vector2::new(right, 0.0));
+        let preview_w = (right - 32.0).clamp(140.0, 480.0);
+        self.course_map
+            .set_custom_minimum_size(Vector2::new(preview_w, COURSE_MAP_H));
+        self.course_map
+            .set_size(Vector2::new(preview_w, COURSE_MAP_H));
+        self.course_desc
+            .set_custom_minimum_size(Vector2::new((right - 32.0).max(80.0), 0.0));
+        self.course_meta
+            .set_custom_minimum_size(Vector2::new((right - 32.0).max(80.0), 0.0));
+        self.course_heading
+            .set_custom_minimum_size(Vector2::new((right - 32.0).max(80.0), 0.0));
+        self.course_map.queue_redraw();
+        let y = pin_y(vp.y, (vp.y - height) * 0.5, height);
+        self.place(panel_x(Screen::Course, vp, width), y, width, height);
+    }
+
+    fn layout_summary(&mut self, width: f32, vp: Vector2) {
+        let height = wide_height(Screen::Summary, vp.y);
+        let actions = self.row_list.get_combined_minimum_size().y;
+        let action_h = actions.min(240.0);
+        self.row_scroll
+            .set_custom_minimum_size(Vector2::new(0.0, action_h));
+        self.row_scroll.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
+        self.figure_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        let y = pin_y(vp.y, (vp.y - height) * 0.5, height);
+        self.place(panel_x(Screen::Summary, vp, width), y, width, height);
+    }
+
+    fn layout_trends(&mut self, width: f32, vp: Vector2, inner: f32) {
+        let height = wide_height(Screen::Trends, vp.y);
+        self.trend_chart
+            .set_custom_minimum_size(Vector2::new(inner, TREND_CHART_H));
+        self.trend_chart
+            .set_size(Vector2::new(inner, TREND_CHART_H));
+        self.trend_chart.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        self.trend_chart.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
+        self.trend_chart.queue_redraw();
+        self.metrics_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        let y = pin_y(vp.y, (vp.y - height) * 0.5, height);
+        self.place(panel_x(Screen::Trends, vp, width), y, width, height);
+    }
+
+    fn layout_fill(&mut self, width: f32, vp: Vector2, screen: Screen, fill: Fill) {
+        let height = wide_height(screen, vp.y);
+        match fill {
+            Fill::Metrics => {
+                self.metrics_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+            }
+            Fill::Progress => {
+                self.progress_scroll
+                    .set_v_size_flags(SizeFlags::EXPAND_FILL);
+            }
+            Fill::Rows => {
+                self.split.set_v_size_flags(SizeFlags::EXPAND_FILL);
+                self.row_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+            }
+        }
+        let y = pin_y(vp.y, (vp.y - height) * 0.5, height);
+        self.place(panel_x(screen, vp, width), y, width, height);
+    }
+
+    fn place(&mut self, x: f32, y: f32, width: f32, height: f32) {
+        self.card.set_position(Vector2::new(x, y));
+        self.card.set_size(Vector2::new(width, height));
+        self.card
+            .set_custom_minimum_size(Vector2::new(width, height));
+    }
+
+    fn finish_open(&mut self, shown: Shown, selected: usize) {
+        let reset = self.shown != Some(shown) || selected == 0;
+        self.shown = Some(shown);
+        if reset {
+            self.zero_scrolls();
+        }
+        if selected == 0 {
+            return;
+        }
+        match shown {
+            Shown::Shell(Screen::Progress) => {
+                if let Some(panel) = self
+                    .progress_badges
+                    .get(selected)
+                    .map(|block| block.panel.clone())
+                {
+                    scroll_clearance(&mut self.progress_scroll, &panel, 8.0);
+                }
+            }
+            Shown::Shell(Screen::Metrics) | Shown::Shell(Screen::Trends) => {
+                if let Some(panel) = self
+                    .metrics_blocks
+                    .get(selected)
+                    .map(|block| block.panel.clone())
+                {
+                    scroll_clearance(&mut self.metrics_scroll, &panel, 8.0);
+                }
+            }
+            _ => {
+                if let Some(panel) = self
+                    .row_panels
+                    .get(selected)
+                    .cloned()
+                    .filter(|panel| panel.is_visible())
+                {
+                    scroll_clearance(&mut self.row_scroll, &panel, 8.0);
+                }
+            }
+        }
+    }
+
+    fn zero_scrolls(&mut self) {
+        self.row_scroll.set_v_scroll(0);
+        self.row_scroll.set_h_scroll(0);
+        self.metrics_scroll.set_v_scroll(0);
+        self.metrics_scroll.set_h_scroll(0);
+        self.progress_scroll.set_v_scroll(0);
+        self.progress_scroll.set_h_scroll(0);
+        self.figure_scroll.set_v_scroll(0);
+        self.figure_scroll.set_h_scroll(0);
+    }
+
+    fn viewport_size(&self) -> Vector2 {
+        self.layer
+            .get_viewport()
+            .map(|viewport| viewport.get_visible_rect().size)
+            .filter(|size| size.x > 1.0 && size.y > 1.0)
+            .unwrap_or(Vector2::new(1280.0, 800.0))
+    }
 }
 
-/// GPU-drawn top-down route preview for one course row.
+enum Fill {
+    Metrics,
+    Progress,
+    Rows,
+}
+
+fn title_y(_: f32, _: f32) -> f32 {
+    24.0
+}
+
+fn rider_y(_: f32, _: f32) -> f32 {
+    92.0
+}
+
+fn standard_y(vp_y: f32, height: f32) -> f32 {
+    if height < 420.0 {
+        (vp_y - height) * 0.5
+    } else {
+        72.0
+    }
+}
+
+fn confirm_y(vp_y: f32, height: f32) -> f32 {
+    (vp_y - height) * 0.5 - 16.0
+}
+
+fn pin_y(vp_y: f32, y: f32, height: f32) -> f32 {
+    let floor = 16.0;
+    let ceil = (vp_y - height - 16.0).max(floor);
+    if ceil <= floor {
+        return floor;
+    }
+    y.clamp(floor, ceil)
+}
+
+fn standard_max(vp_y: f32) -> f32 {
+    656.0_f32.min((vp_y - 48.0).max(200.0))
+}
+
+fn wide_height(screen: Screen, vp_y: f32) -> f32 {
+    let cap: f32 = if screen == Screen::Course {
+        668.0
+    } else {
+        660.0
+    };
+    cap.min((vp_y - 96.0).max(200.0))
+}
+
+fn panel_width(screen: Screen, vp: Vector2) -> f32 {
+    let limit = (vp.x - 64.0).max(240.0);
+    match screen {
+        Screen::Title => 430.0_f32.min(limit),
+        Screen::RiderBike => 460.0_f32.min(limit),
+        Screen::Pause | Screen::NetRiders => 840.0_f32.min(limit),
+        Screen::Course => 1100.0_f32.min(limit),
+        Screen::ConfirmEnd | Screen::ConfirmQuit | Screen::ConfirmRestart => 560.0_f32.min(limit),
+        _ => 960.0_f32.min(limit),
+    }
+}
+
+fn panel_x(screen: Screen, vp: Vector2, width: f32) -> f32 {
+    match screen {
+        Screen::Title => 48.0,
+        Screen::RiderBike => 40.0,
+        _ => (vp.x - width) * 0.5,
+    }
+}
+
+fn scrim_alpha(screen: Screen) -> f32 {
+    match screen {
+        Screen::Title => 0.0,
+        Screen::RiderBike => 0.12,
+        Screen::Pause | Screen::NetRiders => 0.66,
+        Screen::ConfirmEnd | Screen::ConfirmQuit | Screen::ConfirmRestart => 0.60,
+        Screen::Course | Screen::Summary => 0.74,
+        Screen::Trends => 0.70,
+        Screen::Workout | Screen::Metrics | Screen::Progress => 0.72,
+        Screen::Riding | Screen::Settings => 0.0,
+    }
+}
+
+fn course_columns(inner: f32) -> (f32, f32) {
+    let available = (inner - 16.0).max(280.0);
+    // 540 px list + 16 px split + ~500 px preview inside the 1100 px card.
+    if available >= 540.0 + 360.0 {
+        let left = 540.0_f32.min(available - 360.0);
+        return (left, available - left);
+    }
+    let left = (available * 0.52).floor().clamp(160.0, 540.0);
+    (left, (available - left).max(120.0))
+}
+
+fn style_card(card: &mut Gd<PanelContainer>, surface: Option<Surface>) {
+    match surface {
+        None => {
+            card.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
+        }
+        Some(kind) => {
+            let mut style = ui_style::surface(kind);
+            ui_style::pad_box(
+                &mut style,
+                ui_style::space::PANEL as f32,
+                ui_style::space::PANEL as f32,
+            );
+            card.add_theme_stylebox_override("panel", &style);
+        }
+    }
+}
+
+fn scrolling(name: &str, separation: i32) -> (Gd<ScrollContainer>, Gd<VBoxContainer>) {
+    let mut scroll = ScrollContainer::new_alloc();
+    scroll.set_name(name);
+    scroll.set_horizontal_scroll_mode(ScrollMode::SHOW_NEVER);
+    scroll.set_vertical_scroll_mode(ScrollMode::AUTO);
+    scroll.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    let mut margin = MarginContainer::new_alloc();
+    margin.set_name(&format!("{name}Gutter"));
+    margin.add_theme_constant_override("margin_right", SCROLL_GUTTER);
+    margin.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    margin.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
+    margin.set_mouse_filter(MouseFilter::IGNORE);
+    let mut list = VBoxContainer::new_alloc();
+    list.set_name(&format!("{name}List"));
+    list.add_theme_constant_override("separation", separation);
+    list.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    list.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
+    list.set_mouse_filter(MouseFilter::PASS);
+    margin.add_child(&list);
+    scroll.add_child(&margin);
+    (scroll, list)
+}
+
+fn tail(name: &str, height: f32) -> Gd<Control> {
+    let mut tail = Control::new_alloc();
+    tail.set_name(name);
+    tail.set_custom_minimum_size(Vector2::new(0.0, height));
+    tail.set_mouse_filter(MouseFilter::IGNORE);
+    tail
+}
+
+struct BuiltRow {
+    panel: Gd<PanelContainer>,
+    label: Gd<Label>,
+    detail: Gd<Label>,
+    pill: Gd<PanelContainer>,
+    sparks: [Gd<ColorRect>; 12],
+}
+
+fn make_row(index: usize) -> BuiltRow {
+    let mut panel = PanelContainer::new_alloc();
+    panel.set_name(&format!("ScreenPanel{index}"));
+    panel.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    panel.set_custom_minimum_size(Vector2::new(0.0, 44.0));
+    panel.add_theme_stylebox_override("panel", &idle_row_style());
+    panel.set_mouse_filter(MouseFilter::PASS);
+
+    let mut header = HBoxContainer::new_alloc();
+    header.set_name(&format!("ScreenRowHeader{index}"));
+    header.add_theme_constant_override("separation", 12);
+    header.set_mouse_filter(MouseFilter::IGNORE);
+
+    let mut label = ui_style::label("", Role::MenuItem);
+    label.set_name(&format!("ScreenRow{index}"));
+    label.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    label.set_clip_text(true);
+    label.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+    header.add_child(&label);
+
+    let mut pill = PanelContainer::new_alloc();
+    pill.set_name(&format!("ScreenSparkPill{index}"));
+    pill.set_custom_minimum_size(Vector2::new(98.0, 30.0));
+    pill.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+    pill.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+    pill.add_theme_stylebox_override("panel", &spark_pill_style());
+    pill.set_mouse_filter(MouseFilter::IGNORE);
+    pill.set_visible(false);
+    let mut spark_box = HBoxContainer::new_alloc();
+    spark_box.add_theme_constant_override("separation", 2);
+    spark_box.set_mouse_filter(MouseFilter::IGNORE);
+    let sparks = std::array::from_fn(|_| {
+        let mut mark = ColorRect::new_alloc();
+        mark.set_custom_minimum_size(Vector2::new(5.0, 4.0));
+        mark.set_color(ui_style::SNOW);
+        mark.set_v_size_flags(SizeFlags::SHRINK_END);
+        mark.set_mouse_filter(MouseFilter::IGNORE);
+        mark.set_visible(false);
+        spark_box.add_child(&mark);
+        mark
+    });
+    pill.add_child(&spark_box);
+    header.add_child(&pill);
+
+    let mut detail = ui_style::label("", Role::ListValue);
+    detail.set_name(&format!("ScreenRowDetail{index}"));
+    detail.set_h_size_flags(SizeFlags::SHRINK_END);
+    detail.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+    detail.set_horizontal_alignment(HorizontalAlignment::RIGHT);
+    detail.add_theme_color_override("font_color", ui_style::MIST);
+    detail.set_visible(false);
+    header.add_child(&detail);
+
+    panel.add_child(&header);
+    let row: Gd<Control> = panel.clone().upcast();
+    ui_style::ignore_pointer_descendants(&row);
+    BuiltRow {
+        panel,
+        label,
+        detail,
+        pill,
+        sparks,
+    }
+}
+
+fn idle_row_style() -> Gd<StyleBoxEmpty> {
+    let mut style = StyleBoxEmpty::new_gd();
+    let side = ui_style::space::ROW as f32;
+    style.set_content_margin(Side::LEFT, side);
+    style.set_content_margin(Side::RIGHT, side);
+    style.set_content_margin(Side::TOP, 4.0);
+    style.set_content_margin(Side::BOTTOM, 4.0);
+    style
+}
+
+fn header_row_style() -> Gd<StyleBoxEmpty> {
+    let mut style = idle_row_style();
+    style.set_content_margin(Side::TOP, 16.0);
+    style
+}
+
+fn spark_pill_style() -> Gd<StyleBoxFlat> {
+    let mut style = ui_style::surface(Surface::Well);
+    style.set_corner_radius_all(6);
+    ui_style::pad_box(&mut style, 4.0, 4.0);
+    style
+}
+
+fn workout_bar_height(value: f32) -> f32 {
+    if value < 0.0 {
+        return 4.0;
+    }
+    let t = (value / 1.5).clamp(0.0, 1.0);
+    (4.0 + t * 18.0).clamp(4.0, 22.0)
+}
+
+fn workout_bar_color(value: f32) -> Color {
+    if value < 0.0 {
+        ui_style::MIST
+    } else if value < 0.76 {
+        ui_style::GOOD
+    } else if value < 0.91 {
+        ui_style::WARN
+    } else if value < 1.06 {
+        ui_style::SUN
+    } else {
+        ui_style::BAD
+    }
+}
+
+struct FigureLine {
+    row: Gd<HBoxContainer>,
+    caption: Gd<Label>,
+    value: Gd<Label>,
+}
+
+fn make_figure(index: usize) -> FigureLine {
+    let mut row = HBoxContainer::new_alloc();
+    row.set_name(&format!("Figure{index}"));
+    row.add_theme_constant_override("separation", 12);
+    row.set_mouse_filter(MouseFilter::IGNORE);
+    let mut caption = ui_style::label("", Role::Row);
+    caption.set_name(&format!("FigureCaption{index}"));
+    caption.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    caption.set_clip_text(true);
+    caption.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+    let mut value = ui_style::label("", Role::ListValue);
+    value.set_name(&format!("FigureValue{index}"));
+    value.set_h_size_flags(SizeFlags::SHRINK_END);
+    value.set_horizontal_alignment(HorizontalAlignment::RIGHT);
+    row.add_child(&caption);
+    row.add_child(&value);
+    FigureLine {
+        row,
+        caption,
+        value,
+    }
+}
+
+/// GPU-drawn top-down route preview for the course pane.
 #[derive(GodotClass)]
 #[class(base = Control)]
 struct RouteMap {
@@ -1171,7 +1597,7 @@ impl IControl for RouteMap {
 
     fn ready(&mut self) {
         self.base_mut()
-            .set_custom_minimum_size(Vector2::new(168.0, 102.0));
+            .set_custom_minimum_size(Vector2::new(480.0, COURSE_MAP_H));
         self.base_mut().set_mouse_filter(MouseFilter::IGNORE);
     }
 
@@ -1285,7 +1711,8 @@ impl IControl for TrendChart {
 
     fn ready(&mut self) {
         self.base_mut()
-            .set_custom_minimum_size(Vector2::new(480.0, 156.0));
+            .set_custom_minimum_size(Vector2::new(0.0, TREND_CHART_H));
+        self.base_mut().set_h_size_flags(SizeFlags::EXPAND_FILL);
         self.base_mut().set_mouse_filter(MouseFilter::IGNORE);
     }
 
@@ -1315,7 +1742,7 @@ impl IControl for TrendChart {
         draw_chart_text(
             self,
             &headline_font,
-            Vector2::new(14.0, 22.0),
+            Vector2::new(12.0, 20.0),
             &data.headline,
             15,
             headline_color,
@@ -1328,7 +1755,7 @@ impl IControl for TrendChart {
             draw_chart_text(
                 self,
                 &legend_font,
-                Vector2::new(w - 14.0, 22.0),
+                Vector2::new(w - 12.0, 20.0),
                 "Bars: W · Line: EF",
                 12,
                 ui_style::MIST,
@@ -1341,7 +1768,7 @@ impl IControl for TrendChart {
             draw_chart_text(
                 self,
                 &empty_font,
-                Vector2::new(w * 0.5, h * 0.5),
+                Vector2::new(w * 0.5, h * 0.55),
                 "Finish 2+ rides to chart power & efficiency trends",
                 15,
                 ui_style::MIST,
@@ -1350,48 +1777,69 @@ impl IControl for TrendChart {
             return;
         }
 
-        let left = 14.0;
-        let right = w - 14.0;
-        let top = 48.0;
-        let bottom = 128.0;
-        let plot_h = bottom - top;
+        // Headline sits at y = 20. The plot starts at 58 so watt labels
+        // have a gap under that line, and dates sit on the bottom edge.
+        let plot_top = 58.0_f32.min((h - 48.0).max(36.0));
+        let plot_bottom = (h - 28.0).max(plot_top + 32.0);
+        let date_y = h - 10.0;
+        let plot_h = (plot_bottom - plot_top).max(1.0);
+        let bar_span = (plot_h - 16.0).max(4.0);
+
+        let ftp_font = ui_style::font_text(Weight::Medium);
+        let ftp_text = data.ftp_frac.map(|_| format!("FTP {}", data.ftp_w));
+        let ftp_text_w = ftp_text
+            .as_deref()
+            .map(|text| chart_text_width(&ftp_font, text, 11))
+            .unwrap_or(0.0);
+        let left = if ftp_text_w > 0.0 {
+            12.0 + ftp_text_w + 10.0
+        } else {
+            14.0
+        };
+        let right = (w - 14.0).max(left + 24.0);
+        let ftp_y = data
+            .ftp_frac
+            .map(|frac| plot_bottom - frac.clamp(0.0, 1.0) * plot_h);
 
         self.base_mut()
             .draw_line_ex(
-                Vector2::new(left, bottom),
-                Vector2::new(right, bottom),
+                Vector2::new(left, plot_bottom),
+                Vector2::new(right, plot_bottom),
                 ui_style::with_alpha(ui_style::SNOW, 0.16),
             )
             .width(1.0)
             .antialiased(true)
             .done();
 
-        if let Some(ftp_frac) = data.ftp_frac {
-            let ftp_y = bottom - ftp_frac * plot_h;
+        if let (Some(text), Some(line)) = (ftp_text.as_deref(), ftp_y) {
             draw_dashed_hline(
                 self,
-                ftp_y,
+                line,
                 left,
                 right,
                 ui_style::with_alpha(ui_style::SUN, 0.45),
                 1.5,
             );
-            let ftp_font = ui_style::font_text(Weight::Medium);
-            let label = format!("FTP {}", data.ftp_w);
+            let above = line - 14.0;
+            let label_y = if above >= plot_top + 2.0 {
+                above
+            } else {
+                (line + 14.0).min(plot_bottom - 2.0)
+            };
             draw_chart_text(
                 self,
                 &ftp_font,
-                Vector2::new(left + 2.0, ftp_y - 3.0),
-                &label,
+                Vector2::new(12.0, label_y),
+                text,
                 11,
-                ui_style::with_alpha(ui_style::SUN, 0.78),
+                ui_style::with_alpha(ui_style::SUN, 0.9),
                 HorizontalAlignment::LEFT,
             );
         }
 
         let n = data.bars.len();
         let slot = (right - left) / (n.max(1) as f32);
-        let bar_w = (slot * 0.56).clamp(12.0, 34.0);
+        let bar_w = (slot * 0.56).clamp(8.0, 34.0);
         let tallest = data
             .bars
             .iter()
@@ -1408,12 +1856,12 @@ impl IControl for TrendChart {
 
         for (i, bar) in data.bars.iter().enumerate() {
             let cx = left + slot * (i as f32 + 0.5);
-            let bh = (bar.power_frac * plot_h).max(4.0);
+            let bh = (bar.power_frac.clamp(0.0, 1.0) * bar_span).max(4.0);
             let fill_alpha = if i == latest { 1.0 } else { 0.88 };
             let mut zone = ui_style::zone_color(bar.zone_index);
             zone.a *= fill_alpha;
             let x0 = cx - bar_w * 0.5;
-            let y0 = bottom - bh;
+            let y0 = plot_bottom - bh;
             self.base_mut().draw_rect(
                 Rect2::new(Vector2::new(x0, y0), Vector2::new(bar_w, bh)),
                 zone,
@@ -1427,7 +1875,7 @@ impl IControl for TrendChart {
             draw_chart_text(
                 self,
                 &label_font,
-                Vector2::new(cx, 144.0),
+                Vector2::new(cx, date_y),
                 &bar.date_short,
                 12,
                 date_color,
@@ -1437,13 +1885,19 @@ impl IControl for TrendChart {
             let show_watts = i == latest || Some(i) == tallest;
             if show_watts {
                 let watts = format!("{}", bar.power_w.round() as u16);
+                let baseline = watt_baseline(y0, ftp_y, plot_top, plot_bottom);
+                let color = if baseline > y0 {
+                    ui_style::INK
+                } else {
+                    ui_style::SNOW
+                };
                 draw_chart_text(
                     self,
                     &watts_font,
-                    Vector2::new(cx, y0 - 4.0),
+                    Vector2::new(cx, baseline),
                     &watts,
                     12,
-                    ui_style::SNOW,
+                    color,
                     HorizontalAlignment::CENTER,
                 );
             }
@@ -1453,7 +1907,10 @@ impl IControl for TrendChart {
         for (i, bar) in data.bars.iter().enumerate() {
             if let Some(ef_frac) = bar.ef_frac {
                 let cx = left + slot * (i as f32 + 0.5);
-                points.push(Vector2::new(cx, bottom - ef_frac * plot_h));
+                points.push(Vector2::new(
+                    cx,
+                    plot_bottom - ef_frac.clamp(0.0, 1.0) * plot_h,
+                ));
             }
         }
         for window in points.windows(2) {
@@ -1471,12 +1928,31 @@ impl IControl for TrendChart {
 }
 
 impl TrendChart {
-    pub fn set_data(&mut self, data: pp_view::shell::TrendsChartData) {
+    fn set_data(&mut self, data: pp_view::shell::TrendsChartData) {
         if self.data != data {
             self.data = data;
             self.base_mut().queue_redraw();
         }
     }
+}
+
+/// Watt-label baseline. Stays under `plot_top`, and steps off the FTP line.
+fn watt_baseline(bar_top: f32, ftp_y: Option<f32>, plot_top: f32, plot_bottom: f32) -> f32 {
+    let mut baseline = bar_top - 4.0;
+    if let Some(line) = ftp_y
+        && (baseline - line).abs() < 14.0
+    {
+        let above = line - 16.0;
+        if above >= plot_top + 12.0 {
+            baseline = above;
+        } else {
+            baseline = (bar_top + 14.0).min(plot_bottom - 4.0);
+        }
+    }
+    if baseline < plot_top + 12.0 {
+        baseline = (bar_top + 14.0).min(plot_bottom - 4.0);
+    }
+    baseline
 }
 
 fn draw_chart_text(
@@ -1628,22 +2104,20 @@ pub struct ProgressBadge {
     pub kit: String,
 }
 
-fn metrics_section_header(label: &str) -> bool {
-    matches!(
-        label,
-        "Totals" | "Routes" | "Records" | "Physiology" | "Trend summary" | "Recent rides"
-    )
-}
-
 fn style_metrics_label(label: &mut Gd<Label>) {
-    label.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+    // `clip_text` reports a zero minimum width. SHRINK_BEGIN then gives the
+    // label no space and only the right-hand value stays visible.
+    label.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    label.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+    label.set_clip_text(true);
+    label.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
 }
 
 fn style_metrics_detail(detail: &mut Gd<Label>) {
-    detail.set_clip_text(true);
-    detail.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
-    detail.set_h_size_flags(SizeFlags::EXPAND_FILL);
-    detail.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
+    detail.set_clip_text(false);
+    detail.set_h_size_flags(SizeFlags::SHRINK_END);
+    detail.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+    detail.set_horizontal_alignment(HorizontalAlignment::RIGHT);
 }
 
 struct MetricsRowBlock {
@@ -1685,39 +2159,60 @@ impl MetricsRowBlock {
 }
 
 struct BadgeBlock {
-    box_: Gd<VBoxContainer>,
+    panel: Gd<PanelContainer>,
     title: Gd<Label>,
     blurb: Gd<Label>,
+    track: Gd<ColorRect>,
     fill: Gd<ColorRect>,
     kit: Gd<Label>,
 }
 
 impl BadgeBlock {
-    fn new(parent: &mut Gd<VBoxContainer>, index: usize) -> Self {
+    fn new(index: usize) -> Self {
+        let mut panel = PanelContainer::new_alloc();
+        panel.set_name(&format!("Badge{index}"));
+        panel.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        panel.add_theme_stylebox_override("panel", &idle_row_style());
+        panel.set_mouse_filter(MouseFilter::IGNORE);
         let mut box_ = VBoxContainer::new_alloc();
-        box_.set_name(&format!("Badge{index}"));
         box_.add_theme_constant_override("separation", 2);
-        let title = ui_style::label("", Role::MenuItem);
+        box_.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        let mut title = ui_style::label("", Role::MenuItem);
+        title.set_h_size_flags(SizeFlags::EXPAND_FILL);
         let mut blurb = ui_style::label("", Role::Caption);
         blurb.add_theme_color_override("font_color", ui_style::MIST);
+        blurb.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        blurb.set_h_size_flags(SizeFlags::EXPAND_FILL);
         let mut track = ColorRect::new_alloc();
-        track.set_custom_minimum_size(Vector2::new(440.0, 8.0));
+        track.set_custom_minimum_size(Vector2::new(0.0, 8.0));
+        track.set_h_size_flags(SizeFlags::EXPAND_FILL);
         track.set_color(ui_style::with_alpha(ui_style::SNOW, 0.22));
+        track.set_mouse_filter(MouseFilter::IGNORE);
         let mut fill = ColorRect::new_alloc();
         fill.set_color(ui_style::SUN);
-        fill.set_size(Vector2::new(0.0, 8.0));
+        fill.set_mouse_filter(MouseFilter::IGNORE);
+        fill.set_anchor(Side::LEFT, 0.0);
+        fill.set_anchor(Side::TOP, 0.0);
+        fill.set_anchor(Side::BOTTOM, 1.0);
+        fill.set_anchor(Side::RIGHT, 0.0);
+        fill.set_offset(Side::LEFT, 0.0);
+        fill.set_offset(Side::TOP, 0.0);
+        fill.set_offset(Side::BOTTOM, 0.0);
+        fill.set_offset(Side::RIGHT, 0.0);
         track.add_child(&fill);
         let mut kit = ui_style::label("", Role::Unit);
         kit.add_theme_color_override("font_color", ui_style::MIST);
+        kit.set_autowrap_mode(AutowrapMode::WORD_SMART);
         box_.add_child(&title);
         box_.add_child(&blurb);
         box_.add_child(&track);
         box_.add_child(&kit);
-        parent.add_child(&box_);
+        panel.add_child(&box_);
         Self {
-            box_,
+            panel,
             title,
             blurb,
+            track,
             fill,
             kit,
         }

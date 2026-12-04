@@ -332,20 +332,6 @@ fn ride_until(session: &mut Session, handle: &Handle, target: f32) {
     );
 }
 
-fn ride_until_lap_distance(session: &mut Session, handle: &Handle, target: f64) {
-    handle.set_power(1500);
-    for _ in 0..800 {
-        let frame = session.tick(1.0);
-        if frame.lap_distance_m >= target {
-            return;
-        }
-    }
-    panic!(
-        "lap distance stayed {} after riding, wanted >= {target}",
-        session.telemetry().lap_distance_m
-    );
-}
-
 fn assert_grade(session: &mut Session, handle: &Handle, difficulty: f32) {
     let mut settings = session.settings().clone();
     settings.trainer_difficulty = difficulty;
@@ -533,12 +519,23 @@ fn road_feel_uses_course_crossing_surface_on_connected_controlled_trainer() {
     handle.set_state(ConnectionState::Connected);
     session.tick(0.0);
 
-    ride_until_lap_distance(&mut session, &handle, 85.0);
+    handle.set_power(180);
+    while session.telemetry().lap_distance_m < 122.0 {
+        session.tick(0.05);
+    }
     assert!(
-        (80.0..91.6).contains(&session.telemetry().lap_distance_m),
+        (120.0..131.6).contains(&session.telemetry().lap_distance_m),
         "lap distance {}",
         session.telemetry().lap_distance_m
     );
+
+    let course = session.course().expect("course");
+    assert_eq!(course.crossings().len(), 4);
+    assert_eq!(
+        course.surface_at(session.telemetry().lap_distance_m),
+        Some(RoadSurface::WoodenBoards)
+    );
+    handle.clear_grades();
 
     session.set_lane_position(2.0);
     session.tick(0.05);
@@ -554,8 +551,11 @@ fn road_feel_uses_course_crossing_surface_on_connected_controlled_trainer() {
         Some(RoadSurface::WoodenBoards)
     );
 
-    ride_until_lap_distance(&mut session, &handle, 92.0);
-    assert!(session.telemetry().lap_distance_m >= 92.0);
+    handle.set_power(180);
+    while session.telemetry().lap_distance_m < 133.0 {
+        session.tick(0.05);
+    }
+    assert!(session.telemetry().lap_distance_m >= 133.0);
 
     session.set_lane_position(2.0);
     session.tick(0.05);
@@ -1387,7 +1387,7 @@ fn a_completed_lap_is_recorded_and_ascent_is_climbed_height() {
     session.set_sim_power(1_500);
     let mut guard = 0;
     let mut saw_lap = false;
-    while session.telemetry().lap < 2 && guard < 800 {
+    while session.telemetry().lap < 2 && guard < 5_000 {
         session.tick(1.0);
         saw_lap |= session.drain_events().iter().any(
             |event| matches!(event, RideEvent::LapCompleted { lap: 1, time_s } if *time_s > 1.0),
@@ -1428,7 +1428,7 @@ fn course_facts_and_the_ahead_window_wrap_and_reuse_the_buffer() {
 
     session.set_sim_power(1_500);
     let mut guard = 0;
-    while session.telemetry().lap_distance_m < facts.length_m - 50.0 && guard < 800 {
+    while session.telemetry().lap_distance_m < facts.length_m - 50.0 && guard < 3_500 {
         session.tick(1.0);
         guard += 1;
     }

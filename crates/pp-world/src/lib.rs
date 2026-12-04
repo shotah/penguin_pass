@@ -38,7 +38,8 @@ mod seed;
 
 pub use atmosphere::{
     AUTO_DAY_SECONDS, AUTO_START_HOUR, AtmosphereState, DAY_HOUR, PrecipKind, TimeOfDay, Weather,
-    WeatherMix, atmosphere_at, hour_at, mix_atmosphere, resolve_weather, ride_atmosphere,
+    WeatherMix, atmosphere_at, hour_at, mix_atmosphere, rainbow_sun_factor, resolve_weather,
+    ride_atmosphere,
 };
 pub use error::WorldError;
 pub use grid::{ChunkBounds, ChunkCoord, ChunkGrid};

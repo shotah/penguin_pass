@@ -1,6 +1,8 @@
 # Road bike and rider model
 
 `crates/pp-rider` generates the cyclist and the bike the player watches.
+Planned future rider builds, unlockable character riders, and bike frame
+variants live in [rider-direction.md](rider-direction.md).
 It has no Godot dependency. `RiderModel::build` makes the meshes once, as
 rigid named parts. `RiderModel::pose` gives every part a transform for a
 crank angle, with the feet locked to the pedals and the hands to the bars.

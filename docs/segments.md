@@ -36,13 +36,16 @@ A climb is at least 400 m with a mean grade of at least 3%. The body is where th
 
 The sprint is the window of 200 to 300 m, outside every climb, with the lowest mean absolute grade. Ties go to the longer window, then the one that starts earlier. A flat course, whose grade never holds 3% for 400 m, is a sprint and the lap.
 
-On the built-in loop the climb runs from the bottom of the pass to the crest, and the sprint is the flat that straddles the start line.
+On the built-in 25 km Penguin Pass loop, the mid-climb breather splits the ascent into lower and upper climbs, with two rolling saddle rises beyond the summit and a 300 m valley sprint from the start line.
 
 | Segment | Start | End | Length | Average grade |
 | --- | ---: | ---: | ---: | ---: |
-| Lap | 0 | 5000 | 5000 m | 0% |
-| Penguin Pass climb | 273 | 2619 | 2346 m | +7.0% |
-| Sprint | 4754 | 54 | 300 m | 0% |
+| Lap | 0 | 24 993 | 24 993 m | 0% |
+| Climb 2 | 1 266 | 5 831 | 4 565 m | +8.0% |
+| Penguin Pass climb | 6 744 | 11 322 | 4 578 m | +8.8% |
+| Climb 3 | 11 322 | 11 920 | 598 m | +3.2% |
+| Climb 4 | 12 670 | 13 358 | 688 m | +3.0% |
+| Sprint | 0 | 300 | 300 m | 0% |
 
 The published generated routes, at the seeds in `docs/route-generator.md` and the course picker:
 

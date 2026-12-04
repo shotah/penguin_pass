@@ -6,20 +6,78 @@
 use godot::classes::base_material_3d::{BillboardMode, ShadingMode, Transparency};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::light_3d::Param as LightParam;
+use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{
-    DirectionalLight3D, Material, Mesh, MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D,
-    ProceduralSkyMaterial, QuadMesh, Shader, ShaderMaterial, Sky, SphereMesh, SpotLight3D,
+    ArrayMesh, DirectionalLight3D, Material, Mesh, MeshInstance3D, MultiMesh, MultiMeshInstance3D,
+    Node3D, ProceduralSkyMaterial, QuadMesh, Shader, ShaderMaterial, Sky, SphereMesh, SpotLight3D,
     StandardMaterial3D, WorldEnvironment,
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
-use pp_world::{AtmosphereState, PrecipKind, TimeOfDay, Weather, atmosphere_at, hour_at};
+use pp_course::Course;
+use pp_world::{
+    AtmosphereState, PrecipKind, TimeOfDay, Weather, atmosphere_at, hour_at, rainbow_sun_factor,
+};
 
-const PRECIP_COUNT: u32 = 420;
+const PRECIP_COUNT: u32 = 640;
 const VOL_X: f32 = 20.0;
 const VOL_Y: f32 = 11.0;
 const VOL_Z: f32 = 20.0;
+const SNOW_VOL_X: f32 = 18.0;
+const SNOW_VOL_Y: f32 = 10.0;
+const SNOW_VOL_Z: f32 = 18.0;
+const CLOUD_COUNT: u32 = 18;
+const WISP_COUNT: u32 = 10;
+const RAINBOW_DIST_M: f32 = 850.0;
+const RAINBOW_INNER_R_M: f32 = 300.0;
+const RAINBOW_OUTER_R_M: f32 = 385.0;
+const RAINBOW_PRIMARY_R_M: f32 = 325.0;
+const RAINBOW_SEGMENTS: u32 = 72;
+const MOON_DIST_M: f32 = 13_500.0;
+const MOON_RADIUS_M: f32 = 580.0;
+const MOON_HALO_SIZE_M: f32 = 2_850.0;
+const STAR_DIST_M: f32 = 14_800.0;
+const STAR_QUAD_SIZE_M: f32 = 70.0;
+const POST_RAIN_FADE_IN_S: f32 = 4.0;
+const POST_RAIN_HOLD_S: f32 = 28.0;
+const POST_RAIN_FADE_OUT_S: f32 = 18.0;
+const POST_RAIN_TOTAL_S: f32 = POST_RAIN_FADE_IN_S + POST_RAIN_HOLD_S + POST_RAIN_FADE_OUT_S;
+
+const CLOUD_SHADER: &str = r#"shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_opaque, shadows_disabled, fog_disabled;
+
+varying vec3 world_normal;
+
+uniform vec3 sun_dir = vec3(0.45, 0.56, 0.69);
+uniform vec3 lit_color : source_color = vec3(0.95, 0.97, 0.99);
+uniform vec3 shadow_color : source_color = vec3(0.71, 0.80, 0.86);
+uniform float opacity = 0.90;
+
+void vertex() {
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	float ndl = clamp(dot(normalize(world_normal), normalize(sun_dir)) * 0.5 + 0.5, 0.0, 1.0);
+	float shade = smoothstep(0.18, 0.84, ndl * 0.52 + COLOR.r * 0.48);
+	ALBEDO = mix(shadow_color, lit_color, shade);
+	ALPHA = clamp(opacity, 0.0, 1.0);
+}
+"#;
+
+const WISP_SHADER: &str = r#"shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+
+uniform vec3 lit_color : source_color = vec3(0.95, 0.97, 0.99);
+uniform vec3 shadow_color : source_color = vec3(0.71, 0.80, 0.86);
+uniform float opacity = 0.24;
+
+void fragment() {
+	ALBEDO = mix(shadow_color, lit_color, COLOR.r);
+	ALPHA = clamp(opacity * (0.55 + 0.45 * COLOR.r), 0.0, 1.0);
+}
+"#;
 
 const PRECIP_SHADER: &str = r#"shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, skip_vertex_transform;
@@ -72,7 +130,7 @@ void fragment() {
 		shape = horiz * vert;
 	} else if (mode == 1) {
 		float r = length(UV - vec2(0.5)) * 2.0;
-		shape = smoothstep(1.0, 0.25, r);
+		shape = smoothstep(1.0, 0.18, r);
 	} else {
 		vec2 d = (UV - vec2(0.5)) * 2.0;
 		float r = length(d);
@@ -87,18 +145,338 @@ void fragment() {
 }
 "#;
 
-/// Sky, sun, headlight, and precipitation for one course.
+const RAINBOW_SHADER: &str = r#"shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+
+uniform float opacity = 0.0;
+uniform vec3 sun_tint : source_color = vec3(1.0, 0.96, 0.88);
+
+vec3 spectral(float t) {
+	// Smooth overlapping spectral bands: violet (0) -> blue -> cyan -> green -> yellow -> orange -> red (1).
+	vec3 c = vec3(0.0);
+	c += vec3(0.46, 0.22, 0.82) * exp(-pow((t - 0.08) / 0.12, 2.0));
+	c += vec3(0.18, 0.44, 0.96) * exp(-pow((t - 0.24) / 0.13, 2.0));
+	c += vec3(0.12, 0.78, 0.86) * exp(-pow((t - 0.39) / 0.12, 2.0));
+	c += vec3(0.28, 0.86, 0.36) * exp(-pow((t - 0.54) / 0.13, 2.0));
+	c += vec3(0.98, 0.88, 0.20) * exp(-pow((t - 0.70) / 0.13, 2.0));
+	c += vec3(0.98, 0.50, 0.14) * exp(-pow((t - 0.83) / 0.12, 2.0));
+	c += vec3(0.92, 0.18, 0.20) * exp(-pow((t - 0.94) / 0.12, 2.0));
+	return clamp(c, 0.0, 1.0);
+}
+
+void fragment() {
+	float u = UV.x;
+	// Primary bow occupies inner band (0.06..0.48), violet inside -> red outside.
+	float p_t = (u - 0.06) / 0.42;
+	float p_in = step(0.0, p_t) * step(p_t, 1.0);
+	float p_env = pow(sin(clamp(p_t, 0.0, 1.0) * 3.14159265), 1.25) * p_in;
+	vec3 p_col = spectral(clamp(p_t, 0.0, 1.0));
+
+	// Subtle reversed secondary bow on outer band (0.72..0.96), red inside -> violet outside.
+	float s_t = 1.0 - (u - 0.72) / 0.24;
+	float s_in = step(0.0, s_t) * step(s_t, 1.0);
+	float s_env = pow(sin(clamp(s_t, 0.0, 1.0) * 3.14159265), 1.4) * s_in * 0.22;
+	vec3 s_col = spectral(clamp(s_t, 0.0, 1.0));
+
+	float arc_fade = smoothstep(0.02, 0.18, UV.y) * smoothstep(0.98, 0.82, UV.y);
+	float band = p_env + s_env;
+	if (band < 0.002) {
+		discard;
+	}
+	vec3 col = (p_col * p_env + s_col * s_env) / max(band, 0.0001);
+	// Softly blend with warm sun tint for travel-poster atmospheric cohesion.
+	col = mix(col, col * mix(vec3(1.0), sun_tint, 0.45), 0.70);
+	ALBEDO = col;
+	ALPHA = clamp(band * arc_fade * opacity * 0.58, 0.0, 0.68);
+	if (ALPHA < 0.003) {
+		discard;
+	}
+}
+"#;
+
+const MOON_SHADER: &str = r#"shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
+
+uniform float opacity = 0.0;
+uniform float daylight_blend = 0.0;
+uniform vec3 sky_tint : source_color = vec3(0.08, 0.12, 0.22);
+
+varying vec3 v_local_n;
+
+float hash3(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+vec3 hash33(vec3 p) {
+	p = vec3(
+		dot(p, vec3(127.1, 311.7, 74.7)),
+		dot(p, vec3(269.5, 183.3, 246.1)),
+		dot(p, vec3(113.5, 271.9, 124.6))
+	);
+	return fract(sin(p) * 43758.5453);
+}
+
+float noise3(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(
+			mix(hash3(i + vec3(0.0, 0.0, 0.0)), hash3(i + vec3(1.0, 0.0, 0.0)), f.x),
+			mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x),
+			f.y
+		),
+		mix(
+			mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x),
+			mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x),
+			f.y
+		),
+		f.z
+	);
+}
+
+float fbm(vec3 p) {
+	float v = 0.0;
+	float amp = 0.52;
+	for (int i = 0; i < 4; i++) {
+		v += amp * noise3(p);
+		p = p * 2.07 + vec3(13.1, 7.7, 5.3);
+		amp *= 0.5;
+	}
+	return v;
+}
+
+float mare_basin(vec3 n, vec3 center, float radius, float warp) {
+	float d = length(n - normalize(center)) + warp;
+	return 1.0 - smoothstep(radius * 0.45, radius, d);
+}
+
+// Returns vec4(bowl_darken, relief_shade, bright_ejecta, dark_floor) for one circular crater.
+vec4 crater(vec3 n, vec3 center, float radius, vec3 light_dir, float ray_strength, float dark_floor) {
+	vec3 c = normalize(center);
+	vec3 diff = n - c;
+	float d = length(diff) / radius;
+	if (d > 5.8 && ray_strength <= 0.01) {
+		return vec4(0.0);
+	}
+	float bowl = 1.0 - smoothstep(0.54, 0.88, d);
+	float rim = exp(-pow((d - 0.96) / 0.14, 2.0));
+	float peak = (1.0 - smoothstep(0.0, 0.24, d)) * step(0.095, radius);
+
+	// Tangent vector pointing radially outward from crater center across the sphere.
+	vec3 radial = diff - n * dot(diff, n);
+	float rlen = length(radial);
+	vec3 rdir = rlen > 0.0001 ? radial / rlen : vec3(0.0, 1.0, 0.0);
+	float sun_align = dot(rdir, light_dir);
+
+	// Concave bowl: sunward inner wall (sun_align > 0) is cast in dark shadow;
+	// opposite inner wall (sun_align < 0) catches bright sunlight.
+	// Raised rim: sunward outer lip catches bright highlight; far flank drops into shadow.
+	float inner_wall = smoothstep(0.18, 0.72, d) * (1.0 - smoothstep(0.76, 0.94, d));
+	float outer_flank = smoothstep(0.92, 1.02, d) * (1.0 - smoothstep(1.04, 1.32, d));
+	float relief = -sun_align * inner_wall * 0.85
+		+ sun_align * rim * 0.58
+		- max(-sun_align, 0.0) * outer_flank * 0.28
+		+ peak * (0.28 + 0.18 * sun_align);
+
+	float ejecta = exp(-pow(max(d - 0.90, 0.0) / 0.42, 2.0)) * 0.28 * (1.0 - smoothstep(0.0, 0.65, d));
+	if (ray_strength > 0.01 && d > 0.72 && d < 5.6) {
+		vec3 up_ref = abs(c.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+		vec3 t1 = normalize(cross(up_ref, c));
+		vec3 t2 = cross(c, t1);
+		float ang = atan(dot(rdir, t2), dot(rdir, t1));
+		float rays = pow(0.5 + 0.5 * sin(ang * 7.0 + 0.8), 3.2) * 0.62
+			+ pow(0.5 + 0.5 * sin(ang * 13.0 - 1.4), 4.5) * 0.38;
+		float ray_falloff = (1.0 - smoothstep(0.95, 5.4, d)) * smoothstep(0.72, 1.08, d);
+		ejecta += rays * ray_falloff * ray_strength;
+	}
+	return vec4(bowl, relief, ejecta, bowl * dark_floor);
+}
+
+// 3D cellular field of procedural impact craters at a given spatial scale.
+// Returns vec2(bowl_darken, directional_relief).
+vec2 crater_field(vec3 n, float scale, vec3 light_dir, float density) {
+	vec3 p = n * scale;
+	vec3 cell = floor(p);
+	float bowl_acc = 0.0;
+	float relief_acc = 0.0;
+	for (int z = -1; z <= 1; z++) {
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec3 g = cell + vec3(float(x), float(y), float(z));
+				vec3 h = hash33(g);
+				if (h.z > density) {
+					continue;
+				}
+				vec3 center = g + 0.16 + 0.68 * h;
+				vec3 diff = p - center;
+				float rad = 0.22 + 0.26 * fract(h.x * 13.7 + h.y * 7.3);
+				float d = length(diff) / rad;
+				if (d >= 1.25) {
+					continue;
+				}
+				float bowl = 1.0 - smoothstep(0.48, 0.86, d);
+				float rim = exp(-pow((d - 0.94) / 0.16, 2.0));
+				vec3 radial = diff - n * dot(diff, n);
+				float rlen = length(radial);
+				vec3 rdir = rlen > 0.0001 ? radial / rlen : vec3(0.0, 1.0, 0.0);
+				float sun_align = dot(rdir, light_dir);
+				float inner_wall = smoothstep(0.16, 0.72, d) * (1.0 - smoothstep(0.76, 0.94, d));
+				float rel = -sun_align * inner_wall * 0.78 + sun_align * rim * 0.45;
+				bowl_acc = max(bowl_acc, bowl);
+				relief_acc += rel;
+			}
+		}
+	}
+	return vec2(bowl_acc, clamp(relief_acc, -0.95, 0.95));
+}
+
+void vertex() {
+	v_local_n = normalize(NORMAL);
+}
+
+void fragment() {
+	vec3 n = normalize(v_local_n);
+	// 78% waxing gibbous illumination from upper-right, sculpting a bold terminator on the left.
+	vec3 light_dir = normalize(vec3(0.68, 0.26, 0.68));
+
+	float macro = fbm(n * 3.6);
+	float detail = fbm(n * 11.5 + vec3(4.2, 1.7, 8.9));
+	float micro = fbm(n * 24.0 + vec3(9.1, 3.4, 2.6));
+	float warp = (macro - 0.5) * 0.17 + (detail - 0.5) * 0.05;
+
+	// Recognizable near-side lunar maria basins (Oceanus Procellarum, Imbrium, Serenitatis,
+	// Tranquillitatis, Fecunditatis, Crisium, Nubium, Humorum).
+	float maria = 0.0;
+	maria = max(maria, mare_basin(n, vec3(-0.44, 0.05, 0.89), 0.44, warp));        // Oceanus Procellarum
+	maria = max(maria, mare_basin(n, vec3(-0.22, 0.40, 0.89), 0.33, warp * 0.85)); // Mare Imbrium
+	maria = max(maria, mare_basin(n, vec3(0.20, 0.35, 0.91), 0.25, warp * 0.70));  // Mare Serenitatis
+	maria = max(maria, mare_basin(n, vec3(0.36, 0.06, 0.93), 0.28, warp * 0.75));  // Mare Tranquillitatis
+	maria = max(maria, mare_basin(n, vec3(0.54, -0.18, 0.82), 0.22, warp * 0.65)); // Mare Fecunditatis
+	maria = max(maria, mare_basin(n, vec3(0.69, 0.26, 0.68), 0.17, warp * 0.40));  // Mare Crisium
+	maria = max(maria, mare_basin(n, vec3(-0.19, -0.32, 0.93), 0.24, warp * 0.70));// Mare Nubium
+	maria = max(maria, mare_basin(n, vec3(-0.48, -0.36, 0.80), 0.17, warp * 0.55));// Mare Humorum
+	maria = smoothstep(0.14, 0.84, maria * (0.78 + detail * 0.42));
+
+	// Hand-placed iconic lunar craters (Tycho, Copernicus, Kepler, Plato, Clavius, etc.).
+	vec4 c_sum = vec4(0.0);
+	c_sum += crater(n, vec3(-0.14, -0.58, 0.80), 0.125, light_dir, 0.52, 0.0); // Tycho (prominent ray star)
+	c_sum += crater(n, vec3(-0.30, 0.14, 0.94), 0.115, light_dir, 0.36, 0.0);  // Copernicus
+	c_sum += crater(n, vec3(-0.52, 0.10, 0.85), 0.075, light_dir, 0.20, 0.0);  // Kepler
+	c_sum += crater(n, vec3(-0.12, 0.66, 0.74), 0.105, light_dir, 0.0, 0.90);  // Plato (dark basalt floor)
+	c_sum += crater(n, vec3(-0.08, -0.74, 0.67), 0.145, light_dir, 0.0, 0.15); // Clavius
+	c_sum += crater(n, vec3(0.10, -0.26, 0.96), 0.100, light_dir, 0.0, 0.20);  // Ptolemaeus
+	c_sum += crater(n, vec3(0.46, -0.44, 0.77), 0.095, light_dir, 0.14, 0.0);  // Petavius
+	c_sum += crater(n, vec3(0.28, 0.56, 0.78), 0.088, light_dir, 0.0, 0.10);   // Aristoteles
+	c_sum += crater(n, vec3(0.02, 0.08, 0.99), 0.072, light_dir, 0.0, 0.0);    // Central highlands
+	c_sum += crater(n, vec3(-0.56, -0.30, 0.77), 0.086, light_dir, 0.0, 0.15); // Gassendi
+	c_sum += crater(n, vec3(0.58, 0.02, 0.81), 0.078, light_dir, 0.12, 0.0);   // Langrenus
+	c_sum += crater(n, vec3(-0.62, 0.34, 0.71), 0.068, light_dir, 0.26, 0.0);  // Aristarchus (very bright)
+	c_sum += crater(n, vec3(-0.74, -0.08, 0.67), 0.095, light_dir, 0.0, 0.95); // Grimaldi (dark floor)
+
+	// Procedural medium & micro cratering (denser on highlands, smoother in basalt maria).
+	vec2 med_c = crater_field(n, 6.2, light_dir, 0.56);
+	vec2 fine_c = crater_field(n + vec3(1.7, -2.3, 0.9), 13.5, light_dir, 0.48);
+	float highland_mask = mix(1.0, 0.38, maria);
+	float proc_bowl = clamp(med_c.x * 0.75 + fine_c.x * 0.45, 0.0, 1.0) * highland_mask;
+	float proc_relief = (med_c.y * 0.72 + fine_c.y * 0.46) * highland_mask;
+
+	// Calibrated linear-space lunar albedo: deep cool-slate maria vs bright ivory-silver highlands.
+	float rock = detail * 0.65 + micro * 0.35;
+	vec3 highland = mix(vec3(0.46, 0.46, 0.42), vec3(0.84, 0.82, 0.75), rock);
+	vec3 basalt = mix(vec3(0.075, 0.092, 0.135), vec3(0.165, 0.190, 0.245), rock);
+	vec3 surface = mix(highland, basalt, maria);
+	// Flooded dark crater floors (Plato, Grimaldi).
+	surface = mix(surface, basalt * 0.82, clamp(c_sum.w, 0.0, 1.0));
+	// Concave crater bowl subtle shading (keep floors natural so directional rim/wall shadows read 3D).
+	float all_bowl = clamp(c_sum.x * 0.85 + proc_bowl * 0.55, 0.0, 1.0);
+	surface = mix(surface, surface * 0.82, all_bowl * 0.34);
+	// Bright ejecta blankets & Tycho / Copernicus ray systems.
+	surface = mix(surface, vec3(0.96, 0.96, 0.91), clamp(c_sum.z * 0.78, 0.0, 0.70));
+
+	// Spherical phase illumination & raking-light relief boost along the terminator.
+	float ndl = dot(n, light_dir);
+	float phase = smoothstep(-0.05, 0.22, ndl);
+	float term_boost = 1.0 + 1.15 * (1.0 - smoothstep(0.0, 0.68, max(ndl, 0.0)));
+	float total_relief = (c_sum.y * 0.82 + proc_relief * 0.58) * term_boost;
+	surface *= clamp(1.0 + total_relief, 0.36, 1.62);
+
+	float limb = pow(clamp(n.z, 0.0, 1.0), 0.18);
+	vec3 lit_moon = surface * (0.82 + 0.26 * clamp(ndl, 0.0, 1.0)) * (0.86 + 0.14 * limb);
+
+	// In daytime, atmospheric scattering adds sky light in front of the moon so dark maria
+	// tint gently toward the blue sky while bright highlands stay pale ivory-white.
+	vec3 day_moon = mix(lit_moon, max(lit_moon, sky_tint * 0.95), daylight_blend * 0.42);
+	vec3 earthshine = mix(vec3(0.012, 0.018, 0.034), surface * vec3(0.045, 0.062, 0.098), 0.65);
+
+	// Subtle crisp silver rim on the sunlit edge.
+	float rim_glow = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.2) * phase * 0.20;
+	vec3 final_col = mix(earthshine, day_moon, phase) + vec3(0.86, 0.91, 1.0) * rim_glow;
+
+	// At night the full sphere (with subtle earthshine) sits cleanly over stars;
+	// in daytime/twilight the unlit limb dissolves naturally into the sky.
+	float phase_alpha = mix(1.0, smoothstep(0.0, 0.30, phase), daylight_blend);
+	ALBEDO = final_col;
+	ALPHA = clamp(opacity * phase_alpha, 0.0, 1.0);
+	if (ALPHA < 0.005) {
+		discard;
+	}
+}
+"#;
+
+const MOON_HALO_SHADER: &str = r#"shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+
+uniform float opacity = 0.0;
+uniform vec3 halo_color : source_color = vec3(0.56, 0.70, 0.92);
+
+void vertex() {
+	vec3 center = MODEL_MATRIX[3].xyz;
+	float sx = length(MODEL_MATRIX[0].xyz);
+	float sy = length(MODEL_MATRIX[1].xyz);
+	vec3 cam_right = INV_VIEW_MATRIX[0].xyz;
+	vec3 cam_up = INV_VIEW_MATRIX[1].xyz;
+	vec3 world_pos = center + cam_right * (VERTEX.x * sx) + cam_up * (VERTEX.y * sy);
+	VERTEX = (VIEW_MATRIX * vec4(world_pos, 1.0)).xyz;
+}
+
+void fragment() {
+	float r = length(UV - vec2(0.5)) * 2.0;
+	if (r >= 1.0) {
+		discard;
+	}
+	// Ring-peaked glow around the moon edge so the halo frames the disk without washing out craters.
+	float outer_ring = smoothstep(0.16, 0.40, r);
+	float inner = exp(-r * r * 5.8) * 0.24 * outer_ring;
+	float outer = exp(-r * r * 1.8) * 0.11 * (1.0 - smoothstep(0.68, 1.0, r));
+	float glow = (inner + outer) * opacity;
+	ALBEDO = halo_color * glow;
+	ALPHA = clamp(glow, 0.0, 1.0);
+}
+"#;
+
+/// Sky, sun, headlight, clouds, rainbow, and precipitation for one course.
 #[derive(GodotClass)]
 #[class(base = Node3D)]
 pub struct Atmosphere {
     base: Base<Node3D>,
     procedural: Option<Gd<ProceduralSkyMaterial>>,
     saved_sky: Option<Gd<Material>>,
-    wet_ready: bool,
+    patched_roads: Vec<godot::obj::InstanceId>,
     shown_wet: f32,
+    shown_snow_cover: f32,
     shown_precip: f32,
+    shown_rainbow: f32,
+    rainbow_dir: Option<Vector3>,
+    was_raining: bool,
+    post_rain_elapsed: Option<f32>,
     precip_time: f32,
+    cloud_time: f32,
+    last_haze: Option<([f32; 3], [f32; 3], f32)>,
     effects_ready: bool,
+    valley_wisp_deck_y: f32,
 }
 
 #[godot_api]
@@ -108,11 +486,19 @@ impl INode3D for Atmosphere {
             base,
             procedural: None,
             saved_sky: None,
-            wet_ready: false,
+            patched_roads: Vec::new(),
             shown_wet: 0.0,
+            shown_snow_cover: 0.0,
             shown_precip: 0.0,
+            shown_rainbow: 0.0,
+            rainbow_dir: None,
+            was_raining: false,
+            post_rain_elapsed: None,
             precip_time: 0.0,
+            cloud_time: 0.0,
+            last_haze: None,
             effects_ready: false,
+            valley_wisp_deck_y: 445.0,
         }
     }
 }
@@ -121,7 +507,8 @@ impl INode3D for Atmosphere {
 impl Atmosphere {
     /// Drive the look from the inspection script.
     ///
-    /// `weather` is `clear`, `cloudy`, `rain`, `snow`, `fog`, or `auto`.
+    /// `weather` is `clear`, `cloudy`, `rain`, `snow`, `fog`, `auto`, or
+    /// `rainbow` / `after-rain` (post-rain clearing with rainbow).
     /// A call snaps. The rider vectors are world space.
     #[func]
     #[allow(clippy::too_many_arguments)]
@@ -137,11 +524,16 @@ impl Atmosphere {
         fy: f32,
         fz: f32,
     ) {
-        let state = atmosphere_at(
+        let weather_str = weather.to_string();
+        let mut state = atmosphere_at(
             theme.to_string().as_str(),
             hour as f32,
-            parse_weather(&weather.to_string()),
+            parse_weather(&weather_str),
         );
+        if matches!(weather_str.as_str(), "rainbow" | "after-rain") {
+            state.wetness = 0.42;
+            state.rainbow = 0.92 * rainbow_sun_factor(state.sun_elevation_deg);
+        }
         self.apply_atmosphere(&state, Vector3::new(x, y, z), Vector3::new(fx, fy, fz), 0.0);
     }
 }
@@ -151,6 +543,32 @@ impl Atmosphere {
     #[must_use]
     pub fn default_atmosphere() -> AtmosphereState {
         atmosphere_at("alpine", hour_at(TimeOfDay::Day, 0.0), Weather::Clear)
+    }
+
+    /// World-space altitude for the valley cloud deck (~445 m on high passes).
+    #[must_use]
+    pub fn valley_wisp_deck_world_y(max_course_elevation_m: f32) -> f32 {
+        if max_course_elevation_m < 300.0 {
+            let blend = (max_course_elevation_m / 300.0).clamp(0.0, 1.0);
+            return 120.0 + blend * 180.0;
+        }
+        445.0
+    }
+
+    fn course_peak_elevation_m(course: &Course) -> f32 {
+        let steps = (course.length_m() / 50.0).ceil().max(1.0) as i32;
+        (0..=steps)
+            .map(|index| {
+                let distance = course.length_m() * f64::from(index) / f64::from(steps.max(1));
+                course.elevation_at(distance)
+            })
+            .fold(0.0_f32, f32::max)
+    }
+
+    /// Tune wispy valley clouds from course elevation range.
+    pub fn configure_valley_clouds_for_course(&mut self, course: &Course) {
+        self.valley_wisp_deck_y =
+            Self::valley_wisp_deck_world_y(Self::course_peak_elevation_m(course));
     }
 
     /// Push `state` onto the sun, sky, fog, wet road, headlight, and precipitation.
@@ -169,9 +587,20 @@ impl Atmosphere {
         } else {
             (dt_s * 2.5).clamp(0.0, 1.0)
         };
+        let snow_blend = if dt_s <= 0.0 {
+            1.0
+        } else {
+            (dt_s * 1.2).clamp(0.0, 1.0)
+        };
+        let dt_clamped = dt_s.clamp(0.0, 0.1);
         self.shown_wet += (state.wetness - self.shown_wet) * blend;
+        self.shown_snow_cover += (state.snow_cover - self.shown_snow_cover) * snow_blend;
         self.shown_precip += (state.precip_intensity - self.shown_precip) * blend;
-        self.precip_time += dt_s.clamp(0.0, 0.1);
+        let manual_rainbow = self.step_post_rain_rainbow(state, dt_s, dt_clamped);
+        let target_rainbow = state.rainbow.max(manual_rainbow);
+        self.shown_rainbow += (target_rainbow - self.shown_rainbow) * blend;
+        self.precip_time += dt_clamped;
+        self.cloud_time += dt_clamped;
         self.ensure_effects();
         let forward = unit(rider_forward, Vector3::new(0.0, 0.0, -1.0));
         if self.base().is_inside_tree() {
@@ -179,10 +608,52 @@ impl Atmosphere {
         }
         self.update_sun(state);
         self.update_sky(state);
+        self.update_terrain_haze(state);
+        self.update_clouds(state, rider_pos);
+        self.update_rainbow(state, forward);
         self.update_headlight(state, rider_pos, forward);
         self.update_precip(state, rider_pos, forward);
         self.update_stars(state, forward);
+        self.update_moon(state, forward);
         self.update_road();
+    }
+
+    fn step_post_rain_rainbow(
+        &mut self,
+        state: &AtmosphereState,
+        dt_s: f32,
+        dt_clamped: f32,
+    ) -> f32 {
+        if dt_s <= 0.0 {
+            self.was_raining =
+                state.precipitation == PrecipKind::Rain && state.precip_intensity > 0.25;
+            self.post_rain_elapsed = None;
+            return 0.0;
+        }
+        if state.precipitation == PrecipKind::Rain && state.precip_intensity > 0.25 {
+            self.was_raining = true;
+            self.post_rain_elapsed = None;
+            return 0.0;
+        }
+        if state.precipitation == PrecipKind::None {
+            if self.was_raining {
+                self.was_raining = false;
+                self.post_rain_elapsed = Some(0.0);
+            }
+            if let Some(elapsed) = self.post_rain_elapsed.as_mut() {
+                *elapsed += dt_clamped;
+                if *elapsed >= POST_RAIN_TOTAL_S {
+                    self.post_rain_elapsed = None;
+                }
+            }
+            post_rain_envelope(self.post_rain_elapsed)
+                * 0.92
+                * rainbow_sun_factor(state.sun_elevation_deg)
+        } else {
+            self.was_raining = false;
+            self.post_rain_elapsed = None;
+            0.0
+        }
     }
 
     fn ensure_effects(&mut self) {
@@ -208,24 +679,23 @@ impl Atmosphere {
         for index in 0..18 {
             let mut quad = MeshInstance3D::new_alloc();
             let mut mesh = QuadMesh::new_gd();
-            mesh.set_size(Vector2::new(1.8, 1.8));
+            mesh.set_size(Vector2::new(STAR_QUAD_SIZE_M, STAR_QUAD_SIZE_M));
             quad.set_name(&format!("Star{index}"));
             quad.set_mesh(&mesh);
             quad.set_surface_override_material(0, &star_mat.clone().upcast::<Material>());
-            quad.set_position(sky_dir(index) * 380.0);
+            quad.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            quad.set_extra_cull_margin(16_000.0);
+            quad.set_position(sky_dir(index) * STAR_DIST_M);
             stars.add_child(&quad);
         }
-        let mut moon = MeshInstance3D::new_alloc();
-        moon.set_name("Moon");
-        let mut sphere = SphereMesh::new_gd();
-        sphere.set_radius(6.5);
-        sphere.set_height(13.0);
-        moon.set_mesh(&sphere);
-        moon.set_surface_override_material(0, &moon_material().upcast::<Material>());
-        moon.set_position(Vector3::new(42.0, 46.0, -120.0));
-        stars.add_child(&moon);
         stars.set_visible(false);
         root.add_child(&stars);
+
+        let moon = build_moon();
+        root.add_child(&moon);
+
+        let moon_halo = build_moon_halo();
+        root.add_child(&moon_halo);
 
         let mut quad = QuadMesh::new_gd();
         quad.set_size(Vector2::new(1.0, 1.0));
@@ -242,6 +712,15 @@ impl Atmosphere {
         precip.set_extra_cull_margin(64.0);
         precip.set_visible(false);
         root.add_child(&precip);
+
+        let clouds = build_cloud_ring();
+        root.add_child(&clouds);
+
+        let wisps = build_wisp_ring();
+        root.add_child(&wisps);
+
+        let rainbow = build_rainbow();
+        root.add_child(&rainbow);
     }
 
     fn update_sun(&self, state: &AtmosphereState) {
@@ -270,8 +749,10 @@ impl Atmosphere {
         env.set_fog_light_energy(state.fog_energy);
         env.set_fog_density(state.fog_density);
         env.set_fog_aerial_perspective(state.fog_aerial);
+        env.set_ambient_light_color(rgb(state.ambient_color));
+        env.set_ambient_light_sky_contribution(0.55);
         env.set_ambient_light_energy(state.ambient_energy);
-        env.set_tonemap_exposure(0.92 + 0.14 * state.headlight);
+        env.set_tonemap_exposure(0.96 + 0.14 * state.headlight);
         let Some(mut sky) = env.get_sky() else {
             return;
         };
@@ -344,7 +825,7 @@ impl Atmosphere {
         }
         let intensity_scale = intensity.clamp(0.35, 1.0);
         let (shader_mode, tint) = match state.precipitation {
-            PrecipKind::Snow => (1, Color::from_rgba(0.96, 0.98, 1.0, 0.68 * intensity_scale)),
+            PrecipKind::Snow => (1, Color::from_rgba(0.95, 0.97, 1.0, 0.86 * intensity_scale)),
             PrecipKind::Dust => (
                 2,
                 Color::from_rgba(0.76, 0.62, 0.42, 0.24 * intensity_scale),
@@ -365,23 +846,34 @@ impl Atmosphere {
         };
         let right = unit(Vector3::UP.cross(forward), Vector3::RIGHT);
         let up = unit(forward.cross(right), Vector3::UP);
-        let half = Vector3::new(VOL_X * 0.5, VOL_Y * 0.5, VOL_Z * 0.5);
-        let vol = Vector3::new(VOL_X, VOL_Y, VOL_Z);
-        let center = rider_pos + forward * 6.5 + up * 4.2;
+        let (vol, center) = if state.precipitation == PrecipKind::Snow {
+            (
+                Vector3::new(SNOW_VOL_X, SNOW_VOL_Y, SNOW_VOL_Z),
+                rider_pos + forward * 5.8 + up * 3.8,
+            )
+        } else {
+            (
+                Vector3::new(VOL_X, VOL_Y, VOL_Z),
+                rider_pos + forward * 6.5 + up * 4.2,
+            )
+        };
+        let half = vol * 0.5;
         let t = self.precip_time;
         for index in 0..PRECIP_COUNT {
             let speed_mul = 0.85 + hash01(index.wrapping_add(7)) * 0.4;
-            let size_mul = 0.75 + hash01(index.wrapping_add(23)) * 0.5;
+            let size_mul = 0.65 + hash01(index.wrapping_add(23)) * 0.85;
             let phase = hash01(index.wrapping_add(59)) * std::f32::consts::TAU;
             let bx = hash01(index) * 2_000.0;
-            let by = rider_pos.y - 1.5 + hash01(index.wrapping_add(17)) * VOL_Y;
+            let by = rider_pos.y - 1.5 + hash01(index.wrapping_add(17)) * vol.y;
             let bz = hash01(index.wrapping_add(41)) * 2_000.0;
             let base = Vector3::new(bx, by, bz);
             let drift = match state.precipitation {
                 PrecipKind::Snow => {
-                    let fall_speed = 1.6 * speed_mul;
-                    let sway = (t * 1.4 + phase).sin() * 0.6;
-                    Vector3::new(sway, fall_speed * t, 0.0)
+                    let fall_speed = 1.75 * speed_mul;
+                    let sway_x =
+                        (t * 1.25 + phase).sin() * 0.85 + (t * 0.52 + phase * 1.7).cos() * 0.35;
+                    let sway_z = (t * 0.90 + phase * 1.3).cos() * 0.50;
+                    Vector3::new(sway_x, fall_speed * t, sway_z)
                 }
                 PrecipKind::Dust => Vector3::new(5.0 * speed_mul * t, 0.3 * t, 0.0),
                 _ => {
@@ -399,7 +891,7 @@ impl Atmosphere {
             let local = world - rider_pos;
             let (sx, sy) = match state.precipitation {
                 PrecipKind::Snow => {
-                    let s = 0.055 * size_mul;
+                    let s = 0.068 * size_mul;
                     (s, s)
                 }
                 PrecipKind::Dust => (0.35 * size_mul, 0.18 * size_mul),
@@ -429,39 +921,600 @@ impl Atmosphere {
             let spread = (index as f32 - 8.5) * 0.16;
             let lift = 0.18 + (index % 5) as f32 * 0.07;
             let dir = (forward + right * spread + up * lift).normalized();
-            quad.set_position(dir * 280.0);
+            quad.set_position(dir * STAR_DIST_M);
             if let Some(material) = quad.get_surface_override_material(0)
                 && let Ok(mut standard) = material.try_cast::<StandardMaterial3D>()
             {
                 standard.set_albedo(Color::from_rgba(1.0, 0.98, 0.92, alpha));
             }
         }
-        if let Some(mut moon) = stars.try_get_node_as::<MeshInstance3D>("Moon") {
-            moon.set_position(forward * 240.0 + up * 78.0 + right * 36.0);
-            if let Some(material) = moon.get_surface_override_material(0)
-                && let Ok(mut standard) = material.try_cast::<StandardMaterial3D>()
-            {
-                standard.set_albedo(Color::from_rgba(0.95, 0.95, 0.90, alpha));
+    }
+
+    fn update_moon(&self, state: &AtmosphereState, forward: Vector3) {
+        let Some(mut moon) = self.base().try_get_node_as::<MeshInstance3D>("Moon") else {
+            return;
+        };
+        let night = state.stars.clamp(0.0, 1.0);
+        let twilight = smoothstep(22.0, 2.0, state.sun_elevation_deg);
+        let storm_clear = (1.0 - (state.fog_density * 650.0).clamp(0.0, 0.88))
+            * (1.0 - state.precip_intensity * 0.85);
+        let base_opacity = (0.36 + 0.42 * twilight + 0.22 * night).clamp(0.0, 1.0);
+        let opacity = (base_opacity * storm_clear).clamp(0.0, 1.0);
+        let show = opacity > 0.02;
+        moon.set_visible(show);
+        let fwd_horiz = unit(
+            Vector3::new(forward.x, 0.0, forward.z),
+            Vector3::new(0.0, 0.0, -1.0),
+        );
+        let right = unit(fwd_horiz.cross(Vector3::UP), Vector3::RIGHT);
+        let dir = unit(
+            fwd_horiz * 0.90 + right * 0.30 + Vector3::UP * 0.215,
+            fwd_horiz,
+        );
+        if let Some(mut halo) = self.base().try_get_node_as::<MeshInstance3D>("MoonHalo") {
+            let halo_opacity = ((night * 0.85 + twilight * 0.30) * storm_clear).clamp(0.0, 1.0);
+            let show_halo = show && halo_opacity > 0.02;
+            halo.set_visible(show_halo);
+            if show_halo {
+                halo.set_position(dir * (MOON_DIST_M + 150.0));
+                if let Some(material) = halo.get_surface_override_material(0)
+                    && let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>()
+                {
+                    shader_mat.set_shader_parameter("opacity", &halo_opacity.to_variant());
+                }
             }
+        }
+        if !show {
+            return;
+        }
+        let pos = dir * MOON_DIST_M;
+        let z_axis = -dir;
+        let y_axis = Vector3::UP;
+        let x_axis = unit(y_axis.cross(z_axis), Vector3::RIGHT);
+        let y_ortho = unit(z_axis.cross(x_axis), Vector3::UP);
+        moon.set_transform(Transform3D::new(
+            Basis::from_cols(x_axis, y_ortho, z_axis),
+            pos,
+        ));
+        let daylight_blend = (1.0 - night).clamp(0.0, 1.0);
+        if let Some(material) = moon.get_surface_override_material(0)
+            && let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>()
+        {
+            shader_mat.set_shader_parameter("opacity", &opacity.to_variant());
+            shader_mat.set_shader_parameter("daylight_blend", &daylight_blend.to_variant());
+            shader_mat.set_shader_parameter("sky_tint", &rgb(state.sky_zenith).to_variant());
         }
     }
 
     fn update_road(&mut self) {
-        let Some(road) = child_as::<MeshInstance3D>(self.base().get_parent(), "Road") else {
+        let Some(parent) = self.base().get_parent() else {
             return;
         };
-        let Some(material) = road.get_surface_override_material(0) else {
-            return;
-        };
-        let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>() else {
-            return;
-        };
-        if !self.wet_ready {
-            self.wet_ready = true;
-            patch_wetness(&mut shader_mat);
+        let wet = self.shown_wet.to_variant();
+        let snow = self.shown_snow_cover.to_variant();
+        let count = parent.get_child_count();
+        for index in 0..count {
+            let Some(child) = parent.get_child(index) else {
+                continue;
+            };
+            let name = child.get_name().to_string();
+            let is_road = name.starts_with("Road");
+            let is_trail = name.starts_with("Trail");
+            if !is_road && !is_trail {
+                continue;
+            }
+            let Ok(mesh) = child.try_cast::<MeshInstance3D>() else {
+                continue;
+            };
+            let Some(material) = mesh.get_surface_override_material(0) else {
+                continue;
+            };
+            let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>() else {
+                continue;
+            };
+            if is_road {
+                let id = shader_mat.instance_id();
+                if !self.patched_roads.contains(&id) {
+                    patch_wetness(&mut shader_mat);
+                    self.patched_roads.push(id);
+                }
+                shader_mat.set_shader_parameter("wetness", &wet);
+            }
+            shader_mat.set_shader_parameter("snow_cover", &snow);
         }
-        shader_mat.set_shader_parameter("wetness", &self.shown_wet.to_variant());
     }
+
+    fn update_terrain_haze(&mut self, state: &AtmosphereState) {
+        if let Some((prev_fog, prev_hor, prev_snow)) = self.last_haze
+            && colors_close(prev_fog, state.fog_color)
+            && colors_close(prev_hor, state.sky_horizon)
+            && (prev_snow - self.shown_snow_cover).abs() < 0.002
+        {
+            return;
+        }
+        let Some(terrain) = child_as::<Node3D>(self.base().get_parent(), "Terrain") else {
+            return;
+        };
+        let haze = rgb(state.fog_color).to_variant();
+        let horizon = rgb(state.sky_horizon).to_variant();
+        let snow_cover = self.shown_snow_cover.to_variant();
+        let mut applied = false;
+        let mut seen = Vec::new();
+        let count = terrain.get_child_count();
+        for index in 0..count {
+            let Some(child) = terrain.get_child(index) else {
+                continue;
+            };
+            if let Ok(mesh) = child.clone().try_cast::<MeshInstance3D>() {
+                applied |= apply_haze_to_mesh(&mesh, &haze, &horizon, &snow_cover, &mut seen);
+            } else if let Ok(group) = child.try_cast::<Node3D>() {
+                let nested = group.get_child_count();
+                for sub in 0..nested {
+                    if let Some(sub_node) = group.get_child(sub)
+                        && let Ok(mesh) = sub_node.try_cast::<MeshInstance3D>()
+                    {
+                        applied |=
+                            apply_haze_to_mesh(&mesh, &haze, &horizon, &snow_cover, &mut seen);
+                    }
+                }
+            }
+        }
+        if applied {
+            self.last_haze = Some((state.fog_color, state.sky_horizon, self.shown_snow_cover));
+        }
+    }
+
+    fn update_rainbow(&mut self, state: &AtmosphereState, forward: Vector3) {
+        let Some(mut rainbow) = self.base().try_get_node_as::<MeshInstance3D>("Rainbow") else {
+            return;
+        };
+        let opacity = self.shown_rainbow.clamp(0.0, 1.0);
+        let show = opacity > 0.01;
+        rainbow.set_visible(show);
+        if !show {
+            self.rainbow_dir = None;
+            return;
+        }
+        let dir = match self.rainbow_dir {
+            Some(saved) => saved,
+            None => {
+                let sun_dir = sun_direction(state.sun_elevation_deg, state.sun_azimuth_deg);
+                let anti_horiz = unit(
+                    Vector3::new(-sun_dir.x, 0.0, -sun_dir.z),
+                    Vector3::new(0.7, 0.0, -0.7),
+                );
+                let fwd_horiz = unit(
+                    Vector3::new(forward.x, 0.0, forward.z),
+                    Vector3::new(0.0, 0.0, -1.0),
+                );
+                let chosen = if anti_horiz.dot(fwd_horiz) >= 0.65 {
+                    anti_horiz
+                } else {
+                    let right = unit(Vector3::UP.cross(fwd_horiz), Vector3::RIGHT);
+                    let side_sign = if anti_horiz.dot(right) >= 0.0 {
+                        1.0
+                    } else {
+                        -1.0
+                    };
+                    unit(fwd_horiz + right * (0.20 * side_sign), fwd_horiz)
+                };
+                self.rainbow_dir = Some(chosen);
+                chosen
+            }
+        };
+        let apex_elev_deg = (30.0 - state.sun_elevation_deg * 0.35).clamp(14.0, 19.0);
+        let apex_y = RAINBOW_DIST_M * apex_elev_deg.to_radians().tan();
+        let center_y = apex_y - RAINBOW_PRIMARY_R_M;
+        let pos = dir * RAINBOW_DIST_M + Vector3::new(0.0, center_y, 0.0);
+        let z_axis = -dir;
+        let y_axis = Vector3::UP;
+        let x_axis = unit(y_axis.cross(z_axis), Vector3::RIGHT);
+        rainbow.set_transform(Transform3D::new(
+            Basis::from_cols(x_axis, y_axis, z_axis),
+            pos,
+        ));
+        if let Some(material) = rainbow.get_surface_override_material(0)
+            && let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>()
+        {
+            shader_mat.set_shader_parameter("opacity", &opacity.to_variant());
+            shader_mat.set_shader_parameter("sun_tint", &rgb(state.sun_color).to_variant());
+        }
+    }
+
+    fn update_clouds(&self, state: &AtmosphereState, rider_pos: Vector3) {
+        let sun_dir = sun_direction(state.sun_elevation_deg, state.sun_azimuth_deg);
+        let lit = rgb(state.cloud_lit).to_variant();
+        let shadow = rgb(state.cloud_shadow).to_variant();
+
+        if let Some(mut clouds) = self.base().try_get_node_as::<MultiMeshInstance3D>("Clouds") {
+            let show = state.cloud_opacity > 0.02;
+            clouds.set_visible(show);
+            if show {
+                clouds.set_rotation(Vector3::new(0.0, self.cloud_time * 0.0022, 0.0));
+                if let Some(material) = clouds.get_material_override()
+                    && let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>()
+                {
+                    shader_mat.set_shader_parameter("sun_dir", &sun_dir.to_variant());
+                    shader_mat.set_shader_parameter("lit_color", &lit);
+                    shader_mat.set_shader_parameter("shadow_color", &shadow);
+                    shader_mat.set_shader_parameter("opacity", &state.cloud_opacity.to_variant());
+                }
+            }
+        }
+
+        if let Some(mut wisps) = self
+            .base()
+            .try_get_node_as::<MultiMeshInstance3D>("CloudWisps")
+        {
+            let show = state.valley_cloud_opacity > 0.02;
+            wisps.set_visible(show);
+            if show {
+                wisps.set_position(Vector3::new(
+                    0.0,
+                    self.valley_wisp_deck_y - rider_pos.y,
+                    0.0,
+                ));
+                wisps.set_rotation(Vector3::new(0.0, -self.cloud_time * 0.0011, 0.0));
+                if let Some(material) = wisps.get_material_override()
+                    && let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>()
+                {
+                    shader_mat.set_shader_parameter("lit_color", &lit);
+                    shader_mat.set_shader_parameter("shadow_color", &shadow);
+                    shader_mat
+                        .set_shader_parameter("opacity", &state.valley_cloud_opacity.to_variant());
+                }
+            }
+        }
+    }
+}
+
+fn apply_haze_to_mesh(
+    mesh: &Gd<MeshInstance3D>,
+    haze: &Variant,
+    horizon: &Variant,
+    snow_cover: &Variant,
+    seen: &mut Vec<godot::obj::InstanceId>,
+) -> bool {
+    let Some(material) = mesh.get_surface_override_material(0) else {
+        return false;
+    };
+    let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>() else {
+        return false;
+    };
+    let id = shader_mat.instance_id();
+    if seen.contains(&id) {
+        return true;
+    }
+    seen.push(id);
+    shader_mat.set_shader_parameter("haze_color", haze);
+    shader_mat.set_shader_parameter("horizon_color", horizon);
+    shader_mat.set_shader_parameter("snow_cover", snow_cover);
+    true
+}
+
+fn build_rainbow() -> Gd<MeshInstance3D> {
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name("Rainbow");
+    node.set_mesh(&build_rainbow_mesh());
+    node.set_surface_override_material(0, &rainbow_shader_material().upcast::<Material>());
+    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    node.set_extra_cull_margin(4_000.0);
+    node.set_visible(false);
+    node
+}
+
+fn build_rainbow_mesh() -> Gd<ArrayMesh> {
+    let mut positions = PackedVector3Array::new();
+    let mut uvs = PackedVector2Array::new();
+    let mut indices = PackedInt32Array::new();
+    let half_arc = 98.0_f32.to_radians();
+    for step in 0..=RAINBOW_SEGMENTS {
+        let v = step as f32 / RAINBOW_SEGMENTS as f32;
+        let theta = -half_arc + v * (2.0 * half_arc);
+        let sin_t = theta.sin();
+        let cos_t = theta.cos();
+        positions.push(Vector3::new(
+            RAINBOW_INNER_R_M * sin_t,
+            RAINBOW_INNER_R_M * cos_t,
+            0.0,
+        ));
+        uvs.push(Vector2::new(0.0, v));
+        positions.push(Vector3::new(
+            RAINBOW_OUTER_R_M * sin_t,
+            RAINBOW_OUTER_R_M * cos_t,
+            0.0,
+        ));
+        uvs.push(Vector2::new(1.0, v));
+        if step < RAINBOW_SEGMENTS {
+            let base = (step * 2) as i32;
+            indices.push(base);
+            indices.push(base + 1);
+            indices.push(base + 2);
+            indices.push(base + 1);
+            indices.push(base + 3);
+            indices.push(base + 2);
+        }
+    }
+    let mut arrays = VarArray::new();
+    arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+    arrays.set(ArrayType::VERTEX.ord() as usize, &positions.to_variant());
+    arrays.set(ArrayType::TEX_UV.ord() as usize, &uvs.to_variant());
+    arrays.set(ArrayType::INDEX.ord() as usize, &indices.to_variant());
+    let mut mesh = ArrayMesh::new_gd();
+    mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
+    mesh
+}
+
+fn rainbow_shader_material() -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(RAINBOW_SHADER);
+    let mut material = ShaderMaterial::new_gd();
+    material.set_shader(&shader);
+    material
+}
+
+fn post_rain_envelope(elapsed: Option<f32>) -> f32 {
+    let Some(t) = elapsed else {
+        return 0.0;
+    };
+    if t <= 0.0 || t >= POST_RAIN_TOTAL_S {
+        return 0.0;
+    }
+    if t < POST_RAIN_FADE_IN_S {
+        let u = (t / POST_RAIN_FADE_IN_S).clamp(0.0, 1.0);
+        u * u * (3.0 - 2.0 * u)
+    } else if t < POST_RAIN_FADE_IN_S + POST_RAIN_HOLD_S {
+        1.0
+    } else {
+        let u =
+            ((t - POST_RAIN_FADE_IN_S - POST_RAIN_HOLD_S) / POST_RAIN_FADE_OUT_S).clamp(0.0, 1.0);
+        1.0 - u * u * (3.0 - 2.0 * u)
+    }
+}
+
+fn build_cloud_ring() -> Gd<MultiMeshInstance3D> {
+    let mesh = build_stylized_cloud_mesh();
+    let mut multi = MultiMesh::new_gd();
+    multi.set_transform_format(TransformFormat::TRANSFORM_3D);
+    multi.set_mesh(&mesh.upcast::<Mesh>());
+    multi.set_instance_count(CLOUD_COUNT as i32);
+
+    for index in 0..CLOUD_COUNT {
+        let frac = index as f32 / CLOUD_COUNT as f32;
+        let angle = frac * std::f32::consts::TAU
+            + (hash01(index.wrapping_add(13)) - 0.5)
+                * (std::f32::consts::TAU / CLOUD_COUNT as f32)
+                * 0.42;
+        let radius = 2_900.0 + hash01(index.wrapping_add(31)) * 1_400.0;
+        let height = 560.0 + hash01(index.wrapping_add(53)) * 320.0;
+        let pos = Vector3::new(angle.sin() * radius, height, angle.cos() * radius);
+
+        let width = 560.0 + hash01(index.wrapping_add(71)) * 380.0;
+        let tall = 200.0 + hash01(index.wrapping_add(97)) * 115.0;
+        let depth = 220.0 + hash01(index.wrapping_add(113)) * 150.0;
+        // Face tangential to the ring so wide graphic silhouettes read broadside.
+        let flip_yaw = if index % 2 == 1 {
+            std::f32::consts::PI
+        } else {
+            0.0
+        };
+        let yaw = angle + flip_yaw + (hash01(index.wrapping_add(131)) - 0.5) * 0.35;
+        let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(0.0, yaw, 0.0))
+            * Basis::from_scale(Vector3::new(width, tall, depth));
+        multi.set_instance_transform(index as i32, Transform3D::new(basis, pos));
+    }
+
+    let mut node = MultiMeshInstance3D::new_alloc();
+    node.set_name("Clouds");
+    node.set_multimesh(&multi);
+    node.set_material_override(&cloud_shader_material().upcast::<Material>());
+    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    node.set_extra_cull_margin(6_000.0);
+    node
+}
+
+fn build_wisp_ring() -> Gd<MultiMeshInstance3D> {
+    let mesh = build_wisp_mesh();
+    let mut multi = MultiMesh::new_gd();
+    multi.set_transform_format(TransformFormat::TRANSFORM_3D);
+    multi.set_mesh(&mesh.upcast::<Mesh>());
+    multi.set_instance_count(WISP_COUNT as i32);
+
+    for index in 0..WISP_COUNT {
+        let frac = index as f32 / WISP_COUNT as f32;
+        let angle =
+            frac * std::f32::consts::TAU + 0.35 + (hash01(index.wrapping_add(211)) - 0.5) * 0.3;
+        let radius = 1_850.0 + hash01(index.wrapping_add(227)) * 1_350.0;
+        let height = -25.0 + hash01(index.wrapping_add(241)) * 50.0;
+        let pos = Vector3::new(angle.sin() * radius, height, angle.cos() * radius);
+
+        let width = 460.0 + hash01(index.wrapping_add(257)) * 340.0;
+        let tall = 70.0 + hash01(index.wrapping_add(271)) * 40.0;
+        let depth = 160.0 + hash01(index.wrapping_add(283)) * 110.0;
+        let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(0.0, angle, 0.0))
+            * Basis::from_scale(Vector3::new(width, tall, depth));
+        multi.set_instance_transform(index as i32, Transform3D::new(basis, pos));
+    }
+
+    let mut node = MultiMeshInstance3D::new_alloc();
+    node.set_name("CloudWisps");
+    node.set_multimesh(&multi);
+    node.set_material_override(&wisp_shader_material().upcast::<Material>());
+    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    node.set_extra_cull_margin(5_000.0);
+    node
+}
+
+/// Faceted flat-bottomed stylized cloud polyhedron matching `art-direction.md`.
+fn build_stylized_cloud_mesh() -> Gd<ArrayMesh> {
+    let base = [
+        (Vector3::new(-0.52, 0.0, 0.00), 0.10_f32),
+        (Vector3::new(-0.28, 0.0, -0.18), 0.12),
+        (Vector3::new(0.00, 0.0, -0.22), 0.12),
+        (Vector3::new(0.28, 0.0, -0.16), 0.12),
+        (Vector3::new(0.50, 0.0, 0.00), 0.10),
+        (Vector3::new(0.28, 0.0, 0.17), 0.12),
+        (Vector3::new(0.00, 0.0, 0.22), 0.12),
+        (Vector3::new(-0.28, 0.0, 0.19), 0.12),
+    ];
+    let ridge = [
+        (Vector3::new(-0.27, 0.14, 0.02), 0.78_f32),
+        (Vector3::new(-0.13, 0.11, -0.01), 0.60),
+        (Vector3::new(0.02, 0.22, 0.00), 1.00),
+        (Vector3::new(0.17, 0.10, 0.01), 0.58),
+        (Vector3::new(0.28, 0.13, -0.01), 0.74),
+    ];
+    let bottom = (Vector3::new(0.0, -0.018, 0.0), 0.0_f32);
+    let center = Vector3::new(0.0, 0.08, 0.0);
+
+    let mut positions = PackedVector3Array::new();
+    let mut normals = PackedVector3Array::new();
+    let mut colors = PackedColorArray::new();
+
+    let front_tris = [
+        (base[0], ridge[0], base[7]),
+        (base[7], ridge[0], ridge[1]),
+        (base[7], ridge[1], base[6]),
+        (base[6], ridge[1], ridge[2]),
+        (base[6], ridge[2], ridge[3]),
+        (base[6], ridge[3], base[5]),
+        (base[5], ridge[3], ridge[4]),
+        (base[5], ridge[4], base[4]),
+    ];
+    let back_tris = [
+        (base[0], base[1], ridge[0]),
+        (base[1], ridge[1], ridge[0]),
+        (base[1], base[2], ridge[1]),
+        (base[2], ridge[2], ridge[1]),
+        (base[2], ridge[3], ridge[2]),
+        (base[2], base[3], ridge[3]),
+        (base[3], ridge[4], ridge[3]),
+        (base[3], base[4], ridge[4]),
+    ];
+    for (a, b, c) in front_tris.into_iter().chain(back_tris) {
+        push_outward_tri(&mut positions, &mut normals, &mut colors, a, b, c, center);
+    }
+    for i in 0..base.len() {
+        let next = (i + 1) % base.len();
+        push_outward_tri(
+            &mut positions,
+            &mut normals,
+            &mut colors,
+            bottom,
+            base[i],
+            base[next],
+            center,
+        );
+    }
+    upload_cloud_arrays(positions, normals, colors)
+}
+
+/// Thin elongated faceted cloud band for distant valley wisps.
+fn build_wisp_mesh() -> Gd<ArrayMesh> {
+    let base = [
+        (Vector3::new(-0.55, 0.0, 0.0), 0.15_f32),
+        (Vector3::new(-0.18, 0.0, -0.14), 0.25),
+        (Vector3::new(0.22, 0.0, -0.12), 0.25),
+        (Vector3::new(0.55, 0.0, 0.0), 0.15),
+        (Vector3::new(0.20, 0.0, 0.14), 0.25),
+        (Vector3::new(-0.20, 0.0, 0.14), 0.25),
+    ];
+    let apex = (Vector3::new(0.0, 0.065, 0.0), 0.95_f32);
+    let bottom = (Vector3::new(0.0, -0.015, 0.0), 0.05_f32);
+    let center = Vector3::new(0.0, 0.02, 0.0);
+
+    let mut positions = PackedVector3Array::new();
+    let mut normals = PackedVector3Array::new();
+    let mut colors = PackedColorArray::new();
+    for i in 0..base.len() {
+        let next = (i + 1) % base.len();
+        push_outward_tri(
+            &mut positions,
+            &mut normals,
+            &mut colors,
+            apex,
+            base[i],
+            base[next],
+            center,
+        );
+        push_outward_tri(
+            &mut positions,
+            &mut normals,
+            &mut colors,
+            bottom,
+            base[next],
+            base[i],
+            center,
+        );
+    }
+    upload_cloud_arrays(positions, normals, colors)
+}
+
+fn push_outward_tri(
+    positions: &mut PackedVector3Array,
+    normals: &mut PackedVector3Array,
+    colors: &mut PackedColorArray,
+    a: (Vector3, f32),
+    mut b: (Vector3, f32),
+    mut c: (Vector3, f32),
+    center: Vector3,
+) {
+    let centroid = (a.0 + b.0 + c.0) / 3.0;
+    let mut normal = (c.0 - a.0).cross(b.0 - a.0);
+    if normal.dot(centroid - center) < 0.0 {
+        std::mem::swap(&mut b, &mut c);
+        normal = -normal;
+    }
+    let normal = unit(normal, Vector3::UP);
+    for (pos, shade) in [a, b, c] {
+        positions.push(pos);
+        normals.push(normal);
+        colors.push(Color::from_rgba(shade, shade, shade, 1.0));
+    }
+}
+
+fn upload_cloud_arrays(
+    positions: PackedVector3Array,
+    normals: PackedVector3Array,
+    colors: PackedColorArray,
+) -> Gd<ArrayMesh> {
+    let mut arrays = VarArray::new();
+    arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+    arrays.set(ArrayType::VERTEX.ord() as usize, &positions.to_variant());
+    arrays.set(ArrayType::NORMAL.ord() as usize, &normals.to_variant());
+    arrays.set(ArrayType::COLOR.ord() as usize, &colors.to_variant());
+    let mut mesh = ArrayMesh::new_gd();
+    mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
+    mesh
+}
+
+fn cloud_shader_material() -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(CLOUD_SHADER);
+    let mut material = ShaderMaterial::new_gd();
+    material.set_shader(&shader);
+    material
+}
+
+fn wisp_shader_material() -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(WISP_SHADER);
+    let mut material = ShaderMaterial::new_gd();
+    material.set_shader(&shader);
+    material
+}
+
+fn sun_direction(elevation_deg: f32, azimuth_deg: f32) -> Vector3 {
+    let elev = elevation_deg.to_radians();
+    let azim = azimuth_deg.to_radians();
+    unit(
+        Vector3::new(elev.cos() * azim.sin(), elev.sin(), elev.cos() * azim.cos()),
+        Vector3::new(0.45, 0.56, 0.69),
+    )
+}
+
+fn colors_close(a: [f32; 3], b: [f32; 3]) -> bool {
+    (a[0] - b[0]).abs() < 0.002 && (a[1] - b[1]).abs() < 0.002 && (a[2] - b[2]).abs() < 0.002
 }
 
 fn paint_sky(sky: &mut Gd<ProceduralSkyMaterial>, state: &AtmosphereState) {
@@ -506,17 +1559,60 @@ fn star_material() -> Gd<StandardMaterial3D> {
     material.set_transparency(Transparency::ALPHA);
     material.set_albedo(Color::from_rgba(1.0, 0.98, 0.92, 0.0));
     material.set_billboard_mode(BillboardMode::ENABLED);
+    material.set_render_priority(-3);
     material
 }
 
-fn moon_material() -> Gd<StandardMaterial3D> {
-    let mut material = StandardMaterial3D::new_gd();
-    material.set_shading_mode(ShadingMode::UNSHADED);
-    material.set_transparency(Transparency::ALPHA);
-    material.set_albedo(Color::from_rgba(0.92, 0.93, 0.88, 0.0));
-    material.set_emission(Color::from_rgb(0.85, 0.88, 0.95));
-    material.set_emission_energy_multiplier(0.4);
+fn build_moon() -> Gd<MeshInstance3D> {
+    let mut moon = MeshInstance3D::new_alloc();
+    moon.set_name("Moon");
+    let mut sphere = SphereMesh::new_gd();
+    sphere.set_radius(MOON_RADIUS_M);
+    sphere.set_height(MOON_RADIUS_M * 2.0);
+    sphere.set_radial_segments(48);
+    sphere.set_rings(24);
+    moon.set_mesh(&sphere);
+    moon.set_surface_override_material(0, &moon_shader_material().upcast::<Material>());
+    moon.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    moon.set_extra_cull_margin(16_000.0);
+    moon.set_visible(false);
+    moon
+}
+
+fn build_moon_halo() -> Gd<MeshInstance3D> {
+    let mut halo = MeshInstance3D::new_alloc();
+    halo.set_name("MoonHalo");
+    let mut quad = QuadMesh::new_gd();
+    quad.set_size(Vector2::new(MOON_HALO_SIZE_M, MOON_HALO_SIZE_M));
+    halo.set_mesh(&quad);
+    halo.set_surface_override_material(0, &moon_halo_shader_material().upcast::<Material>());
+    halo.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    halo.set_extra_cull_margin(16_000.0);
+    halo.set_visible(false);
+    halo
+}
+
+fn moon_shader_material() -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(MOON_SHADER);
+    let mut material = ShaderMaterial::new_gd();
+    material.set_shader(&shader);
+    material.set_render_priority(-1);
     material
+}
+
+fn moon_halo_shader_material() -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(MOON_HALO_SHADER);
+    let mut material = ShaderMaterial::new_gd();
+    material.set_shader(&shader);
+    material.set_render_priority(-2);
+    material
+}
+
+fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 fn precip_shader_material() -> Gd<ShaderMaterial> {

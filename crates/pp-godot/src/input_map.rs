@@ -127,6 +127,70 @@ pub fn install() {
     );
     bind_keys(&mut map, "gear_down", &[Key::COMMA], &[], None);
     bind_keys(&mut map, "gear_up", &[Key::PERIOD], &[], None);
+    bind_axis_half(
+        &mut map,
+        "look_left",
+        &[Key::J],
+        JoyAxis::RIGHT_X,
+        -1.0,
+        0.18,
+    );
+    bind_axis_half(
+        &mut map,
+        "look_right",
+        &[Key::L],
+        JoyAxis::RIGHT_X,
+        1.0,
+        0.18,
+    );
+    bind_axis_half(&mut map, "look_up", &[Key::I], JoyAxis::RIGHT_Y, -1.0, 0.18);
+    bind_axis_half(
+        &mut map,
+        "look_down",
+        &[Key::K],
+        JoyAxis::RIGHT_Y,
+        1.0,
+        0.18,
+    );
+    bind_keys(
+        &mut map,
+        "camera_reset",
+        &[Key::V],
+        &[JoyButton::RIGHT_STICK],
+        None,
+    );
+    bind_keys(
+        &mut map,
+        "camera_look_back",
+        &[Key::Q],
+        &[JoyButton::LEFT_SHOULDER],
+        None,
+    );
+}
+
+fn bind_axis_half(
+    map: &mut Gd<InputMap>,
+    action: &str,
+    keys: &[Key],
+    axis: JoyAxis,
+    axis_value: f32,
+    deadzone: f32,
+) {
+    if map.has_action(action) {
+        map.action_erase_events(action);
+    } else {
+        map.add_action(action);
+    }
+    map.action_set_deadzone(action, deadzone);
+    for key in keys {
+        let mut event = InputEventKey::new_gd();
+        event.set_physical_keycode(*key);
+        map.action_add_event(action, &event);
+    }
+    let mut motion = InputEventJoypadMotion::new_gd();
+    motion.set_axis(axis);
+    motion.set_axis_value(axis_value);
+    map.action_add_event(action, &motion);
 }
 
 fn bind_keys(

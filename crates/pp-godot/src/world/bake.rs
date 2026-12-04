@@ -26,7 +26,8 @@ use crate::world::scenery::{self, ScatterReport};
 use crate::world::terrain::{
     apply_crossing_notches, crossing_span, crossing_travel_spans, crossing_water_landmarks,
     crossing_water_pieces, detail_noise, field_from_samples_streaming, ground_color_rgba,
-    penguin_pass_hut_landmark, sample_centerline, sample_path_window,
+    is_viaduct_crossing, penguin_pass_hut_landmark, penguin_pass_km0_village_landmark,
+    sample_centerline, sample_path_window,
 };
 
 /// Interleaved mesh surface for `ArrayMesh::add_surface_from_arrays`.
@@ -98,7 +99,18 @@ pub struct PreparedWaterPiece {
 pub struct PreparedBridge {
     pub position: [f32; 3],
     pub yaw: f32,
+    pub pitch: f32,
+    pub prop_id: &'static str,
+    pub scale_y: f32,
+    pub scale_z: f32,
     pub water: Vec<PreparedWaterPiece>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct PreparedMountPenguin {
+    pub position: [f32; 3],
+    pub yaw: f32,
+    pub scale: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -143,6 +155,7 @@ pub struct PreparedClosedWorld {
     pub chunks: Vec<PreparedChunkMesh>,
     pub far: Option<(MeshData, i32)>,
     pub horizon: Option<MeshData>,
+    pub mount_penguin: Option<PreparedMountPenguin>,
     pub volcano_mesh: Option<MeshData>,
     pub volcano_plume: Option<(MeshData, [f32; 3])>,
     pub road_runs: Vec<PreparedRoadRun>,
@@ -216,15 +229,88 @@ fn push_flat_triangle(mesh: &mut MeshData, a: [f32; 3], b: [f32; 3], c: [f32; 3]
     }
 }
 
-/// Distant peak mesh matching [`super::terrain::emit_horizon`].
+fn course_center_xz(course: &Course) -> (f32, f32) {
+    const SAMPLES: i32 = 12;
+    let mut sx = 0.0_f32;
+    let mut sz = 0.0_f32;
+    for index in 0..SAMPLES {
+        let distance = course.length_m() * f64::from(index) / f64::from(SAMPLES);
+        let at = course.position_at(distance);
+        sx += at[0];
+        sz += at[2];
+    }
+    (sx / SAMPLES as f32, sz / SAMPLES as f32)
+}
+
+fn course_bounding_radius(course: &Course, center_x: f32, center_z: f32) -> f32 {
+    let mut radius = 420.0_f32;
+    let mut distance = 0.0_f64;
+    while distance < course.length_m() {
+        let at = course.position_at(distance);
+        let dx = at[0] - center_x;
+        let dz = at[2] - center_z;
+        radius = radius.max((dx * dx + dz * dz).sqrt());
+        distance += 80.0;
+    }
+    radius
+}
+
+fn alpine_peak_envelope(angle: f32, radial: f32) -> f32 {
+    const PEAKS: i32 = 10;
+    let mut ridge = 0.0_f32;
+    for index in 0..PEAKS {
+        let peak_angle = index as f32 / PEAKS as f32 * std::f32::consts::TAU
+            + peak_hash(index as f32, 0.7) * 0.38;
+        let peak_top = 1_250.0 + peak_hash(index as f32, 1.9) * 550.0;
+        let shoulder = 0.22 + peak_hash(index as f32, 2.6) * 0.34;
+        let mut delta = angle - peak_angle;
+        while delta > std::f32::consts::PI {
+            delta -= std::f32::consts::TAU;
+        }
+        while delta < -std::f32::consts::PI {
+            delta += std::f32::consts::TAU;
+        }
+        let ang = delta.abs() / shoulder;
+        let spike = (1.0 - ang * ang).clamp(0.0, 1.0).powf(1.35);
+        let stepped = (spike * 5.0).floor() / 5.0;
+        ridge = ridge.max(peak_top * stepped);
+    }
+    let rim = smoothstep(0.0, 0.42, radial) * (1.0 - smoothstep(0.76, 1.0, radial));
+    ridge * rim
+}
+
+fn alpine_horizon_color(height_above_ground: f32) -> [f32; 4] {
+    let band = (height_above_ground / 180.0).floor() as i32;
+    let granite = match band.rem_euclid(3) {
+        0 => [0.38, 0.34, 0.30],
+        1 => [0.42, 0.38, 0.34],
+        _ => [0.36, 0.33, 0.30],
+    };
+    let snow = smoothstep(1_050.0, 1_520.0, height_above_ground);
+    lerp_rgb(granite, [0.94, 0.96, 0.98], snow)
+}
+
+/// Distant backdrop mesh: desert mesa, or an alpine multi-peak amphitheatre.
 #[must_use]
 pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> MeshData {
-    let (anchor_x, anchor_z) = horizon_in_view(course);
     let desert = theme.name == "desert";
-    let peak_h = if desert { 620.0 } else { 1_250.0 };
+    let alpine = theme.name == "alpine";
+    let (center_x, center_z) = if alpine {
+        course_center_xz(course)
+    } else {
+        horizon_in_view(course)
+    };
+    let bound_r = if alpine {
+        course_bounding_radius(course, center_x, center_z)
+    } else {
+        0.0
+    };
+    let peak_h = if desert { 620.0 } else { 1_650.0 };
+    let inner_r = bound_r + 520.0;
+    let outer_r = bound_r + 2_250.0;
     let base_r = if desert { 1_600.0 } else { 720.0 };
-    let rings = 26_i32;
-    let sectors = 40_i32;
+    let rings = if alpine { 24_i32 } else { 26_i32 };
+    let sectors = if alpine { 48_i32 } else { 40_i32 };
     let mut grid: Vec<[f32; 3]> = Vec::with_capacity(((rings + 1) * (sectors + 1)) as usize);
     for ir in 0..=rings {
         let radial = ir as f32 / rings as f32;
@@ -238,6 +324,13 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
                     base_r * radial * (1.0 + shoulder * 0.08),
                     peak_h * (1.0 - drop),
                 )
+            } else if alpine {
+                let ring_bulge = (1.0 + shoulder * 0.24 + noise * 0.1).max(0.75);
+                // Strictly exterior annular ring: zero triangles ever overlap the course.
+                (
+                    inner_r + (outer_r - inner_r) * radial * ring_bulge,
+                    alpine_peak_envelope(angle, radial),
+                )
             } else {
                 let cone = (1.0 - radial).powf(1.28);
                 (
@@ -245,11 +338,16 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
                     peak_h * cone * (1.0 + noise + shoulder * 0.12 * radial),
                 )
             };
-            let x = anchor_x + angle.cos() * r;
-            let z = anchor_z + angle.sin() * r;
+            let x = center_x + angle.cos() * r;
+            let z = center_z + angle.sin() * r;
             let ground = field.height(x, z);
-            let skirt = smoothstep(0.82, 1.0, radial);
-            let y = (ground + h * (1.0 - skirt)).max(ground);
+            let y = if alpine {
+                let seam_drop = -28.0 * (1.0 - smoothstep(0.0, 0.14, radial));
+                ground + h + seam_drop
+            } else {
+                let skirt = smoothstep(0.82, 1.0, radial);
+                (ground + h * (1.0 - skirt)).max(ground)
+            };
             grid.push([x, y, z]);
         }
     }
@@ -269,6 +367,8 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
                 } else {
                     [0.62, 0.45, 0.28, 1.0]
                 }
+            } else if alpine {
+                alpine_horizon_color(height)
             } else {
                 let snow = smoothstep(peak_h * 0.58, peak_h * 0.78, height);
                 lerp_rgb([0.40, 0.36, 0.32], [0.94, 0.96, 0.98], snow)
@@ -279,6 +379,37 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
         }
     }
     mesh
+}
+
+#[must_use]
+pub fn plan_mount_penguin(
+    course: &Course,
+    field: &Field,
+    theme: &Theme,
+) -> Option<PreparedMountPenguin> {
+    if theme.name != "alpine" {
+        return None;
+    }
+    let (center_x, center_z) = course_center_xz(course);
+    let bound_r = course_bounding_radius(course, center_x, center_z);
+    let start = course.position_at(0.0);
+    let to_center_x = center_x - start[0];
+    let to_center_z = center_z - start[2];
+    let inward = (-to_center_x).atan2(-to_center_z);
+    let rim_angle = inward + 0.62;
+    let rim_r = bound_r + 880.0 + peak_hash(bound_r, rim_angle) * 160.0;
+    let px = center_x + rim_angle.cos() * rim_r;
+    let pz = center_z + rim_angle.sin() * rim_r;
+    let ground = field.height(px, pz);
+    let scale = (3.2 + peak_hash(px, pz) * 1.0).clamp(3.2, 4.2);
+    let face_x = center_x - px;
+    let face_z = center_z - pz;
+    let yaw = (-face_x).atan2(-face_z);
+    Some(PreparedMountPenguin {
+        position: [px, ground, pz],
+        yaw,
+        scale,
+    })
 }
 
 #[must_use]
@@ -509,9 +640,33 @@ pub fn plan_bridges(course: &Course, field: &Field) -> Vec<PreparedBridge> {
                 yaw: piece_yaw,
             })
             .collect();
+        let viaduct = is_viaduct_crossing(span.length_m, span.drop_m);
+        let (prop_id, scale_z, scale_y) = if viaduct {
+            (
+                "pp_viaduct",
+                (span.length_m / 44.0).clamp(0.75, 1.45),
+                (span.drop_m / 26.0).clamp(0.75, 1.45),
+            )
+        } else {
+            ("pp_bridge", 1.0, 1.0)
+        };
+        // Pivot around the roadway deck centre so sloped viaducts stay flush with the road at both ends.
+        let deck_h = if viaduct {
+            26.0 * scale_y
+        } else {
+            2.15 * scale_y
+        };
+        let pitch = span.pitch_rad;
+        let base_x = span.pos[0] + span.dir_x * deck_h * pitch.sin();
+        let base_y = span.pos[1] + 0.08 - deck_h * pitch.cos();
+        let base_z = span.pos[2] + span.dir_z * deck_h * pitch.sin();
         bridges.push(PreparedBridge {
-            position: [span.pos[0], span.floor_y, span.pos[2]],
+            position: [base_x, base_y, base_z],
             yaw,
+            pitch,
+            prop_id,
+            scale_y,
+            scale_z,
             water,
         });
     }
@@ -1394,6 +1549,9 @@ pub fn prepare_closed_world(
     field.use_relief(theme.relief.clone(), theme.seed);
     apply_crossing_notches(&course, &mut field);
     let mut placed = landmarks::prepare(&course, &mut field, &theme);
+    if let Some(village) = penguin_pass_km0_village_landmark(&course, &field) {
+        placed.push(village);
+    }
     if let Some(hut) = penguin_pass_hut_landmark(&course, &field) {
         placed.push(hut);
     }
@@ -1420,20 +1578,22 @@ pub fn prepare_closed_world(
     } else {
         Some(build_far_mesh(&field, &theme, &ground.far, textured))
     };
-    let (horizon, volcano_mesh, volcano_plume) = if theme.name == "farmland" {
-        (None, None, None)
+    let (horizon, mount_penguin, volcano_mesh, volcano_plume) = if theme.name == "farmland" {
+        (None, None, None, None)
     } else {
         check_cancel(cancel)?;
         let horizon = Some(build_horizon_mesh(&course, &field, &theme));
+        let mount_penguin = plan_mount_penguin(&course, &field, &theme);
         if theme.name == "desert" {
             let (volcano, origin) = build_volcano_mesh(&course, &field);
             (
                 horizon,
+                None,
                 Some(volcano),
                 Some((build_volcano_plume_mesh(), origin)),
             )
         } else {
-            (horizon, None, None)
+            (horizon, mount_penguin, None, None)
         }
     };
     let crossing_spans = crossing_travel_spans(&course);
@@ -1469,6 +1629,7 @@ pub fn prepare_closed_world(
         chunks,
         far,
         horizon,
+        mount_penguin,
         volcano_mesh,
         volcano_plume,
         road_runs,
@@ -1590,8 +1751,13 @@ pub fn prepare_endless_world(
 
 #[must_use]
 pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData> {
+    struct RailPost {
+        pos: [f32; 3],
+        inward: [f32; 3],
+    }
+
     let length = course.length_m();
-    let mut posts: Vec<[f32; 3]> = Vec::new();
+    let mut posts: Vec<RailPost> = Vec::new();
     let mut distance = 0.0;
     while distance < length {
         let here = course.tangent_at(distance);
@@ -1612,23 +1778,53 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
         let ground = field.height(place[0], place[2]);
         let drop = at[1] - ground;
         if turn.abs() > 0.045 || drop > 1.3 {
-            posts.push([place[0], ground, place[2]]);
+            posts.push(RailPost {
+                pos: [place[0], ground, place[2]],
+                inward: vec3_scale(outward, -1.0),
+            });
         }
         distance += 4.0;
     }
     if posts.len() < 2 {
         return None;
     }
-    let post_colour = [0.62_f32, 0.64, 0.66, 1.0];
-    let beam_colour = [0.78_f32, 0.80, 0.82, 1.0];
+
+    // Matte alpine timber-and-steel curve barrier palette (sRGB, matching docs/art-direction.md).
+    let post_colour = rail_hex_srgb(0x3F_46_52);
+    let post_cap_colour = rail_hex_srgb(0x9A_76_54);
+    let timber_colour = rail_hex_srgb(0x8C_6A_4A);
+    let channel_colour = rail_hex_srgb(0x4A_52_5E);
+    let rub_rail_colour = rail_hex_srgb(0x58_62_70);
+    let reflector_backing = rail_hex_srgb(0x0B_12_20);
+    let reflector_gold = rail_hex_srgb(0xFF_D1_66);
+
     let mut mesh = MeshData::default();
-    let mut previous: Option<[f32; 3]> = None;
-    for post in posts {
-        push_rail_post(&mut mesh, post, post_colour);
+    let mut previous: Option<&RailPost> = None;
+    for (index, post) in posts.iter().enumerate() {
+        push_rail_post(
+            &mut mesh,
+            post.pos,
+            post.inward,
+            post_colour,
+            post_cap_colour,
+            index % 3 == 0,
+            reflector_backing,
+            reflector_gold,
+        );
         if let Some(before) = previous {
-            let gap = vec3_len(vec3_sub(before, post));
-            if gap < 6.5 {
-                push_rail_beam(&mut mesh, before, post, beam_colour);
+            let gap = vec3_len(vec3_sub(before.pos, post.pos));
+            let same_side = vec3_dot(before.inward, post.inward) > 0.3;
+            if gap < 6.5 && same_side {
+                let mid_inward = vec3_normalize(vec3_add(before.inward, post.inward), post.inward);
+                push_rail_beam(
+                    &mut mesh,
+                    before.pos,
+                    post.pos,
+                    mid_inward,
+                    timber_colour,
+                    channel_colour,
+                    rub_rail_colour,
+                );
             }
         }
         previous = Some(post);
@@ -1636,51 +1832,182 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
     Some(mesh)
 }
 
-fn push_box(mesh: &mut MeshData, center: [f32; 3], size: [f32; 3], color: [f32; 4]) {
-    let half = [size[0] * 0.5, size[1] * 0.5, size[2] * 0.5];
-    let corners = [
-        vec3_add(center, [-half[0], -half[1], -half[2]]),
-        vec3_add(center, [half[0], -half[1], -half[2]]),
-        vec3_add(center, [half[0], half[1], -half[2]]),
-        vec3_add(center, [-half[0], half[1], -half[2]]),
-        vec3_add(center, [-half[0], -half[1], half[2]]),
-        vec3_add(center, [half[0], -half[1], half[2]]),
-        vec3_add(center, [half[0], half[1], half[2]]),
-        vec3_add(center, [-half[0], half[1], half[2]]),
-    ];
-    let faces = [
-        [0, 1, 2, 0, 2, 3],
-        [5, 4, 7, 5, 7, 6],
-        [4, 0, 3, 4, 3, 7],
-        [1, 5, 6, 1, 6, 2],
-        [3, 2, 6, 3, 6, 7],
-        [4, 5, 1, 4, 1, 0],
-    ];
-    let base = mesh.positions.len() as i32;
-    for face in faces {
-        let a = corners[face[0] as usize];
-        let b = corners[face[1] as usize];
-        let c = corners[face[2] as usize];
-        let normal = vec3_normalize(vec3_cross(vec3_sub(b, a), vec3_sub(c, a)), [0.0, 1.0, 0.0]);
-        for &vi in &face {
-            mesh.positions.push(corners[vi as usize]);
-            mesh.normals.push(normal);
-            mesh.colors.push(color);
-        }
-    }
-    let _ = base;
+const fn rail_hex_srgb(hex: u32) -> [f32; 4] {
+    [
+        ((hex >> 16) & 0xFF) as f32 / 255.0,
+        ((hex >> 8) & 0xFF) as f32 / 255.0,
+        (hex & 0xFF) as f32 / 255.0,
+        1.0,
+    ]
 }
 
-fn push_rail_post(mesh: &mut MeshData, base: [f32; 3], color: [f32; 4]) {
-    push_box(
-        mesh,
-        vec3_add(base, [0.0, 0.32, 0.0]),
-        [0.08, 0.95, 0.08],
-        color,
+fn push_rail_quad(
+    mesh: &mut MeshData,
+    p0: [f32; 3],
+    p1: [f32; 3],
+    p2: [f32; 3],
+    p3: [f32; 3],
+    color: [f32; 4],
+) {
+    // CW front faces when viewed from outside => (p2 - p0) x (p1 - p0) is outward.
+    let normal = vec3_normalize(
+        vec3_cross(vec3_sub(p2, p0), vec3_sub(p1, p0)),
+        [0.0, 1.0, 0.0],
     );
+    for vertex in [p0, p1, p2, p0, p2, p3] {
+        mesh.positions.push(vertex);
+        mesh.normals.push(normal);
+        mesh.colors.push(color);
+    }
 }
 
-fn push_rail_beam(mesh: &mut MeshData, from: [f32; 3], to: [f32; 3], color: [f32; 4]) {
+/// Oriented box in right-handed basis `(u, [0,1,0], w)` where `u x up = w`.
+#[allow(clippy::too_many_arguments)]
+fn push_oriented_box(
+    mesh: &mut MeshData,
+    origin: [f32; 3],
+    u: [f32; 3],
+    w: [f32; 3],
+    u_range: [f32; 2],
+    y_range: [f32; 2],
+    w_range: [f32; 2],
+    color: [f32; 4],
+) {
+    let pt = |du: f32, dy: f32, dw: f32| -> [f32; 3] {
+        [
+            origin[0] + u[0] * du + w[0] * dw,
+            origin[1] + dy,
+            origin[2] + u[2] * du + w[2] * dw,
+        ]
+    };
+    let [u0, u1] = u_range;
+    let [y0, y1] = y_range;
+    let [w0, w1] = w_range;
+
+    let f0 = pt(u0, y0, w1);
+    let f1 = pt(u0, y1, w1);
+    let f2 = pt(u1, y1, w1);
+    let f3 = pt(u1, y0, w1);
+    let b0 = pt(u0, y0, w0);
+    let b1 = pt(u0, y1, w0);
+    let b2 = pt(u1, y1, w0);
+    let b3 = pt(u1, y0, w0);
+
+    push_rail_quad(mesh, f0, f1, f2, f3, color); // +w
+    push_rail_quad(mesh, b3, b2, b1, b0, color); // -w
+    push_rail_quad(mesh, f1, b1, b2, f2, color); // +y
+    push_rail_quad(mesh, b0, f0, f3, b3, color); // -y
+    push_rail_quad(mesh, f3, f2, b2, b3, color); // +u
+    push_rail_quad(mesh, b0, b1, f1, f0, color); // -u
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_rail_post(
+    mesh: &mut MeshData,
+    base: [f32; 3],
+    inward: [f32; 3],
+    post_color: [f32; 4],
+    cap_color: [f32; 4],
+    has_reflector: bool,
+    reflector_backing: [f32; 4],
+    reflector_gold: [f32; 4],
+) {
+    // Right-handed basis: u = inward (toward road), up = +Y, w = u x up.
+    let u = vec3_normalize([inward[0], 0.0, inward[2]], [1.0, 0.0, 0.0]);
+    let w = vec3_cross(u, [0.0, 1.0, 0.0]);
+
+    // Deep-rooted sturdy dark iron/slate post: -0.75 m into the slope up to +0.82 m.
+    push_oriented_box(
+        mesh,
+        base,
+        u,
+        w,
+        [-0.065, 0.065],
+        [-0.75, 0.82],
+        [-0.065, 0.065],
+        post_color,
+    );
+    // Warm timber cap block topping the post.
+    push_oriented_box(
+        mesh,
+        base,
+        u,
+        w,
+        [-0.082, 0.082],
+        [0.82, 0.875],
+        [-0.082, 0.082],
+        cap_color,
+    );
+
+    if has_reflector {
+        // Road-facing reflector tab mounted proud of the upper guard beam channel.
+        push_oriented_box(
+            mesh,
+            base,
+            u,
+            w,
+            [0.128, 0.148],
+            [0.605, 0.715],
+            [-0.065, 0.065],
+            reflector_backing,
+        );
+        push_oriented_box(
+            mesh,
+            base,
+            u,
+            w,
+            [0.148, 0.162],
+            [0.625, 0.695],
+            [-0.048, 0.048],
+            reflector_gold,
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_rail_strip(
+    mesh: &mut MeshData,
+    from: [f32; 3],
+    to: [f32; 3],
+    side: [f32; 3],
+    d_min: f32,
+    d_max: f32,
+    y0: f32,
+    y1: f32,
+    color: [f32; 4],
+) {
+    let pt = |base: [f32; 3], d: f32, y: f32| -> [f32; 3] {
+        [base[0] + side[0] * d, base[1] + y, base[2] + side[2] * d]
+    };
+
+    // Basis (u = side, v = +Y, w = -along) is right-handed because side = along x up.
+    // `from` sits at +w and `to` sits at -w.
+    let f0 = pt(from, d_min, y0);
+    let f1 = pt(from, d_min, y1);
+    let f2 = pt(from, d_max, y1);
+    let f3 = pt(from, d_max, y0);
+    let t0 = pt(to, d_min, y0);
+    let t1 = pt(to, d_min, y1);
+    let t2 = pt(to, d_max, y1);
+    let t3 = pt(to, d_max, y0);
+
+    push_rail_quad(mesh, f0, f1, f2, f3, color); // from cap (+w)
+    push_rail_quad(mesh, t3, t2, t1, t0, color); // to cap (-w)
+    push_rail_quad(mesh, f1, t1, t2, f2, color); // top (+y)
+    push_rail_quad(mesh, t0, f0, f3, t3, color); // bottom (-y)
+    push_rail_quad(mesh, f3, f2, t2, t3, color); // +side
+    push_rail_quad(mesh, t0, t1, f1, f0, color); // -side
+}
+
+fn push_rail_beam(
+    mesh: &mut MeshData,
+    from: [f32; 3],
+    to: [f32; 3],
+    inward: [f32; 3],
+    timber_color: [f32; 4],
+    channel_color: [f32; 4],
+    rub_rail_color: [f32; 4],
+) {
     let mut along = vec3_sub(to, from);
     along[1] = 0.0;
     let length = vec3_len(along);
@@ -1688,50 +2015,30 @@ fn push_rail_beam(mesh: &mut MeshData, from: [f32; 3], to: [f32; 3], color: [f32
         return;
     }
     along = vec3_scale(along, 1.0 / length);
-    let side = vec3_scale([-along[2], 0.0, along[0]], 0.035);
-    let up = [0.0, 0.04, 0.0];
-    let a = vec3_add(from, [0.0, 0.72, 0.0]);
-    let b = vec3_add(to, [0.0, 0.72, 0.0]);
-    let corners = [
-        vec3_sub(vec3_sub(a, side), up),
-        vec3_add(vec3_sub(a, side), up),
-        vec3_add(vec3_add(a, side), up),
-        vec3_sub(vec3_add(a, side), up),
-    ];
-    let far = [
-        vec3_sub(vec3_sub(b, side), up),
-        vec3_add(vec3_sub(b, side), up),
-        vec3_add(vec3_add(b, side), up),
-        vec3_sub(vec3_add(b, side), up),
-    ];
-    let quads = [
-        [0, 1, 2, 3],
-        [5, 4, 7, 6],
-        [0, 4, 7, 3],
-        [1, 5, 6, 2],
-        [3, 2, 6, 7],
-        [4, 5, 1, 0],
-    ];
-    let all = [
-        corners[0], corners[1], corners[2], corners[3], far[0], far[1], far[2], far[3],
-    ];
-    for face in quads {
-        let p = [
-            all[face[0] as usize],
-            all[face[1] as usize],
-            all[face[2] as usize],
-            all[face[3] as usize],
-        ];
-        let normal = vec3_normalize(
-            vec3_cross(vec3_sub(p[1], p[0]), vec3_sub(p[3], p[0])),
-            [0.0, 1.0, 0.0],
-        );
-        for vertex in [p[0], p[1], p[2], p[0], p[2], p[3]] {
-            mesh.positions.push(vertex);
-            mesh.normals.push(normal);
-            mesh.colors.push(color);
-        }
-    }
+    // side = along x up; (side, up, -along) is right-handed.
+    let side = [-along[2], 0.0, along[0]];
+    let in_sign = if vec3_dot(inward, side) >= 0.0 {
+        1.0_f32
+    } else {
+        -1.0_f32
+    };
+    let span = |near_in: f32, far_in: f32| -> (f32, f32) {
+        let a = near_in * in_sign;
+        let b = far_in * in_sign;
+        if a <= b { (a, b) } else { (b, a) }
+    };
+
+    // Upper timber flange (y = 0.70..0.78 m, 0.11 m thick on the road-facing side).
+    let (d0, d1) = span(0.02, 0.13);
+    push_rail_strip(mesh, from, to, side, d0, d1, 0.70, 0.78, timber_color);
+    // Recessed middle dark steel shadow channel (y = 0.62..0.70 m, 2.5 cm recessed).
+    let (c0, c1) = span(0.02, 0.105);
+    push_rail_strip(mesh, from, to, side, c0, c1, 0.62, 0.70, channel_color);
+    // Lower timber flange (y = 0.54..0.62 m, 0.11 m thick).
+    push_rail_strip(mesh, from, to, side, d0, d1, 0.54, 0.62, timber_color);
+    // Slim lower steel rub-rail bar centred at y = 0.34 m.
+    let (r0, r1) = span(0.04, 0.10);
+    push_rail_strip(mesh, from, to, side, r0, r1, 0.30, 0.38, rub_rail_color);
 }
 
 #[cfg(test)]
@@ -1751,6 +2058,34 @@ mod trail_mesh_tests {
             assert!(
                 (snapped - chord).abs() < 1.0e-4,
                 "fz {fz}: snapped {snapped} vs chord {chord}"
+            );
+        }
+    }
+
+    #[test]
+    fn alpine_horizon_stays_strictly_outside_course_radius() {
+        use super::*;
+        let course = Course::penguin_pass();
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 4.0;
+        }
+        let field = Field::new(&raw, 1);
+        let theme =
+            crate::theme::Theme::parse(include_str!("../../../../godot/themes/alpine.json"))
+                .expect("alpine theme");
+        let (cx, cz) = course_center_xz(&course);
+        let bound_r = course_bounding_radius(&course, cx, cz);
+        let mesh = build_horizon_mesh(&course, &field, &theme);
+        assert!(!mesh.positions.is_empty());
+        for pos in &mesh.positions {
+            let r = (pos[0] - cx).hypot(pos[2] - cz);
+            assert!(
+                r >= bound_r + 480.0,
+                "horizon vertex at r={r:.1} encroaches inside course radius {bound_r:.1}"
             );
         }
     }

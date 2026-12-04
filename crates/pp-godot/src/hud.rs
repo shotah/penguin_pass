@@ -6,13 +6,15 @@ use godot::builtin::Side;
 use godot::builtin::{Rect2, Vector2};
 use godot::classes::control::{CursorShape, LayoutPreset, MouseFilter};
 use godot::classes::{
-    CanvasLayer, Control, ICanvasLayer, IControl, InputEvent, InputEventMouseButton, StyleBoxFlat,
+    CanvasLayer, ColorRect, Control, ICanvasLayer, IControl, InputEvent, InputEventMouseButton,
+    Material, Shader, ShaderMaterial, StyleBoxFlat,
 };
 use godot::global::MouseButton;
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_core::Telemetry;
 use pp_session::{DEFAULT_FTP_W, Session};
+use pp_view::arcade::{BoostVisual, powerup_accent_rgb};
 use pp_view::console::{
     Chip, ChipKind, ConsoleInput, ConsoleModel, refresh, write_connection, write_status_line,
 };
@@ -36,6 +38,102 @@ const TOP_ROW_Y: f32 = 32.0;
 const TOP_CHIP_H: f32 = 36.0;
 /// Climb and sprint panel height, in design pixels.
 const SEGMENT_H: f32 = 64.0;
+
+/// Under-HUD edge vignette and periphery speed/updraft cue for active powerups.
+///
+/// Drawn behind `ConsoleBoard` so telemetry and chips stay untouched, and
+/// completely transparent over the central viewport where the rider and road sit.
+const BOOST_OVERLAY_SHADER: &str = r#"
+shader_type canvas_item;
+render_mode unshaded, blend_mix;
+
+uniform vec3 accent_color : source_color = vec3(0.31, 0.66, 1.0);
+uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 1.8;
+uniform float vignette_alpha = 0.13;
+uniform float streak_alpha = 0.26;
+uniform int mode = 2;
+
+float hash11(float p) {
+    p = fract(p * 0.1031);
+    p *= p + 33.33;
+    p *= p + p;
+    return fract(p);
+}
+
+void fragment() {
+    if (intensity <= 0.001) {
+        discard;
+    }
+
+    vec2 uv = UV;
+    // Slightly above center toward the road vanishing point.
+    vec2 centered = uv - vec2(0.5, 0.44);
+    vec2 scaled = centered * 2.0;
+    float r = length(scaled);
+
+    // Keep the bottom HUD console band clean and crisp.
+    float console_clear = smoothstep(0.84, 0.62, uv.y);
+
+    // Soft outer-corner atmospheric glow with zero hard edges or corner overlap.
+    float breath = 0.90 + 0.10 * sin(phase * 3.0);
+    float edge_glow = smoothstep(0.76, 1.48, r) * vignette_alpha * breath;
+
+    // Brief outward shimmer ring on activation.
+    float ring_r = 0.35 + (1.0 - pulse) * 0.95;
+    float pulse_ring = exp(-pow((r - ring_r) * 7.0, 2.0)) * pulse * 0.14;
+
+    float streaks = 0.0;
+    if (mode == 1) {
+        // Feather: gentle upward-drifting air wisps along the far left/right margins.
+        float side_mask = smoothstep(0.62, 0.98, abs(uv.x - 0.5) * 2.0);
+        float vertical_fade = smoothstep(0.02, 0.18, uv.y) * console_clear;
+        float lanes = 22.0;
+        float lane_id = floor(uv.x * lanes);
+        float lane_f = fract(uv.x * lanes);
+        float h = hash11(lane_id * 17.3 + 3.1);
+        float sway = 0.5 + 0.18 * sin(uv.y * 9.0 + phase * 2.2 + h * 6.2831853);
+        float width_mask = smoothstep(0.24, 0.0, abs(lane_f - sway));
+        float scroll_pos = uv.y * 1.4 + phase * flow_speed * (0.35 + 0.30 * h) + h * 4.0;
+        float scroll_cell = floor(scroll_pos);
+        float scroll = fract(scroll_pos);
+        float wisp = smoothstep(0.0, 0.25, scroll) * smoothstep(0.80, 0.25, scroll);
+        float sparse = step(0.42, hash11(lane_id * 31.7 + scroll_cell * 13.1));
+        streaks = side_mask * vertical_fade * width_mask * wisp * sparse * streak_alpha;
+    } else {
+        // Aero / Burst: perspective radial wind streaks strictly in the outer periphery.
+        float outer_mask = smoothstep(0.74, 1.16, r) * mix(0.35, 1.0, console_clear);
+        float angle = atan(scaled.y, scaled.x);
+        float sectors = (mode == 3) ? 64.0 : 48.0;
+        float sector_pos = (angle / 6.2831853 + 0.5) * sectors;
+        float sector_id = floor(sector_pos);
+        float sector_f = fract(sector_pos) - 0.5;
+        float h1 = hash11(sector_id * 19.7 + 1.7);
+        float h2 = hash11(sector_id * 43.1 + 7.3);
+
+        float half_w = mix(0.055, 0.125, h1) * smoothstep(0.70, 1.28, r);
+        float needle = smoothstep(half_w, 0.0, abs(sector_f));
+
+        float speed = flow_speed * (0.85 + 0.55 * h2);
+        float radial_coord = r * 1.6 - phase * speed + h1 * 8.0;
+        float cell_id = floor(radial_coord);
+        float cell_f = fract(radial_coord);
+        float keep = step((mode == 3) ? 0.38 : 0.50, hash11(sector_id * 11.3 + cell_id * 29.9));
+        float dash = smoothstep(0.05, 0.35, cell_f) * smoothstep(0.95, 0.35, cell_f);
+
+        streaks = outer_mask * needle * dash * keep * streak_alpha;
+    }
+
+    float glow_alpha = (edge_glow + pulse_ring) * mix(0.30, 1.0, console_clear);
+    float total_alpha = clamp((glow_alpha + streaks) * intensity, 0.0, 0.48);
+    float streak_ratio = clamp(streaks / max(glow_alpha + streaks, 0.0001), 0.0, 1.0);
+    vec3 col = mix(accent_color, mix(accent_color, secondary_color, 0.72), streak_ratio);
+    COLOR = vec4(col, total_alpha);
+}
+"#;
 
 /// Full-screen HUD layer.
 /// Zwift-controller chip beside the trainer name.
@@ -88,6 +186,8 @@ pub struct Hud {
     ahead: Vec<pp_session::AheadPoint>,
     ahead_samples: Vec<(f64, f32)>,
     applied: Option<Telemetry>,
+    boost_overlay: Option<Gd<ColorRect>>,
+    boost_mat: Option<Gd<ShaderMaterial>>,
     board: Option<Gd<ConsoleBoard>>,
     strip: Option<Gd<ElevationStrip>>,
 }
@@ -133,6 +233,8 @@ impl ICanvasLayer for Hud {
             ahead: Vec::new(),
             ahead_samples: Vec::new(),
             applied: None,
+            boost_overlay: None,
+            boost_mat: None,
             board: None,
             strip: None,
         }
@@ -405,6 +507,35 @@ impl Hud {
         }
     }
 
+    /// Update the under-HUD active-boost periphery shader from `visual`.
+    pub fn set_boost_visual(&mut self, visual: BoostVisual) {
+        let Some(overlay) = self.boost_overlay.as_mut() else {
+            return;
+        };
+        if !visual.is_visible() {
+            if overlay.is_visible() {
+                overlay.set_visible(false);
+            }
+            return;
+        }
+        if !overlay.is_visible() {
+            overlay.set_visible(true);
+        }
+        if let Some(mat) = self.boost_mat.as_mut() {
+            let [ar, ag, ab] = visual.accent_rgb;
+            let [sr, sg, sb] = visual.secondary_rgb;
+            mat.set_shader_parameter("accent_color", &Color::from_rgb(ar, ag, ab).to_variant());
+            mat.set_shader_parameter("secondary_color", &Color::from_rgb(sr, sg, sb).to_variant());
+            mat.set_shader_parameter("intensity", &visual.intensity.to_variant());
+            mat.set_shader_parameter("pulse", &visual.pulse.to_variant());
+            mat.set_shader_parameter("phase", &visual.phase_s.to_variant());
+            mat.set_shader_parameter("flow_speed", &visual.flow_speed.to_variant());
+            mat.set_shader_parameter("vignette_alpha", &visual.vignette_alpha.to_variant());
+            mat.set_shader_parameter("streak_alpha", &visual.streak_alpha.to_variant());
+            mat.set_shader_parameter("mode", &i32::from(visual.kind).to_variant());
+        }
+    }
+
     /// Drop the finish card. A seek should not keep the previous result up.
     pub fn clear_finish(&mut self) {
         self.card_s = 0.0;
@@ -593,6 +724,24 @@ impl Hud {
     }
 
     fn build(&mut self) {
+        // Under-HUD periphery shader sits behind ConsoleBoard so the console
+        // panel, typography, and chips stay crisp and untouched.
+        let mut boost_shader = Shader::new_gd();
+        boost_shader.set_code(BOOST_OVERLAY_SHADER);
+        let mut boost_mat = ShaderMaterial::new_gd();
+        boost_mat.set_shader(&boost_shader);
+
+        let mut overlay = ColorRect::new_alloc();
+        overlay.set_name("BoostOverlay");
+        overlay.set_anchors_preset(LayoutPreset::FULL_RECT);
+        overlay.set_mouse_filter(MouseFilter::IGNORE);
+        overlay.set_color(Color::WHITE);
+        overlay.set_material(&boost_mat.clone().upcast::<Material>());
+        overlay.set_visible(false);
+        self.base_mut().add_child(&overlay);
+        self.boost_overlay = Some(overlay);
+        self.boost_mat = Some(boost_mat);
+
         let mut board = ConsoleBoard::new_alloc();
         board.set_name("Console");
         fill_control(&mut board);
@@ -1911,7 +2060,7 @@ pub struct RideChrome {
     pub power_name: String,
     /// 1 feather, 2 aero, 3 burst, 0 none.
     pub power_kind: u8,
-    /// The effect is running, so the ring drains and the edges tint.
+    /// The effect is running, so the ring drains and boost visuals play.
     pub power_active: bool,
     /// Remaining time over the full duration, 1 full and 0 empty.
     pub power_fill: f32,
@@ -1983,9 +2132,6 @@ impl Default for RideChrome {
 }
 
 fn paint_chrome(board: &mut ConsoleBoard, frame: DesignFrame, mut left_y: f32, mut right_y: f32) {
-    if board.chrome.power_active {
-        paint_power_tint(board, frame, board.chrome.power_kind);
-    }
     if !board.chrome.segment_name.is_empty() {
         let name = board.chrome.segment_name.clone();
         let time = board.chrome.segment_time.clone();
@@ -2121,6 +2267,11 @@ fn paint_ghost_chip(
     );
 }
 
+fn power_accent(kind: u8) -> Color {
+    let [r, g, b] = powerup_accent_rgb(kind);
+    Color::from_rgb(r, g, b)
+}
+
 fn paint_power_slot(
     board: &mut ConsoleBoard,
     frame: DesignFrame,
@@ -2138,9 +2289,27 @@ fn paint_power_slot(
     let x = frame.x(1248.0) - width;
     let y = frame.y(562.0 + TOP_CHIP_H - 44.0);
     let height = frame.len(44.0);
-    paint_pill(board, frame, x, y, width, height);
+    let accent = power_accent(kind);
+    if active {
+        let radius = (height * 0.5).round().max(1.0) as i32;
+        let canvas = board.base().get_canvas_item();
+        board
+            .seg_style
+            .set_bg_color(ui_style::with_alpha(ui_style::INK, 0.90));
+        board
+            .seg_style
+            .set_border_color(ui_style::with_alpha(accent, 0.72));
+        board.seg_style.set_border_width_all(frame.px(2.0).max(1));
+        board.seg_style.set_corner_radius_all(radius);
+        board.seg_style.draw(
+            canvas,
+            Rect2::new(Vector2::new(x, y), Vector2::new(width, height)),
+        );
+    } else {
+        paint_pill(board, frame, x, y, width, height);
+    }
     let center = Vector2::new(x + frame.len(30.0), y + frame.len(22.0));
-    paint_power_icon(board, frame, center, kind);
+    paint_power_icon(board, frame, center, kind, accent);
     if active {
         let arc_r = frame.len(14.0);
         board
@@ -2151,7 +2320,7 @@ fn paint_power_slot(
                 0.0,
                 TAU,
                 32,
-                ui_style::with_alpha(ui_style::SUN, 0.22),
+                ui_style::with_alpha(accent, 0.24),
             )
             .width(frame.len(2.5).max(1.0))
             .antialiased(true)
@@ -2164,7 +2333,7 @@ fn paint_power_slot(
                 -std::f32::consts::FRAC_PI_2,
                 -std::f32::consts::FRAC_PI_2 + TAU * fill.clamp(0.0, 1.0),
                 32,
-                ui_style::SUN,
+                accent,
             )
             .width(frame.len(2.5).max(1.0))
             .antialiased(true)
@@ -2183,21 +2352,34 @@ fn paint_power_slot(
     );
 }
 
-fn paint_power_icon(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2, kind: u8) {
-    let color = ui_style::SUN;
+fn paint_power_icon(
+    board: &mut ConsoleBoard,
+    frame: DesignFrame,
+    center: Vector2,
+    kind: u8,
+    color: Color,
+) {
     let s = frame.len(10.0);
     match kind {
         1 => {
-            board.base_mut().draw_line(
-                center + Vector2::new(-s, s),
-                center + Vector2::new(s * 0.2, -s),
-                color,
-            );
-            board.base_mut().draw_line(
-                center + Vector2::new(-s * 0.2, s * 0.2),
-                center + Vector2::new(s * 0.8, -s * 0.4),
-                color,
-            );
+            let mut plume = PackedVector2Array::new();
+            plume.push(center + Vector2::new(-s * 0.65, s * 0.55));
+            plume.push(center + Vector2::new(-s * 0.50, -s * 0.25));
+            plume.push(center + Vector2::new(s * 0.20, -s * 0.85));
+            plume.push(center + Vector2::new(s * 0.85, -s * 0.85));
+            plume.push(center + Vector2::new(s * 0.70, -s * 0.05));
+            plume.push(center + Vector2::new(s * 0.10, s * 0.50));
+            board.base_mut().draw_colored_polygon(&plume, color);
+            board
+                .base_mut()
+                .draw_line_ex(
+                    center + Vector2::new(-s * 0.85, s * 0.85),
+                    center + Vector2::new(s * 0.65, -s * 0.65),
+                    ui_style::with_alpha(ui_style::INK, 0.85),
+                )
+                .width(frame.len(1.6).max(1.0))
+                .antialiased(true)
+                .done();
         }
         2 => {
             let mut wing = PackedVector2Array::new();
@@ -2571,42 +2753,4 @@ fn paint_cue(board: &mut ConsoleBoard, frame: DesignFrame, text: &str) {
         frame.px(20.0),
         SNOW,
     );
-}
-
-fn paint_power_tint(board: &mut ConsoleBoard, frame: DesignFrame, kind: u8) {
-    let color = match kind {
-        1 => ui_style::with_alpha(GOOD, 0.22),
-        2 => ui_style::with_alpha(Color::from_rgb(0.45, 0.75, 1.0), 0.22),
-        _ => ui_style::with_alpha(ui_style::SUN, 0.24),
-    };
-    let band = frame.len(28.0);
-    let size = board.base().get_size();
-    board
-        .base_mut()
-        .draw_rect(Rect2::new(Vector2::ZERO, Vector2::new(size.x, band)), color);
-    board
-        .base_mut()
-        .draw_rect(Rect2::new(Vector2::ZERO, Vector2::new(band, size.y)), color);
-    board.base_mut().draw_rect(
-        Rect2::new(Vector2::new(0.0, size.y - band), Vector2::new(size.x, band)),
-        color,
-    );
-    board.base_mut().draw_rect(
-        Rect2::new(Vector2::new(size.x - band, 0.0), Vector2::new(band, size.y)),
-        color,
-    );
-    let line = ui_style::with_alpha(SNOW, 0.35);
-    for index in 0..5 {
-        let y = frame.y(160.0 + index as f32 * 28.0);
-        board.base_mut().draw_line(
-            Vector2::new(frame.x(40.0), y),
-            Vector2::new(frame.x(160.0), y),
-            line,
-        );
-        board.base_mut().draw_line(
-            Vector2::new(frame.x(1120.0), y),
-            Vector2::new(frame.x(1240.0), y),
-            line,
-        );
-    }
 }

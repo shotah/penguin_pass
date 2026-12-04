@@ -710,21 +710,34 @@ mod tests {
         assert_invariants(&course, &segments);
         let climbs: Vec<_> = segments
             .iter()
-            .filter(|segment| segment.kind == SegmentKind::Climb)
+            .filter(|segment| {
+                segment.kind == SegmentKind::Climb && segment.name == "Penguin Pass climb"
+            })
             .collect();
         assert_eq!(climbs.len(), 1, "{}", report(&course, &segments));
-        assert_eq!(climbs[0].name, "Penguin Pass climb");
-        assert!((climbs[0].start_m - 273.0).abs() < 1.0);
-        assert!((climbs[0].end_m - 2619.0).abs() < 1.0);
-        assert!((climbs[0].length_m(course.length_m()) - 2346.0).abs() < 1.0);
+        assert!(
+            (climbs[0].start_m - 6_744.0).abs() < 5.0,
+            "{}",
+            report(&course, &segments)
+        );
+        assert!(
+            (climbs[0].end_m - 11_322.0).abs() < 5.0,
+            "{}",
+            report(&course, &segments)
+        );
+        assert!(
+            (climbs[0].length_m(course.length_m()) - 4_578.0).abs() < 10.0,
+            "{}",
+            report(&course, &segments)
+        );
         assert!(climbs[0].average_grade_pct(&course) > 6.5);
         let sprint = segments
             .iter()
             .find(|segment| segment.kind == SegmentKind::Sprint)
             .expect("sprint");
-        assert!((sprint.start_m - 4754.0).abs() < 1.0);
-        assert!((sprint.end_m - 54.0).abs() < 1.0);
-        assert!((sprint.length_m(course.length_m()) - 300.0).abs() < 1.0);
+        assert!((sprint.start_m - 0.0).abs() < 1.0);
+        assert!((sprint.end_m - 300.0).abs() < 5.0);
+        assert!((sprint.length_m(course.length_m()) - 300.0).abs() < 5.0);
         assert!(sprint.average_grade_pct(&course).abs() < 0.05);
     }
 

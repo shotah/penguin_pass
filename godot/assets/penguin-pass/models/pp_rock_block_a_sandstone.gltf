@@ -3,6 +3,9 @@
     "generator": "Khronos glTF Blender I/O v5.3.43",
     "version": "2.0"
   },
+  "extensionsUsed": [
+    "KHR_materials_specular"
+  ],
   "scene": 0,
   "scenes": [
     {
@@ -21,20 +24,26 @@
   "materials": [
     {
       "doubleSided": false,
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularFactor": 0.0
+        }
+      },
       "name": "Rock",
       "pbrMetallicRoughness": {
         "baseColorTexture": {
           "index": 0
         },
         "metallicFactor": 0.0,
-        "roughnessFactor": 0.94,
+        "roughnessFactor": 0.96,
         "baseColorFactor": [
           1.0,
           1.0,
           1.0,
           1.0
         ]
-      }
+      },
+      "alphaMode": "OPAQUE"
     }
   ],
   "meshes": [
@@ -70,74 +79,74 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 455,
+      "count": 614,
       "max": [
-        0.9738209843635559,
+        1.0920392274856567,
         1.4500000476837158,
-        0.747812032699585
+        0.8747128248214722
       ],
       "min": [
-        -0.9738209843635559,
-        0,
-        -0.747812032699585
+        -1.130211353302002,
+        -1.600000023841858,
+        -0.867013156414032
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 455,
+      "count": 614,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 455,
+      "count": 614,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 455,
+      "count": 614,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 552,
+      "count": 894,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 5460,
+      "byteLength": 7368,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 5460,
-      "byteOffset": 5460,
+      "byteLength": 7368,
+      "byteOffset": 7368,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 3640,
-      "byteOffset": 10920,
+      "byteLength": 4912,
+      "byteOffset": 14736,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 3640,
-      "byteOffset": 14560,
+      "byteLength": 4912,
+      "byteOffset": 19648,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 1104,
-      "byteOffset": 18200,
+      "byteLength": 1788,
+      "byteOffset": 24560,
       "target": 34963
     }
   ],
@@ -149,7 +158,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 19304,
+      "byteLength": 26348,
       "uri": "pp_rock_block_a_sandstone.bin"
     }
   ]

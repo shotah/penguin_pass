@@ -6,10 +6,13 @@
 use godot::classes::{Camera3D, INode3D, Node3D};
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
-use pp_view::camera::{self, AerialFrame, CameraMode};
+use pp_view::camera::{
+    self, AerialFrame, CameraMode, ChaseContext, ChaseState, FreeLook, ScenicDirector,
+};
 
 const CHASE_LAMBDA: f64 = 7.5;
 const LOOK_LAMBDA: f64 = 9.0;
+const FOV_LAMBDA: f64 = 6.5;
 /// Steady-state chase lag is speed / `CHASE_LAMBDA`: 1.1 m at 30 km/h and
 /// 2.9 m at 79 km/h, on top of the 3.05 m offset. Past this the rider on
 /// the descent shrinks by more than about a quarter.
@@ -24,9 +27,15 @@ pub struct CameraRig {
     camera: Option<Gd<Camera3D>>,
     smoothed_pos: Vector3,
     smoothed_look: Vector3,
+    smoothed_fov: f32,
+    boost_fov_deg: f32,
     initialized: bool,
     mode: CameraMode,
     drone_orbit: f32,
+    chase: ChaseState,
+    scenic: ScenicDirector,
+    free_look: FreeLook,
+    was_looking_back: bool,
 }
 
 #[godot_api]
@@ -37,9 +46,15 @@ impl INode3D for CameraRig {
             camera: None,
             smoothed_pos: Vector3::ZERO,
             smoothed_look: Vector3::FORWARD,
+            smoothed_fov: 50.0,
+            boost_fov_deg: 0.0,
             initialized: false,
             mode: CameraMode::Chase,
             drone_orbit: 0.0,
+            chase: ChaseState::new(),
+            scenic: ScenicDirector::new(),
+            free_look: FreeLook::new(),
+            was_looking_back: false,
         }
     }
 
@@ -59,6 +74,28 @@ impl INode3D for CameraRig {
 }
 
 impl CameraRig {
+    /// Subtle additive FOV boost for an active powerup, in degrees.
+    pub fn set_boost_fov(&mut self, deg: f32) {
+        self.boost_fov_deg = if deg.is_finite() {
+            deg.clamp(0.0, 12.0)
+        } else {
+            0.0
+        };
+    }
+
+    pub fn add_free_look(&mut self, delta_yaw_rad: f32, delta_pitch_rad: f32) {
+        self.free_look.add_delta(delta_yaw_rad, delta_pitch_rad);
+    }
+
+    pub fn reset_free_look(&mut self) {
+        self.free_look.reset();
+        self.was_looking_back = false;
+    }
+
+    pub fn set_looking_back(&mut self, active: bool) {
+        self.free_look.set_looking_back(active);
+    }
+
     /// Move toward the rig described by `rider_global`.
     ///
     /// `dt` of zero snaps. Switching camera mode snaps, so the lens does not
@@ -69,16 +106,31 @@ impl CameraRig {
         dt: f64,
         mode: CameraMode,
         title_frame: bool,
+        ctx: &ChaseContext,
     ) {
         let entering_drone = mode == CameraMode::Drone && self.mode != CameraMode::Drone;
         if mode != self.mode {
             self.mode = mode;
+            self.chase.reset();
+            self.scenic.reset();
+            self.free_look.reset();
+            self.was_looking_back = false;
             self.initialized = false;
         }
         if entering_drone {
             self.drone_orbit = 0.0;
             self.initialized = false;
         }
+        if dt > 0.0 && !title_frame {
+            self.free_look.step(dt);
+        }
+
+        let mut force_snap = false;
+        if self.free_look.looking_back != self.was_looking_back {
+            force_snap = true;
+        }
+        self.was_looking_back = self.free_look.looking_back;
+
         let (desired_pos, desired_look, fov) = if title_frame && mode == CameraMode::Chase {
             // Left of the rider, looking back at them, so the title menu
             // (left side) does not cover the bike.
@@ -88,37 +140,64 @@ impl CameraRig {
                 50.0,
             )
         } else if mode == CameraMode::Handlebar {
-            // Above the hoods, aimed so the bars sit just over the console
-            // (the bottom 23% of the frame) and the road still fills the view.
-            // Far enough back, and high enough, that both arms and the bars
-            // stay inside a 16:9 frame as well as the 16:10 window.
+            let cam_local = Vector3::new(0.0, 1.62, 1.55);
+            let mut look_local = Vector3::new(0.0, 1.05, -5.5);
+            if !title_frame && self.free_look.is_active() {
+                let (yaw, pitch) = self.free_look.handlebar_angles();
+                look_local = rotate_handlebar_look(cam_local, look_local, yaw, pitch);
+            }
             (
-                point(rider_global, Vector3::new(0.0, 1.62, 1.55)),
-                point(rider_global, Vector3::new(0.0, 1.05, -5.5)),
+                point(rider_global, cam_local),
+                point(rider_global, look_local),
                 66.0,
             )
-        } else if mode == CameraMode::Drone {
-            let frame = camera::drone_frame(self.drone_orbit);
+        } else if mode == CameraMode::Chase {
+            let mut frame = self.chase.frame(ctx, dt);
+            if !title_frame && self.free_look.is_active() {
+                frame = self.free_look.apply_to_aerial(frame);
+            }
             aerial_pose(rider_global, &frame)
-        } else if mode == CameraMode::Helicopter {
-            let frame = camera::helicopter_frame();
+        } else if mode == CameraMode::Scenic {
+            let (mut frame, did_cut) = self.scenic.step(dt, ctx.viaduct_weight);
+            if did_cut {
+                force_snap = true;
+            }
+            if !title_frame && self.free_look.is_active() {
+                frame = self.free_look.apply_to_aerial(frame);
+            }
+            aerial_pose(rider_global, &frame)
+        } else if mode == CameraMode::Drone {
+            let mut frame = camera::drone_frame(self.drone_orbit);
+            if !title_frame && self.free_look.is_active() {
+                frame = self.free_look.apply_to_aerial(frame);
+            }
             aerial_pose(rider_global, &frame)
         } else {
-            // Close and a little low. A high, distant camera turned the 6 m
-            // road into a black wedge that filled the frame.
-            (
-                point(rider_global, Vector3::new(0.7, 1.48, 3.05)),
-                // Ahead of the front wheel, a little above the road. The
-                // higher aim sits the rider lower so the head clears the
-                // top chips and the climb panel. The wheels stay above the
-                // console band.
-                point(rider_global, Vector3::new(0.0, 0.36, -1.2)),
-                50.0,
-            )
+            let mut frame = camera::helicopter_frame();
+            if !title_frame && self.free_look.is_active() {
+                frame = self.free_look.apply_to_aerial(frame);
+            }
+            aerial_pose(rider_global, &frame)
         };
+        let extra_fov = if title_frame {
+            0.0
+        } else if matches!(
+            mode,
+            CameraMode::Scenic | CameraMode::Drone | CameraMode::Helicopter
+        ) {
+            self.boost_fov_deg * 0.35
+        } else {
+            self.boost_fov_deg
+        };
+        let target_fov = fov + extra_fov;
+        let snap_fov = !self.initialized || dt <= 0.0 || title_frame || force_snap;
         // The handlebar camera rides on the bike. Smoothing its position
         // leaves it behind the rider's back at speed.
-        let snap = !self.initialized || dt <= 0.0 || mode == CameraMode::Handlebar || title_frame;
+        let snap = !self.initialized
+            || dt <= 0.0
+            || mode == CameraMode::Handlebar
+            || title_frame
+            || force_snap;
         if snap {
             self.smoothed_pos = desired_pos;
             self.smoothed_look = desired_look;
@@ -134,13 +213,20 @@ impl CameraRig {
                 self.smoothed_pos = desired_pos - behind * (CHASE_LAG_CAP_M / lag);
             }
         }
+        if snap_fov {
+            self.smoothed_fov = target_fov;
+        } else {
+            let fov_blend = (1.0 - (-dt * FOV_LAMBDA).exp()) as f32;
+            self.smoothed_fov += (target_fov - self.smoothed_fov) * fov_blend;
+        }
         if mode == CameraMode::Drone && dt > 0.0 {
             self.drone_orbit = camera::advance_drone_orbit(self.drone_orbit, dt);
         }
         let pos = self.smoothed_pos;
         let look = self.smoothed_look;
+        let applied_fov = self.smoothed_fov;
         if let Some(camera) = self.camera.as_mut() {
-            camera.set_fov(fov);
+            camera.set_fov(applied_fov);
             camera.look_at_from_position(pos, look);
         }
     }
@@ -162,16 +248,37 @@ fn point(transform: Transform3D, local: Vector3) -> Vector3 {
     transform.origin + transform.basis * local
 }
 
+fn rotate_handlebar_look(cam: Vector3, look: Vector3, yaw: f32, pitch: f32) -> Vector3 {
+    let mut offset = look - cam;
+    let cos_p = pitch.cos();
+    let sin_p = pitch.sin();
+    let y = offset.y * cos_p - offset.z * sin_p;
+    let z = offset.y * sin_p + offset.z * cos_p;
+    offset.y = y;
+    offset.z = z;
+    let cos_y = yaw.cos();
+    let sin_y = yaw.sin();
+    let x = offset.x * cos_y - offset.z * sin_y;
+    let z2 = offset.x * sin_y + offset.z * cos_y;
+    offset.x = x;
+    offset.z = z2;
+    cam + offset
+}
+
 fn aerial_pose(rider_global: Transform3D, frame: &AerialFrame) -> (Vector3, Vector3, f32) {
     let origin = rider_global.origin;
     let facing = unit_or(rider_global.basis * Vector3::FORWARD, Vector3::FORWARD);
     let heading = unit_or(Vector3::new(facing.x, 0.0, facing.z), Vector3::FORWARD);
     let right = crate::road::flat_right(heading);
     let pos = origin + right * frame.right_m + Vector3::UP * frame.up_m - heading * frame.back_m;
+    let look_dir = unit_or(
+        heading.lerp(facing, frame.look_slope_follow.clamp(0.0, 1.0)),
+        heading,
+    );
     let look = origin
         + right * frame.look_right_m
         + Vector3::UP * frame.look_up_m
-        + facing * frame.look_ahead_m;
+        + look_dir * frame.look_ahead_m;
     (pos, look, frame.fov)
 }
 

@@ -1,130 +1,41 @@
 {
-  "name": "Penguin Pass",
-  "description": "Hand-built 5 km alpine climb with steady hairpins to the pass, a rolling ridge, and a fast plunge back to the valley.",
-  "theme": "alpine",
-  "mood": "energetic",
-  "bots": true,
-  "start": {
-    "heading_rad": 3.141592653589793,
-    "x": -187.0733184814453,
-    "z": -221.53440856933594
-  },
-  "segments": [
+  "crossings": [
     {
-      "length_m": 246.14934044959168,
-      "type": "line"
+      "drop_m": 2.15,
+      "length_m": 11.6,
+      "start_m": 120.0,
+      "surface": "wooden-boards"
     },
     {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 44.306881280926504,
-      "type": "arc"
+      "drop_m": 26.0,
+      "length_m": 44.0,
+      "start_m": 6079.0,
+      "surface": "smooth"
     },
     {
-      "length_m": 307.6866755619896,
-      "type": "line"
+      "drop_m": 26.0,
+      "length_m": 44.0,
+      "start_m": 11204.0,
+      "surface": "smooth"
     },
     {
-      "angle_rad": 3.141592653589793,
-      "radius_m": 44.306881280926504,
-      "type": "arc"
-    },
-    {
-      "length_m": 307.6866755619896,
-      "type": "line"
-    },
-    {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 44.306881280926504,
-      "type": "arc"
-    },
-    {
-      "length_m": 307.6866755619896,
-      "type": "line"
-    },
-    {
-      "angle_rad": 3.141592653589793,
-      "radius_m": 44.306881280926504,
-      "type": "arc"
-    },
-    {
-      "length_m": 307.6866755619896,
-      "type": "line"
-    },
-    {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 44.306881280926504,
-      "type": "arc"
-    },
-    {
-      "length_m": 307.6866755619896,
-      "type": "line"
-    },
-    {
-      "length_m": 529.221081966622,
-      "type": "line"
-    },
-    {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 73.8448021348775,
-      "type": "arc"
-    },
-    {
-      "length_m": 344.60907662942833,
-      "type": "line"
-    },
-    {
-      "angle_rad": 3.141592653589793,
-      "radius_m": 73.8448021348775,
-      "type": "arc"
-    },
-    {
-      "length_m": 344.60907662942833,
-      "type": "line"
-    },
-    {
-      "angle_rad": -3.141592653589793,
-      "radius_m": 73.8448021348775,
-      "type": "arc"
-    },
-    {
-      "length_m": 344.60907662942833,
-      "type": "line"
-    },
-    {
-      "length_m": 246.14934044959168,
-      "type": "line"
+      "drop_m": 26.0,
+      "length_m": 44.0,
+      "start_m": 19098.0,
+      "surface": "smooth"
     }
   ],
+  "description": "25 km flagship alpine pass: valley village, forest switchbacks, high viaducts, pass saddle, and a sweeping descent back to the start arch.",
   "grade": [
     {
       "grade_pct": 0.0,
-      "length_m": 246.14934044959168,
+      "length_m": 1230.2068234620583,
       "type": "hold"
     },
     {
-      "length_m": 139.19417273563383,
+      "length_m": 188.49555921538757,
       "to_grade_pct": 5.4,
       "type": "smooth"
-    },
-    {
-      "length_m": 36.0,
-      "to_grade_pct": 7.6,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": 7.6,
-      "length_m": 235.6866755619896,
-      "type": "hold"
-    },
-    {
-      "length_m": 36.0,
-      "to_grade_pct": 5.2,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": 5.2,
-      "length_m": 103.19417273563383,
-      "type": "hold"
     },
     {
       "length_m": 36.0,
@@ -133,27 +44,7 @@
     },
     {
       "grade_pct": 8.6,
-      "length_m": 271.6866755619896,
-      "type": "hold"
-    },
-    {
-      "length_m": 36.0,
-      "to_grade_pct": 3.5,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": 3.5,
-      "length_m": 103.19417273563383,
-      "type": "hold"
-    },
-    {
-      "length_m": 36.0,
-      "to_grade_pct": 8.0,
-      "type": "smooth"
-    },
-    {
-      "grade_pct": 8.0,
-      "length_m": 271.6866755619896,
+      "length_m": 1158.2068234620583,
       "type": "hold"
     },
     {
@@ -163,7 +54,27 @@
     },
     {
       "grade_pct": 5.2,
-      "length_m": 103.19417273563383,
+      "length_m": 152.49555921538757,
+      "type": "hold"
+    },
+    {
+      "length_m": 36.0,
+      "to_grade_pct": 9.2,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 9.2,
+      "length_m": 1194.2068234620583,
+      "type": "hold"
+    },
+    {
+      "length_m": 36.0,
+      "to_grade_pct": 5.2,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 5.2,
+      "length_m": 152.49555921538757,
       "type": "hold"
     },
     {
@@ -173,7 +84,7 @@
     },
     {
       "grade_pct": 8.8,
-      "length_m": 271.6866755619896,
+      "length_m": 1194.2068234620583,
       "type": "hold"
     },
     {
@@ -183,98 +94,198 @@
     },
     {
       "grade_pct": 5.2,
-      "length_m": 139.19417273563383,
+      "length_m": 152.49555921538757,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": 10.0,
+      "to_grade_pct": 2.0,
       "type": "smooth"
     },
     {
-      "grade_pct": 10.0,
-      "length_m": 201.6866755619896,
+      "grade_pct": 2.0,
+      "length_m": 1194.2068234620583,
       "type": "hold"
     },
     {
-      "length_m": 70.0,
+      "length_m": 36.0,
+      "to_grade_pct": 5.2,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 5.2,
+      "length_m": 152.49555921538757,
+      "type": "hold"
+    },
+    {
+      "length_m": 36.0,
+      "to_grade_pct": 9.5,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 9.5,
+      "length_m": 1194.2068234620583,
+      "type": "hold"
+    },
+    {
+      "length_m": 36.0,
+      "to_grade_pct": 5.2,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 5.2,
+      "length_m": 152.49555921538757,
+      "type": "hold"
+    },
+    {
+      "length_m": 36.0,
+      "to_grade_pct": 9.8,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 9.8,
+      "length_m": 1194.2068234620583,
+      "type": "hold"
+    },
+    {
+      "length_m": 36.0,
+      "to_grade_pct": 5.2,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 5.2,
+      "length_m": 188.49555921538757,
+      "type": "hold"
+    },
+    {
+      "length_m": 39.54545454545454,
+      "to_grade_pct": 11.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 11.0,
+      "length_m": 1115.6613689166038,
+      "type": "hold"
+    },
+    {
+      "length_m": 75.0,
       "to_grade_pct": 0.0,
       "type": "smooth"
     },
     {
-      "amplitude_pct": 7.0,
+      "amplitude_pct": 4.5,
       "cycles": 2,
-      "length_m": 529.221081966622,
+      "length_m": 2894.011133882055,
       "type": "wave"
     },
     {
       "length_m": 80.0,
-      "to_grade_pct": -9.028449787885075,
+      "to_grade_pct": -7.902927311460904,
       "type": "smooth"
     },
     {
-      "grade_pct": -9.028449787885075,
-      "length_m": 115.99028789272302,
+      "grade_pct": -7.902927311460904,
+      "length_m": 147.89378290154264,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -10.432875310444976,
+      "to_grade_pct": -10.349071479294041,
       "type": "smooth"
     },
     {
-      "grade_pct": -10.432875310444976,
-      "length_m": 308.60907662942833,
+      "grade_pct": -10.349071479294041,
+      "length_m": 1627.804310419997,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -10.83413974546209,
+      "to_grade_pct": -8.279257183435233,
       "type": "smooth"
     },
     {
-      "grade_pct": -10.83413974546209,
-      "length_m": 195.99028789272302,
+      "grade_pct": -8.279257183435233,
+      "length_m": 227.89378290154264,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -9.630346440410746,
+      "to_grade_pct": -7.902927311460904,
       "type": "smooth"
     },
     {
-      "grade_pct": -9.630346440410746,
-      "length_m": 344.60907662942833,
+      "grade_pct": -7.902927311460904,
+      "length_m": 1663.804310419997,
       "type": "hold"
     },
     {
-      "grade_pct": -9.630346440410746,
-      "length_m": 19.99514394636151,
+      "grade_pct": -7.902927311460904,
+      "length_m": 263.89378290154264,
+      "type": "hold"
+    },
+    {
+      "grade_pct": -7.902927311460904,
+      "length_m": 720.9021552099985,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -5.517385981485323,
+      "to_grade_pct": -1.8816493598716437,
       "type": "smooth"
     },
     {
-      "grade_pct": -5.517385981485323,
+      "grade_pct": -1.8816493598716437,
+      "length_m": 150.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 36.0,
+      "to_grade_pct": -7.902927311460904,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -7.902927311460904,
+      "length_m": 720.9021552099985,
+      "type": "hold"
+    },
+    {
+      "grade_pct": -7.902927311460904,
+      "length_m": 263.89378290154264,
+      "type": "hold"
+    },
+    {
+      "grade_pct": -7.902927311460904,
+      "length_m": 1663.804310419997,
+      "type": "hold"
+    },
+    {
+      "grade_pct": -7.902927311460904,
+      "length_m": 35.94689145077132,
+      "type": "hold"
+    },
+    {
+      "length_m": 36.0,
+      "to_grade_pct": -5.174535739647021,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -5.174535739647021,
       "length_m": 120.0,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -9.630346440410746,
+      "to_grade_pct": -7.902927311460904,
       "type": "smooth"
     },
     {
-      "grade_pct": -9.630346440410746,
-      "length_m": 19.99514394636151,
+      "grade_pct": -7.902927311460904,
+      "length_m": 35.94689145077132,
       "type": "hold"
     },
     {
-      "grade_pct": -9.630346440410746,
-      "length_m": 274.60907662942833,
+      "grade_pct": -7.902927311460904,
+      "length_m": 1593.804310419997,
       "type": "hold"
     },
     {
@@ -284,11 +295,136 @@
     },
     {
       "grade_pct": 0.0,
-      "length_m": 246.14934044959136,
+      "length_m": 1230.2068234620601,
       "type": "hold"
     }
   ],
-  "crossings": [
-    { "start_m": 80.0, "length_m": 11.6, "drop_m": 2.15, "surface": "wooden-boards" }
-  ]
+  "name": "Penguin Pass",
+  "segments": [
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    },
+    {
+      "angle_rad": -3.141592653589793,
+      "radius_m": 60.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    },
+    {
+      "angle_rad": 3.141592653589793,
+      "radius_m": 60.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    },
+    {
+      "angle_rad": -3.141592653589793,
+      "radius_m": 60.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    },
+    {
+      "angle_rad": 3.141592653589793,
+      "radius_m": 60.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    },
+    {
+      "angle_rad": -3.141592653589793,
+      "radius_m": 60.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    },
+    {
+      "angle_rad": 3.141592653589793,
+      "radius_m": 60.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    },
+    {
+      "angle_rad": -3.141592653589793,
+      "radius_m": 60.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    },
+    {
+      "length_m": 2894.011133882055,
+      "type": "line"
+    },
+    {
+      "angle_rad": -3.141592653589793,
+      "radius_m": 84.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1663.804310419997,
+      "type": "line"
+    },
+    {
+      "angle_rad": 3.141592653589793,
+      "radius_m": 84.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1663.804310419997,
+      "type": "line"
+    },
+    {
+      "angle_rad": -3.141592653589793,
+      "radius_m": 84.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1663.804310419997,
+      "type": "line"
+    },
+    {
+      "angle_rad": 3.141592653589793,
+      "radius_m": 84.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1663.804310419997,
+      "type": "line"
+    },
+    {
+      "angle_rad": -3.141592653589793,
+      "radius_m": 84.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 1663.804310419997,
+      "type": "line"
+    },
+    {
+      "length_m": 1230.2068234620583,
+      "type": "line"
+    }
+  ],
+  "start": {
+    "heading_rad": 3.141592653589793,
+    "x": -843.902099609375,
+    "z": -420.0
+  }
 }

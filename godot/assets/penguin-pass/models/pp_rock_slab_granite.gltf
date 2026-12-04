@@ -3,6 +3,9 @@
     "generator": "Khronos glTF Blender I/O v5.3.43",
     "version": "2.0"
   },
+  "extensionsUsed": [
+    "KHR_materials_specular"
+  ],
   "scene": 0,
   "scenes": [
     {
@@ -21,20 +24,26 @@
   "materials": [
     {
       "doubleSided": false,
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularFactor": 0.0
+        }
+      },
       "name": "Rock",
       "pbrMetallicRoughness": {
         "baseColorTexture": {
           "index": 0
         },
         "metallicFactor": 0.0,
-        "roughnessFactor": 0.94,
+        "roughnessFactor": 0.96,
         "baseColorFactor": [
           1.0,
           1.0,
           1.0,
           1.0
         ]
-      }
+      },
+      "alphaMode": "OPAQUE"
     }
   ],
   "meshes": [
@@ -70,74 +79,74 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 603,
+      "count": 767,
       "max": [
-        1.4656010866165161,
+        1.6634273529052734,
         1.1799999475479126,
-        1.1540343761444092
+        1.321267008781433
       ],
       "min": [
-        -1.4656010866165161,
-        0,
-        -1.1540343761444092
+        -1.6408501863479614,
+        -1.600000023841858,
+        -1.3272825479507446
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 603,
+      "count": 767,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 603,
+      "count": 767,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 603,
+      "count": 767,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 786,
+      "count": 1158,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 7236,
+      "byteLength": 9204,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 7236,
-      "byteOffset": 7236,
+      "byteLength": 9204,
+      "byteOffset": 9204,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 4824,
-      "byteOffset": 14472,
+      "byteLength": 6136,
+      "byteOffset": 18408,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 4824,
-      "byteOffset": 19296,
+      "byteLength": 6136,
+      "byteOffset": 24544,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 1572,
-      "byteOffset": 24120,
+      "byteLength": 2316,
+      "byteOffset": 30680,
       "target": 34963
     }
   ],
@@ -149,7 +158,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 25692,
+      "byteLength": 32996,
       "uri": "pp_rock_slab_granite.bin"
     }
   ]

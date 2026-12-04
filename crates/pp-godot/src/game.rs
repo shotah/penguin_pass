@@ -17,7 +17,7 @@ use godot::classes::rendering_device::DataFormat;
 use godot::classes::rendering_device::TextureUsageBits;
 use godot::classes::{
     INode3D, Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventKey,
-    InputEventMouseButton, Node3D, RenderingServer, Time,
+    InputEventMouseButton, InputEventMouseMotion, Node3D, RenderingServer, Time,
 };
 use godot::global::MouseButton;
 use godot::obj::{Base, Gd, WithBaseField};
@@ -40,7 +40,8 @@ use crate::world;
 use pp_session::CourseChoice;
 use pp_session::{JoinTarget, RideState, TogetherStatus, Visibility as NetVisibility};
 use pp_view::camera::{
-    self, CameraMode, ExpFollow, TRAIL_CAMERA_YAW_TAU_S, TRAIL_TURN_TAU_S, YawFollow,
+    self, CameraMode, ChaseContext, CrossingSpan, ExpFollow, ScenicSpot, TRAIL_CAMERA_YAW_TAU_S,
+    TRAIL_TURN_TAU_S, YawFollow,
 };
 use pp_view::shell::{
     CourseCard, CourseLoadStage, Screen, Shell, ShellEffect, course_loading_banner,
@@ -92,6 +93,9 @@ pub struct Game {
     hub: Option<Arc<FakeHub>>,
     launch: Option<Launch>,
     menu: Option<RideMenu>,
+    /// Trainer or heart rate opened straight from Title or Pause.
+    /// Back closes that page instead of returning to the main settings list.
+    settings_direct: bool,
     shell: Shell,
     screens: Option<Screens>,
     music: Option<Gd<MusicPlayer>>,
@@ -167,9 +171,12 @@ pub struct Game {
     together_view_dirty: bool,
     /// Course geometry for rendering without borrowing the session each frame.
     scene_course: Arc<Course>,
+    scenic_spots: Vec<ScenicSpot>,
+    mouse_look_drag: bool,
     endless_world: Option<world::stream::EndlessWorld>,
     pending_screenshots: VecDeque<PendingScreenshot>,
     tv_cast: crate::tv_cast::TvCastRig,
+    boost_visual: pp_view::arcade::BoostVisualState,
 }
 
 #[godot_api]
@@ -191,6 +198,7 @@ impl INode3D for Game {
             hub: None,
             launch: None,
             menu: None,
+            settings_direct: false,
             shell: Shell::new(false),
             screens: None,
             music: None,
@@ -264,9 +272,12 @@ impl INode3D for Game {
             together_feed_s: 0.0,
             together_view_dirty: false,
             scene_course: Arc::new(Course::penguin_pass()),
+            scenic_spots: Vec::new(),
+            mouse_look_drag: false,
             endless_world: None,
             pending_screenshots: VecDeque::new(),
             tv_cast: crate::tv_cast::TvCastRig::new(),
+            boost_visual: pp_view::arcade::BoostVisualState::default(),
         }
     }
 
@@ -354,13 +365,16 @@ impl INode3D for Game {
             self.scatter_count = 0;
             self.scatter_checksum = 0;
             self.scatter_violations = 0;
+            self.scenic_spots.clear();
         } else {
             self.endless_world = None;
             let course = course.expect("course");
-            let report = world::build_course(&mut world_root, &course, &theme, catalog);
+            let (report, scenic_spots) =
+                world::build_course(&mut world_root, &course, &theme, catalog);
             self.scatter_count = report.count;
             self.scatter_checksum = report.checksum;
             self.scatter_violations = report.violations;
+            self.scenic_spots = scenic_spots;
             self.scene_course = Arc::new(course);
         }
         self.atmosphere = world_root.try_get_node_as::<crate::world::Atmosphere>("Atmosphere");
@@ -384,21 +398,17 @@ impl INode3D for Game {
         rider.set_name("Rider");
         rider.set_physics_interpolation_mode(PhysicsInterpolationMode::OFF);
         self.base_mut().add_child(&rider);
-        let school = {
-            let mut root = self.base_mut();
-            crate::fish::FishSchool::new(&mut root)
+        let mut root = self.base_mut().clone();
+        let (school, banners) = {
+            let catalog = self.catalog.as_ref().expect("catalog");
+            (
+                crate::fish::FishSchool::new(&mut root, catalog),
+                crate::banners::Banners::new(&mut root, catalog),
+            )
         };
         self.fish = Some(school);
-        let banners = {
-            let mut root = self.base_mut();
-            crate::banners::Banners::new(&mut root)
-        };
         self.banners = Some(banners);
-        let bots = {
-            let mut root = self.base_mut();
-            crate::bots::BotField::new(&mut root)
-        };
-        self.bots = Some(bots);
+        self.bots = Some(crate::bots::BotField::new(&mut root));
         let mut ghost = Rider::new_alloc();
         ghost.set_name("Ghost");
         ghost.bind_mut().mark_ghost();
@@ -542,7 +552,31 @@ impl INode3D for Game {
             }
             let watts = self.keys.target_power_w().round() as u16;
             self.session_mut().set_sim_power(watts);
+            let input = Input::singleton();
+            let axis_x = input.get_axis("look_left", "look_right");
+            let axis_y = input.get_axis("look_down", "look_up");
+            if (axis_x != 0.0 || axis_y != 0.0)
+                && let Some(camera) = self.camera.as_mut()
+            {
+                let yaw_delta = axis_x * 2.1 * dt as f32;
+                let pitch_delta = axis_y * 1.4 * dt as f32;
+                camera.bind_mut().add_free_look(yaw_delta, pitch_delta);
+            }
+            if input.is_action_just_pressed("camera_reset")
+                && let Some(camera) = self.camera.as_mut()
+            {
+                camera.bind_mut().reset_free_look();
+            }
+            if let Some(camera) = self.camera.as_mut() {
+                camera
+                    .bind_mut()
+                    .set_looking_back(input.is_action_pressed("camera_look_back"));
+            }
         } else {
+            self.mouse_look_drag = false;
+            if let Some(camera) = self.camera.as_mut() {
+                camera.bind_mut().set_looking_back(false);
+            }
             self.poll_shell(dt);
             if self.shell.holds_rider() {
                 self.session_mut().set_sim_power(0);
@@ -575,16 +609,56 @@ impl INode3D for Game {
         if event.is_echo() {
             return;
         }
+        let riding = self.shell.screen() == Screen::Riding;
+        if riding {
+            if let Ok(button) = event.clone().try_cast::<InputEventMouseButton>() {
+                let index = button.get_button_index();
+                if button.is_pressed() {
+                    if index == MouseButton::LEFT || index == MouseButton::RIGHT {
+                        self.mouse_look_drag = true;
+                    } else if index == MouseButton::MIDDLE
+                        && let Some(camera) = self.camera.as_mut()
+                    {
+                        camera.bind_mut().reset_free_look();
+                    }
+                } else if index == MouseButton::LEFT || index == MouseButton::RIGHT {
+                    self.mouse_look_drag = false;
+                }
+                if matches!(
+                    index,
+                    MouseButton::LEFT | MouseButton::RIGHT | MouseButton::MIDDLE
+                ) {
+                    if let Some(mut viewport) = self.base().get_viewport() {
+                        viewport.set_input_as_handled();
+                    }
+                    return;
+                }
+            }
+            if let Ok(motion) = event.clone().try_cast::<InputEventMouseMotion>()
+                && self.mouse_look_drag
+            {
+                let rel = motion.get_relative();
+                if let Some(camera) = self.camera.as_mut() {
+                    camera
+                        .bind_mut()
+                        .add_free_look(rel.x * 0.0055, -rel.y * 0.0045);
+                }
+                if let Some(mut viewport) = self.base().get_viewport() {
+                    viewport.set_input_as_handled();
+                }
+                return;
+            }
+        }
         if event.is_action_pressed("pause_menu") || event.is_action_pressed("menu_back") {
             self.on_menu_key();
         } else if event.is_action_pressed("toggle_camera") {
-            if self.shell.screen() != Screen::Riding {
+            if !riding {
                 return;
             }
             self.cycle_camera();
         } else if event.is_action_pressed("toggle_fullscreen") {
             self.toggle_fullscreen();
-        } else if event.is_action_pressed("music_next") && self.shell.screen() == Screen::Riding {
+        } else if event.is_action_pressed("music_next") && riding {
             self.skip_track();
         } else {
             return;
@@ -767,6 +841,7 @@ impl Game {
         let target = distance_m.max(0.0);
         if self.session().telemetry().distance_m > target + 0.5 {
             self.session_mut().restart();
+            self.boost_visual.reset();
         }
         let mut guard = 0;
         while self.session().telemetry().distance_m + 0.4 < target && guard < 20_000 {
@@ -981,6 +1056,8 @@ impl Game {
             Screen::Trends => "trends",
             Screen::Workout => "workout",
             Screen::NetRiders => "net-riders",
+            Screen::RiderBike => "rider-bike",
+            Screen::ConfirmRestart => "confirm-restart",
         };
         GString::from(name)
     }
@@ -1023,6 +1100,7 @@ impl Game {
             menu.close_with_session(self.session_mut());
             self.menu = Some(menu);
         }
+        self.settings_direct = false;
         self.sync_music();
     }
 
@@ -1035,6 +1113,7 @@ impl Game {
             menu.close_with_session(self.session_mut());
             self.menu = Some(menu);
         }
+        self.settings_direct = false;
         self.sync_music();
     }
 
@@ -1069,6 +1148,7 @@ impl Game {
         self.debug_seek(5300.0, 260.0, 0.0);
         self.session_mut().restart();
         self.ghost_distance_m = 0.0;
+        self.boost_visual.reset();
         self.shell = pp_view::shell::Shell::new(true);
     }
 
@@ -1134,15 +1214,21 @@ impl Game {
             _ => return,
         };
         if self.menu.as_ref().is_some_and(RideMenu::is_open) {
-            self.menu_command(command, true);
-            if self.menu.as_ref().is_some_and(|menu| !menu.is_open()) {
-                self.shell.leave_settings();
+            if command == Command::Back {
+                self.back_out_of_settings();
+            } else {
+                self.menu_command(command, true);
+                self.leave_settings_if_menu_closed();
             }
         } else if self.together.is_some() {
             self.together_command(command, true);
         } else {
             self.shell_command(command, true);
             self.flush_course_load_sync();
+        }
+        if self.together.is_none() {
+            let together = self.session().together();
+            self.refresh_screens(&together);
         }
     }
 
@@ -1745,8 +1831,14 @@ impl Game {
                 dt,
             );
         }
+        let mut chrome = ride_chrome(&play, self.session().effective_powerups());
+        let boost_visual = self.boost_visual.step(
+            chrome.power_kind,
+            chrome.power_active && self.shell.screen() == Screen::Riding,
+            chrome.power_fill,
+            dt,
+        );
         if let Some(mut hud) = self.hud.clone() {
-            let mut chrome = ride_chrome(&play, self.session().effective_powerups());
             if together.room_open {
                 let peers: Vec<together::PeerSample> = self
                     .session()
@@ -1771,7 +1863,9 @@ impl Game {
                 chrome.group_chip_detail = group.chip_detail;
                 chrome.group_neighbours = group.neighbours;
             }
-            hud.bind_mut().set_chrome(chrome);
+            let mut hud = hud.bind_mut();
+            hud.set_chrome(chrome);
+            hud.set_boost_visual(boost_visual);
         }
         self.push_prompts();
         let side = crate::road::flat_right(tangent);
@@ -1795,6 +1889,7 @@ impl Game {
                 telemetry.grade_pct,
                 telemetry.speed_mps,
             );
+            rider.set_boost_visual(boost_visual);
             rider.place(
                 position,
                 tangent,
@@ -1821,21 +1916,37 @@ impl Game {
             .as_ref()
             .map(|rider| rider.get_global_transform());
         let camera_mode = self.camera_mode;
+        let flat_heading = Vector3::new(tangent.x, 0.0, tangent.z);
+        let (heading_x, heading_z) = if flat_heading.length_squared() > 1.0e-8 {
+            let h = flat_heading.normalized();
+            (h.x, h.z)
+        } else {
+            (0.0, -1.0)
+        };
+        let chase_ctx = build_chase_context(ChaseContextArgs {
+            path: self.session().path(),
+            course,
+            endless,
+            telemetry,
+            dt,
+            distance,
+            heading_x,
+            heading_z,
+            scenic_spots: &self.scenic_spots,
+        });
         if let (Some(camera), Some(transform)) = (self.camera.as_mut(), rider_xf) {
             let title_frame = self.shell.screen() == Screen::Title;
             let trail_camera = course.is_trail()
                 && !title_frame
                 && matches!(
                     camera_mode,
-                    CameraMode::Chase | CameraMode::Drone | CameraMode::Helicopter
+                    CameraMode::Chase
+                        | CameraMode::Scenic
+                        | CameraMode::Drone
+                        | CameraMode::Helicopter
                 );
             let camera_transform = if trail_camera {
-                let flat = Vector3::new(tangent.x, 0.0, tangent.z);
-                let heading = if flat.length_squared() > 1.0e-8 {
-                    flat.normalized()
-                } else {
-                    Vector3::FORWARD
-                };
+                let heading = Vector3::new(heading_x, 0.0, heading_z);
                 let yaw_target = heading.x.atan2(heading.z);
                 let yaw = self
                     .trail_yaw
@@ -1844,9 +1955,9 @@ impl Game {
             } else {
                 transform
             };
-            camera
-                .bind_mut()
-                .follow(camera_transform, dt, camera_mode, title_frame);
+            let mut cam = camera.bind_mut();
+            cam.set_boost_fov(boost_visual.fov_boost_deg);
+            cam.follow(camera_transform, dt, camera_mode, title_frame, &chase_ctx);
         }
         self.sync_tv_cast(dt, telemetry);
     }
@@ -1913,27 +2024,70 @@ impl Game {
         if let Some(launch) = self.launch.as_mut() {
             launch.quit_from_menu = false;
         }
-        let path = self.settings_path().clone();
-        let mut menu = self.menu.take().expect("menu");
-        menu.open(self.session_mut());
-        for _ in 0..17 {
-            menu.handle(Command::Down, self.session_mut(), &path);
+        if self.menu.as_ref().is_some_and(RideMenu::is_open) {
+            let mut menu = self.menu.take().expect("menu");
+            menu.close_with_session(self.session_mut());
+            self.menu = Some(menu);
         }
-        menu.handle(Command::Accept, self.session_mut(), &path);
-        let effect = menu.handle(Command::Accept, self.session_mut(), &path);
-        self.menu = Some(menu);
-        if effect == Effect::Quit {
-            self.request_quit();
+        self.settings_direct = false;
+        self.shell.open_quit_confirm();
+        let together = self.session().together();
+        self.refresh_screens(&together);
+        self.sync_music();
+    }
+
+    /// Back from settings. A direct Trainer or Heart rate page closes the menu.
+    fn back_out_of_settings(&mut self) {
+        self.menu_command(Command::Back, true);
+        if self.settings_direct && self.menu.as_ref().is_some_and(RideMenu::is_open) {
+            let mut menu = self.menu.take().expect("menu");
+            menu.close_with_session(self.session_mut());
+            self.menu = Some(menu);
+        }
+        self.leave_settings_if_menu_closed();
+    }
+
+    fn leave_settings_if_menu_closed(&mut self) {
+        if self.menu.as_ref().is_some_and(|menu| !menu.is_open()) {
+            self.shell.leave_settings();
+            self.settings_direct = false;
         }
     }
 
+    /// Steam overlay invite while a room is open. Otherwise a short hint.
+    fn invite_from_pause(&mut self) {
+        let status = self.session().together();
+        if status.caps.steam && status.room_open {
+            // Peer id 0 opens the Steam invite dialog for the current lobby.
+            self.session_mut().together_invite(0);
+        } else if let Some(screens) = self.screens.as_mut() {
+            screens.toast("Open Steam overlay to invite friends", 2.0);
+        }
+    }
+
+    /// Step the saved rider or kit and redraw the parked rider immediately.
+    fn apply_rider_step(&mut self, rider: bool, increase: bool) {
+        let snap = menu_snapshot(self.session());
+        let mut settings = snap.settings;
+        if rider {
+            settings.rider = step_named(&settings.rider, &snap.riders, increase);
+        } else {
+            settings.kit = step_named(&settings.kit, &snap.kits, increase);
+        }
+        self.session_mut().apply_settings(settings);
+        self.sync_rider_preset();
+        self.save_settings();
+        let together = self.session().together();
+        self.refresh_screens(&together);
+    }
+
     fn on_menu_key(&mut self) {
+        self.mouse_look_drag = false;
         if self.shell.screen() == Screen::Settings {
-            self.menu_command(Command::Back, true);
-            if self.menu.as_ref().is_some_and(|menu| !menu.is_open()) {
-                self.shell.leave_settings();
-            }
+            self.back_out_of_settings();
             self.sync_music();
+            let together = self.session().together();
+            self.refresh_screens(&together);
             return;
         }
         if self.together.is_some() {
@@ -1943,6 +2097,8 @@ impl Game {
         }
         self.shell_command(Command::Back, true);
         self.sync_music();
+        let together = self.session().together();
+        self.refresh_screens(&together);
     }
 
     fn poll_shell(&mut self, dt: f64) {
@@ -1952,9 +2108,7 @@ impl Game {
         }
         if self.shell.screen() == Screen::Settings {
             self.poll_menu(dt);
-            if self.menu.as_ref().is_some_and(|menu| !menu.is_open()) {
-                self.shell.leave_settings();
-            }
+            self.leave_settings_if_menu_closed();
             return;
         }
         let input = Input::singleton();
@@ -2101,20 +2255,34 @@ impl Game {
             ShellEffect::OpenNetRiders => {
                 self.refresh_net_rider_rows();
             }
-            ShellEffect::NetInvite => {
-                self.open_together();
+            ShellEffect::NetInvite => self.invite_from_pause(),
+            ShellEffect::RestartRide => {
+                self.session_mut().restart();
+                self.ghost_distance_m = 0.0;
+                self.boost_visual.reset();
+                let telemetry = self.session().telemetry();
+                let together = self.session().together();
+                self.present(&telemetry, 0.0, &together);
+                if let Some(screens) = self.screens.as_mut() {
+                    screens.toast("Ride restarted", 2.0);
+                }
             }
+            ShellEffect::StepRider(increase) => self.apply_rider_step(true, increase),
+            ShellEffect::StepKit(increase) => self.apply_rider_step(false, increase),
             ShellEffect::LeaveNetGroup => {
                 self.session_mut().together_leave();
                 self.close_together();
             }
             ShellEffect::Menu(action) => {
-                let path = self.settings_path().clone();
                 let mut menu = self.menu.take().expect("menu");
+                self.settings_direct = matches!(
+                    action,
+                    pp_view::menu::Action::Scan | pp_view::menu::Action::OpenHeart
+                );
                 match action {
                     pp_view::menu::Action::Scan => {
-                        menu.open(self.session_mut());
-                        let _ = menu.handle(Command::Accept, self.session_mut(), &path);
+                        self.session_mut().start_scan();
+                        menu.open_pairing(self.session_mut());
                     }
                     pp_view::menu::Action::OpenHeart => {
                         menu.show_heart(self.session_mut());
@@ -2130,6 +2298,7 @@ impl Game {
             let mut menu = self.menu.take().expect("menu");
             menu.open(self.session_mut());
             self.menu = Some(menu);
+            self.settings_direct = false;
         }
         self.sync_music();
     }
@@ -2145,6 +2314,8 @@ impl Game {
             }
             return;
         }
+        self.shell
+            .set_workout_active(self.session().play().workout.is_some());
         let facts = self.session().course_facts();
         let trainer = self.session().connection().trainer_name.unwrap_or_else(|| {
             if self.session().connection().phase == pp_session::LinkPhase::Searching {
@@ -2294,6 +2465,10 @@ impl Game {
         }
         let course_label = self.session().active_course_label_with_direction();
         let snap = menu_snapshot(self.session());
+        let rider_name = named_option(&snap.riders, &snap.settings.rider);
+        let kit_name = named_option(&snap.kits, &snap.settings.kit);
+        self.shell
+            .set_rider_bike(rider_name, kit_name, "All-Rounder Road");
         let net = pp_view::shell::ShellNet {
             in_group: snap.in_group,
             steam_invites: snap.steam_invites,
@@ -2584,6 +2759,7 @@ impl Game {
         self.scatter_checksum = completed.scatter_checksum;
         self.scatter_violations = completed.scatter_violations;
         self.endless_world = completed.endless_world;
+        self.scenic_spots = completed.scenic_spots;
         if let Some(course) = completed.scene_course {
             let length_m = course.length_m();
             let profile: Vec<(f64, f32)> = course
@@ -2677,16 +2853,19 @@ impl Game {
             self.scatter_count = 0;
             self.scatter_checksum = 0;
             self.scatter_violations = 0;
+            self.scenic_spots.clear();
             let points = world::stream::endless_profile_points(self.session().path());
             if let Some(hud) = self.hud.as_mut() {
                 hud.bind_mut().set_profile(&points, 0.0);
             }
         } else {
             let course = closed_course.expect("course");
-            let report = world::build_course(&mut world_root, &course, &theme, catalog);
+            let (report, scenic_spots) =
+                world::build_course(&mut world_root, &course, &theme, catalog);
             self.scatter_count = report.count;
             self.scatter_checksum = report.checksum;
             self.scatter_violations = report.violations;
+            self.scenic_spots = scenic_spots;
             let profile: Vec<(f64, f32)> = course
                 .profile(20.0)
                 .iter()
@@ -2879,6 +3058,11 @@ impl Game {
 
     fn cycle_camera(&mut self) {
         self.camera_mode = self.camera_mode.next();
+        if self.shell.screen() == Screen::Riding
+            && let Some(screens) = self.screens.as_mut()
+        {
+            screens.toast(&format!("Camera: {}", self.camera_mode.label()), 1.8);
+        }
         let last = self.last;
         let together = self.session().together();
         self.present(&last, 0.0, &together);
@@ -3311,11 +3495,15 @@ impl Game {
         let screen = self.shell.screen();
         let duck = matches!(
             screen,
-            Screen::Pause | Screen::ConfirmEnd | Screen::Settings
+            Screen::Pause | Screen::ConfirmEnd | Screen::ConfirmRestart | Screen::Settings
         );
         if screen != Screen::Settings {
             let scene = match screen {
-                Screen::Riding | Screen::Pause | Screen::ConfirmEnd => MusicScene::Ride,
+                Screen::Riding | Screen::Pause | Screen::ConfirmEnd | Screen::ConfirmRestart => {
+                    MusicScene::Ride
+                }
+                // Title, course, rider and bike, summary, and the other menus.
+                // Settings keeps whichever scene was already playing.
                 _ => MusicScene::Title,
             };
             if scene != self.music_scene {
@@ -3521,10 +3709,13 @@ impl Game {
             } else {
                 pp_view::sound::Ambience::Alpine
             },
-            riding: matches!(screen, Screen::Riding | Screen::Pause | Screen::ConfirmEnd),
+            riding: matches!(
+                screen,
+                Screen::Riding | Screen::Pause | Screen::ConfirmEnd | Screen::ConfirmRestart
+            ),
             paused: matches!(
                 screen,
-                Screen::Pause | Screen::ConfirmEnd | Screen::Settings
+                Screen::Pause | Screen::ConfirmEnd | Screen::ConfirmRestart | Screen::Settings
             ),
             breathing: settings.rider_breathing,
             water_proximity,
@@ -4081,6 +4272,37 @@ fn human_bot_metas(session: &Session) -> Vec<crate::bots::BotHumanMeta> {
         .collect()
 }
 
+fn rider_options() -> Vec<pp_view::menu::RiderOption> {
+    pp_rider::RiderPreset::all()
+        .into_iter()
+        .map(|preset| pp_view::menu::RiderOption {
+            id: preset.id.to_owned(),
+            name: preset.name.to_owned(),
+        })
+        .collect()
+}
+
+fn named_option<'a>(options: &'a [pp_view::menu::RiderOption], id: &'a str) -> &'a str {
+    options
+        .iter()
+        .find(|option| option.id == id)
+        .map(|option| option.name.as_str())
+        .unwrap_or(id)
+}
+
+fn step_named(current: &str, options: &[pp_view::menu::RiderOption], increase: bool) -> String {
+    if options.is_empty() {
+        return current.to_owned();
+    }
+    let next = match options.iter().position(|option| option.id == current) {
+        Some(index) if increase => (index + 1) % options.len(),
+        Some(index) => (index + options.len() - 1) % options.len(),
+        None if increase => 0,
+        None => options.len() - 1,
+    };
+    options[next].id.clone()
+}
+
 fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
     let net = session.together();
     let status = session.status();
@@ -4112,7 +4334,7 @@ fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
         controller_status: String::new(),
         straps: Vec::new(),
         heart_line: String::new(),
-        riders: Vec::new(),
+        riders: rider_options(),
         kits: crate::menu::kit_options(session),
         strava: crate::menu::strava_row(&session.strava_state()),
         cast: session.tv_cast_status(),
@@ -4308,7 +4530,7 @@ fn progress_page(profile: &pp_session::ProfileView) -> crate::screens::ProgressP
         profile.rides,
         profile.distance_m / 1000.0,
         profile.ascent_m,
-        pp_view::format::format_clock(profile.time_s),
+        pp_view::format::format_elapsed(profile.time_s),
         profile.fish,
     );
     let badges = profile
@@ -4548,6 +4770,84 @@ fn lane_spec_for_course(course: &Course) -> pp_view::lane::LaneSpec {
 }
 
 /// Flat heading for trail chase cameras: world up, no roll or grade pitch.
+fn flat_heading_xz(tangent: [f32; 3]) -> (f32, f32) {
+    let len = (tangent[0] * tangent[0] + tangent[2] * tangent[2]).sqrt();
+    if len < 1.0e-8 {
+        (0.0, -1.0)
+    } else {
+        (tangent[0] / len, tangent[2] / len)
+    }
+}
+
+fn signed_flat_turn(from_x: f32, from_z: f32, to_x: f32, to_z: f32) -> f32 {
+    let cross = from_x * to_z - from_z * to_x;
+    let dot = from_x * to_x + from_z * to_z;
+    cross.atan2(dot)
+}
+
+struct ChaseContextArgs<'a> {
+    path: &'a dyn PathSample,
+    course: &'a Course,
+    endless: bool,
+    telemetry: &'a Telemetry,
+    dt: f64,
+    distance: f64,
+    heading_x: f32,
+    heading_z: f32,
+    scenic_spots: &'a [ScenicSpot],
+}
+
+fn build_chase_context(args: ChaseContextArgs<'_>) -> ChaseContext {
+    let (ahead_x, ahead_z) = flat_heading_xz(args.path.tangent_at(args.distance + 28.0));
+    let look_ahead_turn_rad = signed_flat_turn(args.heading_x, args.heading_z, ahead_x, ahead_z);
+    let pos_now = args.path.position_at(args.distance);
+    let pos_ahead = args.path.position_at(args.distance + 35.0);
+    let look_ahead_rise_m = pos_ahead[1] - pos_now[1];
+    let course_len = if args.endless {
+        0.0
+    } else {
+        args.course.length_m()
+    };
+    let viaduct_weight = if args.endless {
+        0.0
+    } else {
+        let spans: Vec<CrossingSpan> = args
+            .course
+            .crossings()
+            .iter()
+            .map(|crossing| CrossingSpan {
+                start_m: args.course.crossing_travel_start(crossing),
+                length_m: crossing.length_m,
+                drop_m: crossing.drop_m as f32,
+            })
+            .collect();
+        CrossingSpan::viaduct_weight_at(args.distance, course_len, &spans)
+    };
+    let landmark_yaw_rad = ScenicSpot::landmark_glance_yaw(
+        pos_now[0],
+        pos_now[2],
+        args.heading_x,
+        args.heading_z,
+        args.distance,
+        course_len,
+        args.scenic_spots,
+    );
+    ChaseContext {
+        grade_pct: args.telemetry.grade_pct,
+        look_ahead_turn_rad,
+        look_ahead_rise_m,
+        speed_mps: args.telemetry.speed_mps,
+        is_trail: args.course.is_trail(),
+        viaduct_weight,
+        landmark_yaw_rad,
+        time_s: if args.dt > 0.0 {
+            args.telemetry.elapsed_s as f32
+        } else {
+            0.0
+        },
+    }
+}
+
 fn trail_camera_transform(origin: Vector3, yaw_rad: f32) -> Transform3D {
     let forward = Vector3::new(yaw_rad.sin(), 0.0, yaw_rad.cos());
     let right = Vector3::new(-forward.z, 0.0, forward.x);

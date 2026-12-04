@@ -175,7 +175,8 @@ Capsules and library art (generated, Steam-required sizes):
 
 Screenshots (1920×1080 for Steam store):
 
-- `docs/img/shots/steam/` — title, alpine peloton, workout HUD, and other 1080p shots
+- `docs/img/shots/steam/` — alpine peloton, desert volcano, and workout HUD (1920×1080)
+- `docs/img/shots/showcase/` — title, menus, and coaching
 - Additional ride shots: `docs/img/shots/`
 
 ## Credits / Notices

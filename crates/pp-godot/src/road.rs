@@ -90,6 +90,7 @@ uniform sampler2D gravel_tex : source_color, repeat_enable, filter_linear_mipmap
 uniform float asphalt_tile = 4.0;
 uniform float gravel_tile = 3.0;
 uniform float textured = 0.0;
+uniform float snow_cover = 0.0;
 
 void fragment() {
     float u = UV.x;
@@ -122,6 +123,12 @@ void fragment() {
     float mark = clamp(edge + dash * center, 0.0, 1.0) * (1.0 - verge);
     ALBEDO = mix(surface, paint, mark);
     ROUGHNESS = mix(0.88, 0.96, shoulder);
+    float road_snow_n = vnoise(vec2(along * 0.16, u * 3.5));
+    float edge_snow = smoothstep(0.24, 0.36, from_center + (road_snow_n - 0.5) * 0.10);
+    float road_snow = clamp(snow_cover, 0.0, 1.0)
+        * clamp(shoulder * 0.94 + edge_snow * 0.48, 0.0, 0.92);
+    ALBEDO = mix(ALBEDO, vec3(0.66, 0.73, 0.82), road_snow * (1.0 - verge));
+    ROUGHNESS = mix(ROUGHNESS, 0.95, road_snow * 0.85);
     ALPHA = 1.0 - verge;
 }
 "#;
@@ -141,6 +148,7 @@ uniform sampler2D gravel_tex : source_color, repeat_enable, filter_linear_mipmap
 uniform float gravel_tile = 3.0;
 uniform float textured = 0.0;
 uniform float desert = 0.0;
+uniform float snow_cover = 0.0;
 
 const float STRIP_M = 2.475;
 
@@ -227,6 +235,13 @@ void fragment() {
     gravel = mix(gravel * vec3(0.82, 0.78, 0.72), gravel, bank_edge);
     ROUGHNESS = mix(0.97, 0.93, bank_edge);
 
+    float desert_snow = 1.0 - step(0.5, desert);
+    float snow_drift = sin(along * 0.23) * 0.5 + sin(across_m * 1.9 + along * 0.11) * 0.5;
+    float trail_snow = clamp(snow_cover, 0.0, 1.0) * desert_snow
+        * clamp((1.0 - bank_edge) * 0.92 + (1.0 - worn * 0.85) * (0.30 + snow_drift * 0.10), 0.0, 0.92);
+    gravel = mix(gravel, vec3(0.66, 0.73, 0.82), trail_snow * 0.86);
+    ROUGHNESS = mix(ROUGHNESS, 0.95, trail_snow * 0.82);
+
     float eps = 0.015;
     float h0 = pebble_height(across, desert_f);
     float hx = pebble_height(across + vec2(eps, 0.0), desert_f) - h0;
@@ -255,6 +270,7 @@ uniform sampler2D duff_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform float duff_tile = 3.0;
 uniform float textured = 0.0;
 uniform float desert = 0.0;
+uniform float snow_cover = 0.0;
 
 const float STRIP_M = 2.475;
 
@@ -356,6 +372,13 @@ void fragment() {
     float bank_edge = smoothstep(0.0, 0.15, UV.x) * smoothstep(0.0, 0.15, 1.0 - UV.x);
     surface = mix(surface * vec3(0.84, 0.80, 0.74), surface, bank_edge);
 
+    float desert_snow = 1.0 - step(0.5, desert);
+    float dirt_snow_drift = sin(along * 0.29) * 0.5 + sin(across_m * 2.1 + along * 0.13) * 0.5;
+    float edge_snow = (1.0 - bank_edge) * 0.92;
+    float trail_snow = clamp(snow_cover, 0.0, 1.0) * desert_snow
+        * clamp(edge_snow * 0.88 + (1.0 - tracks * 0.85) * (0.28 + dirt_snow_drift * 0.10), 0.0, 0.90);
+    surface = mix(surface, vec3(0.66, 0.73, 0.82), trail_snow * 0.86);
+
     float eps = 0.02;
     float h0 = dirt_bump(UV);
     float hx = dirt_bump(UV + vec2(eps / STRIP_M, 0.0)) - h0;
@@ -366,7 +389,7 @@ void fragment() {
     NORMAL_MAP_DEPTH = 0.22;
 
     ALBEDO = surface;
-    ROUGHNESS = mix(0.97, 0.94, bank_edge);
+    ROUGHNESS = mix(mix(0.97, 0.94, bank_edge), 0.94, trail_snow * 0.85);
 }
 "#;
 

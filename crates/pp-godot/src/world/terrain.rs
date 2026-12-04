@@ -14,10 +14,13 @@ use pp_course::{Course, Crossing, PathSample};
 pub use pp_world::Field;
 use pp_world::{GroundNotch, GroundPlan, PlacedLandmark, PlannedChunk, SiteKind};
 
-const PENGUIN_PASS_HUT_DISTANCE_M: f64 = 170.0;
-const PENGUIN_PASS_HUT_REVEAL_M: f64 = 130.0;
-const PENGUIN_PASS_HUT_OFFSET_M: f32 = 10.0;
+const PENGUIN_PASS_HUT_OFFSET_M: f32 = 15.0;
 const PENGUIN_PASS_HUT_FOOTPRINT_M: f32 = 5.5;
+const PENGUIN_PASS_KM0_VILLAGE_DISTANCE_M: f64 = 45.0;
+const PENGUIN_PASS_KM0_VILLAGE_OFFSET_M: f32 = 42.0;
+const PENGUIN_PASS_KM0_VILLAGE_FOOTPRINT_M: f32 = 42.0;
+const PENGUIN_PASS_KM0_VILLAGE_REVEAL_M: f64 = 8.0;
+const PENGUIN_PASS_CREST_STEP_M: f64 = 25.0;
 
 pub(crate) const TERRAIN_SHADER: &str = r#"shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
@@ -38,6 +41,9 @@ float noise(vec2 p) {
     vec2 u = f * f * (3.0 - 2.0 * f);
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
+vec3 srgb_to_linear(vec3 c) {
+    return pow(max(c, vec3(0.0)), vec3(2.2));
+}
 
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -52,34 +58,61 @@ uniform float tile0 = 4.0;
 uniform float tile1 = 4.0;
 uniform float tile2 = 6.0;
 uniform float tile3 = 8.0;
+uniform vec3 layer_color0 : source_color = vec3(0.31, 0.43, 0.21);
+uniform vec3 layer_color1 : source_color = vec3(0.18, 0.34, 0.22);
+uniform vec3 layer_color2 : source_color = vec3(0.49, 0.53, 0.58);
+uniform vec3 layer_color3 : source_color = vec3(0.93, 0.95, 0.96);
+uniform vec3 accent_color : source_color = vec3(0.43, 0.55, 0.28);
 uniform float textured = 0.0;
 uniform float farmland = 0.0;
-uniform vec3 haze_color = vec3(0.62, 0.74, 0.86);
-uniform float haze_start = 600.0;
-uniform float haze_end = 7000.0;
-
-vec3 triplanar(sampler2D tex, float tile) {
-    vec3 n = abs(world_normal);
-    n /= max(n.x + n.y + n.z, 0.001);
-    vec3 x = texture(tex, world_pos.zy / tile).rgb;
-    vec3 y = texture(tex, world_pos.xz / tile).rgb;
-    vec3 z = texture(tex, world_pos.xy / tile).rgb;
-    return x * n.x + y * n.y + z * n.z;
-}
+uniform float desert_mode = 0.0;
+uniform vec3 haze_color : source_color = vec3(0.48, 0.60, 0.69);
+uniform vec3 horizon_color : source_color = vec3(0.62, 0.73, 0.78);
+uniform float ridge_haze_start = 320.0;
+uniform float ridge_haze_end = 2400.0;
+uniform float ridge_haze_strength = 0.34;
+uniform float haze_start = 1800.0;
+uniform float haze_end = 5600.0;
+uniform float snow_cover = 0.0;
 
 void fragment() {
-    float fine = noise(world_pos.xz * 0.09);
-    float macro = noise(world_pos.xz * 0.012);
-    vec3 tint = mix(vec3(0.94, 0.97, 0.93), vec3(1.04, 1.0, 0.96), macro);
-    tint *= mix(0.92, 1.06, fine);
-    vec3 procedural = COLOR.rgb * tint;
+    float macro_broad = noise(world_pos.xz * 0.009);
+    float macro_mid = noise(world_pos.xz * 0.036 + vec2(17.3, 9.1));
+    float patch_t = macro_broad * 0.55 + macro_mid * 0.45;
+    float steep = clamp(1.0 - world_normal.y, 0.0, 1.0);
+
     vec4 w = COLOR;
-    vec3 snow = mix(triplanar(layer3, tile3), vec3(0.93, 0.95, 0.97), 0.55);
-    vec3 sampled = triplanar(layer0, tile0) * w.r
-        + triplanar(layer1, tile1) * w.g
-        + triplanar(layer2, tile2) * w.b
-        + snow * w.a;
-    ALBEDO = mix(procedural, sampled * tint, textured);
+    float w_sum = max(w.r + w.g + w.b + w.a, 0.001);
+    vec4 wn = w / w_sum;
+    vec3 weighted = layer_color0 * wn.r
+        + layer_color1 * wn.g
+        + layer_color2 * wn.b
+        + layer_color3 * wn.a;
+    vec3 direct = srgb_to_linear(COLOR.rgb);
+    vec3 base = mix(direct, weighted, textured);
+
+    float snow_mask = wn.a * textured;
+    if (desert_mode > 0.5) {
+        float strata = smoothstep(0.28, 0.72, fract(world_pos.y * 0.16 + macro_broad * 1.4));
+        vec3 sandstone = mix(layer_color1, accent_color, strata * 0.78 + 0.14);
+        float cliff_t = smoothstep(0.12, 0.44, steep) * textured;
+        base = mix(base, sandstone, cliff_t * 0.72);
+        float drift = smoothstep(0.24, 0.76, patch_t);
+        base *= mix(vec3(0.92, 0.91, 0.94), vec3(1.08, 1.03, 0.94), drift);
+    } else if (farmland < 0.5) {
+        float meadow_sun = smoothstep(0.26, 0.76, patch_t) * (1.0 - smoothstep(0.18, 0.42, steep));
+        base = mix(base, accent_color, meadow_sun * wn.r * textured * 0.82);
+        float rock_strata = smoothstep(0.28, 0.72, fract(world_pos.y * 0.12 + macro_broad * 1.2));
+        float rock_mask = smoothstep(0.24, 0.50, steep);
+        vec3 rock_shift = mix(vec3(0.90, 0.93, 0.98), vec3(1.06, 1.05, 1.02), rock_strata);
+        base *= mix(vec3(1.0), rock_shift, rock_mask * (1.0 - snow_mask));
+        vec3 macro_tint = mix(vec3(0.92, 0.95, 1.0), vec3(1.07, 1.04, 0.95), patch_t);
+        base *= mix(macro_tint, vec3(1.0), snow_mask * 0.8);
+    } else {
+        vec3 macro_tint = mix(vec3(0.94, 0.96, 0.99), vec3(1.05, 1.03, 0.95), patch_t);
+        base *= macro_tint;
+    }
+
     if (farmland > 0.5) {
         float cell_x = 260.0;
         float cell_z = 340.0;
@@ -90,23 +123,31 @@ void fragment() {
         float off_z = hash(vec2(col, 31.0)) * 14.0;
         vec2 cell = vec2(xz.x - col * cell_x - off_x, xz.y - row * cell_z - off_z);
         float pid = floor(hash(vec2(col, row)) * 4.0);
-        vec3 plot = vec3(0.74, 0.58, 0.24);
-        if (pid > 0.5) plot = vec3(0.68, 0.59, 0.36);
-        if (pid > 1.5) plot = vec3(0.36, 0.27, 0.18);
-        if (pid > 2.5) plot = vec3(0.35, 0.48, 0.21);
+        vec3 plot = srgb_to_linear(vec3(0.84, 0.65, 0.28));
+        if (pid > 0.5) plot = srgb_to_linear(vec3(0.77, 0.65, 0.40));
+        if (pid > 1.5) plot = srgb_to_linear(vec3(0.36, 0.48, 0.26));
+        if (pid > 2.5) plot = srgb_to_linear(vec3(0.23, 0.38, 0.21));
         float ns = mod(col + row, 2.0);
         float coord = ns < 1.0 ? cell.x : cell.y;
-        plot += sin(coord * 0.55) * 0.045;
+        plot *= 1.0 + sin(coord * 0.35) * 0.03;
         float edge = min(min(cell.x, cell_x - cell.x), min(cell.y, cell_z - cell.y));
-        float border = smoothstep(3.0, 0.8, edge);
-        plot = mix(plot * 0.82, plot, border);
-        vec3 grain = mix(vec3(1.0), sampled, textured * 0.65);
-        vec3 patch = plot * grain * tint;
-        ALBEDO = mix(ALBEDO, patch, 0.70);
+        float border = smoothstep(3.2, 0.8, edge);
+        plot = mix(plot * 0.84, plot, border);
+        base = mix(base, plot * mix(vec3(0.96), vec3(1.04), patch_t), 0.72);
     }
-    float away = smoothstep(haze_start, haze_end, length(VERTEX));
-    ALBEDO = mix(ALBEDO, haze_color, away);
-    ROUGHNESS = mix(0.94, 0.78, w.a * textured);
+
+    float weather_snow = clamp(snow_cover, 0.0, 1.0) * (1.0 - desert_mode)
+        * smoothstep(0.30, 0.72, world_normal.y + (patch_t - 0.5) * 0.28);
+    vec3 weather_snow_col = mix(srgb_to_linear(vec3(0.84, 0.89, 0.94)), layer_color3, 0.55);
+    base = mix(base, weather_snow_col, weather_snow * 0.86);
+    snow_mask = max(snow_mask, weather_snow * 0.85);
+
+    float dist = length(VERTEX);
+    float ridge_t = smoothstep(ridge_haze_start, ridge_haze_end, dist);
+    float far_t = smoothstep(haze_start, haze_end, dist);
+    vec3 graded = mix(base, haze_color, ridge_t * ridge_haze_strength);
+    ALBEDO = mix(graded, horizon_color, far_t);
+    ROUGHNESS = mix(0.98, 0.94, snow_mask);
 }
 "#;
 
@@ -130,7 +171,16 @@ pub(crate) fn emit_chunk(
 }
 
 pub(crate) fn copy_haze(into: &mut Gd<ShaderMaterial>, from: &Gd<ShaderMaterial>) {
-    for name in ["haze_color", "haze_start", "haze_end"] {
+    for name in [
+        "haze_color",
+        "horizon_color",
+        "ridge_haze_start",
+        "ridge_haze_end",
+        "ridge_haze_strength",
+        "haze_start",
+        "haze_end",
+        "snow_cover",
+    ] {
         into.set_shader_parameter(name, &from.get_shader_parameter(name));
     }
 }
@@ -257,11 +307,20 @@ pub(crate) struct CrossingSpan {
     pub pos: [f32; 3],
     pub dir_x: f32,
     pub dir_z: f32,
+    pub pitch_rad: f32,
     pub floor_y: f32,
     pub flow_x: f32,
     pub flow_z: f32,
     pub flow_yaw: f32,
     pub half_length_m: f32,
+    pub length_m: f32,
+    pub drop_m: f32,
+}
+
+/// Tall multi-arch viaduct vs low valley [`pp_bridge`].
+#[must_use]
+pub(crate) fn is_viaduct_crossing(length_m: f32, drop_m: f32) -> bool {
+    length_m >= 26.0 || drop_m >= 12.0
 }
 
 /// Road centre, deck floor, and terrain-driven flow direction for one crossing.
@@ -272,17 +331,24 @@ pub(crate) fn crossing_span(
     field: &Field,
 ) -> Option<CrossingSpan> {
     let start = course.crossing_travel_start(crossing);
+    let end = start + crossing.length_m;
     let mid = start + crossing.length_m * 0.5;
-    let pos = course.position_at(mid);
-    let tangent = course.tangent_at(mid);
-    let mut dir_x = tangent[0];
-    let mut dir_z = tangent[2];
-    let len = (dir_x * dir_x + dir_z * dir_z).sqrt();
-    if len < 1.0e-4 {
+    let start_pos = course.position_at(start);
+    let end_pos = course.position_at(end);
+    let pos = [
+        (start_pos[0] + end_pos[0]) * 0.5,
+        (start_pos[1] + end_pos[1]) * 0.5,
+        (start_pos[2] + end_pos[2]) * 0.5,
+    ];
+    let mut dir_x = end_pos[0] - start_pos[0];
+    let mut dir_z = end_pos[2] - start_pos[2];
+    let horiz = (dir_x * dir_x + dir_z * dir_z).sqrt();
+    if horiz < 1.0e-4 {
         return None;
     }
-    dir_x /= len;
-    dir_z /= len;
+    dir_x /= horiz;
+    dir_z /= horiz;
+    let pitch_rad = (end_pos[1] - start_pos[1]).atan2(horiz);
     let floor_y = pos[1] + 0.08 - crossing.drop_m as f32;
     let left_x = dir_z;
     let left_z = -dir_x;
@@ -302,11 +368,14 @@ pub(crate) fn crossing_span(
         pos,
         dir_x,
         dir_z,
+        pitch_rad,
         floor_y,
         flow_x,
         flow_z,
         flow_yaw,
         half_length_m: (crossing.length_m * 0.5) as f32,
+        length_m: crossing.length_m as f32,
+        drop_m: crossing.drop_m as f32,
     })
 }
 
@@ -329,18 +398,20 @@ pub(crate) fn notches_for_crossings(course: &Course, field: &Field) -> Vec<Groun
         let Some(span) = crossing_span(course, crossing, field) else {
             continue;
         };
-        // Clear only the short open channel under the bridge and into each
-        // stone culvert mouth (-8.4..+8.4 m); the banks rise naturally over
-        // both tunnel vaults with no basin pads or terrain uplift.
+        let viaduct = is_viaduct_crossing(span.length_m, span.drop_m);
         notches.push(GroundNotch {
             x: span.pos[0],
             z: span.pos[2],
             dir_x: span.dir_x,
             dir_z: span.dir_z,
             half_length_m: span.half_length_m,
-            half_width_m: 8.4,
-            floor_y: span.floor_y - 0.04,
-            side_blend_m: 3.8,
+            half_width_m: if viaduct { 28.0 } else { 8.4 },
+            floor_y: if viaduct {
+                span.floor_y - 1.5 - span.half_length_m * span.pitch_rad.sin().abs()
+            } else {
+                span.floor_y - 0.04
+            },
+            side_blend_m: if viaduct { 14.0 } else { 3.8 },
         });
     }
     notches
@@ -354,6 +425,9 @@ pub(crate) fn crossing_water_landmarks(course: &Course, field: &Field) -> Vec<Pl
         let Some(span) = crossing_span(course, crossing, field) else {
             continue;
         };
+        if is_viaduct_crossing(span.length_m, span.drop_m) {
+            continue;
+        }
         let reveal = course.position_at(span.mid_m);
         let reveal_x = reveal[0];
         let reveal_z = reveal[2];
@@ -395,6 +469,12 @@ pub(crate) fn crossing_water_landmarks(course: &Course, field: &Field) -> Vec<Pl
 /// `pp_creek_tunnel` (hillside inlet) -> `pp_creek` (bridge) -> `pp_creek_tunnel` (meadow outlet).
 #[must_use]
 pub(crate) fn crossing_water_pieces(span: &CrossingSpan) -> Vec<(&'static str, [f32; 3], f32)> {
+    if is_viaduct_crossing(span.length_m, span.drop_m) {
+        return [-16.0_f32, -8.0, 0.0, 8.0, 16.0]
+            .into_iter()
+            .map(|along_m| ("pp_creek", flow_offset(span, along_m, 0.0), span.flow_yaw))
+            .collect();
+    }
     vec![
         (
             "pp_creek_tunnel",
@@ -410,14 +490,41 @@ pub(crate) fn crossing_water_pieces(span: &CrossingSpan) -> Vec<(&'static str, [
     ]
 }
 
-/// Scatter footprint and checksum hook for the Penguin Pass alpine hut.
+/// Highest along-track distance on Penguin Pass (pass saddle crest).
 #[must_use]
-pub(crate) fn penguin_pass_hut_landmark(course: &Course, field: &Field) -> Option<PlacedLandmark> {
-    if course.name() != "Penguin Pass" {
-        return None;
+pub(crate) fn penguin_pass_crest_distance_m(course: &Course) -> f64 {
+    let length = course.length_m();
+    let mut best_d = 0.0;
+    let mut best_e = f32::MIN;
+    let mut d = 0.0;
+    while d <= length {
+        let elev = course.elevation_at(d);
+        if elev > best_e {
+            best_e = elev;
+            best_d = d;
+        }
+        d += PENGUIN_PASS_CREST_STEP_M;
     }
-    let pos = course.position_at(PENGUIN_PASS_HUT_DISTANCE_M);
-    let tangent = course.tangent_at(PENGUIN_PASS_HUT_DISTANCE_M);
+    best_d
+}
+
+struct RoadsideLandmark<'a> {
+    id: &'a str,
+    distance_m: f64,
+    offset_m: f32,
+    footprint_m: f32,
+    reveal_m: f64,
+    site: SiteKind,
+    parallel_to_road: bool,
+}
+
+fn landmark_beside_road(
+    course: &Course,
+    field: &Field,
+    spec: RoadsideLandmark<'_>,
+) -> Option<PlacedLandmark> {
+    let pos = course.position_at(spec.distance_m);
+    let tangent = course.tangent_at(spec.distance_m);
     let mut tx = tangent[0];
     let mut tz = tangent[2];
     let len = (tx * tx + tz * tz).sqrt();
@@ -426,27 +533,79 @@ pub(crate) fn penguin_pass_hut_landmark(course: &Course, field: &Field) -> Optio
     }
     tx /= len;
     tz /= len;
-    let x = pos[0] + tz * PENGUIN_PASS_HUT_OFFSET_M;
-    let z = pos[2] - tx * PENGUIN_PASS_HUT_OFFSET_M;
+    let x = pos[0] + tz * spec.offset_m;
+    let z = pos[2] - tx * spec.offset_m;
     let ground_y = field.height(x, z);
-    let face_x = -tz;
-    let face_z = tx;
-    let yaw = (-face_x).atan2(-face_z);
-    let reveal = course.position_at(PENGUIN_PASS_HUT_REVEAL_M);
+    let yaw = if spec.parallel_to_road {
+        // Align the village lane parallel to the road so church & chalets never project across asphalt.
+        (-tx).atan2(-tz)
+    } else {
+        let face_x = -tz;
+        let face_z = tx;
+        (-face_x).atan2(-face_z)
+    };
+    let reveal = course.position_at(spec.reveal_m);
     Some(PlacedLandmark {
-        id: "hut".to_owned(),
+        id: spec.id.to_owned(),
         x,
         z,
         ground_y,
         yaw,
-        distance_m: PENGUIN_PASS_HUT_DISTANCE_M,
-        site: SiteKind::Roadside,
+        distance_m: spec.distance_m,
+        site: spec.site,
         pad: None,
-        footprint_m: PENGUIN_PASS_HUT_FOOTPRINT_M,
+        footprint_m: spec.footprint_m,
         reveal_x: reveal[0],
         reveal_z: reveal[2],
-        reveal_m: PENGUIN_PASS_HUT_REVEAL_M,
+        reveal_m: spec.reveal_m,
     })
+}
+
+/// Scatter footprint and checksum hook for the Penguin Pass alpine hut.
+#[must_use]
+pub(crate) fn penguin_pass_hut_landmark(course: &Course, field: &Field) -> Option<PlacedLandmark> {
+    if course.name() != "Penguin Pass" {
+        return None;
+    }
+    let crest_m = penguin_pass_crest_distance_m(course);
+    let reveal_m = (crest_m - 55.0).max(0.0);
+    landmark_beside_road(
+        course,
+        field,
+        RoadsideLandmark {
+            id: "hut",
+            distance_m: crest_m,
+            offset_m: PENGUIN_PASS_HUT_OFFSET_M,
+            footprint_m: PENGUIN_PASS_HUT_FOOTPRINT_M,
+            reveal_m,
+            site: SiteKind::Summit,
+            parallel_to_road: false,
+        },
+    )
+}
+
+/// Km 0 valley village beside the start straight on Penguin Pass.
+#[must_use]
+pub(crate) fn penguin_pass_km0_village_landmark(
+    course: &Course,
+    field: &Field,
+) -> Option<PlacedLandmark> {
+    if course.name() != "Penguin Pass" {
+        return None;
+    }
+    landmark_beside_road(
+        course,
+        field,
+        RoadsideLandmark {
+            id: "village",
+            distance_m: PENGUIN_PASS_KM0_VILLAGE_DISTANCE_M,
+            offset_m: PENGUIN_PASS_KM0_VILLAGE_OFFSET_M,
+            footprint_m: PENGUIN_PASS_KM0_VILLAGE_FOOTPRINT_M,
+            reveal_m: PENGUIN_PASS_KM0_VILLAGE_REVEAL_M,
+            site: SiteKind::Straight,
+            parallel_to_road: true,
+        },
+    )
 }
 
 /// Sliding window for endless rides: short bake reach and theme snow line.
@@ -467,12 +626,36 @@ pub(crate) fn field_from_samples_streaming(
 
 pub(crate) fn terrain_material_for(catalog: &Catalog, theme: &Theme) -> (Gd<ShaderMaterial>, bool) {
     let mut material = terrain_material();
-    let haze = Vector3::new(theme.fog.color[0], theme.fog.color[1], theme.fog.color[2]);
-    material.set_shader_parameter("haze_color", &haze.to_variant());
+    material.set_shader_parameter("haze_color", &rgb(theme.fog.color).to_variant());
+    material.set_shader_parameter("horizon_color", &rgb(theme.sky.horizon).to_variant());
+    for index in 0..4 {
+        let color = theme
+            .ground
+            .get(index)
+            .or_else(|| theme.ground.last())
+            .map(|layer| layer.color)
+            .unwrap_or([0.5, 0.5, 0.5]);
+        material.set_shader_parameter(&format!("layer_color{index}"), &rgb(color).to_variant());
+    }
+    let accent = match theme.name.as_str() {
+        "desert" => [0.83, 0.59, 0.36],
+        "farmland" => [0.23, 0.38, 0.21],
+        _ => [0.43, 0.55, 0.28],
+    };
+    material.set_shader_parameter("accent_color", &rgb(accent).to_variant());
     let textured = catalog.bind_ground(&mut material, theme);
     material.set_shader_parameter(
         "farmland",
         &(if theme.name == "farmland" {
+            1.0_f32
+        } else {
+            0.0_f32
+        })
+        .to_variant(),
+    );
+    material.set_shader_parameter(
+        "desert_mode",
+        &(if theme.name == "desert" {
             1.0_f32
         } else {
             0.0_f32
@@ -589,4 +772,63 @@ pub(crate) fn detail_noise(x: f32, z: f32) -> f32 {
 fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+mod crossing_tests {
+    use super::*;
+    use pp_course::Course;
+
+    #[test]
+    fn viaduct_thresholds() {
+        assert!(!is_viaduct_crossing(11.6, 2.15));
+        assert!(!is_viaduct_crossing(25.9, 11.9));
+        assert!(is_viaduct_crossing(26.0, 2.0));
+        assert!(is_viaduct_crossing(11.6, 12.0));
+        assert!(is_viaduct_crossing(44.0, 28.0));
+    }
+
+    #[test]
+    fn bridge_notch_stays_narrow() {
+        let course = Course::penguin_pass();
+        let samples = sample_centerline(&course);
+        let raw: Vec<[f32; 3]> = samples
+            .iter()
+            .map(|s| [s.position.x, s.position.y, s.position.z])
+            .collect();
+        let mut field = Field::new(&raw, 0);
+        field.use_relief(pp_view::theme::Theme::builtin().relief.clone(), 0);
+        let notches = notches_for_crossings(&course, &field);
+        assert_eq!(notches.len(), 1);
+        assert!((notches[0].half_width_m - 8.4).abs() < 0.01);
+        assert!((notches[0].side_blend_m - 3.8).abs() < 0.01);
+    }
+
+    #[test]
+    fn viaduct_water_chain_along_gorge_floor() {
+        let span = CrossingSpan {
+            mid_m: 100.0,
+            pos: [0.0, 50.0, 0.0],
+            dir_x: 0.0,
+            dir_z: 1.0,
+            floor_y: 20.0,
+            flow_x: 1.0,
+            flow_z: 0.0,
+            flow_yaw: 0.0,
+            half_length_m: 22.0,
+            length_m: 44.0,
+            drop_m: 26.0,
+            pitch_rad: 0.0,
+        };
+        let water = crossing_water_pieces(&span);
+        assert_eq!(water.len(), 5);
+        assert!(water.iter().all(|(id, _, _)| *id == "pp_creek"));
+        let creek = crossing_water_pieces(&CrossingSpan {
+            length_m: 11.6,
+            drop_m: 2.15,
+            ..span
+        });
+        assert_eq!(creek.len(), 3);
+        assert_eq!(creek[0].0, "pp_creek_tunnel");
+    }
 }

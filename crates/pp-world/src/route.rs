@@ -76,7 +76,7 @@ mod tests {
     fn course_is_a_closed_loop() {
         let course = Course::penguin_pass();
         let length = Route::length_m(&course).expect("penguin pass wraps");
-        assert!((length - 5_000.0).abs() < 1e-3);
+        assert!((length - 25_000.0).abs() < 10.0, "length {length}");
         assert_eq!(
             Route::position_at(&course, 0.0),
             Route::position_at(&course, length)

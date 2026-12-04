@@ -1,7 +1,9 @@
 # Blender assets
 
 How Penguin Pass authors a static mesh in Blender and gets it into the
-game. Read this before generating a bush, a rock, a conifer, a windmill, or any
+game. Read [art-direction.md](art-direction.md) first for visual style, palette,
+and silhouette rules; this file covers the Blender-to-Godot technical pipeline.
+Read this before generating a bush, a rock, a conifer, a windmill, or any
 other prop. The worked examples are the angular rock family in
 [`tools/models/pp_rocks.py`](../tools/models/pp_rocks.py), the alpine conifers
 in [`tools/models/pp_pines.py`](../tools/models/pp_pines.py), the sage in
@@ -10,9 +12,12 @@ in [`tools/models/pp_pines.py`](../tools/models/pp_pines.py), the sage in
 refuge hut in [`tools/models/pp_hut.py`](../tools/models/pp_hut.py). Pack rules,
 licences, and the manifest live in [assets.md](assets.md).
 
-Blender authors the file. Godot only loads it. The rider, the road, the
-guard rails, and the start arch stay generated in Rust, because they move
-or follow the course.
+Blender authors every rigid static prop—trees, foliage, rocks, buildings,
+bridges, Mount Penguin, fish (`pp_fish.py`), start/segment/finish arches, and
+roadside markers (`pp_road_props.py`)—and Godot only loads the glTFs. Rust
+only builds geometry that deforms to the course spline (terrain, road ribbon,
+curve guard rails), the 22-part IK rider (`pp-rider`), and dynamic `Label3D`
+text.
 
 ## Where a new prop goes
 
@@ -45,26 +50,63 @@ not `objects`.
   game expects. Build in Blender Z. Do not also rotate the node.
 - 1 unit is 1 metre. Apply transforms so the exported node has no
   translation, rotation, or scale.
-- The lowest vertex sits on Blender Z = 0, which is glTF Y = 0. Then
-  `origin_at_base` is true and `lift_m` is 0. Measure the glTF bounds from
-  the file. Do not guess them.
-- One mesh, one material named for the surface (`Rock`). Metallic 0,
-  roughness about 0.9.
-- Textures stay external. From `models/` the boulder textures are
-  `../textures/<name>.png`. Do not embed a copy of a multi-megabyte atlas
-  in every file.
-- Vertex colours multiply the albedo. Use them for dirt at the base and
-  darker undersides. The rock type itself belongs in the texture, not in a
-  `baseColorFactor` that a later patch sets back to white.
+- **`Z = 0.0` is the nominal ground line, NOT the bottom of the mesh.** Every
+  grounded hillside prop (trees, bushes, rocks, cliffs, buildings, walls,
+  fences, arches, and roadside posts) MUST extend a solid buried root, bedrock
+  skirt, or masonry foundation below Blender `Z = 0.0` (`glTF Y = 0.0`) so it
+  never floats on 30–35° alpine slopes. Record `origin_at_base: false` and
+  `lift_m: 0.0` in `godot/assets/manifest.json` (never set `lift_m` to shift
+  the buried root up!). Measure the glTF bounds from the file; do not guess
+  them.
+- One mesh (or one clean material per surface like `Bark_Pine` + `Leaves_Pine`),
+  metallic 0, roughness about 0.9.
+- Textures stay external. From `models/` textures are `../textures/<name>.png`.
+  Do not embed a copy of a multi-megabyte atlas in every file.
+- Vertex colours multiply the albedo. Use them for dirt/root-collar AO at the
+  base and darker undersides, keeping sRGB `>= 0.55` (linear `COLOR_0 >= 0.27`)
+  so shaded faces stay rich instead of crushing to black.
 - Export `GLTF_SEPARATE` (`.gltf` plus `.bin`) or a single `.glb`. Both
   load. A `.gltf` is easier to check the image URI.
 
-Scatter triangle budgets from the existing library: a bush around 500 to
-1,500, a boulder a few hundred if the faces are large and uneven, more if
-the surface is smooth. The old Quaternius medium rocks were about 250 to 550
-triangles and still read as stone, because the faces were big. A smooth
-subdivided boulder at about 7,700 triangles is fine for a few hero props.
-Do not carpet the scatter with that many.
+## Slope-grounding rule (buried roots, skirts, and foundations)
+
+Terrain along alpine switchbacks and valleys routinely pitches 25–35°. A mesh
+that stops flat at `Z = 0.0` immediately reveals a hovering downhill gap or
+hollow underside. Build buried anchoring geometry on the **first pass**—never
+leave it as a follow-up fix:
+
+| Asset category | Required depth below `Z = 0.0` | How to anchor it | Manifest flags |
+| --- | --- | --- | --- |
+| Tall trees (`pp_pine_*`, `pp_broadleaf_*`) | **`-1.80 m` to `-2.60 m`** (`-1.8 m` saplings, `-2.0`..`-2.4 m` standard, `-2.6 m` giants) | Continue the fluted trunk & root buttresses below `Z = 0`, flaring slightly wider, with continuous bark UVs, safe dark-bark AO (`>= 0.58` sRGB), and a closed downward bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
+| Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`) | **`-0.45 m`** | Solid tapered woody root-stem / darkened lower foliage skirt below `Z = 0`, closed at the bottom. | `origin_at_base: false`, `lift_m: 0.0` |
+| Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **`-0.50 m`** cobbles, **`-1.60 m`** rocks, **`-5.50 m`** cliffs | Flared solid bedrock skirt below `Z = 0` with continuous rock UVs and closed bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
+| Buildings, village props, walls, fences, arches, markers | **`-0.80 m`** (fences, fountains, posts, delineators) to **`-1.20 m`..`-2.00 m`** (houses, church, winery, farmhouse, stone walls, arches) | Extend battered stone plinths, masonry footings, or timber post roots cleanly below `Z = 0` with continuous world-aligned stone/wood UVs. | `origin_at_base: false`, `lift_m: 0.0` |
+| Datum-contract exceptions (`pp_bridge`, `pp_viaduct`, `pp_water`, `pp_mount_penguin`, small grass/flower tufts) | `0.0 m` (or `-0.12 m` stem if helpful) | Only when contact at `Z = 0` is part of a rideable deck / modular water port contract or tiny flat groundcover. | `origin_at_base: true`, `lift_m: 0.0` |
+
+**Preview gate:** Keep the turntable studio floor at `Z = 0.0` so flat-ground
+seating reads clearly, AND verify buried roots/foundations on a **35° test
+slope** (or translucent `Z = 0` datum render, like `pp_pines_roots.png`) before
+exporting to `manifest.json`.
+
+## Polygon detail floors & budgets
+
+Aim **a clear step above generic low-poly / "vibe-coded" primitive art**. We
+have generous frame-time headroom on Steam Deck and desktop GPUs at 1280×800,
+so invest polygons into crisp sculpted silhouettes, chamfered profiles,
+secondary sub-forms, branching, and trim—while keeping the clean flat-shaded
+travel-poster look (never smooth blobby spheres, never bare un-beveled boxes,
+cones, or 4–5 `subdivisions=1` icosphere blobs). Target these triangle ranges
+on first authoring:
+
+| Asset category | Target triangles | Craftsmanship & geometry standard |
+| --- | --- | --- |
+| Broadleaf / foliage trees (`pp_broadleaf_*`) | **2,200 – 3,800** | 11–16 overlapping multi-scale `subdivisions=2` sculpted faceted leaf cushions (never 4–5 coarse `subdivisions=1` blobs), 10–12-sided fluted trunk, 5–6 root buttresses, visible primary + secondary branches, deep buried roots (`-2.0`..`-2.4 m`). |
+| Alpine conifers (`pp_pine_*`) | **600 – 1,200** | Solid opaque flat-shaded scalloped tiered skirts with concave drape, secondary bough sub-lobes, closed undersides & spire cap (zero alpha-cutout cards), fluted trunk + lower deadwood stubs + deep buried roots (`-1.8`..`-2.6 m`). |
+| Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`) | **900 – 1,800** | 12–18 overlapping `subdivisions=2` sculpted faceted foliage puffs/sprigs (never coarse `subdivisions=1` green rocks), visible woody base stems/twigs, multi-petal sculpted blooms on flowering bushes, `-0.45 m` buried base. |
+| Grass tufts, ferns, wildflowers | **80 – 450** | Curved multi-segment opaque 3D blades/fronds and multi-petal blooms (zero hair-thin alpha cards that shimmer at 800p). |
+| Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **300 – 800** | Multi-lobe stepped cleavage planes (`bmesh.ops.bisect_plane`), secondary fracture ledges, 1-segment chamfer bevels on sharp ridges, buried bedrock skirts (`-0.5`..`-5.5 m`). |
+| Small roadside & village props (fences, milestones, benches, fountains) | **300 – 1,200** | Chamfered timber/stone members, through-pegs/brackets/caps, stepped bases, buried footings (`-0.80`..`-1.20 m`). |
+| Hero architecture, crossings & landmarks | **2,000 – 8,000** | Real roof thickness, exposed rafters/brackets, recessed doors/windows with mullions & shutters, chamfered quoins/plinths, continuous world-aligned stone/wood UVs, buried stone foundations (`-1.20`..`-2.00 m`). |
 
 ## Run Blender
 
@@ -101,7 +143,9 @@ From a window that is already open: File → Import → glTF 2.0.
 
 ## Look at the picture before calling it done
 
-Render a PNG and read it. The script's own "success" line has been wrong
+Render a PNG and read it. Run the eight-point review checklist in
+[art-direction.md](art-direction.md) against the Blender frame and a matching
+`./x shots` frame. The script's own "success" line has been wrong
 while the picture was a cone, a stack of boxes, or a crop through one rock.
 
 - EEVEE, so the albedo is actually in the frame.
@@ -209,37 +253,31 @@ What held up:
 
 ## Conifers (`pp_pines`)
 
-`pp_pine_1`–`pp_pine_5` are five stylized alpine conifers from
-[`tools/models/pp_pines.py`](../tools/models/pp_pines.py) (7.55–10.4 m tall,
-849–1,169 triangles each, origin flush on `Z = 0`), sharing self-contained
-512×512 `pine_bark.png` and `pine_bough.png` textures.
+`pp_pine_1`–`pp_pine_5` are five stylized solid-mesh alpine conifers from
+[`tools/models/pp_pines.py`](../tools/models/pp_pines.py) (`7.1–10.9 m` above
+ground, `396–656` triangles each, buried 5-lobe root buttresses down to
+`-1.8 m`..`-2.6 m`, `origin_at_base: false`, `lift_m: 0.0`), sharing
+self-contained 512×512 matte `pine_bark.png` and `pine_foliage.png` textures.
 
 | Attempt | Why it failed |
 | --- | --- |
-| Horizontal or upward-angled bough cards near the crown, with the trunk reaching 100% of tree height | From rider's-eye level, horizontal cards go edge-on into thin slits, leaving a bare brown pole with a splayed pineapple tuft at the tip. |
-| Thick brown twig painted halfway up the bough cutout texture | Turned the centre of every branch into a brown stick and hid the green core. |
+| Alpha-cutout needle cards (`pine_bough.png`) | Shimmered at 800p and went edge-on into thin slits near the crown. Replaced with solid opaque flat-shaded tiered skirts. |
 | Allowing low drooping bough tips to dip below `Z = 0` before shifting `z_min` to 0 | Lifted the trunk root flare 30–45 cm off the ground underneath the lower skirt. |
+| Ending the trunk flat at `Z = 0` | Downhill side of the root flare hovered on 25–35° alpine switchback slopes. |
 | Setting inner-crown vertex colour `ao = 0.50` in sRGB | glTF stores linear `COLOR_0` (`0.31^2.2 ≈ 0.08`), crushing shaded inner foliage near black in Godot's mobile renderer. |
 
 What held up:
 
-- **Shingled downward drape + strong V-tent camber.** Pitch boughs downward
-  (`-30°` at the skirt to `-16°` near the top) on 2×2 quad fronds with strong
-  V-tent camber (`0.26–0.30 × width`) so every tier presents broad foliage faces
-  from chase, handlebar, and overhead cameras while staying under ~1,200 tris.
-- **Stop the trunk inside a closed spire cap.** End the trunk at ~88–90% of tree
-  height and cap the apex with three narrow crossed foliage blades instead of an
-  open cup of splayed cards.
-- **Keep root flares grounded.** Clamp low bough vertices above `Z = 0.16 m` so
-  `Z = 0` is always the flared trunk base (`origin_at_base: true`, `lift_m: 0`).
-- **Dilate RGB into transparent pixels on alpha cutouts.** Pad opaque needle
-  green 12 pixels past the alpha mask in `pine_bough.png` so mipmaps never bleed
-  black halos at distance; keep bark opaque single-sided (`Bark_Pine`) and use
-  `Leaves_Pine` (`alphaMode: MASK`, `doubleSided: true`) so Godot enables
-  `LAMBERT_WRAP`.
-- **Calibrate `COLOR_0` for linear export.** Keep inner-crown sRGB vertex
-  colours around `0.66+` so exported linear `COLOR_0` stays around `0.17+` for
-  rich forest depth without black crush.
+- **Solid opaque scalloped tiered skirts.** Stack concave downward-draping
+  conifer bells with scalloped bough lobes, closed undersides, and a crisp
+  closed spire cap (single-sided `OPAQUE` materials, zero alpha-cutout cards).
+- **Deep buried 5-lobe root buttresses.** Keep the ground collar at `Z = 0.0`
+  and flare the trunk roots solidly down to `-1.8 m`..`-2.6 m` with continuous
+  bark UVs, dark-bark AO (`>= 0.58` sRGB), and a closed downward bottom cap
+  (`origin_at_base: false`, `lift_m: 0.0`).
+- **Calibrate `COLOR_0` for linear export.** Keep inner-tier sRGB vertex
+  colours around `0.59+` (`>= 0.30` linear `COLOR_0`) for rich alpine depth
+  without black crush.
 
 ## The colour the game paints
 
@@ -247,7 +285,12 @@ Blender's preview and the ride do not read the same colour slot.
 `pp_wheat` looked gold in the Cycles PNG and white in the game.
 
 Godot multiplies the albedo by `COLOR_0` only. A second set, `COLOR_1`,
-is ignored. The Blender 5.3 exporter, with every vertex colour turned on,
+is ignored. Note also that Godot 4.7's runtime `GLTFDocument` leaves
+`vertex_color_use_as_albedo` false on surface `0` even when `COLOR_0` is
+present; `tune_prop_materials` in `crates/pp-godot/src/assets.rs` explicitly
+enables `Flags::ALBEDO_FROM_VERTEX_COLOR` whenever an imported surface carries
+an `ArrayType::COLOR` array so single-material vertex-coloured props render
+correctly. The Blender 5.3 exporter, with every vertex colour turned on,
 writes a fake `COLOR_0` filled with 255 and puts the painted `Col`
 attribute in `COLOR_1`. The preview uses `Col`. The ride uses the white
 slot. Check the `.gltf` primitive. If `COLOR_0` is all 255, the game will
@@ -454,7 +497,9 @@ in the library beside the one that replaced it.
 
 ## After the pictures look right
 
-Update the measured fields on the manifest entries: triangles, height,
+Confirm the [art-direction.md](art-direction.md) review checklist passes on the
+in-game `./x shots` frames, not only the Blender turntable. Update the measured
+fields on the manifest entries: triangles, height,
 footprint, AABB, `lift_m`. Add the credits row and the Original models
 note in [assets.md](assets.md). Leave the Quaternius census in "What is in
 the library" alone. That table is the downloaded set.

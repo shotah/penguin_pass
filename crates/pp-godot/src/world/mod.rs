@@ -4,7 +4,9 @@
 //! the heightfield, the trees, and the start line on top of a [`Course`].
 
 use godot::classes::directional_light_3d::ShadowMode;
-use godot::classes::environment::{AmbientSource, BgMode, FogMode, ReflectionSource, ToneMapper};
+use godot::classes::environment::{
+    AmbientSource, BgMode, FogMode, GlowBlendMode, ReflectionSource, ToneMapper,
+};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::light_3d::Param as LightParam;
 use godot::classes::{
@@ -27,10 +29,39 @@ use crate::assets::Catalog;
 use crate::road::{self, CenterSample};
 use crate::theme::Theme;
 use pp_course::Course;
-use pp_world::{TimeOfDay, Weather, atmosphere_at, hour_at};
+use pp_view::camera::ScenicSpot;
+use pp_world::{PlacedLandmark, SiteKind, TimeOfDay, Weather, atmosphere_at, hour_at};
 
 pub use atmosphere::Atmosphere;
 pub use scenery::ScatterReport;
+
+pub(crate) fn scenic_spots_from_placed(placed: &[PlacedLandmark]) -> Vec<ScenicSpot> {
+    placed
+        .iter()
+        .filter_map(|site| {
+            if site.id.starts_with("creek")
+                || site.id.starts_with("water")
+                || site.id.starts_with("crossing_")
+            {
+                return None;
+            }
+            let prominence = match site.site {
+                SiteKind::Summit | SiteKind::Vista => 1.0,
+                SiteKind::Crest => 0.85,
+                SiteKind::Roadside => 0.75,
+                SiteKind::Bend | SiteKind::Valley => 0.55,
+                SiteKind::Straight => 0.45,
+            };
+            Some(ScenicSpot {
+                x: site.x,
+                z: site.z,
+                distance_m: site.distance_m,
+                reveal_m: site.reveal_m,
+                prominence,
+            })
+        })
+        .collect()
+}
 
 /// Alpine morning: procedural sky, a low sun, aerial fog, AgX so snow holds detail.
 pub fn build_environment(parent: &mut Gd<Node3D>, theme: &Theme, catalog: &Catalog) {
@@ -61,21 +92,34 @@ pub fn build_environment(parent: &mut Gd<Node3D>, theme: &Theme, catalog: &Catal
     env.set_background(BgMode::SKY);
     env.set_sky(&sky);
     env.set_ambient_source(AmbientSource::SKY);
-    env.set_ambient_light_energy(0.85);
+    env.set_ambient_light_color(crate::theme::rgb(theme.sky.ground_bottom));
+    env.set_ambient_light_sky_contribution(0.55);
+    env.set_ambient_light_energy(0.92);
     env.set_reflection_source(ReflectionSource::SKY);
     env.set_tonemapper(ToneMapper::AGX);
-    env.set_tonemap_exposure(0.92);
+    env.set_tonemap_exposure(0.96);
     env.set_fog_enabled(true);
     env.set_fog_mode(FogMode::EXPONENTIAL);
     env.set_fog_light_color(crate::theme::rgb(theme.fog.color));
     env.set_fog_light_energy(theme.fog.energy);
     env.set_fog_density(theme.fog.density);
     env.set_fog_aerial_perspective(theme.fog.aerial);
-    env.set_fog_sky_affect(0.45);
-    env.set_fog_sun_scatter(0.06);
+    env.set_fog_sky_affect(0.08);
+    env.set_fog_sun_scatter(0.08);
     env.set_adjustment_enabled(true);
-    env.set_adjustment_contrast(1.05);
-    env.set_adjustment_saturation(1.06);
+    env.set_adjustment_contrast(1.04);
+    env.set_adjustment_saturation(1.05);
+    env.set_glow_enabled(true);
+    env.set_glow_blend_mode(GlowBlendMode::SCREEN);
+    env.set_glow_hdr_bleed_threshold(1.10);
+    env.set_glow_intensity(0.85);
+    env.set_glow_strength(1.05);
+    env.set_glow_bloom(0.12);
+    env.set_glow_level(0, 0.35);
+    env.set_glow_level(1, 0.75);
+    env.set_glow_level(2, 0.90);
+    env.set_glow_level(3, 0.55);
+    env.set_glow_level(4, 0.20);
 
     let mut world_env = WorldEnvironment::new_alloc();
     world_env.set_name("WorldEnvironment");
@@ -127,6 +171,9 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
     field.use_relief(theme.relief.clone(), theme.seed);
     terrain::apply_crossing_notches(course, &mut field);
     let mut placed = landmarks::prepare(course, &mut field, theme);
+    if let Some(village) = terrain::penguin_pass_km0_village_landmark(course, &field) {
+        placed.push(village);
+    }
     if let Some(hut) = terrain::penguin_pass_hut_landmark(course, &field) {
         placed.push(hut);
     }
@@ -146,7 +193,7 @@ pub fn build_course(
     course: &Course,
     theme: &Theme,
     catalog: &Catalog,
-) -> ScatterReport {
+) -> (ScatterReport, Vec<ScenicSpot>) {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicU8};
 
@@ -163,6 +210,11 @@ pub fn build_course(
     .expect("prepare closed world");
     let started = godot::classes::Time::singleton().get_ticks_msec();
     let (report, stats, _samples) = upload::upload_closed_world(parent, &prepared, catalog, theme);
+    if let Some(mut atmosphere) = parent.try_get_node_as::<Atmosphere>("Atmosphere") {
+        atmosphere
+            .bind_mut()
+            .configure_valley_clouds_for_course(course);
+    }
     let elapsed = godot::classes::Time::singleton().get_ticks_msec() - started;
     godot_print!(
         "PENGUIN_PASS_WORLD ms={} chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
@@ -174,7 +226,8 @@ pub fn build_course(
         stats.road_tris,
         stats.sample_count
     );
-    report
+    let scenic_spots = scenic_spots_from_placed(&prepared.placed);
+    (report, scenic_spots)
 }
 
 /// Sky and environment plus a streaming ground window for endless roads.

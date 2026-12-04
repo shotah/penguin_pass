@@ -54,7 +54,10 @@ corner. Vsync is on. The ride does not pause while the menu is open.
 | Lower simulated power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power |
 | Move one lane slot | Left, A / Right, D | D-pad left / right, left stick | Left / Right |
 | Use a powerup | Space, E | X | A |
-| Cycle camera (chase, handlebars, drone, helicopter) | C | Y | Y |
+| Cycle camera (chase, scenic, handlebars, drone, helicopter) | C | Y | Y |
+| Look around | I, J, K, L, or drag in the 3D view | Right stick | |
+| Look behind (hold) | Q | LB | |
+| Recenter camera | V, middle mouse click | Right-stick click (R3) | |
 | Full screen | F11 | | |
 | Open or close the menu | Esc, or click the menu chip | Start (B also opens it) | On/Off |
 | Move in the menu | Arrows | D-pad or left stick | Arrows |
@@ -69,10 +72,17 @@ starts in the center.
 
 The powerup chip and the menu chip name the Deck and Zwift buttons beside the keyboard keys. After a Deck or Zwift press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
 and only changes while the simulated rider is the source. C (or Y on Deck and
-Zwift) cycles the ride camera while you are riding: chase, handlebar, drone,
-then helicopter, and back to chase. The drone orbits the rider once every 22 s,
-11 m out horizontally and 6.5 m up, looking at the rider. The helicopter sits
-26 m up, 16 m behind, and 7 m to the right, looking down the road ahead. Fish
+Zwift) cycles the ride camera while you are riding: chase, scenic, handlebars,
+drone, then helicopter, and back to chase. Scenic is a calm, hands-free TV
+broadcast mode: every 12 s it cuts between five curated angles (wide trailing
+left and right three-quarter views, a front three-quarter moto hero shot, low
+side tracking, and a high sweeping ridge), each with gentle drift rather than a
+continuous orbit. Drag in the 3D view, I/J/K/L, or the right stick to look
+around; after 3.5 s without input the view recenters smoothly. Hold Q or LB to
+look behind. V, middle mouse click, or R3 recenters the camera. The drone
+orbits the rider once every 22 s, 11 m out horizontally and 6.5 m up, looking at
+the rider. The helicopter sits 26 m up, 16 m behind, and 7 m to the right,
+looking down the road ahead. Fish
 sit in the five lane slots.
 Steer into one to collect it. The counter is beside the lane hint, and a
 collect plays a short blip at the music volume. Settings has `Fish and
@@ -171,13 +181,17 @@ asphalt. A trail
 course still gets terrain, scatter, and landmarks, but not the start arch,
 guard rails, or reflector posts.
 
-The earlier "airport runway" look was the chase camera: about 2 m high,
-4.6 m back, nearly level, looking 40 m down a straight. At that height a
-6 m black ribbon filled the horizontal field of view and had no verge to
-read against. The chase camera is now lower and closer (about 1.5 m high,
-3 m back), aimed a little above the road ahead so the rider sits lower
-in the frame, and the ribbon has shoulders.
-On a gravel trail the bike leans less into corners, and the chase, drone,
+The chase camera sits about 4.25 m back with a 58° base field of view and a
+horizon-biased pitch so the rider stays cleanly above the bottom console while
+the mountains, sky, and roadside scenery open up. It reads the road ahead: on
+steep descents the pitch eases toward the horizon instead of diving at the
+pavement; in bends it swings slightly toward the outside while looking into the
+corner or switchback; over tall viaducts and bridges it pulls back and widens;
+it glances subtly at revealed roadside landmarks; and it widens the FOV
+smoothly with speed. An earlier framing sat lower, closer, and nearly level,
+which turned the 6 m ribbon into a flat black wedge; the wider, horizon-biased
+chase view keeps shoulders and scenery readable.
+On a gravel trail the bike leans less into corners, and the chase, scenic, drone,
 and helicopter cameras ease their heading over about a second so a weaving
 path does not whip the view; the handlebar camera stays on the bike.
 Road courses keep the full lean and camera motion.
@@ -308,8 +322,10 @@ flatpak run org.godotengine.Godot \
   --distance 340 --power 250 --camera chase
 ```
 
-`--camera first` is the handlebar view. `--camera drone` and
-`--camera helicopter` pick the new aerial views. `--bench` prints
+`--camera first` is the handlebar view. `--camera scenic`, `tv`, or
+`broadcast` pick the TV scenic mode. `--camera drone` and
+`--camera helicopter` pick the aerial views. The same names work in
+`godot/tests/clip.gd`. `--bench` prints
 `PENGUIN_PASS_FRAME_MS` after 240 frames.
 
 The standard set is one process and one world build. It writes stable names

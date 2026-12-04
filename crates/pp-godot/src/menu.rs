@@ -2,22 +2,31 @@
 //!
 //! The choices live in `pp-view`. This file draws them and applies the result
 //! to the session. Keyboard, controller, and a row click all move focus and
-//! accept. Escape and Start open and close it.
+//! accept. Escape and Start open and close it. The panel is centred in the
+//! viewport: a standard menu, or a compact confirm dialog, over a dim scrim.
 
 use std::path::Path;
 
 use godot::builtin::Side;
-use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
+use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter, SizeFlags};
+use godot::classes::text_server::{AutowrapMode, OverrunBehavior};
 use godot::classes::{
     CanvasLayer, ColorRect, HBoxContainer, Label, Node3D, PanelContainer, ScrollContainer,
-    StyleBoxEmpty, VBoxContainer,
+    StyleBoxEmpty, StyleBoxFlat, VBoxContainer,
 };
+use godot::global::HorizontalAlignment;
 
 use crate::ui_style::{self, Role, Surface};
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_session::{Session, Settings};
-use pp_view::menu::{Action, Device, MAIN_ROW_COUNT, MenuState, MenuView, Snapshot};
+use pp_view::menu::{Action, Device, MenuState, MenuView, Page, Snapshot};
+
+/// Gap the view uses between a row label and its value.
+const VALUE_SPLIT: &str = "    ";
+
+/// Vertical slack kept between a focused row and the scroll edge.
+const SCROLL_CLEARANCE: f32 = 12.0;
 
 /// What the player just pressed.
 pub use pp_view::menu::Command;
@@ -40,10 +49,18 @@ pub enum Effect {
 /// The overlay and the row that is selected.
 pub struct RideMenu {
     layer: Gd<CanvasLayer>,
+    panel: Gd<PanelContainer>,
+    shadow: Gd<PanelContainer>,
     title: Gd<Label>,
+    /// Left column. Section headers use this label alone.
     rows: Vec<Gd<Label>>,
+    /// Right column. Hidden when the line has no value.
+    values: Vec<Gd<Label>>,
+    /// Full view line for each row, including the value text.
+    row_lines: Vec<String>,
     row_panels: Vec<Gd<PanelContainer>>,
     bars: Vec<[Gd<ColorRect>; 4]>,
+    list: Gd<VBoxContainer>,
     scroll: Gd<ScrollContainer>,
     detail: Gd<Label>,
     footer: Gd<Label>,
@@ -51,6 +68,9 @@ pub struct RideMenu {
     state: MenuState,
     music_report: String,
     controller_status: String,
+    /// Set by [`Self::bind_pointer`]. Rows created later use the same target.
+    pointer_target: Option<Gd<crate::game::Game>>,
+    dialog_style: bool,
 }
 
 impl RideMenu {
@@ -61,14 +81,25 @@ impl RideMenu {
         layer.set_layer(20);
         layer.set_visible(false);
 
+        let mut scrim = ColorRect::new_alloc();
+        scrim.set_name("Scrim");
+        scrim.set_anchors_preset(LayoutPreset::FULL_RECT);
+        scrim.set_color(ui_style::with_alpha(ui_style::INK, 0.66));
+        scrim.set_mouse_filter(MouseFilter::STOP);
+        layer.add_child(&scrim);
+
+        let mut shadow = PanelContainer::new_alloc();
+        shadow.set_name("Shadow");
+        shadow.set_anchors_preset(LayoutPreset::TOP_LEFT);
+        shadow.set_mouse_filter(MouseFilter::IGNORE);
+        shadow.set_visible(false);
+        shadow.add_theme_stylebox_override("panel", &dialog_shadow());
+
         let mut panel = PanelContainer::new_alloc();
         panel.set_name("Panel");
-        panel.set_anchors_preset(LayoutPreset::FULL_RECT);
-        panel.set_offset(Side::LEFT, 36.0);
-        panel.set_offset(Side::TOP, 28.0);
-        panel.set_offset(Side::RIGHT, -36.0);
-        panel.set_offset(Side::BOTTOM, -28.0);
+        panel.set_anchors_preset(LayoutPreset::TOP_LEFT);
         panel.set_mouse_filter(MouseFilter::STOP);
+        panel.set_clip_contents(true);
         let mut panel_style = ui_style::surface(Surface::Menu);
         ui_style::pad_box(
             &mut panel_style,
@@ -81,6 +112,7 @@ impl RideMenu {
         box_.set_name("Rows");
         box_.add_theme_constant_override("separation", ui_style::space::GAP);
         box_.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        box_.set_v_size_flags(SizeFlags::EXPAND_FILL);
 
         let title = ui_style::label("Settings", Role::Title);
         box_.add_child(&title);
@@ -90,45 +122,27 @@ impl RideMenu {
         scroll.set_h_size_flags(SizeFlags::EXPAND_FILL);
         scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
         scroll.set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
+        scroll.set_follow_focus(false);
         let mut list = VBoxContainer::new_alloc();
         list.set_name("RowList");
         list.add_theme_constant_override("separation", 2);
         list.set_h_size_flags(SizeFlags::EXPAND_FILL);
         list.set_mouse_filter(MouseFilter::PASS);
 
-        let mut rows = Vec::with_capacity(MAIN_ROW_COUNT);
-        let mut row_panels = Vec::with_capacity(MAIN_ROW_COUNT);
-        let mut bars = Vec::with_capacity(MAIN_ROW_COUNT);
-        for index in 0..MAIN_ROW_COUNT {
-            let mut row_panel = PanelContainer::new_alloc();
-            row_panel.set_name(&format!("RowPanel{index}"));
-            row_panel.set_custom_minimum_size(Vector2::new(0.0, 36.0));
-            row_panel.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-            let mut row_box = HBoxContainer::new_alloc();
-            row_box.add_theme_constant_override("separation", 4);
-            let mut label = ui_style::label("", Role::Row);
-            label.set_name(&format!("Row{index}"));
-            label.set_h_size_flags(SizeFlags::EXPAND_FILL);
-            row_box.add_child(&label);
-            let signal: [Gd<ColorRect>; 4] = std::array::from_fn(|bar| {
-                let mut mark = ColorRect::new_alloc();
-                let height = 8.0 + (bar as f32) * 4.0;
-                mark.set_custom_minimum_size(Vector2::new(5.0, height));
-                mark.set_color(ui_style::with_alpha(ui_style::SNOW, 0.25));
-                mark.set_visible(false);
-                mark
-            });
-            for mark in &signal {
-                row_box.add_child(mark);
-            }
-            row_panel.add_child(&row_box);
-            row_panel.set_mouse_filter(MouseFilter::PASS);
-            let row: Gd<godot::classes::Control> = row_panel.clone().upcast();
-            ui_style::ignore_pointer_descendants(&row);
-            list.add_child(&row_panel);
-            bars.push(signal);
-            rows.push(label);
-            row_panels.push(row_panel);
+        let pool = pp_view::menu::main_display_count().max(32);
+        let mut rows = Vec::with_capacity(pool);
+        let mut values = Vec::with_capacity(pool);
+        let mut row_lines = Vec::with_capacity(pool);
+        let mut row_panels = Vec::with_capacity(pool);
+        let mut bars = Vec::with_capacity(pool);
+        for index in 0..pool {
+            let built = build_row(index);
+            list.add_child(&built.panel);
+            rows.push(built.left);
+            values.push(built.right);
+            row_lines.push(String::new());
+            bars.push(built.bars);
+            row_panels.push(built.panel);
         }
 
         scroll.add_child(&list);
@@ -137,6 +151,9 @@ impl RideMenu {
         let mut detail = ui_style::label("", Role::Body);
         detail.set_name("Detail");
         detail.add_theme_color_override("font_color", ui_style::MIST);
+        detail.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        detail.set_max_lines_visible(4);
+        detail.set_h_size_flags(SizeFlags::EXPAND_FILL);
         box_.add_child(&detail);
 
         let mut footer = ui_style::label(
@@ -147,15 +164,21 @@ impl RideMenu {
         box_.add_child(&footer);
 
         panel.add_child(&box_);
+        layer.add_child(&shadow);
         layer.add_child(&panel);
         parent.add_child(&layer);
 
         Self {
             layer,
+            panel,
+            shadow,
             title,
             rows,
+            values,
+            row_lines,
             row_panels,
             bars,
+            list,
             scroll,
             detail,
             footer,
@@ -163,6 +186,8 @@ impl RideMenu {
             state: MenuState::default(),
             music_report: String::new(),
             controller_status: String::new(),
+            pointer_target: None,
+            dialog_style: false,
         }
     }
 
@@ -190,14 +215,9 @@ impl RideMenu {
 
     /// Tell each row to report hover and a left click.
     pub fn bind_pointer(&mut self, game: &Gd<crate::game::Game>) {
+        self.pointer_target = Some(game.clone());
         for (index, panel) in self.row_panels.iter().enumerate() {
-            let mut panel = panel.clone();
-            let index = Variant::from(index as i64);
-            let hover = Callable::from_object_method(game, "on_menu_hover")
-                .bind(std::slice::from_ref(&index));
-            let click = Callable::from_object_method(game, "on_menu_click").bind(&[index]);
-            let _ = panel.connect(&StringName::from("mouse_entered"), &hover);
-            let _ = panel.connect(&StringName::from("gui_input"), &click);
+            bind_row(&mut panel.clone(), index, game);
         }
     }
 
@@ -221,25 +241,40 @@ impl RideMenu {
         self.detail.get_text().to_string()
     }
 
-    /// Text of the highlighted row.
+    /// Text of the highlighted row. `selected` is the view's display index.
     pub fn selected_text(&self) -> String {
-        self.rows
+        self.row_lines
             .get(self.selected)
-            .map(|label| label.get_text().to_string())
+            .cloned()
             .unwrap_or_default()
     }
 
     /// Show the heart-rate list.
     pub fn show_heart(&mut self, session: &mut Session) {
-        self.state.open_heart();
-        self.layer.set_visible(true);
-        self.refresh(session);
+        self.open_heart(session);
     }
 
-    /// Show the main page.
+    /// Show the main page. Scroll starts at the first header.
     pub fn open(&mut self, session: &mut Session) {
         self.state.open_main();
         self.layer.set_visible(true);
+        self.scroll.set_v_scroll(0);
+        self.refresh(session);
+    }
+
+    /// Show the trainer list from Title or Pause. Scroll starts at the top.
+    pub fn open_pairing(&mut self, session: &mut Session) {
+        self.state.open_pairing();
+        self.layer.set_visible(true);
+        self.scroll.set_v_scroll(0);
+        self.refresh(session);
+    }
+
+    /// Show the heart-rate list from Title or Pause. Scroll starts at the top.
+    pub fn open_heart(&mut self, session: &mut Session) {
+        self.state.open_heart();
+        self.layer.set_visible(true);
+        self.scroll.set_v_scroll(0);
         self.refresh(session);
     }
 
@@ -363,49 +398,75 @@ impl RideMenu {
         self.title.set_text(&view.title);
         ui_style::style_label(&mut self.title, Role::Title);
         self.selected = view.selected;
-        for (index, label) in self.rows.iter_mut().enumerate() {
+        self.ensure_rows(view.lines.len());
+        for index in 0..self.row_panels.len() {
             let Some(line) = view.lines.get(index) else {
-                label.set_text("");
-                label.set_visible(false);
-                if let Some(panel) = self.row_panels.get_mut(index) {
-                    panel.set_visible(false);
+                self.row_panels[index].set_visible(false);
+                self.rows[index].set_visible(false);
+                self.values[index].set_visible(false);
+                if let Some(stored) = self.row_lines.get_mut(index) {
+                    stored.clear();
                 }
+                hide_bars(&mut self.bars[index]);
                 continue;
             };
-            let focused = index == view.selected;
-            label.set_text(line);
-            label.set_visible(true);
-            label.add_theme_color_override(
-                "font_color",
-                if focused {
-                    ui_style::INK
-                } else {
-                    ui_style::SNOW
-                },
-            );
-            if let Some(panel) = self.row_panels.get_mut(index) {
-                panel.set_visible(true);
-                if focused {
-                    panel.add_theme_stylebox_override("panel", &ui_style::focus_style());
-                } else {
-                    panel.add_theme_stylebox_override("panel", &StyleBoxEmpty::new_gd());
-                }
+            if let Some(stored) = self.row_lines.get_mut(index) {
+                *stored = line.clone();
             }
-            let level = view.bars.get(index).copied().flatten();
-            if let Some(group) = self.bars.get_mut(index) {
-                for (bar, mark) in group.iter_mut().enumerate() {
-                    let Some(level) = level else {
-                        mark.set_visible(false);
-                        continue;
-                    };
-                    mark.set_visible(true);
-                    let lit = bar < usize::from(level);
-                    mark.set_color(if lit {
-                        ui_style::GOOD
+            let is_header = view.headers.get(index).copied().unwrap_or(false);
+            let focused = !is_header && index == view.selected;
+            let (left_text, right_text) = split_line(line);
+            let mut label = self.rows[index].clone();
+            let mut value = self.values[index].clone();
+            let mut panel = self.row_panels[index].clone();
+            panel.set_visible(true);
+            label.set_visible(true);
+            if is_header {
+                label.set_text(left_text);
+                ui_style::style_label(&mut label, Role::Caption);
+                value.set_text("");
+                value.set_visible(false);
+                panel.add_theme_stylebox_override("panel", &header_style(index));
+                panel.set_custom_minimum_size(Vector2::new(0.0, 32.0));
+                panel.set_mouse_filter(MouseFilter::IGNORE);
+                hide_bars(&mut self.bars[index]);
+            } else {
+                label.set_text(left_text);
+                ui_style::style_label(&mut label, Role::Row);
+                label.add_theme_color_override(
+                    "font_color",
+                    if focused {
+                        ui_style::INK
                     } else {
-                        ui_style::with_alpha(ui_style::SNOW, 0.25)
-                    });
+                        ui_style::SNOW
+                    },
+                );
+                if let Some(right_text) = right_text {
+                    value.set_text(right_text);
+                    value.set_visible(true);
+                    ui_style::style_label(&mut value, Role::ListValue);
+                    value.set_horizontal_alignment(HorizontalAlignment::RIGHT);
+                    value.add_theme_color_override(
+                        "font_color",
+                        if focused {
+                            ui_style::INK
+                        } else {
+                            ui_style::SNOW
+                        },
+                    );
+                } else {
+                    value.set_text("");
+                    value.set_visible(false);
                 }
+                if focused {
+                    panel.add_theme_stylebox_override("panel", &focused_row_style());
+                } else {
+                    panel.add_theme_stylebox_override("panel", &idle_row_style());
+                }
+                panel.set_custom_minimum_size(Vector2::new(0.0, 48.0));
+                panel.set_mouse_filter(MouseFilter::PASS);
+                let level = view.bars.get(index).copied().flatten();
+                paint_bars(&mut self.bars[index], level, focused);
             }
         }
         self.detail.set_text(&view.detail);
@@ -417,8 +478,106 @@ impl RideMenu {
                 ui_style::MIST
             },
         );
-        if let Some(panel) = self.row_panels.get(view.selected) {
-            self.scroll.ensure_control_visible(panel);
+        // Place after the row list is shown or hidden. A minimum left over
+        // from Settings (640) otherwise keeps Pairing and Cast that tall
+        // while their top moves to the short-page centre.
+        self.place_panel(view);
+        self.reveal_focus(view.selected);
+    }
+
+    /// Grow the row pool when a page has more lines than the panels built so far.
+    fn ensure_rows(&mut self, count: usize) {
+        while self.row_panels.len() < count {
+            let index = self.row_panels.len();
+            let built = build_row(index);
+            self.list.add_child(&built.panel);
+            if let Some(game) = &self.pointer_target {
+                bind_row(&mut built.panel.clone(), index, game);
+            }
+            self.rows.push(built.left);
+            self.values.push(built.right);
+            self.row_lines.push(String::new());
+            self.bars.push(built.bars);
+            self.row_panels.push(built.panel);
+        }
+    }
+
+    /// Size and centre the panel for this page. Both 1280×800 and 1920×1080.
+    fn place_panel(&mut self, view: &MenuView) {
+        let vp = viewport_size(&self.layer);
+        let page = self.state.page();
+        let dialog = matches!(page, Page::ConfirmRestart | Page::ConfirmQuit);
+        let (width, height) = if dialog {
+            let width = 560.0_f32.min((vp.x - 64.0).max(280.0));
+            (width, confirm_height(&view.detail, vp.y))
+        } else if page == Page::Main {
+            let width = 840.0_f32.min((vp.x - 64.0).max(280.0));
+            let height = 640.0_f32.min((vp.y - 120.0).max(240.0));
+            (width, height)
+        } else {
+            let width = 840.0_f32.min((vp.x - 64.0).max(280.0));
+            let max_h = 640.0_f32.min((vp.y - 120.0).max(240.0));
+            let min_h = 360.0_f32.min(max_h);
+            (width, subpage_height(view).clamp(min_h, max_h))
+        };
+        let x = (vp.x - width) / 2.0;
+        let y = ((vp.y - height) / 2.0).max(32.0);
+        // The scroller fills whatever the panel gives it. A minimum carried
+        // over from the settings list would force this page past `height`.
+        self.scroll.set_custom_minimum_size(Vector2::ZERO);
+        place_rect(&mut self.panel, x, y, width, height);
+        if dialog {
+            place_rect(&mut self.shadow, x, y + 8.0, width, height);
+            self.shadow.set_visible(true);
+        } else {
+            self.shadow.set_visible(false);
+        }
+        if dialog != self.dialog_style {
+            self.dialog_style = dialog;
+            let mut style = if dialog {
+                ui_style::surface(Surface::Dialog)
+            } else {
+                ui_style::surface(Surface::Menu)
+            };
+            ui_style::pad_box(
+                &mut style,
+                ui_style::space::PANEL as f32,
+                ui_style::space::PANEL as f32,
+            );
+            self.panel.add_theme_stylebox_override("panel", &style);
+        }
+    }
+
+    /// Keep the focused row on screen without jumping on an unlaid-out frame.
+    fn reveal_focus(&mut self, selected: usize) {
+        if selected <= 1 {
+            self.scroll.set_v_scroll(0);
+            return;
+        }
+        let Some(panel) = self.row_panels.get(selected) else {
+            return;
+        };
+        if !panel.is_visible() {
+            return;
+        }
+        let top = panel.get_position().y;
+        let height = panel.get_size().y.max(panel.get_combined_minimum_size().y);
+        // Before the first layout every row reports y = 0. Leave the scroll alone.
+        if height < 1.0 || top < 1.0 {
+            return;
+        }
+        let view = self.scroll.get_size().y;
+        if view < 1.0 {
+            return;
+        }
+        let offset = self.scroll.get_v_scroll() as f32;
+        let bottom = top + height;
+        if top < offset {
+            let next = (top - SCROLL_CLEARANCE).max(0.0).round() as i32;
+            self.scroll.set_v_scroll(next);
+        } else if bottom > offset + view {
+            let next = (bottom + SCROLL_CLEARANCE - view).max(0.0).round() as i32;
+            self.scroll.set_v_scroll(next);
         }
     }
 
@@ -428,6 +587,204 @@ impl RideMenu {
             Err(err) => self.state.save_error = format!("Could not save settings: {err}"),
         }
     }
+}
+
+struct BuiltRow {
+    panel: Gd<PanelContainer>,
+    left: Gd<Label>,
+    right: Gd<Label>,
+    bars: [Gd<ColorRect>; 4],
+}
+
+fn build_row(index: usize) -> BuiltRow {
+    let mut panel = PanelContainer::new_alloc();
+    panel.set_name(&format!("RowPanel{index}"));
+    panel.set_custom_minimum_size(Vector2::new(0.0, 48.0));
+    panel.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    panel.set_focus_mode(FocusMode::NONE);
+    panel.set_mouse_filter(MouseFilter::PASS);
+    panel.add_theme_stylebox_override("panel", &idle_row_style());
+
+    let mut row_box = HBoxContainer::new_alloc();
+    row_box.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    row_box.add_theme_constant_override("separation", 8);
+
+    let mut left = ui_style::label("", Role::Row);
+    left.set_name(&format!("Row{index}"));
+    left.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    left.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+    left.set_clip_text(true);
+    left.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+    row_box.add_child(&left);
+
+    let mut right = ui_style::label("", Role::ListValue);
+    right.set_name(&format!("Value{index}"));
+    right.set_h_size_flags(SizeFlags::SHRINK_END);
+    right.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+    right.set_horizontal_alignment(HorizontalAlignment::RIGHT);
+    right.set_visible(false);
+    row_box.add_child(&right);
+
+    let bars: [Gd<ColorRect>; 4] = std::array::from_fn(|bar| {
+        let mut mark = ColorRect::new_alloc();
+        let height = 8.0 + (bar as f32) * 4.0;
+        mark.set_custom_minimum_size(Vector2::new(5.0, height));
+        mark.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        mark.set_color(ui_style::with_alpha(ui_style::SNOW, 0.25));
+        mark.set_visible(false);
+        mark
+    });
+    for mark in &bars {
+        row_box.add_child(mark);
+    }
+
+    panel.add_child(&row_box);
+    let row: Gd<godot::classes::Control> = panel.clone().upcast();
+    ui_style::ignore_pointer_descendants(&row);
+    BuiltRow {
+        panel,
+        left,
+        right,
+        bars,
+    }
+}
+
+fn bind_row(panel: &mut Gd<PanelContainer>, index: usize, game: &Gd<crate::game::Game>) {
+    let index = Variant::from(index as i64);
+    let hover =
+        Callable::from_object_method(game, "on_menu_hover").bind(std::slice::from_ref(&index));
+    let click = Callable::from_object_method(game, "on_menu_click").bind(&[index]);
+    let _ = panel.connect(&StringName::from("mouse_entered"), &hover);
+    let _ = panel.connect(&StringName::from("gui_input"), &click);
+}
+
+fn split_line(line: &str) -> (&str, Option<&str>) {
+    match line.split_once(VALUE_SPLIT) {
+        Some((left, right)) => (left, Some(right)),
+        None => (line, None),
+    }
+}
+
+/// 16 px on the right keeps the value off the scrollbar.
+fn pad_row(style: &mut impl RowPad, top: f32) {
+    style.pad(12.0, 16.0, top, 4.0);
+}
+
+trait RowPad {
+    fn pad(&mut self, left: f32, right: f32, top: f32, bottom: f32);
+}
+
+impl RowPad for Gd<StyleBoxEmpty> {
+    fn pad(&mut self, left: f32, right: f32, top: f32, bottom: f32) {
+        self.set_content_margin(Side::LEFT, left);
+        self.set_content_margin(Side::RIGHT, right);
+        self.set_content_margin(Side::TOP, top);
+        self.set_content_margin(Side::BOTTOM, bottom);
+    }
+}
+
+impl RowPad for Gd<StyleBoxFlat> {
+    fn pad(&mut self, left: f32, right: f32, top: f32, bottom: f32) {
+        self.set_content_margin(Side::LEFT, left);
+        self.set_content_margin(Side::RIGHT, right);
+        self.set_content_margin(Side::TOP, top);
+        self.set_content_margin(Side::BOTTOM, bottom);
+    }
+}
+
+fn idle_row_style() -> Gd<StyleBoxEmpty> {
+    let mut style = StyleBoxEmpty::new_gd();
+    pad_row(&mut style, 4.0);
+    style
+}
+
+fn header_style(index: usize) -> Gd<StyleBoxEmpty> {
+    let mut style = StyleBoxEmpty::new_gd();
+    let top = if index == 0 { 0.0 } else { 10.0 };
+    pad_row(&mut style, top);
+    style
+}
+
+fn focused_row_style() -> Gd<StyleBoxFlat> {
+    let mut style = ui_style::focus_style();
+    pad_row(&mut style, 4.0);
+    style
+}
+
+fn hide_bars(group: &mut [Gd<ColorRect>; 4]) {
+    for mark in group {
+        mark.set_visible(false);
+    }
+}
+
+fn paint_bars(group: &mut [Gd<ColorRect>; 4], level: Option<u8>, focused: bool) {
+    for (bar, mark) in group.iter_mut().enumerate() {
+        let Some(level) = level else {
+            mark.set_visible(false);
+            continue;
+        };
+        mark.set_visible(true);
+        let lit = bar < usize::from(level);
+        let color = if focused {
+            if lit {
+                ui_style::INK
+            } else {
+                ui_style::with_alpha(ui_style::INK, 0.28)
+            }
+        } else if lit {
+            ui_style::GOOD
+        } else {
+            ui_style::with_alpha(ui_style::SNOW, 0.25)
+        };
+        mark.set_color(color);
+    }
+}
+
+fn dialog_shadow() -> Gd<StyleBoxFlat> {
+    let mut style = StyleBoxFlat::new_gd();
+    style.set_bg_color(Color::from_rgba(0.0, 0.0, 0.0, 0.35));
+    style.set_corner_radius_all(20);
+    style.set_anti_aliased(true);
+    style.set_content_margin_all(0.0);
+    style
+}
+
+fn place_rect(control: &mut Gd<PanelContainer>, x: f32, y: f32, width: f32, height: f32) {
+    // Minimum first. `set_size` will not shrink below the current minimum,
+    // so a 640 px Settings card would stay 640 px tall on a 360 px page.
+    control.set_custom_minimum_size(Vector2::new(width, height));
+    control.set_position(Vector2::new(x, y));
+    control.set_size(Vector2::new(width, height));
+}
+
+fn viewport_size(layer: &Gd<CanvasLayer>) -> Vector2 {
+    layer
+        .get_viewport()
+        .map(|viewport| viewport.get_visible_rect().size)
+        .filter(|size| size.x > 1.0 && size.y > 1.0)
+        .unwrap_or(Vector2::new(1280.0, 800.0))
+}
+
+/// Chrome plus the rows, before the 360–640 clamp.
+fn subpage_height(view: &MenuView) -> f32 {
+    let mut rows = 0.0;
+    for (index, _) in view.lines.iter().enumerate() {
+        let header = view.headers.get(index).copied().unwrap_or(false);
+        rows += if header {
+            if index == 0 { 34.0 } else { 44.0 }
+        } else {
+            50.0
+        };
+    }
+    let chrome = (ui_style::space::PANEL as f32) * 2.0 + 44.0 + 8.0 * 3.0 + 48.0 + 24.0;
+    chrome + rows
+}
+
+fn confirm_height(detail: &str, viewport_y: f32) -> f32 {
+    let lines = ((detail.chars().count().max(1) as f32) / 42.0).ceil();
+    // Two rows, the title, the body, and the hint fit inside 220–260.
+    let height = (248.0 + (lines - 1.0).max(0.0) * 12.0).clamp(248.0, 260.0);
+    height.min((viewport_y - 64.0).max(180.0))
 }
 
 fn heart_line(session: &Session) -> String {

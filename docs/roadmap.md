@@ -86,4 +86,7 @@ Milestone checklist for Penguin Pass. Player-facing status lives in
 - [x] M15: ride together on direct UDP (headless two-copy check on one
   machine; see `docs/multiplayer.md`)
 - [ ] M15: Steam lobbies and relay against real Steam accounts
+- [ ] Later: Stylized Graphic Travel-Poster visual overhaul and 25 km flagship
+  Penguin Pass ([art-direction.md](art-direction.md),
+  [flagship-penguin-pass.md](flagship-penguin-pass.md))
 - [ ] Later: [Google Cast video](google-cast.md), ANT+, Windows/macOS hardware testing

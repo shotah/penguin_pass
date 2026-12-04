@@ -26,9 +26,14 @@ copy_asset() {
 # Showcase captures
 copy_asset "docs/img/shots/showcase/ride-together.png" "ride-together.png"
 copy_asset "docs/img/shots/showcase/gravel-ride.png" "gravel-ride.png"
-copy_asset "docs/img/shots/showcase/gravel-title.png" "gravel-title.png"
 copy_asset "docs/img/shots/showcase/alpine-ride.png" "alpine-ride.png"
 copy_asset "docs/img/shots/showcase/desert-ride.png" "desert-ride.png"
+copy_asset "docs/img/shots/showcase/title.png" "title.png"
+copy_asset "docs/img/shots/showcase/course-picker.png" "course-picker.png"
+copy_asset "docs/img/shots/showcase/workout-picker.png" "workout-picker.png"
+copy_asset "docs/img/shots/showcase/rider-bike.png" "rider-bike.png"
+copy_asset "docs/img/shots/showcase/progress.png" "progress.png"
+copy_asset "docs/img/shots/showcase/settings.png" "settings.png"
 copy_asset "docs/img/shots/showcase/coaching-metrics.png" "coaching-metrics.png"
 copy_asset "docs/img/shots/showcase/coaching-hr-zone.png" "coaching-hr-zone.png"
 copy_asset "docs/img/shots/showcase/coaching-trends.png" "coaching-trends.png"
@@ -39,7 +44,7 @@ for name in pp_water_chain pp_pines_lineup pp_rocks_shapes pp_bridge pp_hut pp_w
 done
 
 # Steam screenshots → flat asset names
-for name in desert-volcano-1080 workout-1080 progress-1080; do
+for name in desert-volcano-1080 workout-1080; do
   copy_asset "docs/img/shots/steam/${name}.png" "${name}.png"
 done
 
@@ -47,7 +52,7 @@ done
 copy_asset "docs/img/tv/round3-1080.png" "companion-dashboard.png"
 
 # Atmosphere strip
-for name in alpine-dawn alpine-sunset alpine-night alpine-rain alpine-snow; do
+for name in alpine-dawn alpine-sunset desert-sunset alpine-night moon-night alpine-rain alpine-rainbow alpine-snow; do
   copy_asset "docs/img/world/atmosphere/${name}.png" "${name}.png"
 done
 

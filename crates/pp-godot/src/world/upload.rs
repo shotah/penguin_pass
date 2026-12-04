@@ -2,21 +2,27 @@
 
 use std::collections::HashMap;
 
+use godot::classes::base_material_3d::{Flags, SpecularMode};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{MeshInstance3D, Node3D, Shader, ShaderMaterial};
+use godot::classes::multi_mesh::TransformFormat;
+use godot::classes::{
+    Mesh, MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, Shader, ShaderMaterial,
+    StandardMaterial3D,
+};
 use godot::obj::Gd;
 use godot::prelude::*;
 
 use pp_world::ChunkCoord;
 
 use crate::assets::Catalog;
-use crate::mesh_util::{self, add_box, standard_material};
+use crate::mesh_util;
 use crate::road::{self, CenterSample};
 use crate::theme::Theme;
 
 use super::bake::{
     PreparedBridge, PreparedChunkMesh, PreparedClosedWorld, PreparedEndlessWorld, PreparedHut,
-    PreparedPost, PreparedRoadRun, PreparedScatterChunk, RoadRunKind, ScatterInstance,
+    PreparedMountPenguin, PreparedPost, PreparedRoadRun, PreparedScatterChunk, RoadRunKind,
+    ScatterInstance,
 };
 use super::landmarks;
 use super::scenery::{self, ScatterMeshCache, ScatterReport};
@@ -67,6 +73,7 @@ pub(crate) fn horizon_peak_material(shared: &Gd<ShaderMaterial>) -> Gd<ShaderMat
     material.set_shader(&shader);
     copy_haze(&mut material, shared);
     material.set_shader_parameter("textured", &0.0_f32.to_variant());
+    material.set_shader_parameter("ridge_haze_strength", &0.24_f32.to_variant());
     material
 }
 
@@ -202,12 +209,7 @@ fn road_run_material(kind: RoadRunKind, catalog: &Catalog, theme_name: &str) -> 
 
 pub(crate) fn upload_guard_rails(parent: &mut Gd<Node3D>, data: &super::bake::MeshData) {
     let mut mesh = mesh_util::upload_mesh(data);
-    let mut material = godot::classes::StandardMaterial3D::new_gd();
-    material.set_flag(
-        godot::classes::base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR,
-        true,
-    );
-    material.set_roughness(0.55);
+    let material = matte_vertex_color_material(0.92);
     mesh.surface_set_material(0, &material);
     let mut node = MeshInstance3D::new_alloc();
     node.set_name("GuardRails");
@@ -215,19 +217,35 @@ pub(crate) fn upload_guard_rails(parent: &mut Gd<Node3D>, data: &super::bake::Me
     parent.add_child(&node);
 }
 
+fn matte_vertex_color_material(roughness: f32) -> Gd<StandardMaterial3D> {
+    let mut material = StandardMaterial3D::new_gd();
+    material.set_flag(Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+    material.set_flag(Flags::SRGB_VERTEX_COLOR, true);
+    material.set_roughness(roughness);
+    material.set_metallic(0.0);
+    material.set_specular(0.0);
+    material.set_specular_mode(SpecularMode::DISABLED);
+    material
+}
+
 pub(crate) fn upload_bridge(parent: &mut Gd<Node3D>, bridge: &PreparedBridge, catalog: &Catalog) {
-    let Some(prop) = catalog.prop("pp_bridge") else {
+    let Some(prop) = catalog.prop(bridge.prop_id) else {
         return;
     };
     let mut node = MeshInstance3D::new_alloc();
-    node.set_name("Bridge");
+    node.set_name(if bridge.prop_id == "pp_viaduct" {
+        "Viaduct"
+    } else {
+        "Bridge"
+    });
     node.set_mesh(&prop.mesh);
     node.set_position(Vector3::new(
         bridge.position[0],
-        bridge.position[1],
+        bridge.position[1] + prop.lift,
         bridge.position[2],
     ));
-    node.set_rotation(Vector3::new(0.0, bridge.yaw, 0.0));
+    node.set_rotation(Vector3::new(bridge.pitch, bridge.yaw, 0.0));
+    node.set_scale(Vector3::new(1.0, bridge.scale_y, bridge.scale_z));
     parent.add_child(&node);
     for piece in &bridge.water {
         let Some(water_prop) = catalog.prop(piece.prop_id) else {
@@ -246,6 +264,29 @@ pub(crate) fn upload_bridge(parent: &mut Gd<Node3D>, bridge: &PreparedBridge, ca
     }
 }
 
+pub(crate) fn upload_mount_penguin(
+    parent: &mut Gd<Node3D>,
+    mount: &PreparedMountPenguin,
+    catalog: &Catalog,
+) {
+    let Some(prop) = catalog.prop("pp_mount_penguin") else {
+        return;
+    };
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name("MountPenguin");
+    node.set_mesh(&prop.mesh);
+    node.set_position(Vector3::new(
+        mount.position[0],
+        mount.position[1] + prop.lift,
+        mount.position[2],
+    ));
+    node.set_rotation(Vector3::new(0.0, mount.yaw, 0.0));
+    let uniform = mount.scale;
+    node.set_scale(Vector3::new(uniform, uniform, uniform));
+    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    parent.add_child(&node);
+}
+
 pub(crate) fn upload_hut(parent: &mut Gd<Node3D>, hut: &PreparedHut, catalog: &Catalog) {
     let Some(prop) = catalog.prop("pp_hut") else {
         return;
@@ -262,67 +303,91 @@ pub(crate) fn upload_hut(parent: &mut Gd<Node3D>, hut: &PreparedHut, catalog: &C
     parent.add_child(&node);
 }
 
-pub(crate) fn upload_start_arch(parent: &mut Gd<Node3D>, arch: &super::bake::PreparedArch) {
-    let mut arch_root = Node3D::new_alloc();
-    arch_root.set_name("StartArch");
-    let origin = Vector3::new(arch.origin[0], arch.origin[1], arch.origin[2]);
-    let aim = Vector3::new(arch.aim[0], arch.aim[1], arch.aim[2]);
-    arch_root.look_at_from_position(origin, aim);
-    let post = standard_material(Color::from_rgb(0.95, 0.95, 0.93), 0.45, 0.0);
-    let band = standard_material(Color::from_rgb(0.90, 0.28, 0.16), 0.5, 0.0);
-    add_box(
-        &mut arch_root,
-        "LeftPost",
-        Vector3::new(0.22, 4.6, 0.22),
-        Vector3::new(-4.0, 2.3, 0.0),
-        &post,
-    );
-    add_box(
-        &mut arch_root,
-        "RightPost",
-        Vector3::new(0.22, 4.6, 0.22),
-        Vector3::new(4.0, 2.3, 0.0),
-        &post,
-    );
-    add_box(
-        &mut arch_root,
-        "Beam",
-        Vector3::new(8.6, 0.28, 0.28),
-        Vector3::new(0.0, 4.7, 0.0),
-        &post,
-    );
-    add_box(
-        &mut arch_root,
-        "Banner",
-        Vector3::new(7.8, 0.65, 0.14),
-        Vector3::new(0.0, 3.9, 0.18),
-        &band,
-    );
-    parent.add_child(&arch_root);
+pub(crate) fn upload_start_arch(
+    parent: &mut Gd<Node3D>,
+    arch: &super::bake::PreparedArch,
+    catalog: &Catalog,
+) {
+    let Some(prop) = catalog.prop("pp_start_arch") else {
+        return;
+    };
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name("StartArch");
+    node.set_mesh(&prop.mesh);
+    let origin = Vector3::new(arch.origin[0], arch.origin[1] + prop.lift, arch.origin[2]);
+    let aim = Vector3::new(arch.aim[0], arch.aim[1] + prop.lift, arch.aim[2]);
+    node.look_at_from_position(origin, aim);
+    parent.add_child(&node);
 }
 
-pub(crate) fn upload_posts(parent: &mut Gd<Node3D>, posts: &[PreparedPost]) {
+pub(crate) fn upload_posts(parent: &mut Gd<Node3D>, posts: &[PreparedPost], catalog: &Catalog) {
+    // `plan_posts` stores `at[1] + 0.08 + height * 0.5` (0.83 m for markers, 0.43 m for
+    // delineators). Subtract that baked offset to recover road-verge ground elevation `at[1]`
+    // so both Blender glTF post types sit cleanly at ground level with buried roots below.
+    let mut marker_positions = Vec::new();
+    let mut delineator_positions = Vec::new();
+    for post in posts {
+        if post.kind == "marker" {
+            marker_positions.push(Vector3::new(
+                post.position[0],
+                post.position[1] - 0.83,
+                post.position[2],
+            ));
+        } else {
+            delineator_positions.push(Vector3::new(
+                post.position[0],
+                post.position[1] - 0.43,
+                post.position[2],
+            ));
+        }
+    }
+
     let mut group = Node3D::new_alloc();
     group.set_name("Posts");
-    let marker = standard_material(Color::from_rgb(0.95, 0.84, 0.35), 0.55, 0.0);
-    let reflector = standard_material(Color::from_rgb(0.9, 0.9, 0.85), 0.3, 0.1);
-    for (index, post) in posts.iter().enumerate() {
-        let marker_here = post.kind == "marker";
-        let material = if marker_here { &marker } else { &reflector };
-        let height = if marker_here { 1.5 } else { 0.7 };
-        add_box(
+    if !marker_positions.is_empty()
+        && let Some(prop) = catalog.prop("pp_milestone")
+    {
+        add_post_multimesh(
             &mut group,
-            &format!("Post{index}"),
-            Vector3::new(0.12, height, 0.12),
-            Vector3::new(
-                post.position[0],
-                post.position[1] + height * 0.5,
-                post.position[2],
-            ),
-            material,
+            "Markers",
+            &prop.mesh,
+            prop.lift,
+            &marker_positions,
+        );
+    }
+    if !delineator_positions.is_empty()
+        && let Some(prop) = catalog.prop("pp_delineator")
+    {
+        add_post_multimesh(
+            &mut group,
+            "Delineators",
+            &prop.mesh,
+            prop.lift,
+            &delineator_positions,
         );
     }
     parent.add_child(&group);
+}
+
+fn add_post_multimesh(
+    parent: &mut Gd<Node3D>,
+    name: &str,
+    mesh: &Gd<Mesh>,
+    lift: f32,
+    positions: &[Vector3],
+) {
+    let mut multi = MultiMesh::new_gd();
+    multi.set_transform_format(TransformFormat::TRANSFORM_3D);
+    multi.set_mesh(mesh);
+    multi.set_instance_count(positions.len() as i32);
+    for (index, &pos) in positions.iter().enumerate() {
+        let lifted = Vector3::new(pos.x, pos.y + lift, pos.z);
+        multi.set_instance_transform(index as i32, Transform3D::new(Basis::IDENTITY, lifted));
+    }
+    let mut node = MultiMeshInstance3D::new_alloc();
+    node.set_name(name);
+    node.set_multimesh(&multi);
+    parent.add_child(&node);
 }
 
 fn scatter_instances_to_scenery(instances: &[ScatterInstance]) -> Vec<scenery::Instance> {
@@ -357,6 +422,7 @@ pub(crate) fn upload_scatter_chunk(
         .map(|mesh| crate::assets::ScatterProp {
             mesh: mesh.clone().upcast(),
             lift: 0.0,
+            footprint_radius_m: 0.0,
         });
     if library.is_empty() {
         if let Some(prop) = fallback {
@@ -419,6 +485,9 @@ pub(crate) fn upload_closed_world(
         if let Some(ref horizon) = prepared.horizon {
             upload_horizon_peak(&mut terrain_group, horizon, &horizon_mat);
         }
+        if let Some(ref mount) = prepared.mount_penguin {
+            upload_mount_penguin(&mut terrain_group, mount, catalog);
+        }
         if let Some(ref volcano) = prepared.volcano_mesh {
             upload_volcano(&mut terrain_group, volcano, &horizon_mat);
         }
@@ -473,9 +542,9 @@ pub(crate) fn upload_closed_world(
             upload_guard_rails(parent, rails);
         }
         if let Some(ref arch) = prepared.arch {
-            upload_start_arch(parent, arch);
+            upload_start_arch(parent, arch, catalog);
         }
-        upload_posts(parent, &prepared.posts);
+        upload_posts(parent, &prepared.posts, catalog);
     }
 
     stats.road_tris = prepared.samples.len().saturating_sub(1) as i32 * 2;

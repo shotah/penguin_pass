@@ -253,12 +253,16 @@ func _menu_and_trainer(game: Node) -> bool:
 	if str(game.debug_menu_title()) != "Settings":
 		_fail("menu title '%s'" % game.debug_menu_title())
 		return false
+	# Trainer difficulty is main row 2.
 	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("left")
 	if abs(float(game.debug_difficulty()) - 0.45) > 0.001:
 		_fail("difficulty did not step to 45 percent: %s" % game.debug_difficulty())
 		return false
+	# Heart rate (3) and Zwift controllers (4) sit above rider weight (5).
+	game.debug_menu_action("down")
+	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("right")
 	if abs(float(game.debug_rider_mass_kg()) - 75.5) > 0.01:
@@ -302,6 +306,8 @@ func _menu_and_trainer(game: Node) -> bool:
 		_fail("grade command %s is not road grade times difficulty %s" % [sent, grade])
 		return false
 	var commands: int = game.debug_fake_grade_count()
+	# Pairing was opened from Trainer (row 0), so Back returns there.
+	# One Down is Resistance follows the road.
 	game.debug_menu_action("back")
 	game.debug_menu_action("down")
 	game.debug_menu_action("accept")
@@ -317,6 +323,7 @@ func _menu_and_trainer(game: Node) -> bool:
 	if not game.debug_control_trainer():
 		_fail("resistance toggle did not turn back on")
 		return false
+	# Up to Trainer, then into pairing. Three Downs reaches Disconnect.
 	game.debug_menu_action("up")
 	game.debug_menu_action("accept")
 	game.debug_menu_action("down")
@@ -330,6 +337,7 @@ func _menu_and_trainer(game: Node) -> bool:
 	var blocked := "/tmp/penguin-pass-smoke-dir-%d" % OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(blocked)
 	game.debug_set_settings_path(blocked)
+	# Back from pairing returns to Trainer. One Down still saves a change.
 	game.debug_menu_action("back")
 	game.debug_menu_action("down")
 	game.debug_menu_action("right")
@@ -355,18 +363,16 @@ func _menu_and_trainer(game: Node) -> bool:
 func _settings_hides(game: Node) -> bool:
 	# Title → Settings → Escape. The panel node must hide, not only the state.
 	game.debug_show_title()
-	# Start ride, Ride together, Course, Trainer, Heart rate, then Settings.
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
+	# Settings is title index 10.
+	for _step in 10:
+		game.debug_menu_action("down")
 	game.debug_menu_action("accept")
 	if not game.debug_settings_visible():
 		_fail("settings panel did not show from the title")
 		return false
 	var quiet: float = game.debug_music_bus_db()
-	for _step in 11:
+	# Music volume is settings row 17.
+	for _step in 17:
 		game.debug_menu_action("down")
 	game.debug_menu_action("right")
 	if abs(float(game.debug_music_bus_db()) - quiet) < 0.05:
@@ -379,25 +385,24 @@ func _settings_hides(game: Node) -> bool:
 	if str(game.debug_screen()) != "title":
 		_fail("Escape from settings did not return to the title")
 		return false
-	# Trainer panel, then Escape back through settings. Same back handler as B.
+	# Trainer is title index 5. That pairing page is direct, so one Back
+	# closes Settings and returns to the title.
 	game.debug_show_title()
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
+	for _step in 5:
+		game.debug_menu_action("down")
 	game.debug_menu_action("accept")
 	if not game.debug_settings_visible():
 		_fail("trainer panel did not show")
 		return false
 	game.debug_press_back()
-	if not game.debug_settings_visible():
-		_fail("leaving the trainer list should still show settings")
-		return false
-	game.debug_press_back()
 	if game.debug_settings_visible():
-		_fail("trainer panel stayed visible after leaving settings")
+		_fail("trainer panel stayed visible after Back from the title")
+		return false
+	if str(game.debug_screen()) != "title":
+		_fail("Back from the trainer list did not return to the title: %s" % game.debug_screen())
 		return false
 	game.debug_clear_trainer()
-	# Ride → pause → Settings → the same back key.
+	# Ride → pause → Settings (pause index 3) → the same back key.
 	game.debug_show_title()
 	game.debug_start_ride()
 	game.debug_press_back()
@@ -421,7 +426,9 @@ func _settings_hides(game: Node) -> bool:
 
 func _ride_together(game: Node) -> bool:
 	game.debug_park_title()
-	game.debug_menu_action("down")
+	# Ride together is title index 4.
+	for _step in 4:
+		game.debug_menu_action("down")
 	game.debug_menu_action("accept")
 	if not game.debug_together_open():
 		_fail("ride together did not open")
@@ -467,7 +474,10 @@ func _end_and_course(game: Node) -> bool:
 	if str(game.debug_menu_title()) != "Settings":
 		_fail("settings did not open from pause: %s" % game.debug_menu_title())
 		return false
+	# Back returns to Pause on Settings (index 3). End ride is index 6.
 	game.debug_menu_action("back")
+	game.debug_menu_action("down")
+	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("accept")
 	game.debug_menu_action("right")
@@ -487,7 +497,7 @@ func _end_and_course(game: Node) -> bool:
 	if abs(float(game.course_length_m()) - penguin) < 1.0:
 		_fail("generated course length did not change")
 		return false
-	game.debug_menu_action("down")
+	# Course is title index 1. Rolling 10 km is catalog index 2.
 	game.debug_menu_action("down")
 	game.debug_menu_action("accept")
 	if str(game.debug_screen()) != "course":

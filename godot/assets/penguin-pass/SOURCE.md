@@ -7,35 +7,36 @@
 
 ## `pp_pine_1` .. `pp_pine_5` (5 alpine conifers)
 
-`tools/models/pp_pines.py` (Blender 5.3, generated 2026-12-01) builds five
-stylized alpine conifers (`pp_pine_1` compact 7.55 m, `pp_pine_2` low-skirted
-7.65 m, `pp_pine_3` high-legged 7.65 m, `pp_pine_4` tall hero 10.4 m,
-`pp_pine_5` wind-swept 9.0 m; 849–1,169 triangles each, origin flush on Z = 0
-with 5-lobe root buttresses):
+`tools/models/pp_pines.py` (Blender 5.3, regenerated 2026-12-03) builds five
+stylized alpine conifers with **solid matte scalloped tier foliage** (no alpha
+cutout) and deep buried 5-lobe root buttresses so trunks never float on 35°
+slopes: `pp_pine_1` compact 9.1 m (root −2.2 m), `pp_pine_2` 8.2 m (−2.2 m),
+`pp_pine_3` 8.8 m (−2.2 m), `pp_pine_4` hero 10.9 m (−2.6 m), `pp_pine_5`
+wind-swept 7.1 m (−1.8 m), 396–656 triangles each (`origin_at_base: false`,
+`lift_m: 0.0`):
 
 - `textures/pine_bark.png` (512×512 seamless furrowed reddish-cinnamon bark).
-- `textures/pine_bough.png` (512×512 RGBA feathered pine-bough spray cutout
-  with RGB dilation into transparent pixels so mipmaps do not halo dark).
+- `textures/pine_foliage.png` (512×512 matte pine foliage — exported OPAQUE).
 
-Both textures are self-contained procedural CC0 images. Trunks and dead lower
-branches use opaque single-sided `Bark_Pine`; curved, V-tented bough fronds use
-double-sided alpha-cutout `Leaves_Pine` (triggers Godot's `LAMBERT_WRAP`
-foliage pass) with per-vertex `COLOR_0` inner-crown AO and sunlit outer tips.
-Scattered on `alpine.json`.
+Both textures are self-contained procedural CC0 images. Trunks and tier stacks
+use opaque single-sided `Bark_Pine` and `Leaves_Pine` with per-vertex `COLOR_0`
+inner-crown AO. Scattered on `alpine.json` (with `pp_broadleaf_1` / `pp_broadleaf_2`).
 
 ```text
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_pines.py" -- --export
 ```
 
-Previews: `tools/models/previews/pp_pines_lineup.png` and
-`tools/models/previews/pp_pines_detail.png`.
+Previews: `tools/models/previews/pp_pines_lineup.png`,
+`tools/models/previews/pp_pines_detail.png`, and
+`tools/models/previews/pp_pines_roots.png`.
 
 ## `pp_rock_*` (6 shapes × granite, sandstone, basalt)
 
-`tools/models/pp_rocks.py` (Blender 5.3, generated 2026-12-01) builds six
+`tools/models/pp_rocks.py` (Blender 5.3, regenerated 2026-12-03) builds six
 angular fracture-plane rock archetypes (`block_a`, `block_b`, `crag`, `slab`,
 `cluster`, `cobble`) and exports each in three biome textures (18 glTFs total,
-164–308 triangles each, flush flat base at Z = 0):
+258–450 triangles with buried bedrock skirts: cobbles to −0.5 m, rocks to
+−1.6 m, cliffs to −5.5 m; manifest `origin_at_base: false`, `lift_m: 0.0`):
 
 - `textures/rock_granite.png` (512×512 seamless alpine granite with mineral flecks and soft lichen).
 - `textures/rock_sandstone.png` (512×512 seamless desert strata, mapped horizontally by world Z).
@@ -52,6 +53,92 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_rock
 
 Previews: `tools/models/previews/pp_rocks_shapes.png` and
 `tools/models/previews/pp_rocks_matrix.png`.
+
+## Foliage (`pp_grass_1` .. `pp_grass_2`, `pp_broadleaf_1` .. `pp_broadleaf_2`)
+
+`tools/models/pp_foliage.py` (Blender 5.3, regenerated 2026-12-03) authors low
+meadow grass tufts (`54–72` triangles, ground origin) and two higher-detail
+alpine broadleaf roadside trees (`pp_broadleaf_1`: 2,334 triangles, 11 sculpted
+`subdivisions=2` leaf cushions, 10-sided fluted trunk + 5 root buttresses buried
+to −2.0 m; `pp_broadleaf_2`: 2,748 triangles, 13 cushions, 12-sided fluted trunk
++ 6 root buttresses buried to −2.4 m; `origin_at_base: false`, `lift_m: 0.0`).
+`alpine.json` and `farmland.json` scatter grass, broadleafs, and pines.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_foliage.py"
+```
+
+## Undergrowth (`pp_shrub_*`, `pp_fern`, `pp_flowers_*`, `pp_desert_sage`)
+
+`tools/models/pp_undergrowth.py` (Blender 5.3, regenerated 2026-12-03) builds
+higher-detail sculpted alpine shrubs (`pp_shrub_alpine_a`: 1,308 tris,
+`pp_shrub_alpine_b`: 1,316 tris, `pp_shrub_flowering`: 1,492 tris with 19
+5-petal blossoms) and `pp_desert_sage` (1,392 tris with gnarled branching
+rootstock), all four carrying solid buried root-skirts to −0.45 m
+(`origin_at_base: false`, `lift_m: 0.0`), plus ferns and wildflower patches
+(`216–272` tris, ground origin). Alpine scatters shrubs, ferns, grass, and
+flowers; desert scatters `pp_desert_sage` as low scrub.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_undergrowth.py"
+```
+
+## Cliff outcrops (`pp_cliff_granite_a`, `pp_cliff_granite_b`, `pp_cliff_sandstone_a`)
+
+Exported from `tools/models/pp_rocks.py` as large buttress shapes (464–632
+triangles, −5.5 m buried skirts). Alpine and desert themes place them on sparse
+high-slope cliff scatter layers.
+
+## Desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`)
+
+`tools/models/pp_desert_flora.py` (Blender 5.3, 2026-12-03) authors faceted
+saguaro cacti (`pp_saguaro_1`, `pp_saguaro_2`, `kind: cactus`, ground origin)
+and a stratified sandstone desert arch (`pp_desert_arch`, buried rock feet to
+−1.5 m). Desert scatter uses the saguaros instead of Quaternius dead trees;
+landmark builders use the arch on desert `"arch"` sites.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_desert_flora.py"
+```
+
+## `pp_viaduct`
+
+`tools/models/pp_viaduct.py` — tall stone viaduct landmark segment (~2,414
+triangles, 27 m tall). Authored for future course placement; registered in
+`manifest.json` as `kind: bridge`.
+
+## `pp_mount_penguin`
+
+`tools/models/pp_mount_penguin.py` — stylized 165 m horizon peak (~2,694
+triangles) for distant skyline reads. `kind: landmark`.
+
+## Arcade fish (`pp_fish`, `pp_fish_gold`)
+
+`tools/models/pp_fish.py` — faceted origami collectible meshes (162 and 226
+triangles) with `vertex_color_use_as_albedo: true`. Loaded by `FishSchool` via
+`catalog.prop`.
+
+## Road props and segment arches
+
+`tools/models/pp_road_props.py` — `pp_milestone`, `pp_delineator`,
+`pp_segment_arch`, and `pp_finish_arch` (buried footings, `origin_at_base:
+false`, `lift_m: 0.0`). Segment arches pair with `pp-godot/src/banners.rs`;
+posts upload via `upload_posts` in `world/upload.rs`.
+
+## Alpine village kit
+
+Modular 1:1 m Blender village from `pp_houses.py`, `pp_church.py`,
+`pp_farmhouse.py`, `pp_winery.py`, `pp_village_props.py`, and `pp_start_arch.py`:
+
+- `pp_start_arch` — course start gantry (also on Penguin Pass km 0).
+- `pp_house_1`, `pp_house_2` — lane houses.
+- `pp_church`, `pp_farmhouse`, `pp_winery` — square anchor and farm buildings.
+- `pp_stone_wall` — 6.0 m tileable wall module.
+- `pp_fountain` — plaza centrepiece.
+
+The `village` landmark in `landmarks.rs` lays a lane along Z = −24..+24 m with
+alternating houses at ±12.5 m, church at Z = 32 m, fountain at Z = 4 m, and
+stone-wall flanks at X = ±5.5 m.
 
 ## `pp_bush_forest` and `pp_bush_desert`
 
@@ -163,3 +250,24 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_wate
 Previews: `tools/models/previews/pp_pond.png`, `pp_creek.png`,
 `pp_waterfall.png`, `pp_creek_tunnel.png`, and `pp_water_chain.png` (full
 assembled chain with `pp_bridge`).
+
+## `pp_fence` and `pp_fence_post` (alpine wooden fence kit)
+
+`tools/models/pp_fence.py` (Blender 5.3, 2026-12-03) builds the stylized
+post-and-rail pasture fence kit so meadows, pastures, barns, and hay yards use
+weathered alpine timber fences while `pp_stone_wall` stays on village walls and
+courtyards:
+
+- `pp_fence` (402 triangles, exact `4.00 m` modular X span `-2.00..+2.00 m`,
+  `+1.12 m` above ground, `-0.80 m` buried post roots, `origin_at_base: false`,
+  `lift_m: 0.0`).
+- `pp_fence_post` (78 triangles, `~0.20 × 0.20 m` chamfered corner/gateway post,
+  `+1.22 m` pyramid cap, `-0.80 m` buried root, `origin_at_base: false`,
+  `lift_m: 0.0`).
+- `textures/fence_timber.png` (256×256 seamless matte weathered larch/cedar).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fence.py"
+```
+
+Preview: `tools/models/previews/pp_fence.png`.

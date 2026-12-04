@@ -28,6 +28,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | HUD numbers and the bottom console | [ui.md](docs/ui.md) | [`pp-view/src/hud.rs`](crates/pp-view/src/hud.rs), [`pp-view/src/console.rs`](crates/pp-view/src/console.rs), [`pp-godot/src/hud.rs`](crates/pp-godot/src/hud.rs) |
 | Title, pause, summary, course list | [ui.md](docs/ui.md) | [`pp-view/src/shell.rs`](crates/pp-view/src/shell.rs), [`pp-godot/src/screens.rs`](crates/pp-godot/src/screens.rs) |
 | Settings menu and pairing screen | [ui.md](docs/ui.md), [session.md](docs/session.md) | [`pp-view/src/menu.rs`](crates/pp-view/src/menu.rs), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
+| Menu layout tiers, ordering, focus, scroll | [menu_style_guide.md](docs/menu_style_guide.md) | [`pp-view/src/shell.rs`](crates/pp-view/src/shell.rs), [`pp-view/src/menu.rs`](crates/pp-view/src/menu.rs), [`pp-godot/src/screens.rs`](crates/pp-godot/src/screens.rs), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
 | Button prompts (keyboard, Deck, Zwift) | [ui.md](docs/ui.md), [controllers.md](docs/controllers.md) | [`pp-view/src/prompts.rs`](crates/pp-view/src/prompts.rs) |
 | Shared colours, type, panels | [ui.md](docs/ui.md) | [`pp-godot/src/ui_style.rs`](crates/pp-godot/src/ui_style.rs) |
 | Launch flags (`--fake-trainer`, `--settings`, `--trace`, `--net-*`, `+connect_lobby`) | [play.md](docs/play.md), [multiplayer.md](docs/multiplayer.md) | [`pp-view/src/launch.rs`](crates/pp-view/src/launch.rs), [`pp-godot/src/launch.rs`](crates/pp-godot/src/launch.rs) |
@@ -42,6 +43,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Seeded route generator | [route-generator.md](docs/route-generator.md) | [`pp-routegen/src/`](crates/pp-routegen/src) |
 | Which world chunks exist | [world-chunks.md](docs/world-chunks.md) | [`pp-world/src/`](crates/pp-world/src) |
 | Terrain, scatter, landmarks, sky | [world.md](docs/world.md), [world-chunks.md](docs/world-chunks.md) | [`pp-godot/src/world/`](crates/pp-godot/src/world), [`pp-view/src/relief.rs`](crates/pp-view/src/relief.rs), [`scatter.rs`](crates/pp-view/src/scatter.rs), [`roadbed.rs`](crates/pp-view/src/roadbed.rs) |
+| Visual style, palettes, silhouette rules | [art-direction.md](docs/art-direction.md) | [`godot/themes/`](godot/themes), [`tools/models/`](tools/models) |
 | Theme JSON | [world.md](docs/world.md) | [`godot/themes/`](godot/themes), [`pp-view/src/theme.rs`](crates/pp-view/src/theme.rs), [`pp-godot/src/theme.rs`](crates/pp-godot/src/theme.rs) |
 | Road mesh | [world.md](docs/world.md) | [`pp-godot/src/road.rs`](crates/pp-godot/src/road.rs) |
 | Camera | [game.md](docs/game.md) | [`pp-view/src/camera.rs`](crates/pp-view/src/camera.rs), [`pp-godot/src/camera.rs`](crates/pp-godot/src/camera.rs) |
@@ -195,7 +197,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`godot/routes/<id>/route.json`](godot/routes/penguin_pass/route.json) | Authored courses. Built-ins are Penguin Pass and Lonely Road. Extra folders are picked up by [`routes.rs`](crates/pp-godot/src/routes.rs). |
 | [`godot/themes/`](godot/themes) | `alpine.json`, `desert.json`, `farmland.json`. `PENGUIN_PASS_THEME` overrides the name. |
 | [`godot/assets/manifest.json`](godot/assets/manifest.json) | Asset index. |
-| [`godot/assets/landmarks/`](godot/assets/landmarks) | CC0 landmark packs, each with `LICENSE.txt` and `SOURCE.md`. |
+| [`godot/assets/penguin-pass/`](godot/assets/penguin-pass) | Original CC0 3D meshes (`LICENSE.txt`, `SOURCE.md`). |
 | [`godot/assets/music/music.json`](godot/assets/music/music.json) | Bundled track list. |
 | [`godot/assets/sfx/`](godot/assets/sfx) | Ride, UI, and ambience clips. |
 | [`godot/tests/smoke.gd`](godot/tests/smoke.gd) | Headless load check. `./x smoke` looks for `PENGUIN_PASS_SMOKE_OK`. |
@@ -242,6 +244,8 @@ Play and the screen:
 - [play.md](docs/play.md) — start the game on this machine, desktop entry, non-Steam shortcut
 - [game.md](docs/game.md) — the node tree, cameras, and what the ride screen contains
 - [ui.md](docs/ui.md) — interface design, colours, type, and the 1280×800 frame
+- [menu_style_guide.md](docs/menu_style_guide.md) — menu layout tiers, ordering, focus, scrolling, and the review gate
+- [menu_cleanup_todo.md](docs/menu_cleanup_todo.md) — menu layout and information-architecture backlog
 - [session.md](docs/session.md) — what `Session::tick` does, difficulty, connect, and reconnect
 - [multiplayer.md](docs/multiplayer.md) — ride together: direct UDP, mDNS, optional Steam lobbies; verified headless on one machine only
 
@@ -252,6 +256,7 @@ The ride:
 - [world.md](docs/world.md) — ground, themes, time of day, weather
 - [world-chunks.md](docs/world-chunks.md) — which chunks load around the rider
 - [rider.md](docs/rider.md) — procedural bike and rider
+- [rider-direction.md](docs/rider-direction.md) — future rider cast, unlockable characters, and bike frame variants
 - [bots.md](docs/bots.md) — pace riders and the draft
 - [arcade.md](docs/arcade.md) — fish, powerups, badges
 - [segments.md](docs/segments.md) — climbs, sprints, laps, records, ghost
@@ -262,6 +267,9 @@ The ride:
 - [music.md](docs/music.md) — bundled tracks and the player's folder
 - [sound.md](docs/sound.md) — ambience, coasting, UI sounds
 - [assets.md](docs/assets.md) — packs, licences, credits
+- [art-direction.md](docs/art-direction.md) — visual style, biome palettes, material rules, and asset review gate
+- [flagship-penguin-pass.md](docs/flagship-penguin-pass.md) — 25 km flagship course and alpine visual overhaul plan
+- [alpine-village.md](docs/alpine-village.md) — modular valley village architecture kit (`pp_start_arch`, houses, church, farmhouse, winery, walls, fountain)
 - [blender-assets.md](docs/blender-assets.md) — authoring a static mesh in Blender and loading the glTF
 
 Hardware:

@@ -237,7 +237,10 @@ beside the keyboard keys. The bindings and the menu are written up in
 | Less power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power |
 | Move one lane slot | Left, A / Right, D | D-pad left / right | Left / Right |
 | Use a powerup | Space, E | X | A |
-| Cycle camera (chase, handlebars, drone, helicopter) | C | Y | Y |
+| Cycle camera (chase, scenic, handlebars, drone, helicopter) | C | Y | Y |
+| Look around | I, J, K, L, or drag in the 3D view | Right stick | |
+| Look behind (hold) | Q | LB | |
+| Recenter camera | V, middle mouse click | Right-stick click (R3) | |
 | Full screen | F11 | | |
 | Menu | Esc | Start | On/Off |
 

@@ -115,6 +115,15 @@ CdA. Total mass stays at or above 1 kg. FTP is copied unchanged. Apply it
 to the settings profile every frame, not to the previous modified copy,
 and do not write it back to settings.
 
+While an effect is running, `pp-view::arcade::BoostVisualState` drives three
+coordinated visual cues colour-coded by kind (`#3DD68C` Feather, `#4FA8FF`
+Aero, `#FFD166` Burst): world-space slipstream ribbons and a road wake behind
+the rider (hidden in handlebar view), a subtle smoothed camera FOV kick, and
+an under-HUD periphery shader (upward air wisps for Feather; outer-edge radial
+wind streaks for Aero and Burst) kept clear of the central road and the bottom
+console. The powerup HUD slot uses the same accent for its icon, countdown arc,
+and active border.
+
 ## Badges
 
 `Badge::catalog()` is the list, in the order a ride earns them. Ids do not

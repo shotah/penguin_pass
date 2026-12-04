@@ -6,7 +6,8 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
-use godot::classes::base_material_3d::{DiffuseMode, SpecularMode, Transparency};
+use godot::classes::base_material_3d::{DiffuseMode, Flags, SpecularMode, Transparency};
+use godot::classes::mesh::ArrayType;
 use godot::classes::{
     GltfDocument, GltfState, Image, ImageTexture, Material, Mesh, MeshInstance3D, Node,
     StandardMaterial3D,
@@ -24,6 +25,8 @@ pub struct ScatterProp {
     pub mesh: Gd<Mesh>,
     /// Metres to raise the instance so its lowest vertex sits on the ground.
     pub lift: f32,
+    /// Horizontal bounding radius in metres from `manifest.json`.
+    pub footprint_radius_m: f32,
 }
 
 /// Parsed manifest plus a cache of meshes and images loaded so far.
@@ -32,7 +35,6 @@ pub struct Catalog {
     by_id: HashMap<String, usize>,
     warned: RefCell<HashSet<String>>,
     meshes: RefCell<HashMap<String, Option<ScatterProp>>>,
-    path_meshes: RefCell<HashMap<String, Option<Gd<Mesh>>>>,
     images: RefCell<HashMap<String, Option<Gd<ImageTexture>>>>,
     models_loaded: Cell<i32>,
     textures_loaded: Cell<i32>,
@@ -46,6 +48,8 @@ struct Entry {
     path: String,
     #[serde(default)]
     lift_m: f32,
+    #[serde(default)]
+    footprint_radius_m: f32,
     #[serde(default)]
     maps: Maps,
     #[serde(default)]
@@ -71,7 +75,6 @@ impl Catalog {
             by_id: HashMap::new(),
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
-            path_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
@@ -109,7 +112,6 @@ impl Catalog {
             by_id,
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
-            path_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
@@ -145,16 +147,22 @@ impl Catalog {
             let id = entry.id.clone();
             let path = entry.path.clone();
             let lift = entry.lift_m;
+            let footprint_radius_m = entry.footprint_radius_m;
             if let Some(cached) = self.meshes.borrow().get(&id) {
                 if let Some(prop) = cached {
                     props.push(ScatterProp {
                         mesh: prop.mesh.clone(),
                         lift: prop.lift,
+                        footprint_radius_m: prop.footprint_radius_m,
                     });
                 }
                 continue;
             }
-            let loaded = load_gltf(&path).map(|mesh| ScatterProp { mesh, lift });
+            let loaded = load_gltf(&path).map(|mesh| ScatterProp {
+                mesh,
+                lift,
+                footprint_radius_m,
+            });
             if loaded.is_some() {
                 self.models_loaded.set(self.models_loaded.get() + 1);
             }
@@ -165,6 +173,7 @@ impl Catalog {
                 props.push(ScatterProp {
                     mesh: prop.mesh.clone(),
                     lift: prop.lift,
+                    footprint_radius_m: prop.footprint_radius_m,
                 });
             }
             self.meshes.borrow_mut().insert(id, loaded);
@@ -187,13 +196,19 @@ impl Catalog {
         let entry = &self.entries[index];
         let path = entry.path.clone();
         let lift = entry.lift_m;
+        let footprint_radius_m = entry.footprint_radius_m;
         if let Some(cached) = self.meshes.borrow().get(id) {
             return cached.as_ref().map(|prop| ScatterProp {
                 mesh: prop.mesh.clone(),
                 lift: prop.lift,
+                footprint_radius_m: prop.footprint_radius_m,
             });
         }
-        let loaded = load_gltf(&path).map(|mesh| ScatterProp { mesh, lift });
+        let loaded = load_gltf(&path).map(|mesh| ScatterProp {
+            mesh,
+            lift,
+            footprint_radius_m,
+        });
         if loaded.is_some() {
             self.models_loaded.set(self.models_loaded.get() + 1);
         }
@@ -203,22 +218,10 @@ impl Catalog {
         let out = loaded.as_ref().map(|prop| ScatterProp {
             mesh: prop.mesh.clone(),
             lift: prop.lift,
+            footprint_radius_m: prop.footprint_radius_m,
         });
         self.meshes.borrow_mut().insert(id.to_owned(), loaded);
         out
-    }
-
-    /// Cached glTF mesh for a `res://` path (landmarks). Does not tune materials
-    /// and does not increment [`Self::loaded_models`].
-    pub fn model_at_path(&self, path: &str) -> Option<Gd<Mesh>> {
-        if let Some(cached) = self.path_meshes.borrow().get(path) {
-            return cached.clone();
-        }
-        let loaded = load_gltf_landmark(path);
-        self.path_meshes
-            .borrow_mut()
-            .insert(path.to_owned(), loaded.clone());
-        loaded
     }
 
     /// Whether any of the first four ground layers have a manifest texture entry.
@@ -433,19 +436,6 @@ fn kind_matches(wanted: &str, have: &str) -> bool {
     wanted == "tree" && have.starts_with("tree")
 }
 
-fn load_gltf_landmark(path: &str) -> Option<Gd<Mesh>> {
-    let mut document = GltfDocument::new_gd();
-    let state = GltfState::new_gd();
-    let error = document.append_from_file(path, &state);
-    if error != Error::OK {
-        return None;
-    }
-    let scene = document.generate_scene(&state)?;
-    let mesh = find_mesh(&scene)?;
-    scene.free();
-    Some(mesh)
-}
-
 fn load_gltf(path: &str) -> Option<Gd<Mesh>> {
     let mut document = GltfDocument::new_gd();
     let state = GltfState::new_gd();
@@ -481,6 +471,15 @@ fn tune_prop_materials(mesh: &mut Gd<Mesh>) {
         mat.set_specular(0.0);
         let roughness = mat.get_roughness().max(0.96);
         mat.set_roughness(roughness);
+        // Godot 4.7's GLTFDocument leaves `vertex_color_use_as_albedo` false on
+        // surface 0 even when the primitive carries `COLOR_0` (breaking single-
+        // material props painted via vertex colours). Enable it whenever the
+        // imported surface actually has a vertex-colour array, per glTF 2.0.
+        let arrays = mesh.surface_get_arrays(surface);
+        let color_slot = ArrayType::COLOR.ord() as usize;
+        if color_slot < arrays.len() && !arrays.at(color_slot).is_nil() {
+            mat.set_flag(Flags::ALBEDO_FROM_VERTEX_COLOR, true);
+        }
         if is_foliage_material(&mat) {
             mat.set_diffuse_mode(DiffuseMode::LAMBERT_WRAP);
         }

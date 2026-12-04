@@ -1,34 +1,33 @@
 //! Start and finish arches for climbs and sprints. The world crate is not touched.
 
-use godot::classes::{Label3D, Node3D, StandardMaterial3D};
+use godot::classes::label_3d::DrawFlags;
+use godot::classes::{Label3D, Mesh, MeshInstance3D, Node3D};
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_session::{SegmentInfo, SegmentKind};
 
-use crate::mesh_util::{add_box, standard_material};
+use crate::assets::Catalog;
 use crate::road::flat_right;
 
 /// Banner arches for one course.
 pub struct Banners {
     root: Gd<Node3D>,
     key: String,
-    ink: Gd<StandardMaterial3D>,
-    snow: Gd<StandardMaterial3D>,
-    dark: Gd<StandardMaterial3D>,
+    start_mesh: Option<Gd<Mesh>>,
+    finish_mesh: Option<Gd<Mesh>>,
 }
 
 impl Banners {
-    /// Parent the arches under `parent`.
-    pub fn new(parent: &mut Gd<Node3D>) -> Self {
+    /// Parent the arches under `parent` and fetch arch glTF meshes from `catalog`.
+    pub fn new(parent: &mut Gd<Node3D>, catalog: &Catalog) -> Self {
         let mut root = Node3D::new_alloc();
         root.set_name("Banners");
         parent.add_child(&root);
         Self {
             root,
             key: String::new(),
-            ink: standard_material(crate::ui_style::INK, 0.6, 0.0),
-            snow: standard_material(crate::ui_style::SNOW, 0.4, 0.0),
-            dark: standard_material(Color::from_rgb(0.08, 0.08, 0.1), 0.5, 0.0),
+            start_mesh: catalog.prop("pp_segment_arch").map(|p| p.mesh),
+            finish_mesh: catalog.prop("pp_finish_arch").map(|p| p.mesh),
         }
     }
 
@@ -36,7 +35,12 @@ impl Banners {
     pub fn sync(&mut self, segments: &[SegmentInfo], course: &pp_course::Course) {
         let key = segments
             .iter()
-            .map(|segment| format!("{}:{:.1}:{:.1}", segment.id, segment.start_m, segment.end_m))
+            .map(|segment| {
+                format!(
+                    "{}:{:?}:{:.1}:{:.1}",
+                    segment.id, segment.kind, segment.start_m, segment.end_m
+                )
+            })
             .collect::<Vec<_>>()
             .join("|");
         if key == self.key {
@@ -54,7 +58,11 @@ impl Banners {
             }
             let lap_m = course.length_m();
             let len_m = segment_span_len(segment.start_m, segment.end_m, lap_m);
-            let banner = format!("{}\n{}", segment.name, format_banner_length_m(len_m));
+            let banner = format!(
+                "{}\n{}",
+                segment.name.to_uppercase(),
+                format_banner_length_m(len_m)
+            );
             self.arch(course, segment.start_m, Some(&banner), false);
             self.arch(course, segment.end_m, None, true);
         }
@@ -69,17 +77,15 @@ impl Banners {
     ) {
         let position = course.position_at(distance_m);
         let tangent = course.tangent_at(distance_m);
-        let forward = Vector3::new(tangent[0], tangent[1], tangent[2]);
-        let right = flat_right(forward);
-        let mut up = right.cross(forward);
-        if up.length_squared() < 1.0e-8 {
-            up = Vector3::UP;
+        let flat_forward = Vector3::new(tangent[0], 0.0, tangent[2]);
+        let forward = if flat_forward.length_squared() > 1.0e-8 {
+            flat_forward.normalized()
         } else {
-            up = up.normalized();
-            if up.y < 0.0 {
-                up = -up;
-            }
-        }
+            Vector3::FORWARD
+        };
+        let right = flat_right(forward);
+        let up = Vector3::UP;
+
         let mut node = Node3D::new_alloc();
         node.set_name(if chequer { "Finish" } else { "Start" });
         let origin = Vector3::new(position[0], position[1], position[2]);
@@ -87,67 +93,60 @@ impl Banners {
             Basis::from_cols(right, up, -forward),
             origin,
         ));
-        let span = 3.6;
-        let height = 4.6;
-        add_box(
-            &mut node,
-            "PostL",
-            Vector3::new(0.28, height, 0.28),
-            Vector3::new(-span, height * 0.5, 0.0),
-            &self.ink,
-        );
-        add_box(
-            &mut node,
-            "PostR",
-            Vector3::new(0.28, height, 0.28),
-            Vector3::new(span, height * 0.5, 0.0),
-            &self.ink,
-        );
-        if chequer {
-            let cells = 10;
-            let width = span * 2.0 / cells as f32;
-            for cell in 0..cells {
-                let x = -span + width * (cell as f32 + 0.5);
-                let material = if cell % 2 == 0 {
-                    &self.snow
-                } else {
-                    &self.dark
-                };
-                add_box(
-                    &mut node,
-                    &format!("Chequer{cell}"),
-                    Vector3::new(width, 0.45, 0.22),
-                    Vector3::new(x, height, 0.0),
-                    material,
-                );
-            }
+
+        let mesh = if chequer {
+            self.finish_mesh.as_ref()
         } else {
-            add_box(
-                &mut node,
-                "Bar",
-                Vector3::new(span * 2.0, 0.28, 0.22),
-                Vector3::new(0.0, height, 0.0),
-                &self.ink,
-            );
-            if let Some(name) = name {
-                let mut label = Label3D::new_alloc();
-                label.set_name("Name");
-                label.set_text(name);
-                label.set_font_size(46);
-                label.set_pixel_size(0.015);
-                label.set_width(420.0);
-                label.set_autowrap_mode(godot::classes::text_server::AutowrapMode::OFF);
-                label.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-                label.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
-                label.set_position(Vector3::new(0.0, height - 0.08, 0.25));
-                label.set_modulate(crate::ui_style::SNOW);
-                label.set_outline_modulate(crate::ui_style::INK);
-                label.set_outline_size(18);
-                node.add_child(&label);
-            }
+            self.start_mesh.as_ref()
+        };
+        if let Some(mesh) = mesh {
+            let mut instance = MeshInstance3D::new_alloc();
+            instance.set_name("Gantry");
+            instance.set_mesh(mesh);
+            node.add_child(&instance);
         }
+
+        if !chequer && let Some(text) = name {
+            // Centred cleanly inside the Blender signboard fascia (y = 4.10..5.15 m).
+            let label_y = 4.62;
+            add_sign_label(&mut node, "NameFront", text, label_y, 0.20, 0.0);
+            add_sign_label(
+                &mut node,
+                "NameBack",
+                text,
+                label_y,
+                -0.20,
+                std::f32::consts::PI,
+            );
+        }
+
         self.root.add_child(&node);
     }
+}
+
+fn add_sign_label(parent: &mut Gd<Node3D>, node_name: &str, text: &str, y: f32, z: f32, yaw: f32) {
+    let mut label = Label3D::new_alloc();
+    label.set_name(node_name);
+    label.set_text(text);
+    let font = crate::ui_style::font_text(crate::ui_style::Weight::Bold);
+    label.set_font(&font);
+    label.set_font_size(34);
+    label.set_pixel_size(0.012);
+    label.set_line_spacing(-2.0);
+    label.set_width(460.0);
+    label.set_autowrap_mode(godot::classes::text_server::AutowrapMode::OFF);
+    label.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+    label.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+    label.set_draw_flag(DrawFlags::DOUBLE_SIDED, false);
+    label.set_draw_flag(DrawFlags::SHADED, false);
+    label.set_position(Vector3::new(0.0, y, z));
+    if yaw != 0.0 {
+        label.set_rotation(Vector3::new(0.0, yaw, 0.0));
+    }
+    label.set_modulate(crate::ui_style::SNOW);
+    label.set_outline_modulate(crate::ui_style::INK);
+    label.set_outline_size(6);
+    parent.add_child(&label);
 }
 
 fn segment_span_len(start_m: f64, end_m: f64, lap_m: f64) -> f64 {

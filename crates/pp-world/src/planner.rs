@@ -969,13 +969,13 @@ mod tests {
     #[test]
     fn penguin_pass_lap_at_80_kph_stays_ahead_and_bounded() {
         // Measured maximum with PlannerConfig::default on this lap.
-        const LOADED_BOUND: usize = 55;
+        const LOADED_BOUND: usize = 59;
         let course = Course::penguin_pass();
         let cfg = PlannerConfig::default();
         let mut planner = ChunkPlanner::try_new(ChunkGrid::default(), cfg).unwrap();
         let prime_len = planner.prime(&course, 0.0).len();
-        assert_eq!(prime_len, 41);
-        assert_eq!(prime_len.div_ceil(cfg.max_loads_per_update), 11);
+        assert_eq!(prime_len, 50);
+        assert_eq!(prime_len.div_ceil(cfg.max_loads_per_update), 13);
         assert_eq!(planner.route_samples_per_update(), 15);
         let mut max_loaded = planner.loaded().count();
         let step = (80.0 / 3.6) / 60.0;
@@ -990,7 +990,7 @@ mod tests {
             assert_road_ahead(&planner, &course, distance);
             max_loaded = max_loaded.max(planner.loaded().count());
             frames += 1;
-            assert!(frames < 20_000);
+            assert!(frames < 80_000);
         }
         let mut settled = 0usize;
         loop {

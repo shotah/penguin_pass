@@ -9,10 +9,14 @@
 use godot::classes::base_material_3d::Transparency;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
-use godot::classes::{ArrayMesh, INode3D, Material, MeshInstance3D, Node3D, StandardMaterial3D};
+use godot::classes::{
+    ArrayMesh, INode3D, Material, MeshInstance3D, Node3D, Shader, ShaderMaterial,
+    StandardMaterial3D,
+};
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_rider::{Part, PartId, PoseInput, RideAnimator, RideSample, RiderModel, RiderPreset};
+use pp_view::arcade::BoostVisual;
 
 use crate::mesh_util::standard_material;
 
@@ -65,6 +69,11 @@ pub struct Rider {
     preset_id: String,
     /// Kit id. `default` keeps the preset's own colours.
     kit_id: String,
+    /// World-space 3D slipstream ribbons & road wake while a powerup is active.
+    boost_root: Option<Gd<Node3D>>,
+    boost_ribbon_mat: Option<Gd<ShaderMaterial>>,
+    boost_wake_mat: Option<Gd<ShaderMaterial>>,
+    boost_wanted: bool,
 }
 
 #[godot_api]
@@ -86,6 +95,10 @@ impl INode3D for Rider {
             draw_alpha: 1.0,
             preset_id: String::from(RiderPreset::nils().id),
             kit_id: String::from("default"),
+            boost_root: None,
+            boost_ribbon_mat: None,
+            boost_wake_mat: None,
+            boost_wanted: false,
         }
     }
 
@@ -303,6 +316,89 @@ impl Rider {
                 node.set_cast_shadows_setting(setting);
             }
         }
+        self.sync_boost_visibility();
+    }
+
+    /// Drive the 3D slipstream ribbons and road wake from one frame's boost state.
+    pub fn set_boost_visual(&mut self, visual: BoostVisual) {
+        if self.ghost || !visual.is_visible() {
+            self.boost_wanted = false;
+            self.sync_boost_visibility();
+            return;
+        }
+        self.ensure_boost_fx();
+        self.boost_wanted = true;
+        self.sync_boost_visibility();
+
+        let [ar, ag, ab] = visual.accent_rgb;
+        let [sr, sg, sb] = visual.secondary_rgb;
+        let accent = Color::from_rgb(ar, ag, ab).to_variant();
+        let secondary = Color::from_rgb(sr, sg, sb).to_variant();
+        let intensity = visual.intensity.to_variant();
+        let pulse = visual.pulse.to_variant();
+        let phase = visual.phase_s.to_variant();
+        let flow = visual.flow_speed.to_variant();
+        let mode = i32::from(visual.kind).to_variant();
+
+        for mat in [self.boost_ribbon_mat.as_mut(), self.boost_wake_mat.as_mut()]
+            .into_iter()
+            .flatten()
+        {
+            mat.set_shader_parameter("accent_color", &accent);
+            mat.set_shader_parameter("secondary_color", &secondary);
+            mat.set_shader_parameter("intensity", &intensity);
+            mat.set_shader_parameter("pulse", &pulse);
+            mat.set_shader_parameter("phase", &phase);
+            mat.set_shader_parameter("flow_speed", &flow);
+            mat.set_shader_parameter("mode", &mode);
+        }
+    }
+
+    fn sync_boost_visibility(&mut self) {
+        let show = self.boost_wanted && !self.hidden_from_camera && !self.ghost;
+        if let Some(root) = self.boost_root.as_mut()
+            && root.is_visible() != show
+        {
+            root.set_visible(show);
+        }
+    }
+
+    fn ensure_boost_fx(&mut self) {
+        if self.boost_root.is_some() {
+            return;
+        }
+        let mut root = Node3D::new_alloc();
+        root.set_name("BoostFx");
+        root.set_visible(false);
+
+        let mut ribbon_shader = Shader::new_gd();
+        ribbon_shader.set_code(SLIPSTREAM_SHADER);
+        let mut ribbon_mat = ShaderMaterial::new_gd();
+        ribbon_mat.set_shader(&ribbon_shader);
+
+        let mut ribbons = MeshInstance3D::new_alloc();
+        ribbons.set_name("BoostRibbons");
+        ribbons.set_mesh(&build_slipstream_mesh());
+        ribbons.set_material_override(&ribbon_mat.clone().upcast::<Material>());
+        ribbons.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        root.add_child(&ribbons);
+
+        let mut wake_shader = Shader::new_gd();
+        wake_shader.set_code(GROUND_WAKE_SHADER);
+        let mut wake_mat = ShaderMaterial::new_gd();
+        wake_mat.set_shader(&wake_shader);
+
+        let mut wake = MeshInstance3D::new_alloc();
+        wake.set_name("BoostWake");
+        wake.set_mesh(&build_ground_wake_mesh());
+        wake.set_material_override(&wake_mat.clone().upcast::<Material>());
+        wake.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        root.add_child(&wake);
+
+        self.base_mut().add_child(&root);
+        self.boost_root = Some(root);
+        self.boost_ribbon_mat = Some(ribbon_mat);
+        self.boost_wake_mat = Some(wake_mat);
     }
 
     /// Id of the preset currently shown, such as `nils` or `sigrid`.
@@ -529,4 +625,249 @@ fn unit_or(vector: Vector3, fallback: Vector3) -> Vector3 {
     } else {
         vector.normalized()
     }
+}
+
+/// World-space aerodynamic slipstream ribbons trailing behind the rider.
+const SLIPSTREAM_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+uniform vec3 accent_color : source_color = vec3(0.31, 0.66, 1.0);
+uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 1.8;
+uniform int mode = 2;
+
+void vertex() {
+    float u = UV.x;
+    float seed = COLOR.r * 6.2831853;
+    float flutter = sin(u * 6.0 - phase * flow_speed * 4.2 + seed) * 0.026 * u;
+    VERTEX.x += flutter;
+    VERTEX.y += cos(u * 4.5 - phase * flow_speed * 3.4 + seed) * 0.018 * u;
+    if (mode == 1) {
+        // Feather lifts the slipstream gently upward to convey lightness.
+        VERTEX.y += pow(u, 1.35) * 0.42;
+    } else if (mode == 3) {
+        // Burst fans the wake slightly wider on activation surge.
+        VERTEX.x *= 1.0 + pulse * 0.25 * u;
+    }
+}
+
+void fragment() {
+    float u = UV.x;
+    float v = UV.y;
+    float seed = COLOR.r;
+
+    // Soft feathered cross-section and smooth front/tail taper.
+    float across = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 1.6);
+    float along = smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.20, u);
+
+    // Animated flowing wind filaments racing backward along the ribbon.
+    float travel = u * 2.2 - phase * flow_speed * 1.45 + seed * 5.0;
+    float band1 = 0.55 + 0.45 * sin(travel * 6.2831853);
+    float dash = fract(u * 1.35 - phase * flow_speed * 1.1 + seed * 3.7);
+    float filament = smoothstep(0.05, 0.30, dash) * smoothstep(0.88, 0.30, dash);
+    float core = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 3.0) * filament;
+
+    float flow = mix(0.35, 1.0, band1 * 0.55 + filament * 0.55);
+    float boost_alpha = (mode == 3) ? 0.62 : (mode == 2 ? 0.54 : 0.48);
+    float alpha = across * along * flow * (boost_alpha + pulse * 0.18) * intensity;
+
+    vec3 col = mix(accent_color, secondary_color, clamp(core * 0.85 + pulse * 0.35, 0.0, 1.0));
+    ALBEDO = col * (1.15 + pulse * 0.4);
+    ALPHA = clamp(alpha, 0.0, 0.78);
+}
+"#;
+
+/// Subtle translucent slipstream wake wash hovering just over the asphalt behind the rear wheel.
+const GROUND_WAKE_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+uniform vec3 accent_color : source_color = vec3(0.31, 0.66, 1.0);
+uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 1.8;
+uniform int mode = 2;
+
+void fragment() {
+    float u = UV.x;
+    float v = UV.y;
+    float center_dist = abs(v - 0.5) * 2.0;
+
+    float across = pow(clamp(1.0 - center_dist, 0.0, 1.0), 1.8);
+    float along = smoothstep(0.0, 0.22, u) * smoothstep(1.0, 0.12, u);
+
+    // Swept chevron slipstream ripples travelling backward along the road.
+    float chevron_u = u - center_dist * 0.28;
+    float wave = fract(chevron_u * 2.6 - phase * flow_speed * 1.35);
+    float ripple = smoothstep(0.0, 0.28, wave) * smoothstep(0.68, 0.28, wave);
+
+    float base_wash = (mode == 1) ? 0.14 : (mode == 2 ? 0.16 : 0.20);
+    float ripple_gain = (mode == 3) ? 0.22 : 0.16;
+    float alpha = across * along * (base_wash + ripple * ripple_gain + pulse * 0.12) * intensity;
+
+    vec3 col = mix(accent_color, secondary_color, ripple * 0.55 + pulse * 0.25);
+    ALBEDO = col * 1.1;
+    ALPHA = clamp(alpha, 0.0, 0.42);
+}
+"#;
+
+/// Build 6 sleek curved slipstream ribbons around and behind the rider in one mesh.
+fn build_slipstream_mesh() -> Gd<ArrayMesh> {
+    struct RibbonSpec {
+        start: Vector3,
+        end: Vector3,
+        half_width: f32,
+        tilt: Vector3,
+        seed: f32,
+    }
+
+    let specs = [
+        // Upper shoulder slipstream ribbons.
+        RibbonSpec {
+            start: Vector3::new(-0.35, 1.24, 0.04),
+            end: Vector3::new(-0.24, 1.16, 2.08),
+            half_width: 0.032,
+            tilt: Vector3::new(0.70, 0.71, 0.0),
+            seed: 0.11,
+        },
+        RibbonSpec {
+            start: Vector3::new(0.35, 1.24, 0.04),
+            end: Vector3::new(0.24, 1.16, 2.08),
+            half_width: 0.032,
+            tilt: Vector3::new(0.70, -0.71, 0.0),
+            seed: 0.43,
+        },
+        // Mid-hip aerodynamic ribbons.
+        RibbonSpec {
+            start: Vector3::new(-0.29, 0.80, 0.14),
+            end: Vector3::new(-0.19, 0.74, 1.96),
+            half_width: 0.026,
+            tilt: Vector3::new(0.55, 0.83, 0.0),
+            seed: 0.67,
+        },
+        RibbonSpec {
+            start: Vector3::new(0.29, 0.80, 0.14),
+            end: Vector3::new(0.19, 0.74, 1.96),
+            half_width: 0.026,
+            tilt: Vector3::new(0.55, -0.83, 0.0),
+            seed: 0.29,
+        },
+        // Lower rear-triangle / wheel wake ribbons.
+        RibbonSpec {
+            start: Vector3::new(-0.15, 0.34, 0.30),
+            end: Vector3::new(-0.09, 0.28, 2.15),
+            half_width: 0.023,
+            tilt: Vector3::new(0.85, 0.52, 0.0),
+            seed: 0.82,
+        },
+        RibbonSpec {
+            start: Vector3::new(0.15, 0.34, 0.30),
+            end: Vector3::new(0.09, 0.28, 2.15),
+            half_width: 0.023,
+            tilt: Vector3::new(0.85, -0.52, 0.0),
+            seed: 0.54,
+        },
+    ];
+
+    const SEGMENTS: usize = 16;
+    let mut positions = PackedVector3Array::new();
+    let mut normals = PackedVector3Array::new();
+    let mut uvs = PackedVector2Array::new();
+    let mut colors = PackedColorArray::new();
+    let mut indices = PackedInt32Array::new();
+
+    for spec in specs {
+        let base_vertex = positions.len() as i32;
+        let side = spec.tilt.normalized();
+        for step in 0..=SEGMENTS {
+            let t = step as f32 / SEGMENTS as f32;
+            let center = spec.start.lerp(spec.end, t);
+            let taper = 0.55 + 0.45 * (t * std::f32::consts::PI).sin();
+            let hw = spec.half_width * taper;
+            positions.push(center - side * hw);
+            positions.push(center + side * hw);
+            normals.push(Vector3::UP);
+            normals.push(Vector3::UP);
+            uvs.push(Vector2::new(t, 0.0));
+            uvs.push(Vector2::new(t, 1.0));
+            let color = Color::from_rgba(spec.seed, 1.0, 1.0, 1.0);
+            colors.push(color);
+            colors.push(color);
+        }
+        for step in 0..SEGMENTS {
+            let i0 = base_vertex + (step * 2) as i32;
+            let i1 = i0 + 1;
+            let i2 = i0 + 2;
+            let i3 = i0 + 3;
+            indices.push(i0);
+            indices.push(i2);
+            indices.push(i1);
+            indices.push(i1);
+            indices.push(i2);
+            indices.push(i3);
+        }
+    }
+
+    let mut arrays = VarArray::new();
+    arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+    arrays.set(ArrayType::VERTEX.ord() as usize, &positions.to_variant());
+    arrays.set(ArrayType::NORMAL.ord() as usize, &normals.to_variant());
+    arrays.set(ArrayType::TEX_UV.ord() as usize, &uvs.to_variant());
+    arrays.set(ArrayType::COLOR.ord() as usize, &colors.to_variant());
+    arrays.set(ArrayType::INDEX.ord() as usize, &indices.to_variant());
+
+    let mut mesh = ArrayMesh::new_gd();
+    mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
+    mesh
+}
+
+/// Build the subtle flat wake strip hovering just above the road behind the rear tyre.
+fn build_ground_wake_mesh() -> Gd<ArrayMesh> {
+    const SEGMENTS: usize = 12;
+    let mut positions = PackedVector3Array::new();
+    let mut normals = PackedVector3Array::new();
+    let mut uvs = PackedVector2Array::new();
+    let mut indices = PackedInt32Array::new();
+
+    for step in 0..=SEGMENTS {
+        let t = step as f32 / SEGMENTS as f32;
+        let z = 0.25 + t * 1.90;
+        let hw = 0.24 + t * 0.16;
+        let y = 0.055;
+        positions.push(Vector3::new(-hw, y, z));
+        positions.push(Vector3::new(hw, y, z));
+        normals.push(Vector3::UP);
+        normals.push(Vector3::UP);
+        uvs.push(Vector2::new(t, 0.0));
+        uvs.push(Vector2::new(t, 1.0));
+    }
+    for step in 0..SEGMENTS {
+        let i0 = (step * 2) as i32;
+        let i1 = i0 + 1;
+        let i2 = i0 + 2;
+        let i3 = i0 + 3;
+        indices.push(i0);
+        indices.push(i2);
+        indices.push(i1);
+        indices.push(i1);
+        indices.push(i2);
+        indices.push(i3);
+    }
+
+    let mut arrays = VarArray::new();
+    arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+    arrays.set(ArrayType::VERTEX.ord() as usize, &positions.to_variant());
+    arrays.set(ArrayType::NORMAL.ord() as usize, &normals.to_variant());
+    arrays.set(ArrayType::TEX_UV.ord() as usize, &uvs.to_variant());
+    arrays.set(ArrayType::INDEX.ord() as usize, &indices.to_variant());
+
+    let mut mesh = ArrayMesh::new_gd();
+    mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
+    mesh
 }

@@ -1,7 +1,10 @@
 # Art assets
 
-The alpine library is stylized low-poly nature from one model family
-(Quaternius), with CC0 ground and road textures and one morning sky.
+The 3D library is the original Penguin Pass `pp_*` kit in
+`godot/assets/penguin-pass/`, plus CC0 ground and road surface textures from
+Poly Haven and ambientCG and one morning sky. No third-party 3D meshes ship in
+the game anymore.
+Visual style and palette standards are in [art-direction.md](art-direction.md).
 Everything in `godot/assets/` was loaded in Godot 4.7.2 on this machine.
 `godot/assets/manifest.json` is the index.
 
@@ -12,12 +15,6 @@ credits and the Steam page.
 
 | Pack | Author | Licence | Source | Used for |
 | --- | --- | --- | --- | --- |
-| Stylized Nature MegaKit, standard edition | Quaternius | CC0 1.0 | https://quaternius.com/packs/stylizednaturemegakit.html | Pines, broadleaf trees, dead trees, bush, fern, grass, flowers, rocks |
-| LowPoly Medieval Village Pack, December 2020 | Quaternius | CC0 1.0 | https://opengameart.org/content/lowpoly-medieval-village-pack | Houses, inn, mill, bell tower, stable, blacksmith, fence, hay, well, barrel, cart |
-| Gothic Statue, 1K glTF | Poly Haven (Benny Weimer) | CC0 1.0, stated on https://polyhaven.com/a/gothic_statue | https://polyhaven.com/a/gothic_statue | A classical figure, about 4 MB. Not placed: the reveal frame looking down the road did not show it. |
-| Farm Animals | Quaternius | CC0 1.0 | https://opengameart.org/content/lowpoly-farm-animal-pack | Sheep and cow |
-| Nature Kit 2.1 | Kenney | CC0 1.0 | https://kenney.nl/assets/nature-kit | Wooden bridge, cacti, tents, campfire, statue pieces, waterfall cliffs |
-| Castle Kit | Kenney | CC0 1.0 | https://kenney.nl/assets/castle-kit | Watchtower, gate, wall, flag, rocks |
 | Grass 001 | ambientCG | CC0 1.0 | https://ambientcg.com/a/Grass001 | Meadow grass texture |
 | Asphalt 01 | Dario Barresi and Charlotte Baglioni, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/asphalt_01 | Road |
 | Forest Ground 06 | Charlotte Baglioni, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/forest_ground_06 | Forest floor |
@@ -26,8 +23,11 @@ credits and the Steam page.
 | Snow 02 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/snow_02 | Snow |
 | Sand 01 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/sand_01 | Desert sand |
 | Kloppenheim 06 (Pure Sky) | Greg Zaal, sky edits by Jarod Guest, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/kloppenheim_06_puresky | Sky |
-| Penguin Pass conifers (`pp_pine_1`–`pp_pine_5`) | Penguin Pass | CC0 1.0 | `tools/models/pp_pines.py` | Five alpine spruce/pine silhouettes (7.55–10.4 m, 849–1,169 tris each) sharing self-contained 512×512 `pine_bark.png` and `pine_bough.png` cutout textures |
-| Penguin Pass rocks (`pp_rock_*`, 6 shapes × granite/sandstone/basalt) | Penguin Pass | CC0 1.0 | `tools/models/pp_rocks.py` | Six angular fracture-plane rock archetypes (`block_a`, `block_b`, `crag`, `slab`, `cluster`, `cobble`, 164–308 tris each) sharing three self-contained 512×512 seamless textures |
+| Penguin Pass original 3D kit (`godot/assets/penguin-pass/`) | Penguin Pass | CC0 1.0 | `tools/models/*.py` | Every placed mesh: conifers, broadleafs, grass, shrubs, rocks, cliffs, village kit, road props, water, fish, desert saguaros/arch, wheat, hut, viaduct, mount penguin — indexed in `manifest.json` |
+| Penguin Pass conifers (`pp_pine_1`–`pp_pine_5`) | Penguin Pass | CC0 1.0 | `tools/models/pp_pines.py` | Five alpine spruce/pine silhouettes with solid matte scalloped tiers and deep buried root buttresses (`-1.8`..`-2.6 m`, `origin_at_base: false`, `lift_m: 0.0`) sharing `pine_bark.png` and `pine_foliage.png` |
+| Penguin Pass rocks (`pp_rock_*`, `pp_cliff_*`, 21 glTFs) | Penguin Pass | CC0 1.0 | `tools/models/pp_rocks.py` | Six rock archetypes × three stone types plus three cliff buttresses; buried bedrock skirts (`origin_at_base: false`, `lift_m: 0.0`) |
+| Penguin Pass desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`) | Penguin Pass | CC0 1.0 | `tools/models/pp_desert_flora.py` | Desert cactus scatter and sandstone arch landmarks |
+| Penguin Pass wooden fences (`pp_fence`, `pp_fence_post`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fence.py` | Modular alpine post-and-rail pasture fences and corner posts |
 | Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
 | Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
 | Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Ridable alpine stone-arch bridge (radial voussoirs, entrance piers, flush timber deck & wheel-guard curbs). Penguin Pass at 80 m for 11.6 m |
@@ -62,17 +62,14 @@ library.
 
 ## Landmarks
 
-These were confirmed CC0 on each pack's own page, then fetched on 2026-11-21.
-Only the models the game places were kept. The village OBJ files were turned
-into glTF using the author's material colours. Kenney files are the pack's
-own glTF. Added size is about 5.8 MB.
-
-The box-built stand-ins (the grey gate, the white church block, the horn made
-of cubes) are not used. A kind is placed only when its rider's-eye frames
-looked like something to leave in the ride: the village, the mill, the wooden
-bridge, the sheep and cow, the cactus group, and the small desert ruin.
-The waterfall had no steep face on the built-in loop. The horizon rocks
-floated and did not read as a peak, so they are not placed.
+Landmark meshes are composed only from manifest `pp_*` props in
+`crates/pp-godot/src/world/landmarks.rs` (`pp_house_*`, `pp_church`,
+`pp_farmhouse`, `pp_winery`, `pp_stone_wall`, `pp_fountain`, `pp_bridge`,
+`pp_desert_arch`, cliffs, rocks, saguaros, `pp_waterfall`, and so on). On
+**Penguin Pass**, the Km 0 valley village (`village` at about 45 m beside the
+start straight) and the pass saddle refuge (`pp_hut` at the course crest) are
+authored in `penguin_pass_km0_village_landmark` and `penguin_pass_hut_landmark`
+in `crates/pp-godot/src/world/terrain.rs`.
 
 ## Original models
 
@@ -81,13 +78,21 @@ How a new mesh is built, exported, and checked is in
 
 The five `pp_pine_1`–`pp_pine_5` conifers live in `godot/assets/penguin-pass/`
 and replace the removed Quaternius pines in `alpine.json`. Flatpak Blender 5.3 runs
-`tools/models/pp_pines.py -- --export` to regenerate all 5 glTFs (7.55–10.4 m
-tall, 849–1,169 triangles each, flush root bases on Z = 0), two self-contained
-512×512 textures (`pine_bark.png` and RGB-dilated alpha-cutout `pine_bough.png`),
-and the lineup/detail preview sheets (`tools/models/previews/pp_pines_lineup.png`,
-`pp_pines_detail.png`). Opaque single-sided bark (`Bark_Pine`) pairs with
-double-sided curved V-tented bough fronds (`Leaves_Pine`) carrying per-vertex
-`COLOR_0` inner-crown AO.
+`tools/models/pp_pines.py -- --export` to regenerate all 5 glTFs (7.1–10.9 m
+tall, 361–621 triangles each, solid matte scalloped tiers, `alpha_cutout: false`,
+flush root bases on Z = 0), two self-contained 512×512 textures (`pine_bark.png`
+and matte `pine_bough.png`), and preview sheets (`tools/models/previews/pp_pines_lineup.png`,
+`pp_pines_detail.png`). `pp_grass_1`/`pp_grass_2`, `pp_broadleaf_1`/`pp_broadleaf_2`
+(`pp_foliage.py`), and the undergrowth kit — `pp_shrub_alpine_a`/`b`,
+`pp_shrub_flowering`, `pp_fern`, `pp_flowers_alpine_a`/`b`, `pp_desert_sage`
+(`pp_undergrowth.py`) — replace Quaternius grass, bush, and flower scatter ids in
+`alpine.json` and desert scrub. Large `pp_cliff_granite_a`/`b` and
+`pp_cliff_sandstone_a` outcrops (`pp_rocks.py`) sit on sparse cliff scatter
+layers. `pp_viaduct`, `pp_mount_penguin`, `pp_fish`/`pp_fish_gold`, road props
+(`pp_milestone`, `pp_delineator`, `pp_segment_arch`, `pp_finish_arch`), and the
+alpine village kit (`pp_start_arch`, `pp_house_1`/`pp_house_2`, `pp_church`,
+`pp_farmhouse`, `pp_winery`, `pp_stone_wall`, `pp_fountain`) are registered in
+`manifest.json` and documented in `godot/assets/penguin-pass/SOURCE.md`.
 
 The eighteen `pp_rock_*` ids live in `godot/assets/penguin-pass/` and replace
 both the removed Quaternius stones and the earlier smooth `pp_boulder_*` meshes
@@ -116,8 +121,9 @@ rocks, pebbles, and conifers are removed. `pp_bridge` is a short stone arch with
 doorstep, stone walls and gables reusing `bridge_stone.png`, open overhanging
 shingle gable roof (`hut_roof.png`) with exposed timber purlins and bargeboards,
 recessed oak door and shuttered 2×2 windows (`hut_door.png`, `hut_window.png`),
-and a corbelled stone chimney. Penguin Pass places it at 170 m, 10 m left of the
-road, with the door (glTF `-Z`) facing the asphalt. `pp_pond`, `pp_creek`, `pp_waterfall`, and `pp_creek_tunnel`
+and a corbelled stone chimney. Penguin Pass places it beside the highest crest
+of the course (~15 m off the road) with the door (glTF `-Z`) facing the asphalt.
+`pp_pond`, `pp_creek`, `pp_waterfall`, and `pp_creek_tunnel`
 (`tools/models/pp_water.py`) form a snappable alpine water kit sharing an exact
 creek cross-section sized to pass cleanly beneath `pp_bridge`'s arch: `pp_pond`
 has one symmetric port (yaw 0° to start a creek, 180° to end it), `pp_creek`

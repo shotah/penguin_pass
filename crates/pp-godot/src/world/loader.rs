@@ -11,6 +11,7 @@ use godot::prelude::*;
 
 use pp_course::Course;
 use pp_session::{CourseChoice, PreparedRoad, RouteEntry, prepare_road};
+use pp_view::camera::ScenicSpot;
 use pp_view::shell::CourseLoadStage;
 use pp_world::ChunkPlanner;
 
@@ -52,6 +53,7 @@ pub struct CompletedWorld {
     pub scatter_violations: i32,
     pub endless_world: Option<EndlessWorld>,
     pub scene_course: Option<Arc<Course>>,
+    pub scenic_spots: Vec<ScenicSpot>,
 }
 
 pub enum PollResult {
@@ -485,6 +487,13 @@ impl WorldUploader {
 
         match prepared {
             PreparedWorld::Closed(closed) => {
+                if let Some(mut atmosphere) =
+                    staging_world.try_get_node_as::<super::atmosphere::Atmosphere>("Atmosphere")
+                {
+                    atmosphere
+                        .bind_mut()
+                        .configure_valley_clouds_for_course(closed.course.as_ref());
+                }
                 let (mut terrain_material, _) =
                     upload::terrain_shader_material(catalog, theme, &closed.field);
                 terrain_material.set_shader_parameter(
@@ -665,6 +674,9 @@ impl WorldUploader {
                             &self.horizon_material,
                         );
                     }
+                    if let Some(ref mount) = prepared.mount_penguin {
+                        upload::upload_mount_penguin(&mut self.terrain_group, mount, catalog);
+                    }
                     if let Some(ref volcano) = prepared.volcano_mesh {
                         upload::upload_volcano(
                             &mut self.terrain_group,
@@ -738,7 +750,7 @@ impl WorldUploader {
             ClosedStep::Arch => {
                 if !state.arch_done {
                     if let Some(ref arch) = prepared.arch {
-                        upload::upload_start_arch(&mut self.staging_world, arch);
+                        upload::upload_start_arch(&mut self.staging_world, arch, catalog);
                     }
                     state.arch_done = true;
                     if !prepared.trail {
@@ -751,7 +763,7 @@ impl WorldUploader {
             ClosedStep::Posts => {
                 if !state.posts_done {
                     if !prepared.trail {
-                        upload::upload_posts(&mut self.staging_world, &prepared.posts);
+                        upload::upload_posts(&mut self.staging_world, &prepared.posts, catalog);
                         state.steps_done += 1;
                     }
                     state.posts_done = true;
@@ -783,7 +795,14 @@ impl WorldUploader {
                 if state.landmark_i < prepared.placed.len() {
                     let site = &prepared.placed[state.landmark_i];
                     if let Some(group) = self.landmarks_group.as_mut() {
-                        landmarks::spawn_site(group, site, state.landmark_i, &self.theme, catalog);
+                        landmarks::spawn_site(
+                            group,
+                            site,
+                            state.landmark_i,
+                            &prepared.field,
+                            &self.theme,
+                            catalog,
+                        );
                     }
                     state.landmark_i += 1;
                     state.steps_done += 1;
@@ -907,29 +926,37 @@ impl WorldUploader {
         godot_print!(
             "PENGUIN_PASS_WORLD_LOAD total_ms={total_ms} bake_ms={bake_ms} upload_ms={upload_ms} frames={upload_frames}"
         );
-        let (scatter_count, scatter_checksum, scatter_violations, scene_course, endless_world) =
-            if let Some(closed) = self.closed.take() {
-                let prepared = closed.prepared;
-                godot_print!(
-                    "PENGUIN_PASS_WORLD chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
-                    self.stats.chunks,
-                    self.stats.terrain_tris,
-                    self.stats.fill_tris,
-                    self.stats.backdrop_tris,
-                    self.stats.road_tris,
-                    self.stats.sample_count,
-                );
-                (
-                    prepared.scatter_report.count,
-                    prepared.scatter_report.checksum,
-                    prepared.scatter_report.violations,
-                    Some(prepared.course),
-                    None,
-                )
-            } else {
-                let ew = self.finished_endless.take().expect("endless world");
-                (0, 0, 0, None, Some(ew))
-            };
+        let (
+            scatter_count,
+            scatter_checksum,
+            scatter_violations,
+            scene_course,
+            endless_world,
+            scenic_spots,
+        ) = if let Some(closed) = self.closed.take() {
+            let prepared = closed.prepared;
+            godot_print!(
+                "PENGUIN_PASS_WORLD chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
+                self.stats.chunks,
+                self.stats.terrain_tris,
+                self.stats.fill_tris,
+                self.stats.backdrop_tris,
+                self.stats.road_tris,
+                self.stats.sample_count,
+            );
+            let scenic_spots = super::scenic_spots_from_placed(&prepared.placed);
+            (
+                prepared.scatter_report.count,
+                prepared.scatter_report.checksum,
+                prepared.scatter_report.violations,
+                Some(prepared.course),
+                None,
+                scenic_spots,
+            )
+        } else {
+            let ew = self.finished_endless.take().expect("endless world");
+            (0, 0, 0, None, Some(ew), Vec::new())
+        };
 
         CompletedWorld {
             staging_world: self.staging_world,
@@ -943,6 +970,7 @@ impl WorldUploader {
             scatter_violations,
             endless_world,
             scene_course,
+            scenic_spots,
         }
     }
 }

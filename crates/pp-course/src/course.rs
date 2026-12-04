@@ -1600,8 +1600,8 @@ mod tests {
         assert_eq!(course.name(), "Penguin Pass");
         let length = course.length_m();
         assert!(
-            (length - 5_000.0).abs() <= 5.0,
-            "lap length {length} m is outside 5000 ± 5"
+            (length - 25_000.0).abs() <= 10.0,
+            "lap length {length} m is outside 25000 ± 10"
         );
 
         let p0 = course.position_at(0.0);
@@ -1681,8 +1681,8 @@ mod tests {
         );
         let ascent = f64::from(course.total_ascent_m());
         assert!(
-            (150.0..=220.0).contains(&ascent),
-            "total ascent {ascent} m is outside 150..=220"
+            (780.0..=850.0).contains(&ascent),
+            "total ascent {ascent} m is outside 780..=850"
         );
         assert!(
             (ascent - up).abs() < 0.5,
@@ -1718,8 +1718,8 @@ mod tests {
             min_radius = min_radius.min(radius);
         }
         assert!(
-            min_radius >= 12.0,
-            "minimum horizontal radius {min_radius} m is under 12 m"
+            min_radius >= 36.0,
+            "minimum horizontal radius {min_radius} m is under 36 m"
         );
     }
 
@@ -1728,11 +1728,11 @@ mod tests {
         let course = Course::penguin_pass();
         let length = course.length_m();
         // Points farther than this along the centerline (the short way
-        // around the loop) are not a consecutive stretch. 60 m is a few
-        // seconds of road, long enough to cover the local neighborhood of a
-        // bend. Switchback legs sit much farther apart than 20 m, so they
+        // around the loop) are not a consecutive stretch. 220 m exceeds one
+        // 180-degree R=60 m hairpin arc (~188.5 m) so points along the same
+        // turn are not flagged, while parallel switchback legs (120 m apart)
         // are checked rather than exempted.
-        let consecutive_m = 60.0;
+        let consecutive_m = 220.0;
         let n = length.round() as usize;
         let step = length / n as f64;
         let points: Vec<(f64, f64)> = (0..n)
@@ -1762,8 +1762,8 @@ mod tests {
         let min_clear = min_sq.sqrt();
         let (i, j) = min_pair;
         assert!(
-            min_clear >= 20.0,
-            "plan clearance {min_clear} m between {i} m and {j} m (limit 20 m, ignoring stretches within {consecutive_m} m)"
+            min_clear >= 110.0,
+            "plan clearance {min_clear} m between {i} m and {j} m (limit 110 m, ignoring stretches within {consecutive_m} m)"
         );
 
         let mut min_x = f64::MAX;
@@ -1778,7 +1778,7 @@ mod tests {
         }
         let dx = max_x - min_x;
         let dz = max_z - min_z;
-        assert!(dx <= 1_500.0 && dz <= 1_500.0, "footprint {dx} m by {dz} m");
+        assert!(dx <= 8_200.0 && dz <= 8_200.0, "footprint {dx} m by {dz} m");
         let cx = 0.5 * (min_x + max_x);
         let cz = 0.5 * (min_z + max_z);
         assert!(
@@ -2078,11 +2078,11 @@ mod tests {
             .copied()
             .filter(|(distance, _)| *distance >= start && *distance < end)
             .collect();
-        let breather = longest_in_band(&climb, 3.0, 4.2).expect("breather run");
+        let breather = longest_in_band(&climb, 1.5, 2.5).expect("breather run");
         let breather_len = breather.1 - breather.0;
         let breather_mid = (breather.0 + breather.1) * 0.5;
         assert!(
-            (100.0..=160.0).contains(&breather_len),
+            (1_200.0..=1_800.0).contains(&breather_len),
             "breather length {breather_len:.0} m ({breather:?})"
         );
         let breather_fraction = (breather_mid - start) / span;
@@ -2090,11 +2090,11 @@ mod tests {
             (0.30..=0.60).contains(&breather_fraction),
             "breather sits at {breather_fraction:.2} of the climb, not around the middle"
         );
-        let kick = longest_in_band(&climb, 9.5, 10.5).expect("kick run");
+        let kick = longest_in_band(&climb, 10.2, 11.0).expect("kick run");
         let kick_len = kick.1 - kick.0;
         let kick_mid = (kick.0 + kick.1) * 0.5;
         assert!(
-            (150.0..=260.0).contains(&kick_len),
+            (1_100.0..=1_500.0).contains(&kick_len),
             "kick length {kick_len:.0} m ({kick:?})"
         );
         let kick_fraction = (kick_mid - start) / span;
@@ -2541,21 +2541,43 @@ mod tests {
         use pp_core::RoadSurface;
 
         let course = Course::penguin_pass();
-        assert_eq!(course.surface_at(85.0), Some(RoadSurface::WoodenBoards));
-        assert_eq!(course.surface_at(10.0), None);
-        assert_eq!(course.surface_at(200.0), None);
-        let crossing = course.crossings()[0];
-        assert!((crossing.start_m - 80.0).abs() < 1.0e-9);
-        assert!((crossing.length_m - 11.6).abs() < 1.0e-9);
-        assert_eq!(course.crossing_travel_start(&crossing), crossing.start_m);
+        assert_eq!(course.crossings().len(), 4);
+        let valley = course
+            .crossings()
+            .iter()
+            .find(|crossing| crossing.length_m < 20.0)
+            .expect("valley creek bridge");
+        assert!((valley.start_m - 120.0).abs() < 1.0e-9);
+        assert!((valley.length_m - 11.6).abs() < 1.0e-9);
+        assert!((valley.drop_m - 2.15).abs() < 1.0e-9);
+        assert_eq!(valley.surface, RoadSurface::WoodenBoards);
+        assert_eq!(
+            course.surface_at(valley.start_m + 1.0),
+            Some(RoadSurface::WoodenBoards)
+        );
+        assert_eq!(course.surface_at(125.0), Some(RoadSurface::WoodenBoards));
+
+        for viaduct in course
+            .crossings()
+            .iter()
+            .filter(|crossing| crossing.length_m > 20.0)
+        {
+            assert!((viaduct.length_m - 44.0).abs() < 1.0e-9);
+            assert!((viaduct.drop_m - 26.0).abs() < 1.0e-9);
+            assert_eq!(viaduct.surface, RoadSurface::Smooth);
+            let mid = viaduct.start_m + viaduct.length_m * 0.5;
+            assert!(
+                course.grade_pct_at(mid).abs() <= 3.5,
+                "viaduct grade at {mid} m"
+            );
+        }
 
         let reversed = course.reversed();
-        let travel_start = reversed.crossing_travel_start(&crossing);
+        let travel_start = reversed.crossing_travel_start(valley);
         assert_eq!(
             reversed.surface_at(travel_start + 1.0),
             Some(RoadSurface::WoodenBoards)
         );
-        assert_eq!(reversed.surface_at(85.0), None);
     }
 
     #[test]

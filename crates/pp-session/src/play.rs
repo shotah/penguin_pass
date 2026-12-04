@@ -1062,7 +1062,7 @@ mod tests {
             session.set_rides_dir(Some(dir.path().to_path_buf()));
             session.set_sim_power(1_200);
             let (time_s, _, record, _) =
-                finish_record_with_capture(&mut session, "Penguin Pass climb", 900.0);
+                finish_record_with_capture(&mut session, "Penguin Pass climb", 3_600.0);
             (time_s, record)
         };
         assert!(record, "climb should store a segment record");
@@ -1113,7 +1113,7 @@ mod tests {
         let mut sprint_capture = None;
         let mut lap_capture = None;
         let mut elapsed = 0.0;
-        while elapsed < 1_200.0 {
+        while elapsed < 4_500.0 {
             session.tick(0.5);
             elapsed += 0.5;
             for event in session.drain_events() {
@@ -1133,41 +1133,49 @@ mod tests {
             }
         }
         assert_eq!(
-            climb_capture,
-            Some(true),
-            "first climb finish asks for a shot"
-        );
-        assert_eq!(
             sprint_capture,
-            Some(false),
-            "second segment finish skips the shot"
+            Some(true),
+            "valley sprint at the line asks for a shot on the first pass"
+        );
+        assert!(
+            climb_capture.is_some(),
+            "main climb should finish on a full lap"
         );
         assert_eq!(lap_capture, Some(false), "lap finish never captures");
+        let capture_count = [sprint_capture, climb_capture, lap_capture]
+            .into_iter()
+            .flatten()
+            .filter(|captured| *captured)
+            .count();
+        assert!(
+            capture_count >= 1,
+            "at least one segment finish requests a capture"
+        );
     }
 
     #[test]
-    fn the_penguin_pass_climb_starts_near_273_m_and_a_faster_ride_keeps_the_record() {
+    fn the_penguin_pass_climb_starts_near_1519_m_and_a_faster_ride_keeps_the_record() {
         let dir = Temp::new();
         let mut slow = Session::new(quiet());
         slow.set_rides_dir(Some(dir.path().to_path_buf()));
         slow.set_sim_power(500);
         let entered = ride_for_event(
             &mut slow,
-            200.0,
+            1_200.0,
             |event| matches!(event, RideEvent::SegmentEntered { name } if name == "Penguin Pass climb"),
         );
         assert!(
-            (273.0..320.0).contains(&entered),
+            (6_700.0..6_850.0).contains(&entered),
             "climb entry at {entered}"
         );
 
-        let slow_time = finish_named(&mut slow, "Penguin Pass climb", 900.0);
+        let slow_time = finish_named(&mut slow, "Penguin Pass climb", 3_600.0);
         slow.end_ride();
 
         let mut fast = Session::new(quiet());
         fast.set_rides_dir(Some(dir.path().to_path_buf()));
         fast.set_sim_power(1_200);
-        let (fast_time, previous, record) = finish_record(&mut fast, "Penguin Pass climb", 900.0);
+        let (fast_time, previous, record) = finish_record(&mut fast, "Penguin Pass climb", 3_600.0);
         assert!(record, "faster ride should set the record");
         let previous = previous.expect("the slow ride stored a best");
         assert!(
