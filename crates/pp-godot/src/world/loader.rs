@@ -415,6 +415,7 @@ enum ClosedStep {
     Backdrop,
     Road,
     Bridges,
+    Galleries,
     Hut,
     GuardRails,
     Arch,
@@ -455,6 +456,7 @@ struct ClosedUpload {
     landmark_i: usize,
     step: ClosedStep,
     bridges_done: bool,
+    galleries_done: bool,
     hut_done: bool,
     guard_done: bool,
     arch_done: bool,
@@ -508,7 +510,7 @@ impl WorldUploader {
                 landmarks_group.set_name("Landmarks");
                 staging_world.add_child(&landmarks_group);
 
-                let mut extra = 5u32; // bridges batch, hut, guard, arch, posts
+                let mut extra = 6u32; // bridges, galleries, hut, guard, arch, posts
                 if closed.trail {
                     extra = 0;
                 }
@@ -535,6 +537,7 @@ impl WorldUploader {
                         landmark_i: 0,
                         step: ClosedStep::TerrainChunk,
                         bridges_done: false,
+                        galleries_done: false,
                         hut_done: false,
                         guard_done: false,
                         arch_done: false,
@@ -714,6 +717,17 @@ impl WorldUploader {
                         upload::upload_bridge(&mut self.staging_world, bridge, catalog);
                     }
                     state.bridges_done = true;
+                    if !prepared.trail {
+                        state.steps_done += 1;
+                    }
+                }
+                state.step = ClosedStep::Galleries;
+                return true;
+            }
+            ClosedStep::Galleries => {
+                if !state.galleries_done {
+                    upload::upload_galleries(&mut self.staging_world, &prepared.galleries, catalog);
+                    state.galleries_done = true;
                     if !prepared.trail {
                         state.steps_done += 1;
                     }

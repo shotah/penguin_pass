@@ -9,27 +9,40 @@
     {
       "drop_m": 26.0,
       "length_m": 44.0,
-      "start_m": 6511.957223322967,
+      "start_m": 6583.05558795765,
       "surface": "smooth"
     },
     {
       "drop_m": 26.0,
       "length_m": 44.0,
-      "start_m": 10489.403308563877,
+      "start_m": 10548.036960728634,
       "surface": "smooth"
     },
     {
       "drop_m": 26.0,
       "length_m": 44.0,
-      "start_m": 20410.602908846893,
+      "start_m": 20194.868153542695,
       "surface": "smooth"
     }
   ],
   "description": "25 km flagship alpine grand tour: valley village, winding forest gorge, mid-climb viaduct, upper pass hairpins, panoramic alpine ridge, and a fast flowing descent back to the start arch.",
+  "galleries": [
+    {
+      "kind": "avalanche-gallery",
+      "length_m": 72.0,
+      "open_side": "right",
+      "start_m": 11774.1
+    },
+    {
+      "kind": "rock-tunnel",
+      "length_m": 64.0,
+      "start_m": 22069.9
+    }
+  ],
   "grade": [
     {
       "grade_pct": 0.0,
-      "length_m": 1194.0576864860734,
+      "length_m": 1190.2182722801717,
       "type": "hold"
     },
     {
@@ -39,7 +52,7 @@
     },
     {
       "grade_pct": 1.7,
-      "length_m": 1508.3947135868304,
+      "length_m": 1638.2886847657755,
       "type": "hold"
     },
     {
@@ -49,7 +62,7 @@
     },
     {
       "grade_pct": 6.2,
-      "length_m": 650.7778004339493,
+      "length_m": 645.0186791250967,
       "type": "hold"
     },
     {
@@ -59,7 +72,7 @@
     },
     {
       "grade_pct": 8.1,
-      "length_m": 710.7854189093014,
+      "length_m": 704.4616778642871,
       "type": "hold"
     },
     {
@@ -69,7 +82,7 @@
     },
     {
       "grade_pct": 9.7,
-      "length_m": 1551.7823385478332,
+      "length_m": 1538.9090085633388,
       "type": "hold"
     },
     {
@@ -79,7 +92,7 @@
     },
     {
       "grade_pct": 2.0,
-      "length_m": 1313.7824731820203,
+      "length_m": 1253.7824731820203,
       "type": "hold"
     },
     {
@@ -89,7 +102,7 @@
     },
     {
       "grade_pct": 9.5,
-      "length_m": 1299.4630882887932,
+      "length_m": 1246.7353960391247,
       "type": "hold"
     },
     {
@@ -99,7 +112,7 @@
     },
     {
       "grade_pct": 7.4,
-      "length_m": 172.74137853852153,
+      "length_m": 243.74137250965214,
       "type": "hold"
     },
     {
@@ -109,7 +122,7 @@
     },
     {
       "grade_pct": 10.1,
-      "length_m": 1348.4338843328896,
+      "length_m": 1275.4402391089388,
       "type": "hold"
     },
     {
@@ -119,7 +132,7 @@
     },
     {
       "grade_pct": 7.6,
-      "length_m": 215.54816262130043,
+      "length_m": 287.8047936538642,
       "type": "hold"
     },
     {
@@ -150,82 +163,82 @@
     {
       "amplitude_pct": 4.5,
       "cycles": 2,
-      "length_m": 3133.724697918775,
+      "length_m": 3173.569097842539,
       "type": "wave"
     },
     {
       "length_m": 65.0,
-      "to_grade_pct": -9.716331075247831,
+      "to_grade_pct": -9.154727404774276,
       "type": "smooth"
     },
     {
-      "grade_pct": -9.716331075247831,
-      "length_m": 1695.8394727448303,
+      "grade_pct": -9.154727404774276,
+      "length_m": 1462.7508347767925,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -9.311483947112505,
+      "to_grade_pct": -8.773280429575347,
       "type": "smooth"
     },
     {
-      "grade_pct": -9.311483947112505,
-      "length_m": 1808.172690009069,
+      "grade_pct": -8.773280429575347,
+      "length_m": 1753.864062498149,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -6.882401178300547,
+      "to_grade_pct": -6.484598578381779,
       "type": "smooth"
     },
     {
-      "grade_pct": -6.882401178300547,
-      "length_m": 1246.4460470472332,
+      "grade_pct": -6.484598578381779,
+      "length_m": 1219.6305051334712,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -8.90663681897718,
+      "to_grade_pct": -8.391833454376421,
       "type": "smooth"
     },
     {
-      "grade_pct": -8.90663681897718,
+      "grade_pct": -8.391833454376421,
       "length_m": 175.0,
       "type": "hold"
     },
     {
       "length_m": 55.0,
-      "to_grade_pct": -2.1254474227104634,
+      "to_grade_pct": -2.002596619794373,
       "type": "smooth"
     },
     {
-      "grade_pct": -2.1254474227104634,
+      "grade_pct": -2.002596619794373,
       "length_m": 220.0,
       "type": "hold"
     },
     {
       "length_m": 55.0,
-      "to_grade_pct": -9.716331075247831,
+      "to_grade_pct": -9.154727404774276,
       "type": "smooth"
     },
     {
-      "grade_pct": -9.716331075247831,
+      "grade_pct": -9.154727404774276,
       "length_m": 175.0,
       "type": "hold"
     },
     {
-      "grade_pct": -9.716331075247831,
-      "length_m": 1655.397137658656,
+      "grade_pct": -9.154727404774276,
+      "length_m": 1873.922475744981,
       "type": "hold"
     },
     {
       "length_m": 36.0,
-      "to_grade_pct": -8.603001472875684,
+      "to_grade_pct": -8.105748222977224,
       "type": "smooth"
     },
     {
-      "grade_pct": -8.603001472875684,
-      "length_m": 1433.0054473465243,
+      "grade_pct": -8.105748222977224,
+      "length_m": 2041.9569381443762,
       "type": "hold"
     },
     {
@@ -235,11 +248,94 @@
     },
     {
       "grade_pct": 0.0,
-      "length_m": 950.0,
+      "length_m": 340.0,
       "type": "hold"
     }
   ],
+  "landmarks": [
+    {
+      "distance_m": 45.0,
+      "footprint_m": 42.0,
+      "id": "village",
+      "parallel_to_road": true,
+      "road_m": 42.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 2146.0,
+      "footprint_m": 12.0,
+      "id": "mill",
+      "parallel_to_road": false,
+      "road_m": 28.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4350.0,
+      "footprint_m": 15.0,
+      "id": "meadow",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 6366.0,
+      "footprint_m": 15.0,
+      "id": "herd",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 9458.0,
+      "footprint_m": 12.0,
+      "id": "animals",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 12603.0,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 15.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 12921.0,
+      "footprint_m": 5.5,
+      "id": "hut",
+      "parallel_to_road": false,
+      "road_m": 15.0,
+      "side": "left"
+    }
+  ],
   "name": "Penguin Pass",
+  "named_segments": [
+    {
+      "end_m": 300.0,
+      "id": "sprint",
+      "kind": "sprint",
+      "name": "Village Creek Sprint",
+      "start_m": 0.0
+    },
+    {
+      "category": "Cat 2",
+      "end_m": 5872.0,
+      "id": "forest-gorge",
+      "kind": "climb",
+      "name": "Forest Gorge Climb",
+      "start_m": 2801.0
+    },
+    {
+      "category": "Cat 1",
+      "end_m": 12128.0,
+      "id": "col-du-pingouin",
+      "kind": "climb",
+      "name": "Col du Pingouin",
+      "start_m": 7150.0
+    }
+  ],
   "segments": [
     {
       "length_m": 600.0,
@@ -251,7 +347,7 @@
       "type": "arc"
     },
     {
-      "length_m": 336.84237215102604,
+      "length_m": 333.00295794512425,
       "type": "line"
     },
     {
@@ -260,7 +356,7 @@
       "type": "arc"
     },
     {
-      "length_m": 336.84237215102604,
+      "length_m": 352.5913672360139,
       "type": "line"
     },
     {
@@ -269,7 +365,7 @@
       "type": "arc"
     },
     {
-      "length_m": 376.47088652173494,
+      "length_m": 391.76818581779327,
       "type": "line"
     },
     {
@@ -278,7 +374,7 @@
       "type": "arc"
     },
     {
-      "length_m": 178.32831466819025,
+      "length_m": 277.17599146608876,
       "type": "line"
     },
     {
@@ -287,7 +383,7 @@
       "type": "arc"
     },
     {
-      "length_m": 505.26355822653903,
+      "length_m": 499.5044369176864,
       "type": "line"
     },
     {
@@ -296,7 +392,7 @@
       "type": "arc"
     },
     {
-      "length_m": 554.7992011899252,
+      "length_m": 548.4754601449106,
       "type": "line"
     },
     {
@@ -305,7 +401,7 @@
       "type": "arc"
     },
     {
-      "length_m": 574.6134583752797,
+      "length_m": 568.0638694358003,
       "type": "line"
     },
     {
@@ -314,7 +410,7 @@
       "type": "arc"
     },
     {
-      "length_m": 554.7992011899252,
+      "length_m": 548.4754601449106,
       "type": "line"
     },
     {
@@ -323,7 +419,7 @@
       "type": "arc"
     },
     {
-      "length_m": 920.0,
+      "length_m": 860.0,
       "type": "line"
     },
     {
@@ -332,7 +428,7 @@
       "type": "arc"
     },
     {
-      "length_m": 772.7560302288243,
+      "length_m": 724.7711437629175,
       "type": "line"
     },
     {
@@ -341,16 +437,26 @@
       "type": "arc"
     },
     {
-      "length_m": 416.0994008924439,
+      "length_m": 411.35659510868294,
       "type": "line"
     },
     {
-      "angle_rad": 2.2689280275926285,
+      "angle_rad": 0.3141592653589793,
+      "radius_m": 205.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 1.6406094968746698,
       "radius_m": 92.0,
       "type": "arc"
     },
     {
-      "length_m": 792.5702874141789,
+      "angle_rad": 0.3141592653589793,
+      "radius_m": 205.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 744.3595530538072,
       "type": "line"
     },
     {
@@ -359,12 +465,22 @@
       "type": "arc"
     },
     {
-      "length_m": 455.72791526315285,
+      "length_m": 430.9450043995726,
       "type": "line"
     },
     {
-      "angle_rad": -2.2689280275926285,
+      "angle_rad": -0.3141592653589793,
+      "radius_m": 210.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -1.6406094968746698,
       "radius_m": 95.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.3141592653589793,
+      "radius_m": 210.0,
       "type": "arc"
     },
     {
@@ -390,7 +506,31 @@
       "type": "line"
     },
     {
-      "length_m": 1121.1754368444422,
+      "angle_rad": 0.20943951023931956,
+      "radius_m": 380.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.20943951023931956,
+      "radius_m": 380.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 424.32261875903095,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.24434609527920614,
+      "radius_m": 420.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.24434609527920614,
+      "radius_m": 420.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 424.32261875903095,
       "type": "line"
     },
     {
@@ -399,7 +539,7 @@
       "type": "arc"
     },
     {
-      "length_m": 455.72791526315285,
+      "length_m": 430.9450043995726,
       "type": "line"
     },
     {
@@ -408,7 +548,7 @@
       "type": "arc"
     },
     {
-      "length_m": 435.91365807779835,
+      "length_m": 411.35659510868294,
       "type": "line"
     },
     {
@@ -417,11 +557,11 @@
       "type": "arc"
     },
     {
-      "length_m": 237.77108622425365,
+      "length_m": 235.06091149067595,
       "type": "line"
     },
     {
-      "length_m": 812.3845445995333,
+      "length_m": 607.2406880175796,
       "type": "line"
     },
     {
@@ -430,7 +570,7 @@
       "type": "arc"
     },
     {
-      "length_m": 733.1275158581154,
+      "length_m": 705.1827344720278,
       "type": "line"
     },
     {
@@ -439,7 +579,7 @@
       "type": "arc"
     },
     {
-      "length_m": 693.4990014874065,
+      "length_m": 666.0059158902485,
       "type": "line"
     },
     {
@@ -448,7 +588,7 @@
       "type": "arc"
     },
     {
-      "length_m": 634.0562299313431,
+      "length_m": 607.2406880175796,
       "type": "line"
     },
     {
@@ -457,7 +597,7 @@
       "type": "arc"
     },
     {
-      "length_m": 634.0562299313431,
+      "length_m": 607.2406880175796,
       "type": "line"
     },
     {
@@ -475,7 +615,7 @@
       "type": "arc"
     },
     {
-      "length_m": 241.86583909293904,
+      "length_m": 548.6821216992731,
       "type": "line"
     },
     {
@@ -484,7 +624,7 @@
       "type": "arc"
     },
     {
-      "length_m": 871.8273161555967,
+      "length_m": 783.5363716355865,
       "type": "line"
     },
     {
@@ -493,22 +633,552 @@
       "type": "arc"
     },
     {
-      "length_m": 1109.5984023798503,
+      "length_m": 509.29864156313124,
       "type": "line"
     },
     {
-      "angle_rad": 0.26179938779915,
+      "angle_rad": 0.3839724354387525,
       "radius_m": 420.0,
       "type": "arc"
     },
     {
-      "length_m": 950.0,
+      "length_m": 509.29864156313124,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3839724354387525,
+      "radius_m": 420.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 372.1797765269036,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.26179938779915,
+      "radius_m": 440.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 340.0,
       "type": "line"
     }
   ],
   "start": {
     "heading_rad": 3.141592653589793,
-    "x": -1614.816162109375,
-    "z": -2444.885208129883
-  }
+    "x": -1564.623046875,
+    "z": -2527.5468978881836
+  },
+  "zones": [
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 520.0,
+      "furniture": "stone-wall",
+      "id": "valley-village",
+      "scatter_density": 0.35,
+      "start_m": 0.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 1546.2,
+      "furniture": "wood-fence",
+      "id": "meadow-river-bends",
+      "scatter_density": 0.85,
+      "start_m": 520.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 2900.8,
+      "furniture": "wood-fence",
+      "id": "river-bench-approach",
+      "scatter_density": 0.95,
+      "start_m": 1546.2
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "forest-tunnel",
+      "end_m": 3228.3,
+      "furniture": "none",
+      "id": "lower-pine-gorge",
+      "scatter_density": 1.25,
+      "start_m": 2900.8
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "right",
+      "enclosure": "canyon-cut",
+      "end_m": 3583.1,
+      "furniture": "stone-wall",
+      "id": "gorge-granite-cut",
+      "scatter_density": 1.15,
+      "start_m": 3228.3
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "forest-tunnel",
+      "end_m": 3843.1,
+      "furniture": "none",
+      "id": "spruce-corridor",
+      "scatter_density": 1.25,
+      "start_m": 3583.1
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 4103.2,
+      "furniture": "wood-fence",
+      "id": "gorge-meadow-clearing",
+      "scatter_density": 0.75,
+      "start_m": 3843.1
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "right",
+      "enclosure": "forest-tunnel",
+      "end_m": 4326.0,
+      "furniture": "none",
+      "id": "upper-spruce-entry",
+      "scatter_density": 1.25,
+      "start_m": 4103.2
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "right",
+      "enclosure": "forest-tunnel",
+      "end_m": 4546.9,
+      "furniture": "none",
+      "id": "deep-forest-tunnel",
+      "scatter_density": 1.3,
+      "start_m": 4326.0
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 4767.8,
+      "furniture": "stone-wall",
+      "id": "gorge-ledge-view",
+      "scatter_density": 0.65,
+      "start_m": 4546.9
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 4988.7,
+      "furniture": "stone-wall",
+      "id": "rock-chimney-climb",
+      "scatter_density": 1.1,
+      "start_m": 4767.8
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 5209.5,
+      "furniture": "stone-wall",
+      "id": "spruce-balcony",
+      "scatter_density": 0.7,
+      "start_m": 4988.7
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "forest-tunnel",
+      "end_m": 5430.4,
+      "furniture": "none",
+      "id": "canyon-shadow-wall",
+      "scatter_density": 1.25,
+      "start_m": 5209.5
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 5651.3,
+      "furniture": "parapet",
+      "id": "gorge-overlook",
+      "scatter_density": 0.65,
+      "start_m": 5430.4
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 5872.2,
+      "furniture": "parapet",
+      "id": "balcony-entry",
+      "scatter_density": 0.7,
+      "start_m": 5651.3
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 6347.4,
+      "furniture": "parapet",
+      "id": "viaduct1-balcony-west",
+      "scatter_density": 0.55,
+      "start_m": 5872.2
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 6822.7,
+      "furniture": "parapet",
+      "id": "viaduct1-balcony",
+      "scatter_density": 0.55,
+      "start_m": 6347.4
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 7230.1,
+      "furniture": "parapet",
+      "id": "viaduct1-terrace",
+      "scatter_density": 0.55,
+      "start_m": 6822.7
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "forest-tunnel",
+      "end_m": 7444.8,
+      "furniture": "stone-wall",
+      "id": "alpine-ramp-tunnel",
+      "scatter_density": 1.15,
+      "start_m": 7230.1
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 7659.5,
+      "furniture": "parapet",
+      "id": "alpine-ramp-balcony",
+      "scatter_density": 0.6,
+      "start_m": 7444.8
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 7874.3,
+      "furniture": "stone-wall",
+      "id": "alpine-ramp-cut",
+      "scatter_density": 0.9,
+      "start_m": 7659.5
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 8089.0,
+      "furniture": "parapet",
+      "id": "alpine-ramp-ledge",
+      "scatter_density": 0.6,
+      "start_m": 7874.3
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 8303.8,
+      "furniture": "parapet",
+      "id": "hairpin1-approach",
+      "scatter_density": 0.55,
+      "start_m": 8089.0
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "forest-tunnel",
+      "end_m": 8518.5,
+      "furniture": "stone-wall",
+      "id": "alpine-ramp-tunnel-6",
+      "scatter_density": 1.15,
+      "start_m": 8303.8
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 8799.1,
+      "furniture": "parapet",
+      "id": "hairpin1-terrace",
+      "scatter_density": 0.5,
+      "start_m": 8518.5
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "right",
+      "enclosure": "canyon-cut",
+      "end_m": 9018.8,
+      "furniture": "stone-wall",
+      "id": "traverse-wall-a",
+      "scatter_density": 0.85,
+      "start_m": 8799.1
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 9238.4,
+      "furniture": "parapet",
+      "id": "traverse-balcony-a",
+      "scatter_density": 0.55,
+      "start_m": 9018.8
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 9458.1,
+      "furniture": "wood-fence",
+      "id": "traverse-pasture",
+      "scatter_density": 0.65,
+      "start_m": 9238.4
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "canyon-cut",
+      "end_m": 9677.8,
+      "furniture": "stone-wall",
+      "id": "traverse-wall-b",
+      "scatter_density": 0.8,
+      "start_m": 9458.1
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 9897.5,
+      "furniture": "parapet",
+      "id": "hairpin2-approach",
+      "scatter_density": 0.55,
+      "start_m": 9677.8
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "right",
+      "enclosure": "canyon-cut",
+      "end_m": 10117.1,
+      "furniture": "stone-wall",
+      "id": "traverse-wall-a-6",
+      "scatter_density": 0.85,
+      "start_m": 9897.5
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 10405.8,
+      "furniture": "parapet",
+      "id": "hairpin2-terrace",
+      "scatter_density": 0.5,
+      "start_m": 10117.1
+    },
+    {
+      "crowds": "high",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 10786.1,
+      "furniture": "parapet",
+      "id": "viaduct2-gorge",
+      "scatter_density": 0.55,
+      "start_m": 10405.8
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "canyon-cut",
+      "end_m": 10977.7,
+      "furniture": "stone-wall",
+      "id": "summit-kick-wall",
+      "scatter_density": 0.7,
+      "start_m": 10786.1
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 11169.4,
+      "furniture": "parapet",
+      "id": "summit-kick-balcony",
+      "scatter_density": 0.5,
+      "start_m": 10977.7
+    },
+    {
+      "crowds": "high",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 11361.1,
+      "furniture": "stone-wall",
+      "id": "summit-kick-cut",
+      "scatter_density": 0.65,
+      "start_m": 11169.4
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 11552.7,
+      "furniture": "parapet",
+      "id": "summit-kick-ramp",
+      "scatter_density": 0.45,
+      "start_m": 11361.1
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 11744.4,
+      "furniture": "parapet",
+      "id": "summit-kick-shelf",
+      "scatter_density": 0.45,
+      "start_m": 11552.7
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 11936.0,
+      "furniture": "stone-wall",
+      "id": "summit-crest-gate",
+      "scatter_density": 0.45,
+      "start_m": 11744.4
+    },
+    {
+      "crowds": "high",
+      "cut_side": "left",
+      "enclosure": "canyon-cut",
+      "end_m": 12127.7,
+      "furniture": "stone-wall",
+      "id": "summit-kick-wall-7",
+      "scatter_density": 0.7,
+      "start_m": 11936.0
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 13271.0,
+      "furniture": "stone-wall",
+      "id": "pass-saddle",
+      "scatter_density": 0.55,
+      "start_m": 12127.7
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 13961.8,
+      "furniture": "stone-wall",
+      "id": "high-ridge-traverse",
+      "scatter_density": 0.65,
+      "start_m": 13271.0
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 14652.7,
+      "furniture": "parapet",
+      "id": "high-ridge-balcony",
+      "scatter_density": 0.6,
+      "start_m": 13961.8
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 15302.9,
+      "furniture": "parapet",
+      "id": "high-ridge-overlook",
+      "scatter_density": 0.6,
+      "start_m": 14652.7
+    },
+    {
+      "crowds": "low",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 16873.0,
+      "furniture": "guardrail",
+      "id": "upper-descent-gorge",
+      "scatter_density": 0.85,
+      "start_m": 15302.9
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 18669.7,
+      "furniture": "guardrail",
+      "id": "canyon-chute-overlook",
+      "scatter_density": 0.7,
+      "start_m": 16873.0
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 19928.0,
+      "furniture": "parapet",
+      "id": "horseshoe-overlook",
+      "scatter_density": 0.65,
+      "start_m": 18669.7
+    },
+    {
+      "crowds": "low",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 21159.6,
+      "furniture": "guardrail",
+      "id": "viaduct3-canyon",
+      "scatter_density": 0.8,
+      "start_m": 19928.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 22910.4,
+      "furniture": "guardrail",
+      "id": "lower-canyon-sweepers",
+      "scatter_density": 0.9,
+      "start_m": 21159.6
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 24661.2,
+      "furniture": "wood-fence",
+      "id": "valley-return-meadow",
+      "scatter_density": 0.8,
+      "start_m": 22910.4
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 25001.2,
+      "furniture": "stone-wall",
+      "id": "village-finish",
+      "scatter_density": 0.35,
+      "start_m": 24661.2
+    }
+  ]
 }

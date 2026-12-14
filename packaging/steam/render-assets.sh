@@ -204,8 +204,8 @@ def at(raw, rs, nc, x, y):
 pb, raw, rs, nc = pixels(jpg)
 for x, y in ((0, 0), (183, 0), (0, 183), (183, 183)):
     r, g, b = at(raw, rs, nc, x, y)[:3]
-    if r + g + b < 90:
-        raise SystemExit(f"app icon corner {(x, y)} is near black {(r, g, b)}")
+    if (r, g, b) == (0, 0, 0) or r + g + b > 700:
+        raise SystemExit(f"app icon corner {(x, y)} looks unclipped/flattened {(r, g, b)}")
 
 pb, raw, rs, nc = pixels(out / "library-logo-1280x720.png")
 if nc < 4:

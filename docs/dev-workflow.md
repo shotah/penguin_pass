@@ -71,22 +71,23 @@ LEFTHOOK_EXCLUDE=test git push
 
 `.github/workflows/ci.yml` runs on a push to `main` and on every pull request. The workflow token can read the repository contents. Cargo cache save and restore use the runner's cache token, which is separate from that permission. A new run on the same ref cancels the older one.
 
-Four jobs run in parallel on `ubuntu-latest`: `lint`, `typecheck`, `test`, and `smoke`. Each one calls `./x`. The workflow sets `PP_NATIVE=1`, so `./x` runs cargo on the runner instead of starting the toolbox image. The runner has a C toolchain. `actions/checkout@v7` checks out the repo. `actions-rust-lang/setup-rust-toolchain@v2` installs the channel and components from `rust-toolchain.toml` and caches cargo through Swatinem/rust-cache. The setup also installs `pkg-config` and `libdbus-1-dev` for the Bluetooth crate that will link libdbus.
+Five jobs run in parallel on `ubuntu-latest`: `lint` (**Rust lint (fmt & clippy)**), `typecheck` (**Rust typecheck**), `unit-tests` (**Rust unit tests**), `integration-tests` (**Rust integration & doc tests**), and `smoke` (**Godot headless smoke test**). Each one calls `./x`. The workflow sets `PP_NATIVE=1`, so `./x` runs cargo on the runner instead of starting the toolbox image. The runner has a C toolchain. `actions/checkout@v7` checks out the repo. `actions-rust-lang/setup-rust-toolchain@v2` installs the channel and components from `rust-toolchain.toml` and caches cargo through Swatinem/rust-cache. The setup also installs `pkg-config` and `libdbus-1-dev` for the Bluetooth crate that will link libdbus.
 
-The workflow sets `build-warnings` to an empty string. The action's default is `deny`, and `./x typecheck` and `./x test` do not pass that flag. Clippy still runs with `-D warnings`. The action also sets `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` so the cache stays small.
+The workflow sets `build-warnings` to an empty string. The action's default is `deny`, and `./x typecheck`, `./x test-unit`, and `./x test-integration` do not pass that flag. Clippy still runs with `-D warnings`. The action also sets `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` so the cache stays small.
 
-`smoke` runs `./x build`, then downloads the official Godot 4.7.2 Linux x86_64 binary. It checks the zip against `SHA512-SUMS.txt` from that same release and keeps the download in the Actions cache (`actions/cache@v6`). It then runs `GODOT=<that binary> ./x smoke`, which looks for `PENGUIN_PASS_SMOKE_OK`.
+The **Godot headless smoke test** job (`smoke`) runs `./x build`, then downloads the official Godot 4.7.2 Linux x86_64 binary. It checks the zip against `SHA512-SUMS.txt` from that same release and keeps the download in the Actions cache (`actions/cache@v6`). It then runs `GODOT=<that binary> ./x smoke`, which looks for `PENGUIN_PASS_SMOKE_OK`.
 
 ## How local and CI commands map
 
 CI calls the same `./x` subcommands as a local checkout. `PP_NATIVE=1` is the only difference, and it changes where cargo runs, not which flags it gets.
 
-| Local | CI job |
-| --- | --- |
-| `./x lint` | lint (`./x lint`, which is `./x fmt` then `./x clippy`) |
-| `./x typecheck` | typecheck |
-| `./x test` | test |
-| `GODOT=/path/to/godot ./x smoke` | smoke, after `./x build` |
+| Local | CI job id | Actions display name |
+| --- | --- | --- |
+| `./x lint` | `lint` | Rust lint (fmt & clippy) |
+| `./x typecheck` | `typecheck` | Rust typecheck |
+| `./x test-unit` | `unit-tests` | Rust unit tests |
+| `./x test-integration` plus `cargo test --workspace --doc` | `integration-tests` | Rust integration & doc tests |
+| `GODOT=/path/to/godot ./x smoke` | `smoke` | Godot headless smoke test (after `./x build`) |
 
 On this machine, leave `PP_NATIVE` unset. `./x` then uses the `penguin-pass-toolbox` image. A missing image fails with `error: toolbox image 'penguin-pass-toolbox' is not built. Run ./x toolbox`.
 

@@ -29,8 +29,8 @@ Barlow Semi Condensed Bold, the game UI face at
 The shortcut icon and the app icon are rendered from `docs/img/logo.svg`.
 The app-icon step drops the logo's rounded badge clip, renders a
 184×184 PNG, and saves `app-icon-184x184.jpg` at JPEG quality 90. The
-square is full-bleed sky and meadow. A rounded transparent corner would
-turn black in a JPEG.
+square is full-bleed alpine night ink. A rounded transparent corner would
+flatten to white or black in a JPEG.
 
 `library-hero.svg` is scenery only. The script stops if that SVG
 contains a `<text>` or `<image>` element. Steam composites the library
@@ -54,6 +54,6 @@ header are both 920×430.
 | `packaging/steam/assets/app-icon-184x184.jpg` | App icon | 184 × 184 | JPEG |
 
 Source drawings for the capsules, the hero, and the library logo are the
-SVGs in `packaging/steam/assets/src/`. The shared penguin is
-`mascot.svg` in that directory, the same head as
+SVGs in `packaging/steam/assets/src/`. The shared emblem is
+`mascot.svg` in that directory, the same mark as
 `godot/assets/logo-mark.svg`.

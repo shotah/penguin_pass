@@ -6,6 +6,8 @@
 //! spin with distance. Cranks and legs follow cadence and hold still when
 //! cadence is missing or zero.
 
+use std::rc::Rc;
+
 use godot::classes::base_material_3d::Transparency;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -16,10 +18,12 @@ use godot::classes::{
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_rider::{
-    BikeKind, Part, PartId, PoseInput, RideAnimator, RideSample, RiderModel, RiderPreset,
+    BikeKind, KitPattern, Part, PartId, Pose, PoseInput, RideAnimator, RideSample, RiderModel,
+    RiderPreset, RiderStyle,
 };
 use pp_view::arcade::BoostVisual;
 
+use crate::assets::{Catalog, NamedPart};
 use crate::mesh_util::standard_material;
 
 /// Where the model's road contact sits in the node, in meters.
@@ -73,11 +77,15 @@ pub struct Rider {
     kit_id: String,
     /// Cosmetic frame id from [`BikeKind`].
     bike_id: String,
-    /// World-space 3D slipstream ribbons & road wake while a powerup is active.
-    boost_root: Option<Gd<Node3D>>,
-    boost_ribbon_mat: Option<Gd<ShaderMaterial>>,
-    boost_wake_mat: Option<Gd<ShaderMaterial>>,
+    /// Body-anchored 3D powerup visuals (distinct per Feather / Aero / Burst).
+    boost_fx: Option<BoostFxRig>,
+    boost_anchors: BoostAnchors,
     boost_wanted: bool,
+    catalog: Option<Rc<Catalog>>,
+    /// Kit-painted surface overrides per top-level part, in `parts` order.
+    base_materials: Vec<Vec<(i32, Gd<Material>)>>,
+    saddle_materials: Option<Vec<(i32, Gd<Material>)>>,
+    cockpit_materials: Option<Vec<(i32, Gd<Material>)>>,
 }
 
 #[godot_api]
@@ -100,10 +108,13 @@ impl INode3D for Rider {
             preset_id: String::from(RiderPreset::nils().id),
             kit_id: String::from("default"),
             bike_id: BikeKind::default().id().to_owned(),
-            boost_root: None,
-            boost_ribbon_mat: None,
-            boost_wake_mat: None,
+            boost_fx: None,
+            boost_anchors: BoostAnchors::default(),
             boost_wanted: false,
+            catalog: None,
+            base_materials: Vec::new(),
+            saddle_materials: None,
+            cockpit_materials: None,
         }
     }
 
@@ -241,6 +252,11 @@ impl Rider {
 }
 
 impl Rider {
+    /// Asset library used to load authored bike and rider meshes.
+    pub fn set_catalog(&mut self, catalog: Rc<Catalog>) {
+        self.catalog = Some(catalog);
+    }
+
     /// Place the bike, spin the wheels, and pose the rider.
     ///
     /// `lean` rolls the frame into the turn. Positive rolls to the rider's
@@ -295,6 +311,10 @@ impl Rider {
         }
         self.eye = vector(pose.anchors.eye) + MODEL_ORIGIN;
         self.eye_forward = vector(pose.anchors.eye_forward);
+        self.boost_anchors = BoostAnchors::from_pose(&pose);
+        if self.boost_wanted {
+            self.sync_boost_anchors();
+        }
     }
 
     /// Draw only the shadow of the head and the torso while the camera is
@@ -330,7 +350,7 @@ impl Rider {
         self.sync_boost_visibility();
     }
 
-    /// Drive the 3D slipstream ribbons and road wake from one frame's boost state.
+    /// Drive the body-anchored 3D powerup visuals from one frame's boost state.
     pub fn set_boost_visual(&mut self, visual: BoostVisual) {
         if self.ghost || !visual.is_visible() {
             self.boost_wanted = false;
@@ -349,67 +369,36 @@ impl Rider {
         let pulse = visual.pulse.to_variant();
         let phase = visual.phase_s.to_variant();
         let flow = visual.flow_speed.to_variant();
-        let mode = i32::from(visual.kind).to_variant();
 
-        for mat in [self.boost_ribbon_mat.as_mut(), self.boost_wake_mat.as_mut()]
-            .into_iter()
-            .flatten()
-        {
-            mat.set_shader_parameter("accent_color", &accent);
-            mat.set_shader_parameter("secondary_color", &secondary);
-            mat.set_shader_parameter("intensity", &intensity);
-            mat.set_shader_parameter("pulse", &pulse);
-            mat.set_shader_parameter("phase", &phase);
-            mat.set_shader_parameter("flow_speed", &flow);
-            mat.set_shader_parameter("mode", &mode);
+        if let Some(fx) = self.boost_fx.as_mut() {
+            fx.select_kind(visual.kind);
+            fx.apply_anchors(&self.boost_anchors);
+            fx.set_uniforms(&accent, &secondary, &intensity, &pulse, &phase, &flow);
+        }
+    }
+
+    fn sync_boost_anchors(&mut self) {
+        if let Some(fx) = self.boost_fx.as_mut() {
+            fx.apply_anchors(&self.boost_anchors);
         }
     }
 
     fn sync_boost_visibility(&mut self) {
         let show = self.boost_wanted && !self.hidden_from_camera && !self.ghost;
-        if let Some(root) = self.boost_root.as_mut()
-            && root.is_visible() != show
+        if let Some(fx) = self.boost_fx.as_mut()
+            && fx.root.is_visible() != show
         {
-            root.set_visible(show);
+            fx.root.set_visible(show);
         }
     }
 
     fn ensure_boost_fx(&mut self) {
-        if self.boost_root.is_some() {
+        if self.boost_fx.is_some() {
             return;
         }
-        let mut root = Node3D::new_alloc();
-        root.set_name("BoostFx");
-        root.set_visible(false);
-
-        let mut ribbon_shader = Shader::new_gd();
-        ribbon_shader.set_code(SLIPSTREAM_SHADER);
-        let mut ribbon_mat = ShaderMaterial::new_gd();
-        ribbon_mat.set_shader(&ribbon_shader);
-
-        let mut ribbons = MeshInstance3D::new_alloc();
-        ribbons.set_name("BoostRibbons");
-        ribbons.set_mesh(&build_slipstream_mesh());
-        ribbons.set_material_override(&ribbon_mat.clone().upcast::<Material>());
-        ribbons.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-        root.add_child(&ribbons);
-
-        let mut wake_shader = Shader::new_gd();
-        wake_shader.set_code(GROUND_WAKE_SHADER);
-        let mut wake_mat = ShaderMaterial::new_gd();
-        wake_mat.set_shader(&wake_shader);
-
-        let mut wake = MeshInstance3D::new_alloc();
-        wake.set_name("BoostWake");
-        wake.set_mesh(&build_ground_wake_mesh());
-        wake.set_material_override(&wake_mat.clone().upcast::<Material>());
-        wake.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-        root.add_child(&wake);
-
-        self.base_mut().add_child(&root);
-        self.boost_root = Some(root);
-        self.boost_ribbon_mat = Some(ribbon_mat);
-        self.boost_wake_mat = Some(wake_mat);
+        let fx = BoostFxRig::build();
+        self.base_mut().add_child(&fx.root);
+        self.boost_fx = Some(fx);
     }
 
     /// Id of the preset currently shown, such as `nils` or `sigrid`.
@@ -505,6 +494,9 @@ impl Rider {
     fn discard_meshes(&mut self) {
         self.model = None;
         self.hidden_from_camera = false;
+        self.base_materials.clear();
+        self.saddle_materials = None;
+        self.cockpit_materials = None;
         for node in std::mem::take(&mut self.parts) {
             self.base_mut().remove_child(&node);
             node.free();
@@ -516,6 +508,18 @@ impl Rider {
         let preset = RiderPreset::get(&self.preset_id).unwrap_or_else(RiderPreset::nils);
         let style = pp_rider::Kit::get(&self.kit_id).paint(preset.style);
         let bike = BikeKind::get(&self.bike_id);
+        self.base_materials.clear();
+        self.saddle_materials = None;
+        self.cockpit_materials = None;
+        if self.try_assemble_from_glb(&preset, &style, bike) {
+            self.pose_parts();
+            if self.ghost {
+                self.apply_ghost();
+            } else if self.draw_alpha < 1.0 - f32::EPSILON {
+                self.apply_draw_alpha(self.draw_alpha);
+            }
+            return;
+        }
         let model = RiderModel::build_with_bike(&style, &preset.build, bike);
         let mut materials: Vec<(pp_rider::Material, Gd<StandardMaterial3D>)> = Vec::new();
         for part in model.parts() {
@@ -523,6 +527,8 @@ impl Rider {
             node.set_name(part.name());
             node.set_mesh(&part_mesh(part, &mut materials));
             node.set_cast_shadows_setting(ShadowCastingSetting::ON);
+            self.base_materials
+                .push(capture_procedural_materials(&node));
             self.base_mut().add_child(&node);
             self.parts.push(node);
         }
@@ -535,51 +541,135 @@ impl Rider {
         }
     }
 
-    fn clear_draw_alpha_overrides(&mut self) {
-        for node in &mut self.parts {
-            let Some(mesh) = node.get_mesh() else {
-                continue;
+    fn try_assemble_from_glb(
+        &mut self,
+        preset: &RiderPreset,
+        style: &RiderStyle,
+        bike: BikeKind,
+    ) -> bool {
+        let Some(catalog) = self.catalog.as_ref() else {
+            return false;
+        };
+        let bike_asset_id = format!("pp_bike_{}", bike.id().replace('-', "_"));
+        let rider_asset_id = format!("pp_rider_{}", preset.id);
+        let Some(bike_prop) = catalog.rider_part_prop(&bike_asset_id) else {
+            return false;
+        };
+        let Some(rider_prop) = catalog.rider_part_prop(&rider_asset_id) else {
+            return false;
+        };
+        let model = RiderModel::pose_only_for_reference_bike(&preset.build, bike);
+        let mut jersey_shader: Option<Gd<Shader>> = None;
+        let mut built: Vec<Gd<MeshInstance3D>> = Vec::new();
+
+        for &id in PartId::ALL.iter() {
+            let prop = if id.is_bike() {
+                &bike_prop
+            } else {
+                &rider_prop
             };
-            let surfaces = mesh.get_surface_count().max(1);
-            for surface in 0..surfaces {
-                let Some(base) = mesh
-                    .surface_get_material(surface)
-                    .and_then(|material| material.try_cast::<StandardMaterial3D>().ok())
-                else {
-                    continue;
-                };
-                let mut restored = base.clone();
-                let albedo = restored.get_albedo();
-                restored.set_albedo(Color::from_rgba(albedo.r, albedo.g, albedo.b, 1.0));
-                restored.set_transparency(Transparency::DISABLED);
-                node.set_surface_override_material(surface, &restored.upcast::<Material>());
+            let Some(named) = find_named_part(&prop.parts, id.name()) else {
+                for node in built {
+                    self.base_mut().remove_child(&node);
+                    node.free();
+                }
+                self.base_materials.clear();
+                self.saddle_materials = None;
+                self.cockpit_materials = None;
+                return false;
+            };
+            let mut node = MeshInstance3D::new_alloc();
+            node.set_name(id.name());
+            node.set_mesh(&named.mesh);
+            if named.rest_offset != Vector3::ZERO {
+                node.set_position(named.rest_offset);
             }
+            node.set_cast_shadows_setting(ShadowCastingSetting::ON);
+            let overrides = apply_glb_kit(&mut node, id, style, &mut jersey_shader);
+            self.base_materials.push(overrides);
+            if id == PartId::Frame
+                && let Some(saddle) = find_named_part(&bike_prop.parts, "saddle")
+            {
+                let mut child = MeshInstance3D::new_alloc();
+                child.set_name("saddle");
+                child.set_mesh(&saddle.mesh);
+                child.set_position(vector(model.saddle_offset()));
+                child.set_cast_shadows_setting(ShadowCastingSetting::ON);
+                self.saddle_materials = Some(apply_glb_kit(
+                    &mut child,
+                    PartId::Frame,
+                    style,
+                    &mut jersey_shader,
+                ));
+                node.add_child(&child);
+            } else if id == PartId::ForkBars
+                && let Some(cockpit) = find_named_part(&bike_prop.parts, "cockpit")
+            {
+                let mut child = MeshInstance3D::new_alloc();
+                child.set_name("cockpit");
+                child.set_mesh(&cockpit.mesh);
+                child.set_position(vector(model.cockpit_offset()));
+                child.set_cast_shadows_setting(ShadowCastingSetting::ON);
+                self.cockpit_materials = Some(apply_glb_kit(
+                    &mut child,
+                    PartId::ForkBars,
+                    style,
+                    &mut jersey_shader,
+                ));
+                node.add_child(&child);
+            }
+            self.base_mut().add_child(&node);
+            built.push(node);
+        }
+        self.parts = built;
+        self.model = Some(model);
+        true
+    }
+
+    fn clear_draw_alpha_overrides(&mut self) {
+        for (node, stored) in self.parts.iter_mut().zip(&self.base_materials) {
+            restore_materials(node, stored);
+        }
+        if let (Some(frame), Some(stored)) = (
+            self.parts.get_mut(PartId::Frame.index()),
+            self.saddle_materials.as_ref(),
+        ) && let Some(mut saddle) = frame.try_get_node_as::<MeshInstance3D>("saddle")
+        {
+            restore_materials(&mut saddle, stored);
+        }
+        if let (Some(fork), Some(stored)) = (
+            self.parts.get_mut(PartId::ForkBars.index()),
+            self.cockpit_materials.as_ref(),
+        ) && let Some(mut cockpit) = fork.try_get_node_as::<MeshInstance3D>("cockpit")
+        {
+            restore_materials(&mut cockpit, stored);
         }
     }
 
     fn apply_draw_alpha(&mut self, alpha: f32) {
-        for node in &mut self.parts {
-            let Some(mesh) = node.get_mesh() else {
+        for (index, node) in self.parts.iter_mut().enumerate() {
+            let Some(stored) = self.base_materials.get(index) else {
                 continue;
             };
-            let surfaces = mesh.get_surface_count().max(1);
-            for surface in 0..surfaces {
-                let Some(base) = mesh
-                    .surface_get_material(surface)
-                    .and_then(|material| material.try_cast::<StandardMaterial3D>().ok())
-                else {
-                    continue;
-                };
-                let mut faded = base.clone();
-                let albedo = faded.get_albedo();
-                faded.set_albedo(Color::from_rgba(
-                    albedo.r,
-                    albedo.g,
-                    albedo.b,
-                    albedo.a * alpha,
-                ));
-                faded.set_transparency(Transparency::ALPHA);
-                node.set_surface_override_material(surface, &faded.upcast::<Material>());
+            for (surface, material) in stored {
+                fade_surface(node, *surface, material, alpha);
+            }
+            if PartId::ALL[index] == PartId::Frame
+                && let Some(saddle_stored) = self.saddle_materials.as_ref()
+                && let Some(mut saddle) = node.try_get_node_as::<MeshInstance3D>("saddle")
+            {
+                for (surface, material) in saddle_stored {
+                    fade_surface(&mut saddle, *surface, material, alpha);
+                }
+            }
+        }
+        if let (Some(fork), Some(stored)) = (
+            self.parts.get_mut(PartId::ForkBars.index()),
+            self.cockpit_materials.as_ref(),
+        ) && let Some(mut cockpit) = fork.try_get_node_as::<MeshInstance3D>("cockpit")
+        {
+            for (surface, material) in stored {
+                fade_surface(&mut cockpit, *surface, material, alpha);
             }
         }
     }
@@ -591,19 +681,332 @@ impl Rider {
         material.set_shading_mode(godot::classes::base_material_3d::ShadingMode::UNSHADED);
         material.set_cull_mode(godot::classes::base_material_3d::CullMode::DISABLED);
         let override_material = material.upcast::<godot::classes::Material>();
-        for node in &mut self.parts {
-            let surfaces = node
-                .get_mesh()
-                .map(|mesh| mesh.get_surface_count())
-                .unwrap_or(1)
-                .max(1);
-            for surface in 0..surfaces {
-                node.set_surface_override_material(surface, &override_material);
+        for (index, node) in self.parts.iter_mut().enumerate() {
+            ghost_mesh(node, &override_material);
+            let id = PartId::ALL[index];
+            if id == PartId::Frame
+                && let Some(mut saddle) = node.try_get_node_as::<MeshInstance3D>("saddle")
+            {
+                ghost_mesh(&mut saddle, &override_material);
+            } else if id == PartId::ForkBars
+                && let Some(mut cockpit) = node.try_get_node_as::<MeshInstance3D>("cockpit")
+            {
+                ghost_mesh(&mut cockpit, &override_material);
             }
             node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         }
     }
 }
+
+fn find_named_part<'a>(parts: &'a [NamedPart], name: &str) -> Option<&'a NamedPart> {
+    parts.iter().find(|part| part.name == name)
+}
+
+fn mat_export_name(material: &Gd<Material>) -> String {
+    material.get("resource_name").to_string()
+}
+
+fn mat_name_matches(exported: &str, slot: &str) -> bool {
+    exported == slot || exported.starts_with(&format!("{slot}."))
+}
+
+fn jersey_pattern_part(id: PartId) -> bool {
+    matches!(id, PartId::Torso)
+}
+
+fn pattern_id(pattern: KitPattern) -> i32 {
+    match pattern {
+        KitPattern::ClassicBand => 0,
+        KitPattern::Chevron => 1,
+        KitPattern::DiagonalSash => 2,
+        KitPattern::Hoops => 3,
+        KitPattern::PolkaDots => 4,
+    }
+}
+
+fn tinted_standard(base: &Gd<Material>, rgb: [f32; 3]) -> Option<Gd<StandardMaterial3D>> {
+    let dup = base.clone().duplicate_resource();
+    let mut mat = dup.try_cast::<StandardMaterial3D>().ok()?;
+    mat.set_albedo(Color::from_rgb(rgb[0], rgb[1], rgb[2]));
+    Some(mat)
+}
+
+fn jersey_material(style: &RiderStyle, shader: &Gd<Shader>) -> Gd<ShaderMaterial> {
+    let mut mat = ShaderMaterial::new_gd();
+    mat.set_shader(shader);
+    mat.set_shader_parameter(
+        "primary_color",
+        &Color::from_rgb(
+            style.jersey_primary[0],
+            style.jersey_primary[1],
+            style.jersey_primary[2],
+        )
+        .to_variant(),
+    );
+    mat.set_shader_parameter(
+        "secondary_color",
+        &Color::from_rgb(
+            style.jersey_secondary[0],
+            style.jersey_secondary[1],
+            style.jersey_secondary[2],
+        )
+        .to_variant(),
+    );
+    mat.set_shader_parameter(
+        "accent_color",
+        &Color::from_rgb(
+            style.jersey_accent[0],
+            style.jersey_accent[1],
+            style.jersey_accent[2],
+        )
+        .to_variant(),
+    );
+    mat.set_shader_parameter("pattern_id", &pattern_id(style.pattern).to_variant());
+    mat.set_shader_parameter("roughness", &0.82_f32.to_variant());
+    mat
+}
+
+fn is_jersey_shader_mat(mat: &Gd<ShaderMaterial>) -> bool {
+    !mat.get_shader_parameter("pattern_id").is_nil()
+}
+
+fn jersey_fade_material(source: &Gd<ShaderMaterial>, alpha: f32) -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(JERSEY_PATTERN_FADE_SHADER);
+    let mut mat = ShaderMaterial::new_gd();
+    mat.set_shader(&shader);
+    for name in [
+        "primary_color",
+        "secondary_color",
+        "accent_color",
+        "pattern_id",
+        "roughness",
+    ] {
+        let value = source.get_shader_parameter(name);
+        if !value.is_nil() {
+            mat.set_shader_parameter(name, &value);
+        }
+    }
+    mat.set_shader_parameter("alpha", &alpha.to_variant());
+    mat
+}
+
+fn apply_glb_kit(
+    node: &mut Gd<MeshInstance3D>,
+    part_id: PartId,
+    style: &RiderStyle,
+    jersey_shader: &mut Option<Gd<Shader>>,
+) -> Vec<(i32, Gd<Material>)> {
+    let Some(mesh) = node.get_mesh() else {
+        return Vec::new();
+    };
+    let surfaces = mesh.get_surface_count();
+    let mut stored = Vec::new();
+    let shader = jersey_shader.get_or_insert_with(|| {
+        let mut shader = Shader::new_gd();
+        shader.set_code(JERSEY_PATTERN_SHADER);
+        shader
+    });
+    for surface in 0..surfaces {
+        let Some(base) = mesh.surface_get_material(surface) else {
+            continue;
+        };
+        let name = mat_export_name(&base);
+        let override_mat: Option<Gd<Material>> = if mat_name_matches(&name, "mat_frame") {
+            tinted_standard(&base, style.frame).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_bar_tape") {
+            tinted_standard(&base, style.bar_tape).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_tyre") {
+            tinted_standard(&base, style.tyre).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_tyre_wall") {
+            tinted_standard(&base, style.tyre_wall).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_jersey_primary") {
+            if jersey_pattern_part(part_id) {
+                Some(jersey_material(style, shader).upcast())
+            } else {
+                tinted_standard(&base, style.jersey_primary).map(|mat| mat.upcast())
+            }
+        } else if mat_name_matches(&name, "mat_jersey_secondary") {
+            tinted_standard(&base, style.jersey_secondary).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_jersey_accent") {
+            tinted_standard(&base, style.jersey_accent).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_bibs") {
+            tinted_standard(&base, style.bibs).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_helmet") {
+            tinted_standard(&base, style.helmet).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_shoes") {
+            tinted_standard(&base, style.shoes).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_socks") {
+            tinted_standard(&base, style.socks).map(|mat| mat.upcast())
+        } else if mat_name_matches(&name, "mat_skin") {
+            tinted_standard(&base, style.skin).map(|mat| mat.upcast())
+        } else {
+            None
+        };
+        if let Some(mat) = override_mat {
+            node.set_surface_override_material(surface, &mat);
+            stored.push((surface, mat));
+        } else {
+            stored.push((surface, base));
+        }
+    }
+    stored
+}
+
+fn capture_procedural_materials(node: &Gd<MeshInstance3D>) -> Vec<(i32, Gd<Material>)> {
+    let Some(mesh) = node.get_mesh() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for surface in 0..mesh.get_surface_count() {
+        let Some(material) = mesh.surface_get_material(surface) else {
+            continue;
+        };
+        out.push((surface, material));
+    }
+    out
+}
+
+fn restore_materials(node: &mut Gd<MeshInstance3D>, stored: &[(i32, Gd<Material>)]) {
+    for (surface, material) in stored {
+        let restored = if let Ok(std_mat) = material.clone().try_cast::<StandardMaterial3D>() {
+            let dup = std_mat.clone().duplicate_resource();
+            let mut copy = dup.try_cast::<StandardMaterial3D>().unwrap();
+            let albedo = copy.get_albedo();
+            copy.set_albedo(Color::from_rgba(albedo.r, albedo.g, albedo.b, 1.0));
+            copy.set_transparency(Transparency::DISABLED);
+            copy.upcast()
+        } else if let Ok(shader_mat) = material.clone().try_cast::<ShaderMaterial>() {
+            let dup = shader_mat.clone().duplicate_resource();
+            dup.try_cast::<ShaderMaterial>().unwrap().upcast()
+        } else {
+            material.clone()
+        };
+        node.set_surface_override_material(*surface, &restored);
+    }
+}
+
+fn fade_surface(node: &mut Gd<MeshInstance3D>, surface: i32, base: &Gd<Material>, alpha: f32) {
+    if let Ok(std_mat) = base.clone().try_cast::<StandardMaterial3D>() {
+        let dup = std_mat.clone().duplicate_resource();
+        let mut faded = dup.try_cast::<StandardMaterial3D>().unwrap();
+        let albedo = faded.get_albedo();
+        faded.set_albedo(Color::from_rgba(
+            albedo.r,
+            albedo.g,
+            albedo.b,
+            albedo.a * alpha,
+        ));
+        faded.set_transparency(Transparency::ALPHA);
+        node.set_surface_override_material(surface, &faded.upcast::<Material>());
+    } else if let Ok(shader_mat) = base.clone().try_cast::<ShaderMaterial>()
+        && is_jersey_shader_mat(&shader_mat)
+    {
+        let faded = jersey_fade_material(&shader_mat, alpha);
+        node.set_surface_override_material(surface, &faded.upcast::<Material>());
+    }
+}
+
+fn ghost_mesh(node: &mut Gd<MeshInstance3D>, material: &Gd<Material>) {
+    let surfaces = node
+        .get_mesh()
+        .map(|mesh| mesh.get_surface_count())
+        .unwrap_or(1)
+        .max(1);
+    for surface in 0..surfaces {
+        node.set_surface_override_material(surface, material);
+    }
+}
+
+macro_rules! jersey_pattern_fragment {
+    () => {
+        r#"
+    float u = fract(UV.x);
+    // glTF V=0 is top while Blender V=0 is bottom (waist); invert so v=0 is waist, v=1 is collar.
+    float v = 1.0 - clamp(UV.y, 0.0, 1.0);
+    vec3 col = primary_color;
+    if (pattern_id == 0) {
+        if (v > 0.56 && v < 0.72) {
+            col = secondary_color;
+        } else if (v > 0.50 && v <= 0.56) {
+            col = accent_color;
+        }
+    } else if (pattern_id == 1) {
+        float chev = abs(u - 0.5) * 2.0;
+        if (v > 0.25 + chev * 0.35 && v < 0.55 + chev * 0.15) {
+            col = secondary_color;
+        }
+        if (v > 0.40 + chev * 0.25 && v < 0.48 + chev * 0.12) {
+            col = accent_color;
+        }
+    } else if (pattern_id == 2) {
+        float diag = u + v;
+        if (diag > 0.85 && diag < 1.05) {
+            col = secondary_color;
+        }
+        if (diag > 0.95 && diag < 1.02) {
+            col = accent_color;
+        }
+    } else if (pattern_id == 3) {
+        float band = fract(v * 6.0);
+        if (band < 0.18) {
+            col = secondary_color;
+        } else if (fract(v * 6.0 + 0.5) < 0.10) {
+            col = accent_color;
+        }
+    } else if (pattern_id == 4) {
+        vec2 cell = fract(vec2(u * 12.0, v * 10.0)) - 0.5;
+        if (length(cell) < 0.22) {
+            col = accent_color;
+        }
+        if (v < 0.25) {
+            col = mix(col, secondary_color, 0.35);
+        }
+    }
+    ALBEDO = col;
+    ROUGHNESS = roughness;
+    METALLIC = 0.0;
+"#
+    };
+}
+
+const JERSEY_PATTERN_SHADER: &str = concat!(
+    r#"shader_type spatial;
+render_mode cull_back;
+
+uniform vec3 primary_color : source_color;
+uniform vec3 secondary_color : source_color;
+uniform vec3 accent_color : source_color;
+uniform int pattern_id = 0;
+uniform float roughness = 0.82;
+
+void fragment() {
+"#,
+    jersey_pattern_fragment!(),
+    r#"
+}
+"#
+);
+
+const JERSEY_PATTERN_FADE_SHADER: &str = concat!(
+    r#"shader_type spatial;
+render_mode blend_mix, cull_back;
+
+uniform vec3 primary_color : source_color;
+uniform vec3 secondary_color : source_color;
+uniform vec3 accent_color : source_color;
+uniform int pattern_id = 0;
+uniform float roughness = 0.82;
+uniform float alpha = 1.0;
+
+void fragment() {
+"#,
+    jersey_pattern_fragment!(),
+    r#"
+    ALPHA = alpha;
+}
+"#
+);
 
 /// One `ArrayMesh` surface per `pp-rider` surface, wound the way Godot draws.
 fn part_mesh(
@@ -665,32 +1068,386 @@ fn unit_or(vector: Vector3, fallback: Vector3) -> Vector3 {
     }
 }
 
-/// World-space aerodynamic slipstream ribbons trailing behind the rider.
-const SLIPSTREAM_SHADER: &str = r#"
+/// Solved body & bike anchor positions in `Rider`-local space for active powerup visuals.
+#[derive(Clone, Copy, Default)]
+struct BoostAnchors {
+    shoulder_l: Vector3,
+    shoulder_r: Vector3,
+    hip_l: Vector3,
+    hip_r: Vector3,
+    upper_back: Vector3,
+    dropout_l: Vector3,
+    dropout_r: Vector3,
+    ground_rear: Vector3,
+    ground_center: Vector3,
+    burst_ring: Vector3,
+}
+
+impl BoostAnchors {
+    fn from_pose(pose: &Pose) -> Self {
+        let sh_l = vector(pose.transform(PartId::UpperArmL).translation) + MODEL_ORIGIN;
+        let sh_r = vector(pose.transform(PartId::UpperArmR).translation) + MODEL_ORIGIN;
+        let hip_l = vector(pose.transform(PartId::ThighL).translation) + MODEL_ORIGIN;
+        let hip_r = vector(pose.transform(PartId::ThighR).translation) + MODEL_ORIGIN;
+        // Local [0, 0.30, 0.010] sits flush on the upper-back jersey surface between the shoulder blades.
+        let upper_back = vector(
+            pose.transform(PartId::Torso)
+                .transform_point([0.0, 0.30, 0.010]),
+        ) + MODEL_ORIGIN;
+        let rear_axle = vector(pose.anchors.rear_axle) + MODEL_ORIGIN;
+        let bb = vector(pose.anchors.bottom_bracket) + MODEL_ORIGIN;
+        Self {
+            shoulder_l: sh_l + Vector3::new(-0.044, 0.006, 0.018),
+            shoulder_r: sh_r + Vector3::new(0.044, 0.006, 0.018),
+            hip_l: hip_l + Vector3::new(-0.060, 0.004, 0.024),
+            hip_r: hip_r + Vector3::new(0.060, 0.004, 0.024),
+            upper_back,
+            dropout_l: rear_axle + Vector3::new(-0.068, 0.010, 0.032),
+            dropout_r: rear_axle + Vector3::new(0.068, 0.010, 0.032),
+            ground_rear: Vector3::new(rear_axle.x, 0.045, rear_axle.z),
+            ground_center: Vector3::new(0.5 * (bb.x + rear_axle.x), 0.045, bb.z + 0.10),
+            burst_ring: Vector3::new(rear_axle.x, rear_axle.y + 0.08, rear_axle.z + 0.18),
+        }
+    }
+}
+
+/// Three distinct body-anchored 3D powerup visual sub-trees under `BoostFx`.
+struct BoostFxRig {
+    root: Gd<Node3D>,
+    feather_root: Gd<Node3D>,
+    aero_root: Gd<Node3D>,
+    burst_root: Gd<Node3D>,
+    feather_plumes: [Gd<MeshInstance3D>; 4],
+    feather_halo: Gd<MeshInstance3D>,
+    aero_ribbons: [Gd<MeshInstance3D>; 4],
+    aero_spine: Gd<MeshInstance3D>,
+    aero_wake: Gd<MeshInstance3D>,
+    burst_streaks: [Gd<MeshInstance3D>; 4],
+    burst_rings: Gd<MeshInstance3D>,
+    burst_wake: Gd<MeshInstance3D>,
+    feather_plume_mat: Gd<ShaderMaterial>,
+    feather_halo_mat: Gd<ShaderMaterial>,
+    aero_ribbon_mat: Gd<ShaderMaterial>,
+    aero_wake_mat: Gd<ShaderMaterial>,
+    burst_streak_mat: Gd<ShaderMaterial>,
+    burst_rings_mat: Gd<ShaderMaterial>,
+    burst_wake_mat: Gd<ShaderMaterial>,
+    active_kind: u8,
+}
+
+impl BoostFxRig {
+    fn build() -> Self {
+        let mut root = Node3D::new_alloc();
+        root.set_name("BoostFx");
+        root.set_visible(false);
+
+        // 1. Feather: buoyant rising updraft plumes off shoulders/hips + concentric lift halo under bike.
+        let mut feather_root = Node3D::new_alloc();
+        feather_root.set_name("FeatherFx");
+        feather_root.set_visible(false);
+        let feather_plume_mat = shader_material(FEATHER_PLUME_SHADER);
+        let feather_halo_mat = shader_material(FEATHER_HALO_SHADER);
+        let feather_plumes = [
+            fx_mesh_node(
+                "FeatherShoulderL",
+                build_feather_plume_mesh(-1.0, 0.34, 0.48, 0.026, 0.13),
+                &feather_plume_mat,
+            ),
+            fx_mesh_node(
+                "FeatherShoulderR",
+                build_feather_plume_mesh(1.0, 0.34, 0.48, 0.026, 0.47),
+                &feather_plume_mat,
+            ),
+            fx_mesh_node(
+                "FeatherHipL",
+                build_feather_plume_mesh(-1.0, 0.42, 0.52, 0.023, 0.71),
+                &feather_plume_mat,
+            ),
+            fx_mesh_node(
+                "FeatherHipR",
+                build_feather_plume_mesh(1.0, 0.42, 0.52, 0.023, 0.29),
+                &feather_plume_mat,
+            ),
+        ];
+        for plume in &feather_plumes {
+            feather_root.add_child(plume);
+        }
+        let feather_halo = fx_mesh_node(
+            "FeatherHalo",
+            build_feather_halo_mesh(0.42, 0.78),
+            &feather_halo_mat,
+        );
+        feather_root.add_child(&feather_halo);
+        root.add_child(&feather_root);
+
+        // 2. Aero: sleek converging laminar slipstream off shoulders/hips + spine flow sheet + smooth twin-track sheen.
+        let mut aero_root = Node3D::new_alloc();
+        aero_root.set_name("AeroFx");
+        aero_root.set_visible(false);
+        let aero_ribbon_mat = shader_material(AERO_RIBBON_SHADER);
+        let aero_wake_mat = shader_material(AERO_WAKE_SHADER);
+        let aero_ribbons = [
+            fx_mesh_node(
+                "AeroShoulderL",
+                build_aero_ribbon_mesh(-1.0, 0.055, -0.08, 1.24, 0.023, 0.11),
+                &aero_ribbon_mat,
+            ),
+            fx_mesh_node(
+                "AeroShoulderR",
+                build_aero_ribbon_mesh(1.0, 0.055, -0.08, 1.24, 0.023, 0.43),
+                &aero_ribbon_mat,
+            ),
+            fx_mesh_node(
+                "AeroHipL",
+                build_aero_ribbon_mesh(-1.0, 0.042, -0.06, 1.10, 0.019, 0.67),
+                &aero_ribbon_mat,
+            ),
+            fx_mesh_node(
+                "AeroHipR",
+                build_aero_ribbon_mesh(1.0, 0.042, -0.06, 1.10, 0.019, 0.29),
+                &aero_ribbon_mat,
+            ),
+        ];
+        for ribbon in &aero_ribbons {
+            aero_root.add_child(ribbon);
+        }
+        let aero_spine = fx_mesh_node("AeroSpine", build_aero_spine_mesh(), &aero_ribbon_mat);
+        aero_root.add_child(&aero_spine);
+        let aero_wake = fx_mesh_node(
+            "AeroWake",
+            build_ground_wake_mesh(1.22, 0.18, 0.28),
+            &aero_wake_mat,
+        );
+        aero_root.add_child(&aero_wake);
+        root.add_child(&aero_root);
+
+        // 3. Burst: snappy comet streaks off shoulders/rear dropouts + rear propulsion rings + swept chevron wake.
+        let mut burst_root = Node3D::new_alloc();
+        burst_root.set_name("BurstFx");
+        burst_root.set_visible(false);
+        let burst_streak_mat = shader_material(BURST_STREAK_SHADER);
+        let burst_rings_mat = shader_material(BURST_RINGS_SHADER);
+        let burst_wake_mat = shader_material(BURST_WAKE_SHADER);
+        let burst_streaks = [
+            fx_mesh_node(
+                "BurstShoulderL",
+                build_burst_streak_mesh(-1.0, 0.068, -0.05, 1.22, 0.023, 0.17),
+                &burst_streak_mat,
+            ),
+            fx_mesh_node(
+                "BurstShoulderR",
+                build_burst_streak_mesh(1.0, 0.068, -0.05, 1.22, 0.023, 0.53),
+                &burst_streak_mat,
+            ),
+            fx_mesh_node(
+                "BurstDropoutL",
+                build_burst_streak_mesh(-1.0, 0.045, -0.02, 1.26, 0.019, 0.81),
+                &burst_streak_mat,
+            ),
+            fx_mesh_node(
+                "BurstDropoutR",
+                build_burst_streak_mesh(1.0, 0.045, -0.02, 1.26, 0.019, 0.37),
+                &burst_streak_mat,
+            ),
+        ];
+        for streak in &burst_streaks {
+            burst_root.add_child(streak);
+        }
+        let burst_rings = fx_mesh_node(
+            "BurstRings",
+            build_burst_rings_mesh(1.04, 0.15, 0.28),
+            &burst_rings_mat,
+        );
+        burst_root.add_child(&burst_rings);
+        let burst_wake = fx_mesh_node(
+            "BurstWake",
+            build_ground_wake_mesh(1.35, 0.20, 0.36),
+            &burst_wake_mat,
+        );
+        burst_root.add_child(&burst_wake);
+        root.add_child(&burst_root);
+
+        Self {
+            root,
+            feather_root,
+            aero_root,
+            burst_root,
+            feather_plumes,
+            feather_halo,
+            aero_ribbons,
+            aero_spine,
+            aero_wake,
+            burst_streaks,
+            burst_rings,
+            burst_wake,
+            feather_plume_mat,
+            feather_halo_mat,
+            aero_ribbon_mat,
+            aero_wake_mat,
+            burst_streak_mat,
+            burst_rings_mat,
+            burst_wake_mat,
+            active_kind: 0,
+        }
+    }
+
+    fn select_kind(&mut self, kind: u8) {
+        if self.active_kind == kind {
+            return;
+        }
+        self.active_kind = kind;
+        self.feather_root.set_visible(kind == 1);
+        self.aero_root.set_visible(kind == 2);
+        self.burst_root.set_visible(kind == 3);
+    }
+
+    fn apply_anchors(&mut self, anchors: &BoostAnchors) {
+        match self.active_kind {
+            1 => {
+                self.feather_plumes[0].set_position(anchors.shoulder_l);
+                self.feather_plumes[1].set_position(anchors.shoulder_r);
+                self.feather_plumes[2].set_position(anchors.hip_l);
+                self.feather_plumes[3].set_position(anchors.hip_r);
+                self.feather_halo.set_position(anchors.ground_center);
+            }
+            2 => {
+                self.aero_ribbons[0].set_position(anchors.shoulder_l);
+                self.aero_ribbons[1].set_position(anchors.shoulder_r);
+                self.aero_ribbons[2].set_position(anchors.hip_l);
+                self.aero_ribbons[3].set_position(anchors.hip_r);
+                self.aero_spine.set_position(anchors.upper_back);
+                self.aero_wake.set_position(anchors.ground_rear);
+            }
+            3 => {
+                self.burst_streaks[0].set_position(anchors.shoulder_l);
+                self.burst_streaks[1].set_position(anchors.shoulder_r);
+                self.burst_streaks[2].set_position(anchors.dropout_l);
+                self.burst_streaks[3].set_position(anchors.dropout_r);
+                self.burst_rings.set_position(anchors.burst_ring);
+                self.burst_wake.set_position(anchors.ground_rear);
+            }
+            _ => {}
+        }
+    }
+
+    fn set_uniforms(
+        &mut self,
+        accent: &Variant,
+        secondary: &Variant,
+        intensity: &Variant,
+        pulse: &Variant,
+        phase: &Variant,
+        flow: &Variant,
+    ) {
+        let mats: [&mut Gd<ShaderMaterial>; 3] = match self.active_kind {
+            1 => {
+                set_boost_params(
+                    &mut self.feather_plume_mat,
+                    accent,
+                    secondary,
+                    intensity,
+                    pulse,
+                    phase,
+                    flow,
+                );
+                set_boost_params(
+                    &mut self.feather_halo_mat,
+                    accent,
+                    secondary,
+                    intensity,
+                    pulse,
+                    phase,
+                    flow,
+                );
+                return;
+            }
+            2 => {
+                set_boost_params(
+                    &mut self.aero_ribbon_mat,
+                    accent,
+                    secondary,
+                    intensity,
+                    pulse,
+                    phase,
+                    flow,
+                );
+                set_boost_params(
+                    &mut self.aero_wake_mat,
+                    accent,
+                    secondary,
+                    intensity,
+                    pulse,
+                    phase,
+                    flow,
+                );
+                return;
+            }
+            3 => [
+                &mut self.burst_streak_mat,
+                &mut self.burst_rings_mat,
+                &mut self.burst_wake_mat,
+            ],
+            _ => return,
+        };
+        for mat in mats {
+            set_boost_params(mat, accent, secondary, intensity, pulse, phase, flow);
+        }
+    }
+}
+
+fn shader_material(code: &str) -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(code);
+    let mut mat = ShaderMaterial::new_gd();
+    mat.set_shader(&shader);
+    mat
+}
+
+fn fx_mesh_node(name: &str, mesh: Gd<ArrayMesh>, mat: &Gd<ShaderMaterial>) -> Gd<MeshInstance3D> {
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name(name);
+    node.set_mesh(&mesh);
+    node.set_material_override(&mat.clone().upcast::<Material>());
+    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    node
+}
+
+fn set_boost_params(
+    mat: &mut Gd<ShaderMaterial>,
+    accent: &Variant,
+    secondary: &Variant,
+    intensity: &Variant,
+    pulse: &Variant,
+    phase: &Variant,
+    flow: &Variant,
+) {
+    mat.set_shader_parameter("accent_color", accent);
+    mat.set_shader_parameter("secondary_color", secondary);
+    mat.set_shader_parameter("intensity", intensity);
+    mat.set_shader_parameter("pulse", pulse);
+    mat.set_shader_parameter("phase", phase);
+    mat.set_shader_parameter("flow_speed", flow);
+}
+
+/// Feather: gentle rising buoyant updraft plumes curling off the rider's shoulders & hips.
+const FEATHER_PLUME_SHADER: &str = r#"
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
 
-uniform vec3 accent_color : source_color = vec3(0.31, 0.66, 1.0);
-uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
+uniform vec3 accent_color : source_color = vec3(0.24, 0.84, 0.55);
+uniform vec3 secondary_color : source_color = vec3(0.83, 1.00, 0.91);
 uniform float intensity = 0.0;
 uniform float pulse = 0.0;
 uniform float phase = 0.0;
-uniform float flow_speed = 1.8;
-uniform int mode = 2;
+uniform float flow_speed = 0.95;
 
 void vertex() {
     float u = UV.x;
     float seed = COLOR.r * 6.2831853;
-    float flutter = sin(u * 6.0 - phase * flow_speed * 4.2 + seed) * 0.026 * u;
-    VERTEX.x += flutter;
-    VERTEX.y += cos(u * 4.5 - phase * flow_speed * 3.4 + seed) * 0.018 * u;
-    if (mode == 1) {
-        // Feather lifts the slipstream gently upward to convey lightness.
-        VERTEX.y += pow(u, 1.35) * 0.42;
-    } else if (mode == 3) {
-        // Burst fans the wake slightly wider on activation surge.
-        VERTEX.x *= 1.0 + pulse * 0.25 * u;
-    }
+    float sway = sin(u * 4.5 - phase * flow_speed * 2.6 + seed) * 0.024 * u;
+    VERTEX.x += sway;
+    VERTEX.z += cos(u * 3.8 - phase * flow_speed * 2.1 + seed) * 0.014 * u;
+    VERTEX.y += pulse * 0.06 * u;
 }
 
 void fragment() {
@@ -698,29 +1455,57 @@ void fragment() {
     float v = UV.y;
     float seed = COLOR.r;
 
-    // Soft feathered cross-section and smooth front/tail taper.
-    float across = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 1.6);
-    float along = smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.20, u);
+    float across = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 1.5);
+    float along = smoothstep(0.0, 0.045, u) * smoothstep(1.0, 0.16, u);
 
-    // Animated flowing wind filaments racing backward along the ribbon.
-    float travel = u * 2.2 - phase * flow_speed * 1.45 + seed * 5.0;
-    float band1 = 0.55 + 0.45 * sin(travel * 6.2831853);
-    float dash = fract(u * 1.35 - phase * flow_speed * 1.1 + seed * 3.7);
-    float filament = smoothstep(0.05, 0.30, dash) * smoothstep(0.88, 0.30, dash);
-    float core = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 3.0) * filament;
+    // Rising airy wisps and tiny ascending luminous motes.
+    float rise = fract(u * 1.8 - phase * flow_speed * 0.95 + seed * 4.3);
+    float wisp = smoothstep(0.04, 0.32, rise) * smoothstep(0.86, 0.32, rise);
+    float mote_u = fract(u * 3.6 - phase * flow_speed * 1.35 + seed * 7.1);
+    float mote = exp(-pow((mote_u - 0.5) * 9.0, 2.0)) * pow(across, 2.2);
 
-    float flow = mix(0.35, 1.0, band1 * 0.55 + filament * 0.55);
-    float boost_alpha = (mode == 3) ? 0.62 : (mode == 2 ? 0.54 : 0.48);
-    float alpha = across * along * flow * (boost_alpha + pulse * 0.18) * intensity;
+    float flow = mix(0.32, 0.95, wisp) + mote * 0.55;
+    float alpha = across * along * flow * (0.40 + pulse * 0.14) * intensity;
 
-    vec3 col = mix(accent_color, secondary_color, clamp(core * 0.85 + pulse * 0.35, 0.0, 1.0));
-    ALBEDO = col * (1.15 + pulse * 0.4);
-    ALPHA = clamp(alpha, 0.0, 0.78);
+    vec3 col = mix(accent_color, secondary_color, clamp(wisp * 0.45 + mote * 0.75 + pulse * 0.25, 0.0, 1.0));
+    ALBEDO = col * (1.12 + pulse * 0.25);
+    ALPHA = clamp(alpha, 0.0, 0.50);
 }
 "#;
 
-/// Subtle translucent slipstream wake wash hovering just over the asphalt behind the rear wheel.
-const GROUND_WAKE_SHADER: &str = r#"
+/// Feather: calm buoyant lift-cushion halo with expanding concentric oval rings under the bike.
+const FEATHER_HALO_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+uniform vec3 accent_color : source_color = vec3(0.24, 0.84, 0.55);
+uniform vec3 secondary_color : source_color = vec3(0.83, 1.00, 0.91);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 0.95;
+
+void fragment() {
+    vec2 p = (UV - vec2(0.5)) * 2.0;
+    float r = length(p);
+    if (r > 1.0) {
+        discard;
+    }
+
+    float cushion = pow(clamp(1.0 - r, 0.0, 1.0), 2.0) * 0.18;
+    float ring_wave = fract(r * 1.75 - phase * flow_speed * 0.70);
+    float ring = smoothstep(0.06, 0.22, ring_wave) * smoothstep(0.46, 0.22, ring_wave);
+    float edge_fade = smoothstep(1.0, 0.55, r) * smoothstep(0.04, 0.22, r);
+
+    float alpha = (cushion + ring * edge_fade * (0.24 + pulse * 0.14)) * intensity;
+    vec3 col = mix(accent_color, secondary_color, ring * 0.65 + pulse * 0.25);
+    ALBEDO = col * 1.1;
+    ALPHA = clamp(alpha, 0.0, 0.34);
+}
+"#;
+
+/// Aero: smooth, tight wind-tunnel laminar slipstream ribbons & overhead spine flow sheet.
+const AERO_RIBBON_SHADER: &str = r#"
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
 
@@ -729,120 +1514,270 @@ uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
 uniform float intensity = 0.0;
 uniform float pulse = 0.0;
 uniform float phase = 0.0;
-uniform float flow_speed = 1.8;
-uniform int mode = 2;
+uniform float flow_speed = 1.75;
+
+void vertex() {
+    float u = UV.x;
+    float seed = COLOR.r * 6.2831853;
+    // Ultra-calm silk-like laminar glide with minimal flutter.
+    VERTEX.x += sin(u * 4.2 - phase * flow_speed * 3.0 + seed) * 0.010 * u;
+    VERTEX.y += cos(u * 3.6 - phase * flow_speed * 2.4 + seed) * 0.008 * u;
+}
+
+void fragment() {
+    float u = UV.x;
+    float v = UV.y;
+    float seed = COLOR.r;
+    float weight = COLOR.g;
+
+    float across = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 1.8);
+    float along = smoothstep(0.0, 0.035, u) * smoothstep(1.0, 0.16, u);
+
+    float travel = u * 1.8 - phase * flow_speed * 1.35 + seed * 5.0;
+    float glide = 0.68 + 0.32 * sin(travel * 6.2831853);
+    float core = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 3.6);
+
+    float alpha = across * along * glide * weight * (0.50 + pulse * 0.14) * intensity;
+    vec3 col = mix(accent_color, secondary_color, clamp(core * 0.85 + pulse * 0.25, 0.0, 1.0));
+    ALBEDO = col * (1.15 + pulse * 0.25);
+    ALPHA = clamp(alpha, 0.0, 0.54);
+}
+"#;
+
+/// Aero: sleek twin-track smooth laminar slipstream sheen on the asphalt behind the rear tyre.
+const AERO_WAKE_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+uniform vec3 accent_color : source_color = vec3(0.31, 0.66, 1.0);
+uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 1.75;
 
 void fragment() {
     float u = UV.x;
     float v = UV.y;
     float center_dist = abs(v - 0.5) * 2.0;
 
-    float across = pow(clamp(1.0 - center_dist, 0.0, 1.0), 1.8);
-    float along = smoothstep(0.0, 0.22, u) * smoothstep(1.0, 0.12, u);
+    float along = smoothstep(0.0, 0.09, u) * smoothstep(1.0, 0.14, u);
+    // Two sleek outer slipstream rails plus a calm translucent center wash.
+    float rail = exp(-pow((center_dist - 0.52) * 5.5, 2.0));
+    float center_wash = pow(clamp(1.0 - center_dist, 0.0, 1.0), 2.0) * 0.12;
+    float glide = 0.72 + 0.28 * sin((u * 2.2 - phase * flow_speed * 1.4) * 6.2831853);
 
-    // Swept chevron slipstream ripples travelling backward along the road.
-    float chevron_u = u - center_dist * 0.28;
-    float wave = fract(chevron_u * 2.6 - phase * flow_speed * 1.35);
-    float ripple = smoothstep(0.0, 0.28, wave) * smoothstep(0.68, 0.28, wave);
-
-    float base_wash = (mode == 1) ? 0.14 : (mode == 2 ? 0.16 : 0.20);
-    float ripple_gain = (mode == 3) ? 0.22 : 0.16;
-    float alpha = across * along * (base_wash + ripple * ripple_gain + pulse * 0.12) * intensity;
-
-    vec3 col = mix(accent_color, secondary_color, ripple * 0.55 + pulse * 0.25);
+    float alpha = along * (center_wash + rail * glide * (0.20 + pulse * 0.10)) * intensity;
+    vec3 col = mix(accent_color, secondary_color, rail * 0.62 + pulse * 0.20);
     ALBEDO = col * 1.1;
-    ALPHA = clamp(alpha, 0.0, 0.42);
+    ALPHA = clamp(alpha, 0.0, 0.30);
 }
 "#;
 
-/// Build 6 sleek curved slipstream ribbons around and behind the rider in one mesh.
-fn build_slipstream_mesh() -> Gd<ArrayMesh> {
-    struct RibbonSpec {
-        start: Vector3,
-        end: Vector3,
-        half_width: f32,
-        tilt: Vector3,
-        seed: f32,
-    }
+/// Burst: punchy ember-gold sprint streaks anchored to the shoulders & rear dropouts.
+const BURST_STREAK_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
 
-    let specs = [
-        // Upper shoulder slipstream ribbons.
-        RibbonSpec {
-            start: Vector3::new(-0.35, 1.24, 0.04),
-            end: Vector3::new(-0.24, 1.16, 2.08),
-            half_width: 0.032,
-            tilt: Vector3::new(0.70, 0.71, 0.0),
-            seed: 0.11,
-        },
-        RibbonSpec {
-            start: Vector3::new(0.35, 1.24, 0.04),
-            end: Vector3::new(0.24, 1.16, 2.08),
-            half_width: 0.032,
-            tilt: Vector3::new(0.70, -0.71, 0.0),
-            seed: 0.43,
-        },
-        // Mid-hip aerodynamic ribbons.
-        RibbonSpec {
-            start: Vector3::new(-0.29, 0.80, 0.14),
-            end: Vector3::new(-0.19, 0.74, 1.96),
-            half_width: 0.026,
-            tilt: Vector3::new(0.55, 0.83, 0.0),
-            seed: 0.67,
-        },
-        RibbonSpec {
-            start: Vector3::new(0.29, 0.80, 0.14),
-            end: Vector3::new(0.19, 0.74, 1.96),
-            half_width: 0.026,
-            tilt: Vector3::new(0.55, -0.83, 0.0),
-            seed: 0.29,
-        },
-        // Lower rear-triangle / wheel wake ribbons.
-        RibbonSpec {
-            start: Vector3::new(-0.15, 0.34, 0.30),
-            end: Vector3::new(-0.09, 0.28, 2.15),
-            half_width: 0.023,
-            tilt: Vector3::new(0.85, 0.52, 0.0),
-            seed: 0.82,
-        },
-        RibbonSpec {
-            start: Vector3::new(0.15, 0.34, 0.30),
-            end: Vector3::new(0.09, 0.28, 2.15),
-            half_width: 0.023,
-            tilt: Vector3::new(0.85, -0.52, 0.0),
-            seed: 0.54,
-        },
-    ];
+uniform vec3 accent_color : source_color = vec3(1.00, 0.82, 0.40);
+uniform vec3 secondary_color : source_color = vec3(0.94, 0.54, 0.29);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 2.60;
 
-    const SEGMENTS: usize = 16;
+void vertex() {
+    float u = UV.x;
+    float seed = COLOR.r * 6.2831853;
+    VERTEX.x += sin(u * 7.5 - phase * flow_speed * 4.8 + seed) * 0.015 * u;
+    VERTEX.y += cos(u * 6.0 - phase * flow_speed * 4.0 + seed) * 0.011 * u;
+    VERTEX.x *= 1.0 + pulse * 0.18 * u;
+}
+
+void fragment() {
+    float u = UV.x;
+    float v = UV.y;
+    float seed = COLOR.r;
+
+    float across = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 1.5);
+    float along = smoothstep(0.0, 0.03, u) * smoothstep(1.0, 0.12, u);
+
+    // High-energy staccato golden-ember comet dashes racing backward.
+    float dash_coord = fract(u * 2.2 - phase * flow_speed * 1.45 + seed * 3.7);
+    float dash = smoothstep(0.04, 0.24, dash_coord) * smoothstep(0.74, 0.24, dash_coord);
+    float core = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 3.0);
+
+    float flow = mix(0.28, 1.0, dash);
+    float alpha = across * along * flow * (0.48 + pulse * 0.18) * intensity;
+
+    vec3 col = mix(secondary_color, accent_color, clamp(core * 0.70 + (1.0 - u) * 0.45 + pulse * 0.25, 0.0, 1.0));
+    ALBEDO = col * (1.18 + pulse * 0.35);
+    ALPHA = clamp(alpha, 0.0, 0.54);
+}
+"#;
+
+/// Burst: crisp concentric golden-ember propulsion rings launching backward off the rear wheel.
+const BURST_RINGS_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+uniform vec3 accent_color : source_color = vec3(1.00, 0.82, 0.40);
+uniform vec3 secondary_color : source_color = vec3(0.94, 0.54, 0.29);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 2.60;
+
+void fragment() {
+    float u = UV.x;
+    float v = UV.y;
+
+    float along = smoothstep(0.0, 0.10, u) * smoothstep(1.0, 0.18, u);
+    // Keep top & sides crisp while softly fading the bottom edge above the road wake.
+    float top_mask = smoothstep(-0.92, -0.10, cos(v * 6.2831853));
+
+    float ring_coord = fract(u * 2.35 - phase * flow_speed * 1.15);
+    float ring = smoothstep(0.04, 0.16, ring_coord) * smoothstep(0.42, 0.16, ring_coord);
+    float lead = exp(-pow((ring_coord - 0.16) * 14.0, 2.0));
+
+    float alpha = along * top_mask * (ring * 0.32 + lead * (0.14 + pulse * 0.14)) * intensity;
+    vec3 col = mix(secondary_color, accent_color, clamp(lead * 0.85 + 0.25, 0.0, 1.0));
+    ALBEDO = col * (1.18 + pulse * 0.35);
+    ALPHA = clamp(alpha, 0.0, 0.38);
+}
+"#;
+
+/// Burst: energetic swept-chevron heat wake racing backward on the road behind the rear tyre.
+const BURST_WAKE_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+uniform vec3 accent_color : source_color = vec3(1.00, 0.82, 0.40);
+uniform vec3 secondary_color : source_color = vec3(0.94, 0.54, 0.29);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 2.60;
+
+void fragment() {
+    float u = UV.x;
+    float v = UV.y;
+    float center_dist = abs(v - 0.5) * 2.0;
+
+    float across = pow(clamp(1.0 - center_dist, 0.0, 1.0), 1.6);
+    float along = smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.14, u);
+
+    float chevron_u = u - center_dist * 0.30;
+    float wave = fract(chevron_u * 2.8 - phase * flow_speed * 1.45);
+    float ripple = smoothstep(0.0, 0.24, wave) * smoothstep(0.62, 0.24, wave);
+
+    float alpha = across * along * (0.12 + ripple * 0.24 + pulse * 0.12) * intensity;
+    vec3 col = mix(secondary_color, accent_color, ripple * 0.72 + pulse * 0.20);
+    ALBEDO = col * 1.15;
+    ALPHA = clamp(alpha, 0.0, 0.36);
+}
+"#;
+
+/// Build one curved strip mesh in anchor-local space (starts at `(0, 0, 0)` on the body).
+fn build_strip_mesh(
+    segments: usize,
+    half_width: f32,
+    side_axis: Vector3,
+    seed: f32,
+    weight: f32,
+    sample_center: impl Fn(f32) -> Vector3,
+    sample_taper: impl Fn(f32) -> f32,
+) -> Gd<ArrayMesh> {
     let mut positions = PackedVector3Array::new();
     let mut normals = PackedVector3Array::new();
     let mut uvs = PackedVector2Array::new();
     let mut colors = PackedColorArray::new();
     let mut indices = PackedInt32Array::new();
 
-    for spec in specs {
-        let base_vertex = positions.len() as i32;
-        let side = spec.tilt.normalized();
-        for step in 0..=SEGMENTS {
-            let t = step as f32 / SEGMENTS as f32;
-            let center = spec.start.lerp(spec.end, t);
-            let taper = 0.55 + 0.45 * (t * std::f32::consts::PI).sin();
-            let hw = spec.half_width * taper;
-            positions.push(center - side * hw);
-            positions.push(center + side * hw);
+    let side = side_axis.normalized();
+    let color = Color::from_rgba(seed, weight, 1.0, 1.0);
+    for step in 0..=segments {
+        let t = step as f32 / segments as f32;
+        let center = sample_center(t);
+        let hw = half_width * sample_taper(t);
+        positions.push(center - side * hw);
+        positions.push(center + side * hw);
+        normals.push(Vector3::UP);
+        normals.push(Vector3::UP);
+        uvs.push(Vector2::new(t, 0.0));
+        uvs.push(Vector2::new(t, 1.0));
+        colors.push(color);
+        colors.push(color);
+    }
+    for step in 0..segments {
+        let i0 = (step * 2) as i32;
+        let i1 = i0 + 1;
+        let i2 = i0 + 2;
+        let i3 = i0 + 3;
+        indices.push(i0);
+        indices.push(i2);
+        indices.push(i1);
+        indices.push(i1);
+        indices.push(i2);
+        indices.push(i3);
+    }
+
+    mesh_from_arrays(positions, normals, uvs, Some(colors), indices)
+}
+
+/// Feather rising updraft plume curving gently outward, up, and back from a body anchor.
+fn build_feather_plume_mesh(
+    side: f32,
+    rise_y: f32,
+    drift_z: f32,
+    half_width: f32,
+    seed: f32,
+) -> Gd<ArrayMesh> {
+    build_strip_mesh(
+        16,
+        half_width,
+        Vector3::new(0.68, -side * 0.22, side * 0.70),
+        seed,
+        1.0,
+        |t| {
+            let x = side
+                * (0.095 * (t * std::f32::consts::PI * 0.85).sin()
+                    + 0.025 * t
+                    + 0.018 * (t * std::f32::consts::PI * 2.0).sin() * t);
+            let y = rise_y * t.powf(0.82);
+            let z = drift_z * t.powf(1.10);
+            Vector3::new(x, y, z)
+        },
+        |t| 0.45 + 0.55 * (t * std::f32::consts::PI).sin() * (1.0 - 0.30 * t),
+    )
+}
+
+/// Feather elliptical lift-cushion plane under the bike wheelbase.
+fn build_feather_halo_mesh(rx: f32, rz: f32) -> Gd<ArrayMesh> {
+    const GRID: usize = 8;
+    let mut positions = PackedVector3Array::new();
+    let mut normals = PackedVector3Array::new();
+    let mut uvs = PackedVector2Array::new();
+    let mut indices = PackedInt32Array::new();
+
+    for iz in 0..=GRID {
+        let vz = iz as f32 / GRID as f32;
+        let z = (vz * 2.0 - 1.0) * rz;
+        for ix in 0..=GRID {
+            let vx = ix as f32 / GRID as f32;
+            let x = (vx * 2.0 - 1.0) * rx;
+            positions.push(Vector3::new(x, 0.0, z));
             normals.push(Vector3::UP);
-            normals.push(Vector3::UP);
-            uvs.push(Vector2::new(t, 0.0));
-            uvs.push(Vector2::new(t, 1.0));
-            let color = Color::from_rgba(spec.seed, 1.0, 1.0, 1.0);
-            colors.push(color);
-            colors.push(color);
+            uvs.push(Vector2::new(vx, vz));
         }
-        for step in 0..SEGMENTS {
-            let i0 = base_vertex + (step * 2) as i32;
+    }
+    let stride = (GRID + 1) as i32;
+    for iz in 0..GRID as i32 {
+        for ix in 0..GRID as i32 {
+            let i0 = iz * stride + ix;
             let i1 = i0 + 1;
-            let i2 = i0 + 2;
-            let i3 = i0 + 3;
+            let i2 = i0 + stride;
+            let i3 = i2 + 1;
             indices.push(i0);
             indices.push(i2);
             indices.push(i1);
@@ -852,21 +1787,143 @@ fn build_slipstream_mesh() -> Gd<ArrayMesh> {
         }
     }
 
-    let mut arrays = VarArray::new();
-    arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
-    arrays.set(ArrayType::VERTEX.ord() as usize, &positions.to_variant());
-    arrays.set(ArrayType::NORMAL.ord() as usize, &normals.to_variant());
-    arrays.set(ArrayType::TEX_UV.ord() as usize, &uvs.to_variant());
-    arrays.set(ArrayType::COLOR.ord() as usize, &colors.to_variant());
-    arrays.set(ArrayType::INDEX.ord() as usize, &indices.to_variant());
-
-    let mut mesh = ArrayMesh::new_gd();
-    mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays);
-    mesh
+    mesh_from_arrays(positions, normals, uvs, None, indices)
 }
 
-/// Build the subtle flat wake strip hovering just above the road behind the rear tyre.
-fn build_ground_wake_mesh() -> Gd<ArrayMesh> {
+/// Aero aerodynamic laminar slipstream ribbon peeling smoothly off a shoulder or hip.
+fn build_aero_ribbon_mesh(
+    side: f32,
+    bow_x: f32,
+    drop_y: f32,
+    len_z: f32,
+    half_width: f32,
+    seed: f32,
+) -> Gd<ArrayMesh> {
+    build_strip_mesh(
+        16,
+        half_width,
+        Vector3::new(0.65, side * 0.76, 0.0),
+        seed,
+        1.0,
+        |t| {
+            // Bow gently past the shoulder/hip contour then draw smoothly back into the wake.
+            let bow = (t * std::f32::consts::PI).sin() * bow_x;
+            let converge = t * t * bow_x * 0.65;
+            Vector3::new(side * (bow - converge), drop_y * t.powf(1.15), len_z * t)
+        },
+        |t| (0.65 + 0.35 * (t * std::f32::consts::PI).sin()) * (1.0 - 0.60 * t * t),
+    )
+}
+
+/// Aero gently arched laminar flow sheet grazing off the rider's upper back.
+fn build_aero_spine_mesh() -> Gd<ArrayMesh> {
+    const SEGMENTS: usize = 14;
+    const ACROSS: usize = 4;
+    let mut positions = PackedVector3Array::new();
+    let mut normals = PackedVector3Array::new();
+    let mut uvs = PackedVector2Array::new();
+    let mut colors = PackedColorArray::new();
+    let mut indices = PackedInt32Array::new();
+
+    let color = Color::from_rgba(0.35, 0.68, 1.0, 1.0);
+    for step in 0..=SEGMENTS {
+        let t = step as f32 / SEGMENTS as f32;
+        let cy = 0.055 * (t * std::f32::consts::PI * 0.85).sin() - 0.16 * t.powf(1.35);
+        let cz = 1.02 * t;
+        let hw = 0.088 * (1.0 - 0.62 * t) * (0.68 + 0.32 * (t * std::f32::consts::PI).sin());
+        for col in 0..=ACROSS {
+            let v = col as f32 / ACROSS as f32;
+            let s = v * 2.0 - 1.0;
+            let x = s * hw;
+            let y = cy - 0.022 * s * s;
+            positions.push(Vector3::new(x, y, cz));
+            normals.push(Vector3::UP);
+            uvs.push(Vector2::new(t, v));
+            colors.push(color);
+        }
+    }
+    let stride = (ACROSS + 1) as i32;
+    for step in 0..SEGMENTS as i32 {
+        for col in 0..ACROSS as i32 {
+            let i0 = step * stride + col;
+            let i1 = i0 + 1;
+            let i2 = i0 + stride;
+            let i3 = i2 + 1;
+            indices.push(i0);
+            indices.push(i2);
+            indices.push(i1);
+            indices.push(i1);
+            indices.push(i2);
+            indices.push(i3);
+        }
+    }
+
+    mesh_from_arrays(positions, normals, uvs, Some(colors), indices)
+}
+
+/// Burst crisp tapered comet streak anchored to a shoulder or rear dropout.
+fn build_burst_streak_mesh(
+    side: f32,
+    flare_x: f32,
+    drop_y: f32,
+    len_z: f32,
+    half_width: f32,
+    seed: f32,
+) -> Gd<ArrayMesh> {
+    build_strip_mesh(
+        16,
+        half_width,
+        Vector3::new(0.72, side * 0.69, 0.0),
+        seed,
+        1.0,
+        |t| Vector3::new(side * flare_x * t.powf(1.2), drop_y * t, len_z * t),
+        |t| (1.0 - t).powf(0.65).max(0.08),
+    )
+}
+
+/// Burst open-ended expanding translucent cone for rear-wheel propulsion pulse rings.
+fn build_burst_rings_mesh(len_z: f32, r_start: f32, r_end: f32) -> Gd<ArrayMesh> {
+    const SEGMENTS: usize = 16;
+    const RADIAL: usize = 24;
+    let mut positions = PackedVector3Array::new();
+    let mut normals = PackedVector3Array::new();
+    let mut uvs = PackedVector2Array::new();
+    let mut indices = PackedInt32Array::new();
+
+    for step in 0..=SEGMENTS {
+        let u = step as f32 / SEGMENTS as f32;
+        let z = len_z * u;
+        let r = r_start + (r_end - r_start) * u.powf(0.85);
+        for seg in 0..=RADIAL {
+            let v = seg as f32 / RADIAL as f32;
+            let angle = v * std::f32::consts::TAU;
+            let (sin_a, cos_a) = angle.sin_cos();
+            positions.push(Vector3::new(r * sin_a, r * cos_a, z));
+            normals.push(Vector3::new(sin_a, cos_a, 0.0));
+            uvs.push(Vector2::new(u, v));
+        }
+    }
+    let stride = (RADIAL + 1) as i32;
+    for step in 0..SEGMENTS as i32 {
+        for seg in 0..RADIAL as i32 {
+            let i0 = step * stride + seg;
+            let i1 = i0 + 1;
+            let i2 = i0 + stride;
+            let i3 = i2 + 1;
+            indices.push(i0);
+            indices.push(i2);
+            indices.push(i1);
+            indices.push(i1);
+            indices.push(i2);
+            indices.push(i3);
+        }
+    }
+
+    mesh_from_arrays(positions, normals, uvs, None, indices)
+}
+
+/// Build a flat wake strip starting at `(0, 0, 0)` (anchored directly at the rear tyre contact).
+fn build_ground_wake_mesh(len_z: f32, start_hw: f32, end_hw: f32) -> Gd<ArrayMesh> {
     const SEGMENTS: usize = 12;
     let mut positions = PackedVector3Array::new();
     let mut normals = PackedVector3Array::new();
@@ -875,11 +1932,10 @@ fn build_ground_wake_mesh() -> Gd<ArrayMesh> {
 
     for step in 0..=SEGMENTS {
         let t = step as f32 / SEGMENTS as f32;
-        let z = 0.25 + t * 1.90;
-        let hw = 0.24 + t * 0.16;
-        let y = 0.055;
-        positions.push(Vector3::new(-hw, y, z));
-        positions.push(Vector3::new(hw, y, z));
+        let z = t * len_z;
+        let hw = start_hw + t * (end_hw - start_hw);
+        positions.push(Vector3::new(-hw, 0.0, z));
+        positions.push(Vector3::new(hw, 0.0, z));
         normals.push(Vector3::UP);
         normals.push(Vector3::UP);
         uvs.push(Vector2::new(t, 0.0));
@@ -898,11 +1954,24 @@ fn build_ground_wake_mesh() -> Gd<ArrayMesh> {
         indices.push(i3);
     }
 
+    mesh_from_arrays(positions, normals, uvs, None, indices)
+}
+
+fn mesh_from_arrays(
+    positions: PackedVector3Array,
+    normals: PackedVector3Array,
+    uvs: PackedVector2Array,
+    colors: Option<PackedColorArray>,
+    indices: PackedInt32Array,
+) -> Gd<ArrayMesh> {
     let mut arrays = VarArray::new();
     arrays.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
     arrays.set(ArrayType::VERTEX.ord() as usize, &positions.to_variant());
     arrays.set(ArrayType::NORMAL.ord() as usize, &normals.to_variant());
     arrays.set(ArrayType::TEX_UV.ord() as usize, &uvs.to_variant());
+    if let Some(colors) = colors {
+        arrays.set(ArrayType::COLOR.ord() as usize, &colors.to_variant());
+    }
     arrays.set(ArrayType::INDEX.ord() as usize, &indices.to_variant());
 
     let mut mesh = ArrayMesh::new_gd();

@@ -38,6 +38,7 @@ struct RoadSuperBlock {
 /// Samples of a centreline, indexed on the ground plane.
 pub struct RoadIndex {
     samples: Vec<[f32; 3]>,
+    bank_sin: Vec<f32>,
     cells: HashMap<(i32, i32), Vec<u32>>,
     blocks: Vec<RoadBlock>,
     super_blocks: Vec<RoadSuperBlock>,
@@ -102,10 +103,87 @@ impl RoadIndex {
         }
         Self {
             samples: samples.to_vec(),
+            bank_sin: Vec::new(),
             cells,
             blocks,
             super_blocks,
         }
+    }
+
+    /// Per-sample `sin(bank_rad)` for camber-aware roadbed height. Cleared when lengths differ.
+    pub fn set_banks(&mut self, bank_rad: &[f32]) {
+        if bank_rad.len() == self.samples.len() {
+            self.bank_sin = bank_rad.iter().map(|b| b.sin()).collect();
+        } else {
+            self.bank_sin.clear();
+        }
+    }
+
+    /// Vertical shift of the road bed under banked asphalt (`+` raises terrain at `x`,`z`).
+    #[must_use]
+    pub fn bank_height_offset(&self, x: f32, z: f32) -> f32 {
+        if self.bank_sin.len() != self.samples.len() || self.samples.len() < 2 {
+            return 0.0;
+        }
+        let Some(best_i) = self.nearest_sample_index(x, z, 20.0) else {
+            return 0.0;
+        };
+        let sin_b = self.bank_sin[best_i];
+        if sin_b.abs() < 1.0e-5 {
+            return 0.0;
+        }
+        let prev = best_i.saturating_sub(1);
+        let next = (best_i + 1).min(self.samples.len() - 1);
+        let dx = self.samples[next][0] - self.samples[prev][0];
+        let dz = self.samples[next][2] - self.samples[prev][2];
+        let len = dx.hypot(dz);
+        if len < 1.0e-4 {
+            return 0.0;
+        }
+        let fx = dx / len;
+        let fz = dz / len;
+        let right_x = -fz;
+        let right_z = fx;
+        let center = self.samples[best_i];
+        let vx = x - center[0];
+        let vz = z - center[2];
+        let lateral = vx * right_x + vz * right_z;
+        let dist = vx.hypot(vz);
+        let fade = 1.0 - crate::relief::smoothstep(crate::relief::FLAT_M, 18.0, dist);
+        -lateral.clamp(-5.6, 5.6) * sin_b * fade
+    }
+
+    fn nearest_sample_index(&self, x: f32, z: f32, radius_m: f32) -> Option<usize> {
+        if !x.is_finite() || !z.is_finite() || !radius_m.is_finite() || radius_m < 0.0 {
+            return None;
+        }
+        let radius_sq = radius_m * radius_m;
+        let r = (radius_m / CELL_M).ceil() as i32;
+        let cx = cell_of(x);
+        let cz = cell_of(z);
+        let mut best_d_sq = radius_sq;
+        let mut best_i = None;
+        for iz in (cz - r)..=(cz + r) {
+            for ix in (cx - r)..=(cx + r) {
+                let Some(bucket) = self.cells.get(&(ix, iz)) else {
+                    continue;
+                };
+                for &index in bucket {
+                    let idx = index as usize;
+                    let Some(sample) = self.samples.get(idx) else {
+                        continue;
+                    };
+                    let dx = sample[0] - x;
+                    let dz = sample[2] - z;
+                    let d2 = dx * dx + dz * dz;
+                    if d2 <= best_d_sq {
+                        best_d_sq = d2;
+                        best_i = Some(idx);
+                    }
+                }
+            }
+        }
+        best_i
     }
 
     fn sphere_may_reach(&self, center_d2: f32, radius: f32, limit_sqrt: f32) -> bool {
@@ -807,6 +885,63 @@ mod tests {
         assert!(
             (point - 1.0).abs() < 1.0e-5,
             "nearest sample still ~1 m: {point}"
+        );
+    }
+
+    #[test]
+    fn bank_height_offset_zero_on_flat_road() {
+        let samples = vec![[0.0_f32, 10.0, 0.0], [0.0, 10.0, 50.0], [0.0, 10.0, 100.0]];
+        let mut index = RoadIndex::build(&samples);
+        index.set_banks(&[0.0, 0.0, 0.0]);
+        assert_eq!(index.bank_height_offset(0.0, 25.0), 0.0);
+        index.set_banks(&[0.0, 0.0]); // length mismatch clears banks
+        assert_eq!(index.bank_height_offset(-3.0, 25.0), 0.0);
+    }
+
+    #[test]
+    fn bank_height_offset_right_bank_lowers_right_raises_left() {
+        let samples = vec![[0.0_f32, 10.0, 0.0], [0.0, 10.0, 100.0]];
+        let mut index = RoadIndex::build(&samples);
+        let bank = 0.105_f32;
+        let sin_b = bank.sin();
+        index.set_banks(&[bank, bank]);
+        // Travel +Z: rider right is -X (lateral +3 at x = -3).
+        let right = index.bank_height_offset(-3.0, 0.5);
+        let left = index.bank_height_offset(3.0, 0.5);
+        assert!(
+            (right - (-3.0 * sin_b)).abs() < 1.0e-4,
+            "right inside should drop bed: {right}"
+        );
+        assert!(
+            (left - (3.0 * sin_b)).abs() < 1.0e-4,
+            "left outside should raise bed: {left}"
+        );
+    }
+
+    #[test]
+    fn bank_height_offset_linear_in_shoulder_and_fades_by_18m() {
+        let samples: Vec<[f32; 3]> = (0..=20)
+            .map(|step| [0.0_f32, 10.0, step as f32 * 2.0])
+            .collect();
+        let mut index = RoadIndex::build(&samples);
+        let bank = 0.08_f32;
+        let sin_b = bank.sin();
+        let banks = vec![bank; samples.len()];
+        index.set_banks(&banks);
+        let query_z = 20.0_f32;
+        for lateral in [-5.6_f32, -3.0, 0.0, 3.0, 5.6] {
+            let x = -lateral;
+            let y = index.bank_height_offset(x, query_z);
+            let expect = -lateral.clamp(-5.6, 5.6) * sin_b;
+            assert!(
+                (y - expect).abs() < 1.0e-4,
+                "lateral {lateral}: got {y}, expect {expect}"
+            );
+        }
+        let at_flat_edge = index.bank_height_offset(-20.0, query_z);
+        assert!(
+            at_flat_edge.abs() < 1.0e-4,
+            "fade to zero by 18 m: {at_flat_edge}"
         );
     }
 

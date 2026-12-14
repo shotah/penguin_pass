@@ -55,7 +55,9 @@ run_cargo() {
 }
 
 usage() {
-    echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|shots|trailer|run|scan|controllers|fetch|play|export|package|licenses|release}" >&2
+    echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|shots|course-shots|trailer|run|scan|controllers|course-check|fetch|play|export|package|licenses|release}" >&2
+    echo "course-check: ./x course-check [--built-in] [--strict] [--json] [--report-dir DIR] [<route.json>...]" >&2
+    echo "course-shots: ./x course-shots <penguin_pass|lonely_road|route_id|path/to/route.json> [DIR]" >&2
     echo "shots: ./x shots [DIR]  (default: target/shots/verify)" >&2
     echo "trailer: ./x trailer [scenes...]  (writes target/trailer/trailer.mp4 and docs/img/trailer.mp4)" >&2
     echo "play:  ./x play [--windowed|--fullscreen] [--resolution WxH] [--quit-after N] [--scratch-data] [--] [game args]" >&2
@@ -282,6 +284,191 @@ cmd_scan() {
 cmd_controllers() {
     run_cargo build -p pp-controllers --bin pp-controller-scan
     "$ROOT/target/debug/pp-controller-scan" "$@"
+}
+
+# Lints one or more route JSON files (or --built-in) against docs/course-design.md.
+cmd_course_check() {
+    local -a args=()
+    local arg
+    for arg in "$@"; do
+        if [[ "${PP_NATIVE:-}" != 1 && "$arg" == "$ROOT/"* ]]; then
+            args+=("${arg#"$ROOT/"}")
+        elif [[ "${PP_NATIVE:-}" != 1 && "$arg" == "--report-dir=$ROOT/"* ]]; then
+            args+=("--report-dir=${arg#"--report-dir=$ROOT/"}")
+        else
+            args+=("$arg")
+        fi
+    done
+    run_cargo run -p pp-course --bin pp-course-check -- ${args[@]+"${args[@]}"}
+}
+
+# Generates the Course Review Sheet (map SVG, profile SVG, metrics JSON, stops)
+# and captures multi-act rider's-eye + aerial tour PNGs for one course.
+_CS_TEMP_ROUTE_FILE=""
+_CS_TEMP_REPORT_DIR=""
+_CS_SCRATCH_DIR=""
+_CS_LINT_LOG=""
+_CS_SHOT_LOG=""
+
+cleanup_course_shots() {
+    if [[ -n "$_CS_TEMP_ROUTE_FILE" ]]; then
+        rm -f "$_CS_TEMP_ROUTE_FILE" "${_CS_TEMP_ROUTE_FILE}.import" "${_CS_TEMP_ROUTE_FILE}.uid"
+    fi
+    [[ -n "$_CS_TEMP_REPORT_DIR" ]] && rm -rf "$_CS_TEMP_REPORT_DIR"
+    [[ -n "$_CS_SCRATCH_DIR" ]] && rm -rf "$_CS_SCRATCH_DIR"
+    [[ -n "$_CS_LINT_LOG" ]] && rm -f "$_CS_LINT_LOG"
+    [[ -n "$_CS_SHOT_LOG" ]] && rm -f "$_CS_SHOT_LOG"
+}
+
+cmd_course_shots() {
+    if [[ $# -lt 1 || "$1" == "-h" || "$1" == "--help" ]]; then
+        echo "usage: ./x course-shots <penguin_pass|lonely_road|route_id|path/to/route.json> [out_dir]" >&2
+        exit 1
+    fi
+    local spec="$1"
+    local out_dir_arg="${2:-}"
+    local route_json="" course_id="" default_slug=""
+    _CS_TEMP_ROUTE_FILE=""
+    _CS_TEMP_REPORT_DIR=""
+    _CS_SCRATCH_DIR=""
+    _CS_LINT_LOG=""
+    _CS_SHOT_LOG=""
+    trap cleanup_course_shots EXIT
+
+    if [[ -f "$spec" ]]; then
+        route_json=$(realpath "$spec")
+        if [[ "$route_json" == "$ROOT/godot/routes/"*/route.json ]]; then
+            local rel="${route_json#"$ROOT/godot/routes/"}"
+            course_id="${rel%/route.json}"
+            default_slug="$course_id"
+        elif [[ "$route_json" == "$ROOT/godot/routes/"*.json ]]; then
+            local rel="${route_json#"$ROOT/godot/routes/"}"
+            course_id="${rel%.json}"
+            default_slug="$course_id"
+        else
+            local base
+            base=$(basename "$route_json" .json)
+            default_slug="$base"
+            course_id="tour_tmp_$$"
+            _CS_TEMP_ROUTE_FILE="$ROOT/godot/routes/${course_id}.json"
+            cp -f "$route_json" "$_CS_TEMP_ROUTE_FILE"
+            route_json="$_CS_TEMP_ROUTE_FILE"
+        fi
+    elif [[ -f "$ROOT/godot/routes/$spec/route.json" ]]; then
+        route_json="$ROOT/godot/routes/$spec/route.json"
+        course_id="$spec"
+        default_slug="$spec"
+    elif [[ -f "$ROOT/godot/routes/$spec.json" ]]; then
+        route_json="$ROOT/godot/routes/$spec.json"
+        course_id="$spec"
+        default_slug="$spec"
+    else
+        echo "course-shots: unknown course '$spec' (pass penguin_pass, lonely_road, a route id under godot/routes/, or a .json path)" >&2
+        exit 1
+    fi
+
+    local out_dir
+    if [[ -n "$out_dir_arg" ]]; then
+        mkdir -p "$out_dir_arg"
+        out_dir=$(cd "$out_dir_arg" && pwd)
+    else
+        out_dir="$ROOT/target/shots/course-tour/$default_slug"
+        mkdir -p "$out_dir"
+    fi
+
+    if [[ ! -f "$ROOT/godot/bin/libpp_godot.debug.so" ]]; then
+        echo "course-shots: debug library missing, building" >&2
+        PROFILE=debug cmd_build
+    fi
+
+    local report_dir="$out_dir"
+    if [[ "${PP_NATIVE:-}" != 1 && "$out_dir" != "$ROOT/"* ]]; then
+        _CS_TEMP_REPORT_DIR="$ROOT/target/.tmp-course-shots-$$"
+        mkdir -p "$_CS_TEMP_REPORT_DIR"
+        report_dir="$_CS_TEMP_REPORT_DIR"
+    fi
+
+    _CS_LINT_LOG=$(mktemp)
+    local lint_code=0
+    set +e
+    cmd_course_check --report-dir "$report_dir" "$route_json" >"$_CS_LINT_LOG" 2>&1
+    lint_code=$?
+    set -e
+    cat "$_CS_LINT_LOG"
+
+    if [[ -n "$_CS_TEMP_REPORT_DIR" ]]; then
+        cp -f "$_CS_TEMP_REPORT_DIR"/* "$out_dir/" 2>/dev/null || true
+    fi
+
+    local stops_rel
+    stops_rel=$(awk '/-stops\.txt$/ { print $1 }' "$_CS_LINT_LOG" | tail -n 1)
+    if [[ -z "$stops_rel" ]]; then
+        echo "course-shots: pp-course-check did not produce a *-stops.txt file (exit $lint_code)" >&2
+        exit 1
+    fi
+    local stops_file="$out_dir/$(basename "$stops_rel")"
+    if [[ ! -s "$stops_file" ]]; then
+        echo "course-shots: missing or empty $stops_file" >&2
+        exit 1
+    fi
+    if [[ "$lint_code" -ne 0 ]]; then
+        echo "course-shots: continuing with tour shots despite linter findings (exit $lint_code)" >&2
+    fi
+
+    _CS_SCRATCH_DIR="$ROOT/target/.tmp-course-shots-settings-$$"
+    mkdir -p "$_CS_SCRATCH_DIR"
+    local settings_file="$_CS_SCRATCH_DIR/settings.toml"
+    refresh_extension_list
+    cat >"$settings_file" <<EOF
+fullscreen = false
+dashboard_enabled = false
+time_of_day = "day"
+weather = "clear"
+course = "$course_id"
+EOF
+
+    local -a godot_cmd
+    if [[ -n "${GODOT:-}" ]]; then
+        godot_cmd=("$GODOT")
+    else
+        godot_cmd=(flatpak run org.godotengine.Godot)
+    fi
+
+    _CS_SHOT_LOG=$(mktemp)
+    local code=0
+    set +e
+    "${godot_cmd[@]}" --audio-driver Dummy --path "$ROOT/godot" \
+        --script res://tests/shot.gd -- \
+        --no-bluetooth --fake-trainer --no-sound \
+        --settings "$settings_file" \
+        --tour-file "$stops_file" --dir "$out_dir" \
+        >"$_CS_SHOT_LOG" 2>&1
+    code=$?
+    set -e
+    cat "$_CS_SHOT_LOG"
+
+    local failed=0
+    if ! grep -q 'PENGUIN_PASS_TOUR_DONE' "$_CS_SHOT_LOG"; then
+        echo "course-shots: Rust extension did not report PENGUIN_PASS_TOUR_DONE" >&2
+        failed=1
+    fi
+
+    local stop_name _dist _cam path
+    while IFS=, read -r stop_name _dist _cam; do
+        [[ -n "$stop_name" && "$stop_name" != \#* ]] || continue
+        path="$out_dir/$stop_name.png"
+        if [[ ! -s "$path" ]]; then
+            echo "course-shots: missing or empty $path" >&2
+            failed=1
+        fi
+    done <"$stops_file"
+
+    if [[ "$failed" -ne 0 ]]; then
+        exit 1
+    fi
+    if [[ "$code" -ne 0 ]]; then
+        echo "course-shots: Godot exited $code after PENGUIN_PASS_TOUR_DONE (ignored)" >&2
+    fi
 }
 
 GODOT_VERSION=4.7.2
@@ -850,6 +1037,18 @@ fi
 if [[ "${1:-}" == "controllers" ]]; then
     shift
     cmd_controllers "$@"
+    exit $?
+fi
+
+if [[ "${1:-}" == "course-check" ]]; then
+    shift
+    cmd_course_check "$@"
+    exit $?
+fi
+
+if [[ "${1:-}" == "course-shots" ]]; then
+    shift
+    cmd_course_shots "$@"
     exit $?
 fi
 

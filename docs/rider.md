@@ -1,17 +1,21 @@
 # Road bike and rider model
 
-`crates/pp-rider` generates the cyclist and the bike the player watches.
-Cast expansion, cosmetic frames, and what is still planned live in
-[rider-direction.md](rider-direction.md).
-It has no Godot dependency. `RiderModel::build` makes the meshes once, as
-rigid named parts. `RiderModel::pose` gives every part a transform for a
-crank angle, with the feet locked to the pedals and the hands to the bars.
-Everything is procedural: there is no modelling tool and no asset file.
+`crates/pp-rider` owns the cyclist and bike the player watches: the pose
+solver, IK rig, and procedural mesh builders. Cast expansion, cosmetic frames,
+and what is still planned live in [rider-direction.md](rider-direction.md).
+It has no Godot dependency. `RiderModel::build` can still make every part as
+rigid named `ArrayMesh` geometry. `RiderModel::pose` gives every part a transform
+for a crank angle, with the feet locked to the pedals and the hands to the bars.
 
-It is in the game. `crates/pp-godot/src/rider.rs` builds the 22 parts as
-`ArrayMesh` nodes in `ready` and poses them in `Rider::place`, through
-`RideAnimator`, which turns the ride's distance, cadence, lean, and grade
-into a pose input. The player picks a [rider, kit, and bike frame](#riders-kits-and-bike-frames)
+It is in the game. `crates/pp-godot/src/rider.rs` prefers the Blender-authored
+multi-part `.glb` meshes registered in `manifest.json` under
+`godot/assets/penguin-pass/models/` (`pp_bike_*`, `pp_rider_*`) when a preset
+and frame match. Those imports use the same named-part contract as the procedural
+builder, including `saddle` and `cockpit` ergonomic fit offsets and dynamic
+`Kit` / `KitPattern` material overrides. If an asset is missing or fails to load,
+`rider.rs` falls back to `RiderModel::build` procedural meshes. Each frame,
+`Rider::place` runs through `RideAnimator`, which turns the ride's distance,
+cadence, lean, and grade into a pose input. The player picks a [rider, kit, and bike frame](#riders-kits-and-bike-frames)
 from the title **Rider & bike** screen; settings store `rider`, `kit`, and
 `bike`. Nils on the all-rounder frame is still the reference this file was
 written around. [In the game](#in-the-game) has pictures of that build.
@@ -748,11 +752,26 @@ model. The rest of the game uses what it used before: the `Rider` class,
 `place(position, tangent, distance_m, cadence_rpm, dt, lean)`, and the
 `rider_origin`, `wheel_angle`, and `crank_angle` methods.
 
+### Blender `.glb` meshes vs procedural fallback
+
+At `ready`, `rider.rs` loads the matching `pp_rider_<preset>` and
+`pp_bike_<frame>` entries from `godot/assets/manifest.json` via the asset
+catalog (`res://assets/penguin-pass/models/*.glb`). Each file is a multi-part
+rigid glTF: nine bike meshes and fifteen rider meshes with pivot translations
+preserved in glTF Y-up space, the same part names the procedural builder uses.
+`set_preset`, `set_bike`, and `set_kit` rebuild instances when the player
+changes cosmetics; kit colours still flow through `Kit` and `KitPattern`
+overrides on the imported materials. Saddle height and reach still come from the
+shared rig's `saddle` and `cockpit` anchor offsets before `RiderModel::pose`
+runs. When the catalog cannot resolve an id, the glTF import fails, or the file
+is absent from the pack, `rider.rs` rebuilds from `RiderModel::build` instead
+so every preset remains rideable.
+
 ### What `rider.rs` does
 
-Once, in `ready`: `RiderModel::build`, then one `MeshInstance3D` per part,
-named as the part, all direct children of the rider node. Each part is one
-`ArrayMesh` with one surface per `Surface`:
+Once, in `ready`: load Blender parts when available, otherwise `RiderModel::build`,
+then one `MeshInstance3D` per part, named as the part, all direct children of the
+rider node. Procedural parts are one `ArrayMesh` with one surface per `Surface`:
 
 ```rust
 let mut arrays = VarArray::new();

@@ -25,6 +25,25 @@ pub struct GeneratedRoute {
 }
 
 impl GeneratedRoute {
+    /// Construct a `GeneratedRoute` from validated parts (crate-internal).
+    #[must_use]
+    #[allow(dead_code)]
+    pub(crate) fn from_parts(
+        spec: RouteSpec,
+        json: String,
+        course: Course,
+        attempts: u32,
+        min_radius_m: f64,
+    ) -> Self {
+        Self {
+            spec,
+            json,
+            course,
+            attempts,
+            min_radius_m,
+        }
+    }
+
     /// The spec that produced this route.
     #[must_use]
     pub fn spec(&self) -> &RouteSpec {
@@ -209,9 +228,9 @@ fn try_once(
     })
 }
 
-struct Placed {
-    json: String,
-    course: Course,
+pub(crate) struct Placed {
+    pub(crate) json: String,
+    pub(crate) course: Course,
 }
 
 fn place_json(
@@ -227,7 +246,7 @@ fn place_json(
     Ok(Placed { json, course })
 }
 
-fn fit_3d(segs: &mut [Seg], spans: &mut [Span], distance_m: f64) -> Result<(), String> {
+pub(crate) fn fit_3d(segs: &mut [Seg], spans: &mut [Span], distance_m: f64) -> Result<(), String> {
     for _ in 0..3 {
         let h = geom::horiz(segs);
         grade::sync_length(spans, h)?;
@@ -250,7 +269,7 @@ fn surface_rng_seed(spec: &RouteSpec) -> u64 {
     rng::mix_attempt(spec.seed.wrapping_add(0x5EED_5EED_5EED_5EED), 0)
 }
 
-fn finish_json(spec: &RouteSpec, placed: Placed) -> Result<Placed, String> {
+pub(crate) fn finish_json(spec: &RouteSpec, placed: Placed) -> Result<Placed, String> {
     if spec.kind != CourseKind::Trail {
         return Ok(placed);
     }

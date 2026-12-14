@@ -278,3 +278,43 @@ cargo run -p pp-routegen --example generate -- \
   --seed 7 --distance-km 10 --preset desert \
   --name "Desert 10 km" --out route.json --svg route.svg
 ```
+
+## Organic routes, compound easements, and blueprints
+
+v1 [`generate`](../../crates/pp-routegen/src/generate.rs) remains permanently
+byte-for-byte locked so existing shared seeds keep their exact JSON. New course
+authoring and non-robotic generated routes use three additive modules built
+against [course-design.md](course-design.md):
+
+- **Compound corner easements (`easement`)** — [`apply_easements`](../../crates/pp-routegen/src/easement.rs)
+  and [`solve_compound_arc`](../../crates/pp-routegen/src/easement.rs) upgrade
+  tight circular bends (`R < 120 m`) into symmetric 3-arc compound curves
+  (`R_e -> R_a -> R_e`, default `R_e = 2.2 * R_a`, `18%` transition sweep per
+  side). Exact tangent shortening `Δt` on flanking straights (or exact
+  zero-shortening in-place solving for `180°` hairpins) preserves entry/exit
+  tangents and loop closure to `< 1e-6 m` and eliminates `corner-easement`
+  linter warnings.
+- **Declarative course blueprint compiler (`blueprint`)** — [`Blueprint`](../../crates/pp-routegen/src/blueprint.rs)
+  compiles either an arbitrary non-convex closed 2D waypoint polygon
+  (`Blueprint::from_waypoints`) or high-level [`BlueprintStep`] macros
+  (`Straight`, `Bend`, `Meander`, `SwitchbackCluster`, `ClosureA`, `ClosureB`,
+  `Mark`) into an eased, closed, 3D-fitted `route.json`, parsed `Course`, and
+  `CourseLintReport`. Automatic grades use [`ClimbPersonality`] (`Progressive`,
+  `Staircase`, `FalseFlatWall`, `PunchyRollers`, `SteadyTempo`), reserve a
+  `>= 100 m` crest breather, ease uphill tight bends (`R < 75 m`) by
+  `~3.0 pp`, and pre-ease tight descents (`R < 55 m`) above `-7.0%` starting
+  `>= 60 m` before entry.
+- **Organic route generator (`generate_organic`)** — [`generate_organic`](../../crates/pp-routegen/src/organic.rs)
+  accepts the same [`RouteSpec`] (all four presets, `Terrain::Custom`, and
+  `CourseKind::Trail`) and produces deterministic, non-convex closed routes:
+  - *Flat / Rolling / Desert:* mixes left and right turns
+    (`minority_turn_fraction >= 0.25`) by carving exact collinear macro
+    S-meanders and varied straight lengths into a closed skeleton, then
+    applying compound easements.
+  - *Mountain:* replaces parallel East–West combs with asymmetric, skewed-heading
+    2–3 hairpin clusters (varied radii and leg lengths) separated by scenic
+    balcony traverses, a panoramic ridge crest breather, and a fast flowing
+    sweeping canyon descent.
+  - Every candidate is validated with `pp_course::lint_course` and accepted
+    only with zero linter errors, zero `anti-comb` findings, and zero
+    `corner-easement` warnings on paved roads.

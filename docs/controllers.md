@@ -195,7 +195,7 @@ are the shift paddles.
 Implemented in `crates/pp-view/src/controllers.rs` and wired through
 `crates/pp-godot/src/input_map.rs`. Ride actions include `lane_left`,
 `lane_right`, `power_up`, `power_down`, `pause_menu`, `toggle_camera`,
-`music_next`, and `activate_powerup`. Menu actions are `menu_up`,
+`music_next`, `activate_powerup`, and `brake`. Menu actions are `menu_up`,
 `menu_down`, `menu_left`, `menu_right`, `menu_accept`, and `menu_back`. The
 ride chips name keyboard, Deck, and Zwift keys from `ride_prompts` in
 `crates/pp-view/src/prompts.rs`.
@@ -211,14 +211,15 @@ with `menu_up`.
 | `Up`, Ride `UP` | `power_up` | `menu_up` |
 | `Down`, Ride `DOWN` | `power_down` | `menu_down` |
 | `A`, Ride `A` | `activate_powerup` | `menu_accept` |
-| `B`, Ride `B` | | `menu_back` |
+| `B`, Ride `B` | `brake` (hold) | `menu_back` |
 | `Y`, Ride `Y` | `toggle_camera` | |
 | `Z`, Ride `Z` | `music_next` | |
-| `OnOff`, `OnOffLeft`, `OnOffRight` | `pause_menu` (opens the pause menu while riding; `B` does not) | |
+| `OnOff`, `OnOffLeft`, `OnOffRight` | `pause_menu` (opens the pause menu while riding) | |
 | `Plus`, `ShiftUp`, `ShiftUpRight`, `ShiftDownRight`, `PowerUpRight`, right paddle past the owner's threshold | virtual gear up on trainers with Zwift `0xFC82`; otherwise `power_up` | |
 | `Minus`, `ShiftDown`, `ShiftDownLeft`, `ShiftUpLeft`, `PowerUpLeft`, left paddle | virtual gear down on `0xFC82` trainers; otherwise `power_down` | |
 
-While riding, On/Off opens the pause menu; `B` only backs out of a menu.
+While riding, On/Off opens the pause menu and `B` brakes; with a menu open,
+`B` backs out.
 The left shift row follows the owner's working gear-down map,
 including `ShiftUpLeft`, and should be checked on the hardware before anyone
 trusts the `UP` in the bit name.

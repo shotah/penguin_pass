@@ -17,26 +17,35 @@ credits and the Steam page.
 | --- | --- | --- | --- | --- |
 | Grass 001 | ambientCG | CC0 1.0 | https://ambientcg.com/a/Grass001 | Meadow grass texture |
 | Asphalt 01 | Dario Barresi and Charlotte Baglioni, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/asphalt_01 | Road |
+| Penguin Pass stylized road textures (`road_cobble`, `road_brick`, `road_gravel`, `road_dirt`) | Penguin Pass | CC0 1.0 | `tools/models/pp_road_*.py` | Course road-surface spans on the 9 m ribbon (cobble, brick, gravel, dirt) |
+| Penguin Pass stylized singletrack trail textures (`trail_gravel`, `trail_dirt`) | Penguin Pass | CC0 1.0 | `tools/models/pp_trail_*.py` | Narrow 1.65 m gravel and dirt singletrack trail ribbons (distinct from 9 m road surfaces) |
 | Forest Ground 06 | Charlotte Baglioni, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/forest_ground_06 | Forest floor |
 | Gravel Ground 01 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/gravel_ground_01 | Road shoulder |
 | Rock Ground 02 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/rock_ground_02 | Scree |
 | Snow 02 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/snow_02 | Snow |
 | Sand 01 | Rob Tuytel, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/sand_01 | Desert sand |
 | Kloppenheim 06 (Pure Sky) | Greg Zaal, sky edits by Jarod Guest, via Poly Haven | CC0 1.0 | https://polyhaven.com/a/kloppenheim_06_puresky | Sky |
-| Penguin Pass original 3D kit (`godot/assets/penguin-pass/`) | Penguin Pass | CC0 1.0 | `tools/models/*.py` | Every placed mesh: conifers, broadleafs, grass, shrubs, rocks, cliffs, village kit, road props, water, fish, desert saguaros/arch, wheat, hut, viaduct, mount penguin — indexed in `manifest.json` |
+| Penguin Pass original 3D kit (`godot/assets/penguin-pass/`) | Penguin Pass | CC0 1.0 | `tools/models/*.py` | Every placed mesh: conifers, broadleafs, grass, shrubs, rocks, cliffs, village kit, road props, water, fish, desert saguaros/arch, wheat, hut, viaduct, mount penguin, cosmetic `pp_bike_*` frames and `pp_rider_*` presets — indexed in `manifest.json` |
+| Penguin Pass cosmetic bikes (`pp_bike_all_rounder`, `pp_bike_aero`, `pp_bike_gravel`, `pp_bike_classic_steel`, `pp_bike_tt`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bikes.py` | Five nine-part rigid Blender bike meshes (`.glb`) for the player and bot cosmetic frame selector |
+| Penguin Pass cosmetic riders (`pp_rider_nils`, `pp_rider_sigrid`, `pp_rider_henrik`, `pp_rider_maya`, `pp_rider_tomas`, `pp_rider_penguin`, `pp_rider_goblin`, `pp_rider_orc`, `pp_rider_yeti`, `pp_rider_cyber`) | Penguin Pass | CC0 1.0 | `tools/models/pp_riders.py` | Ten fifteen-part rigid Blender rider presets (`.glb`) for Tier-1 humans and Tier-2 unlock characters |
 | Penguin Pass conifers (`pp_pine_1`–`pp_pine_8`) | Penguin Pass | CC0 1.0 | `tools/models/pp_pines.py` | Eight alpine spruce/pine/larch/fir silhouettes with solid matte scalloped tiers and deep buried root buttresses (`-1.8`..`-2.6 m`, `origin_at_base: false`, `lift_m: 0.0`) sharing `pine_bark.png` and `pine_foliage.png` |
 | Penguin Pass broadleaf trees (`pp_broadleaf_1`–`pp_broadleaf_5`) | Penguin Pass | CC0 1.0 | `tools/models/pp_foliage.py` | Roadside broadleaf silhouettes with sculpted leaf cushions and buried buttresses (`-2.0`..`-2.5 m`); `foliage_broadleaf.png`, `foliage_birch_bark.png`, `foliage_autumn.png` |
 | Penguin Pass jungle trees (`pp_jungle_1`–`pp_jungle_4`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle.py` | Tropical kapok, coconut palm, strangler fig, and palmetto (`2,332`–`3,570` tris); `jungle_bark.png`, `jungle_foliage.png` |
+| Penguin Pass giant redwoods (`pp_redwood_1`–`pp_redwood_8`) | Penguin Pass | CC0 1.0 | `tools/models/pp_redwoods.py` | Eight coastal giant redwood heroes (`1,971`–`3,488` tris, 29–43 m above ground, buried buttresses to −3.4..−4.0 m); windswept, burl/plateau, candelabra, and dead snag (`pp_redwood_8`); `redwood_bark.png`, `redwood_foliage.png`, `redwood_dead_bark.png` |
 | Penguin Pass deadwood (`pp_dead_tree_*`, `pp_dead_bush_*`) | Penguin Pass | CC0 1.0 | `tools/models/pp_deadwood.py` | Four standing dead trees and three dead woody shrubs (`1,138`–`1,804` tris, buried roots, zero alpha cards); `deadwood_alpine.png`, `deadwood_desert.png`; `alpine.json`, `desert.json`, `farmland.json` |
-| Penguin Pass Mount Penguin (`pp_mount_penguin`) | Penguin Pass | CC0 1.0 | `tools/models/pp_mount_penguin.py` | 16,306-tri snow-covered penguin-head cliff (190 m AABB, +145 m crown, −45.0 m bedrock skirt); `mount_penguin_rock.png` (1024×1024) |
+| Penguin Pass Mount Penguin (`pp_mount_penguin`) | Penguin Pass | CC0 1.0 | `tools/models/pp_mount_penguin.py` | 28,312-tri smooth-shaded natural alpine granite Rushmore penguin peak (237 m AABB, +152 m crown, −85.0 m concave buried apron); `mount_penguin_rock.png` (1024×1024) |
+| Penguin Pass distant forest clumps (`pp_forest_clump_pine_a`, `pp_forest_clump_pine_b`, `pp_forest_clump_broadleaf_a`) | Penguin Pass | CC0 1.0 | `tools/models/pp_forest_clumps.py` | Three ultra-light merged stylized midground canopy clusters (148–168 tris, −4.5..−5.5 m buried hillside skirts) reusing `undergrowth_matte.png` + `COLOR_0` |
+| Penguin Pass alpine mountain massifs (`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque`) | Penguin Pass | CC0 1.0 | `tools/models/pp_massifs.py` | Four sculpted flat-shaded faceted alpine granite massifs (360–502 tris, +415..+460 m summits, −80 m buried skirts) reusing `mount_penguin_rock.png` + `COLOR_0` |
 | Penguin Pass rocks (`pp_rock_*`, `pp_cliff_*`, 21 glTFs) | Penguin Pass | CC0 1.0 | `tools/models/pp_rocks.py` | Six rock archetypes × three stone types plus three cliff buttresses; buried bedrock skirts (`origin_at_base: false`, `lift_m: 0.0`) |
 | Penguin Pass desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`) | Penguin Pass | CC0 1.0 | `tools/models/pp_desert_flora.py` | Desert cactus scatter and sandstone arch landmarks |
+| Penguin Pass Lonely Road abandoned kit (`pp_abandoned_barn`, `pp_abandoned_house`, `pp_abandoned_wooden_house`, `pp_abandoned_shed`, `pp_abandoned_fence`, `pp_abandoned_wall`, `pp_abandoned_well`) | Penguin Pass | CC0 1.0 | `tools/models/pp_abandoned_*.py` | Seven weathered homestead meshes and modular fence/wall tiles plus a wishing well (1,424–7,008 tris, buried skirts) composed into five Lonely Road landmark ids in `landmarks.rs` |
 | Penguin Pass wooden fences (`pp_fence`, `pp_fence_post`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fence.py` | Modular alpine post-and-rail pasture fences and corner posts |
 | Penguin Pass pasture animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) | Penguin Pass | CC0 1.0 | `tools/models/pp_animals.py` | Four multi-part rigid animated quadrupeds (7 named joint-pivoted meshes each, hooves at `Y = 0`) for alpine meadows/herds and farmland pastures/barnyards |
-| Penguin Pass roadside fans (`pp_fan_alpine`, `pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fans.py` | Five multi-part rigid animated spectators (5 named joint-pivoted meshes each, soles at `Y = 0`) for start/finish crowds, segment finish arches, villages, and roadside cheer pockets |
+| Penguin Pass roadside fans (`pp_fan_*`, 10 variants) | Penguin Pass | CC0 1.0 | `tools/models/pp_fans.py` | Ten multi-part rigid animated spectators (5 named joint-pivoted meshes each, soles at `Y = 0`) for start/finish crowds, segment finish arches, villages, and roadside cheer pockets |
 | Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
 | Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
 | Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Ridable alpine stone-arch bridge (radial voussoirs, entrance piers, flush timber deck & wheel-guard curbs). Penguin Pass at 80 m for 11.6 m |
+| Penguin Pass avalanche gallery & rock tunnel (`pp_avalanche_gallery_bay`, `pp_rock_tunnel_bay`, `pp_rock_tunnel_portal`) | Penguin Pass | CC0 1.0 | `tools/models/pp_gallery.py` | Modular 8 m alpine avalanche snow-shed bays, 8 m stone barrel-vault tunnel bays with warm amber sconces, and 4 m carved stone portals (`−3.0 m` buried skirts), reusing `bridge_stone.png`, `bridge_plank.png`, and `rock_granite.png` |
 | Penguin Pass water kit (`pp_pond`, `pp_creek`, `pp_waterfall`) | Penguin Pass | CC0 1.0 | `tools/models/pp_water.py` | Snappable alpine tarn, 8 m bridge-clearing creek segment, and 4 m drop cliff waterfall sharing `rock_granite.png`, `water_creek.png`, and `water_fall.png` |
 | Penguin Pass hut (`pp_hut`) | Penguin Pass | CC0 1.0 | `tools/models/pp_hut.py` | Alpine refuge hut on Penguin Pass at 170 m, stone walls, gable roof, door and window timber |
 | Barlow Semi Condensed 1.408 (Medium, SemiBold, Bold) | Jeremy Tribby and The Barlow Project Authors | SIL OFL 1.1 | https://github.com/jpt/barlow | All interface text and numbers |
@@ -71,7 +80,8 @@ library.
 Landmark meshes are composed only from manifest `pp_*` props in
 `crates/pp-godot/src/world/landmarks.rs` (`pp_house_*`, `pp_church`,
 `pp_farmhouse`, `pp_winery`, `pp_stone_wall`, `pp_fountain`, `pp_bridge`,
-`pp_desert_arch`, cliffs, rocks, saguaros, `pp_waterfall`, and so on). On
+`pp_abandoned_*`, `pp_desert_arch`, cliffs, rocks, saguaros, `pp_waterfall`, and so on). Lonely Road’s
+pinned `abandoned_*` landmarks use the seven-mesh abandoned kit (buildings, fence, wall, well) with deadwood accents. On
 **Penguin Pass**, the Km 0 valley village (`village` at about 45 m beside the
 start straight) and the pass saddle refuge (`pp_hut` at the course crest) are
 authored in `penguin_pass_km0_village_landmark` and `penguin_pass_hut_landmark`
@@ -91,14 +101,15 @@ and matte `pine_foliage.png`), and preview sheets (`tools/models/previews/pp_pin
 `pp_pines_detail.png`). `pp_grass_1`/`pp_grass_2`, `pp_broadleaf_1`–`pp_broadleaf_5`
 (`pp_foliage.py`, plus `foliage_birch_bark.png` and `foliage_autumn.png`),
 `pp_jungle_1`–`pp_jungle_4` (`pp_jungle.py`, `jungle_bark.png`, `jungle_foliage.png`),
+`pp_redwood_1`–`pp_redwood_8` (`pp_redwoods.py`, `redwood_bark.png`, `redwood_foliage.png`, `redwood_dead_bark.png`),
 `pp_dead_tree_*` and `pp_dead_bush_*` (`pp_deadwood.py`, `deadwood_alpine.png`,
 `deadwood_desert.png`), and the undergrowth kit — `pp_shrub_alpine_a`/`b`,
 `pp_shrub_flowering`, `pp_fern`, `pp_flowers_alpine_a`/`b`, `pp_desert_sage`
 (`pp_undergrowth.py`) — replace Quaternius grass, bush, and flower scatter ids in
 `alpine.json` and desert scrub. Large `pp_cliff_granite_a`/`b` and
 `pp_cliff_sandstone_a` outcrops (`pp_rocks.py`) sit on sparse cliff scatter
-layers. `pp_viaduct`, rebuilt `pp_mount_penguin` (16,306 triangles, −45 m buried
-bedrock skirt, `origin_at_base: false`), `pp_fish`/`pp_fish_gold`, road props
+layers. `pp_viaduct`, rebuilt `pp_mount_penguin` (28,312 triangles, −85 m concave buried
+mountain apron, smooth-shaded with selective 34° creases, `origin_at_base: false`), `pp_fish`/`pp_fish_gold`, road props
 (`pp_milestone`, `pp_delineator`, `pp_segment_arch`, `pp_finish_arch`), and the
 alpine village kit (`pp_start_arch`, `pp_house_1`/`pp_house_2`, `pp_church`,
 `pp_farmhouse`, `pp_winery`, `pp_stone_wall`, `pp_fountain`) are registered in
@@ -149,11 +160,29 @@ Four multi-part rigid pasture animals (`pp_cow_holstein`, `pp_cow_brown`,
 joint-pivoted meshes (`Body`, `Head`, `Tail`, `LegFL`, `LegFR`, `LegBL`,
 `LegBR`, hooves at `Y = 0`, facing `-Z`) loaded via `Catalog::part_prop` and
 animated in-game by `pp_world::Herd` and `PastureHerd`.
-Five multi-part rigid roadside fans (`pp_fan_alpine`, `pp_fan_jersey`,
-`pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual` from `tools/models/pp_fans.py`)
+Ten multi-part rigid roadside fans (`pp_fan_alpine`, `pp_fan_jersey`,
+`pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`, `pp_fan_photographer`,
+`pp_fan_villager`, `pp_fan_kid`, `pp_fan_cyclist_offbike`, and `pp_fan_tourist`
+from `tools/models/pp_fans.py`)
 export 5 named joint-pivoted meshes (`Legs`, `Torso`, `Head`, `ArmL`, `ArmR`,
 soles at `Y = 0`, facing `-Z`) loaded via `Catalog::part_prop` and animated
 in-game by `pp_world::Crowd` and `CrowdGroup`.
+Five cosmetic bike meshes (`pp_bike_all_rounder`, `pp_bike_aero`, `pp_bike_gravel`,
+`pp_bike_classic_steel`, `pp_bike_tt` from `tools/models/pp_bikes.py`) and ten
+rider presets (`pp_rider_*` from `tools/models/pp_riders.py`) export as nine-
+and fifteen-part rigid `.glb` files under `godot/assets/penguin-pass/models/`.
+They pair with the ride pose solver in `crates/pp-rider` and are indexed in
+`manifest.json` with `kind: bike` and `kind: rider`.
+Three ultra-light distant forest clumps (`pp_forest_clump_pine_a`,
+`pp_forest_clump_pine_b`, `pp_forest_clump_broadleaf_a` from
+`tools/models/pp_forest_clumps.py`, 148–168 tris, −4.5..−5.5 m buried skirts,
+`kind: forest_clump`) and four sculpted faceted alpine mountain massifs
+(`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque` from
+`tools/models/pp_massifs.py`, 360–502 tris, +415..+460 m summits, −80 m buried
+skirts, `kind: landmark`) export as flat-shaded single-surface glTFs reusing
+`undergrowth_matte.png` and `mount_penguin_rock.png` with per-facet linear
+`COLOR_0` (previews: `tools/models/previews/pp_forest_clumps.png` and
+`tools/models/previews/pp_massifs.png`).
 
 ## What is in the library
 
@@ -169,7 +198,7 @@ in-game by `pp_world::Crowd` and `CrowdGroup`.
 | Flower | 4 |
 | Rock | 8 |
 | Ground texture | 5 |
-| Road texture | 1 |
+| Road texture | 7 |
 | Sky | 1 |
 
 Largest files: `Bark_DeadTree_Normal.png` 5.7 MB, the sky HDR 4.4 MB,

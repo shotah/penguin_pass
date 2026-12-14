@@ -1,0 +1,501 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v5.3.43",
+    "version": "2.0"
+  },
+  "extensionsUsed": [
+    "KHR_materials_specular"
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "pp_forest_clump_broadleaf_a"
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": false,
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularFactor": 0.0
+        }
+      },
+      "name": "Bark_Broadleaf",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.96,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "alphaMode": "OPAQUE"
+    },
+    {
+      "doubleSided": false,
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularFactor": 0.0
+        }
+      },
+      "name": "Foliage_Broadleaf",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 1
+        },
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.96,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "alphaMode": "OPAQUE"
+    },
+    {
+      "doubleSided": false,
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularFactor": 0.0
+        }
+      },
+      "name": "Foliage_Autumn",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 2
+        },
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.96,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "alphaMode": "OPAQUE"
+    },
+    {
+      "doubleSided": false,
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularFactor": 0.0
+        }
+      },
+      "name": "Bark_Birch",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 3
+        },
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.96,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "alphaMode": "OPAQUE"
+    }
+  ],
+  "meshes": [
+    {
+      "name": "pp_forest_clump_broadleaf_a",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "COLOR_0": 3
+          },
+          "indices": 4,
+          "material": 0
+        },
+        {
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "COLOR_0": 8
+          },
+          "indices": 9,
+          "material": 1
+        },
+        {
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11,
+            "TEXCOORD_0": 12,
+            "COLOR_0": 13
+          },
+          "indices": 14,
+          "material": 2
+        },
+        {
+          "attributes": {
+            "POSITION": 15,
+            "NORMAL": 16,
+            "TEXCOORD_0": 17,
+            "COLOR_0": 18
+          },
+          "indices": 19,
+          "material": 3
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    },
+    {
+      "sampler": 0,
+      "source": 1
+    },
+    {
+      "sampler": 0,
+      "source": 2
+    },
+    {
+      "sampler": 0,
+      "source": 3
+    }
+  ],
+  "images": [
+    {
+      "name": "pine_bark.png",
+      "uri": "../textures/pine_bark.png"
+    },
+    {
+      "name": "foliage_broadleaf.png",
+      "uri": "../textures/foliage_broadleaf.png"
+    },
+    {
+      "name": "foliage_autumn.png",
+      "uri": "../textures/foliage_autumn.png"
+    },
+    {
+      "name": "foliage_birch_bark.png",
+      "uri": "../textures/foliage_birch_bark.png"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 4602,
+      "max": [
+        8.269091606140137,
+        10.078714370727539,
+        7.365914344787598
+      ],
+      "min": [
+        -7.9235310554504395,
+        -5.018077373504639,
+        -6.673593044281006
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 4602,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 4602,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 4602,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 4608,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 12639,
+      "max": [
+        5.204681873321533,
+        12.446494102478027,
+        9.14698600769043
+      ],
+      "min": [
+        -9.563801765441895,
+        2.6119840145111084,
+        -8.117924690246582
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 12639,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 12639,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5123,
+      "count": 12639,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 12690,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 3371,
+      "max": [
+        9.694083213806152,
+        8.135456085205078,
+        4.7502031326293945
+      ],
+      "min": [
+        1.8997611999511719,
+        2.9752907752990723,
+        -3.237380027770996
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5126,
+      "count": 3371,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 3371,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5123,
+      "count": 3371,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5123,
+      "count": 3378,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 15,
+      "componentType": 5126,
+      "count": 1416,
+      "max": [
+        -3.4329519271850586,
+        7.197324752807617,
+        5.7970967292785645
+      ],
+      "min": [
+        -6.827351093292236,
+        -4.618727684020996,
+        0.7442856431007385
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 16,
+      "componentType": 5126,
+      "count": 1416,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 17,
+      "componentType": 5126,
+      "count": 1416,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 18,
+      "componentType": 5123,
+      "count": 1416,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 19,
+      "componentType": 5123,
+      "count": 1416,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 55224,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 55224,
+      "byteOffset": 55224,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 36816,
+      "byteOffset": 110448,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 36816,
+      "byteOffset": 147264,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 9216,
+      "byteOffset": 184080,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 151668,
+      "byteOffset": 193296,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 151668,
+      "byteOffset": 344964,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 101112,
+      "byteOffset": 496632,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 101112,
+      "byteOffset": 597744,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 25380,
+      "byteOffset": 698856,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 40452,
+      "byteOffset": 724236,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 40452,
+      "byteOffset": 764688,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 26968,
+      "byteOffset": 805140,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 26968,
+      "byteOffset": 832108,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 6756,
+      "byteOffset": 859076,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 16992,
+      "byteOffset": 865832,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 16992,
+      "byteOffset": 882824,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 11328,
+      "byteOffset": 899816,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 11328,
+      "byteOffset": 911144,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 2832,
+      "byteOffset": 922472,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 925304,
+      "uri": "pp_forest_clump_broadleaf_a.bin"
+    }
+  ]
+}

@@ -19,11 +19,13 @@ parts cleanly:
 - Its crisp flat-colour panels and subtle bib/frame sheen already sit inside
   layer 2 of [art-direction.md](art-direction.md)'s visual hierarchy.
 
-Variance should come from **expanding `pp-rider`'s parameterized part builders**
-(`BikeKind`, `RiderSpecies` / `RiderBuild`, `HelmetStyle`, jersey graphic
-patterns)—or, only if a future hero head/helmet truly needs sculpted detail,
-swapping individual `PartId` meshes on top of the exact same 22-part transform
-rig.
+Variance comes from **Blender-authored multi-part `.glb` presets** registered in
+`godot/assets/manifest.json` (`pp_bike_*`, `pp_rider_*` under
+`godot/assets/penguin-pass/models/`), with `pp-rider`'s parameterized builders
+and `Kit` / `KitPattern` overrides kept as the fallback when an asset is missing.
+The pose solver, `saddle` / `cockpit` ergonomic fit offsets, and 22-part IK
+contract are unchanged—only the visible meshes swap. Future hero detail can still
+replace individual `PartId` geometry on top of the same transform rig.
 
 ## Two-tier rider cast: grounded defaults, joyful unlocks
 
@@ -98,5 +100,6 @@ Status against the plan above. Technical detail lives in [rider.md](rider.md).
 | **R2** | Expanded human cast and graphic kit patterns | **Done.** Five Tier-1 humans (`nils`, `sigrid`, `henrik`, `maya`, `tomas`) with six [`HelmetStyle`](../crates/pp-rider/src/build.rs) and six [`HairStyle`](../crates/pp-rider/src/build.rs) variants, plus five geometric [`KitPattern`](../crates/pp-rider/src/style.rs) panels on the jersey. |
 | **R3** | Emperor Penguin and `Bot riders: Classic / All` | **Done.** Tier-2 **Emperor Penguin** (`penguin`) in the player cast; Settings row **Bot riders** (`bot_riders`, default `classic`) keeps bots on Tier-1 humans unless set to `all`. |
 | **R4** | Character pack, TT bike, Outrun Light-Cycle | **Partly done.** **Goblin**, **Orc**, **Alpine Yeti**, **Cyber-Rider**, and the **TT / Triathlon** frame (`tt`) ship in [`RiderPreset::all()`](../crates/pp-rider/src/build.rs). **Outrun Light-Cycle** for the hidden Synthwave course remains **planned** (no `BikeKind` yet). |
+| **R5** | Blender bike and rider `.glb` library | **Done (assets).** Five `pp_bike_*` and ten `pp_rider_*` CC0 meshes are exported under `godot/assets/penguin-pass/models/` and indexed in `manifest.json`; Godot loads them through `rider.rs` with procedural fallback intact. |
 
 Unlock badges tied to summit, sprint, and course milestones are still a product follow-up; every rider and frame in the table above is selectable in **Rider & bike** today. The honesty rule and art-direction guardrails above are unchanged: bikes and riders stay cosmetic.

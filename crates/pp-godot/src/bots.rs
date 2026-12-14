@@ -1,10 +1,14 @@
 //! Computer riders on the road. Each one is a real rider mesh in that bot's kit.
 
+use std::rc::Rc;
+
 use godot::classes::{Label3D, Node3D};
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_session::BotState;
+use pp_view::camera::road_corner_lean_rad;
 
+use crate::assets::Catalog;
 use crate::rider::Rider;
 use crate::road::flat_right;
 
@@ -44,17 +48,19 @@ struct Live {
 /// The bots currently on the course.
 pub struct BotField {
     root: Gd<Node3D>,
+    catalog: Rc<Catalog>,
     live: Vec<Live>,
 }
 
 impl BotField {
     /// Parent the field under `parent`.
-    pub fn new(parent: &mut Gd<Node3D>) -> Self {
+    pub fn new(parent: &mut Gd<Node3D>, catalog: Rc<Catalog>) -> Self {
         let mut root = Node3D::new_alloc();
         root.set_name("Bots");
         parent.add_child(&root);
         Self {
             root,
+            catalog,
             live: Vec::new(),
         }
     }
@@ -117,6 +123,7 @@ impl BotField {
         node.set_name(&format!("Bot{}", bot.id));
         {
             let mut rider = node.bind_mut();
+            rider.set_catalog(Rc::clone(&self.catalog));
             rider.set_preset(&bot.preset);
             rider.set_kit(&bot.kit);
             rider.set_bike(&bot.bike);
@@ -161,8 +168,17 @@ fn place(
     let forward = Vector3::new(tangent[0], tangent[1], tangent[2]);
     let mut origin =
         Vector3::new(position[0], position[1], position[2]) + flat_right(forward) * offset;
+    let lean = if course.is_trail() {
+        0.0
+    } else {
+        let kappa = course.signed_curvature_at(bot.total_distance_m);
+        road_corner_lean_rad(kappa, bot.speed_mps, 0.0)
+    };
     if course.is_trail() {
         origin.y += 0.06 + crate::road::trail_tyre_lift_m(offset);
+    } else {
+        let bank = crate::road::smoothed_road_bank_rad(course, bot.total_distance_m);
+        origin.y += 0.06 + crate::road::road_bank_tyre_dy(offset, bank);
     }
     let grade = if bot.standing { 9.0 } else { 0.0 };
     let cadence = if bot.standing {
@@ -179,7 +195,7 @@ fn place(
             bot.total_distance_m,
             Some(cadence),
             dt,
-            0.0,
+            lean,
         );
     }
     let gap = (bot.total_distance_m - rider_distance_m).abs();

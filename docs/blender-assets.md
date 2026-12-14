@@ -25,6 +25,29 @@ text.
 > **Gemini 4 Neon** (directly in the current session when running on Gemini 4
 > Neon, or delegated exclusively to a `gemini-4-neon-*` model—never Composer).
 
+> **Stylized exaggeration (flare, height, contrast):** Read the **Heroic
+> exaggeration — video game, not real life** block in
+> [art-direction.md](art-direction.md). In Blender, push past literal CAD where
+> it helps readability: **+15–30%** taller vertical proportions on hero trees,
+> spires, and cliff stacks; flare buttress roots, eaves, and outer silhouettes
+> boldly; widen bevels, chamfers, mortar joints, and bark furrows so edges read
+> at 1280×800; paint stronger sunlit-top vs shaded-underside `COLOR_0` and
+> texture hue/value steps (bark vs foliage, brick vs grout) while keeping linear
+> `COLOR_0 >= 0.27` (sRGB `>= 0.55`) and albedo luminance `0.18..0.88`.
+
+> **Smoothing by default (less obvious polygons):** Apply **smooth shading
+> (`face.smooth = True`) by default** to every new or revised Blender mesh so
+> raw triangle grids and obvious polygon facets do not show through. Pair
+> smooth shading with clean topology, gentle chamfers/bevels, and **selective
+> sharp creases** (`edge.smooth = False` + `EDGE_SPLIT` on intentional hard
+> corners such as masonry edges, roof eaves, structural rock arêtes, or beak
+> seams at `~40°–55°`). Evaluate vertex colours (`COLOR_0`) smoothly from
+> continuous position/normal fields rather than random per-face jitter so
+> curved and heroic surfaces stay velvety and graphic instead of looking like
+> flat-shaded triangle confetti. Reserve hard flat shading (`face.smooth = False`)
+> strictly for genuinely planar hard-surface faces (sign boards, cut masonry
+> slabs) where smooth interpolation would bend a flat plane.
+
 ## Where a new prop goes
 
 | What | Path |
@@ -84,10 +107,11 @@ leave it as a follow-up fix:
 | Asset category | Required depth below `Z = 0.0` | How to anchor it | Manifest flags |
 | --- | --- | --- | --- |
 | Tall trees (`pp_pine_*`, `pp_broadleaf_*`, `pp_dead_tree_*`) | **`-1.80 m` to `-2.60 m`** (`-1.8 m` saplings, `-2.0`..`-2.4 m` standard, `-2.6 m` giants; dead snags `-1.8`..`-2.4 m`) | Continue the fluted trunk & root buttresses below `Z = 0`, flaring slightly wider, with continuous bark UVs, safe dark-bark AO (`>= 0.58` sRGB), and a closed downward bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
+| Giant redwoods (`pp_redwood_*`) | **`-3.20 m` to `-4.20 m`** | Wide dramatic fluted buttress roots flaring cleanly into the slope with continuous furrowed bark UVs and a closed bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
 | Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`, `pp_dead_bush_*`) | **`-0.45 m`** | Solid tapered woody root-stem / darkened lower foliage skirt below `Z = 0`, closed at the bottom. | `origin_at_base: false`, `lift_m: 0.0` |
 | Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **`-0.50 m`** cobbles, **`-1.60 m`** rocks, **`-5.50 m`** cliffs | Flared solid bedrock skirt below `Z = 0` with continuous rock UVs and closed bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
 | Buildings, village props, walls, fences, arches, markers | **`-0.80 m`** (fences, fountains, posts, delineators) to **`-1.20 m`..`-2.00 m`** (houses, church, winery, farmhouse, stone walls, arches) | Extend battered stone plinths, masonry footings, or timber post roots cleanly below `Z = 0` with continuous world-aligned stone/wood UVs. | `origin_at_base: false`, `lift_m: 0.0` |
-| Horizon landmark (`pp_mount_penguin`) | **`-45.0 m`** bedrock skirt | Solid rear mountain-insertion mass and buried granite skirt below the penguin-head cliff for embedding into course mountains; crown reads +145 m above datum. | `origin_at_base: false`, `lift_m: 0.0` |
+| Horizon landmark (`pp_mount_penguin`) | **`-85.0 m`** concave buried apron | Sweeping snow-blanketed left ridge and sheer granite cliff flaring concavely into `-85 m` for seamless seating on the alpine horizon range; snow-capped crown reads +152 m above datum. | `origin_at_base: false`, `lift_m: 0.0` |
 | Datum-contract exceptions (`pp_bridge`, `pp_viaduct`, `pp_water`, small grass/flower tufts) | `0.0 m` (or `-0.12 m` stem if helpful) | Only when contact at `Z = 0` is part of a rideable deck / modular water port contract or tiny flat groundcover. | `origin_at_base: true`, `lift_m: 0.0` |
 
 **Preview gate:** Keep the turntable studio floor at `Z = 0.0` so flat-ground
@@ -99,22 +123,46 @@ exporting to `manifest.json`.
 
 Aim **a clear step above generic low-poly / "vibe-coded" primitive art**. We
 have generous frame-time headroom on Steam Deck and desktop GPUs at 1280×800,
-so invest polygons into crisp sculpted silhouettes, chamfered profiles,
-secondary sub-forms, branching, and trim—while keeping the clean flat-shaded
-travel-poster look (never smooth blobby spheres, never bare un-beveled boxes,
-cones, or 4–5 `subdivisions=1` icosphere blobs). Target these triangle ranges
-on first authoring:
+so invest polygons and **default smooth shading (`face.smooth = True`)** into
+sculpted silhouettes, beveled profiles, secondary sub-forms, branching, and
+trim—using selective sharp crease edges only where intentional hard edges
+belong (never raw flat-shaded triangle grids across curved/organic forms, never
+bare un-beveled boxes, cones, or 4–5 `subdivisions=1` icosphere blobs). Target
+these triangle ranges on first authoring:
 
 | Asset category | Target triangles | Craftsmanship & geometry standard |
 | --- | --- | --- |
 | Broadleaf / foliage trees (`pp_broadleaf_*`) | **2,200 – 3,800** | 11–16 overlapping multi-scale `subdivisions=2` sculpted faceted leaf cushions (never 4–5 coarse `subdivisions=1` blobs), 10–12-sided fluted trunk, 5–6 root buttresses, visible primary + secondary branches, deep buried roots (`-2.0`..`-2.4 m`). |
 | Alpine conifers (`pp_pine_*`) | **600 – 1,200** | Solid opaque flat-shaded scalloped tiered skirts with concave drape, secondary bough sub-lobes, closed undersides & spire cap (zero alpha-cutout cards), fluted trunk + lower deadwood stubs + deep buried roots (`-1.8`..`-2.6 m`). Eight variants (`pp_pine_1`–`pp_pine_8`). |
+| Giant redwoods (`pp_redwood_*`) | **1,800 – 3,600** | Towering **26–44 m** above-ground height; deeply fluted sweeping buttress trunks; bare cathedral lower trunks (**10–18 m**) rising into dramatic layered high-canopy bough shelves/tufts (zero alpha-cutout cards); deep buried roots (`-3.2`..`-4.2 m`). |
 | Jungle trees (`pp_jungle_*`) | **2,300 – 3,600** | Buttressed trunks, aerial prop roots, or thick opaque 3D palm/frond geometry; umbrella or wind-split canopy cushions; buried bases (`-1.8`..`-2.8 m`). |
 | Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`) | **900 – 1,800** | 12–18 overlapping `subdivisions=2` sculpted faceted foliage puffs/sprigs (never coarse `subdivisions=1` green rocks), visible woody base stems/twigs, multi-petal sculpted blooms on flowering bushes, `-0.45 m` buried base. |
 | Grass tufts, ferns, wildflowers | **80 – 450** | Curved multi-segment opaque 3D blades/fronds and multi-petal blooms (zero hair-thin alpha cards that shimmer at 800p). |
 | Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **300 – 800** | Multi-lobe stepped cleavage planes (`bmesh.ops.bisect_plane`), secondary fracture ledges, 1-segment chamfer bevels on sharp ridges, buried bedrock skirts (`-0.5`..`-5.5 m`). |
 | Small roadside & village props (fences, milestones, benches, fountains) | **300 – 1,200** | Chamfered timber/stone members, through-pegs/brackets/caps, stepped bases, buried footings (`-0.80`..`-1.20 m`). |
 | Hero architecture, crossings & landmarks | **2,000 – 8,000** | Real roof thickness, exposed rafters/brackets, recessed doors/windows with mullions & shutters, chamfered quoins/plinths, continuous world-aligned stone/wood UVs, buried stone foundations (`-1.20`..`-2.00 m`). |
+
+## Stylized road surface textures
+
+Procedural seamless **1024×1024** road decks for alternate surface types (`asphalt`,
+stone cobble, brick, gravel, dirt). Author in `tools/models/pp_road_*.py` (one
+script per type or a shared module with typed presets). Export:
+
+| Output | Path |
+| --- | --- |
+| Albedo | `godot/assets/penguin-pass/textures/road_<type>.png` |
+| Normal | `godot/assets/penguin-pass/textures/road_<type>_normal.png` (OpenGL tangent-space) |
+
+Register each pair in `godot/assets/manifest.json` with `kind: "road_texture"`.
+Follow matte travel-poster contrast from [art-direction.md](art-direction.md):
+low-frequency courses and aggregate shapes, clear mortar/rut separation, no photo
+scan grit, albedo luminance `0.18..0.88`, normals broad enough to read at ride
+speed without shimmer.
+
+**Preview gate:** one PNG showing a **2×2 tile repeat** check (no seams or
+swimming) and a **rider's-eye ~9 m road deck** strip under matte alpine daylight
+(same lighting discipline as prop turntables). Pass the art-direction checklist
+before the id ships.
 
 ## Run Blender
 
@@ -269,6 +317,27 @@ self-contained 512×512 matte `pine_bark.png` and `pine_foliage.png` textures.
 Adds timberline flag pine (`pp_pine_6`), golden larch (`pp_pine_7`), and
 twin-trunk mountain fir (`pp_pine_8`).
 
+## Giant redwoods (`pp_redwoods`)
+
+`pp_redwood_1`–`pp_redwood_8` are eight stylized solid-mesh coastal giant
+redwoods from [`tools/models/pp_redwoods.py`](../tools/models/pp_redwoods.py)
+(Blender 5.3, 2026-12-13): `29.0`–`43.0 m` above ground, `1,971`–`3,488`
+triangles each, fluted buttress roots buried to `-3.4`..`-4.0 m`,
+`origin_at_base: false`, `lift_m: 0.0`, `kind: tree_redwood`. Shared 512×512
+matte `redwood_bark.png` and `redwood_foliage.png` (exported OPAQUE), plus
+`redwood_dead_bark.png` on the dead snag. Variants: Cathedral Spire
+(`pp_redwood_1`), Heroic Monarch (`pp_redwood_2`), Lightning-Crowned Ancient
+(`pp_redwood_3`), Twin-Trunk Cathedral (`pp_redwood_4`), Coastal Windswept Banner
+(`pp_redwood_5`), Old-Growth Burl & Broad-Crown Titan (`pp_redwood_6`),
+Candelabra Forked Giant (`pp_redwood_7`), Standing Dead Ancient Redwood Snag
+(`pp_redwood_8`, zero foliage). Previews: `tools/models/previews/pp_redwoods_lineup.png`,
+`pp_redwoods_detail.png`, `pp_redwoods_roots.png`, plus
+`pp_redwoods_new_lineup.png`, `pp_redwoods_new_detail.png`, `pp_redwoods_new_roots.png`.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_redwoods.py" -- --export
+```
+
 ## Broadleaf trees (`pp_foliage`)
 
 `pp_broadleaf_1`–`pp_broadleaf_5` are roadside broadleaf heroes from
@@ -320,19 +389,23 @@ animate each joint directly from `pp_world::Herd`.
 
 [`tools/models/pp_fans_base.py`](../tools/models/pp_fans_base.py) and
 [`tools/models/pp_fans.py`](../tools/models/pp_fans.py) use the same multi-part
-rigid pipeline to export five cheering roadside spectators (`pp_fan_alpine`,
-`pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`), each with 5
+rigid pipeline to export ten cheering roadside spectators (`pp_fan_alpine`,
+`pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`,
+`pp_fan_photographer`, `pp_fan_villager`, `pp_fan_kid`,
+`pp_fan_cyclist_offbike`, `pp_fan_tourist`), each with 5
 named joint-pivoted mesh nodes (`Legs`, `Torso`, `Head`, `ArmL`, `ArmR`) facing
 glTF `-Z` with soles at `Y = 0.0`, animated by `CrowdGroup`
 (`crates/pp-godot/src/world/crowds.rs`) from `pp_world::Crowd`.
 
 ## Horizon peak (`pp_mount_penguin`)
 
-[`tools/models/pp_mount_penguin.py`](../tools/models/pp_mount_penguin.py) rebuilds
-Mount Penguin as a **16,306-triangle** snow-covered penguin-head granite cliff
-(190 m tall AABB, crown +145 m above datum, **−45.0 m** buried bedrock skirt and
-rear insertion mass, 1024×1024 `mount_penguin_rock.png`, `origin_at_base: false`,
-`lift_m: 0.0`).
+[`tools/models/pp_mount_penguin.py`](../tools/models/pp_mount_penguin.py) builds
+Mount Penguin as a **28,312-triangle** smooth-shaded natural alpine granite
+mountain peak whose summit crag forms a Mount-Rushmore-style penguin head
+(237 m tall AABB, +152 m snow-capped crown, **−85.0 m** concave buried mountain
+apron, +48° 3/4 gaze with a proud wedge granite beak, sweeping sunlit left snow
+ridge, selective 34° geological creases, 1024×1024 `mount_penguin_rock.png`,
+`origin_at_base: false`, `lift_m: 0.0`).
 
 | Attempt | Why it failed |
 | --- | --- |

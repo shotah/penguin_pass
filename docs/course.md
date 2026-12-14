@@ -10,34 +10,40 @@ Flagship 25 km alpine grand tour loop ([flagship-penguin-pass.md](flagship-pengu
 The start line sits in the valley village on a flat sprint, heading west across
 the wooden creek bridge. Flowing meadow river bends lead into a winding forest
 gorge climb, a panoramic mid-climb balcony and stone viaduct breather, an upper
-alpine ascent with two wide-spaced signature pass hairpins (`92 m` and `95 m`),
-a high gorge stone viaduct, and a `10.9%` summit kick to the rolling pass
-saddle near 788 m. From the ridge, a fast, flowing canyon descent with sweeping
-S-bends, a bold mountain-shoulder horseshoe, and a gorge viaduct carries riders
-back to the valley finish straight.
+alpine ascent with two wide-spaced compound-eased signature pass hairpins
+(`205 → 92 → 205 m` and `210 → 95 → 210 m`), a high gorge stone viaduct, and a
+`10.9%` summit kick to the rolling pass saddle near 786 m. From the ridge, a
+fast, flowing canyon descent with sweeping S-bends, a bold mountain-shoulder
+horseshoe, and a gorge viaduct carries riders back to the valley finish straight.
+The route authors 6-act compression → release `zones`, 7 pinned alpine
+`landmarks` (including the km 0 village and summit refuge hut), and 3
+`named_segments` (`Village Creek Sprint`, `Forest Gorge Climb`, and
+`Col du Pingouin`), passing `./x course-check --strict` with zero errors and
+zero warnings.
 
 | | |
 | --- | --- |
-| Lap length | 25 001.9 m along the 3D centerline |
-| Total ascent | 810.8 m (equals the descent) |
-| Named climb segment | 6 996–12 192 m (5 196 m, +8.88% average); lower climb 2 599–5 965 m (+7.87%) |
-| Elevation | 0 m at the line, crest 788.4 m at 12 853 m |
-| Grade | −9.72% to +10.90%, sampled every 1 m |
+| Lap length | 25 001.2 m along the 3D centerline |
+| Total ascent | 808.6 m (equals the descent) |
+| Named segments | `Village Creek Sprint` (0–300 m); `Forest Gorge Climb` (2 801–5 872 m, Cat 2); `Col du Pingouin` (7 150–12 128 m, Cat 1) |
+| Elevation | 0 m at the line, crest 785.9 m at 12 921 m |
+| Grade | −9.15% to +10.90%, sampled every 1 m |
 | Steepest grade change | 0.23 percentage points per meter |
-| Minimum horizontal radius | 92.0 m (two wide-spaced pass hairpins at 92 m and 95 m; sweeping curves 120–520 m) |
-| Minimum plan clearance | 172.1 m ignoring stretches within 220 m; 247.8 m between distinct road legs (>400 m along centerline) |
-| Footprint | 7 432.6 m east-west by 5 518.7 m north-south, centered on the origin |
-| Crossings | Valley creek bridge at 120 m; three 44 m stone viaducts at 6 512 m, 10 489 m, and 20 411 m |
+| Minimum horizontal radius | 92.0 m (two compound-eased pass hairpins at 92 m and 95 m flanked by 205–210 m entry/exit arcs; sweeping curves 120–520 m) |
+| Longest straight | 940.0 m (under the 950 m alpine cap; CV 0.30) |
+| Minimum plan clearance | 178.0 m ignoring stretches within 220 m; 257.4 m between distinct road legs (>400 m along centerline) |
+| Footprint | 7 372.3 m east-west by 5 487.8 m north-south, centered on the origin |
+| Crossings | Valley creek bridge at 120 m; three 44 m stone viaducts at 6 583 m, 10 548 m, and 20 195 m |
 
 Acts along the lap: valley village, creek bridge, sprint, and flowing meadow
-river bends (~0–2.8 km), winding forest gorge (~2.8–5.8 km), mid-climb viaduct
-balcony breather (~5.8–7.1 km at 2.0%), upper alpine ascent with two wide-spaced
-signature pass hairpins, high stone viaduct shelf (2.6%), and 10.9% summit kick
-(~7.1–12.0 km), panoramic curved high alpine ridge (~12.0–15.2 km, ±4.5% waves),
-fast flowing canyon descent (~15.2–24.0 km with sweeping S-bends, a bold canyon
-horseshoe easing to −6.88%, and a −2.13% gorge viaduct shelf), and the closing
-950 m flat village straight. A default rider at a steady 200 W takes about
-77 minutes for the lap, about 55 minutes on the climb.
+river bends (~0–2.9 km), winding forest gorge (~2.9–5.9 km), mid-climb viaduct
+balcony breather (~5.9–7.2 km at 2.0%), upper alpine ascent with two wide-spaced
+compound-eased signature pass hairpins, high stone viaduct shelf (2.6%), and
+10.9% summit kick (~7.2–12.1 km), panoramic curved high alpine ridge
+(~12.1–15.3 km, ±4.5% waves), fast flowing canyon descent (~15.3–24.6 km with
+sweeping S-bends, a bold canyon horseshoe easing to −6.48%, and a −2.00% gorge
+viaduct shelf), and the closing flat village finish straight. A default rider at
+a steady 200 W takes about 76 minutes for the lap, about 55 minutes on the climb.
 
 Distance below is meters along the 3D centerline. The grade spans in
 the file are measured along horizontal distance, which is a few tenths
@@ -48,38 +54,54 @@ is percent, positive uphill.
 3D m   grade
    0   .......... valley village, creek bridge & sprint
 1300   ##........ flowing meadow river approach
-2800   ########.. winding forest gorge climb
-5800   ##........ mid-climb balcony breather & viaduct 1
-7200   #########. upper alpine ascent & two signature pass hairpins
-10500  ###....... high gorge viaduct 2 balcony
-10700  ########## 10.9% summit kick
-12000  ####...... panoramic curved high alpine ridge
-15200  ########## fast sweeping canyon descent
-18800  #######... mountain-shoulder horseshoe & overlook
-20400  ##........ gorge viaduct 3 shelf
-20700  #########. sweeping lower canyon descent
-24000  .......... village finish straight
+2900   ########.. winding forest gorge climb
+5900   ##........ mid-climb balcony breather & viaduct 1
+7200   #########. upper alpine ascent & two compound-eased pass hairpins
+10550  ###....... high gorge viaduct 2 balcony
+10750  ########## 10.9% summit kick
+12100  ####...... panoramic curved high alpine ridge
+15350  ########## fast sweeping canyon descent
+18650  #######... mountain-shoulder horseshoe & overlook
+20200  ##........ gorge viaduct 3 shelf
+20600  #########. sweeping lower canyon descent
+24650  .......... village finish straight
 ```
 
 | Distance (m) | Elevation (m) | Grade (%) |
 | --- | --- | --- |
 | 0 | 0.00 | 0.00 |
 | 120 | 0.00 | 0.00 |
-| 1 500 | 4.89 | 1.70 |
-| 3 000 | 41.31 | 6.20 |
-| 5 000 | 207.14 | 9.70 |
-| 6 500 | 298.19 | 2.00 |
-| 8 000 | 390.58 | 9.50 |
-| 10 500 | 616.93 | 2.60 |
-| 11 500 | 708.81 | 10.90 |
-| 12 853 | 788.35 | 0.00 |
-| 15 500 | 740.48 | −9.72 |
-| 17 500 | 549.09 | −9.31 |
-| 19 500 | 379.45 | −6.88 |
-| 20 500 | 313.43 | −2.13 |
-| 22 000 | 177.85 | −9.72 |
-| 24 000 | 1.16 | −5.70 |
-| 25 002 | 0.00 | 0.00 |
+| 1 500 | 4.96 | 1.70 |
+| 3 000 | 35.72 | 6.20 |
+| 5 000 | 197.48 | 9.70 |
+| 6 500 | 296.26 | 2.00 |
+| 8 000 | 385.59 | 9.50 |
+| 10 500 | 612.67 | 2.60 |
+| 11 500 | 699.74 | 10.90 |
+| 12 921 | 785.89 | 0.00 |
+| 15 500 | 748.14 | −9.15 |
+| 17 500 | 568.24 | −8.77 |
+| 19 500 | 412.69 | −6.48 |
+| 20 500 | 353.61 | −9.15 |
+| 22 000 | 216.86 | −9.15 |
+| 24 000 | 49.99 | −8.11 |
+| 25 001 | 0.00 | 0.00 |
+
+## Lonely Road
+
+Built-in 18 km solitary farmland loop (`theme: "farmland"`, `mood: "solitary"`,
+`bots: false`, zero crossings), generated reproducibly by
+`crates/pp-course/examples/generate_lonely_road.rs`. Broad left and right
+sweeping rural S-bends (`R = 340–520 m`, `30.0%` minority turn share), varied
+highway straights (`max 1 654.9 m`, `CV 0.53`), and lyrical prairie swells
+(`−2.2%` to `+3.2%`, `125.8 m` total ascent) replace the earlier symmetrical
+rectangle. Atmospheric solitary farmland `zones` (`crowds: "none"` throughout,
+mixing open wheatfields, sheltered creek windbreaks, and ridge overlooks),
+pinned desolate `landmarks` (`abandoned_farmstead`, `abandoned_barn`,
+`abandoned_house`, `abandoned_wooden_house`, `abandoned_shed` — each composed from
+`pp_abandoned_*` buildings plus weathered fence, wall, and well props), `horizon_bearing_rad`, and two `named_segments`
+(`Prairie Flats Sprint` and `Wheatfield Rise`, Cat 4) pass
+`./x course-check --strict` with zero errors and zero warnings.
 
 ## Coordinates
 
@@ -120,7 +142,8 @@ Godot maps `user://` to
 `~/.local/share/godot/app_userdata/Penguin Pass/routes/`.
 
 Each JSON file may include optional metadata fields on the root object
-(alongside `name`, `start`, `segments`, `grade`, `crossings`, and `surfaces`):
+(alongside `name`, `start`, `segments`, `grade`, `crossings`, `surfaces`,
+`zones`, `landmarks`, `named_segments`, and `galleries`):
 
 | Field | Default | Valid values |
 | --- | --- | --- |
@@ -130,6 +153,7 @@ Each JSON file may include optional metadata fields on the root object
 | `theme` | `"alpine"` | Theme file stem under `godot/themes/` (e.g. `alpine`, `desert`, `farmland`) |
 | `mood` | `"energetic"` | `energetic`, `cruising`, or `solitary` (ride music) |
 | `bots` | `true` | `true` or `false` — when `false`, the route rides without pacing bots |
+| `horizon_bearing_rad` | omitted | Optional finite angle in radians from +X toward +Z for the distant horizon peak |
 
 Invalid JSON, or a **closed** course whose geometry does not close, is
 rejected at parse time. The picker skips ids that fail slug validation.
@@ -181,6 +205,109 @@ from 0 to the lap length without gaps larger than 1 mm. A road may omit
 have to cover the lap. [`Course::surface_at`] still returns a crossing deck
 surface when one wins over the bed.
 
+### Optional course logic (`zones`, `landmarks`, `named_segments`, `galleries`)
+
+All four arrays are optional (omitted or empty is valid, preserving full
+backwards compatibility with existing route files). Distances are in 3D
+centreline metres on the stored forward course.
+
+`zones` divides the course into non-overlapping scenic, scenery, and terrain
+zones (`0 <= start_m < end_m <= length_m`). [`Course::zone_at`] resolves the
+active zone in travel order, mirroring distances and swapping left/right
+fields (`cut_side`, `enclosure`) when the course is reversed. `Field::set_course_zones`
+uses `cut_side` to bias terrain relief into a rising hillside wall and open
+valley drop-off (or canyon walls on both sides), smoothly faded over ~50 m at
+zone boundaries while staying within `BANK_TAN`.
+
+| Field | Default | Valid values |
+| --- | --- | --- |
+| `id` | required | Non-empty zone slug/label (e.g. `village`, `pine_gorge`, `balcony`) |
+| `start_m`, `end_m` | required | Finite 3D metres (`0 <= start_m < end_m <= length_m`), non-overlapping |
+| `enclosure` | `"open"` | `open`, `forest-tunnel`, `canyon-cut`, `open-left`, `open-right`, `village-lane` |
+| `cut_side` | `"none"` | `none`, `left`, `right`, `both` |
+| `scatter_density` | `1.0` | Finite float in `0.0..=3.0` |
+| `crowds` | `"normal"` | `normal`, `none`, `low`, `high` |
+| `furniture` | `"none"` | `none`, `stone-wall`, `wood-fence`, `parapet`, `guardrail` |
+
+`landmarks` pins specific landmarks along the course (`0 <= distance_m <= length_m`).
+[`Course::landmarks_in_travel_order`] mirrors distances and flips `left`/`right`
+when reversed. Zone boundaries and pinned landmarks also register as visual
+beats in `./x course-check` (`ride-time-pacing`), and a landmark within ±120 m
+of a summit satisfies `climb-crest-payoff`.
+
+| Field | Default | Valid values |
+| --- | --- | --- |
+| `id` | required | Non-empty landmark kind id (e.g. `village`, `hut`, `waterfall`, `arch`, `animals`, `barn`) |
+| `distance_m` | required | Finite 3D metres (`0.0 <= distance_m <= length_m`) |
+| `side` | `"right"` | `right`, `left`, `vista`, `span` |
+| `road_m` | `24.0` | Lateral offset from centreline in `0.0..=150.0` m |
+| `footprint_m` | `14.0` | Cleared footprint radius in `1.0..=80.0` m |
+| `parallel_to_road` | `false` | `true` or `false` |
+
+`named_segments` declares authored timed climb or sprint segments (named
+`named_segments` in JSON so it does not collide with horizontal geometry
+`segments`).
+
+| Field | Default | Valid values |
+| --- | --- | --- |
+| `id` | required | Non-empty segment slug |
+| `name` | required | Non-empty rider-facing name (e.g. `"Col du Pingouin"`) |
+| `kind` | required | `climb` or `sprint` |
+| `start_m`, `end_m` | required | Finite 3D metres in `0.0..=length_m`, `start_m != end_m` |
+| `category` | omitted | Optional non-empty category label (e.g. `"HC"`, `"Cat 1"`..`"Cat 4"`) |
+
+`galleries` declares overhead alpine avalanche galleries and rock tunnels along
+the centerline (`start_m >= 0.0`, `length_m >= 8.0`, `start_m + length_m <= length_m`,
+non-overlapping). [`Course::reversed`] mirrors `start_m`, flips `left`/`right`
+on `open_side`, and keeps the slice sorted by `start_m`. [`Course::gallery_at`]
+handles closed-loop wrapping and open-course clamping. Entrance and exit portals
+also count as visual beats in `./x course-check` (`ride-time-pacing`).
+
+| Field | Default | Valid values |
+| --- | --- | --- |
+| `start_m` | required | Finite 3D metres (`>= 0.0`) where the structure begins |
+| `length_m` | required | Finite covered length in metres (`>= 8.0`, `start_m + length_m <= length_m`) |
+| `kind` | required | `avalanche-gallery` (open-sided pillared snowshed) or `rock-tunnel` (enclosed stone barrel-vault tunnel) |
+| `open_side` | `"right"` | `right`, `left`, `vista`, or `span` — valley-facing open side for `avalanche-gallery` (ignored for `rock-tunnel`) |
+
+```json
+{
+  "horizon_bearing_rad": 0.72,
+  "zones": [
+    {
+      "id": "balcony",
+      "start_m": 5800.0,
+      "end_m": 7100.0,
+      "enclosure": "open-right",
+      "cut_side": "left",
+      "scatter_density": 0.5,
+      "crowds": "low",
+      "furniture": "parapet"
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "hut",
+      "distance_m": 12850.0,
+      "side": "left",
+      "road_m": 28.0,
+      "footprint_m": 16.0,
+      "parallel_to_road": false
+    }
+  ],
+  "named_segments": [
+    {
+      "id": "col_du_pingouin",
+      "name": "Col du Pingouin",
+      "kind": "climb",
+      "start_m": 6996.0,
+      "end_m": 12192.0,
+      "category": "Cat 1"
+    }
+  ]
+}
+```
+
 The checked-in loop is generated by
 `crates/pp-course/examples/generate_penguin_pass.rs`: straights and arcs
 with known radii, scaled to 25 000 m and about 800 m of ascent, viaduct
@@ -219,6 +346,7 @@ descent still accelerates and rolls.
 | --- | --- |
 | `g` | 9.80665 m/s² |
 | `rho` | 1.225 kg/m³ |
+| `BRAKE_DECEL_MPS2` | 6.0 m/s² (firm road-bike braking, about 0.6 g) |
 | Low-speed floor | 1 m/s |
 | Descent cap | 80 km/h (22.222 m/s) |
 | Integration step | at most 0.05 s |
@@ -237,6 +365,14 @@ climb; it does not roll backwards. The elapsed clock stays at 0 until
 the first sample with power above 0 W, then it keeps running while the
 rider coasts or stands. A zero, negative, or non-finite `dt` leaves the
 ride unchanged.
+
+`Ride::set_brake(amount)` takes a brake level in `0.0..=1.0` (non-finite
+values become `0.0`; the amount is clamped). `Ride::brake` reads it back.
+While braking, propulsive drive is scaled by `(1 - brake)` and
+`brake * BRAKE_DECEL_MPS2` is subtracted from longitudinal acceleration.
+Speed still clamps to `0..=MAX_SPEED_MPS`, so holding the brake slows the
+bike to a stop and keeps it stopped on steep descents. Recorded and reported
+`Telemetry::power_w` stays the rider's real power, not the scaled drive.
 
 `Ride::set_rider` replaces the profile used by later steps. Speed,
 distance, lap, and elapsed time stay where they are. The profile is

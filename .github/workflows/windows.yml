@@ -37,6 +37,7 @@ concurrency:
 
 jobs:
   player:
+    name: Windows
     uses: ./.github/workflows/desktop-player.yml
     with:
       os: windows-latest
@@ -46,7 +47,7 @@ jobs:
       zip_name: penguin-pass-windows-x86_64.zip
 
   release:
-    name: release
+    name: Attach Windows zip to release
     needs: player
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest

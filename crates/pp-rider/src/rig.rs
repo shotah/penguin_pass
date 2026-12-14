@@ -277,6 +277,25 @@ impl Rig {
         self
     }
 
+    /// Fitted rider on the reference bike frame.
+    ///
+    /// Saddle, hips, cockpit, and limb lengths follow `build`. Dropout, steerer,
+    /// and head-tube anchors match [`Self::new`] so imported Blender meshes stay
+    /// on the reference axles.
+    #[must_use]
+    pub fn reference_frame_fit(build: &RiderBuild, bike: BikeKind) -> Self {
+        let mut rig = Self::from_build(build).with_bike(bike);
+        let ref_rig = Self::new();
+        rig.front_axle = ref_rig.front_axle;
+        rig.head_top = ref_rig.head_top;
+        rig.head_bottom = ref_rig.head_bottom;
+        rig.steer_axis = ref_rig.steer_axis;
+        rig.steer_fwd = ref_rig.steer_fwd;
+        rig.seat_top = ref_rig.seat_top;
+        rig.stem_base = ref_rig.stem_base;
+        rig
+    }
+
     /// Grip point on a brake hood with the bars straight. `side` is +1 for
     /// the right hood and -1 for the left.
     pub fn hood(&self, side: f32) -> Vec3 {

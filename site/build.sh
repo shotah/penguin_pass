@@ -56,8 +56,11 @@ for name in alpine-dawn alpine-sunset desert-sunset alpine-night moon-night alpi
   copy_asset "docs/img/world/atmosphere/${name}.png" "${name}.png"
 done
 
-# Brand mark
+# Brand marks & hero artwork
 copy_asset "packaging/steam/assets/shortcut-icon-256x256.png" "shortcut-icon-256x256.png"
+copy_asset "godot/assets/logo-mark.svg" "logo-mark.svg"
+copy_asset "packaging/steam/assets/library-hero-3840x1240.png" "library-hero.png"
+copy_asset "packaging/steam/assets/main-capsule-1232x706.png" "og-card.png"
 
 # Gameplay trailer
 copy_asset "docs/img/trailer.mp4" "trailer.mp4"

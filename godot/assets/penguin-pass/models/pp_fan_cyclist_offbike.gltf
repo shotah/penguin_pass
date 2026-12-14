@@ -1,0 +1,554 @@
+{
+  "asset": {
+    "generator": "Khronos glTF Blender I/O v5.3.43",
+    "version": "2.0"
+  },
+  "extensionsUsed": [
+    "KHR_materials_specular"
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "Scene",
+      "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "mesh": 0,
+      "name": "ArmL",
+      "translation": [
+        -0.17355,
+        1.29206,
+        0.0
+      ]
+    },
+    {
+      "mesh": 1,
+      "name": "ArmR",
+      "translation": [
+        0.17355,
+        1.29206,
+        0.0
+      ]
+    },
+    {
+      "mesh": 2,
+      "name": "Head",
+      "translation": [
+        0.0,
+        1.37558,
+        0.0
+      ]
+    },
+    {
+      "mesh": 3,
+      "name": "Legs",
+      "translation": [
+        0.0,
+        0.82535,
+        0.0
+      ]
+    },
+    {
+      "mesh": 4,
+      "name": "Torso",
+      "translation": [
+        0.0,
+        0.87448,
+        0.0
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "doubleSided": false,
+      "extensions": {
+        "KHR_materials_specular": {
+          "specularFactor": 0.0
+        }
+      },
+      "name": "FanFabric",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0.0,
+        "roughnessFactor": 0.96,
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "alphaMode": "OPAQUE"
+    }
+  ],
+  "meshes": [
+    {
+      "name": "pp_fan_cyclist_offbike__ArmL_mesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "COLOR_0": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "name": "pp_fan_cyclist_offbike__ArmR_mesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "COLOR_0": 8
+          },
+          "indices": 9,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "name": "pp_fan_cyclist_offbike__Head_mesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11,
+            "TEXCOORD_0": 12,
+            "COLOR_0": 13
+          },
+          "indices": 14,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "name": "pp_fan_cyclist_offbike__Legs_mesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 15,
+            "NORMAL": 16,
+            "TEXCOORD_0": 17,
+            "COLOR_0": 18
+          },
+          "indices": 19,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "name": "pp_fan_cyclist_offbike__Torso_mesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 20,
+            "NORMAL": 21,
+            "TEXCOORD_0": 22,
+            "COLOR_0": 23
+          },
+          "indices": 24,
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "fan_fabric.png",
+      "uri": "../textures/fan_fabric.png"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 829,
+      "max": [
+        0.04468949884176254,
+        0.03930232673883438,
+        0.05163673684000969
+      ],
+      "min": [
+        -0.08498269319534302,
+        -0.5747923254966736,
+        -0.10218209028244019
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 829,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 829,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5123,
+      "count": 829,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 1656,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 1119,
+      "max": [
+        0.09235721081495285,
+        0.03930232673883438,
+        0.05163673684000969
+      ],
+      "min": [
+        -0.04468949884176254,
+        -0.7064550518989563,
+        -0.11144043505191803
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 1119,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 1119,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5123,
+      "count": 1119,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 2556,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 4602,
+      "max": [
+        0.11354441940784454,
+        0.3369424343109131,
+        0.2494424283504486
+      ],
+      "min": [
+        -0.11354441940784454,
+        -0.07860465347766876,
+        -0.1355074644088745
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5126,
+      "count": 4602,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 4602,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5123,
+      "count": 4602,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5123,
+      "count": 8832,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 15,
+      "componentType": 5126,
+      "count": 1199,
+      "max": [
+        0.17663753032684326,
+        0.12773141264915466,
+        0.09523190557956696
+      ],
+      "min": [
+        -0.17663753032684326,
+        -0.8253499865531921,
+        -0.15390774607658386
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 16,
+      "componentType": 5126,
+      "count": 1199,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 17,
+      "componentType": 5126,
+      "count": 1199,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 18,
+      "componentType": 5123,
+      "count": 1199,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 19,
+      "componentType": 5123,
+      "count": 3408,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 20,
+      "componentType": 5126,
+      "count": 887,
+      "max": [
+        0.18066221475601196,
+        0.5404037237167358,
+        0.09555887430906296
+      ],
+      "min": [
+        -0.18066221475601196,
+        -0.11299744993448257,
+        -0.11793825030326843
+      ],
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 21,
+      "componentType": 5126,
+      "count": 887,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 22,
+      "componentType": 5126,
+      "count": 887,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 23,
+      "componentType": 5123,
+      "count": 887,
+      "normalized": true,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 24,
+      "componentType": 5123,
+      "count": 2076,
+      "type": "SCALAR"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteLength": 9948,
+      "byteOffset": 0,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 9948,
+      "byteOffset": 9948,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 6632,
+      "byteOffset": 19896,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 6632,
+      "byteOffset": 26528,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 3312,
+      "byteOffset": 33160,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 13428,
+      "byteOffset": 36472,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 13428,
+      "byteOffset": 49900,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 8952,
+      "byteOffset": 63328,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 8952,
+      "byteOffset": 72280,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 5112,
+      "byteOffset": 81232,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 55224,
+      "byteOffset": 86344,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 55224,
+      "byteOffset": 141568,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 36816,
+      "byteOffset": 196792,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 36816,
+      "byteOffset": 233608,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 17664,
+      "byteOffset": 270424,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 14388,
+      "byteOffset": 288088,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 14388,
+      "byteOffset": 302476,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 9592,
+      "byteOffset": 316864,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 9592,
+      "byteOffset": 326456,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 6816,
+      "byteOffset": 336048,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteLength": 10644,
+      "byteOffset": 342864,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 10644,
+      "byteOffset": 353508,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 7096,
+      "byteOffset": 364152,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 7096,
+      "byteOffset": 371248,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteLength": 4152,
+      "byteOffset": 378344,
+      "target": 34963
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 382496,
+      "uri": "pp_fan_cyclist_offbike.bin"
+    }
+  ]
+}

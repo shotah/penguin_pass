@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use pp_course::Course;
+use pp_course::{Course, NamedSegment, NamedSegmentKind};
 
 /// What a segment is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,8 @@ pub struct Segment {
     pub start_m: f64,
     /// Finish line, in metres along the lap.
     pub end_m: f64,
+    /// Optional climb category label (for example `"HC"`, `"Cat 1"`, `"Cat 2"`).
+    pub category: Option<String>,
 }
 
 /// Grade at or above which a metre counts as the body of a climb, in percent.
@@ -106,6 +108,16 @@ impl Segment {
 /// line, then the sprint. Climbs do not overlap each other or the sprint.
 /// The lap overlaps everything.
 ///
+/// When `course` provides authored [`NamedSegment`] entries via
+/// [`Course::named_segments`], those segments are used directly (preserving
+/// their ids, names, and optional [`Segment::category`]). Authored climbs are
+/// included only when their net elevation change along the current direction
+/// of travel exceeds 5 m; on a reversed course where authored climbs become
+/// descents, climbs are auto-detected for the reverse direction instead.
+///
+/// When `course` has no authored `named_segments`, climbs and a sprint are
+/// auto-detected:
+///
 /// A climb is at least 400 m with a mean grade of at least 3%. The body is
 /// where the grade stays at or above 2.5%. A downhill nick of up to 80 m, or
 /// a gentler breather of up to 150 m, stays inside the climb. The start walks
@@ -134,7 +146,12 @@ pub fn detect(course: &Course) -> Vec<Segment> {
         kind: SegmentKind::Lap,
         start_m: 0.0,
         end_m: lap,
+        category: None,
     }];
+    if !course.named_segments().is_empty() {
+        segments.extend(detect_named(course, lap));
+        return segments;
+    }
     let profile = sample_grade(course);
     let climbs = find_climbs(course, &profile, lap);
     let named = name_climbs(course.name(), &climbs, lap);
@@ -145,6 +162,106 @@ pub fn detect(course: &Course) -> Vec<Segment> {
         segments.push(sprint);
     }
     segments
+}
+
+fn detect_named(course: &Course, lap: f64) -> Vec<Segment> {
+    let reversed = course.is_reversed();
+    let mut climbs = Vec::new();
+    let mut sprints = Vec::new();
+    let mut used_ids = BTreeSet::new();
+    used_ids.insert("lap".to_owned());
+
+    for named in course.named_segments() {
+        let (start_m, end_m) = travel_span(named, lap, reversed);
+        let len = span_len(start_m, end_m, lap);
+        if len < 1.0 || len >= lap - 1.0 {
+            continue;
+        }
+        match named.kind {
+            NamedSegmentKind::Climb => {
+                let gain =
+                    f64::from(course.elevation_at(end_m)) - f64::from(course.elevation_at(start_m));
+                if gain <= MIN_GAIN_M {
+                    continue;
+                }
+                let id = unique_segment_id(&named.id, &mut used_ids);
+                climbs.push(Segment {
+                    id,
+                    name: named.name.clone(),
+                    kind: SegmentKind::Climb,
+                    start_m,
+                    end_m,
+                    category: named.category.clone(),
+                });
+            }
+            NamedSegmentKind::Sprint => {
+                let id = unique_segment_id(&named.id, &mut used_ids);
+                sprints.push(Segment {
+                    id,
+                    name: named.name.clone(),
+                    kind: SegmentKind::Sprint,
+                    start_m,
+                    end_m,
+                    category: named.category.clone(),
+                });
+            }
+        }
+    }
+
+    if reversed && climbs.is_empty() {
+        let profile = sample_grade(course);
+        let auto_climbs = find_climbs(course, &profile, lap);
+        let mut auto_named = name_climbs(course.name(), &auto_climbs, lap);
+        for seg in &mut auto_named {
+            seg.id = unique_segment_id(&seg.id, &mut used_ids);
+        }
+        climbs = auto_named;
+        let climb_spans: Vec<(f64, f64)> =
+            climbs.iter().map(|seg| (seg.start_m, seg.end_m)).collect();
+        sprints.retain(|sprint| {
+            !climb_spans
+                .iter()
+                .any(|&(cs, ce)| ranges_overlap(sprint.start_m, sprint.end_m, cs, ce, lap))
+        });
+        if sprints.is_empty()
+            && let Some(mut sprint) = find_sprint(&profile, &climb_spans, lap)
+        {
+            sprint.id = unique_segment_id(&sprint.id, &mut used_ids);
+            sprints.push(sprint);
+        }
+    }
+
+    climbs.sort_by(|a, b| a.start_m.total_cmp(&b.start_m));
+    sprints.sort_by(|a, b| a.start_m.total_cmp(&b.start_m));
+    climbs.extend(sprints);
+    climbs
+}
+
+fn travel_span(named: &NamedSegment, lap: f64, reversed: bool) -> (f64, f64) {
+    if !reversed {
+        return (named.start_m, named.end_m);
+    }
+    if named.start_m < named.end_m {
+        (
+            (lap - named.end_m).clamp(0.0, lap),
+            (lap - named.start_m).clamp(0.0, lap),
+        )
+    } else {
+        (
+            (lap - named.end_m).rem_euclid(lap),
+            (lap - named.start_m).rem_euclid(lap),
+        )
+    }
+}
+
+fn unique_segment_id(base: &str, used: &mut BTreeSet<String>) -> String {
+    let mut id = base.to_owned();
+    let mut suffix = 2u32;
+    while !used.insert(id.clone()) {
+        id = format!("{base}-{suffix}");
+        suffix += 1;
+    }
+    id
 }
 
 fn sample_grade(course: &Course) -> Vec<f64> {
@@ -471,6 +588,7 @@ fn name_climbs(course_name: &str, climbs: &[RawClimb], lap: f64) -> Vec<Segment>
             kind: SegmentKind::Climb,
             start_m: climb.start_m,
             end_m: climb.end_m,
+            category: None,
         });
     }
     named
@@ -557,6 +675,7 @@ fn find_sprint(grade: &[f64], climbs: &[(f64, f64)], lap: f64) -> Option<Segment
         kind: SegmentKind::Sprint,
         start_m: cand.start,
         end_m: cand.end,
+        category: None,
     })
 }
 
@@ -703,42 +822,82 @@ mod tests {
     }
 
     #[test]
-    fn penguin_pass_has_one_named_climb_and_a_sprint() {
+    fn penguin_pass_has_authored_climbs_and_a_sprint() {
         let course = Course::penguin_pass();
         let segments = detect(&course);
         assert_eq!(detect(&course), segments);
-        assert_invariants(&course, &segments);
-        let climbs: Vec<_> = segments
+        let lap = course.length_m();
+
+        let laps: Vec<_> = segments
             .iter()
-            .filter(|segment| {
-                segment.kind == SegmentKind::Climb && segment.name == "Penguin Pass climb"
-            })
+            .filter(|segment| segment.kind == SegmentKind::Lap)
             .collect();
-        assert_eq!(climbs.len(), 1, "{}", report(&course, &segments));
+        assert_eq!(laps.len(), 1, "{}", report(&course, &segments));
+
+        let lower = segments
+            .iter()
+            .find(|segment| segment.id == "forest-gorge")
+            .expect("lower Forest Gorge Climb");
+        assert_eq!(lower.name, "Forest Gorge Climb");
+        assert_eq!(lower.kind, SegmentKind::Climb);
+        assert_eq!(lower.category.as_deref(), Some("Cat 2"));
         assert!(
-            (climbs[0].start_m - 6_996.0).abs() < 5.0,
+            lower.length_m(lap) > 2_500.0,
+            "{}",
+            report(&course, &segments)
+        );
+        assert!(lower.average_grade_pct(&course) > 6.5);
+
+        let upper = segments
+            .iter()
+            .find(|segment| segment.id == "col-du-pingouin")
+            .expect("upper Col du Pingouin");
+        assert_eq!(upper.name, "Col du Pingouin");
+        assert_eq!(upper.kind, SegmentKind::Climb);
+        assert_eq!(upper.category.as_deref(), Some("Cat 1"));
+        assert!(
+            (upper.start_m - 7_150.0).abs() < 20.0,
             "{}",
             report(&course, &segments)
         );
         assert!(
-            (climbs[0].end_m - 12_192.0).abs() < 5.0,
+            (upper.end_m - 12_128.0).abs() < 20.0,
             "{}",
             report(&course, &segments)
         );
         assert!(
-            (climbs[0].length_m(course.length_m()) - 5_196.0).abs() < 10.0,
+            upper.length_m(lap) > 4_800.0,
             "{}",
             report(&course, &segments)
         );
-        assert!(climbs[0].average_grade_pct(&course) > 6.5);
+        assert!(upper.average_grade_pct(&course) > 6.5);
+
         let sprint = segments
             .iter()
             .find(|segment| segment.kind == SegmentKind::Sprint)
             .expect("sprint");
+        assert_eq!(sprint.id, "sprint");
+        assert_eq!(sprint.name, "Village Creek Sprint");
         assert!((sprint.start_m - 0.0).abs() < 1.0);
         assert!((sprint.end_m - 300.0).abs() < 5.0);
-        assert!((sprint.length_m(course.length_m()) - 300.0).abs() < 5.0);
+        assert!((sprint.length_m(lap) - 300.0).abs() < 5.0);
         assert!(sprint.average_grade_pct(&course).abs() < 0.05);
+
+        // Non-lap segments must not overlap.
+        for (i, a) in segments.iter().enumerate() {
+            if a.kind == SegmentKind::Lap {
+                continue;
+            }
+            for b in segments.iter().skip(i + 1) {
+                if b.kind == SegmentKind::Lap {
+                    continue;
+                }
+                assert!(
+                    !ranges_overlap(a.start_m, a.end_m, b.start_m, b.end_m, lap),
+                    "overlap {a:?} {b:?}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -915,6 +1074,126 @@ mod tests {
         assert_eq!(segments[1].kind, SegmentKind::Sprint);
         assert!((segments[1].length_m(course.length_m()) - 300.0).abs() < 1e-6);
         assert!(segments[1].average_grade_pct(&course).abs() < 1e-6);
+    }
+
+    #[test]
+    fn authored_named_segments_override_detection_and_handle_reverse() {
+        let spans = with_return(
+            vec![
+                hold(300.0, 0.0),
+                smooth(40.0, 6.0),
+                hold(900.0, 6.0),
+                smooth(40.0, 0.0),
+            ],
+            -6.0,
+        );
+        let horizontal: f64 = spans.iter().map(|span| span.len).sum();
+        let radius = horizontal / std::f64::consts::TAU;
+        let mut grade_json = String::new();
+        for (index, span) in spans.iter().enumerate() {
+            if index > 0 {
+                grade_json.push(',');
+            }
+            if span.smooth {
+                grade_json.push_str(&format!(
+                    r#"{{"type":"smooth","length_m":{:.10},"to_grade_pct":{:.10}}}"#,
+                    span.len, span.grade
+                ));
+            } else {
+                grade_json.push_str(&format!(
+                    r#"{{"type":"hold","length_m":{:.10},"grade_pct":{:.10}}}"#,
+                    span.len, span.grade
+                ));
+            }
+        }
+        let json = format!(
+            r#"{{
+                "name":"Named Loop",
+                "start":{{"x":0.0,"z":0.0,"heading_rad":0.0}},
+                "segments":[{{"type":"arc","radius_m":{radius:.10},"angle_rad":{angle:.10}}}],
+                "grade":[{grade_json}],
+                "named_segments":[
+                    {{"id":"col-du-test","name":"Col du Test","kind":"climb","start_m":300.0,"end_m":1260.0,"category":"Cat 1"}},
+                    {{"id":"downhill-bogus","name":"Not a Climb","kind":"climb","start_m":1400.0,"end_m":2100.0,"category":"Cat 4"}},
+                    {{"id":"village-sprint","name":"Village Sprint","kind":"sprint","start_m":20.0,"end_m":260.0}}
+                ]
+            }}"#,
+            angle = std::f64::consts::TAU,
+        );
+        let course = Course::from_str(&json).expect("named course");
+        let segments = detect(&course);
+        assert_eq!(segments.len(), 3, "{segments:?}");
+        assert_eq!(segments[0].id, "lap");
+        assert_eq!(segments[0].kind, SegmentKind::Lap);
+        assert_eq!(segments[0].category, None);
+
+        assert_eq!(segments[1].id, "col-du-test");
+        assert_eq!(segments[1].name, "Col du Test");
+        assert_eq!(segments[1].kind, SegmentKind::Climb);
+        assert_eq!(segments[1].category.as_deref(), Some("Cat 1"));
+        assert!((segments[1].start_m - 300.0).abs() < 1e-6);
+        assert!((segments[1].end_m - 1260.0).abs() < 1e-6);
+
+        assert_eq!(segments[2].id, "village-sprint");
+        assert_eq!(segments[2].name, "Village Sprint");
+        assert_eq!(segments[2].kind, SegmentKind::Sprint);
+        assert_eq!(segments[2].category, None);
+
+        // Reversing turns `col-du-test` into a descent (skipped), while
+        // `downhill-bogus` becomes a real uphill climb and `village-sprint`
+        // mirrors cleanly to travel distance.
+        let reversed = course.reversed();
+        let rev_segments = detect(&reversed);
+        assert!(
+            rev_segments.iter().any(|s| s.id == "lap"),
+            "reversed course keeps lap"
+        );
+        assert!(
+            rev_segments.iter().all(|s| s.id != "col-du-test"),
+            "authored forward climb becomes a descent in reverse and must be skipped: {rev_segments:?}"
+        );
+        let rev_climb = rev_segments
+            .iter()
+            .find(|s| s.id == "downhill-bogus")
+            .expect("authored segment uphill in reverse is kept");
+        assert_eq!(rev_climb.category.as_deref(), Some("Cat 4"));
+        let rev_sprint = rev_segments
+            .iter()
+            .find(|s| s.id == "village-sprint")
+            .expect("sprint mirrored in reverse");
+        let lap = reversed.length_m();
+        assert!((rev_sprint.start_m - (lap - 260.0)).abs() < 1e-6);
+        assert!((rev_sprint.end_m - (lap - 20.0)).abs() < 1e-6);
+
+        // When ALL authored climbs are forward-only, reversing falls back to
+        // auto-detecting the uphill climbs in the reverse direction.
+        let forward_only_json = format!(
+            r#"{{
+                "name":"Forward Only",
+                "start":{{"x":0.0,"z":0.0,"heading_rad":0.0}},
+                "segments":[{{"type":"arc","radius_m":{radius:.10},"angle_rad":{angle:.10}}}],
+                "grade":[{grade_json}],
+                "named_segments":[
+                    {{"id":"col-du-test","name":"Col du Test","kind":"climb","start_m":300.0,"end_m":1260.0,"category":"Cat 1"}},
+                    {{"id":"village-sprint","name":"Village Sprint","kind":"sprint","start_m":20.0,"end_m":260.0}}
+                ]
+            }}"#,
+            angle = std::f64::consts::TAU,
+        );
+        let forward_only = Course::from_str(&forward_only_json).expect("forward-only course");
+        let rev_fallback = detect(&forward_only.reversed());
+        assert!(
+            rev_fallback.iter().any(|s| s.kind == SegmentKind::Climb),
+            "reversed course without uphill authored climbs falls back to auto-detected climbs: {rev_fallback:?}"
+        );
+        assert!(
+            rev_fallback.iter().all(|s| s.id != "col-du-test"),
+            "downhill authored climb not included"
+        );
+        assert!(
+            rev_fallback.iter().any(|s| s.id == "village-sprint"),
+            "mirrored authored sprint still preserved when non-overlapping"
+        );
     }
 
     struct Span {

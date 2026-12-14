@@ -24,13 +24,24 @@
 #![forbid(unsafe_code)]
 
 mod course;
+mod lint;
 mod path;
 mod physics;
+mod report;
 mod ride;
 
 pub use course::{
-    Course, CourseError, CourseKind, CourseMeta, Crossing, ProfilePoint, SurfaceSpan, is_route_id,
+    Course, CourseError, CourseGallery, CourseKind, CourseMeta, CourseZone, Crossing, CrowdDensity,
+    CutSide, GalleryKind, LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark,
+    ProfilePoint, RoadFurniture, SurfaceSpan, ZoneEnclosure, is_route_id,
 };
+pub use lint::{CourseLintReport, CourseMetrics, LintFinding, Severity, lint_course};
 pub use path::PathSample;
-pub use physics::{AIR_DENSITY_KG_PER_M3, GRAVITY_MPS2, LOW_SPEED_FLOOR_MPS, acceleration_mps2};
+pub use physics::{
+    AIR_DENSITY_KG_PER_M3, BRAKE_DECEL_MPS2, GRAVITY_MPS2, LOW_SPEED_FLOOR_MPS, acceleration_mps2,
+};
+pub use report::{
+    ReviewSheetFiles, TourStop, course_slug, plan_tour_stops, render_map_svg, render_profile_svg,
+    write_review_sheet,
+};
 pub use ride::{MAX_DT_S, MAX_SPEED_MPS, MAX_STEP_S, Ride};

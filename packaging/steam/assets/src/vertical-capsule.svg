@@ -1,98 +1,97 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 896" width="748" height="896" role="img" aria-labelledby="title desc">
   <title id="title">Penguin Pass</title>
-  <desc id="desc">Steam vertical capsule. A cycling penguin charging up a sunny green alpine pass with twin snow-capped peaks, clustered pines, a winding road, and the Penguin Pass title.</desc>
+  <desc id="desc">Steam portrait capsule. Twilight alpine mountain pass with golden first light cresting between faceted snow peaks, sweeping asphalt climb, Penguin Pass emblem, and slanted glacier-blue and amber-gold title.</desc>
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#1A7CE0"/>
-      <stop offset="56%" stop-color="#5EC0FA"/>
-      <stop offset="100%" stop-color="#CFF0FF"/>
+    <linearGradient id="wordBlue" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0%" stop-color="#A8E1FF"/>
+      <stop offset="48%" stop-color="#55B0FF"/>
+      <stop offset="100%" stop-color="#2A74C8"/>
     </linearGradient>
-    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0%" stop-color="#FFF9C4" stop-opacity="0.96"/>
-      <stop offset="48%" stop-color="#FFE066" stop-opacity="0.4"/>
-      <stop offset="100%" stop-color="#FFE066" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="meadowMid" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#60BE56"/>
-      <stop offset="100%" stop-color="#358644"/>
+    <linearGradient id="wordGold" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0%" stop-color="#FFD35C"/>
+      <stop offset="50%" stop-color="#F58A24"/>
+      <stop offset="100%" stop-color="#D45314"/>
     </linearGradient>
-    <linearGradient id="meadowFore" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#3B8E47"/>
-      <stop offset="100%" stop-color="#1E522E"/>
-    </linearGradient>
-    <clipPath id="roadClip">
-      <path d="M-20 532 C170 492 310 520 430 510 C560 498 660 524 768 510 V910 H-20 Z"/>
+    <clipPath id="roadBelowSaddle">
+      <path d="M0,542.2 Q194.5,510.2 418.9,524.2 Q598.4,534.2 748,512.2 L748,896 L0,896 Z"/>
     </clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.16" y2="1">
+      <stop offset="0%" stop-color="#0D1B36"/>
+      <stop offset="46%" stop-color="#1D3D6E"/>
+      <stop offset="76%" stop-color="#3B6291"/>
+      <stop offset="100%" stop-color="#E59852"/>
+    </linearGradient>
+    <radialGradient id="sunHalo" cx="0.560" cy="0.585" r="0.46">
+      <stop offset="0%" stop-color="#FFF2B5" stop-opacity="0.94"/>
+      <stop offset="30%" stop-color="#FFC759" stop-opacity="0.54"/>
+      <stop offset="62%" stop-color="#F28533" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F28533" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="peekingSun" x1="0.3" y1="0" x2="0.7" y2="1">
+      <stop offset="0%" stop-color="#FFF6C4"/>
+      <stop offset="46%" stop-color="#FFD464"/>
+      <stop offset="100%" stop-color="#EE7D26"/>
+    </linearGradient>
+    <radialGradient id="saddleMist" cx="0.560" cy="0.585" r="0.22">
+      <stop offset="0%" stop-color="#FFE082" stop-opacity="0.36"/>
+      <stop offset="55%" stop-color="#F29B52" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#F29B52" stop-opacity="0"/>
+    </radialGradient>
   </defs>
 
-  <!-- Bright sunny summer sky -->
   <rect width="748" height="896" fill="url(#sky)"/>
+  <rect width="748" height="896" fill="url(#sunHalo)"/>
 
-  <!-- Warm summer sun fully clear in upper-right sky -->
-  <circle cx="512" cy="224" r="142" fill="url(#sunGlow)"/>
-  <circle cx="512" cy="224" r="44" fill="#FFE169"/>
+  <!-- Distant hazy range -->
+  <polygon points="0,550.2 119.7,410.2 269.3,478.2 418.9,486.2 568.5,404.2 748,480.2 748,896 0,896" fill="#1D3862" opacity="0.50"/>
 
-  <!-- Soft sunlit clouds in open sky -->
-  <g fill="#FFFFFF" opacity="0.84">
-    <path d="M56 238 C56 222 70 210 86 213 C98 195 128 193 142 209 C160 206 176 219 174 238 Z"/>
-    <path d="M258 286 C258 274 268 265 280 267 C289 254 310 253 320 265 C332 263 344 273 342 286 Z" opacity="0.74"/>
+  <!-- Low horizon sunrise sliver cresting cleanly behind the V-pass -->
+  <circle cx="418.9" cy="646.2" r="168.0" fill="url(#peekingSun)"/>
+
+  <!-- Faceted Peak A (left of pass) -->
+  <polygon points="-40,584.2 187.0,233.0 430.9,548.2 430.9,584.2" fill="#234373"/>
+  <polygon points="187.0,233.0 430.9,548.2 254.3,584.2" fill="#152B4F"/>
+  <polygon points="187.0,233.0 418.9,524.2 396.9,524.2 187.0,257.0" fill="#FFD175" opacity="0.28"/>
+  <polygon points="187.0,233.0 127.2,322.6 172.0,304.6 209.4,340.5 231.9,304.6" fill="#EAF3FC"/>
+  <polygon points="187.0,233.0 261.8,340.5 231.9,304.6 209.4,340.5" fill="#FFE0A3" opacity="0.95"/>
+
+  <!-- Faceted Peak B (right of pass) -->
+  <polygon points="408.9,548.2 613.4,250.9 808,584.2 408.9,584.2" fill="#2B5086"/>
+  <polygon points="613.4,250.9 808,584.2 658.2,584.2" fill="#132545"/>
+  <polygon points="613.4,250.9 418.9,524.2 440.9,524.2 613.4,274.9" fill="#FFD175" opacity="0.26"/>
+  <polygon points="613.4,250.9 538.6,349.4 583.4,331.5 620.8,358.4 650.8,322.6" fill="#FFF4D8"/>
+  <polygon points="613.4,250.9 688.2,349.4 650.8,322.6 620.8,358.4" fill="#9BC3E6"/>
+
+  <!-- Rolling twilight pass slopes -->
+  <path d="M0,542.2 Q194.5,510.2 418.9,524.2 Q598.4,534.2 748,512.2 L748,896 L0,896 Z" fill="#132747"/>
+  <polygon points="0,645.1 254.3,609.3 508.6,645.1 748,609.3 748,896 0,896" fill="#0B162B"/>
+
+  <rect width="748" height="896" fill="url(#saddleMist)"/>
+
+  <!-- Faceted alpine pine silhouettes -->
+  <g fill="#0A172B">
+    <polygon points="22.4,582.2 44.9,502.2 67.3,582.2"/>
+    <polygon points="67.3,592.2 97.2,490.2 127.2,592.2"/>
+    <polygon points="598.4,584.2 628.3,496.2 658.2,584.2"/>
+    <polygon points="658.2,596.2 688.2,484.2 718.1,596.2"/>
   </g>
 
-  <!-- Distant alpine ridgeline -->
-  <path d="M-20 500 L86 432 L200 474 L336 416 L474 468 L616 420 L768 462 L768 552 L-20 552 Z" fill="#6396C6" opacity="0.5"/>
-
-  <!-- Twin snow-capped alpine peaks framing the mountain pass saddle around x=430 -->
-  <path d="M-24 556 L206 276 L416 556 Z" fill="#46729E"/>
-  <path d="M206 276 L416 556 L262 556 Z" fill="#355B82"/>
-  <path d="M206 276 L248 340 L230 330 L212 348 L194 332 L176 346 L160 334 Z" fill="#F4F9FF" opacity="0.93"/>
-
-  <path d="M366 556 L588 286 L776 556 Z" fill="#5282B0"/>
-  <path d="M588 286 L776 556 L638 556 Z" fill="#3C6791"/>
-  <path d="M588 286 L628 348 L610 358 L592 338 L574 358 L556 340 L540 350 Z" fill="#F4F9FF" opacity="0.91"/>
-
-  <!-- Mid sunlit alpine meadow -->
-  <path d="M-20 532 C170 492 310 520 430 510 C560 498 660 524 768 510 V896 H-20 Z" fill="url(#meadowMid)"/>
-
-  <!-- Natural clustered pine groves flanking the road -->
-  <g>
-    <path d="M24 560 L44 486 L64 560 Z" fill="#1F6338"/>
-    <path d="M30 526 L44 470 L58 526 Z" fill="#2D854C"/>
-    <path d="M72 574 L96 482 L120 574 Z" fill="#1A5430"/>
-    <path d="M79 532 L96 466 L113 532 Z" fill="#2B8049"/>
-    <path d="M126 566 L144 502 L162 566 Z" fill="#226B3D"/>
-
-    <path d="M588 564 L610 486 L632 564 Z" fill="#226B3D"/>
-    <path d="M594 528 L610 470 L626 528 Z" fill="#308C50"/>
-    <path d="M636 578 L664 476 L692 578 Z" fill="#1B5932"/>
-    <path d="M644 532 L664 458 L684 532 Z" fill="#2B8049"/>
-    <path d="M694 570 L714 498 L734 570 Z" fill="#1F6338"/>
+  <!-- Sweeping alpine pass road along the right climbing straight into the sunlit saddle -->
+  <g clip-path="url(#roadBelowSaddle)">
+    <path d="M403.9,906 C448.8,770.6 516.1,698.9 508.6,627.2 C501.2,573.4 463.8,546.6 408.9,522.2
+             L430.9,522.2
+             C508.6,546.6 568.5,582.4 576.0,636.2 C590.9,707.8 568.5,779.5 583.4,906 Z" fill="#1E2D45"/>
+    <path d="M403.9,906 C448.8,770.6 516.1,698.9 508.6,627.2 C501.2,573.4 463.8,546.6 408.9,522.2" fill="none" stroke="#C5E3FC" stroke-width="6.5" opacity="0.92"/>
+    <path d="M583.4,906 C568.5,779.5 590.9,707.8 576.0,636.2 C568.5,582.4 508.6,546.6 430.9,522.2" fill="none" stroke="#C5E3FC" stroke-width="6.5" opacity="0.92"/>
+    <path d="M493.7,906 C508.6,775.0 553.5,703.4 542.3,631.7 C534.8,577.9 486.2,546.6 419.9,522.2" fill="none" stroke="#FFD670" stroke-width="4.5" stroke-dasharray="20 16" stroke-linecap="round"/>
   </g>
 
-  <!-- Foreground green alpine meadow -->
-  <path d="M-20 644 C200 604 490 662 768 622 V896 H-20 Z" fill="url(#meadowFore)"/>
+  <!-- Hero Emblem on lower-left, completely clear of the road -->
+  <image href="mascot.svg" x="28" y="456" width="396" height="396"/>
 
-  <!-- Clean sweeping pass road along the right side rising into the pass saddle at (430, 510) -->
-  <g clip-path="url(#roadClip)">
-    <path d="M402 904 C446 774 516 704 516 626 C516 574 476 544 420 510 L446 510 C512 544 574 580 582 634 C590 708 574 784 584 904 Z" fill="#364054"/>
-    <g fill="none" stroke="#F8FAFC" stroke-linecap="round">
-      <path d="M402 904 C446 774 516 704 516 626 C516 574 476 544 420 510" stroke-width="7.5"/>
-      <path d="M584 904 C574 784 590 708 582 634 C574 580 512 544 446 510" stroke-width="7.5"/>
-      <path d="M493 904 C510 779 553 706 549 630 C545 577 494 544 433 510" stroke-width="5" stroke-dasharray="20 16"/>
-    </g>
-  </g>
-
-  <!-- Foreground framing pines far left -->
-  <g>
-    <path d="M18 708 L38 634 L58 708 Z" fill="#184C2C"/>
-    <path d="M24 674 L38 618 L52 674 Z" fill="#267342"/>
-  </g>
-
-  <!-- Heroic cycling penguin head mascot on lower-left, completely clear of the road -->
-  <image href="mascot.svg" x="34" y="458" width="398" height="398"/>
-
-  <!-- Bold centered PENGUIN PASS wordmark in clear sky -->
-  <g font-family="Barlow Semi Condensed" font-weight="700" text-anchor="middle">
-    <text x="374" y="138" font-size="104" fill="#0B1220" opacity="0.36" letter-spacing="3" transform="translate(0 6)">PENGUIN PASS</text>
-    <text x="374" y="138" font-size="104" fill="#FFFFFF" stroke="#0B1220" stroke-width="12" paint-order="stroke" stroke-linejoin="round" letter-spacing="3">PENGUIN PASS</text>
+  <!-- Bold slanted Title Case Wordmark centered cleanly in open upper twilight sky -->
+  <g transform="translate(374, 152) skewX(-9) translate(-374, -152)" font-family="Barlow Semi Condensed" font-weight="700" text-anchor="middle">
+    <text x="374" y="152" font-size="118" letter-spacing="1.5" fill="#070D19" opacity="0.68" transform="translate(5 8)"><tspan>Penguin</tspan><tspan dx="22">Pass</tspan></text>
+    <text x="374" y="152" font-size="118" letter-spacing="1.5" stroke="#0B1220" stroke-width="15" paint-order="stroke" stroke-linejoin="round"><tspan fill="url(#wordBlue)">Penguin</tspan><tspan dx="22" fill="url(#wordGold)">Pass</tspan></text>
   </g>
 </svg>

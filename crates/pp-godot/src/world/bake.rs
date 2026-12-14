@@ -7,13 +7,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use pp_core::RoadSurface;
-use pp_course::Course;
+use pp_course::{Course, GalleryKind, LandmarkSide};
 use pp_session::EndlessRoute;
+use pp_view::camera::road_bank_rad;
+use pp_view::relief::ROAD_BED_CLEARANCE_M;
 use pp_view::relief::snapped_edge_height;
 use pp_world::ScatterSite;
 use pp_world::{
-    ChunkCoord, ChunkPlanner, Field, GroundPlan, PlacedLandmark, PlannedChunk, PlannedFar,
-    PlannerConfig, SKIRT_M, Skirt, horizon_in_view, plan,
+    ChunkCoord, ChunkPlanner, Field, GalleryMound, GroundPlan, PlacedLandmark, PlannedChunk,
+    PlannedFar, PlannerConfig, SKIRT_M, Skirt, horizon_anchor, horizon_in_view, plan,
 };
 
 use crate::road::{
@@ -22,9 +24,9 @@ use crate::road::{
 };
 use crate::theme::{ScatterLayer, Theme};
 use crate::world::landmarks;
-use crate::world::scenery::{self, ScatterReport};
+use crate::world::scenery::{self, CourseScatterRules, ScatterReport};
 use crate::world::terrain::{
-    apply_crossing_notches, crossing_span, crossing_travel_spans, crossing_water_landmarks,
+    closed_course_field, crossing_span, crossing_travel_spans, crossing_water_landmarks,
     crossing_water_pieces, detail_noise, field_from_samples_streaming, ground_color_rgba,
     is_viaduct_crossing, penguin_pass_hut_landmark, penguin_pass_km0_village_landmark,
     sample_centerline, sample_path_window,
@@ -76,6 +78,10 @@ pub struct PreparedChunkMesh {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoadRunKind {
     Asphalt,
+    Cobble,
+    Brick,
+    RoadGravel,
+    RoadDirt,
     TrailGravel,
     TrailDirt,
     TrailPlank,
@@ -106,8 +112,18 @@ pub struct PreparedBridge {
     pub water: Vec<PreparedWaterPiece>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct PreparedMountPenguin {
+    pub position: [f32; 3],
+    pub yaw: f32,
+    pub scale: f32,
+    /// Layered exterior alpine massif amphitheatre uploaded alongside Mount Penguin.
+    pub massifs: Vec<PreparedMassif>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct PreparedMassif {
+    pub prop_id: &'static str,
     pub position: [f32; 3],
     pub yaw: f32,
     pub scale: f32,
@@ -129,6 +145,15 @@ pub struct PreparedArch {
 pub struct PreparedPost {
     pub position: [f32; 3],
     pub kind: &'static str,
+}
+
+#[derive(Clone, Debug)]
+pub struct PreparedGalleryPiece {
+    pub prop_id: &'static str,
+    pub position: [f32; 3],
+    pub yaw: f32,
+    pub pitch: f32,
+    pub scale_z: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,6 +185,7 @@ pub struct PreparedClosedWorld {
     pub volcano_plume: Option<(MeshData, [f32; 3])>,
     pub road_runs: Vec<PreparedRoadRun>,
     pub bridges: Vec<PreparedBridge>,
+    pub galleries: Vec<PreparedGalleryPiece>,
     pub hut: Option<PreparedHut>,
     pub guard_rails: Option<MeshData>,
     pub arch: Option<PreparedArch>,
@@ -284,31 +310,81 @@ fn alpine_horizon_radius(bound_r: f32, angle: f32, radial: f32) -> f32 {
     inner_r + (outer_r - inner_r) * radial * ring_bulge
 }
 
-fn alpine_peak_envelope(angle: f32, radial: f32) -> f32 {
+fn alpine_mount_penguin_angle(course: &Course, center_x: f32, center_z: f32, bound_r: f32) -> f32 {
+    let start = course.position_at(0.0);
+    let sightline = course.horizon_bearing_rad().unwrap_or_else(|| {
+        let tangent = course.tangent_at(0.0);
+        let tlen = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+            .sqrt()
+            .max(0.001);
+        let look_dist = bound_r + ALPINE_HORIZON_INNER_PAD_M + 600.0;
+        let look_x = start[0] + (tangent[0] / tlen) * look_dist;
+        let look_z = start[2] + (tangent[2] / tlen) * look_dist;
+        (look_z - center_z).atan2(look_x - center_x)
+    });
+
+    let mut best_angle = alpine_peak_angle(0);
+    let mut best_delta = wrap_angle_delta(best_angle, sightline).abs();
+    for index in 1..ALPINE_HORIZON_PEAKS {
+        let candidate = alpine_peak_angle(index);
+        let delta = wrap_angle_delta(candidate, sightline).abs();
+        if delta < best_delta {
+            best_delta = delta;
+            best_angle = candidate;
+        }
+    }
+    best_angle
+}
+
+fn alpine_peak_envelope(angle: f32, radial: f32, mount_angle: Option<f32>) -> f32 {
     let mut ridge = 0.0_f32;
     for index in 0..ALPINE_HORIZON_PEAKS {
         let peak_angle = alpine_peak_angle(index);
-        let peak_top = 1_250.0 + peak_hash(index as f32, 1.9) * 550.0;
-        let shoulder = 0.22 + peak_hash(index as f32, 2.6) * 0.34;
+        let peak_top = 560.0 + peak_hash(index as f32, 1.9) * 210.0;
+        let shoulder = 0.24 + peak_hash(index as f32, 2.6) * 0.28;
         let delta = wrap_angle_delta(angle, peak_angle);
         let ang = delta.abs() / shoulder;
-        let spike = (1.0 - ang * ang).clamp(0.0, 1.0).powf(1.35);
-        let crest = spike.powf(1.15);
-        ridge = ridge.max(peak_top * crest);
+        // Sharp concave pyramidal arête profile instead of smooth parabolic tents.
+        let spike = (1.0 - ang).clamp(0.0, 1.0).powf(1.55);
+        ridge = ridge.max(peak_top * spike);
     }
-    let rim = smoothstep(0.0, 0.42, radial) * (1.0 - smoothstep(0.76, 1.0, radial));
-    ridge * rim
+    // Multi-frequency ridged crease folds and radial spurs for cleaved alpine facets.
+    let arete_a = (1.0 - (angle * 9.0 + radial * 3.6 + 0.4).sin().abs()).powf(1.65);
+    let arete_b = (1.0 - (angle * 19.0 - radial * 5.1 + 1.7).sin().abs()).powf(1.85);
+    let arete_c = (1.0 - (angle * 31.0 + radial * 2.5 - 0.9).sin().abs()).powf(2.0);
+    let crease = arete_a * 0.54 + arete_b * 0.30 + arete_c * 0.16;
+    let continuous_base = 210.0 + 170.0 * crease;
+    let shaped = ridge.max(continuous_base) * (0.72 + 0.42 * crease);
+    let rim = smoothstep(0.0, 0.38, radial) * (1.0 - smoothstep(0.78, 1.0, radial));
+    let mut height = shaped * rim;
+
+    // Dedicated host mountain shoulder directly beneath Mount Penguin so its
+    // -180 m bedrock skirt stays buried in solid rock while its snow-covered
+    // penguin face rises unobstructed above the crest from Km 0.
+    if let Some(target) = mount_angle {
+        let delta = wrap_angle_delta(angle, target).abs();
+        let host_ang = (1.0 - delta / 0.34).clamp(0.0, 1.0).powf(1.35);
+        let host_rim = smoothstep(0.0, 0.28, radial) * (1.0 - smoothstep(0.74, 1.0, radial));
+        let host_h = 680.0 * host_ang * host_rim * (0.88 + 0.18 * crease);
+        height = height.max(host_h);
+    }
+    height
 }
 
-fn alpine_horizon_color(height_above_ground: f32) -> [f32; 4] {
-    let band = (height_above_ground / 180.0).floor() as i32;
-    let granite = match band.rem_euclid(3) {
-        0 => [0.38, 0.34, 0.30],
-        1 => [0.42, 0.38, 0.34],
-        _ => [0.36, 0.33, 0.30],
-    };
-    let snow = smoothstep(760.0, 1_180.0, height_above_ground);
-    lerp_rgb(granite, [0.94, 0.96, 0.98], snow)
+fn alpine_horizon_color(height_above_ground: f32, flatness: f32) -> [f32; 4] {
+    let steepness = (1.0 - flatness.clamp(0.0, 1.0)).clamp(0.0, 1.0);
+    let slate_dark = [0.27, 0.32, 0.39];
+    let granite_mid = [0.43, 0.47, 0.53];
+    let foothill_pine = [0.24, 0.33, 0.31];
+    let rock = lerp_rgb(granite_mid, slate_dark, smoothstep(0.18, 0.62, steepness));
+    let rock_rgb = [rock[0], rock[1], rock[2]];
+    let base_blend = smoothstep(60.0, 240.0, height_above_ground);
+    let grounded = lerp_rgb(foothill_pine, rock_rgb, base_blend);
+    let grounded_rgb = [grounded[0], grounded[1], grounded[2]];
+    let snow_alt = smoothstep(290.0, 620.0, height_above_ground);
+    let snow_slope = smoothstep(0.46, 0.82, flatness);
+    let snow = (snow_alt * snow_slope).clamp(0.0, 1.0);
+    lerp_rgb(grounded_rgb, [0.89, 0.93, 0.97], snow)
 }
 
 /// Distant backdrop mesh: desert mesa, or an alpine multi-peak amphitheatre.
@@ -318,6 +394,8 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
     let alpine = theme.name == "alpine";
     let (center_x, center_z) = if alpine {
         course_center_xz(course)
+    } else if course.horizon_bearing_rad().is_some() {
+        horizon_anchor(course, &theme.name, 4_000.0)
     } else {
         horizon_in_view(course)
     };
@@ -326,11 +404,14 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
     } else {
         0.0
     };
+    let mount_angle =
+        alpine.then(|| alpine_mount_penguin_angle(course, center_x, center_z, bound_r));
     let peak_h = if desert { 620.0 } else { 1_650.0 };
     let base_r = if desert { 1_600.0 } else { 720.0 };
     let rings = if alpine { 24_i32 } else { 26_i32 };
-    let sectors = if alpine { 72_i32 } else { 40_i32 };
+    let sectors = if alpine { 128_i32 } else { 40_i32 };
     let mut grid: Vec<[f32; 3]> = Vec::with_capacity(((rings + 1) * (sectors + 1)) as usize);
+    let mut above_ground: Vec<f32> = Vec::with_capacity(((rings + 1) * (sectors + 1)) as usize);
     for ir in 0..=rings {
         let radial = ir as f32 / rings as f32;
         for ia in 0..=sectors {
@@ -347,7 +428,7 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
                 // Strictly exterior annular ring: zero triangles ever overlap the course.
                 (
                     alpine_horizon_radius(bound_r, angle, radial),
-                    alpine_peak_envelope(angle, radial),
+                    alpine_peak_envelope(angle, radial, mount_angle),
                 )
             } else {
                 let cone = (1.0 - radial).powf(1.28);
@@ -367,6 +448,7 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
                 (ground + h * (1.0 - skirt)).max(ground)
             };
             grid.push([x, y, z]);
+            above_ground.push(y - ground);
         }
     }
     let cols = sectors + 1;
@@ -377,22 +459,31 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
             let i10 = i00 + 1;
             let i01 = i00 + cols as usize;
             let i11 = i01 + 1;
-            let height = grid[i00][1] - field.height(grid[i00][0], grid[i00][2]);
-            let color = if desert {
-                let band = ((height / peak_h) * 6.0).floor() as i32;
-                if band % 2 == 0 {
-                    [0.40, 0.28, 0.18, 1.0]
-                } else {
-                    [0.62, 0.45, 0.28, 1.0]
-                }
-            } else if alpine {
-                alpine_horizon_color(height)
-            } else {
-                let snow = smoothstep(peak_h * 0.58, peak_h * 0.78, height);
-                lerp_rgb([0.40, 0.36, 0.32], [0.94, 0.96, 0.98], snow)
-            };
             for (a, b, c) in [(i00, i11, i10), (i00, i01, i11)] {
-                push_flat_triangle(&mut mesh, grid[a], grid[b], grid[c], color);
+                let pa = grid[a];
+                let pb = grid[b];
+                let pc = grid[c];
+                let color = if desert {
+                    let height = above_ground[i00];
+                    let band = ((height / peak_h) * 6.0).floor() as i32;
+                    if band % 2 == 0 {
+                        [0.40, 0.28, 0.18, 1.0]
+                    } else {
+                        [0.62, 0.45, 0.28, 1.0]
+                    }
+                } else if alpine {
+                    let tri_height = (above_ground[a] + above_ground[b] + above_ground[c]) / 3.0;
+                    let normal = vec3_normalize(
+                        vec3_cross(vec3_sub(pb, pa), vec3_sub(pc, pa)),
+                        [0.0, 1.0, 0.0],
+                    );
+                    alpine_horizon_color(tri_height, normal[1].abs())
+                } else {
+                    let height = above_ground[i00];
+                    let snow = smoothstep(peak_h * 0.58, peak_h * 0.78, height);
+                    lerp_rgb([0.40, 0.36, 0.32], [0.94, 0.96, 0.98], snow)
+                };
+                push_flat_triangle(&mut mesh, pa, pb, pc, color);
             }
         }
     }
@@ -411,42 +502,139 @@ pub fn plan_mount_penguin(
     let (center_x, center_z) = course_center_xz(course);
     let bound_r = course_bounding_radius(course, center_x, center_z);
     let start = course.position_at(0.0);
-    let tangent = course.tangent_at(0.0);
-    let tlen = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
-        .sqrt()
-        .max(0.001);
-    let look_dist = bound_r + ALPINE_HORIZON_INNER_PAD_M + 600.0;
-    let look_x = start[0] + (tangent[0] / tlen) * look_dist;
-    let look_z = start[2] + (tangent[2] / tlen) * look_dist;
-    let sightline = (look_z - center_z).atan2(look_x - center_x);
+    let best_angle = alpine_mount_penguin_angle(course, center_x, center_z, bound_r);
 
-    let mut best_angle = alpine_peak_angle(0);
-    let mut best_delta = wrap_angle_delta(best_angle, sightline).abs();
-    for index in 1..ALPINE_HORIZON_PEAKS {
-        let candidate = alpine_peak_angle(index);
-        let delta = wrap_angle_delta(candidate, sightline).abs();
-        if delta < best_delta {
-            best_delta = delta;
-            best_angle = candidate;
-        }
-    }
-
-    let radial = 0.30_f32;
+    // Seat Mount Penguin squarely on the upper crest of its host mountain peak
+    // (`radial = 0.42`) so its entire -180 m buried skirt stays locked inside rock.
+    let radial = 0.42_f32;
     let rim_r = alpine_horizon_radius(bound_r, best_angle, radial);
     let px = center_x + best_angle.cos() * rim_r;
     let pz = center_z + best_angle.sin() * rim_r;
     let ground = field.height(px, pz);
     let scale = (3.8 + peak_hash(px, pz) * 0.2).clamp(3.6, 4.4);
-    let peak_h = alpine_peak_envelope(best_angle, radial);
-    let py = ground + (peak_h * 0.52).max(520.0);
+    let peak_h = alpine_peak_envelope(best_angle, radial, Some(best_angle));
+    let py = ground + (peak_h * 0.80).max(520.0);
     let face_x = start[0] * 0.5 + center_x * 0.5 - px;
     let face_z = start[2] * 0.5 + center_z * 0.5 - pz;
     let yaw = (-face_x).atan2(-face_z);
-    Some(PreparedMountPenguin {
+    let mut mount = PreparedMountPenguin {
         position: [px, py, pz],
         yaw,
         scale,
-    })
+        massifs: Vec::new(),
+    };
+    mount.massifs = plan_alpine_massifs(course, field, theme, Some(&mount));
+    Some(mount)
+}
+
+const ALPINE_MASSIF_INNER_IDS: [&str; 4] = [
+    "pp_massif_wall",
+    "pp_massif_cirque",
+    "pp_massif_ridge",
+    "pp_massif_horn",
+];
+const ALPINE_MASSIF_OUTER_IDS: [&str; 4] = [
+    "pp_massif_horn",
+    "pp_massif_ridge",
+    "pp_massif_wall",
+    "pp_massif_cirque",
+];
+const MOUNT_PENGUIN_CLEAR_RAD: f32 = 0.24;
+
+/// Plan two overlapping exterior depth rings of sculpted Blender alpine massifs
+/// (`pp_massif_*`) framing `pp_mount_penguin` without ever encroaching inside
+/// `bound_r + 480 m`.
+#[must_use]
+pub fn plan_alpine_massifs(
+    course: &Course,
+    field: &Field,
+    theme: &Theme,
+    mount_penguin: Option<&PreparedMountPenguin>,
+) -> Vec<PreparedMassif> {
+    if theme.name != "alpine" {
+        return Vec::new();
+    }
+    let (center_x, center_z) = course_center_xz(course);
+    let bound_r = course_bounding_radius(course, center_x, center_z);
+    let mount_bearing =
+        mount_penguin.map(|m| (m.position[2] - center_z).atan2(m.position[0] - center_x));
+    let base_bearing = mount_bearing.unwrap_or(0.0);
+
+    let mut massifs = Vec::with_capacity(19);
+    let mut push_massif = |prop_id: &'static str, angle: f32, r: f32, scale: f32, yaw_salt: f32| {
+        let x = center_x + angle.cos() * r;
+        let z = center_z + angle.sin() * r;
+        let ground = field.height(x, z);
+        // Hero front faces of `pp_massif_*` point along local `-Z`; aim broadly inward.
+        let face_x = center_x - x;
+        let face_z = center_z - z;
+        let inward_yaw = (-face_x).atan2(-face_z);
+        let yaw = inward_yaw + peak_hash(yaw_salt, angle) * 0.42;
+        massifs.push(PreparedMassif {
+            prop_id,
+            position: [x, ground, z],
+            yaw,
+            scale,
+        });
+    };
+
+    // Inner/mid foothill & wall ring (9 massifs, r = bound_r + 680..1,150 m, scale 1.35..2.12).
+    // Two lower cathedral flanking peaks frame Mount Penguin on either side while leaving
+    // `±0.24 rad` strictly clear around its bearing.
+    let flank_left = base_bearing - 0.38;
+    let flank_right = base_bearing + 0.38;
+    push_massif("pp_massif_horn", flank_left, bound_r + 960.0, 1.48, 11.3);
+    push_massif(
+        "pp_massif_ridge",
+        flank_right,
+        bound_r + 1_020.0,
+        1.56,
+        13.7,
+    );
+
+    const INNER_ARC_COUNT: usize = 7;
+    let arc_start = base_bearing + 0.88;
+    let arc_span = std::f32::consts::TAU - 1.76;
+    for index in 0..INNER_ARC_COUNT {
+        let frac = (index as f32 + 0.5) / INNER_ARC_COUNT as f32;
+        let jitter = peak_hash(index as f32 + 1.0, 3.7) * 0.11;
+        let angle = arc_start + frac * arc_span + jitter;
+        if let Some(mb) = mount_bearing
+            && wrap_angle_delta(angle, mb).abs() < MOUNT_PENGUIN_CLEAR_RAD
+        {
+            continue;
+        }
+        let scale_t = (peak_hash(index as f32 + 1.0, 4.3) * 0.5 + 0.5).clamp(0.0, 1.0);
+        let scale = 1.38 + scale_t * 0.74;
+        let r = (bound_r + 740.0 + scale_t * 380.0 + peak_hash(index as f32 + 1.0, 5.1) * 35.0)
+            .clamp(bound_r + 680.0, bound_r + 1_150.0);
+        let prop_id = ALPINE_MASSIF_INNER_IDS[index % ALPINE_MASSIF_INNER_IDS.len()];
+        push_massif(prop_id, angle, r, scale, 21.0 + index as f32);
+    }
+
+    // Outer high alpine spire ring (10 massifs, r = bound_r + 1,450..2,350 m, scale 2.15..3.15).
+    // Half-sector stagger from `base_bearing` frames Mount Penguin's silhouette against open sky
+    // while rising dramatically in the saddles between inner-ring walls and cirques with clean
+    // sky headroom across 1280x800 framing.
+    const OUTER_COUNT: usize = 10;
+    let outer_step = std::f32::consts::TAU / OUTER_COUNT as f32;
+    for index in 0..OUTER_COUNT {
+        let jitter = peak_hash(index as f32 + 20.0, 6.7) * 0.05;
+        let angle = base_bearing + (index as f32 + 0.5) * outer_step + jitter;
+        if let Some(mb) = mount_bearing
+            && wrap_angle_delta(angle, mb).abs() < MOUNT_PENGUIN_CLEAR_RAD
+        {
+            continue;
+        }
+        let scale_t = (peak_hash(index as f32 + 20.0, 7.1) * 0.5 + 0.5).clamp(0.0, 1.0);
+        let scale = 2.15 + scale_t * 1.00;
+        let r = (bound_r + 1_620.0 + scale_t * 680.0 + peak_hash(index as f32 + 20.0, 8.3) * 55.0)
+            .clamp(bound_r + 1_450.0, bound_r + 2_350.0);
+        let prop_id = ALPINE_MASSIF_OUTER_IDS[index % ALPINE_MASSIF_OUTER_IDS.len()];
+        push_massif(prop_id, angle, r, scale, 41.0 + index as f32);
+    }
+
+    massifs
 }
 
 #[must_use]
@@ -545,10 +733,100 @@ fn samples_gap(left: &CenterPoint, right: &CenterPoint) -> bool {
     vec3_len(vec3_sub(left.position, right.position)) > SAMPLE_GAP_M
 }
 
-fn inside_crossing_span(distance_m: f64, spans: &[(f64, f64)]) -> bool {
+const CROSSING_TUCK_M: f64 = 0.28;
+const CROSSING_TUCK_DROP_M: f32 = -0.025;
+const CROSSING_BOUNDARY_EPS_M: f64 = 0.02;
+
+fn crossing_containing(distance_m: f64, spans: &[(f64, f64)]) -> Option<(f64, f64)> {
     spans
         .iter()
-        .any(|&(start, end)| distance_m > start && distance_m < end)
+        .copied()
+        .find(|&(start, end)| distance_m > start && distance_m < end)
+}
+
+fn crossing_between(from_m: f64, to_m: f64, spans: &[(f64, f64)]) -> Option<(f64, f64)> {
+    spans
+        .iter()
+        .copied()
+        .filter(|&(start, end)| from_m <= start && to_m >= end)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+}
+
+fn center_point_at(course: &Course, distance_m: f64, y_offset_m: f32) -> CenterPoint {
+    let position = course.position_at(distance_m);
+    let tangent = course.tangent_at(distance_m);
+    CenterPoint {
+        distance_m,
+        position: [position[0], position[1] + 0.08 + y_offset_m, position[2]],
+        tangent,
+    }
+}
+
+fn flush_road_run(
+    runs: &mut Vec<PreparedRoadRun>,
+    run_points: &mut Vec<CenterPoint>,
+    run_kind: RoadRunKind,
+    road_index: &mut usize,
+    course: &Course,
+) {
+    if run_points.len() >= 2 {
+        let bank_course = if matches!(run_kind, RoadRunKind::Asphalt) {
+            Some(course)
+        } else {
+            None
+        };
+        runs.push(PreparedRoadRun {
+            kind: run_kind,
+            mesh: build_road_ribbon_data(run_points, RIBBON_WIDTH_M, bank_course),
+            index: *road_index,
+        });
+        *road_index += 1;
+    }
+    run_points.clear();
+}
+
+fn append_crossing_entry_cap(course: &Course, run_points: &mut Vec<CenterPoint>, span: (f64, f64)) {
+    let Some(last) = run_points.last() else {
+        return;
+    };
+    let (span_start, span_end) = span;
+    let tuck = CROSSING_TUCK_M.min((span_end - span_start) * 0.25);
+    if (span_start - last.distance_m).abs() <= CROSSING_BOUNDARY_EPS_M {
+        *run_points.last_mut().expect("non-empty run") = center_point_at(course, span_start, 0.0);
+    } else if last.distance_m < span_start {
+        run_points.push(center_point_at(course, span_start, 0.0));
+    }
+    if tuck > 1.0e-4 {
+        run_points.push(center_point_at(
+            course,
+            span_start + tuck,
+            CROSSING_TUCK_DROP_M,
+        ));
+    }
+}
+
+fn start_after_crossing(
+    course: &Course,
+    run_points: &mut Vec<CenterPoint>,
+    span: (f64, f64),
+    sample: CenterPoint,
+) {
+    let (span_start, span_end) = span;
+    let tuck = CROSSING_TUCK_M.min((span_end - span_start) * 0.25);
+    if tuck > 1.0e-4 {
+        run_points.push(center_point_at(
+            course,
+            span_end - tuck,
+            CROSSING_TUCK_DROP_M,
+        ));
+    }
+    let flush = center_point_at(course, span_end, 0.0);
+    run_points.push(flush);
+    if (sample.distance_m - span_end).abs() > CROSSING_BOUNDARY_EPS_M
+        && !samples_gap(&flush, &sample)
+    {
+        run_points.push(sample);
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -572,6 +850,18 @@ fn trail_bed_kind(bed: TrailBed) -> RoadRunKind {
         TrailBed::Gravel => RoadRunKind::TrailGravel,
         TrailBed::Dirt => RoadRunKind::TrailDirt,
         TrailBed::Plank => RoadRunKind::TrailPlank,
+    }
+}
+
+pub(crate) fn road_surface_kind(course: &Course, distance_m: f64) -> RoadRunKind {
+    match course.surface_at(distance_m) {
+        Some(RoadSurface::CobblestonesHard) | Some(RoadSurface::CobblestonesSoft) => {
+            RoadRunKind::Cobble
+        }
+        Some(RoadSurface::BrickRoad) => RoadRunKind::Brick,
+        Some(RoadSurface::Gravel) => RoadRunKind::RoadGravel,
+        Some(RoadSurface::OffRoad) => RoadRunKind::RoadDirt,
+        _ => RoadRunKind::Asphalt,
     }
 }
 
@@ -616,49 +906,84 @@ pub fn plan_road_runs(
         }
         return runs;
     }
-    let mut run_start: Option<usize> = None;
+    let mut run_points: Vec<CenterPoint> = Vec::new();
+    let mut run_kind = RoadRunKind::Asphalt;
     let mut road_index = 1usize;
-    for (index, sample) in samples.iter().enumerate() {
-        if index > 0 && samples_gap(&samples[index - 1], sample) {
-            if let Some(start) = run_start.take()
-                && index - start >= 2
-            {
-                runs.push(PreparedRoadRun {
-                    kind: RoadRunKind::Asphalt,
-                    mesh: build_road_ribbon_data(&samples[start..index], RIBBON_WIDTH_M),
-                    index: road_index,
-                });
-                road_index += 1;
+    let mut active_crossing: Option<(f64, f64)> = None;
+    for &sample in samples {
+        if let Some(span) = crossing_containing(sample.distance_m, crossing_spans) {
+            if !run_points.is_empty() {
+                append_crossing_entry_cap(course, &mut run_points, span);
+                flush_road_run(
+                    &mut runs,
+                    &mut run_points,
+                    run_kind,
+                    &mut road_index,
+                    course,
+                );
             }
-            run_start = Some(index);
+            active_crossing = Some(span);
             continue;
         }
-        if inside_crossing_span(sample.distance_m, crossing_spans) {
-            if let Some(start) = run_start.take()
-                && index - start >= 2
-            {
-                runs.push(PreparedRoadRun {
-                    kind: RoadRunKind::Asphalt,
-                    mesh: build_road_ribbon_data(&samples[start..index], RIBBON_WIDTH_M),
-                    index: road_index,
-                });
-                road_index += 1;
-            }
+        if active_crossing.is_none()
+            && let Some(last) = run_points.last()
+            && let Some(span) = crossing_between(last.distance_m, sample.distance_m, crossing_spans)
+        {
+            append_crossing_entry_cap(course, &mut run_points, span);
+            flush_road_run(
+                &mut runs,
+                &mut run_points,
+                run_kind,
+                &mut road_index,
+                course,
+            );
+            active_crossing = Some(span);
+        }
+        if let Some(span) = active_crossing.take() {
+            run_kind = road_surface_kind(course, sample.distance_m);
+            start_after_crossing(course, &mut run_points, span, sample);
             continue;
         }
-        if run_start.is_none() {
-            run_start = Some(index);
+        if let Some(last) = run_points.last()
+            && samples_gap(last, &sample)
+        {
+            flush_road_run(
+                &mut runs,
+                &mut run_points,
+                run_kind,
+                &mut road_index,
+                course,
+            );
+            run_points.push(sample);
+            run_kind = road_surface_kind(course, sample.distance_m);
+            continue;
+        }
+        let kind = road_surface_kind(course, sample.distance_m);
+        if run_points.is_empty() {
+            run_points.push(sample);
+            run_kind = kind;
+        } else if kind != run_kind {
+            run_points.push(sample);
+            flush_road_run(
+                &mut runs,
+                &mut run_points,
+                run_kind,
+                &mut road_index,
+                course,
+            );
+            run_points.push(sample);
+            run_kind = kind;
+        } else {
+            run_points.push(sample);
         }
     }
-    if let Some(start) = run_start
-        && samples.len() - start >= 2
-    {
-        runs.push(PreparedRoadRun {
-            kind: RoadRunKind::Asphalt,
-            mesh: build_road_ribbon_data(&samples[start..], RIBBON_WIDTH_M),
-            index: road_index,
-        });
-    }
+    flush_road_run(
+        &mut runs,
+        &mut run_points,
+        run_kind,
+        &mut road_index,
+        course,
+    );
     runs
 }
 
@@ -710,14 +1035,6 @@ pub fn plan_bridges(course: &Course, field: &Field) -> Vec<PreparedBridge> {
     bridges
 }
 
-pub fn plan_hut(course: &Course, field: &Field) -> Option<PreparedHut> {
-    let site = penguin_pass_hut_landmark(course, field)?;
-    Some(PreparedHut {
-        position: [site.x, site.ground_y, site.z],
-        yaw: site.yaw,
-    })
-}
-
 pub fn plan_arch(course: &Course) -> PreparedArch {
     let at = course.position_at(18.0);
     let tangent = course.tangent_at(18.0);
@@ -742,6 +1059,10 @@ pub fn plan_posts(course: &Course) -> Vec<PreparedPost> {
     let length = course.length_m();
     let mut distance = 20.0;
     while distance < length - 10.0 {
+        if in_gallery_road_corridor(course, distance, 4.0) {
+            distance += 24.0;
+            continue;
+        }
         let at = course.position_at(distance);
         let tangent = course.tangent_at(distance);
         let len = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
@@ -823,6 +1144,14 @@ fn grid_normal_f32(heights: &[f32], n: i32, ix: i32, iz: i32, cell: f32) -> [f32
     vec3_normalize([-dx, 2.0 * cell, -dz], [0.0, 1.0, 0.0])
 }
 
+fn grid_concavity(heights: &[f32], n: i32, ix: i32, iz: i32, cell: f32) -> f32 {
+    let h = |x: i32, z: i32| heights[(z.clamp(0, n - 1) * n + x.clamp(0, n - 1)) as usize];
+    let center = h(ix, iz);
+    let avg = (h(ix - 1, iz) + h(ix + 1, iz) + h(ix, iz - 1) + h(ix, iz + 1)) * 0.25;
+    let denom = (cell * 0.18).max(1.0e-4);
+    ((avg - center) / denom).clamp(-1.0, 1.0)
+}
+
 fn slope_at_field(field: &Field, x: f32, z: f32) -> ([f32; 3], f32) {
     let step = 16.0;
     let dx = field.height(x + step, z) - field.height(x - step, z);
@@ -831,6 +1160,8 @@ fn slope_at_field(field: &Field, x: f32, z: f32) -> ([f32; 3], f32) {
     let slope = (dx * dx + dz * dz).sqrt() / (2.0 * step);
     (normal, slope)
 }
+
+const TERRAIN_ROAD_DIST_MAX_M: f32 = 64.0;
 
 /// Terrain chunk mesh matching [`super::terrain::emit_chunk`].
 #[must_use]
@@ -846,12 +1177,21 @@ pub fn build_chunk_mesh(
     let origin_z = chunk.cz as f32 * 128.0;
     let mut mesh = MeshData::default();
     let snow = field.snow_line();
+    let fine_chunk = chunk.cell <= 8.0;
     for iz in 0..n {
         for ix in 0..n {
             let x = origin_x + ix as f32 * chunk.cell;
             let z = origin_z + iz as f32 * chunk.cell;
             let h = chunk.heights[(iz * n + ix) as usize];
             let slope = grid_slope(&chunk.heights, n, ix, iz, chunk.cell);
+            let concavity = grid_concavity(&chunk.heights, n, ix, iz, chunk.cell);
+            let road_dist = if fine_chunk {
+                field
+                    .road_segment_distance(x, z)
+                    .clamp(0.0, TERRAIN_ROAD_DIST_MAX_M)
+            } else {
+                TERRAIN_ROAD_DIST_MAX_M
+            };
             mesh.normals
                 .push(grid_normal_f32(&chunk.heights, n, ix, iz, chunk.cell));
             mesh.colors.push(ground_color_rgba(
@@ -862,6 +1202,7 @@ pub fn build_chunk_mesh(
                 textured,
                 snow,
             ));
+            mesh.uvs.push([road_dist, concavity]);
             mesh.positions.push(vec3(x, h, z));
         }
     }
@@ -893,6 +1234,10 @@ pub fn build_chunk_mesh(
                 let h10 = chunk.heights[i10 as usize];
                 let h01 = chunk.heights[i01 as usize];
                 let h11 = chunk.heights[i11 as usize];
+                let c00 = mesh.uvs[i00 as usize][1];
+                let c10 = mesh.uvs[i10 as usize][1];
+                let c01 = mesh.uvs[i01 as usize][1];
+                let c11 = mesh.uvs[i11 as usize][1];
                 let x0 = origin_x + ix as f32 * chunk.cell;
                 let z0 = origin_z + iz as f32 * chunk.cell;
                 let cell = chunk.cell;
@@ -909,6 +1254,10 @@ pub fn build_chunk_mesh(
                     h10,
                     h01,
                     h11,
+                    c00,
+                    c10,
+                    c01,
+                    c11,
                     snap_west: (ix > 0 && !subdivided[(iz * chunk.steps + (ix - 1)) as usize])
                         || (ix == 0 && west_far),
                     snap_east: (ix + 1 < chunk.steps
@@ -957,6 +1306,10 @@ struct TrailFineSnap {
     h10: f32,
     h01: f32,
     h11: f32,
+    c00: f32,
+    c10: f32,
+    c01: f32,
+    c11: f32,
     snap_west: bool,
     snap_east: bool,
     snap_south: bool,
@@ -984,13 +1337,15 @@ fn push_trail_fine_quad(
     let z0 = origin_z + iz as f32 * cell;
     let fine_n = div + 1;
     let mut heights = vec![0.0_f32; (fine_n * fine_n) as usize];
+    let mut dists = vec![TERRAIN_ROAD_DIST_MAX_M; (fine_n * fine_n) as usize];
     for fz in 0..fine_n {
         for fx in 0..fine_n {
             let x = x0 + fx as f32 * fine_cell;
             let z = z0 + fz as f32 * fine_cell;
             let dist = field.road_segment_distance(x, z);
-            heights[(fz * fine_n + fx) as usize] =
-                field.height(x, z) - crate::road::trail_ground_sink_m(dist);
+            let idx = (fz * fine_n + fx) as usize;
+            dists[idx] = dist.clamp(0.0, TERRAIN_ROAD_DIST_MAX_M);
+            heights[idx] = field.height(x, z) - crate::road::trail_ground_sink_m(dist);
         }
     }
     if snap.snap_west {
@@ -1017,11 +1372,44 @@ fn push_trail_fine_quad(
                 snapped_edge_height(snap.h01, snap.h11, fx as f32 * fine_cell, 0.0, cell);
         }
     }
+    let mut concavities = vec![0.0_f32; (fine_n * fine_n) as usize];
+    for fz in 0..fine_n {
+        for fx in 0..fine_n {
+            concavities[(fz * fine_n + fx) as usize] =
+                grid_concavity(&heights, fine_n, fx, fz, fine_cell);
+        }
+    }
+    let inv_div = 1.0 / div as f32;
+    if snap.snap_west {
+        for fz in 0..fine_n {
+            let t = fz as f32 * inv_div;
+            concavities[(fz * fine_n) as usize] = snap.c00 + (snap.c01 - snap.c00) * t;
+        }
+    }
+    if snap.snap_east {
+        for fz in 0..fine_n {
+            let t = fz as f32 * inv_div;
+            concavities[(fz * fine_n + div) as usize] = snap.c10 + (snap.c11 - snap.c10) * t;
+        }
+    }
+    if snap.snap_south {
+        for fx in 0..fine_n {
+            let t = fx as f32 * inv_div;
+            concavities[fx as usize] = snap.c00 + (snap.c10 - snap.c00) * t;
+        }
+    }
+    if snap.snap_north {
+        for fx in 0..fine_n {
+            let t = fx as f32 * inv_div;
+            concavities[(div * fine_n + fx) as usize] = snap.c01 + (snap.c11 - snap.c01) * t;
+        }
+    }
     for fz in 0..fine_n {
         for fx in 0..fine_n {
             let x = x0 + fx as f32 * fine_cell;
             let z = z0 + fz as f32 * fine_cell;
-            let h = heights[(fz * fine_n + fx) as usize];
+            let idx = (fz * fine_n + fx) as usize;
+            let h = heights[idx];
             let slope = grid_slope(&heights, fine_n, fx, fz, fine_cell);
             mesh.normals
                 .push(grid_normal_f32(&heights, fine_n, fx, fz, fine_cell));
@@ -1033,6 +1421,7 @@ fn push_trail_fine_quad(
                 textured,
                 snow_line,
             ));
+            mesh.uvs.push([dists[idx], concavities[idx]]);
             mesh.positions.push(vec3(x, h, z));
         }
     }
@@ -1078,6 +1467,7 @@ fn push_skirt(
         mesh.positions.push(*position);
         mesh.normals.push(normal);
         mesh.colors.push(color);
+        mesh.uvs.push([TERRAIN_ROAD_DIST_MAX_M, 0.0]);
     }
     let b = base;
     mesh.indices.extend([
@@ -1120,6 +1510,7 @@ pub fn build_far_mesh(
             textured,
             snow,
         ));
+        mesh.uvs.push([TERRAIN_ROAD_DIST_MAX_M, 0.0]);
     }
     for tri in &far.triangles {
         mesh.indices.extend(tri.iter().map(|&v| v as i32));
@@ -1188,17 +1579,313 @@ fn ribbon_up(tangent: [f32; 3], side: [f32; 3]) -> [f32; 3] {
     up
 }
 
+const BANK_SAMPLE_OFFSETS_M: [f64; 5] = [-16.0, -8.0, 0.0, 8.0, 16.0];
+const BANK_CROSSING_FADE_M: f64 = 16.0;
+const BANK_GALLERY_FADE_M: f64 = 12.0;
+
+fn sample_distance_m(course: &Course, distance_m: f64, offset_m: f64) -> f64 {
+    let d = distance_m + offset_m;
+    if !d.is_finite() {
+        return distance_m;
+    }
+    if course.is_closed() {
+        let len = course.length_m();
+        if len > 1.0e-6 { d.rem_euclid(len) } else { 0.0 }
+    } else {
+        d.clamp(0.0, course.length_m())
+    }
+}
+
+fn road_surface_banks(course: &Course, distance_m: f64) -> bool {
+    if course.is_trail() {
+        return false;
+    }
+    !matches!(
+        course.surface_at(distance_m),
+        Some(RoadSurface::Gravel)
+            | Some(RoadSurface::OffRoad)
+            | Some(RoadSurface::CobblestonesHard)
+            | Some(RoadSurface::CobblestonesSoft)
+            | Some(RoadSurface::BrickRoad)
+    )
+}
+
+fn bank_crossing_fade(course: &Course, distance_m: f64) -> f32 {
+    let mut fade = 1.0_f32;
+    for crossing in course.crossings() {
+        let start = course.crossing_travel_start(crossing);
+        let end = start + crossing.length_m;
+        let edge = |boundary: f64| {
+            let gap = (distance_m - boundary).abs();
+            if gap >= BANK_CROSSING_FADE_M {
+                1.0
+            } else {
+                (gap / BANK_CROSSING_FADE_M).clamp(0.0, 1.0) as f32
+            }
+        };
+        fade = fade.min(edge(start).min(edge(end)));
+        if distance_m > start && distance_m < end {
+            fade = 0.0;
+        }
+    }
+    fade
+}
+
+fn bank_gallery_fade(course: &Course, distance_m: f64) -> f32 {
+    let mut fade = 1.0_f32;
+    for gallery in course.galleries() {
+        let start = gallery.start_m;
+        let end = gallery.start_m + gallery.length_m;
+        let edge = |boundary: f64| {
+            let gap = (distance_m - boundary).abs();
+            if gap >= BANK_GALLERY_FADE_M {
+                1.0
+            } else {
+                (gap / BANK_GALLERY_FADE_M).clamp(0.0, 1.0) as f32
+            }
+        };
+        fade = fade.min(edge(start).min(edge(end)));
+        if distance_m >= start && distance_m <= end {
+            fade = 0.0;
+        }
+    }
+    fade
+}
+
+/// Signed camber in radians at every [`super::terrain::sample_centerline`] point.
+#[must_use]
+pub fn road_bank_rad_per_centerline_sample(course: &Course) -> Vec<f32> {
+    super::terrain::sample_centerline(course)
+        .iter()
+        .map(|sample| smoothed_road_bank_rad(course, sample.distance_m))
+        .collect()
+}
+
+/// Signed road camber in radians at `distance_m`, box-smoothed and faded near crossings/galleries.
+#[must_use]
+pub fn smoothed_road_bank_rad(course: &Course, distance_m: f64) -> f32 {
+    if !distance_m.is_finite() || !road_surface_banks(course, distance_m) {
+        return 0.0;
+    }
+    let mut sum = 0.0_f32;
+    for offset in BANK_SAMPLE_OFFSETS_M {
+        let sample_d = sample_distance_m(course, distance_m, offset);
+        if road_surface_banks(course, sample_d) {
+            sum += course.signed_curvature_at(sample_d);
+        }
+    }
+    let averaged = sum / BANK_SAMPLE_OFFSETS_M.len() as f32;
+    let bank = road_bank_rad(averaged);
+    bank * bank_crossing_fade(course, distance_m) * bank_gallery_fade(course, distance_m)
+}
+
+/// Vertical tyre contact correction for banked asphalt (`+side` = rider's right).
+#[must_use]
+pub fn road_bank_tyre_dy(lateral_m: f32, bank_rad: f32) -> f32 {
+    if !lateral_m.is_finite() || !bank_rad.is_finite() {
+        return 0.0;
+    }
+    -lateral_m * bank_rad.sin()
+}
+
+/// Whether guardrails, posts, or scatter should skip this centreline distance inside a gallery.
+#[must_use]
+pub fn in_gallery_road_corridor(course: &Course, distance_m: f64, margin_m: f64) -> bool {
+    if !distance_m.is_finite() || margin_m <= 0.0 {
+        return false;
+    }
+    course.galleries().iter().any(|gallery| {
+        distance_m >= gallery.start_m - margin_m
+            && distance_m <= gallery.start_m + gallery.length_m + margin_m
+    })
+}
+
+fn road_deck_frame(course: &Course, distance_m: f64) -> ([f32; 3], f32, f32) {
+    let at = course.position_at(distance_m);
+    let tangent = course.tangent_at(distance_m);
+    let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+        .sqrt()
+        .max(1.0e-6);
+    let dir_x = tangent[0] / horiz;
+    let dir_z = tangent[2] / horiz;
+    let yaw = (-dir_x).atan2(-dir_z);
+    let pitch = tangent[1].atan2(horiz);
+    let position = [at[0], at[1] + 0.08, at[2]];
+    (position, yaw, pitch)
+}
+
+fn push_gallery_bay(
+    out: &mut Vec<PreparedGalleryPiece>,
+    course: &Course,
+    centre_m: f64,
+    step_m: f32,
+    open_side: LandmarkSide,
+    prop_id: &'static str,
+) {
+    let (position, mut yaw, mut pitch) = road_deck_frame(course, centre_m);
+    if open_side == LandmarkSide::Left {
+        yaw += std::f32::consts::PI;
+        pitch = -pitch;
+    }
+    let scale_z = (step_m / 8.0).max(0.5);
+    out.push(PreparedGalleryPiece {
+        prop_id,
+        position,
+        yaw,
+        pitch,
+        scale_z,
+    });
+}
+
+fn push_tunnel_portal(
+    out: &mut Vec<PreparedGalleryPiece>,
+    course: &Course,
+    distance_m: f64,
+    face_forward: bool,
+) {
+    let (position, mut yaw, mut pitch) = road_deck_frame(course, distance_m);
+    if face_forward {
+        // Carved facade points along travel (+forward / local +Z).
+    } else {
+        // Entrance: carved facade faces backward toward the approaching rider.
+        yaw += std::f32::consts::PI;
+        pitch = -pitch;
+    }
+    out.push(PreparedGalleryPiece {
+        prop_id: "pp_rock_tunnel_portal",
+        position,
+        yaw,
+        pitch,
+        scale_z: 1.0,
+    });
+}
+
+/// Tile avalanche galleries and rock tunnels along authored `course.galleries()`.
+#[must_use]
+pub fn plan_gallery_placements(course: &Course) -> Vec<PreparedGalleryPiece> {
+    let mut pieces = Vec::new();
+    for gallery in course.galleries() {
+        match gallery.kind {
+            GalleryKind::AvalancheGallery => {
+                let n = ((gallery.length_m / 8.0).round().max(1.0)) as usize;
+                let step = (gallery.length_m / n as f64) as f32;
+                for i in 0..n {
+                    let centre = gallery.start_m + (i as f64 + 0.5) * step as f64;
+                    push_gallery_bay(
+                        &mut pieces,
+                        course,
+                        centre,
+                        step,
+                        gallery.open_side,
+                        "pp_avalanche_gallery_bay",
+                    );
+                }
+            }
+            GalleryKind::RockTunnel => {
+                push_tunnel_portal(&mut pieces, course, gallery.start_m + 2.0, false);
+                let inner_start = gallery.start_m + 4.0;
+                let inner_end = gallery.start_m + gallery.length_m - 4.0;
+                let inner_len = (inner_end - inner_start).max(0.0);
+                if inner_len > 0.5 {
+                    let n = ((inner_len / 8.0).round().max(1.0)) as usize;
+                    let step = (inner_len / n as f64) as f32;
+                    for i in 0..n {
+                        let centre = inner_start + (i as f64 + 0.5) * step as f64;
+                        push_gallery_bay(
+                            &mut pieces,
+                            course,
+                            centre,
+                            step,
+                            gallery.open_side,
+                            "pp_rock_tunnel_bay",
+                        );
+                    }
+                }
+                push_tunnel_portal(
+                    &mut pieces,
+                    course,
+                    gallery.start_m + gallery.length_m - 2.0,
+                    true,
+                );
+            }
+        }
+    }
+    pieces
+}
+
+/// Mountainside spurs anchoring authored galleries and rock tunnels into terrain.
+#[must_use]
+pub fn gallery_mounds_for_course(course: &Course) -> Vec<GalleryMound> {
+    let mut mounds = Vec::new();
+    for gallery in course.galleries() {
+        let mid_m = gallery.start_m + gallery.length_m * 0.5;
+        let at = course.position_at(mid_m);
+        let tangent = course.tangent_at(mid_m);
+        let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+            .sqrt()
+            .max(1.0e-6);
+        let dir_x = tangent[0] / horiz;
+        let dir_z = tangent[2] / horiz;
+        let slope_y = tangent[1] / horiz;
+        let base_y = at[1] - ROAD_BED_CLEARANCE_M;
+        let (cliff_side, half_length_m, peak_height_m) = match gallery.kind {
+            GalleryKind::AvalancheGallery => {
+                let cliff_side = if gallery.open_side == LandmarkSide::Right {
+                    -1
+                } else {
+                    1
+                };
+                (cliff_side, gallery.length_m as f32 * 0.5 + 4.0, 13.5_f32)
+            }
+            GalleryKind::RockTunnel => {
+                (0, (gallery.length_m as f32 * 0.5 - 3.5).max(8.0), 15.0_f32)
+            }
+        };
+        mounds.push(GalleryMound {
+            x: at[0],
+            z: at[2],
+            dir_x,
+            dir_z,
+            base_y,
+            slope_y,
+            half_length_m,
+            cliff_side,
+            peak_height_m,
+        });
+    }
+    mounds
+}
+
+/// 6-vertex road cross-section: `(u, drop_m)` across `width_m` (`9.0 m` default).
+///
+/// The middle `6.0 m` carriageway (`u = 1/6 .. 5/6`, `±3.00 m`) stays 100% flat
+/// (`drop = 0.0 m`) so tyre contact, paint lines, and bike physics are unchanged.
+/// Beyond `±3.00 m` the gravel shoulders slope smoothly down (`~10°–12°`) to
+/// intersect and bury `6 cm` below the `-0.22 m` sunk terrain bed (`drop = 0.28 m`),
+/// eliminating floating edges and broken rider shadows.
+const ROAD_CROSS_SECTION: [(f32, f32); 6] = [
+    (0.0, 0.28),        // -4.50 m: buried 6 cm below the -0.22 m terrain bed
+    (0.95 / 9.0, 0.12), // -3.55 m: gentle sloped gravel shoulder
+    (1.5 / 9.0, 0.0),   // -3.00 m: left edge of flat 6 m carriageway
+    (7.5 / 9.0, 0.0),   // +3.00 m: right edge of flat 6 m carriageway
+    (8.05 / 9.0, 0.12), // +3.55 m: gentle sloped gravel shoulder
+    (1.0, 0.28),        // +4.50 m: buried 6 cm below the -0.22 m terrain bed
+];
+
 /// Asphalt ribbon matching [`crate::road::build_ribbon`].
 #[must_use]
-pub fn build_road_ribbon_data(samples: &[CenterPoint], width_m: f32) -> MeshData {
+pub fn build_road_ribbon_data(
+    samples: &[CenterPoint],
+    width_m: f32,
+    course: Option<&Course>,
+) -> MeshData {
     if samples.len() < 2 {
         return MeshData::default();
     }
-    let half = width_m * 0.5;
-    let mut left = Vec::with_capacity(samples.len());
-    let mut right = Vec::with_capacity(samples.len());
-    let mut normal = Vec::with_capacity(samples.len());
-    let mut distance = Vec::with_capacity(samples.len());
+    let cross_count = ROAD_CROSS_SECTION.len();
+    let mut ring_pos: Vec<[f32; 3]> = Vec::with_capacity(samples.len() * cross_count);
+    let mut ring_nrm: Vec<[f32; 3]> = Vec::with_capacity(samples.len() * cross_count);
+    let mut ring_uv: Vec<[f32; 2]> = Vec::with_capacity(samples.len() * cross_count);
     let mut travelled = 0.0_f32;
     for (index, sample) in samples.iter().enumerate() {
         if index > 0 {
@@ -1210,28 +1897,99 @@ pub fn build_road_ribbon_data(samples: &[CenterPoint], width_m: f32) -> MeshData
         let tangent = vec3_normalize(sample.tangent, FORWARD);
         let side = flat_right(tangent);
         let up = ribbon_up(tangent, side);
-        left.push(vec3_sub(sample.position, vec3_scale(side, half)));
-        right.push(vec3_add(sample.position, vec3_scale(side, half)));
-        normal.push(up);
-        distance.push(travelled);
-    }
-    let mut mesh = MeshData::default();
-    for index in 0..samples.len() - 1 {
-        let next = index + 1;
-        let corners = [
-            (left[index], normal[index], 0.0, distance[index]),
-            (left[next], normal[next], 0.0, distance[next]),
-            (right[index], normal[index], 1.0, distance[index]),
-            (left[next], normal[next], 0.0, distance[next]),
-            (right[next], normal[next], 1.0, distance[next]),
-            (right[index], normal[index], 1.0, distance[index]),
-        ];
-        for (position, nrm, u, v) in corners {
-            mesh.positions.push(position);
-            mesh.normals.push(nrm);
-            mesh.uvs.push([u, v]);
+        let bank_rad = course
+            .map(|course| smoothed_road_bank_rad(course, sample.distance_m))
+            .unwrap_or(0.0);
+        let sin_b = bank_rad.sin();
+        let cos_b = bank_rad.cos();
+        for (point, &(u, drop)) in ROAD_CROSS_SECTION.iter().enumerate() {
+            let lateral = (u - 0.5) * width_m;
+            let bank_dy = -lateral * sin_b;
+            let total_drop = drop;
+            let mut position = vec3_sub(
+                vec3_add(sample.position, vec3_scale(side, lateral)),
+                vec3_scale(up, total_drop),
+            );
+            position[1] += bank_dy;
+            // Keep the flat 6 m carriageway vertices strictly `up`, and tilt the
+            // sloped embankment vertices gently outward along the shoulder slope.
+            let slope = if point == 2 || point == 3 {
+                0.0
+            } else {
+                let (prev_u, prev_drop) = ROAD_CROSS_SECTION[point.saturating_sub(1)];
+                let (next_u, next_drop) = ROAD_CROSS_SECTION[(point + 1).min(cross_count - 1)];
+                let span = (next_u - prev_u) * width_m;
+                if span.abs() < 1.0e-4 {
+                    0.0
+                } else {
+                    (next_drop - prev_drop) / span
+                }
+            };
+            let banked_up =
+                vec3_normalize(vec3_add(vec3_scale(up, cos_b), vec3_scale(side, sin_b)), up);
+            let mut normal = vec3_normalize(
+                vec3_add(banked_up, vec3_scale(side, slope)),
+                [0.0, 1.0, 0.0],
+            );
+            if normal[1] < 0.0 {
+                normal = vec3_scale(normal, -1.0);
+            }
+            ring_pos.push(position);
+            ring_nrm.push(normal);
+            ring_uv.push([u, travelled]);
         }
     }
+    let strips = cross_count - 1;
+    let mut mesh = MeshData::default();
+    let vert_count = (samples.len() - 1) * strips * 6;
+    mesh.positions.reserve(vert_count);
+    mesh.normals.reserve(vert_count);
+    mesh.uvs.reserve(vert_count);
+    for index in 0..samples.len() - 1 {
+        let next = index + 1;
+        let base = index * cross_count;
+        let base_next = next * cross_count;
+        for col in 0..strips {
+            let corners = [
+                (
+                    ring_pos[base + col],
+                    ring_nrm[base + col],
+                    ring_uv[base + col],
+                ),
+                (
+                    ring_pos[base_next + col],
+                    ring_nrm[base_next + col],
+                    ring_uv[base_next + col],
+                ),
+                (
+                    ring_pos[base + col + 1],
+                    ring_nrm[base + col + 1],
+                    ring_uv[base + col + 1],
+                ),
+                (
+                    ring_pos[base_next + col],
+                    ring_nrm[base_next + col],
+                    ring_uv[base_next + col],
+                ),
+                (
+                    ring_pos[base_next + col + 1],
+                    ring_nrm[base_next + col + 1],
+                    ring_uv[base_next + col + 1],
+                ),
+                (
+                    ring_pos[base + col + 1],
+                    ring_nrm[base + col + 1],
+                    ring_uv[base + col + 1],
+                ),
+            ];
+            for (position, nrm, uv) in corners {
+                mesh.positions.push(position);
+                mesh.normals.push(nrm);
+                mesh.uvs.push(uv);
+            }
+        }
+    }
+    populate_tangents(&mut mesh);
     mesh
 }
 
@@ -1297,6 +2055,23 @@ fn populate_tangents(mesh: &mut MeshData) {
     }
 }
 
+fn trail_vertex_color(point: usize) -> [f32; 4] {
+    let tread_weight = match point {
+        0 | 8 => 0.0,
+        1 | 7 => 0.45,
+        2..=6 => 1.0,
+        _ => 1.0,
+    };
+    let side_sign = if point < 4 {
+        0.0
+    } else if point == 4 {
+        0.5
+    } else {
+        1.0
+    };
+    [tread_weight, side_sign, 0.0, 1.0]
+}
+
 /// Trail ribbon with analytic tangents for `NORMAL_MAP` shaders.
 #[must_use]
 pub fn build_trail_ribbon_data(samples: &[CenterPoint], width_m: f32) -> MeshData {
@@ -1309,6 +2084,7 @@ pub fn build_trail_ribbon_data(samples: &[CenterPoint], width_m: f32) -> MeshDat
     let mut ring_pos: Vec<[f32; 3]> = Vec::with_capacity(samples.len() * cross_count);
     let mut ring_nrm: Vec<[f32; 3]> = Vec::with_capacity(samples.len() * cross_count);
     let mut ring_uv: Vec<[f32; 2]> = Vec::with_capacity(samples.len() * cross_count);
+    let mut ring_clr: Vec<[f32; 4]> = Vec::with_capacity(samples.len() * cross_count);
     let mut travelled = 0.0_f32;
     for (index, sample) in samples.iter().enumerate() {
         if index > 0 {
@@ -1347,6 +2123,7 @@ pub fn build_trail_ribbon_data(samples: &[CenterPoint], width_m: f32) -> MeshDat
             ring_pos.push(position);
             ring_nrm.push(normal);
             ring_uv.push([uv_x, travelled]);
+            ring_clr.push(trail_vertex_color(point));
         }
     }
     let mut mesh = MeshData::default();
@@ -1361,37 +2138,44 @@ pub fn build_trail_ribbon_data(samples: &[CenterPoint], width_m: f32) -> MeshDat
                     ring_pos[base + col],
                     ring_nrm[base + col],
                     ring_uv[base + col],
+                    ring_clr[base + col],
                 ),
                 (
                     ring_pos[base_next + col],
                     ring_nrm[base_next + col],
                     ring_uv[base_next + col],
+                    ring_clr[base_next + col],
                 ),
                 (
                     ring_pos[base + col + 1],
                     ring_nrm[base + col + 1],
                     ring_uv[base + col + 1],
+                    ring_clr[base + col + 1],
                 ),
                 (
                     ring_pos[base_next + col],
                     ring_nrm[base_next + col],
                     ring_uv[base_next + col],
+                    ring_clr[base_next + col],
                 ),
                 (
                     ring_pos[base_next + col + 1],
                     ring_nrm[base_next + col + 1],
                     ring_uv[base_next + col + 1],
+                    ring_clr[base_next + col + 1],
                 ),
                 (
                     ring_pos[base + col + 1],
                     ring_nrm[base + col + 1],
                     ring_uv[base + col + 1],
+                    ring_clr[base + col + 1],
                 ),
             ];
-            for (position, nrm, uv) in corners {
+            for (position, nrm, uv, color) in corners {
                 mesh.positions.push(position);
                 mesh.normals.push(nrm);
                 mesh.uvs.push(uv);
+                mesh.colors.push(color);
             }
         }
     }
@@ -1501,6 +2285,7 @@ pub fn center_points_from_samples(samples: &[crate::road::CenterSample]) -> Vec<
 }
 
 pub fn plan_closed_scatter(
+    course: &Course,
     field: &Field,
     theme: &Theme,
     placed: &[PlacedLandmark],
@@ -1518,6 +2303,7 @@ pub fn plan_closed_scatter(
             reveal_z: site.reveal_z,
         })
         .collect();
+    let rules = CourseScatterRules::from_course(course);
     let layers = scenery::scatter_layers(theme, trail);
     let mut chunks = Vec::new();
     let mut count = 0_i32;
@@ -1526,7 +2312,7 @@ pub fn plan_closed_scatter(
     for (layer_index, layer) in layers.iter().enumerate() {
         check_cancel(cancel)?;
         scenery::visit_chunks_public(field, layer.max_road_m, |cx, cz| {
-            let instances = scenery::plan_chunk(field, theme, layer, cx, cz, &sites);
+            let instances = scenery::plan_chunk(field, theme, layer, cx, cz, &sites, Some(&rules));
             if instances.is_empty() {
                 return;
             }
@@ -1582,9 +2368,7 @@ pub fn prepare_closed_world(
     let samples_godot = sample_centerline(&course);
     let samples = center_points_from_samples(&samples_godot);
     let raw: Vec<[f32; 3]> = samples.iter().map(|s| s.position).collect();
-    let mut field = Field::new(&raw, theme.seed as i32);
-    field.use_relief(theme.relief.clone(), theme.seed);
-    apply_crossing_notches(&course, &mut field);
+    let mut field = closed_course_field(&course, &raw, &theme);
     let mut placed = landmarks::prepare(&course, &mut field, &theme);
     if let Some(village) = penguin_pass_km0_village_landmark(&course, &field) {
         placed.push(village);
@@ -1636,7 +2420,9 @@ pub fn prepare_closed_world(
     let crossing_spans = crossing_travel_spans(&course);
     let road_runs = plan_road_runs(&course, &samples, &crossing_spans);
     let bridges = plan_bridges(&course, &field);
-    let hut = plan_hut(&course, &field);
+    let galleries = plan_gallery_placements(&course);
+    // Huts (both authored pinned huts and the Penguin Pass fallback) now spawn via `landmarks::spawn`.
+    let hut = None;
     let guard_rails = if trail {
         None
     } else {
@@ -1655,7 +2441,7 @@ pub fn prepare_closed_world(
     check_cancel(cancel)?;
     progress.store(LoadStage::Scenery as u8, Ordering::Relaxed);
     let (scatter_layers, scatter_chunks, scatter_report) =
-        plan_closed_scatter(&field, &theme, &placed, trail, cancel)?;
+        plan_closed_scatter(&course, &field, &theme, &placed, trail, cancel)?;
     Ok(PreparedClosedWorld {
         course,
         field,
@@ -1671,6 +2457,7 @@ pub fn prepare_closed_world(
         volcano_plume,
         road_runs,
         bridges,
+        galleries,
         hut,
         guard_rails,
         arch,
@@ -1737,7 +2524,7 @@ pub fn prepare_endless_world(
     let road_runs = if road_samples.len() >= 2 {
         vec![PreparedRoadRun {
             kind: RoadRunKind::Asphalt,
-            mesh: build_road_ribbon_data(&road_samples, RIBBON_WIDTH_M),
+            mesh: build_road_ribbon_data(&road_samples, RIBBON_WIDTH_M, None),
             index: 1,
         }]
     } else {
@@ -1751,7 +2538,7 @@ pub fn prepare_endless_world(
     for coord in &primed_coords {
         check_cancel(cancel)?;
         for (layer_index, layer) in scatter_layers.iter().enumerate() {
-            let instances = scenery::plan_chunk(&field, &theme, layer, coord.x, coord.z, &[]);
+            let instances = scenery::plan_chunk(&field, &theme, layer, coord.x, coord.z, &[], None);
             if instances.is_empty() {
                 continue;
             }
@@ -1797,6 +2584,10 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
     let mut posts: Vec<RailPost> = Vec::new();
     let mut distance = 0.0;
     while distance < length {
+        if in_gallery_road_corridor(course, distance, 4.0) {
+            distance += 4.0;
+            continue;
+        }
         let here = course.tangent_at(distance);
         let ahead = course.tangent_at(distance + 10.0);
         let turn = here[0] * ahead[2] - here[2] * ahead[0];
@@ -2079,8 +2870,374 @@ fn push_rail_beam(
 }
 
 #[cfg(test)]
+mod road_run_tests {
+    use std::str::FromStr;
+
+    use super::*;
+    use pp_course::Course;
+
+    fn synthetic_samples(step_m: f64, to_m: f64) -> Vec<CenterPoint> {
+        let mut points = Vec::new();
+        let mut distance_m = 0.0_f64;
+        while distance_m <= to_m + 1.0e-6 {
+            points.push(CenterPoint {
+                distance_m,
+                position: [distance_m as f32, 0.0, 0.0],
+                tangent: [1.0, 0.0, 0.0],
+            });
+            distance_m += step_m;
+        }
+        points
+    }
+
+    const ROAD_VERTS_PER_SEG: usize = (ROAD_CROSS_SECTION.len() - 1) * 6;
+
+    fn ribbon_boundary_left(mesh: &MeshData, end: bool) -> [f32; 3] {
+        if end {
+            let base = mesh.positions.len() - ROAD_VERTS_PER_SEG;
+            mesh.positions[base + 1]
+        } else {
+            mesh.positions[0]
+        }
+    }
+
+    fn ribbon_boundary_right(mesh: &MeshData, end: bool) -> [f32; 3] {
+        if end {
+            let base = mesh.positions.len() - 6;
+            mesh.positions[base + 4]
+        } else {
+            mesh.positions[ROAD_VERTS_PER_SEG - 1]
+        }
+    }
+
+    fn positions_close(left: [f32; 3], right: [f32; 3]) -> bool {
+        (0..3).all(|axis| (left[axis] - right[axis]).abs() < 1.0e-4)
+    }
+
+    fn circle_course(radius_m: f64) -> Course {
+        let lap = radius_m * std::f64::consts::TAU;
+        let json = serde_json::json!({
+            "name": "Bank test loop",
+            "kind": "road",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius_m, "angle_rad": std::f64::consts::TAU}],
+            "grade": [{"type": "hold", "length_m": lap, "grade_pct": 0.0}],
+        });
+        Course::from_str(&json.to_string()).expect("loop")
+    }
+
+    fn tiny_loop_json() -> serde_json::Value {
+        let radius = 40.0;
+        let length = radius * std::f64::consts::TAU;
+        serde_json::json!({
+            "name": "Tiny",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::TAU}],
+            "grade": [{"type": "hold", "length_m": length, "grade_pct": 0.0}]
+        })
+    }
+
+    #[test]
+    fn smoothed_road_bank_is_flat_on_gravel_and_corners_on_smooth() {
+        let lap = {
+            let course = Course::from_str(&tiny_loop_json().to_string()).expect("tiny loop");
+            course.length_m()
+        };
+        let mut gravel = tiny_loop_json();
+        gravel.as_object_mut().unwrap().insert(
+            "surfaces".to_owned(),
+            serde_json::json!([{
+                "start_m": 0.0,
+                "length_m": lap,
+                "surface": "gravel"
+            }]),
+        );
+        let gravel_course = Course::from_str(&gravel.to_string()).expect("gravel loop");
+        assert_eq!(smoothed_road_bank_rad(&gravel_course, lap * 0.25), 0.0);
+        let course = circle_course(200.0);
+        let loop_len = course.length_m();
+        let forward = smoothed_road_bank_rad(&course, loop_len * 0.25);
+        assert!(
+            forward.abs() > 0.02,
+            "smooth asphalt banks on curve {forward}"
+        );
+        let reversed = course.reversed();
+        let mirrored = smoothed_road_bank_rad(&reversed, loop_len * 0.25);
+        assert!(
+            forward * mirrored < 0.0,
+            "reversed course flips bank sign ({forward} vs {mirrored})"
+        );
+    }
+
+    #[test]
+    fn smoothed_road_bank_fades_at_crossing_and_gallery() {
+        let radius = 40.0_f64;
+        let lap = radius * std::f64::consts::TAU;
+        let json = serde_json::json!({
+            "name": "Bank fade",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::TAU}],
+            "grade": [{"type": "hold", "length_m": lap, "grade_pct": 0.0}],
+            "crossings": [{
+                "start_m": 80.0,
+                "length_m": 20.0,
+                "drop_m": 4.0,
+                "surface": "wooden-boards"
+            }],
+            "galleries": [{"start_m": 150.0, "length_m": 40.0, "kind": "rock-tunnel"}],
+        });
+        let course = Course::from_str(&json.to_string()).expect("fade course");
+        assert_eq!(smoothed_road_bank_rad(&course, 90.0), 0.0);
+        assert_eq!(smoothed_road_bank_rad(&course, 170.0), 0.0);
+    }
+
+    #[test]
+    fn plan_road_runs_splits_road_surfaces_with_shared_boundaries() {
+        let radius = 40.0;
+        let lap_m = radius * std::f64::consts::TAU;
+        let seg = 20.0_f64;
+        let json = serde_json::json!({
+            "name": "Surface mix",
+            "kind": "road",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::TAU}],
+            "grade": [{"type": "hold", "length_m": lap_m, "grade_pct": 0.0}],
+            "surfaces": [
+                {"start_m": 0.0, "length_m": seg, "surface": "smooth"},
+                {"start_m": seg, "length_m": seg, "surface": "cobblestones-hard"},
+                {"start_m": 2.0 * seg, "length_m": seg, "surface": "cobblestones-soft"},
+                {"start_m": 3.0 * seg, "length_m": seg, "surface": "brick-road"},
+                {"start_m": 4.0 * seg, "length_m": seg, "surface": "gravel"},
+                {"start_m": 5.0 * seg, "length_m": seg, "surface": "off-road"}
+            ]
+        });
+        let course = Course::from_str(&json.to_string()).expect("road course");
+        assert!(course.length_m() + 1.0e-6 >= 6.0 * seg);
+        assert_eq!(course.surface_at(10.0), Some(RoadSurface::Smooth));
+        assert_eq!(course.surface_at(25.0), Some(RoadSurface::CobblestonesHard));
+        assert_eq!(course.surface_at(110.0), Some(RoadSurface::OffRoad));
+        // Spacing must stay below `SAMPLE_GAP_M` so successive samples are not treated as gaps.
+        let samples = synthetic_samples(2.0, 6.0 * seg);
+        let runs = plan_road_runs(&course, &samples, &[]);
+        let kinds: Vec<_> = runs.iter().map(|run| run.kind).collect();
+        assert_eq!(
+            kinds,
+            vec![
+                RoadRunKind::Asphalt,
+                RoadRunKind::Cobble,
+                RoadRunKind::Brick,
+                RoadRunKind::RoadGravel,
+                RoadRunKind::RoadDirt,
+            ]
+        );
+        for pair in runs.windows(2) {
+            let left_end = ribbon_boundary_left(&pair[0].mesh, true);
+            let right_start = ribbon_boundary_left(&pair[1].mesh, false);
+            assert!(
+                positions_close(left_end, right_start),
+                "shared left boundary {:?} vs {:?}",
+                left_end,
+                right_start
+            );
+            let left_end_r = ribbon_boundary_right(&pair[0].mesh, true);
+            let right_start_r = ribbon_boundary_right(&pair[1].mesh, false);
+            assert!(
+                positions_close(left_end_r, right_start_r),
+                "shared right boundary {:?} vs {:?}",
+                left_end_r,
+                right_start_r
+            );
+        }
+    }
+
+    #[test]
+    fn road_ribbon_banked_carriageway_on_tilted_plane_no_v_crown() {
+        let course = circle_course(200.0);
+        let loop_len = course.length_m();
+        let d = loop_len * 0.25;
+        let at = course.position_at(d);
+        let tangent = course.tangent_at(d);
+        let samples = vec![
+            CenterPoint {
+                distance_m: d,
+                position: [at[0], at[1] + 0.08, at[2]],
+                tangent: [tangent[0], tangent[1], tangent[2]],
+            },
+            CenterPoint {
+                distance_m: d + 2.0,
+                position: {
+                    let p = course.position_at(d + 2.0);
+                    [p[0], p[1] + 0.08, p[2]]
+                },
+                tangent: {
+                    let t = course.tangent_at(d + 2.0);
+                    [t[0], t[1], t[2]]
+                },
+            },
+        ];
+        let mesh = build_road_ribbon_data(&samples, RIBBON_WIDTH_M, Some(&course));
+        let bank = smoothed_road_bank_rad(&course, d);
+        assert!(bank.abs() > 0.02, "expect non-zero bank on curve {bank}");
+        let sin_b = bank.sin();
+        let center_y = samples[0].position[1];
+        for (pos, uv) in mesh.positions.iter().zip(&mesh.uvs) {
+            let u = uv[0];
+            if (u - 1.5 / 9.0).abs() > 1.0e-4 && (u - 7.5 / 9.0).abs() > 1.0e-4 {
+                continue;
+            }
+            let lateral = (u - 0.5) * RIBBON_WIDTH_M;
+            let expect_y = center_y - lateral * sin_b;
+            assert!(
+                (pos[1] - expect_y).abs() < 1.0e-3,
+                "u={u}: y={} expect {expect_y} (bank {bank})",
+                pos[1]
+            );
+        }
+    }
+
+    #[test]
+    fn road_ribbon_carriageway_flat_and_outer_skirts_buried() {
+        let samples = synthetic_samples(2.0, 10.0);
+        let mesh = build_road_ribbon_data(&samples, RIBBON_WIDTH_M, None);
+        assert_eq!(mesh.positions.len(), 5 * ROAD_VERTS_PER_SEG);
+        assert_eq!(mesh.tangents.len(), mesh.positions.len() * 4);
+        let mut saw_carriageway = false;
+        let mut saw_skirt = false;
+        for ((pos, nrm), uv) in mesh.positions.iter().zip(&mesh.normals).zip(&mesh.uvs) {
+            let from_center = (uv[0] - 0.5).abs();
+            if from_center <= 1.0 / 3.0 + 1.0e-4 {
+                saw_carriageway = true;
+                assert!(
+                    pos[1].abs() < 1.0e-5,
+                    "carriageway drop at u={}: {}",
+                    uv[0],
+                    pos[1]
+                );
+                assert!(
+                    (nrm[1] - 1.0).abs() < 1.0e-5,
+                    "carriageway normal not flat up at u={}: {:?}",
+                    uv[0],
+                    nrm
+                );
+            }
+            if from_center >= 0.499 {
+                saw_skirt = true;
+                assert!(
+                    pos[1] < -pp_view::relief::ROAD_BED_CLEARANCE_M - 0.04,
+                    "outer skirt should bury below terrain bed: y={}",
+                    pos[1]
+                );
+            }
+        }
+        assert!(saw_carriageway && saw_skirt);
+    }
+
+    fn ribbon_carriageway_center(mesh: &MeshData, seg_index: usize, end_of_seg: bool) -> [f32; 3] {
+        // Strip index 2 is the flat carriageway connecting cross-section verts 2 (-3 m) and 3 (+3 m).
+        let strip_base = seg_index * ROAD_VERTS_PER_SEG + 2 * 6;
+        let (left, right) = if end_of_seg {
+            (
+                mesh.positions[strip_base + 1],
+                mesh.positions[strip_base + 4],
+            )
+        } else {
+            (mesh.positions[strip_base], mesh.positions[strip_base + 2])
+        };
+        [
+            (left[0] + right[0]) * 0.5,
+            (left[1] + right[1]) * 0.5,
+            (left[2] + right[2]) * 0.5,
+        ]
+    }
+
+    #[test]
+    fn plan_road_runs_seals_penguin_pass_crossings_with_under_deck_tuck() {
+        let course = Course::penguin_pass();
+        let spans = crossing_travel_spans(&course);
+        assert_eq!(spans.len(), 4);
+
+        // Test both exact centerline sampling and uniform 2 m sampling without crossing endpoints.
+        let exact_samples = center_points_from_samples(&sample_centerline(&course));
+        let mut uniform_samples = Vec::new();
+        let mut d = 0.0;
+        while d < course.length_m() {
+            uniform_samples.push(center_point_at(&course, d, 0.0));
+            d += 2.0;
+        }
+        uniform_samples.push(center_point_at(&course, course.length_m(), 0.0));
+
+        for samples in [exact_samples, uniform_samples] {
+            let runs = plan_road_runs(&course, &samples, &spans);
+            for &(start, end) in &spans {
+                let expected_entry_flush = center_point_at(&course, start, 0.0).position;
+                let expected_entry_tuck =
+                    center_point_at(&course, start + CROSSING_TUCK_M, CROSSING_TUCK_DROP_M)
+                        .position;
+                let expected_exit_tuck =
+                    center_point_at(&course, end - CROSSING_TUCK_M, CROSSING_TUCK_DROP_M).position;
+                let expected_exit_flush = center_point_at(&course, end, 0.0).position;
+
+                let has_entry = runs.iter().any(|run| {
+                    let segs = run.mesh.positions.len() / ROAD_VERTS_PER_SEG;
+                    if segs == 0 {
+                        return false;
+                    }
+                    let tip = ribbon_carriageway_center(&run.mesh, segs - 1, true);
+                    let flush = ribbon_carriageway_center(&run.mesh, segs - 1, false);
+                    positions_close(tip, expected_entry_tuck)
+                        && positions_close(flush, expected_entry_flush)
+                });
+                assert!(
+                    has_entry,
+                    "missing sealed pre-crossing run at start={start:.2}"
+                );
+
+                let has_exit = runs.iter().any(|run| {
+                    let segs = run.mesh.positions.len() / ROAD_VERTS_PER_SEG;
+                    if segs == 0 {
+                        return false;
+                    }
+                    let tip = ribbon_carriageway_center(&run.mesh, 0, false);
+                    let flush = ribbon_carriageway_center(&run.mesh, 0, true);
+                    positions_close(tip, expected_exit_tuck)
+                        && positions_close(flush, expected_exit_flush)
+                });
+                assert!(has_exit, "missing sealed post-crossing run at end={end:.2}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
 mod trail_mesh_tests {
     use pp_view::relief::snapped_edge_height;
+
+    #[test]
+    fn trail_ribbon_emits_tread_vertex_colors() {
+        use super::*;
+        let samples = [
+            CenterPoint {
+                distance_m: 0.0,
+                position: [0.0, 1.0, 0.0],
+                tangent: [0.0, 0.0, -1.0],
+            },
+            CenterPoint {
+                distance_m: 4.0,
+                position: [0.0, 1.0, -4.0],
+                tangent: [0.0, 0.0, -1.0],
+            },
+        ];
+        let mesh = build_trail_ribbon_data(&samples, TRAIL_WIDTH_M);
+        assert_eq!(mesh.colors.len(), mesh.positions.len());
+        assert!(
+            mesh.colors.iter().any(|c| c[0] == 1.0),
+            "expected rideable tread vertices with tread_weight 1.0"
+        );
+        assert!(
+            mesh.colors.iter().any(|c| c[0] == 0.0),
+            "expected outer skirt vertices with tread_weight 0.0"
+        );
+    }
 
     #[test]
     fn snapped_trail_border_follows_the_coarse_edge() {
@@ -2166,5 +3323,150 @@ mod trail_mesh_tests {
             "mount penguin y={} should sit high on the mountain flank above ground {ground}",
             mount.position[1]
         );
+    }
+
+    #[test]
+    fn alpine_massifs_ring_the_course_in_two_depth_bands_and_clear_mount_penguin() {
+        use super::*;
+        let course = Course::penguin_pass();
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 4.0;
+        }
+        let field = Field::new(&raw, 1);
+        let alpine =
+            crate::theme::Theme::parse(include_str!("../../../../godot/themes/alpine.json"))
+                .expect("alpine theme");
+        let desert =
+            crate::theme::Theme::parse(include_str!("../../../../godot/themes/desert.json"))
+                .expect("desert theme");
+        assert!(plan_alpine_massifs(&course, &field, &desert, None).is_empty());
+
+        let mount = plan_mount_penguin(&course, &field, &alpine).expect("alpine mount penguin");
+        let massifs = plan_alpine_massifs(&course, &field, &alpine, Some(&mount));
+        assert!(
+            (16..=20).contains(&massifs.len()),
+            "expected 16..=20 alpine massifs, got {}",
+            massifs.len()
+        );
+        let (cx, cz) = course_center_xz(&course);
+        let bound_r = course_bounding_radius(&course, cx, cz);
+        let mount_bearing = (mount.position[2] - cz).atan2(mount.position[0] - cx);
+        let mut inner = 0usize;
+        let mut outer = 0usize;
+        for massif in &massifs {
+            let r = (massif.position[0] - cx).hypot(massif.position[2] - cz);
+            assert!(
+                r >= bound_r + 650.0,
+                "massif {} at r={r:.1} encroaches too close to course radius {bound_r:.1}",
+                massif.prop_id
+            );
+            let bearing = (massif.position[2] - cz).atan2(massif.position[0] - cx);
+            assert!(
+                wrap_angle_delta(bearing, mount_bearing).abs() >= MOUNT_PENGUIN_CLEAR_RAD,
+                "massif {} at bearing {bearing:.2} blocks Mount Penguin bearing {mount_bearing:.2}",
+                massif.prop_id
+            );
+            if r <= bound_r + 1_200.0 {
+                inner += 1;
+                assert!(
+                    (1.35..=2.15).contains(&massif.scale),
+                    "inner massif scale {} out of range",
+                    massif.scale
+                );
+            } else {
+                outer += 1;
+                assert!(
+                    (2.10..=3.60).contains(&massif.scale),
+                    "outer massif scale {} out of range",
+                    massif.scale
+                );
+            }
+        }
+        assert!((8..=10).contains(&inner), "inner ring count {inner}");
+        assert!((8..=10).contains(&outer), "outer ring count {outer}");
+    }
+
+    #[test]
+    fn chunk_mesh_encodes_finite_road_dist_and_concavity_uvs() {
+        use super::*;
+        let raw: Vec<[f32; 3]> = (0..64).map(|i| [i as f32 * 4.0, 10.0, 24.0]).collect();
+        let mut field = Field::new(&raw, 7);
+        let theme =
+            crate::theme::Theme::parse(include_str!("../../../../godot/themes/alpine.json"))
+                .expect("alpine theme");
+        field.use_relief(theme.relief.clone(), theme.seed);
+        field.set_snow_line(theme.relief.snow_line_m);
+
+        let make_chunk = |cell: f32, steps: i32, with_skirt: bool| {
+            let n = steps + 1;
+            let mut heights = vec![0.0_f32; (n * n) as usize];
+            for iz in 0..n {
+                for ix in 0..n {
+                    let x = ix as f32 * cell;
+                    let z = iz as f32 * cell;
+                    heights[(iz * n + ix) as usize] = field.height(x, z);
+                }
+            }
+            let skirts = if with_skirt {
+                vec![Skirt {
+                    x0: 0.0,
+                    y0: heights[0],
+                    z0: 0.0,
+                    x1: cell,
+                    y1: heights[1],
+                    z1: 0.0,
+                }]
+            } else {
+                Vec::new()
+            };
+            PlannedChunk {
+                cx: 0,
+                cz: 0,
+                cell,
+                steps,
+                heights,
+                sampled: vec![true; (n * n) as usize],
+                skirts,
+            }
+        };
+
+        // Coarse far chunk: O(1) road distance = 64.0
+        let coarse = make_chunk(16.0, 8, false);
+        let (coarse_mesh, _) = build_chunk_mesh(&field, &theme, &coarse, true, false);
+        assert_eq!(coarse_mesh.uvs.len(), coarse_mesh.positions.len());
+        for &[dist, conc] in &coarse_mesh.uvs {
+            assert_eq!(dist, TERRAIN_ROAD_DIST_MAX_M);
+            assert!(conc.is_finite() && (-1.0..=1.0).contains(&conc));
+        }
+
+        // Fine near-road chunk: accurate road distance and concavity
+        let fine = make_chunk(4.0, 32, false);
+        let (fine_mesh, _) = build_chunk_mesh(&field, &theme, &fine, true, false);
+        assert_eq!(fine_mesh.uvs.len(), fine_mesh.positions.len());
+        assert!(
+            fine_mesh.uvs.iter().any(|&[dist, _]| dist < 5.0),
+            "expected near-road vertices with road_dist < 5 m"
+        );
+        for &[dist, conc] in &fine_mesh.uvs {
+            assert!(dist.is_finite() && (0.0..=TERRAIN_ROAD_DIST_MAX_M).contains(&dist));
+            assert!(conc.is_finite() && (-1.0..=1.0).contains(&conc));
+        }
+
+        // Subdivided trail chunk with skirt: UVs stay aligned across base, fine quads, and skirts
+        let trail_chunk = make_chunk(4.0, 32, true);
+        let (trail_mesh, _) = build_chunk_mesh(&field, &theme, &trail_chunk, true, true);
+        assert_eq!(trail_mesh.uvs.len(), trail_mesh.positions.len());
+        assert!(
+            trail_mesh.positions.len() > 33 * 33 + 4,
+            "expected subdivided trail vertices to be emitted"
+        );
+        for &[dist, conc] in &trail_mesh.uvs {
+            assert!(dist.is_finite() && (0.0..=TERRAIN_ROAD_DIST_MAX_M).contains(&dist));
+            assert!(conc.is_finite() && (-1.0..=1.0).contains(&conc));
+        }
     }
 }

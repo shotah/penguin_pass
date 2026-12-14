@@ -55,6 +55,7 @@ pub struct Catalog {
     warned: RefCell<HashSet<String>>,
     meshes: RefCell<HashMap<String, Option<ScatterProp>>>,
     part_meshes: RefCell<HashMap<String, Option<PartProp>>>,
+    rider_part_meshes: RefCell<HashMap<String, Option<PartProp>>>,
     images: RefCell<HashMap<String, Option<Gd<ImageTexture>>>>,
     models_loaded: Cell<i32>,
     textures_loaded: Cell<i32>,
@@ -80,6 +81,8 @@ struct Entry {
 struct Maps {
     #[serde(default)]
     albedo: String,
+    #[serde(default)]
+    normal: String,
 }
 
 #[derive(Deserialize)]
@@ -96,6 +99,7 @@ impl Catalog {
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
             part_meshes: RefCell::new(HashMap::new()),
+            rider_part_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
@@ -134,6 +138,7 @@ impl Catalog {
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
             part_meshes: RefCell::new(HashMap::new()),
+            rider_part_meshes: RefCell::new(HashMap::new()),
             images: RefCell::new(HashMap::new()),
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
@@ -255,7 +260,7 @@ impl Catalog {
         if let Some(cached) = self.part_meshes.borrow().get(id) {
             return cached.clone();
         }
-        let loaded = load_gltf_parts(&path).map(|parts| PartProp {
+        let loaded = load_gltf_parts(&path, true).map(|parts| PartProp {
             parts,
             footprint_radius_m,
         });
@@ -267,6 +272,32 @@ impl Catalog {
         }
         let out = loaded.clone();
         self.part_meshes.borrow_mut().insert(id.to_owned(), loaded);
+        out
+    }
+
+    /// Hero bike or rider glTF by id, preserving Blender PBR roughness and metallic.
+    pub fn rider_part_prop(&self, id: &str) -> Option<PartProp> {
+        let index = *self.by_id.get(id)?;
+        let entry = &self.entries[index];
+        let path = entry.path.clone();
+        let footprint_radius_m = entry.footprint_radius_m;
+        if let Some(cached) = self.rider_part_meshes.borrow().get(id) {
+            return cached.clone();
+        }
+        let loaded = load_gltf_parts(&path, false).map(|parts| PartProp {
+            parts,
+            footprint_radius_m,
+        });
+        if loaded.is_some() {
+            self.models_loaded.set(self.models_loaded.get() + 1);
+        }
+        if loaded.is_none() {
+            self.warn_once(id, &format!("could not load model '{id}' ({path})"));
+        }
+        let out = loaded.clone();
+        self.rider_part_meshes
+            .borrow_mut()
+            .insert(id.to_owned(), loaded);
         out
     }
 
@@ -345,10 +376,35 @@ impl Catalog {
         loaded
     }
 
-    /// Bind the gravel ground texture for trail ribbon shaders.
-    pub fn bind_trail_gravel(&self, material: &mut Gd<godot::classes::ShaderMaterial>) -> bool {
-        let gravel = self.texture_of("ground_gravel", "albedo");
-        let loaded = gravel.is_some();
+    /// Bind a stylized road ribbon: surface albedo/normal, gravel shoulder, and flags.
+    pub fn bind_road_surface(
+        &self,
+        material: &mut Gd<godot::classes::ShaderMaterial>,
+        id: &str,
+    ) -> bool {
+        let albedo = self.texture_of(id, "albedo");
+        let normal = self.texture_of(id, "normal");
+        let loaded = albedo.is_some();
+        let normal_loaded = normal.is_some();
+        material.set_shader_parameter(
+            "surface_tex",
+            &albedo
+                .unwrap_or_else(|| solid([0.42, 0.42, 0.44]))
+                .to_variant(),
+        );
+        material.set_shader_parameter(
+            "surface_normal",
+            &normal
+                .unwrap_or_else(|| solid([0.5, 0.5, 1.0]))
+                .to_variant(),
+        );
+        material.set_shader_parameter(
+            "surface_tile",
+            &self.tile_of(id).unwrap_or(3.0).to_variant(),
+        );
+        let gravel = self
+            .texture_of("road_gravel", "albedo")
+            .or_else(|| self.texture_of("ground_gravel", "albedo"));
         material.set_shader_parameter(
             "gravel_tex",
             &gravel
@@ -357,34 +413,86 @@ impl Catalog {
         );
         material.set_shader_parameter(
             "gravel_tile",
-            &self.tile_of("ground_gravel").unwrap_or(3.0).to_variant(),
+            &self
+                .tile_of("road_gravel")
+                .or_else(|| self.tile_of("ground_gravel"))
+                .unwrap_or(3.5)
+                .to_variant(),
         );
         material.set_shader_parameter(
             "textured",
             &(if loaded { 1.0_f32 } else { 0.0 }).to_variant(),
+        );
+        material.set_shader_parameter(
+            "has_normal",
+            &(if normal_loaded { 1.0_f32 } else { 0.0 }).to_variant(),
         );
         loaded
     }
 
-    /// Bind the forest-floor texture as duff for trail dirt shaders.
-    pub fn bind_trail_duff(&self, material: &mut Gd<godot::classes::ShaderMaterial>) -> bool {
-        let duff = self.texture_of("ground_forest", "albedo");
-        let loaded = duff.is_some();
+    fn bind_trail_surface(
+        &self,
+        material: &mut Gd<godot::classes::ShaderMaterial>,
+        id: &str,
+        fallback_id: &str,
+        fallback_color: [f32; 3],
+        default_tile: f32,
+    ) -> bool {
+        let albedo = self
+            .texture_of(id, "albedo")
+            .or_else(|| self.texture_of(fallback_id, "albedo"));
+        let normal = self.texture_of(id, "normal");
+        let loaded = albedo.is_some();
+        let normal_loaded = normal.is_some();
         material.set_shader_parameter(
-            "duff_tex",
-            &duff
-                .unwrap_or_else(|| solid([0.34, 0.26, 0.16]))
+            "surface_tex",
+            &albedo.unwrap_or_else(|| solid(fallback_color)).to_variant(),
+        );
+        material.set_shader_parameter(
+            "surface_normal",
+            &normal
+                .unwrap_or_else(|| solid([0.5, 0.5, 1.0]))
                 .to_variant(),
         );
         material.set_shader_parameter(
-            "duff_tile",
-            &self.tile_of("ground_forest").unwrap_or(3.5).to_variant(),
+            "surface_tile",
+            &self
+                .tile_of(id)
+                .or_else(|| self.tile_of(fallback_id))
+                .unwrap_or(default_tile)
+                .to_variant(),
         );
         material.set_shader_parameter(
             "textured",
-            &(if loaded { 1.0_f32 } else { 0.0 }).to_variant(),
+            &(if loaded { 1.0_f32 } else { 0.0_f32 }).to_variant(),
+        );
+        material.set_shader_parameter(
+            "has_normal",
+            &(if normal_loaded { 1.0_f32 } else { 0.0_f32 }).to_variant(),
         );
         loaded
+    }
+
+    /// Bind the gravel ground texture for trail ribbon shaders.
+    pub fn bind_trail_gravel(&self, material: &mut Gd<godot::classes::ShaderMaterial>) -> bool {
+        self.bind_trail_surface(
+            material,
+            "trail_gravel",
+            "ground_gravel",
+            [0.56, 0.48, 0.37],
+            2.0,
+        )
+    }
+
+    /// Bind the forest-floor texture as duff for trail dirt shaders.
+    pub fn bind_trail_duff(&self, material: &mut Gd<godot::classes::ShaderMaterial>) -> bool {
+        self.bind_trail_surface(
+            material,
+            "trail_dirt",
+            "ground_forest",
+            [0.42, 0.30, 0.20],
+            2.2,
+        )
     }
 
     /// Equirectangular sky, if the manifest names one and the file loads.
@@ -435,6 +543,7 @@ impl Catalog {
                     entry.maps.albedo.clone()
                 }
             }
+            "normal" if !entry.maps.normal.is_empty() => entry.maps.normal.clone(),
             _ => String::new(),
         };
         if path.is_empty() {
@@ -503,7 +612,7 @@ fn load_gltf(path: &str) -> Option<Gd<Mesh>> {
     Some(mesh)
 }
 
-fn load_gltf_parts(path: &str) -> Option<Vec<NamedPart>> {
+fn load_gltf_parts(path: &str, tune_matte: bool) -> Option<Vec<NamedPart>> {
     let mut document = GltfDocument::new_gd();
     let state = GltfState::new_gd();
     let error = document.append_from_file(path, &state);
@@ -516,8 +625,10 @@ fn load_gltf_parts(path: &str) -> Option<Vec<NamedPart>> {
     let mut parts = Vec::new();
     collect_gltf_parts(&scene, Vector3::ZERO, true, &mut parts);
     scene.free();
-    for part in &mut parts {
-        tune_prop_materials(&mut part.mesh);
+    if tune_matte {
+        for part in &mut parts {
+            tune_prop_materials(&mut part.mesh);
+        }
     }
     (!parts.is_empty()).then_some(parts)
 }

@@ -208,9 +208,9 @@ impl BoostVisualState {
 
         let shown_kind = self.last_kind;
         let (base_fov, pulse_fov, vignette_alpha, streak_alpha, flow_speed) = match shown_kind {
-            1 => (2.0, 0.5, 0.10, 0.22, 1.05),
-            2 => (4.5, 1.1, 0.13, 0.26, 1.85),
-            3 => (7.5, 1.8, 0.16, 0.34, 2.75),
+            1 => (1.6, 0.4, 0.08, 0.17, 0.95),
+            2 => (3.8, 0.9, 0.10, 0.20, 1.75),
+            3 => (6.0, 1.4, 0.13, 0.27, 2.60),
             _ => (0.0, 0.0, 0.0, 0.0, 1.0),
         };
 

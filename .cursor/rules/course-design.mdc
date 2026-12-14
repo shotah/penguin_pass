@@ -1,0 +1,23 @@
+---
+description: Mandatory course-building rules, anti-robot shape invariants, cyclist sightline pacing, and ./x course-check gate for Penguin Pass courses.
+globs: godot/routes/**,crates/pp-course/**,crates/pp-routegen/**,crates/pp-world/src/landmarks.rs
+alwaysApply: false
+---
+
+# Course Design & Review Gate
+
+Before authoring or modifying any route (`godot/routes/**`), course generator (`crates/pp-routegen/**`), or landmark placer, read [`docs/course-design.md`](../../docs/course-design.md).
+
+## Non-Negotiable Rules
+
+1. **No robot shapes**: Mix left and right turns (no single-sign convex polygons), vary straight lengths (no symmetrical rectangles), and never build parallel ±180° switchback combs with constant radii.
+2. **Smooth corners**: Ease tight arcs (`R < 120 m`) with wider compound entry/exit arcs (or use the blueprint builder) so the chase camera never snaps from `0` to `1/R`.
+3. **Couple grade to geometry**: Ease grade through tight uphill hairpins; never plunge steeper than `-7%` directly into a tight bend (`R < 55 m`) without a lead-in breather; keep bridge crossings on smooth, mild-grade (`|grade| <= 3.5%`) decks.
+4. **Pace by 200 W ride-time, not meters**: Keep visual beats (grade shifts, bends, crossings, zone changes, landmarks) within ~45–90 s of simulated 200 W ride time, stage hero views in the rider's forward cone (`±25°`), and open the outside of elevated bends for valley sightlines.
+5. **Respect v1 seed stability**: Never change the byte output of existing `pp_routegen::generate` v1 seeds; use the organic/blueprint API for new shapes.
+
+## Mandatory Review Gate
+
+Every route change must pass before done:
+- `./x course-check <route.json>` (zero errors; justify any remaining warnings)
+- Inspect the top-down map, elevation profile, and multi-act rider's-eye shots (`./x shots` / `./x course-shots`)

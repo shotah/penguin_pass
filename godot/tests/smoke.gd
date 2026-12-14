@@ -211,6 +211,20 @@ func _exercise(game: Node, version: String) -> void:
 	if abs(float(game.crank_angle()) - crank_stopped) > 0.01:
 		_fail("cranks moved while coasting")
 		return
+	game.debug_set_target_power(200.0)
+	for _i in range(90):
+		game.debug_advance(1.0 / 60.0)
+	if float(game.speed_kph()) <= 5.0:
+		_fail("bike did not accelerate: %s" % game.speed_kph())
+		return
+	game.debug_set_brake(1.0)
+	for _i in range(180):
+		game.debug_advance(1.0 / 60.0)
+	if float(game.speed_kph()) >= 0.1:
+		_fail("brake did not stop the bike: %s" % game.speed_kph())
+		return
+	game.debug_set_brake(0.0)
+	game.debug_set_target_power(0.0)
 	if not game.unknown_kind_is_empty():
 		_fail("unknown scatter kind resolved to a mesh")
 		return

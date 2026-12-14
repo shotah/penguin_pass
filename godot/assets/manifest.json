@@ -1790,6 +1790,114 @@
       "notes": "Plain dark asphalt, no painted lane lines. Native sample is 2.08 m."
     },
     {
+      "id": "road_cobble",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_cobble.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_cobble.png",
+        "normal": "res://assets/penguin-pass/textures/road_cobble_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.0
+    },
+    {
+      "id": "road_brick",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_brick.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_brick.png",
+        "normal": "res://assets/penguin-pass/textures/road_brick_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.0
+    },
+    {
+      "id": "road_gravel",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_gravel.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_gravel.png",
+        "normal": "res://assets/penguin-pass/textures/road_gravel_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.5
+    },
+    {
+      "id": "road_dirt",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_dirt.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_dirt.png",
+        "normal": "res://assets/penguin-pass/textures/road_dirt_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 4.0
+    },
+    {
+      "id": "trail_gravel",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/trail_gravel.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/trail_gravel.png",
+        "normal": "res://assets/penguin-pass/textures/trail_gravel_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 2.0
+    },
+    {
+      "id": "trail_dirt",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/trail_dirt.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/trail_dirt.png",
+        "normal": "res://assets/penguin-pass/textures/trail_dirt_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 2.2
+    },
+    {
       "id": "sky_morning",
       "pack": "polyhaven",
       "kind": "sky",
@@ -2315,6 +2423,382 @@
       "notes": "Understory giant banana-palmetto cluster (5.9 m above ground, twin fibrous stems buried to -1.8 m, 14 broad wind-split 3D fronds). tools/models/pp_jungle.py."
     },
     {
+      "id": "pp_redwood_1",
+      "pack": "penguin-pass",
+      "kind": "tree_redwood",
+      "path": "res://assets/penguin-pass/models/pp_redwood_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3020,
+      "height_m": 40.6,
+      "footprint_radius_m": 3.37,
+      "aabb_min_m": [
+        -7.37,
+        -3.6,
+        -8.374
+      ],
+      "aabb_size_m": [
+        14.292,
+        40.6,
+        13.918
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Redwood",
+          "triangles": 1028,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Redwood",
+          "triangles": 1992,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Cathedral Spire Giant (37.0 m above ground, fluted buttress roots buried to -3.6 m, high canopy from ~14.5 m, radius 8.64 m). tools/models/pp_redwoods.py."
+    },
+    {
+      "id": "pp_redwood_2",
+      "pack": "penguin-pass",
+      "kind": "tree_redwood",
+      "path": "res://assets/penguin-pass/models/pp_redwood_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3265,
+      "height_m": 47.0,
+      "footprint_radius_m": 4.2,
+      "aabb_min_m": [
+        -8.532,
+        -4.0,
+        -8.051
+      ],
+      "aabb_size_m": [
+        18.194,
+        47.0,
+        15.828
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Redwood",
+          "triangles": 1117,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Redwood",
+          "triangles": 2148,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Heroic Monarch Giant (43.0 m above ground, fluted buttress roots buried to -4.0 m, high canopy from ~16.5 m, radius 9.67 m). tools/models/pp_redwoods.py."
+    },
+    {
+      "id": "pp_redwood_3",
+      "pack": "penguin-pass",
+      "kind": "tree_redwood",
+      "path": "res://assets/penguin-pass/models/pp_redwood_3.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2504,
+      "height_m": 36.6,
+      "footprint_radius_m": 3.78,
+      "aabb_min_m": [
+        -7.428,
+        -3.6,
+        -5.478
+      ],
+      "aabb_size_m": [
+        14.075,
+        36.6,
+        13.347
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Redwood",
+          "triangles": 1124,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Redwood",
+          "triangles": 1380,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Lightning-Crowned Ancient (33.0 m above ground, fluted buttress roots buried to -3.6 m, craggy high canopy, radius 8.40 m). tools/models/pp_redwoods.py."
+    },
+    {
+      "id": "pp_redwood_4",
+      "pack": "penguin-pass",
+      "kind": "tree_redwood",
+      "path": "res://assets/penguin-pass/models/pp_redwood_4.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3488,
+      "height_m": 33.4,
+      "footprint_radius_m": 2.71,
+      "aabb_min_m": [
+        -6.789,
+        -3.4,
+        -5.816
+      ],
+      "aabb_size_m": [
+        14.393,
+        33.4,
+        11.083
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Redwood",
+          "triangles": 1400,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Redwood",
+          "triangles": 2088,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Twin-Trunk Cathedral Giant (30.0 m above ground, fused twin boles, buttress roots buried to -3.4 m, high canopy radius 7.92 m). tools/models/pp_redwoods.py."
+    },
+    {
+      "id": "pp_redwood_5",
+      "pack": "penguin-pass",
+      "kind": "tree_redwood",
+      "path": "res://assets/penguin-pass/models/pp_redwood_5.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1971,
+      "height_m": 37.6,
+      "footprint_radius_m": 3.24,
+      "aabb_min_m": [
+        -3.574,
+        -3.6,
+        -6.331
+      ],
+      "aabb_size_m": [
+        16.475,
+        37.6,
+        11.546
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Redwood",
+          "triangles": 1023,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Redwood",
+          "triangles": 948,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Coastal Windswept Banner Giant (34.0 m above ground, buttress roots buried to -3.6 m, upper canopy radius 12.97 m). tools/models/pp_redwoods.py."
+    },
+    {
+      "id": "pp_redwood_6",
+      "pack": "penguin-pass",
+      "kind": "tree_redwood",
+      "path": "res://assets/penguin-pass/models/pp_redwood_6.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3052,
+      "height_m": 43.0,
+      "footprint_radius_m": 3.91,
+      "aabb_min_m": [
+        -8.303,
+        -4.0,
+        -7.383
+      ],
+      "aabb_size_m": [
+        16.357,
+        43.0,
+        16.012
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Redwood",
+          "triangles": 1264,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Redwood",
+          "triangles": 1788,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Old-Growth Burl & Broad-Crown Titan (39.0 m above ground, buttress roots buried to -4.0 m, upper canopy radius 9.06 m). tools/models/pp_redwoods.py."
+    },
+    {
+      "id": "pp_redwood_7",
+      "pack": "penguin-pass",
+      "kind": "tree_redwood",
+      "path": "res://assets/penguin-pass/models/pp_redwood_7.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3233,
+      "height_m": 38.824,
+      "footprint_radius_m": 3.62,
+      "aabb_min_m": [
+        -9.768,
+        -3.8,
+        -5.95
+      ],
+      "aabb_size_m": [
+        18.404,
+        38.824,
+        11.883
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Redwood",
+          "triangles": 1361,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Leaves_Redwood",
+          "triangles": 1872,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Candelabra Forked Giant (35.0 m above ground, buttress roots buried to -3.8 m, upper canopy radius 9.99 m). tools/models/pp_redwoods.py."
+    },
+    {
+      "id": "pp_redwood_8",
+      "pack": "penguin-pass",
+      "kind": "tree_redwood",
+      "path": "res://assets/penguin-pass/models/pp_redwood_8.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2319,
+      "height_m": 32.6,
+      "footprint_radius_m": 3.55,
+      "aabb_min_m": [
+        -6.235,
+        -3.6,
+        -4.654
+      ],
+      "aabb_size_m": [
+        13.775,
+        32.6,
+        10.09
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Redwood_Dead",
+          "triangles": 2319,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Standing Dead Ancient Redwood Snag (29.0 m above ground, zero foliage, buttress roots buried to -3.6 m, dead bough spread 7.69 m). tools/models/pp_redwoods.py."
+    },
+    {
       "id": "pp_shrub_alpine_a",
       "pack": "penguin-pass",
       "kind": "bush",
@@ -2768,18 +3252,18 @@
       "kind": "landmark",
       "path": "res://assets/penguin-pass/models/pp_mount_penguin.gltf",
       "license": "CC0-1.0",
-      "triangles": 16306,
-      "height_m": 190.0,
-      "footprint_radius_m": 122.426,
+      "triangles": 28312,
+      "height_m": 237.0,
+      "footprint_radius_m": 253.602,
       "aabb_min_m": [
-        -122.062,
-        -45.0,
-        -74.063
+        -147.235,
+        -85.0,
+        -162.924
       ],
       "aabb_size_m": [
-        240.366,
-        190.0,
-        191.688
+        400.507,
+        237.0,
+        357.054
       ],
       "material_count": 1,
       "mesh_count": 1,
@@ -2789,7 +3273,7 @@
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 16306,
+          "triangles": 28312,
           "cull_disabled": false,
           "vertex_color": true,
           "transparency": "none",
@@ -2800,7 +3284,7 @@
       "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "notes": "High-resolution snow-covered alpine granite cliff shaped like a penguin head (+145 m above datum, -45 m buried bedrock skirt & rear mountain-insertion mass for embedding into course mountains). tools/models/pp_mount_penguin.py."
+      "notes": "Smooth-shaded monumental natural alpine granite mountain peak whose summit crag forms a Mount-Rushmore-style penguin head (+152 m snow-capped crown, -85 m concave buried mountain apron, +48 deg 3/4 profile, sweeping sunlit snow shoulder, selective 34 deg geological creases). tools/models/pp_mount_penguin.py."
     },
     {
       "id": "pp_milestone",
@@ -4136,9 +4620,9 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_alpine.gltf",
       "license": "CC0-1.0",
-      "triangles": 2384,
-      "height_m": 1.787,
-      "footprint_radius_m": 0.385,
+      "triangles": 7964,
+      "height_m": 1.794,
+      "footprint_radius_m": 0.353,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
@@ -4149,26 +4633,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.315,
+        -0.288,
         -0.0,
-        -0.167
+        -0.16
       ],
       "aabb_size_m": [
-        0.668,
-        1.787,
-        0.301
+        0.617,
+        1.794,
+        0.304
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 2384,
+          "triangles": 7964,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Sculpted 5-part rigid cheering alpine cycling fan (~1.72 m, facing glTF -Z, soles at Y = 0.0). Forest-pine quilted puffy jacket with overlapping waist hem, warm cream knit scarf, sun-gold ribbed knit beanie, charcoal trousers, tan boots, and brass alpine cowbell in right hand. tools/models/pp_fans.py."
+      "notes": "Naturally proportioned 5-part rigid cheering alpine fan (~1.74 m, facing glTF -Z, soles at Y = 0.0). Forest-pine quilted puffer vest over cream knit sweater, cream & red alpine scarf, trimmed beard, sun-gold knit beanie, charcoal trousers, tan boots, and brass Swiss cowbell in right hand. tools/models/pp_fans.py."
     },
     {
       "id": "pp_fan_jersey",
@@ -4176,9 +4660,9 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_jersey.gltf",
       "license": "CC0-1.0",
-      "triangles": 1752,
-      "height_m": 1.781,
-      "footprint_radius_m": 0.695,
+      "triangles": 6048,
+      "height_m": 1.783,
+      "footprint_radius_m": 0.662,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
@@ -4189,26 +4673,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.318,
+        -0.28,
         0.0,
-        -0.176
+        -0.167
       ],
       "aabb_size_m": [
-        1.006,
-        1.781,
-        0.294
+        0.936,
+        1.783,
+        0.295
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 1752,
+          "triangles": 6048,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Sculpted 5-part rigid cheering cycling super-fan (~1.76 m, facing glTF -Z, soles at Y = 0.0). Fitted ember-orange mountain jersey with cream chest stripe, navy shorts, cream cycling socks, slate sneakers, navy & ember cycling cap, and sun-gold/ember triangular race pennant flag on wooden pole. tools/models/pp_fans.py."
+      "notes": "Naturally proportioned 5-part rigid cheering cycling super-fan (~1.77 m, facing glTF -Z, soles at Y = 0.0). Athletic V-taper ember-orange cycling jersey with cream chest stripe, navy shorts, panoramic sunglasses, curved-brim navy & ember cycling cap, and waving sun-gold/ember pennant flag. tools/models/pp_fans.py."
     },
     {
       "id": "pp_fan_hiker",
@@ -4216,9 +4700,9 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_hiker.gltf",
       "license": "CC0-1.0",
-      "triangles": 1928,
-      "height_m": 1.667,
-      "footprint_radius_m": 0.293,
+      "triangles": 6432,
+      "height_m": 1.629,
+      "footprint_radius_m": 0.259,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
@@ -4229,26 +4713,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.282,
-        -0.0,
+        -0.248,
+        0.0,
         -0.151
       ],
       "aabb_size_m": [
-        0.563,
-        1.667,
-        0.426
+        0.495,
+        1.629,
+        0.404
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 1928,
+          "triangles": 6432,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Sculpted 5-part rigid cheering alpine hiker spectator (~1.66 m, facing glTF -Z, soles at Y = 0.0). Glacier-teal windbreaker with high collar and dark-teal waist hem/zip, sculpted warm-ochre alpine daypack with shoulder straps, olive-khaki trekking pants, dark hiking boots, dark-chestnut hair with faceted ponytail, and empty clapping/waving hands. tools/models/pp_fans.py."
+      "notes": "Naturally proportioned 5-part rigid cheering alpine hiker spectator (~1.65 m, facing glTF -Z, soles at Y = 0.0). Slender glacier-teal windbreaker with high storm collar, contoured warm-ochre daypack with curved straps, olive trekking pants, hiking boots, and silky flowing ponytail. tools/models/pp_fans.py."
     },
     {
       "id": "pp_fan_winter",
@@ -4256,9 +4740,9 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_winter.gltf",
       "license": "CC0-1.0",
-      "triangles": 2176,
-      "height_m": 1.918,
-      "footprint_radius_m": 0.522,
+      "triangles": 6560,
+      "height_m": 1.913,
+      "footprint_radius_m": 0.486,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
@@ -4269,26 +4753,26 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.329,
+        -0.29,
         -0.0,
-        -0.162
+        -0.163
       ],
       "aabb_size_m": [
-        0.841,
-        1.918,
-        0.313
+        0.767,
+        1.913,
+        0.314
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 2176,
+          "triangles": 6560,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Sculpted 5-part rigid cheering mountain-pass winter fan (~1.78 m, facing glTF -Z, soles at Y = 0.0). Crimson-berry mid-hip winter parka with warm cream fleece collar trim, dark slate trousers, dark brown boots, navy knit bobble hat with cream pom-pom, and hand-held cream cardboard cheer sign with navy & sun-gold chevron. tools/models/pp_fans.py."
+      "notes": "Naturally proportioned 5-part rigid cheering mountain-pass winter fan (~1.79 m, facing glTF -Z, soles at Y = 0.0). Crimson-berry mid-hip winter parka with plush cream shearling collar, alpine-stripe navy bobble hat, and crisp cardboard cheer sign with gold chevron. tools/models/pp_fans.py."
     },
     {
       "id": "pp_fan_casual",
@@ -4296,9 +4780,9 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_casual.gltf",
       "license": "CC0-1.0",
-      "triangles": 2004,
-      "height_m": 1.721,
-      "footprint_radius_m": 0.307,
+      "triangles": 7520,
+      "height_m": 1.709,
+      "footprint_radius_m": 0.267,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
@@ -4309,26 +4793,1714 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.298,
-        0.0,
-        -0.196
+        -0.258,
+        -0.0,
+        -0.218
       ],
       "aabb_size_m": [
-        0.596,
-        1.721,
-        0.407
+        0.515,
+        1.709,
+        0.465
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 2004,
+          "triangles": 7520,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Sculpted 5-part rigid cheering sunny valley villager fan (~1.68 m, facing glTF -Z, soles at Y = 0.0). Ochre-mustard cardigan with cream shirt collar & V-neck insert, slate-denim trousers, brown shoes, wide-brim woven sun hat with navy hatband ribbon, and empty clapping/waving hands. tools/models/pp_fans.py."
+      "notes": "Naturally proportioned 5-part rigid cheering valley spectator (~1.67 m, facing glTF -Z, soles at Y = 0.0). Ochre-mustard cardigan with cream collar & V-neck, slate-denim jeans, dark curved bob, and gracefully waving wide-brim woven sun hat with navy ribbon & bow. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_bike_all_rounder",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_all_rounder.glb",
+      "license": "CC0-1.0",
+      "triangles": 7636,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 7636,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "All-Rounder road bike (classic climbing frame, mid-depth rims, drop bars). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_bike_aero",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_aero.glb",
+      "license": "CC0-1.0",
+      "triangles": 7672,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 7672,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Aero Race road bike (deep 60 mm rims, dropped seatstays, aero rear-wheel cutout, flat-top aero cockpit). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_bike_gravel",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_gravel.glb",
+      "license": "CC0-1.0",
+      "triangles": 9564,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 9564,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Gravel / Adventure bike (42 mm tan-wall knobby tyres, flared drops, sculpted frame bag & saddle pack). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_bike_classic_steel",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_classic_steel.glb",
+      "license": "CC0-1.0",
+      "triangles": 7904,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 7904,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Classic Steel road bike (slender chrome-lugged tubes, polished box rims, cognac leather saddle). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_bike_tt",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_tt.glb",
+      "license": "CC0-1.0",
+      "triangles": 7240,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 7240,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "TT / Triathlon bike (lenticular rear disc wheel, deep front wheel, bullhorn basebar, ski-bend aero extensions & elbow pads). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_rider_nils",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_nils.glb",
+      "license": "CC0-1.0",
+      "triangles": 18762,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18762,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Nils (Tier-1 human, vented road helmet). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_sigrid",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_sigrid.glb",
+      "license": "CC0-1.0",
+      "triangles": 20716,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 20716,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Sigrid (Tier-1 human, vented road helmet, braided hair). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_henrik",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_henrik.glb",
+      "license": "CC0-1.0",
+      "triangles": 19642,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 19642,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Henrik (Tier-1 human, cycling casquette, short beard). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_maya",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_maya.glb",
+      "license": "CC0-1.0",
+      "triangles": 17988,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 17988,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Maya (Tier-1 human, aero shell helmet, high bun). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_tomas",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_tomas.glb",
+      "license": "CC0-1.0",
+      "triangles": 18762,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18762,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Tomas (Tier-1 human, vented road helmet, puncheur build). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_penguin",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_penguin.glb",
+      "license": "CC0-1.0",
+      "triangles": 17776,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 17776,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Emperor Penguin (Tier-2 mascot, beak, golden cheek patches, ski goggles, tiny cap, webbed orange feet). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_goblin",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_goblin.glb",
+      "license": "CC0-1.0",
+      "triangles": 18334,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18334,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Goblin (Tier-2 character, swept pointed ears, tilted helmet). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_orc",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_orc.glb",
+      "license": "CC0-1.0",
+      "triangles": 18494,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18494,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Orc (Tier-2 character, heavy jaw, twin ivory lower tusks). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_yeti",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_yeti.glb",
+      "license": "CC0-1.0",
+      "triangles": 18374,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18374,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Alpine Yeti (Tier-2 character, snow fur, orange knit pom-pom beanie, fluttering orange scarf). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_cyber",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_cyber.glb",
+      "license": "CC0-1.0",
+      "triangles": 14616,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 14616,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Cyber-Rider (Tier-2 character, enclosed teardrop aero helmet, cyan wraparound visor, full skinsuit). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_forest_clump_pine_a",
+      "pack": "penguin-pass",
+      "kind": "forest_clump",
+      "path": "res://assets/penguin-pass/models/pp_forest_clump_pine_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3464,
+      "height_m": 19.304,
+      "footprint_radius_m": 9.467,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -9.227,
+        -5.039,
+        -7.433
+      ],
+      "aabb_size_m": [
+        18.077,
+        19.304,
+        14.58
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Pine",
+          "triangles": 926,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaves_Pine",
+          "triangles": 2538,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "6-conifer asymmetric midground forest grove composed from hero pp_pine_1/2/3/4/5/7 glTFs (+14.3 m peak, -5.0 m buried hillside roots, pine_bark.png + pine_foliage.png + COLOR_0). tools/models/pp_forest_clumps.py."
+    },
+    {
+      "id": "pp_forest_clump_pine_b",
+      "pack": "penguin-pass",
+      "kind": "forest_clump",
+      "path": "res://assets/penguin-pass/models/pp_forest_clump_pine_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3912,
+      "height_m": 20.778,
+      "footprint_radius_m": 10.593,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -9.611,
+        -5.298,
+        -7.084
+      ],
+      "aabb_size_m": [
+        19.818,
+        20.778,
+        14.203
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Pine",
+          "triangles": 1206,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaves_Pine",
+          "triangles": 2706,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Twin-spire high-elevation conifer forest grove composed from hero pp_pine_1/2/3/5/6/8 glTFs (+15.5 m peak, -5.3 m buried hillside roots, pine_bark.png + pine_foliage.png + COLOR_0). tools/models/pp_forest_clumps.py."
+    },
+    {
+      "id": "pp_forest_clump_broadleaf_a",
+      "pack": "penguin-pass",
+      "kind": "forest_clump",
+      "path": "res://assets/penguin-pass/models/pp_forest_clump_broadleaf_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7364,
+      "height_m": 17.465,
+      "footprint_radius_m": 10.508,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -9.564,
+        -5.018,
+        -8.118
+      ],
+      "aabb_size_m": [
+        19.258,
+        17.465,
+        17.265
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Broadleaf",
+          "triangles": 1536,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Broadleaf",
+          "triangles": 4230,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Autumn",
+          "triangles": 1126,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Bark_Birch",
+          "triangles": 472,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "5-tree valley broadleaf woodland grove composed from hero pp_broadleaf_1..5 glTFs (oak, autumn maple, silver birch, valley broadleafs, +12.4 m crown, -5.0 m buried hillside roots, shared foliage textures + COLOR_0). tools/models/pp_forest_clumps.py."
+    },
+    {
+      "id": "pp_massif_horn",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_horn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 536.034,
+      "footprint_radius_m": 333.96,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -332.63,
+        -80.0,
+        -295.965
+      ],
+      "aabb_size_m": [
+        617.186,
+        536.034,
+        587.307
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Matterhorn-style smooth-sculpted pyramidal alpine massif with selective arete creases, curving snow couloirs, and -80 m buried skirt (+456 m peak, mount_penguin_rock.png + smooth COLOR_0). tools/models/pp_massifs.py."
+    },
+    {
+      "id": "pp_massif_ridge",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_ridge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 518.042,
+      "footprint_radius_m": 338.596,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -320.853,
+        -80.0,
+        -227.325
+      ],
+      "aabb_size_m": [
+        657.673,
+        518.042,
+        472.561
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Asymmetric Chamonix smooth-sculpted sawtooth massif with 3 stepped needles, snow-filled cols, selective ridge creases, and -80 m buried skirt (+438 m peak, mount_penguin_rock.png + smooth COLOR_0). tools/models/pp_massifs.py."
+    },
+    {
+      "id": "pp_massif_wall",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 504.018,
+      "footprint_radius_m": 330.832,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -328.81,
+        -80.0,
+        -240.233
+      ],
+      "aabb_size_m": [
+        644.95,
+        504.018,
+        499.397
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Broad Eiger-style smooth-sculpted cliff massif with diagonal snow cornice crest, perched glacial chute, selective strata creases, and -80 m buried skirt (+424 m peak, mount_penguin_rock.png + smooth COLOR_0). tools/models/pp_massifs.py."
+    },
+    {
+      "id": "pp_massif_cirque",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_cirque.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 496.056,
+      "footprint_radius_m": 355.743,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -355.485,
+        -80.0,
+        -273.541
+      ],
+      "aabb_size_m": [
+        710.97,
+        496.056,
+        525.616
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sweeping smooth-sculpted glacial cirque amphitheatre framing a terraced snow bowl between twin horn shoulders and -80 m buried skirt (+416 m peak, mount_penguin_rock.png + smooth COLOR_0). tools/models/pp_massifs.py."
+    },
+    {
+      "id": "pp_fan_photographer",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_photographer.gltf",
+      "license": "CC0-1.0",
+      "triangles": 8248,
+      "height_m": 1.726,
+      "footprint_radius_m": 0.305,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.27,
+        -0.0,
+        -0.305
+      ],
+      "aabb_size_m": [
+        0.541,
+        1.726,
+        0.424
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 8248,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering roadside race photographer (~1.75 m, facing glTF -Z, soles at Y = 0.0). Olive-sage utility vest over rolled slate Henley sleeves, khaki chinos, auburn swept fringe, round spectacles, and telephoto DSLR camera slung across chest. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_villager",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_villager.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7404,
+      "height_m": 1.585,
+      "footprint_radius_m": 0.258,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.251,
+        -0.0,
+        -0.154
+      ],
+      "aabb_size_m": [
+        0.502,
+        1.585,
+        0.318
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7404,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering alpine villager (~1.60 m, facing glTF -Z, soles at Y = 0.0). Burgundy knit cardigan with draped cream & rust alpine wool shawl, navy midi skirt with dark tights, silver-grey hair in a cozy bun, and round wire-rim spectacles. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_kid",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_kid.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6404,
+      "height_m": 1.48,
+      "footprint_radius_m": 0.278,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.228,
+        -0.0,
+        -0.13
+      ],
+      "aabb_size_m": [
+        0.496,
+        1.48,
+        0.265
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 6404,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering youth fan (~1.44 m, facing glTF -Z, soles at Y = 0.0). Sky-blue hoodie with kangaroo pocket and draped hood, mustard shorts, bright coral sneakers, sculpted curly hair, and oversized sun-gold #1 foam cheer hand. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_cyclist_offbike",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_cyclist_offbike.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6176,
+      "height_m": 1.713,
+      "footprint_radius_m": 0.278,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.259,
+        0.0,
+        -0.154
+      ],
+      "aabb_size_m": [
+        0.524,
+        1.713,
+        0.403
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 6176,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering off-bike club cyclist (~1.69 m, facing glTF -Z, soles at Y = 0.0). Alpine-mint club gilet over white jersey, dark cycling tights, road helmet with mint crown stripe, blonde ponytail, and team cycling bidon held in right hand. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_tourist",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_tourist.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6728,
+      "height_m": 1.744,
+      "footprint_radius_m": 0.445,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 5,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.283,
+        -0.0,
+        -0.157
+      ],
+      "aabb_size_m": [
+        0.718,
+        1.744,
+        0.342
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 6728,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering roadside tourist fan (~1.73 m, facing glTF -Z, soles at Y = 0.0). Terracotta summer shirt, sand shorts, leather crossbody sling bag, sun-gold & navy bucket hat, and wooden alpine ratchet noisemaker in right hand. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_abandoned_barn",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_barn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6100,
+      "height_m": 12.718,
+      "footprint_radius_m": 7.751,
+      "aabb_min_m": [
+        -5.49,
+        -1.2,
+        -4.287
+      ],
+      "aabb_size_m": [
+        12.35,
+        12.718,
+        11.854
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 236,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "RedSiding",
+          "triangles": 140,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 3594,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 1290,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Trim",
+          "triangles": 840,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Run-down red prairie barn for Lonely Road. Buried fieldstone foundation to Y = -1.20 m. tools/models/pp_abandoned_barn.py."
+    },
+    {
+      "id": "pp_abandoned_house",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_house.gltf",
+      "license": "CC0-1.0",
+      "triangles": 5988,
+      "height_m": 10.069,
+      "footprint_radius_m": 6.361,
+      "aabb_min_m": [
+        -4.5,
+        -1.2,
+        -3.88
+      ],
+      "aabb_size_m": [
+        9.388,
+        10.069,
+        9.3
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 510,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 238,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 3358,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 1882,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Boarded-up run-down farmhouse for Lonely Road. Buried fieldstone foundation to Y = -1.20 m. tools/models/pp_abandoned_house.py."
+    },
+    {
+      "id": "pp_abandoned_wooden_house",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_wooden_house.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7008,
+      "height_m": 8.548,
+      "footprint_radius_m": 6.238,
+      "aabb_min_m": [
+        -5.783,
+        -1.2,
+        -3.277
+      ],
+      "aabb_size_m": [
+        10.088,
+        8.548,
+        7.617
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 204,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 730,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 762,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Trim",
+          "triangles": 5312,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Weathered wooden homestead cabin for Lonely Road. Buried fieldstone foundation to Y = -1.20 m. tools/models/pp_abandoned_wooden_house.py."
+    },
+    {
+      "id": "pp_abandoned_shed",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_shed.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3548,
+      "height_m": 5.118,
+      "footprint_radius_m": 3.956,
+      "aabb_min_m": [
+        -2.789,
+        -1.2,
+        -2.45
+      ],
+      "aabb_size_m": [
+        5.898,
+        5.118,
+        5.49
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 134,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 1932,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Red",
+          "triangles": 392,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 1090,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Leaning prairie tool shed for Lonely Road. Buried fieldstone foundation to Y = -1.20 m. tools/models/pp_abandoned_shed.py."
+    },
+    {
+      "id": "pp_abandoned_fence",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_fence.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1424,
+      "height_m": 1.89,
+      "footprint_radius_m": 2.0,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.217
+      ],
+      "aabb_size_m": [
+        4.0,
+        1.89,
+        0.698
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "AbandonedFenceWood",
+          "triangles": 1424,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 4.00 m weathered split-rail fence with buried roots to -0.80 m, leaning post, snapped rails, rusted iron straps/staples/ring, and grounded fieldstones. tools/models/pp_abandoned_fence.py."
+    },
+    {
+      "id": "pp_abandoned_wall",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2978,
+      "height_m": 2.456,
+      "footprint_radius_m": 3.036,
+      "aabb_min_m": [
+        -3.0,
+        -1.2,
+        -1.033
+      ],
+      "aabb_size_m": [
+        6.0,
+        2.456,
+        2.187
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 2978,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 6.00 m crumbling dry-stone wall with buried foundation and talus embankment to -1.20 m, central breach, cracked fallen capstone, rusted gate hinge, and splintered wood rail. tools/models/pp_abandoned_wall.py."
+    },
+    {
+      "id": "pp_abandoned_well",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_well.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4942,
+      "height_m": 4.727,
+      "footprint_radius_m": 1.879,
+      "aabb_min_m": [
+        -1.366,
+        -1.2,
+        -1.287
+      ],
+      "aabb_size_m": [
+        2.911,
+        4.727,
+        2.574
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 1022,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 1876,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 2044,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Abandoned stone and timber wishing well with buried octagonal apron to -1.20 m, crooked boarded mouth, rusted windlass and ratchet gear, frayed rope with S-hook, breached cedar-shake roof, and tipped coopered bucket. tools/models/pp_abandoned_well.py."
+    },
+    {
+      "id": "pp_avalanche_gallery_bay",
+      "pack": "penguin-pass",
+      "kind": "gallery",
+      "path": "res://assets/penguin-pass/models/pp_avalanche_gallery_bay.gltf",
+      "license": "CC0-1.0",
+      "triangles": 764,
+      "height_m": 11.94,
+      "footprint_radius_m": 7.104,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Road deck at Y = 0.0; -3.0 m buried foundation skirt; 8.0 m modular bay along Z; -X cliff wall, +X open valley colonnade.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.85,
+        -3.0,
+        -4.03
+      ],
+      "aabb_size_m": [
+        11.57,
+        11.94,
+        8.06
+      ],
+      "surfaces": [
+        {
+          "material": "Gallery_Stone",
+          "triangles": 532,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Gallery_Timber",
+          "triangles": 96,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Gallery_Rock",
+          "triangles": 136,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "8.0 m modular Swiss alpine avalanche snow-shed bay: solid stone cliff retaining wall (-X), heavy sloped timber-rafter roof with sculpted snow-dusted granite talus cap, and open chamfered colonnade + low parapet wall (+X). Rotatable 180 deg around Y for left-open valley cliffside. tools/models/pp_gallery.py."
+    },
+    {
+      "id": "pp_rock_tunnel_bay",
+      "pack": "penguin-pass",
+      "kind": "gallery",
+      "path": "res://assets/penguin-pass/models/pp_rock_tunnel_bay.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1236,
+      "height_m": 11.538,
+      "footprint_radius_m": 8.424,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Road deck at Y = 0.0; -3.0 m buried foundation skirt; 8.0 m modular barrel-vault tunnel bay along Z; 6.30 m crown headroom.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -7.398,
+        -3.0,
+        -4.03
+      ],
+      "aabb_size_m": [
+        14.796,
+        11.538,
+        8.06
+      ],
+      "surfaces": [
+        {
+          "material": "Gallery_Stone",
+          "triangles": 896,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Gallery_Rock",
+          "triangles": 252,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Tunnel_Lantern",
+          "triangles": 88,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "8.0 m modular barrel-vaulted alpine stone rock-tunnel bay with projecting interior stone rib arches, raised drainage curbs, warm glowing amber wall sconces, and sculpted granite outer rock hood. tools/models/pp_gallery.py."
+    },
+    {
+      "id": "pp_rock_tunnel_portal",
+      "pack": "penguin-pass",
+      "kind": "gallery",
+      "path": "res://assets/penguin-pass/models/pp_rock_tunnel_portal.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1424,
+      "height_m": 11.566,
+      "footprint_radius_m": 8.584,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Road deck at Y = 0.0; -3.0 m buried foundation skirt; 4.0 m portal bay with carved facade facing glTF -Z (+Y Blender).",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -8.23,
+        -3.0,
+        -2.48
+      ],
+      "aabb_size_m": [
+        16.46,
+        11.566,
+        4.52
+      ],
+      "surfaces": [
+        {
+          "material": "Gallery_Stone",
+          "triangles": 1120,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Gallery_Rock",
+          "triangles": 216,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Tunnel_Lantern",
+          "triangles": 88,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "4.0 m monumental carved stone alpine tunnel portal with projecting radial voussoirs, keystone crest plaque, stepped wing buttresses, warm entrance sconces, and granite cliff brow. Rotatable 180 deg around Y for exit portal. tools/models/pp_gallery.py."
     }
   ]
 }

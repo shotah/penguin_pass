@@ -37,6 +37,7 @@ concurrency:
 
 jobs:
   player:
+    name: macOS
     uses: ./.github/workflows/desktop-player.yml
     with:
       os: macos-latest
@@ -46,7 +47,7 @@ jobs:
       zip_name: penguin-pass-macos-universal.zip
 
   release:
-    name: release
+    name: Attach macOS zip to release
     needs: player
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest

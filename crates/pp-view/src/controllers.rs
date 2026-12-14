@@ -40,6 +40,8 @@ pub enum PadAction {
     Back,
     /// Use the held powerup.
     Activate,
+    /// Hold the bike brake.
+    Brake,
 }
 
 /// Map one controller event.
@@ -123,7 +125,7 @@ fn map_button(button: Button, riding: bool) -> Option<PadAction> {
             | Button::ShiftUpLeft
             | Button::PowerUpLeft => PadAction::ShiftDown,
             Button::A => PadAction::Activate,
-            Button::B => return None,
+            Button::B => PadAction::Brake,
         });
     }
     Some(match button {
@@ -176,6 +178,14 @@ mod tests {
         assert_eq!(
             map_event(&press(Button::OnOff), true, false),
             Some(PadAction::Pause)
+        );
+        assert_eq!(
+            map_event(&press(Button::B), true, false),
+            Some(PadAction::Brake)
+        );
+        assert_eq!(
+            map_event(&press(Button::B), false, false),
+            Some(PadAction::Back)
         );
     }
 

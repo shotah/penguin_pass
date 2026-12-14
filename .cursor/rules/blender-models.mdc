@@ -1,0 +1,25 @@
+---
+description: Mandatory 3D model authoring, Blender-to-Godot pipeline, and Stylized Graphic Travel-Poster art direction rules for Penguin Pass assets.
+globs: tools/models/**,godot/assets/penguin-pass/**,godot/assets/manifest.json,godot/themes/**
+alwaysApply: false
+---
+
+# 3D Model & Art Direction Gate
+
+Before authoring or editing any 3D prop, mesh, texture, or theme palette, read:
+1. [`docs/art-direction.md`](../../docs/art-direction.md) — Stylized Graphic Travel-Poster palettes, silhouette rules, and heroic exaggeration.
+2. [`docs/blender-assets.md`](../../docs/blender-assets.md) — Blender-to-Godot glTF contract, skirts/origins, vertex colour floors, and preview workflow.
+
+## Non-Negotiable Rules
+
+1. **Model selection**: Never delegate 3D model or Blender authoring (`tools/models/*.py`, meshes, textures) to Composer (`composer-2.5` / `composer-2.5-fast`). Always run 3D modeling on **Gemini 4 Neon**.
+2. **Blender owns rigid props**: Author rigid static props in Blender (`tools/models/<name>.py`) and load glTFs at runtime via `godot/assets/manifest.json`. Keep `.import` files and `godot/.godot/` untracked.
+3. **Smoothing by default (less obvious polygons)**: Apply smooth shading (`face.smooth = True`) by default with clean topology, bevels, and selective sharp crease edges (`edge.smooth = False` / `EDGE_SPLIT` at ~40°–55° only on intentional hard corners or primary rock arêtes). Avoid raw flat-shaded polygon grids and per-face random colour jitter on curved, organic, or heroic surfaces.
+4. **Heroic exaggeration & matte readability**: Push silhouettes boldly (+15–30% hero vertical proportions, flared roots/eaves, crisp wide bevels that read at 1280×800), keep linear `COLOR_0 >= 0.27` (sRGB `>= 0.55`) and albedo luminance `0.18..0.88`, zero photoreal grit or alpha-scissor shimmer.
+5. **Grounded geometry**: Extend buried skirts below `glTF Y = 0.0 m` on hillside props (rocks, cliffs, buildings, walls) so edges never float on steep terrain.
+6. **Licensing & provenance**: Original meshes are CC0; update `LICENSE.txt`, `SOURCE.md`, `godot/assets/manifest.json`, and [`docs/assets.md`](../../docs/assets.md).
+
+## Mandatory Review Gate
+
+- Render turntable/contact-sheet previews under `tools/models/previews/` and visually inspect before wiring into themes.
+- Run `./x shots` after wiring into themes/world and visually inspect `target/shots/verify/`.

@@ -17,20 +17,71 @@ km. Cells that sit wholly inside a corridor chunk are left out. Where a finer
 edge meets a coarser one, the in-between vertices lie on the coarse edge.
 Every open edge has a skirt that drops 40 m, so a gap cannot show sky.
 
-The terrain shader renders matte colour-graded slopes driven by each theme's
-biome layer colours (meadow, forest, rock, and snow in alpine; sand and
-sandstone strata in desert; patchwork wheat, stubble, and pasture in farmland)
-with broad low-frequency painterly macro variation instead of tiled photo
-ground textures. Two-stage atmospheric haze steps midground ridges back into
-the fog mist colour and melts the outer reach into the sky horizon. The paved
-road ribbon fades its outer gravel verge to transparent (`depth_prepass_alpha`)
-over the flat road bed so the shoulder blends directly into whatever ground
-material lies underneath.
+The terrain shader (`diffuse_burley, specular_disabled`) renders matte
+colour-graded slopes driven by each theme's biome layer colours instead of tiled
+photo ground textures. Terrain chunk vertices encode `[road_dist_m, concavity]`
+in `UV` (`build_chunk_mesh` uses an O(1) `64.0 m` fast path on coarse chunks
+`cell > 8 m` and computes `concavity` directly from the chunk's height grid).
+Across all biomes, large-scale drifting cloud shadows scroll gently over the
+landscape (`TIME`), while distance-faded painterly detail and world-space normal
+perturbation (`near_detail` `18–110 m`, `mid_detail` `60–280 m`) add tactile
+relief without 800p shimmer:
+- **Alpine:** a 4-tone ecological meadow palette (sunlit clover, shaded
+  sage/fern pockets, dry ochre convex knolls, damp mossy concave hollows) with
+  subtle painterly wildflower washes on flat sunny meadows, multi-scale turf
+  grain and micro-normals, carved steep rock strata normals, and canopy-matched
+  far forest floors (`95–230 m`).
+- **Farmland:** brick-staggered organic `190 × 250 m` plots cycling through 6
+  crop states (golden wheat, pale stubble, dark plowed chocolate loam, emerald
+  alfalfa, sage pasture, and ochre oat/barley) with normal-shaded plow furrows,
+  broad combine harvester tracks, and mossy hedgerow ditches (`~5.5 m`).
+- **Snow:** anisotropic wind-carved sastrugi ripples (warm cream crests vs cool
+  glacial-blue troughs and hollows) with wind-scoured granite peeking through
+  convex and steep crests.
+- **Roadside verge:** an organic noise-warped earth/gravel/slush verge
+  (`3.4–6.6 m`, warped `±1.5 m` from `UV.x` with patchy tuft breakup) that
+  dissolves seamlessly into pulled-in roadside grass, wildflowers, and wheat
+  (`farmland.json` wheat starts at `8.0 m`).
+
+Two-stage *Firewatch*-style atmospheric
+haze (`ridge_haze_start = 240 m`, `ridge_haze_end = 2000 m`,
+`ridge_haze_strength = 0.42`) steps midground ridges back into the fog mist
+colour, lifts deep valleys below the rider with subtle altitude-grounded mist,
+and melts the outer reach into the sky horizon. The paved road ribbon uses a
+6-vertex cross-section that keeps the 6 m carriageway flat while sloping its
+outer gravel shoulders smoothly down to bury below the `-0.22 m` terrain bed
+and fading its verge (`depth_prepass_alpha`) right around ground contact, so
+rider shadows cross the shoulder continuously with no floating step. At every
+bridge and viaduct crossing, `plan_road_runs` terminates the approach and exit
+ribbons with exact flush endpoints plus a `0.28 m` under-deck tuck (`-2.5 cm`)
+so no daylight or water seam can open between the asphalt and deck. On
+`CourseKind::Road` routes, `surfaces` spans paint
+the same 9 m ribbon directly: `cobblestones-hard` / `cobblestones-soft` and
+`brick-road` use a 6 m textured carriageway with granite kerbs and gravel
+shoulders; `gravel` and `off-road` fill the full tread with the matching
+CC0 stylized textures from `godot/assets/penguin-pass/textures/road_*.png`.
+Smooth pavement and gaps without a span still use the asphalt shader.
+On smooth asphalt only, `smoothed_road_bank_rad` tilts the ribbon cross-section
+from boxed `signed_curvature_at` samples (faded to level within 16 m of bridge
+crossings and 12 m of overhead galleries). Tyre contact, bots, and the ribbon
+share the same bank height (`road_bank_tyre_dy`). Speed-coupled corner lean uses
+`road_corner_lean_rad` with a ~0.18 s curvature filter on the rider; the chase
+camera rolls via `chase_corner_roll_rad` and clamps height to 3.85 m under gallery
+roofs. Authored `galleries` tile CC0 `pp_avalanche_gallery_bay` modules (open-side
+yaw for valley colonnades) or `pp_rock_tunnel_portal` / `pp_rock_tunnel_bay` chains;
+scatter, guardrails, and kilometre posts skip the covered corridor.
+`CourseKind::Trail` routes use dedicated CC0 singletrack textures
+(`godot/assets/penguin-pass/textures/trail_gravel.png` and `trail_dirt.png`,
+`tile_m` 2.0 m and 2.2 m) with single-line centre wear and noise-feathered verge
+edges, distinct from the 9 m `road_gravel` and `road_dirt` road textures.
 
 A course crossing cuts the ground under its span down to the deck drop. The
 notch sits centred under the bridge along terrain-driven flow (42 m samples on
 each side of the road pick the downhill direction, outside the crossing cut).
-It stays flat for the full bridge half-length along the road and 16.8 m across
+Its longitudinal `half_length_m` is inset cleanly inside the solid masonry
+abutments / viaduct end piers (keeping the full barrel arches open while
+preventing the 4 m terrain grid from sloping into a pit outside the bridge
+approach), spanning 16.8 m across
 the flow (8.4 m each side, clearing only the creek under the arch and each
 culvert mouth), with compact 3.8 m side blends and no basin pads. The floor
 sits 4 cm below the riverbed props so meadow grass does not poke through the
@@ -41,20 +92,67 @@ culvert on the meadow bank without carving or uplifting a broad pond shelf.
 Scatter exclusions keep trees and rocks out of both culvert mouths.
 
 Trees are the real models all the way out to the theme's visibility distance,
-about 400 m, and they fade into the fog. There is no second low-poly
-stand-in. In `alpine.json`, vegetation follows four altitude zones: valley
-broadleafs (`pp_broadleaf_1..2`), flowering shrubs, ferns, and wildflowers from
-`-40` to `240 m`; an intermixed broadleaf + pine transition (`110–240 m`); pure
-conifers (`pp_pine_1..5`) and alpine shrubs up to the `490 m` treeline; and
-treeless granite cliffs, crags, scree, and snow (`snow_line_m = 580 m`) above
-the treeline. They do not cast shadows: shadowing the near trees tripled the
-frame time on the start straight. Past 120 m from the road, about two in
-five trees are left out so the outer hillside stays a forest without
-filling the view with trunks. Landmark footprints and the sight corridor
-still clear trees.
+about 400 m, and they fade into the fog. In `alpine.json`, vegetation follows
+four altitude zones: valley broadleafs (`pp_broadleaf_1..5`), flowering shrubs,
+ferns, and wildflowers from `-40` to `290 m`; an intermixed broadleaf + pine
+transition (`110–290 m`); pure conifers (`pp_pine_1..8`) and alpine shrubs up
+to the treeline (`560 m` / `710 m` subalpine krummholz); and treeless granite
+cliffs, crags, scree, and snow (`snow_line_m = 580 m`) above the treeline.
+Individual hero trees taper organically out to `160–175 m`, while ultra-light
+multi-tree **distant forest clumps** (`pp_forest_clump_broadleaf_a` out to
+`560 m`, `pp_forest_clump_pine_a`/`b` out to `620 m`, visibility `1,200–1,400 m`
+with a `180 m` fade margin) overlap from `125 m` onward across the broader
+distant scatter scan (`visit_chunks` up to `640 m`) so wooded hillsides stay
+densely vegetated without a hard tree cutoff line. Midground granite cliff ribs
+(`pp_cliff_granite_a`/`b`) extend to `260 m` (`900 m` visibility with a `160 m`
+fade margin) to punctuate steep alpine slopes, and `farmland.json` scatters
+sparse distant broadleaf woodlots (`pp_forest_clump_broadleaf_a`) out to
+`520 m`. Scatter props do not cast shadows: shadowing the near trees tripled
+the frame time on the start straight. For `tree` layers whose road-distance span
+exceeds `30 m`, `pp_view::scatter::plan_chunk` applies a deterministic
+noise-warped organic outer taper over the outer 35% of the span (shifting the
+effective edge by `±18%` with ~90 m world-space grove noise) so forest tongues
+and meadow clearings replace hard parallel tree cutoffs while `min_road_m`
+stays strictly enforced. Past 120 m from the road, about two in five near-road
+individual trees are left out so the outer hillside stays a forest without
+filling the view with trunks; distant clump layers (`min_road_m >= 80 m`) keep
+their calibrated density cleanly across the transition. Landmark footprints and
+the sight corridor still clear trees.
+
+Automatic outside-of-bend vista clearing (`pp_view::scatter::VistaWindow` and
+`keeps_vista_open`) clears ~85% of `tree` instances on the outside hemisphere
+(`95 m` radius) of elevated mountain bends (`elev >= 140 m`, heading change
+`>= 32°` over `100 m`) while preserving low grass, wildflowers, bushes, rocks,
+and inside-of-bend forest. `Field` also derives automatic bend-driven sidehill
+enclosure from smoothed centerline curvature (~160 m Hann window, capped at
+`±0.65` bias) so roads naturally wrap around inside mountain spurs with open
+outside valley views, paired with gentle low-frequency valley-bowl framing in
+`pp_view::relief::compose_directed` (`45–260 m`) so undirected roads do not
+drop off on both shoulders like a raised causeway. Authored `CourseZone` spans
+(`course.zones()`) drive both terrain and scatter: `Field::set_course_zones(course)`
+gives explicit `cut_side` (`left`, `right`, `both`) overrides full priority
+over automatic curvature bias with smooth ~50 m transitions,
+while `keeps_zone_scatter` honours `scatter_density` (deterministic thinning
+when `< 1.0`) and `enclosure` (`open-left` / `open-right` clear trees on the
+open drop side, `village-lane` pushes tall trees outside `16 m`, and
+`forest-tunnel` preserves full near-road forest density without vista thinning).
 
 Landmarks that pass a look at the rider's-eye frames are placed from original
-CC0 `penguin-pass` models (`pp_*`). Every non-spanning landmark child prop
+CC0 `penguin-pass` models (`pp_*`). `pp_world::place_landmarks` places authored
+`PinnedLandmark`s (`course.landmarks_in_travel_order()`, supporting `left`,
+`right`, `vista`, `span`, and `parallel_to_road`) first, then paces auto-placed
+landmarks by simulated 200 W ride-time (`MIN_BEAT_GAP_S = 55 s` with a hard
+`MIN_SPATIAL_GAP_M = 160 m` spatial floor, filling long courses `> 8 km` toward
+~`75 s` cadence up to `MAX_AUTO_LANDMARKS = 14` with per-id repeat caps of 1
+for large footprints `>= 30 m`, 2 for medium `>= 12 m`, and 3 for small props,
+so climbs cluster closer in metres than fast descents without over-repeating
+villages or pastures).
+Theme JSON `"landmarks"` entries override defaults (honouring `enabled`,
+`rarity`, `road_m`, `footprint_m`, `site`, and `spans_road`, falling back to
+built-in theme defaults when a theme file has no enabled entries), and `seed`
+deterministically varies candidate choice and rolls `rarity`. When a course
+pins `"village"` or `"hut"`, the legacy Penguin Pass fallback hooks step aside
+so the authored site is never duplicated. Every non-spanning landmark child prop
 enforces a hard world-space road-corridor clearance rule in `landmarks.rs`:
 `road_segment_distance(wx, wz) >= 7.5 m + footprint_radius_m * scale` (`4.5 m`
 ribbon half-width + `3.0 m` verge margin) and snaps its Y elevation to
@@ -66,8 +164,10 @@ farmland pastures, barns, farmsteads, and hay yards spawn live animated herds
 `pp_cow_brown`, `pp_sheep`, and `pp_pig`) that graze, wander within obstacle-free
 walkable pasture bounds, follow the terrain slope, and look toward passing
 riders while distance-culling ticks beyond 165 m. Roadside cheering fan crowds
-(`pp_world::Crowd` driving `CrowdGroup` nodes with `pp_fan_alpine`,
-`pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, and `pp_fan_casual`) line the
+(`pp_world::Crowd` driving `CrowdGroup` nodes across ten spectator archetypes:
+`pp_fan_alpine`, `pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`,
+`pp_fan_casual`, `pp_fan_photographer`, `pp_fan_villager`, `pp_fan_kid`,
+`pp_fan_cyclist_offbike`, and `pp_fan_tourist`) line the
 start/finish arch, segment finish arches, village lanes, and sprinkled roadside
 cheer pockets along climbs and crests, waving, clapping, and tracking passing
 riders while distance-culling ticks beyond 165 m. A vista sits ahead of a bend, on the outside, past the
@@ -77,11 +177,21 @@ on the centreline, past the first 700 m, so the rider goes through it. Trees,
 rocks, and tall grass stay out of each footprint plus an 8 m margin, and trees
 are thinned along the sight line from the reveal point.
 
-Alpine courses ring the route with a strictly exterior annular multi-peak
-horizon amphitheatre (`r = bound_r + 520 m .. bound_r + 2,250 m`, roughly
-1,250–1,800 m above local ground, zero vertices inside the course bounding
-radius), and `pp_mount_penguin` sits on the north-west rim facing back toward
-the valley start. Long or tall bridge crossings spawn `pp_viaduct` pitched to
+Alpine courses ring the route with a strictly exterior annular base horizon
+range (`128 × 24` ridged multi-frequency arêtes with slope-aware slate granite
+and high-elevation snow vertex colours across `r = bound_r + 520 m .. bound_r +
+2,250 m`, zero vertices inside the course bounding radius), crowned by **two
+overlapping depth rings of sculpted Blender hero alpine massifs**
+(`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, and `pp_massif_cirque`,
+19 massifs total): an inner foothill/wall ring (`r ≈ bound_r + 680 .. 1,150 m`,
+heights `~600–950 m`) and a towering outer alpine spire ring (`r ≈ bound_r +
+1,450 .. 2,350 m`, heights `~1,000–1,650 m`) that naturally step back into cool
+slate atmospheric fog. `pp_mount_penguin` sits on the rim facing back toward
+the valley start (aligned with `course.horizon_bearing_rad()` when authored, or
+the start sightline otherwise; `horizon_anchor` also honours
+`horizon_bearing_rad()` on non-alpine themes), with a clear `±0.24 rad` angular
+corridor kept open on both massif rings while flanking horns and ridges frame
+its silhouette. Long or tall bridge crossings spawn `pp_viaduct` pitched to
 match the crossing's start-to-end road grade with a deep gorge notch and open
 `pp_creek` chain below; short valley spans keep `pp_bridge` with stone culverts.
 The desert horizon keeps the sandstone mesa and adds a dark cone

@@ -1965,3 +1965,54 @@ fn sigrid_pose_is_not_materially_slower() {
         "sigrid pose is {slower:.1}% slower"
     );
 }
+
+fn offsets_close(a: [f32; 3], b: [f32; 3]) -> bool {
+    (Vec3::from_array(a) - Vec3::from_array(b)).length() < 1.0e-5
+}
+
+#[test]
+fn reference_bike_nils_has_zero_fit_offsets() {
+    let preset = RiderPreset::nils();
+    let model = RiderModel::pose_only_for_reference_bike(&preset.build, BikeKind::AllRounder);
+    assert!(offsets_close(model.saddle_offset(), [0.0; 3]));
+    assert!(offsets_close(model.cockpit_offset(), [0.0; 3]));
+}
+
+#[test]
+fn reference_bike_sigrid_offsets_match_from_build_rig() {
+    let build = RiderPreset::sigrid().build;
+    let model = RiderModel::pose_only_for_reference_bike(&build, BikeKind::AllRounder);
+    let fitted = crate::rig::Rig::from_build(&build);
+    let reference = crate::rig::Rig::new();
+    let saddle = (fitted.saddle_top - reference.saddle_top).to_array();
+    let cockpit = (fitted.bar_clamp - reference.bar_clamp).to_array();
+    assert!(offsets_close(model.saddle_offset(), saddle));
+    assert!(offsets_close(model.cockpit_offset(), cockpit));
+    assert!(!offsets_close(saddle, [0.0; 3]));
+    assert!(!offsets_close(cockpit, [0.0; 3]));
+}
+
+#[test]
+fn reference_bike_sigrid_pose_locks_reference_axles_and_grips() {
+    use crate::rig::Rig;
+
+    let build = RiderPreset::sigrid().build;
+    let model = RiderModel::pose_only_for_reference_bike(&build, BikeKind::AllRounder);
+    let ref_rig = Rig::new();
+    let input = PoseInput {
+        crank_angle_rad: 1.2,
+        effort: 0.6,
+        ..PoseInput::default()
+    };
+    let pose = model.pose(&input);
+    assert_eq!(origin(&pose, PartId::RearWheel), ref_rig.rear_axle);
+    assert_eq!(origin(&pose, PartId::FrontWheel), ref_rig.front_axle);
+    let hood_r = Vec3::from_array(pose.anchors.hood_r);
+    assert!(
+        hood_r.distance(model.rig().hood(1.0)) < 1.0e-4,
+        "right hood left the grip"
+    );
+    let ankle = origin(&pose, PartId::FootR);
+    let pedal = origin(&pose, PartId::PedalR);
+    assert!(ankle.distance(pedal) < 0.02, "right foot left the pedal");
+}

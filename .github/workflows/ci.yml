@@ -20,7 +20,7 @@ env:
 
 jobs:
   lint:
-    name: lint
+    name: Rust lint (fmt & clippy)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -28,7 +28,7 @@ jobs:
       - run: ./x lint
 
   typecheck:
-    name: typecheck
+    name: Rust typecheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,7 +36,7 @@ jobs:
       - run: ./x typecheck
 
   unit-tests:
-    name: unit-tests
+    name: Rust unit tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -44,7 +44,7 @@ jobs:
       - run: ./x test-unit
 
   integration-tests:
-    name: integration-tests
+    name: Rust integration & doc tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -53,7 +53,7 @@ jobs:
       - run: cargo test --workspace --doc
 
   smoke:
-    name: smoke
+    name: Godot headless smoke test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

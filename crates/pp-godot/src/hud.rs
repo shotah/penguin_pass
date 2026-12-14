@@ -82,53 +82,76 @@ void fragment() {
     float breath = 0.90 + 0.10 * sin(phase * 3.0);
     float edge_glow = smoothstep(0.76, 1.48, r) * vignette_alpha * breath;
 
-    // Brief outward shimmer ring on activation.
+    // Brief outward shimmer ring on activation (strongest on Burst, gentle on Aero/Feather).
     float ring_r = 0.35 + (1.0 - pulse) * 0.95;
-    float pulse_ring = exp(-pow((r - ring_r) * 7.0, 2.0)) * pulse * 0.14;
+    float ring_gain = (mode == 3) ? 0.16 : ((mode == 2) ? 0.09 : 0.06);
+    float pulse_ring = exp(-pow((r - ring_r) * 7.0, 2.0)) * pulse * ring_gain;
 
     float streaks = 0.0;
     if (mode == 1) {
         // Feather: gentle upward-drifting air wisps along the far left/right margins.
-        float side_mask = smoothstep(0.62, 0.98, abs(uv.x - 0.5) * 2.0);
-        float vertical_fade = smoothstep(0.02, 0.18, uv.y) * console_clear;
-        float lanes = 22.0;
+        float side_mask = smoothstep(0.66, 0.98, abs(uv.x - 0.5) * 2.0);
+        float vertical_fade = smoothstep(0.04, 0.20, uv.y) * console_clear;
+        float lanes = 20.0;
         float lane_id = floor(uv.x * lanes);
         float lane_f = fract(uv.x * lanes);
         float h = hash11(lane_id * 17.3 + 3.1);
-        float sway = 0.5 + 0.18 * sin(uv.y * 9.0 + phase * 2.2 + h * 6.2831853);
-        float width_mask = smoothstep(0.24, 0.0, abs(lane_f - sway));
-        float scroll_pos = uv.y * 1.4 + phase * flow_speed * (0.35 + 0.30 * h) + h * 4.0;
+        float sway = 0.5 + 0.18 * sin(uv.y * 8.0 + phase * 2.0 + h * 6.2831853);
+        float width_mask = smoothstep(0.22, 0.0, abs(lane_f - sway));
+        float scroll_pos = uv.y * 1.3 + phase * flow_speed * (0.35 + 0.30 * h) + h * 4.0;
         float scroll_cell = floor(scroll_pos);
         float scroll = fract(scroll_pos);
         float wisp = smoothstep(0.0, 0.25, scroll) * smoothstep(0.80, 0.25, scroll);
-        float sparse = step(0.42, hash11(lane_id * 31.7 + scroll_cell * 13.1));
+        float sparse = step(0.46, hash11(lane_id * 31.7 + scroll_cell * 13.1));
         streaks = side_mask * vertical_fade * width_mask * wisp * sparse * streak_alpha;
-    } else {
-        // Aero / Burst: perspective radial wind streaks strictly in the outer periphery.
-        float outer_mask = smoothstep(0.74, 1.16, r) * mix(0.35, 1.0, console_clear);
+    } else if (mode == 2) {
+        // Aero: smooth, fine laminar wind needles strictly at the far outer edges.
+        float outer_mask = smoothstep(0.80, 1.22, r) * mix(0.30, 1.0, console_clear);
         float angle = atan(scaled.y, scaled.x);
-        float sectors = (mode == 3) ? 64.0 : 48.0;
+        float sectors = 42.0;
         float sector_pos = (angle / 6.2831853 + 0.5) * sectors;
         float sector_id = floor(sector_pos);
         float sector_f = fract(sector_pos) - 0.5;
         float h1 = hash11(sector_id * 19.7 + 1.7);
         float h2 = hash11(sector_id * 43.1 + 7.3);
 
-        float half_w = mix(0.055, 0.125, h1) * smoothstep(0.70, 1.28, r);
+        float half_w = mix(0.042, 0.088, h1) * smoothstep(0.76, 1.30, r);
         float needle = smoothstep(half_w, 0.0, abs(sector_f));
 
-        float speed = flow_speed * (0.85 + 0.55 * h2);
-        float radial_coord = r * 1.6 - phase * speed + h1 * 8.0;
+        float speed = flow_speed * (0.85 + 0.35 * h2);
+        float radial_coord = r * 1.25 - phase * speed + h1 * 8.0;
         float cell_id = floor(radial_coord);
         float cell_f = fract(radial_coord);
-        float keep = step((mode == 3) ? 0.38 : 0.50, hash11(sector_id * 11.3 + cell_id * 29.9));
-        float dash = smoothstep(0.05, 0.35, cell_f) * smoothstep(0.95, 0.35, cell_f);
+        float keep = step(0.52, hash11(sector_id * 11.3 + cell_id * 29.9));
+        float dash = smoothstep(0.04, 0.40, cell_f) * smoothstep(0.96, 0.40, cell_f);
+
+        streaks = outer_mask * needle * dash * keep * streak_alpha;
+    } else {
+        // Burst: punchy, staccato ember-gold radial surge dashes at the outer periphery.
+        float outer_mask = smoothstep(0.76, 1.16, r) * mix(0.35, 1.0, console_clear);
+        float angle = atan(scaled.y, scaled.x);
+        float sectors = 58.0;
+        float sector_pos = (angle / 6.2831853 + 0.5) * sectors;
+        float sector_id = floor(sector_pos);
+        float sector_f = fract(sector_pos) - 0.5;
+        float h1 = hash11(sector_id * 23.3 + 2.1);
+        float h2 = hash11(sector_id * 47.9 + 5.7);
+
+        float half_w = mix(0.055, 0.120, h1) * smoothstep(0.72, 1.24, r);
+        float needle = smoothstep(half_w, 0.0, abs(sector_f));
+
+        float speed = flow_speed * (0.95 + 0.55 * h2);
+        float radial_coord = r * 2.1 - phase * speed + h1 * 8.0;
+        float cell_id = floor(radial_coord);
+        float cell_f = fract(radial_coord);
+        float keep = step(0.42, hash11(sector_id * 13.7 + cell_id * 31.3));
+        float dash = smoothstep(0.03, 0.22, cell_f) * smoothstep(0.76, 0.22, cell_f);
 
         streaks = outer_mask * needle * dash * keep * streak_alpha;
     }
 
     float glow_alpha = (edge_glow + pulse_ring) * mix(0.30, 1.0, console_clear);
-    float total_alpha = clamp((glow_alpha + streaks) * intensity, 0.0, 0.48);
+    float total_alpha = clamp((glow_alpha + streaks) * intensity, 0.0, 0.40);
     float streak_ratio = clamp(streaks / max(glow_alpha + streaks, 0.0001), 0.0, 1.0);
     vec3 col = mix(accent_color, mix(accent_color, secondary_color, 0.72), streak_ratio);
     COLOR = vec4(col, total_alpha);
@@ -174,6 +197,7 @@ pub struct Hud {
     hint_base: Option<f32>,
     hint_hidden: bool,
     show_lane: bool,
+    show_brake: bool,
     fish_text: String,
     prompts: pp_view::prompts::RidePrompts,
     chrome: RideChrome,
@@ -219,6 +243,7 @@ impl ICanvasLayer for Hud {
             hint_base: None,
             hint_hidden: false,
             show_lane: true,
+            show_brake: true,
             fish_text: String::new(),
             prompts: pp_view::prompts::ride_prompts(
                 pp_view::prompts::InputMode::Keyboard,
@@ -423,6 +448,7 @@ impl Hud {
         self.last.distance_left_m = session.distance_left_m();
         self.last.is_loop = self.is_loop;
         self.last.w_prime_fraction = session.coach_snapshot().w_prime_fraction;
+        self.last.braking = session.is_braking();
         self.marker_m = telemetry.lap_distance_m;
         if (self.marker_m - self.ahead_at).abs() >= 2.5 {
             session.fill_ahead(1000.0, 1000.0 / 48.0, &mut self.ahead);
@@ -576,6 +602,14 @@ impl Hud {
         }
     }
 
+    /// Brake hint beside the lane hint. Stays up until the first brake use.
+    pub fn set_brake_hint(&mut self, show: bool) {
+        if self.show_brake != show {
+            self.show_brake = show;
+            self.sync_board();
+        }
+    }
+
     /// Replace the trainer chip text for a screenshot. The next `present` overwrites it.
     pub fn debug_trainer_text(&mut self, name: &str, detail: &str) {
         self.chip.name.clear();
@@ -692,6 +726,10 @@ impl Hud {
             board.show_lane = self.show_lane;
             redraw = true;
         }
+        if board.show_brake != self.show_brake {
+            board.show_brake = self.show_brake;
+            redraw = true;
+        }
         if board.fish_text != self.fish_text {
             board.fish_text.clone_from(&self.fish_text);
             redraw = true;
@@ -779,6 +817,7 @@ fn blank_model() -> (ConsoleModel, ConsoleInput, Chip, String) {
         distance_left_m: 0.0,
         is_loop: true,
         w_prime_fraction: 1.0,
+        braking: false,
     };
     let mut chip = Chip::default();
     chip.name.push_str("Simulated rider");
@@ -830,6 +869,7 @@ struct ConsoleBoard {
     dashboard_visible: bool,
     show_hint: bool,
     show_lane: bool,
+    show_brake: bool,
     fish_text: String,
     prompts: pp_view::prompts::RidePrompts,
     chrome: RideChrome,
@@ -863,6 +903,7 @@ impl IControl for ConsoleBoard {
             dashboard_visible: false,
             show_hint: true,
             show_lane: true,
+            show_brake: true,
             fish_text: String::new(),
             prompts: pp_view::prompts::ride_prompts(
                 pp_view::prompts::InputMode::Keyboard,
@@ -1107,7 +1148,9 @@ fn paint_hero(board: &mut ConsoleBoard, frame: DesignFrame) {
     let zone = board.model.zone_label.clone();
     let missing = hero == "—";
     let hero_color = if missing { DUSK } else { SNOW };
-    let zone_color = if missing {
+    let zone_color = if board.model.braking {
+        BAD
+    } else if missing {
         WARN
     } else if board.model.zone_index == 0 {
         MIST
@@ -1475,6 +1518,9 @@ fn paint_chips(board: &mut ConsoleBoard, frame: DesignFrame) -> (f32, f32) {
         let lane_w = paint_lane_hint(board, frame, hint_x);
         hint_x += lane_w + gap;
     }
+    if board.show_brake {
+        hint_x += paint_brake_hint(board, frame, hint_x) + gap;
+    }
     if !board.prompts.powerup.is_empty() {
         let text = board.prompts.powerup.clone();
         hint_x += paint_prompt(board, frame, hint_x, frame.y(562.0), &text) + gap;
@@ -1602,6 +1648,15 @@ fn paint_lane_hint(board: &mut ConsoleBoard, frame: DesignFrame, x: f32) -> f32 
         "Lane".to_owned()
     } else {
         board.prompts.lane.clone()
+    };
+    paint_prompt(board, frame, x, frame.y(562.0), &text)
+}
+
+fn paint_brake_hint(board: &mut ConsoleBoard, frame: DesignFrame, x: f32) -> f32 {
+    let text = if board.prompts.brake.is_empty() {
+        "Brake".to_owned()
+    } else {
+        board.prompts.brake.clone()
     };
     paint_prompt(board, frame, x, frame.y(562.0), &text)
 }
@@ -2391,13 +2446,13 @@ fn paint_power_icon(
         }
         _ => {
             let mut bolt = PackedVector2Array::new();
-            bolt.push(center + Vector2::new(-s * 0.2, -s));
-            bolt.push(center + Vector2::new(s * 0.55, -s));
-            bolt.push(center + Vector2::new(-s * 0.1, s * 0.05));
-            bolt.push(center + Vector2::new(s * 0.35, s * 0.05));
-            bolt.push(center + Vector2::new(-s * 0.45, s));
-            bolt.push(center + Vector2::new(-s * 0.05, -s * 0.05));
-            bolt.push(center + Vector2::new(-s * 0.55, -s * 0.05));
+            bolt.push(center + Vector2::new(-s * 0.05, -s * 0.95));
+            bolt.push(center + Vector2::new(s * 0.55, -s * 0.95));
+            bolt.push(center + Vector2::new(s * 0.05, -s * 0.08));
+            bolt.push(center + Vector2::new(s * 0.50, -s * 0.08));
+            bolt.push(center + Vector2::new(-s * 0.35, s * 0.95));
+            bolt.push(center + Vector2::new(-s * 0.02, s * 0.12));
+            bolt.push(center + Vector2::new(-s * 0.50, s * 0.12));
             board.base_mut().draw_colored_polygon(&bolt, color);
         }
     }

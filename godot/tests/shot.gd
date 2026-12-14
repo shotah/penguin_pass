@@ -33,6 +33,11 @@ var _extras := false
 var _steam := false
 var _banked := false
 var _dir := ""
+var _tour_file := ""
+var _course := ""
+var _tour_stops: Array = []
+var _tour_course_requested := false
+var _tour_loaded := false
 var _view := 0
 var _settle := 0
 var _view_samples: Array[float] = []
@@ -47,6 +52,12 @@ var _game: Node
 
 func _init() -> void:
 	_read_args()
+	if not _tour_file.is_empty():
+		if not _load_tour_stops():
+			quit(1)
+			return
+		if _dir.is_empty():
+			_dir = _tour_file.get_base_dir()
 	var user_args := OS.get_cmdline_user_args()
 	if not user_args.has("--fake-trainer") and not user_args.has("--no-bluetooth"):
 		OS.set_environment("PENGUIN_PASS_FAKE_TRAINER", "1")
@@ -118,6 +129,8 @@ func _read_args() -> void:
 	_extras = args.has("--extras")
 	_steam = args.has("--steam")
 	_dir = _arg(args, "--dir", "")
+	_tour_file = _arg(args, "--tour-file", "")
+	_course = _arg(args, "--course", "")
 	if _bench:
 		_frames = max(_frames, 240)
 		_warmup = 60
@@ -136,6 +149,9 @@ func _on_drawn() -> void:
 	_last_usec = now
 	_seen += 1
 	# SceneTree._init adds the scene before `_ready`. Pose once ready has run.
+	if not _tour_file.is_empty():
+		_on_tour_frame(dt_ms)
+		return
 	if _set:
 		_on_set_frame(dt_ms)
 		return
@@ -560,6 +576,106 @@ func _on_set_frame(dt_ms: float) -> void:
 		print(
 			"PENGUIN_PASS_VIEW %s n=%d avg=%.2f p95=%.2f max=%.2f"
 			% [view[0], copy.size(), total / float(copy.size()), copy[p95], copy[copy.size() - 1]]
+		)
+	_view += 1
+	_settle = 0
+
+
+func _load_tour_stops() -> bool:
+	var file := FileAccess.open(_tour_file, FileAccess.READ)
+	if file == null:
+		push_error("could not open tour file: %s" % _tour_file)
+		return false
+	_tour_stops.clear()
+	while not file.eof_reached():
+		var raw := file.get_line().strip_edges()
+		if raw.is_empty() or raw.begins_with("#"):
+			continue
+		var parts := raw.split(",")
+		if parts.size() < 3:
+			push_error("invalid tour stop line (expected name,distance_m,camera): %s" % raw)
+			file.close()
+			return false
+		_tour_stops.append([
+			parts[0].strip_edges(),
+			float(parts[1].strip_edges()),
+			parts[2].strip_edges(),
+		])
+	file.close()
+	if _tour_stops.is_empty():
+		push_error("tour file has no stops: %s" % _tour_file)
+		return false
+	return true
+
+
+func _on_tour_frame(dt_ms: float) -> void:
+	if _seen < 3:
+		return
+	if not _tour_loaded:
+		if not _tour_course_requested:
+			_tour_course_requested = true
+			if not _course.is_empty():
+				_game.debug_show_title()
+				if not _game.debug_load_course(_course, 0, 0):
+					push_error("failed to load course: %s" % _course)
+					_release()
+					quit(1)
+					return
+				_load_started_ms = Time.get_ticks_msec()
+		if _game.debug_is_course_loading():
+			if Time.get_ticks_msec() - _load_started_ms > 60000:
+				push_error("course load timed out for %s" % _course)
+				_release()
+				quit(1)
+			return
+		_tour_loaded = true
+		_view = 0
+		_settle = 0
+		return
+	if _game.debug_is_course_loading():
+		if Time.get_ticks_msec() - _load_started_ms > 60000:
+			push_error("course load timed out for %s" % _course)
+			_release()
+			quit(1)
+		return
+	if _settle == 0:
+		if _view >= _tour_stops.size():
+			if RenderingServer.frame_post_draw.is_connected(_on_drawn):
+				RenderingServer.frame_post_draw.disconnect(_on_drawn)
+			print("PENGUIN_PASS_TOUR_DONE")
+			_release()
+			quit(0)
+			return
+		var stop: Array = _tour_stops[_view]
+		_viewport.size = Vector2i(_width, _height)
+		_game.debug_menu_close()
+		_game.debug_start_ride()
+		_game.debug_seek(float(stop[1]), _power, 0.0)
+		_game.debug_set_camera(str(stop[2]))
+		_view_samples.clear()
+		_settle = 1
+		return
+	_settle += 1
+	if _settle > 3:
+		_view_samples.append(dt_ms)
+	if _settle < 12:
+		return
+	var stop: Array = _tour_stops[_view]
+	var path := _dir.path_join(str(stop[0]) + ".png")
+	if _save(path) != OK:
+		_release()
+		quit(1)
+		return
+	if _view_samples.size() > 0:
+		var copy := _view_samples.duplicate()
+		copy.sort()
+		var total := 0.0
+		for sample in copy:
+			total += sample
+		var p95 := int(float(copy.size() - 1) * 0.95)
+		print(
+			"PENGUIN_PASS_TOUR_STOP %s dist=%.1f cam=%s n=%d avg=%.2f p95=%.2f"
+			% [stop[0], float(stop[1]), stop[2], copy.size(), total / float(copy.size()), copy[p95]]
 		)
 	_view += 1
 	_settle = 0

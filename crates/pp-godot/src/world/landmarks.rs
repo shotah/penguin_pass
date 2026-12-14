@@ -10,11 +10,112 @@ use pp_world::{
     AnimalSpecies, LandmarkRequest, ObstacleDisc, PastureBounds, PlacedLandmark, SiteKind,
     place_landmarks,
 };
+use serde::Deserialize;
 
 use crate::assets::Catalog;
 use crate::theme::Theme;
 use crate::world::animals;
 use crate::world::terrain::Field;
+
+#[derive(Deserialize)]
+struct ThemeLandmarkFile {
+    #[serde(default)]
+    landmarks: Vec<ThemeLandmarkEntry>,
+}
+
+#[derive(Deserialize)]
+struct ThemeLandmarkEntry {
+    id: String,
+    #[serde(default = "default_landmark_enabled")]
+    enabled: bool,
+    footprint_m: f32,
+    road_m: f32,
+    site: String,
+    #[serde(default = "default_landmark_rarity")]
+    rarity: f32,
+    #[serde(default)]
+    spans_road: bool,
+}
+
+fn default_landmark_enabled() -> bool {
+    true
+}
+
+fn default_landmark_rarity() -> f32 {
+    1.0
+}
+
+fn parse_site_kind(site: &str) -> SiteKind {
+    match site {
+        "bend" => SiteKind::Bend,
+        "vista" => SiteKind::Vista,
+        "roadside" => SiteKind::Roadside,
+        "crest" => SiteKind::Crest,
+        "summit" => SiteKind::Summit,
+        "valley" => SiteKind::Valley,
+        _ => SiteKind::Straight,
+    }
+}
+
+fn theme_json_text(theme_name: &str) -> Option<&'static str> {
+    match theme_name {
+        "alpine" => Some(include_str!("../../../../godot/themes/alpine.json")),
+        "desert" => Some(include_str!("../../../../godot/themes/desert.json")),
+        "farmland" => Some(include_str!("../../../../godot/themes/farmland.json")),
+        "jungle" => Some(include_str!("../../../../godot/themes/jungle.json")),
+        _ => None,
+    }
+}
+
+fn merge_theme_landmarks(
+    mut defaults: Vec<LandmarkRequest>,
+    entries: &[ThemeLandmarkEntry],
+) -> Vec<LandmarkRequest> {
+    if !entries.iter().any(|entry| entry.enabled) {
+        return defaults;
+    }
+    for entry in entries {
+        if !entry.enabled {
+            defaults.retain(|req| req.id != entry.id);
+            continue;
+        }
+        let req = LandmarkRequest {
+            id: entry.id.clone(),
+            footprint_m: entry.footprint_m,
+            road_m: entry.road_m,
+            site: parse_site_kind(&entry.site),
+            rarity: entry.rarity,
+            spans_road: entry.spans_road,
+        };
+        if let Some(existing) = defaults.iter_mut().find(|item| item.id == entry.id) {
+            *existing = req;
+        } else {
+            defaults.push(req);
+        }
+    }
+    defaults
+}
+
+pub(crate) fn requests_for_theme(theme_name: &str) -> Vec<LandmarkRequest> {
+    let defaults: Vec<LandmarkRequest> = kinds_for(theme_name)
+        .into_iter()
+        .map(|kind| LandmarkRequest {
+            id: kind.id.to_owned(),
+            footprint_m: kind.footprint_m,
+            road_m: kind.road_m,
+            site: kind.site,
+            rarity: kind.rarity,
+            spans_road: kind.spans_road,
+        })
+        .collect();
+    let Some(text) = theme_json_text(theme_name) else {
+        return defaults;
+    };
+    let Ok(parsed) = serde_json::from_str::<ThemeLandmarkFile>(text) else {
+        return defaults;
+    };
+    merge_theme_landmarks(defaults, &parsed.landmarks)
+}
 
 struct Kind {
     id: &'static str,
@@ -192,17 +293,7 @@ fn kinds_for(theme: &str) -> Vec<Kind> {
 
 /// Choose sites and level pads into `field` before the ground mesh is built.
 pub fn prepare(course: &Course, field: &mut Field, theme: &Theme) -> Vec<PlacedLandmark> {
-    let requests: Vec<LandmarkRequest> = kinds_for(&theme.name)
-        .into_iter()
-        .map(|kind| LandmarkRequest {
-            id: kind.id.to_owned(),
-            footprint_m: kind.footprint_m,
-            road_m: kind.road_m,
-            site: kind.site,
-            rarity: kind.rarity,
-            spans_road: kind.spans_road,
-        })
-        .collect();
+    let requests = requests_for_theme(&theme.name);
     let mut placed = place_landmarks(course, theme.seed, &requests, field);
     for site in &mut placed {
         if site.id == "waterfall" {
@@ -328,14 +419,47 @@ fn spawn_one(
         "pasture" => build_pasture(&mut placer),
         "windmill" => build_windmill(&mut placer),
         "hay_yard" => build_hay_yard(&mut placer),
-        "hut" | "bridge" => {}
+        "abandoned_barn" => build_abandoned_barn(&mut placer),
+        "abandoned_house" => build_abandoned_house(&mut placer),
+        "abandoned_wooden_house" => build_abandoned_wooden_house(&mut placer),
+        "abandoned_shed" => build_abandoned_shed(&mut placer),
+        "abandoned_farmstead" => build_abandoned_farmstead(&mut placer),
+        "hut" => {
+            manifest_prop(&mut placer, "Hut", "pp_hut", Vector3::ZERO, 0.0, 1.0);
+        }
+        "bridge" => {}
         _ => {}
     }
     parent.add_child(&root);
 }
 
-const STONE_WALL_TILE_M: f32 = 6.0;
-const FENCE_TILE_M: f32 = 4.0;
+#[derive(Copy, Clone)]
+struct TileSpec {
+    asset_id: &'static str,
+    step: f32,
+    end_post_id: Option<&'static str>,
+}
+
+const FENCE_TILE: TileSpec = TileSpec {
+    asset_id: "pp_fence",
+    step: 4.0,
+    end_post_id: Some("pp_fence_post"),
+};
+const ABANDONED_FENCE_TILE: TileSpec = TileSpec {
+    asset_id: "pp_abandoned_fence",
+    step: 4.0,
+    end_post_id: None,
+};
+const STONE_WALL_TILE: TileSpec = TileSpec {
+    asset_id: "pp_stone_wall",
+    step: 6.0,
+    end_post_id: None,
+};
+const ABANDONED_WALL_TILE: TileSpec = TileSpec {
+    asset_id: "pp_abandoned_wall",
+    step: 6.0,
+    end_post_id: None,
+};
 
 fn manifest_prop(
     placer: &mut LandmarkPlacer<'_>,
@@ -373,15 +497,16 @@ fn manifest_prop(
     placer.root.add_child(&node);
 }
 
-fn build_fence_run(
+fn build_tiled_run(
     placer: &mut LandmarkPlacer<'_>,
     prefix: &str,
+    spec: TileSpec,
     start: Vector3,
     dir_x: f32,
     dir_z: f32,
     count: usize,
 ) {
-    let step = FENCE_TILE_M;
+    let step = spec.step;
     let len = (dir_x * dir_x + dir_z * dir_z).sqrt();
     let (dx, dz) = if len > f32::EPSILON {
         (dir_x / len, dir_z / len)
@@ -394,32 +519,38 @@ fn build_fence_run(
         manifest_prop(
             placer,
             &format!("{prefix}{i}"),
-            "pp_fence",
+            spec.asset_id,
             Vector3::new(start.x + dx * along, start.y, start.z + dz * along),
             yaw,
             1.0,
         );
     }
-    manifest_prop(
-        placer,
-        &format!("{prefix}PostA"),
-        "pp_fence_post",
-        start,
-        yaw,
-        1.0,
-    );
-    manifest_prop(
-        placer,
-        &format!("{prefix}PostB"),
-        "pp_fence_post",
-        Vector3::new(
-            start.x + dx * step * count as f32,
-            start.y,
-            start.z + dz * step * count as f32,
-        ),
-        yaw,
-        1.0,
-    );
+    if let Some(post_id) = spec.end_post_id {
+        manifest_prop(placer, &format!("{prefix}PostA"), post_id, start, yaw, 1.0);
+        manifest_prop(
+            placer,
+            &format!("{prefix}PostB"),
+            post_id,
+            Vector3::new(
+                start.x + dx * step * count as f32,
+                start.y,
+                start.z + dz * step * count as f32,
+            ),
+            yaw,
+            1.0,
+        );
+    }
+}
+
+fn build_fence_run(
+    placer: &mut LandmarkPlacer<'_>,
+    prefix: &str,
+    start: Vector3,
+    dir_x: f32,
+    dir_z: f32,
+    count: usize,
+) {
+    build_tiled_run(placer, prefix, FENCE_TILE, start, dir_x, dir_z, count);
 }
 
 fn build_fence_pen(
@@ -429,7 +560,7 @@ fn build_fence_pen(
     rows: usize,
     gate_col: Option<usize>,
 ) {
-    let step = FENCE_TILE_M;
+    let step = FENCE_TILE.step;
     let w = cols as f32 * step;
     let d = rows as f32 * step;
     let half_w = w * 0.5;
@@ -487,25 +618,7 @@ fn build_stone_wall_run(
     dir_z: f32,
     count: usize,
 ) {
-    let step = STONE_WALL_TILE_M;
-    let len = (dir_x * dir_x + dir_z * dir_z).sqrt();
-    let (dx, dz) = if len > f32::EPSILON {
-        (dir_x / len, dir_z / len)
-    } else {
-        (1.0, 0.0)
-    };
-    let yaw = (-dz).atan2(dx);
-    for i in 0..count {
-        let along = step * (i as f32 + 0.5);
-        manifest_prop(
-            placer,
-            &format!("{prefix}{i}"),
-            "pp_stone_wall",
-            Vector3::new(start.x + dx * along, start.y, start.z + dz * along),
-            yaw,
-            1.0,
-        );
-    }
+    build_tiled_run(placer, prefix, STONE_WALL_TILE, start, dir_x, dir_z, count);
 }
 
 fn wheat_cluster(placer: &mut LandmarkPlacer<'_>, prefix: &str, x: f32, z: f32, yaw: f32) {
@@ -1145,6 +1258,242 @@ fn build_windmill(placer: &mut LandmarkPlacer<'_>) {
     build_stone_wall_run(placer, "Wall", Vector3::new(4.0, 0.0, -4.0), 0.0, 1.0, 4);
 }
 
+fn dead_bush_accents(placer: &mut LandmarkPlacer<'_>, prefix: &str) {
+    manifest_prop(
+        placer,
+        &format!("{prefix}BushA"),
+        "pp_dead_bush_desert_1",
+        Vector3::new(5.5, 0.0, 4.5),
+        0.4,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        &format!("{prefix}BushB"),
+        "pp_dead_bush_desert_2",
+        Vector3::new(-4.5, 0.0, 5.5),
+        0.9,
+        1.0,
+    );
+}
+
+fn build_abandoned_barn(placer: &mut LandmarkPlacer<'_>) {
+    const PI: f32 = std::f32::consts::PI;
+    manifest_prop(
+        placer,
+        "Barn",
+        "pp_abandoned_barn",
+        Vector3::new(-1.0, 0.0, 0.0),
+        PI + 0.28,
+        1.0,
+    );
+    build_tiled_run(
+        placer,
+        "Fence",
+        ABANDONED_FENCE_TILE,
+        Vector3::new(6.8, 0.0, -2.5),
+        1.0,
+        0.0,
+        3,
+    );
+    manifest_prop(
+        placer,
+        "DeadTree",
+        "pp_dead_tree_desert_2",
+        Vector3::new(9.5, 0.0, -3.5),
+        0.35,
+        1.0,
+    );
+    dead_bush_accents(placer, "Yard");
+}
+
+fn build_abandoned_house(placer: &mut LandmarkPlacer<'_>) {
+    const PI: f32 = std::f32::consts::PI;
+    manifest_prop(
+        placer,
+        "House",
+        "pp_abandoned_house",
+        Vector3::ZERO,
+        PI - 0.26,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Well",
+        "pp_abandoned_well",
+        Vector3::new(-6.8, 0.0, -2.0),
+        PI + 0.22,
+        1.0,
+    );
+    build_tiled_run(
+        placer,
+        "Wall",
+        ABANDONED_WALL_TILE,
+        Vector3::new(6.8, 0.0, -3.0),
+        1.0,
+        0.0,
+        2,
+    );
+    manifest_prop(
+        placer,
+        "DeadTree",
+        "pp_dead_tree_alpine_2",
+        Vector3::new(-8.0, 0.0, 2.5),
+        0.2,
+        1.0,
+    );
+    dead_bush_accents(placer, "Yard");
+}
+
+fn build_abandoned_wooden_house(placer: &mut LandmarkPlacer<'_>) {
+    const PI: f32 = std::f32::consts::PI;
+    manifest_prop(
+        placer,
+        "Cabin",
+        "pp_abandoned_wooden_house",
+        Vector3::new(-2.0, 0.0, 0.0),
+        PI + 0.24,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Shed",
+        "pp_abandoned_shed",
+        Vector3::new(7.5, 0.0, 2.5),
+        PI - 0.35,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Well",
+        "pp_abandoned_well",
+        Vector3::new(3.8, 0.0, -2.5),
+        PI - 0.18,
+        1.0,
+    );
+    build_tiled_run(
+        placer,
+        "Fence",
+        ABANDONED_FENCE_TILE,
+        Vector3::new(-16.5, 0.0, -2.5),
+        1.0,
+        0.0,
+        3,
+    );
+    manifest_prop(
+        placer,
+        "BushA",
+        "pp_dead_bush_desert_2",
+        Vector3::new(4.0, 0.0, 6.0),
+        0.5,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "BushB",
+        "pp_dead_bush_desert_2",
+        Vector3::new(-6.5, 0.0, 5.0),
+        1.1,
+        1.0,
+    );
+}
+
+fn build_abandoned_shed(placer: &mut LandmarkPlacer<'_>) {
+    const PI: f32 = std::f32::consts::PI;
+    manifest_prop(
+        placer,
+        "Shed",
+        "pp_abandoned_shed",
+        Vector3::ZERO,
+        PI + 0.30,
+        1.0,
+    );
+    dead_bush_accents(placer, "Yard");
+    build_tiled_run(
+        placer,
+        "Fence",
+        ABANDONED_FENCE_TILE,
+        Vector3::new(4.2, 0.0, -1.0),
+        1.0,
+        0.0,
+        2,
+    );
+}
+
+fn build_abandoned_farmstead(placer: &mut LandmarkPlacer<'_>) {
+    const PI: f32 = std::f32::consts::PI;
+    manifest_prop(
+        placer,
+        "Barn",
+        "pp_abandoned_barn",
+        Vector3::new(-7.5, 0.0, 2.0),
+        PI + 0.30,
+        1.0,
+    );
+    if site_seed(placer.site).is_multiple_of(2) {
+        manifest_prop(
+            placer,
+            "House",
+            "pp_abandoned_house",
+            Vector3::new(7.5, 0.0, 1.5),
+            PI - 0.30,
+            1.0,
+        );
+    } else {
+        manifest_prop(
+            placer,
+            "Cabin",
+            "pp_abandoned_wooden_house",
+            Vector3::new(7.5, 0.0, 1.5),
+            PI - 0.30,
+            1.0,
+        );
+    }
+    manifest_prop(
+        placer,
+        "Shed",
+        "pp_abandoned_shed",
+        Vector3::new(0.5, 0.0, 9.5),
+        PI + 0.25,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Well",
+        "pp_abandoned_well",
+        Vector3::new(0.2, 0.0, 0.5),
+        PI + 0.18,
+        1.0,
+    );
+    build_tiled_run(
+        placer,
+        "Wall",
+        ABANDONED_WALL_TILE,
+        Vector3::new(-19.5, 0.0, -2.5),
+        1.0,
+        0.0,
+        2,
+    );
+    build_tiled_run(
+        placer,
+        "Fence",
+        ABANDONED_FENCE_TILE,
+        Vector3::new(12.5, 0.0, -2.0),
+        1.0,
+        0.0,
+        2,
+    );
+    manifest_prop(
+        placer,
+        "DeadTree",
+        "pp_dead_tree_desert_2",
+        Vector3::new(11.0, 0.0, -4.0),
+        0.45,
+        1.0,
+    );
+    dead_bush_accents(placer, "Homestead");
+}
+
 fn build_hay_yard(placer: &mut LandmarkPlacer<'_>) {
     manifest_prop(
         placer,
@@ -1188,7 +1537,7 @@ fn build_hay_yard(placer: &mut LandmarkPlacer<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::terrain::penguin_pass_km0_village_landmark;
+    use crate::world::terrain::{penguin_pass_hut_landmark, penguin_pass_km0_village_landmark};
 
     #[test]
     fn km0_village_children_clear_the_road_corridor() {
@@ -1201,7 +1550,13 @@ mod tests {
             d += 2.0;
         }
         let field = Field::new(&raw, 1);
-        let site = penguin_pass_km0_village_landmark(&course, &field).expect("km0 village");
+        let placed = place_landmarks(&course, 1, &requests_for_theme("alpine"), &field);
+        let site = placed
+            .iter()
+            .find(|s| s.id == "village")
+            .cloned()
+            .or_else(|| penguin_pass_km0_village_landmark(&course, &field))
+            .expect("km0 village");
         let checks = [
             ("house_l_front", -12.5_f32, -21.0_f32, 6.5_f32),
             ("house_r_front", 12.5, -21.0, 6.5),
@@ -1216,6 +1571,179 @@ mod tests {
                 "{name} at ({wx:.1}, {wz:.1}) encroaches on road (dist={:.1} m)",
                 field.road_segment_distance(wx, wz)
             );
+        }
+        let hut = placed
+            .iter()
+            .find(|s| s.id == "hut")
+            .cloned()
+            .or_else(|| penguin_pass_hut_landmark(&course, &field))
+            .expect("penguin pass hut");
+        assert!(
+            child_clears_road(&field, hut.x, hut.z, 2.62),
+            "hut at ({:.1}, {:.1}) encroaches on road (dist={:.1} m)",
+            hut.x,
+            hut.z,
+            field.road_segment_distance(hut.x, hut.z)
+        );
+    }
+
+    #[test]
+    fn theme_json_landmarks_merge_without_starving_themes() {
+        let alpine = requests_for_theme("alpine");
+        assert!(alpine.iter().any(|r| r.id == "village"));
+        assert!(alpine.iter().any(|r| r.id == "animals"));
+        assert!(alpine.iter().any(|r| r.id == "meadow"));
+        // Disabled in alpine.json
+        assert!(alpine.iter().all(|r| r.id != "camp" && r.id != "tower"));
+
+        let farmland = requests_for_theme("farmland");
+        let pasture = farmland
+            .iter()
+            .find(|r| r.id == "pasture")
+            .expect("farmland pasture");
+        assert!((pasture.road_m - 22.0).abs() < 0.01);
+        assert!((pasture.footprint_m - 16.0).abs() < 0.01);
+
+        // desert.json currently disables all entries, so fallback defaults keep it populated.
+        let desert = requests_for_theme("desert");
+        assert!(desert.len() >= 5);
+        assert!(desert.iter().any(|r| r.id == "arch" && r.spans_road));
+    }
+
+    #[test]
+    fn pinned_village_and_hut_suppress_penguin_pass_fallbacks() {
+        let radius = 200.0_f64;
+        let lap_m = radius * std::f64::consts::TAU;
+        let json = format!(
+            r#"{{
+                "name": "Penguin Pass",
+                "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+                "segments": [{{"type": "arc", "radius_m": {radius}, "angle_rad": {tau}}}],
+                "grade": [{{"type": "hold", "length_m": {lap_m}, "grade_pct": 0.0}}],
+                "landmarks": [
+                    {{"id": "village", "distance_m": 45.0, "side": "left", "road_m": 42.0, "footprint_m": 42.0, "parallel_to_road": true}},
+                    {{"id": "hut", "distance_m": 500.0, "side": "left", "road_m": 15.0, "footprint_m": 6.0}}
+                ]
+            }}"#,
+            tau = std::f64::consts::TAU
+        );
+        let course: Course = json.parse().expect("course");
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 4.0;
+        }
+        let field = Field::new(&raw, 1);
+        assert!(penguin_pass_km0_village_landmark(&course, &field).is_none());
+        assert!(penguin_pass_hut_landmark(&course, &field).is_none());
+    }
+
+    fn abandoned_clearance_checks(id: &str, seed: u64) -> Vec<(&'static str, f32, f32, f32)> {
+        match id {
+            "abandoned_barn" => vec![
+                ("barn", -1.0, 0.0, 7.75),
+                ("fence0", 8.8, -2.5, 2.0),
+                ("fence1", 12.8, -2.5, 2.0),
+                ("fence2", 16.8, -2.5, 2.0),
+                ("dead_tree", 9.5, -3.5, 2.78),
+                ("bush_a", 5.5, 4.5, 1.01),
+                ("bush_b", -4.5, 5.5, 1.11),
+            ],
+            "abandoned_house" => vec![
+                ("house", 0.0, 0.0, 6.36),
+                ("well", -6.8, -2.0, 1.88),
+                ("wall0", 9.8, -3.0, 3.04),
+                ("wall1", 15.8, -3.0, 3.04),
+                ("dead_tree", -8.0, 2.5, 2.42),
+                ("bush_a", 5.5, 4.5, 1.01),
+                ("bush_b", -4.5, 5.5, 1.11),
+            ],
+            "abandoned_wooden_house" => vec![
+                ("cabin", -2.0, 0.0, 6.24),
+                ("shed", 7.5, 2.5, 3.96),
+                ("well", 3.8, -2.5, 1.88),
+                ("fence0", -14.5, -2.5, 2.0),
+                ("fence1", -10.5, -2.5, 2.0),
+                ("fence2", -6.5, -2.5, 2.0),
+                ("bush_a", 4.0, 6.0, 1.11),
+                ("bush_b", -6.5, 5.0, 1.11),
+            ],
+            "abandoned_shed" => vec![
+                ("shed", 0.0, 0.0, 3.96),
+                ("fence0", 6.2, -1.0, 2.0),
+                ("fence1", 10.2, -1.0, 2.0),
+                ("bush_a", 5.5, 4.5, 1.01),
+                ("bush_b", -4.5, 5.5, 1.11),
+            ],
+            "abandoned_farmstead" => {
+                let house_r = if seed.is_multiple_of(2) { 6.36 } else { 6.24 };
+                vec![
+                    ("barn", -7.5, 2.0, 7.75),
+                    ("house", 7.5, 1.5, house_r),
+                    ("shed", 0.5, 9.5, 3.96),
+                    ("well", 0.2, 0.5, 1.88),
+                    ("wall0", -16.5, -2.5, 3.04),
+                    ("wall1", -10.5, -2.5, 3.04),
+                    ("fence0", 14.5, -2.0, 2.0),
+                    ("fence1", 18.5, -2.0, 2.0),
+                    ("dead_tree", 11.0, -4.0, 2.78),
+                    ("bush_a", 5.5, 4.5, 1.01),
+                    ("bush_b", -4.5, 5.5, 1.11),
+                ]
+            }
+            _ => vec![],
+        }
+    }
+
+    #[test]
+    fn lonely_road_abandoned_landmarks_clear_the_road_corridor() {
+        let course = Course::lonely_road();
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 2.0;
+        }
+        let field = Field::new(&raw, 1);
+        let placed = place_landmarks(&course, 1, &[], &field);
+        let pinned_abandoned = course
+            .landmarks()
+            .iter()
+            .filter(|pin| pin.id.starts_with("abandoned_"))
+            .count();
+        assert!(
+            pinned_abandoned > 0,
+            "lonely road should pin abandoned landmarks"
+        );
+        let abandoned: Vec<_> = placed
+            .iter()
+            .filter(|s| s.id.starts_with("abandoned_"))
+            .collect();
+        assert_eq!(
+            abandoned.len(),
+            pinned_abandoned,
+            "every pinned abandoned landmark should place"
+        );
+        for site in abandoned {
+            let seed = site_seed(site);
+            let checks = abandoned_clearance_checks(&site.id, seed);
+            assert!(
+                !checks.is_empty(),
+                "missing clearance checks for {}",
+                site.id
+            );
+            for (name, lx, lz, radius) in checks {
+                let (wx, wz) = child_world_xz(site, lx, lz);
+                assert!(
+                    child_clears_road(&field, wx, wz, radius),
+                    "{} {name} at ({wx:.1}, {wz:.1}) encroaches on road (dist={:.1} m)",
+                    site.id,
+                    field.road_segment_distance(wx, wz)
+                );
+            }
         }
     }
 }

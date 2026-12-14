@@ -7,10 +7,10 @@ config_version=5
 
 config/name="Penguin Pass"
 config/description="Ride a 5 km mountain loop on a smart trainer."
-config/icon="res://icon.svg"
+config/icon="res://assets/window-icon.png"
 config/features=PackedStringArray("4.7", "Mobile")
 run/main_scene="res://main.tscn"
-boot_splash/bg_color=Color(0.06, 0.09, 0.13, 1)
+boot_splash/bg_color=Color(0.035, 0.063, 0.118, 1)
 boot_splash/show_image=true
 boot_splash/image="res://assets/boot-splash.png"
 boot_splash/stretch_mode=0

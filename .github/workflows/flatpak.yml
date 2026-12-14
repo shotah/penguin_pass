@@ -44,7 +44,7 @@ env:
 
 jobs:
   export:
-    name: export
+    name: Build Rust library & export Linux player
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     steps:
@@ -87,7 +87,7 @@ jobs:
           retention-days: 2
 
   bundle:
-    name: bundle
+    name: Pack Flatpak bundle
     needs: export
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -221,7 +221,7 @@ jobs:
           retention-days: 14
 
   release:
-    name: release
+    name: Attach Flatpak to release
     needs: bundle
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
@@ -269,7 +269,7 @@ jobs:
           fi
 
   prerelease:
-    name: prerelease
+    name: Update latest Flatpak prerelease
     needs: bundle
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04

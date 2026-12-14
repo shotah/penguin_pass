@@ -69,6 +69,22 @@ pub fn land_height(x: f32, z: f32, roads: &RoadIndex, relief: &Relief, seed: u32
     compose(x, z, dist, road_y, field_y, relief, seed)
 }
 
+/// Directed sidehill height offset in metres for a local cut bias (`-1.0..=1.0`).
+///
+/// Positive `cut_bias` builds a rising hillside wall (`+side_m * 1.15` at full
+/// ramp), negative drops into an open valley (`-side_m * 1.15`), and `0.0`
+/// leaves the ground undirected. Smoothly blended from [`FLAT_M`] to
+/// `FLAT_M + 110.0`.
+#[must_use]
+pub fn directed_sidehill_m(cut_bias: f32, dist_m: f32, relief: &Relief) -> f32 {
+    if !cut_bias.is_finite() || cut_bias == 0.0 || dist_m <= FLAT_M {
+        return 0.0;
+    }
+    let bias = cut_bias.clamp(-1.0, 1.0);
+    let ramp = smoothstep(FLAT_M, FLAT_M + 110.0, dist_m);
+    bias * relief.side_m * 1.15 * ramp
+}
+
 /// The bank, given the nearest road and the blended hillside already found.
 #[must_use]
 pub fn compose(
@@ -80,33 +96,69 @@ pub fn compose(
     relief: &Relief,
     seed: u32,
 ) -> f32 {
+    compose_directed(x, z, dist, road_y, field_y, relief, seed, 0.0)
+}
+
+/// Like [`compose`], with an optional local directed `cut_bias` in `-1.0..=1.0`.
+///
+/// Positive `cut_bias` raises a hillside wall (left of `CutSide::Left`, right
+/// of `CutSide::Right`, or both sides of `CutSide::Both`); negative lowers an
+/// open valley drop-off. The bank slope remains capped by [`BANK_TAN`].
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn compose_directed(
+    x: f32,
+    z: f32,
+    dist: f32,
+    road_y: f32,
+    field_y: f32,
+    relief: &Relief,
+    seed: u32,
+    cut_bias: f32,
+) -> f32 {
     if dist <= FLAT_M {
         return road_y;
     }
     let (wx, wz) = warp(x, z, seed);
-    let side = sidehill(wx, wz, seed) * relief.side_m;
+    let bias = if cut_bias.is_finite() {
+        cut_bias.clamp(-1.0, 1.0)
+    } else {
+        0.0
+    };
+    let noise_keep = 1.0 - 0.75 * bias.abs();
+    let side = sidehill(wx, wz, seed) * relief.side_m * noise_keep
+        + directed_sidehill_m(bias, dist, relief);
     let far_mix = smoothstep(120.0, relief.rise_far_m.max(400.0), dist);
+    // Gentle enclosing hillside lift beyond the shoulder (45..260 m), modulated
+    // by broad low-frequency noise so rolling forested slopes frame the road
+    // with occasional open valley windows instead of dropping off on both sides.
+    // Suppressed on negative-bias valley drop sides so open panoramas stay clear.
+    let bowl_window = smoothstep(45.0, 260.0, dist) * (1.0 - far_mix * 0.65);
+    let bowl_noise = 0.5 + 0.5 * value_noise(wx / 460.0, wz / 460.0, seed.wrapping_add(29));
+    let bowl_mod = smoothstep(0.18, 0.78, bowl_noise);
+    let bowl_keep = 1.0 - (-bias).max(0.0);
+    let bowl = bowl_window * bowl_mod * bowl_keep * relief.side_m * 0.55;
+    // Soften the ridged valley baseline near the road so troughs do not sag
+    // downward like a raised causeway, restoring full 0.38 depth out in the range.
+    let ridge_base = 0.22 + 0.16 * far_mix;
     let mut far = (ridged(
         wx,
         wz,
         relief.wavelength_m.max(400.0),
         relief.octaves.clamp(1, 4),
         seed,
-    ) - 0.38)
+    ) - ridge_base)
         * relief.amplitude_m
         * far_mix;
     if relief.terraced {
-        let stepped = terrace(field_y + side + far, relief.terrace_m.max(8.0));
+        let stepped = terrace(field_y + side + bowl + far, relief.terrace_m.max(8.0));
         let mesa = smoothstep(80.0, 240.0, dist);
-        far = (field_y + side + far) * (1.0 - mesa) + stepped * mesa - field_y - side;
+        far = (field_y + side + bowl + far) * (1.0 - mesa) + stepped * mesa - field_y - side - bowl;
     }
     let detail = value_noise(x / 55.0, z / 55.0, seed.wrapping_add(41)) * 2.2;
     // One smooth surface. The run of the bank grows with the height
     // difference, so the slope stays under the cap and never steps.
-    let natural = field_y + side + far + detail;
-    if dist <= FLAT_M {
-        return road_y;
-    }
+    let natural = field_y + side + bowl + far + detail;
     let delta = natural - road_y;
     let run = FLAT_M + 48.0 + delta.abs() / BANK_TAN;
     let t = smoothstep(FLAT_M, run, dist);
@@ -330,14 +382,22 @@ mod tests {
             (origin[0] - 400.0, origin[2] - 400.0, 0.7, 0.7),
         ];
         for (x0, z0, dx, dz) in lines {
+            let (_, mut prev_road_y, _) = road_field(&roads, x0, z0);
             let mut previous = land_height(x0, z0, &roads, relief, 7);
             for step in 1..700 {
                 let x = x0 + dx * step as f32;
                 let z = z0 + dz * step as f32;
+                let (_, road_y, _) = road_field(&roads, x, z);
                 let h = land_height(x, z, &roads, relief, 7);
                 let jump = (h - previous).abs();
-                assert!(jump <= 2.5, "step of {jump:.2} m at ({x:.0}, {z:.0})");
+                // Grade-separated viaduct crossings switch nearest `road_y`
+                // instantaneously in a raw unfiltered `RoadIndex` (in-game
+                // `terrain.rs` excludes the elevated deck from `Field`).
+                if (road_y - prev_road_y).abs() <= 2.5 {
+                    assert!(jump <= 2.5, "step of {jump:.2} m at ({x:.0}, {z:.0})");
+                }
                 previous = h;
+                prev_road_y = road_y;
             }
         }
     }
@@ -420,5 +480,85 @@ mod tests {
             distance += 80.0;
         }
         assert!(differ > 8, "shoulders stayed level, only {differ} differed");
+    }
+
+    #[test]
+    fn directed_cut_bias_builds_walls_valleys_and_canyons_under_bank_cap() {
+        let relief = Relief::default();
+        assert_eq!(directed_sidehill_m(0.0, 80.0, &relief), 0.0);
+        assert_eq!(directed_sidehill_m(1.0, FLAT_M, &relief), 0.0);
+        let full = directed_sidehill_m(1.0, FLAT_M + 110.0, &relief);
+        assert!((full - relief.side_m * 1.15).abs() < 1.0e-4);
+        let drop = directed_sidehill_m(-1.0, FLAT_M + 110.0, &relief);
+        assert!((drop + relief.side_m * 1.15).abs() < 1.0e-4);
+
+        // Zero cut_bias matches compose bit-for-bit.
+        let base = compose(120.0, -45.0, 65.0, 100.0, 100.0, &relief, 7);
+        let directed_zero = compose_directed(120.0, -45.0, 65.0, 100.0, 100.0, &relief, 7, 0.0);
+        assert_eq!(base.to_bits(), directed_zero.to_bits());
+
+        // Positive bias reliably raises wall above negative valley drop,
+        // while staying within BANK_TAN at every distance.
+        for seed in 1..=12_u32 {
+            let x = seed as f32 * 97.0;
+            let z = seed as f32 * -61.0;
+            let wall = compose_directed(x, z, 80.0, 100.0, 100.0, &relief, seed, 1.0);
+            let valley = compose_directed(x, z, 80.0, 100.0, 100.0, &relief, seed, -1.0);
+            assert!(
+                wall > 100.0 + 4.0,
+                "seed {seed}: wall {wall:.2} did not rise cleanly above road"
+            );
+            assert!(
+                valley < 100.0 - 4.0,
+                "seed {seed}: valley {valley:.2} did not drop cleanly below road"
+            );
+            assert!(
+                wall - valley > 20.0,
+                "seed {seed}: wall-valley spread {:.2} too small",
+                wall - valley
+            );
+            for step in 0..=24 {
+                let dist = FLAT_M + step as f32 * 3.5;
+                let allowance = (dist - FLAT_M) * BANK_TAN + 0.05;
+                for bias in [-1.0_f32, 0.5, 1.0] {
+                    let h = compose_directed(x, z, dist, 100.0, 100.0, &relief, seed, bias);
+                    assert!(
+                        (h - 100.0).abs() <= allowance,
+                        "bank cap violated at dist {dist:.1} bias {bias}: delta {:.2} > {allowance:.2}",
+                        (h - 100.0).abs()
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn valley_bowl_frames_undirected_hillsides_without_blocking_open_drops() {
+        let relief = Relief::default();
+        let mut mean_undirected = 0.0_f32;
+        let mut mean_open_drop = 0.0_f32;
+        let mut count = 0_usize;
+        for iz in -4..=4 {
+            for ix in -4..=4 {
+                let x = ix as f32 * 240.0;
+                let z = iz as f32 * 240.0;
+                mean_undirected += compose_directed(x, z, 150.0, 100.0, 100.0, &relief, 7, 0.0);
+                mean_open_drop += compose_directed(x, z, 150.0, 100.0, 100.0, &relief, 7, -1.0);
+                count += 1;
+            }
+        }
+        mean_undirected /= count as f32;
+        mean_open_drop /= count as f32;
+        // Undirected midground averages gently above road level instead of
+        // sagging like a raised causeway on both sides.
+        assert!(
+            mean_undirected > 102.0,
+            "expected gentle valley-bowl lift above road (100 m), got mean {mean_undirected:.2}"
+        );
+        // Explicit open-valley drop still falls cleanly below road level.
+        assert!(
+            mean_open_drop < 88.0,
+            "expected open valley drop below road, got mean {mean_open_drop:.2}"
+        );
     }
 }

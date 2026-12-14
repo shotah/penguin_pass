@@ -101,7 +101,7 @@ void fragment() {
     float side = step(0.5, u);
     float edge_n = vnoise(vec2(along * 0.25, side * 13.7)) * 0.030
         + vnoise(vec2(along * 1.1, side * 29.3 + from_center * 12.0)) * 0.015;
-    float verge = smoothstep(0.425, 0.495, from_center + edge_n);
+    float verge = smoothstep(0.415, 0.475, from_center + edge_n);
     float grain = hash(floor(vec2(u * 70.0, along * 1.4)));
     float streak = hash(vec2(floor(along * 0.35), floor(u * 12.0)));
     // Albedo is this dark so the ribbon still reads as the climb-chase
@@ -133,263 +133,245 @@ void fragment() {
 }
 "#;
 
-const TRAIL_GRAVEL_SHADER: &str = r#"shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+const STYLIZED_ROAD_SHADER: &str = r#"shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx, depth_prepass_alpha;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-float hash2(vec2 p) {
-    return fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453);
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+    );
 }
 
+uniform sampler2D surface_tex : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D surface_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D gravel_tex : source_color, repeat_enable, filter_linear_mipmap;
-uniform float gravel_tile = 3.0;
+uniform float surface_tile = 3.0;
+uniform float gravel_tile = 3.5;
 uniform float textured = 0.0;
+uniform float has_normal = 0.0;
+uniform float snow_cover = 0.0;
+uniform int road_style = 0;
+
+void fragment() {
+    float u = UV.x;
+    float along = UV.y;
+    float from_center = abs(u - 0.5);
+    vec2 across = vec2((u - 0.5) * 9.0, along);
+    vec2 surf_uv = across / surface_tile;
+    vec3 photo_surf = texture(surface_tex, surf_uv).rgb;
+    vec3 photo_norm = texture(surface_normal, surf_uv).rgb;
+    vec3 gravel_base = mix(vec3(0.32, 0.27, 0.21), vec3(0.40, 0.34, 0.26), hash(floor(across * 0.7)));
+    vec3 photo_gravel = texture(gravel_tex, across / gravel_tile).rgb * vec3(0.72, 0.68, 0.62);
+    gravel_base = mix(gravel_base, photo_gravel, textured);
+
+    float town_shoulder = smoothstep(0.30, 0.36, from_center);
+    float full_shoulder = smoothstep(0.38, 0.43, from_center);
+    float shoulder = road_style < 2 ? town_shoulder : full_shoulder;
+    float side = step(0.5, u);
+    float edge_n = vnoise(vec2(along * 0.25, side * 13.7)) * 0.030
+        + vnoise(vec2(along * 1.1, side * 29.3 + from_center * 12.0)) * 0.015;
+    float verge = smoothstep(0.415, 0.475, from_center + edge_n);
+
+    if (road_style < 2) {
+        float kerb = step(0.315, from_center) * step(from_center, 0.355);
+        float joint = step(0.92, fract(along / 1.2 + hash(vec2(floor(along / 1.2), side))));
+        vec3 kerb_col = mix(vec3(0.49, 0.53, 0.56), vec3(0.42, 0.46, 0.50), joint);
+        vec3 carriage = mix(photo_surf, photo_surf * vec3(0.52, 0.52, 0.54), 1.0 - textured);
+        float carriage_w = step(from_center, 0.333);
+        vec3 surface_col = mix(gravel_base, carriage, carriage_w);
+        surface_col = mix(surface_col, kerb_col, kerb);
+        surface_col = mix(surface_col, gravel_base, shoulder);
+        ALBEDO = surface_col;
+        float norm_depth = road_style == 0 ? 0.55 : 0.48;
+        float norm_gate = has_normal * (1.0 - shoulder);
+        NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), photo_norm, norm_gate);
+        NORMAL_MAP_DEPTH = norm_depth * norm_gate;
+        ROUGHNESS = mix(0.90, 0.96, shoulder + kerb * 0.15);
+    } else {
+        vec3 surface_col = mix(photo_surf * 0.85, photo_surf, textured);
+        float track_pos = 0.13;
+        float track_w = road_style == 2 ? 0.055 : 0.05;
+        float track = exp(-pow((from_center - track_pos) / track_w, 2.0))
+            + exp(-pow((from_center + track_pos) / track_w, 2.0));
+        track *= 0.22;
+        float crown = exp(-pow(from_center / 0.07, 2.0)) * 0.06;
+        float edge_light = smoothstep(0.34, 0.42, from_center) * 0.05;
+        surface_col = mix(surface_col, surface_col * vec3(0.82, 0.80, 0.76), track);
+        surface_col = mix(surface_col, surface_col * vec3(1.04, 1.03, 1.01), crown + edge_light);
+        ALBEDO = surface_col;
+        float norm_depth = road_style == 2 ? 0.42 : 0.38;
+        NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), photo_norm, has_normal);
+        NORMAL_MAP_DEPTH = norm_depth * has_normal;
+        ROUGHNESS = mix(0.92, 0.97, track + shoulder * 0.2);
+    }
+
+    float road_snow_n = vnoise(vec2(along * 0.16, u * 3.5));
+    float edge_snow = smoothstep(0.24, 0.36, from_center + (road_snow_n - 0.5) * 0.10);
+    float road_snow = clamp(snow_cover, 0.0, 1.0)
+        * clamp(shoulder * 0.94 + edge_snow * 0.48, 0.0, 0.92);
+    ALBEDO = mix(ALBEDO, vec3(0.66, 0.73, 0.82), road_snow * (1.0 - verge));
+    ROUGHNESS = mix(ROUGHNESS, 0.95, road_snow * 0.85);
+    ALPHA = 1.0 - verge;
+}
+"#;
+
+const TRAIL_GRAVEL_SHADER: &str = r#"shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx, depth_prepass_alpha;
+
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+    );
+}
+
+uniform sampler2D surface_tex : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D surface_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform float surface_tile = 2.0;
+uniform float textured = 0.0;
+uniform float has_normal = 0.0;
 uniform float desert = 0.0;
 uniform float snow_cover = 0.0;
 
 const float STRIP_M = 2.475;
 
-vec2 warp_trail(vec2 across_m) {
-    float ax = across_m.x;
-    float al = across_m.y;
-    float wx = ax + sin(al * 0.37) * 0.14 + sin(ax * 0.17) * 0.09 + sin(al * 0.37 + ax * 0.17) * 0.06;
-    float wy = al + sin(ax * 0.23) * 0.16 + sin(al * 0.11) * 0.10 + sin(ax * 0.17 + al * 0.37) * 0.05;
-    return vec2(wx, wy);
-}
-
-vec2 rotate_trail(vec2 p) {
-    float c = cos(0.4);
-    float s = sin(0.4);
-    return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-}
-
-float stone_blobs(vec2 p, float cell_m) {
-    vec2 q = p / cell_m;
-    vec2 id = floor(q);
-    vec2 f = fract(q);
-    float crevice = 1.0;
-    float stone = 0.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 g = vec2(float(x), float(y));
-            vec2 rnd = vec2(hash(id + g), hash2(id + g + 19.0));
-            vec2 center = g + rnd * 0.65 + 0.175;
-            float d = length(center - f);
-            float r = mix(0.28, 0.52, hash2(id + g * 3.0));
-            stone = max(stone, 1.0 - smoothstep(r * 0.75, r, d));
-            crevice = min(crevice, d);
-        }
-    }
-    float gap = smoothstep(0.08, 0.22, crevice);
-    return stone * gap;
-}
-
-float pebble_height(vec2 across_m, float desert_f) {
-    vec2 w = warp_trail(across_m);
-    if (desert_f > 0.5) {
-        w += vec2(hash(across_m * 0.41 + 2.1), hash2(across_m * 0.37 + 5.3)) * 0.22
-            - 0.11;
-    }
-    vec2 r = rotate_trail(w);
-    float fine_cell = mix(0.09, 0.055, desert_f);
-    float coarse_cell = mix(0.23, 0.11, desert_f);
-    float fine = stone_blobs(r, fine_cell);
-    float coarse = stone_blobs(r + vec2(1.7, 2.3), coarse_cell);
-    float sparse = mix(1.0, 0.38, desert_f);
-    return clamp(max(fine, coarse * 0.92) * sparse, 0.0, 1.0);
-}
-
 void fragment() {
+    float across_m = (UV.x - 0.5) * STRIP_M;
     float along = UV.y;
-    float across_m = UV.x * STRIP_M - STRIP_M * 0.5;
-    vec2 across = vec2(across_m, along);
-    vec2 warped = warp_trail(across);
+    vec2 surf_uv = vec2(across_m, along) / surface_tile;
     float desert_f = step(0.5, desert);
 
-    float drift = sin(along * 0.31) * 0.5 + sin(along * 0.13) * 0.5;
-    vec3 forest_base = mix(vec3(0.21, 0.17, 0.13), vec3(0.26, 0.21, 0.16), drift * 0.5 + 0.5);
-    vec3 desert_base = mix(vec3(0.62, 0.53, 0.42), vec3(0.70, 0.62, 0.50), drift * 0.5 + 0.5);
-    vec3 gravel = mix(forest_base, desert_base, desert_f);
-    gravel = mix(gravel, gravel * vec3(0.96, 0.93, 0.90), sin(along * 0.07) * 0.12 * (1.0 - desert_f));
+    float macro = 1.0 + (sin(along * 0.21) * 0.5 + sin(along * 0.09) * 0.5) * 0.05;
+    vec3 proc = mix(vec3(0.56, 0.48, 0.37), vec3(0.62, 0.53, 0.42), desert_f);
+    proc *= macro;
+    proc = mix(proc, proc * vec3(0.94, 0.92, 0.90), hash(floor(surf_uv * 4.0)) * 0.08);
 
-    vec3 photo = texture(gravel_tex, warped / gravel_tile).rgb * vec3(0.72, 0.68, 0.62);
-    gravel = mix(gravel, photo, textured);
+    vec3 photo = texture(surface_tex, surf_uv).rgb;
+    vec3 col = mix(proc, photo * macro, step(0.5, textured));
 
-    float peb = pebble_height(across, desert_f);
-    vec3 forest_pebble = mix(gravel * 1.04, gravel * 0.96, hash(warped * 4.7));
-    vec3 desert_pebble = mix(vec3(0.74, 0.68, 0.58), vec3(0.82, 0.76, 0.66), hash(warped * 4.7));
-    vec3 pebble_col = mix(forest_pebble, desert_pebble, desert_f);
-    vec3 crevice = mix(vec3(0.17, 0.14, 0.11), vec3(0.48, 0.41, 0.34), desert_f);
-    float peb_mix = mix(0.42, 0.58, desert_f);
-    gravel = mix(gravel, mix(crevice, pebble_col, peb), peb_mix);
+    float centre = exp(-pow(across_m / 0.26, 2.0));
+    col = mix(col, col * vec3(0.86, 0.84, 0.82), centre * 0.38);
 
-    float worn_l = exp(-pow((UV.x - 0.333) / 0.085, 2.0));
-    float worn_r = exp(-pow((UV.x - 0.667) / 0.085, 2.0));
-    float worn = clamp(worn_l + worn_r, 0.0, 1.0);
-    gravel = mix(gravel, gravel * 0.80, worn * 0.40 * (1.0 - desert_f * 0.5));
+    if (desert_f > 0.5) {
+        vec3 desert_col = col * vec3(1.18, 1.06, 0.88);
+        col = mix(col, desert_col, desert_f);
+    }
 
-    float bank_edge = smoothstep(0.0, 0.15, UV.x) * smoothstep(0.0, 0.15, 1.0 - UV.x);
-    gravel = mix(gravel * vec3(0.82, 0.78, 0.72), gravel, bank_edge);
-    ROUGHNESS = mix(0.97, 0.93, bank_edge);
+    float edge_t = 1.0 - COLOR.r;
+    float side = COLOR.g;
+    float edge_n = (vnoise(vec2(along * 0.22, side * 14.1)) - 0.5) * 0.10
+        + (vnoise(vec2(along * 0.95, side * 31.7 + edge_t * 6.0)) - 0.5) * 0.05;
+    float verge = smoothstep(0.32, 0.92, edge_t + edge_n);
+    col = mix(col, col * vec3(0.80, 0.76, 0.70), smoothstep(0.12, 0.62, edge_t) * 0.42);
 
-    float desert_snow = 1.0 - step(0.5, desert);
-    float snow_drift = sin(along * 0.23) * 0.5 + sin(across_m * 1.9 + along * 0.11) * 0.5;
-    float trail_snow = clamp(snow_cover, 0.0, 1.0) * desert_snow
-        * clamp((1.0 - bank_edge) * 0.92 + (1.0 - worn * 0.85) * (0.30 + snow_drift * 0.10), 0.0, 0.92);
-    gravel = mix(gravel, vec3(0.66, 0.73, 0.82), trail_snow * 0.86);
-    ROUGHNESS = mix(ROUGHNESS, 0.95, trail_snow * 0.82);
+    vec3 photo_norm = texture(surface_normal, surf_uv).rgb;
+    NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), photo_norm, has_normal);
+    NORMAL_MAP_DEPTH = mix(0.45, 0.36, desert_f) * has_normal;
 
-    float eps = 0.015;
-    float h0 = pebble_height(across, desert_f);
-    float hx = pebble_height(across + vec2(eps, 0.0), desert_f) - h0;
-    float hy = pebble_height(across + vec2(0.0, eps), desert_f) - h0;
-    // Tangent space: X across, Y along the trail, Z out of the tread.
-    vec3 bump = normalize(vec3(-hx * 6.0, -hy * 6.0, 1.0));
-    NORMAL_MAP = bump * 0.5 + 0.5;
-    NORMAL_MAP_DEPTH = mix(0.32, 0.26, desert_f);
+    ROUGHNESS = mix(0.97, 0.93, centre + edge_t * 0.12);
 
-    ALBEDO = gravel;
+    float snow_f = snow_cover * (1.0 - desert_f);
+    float snow_n = vnoise(vec2(along * 0.17, side * 8.3));
+    float edge_snow = smoothstep(0.18, 0.72, edge_t + (snow_n - 0.5) * 0.14);
+    float trail_snow = clamp(snow_f * (edge_snow * 0.88 + (1.0 - centre) * 0.22), 0.0, 0.92);
+    col = mix(col, vec3(0.66, 0.73, 0.82), trail_snow * 0.86);
+    ROUGHNESS = mix(ROUGHNESS, 0.95, trail_snow * 0.80);
+
+    ALBEDO = col;
+    ALPHA = 1.0 - verge;
 }
 "#;
 
 const TRAIL_DIRT_SHADER: &str = r#"shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_burley, specular_schlick_ggx, depth_prepass_alpha;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-float hash2(vec2 p) {
-    return fract(sin(dot(p, vec2(419.2, 371.9))) * 43758.5453);
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+    );
 }
 
-uniform sampler2D duff_tex : source_color, repeat_enable, filter_linear_mipmap;
-uniform float duff_tile = 3.0;
+uniform sampler2D surface_tex : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D surface_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform float surface_tile = 2.2;
 uniform float textured = 0.0;
+uniform float has_normal = 0.0;
 uniform float desert = 0.0;
 uniform float snow_cover = 0.0;
 
 const float STRIP_M = 2.475;
 
-vec2 warp_trail(vec2 across_m) {
-    float ax = across_m.x;
-    float al = across_m.y;
-    float wx = ax + sin(al * 0.37) * 0.14 + sin(ax * 0.17) * 0.09 + sin(al * 0.37 + ax * 0.17) * 0.06;
-    float wy = al + sin(ax * 0.23) * 0.16 + sin(al * 0.11) * 0.10 + sin(ax * 0.17 + al * 0.37) * 0.05;
-    return vec2(wx, wy);
-}
-
-vec2 rotate_trail(vec2 p) {
-    float c = cos(0.4);
-    float s = sin(0.4);
-    return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-}
-
-float root_strand(vec2 uv, float phase, float y_freq, float x_off) {
-    float along = uv.y * y_freq + phase;
-    float wobble = sin(along * 6.283) * 0.045 + sin(along * 17.1 + 1.3) * 0.022;
-    float x_center = x_off + wobble;
-    float gap = step(0.72, fract(along * 0.9 + hash2(vec2(phase, x_off))));
-    float band = exp(-pow((uv.x - x_center) / 0.012, 2.0));
-    return band * gap;
-}
-
-float dirt_stones(vec2 across_m) {
-    vec2 w = warp_trail(across_m);
-    vec2 r = rotate_trail(w);
-    vec2 q = r / 0.23;
-    vec2 id = floor(q);
-    vec2 f = fract(q);
-    float m = 1.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 g = vec2(float(x), float(y));
-            vec2 rnd = vec2(hash(id + g + 3.0), hash2(id + g + 9.0));
-            vec2 center = g + rnd * 0.6 + 0.2;
-            m = min(m, length(center - f));
-        }
-    }
-    return smoothstep(0.38, 0.16, m);
-}
-
-float dirt_bump(vec2 uv) {
-    float across_m = uv.x * STRIP_M - STRIP_M * 0.5;
-    vec2 across = vec2(across_m, uv.y);
-    float speck = dirt_stones(across);
-    float root_h = root_strand(uv, 0.2, 0.22, 0.38)
-        + root_strand(uv, 1.7, 0.18, 0.52)
-        + root_strand(uv, 3.1, 0.25, 0.62);
-    return clamp(speck * 0.40 + root_h * 0.55, 0.0, 1.0);
-}
-
 void fragment() {
+    float across_m = (UV.x - 0.5) * STRIP_M;
     float along = UV.y;
-    float across_m = UV.x * STRIP_M - STRIP_M * 0.5;
-    vec2 across = vec2(across_m, along);
-    vec2 warped = warp_trail(across);
+    vec2 surf_uv = vec2(across_m, along) / surface_tile;
     float desert_f = step(0.5, desert);
 
-    float drift = sin(along * 0.29) * 0.5 + sin(along * 0.11) * 0.5;
-    vec3 forest_base = vec3(0.22, 0.16, 0.10);
-    vec3 forest_lift = mix(vec3(0.18, 0.13, 0.08), vec3(0.26, 0.19, 0.12), drift * 0.5 + 0.5);
-    vec3 desert_base = vec3(0.58, 0.48, 0.36);
-    vec3 desert_lift = mix(vec3(0.52, 0.42, 0.32), vec3(0.66, 0.56, 0.42), drift * 0.5 + 0.5);
-    vec3 base = mix(forest_base, desert_base, desert_f);
-    vec3 lift = mix(forest_lift, desert_lift, desert_f);
-    vec3 duff = texture(duff_tex, warped / duff_tile).rgb * vec3(0.42, 0.36, 0.28);
-    vec3 surface = mix(base, lift, 0.35);
-    // Forest duff is only a little of the colour. A heavier mix paints the
-    // whole tread the green of the ground photo.
-    surface = mix(surface, duff, textured * 0.22 * (1.0 - desert_f));
-    surface = mix(surface, surface * vec3(0.97, 0.94, 0.91), sin(along * 0.08) * 0.10);
+    float macro = 1.0 + (sin(along * 0.19) * 0.5 + sin(along * 0.08) * 0.5) * 0.06;
+    vec3 proc_lo = vec3(0.38, 0.28, 0.18);
+    vec3 proc_hi = vec3(0.46, 0.34, 0.22);
+    vec3 proc = mix(proc_lo, proc_hi, hash(floor(surf_uv * 3.5)));
+    proc *= macro;
 
-    float track_l = exp(-pow((across_m + 0.21) / 0.08, 2.0));
-    float track_r = exp(-pow((across_m - 0.21) / 0.08, 2.0));
-    float tracks = clamp(track_l + track_r, 0.0, 1.0);
-    vec3 track_col = mix(vec3(0.12, 0.09, 0.06), vec3(0.40, 0.32, 0.22), desert_f);
-    surface = mix(surface, track_col, tracks * 0.55);
+    vec3 photo = texture(surface_tex, surf_uv).rgb;
+    vec3 col = mix(proc, photo * macro, step(0.5, textured));
 
-    float tread = exp(-pow((UV.x - 0.5) / 0.22, 2.0));
-    surface = mix(surface, surface * 0.86, tread * 0.45);
+    float centre = exp(-pow(across_m / 0.24, 2.0));
+    col = mix(col, col * vec3(0.84, 0.80, 0.74), centre * 0.42);
 
-    float roots = root_strand(UV, 0.2, 0.22, 0.38)
-        + root_strand(UV, 1.7, 0.18, 0.52)
-        + root_strand(UV, 3.1, 0.25, 0.62);
-    roots = clamp(roots, 0.0, 1.0);
-    surface = mix(surface, vec3(0.14, 0.11, 0.08), roots * 0.65 * (1.0 - desert_f));
+    if (desert_f > 0.5) {
+        vec3 desert_col = clamp(col * vec3(1.38, 1.18, 0.94) + vec3(0.08, 0.04, 0.01), 0.0, 0.85);
+        col = mix(col, desert_col, desert_f);
+    }
 
-    float pebble = dirt_stones(across);
-    surface = mix(surface, mix(surface, vec3(0.34, 0.30, 0.26), 0.35), pebble * 0.12 * (1.0 - desert_f));
+    float edge_t = 1.0 - COLOR.r;
+    float side = COLOR.g;
+    float edge_n = (vnoise(vec2(along * 0.24, side * 12.9)) - 0.5) * 0.11
+        + (vnoise(vec2(along * 1.02, side * 28.4 + edge_t * 5.0)) - 0.5) * 0.05;
+    float verge = smoothstep(0.32, 0.92, edge_t + edge_n);
+    col = mix(col, col * vec3(0.78, 0.72, 0.64), smoothstep(0.10, 0.58, edge_t) * 0.40);
 
-    float crack_n = hash(warped * 6.2 + sin(along * 1.9));
-    float crack_g = hash2(warped * 4.3 + vec2(along * 0.07, 1.1));
-    float crack = smoothstep(0.94, 0.99, crack_n * crack_g) * desert_f;
-    surface = mix(surface, vec3(0.28, 0.22, 0.16), crack);
+    vec3 photo_norm = texture(surface_normal, surf_uv).rgb;
+    NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), photo_norm, has_normal);
+    NORMAL_MAP_DEPTH = 0.42 * has_normal;
 
-    float bank_edge = smoothstep(0.0, 0.15, UV.x) * smoothstep(0.0, 0.15, 1.0 - UV.x);
-    surface = mix(surface * vec3(0.84, 0.80, 0.74), surface, bank_edge);
+    ROUGHNESS = mix(0.97, 0.94, centre + edge_t * 0.10);
 
-    float desert_snow = 1.0 - step(0.5, desert);
-    float dirt_snow_drift = sin(along * 0.29) * 0.5 + sin(across_m * 2.1 + along * 0.13) * 0.5;
-    float edge_snow = (1.0 - bank_edge) * 0.92;
-    float trail_snow = clamp(snow_cover, 0.0, 1.0) * desert_snow
-        * clamp(edge_snow * 0.88 + (1.0 - tracks * 0.85) * (0.28 + dirt_snow_drift * 0.10), 0.0, 0.90);
-    surface = mix(surface, vec3(0.66, 0.73, 0.82), trail_snow * 0.86);
+    float snow_f = snow_cover * (1.0 - desert_f);
+    float snow_n = vnoise(vec2(along * 0.16, side * 7.1));
+    float edge_snow = smoothstep(0.16, 0.70, edge_t + (snow_n - 0.5) * 0.13);
+    float trail_snow = clamp(snow_f * (edge_snow * 0.90 + (1.0 - centre) * 0.20), 0.0, 0.90);
+    col = mix(col, vec3(0.66, 0.73, 0.82), trail_snow * 0.86);
+    ROUGHNESS = mix(ROUGHNESS, 0.94, trail_snow * 0.78);
 
-    float eps = 0.02;
-    float h0 = dirt_bump(UV);
-    float hx = dirt_bump(UV + vec2(eps / STRIP_M, 0.0)) - h0;
-    float hy = dirt_bump(UV + vec2(0.0, eps)) - h0;
-    // Tangent space: X across, Y along the trail, Z out of the tread.
-    vec3 bump = normalize(vec3(-hx * 4.5, -hy * 4.5, 1.0));
-    NORMAL_MAP = bump * 0.5 + 0.5;
-    NORMAL_MAP_DEPTH = 0.22;
-
-    ALBEDO = surface;
-    ROUGHNESS = mix(mix(0.97, 0.94, bank_edge), 0.94, trail_snow * 0.85);
+    ALBEDO = col;
+    ALPHA = 1.0 - verge;
 }
 "#;
 
@@ -491,6 +473,40 @@ pub fn trail_plank_material() -> Gd<ShaderMaterial> {
     material
 }
 
+fn stylized_road_material(
+    catalog: &crate::assets::Catalog,
+    road_style: i32,
+    surface_id: &str,
+) -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(STYLIZED_ROAD_SHADER);
+    let mut material = ShaderMaterial::new_gd();
+    material.set_shader(&shader);
+    material.set_shader_parameter("road_style", &road_style.to_variant());
+    catalog.bind_road_surface(&mut material, surface_id);
+    material
+}
+
+/// Town cobble carriageway with granite kerbs and gravel shoulders.
+pub fn road_cobble_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
+    stylized_road_material(catalog, 0, "road_cobble")
+}
+
+/// Brick-paved town street with kerbs and gravel shoulders.
+pub fn road_brick_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
+    stylized_road_material(catalog, 1, "road_brick")
+}
+
+/// Full-width compacted gravel road with twin wheel tracks.
+pub fn road_gravel_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
+    stylized_road_material(catalog, 2, "road_gravel")
+}
+
+/// Full-width dirt road with organic wheel ruts.
+pub fn road_dirt_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
+    stylized_road_material(catalog, 3, "road_dirt")
+}
+
 /// Asphalt shader with a dashed center line and solid edges.
 ///
 /// `UV.x` runs across the road (0 left, 1 right). `UV.y` is distance in meters.
@@ -503,8 +519,16 @@ pub fn road_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
     material
 }
 
-/// Build a ribbon `width_m` wide. The surface stays flat across its width (no banking).
-pub fn build_ribbon(samples: &[CenterSample], width_m: f32) -> Gd<ArrayMesh> {
+/// Build a ribbon `width_m` wide. The paved carriageway stays flat across its width
+/// while the outer gravel shoulders slope down to meet the terrain bed.
+/// Re-export for rider/bot tyre contact and chase camera framing.
+pub use crate::world::bake::{road_bank_tyre_dy, smoothed_road_bank_rad};
+
+pub fn build_ribbon(
+    samples: &[CenterSample],
+    width_m: f32,
+    course: Option<&pp_course::Course>,
+) -> Gd<ArrayMesh> {
     if samples.len() < 2 {
         return ArrayMesh::new_gd();
     }
@@ -516,7 +540,7 @@ pub fn build_ribbon(samples: &[CenterSample], width_m: f32) -> Gd<ArrayMesh> {
             tangent: [s.tangent.x, s.tangent.y, s.tangent.z],
         })
         .collect();
-    let data = crate::world::bake::build_road_ribbon_data(&points, width_m);
+    let data = crate::world::bake::build_road_ribbon_data(&points, width_m, course);
     crate::mesh_util::upload_mesh(&data)
 }
 

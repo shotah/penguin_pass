@@ -176,20 +176,64 @@ Constraint: avoid pure neon-on-black wireframe voids. They cause eye fatigue on
 
 ## Shape, silhouette, and detail rules
 
-**Craftsmanship bar (a step above generic low-poly):** Stylized graphic art does
-not mean bare primitive shapes. Generic "vibe-coded" games stop at stacked boxes,
-smooth cones, and 4–5 coarse `subdivisions=1` icospheres; Penguin Pass aims a
-clear tier higher—closer to *Firewatch* or *Art of Rally* hero assets. We have
-substantial GPU headroom at 1280×800, so invest polygons into **sculptural
-readability**: chamfered edges and beveled stone/timber profiles, multi-tiered
-asymmetric foliage clusters with visible primary + secondary branching, layered
-architectural trim (quoins, brackets, rafters, recessed lintels, mullions), and
-organic variation. Keep shading crisp and faceted without falling back to toy
-primitives. See the polygon detail floors in [blender-assets.md](blender-assets.md).
+**Smoothing by default (less obvious polygons):** Apply **smooth shading
+(`face.smooth = True`) by default** on authored 3D models. Unsmoothed flat
+shading exposes raw triangle grids and makes curved, organic, and heroic
+surfaces (riders, fans, animals, foliage, snowdrifts, mountain slopes, and
+showcase landmarks) look overly polygonal and dated. Stylized graphic
+travel-poster art gets its crisp look from **bold silhouettes, clean matte
+colour bands, beveled edges, and selective sharp crease edges** (auto-smooth /
+split normals only on intentional hard corners, architectural mouldings, or
+major rock fracture arêtes)—not blanket flat-shaded triangles everywhere.
+Paint continuous smooth vertex colours across curved surfaces instead of
+per-face random colour jitter that reveals individual triangles.
 
-**Rocks and cliffs:** flat-shaded cleaved fracture planes (`bmesh.ops.bisect_plane`)
-with multi-lobe stepped strata and a light ridge chamfer bevel. No blobby
-subdivided spheres or micro-displacement.
+**Craftsmanship bar (a step above generic low-poly):** Stylized graphic art does
+not mean bare primitive shapes or visible raw polygons. Generic "vibe-coded"
+games stop at stacked boxes, smooth cones, and 4–5 coarse `subdivisions=1`
+icospheres; Penguin Pass aims a clear tier higher—closer to *Firewatch* or
+*Art of Rally* hero assets. We have substantial GPU headroom at 1280×800, so
+invest polygons and smooth shading into **sculptural readability**: smooth
+curved silhouettes with subtle chamfered edges and beveled stone/timber
+profiles, multi-tiered asymmetric foliage clusters with visible primary +
+secondary branching, layered architectural trim (quoins, brackets, rafters,
+recessed lintels, mullions), and organic variation. Keep forms crisp and graphic
+without falling back to toy primitives or distracting flat-shaded polygon grids.
+See the smoothing rule and polygon detail floors in
+[blender-assets.md](blender-assets.md).
+
+**Heroic exaggeration — video game, not real life:** Penguin Pass is a ride
+game, not a CAD site survey. Existing `pp_*` props are clean and grounded, but
+authors should push **slightly past literal real-world scale** so silhouettes
+read heroically from the saddle and from 300 m+ away—without cartoon wobble,
+plastic sheen, crushed black crevices, or clashing neon. Three levers, always
+paired with the matte travel-poster guardrails (`0.18..0.88` sRGB albedo
+luminance, `COLOR_0 >= 0.55` sRGB AO, full matte `roughness >= 0.96`):
+
+| Lever | Intent | Examples |
+| --- | --- | --- |
+| **Flare** | Expressive silhouettes and readable edge grammar | Swooping steeper roof pitches and deeper eave overhangs with exposed brackets; sweeping fluted buttress roots on hero trees; bolder kerbs, chamfers, quoins, and boulder shoulders; characterful asymmetry; wind-sculpted trunk leans and dramatic branching instead of shy, boxy, literal proportions |
+| **Height** | Grander vertical reach that dwarfs the cyclist | Towering hero trees (e.g. giant 26–44 m redwoods); soaring bell spires and prouder gable peaks; dramatic cliff crags, mesa tiers, and arch undersides that stack above the road ribbon |
+| **Contrast** | Stronger separation while staying in-band matte | Sunlit upper crowns, roof caps, and ridge snow vs cool-shaded undersides; bolder bark-vs-foliage, masonry-vs-mortar, brick-vs-grout, and timber-vs-plaster steps; warmer lit faces vs cooler shadow temperature—never near-black voids or saturated acid accents |
+
+If a mesh reads like cautious real-life CAD at thumbnail size, exaggerate flare,
+height, or contrast one more pass before export.
+
+**Road surfaces** (`asphalt`, stone **cobble**, **brick**, **gravel**, **dirt**):
+stylized road textures are part of the world, not a photographic overlay. They
+carry **readable** stone, brick, or aggregate shapes with clear mortar, rut, or
+packing contrast at matte mid-values—still visual hierarchy layer 3 (road and
+verge; the rider stays layer 2). Use restrained normal-map relief (broad facets
+and courses, not micro-grit) so the deck stays calm at 20–75 km/h on 800p without
+high-frequency noise shimmer. Asphalt stays low-saturation charcoal like today's
+ribbon; alternate surfaces swap albedo/normal pairs while keeping the same matte
+contract as props.
+
+**Rocks, cliffs, and peaks:** broad cleaved geological planes and sweeping
+arêtes with beveled ridges, smooth shading across continuous faces/snowfields,
+and selective sharp creases on true fracture edges (`~40°–55°` split angle) so
+rock reads monumental rather than noisy with raw triangle grids. No blobby
+unstructured spheres or micro-displacement.
 
 **Trees and foliage:** readable multi-tiered silhouettes from 10 m to 350 m.
 Sculpted `subdivisions=2` multi-cluster broadleaf crowns with visible branching,
@@ -279,8 +323,12 @@ Apply to every Blender preview and `./x shots` frame before adding an id to
    sky and haze stay lowest contrast.
 7. **Atmosphere:** distant objects take haze and cool (or twilight) shadow tint;
    no dead `#000000` fill in crevices.
-8. **Consistency:** same faceted grammar as existing `pp_*` reference meshes; no
-   photoreal photo texture on the same scatter tile as a graphic rock.
+8. **Consistency & smoothing:** smooth shading applied by default with less
+   obvious polygons—selective sharp creases only on intentional hard edges
+   (architectural corners, primary rock arêtes, beak/trim seams), no raw
+   triangle-grid faceting or per-face random colour jitter on curved or heroic
+   surfaces, and no photoreal photo texture on the same scatter tile as a
+   graphic prop.
 9. **Road-corridor clearance:** non-spanning landmarks and scatter must never
    encroach within `7.5 m + footprint_radius_m * scale` of the road centreline
    (`4.5 m` ribbon half-width + `3.0 m` verge margin); distant backdrop meshes
@@ -296,3 +344,7 @@ Apply to every Blender preview and `./x shots` frame before adding an id to
     [blender-assets.md](blender-assets.md) (sculpted multi-cluster foliage,
     chamfered profiles, layered trim/branching—never bare primitive or
     `subdivisions=1` toy blobs).
+11. **Heroic flare, height, and contrast:** silhouette reads boldly at thumbnail
+    and at 300 m—not timid real-world CAD. Steeper roofs, deeper overhangs, taller
+    hero verticals, and stronger sunlit-vs-shade value separation within matte
+    albedo and `COLOR_0` bounds.

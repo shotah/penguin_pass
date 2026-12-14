@@ -241,6 +241,7 @@ beside the keyboard keys. The bindings and the menu are written up in
 | Look around | I, J, K, L, or drag in the 3D view | Right stick | |
 | Look behind (hold) | Q | LB | |
 | Recenter camera | V, middle mouse click | Right-stick click (R3) | |
+| Brake (hold) | B | B | B |
 | Full screen | F11 | | |
 | Menu | Esc | Start | On/Off |
 

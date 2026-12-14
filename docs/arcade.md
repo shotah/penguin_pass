@@ -116,13 +116,31 @@ to the settings profile every frame, not to the previous modified copy,
 and do not write it back to settings.
 
 While an effect is running, `pp-view::arcade::BoostVisualState` drives three
-coordinated visual cues colour-coded by kind (`#3DD68C` Feather, `#4FA8FF`
-Aero, `#FFD166` Burst): world-space slipstream ribbons and a road wake behind
-the rider (hidden in handlebar view), a subtle smoothed camera FOV kick, and
-an under-HUD periphery shader (upward air wisps for Feather; outer-edge radial
-wind streaks for Aero and Burst) kept clear of the central road and the bottom
-console. The powerup HUD slot uses the same accent for its icon, countdown arc,
-and active border.
+coordinated visual cues colour-coded and shaped distinctly by kind (`#3DD68C`
+Feather, `#4FA8FF` Aero, `#FFD166` Burst):
+
+- **Body-anchored 3D visuals** (`pp-godot/src/rider.rs`, hidden in handlebar
+  view) pinned every frame to the rider's live posed shoulders, hips, upper
+  back, and rear dropouts so they stay attached across seated, tucked, and
+  standing postures and every rider preset:
+  - *Feather*: four gentle rising updraft plumes curling upward off the
+    shoulders and hips plus a calm concentric lift-cushion halo beneath the
+    wheelbase.
+  - *Aero*: four sleek inward-converging laminar slipstream ribbons off the
+    shoulders and hips, a delicate arched spine flow sheet grazing off the
+    upper back, and a smooth twin-track slipstream sheen behind the rear tyre.
+  - *Burst*: four snappy ember-gold tapered streaks off the shoulders and rear
+    dropouts, expanding concentric propulsion rings pulsing backward off the
+    rear wheel, and a swept-chevron road wake behind the rear tyre.
+- **Subtle smoothed camera FOV kick** (`1.6°` Feather, `3.8°` Aero, `6.0°`
+  Burst, scaled down in aerial views).
+- **Under-HUD periphery shader** (`pp-godot/src/hud.rs`) kept clear of the
+  central road and bottom console: gentle upward side air wisps for Feather,
+  fine steady laminar edge needles for Aero, and staccato ember-gold radial
+  dashes with an activation pulse ring for Burst.
+
+The powerup HUD slot uses the same accent for its icon, countdown arc, and
+active border.
 
 ## Badges
 

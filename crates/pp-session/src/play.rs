@@ -43,6 +43,8 @@ pub struct SegmentInfo {
     pub start_m: f64,
     /// Finish line, in meters along the lap. A sprint may wrap past the start.
     pub end_m: f64,
+    /// Optional climb category label (for example `"HC"`, `"Cat 1"`).
+    pub category: Option<String>,
     /// Stored best, in seconds. `None` when the rider has no best yet.
     pub best_s: Option<f64>,
 }
@@ -508,6 +510,7 @@ impl Play {
                 kind: segment.kind,
                 start_m: segment.start_m,
                 end_m: segment.end_m,
+                category: segment.category.clone(),
                 best_s: efforts
                     .iter()
                     .find(|effort| effort.segment_id == segment.id)
@@ -1062,7 +1065,7 @@ mod tests {
             session.set_rides_dir(Some(dir.path().to_path_buf()));
             session.set_sim_power(1_200);
             let (time_s, _, record, _) =
-                finish_record_with_capture(&mut session, "Penguin Pass climb", 3_600.0);
+                finish_record_with_capture(&mut session, "Col du Pingouin", 3_600.0);
             (time_s, record)
         };
         assert!(record, "climb should store a segment record");
@@ -1119,10 +1122,12 @@ mod tests {
             for event in session.drain_events() {
                 if let RideEvent::SegmentFinished { name, capture, .. } = event {
                     match name.as_str() {
-                        "Penguin Pass climb" if climb_capture.is_none() => {
+                        "Col du Pingouin" if climb_capture.is_none() => {
                             climb_capture = Some(capture);
                         }
-                        "Sprint" if sprint_capture.is_none() => sprint_capture = Some(capture),
+                        "Village Creek Sprint" if sprint_capture.is_none() => {
+                            sprint_capture = Some(capture);
+                        }
                         "Lap" if lap_capture.is_none() => lap_capture = Some(capture),
                         _ => {}
                     }
@@ -1162,20 +1167,20 @@ mod tests {
         let entered = ride_for_event(
             &mut slow,
             1_200.0,
-            |event| matches!(event, RideEvent::SegmentEntered { name } if name == "Penguin Pass climb"),
+            |event| matches!(event, RideEvent::SegmentEntered { name } if name == "Col du Pingouin"),
         );
         assert!(
-            (6_950.0..7_100.0).contains(&entered),
+            (7_100.0..7_250.0).contains(&entered),
             "climb entry at {entered}"
         );
 
-        let slow_time = finish_named(&mut slow, "Penguin Pass climb", 3_600.0);
+        let slow_time = finish_named(&mut slow, "Col du Pingouin", 3_600.0);
         slow.end_ride();
 
         let mut fast = Session::new(quiet());
         fast.set_rides_dir(Some(dir.path().to_path_buf()));
         fast.set_sim_power(1_200);
-        let (fast_time, previous, record) = finish_record(&mut fast, "Penguin Pass climb", 3_600.0);
+        let (fast_time, previous, record) = finish_record(&mut fast, "Col du Pingouin", 3_600.0);
         assert!(record, "faster ride should set the record");
         let previous = previous.expect("the slow ride stored a best");
         assert!(
@@ -1191,7 +1196,7 @@ mod tests {
             .play()
             .segments
             .into_iter()
-            .find(|segment| segment.name == "Penguin Pass climb")
+            .find(|segment| segment.name == "Col du Pingouin")
             .and_then(|segment| segment.best_s);
         let best = best.expect("record persisted");
         assert!((best - fast_time).abs() < 0.05, "{best} vs {fast_time}");

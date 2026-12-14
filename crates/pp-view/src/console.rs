@@ -91,6 +91,8 @@ pub struct ConsoleModel {
     pub w_prime_pct: u8,
     /// Show the matchbook bar when anaerobic capacity is drained.
     pub w_prime_visible: bool,
+    /// Rider is holding the brake.
+    pub braking: bool,
 }
 
 /// Physics and sensor inputs for [`refresh`].
@@ -126,6 +128,8 @@ pub struct ConsoleInput {
     pub is_loop: bool,
     /// W′ remaining as a fraction of the rider's W′ capacity, `0.0..=1.0`.
     pub w_prime_fraction: f32,
+    /// Rider is holding the brake.
+    pub braking: bool,
 }
 
 /// Fill `model` from `input` and `chip`. Returns whether any string changed.
@@ -150,8 +154,16 @@ pub fn refresh(
         model.zone_index = zone;
         dirty = true;
     }
-    let label = zone_label(input.power_w, hero, input.ftp_w);
+    let label = if input.braking {
+        "BRAKING"
+    } else {
+        zone_label(input.power_w, hero, input.ftp_w)
+    };
     dirty |= assign(&mut model.zone_label, label);
+    if model.braking != input.braking {
+        model.braking = input.braking;
+        dirty = true;
+    }
     dirty |= write_optional_count(&mut model.cadence, scratch, input.cadence_rpm);
     dirty |= write_heart(&mut model.heart, scratch, input.heart_rate_bpm);
     dirty |= write_heart_zone(model, input);
@@ -487,6 +499,7 @@ mod tests {
             distance_left_m: 2900.0,
             is_loop: true,
             w_prime_fraction: 1.0,
+            braking: false,
         }
     }
 
@@ -674,6 +687,28 @@ mod tests {
         assert_eq!(model.heart_zone, 0);
         assert_eq!(model.heart_zone_tag, "");
         assert!(!refresh(&mut model, &mut scratch, &sample, &chip));
+    }
+
+    #[test]
+    fn braking_overrides_the_zone_label() {
+        let mut model = ConsoleModel::default();
+        let mut scratch = String::new();
+        let chip = simulated();
+        let mut sample = input();
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert!(!model.braking);
+        assert_eq!(model.zone_label, "Z4 THRESHOLD");
+
+        sample.braking = true;
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert!(model.braking);
+        assert_eq!(model.zone_label, "BRAKING");
+        assert!(!refresh(&mut model, &mut scratch, &sample, &chip));
+
+        sample.braking = false;
+        assert!(refresh(&mut model, &mut scratch, &sample, &chip));
+        assert!(!model.braking);
+        assert_eq!(model.zone_label, "Z4 THRESHOLD");
     }
 
     #[test]

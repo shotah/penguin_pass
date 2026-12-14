@@ -105,6 +105,27 @@ impl RiderModel {
         solve(&self.rig, input).into_pose()
     }
 
+    /// Pose rig only, for authored meshes that share the reference bike frame.
+    #[must_use]
+    pub fn pose_only_for_reference_bike(build: &RiderBuild, bike: BikeKind) -> Self {
+        Self {
+            parts: Vec::new(),
+            rig: Rig::reference_frame_fit(build, bike),
+        }
+    }
+
+    /// Saddle top offset from the reference bike, for a child mesh under `frame`.
+    #[must_use]
+    pub fn saddle_offset(&self) -> [f32; 3] {
+        (self.rig.saddle_top - Rig::new().saddle_top).to_array()
+    }
+
+    /// Bar-clamp offset from the reference bike, for a child mesh under `fork_bars`.
+    #[must_use]
+    pub fn cockpit_offset(&self) -> [f32; 3] {
+        (self.rig.bar_clamp - Rig::new().bar_clamp).to_array()
+    }
+
     #[cfg(test)]
     pub(crate) fn rig(&self) -> &Rig {
         &self.rig

@@ -27,6 +27,9 @@ render_mode diffuse_burley, specular_disabled;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
+varying float cam_y;
+varying float v_road_dist;
+varying float v_concavity;
 
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -41,6 +44,17 @@ float noise(vec2 p) {
     vec2 u = f * f * (3.0 - 2.0 * f);
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
+float fbm2(vec2 p) {
+    float n0 = noise(p);
+    vec2 p1 = vec2(p.x * 1.62 - p.y * 1.18, p.x * 1.18 + p.y * 1.62) + vec2(11.7, 23.4);
+    return n0 * 0.65 + noise(p1) * 0.35;
+}
+vec2 noise_grad(vec2 p, float eps) {
+    float c = noise(p);
+    float gx = (noise(p + vec2(eps, 0.0)) - c) / eps;
+    float gz = (noise(p + vec2(0.0, eps)) - c) / eps;
+    return vec2(gx, gz);
+}
 vec3 srgb_to_linear(vec3 c) {
     return pow(max(c, vec3(0.0)), vec3(2.2));
 }
@@ -48,6 +62,9 @@ vec3 srgb_to_linear(vec3 c) {
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+    cam_y = INV_VIEW_MATRIX[3].y;
+    v_road_dist = UV.x;
+    v_concavity = UV.y;
 }
 
 uniform sampler2D layer0 : source_color, repeat_enable, filter_linear_mipmap;
@@ -68,9 +85,9 @@ uniform float farmland = 0.0;
 uniform float desert_mode = 0.0;
 uniform vec3 haze_color : source_color = vec3(0.48, 0.60, 0.69);
 uniform vec3 horizon_color : source_color = vec3(0.62, 0.73, 0.78);
-uniform float ridge_haze_start = 320.0;
-uniform float ridge_haze_end = 2400.0;
-uniform float ridge_haze_strength = 0.34;
+uniform float ridge_haze_start = 240.0;
+uniform float ridge_haze_end = 2000.0;
+uniform float ridge_haze_strength = 0.42;
 uniform float haze_start = 1800.0;
 uniform float haze_end = 5600.0;
 uniform float snow_cover = 0.0;
@@ -79,74 +96,315 @@ void fragment() {
     float macro_broad = noise(world_pos.xz * 0.009);
     float macro_mid = noise(world_pos.xz * 0.036 + vec2(17.3, 9.1));
     float patch_t = macro_broad * 0.55 + macro_mid * 0.45;
-    float steep = clamp(1.0 - world_normal.y, 0.0, 1.0);
+    float n_len = length(world_normal);
+    vec3 wn_dir = n_len > 0.0001 ? (world_normal / n_len) : vec3(0.0, 1.0, 0.0);
+    float ny = clamp(wn_dir.y, -1.0, 1.0);
+    float steep = clamp(1.0 - ny, 0.0, 1.0);
+    float dist = length(VERTEX);
+    float near_detail = 1.0 - smoothstep(18.0, 110.0, dist);
+    float mid_detail = 1.0 - smoothstep(60.0, 280.0, dist);
+    float conc = clamp(v_concavity, -1.0, 1.0);
+    vec3 n_pert = vec3(0.0);
 
-    vec4 w = COLOR;
+    // MSAA evaluates varyings at the pixel center, which can extrapolate COLOR
+    // outside [0, 1] on grazing sub-pixel triangles; clamp before splatting.
+    vec4 w = clamp(COLOR, vec4(0.0), vec4(1.0));
     float w_sum = max(w.r + w.g + w.b + w.a, 0.001);
-    vec4 wn = w / w_sum;
+    vec4 wn = clamp(w / w_sum, vec4(0.0), vec4(1.0));
     vec3 weighted = layer_color0 * wn.r
         + layer_color1 * wn.g
         + layer_color2 * wn.b
         + layer_color3 * wn.a;
-    vec3 direct = srgb_to_linear(COLOR.rgb);
-    vec3 base = mix(direct, weighted, textured);
+    vec3 direct = srgb_to_linear(w.rgb);
+    float tex_t = clamp(textured, 0.0, 1.0);
+    vec3 base = mix(direct, weighted, tex_t);
 
-    float snow_mask = wn.a * textured;
+    float snow_mask = clamp(wn.a * tex_t, 0.0, 1.0);
     if (desert_mode > 0.5) {
         float strata = smoothstep(0.28, 0.72, fract(world_pos.y * 0.16 + macro_broad * 1.4));
         vec3 sandstone = mix(layer_color1, accent_color, strata * 0.78 + 0.14);
-        float cliff_t = smoothstep(0.12, 0.44, steep) * textured;
+        float cliff_t = smoothstep(0.12, 0.44, steep) * tex_t;
         base = mix(base, sandstone, cliff_t * 0.72);
         float drift = smoothstep(0.24, 0.76, patch_t);
         base *= mix(vec3(0.92, 0.91, 0.94), vec3(1.08, 1.03, 0.94), drift);
     } else if (farmland < 0.5) {
-        float meadow_sun = smoothstep(0.26, 0.76, patch_t) * (1.0 - smoothstep(0.18, 0.42, steep));
-        base = mix(base, accent_color, meadow_sun * wn.r * textured * 0.82);
-        float rock_strata = smoothstep(0.28, 0.72, fract(world_pos.y * 0.12 + macro_broad * 1.2));
+        // Layer B — 4-tone stylized alpine meadow & forest floor, wildflowers, turf grain, and rock strata.
+        float meadow_flat = 1.0 - smoothstep(0.18, 0.44, steep);
+        float eco_mask = clamp(wn.r + wn.g * 0.85, 0.0, 1.0) * tex_t * meadow_flat * (1.0 - snow_mask);
+        float meadow_sun = smoothstep(0.24, 0.76, patch_t) * meadow_flat;
+        base = mix(base, accent_color, meadow_sun * clamp(wn.r + wn.g * 0.48, 0.0, 1.0) * tex_t * 0.78);
+
+        float fern_n = fbm2(world_pos.xz * 0.024 + vec2(31.7, 53.2));
+        vec3 sage_fern = srgb_to_linear(vec3(0.19, 0.34, 0.21));
+        base = mix(base, sage_fern, smoothstep(0.48, 0.76, fern_n) * eco_mask * 0.64);
+
+        vec3 dry_knoll = mix(
+            srgb_to_linear(vec3(0.46, 0.44, 0.25)),
+            srgb_to_linear(vec3(0.56, 0.54, 0.29)),
+            wn.r
+        );
+        float knoll_t = smoothstep(0.04, 0.46, -conc + (macro_broad - 0.5) * 0.48) * eco_mask;
+        base = mix(base, dry_knoll, knoll_t * 0.62);
+
+        vec3 damp_moss = srgb_to_linear(vec3(0.16, 0.31, 0.18));
+        float hollow_t = smoothstep(0.06, 0.52, conc + (0.5 - macro_mid) * 0.30) * eco_mask;
+        base = mix(base, damp_moss, hollow_t * 0.58);
+
+        // Subtle painterly wildflower washes on sunny low-altitude flats.
+        float wf_zone = smoothstep(0.45, 0.68, wn.r)
+            * (1.0 - smoothstep(0.14, 0.23, steep))
+            * (1.0 - smoothstep(0.02, 0.10, snow_mask))
+            * tex_t * mid_detail;
+        if (wf_zone > 0.01) {
+            float wf_patch = smoothstep(0.50, 0.76, noise(world_pos.xz * 0.044 + vec2(61.3, 14.9)));
+            float wf_gold = smoothstep(0.66, 0.86, noise(world_pos.xz * 0.24 + vec2(7.1, 19.3)))
+                * wf_patch * wf_zone;
+            float wf_lav = smoothstep(0.70, 0.88, noise(world_pos.xz * 0.19 + vec2(43.8, 27.6)))
+                * (1.0 - wf_patch * 0.45) * smoothstep(0.46, 0.72, macro_mid) * wf_zone;
+            base = mix(base, srgb_to_linear(vec3(0.84, 0.73, 0.30)), wf_gold * 0.38);
+            base = mix(base, srgb_to_linear(vec3(0.62, 0.56, 0.76)), wf_lav * 0.32);
+        }
+
+        // Multi-scale painterly turf grain + soft brushy micro-normal (faded by near_detail).
+        float grass_ground = clamp(wn.r + wn.g, 0.0, 1.0) * (1.0 - snow_mask) * tex_t;
+        if (near_detail > 0.005 && grass_ground > 0.05) {
+            float turf_broad = fbm2(world_pos.xz * 0.11 + vec2(5.4, 13.8));
+            vec2 turf_rot = vec2(
+                world_pos.x * 0.34 - world_pos.z * 0.21,
+                world_pos.x * 0.21 + world_pos.z * 0.34
+            );
+            float turf_fine = noise(turf_rot);
+            float turf_grain = turf_broad * 0.55 + turf_fine * 0.45 - 0.5;
+            base *= 1.0 + turf_grain * 0.23 * near_detail * grass_ground;
+            vec2 g_turf = noise_grad(world_pos.xz * 0.32 + vec2(9.2, 4.7), 0.28);
+            n_pert += vec3(-g_turf.x, 0.0, -g_turf.y) * (0.14 * near_detail * grass_ground);
+        }
+
+        // Steep rock strata + carved strata normal perturbation.
+        float strata_coord = world_pos.y * 0.13 + macro_broad * 1.2 + noise(world_pos.xz * 0.05) * 0.32;
+        float rock_strata = smoothstep(0.28, 0.72, fract(strata_coord));
         float rock_mask = smoothstep(0.24, 0.50, steep);
-        vec3 rock_shift = mix(vec3(0.90, 0.93, 0.98), vec3(1.06, 1.05, 1.02), rock_strata);
+        vec3 rock_shift = mix(vec3(0.86, 0.90, 0.96), vec3(1.09, 1.07, 1.02), rock_strata);
         base *= mix(vec3(1.0), rock_shift, rock_mask * (1.0 - snow_mask));
+        if (mid_detail > 0.005 && rock_mask > 0.05) {
+            float strata_wave = cos(strata_coord * 6.2831853);
+            vec2 g_rock = noise_grad(world_pos.xz * 0.18 + vec2(world_pos.y * 0.08, 3.1), 0.25);
+            vec3 rock_p = vec3(-g_rock.x * 0.16, strata_wave * 0.18, -g_rock.y * 0.16);
+            n_pert += rock_p * (mid_detail * rock_mask * (1.0 - snow_mask * 0.7) * tex_t);
+        }
+
         vec3 macro_tint = mix(vec3(0.92, 0.95, 1.0), vec3(1.07, 1.04, 0.95), patch_t);
         base *= mix(macro_tint, vec3(1.0), snow_mask * 0.8);
+
+        // Canopy-matched far forest floor: beyond the 3D tree taper (95..230 m),
+        // blend gentle-to-moderate wooded slopes toward a dappled pine-canopy tone
+        // so distant ridges read as continuous alpine conifer forest instead of lawn.
+        float far_canopy_dist = smoothstep(95.0, 230.0, dist);
+        float canopy_slope = 1.0 - smoothstep(0.28, 0.56, steep);
+        float canopy_band = clamp(wn.g + wn.r * 0.65, 0.0, 1.0) * (1.0 - snow_mask) * tex_t;
+        float crown_coarse = noise(world_pos.xz * 0.085 + vec2(3.7, 11.4));
+        float crown_fine = noise(world_pos.xz * 0.21 + vec2(29.1, 6.3));
+        float crown_mottle = crown_coarse * 0.62 + crown_fine * 0.38;
+        vec3 canopy_dark = layer_color1 * 0.78;
+        vec3 canopy_lit = mix(layer_color1, accent_color * 0.82, 0.36);
+        vec3 canopy_col = mix(canopy_dark, canopy_lit, smoothstep(0.24, 0.78, crown_mottle));
+        base = mix(base, canopy_col, far_canopy_dist * canopy_slope * canopy_band * 0.74);
     } else {
+        // Layer C — 6-crop furrowed farmland with normal-shaded plow ridges and hedgerow ditches.
         vec3 macro_tint = mix(vec3(0.94, 0.96, 0.99), vec3(1.05, 1.03, 0.95), patch_t);
         base *= macro_tint;
-    }
 
-    if (farmland > 0.5) {
-        float cell_x = 260.0;
-        float cell_z = 340.0;
-        vec2 xz = world_pos.xz;
-        float col = floor((xz.x + 17.3) / cell_x);
+        float cell_x = 190.0;
+        float cell_z = 250.0;
+        vec2 warp = vec2(
+            noise(world_pos.xz * 0.0065 + vec2(3.1, 8.4)) - 0.5,
+            noise(world_pos.xz * 0.0065 + vec2(21.7, 5.2)) - 0.5
+        ) * 10.0;
+        vec2 xz = world_pos.xz + warp;
         float row = floor((xz.y + 23.7) / cell_z);
-        float off_x = hash(vec2(row, 19.0)) * 14.0;
-        float off_z = hash(vec2(col, 31.0)) * 14.0;
-        vec2 cell = vec2(xz.x - col * cell_x - off_x, xz.y - row * cell_z - off_z);
-        float pid = floor(hash(vec2(col, row)) * 4.0);
-        vec3 plot = srgb_to_linear(vec3(0.84, 0.65, 0.28));
-        if (pid > 0.5) plot = srgb_to_linear(vec3(0.77, 0.65, 0.40));
-        if (pid > 1.5) plot = srgb_to_linear(vec3(0.36, 0.48, 0.26));
-        if (pid > 2.5) plot = srgb_to_linear(vec3(0.23, 0.38, 0.21));
+        float row_shift = hash(vec2(row, 19.0)) * cell_x * 0.45;
+        float col = floor((xz.x + 17.3 + row_shift) / cell_x);
+        vec2 cell = vec2(
+            (xz.x + 17.3 + row_shift) - col * cell_x,
+            (xz.y + 23.7) - row * cell_z
+        );
+
+        float pid = floor(hash(vec2(col * 1.37 + 5.1, row * 2.13 + 3.7)) * 6.0);
+        vec3 plot = srgb_to_linear(vec3(0.76, 0.62, 0.34)); // 0: sun-bleached golden wheat
+        float furrow_amp = 0.085;
+        float furrow_n_str = 0.14;
+        if (pid > 0.5) {
+            plot = srgb_to_linear(vec3(0.68, 0.61, 0.46)); // 1: pale harvested stubble
+            furrow_amp = 0.08;
+            furrow_n_str = 0.15;
+        }
+        if (pid > 1.5) {
+            plot = srgb_to_linear(vec3(0.34, 0.27, 0.20)); // 2: freshly plowed dark loam
+            furrow_amp = 0.105;
+            furrow_n_str = 0.28;
+        }
+        if (pid > 2.5) {
+            plot = srgb_to_linear(vec3(0.38, 0.40, 0.26)); // 3: dusty late-autumn olive cover
+            furrow_amp = 0.07;
+            furrow_n_str = 0.12;
+        }
+        if (pid > 3.5) {
+            plot = srgb_to_linear(vec3(0.54, 0.50, 0.33)); // 4: dry weathered prairie grass
+            furrow_amp = 0.055;
+            furrow_n_str = 0.09;
+        }
+        if (pid > 4.5) {
+            plot = srgb_to_linear(vec3(0.63, 0.49, 0.30)); // 5: weathered ochre-russet fallow
+            furrow_amp = 0.085;
+            furrow_n_str = 0.15;
+        }
+
+        float edge_x = min(cell.x, cell_x - cell.x);
+        float edge_z = min(cell.y, cell_z - cell.y);
+        float edge = min(edge_x, edge_z);
+        float hedge_mask = 1.0 - smoothstep(1.2, 5.5, edge);
+
         float ns = mod(col + row, 2.0);
         float coord = ns < 1.0 ? cell.x : cell.y;
-        plot *= 1.0 + sin(coord * 0.35) * 0.03;
-        float edge = min(min(cell.x, cell_x - cell.x), min(cell.y, cell_z - cell.y));
-        float border = smoothstep(3.2, 0.8, edge);
-        plot = mix(plot * 0.84, plot, border);
-        base = mix(base, plot * mix(vec3(0.96), vec3(1.04), patch_t), 0.72);
+        vec2 furrow_dir = ns < 1.0 ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+        float fine_phase = coord * 1.15;
+        float track_phase = coord * 0.36;
+        float furrow_shade = sin(fine_phase) * near_detail * furrow_amp
+            + sin(track_phase) * mid_detail * 0.032;
+        plot *= 1.0 + furrow_shade * (1.0 - hedge_mask);
+
+        if (mid_detail > 0.005) {
+            float furrow_slope = cos(fine_phase) * near_detail * furrow_n_str
+                + cos(track_phase) * mid_detail * (furrow_n_str * 0.26);
+            n_pert += vec3(-furrow_dir.x, 0.0, -furrow_dir.y)
+                * (furrow_slope * tex_t * (1.0 - hedge_mask));
+        }
+
+        vec3 hedge_col = mix(
+            srgb_to_linear(vec3(0.31, 0.32, 0.22)),
+            srgb_to_linear(vec3(0.45, 0.41, 0.28)),
+            fbm2(world_pos.xz * 0.18)
+        );
+        plot = mix(plot, hedge_col, hedge_mask * 0.88);
+        if (mid_detail > 0.005 && hedge_mask > 0.02) {
+            vec2 edge_dir = edge_x < edge_z
+                ? vec2(cell.x < cell_x * 0.5 ? 1.0 : -1.0, 0.0)
+                : vec2(0.0, cell.y < cell_z * 0.5 ? 1.0 : -1.0);
+            float ditch_ridge = sin(clamp(edge / 5.5, 0.0, 1.0) * 3.14159265);
+            n_pert += vec3(edge_dir.x, 0.0, edge_dir.y)
+                * (ditch_ridge * 0.18 * hedge_mask * mid_detail * tex_t);
+        }
+
+        base = mix(base, plot * mix(vec3(0.94), vec3(1.05), patch_t), 0.86 * tex_t);
     }
 
     float weather_snow = clamp(snow_cover, 0.0, 1.0) * (1.0 - desert_mode)
-        * smoothstep(0.30, 0.72, world_normal.y + (patch_t - 0.5) * 0.28);
+        * smoothstep(0.30, 0.72, ny + (patch_t - 0.5) * 0.28);
     vec3 weather_snow_col = mix(srgb_to_linear(vec3(0.84, 0.89, 0.94)), layer_color3, 0.55);
     base = mix(base, weather_snow_col, weather_snow * 0.86);
-    snow_mask = max(snow_mask, weather_snow * 0.85);
+    snow_mask = clamp(max(snow_mask, weather_snow * 0.85), 0.0, 1.0);
 
-    float dist = length(VERTEX);
+    // Layer D — Wind-carved alpine snow sastrugi ripples & exposed ridge granite.
+    if (snow_mask > 0.05 && desert_mode < 0.5) {
+        float ca = 0.8660254;
+        float sa = 0.5;
+        vec2 rot_p = vec2(
+            world_pos.x * ca - world_pos.z * sa,
+            world_pos.x * sa + world_pos.z * ca
+        );
+        vec2 sastrugi_p = vec2(rot_p.x * 0.065, rot_p.y * 0.228);
+        float sas_broad = fbm2(sastrugi_p);
+        float sas_fine = noise(sastrugi_p * 2.1 + vec2(13.4, 7.9));
+        float ripple = smoothstep(0.24, 0.78, sas_broad * 0.68 + sas_fine * 0.32);
+        float hollow_shadow = smoothstep(-0.10, 0.65, conc);
+        vec3 snow_crest = srgb_to_linear(vec3(0.96, 0.95, 0.91));
+        vec3 snow_trough = srgb_to_linear(vec3(0.74, 0.82, 0.90));
+        float trough_t = clamp((1.0 - ripple) * 0.72 + hollow_shadow * 0.38, 0.0, 1.0);
+        vec3 snow_col = mix(snow_crest, snow_trough, trough_t * (0.45 + 0.55 * mid_detail));
+        base = mix(base, snow_col, snow_mask * 0.88);
+
+        if (mid_detail > 0.005) {
+            vec2 g_sas = noise_grad(sastrugi_p, 0.24);
+            vec2 g_rot = vec2(g_sas.x * 0.065, g_sas.y * 0.228) * 3.8;
+            vec2 g_world = vec2(
+                g_rot.x * ca + g_rot.y * sa,
+                -g_rot.x * sa + g_rot.y * ca
+            );
+            n_pert += vec3(-g_world.x, 0.0, -g_world.y) * (0.34 * snow_mask * mid_detail * tex_t);
+        }
+
+        float convex_expose = smoothstep(-0.15, -0.58, conc);
+        float steep_expose = smoothstep(0.26, 0.52, steep);
+        float scour_n = fbm2(world_pos.xz * 0.08 + vec2(19.1, 41.7));
+        float rock_peek = clamp(
+            max(convex_expose * 0.78, steep_expose * 0.92) * smoothstep(0.32, 0.66, scour_n),
+            0.0,
+            1.0
+        ) * snow_mask * tex_t;
+        vec3 scoured_granite = mix(
+            srgb_to_linear(vec3(0.32, 0.36, 0.42)),
+            srgb_to_linear(vec3(0.46, 0.50, 0.56)),
+            smoothstep(0.30, 0.72, fract(world_pos.y * 0.15 + macro_broad))
+        );
+        base = mix(base, scoured_granite, rock_peek * 0.85);
+    }
+
+    // Layer E — Organic noise-warped roadside earth/gravel verge.
+    if (near_detail > 0.005 && tex_t > 0.05 && v_road_dist < 9.5) {
+        float verge_warp = (fbm2(world_pos.xz * 0.16 + vec2(17.1, 29.4)) - 0.5) * 3.0;
+        float verge_edge = 1.0 - smoothstep(3.4, 6.6, v_road_dist + verge_warp);
+        float grit = fbm2(world_pos.xz * 0.88 + vec2(3.7, 11.2));
+        float tuft_breakup = mix(0.65, 1.0, smoothstep(0.24, 0.72, grit));
+        float verge_mask = verge_edge * tuft_breakup * near_detail * tex_t;
+        if (verge_mask > 0.005) {
+            vec3 verge_col = srgb_to_linear(vec3(0.49, 0.46, 0.39));
+            if (farmland > 0.5) {
+                verge_col = srgb_to_linear(vec3(0.55, 0.47, 0.35));
+            } else if (desert_mode > 0.5) {
+                verge_col = srgb_to_linear(vec3(0.66, 0.53, 0.39));
+            }
+            verge_col = mix(verge_col, srgb_to_linear(vec3(0.68, 0.72, 0.77)), snow_mask);
+            verge_col *= mix(0.88, 1.12, grit);
+            base = mix(base, verge_col, verge_mask * 0.62);
+            vec2 g_grit = noise_grad(world_pos.xz * 0.85 + vec2(5.1, 8.9), 0.26);
+            n_pert += vec3(-g_grit.x, 0.0, -g_grit.y) * (0.14 * verge_mask);
+        }
+    }
+
+    // Layer A — Drifting large-scale cloud shadows across all biomes.
+    vec2 cloud_uv0 = world_pos.xz * 0.0028 + vec2(TIME * 0.012, TIME * 0.006);
+    vec2 cloud_uv1 = world_pos.xz * 0.0062 + vec2(TIME * 0.018, -TIME * 0.009) + vec2(41.2, 19.8);
+    float cloud = noise(cloud_uv0) * 0.65 + noise(cloud_uv1) * 0.35;
+    float sun_lit = smoothstep(0.36, 0.68, cloud);
+    float cloud_fade = (1.0 - smoothstep(haze_start * 0.55, haze_start * 1.15, dist)) * tex_t;
+    vec3 cloud_tint = mix(vec3(0.81, 0.85, 0.92), vec3(1.04, 1.02, 0.98), sun_lit);
+    base *= mix(vec3(1.0), cloud_tint, cloud_fade);
+
+    float np_len_sq = dot(n_pert, n_pert);
+    if (np_len_sq > 1.0e-6) {
+        if (np_len_sq > 0.3025) {
+            n_pert *= 0.55 * inversesqrt(np_len_sq);
+        }
+        vec3 perturbed_world = normalize(wn_dir + n_pert);
+        if (!FRONT_FACING) {
+            perturbed_world = -perturbed_world;
+        }
+        NORMAL = normalize((VIEW_MATRIX * vec4(perturbed_world, 0.0)).xyz);
+    }
+
     float ridge_t = smoothstep(ridge_haze_start, ridge_haze_end, dist);
     float far_t = smoothstep(haze_start, haze_end, dist);
-    vec3 graded = mix(base, haze_color, ridge_t * ridge_haze_strength);
-    ALBEDO = mix(graded, horizon_color, far_t);
+    float valley_drop = clamp((cam_y - world_pos.y) / 280.0, 0.0, 1.0);
+    float valley_mist = valley_drop * smoothstep(ridge_haze_start * 0.85, haze_start, dist) * 0.22
+        + valley_drop * far_t * 0.16;
+    float mist_t = clamp(
+        ridge_t * ridge_haze_strength + valley_mist * (1.0 - desert_mode * 0.45),
+        0.0,
+        0.78
+    );
+    vec3 mist_col = mix(haze_color, horizon_color, clamp(valley_drop * 0.45 + far_t * 0.35, 0.0, 1.0));
+    vec3 graded = mix(base, mist_col, mist_t);
+    ALBEDO = mix(graded, horizon_color, clamp(far_t + valley_drop * far_t * 0.12, 0.0, 1.0));
     ROUGHNESS = mix(0.98, 0.94, snow_mask);
 }
 "#;
@@ -399,12 +657,19 @@ pub(crate) fn notches_for_crossings(course: &Course, field: &Field) -> Vec<Groun
             continue;
         };
         let viaduct = is_viaduct_crossing(span.length_m, span.drop_m);
+        // Inset the terrain cut cleanly inside the solid stone abutments / end piers
+        // so the 4 m terrain grid does not slope down into a pit outside the bridge.
+        let half_length_m = if viaduct {
+            (span.half_length_m - 1.15).max(8.0)
+        } else {
+            (span.half_length_m - 1.35).max(2.0)
+        };
         notches.push(GroundNotch {
             x: span.pos[0],
             z: span.pos[2],
             dir_x: span.dir_x,
             dir_z: span.dir_z,
-            half_length_m: span.half_length_m,
+            half_length_m,
             half_width_m: if viaduct { 28.0 } else { 8.4 },
             floor_y: if viaduct {
                 span.floor_y - 1.5 - span.half_length_m * span.pitch_rad.sin().abs()
@@ -561,10 +826,12 @@ fn landmark_beside_road(
     })
 }
 
-/// Scatter footprint and checksum hook for the Penguin Pass alpine hut.
+/// Scatter footprint and landmark hook for the Penguin Pass alpine hut.
+///
+/// Suppressed when the course already pins a `"hut"` via `course.landmarks()`.
 #[must_use]
 pub(crate) fn penguin_pass_hut_landmark(course: &Course, field: &Field) -> Option<PlacedLandmark> {
-    if course.name() != "Penguin Pass" {
+    if course.name() != "Penguin Pass" || course.landmarks().iter().any(|site| site.id == "hut") {
         return None;
     }
     let crest_m = penguin_pass_crest_distance_m(course);
@@ -585,12 +852,15 @@ pub(crate) fn penguin_pass_hut_landmark(course: &Course, field: &Field) -> Optio
 }
 
 /// Km 0 valley village beside the start straight on Penguin Pass.
+///
+/// Suppressed when the course already pins a `"village"` via `course.landmarks()`.
 #[must_use]
 pub(crate) fn penguin_pass_km0_village_landmark(
     course: &Course,
     field: &Field,
 ) -> Option<PlacedLandmark> {
-    if course.name() != "Penguin Pass" {
+    if course.name() != "Penguin Pass" || course.landmarks().iter().any(|site| site.id == "village")
+    {
         return None;
     }
     landmark_beside_road(
@@ -606,6 +876,18 @@ pub(crate) fn penguin_pass_km0_village_landmark(
             parallel_to_road: true,
         },
     )
+}
+
+/// Closed-course [`Field`] with directed authored zones, theme relief, and bridge notches.
+#[must_use]
+pub(crate) fn closed_course_field(course: &Course, raw: &[[f32; 3]], theme: &Theme) -> Field {
+    let mut field = Field::new(raw, theme.seed as i32);
+    field.set_course_zones(course);
+    field.use_relief(theme.relief.clone(), theme.seed);
+    apply_crossing_notches(course, &mut field);
+    field.set_gallery_mounds(super::bake::gallery_mounds_for_course(course));
+    field.set_road_banks(&super::bake::road_bank_rad_per_centerline_sample(course));
+    field
 }
 
 /// Sliding window for endless rides: short bake reach and theme snow line.
@@ -800,9 +1082,19 @@ mod crossing_tests {
         field.use_relief(pp_view::theme::Theme::builtin().relief.clone(), 0);
         let notches = notches_for_crossings(&course, &field);
         assert_eq!(notches.len(), 4);
+        assert!(
+            notches[0].half_length_m > 4.35 && notches[0].half_length_m < 5.0,
+            "bridge notch should clear the 4.35 m arch while staying inside the 5.80 m abutments: {}",
+            notches[0].half_length_m
+        );
         assert!((notches[0].half_width_m - 8.4).abs() < 0.01);
         assert!((notches[0].side_blend_m - 3.8).abs() < 0.01);
         for viaduct in &notches[1..] {
+            assert!(
+                viaduct.half_length_m > 20.8 && viaduct.half_length_m < 21.5,
+                "viaduct notch should clear the outer arches while staying inside end piers: {}",
+                viaduct.half_length_m
+            );
             assert!((viaduct.half_width_m - 28.0).abs() < 0.01);
             assert!((viaduct.side_blend_m - 14.0).abs() < 0.01);
         }
@@ -834,5 +1126,36 @@ mod crossing_tests {
         });
         assert_eq!(creek.len(), 3);
         assert_eq!(creek[0].0, "pp_creek_tunnel");
+    }
+}
+
+#[cfg(test)]
+mod terrain_shader_tests {
+    use super::TERRAIN_SHADER;
+
+    #[test]
+    fn terrain_shader_clamps_vertex_color_before_splat() {
+        assert!(
+            TERRAIN_SHADER.contains("clamp(COLOR, vec4(0.0), vec4(1.0))"),
+            "terrain fragment should clamp COLOR for MSAA extrapolation"
+        );
+        assert!(
+            !TERRAIN_SHADER.contains("srgb_to_linear(COLOR.rgb)"),
+            "terrain should not pass raw COLOR.rgb to srgb_to_linear"
+        );
+    }
+
+    #[test]
+    fn terrain_shader_has_stylized_surface_layers() {
+        assert!(
+            TERRAIN_SHADER.contains("render_mode diffuse_burley, specular_disabled;"),
+            "terrain must stay matte travel-poster (and keep horizon_peak_material replace target)"
+        );
+        assert!(TERRAIN_SHADER.contains("v_road_dist = UV.x;"));
+        assert!(TERRAIN_SHADER.contains("v_concavity = UV.y;"));
+        assert!(TERRAIN_SHADER.contains("TIME * 0.012"));
+        assert!(TERRAIN_SHADER.contains("VIEW_MATRIX * vec4(perturbed_world, 0.0)"));
+        assert!(TERRAIN_SHADER.contains("near_detail"));
+        assert!(TERRAIN_SHADER.contains("mid_detail"));
     }
 }

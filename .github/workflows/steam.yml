@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   linux-steam:
-    name: linux (steam)
+    name: Build & export Linux Steam depot
     if: github.event_name == 'workflow_dispatch' || vars.STEAM_APP_ID != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -152,7 +152,7 @@ jobs:
           retention-days: 7
 
   windows-steam:
-    name: windows (steam)
+    name: Windows Steam
     if: github.event_name == 'workflow_dispatch' || vars.STEAM_APP_ID != ''
     uses: ./.github/workflows/desktop-player.yml
     with:
@@ -165,7 +165,7 @@ jobs:
       steam_app_id: ${{ vars.STEAM_APP_ID }}
 
   macos-steam:
-    name: macos (steam)
+    name: macOS Steam
     if: github.event_name == 'workflow_dispatch' || vars.STEAM_APP_ID != ''
     uses: ./.github/workflows/desktop-player.yml
     with:
@@ -178,7 +178,7 @@ jobs:
       steam_app_id: ${{ vars.STEAM_APP_ID }}
 
   deploy:
-    name: deploy (steam)
+    name: Deploy to SteamPipe
     if: github.event_name == 'workflow_dispatch' || vars.STEAM_APP_ID != ''
     needs:
       - linux-steam

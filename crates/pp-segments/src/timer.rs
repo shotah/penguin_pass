@@ -485,6 +485,7 @@ mod tests {
                 kind: SegmentKind::Lap,
                 start_m: 0.0,
                 end_m: 2_000.0,
+                category: None,
             },
             Segment {
                 id: "climb".to_owned(),
@@ -492,6 +493,7 @@ mod tests {
                 kind: SegmentKind::Climb,
                 start_m: 400.0,
                 end_m: 1_200.0,
+                category: None,
             },
             Segment {
                 id: "sprint".to_owned(),
@@ -499,6 +501,7 @@ mod tests {
                 kind: SegmentKind::Sprint,
                 start_m: 1_400.0,
                 end_m: 1_650.0,
+                category: None,
             },
             Segment {
                 id: "wrap".to_owned(),
@@ -506,6 +509,7 @@ mod tests {
                 kind: SegmentKind::Sprint,
                 start_m: 1_900.0,
                 end_m: 50.0,
+                category: None,
             },
         ]
     }
@@ -789,6 +793,7 @@ mod tests {
                 kind: SegmentKind::Lap,
                 start_m: 0.0,
                 end_m: 1_000.0,
+                category: None,
             },
             Segment {
                 id: "climb".to_owned(),
@@ -796,6 +801,7 @@ mod tests {
                 kind: SegmentKind::Climb,
                 start_m: 100.0,
                 end_m: 300.0,
+                category: None,
             },
         ];
         let mut timer = SegmentTimer::new(segments, &[]);

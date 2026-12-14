@@ -839,6 +839,25 @@ impl Session {
         self.apply_sim_power();
     }
 
+    /// Brake amount for later ride steps, as a fraction of full braking.
+    ///
+    /// Forwards to [`Ride::set_brake`](pp_course::Ride::set_brake).
+    pub fn set_brake(&mut self, amount: f32) {
+        self.ride.set_brake(amount);
+    }
+
+    /// Brake amount on the active ride.
+    #[must_use]
+    pub fn brake(&self) -> f32 {
+        self.ride.brake()
+    }
+
+    /// True when any braking is applied on the active ride.
+    #[must_use]
+    pub fn is_braking(&self) -> bool {
+        self.ride.brake() > 0.0
+    }
+
     /// Simulated target power, in watts. Unchanged while a real trainer is active.
     #[must_use]
     pub fn sim_power_w(&self) -> u16 {
@@ -1912,7 +1931,7 @@ impl Session {
     }
 
     fn commit_course(&mut self, course: Course, choice: CourseChoice) {
-        self.swap_road(BuiltRoad::Course(course), Some(choice));
+        self.swap_road(BuiltRoad::Course(Box::new(course)), Some(choice));
     }
 
     fn commit_road(&mut self, road: BuiltRoad, choice: CourseChoice) {
@@ -1920,7 +1939,7 @@ impl Session {
     }
 
     fn install_guest_course(&mut self, course: Course) {
-        self.swap_road(BuiltRoad::Course(course), None);
+        self.swap_road(BuiltRoad::Course(Box::new(course)), None);
     }
 
     fn swap_road(&mut self, road: BuiltRoad, choice: Option<CourseChoice>) {
@@ -3084,7 +3103,7 @@ impl Session {
                 course_sel::build_road(&prefs.course, prefs.course_reversed, &self.custom_routes)
         {
             if let BuiltRoad::Course(course) = road {
-                self.install_guest_course(course);
+                self.install_guest_course(*course);
             } else {
                 self.commit_road(road, prefs.course.clone());
             }
@@ -4750,7 +4769,7 @@ fn grade_extremes(course: &Course) -> (f32, f32) {
 
 fn grade_extremes_road(road: &BuiltRoad) -> (f32, f32) {
     match road {
-        BuiltRoad::Course(course) => grade_extremes(course),
+        BuiltRoad::Course(course) => grade_extremes(course.as_ref()),
         BuiltRoad::Endless { route, .. } => {
             grade_extremes_path(route.as_ref(), course_sel::ENDLESS_PREVIEW_M)
         }
@@ -4775,7 +4794,7 @@ fn grade_extremes_path(path: &dyn PathSample, length_m: f64) -> (f32, f32) {
 
 fn ride_from_built(road: BuiltRoad, rider: pp_core::RiderProfile) -> Ride {
     match road {
-        BuiltRoad::Course(course) => Ride::new(course, rider),
+        BuiltRoad::Course(course) => Ride::new(*course, rider),
         BuiltRoad::Endless { route, name, meta } => {
             Ride::on_path_at(route, name, meta, rider, course_sel::ENDLESS_START_M)
         }

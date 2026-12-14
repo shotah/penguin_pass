@@ -69,6 +69,9 @@ pub struct AerialFrame {
     pub look_ahead_m: f32,
     pub look_slope_follow: f32,
     pub fov: f32,
+    /// Subtle horizon roll into corners, in radians. Positive rolls clockwise
+    /// (right side down) into a right turn; `0.0` on straight or level shots.
+    pub roll_rad: f32,
 }
 
 pub const DRONE_RADIUS_M: f32 = 11.0;
@@ -97,6 +100,7 @@ const CHASE_GRADE_TAU_S: f32 = 0.55;
 const CHASE_VIADUCT_TAU_S: f32 = 0.70;
 const CHASE_GLANCE_TAU_S: f32 = 0.45;
 const CHASE_SLOPE_TAU_S: f32 = 0.50;
+const CHASE_ROLL_TAU_S: f32 = 0.45;
 
 /// Blend factor toward a lag target: `1 - exp(-dt / tau)`.
 #[must_use]
@@ -365,6 +369,7 @@ pub struct ChaseState {
     viaduct: ExpFollow,
     glance: ExpFollow,
     slope_follow: ExpFollow,
+    roll: ExpFollow,
 }
 
 impl ChaseState {
@@ -379,6 +384,7 @@ impl ChaseState {
         self.viaduct.reset();
         self.glance.reset();
         self.slope_follow.reset();
+        self.roll.reset();
     }
 
     /// Computes rider-local chase framing from live road context.
@@ -444,6 +450,20 @@ impl ChaseState {
             up_m += (ctx.time_s * 0.17).sin() * 0.05 * drift_scale;
         }
 
+        let est_curvature = ctx.look_ahead_turn_rad.clamp(-0.85, 0.85) / 28.0;
+        let bank_rad = if ctx.is_trail {
+            0.0
+        } else {
+            road_bank_rad(est_curvature)
+        };
+        let corner_lean_rad = if ctx.is_trail {
+            trail_corner_lean(ctx.look_ahead_turn_rad, ctx.speed_mps, 0.0)
+        } else {
+            road_corner_lean_rad(est_curvature, ctx.speed_mps, 0.0)
+        };
+        let roll_target = chase_corner_roll_rad(bank_rad, corner_lean_rad, ctx.speed_mps);
+        let roll_rad = self.roll.follow(roll_target, dt_s, CHASE_ROLL_TAU_S);
+
         AerialFrame {
             right_m,
             up_m,
@@ -453,6 +473,7 @@ impl ChaseState {
             look_ahead_m,
             look_slope_follow,
             fov,
+            roll_rad,
         }
     }
 }
@@ -561,6 +582,11 @@ impl FreeLook {
             look_ahead_m: look_ahead_o,
             look_slope_follow: frame.look_slope_follow,
             fov: frame.fov,
+            roll_rad: if self.is_active() {
+                0.0
+            } else {
+                frame.roll_rad
+            },
         }
     }
 
@@ -615,6 +641,7 @@ impl ScenicDirector {
                 look_ahead_m: 14.0,
                 look_slope_follow: 0.30,
                 fov: 56.0,
+                roll_rad: 0.0,
             },
             1 => AerialFrame {
                 right_m: 2.1,
@@ -625,6 +652,7 @@ impl ScenicDirector {
                 look_ahead_m: -2.0,
                 look_slope_follow: 0.25,
                 fov: 52.0,
+                roll_rad: 0.0,
             },
             2 => AerialFrame {
                 right_m: 2.8,
@@ -635,6 +663,7 @@ impl ScenicDirector {
                 look_ahead_m: 16.0,
                 look_slope_follow: 0.30,
                 fov: 58.0,
+                roll_rad: 0.0,
             },
             3 => AerialFrame {
                 right_m: 4.8,
@@ -645,6 +674,7 @@ impl ScenicDirector {
                 look_ahead_m: 4.5,
                 look_slope_follow: 0.25,
                 fov: 54.0,
+                roll_rad: 0.0,
             },
             _ => AerialFrame {
                 right_m: -4.2,
@@ -655,6 +685,7 @@ impl ScenicDirector {
                 look_ahead_m: 22.0,
                 look_slope_follow: 0.40,
                 fov: 52.0,
+                roll_rad: 0.0,
             },
         }
     }
@@ -702,6 +733,108 @@ impl Default for ScenicDirector {
     }
 }
 
+/// Comfortable alpine road superelevation / banking angle for a paved curve, in radians.
+///
+/// `signed_curvature` is `κ = d(heading)/ds` in `rad/m` (positive = right turn,
+/// negative = left turn).
+/// - Near-straights (`|κ| < 0.0008`, `R > 1250 m`) stay completely flat (`0.0`).
+/// - Medium and fast sweepers (`R ≈ 50..350 m`) ramp smoothly up to `±0.105 rad` (`≈ ±6.0°`).
+/// - Ultra-tight slow hairpins (`R < 45 m`, `|κ| > 0.022`) taper gently back down toward
+///   `±0.045 rad` (`≈ ±2.6°`) so slow climbing switchbacks stay natural.
+///
+/// Sign: positive `bank_rad` = right turn = right road edge (`+side`) lowers by
+/// `-offset * sin(bank_rad)` and left edge (`-side`) rises, banking into the apex.
+#[must_use]
+pub fn road_bank_rad(signed_curvature: f32) -> f32 {
+    const DEADZONE_K: f32 = 0.0008;
+    const FULL_BANK_K: f32 = 0.0045;
+    const TAPER_START_K: f32 = 0.020;
+    const TAPER_END_K: f32 = 0.050;
+    const MAX_BANK_RAD: f32 = 0.105;
+    const HAIRPIN_BANK_RAD: f32 = 0.045;
+
+    if !signed_curvature.is_finite() {
+        return 0.0;
+    }
+    let abs_k = signed_curvature.abs();
+    if abs_k < DEADZONE_K {
+        return 0.0;
+    }
+
+    let mag = if abs_k < FULL_BANK_K {
+        let t = (abs_k - DEADZONE_K) / (FULL_BANK_K - DEADZONE_K);
+        MAX_BANK_RAD * smoothstep(t)
+    } else if abs_k <= TAPER_START_K {
+        MAX_BANK_RAD
+    } else {
+        let t = (abs_k - TAPER_START_K) / (TAPER_END_K - TAPER_START_K);
+        MAX_BANK_RAD + (HAIRPIN_BANK_RAD - MAX_BANK_RAD) * smoothstep(t)
+    };
+    mag * signed_curvature.signum()
+}
+
+/// Speed-coupled road bicycle lean angle into a corner, in radians.
+///
+/// Models centripetal equilibrium `atan(v² * κ / 9.81)` scaled by `0.85` so the
+/// lean reads naturally from the chase camera, adds `lane_lean_rad`, and clamps
+/// to `±0.46 rad` (`≈ ±26.4°`).
+///
+/// Sign matches [`crate::lane::LanePose::lean_rad`] and `Rider::place`:
+/// positive rolls to the rider's right (right turn), negative to the rider's left.
+#[must_use]
+pub fn road_corner_lean_rad(signed_curvature: f32, speed_mps: f32, lane_lean_rad: f32) -> f32 {
+    const GRAVITY_MPS2: f32 = 9.81;
+    const VISUAL_SCALE: f32 = 0.85;
+    const MAX_LEAN_RAD: f32 = 0.46;
+
+    let kappa = if signed_curvature.is_finite() {
+        signed_curvature
+    } else {
+        0.0
+    };
+    let v = if speed_mps.is_finite() {
+        speed_mps.max(0.0)
+    } else {
+        0.0
+    };
+    let lane = if lane_lean_rad.is_finite() {
+        lane_lean_rad
+    } else {
+        0.0
+    };
+    let ideal = (v * v * kappa / GRAVITY_MPS2).atan();
+    (ideal * VISUAL_SCALE + lane).clamp(-MAX_LEAN_RAD, MAX_LEAN_RAD)
+}
+
+/// Subtle, zero-nausea chase-camera horizon roll into corners, in radians.
+///
+/// Stays `0.0` at or below `4.0 m/s` (`~14 km/h`), ramps smoothly in above
+/// `4.0 m/s`, blends `bank_rad * 0.35 + corner_lean_rad * 0.14`, and clamps
+/// strictly to `±0.085 rad` (`≈ ±4.9°`).
+///
+/// Positive rolls clockwise (right side dips into a right turn).
+#[must_use]
+pub fn chase_corner_roll_rad(bank_rad: f32, corner_lean_rad: f32, speed_mps: f32) -> f32 {
+    const ROLL_SPEED_MIN_MPS: f32 = 4.0;
+    const ROLL_SPEED_FULL_MPS: f32 = 12.0;
+    const BANK_WEIGHT: f32 = 0.35;
+    const LEAN_WEIGHT: f32 = 0.14;
+    const MAX_ROLL_RAD: f32 = 0.085;
+
+    if !speed_mps.is_finite() || speed_mps <= ROLL_SPEED_MIN_MPS {
+        return 0.0;
+    }
+    let bank = if bank_rad.is_finite() { bank_rad } else { 0.0 };
+    let lean = if corner_lean_rad.is_finite() {
+        corner_lean_rad
+    } else {
+        0.0
+    };
+    let speed_t =
+        smoothstep((speed_mps - ROLL_SPEED_MIN_MPS) / (ROLL_SPEED_FULL_MPS - ROLL_SPEED_MIN_MPS));
+    ((bank * BANK_WEIGHT + lean * LEAN_WEIGHT) * speed_t).clamp(-MAX_ROLL_RAD, MAX_ROLL_RAD)
+}
+
 /// Trail lean: half the road scale and a tighter clamp.
 #[must_use]
 pub fn trail_corner_lean(turn: f32, speed_mps: f32, lane_lean: f32) -> f32 {
@@ -730,6 +863,7 @@ pub fn drone_frame(orbit_rad: f32) -> AerialFrame {
         look_ahead_m: 0.0,
         look_slope_follow: 0.0,
         fov: 60.0,
+        roll_rad: 0.0,
     }
 }
 
@@ -745,6 +879,7 @@ pub fn helicopter_frame() -> AerialFrame {
         look_ahead_m: 40.0,
         look_slope_follow: 1.0,
         fov: 48.0,
+        roll_rad: 0.0,
     }
 }
 
@@ -1060,6 +1195,7 @@ mod tests {
             look_ahead_m: 7.5,
             look_slope_follow: 0.35,
             fov: 58.0,
+            roll_rad: 0.0,
         }
     }
 
@@ -1242,5 +1378,107 @@ mod tests {
         }
         let smoothed = filter.follow(raw_peak, step, TRAIL_TURN_TAU_S);
         assert!(smoothed.abs() < raw_peak * 0.5);
+    }
+
+    #[test]
+    fn road_bank_deadzone_sweeper_and_hairpin_taper() {
+        // Straight and near-straights stay completely flat.
+        assert_eq!(road_bank_rad(0.0), 0.0);
+        assert_eq!(road_bank_rad(0.0007), 0.0);
+        assert_eq!(road_bank_rad(-0.0007), 0.0);
+        assert_eq!(road_bank_rad(f32::NAN), 0.0);
+        assert_eq!(road_bank_rad(f32::INFINITY), 0.0);
+
+        // Medium/fast alpine sweepers (R = 90..350 m) bank smoothly up to +-0.105 rad.
+        let wide_sweeper = road_bank_rad(1.0 / 350.0);
+        assert!(
+            wide_sweeper > 0.04 && wide_sweeper < 0.105,
+            "{wide_sweeper}"
+        );
+        let mid_sweeper = road_bank_rad(1.0 / 150.0);
+        assert!((mid_sweeper - 0.105).abs() < 1.0e-5, "{mid_sweeper}");
+        let pass_hairpin = road_bank_rad(1.0 / 92.0);
+        assert!((pass_hairpin - 0.105).abs() < 1.0e-5, "{pass_hairpin}");
+
+        // Ultra-tight slow hairpins (R < 45 m) taper gently back down toward ~0.045 rad.
+        let tight_hairpin = road_bank_rad(1.0 / 25.0);
+        assert!(
+            tight_hairpin > 0.045 && tight_hairpin < mid_sweeper,
+            "{tight_hairpin}"
+        );
+        let ultra_tight = road_bank_rad(1.0 / 15.0);
+        assert!((ultra_tight - 0.045).abs() < 1.0e-5, "{ultra_tight}");
+
+        // Antisymmetric: left turns carry negative bank, right turns positive bank.
+        for k in [0.002_f32, 1.0 / 150.0, 1.0 / 25.0, 1.0 / 15.0] {
+            assert!((road_bank_rad(-k) + road_bank_rad(k)).abs() < 1.0e-6);
+        }
+    }
+
+    #[test]
+    fn road_corner_lean_scales_with_speed_and_curvature_and_clamps() {
+        // Straight road with zero lane lean stays upright.
+        assert_eq!(road_corner_lean_rad(0.0, 12.0, 0.0), 0.0);
+        assert_eq!(road_corner_lean_rad(f32::NAN, 12.0, 0.0), 0.0);
+
+        // Right turn (positive curvature) leans right (positive), matching lane_lean_rad.
+        let slow = road_corner_lean_rad(1.0 / 100.0, 4.0, 0.0);
+        let fast = road_corner_lean_rad(1.0 / 100.0, 16.0, 0.0);
+        assert!(slow > 0.0);
+        assert!(fast > slow * 8.0, "slow={slow} fast={fast}");
+
+        // Left turn (negative curvature) leans left (negative) symmetrically.
+        let left = road_corner_lean_rad(-1.0 / 100.0, 16.0, 0.0);
+        assert!((left + fast).abs() < 1.0e-6);
+
+        // Combines with lane_lean_rad in the same sign convention.
+        let with_lane = road_corner_lean_rad(1.0 / 100.0, 10.0, 0.08);
+        let without_lane = road_corner_lean_rad(1.0 / 100.0, 10.0, 0.0);
+        assert!((with_lane - (without_lane + 0.08)).abs() < 1.0e-5);
+
+        // Extreme descent speed clamps strictly to +-0.46 rad.
+        let max_right = road_corner_lean_rad(1.0 / 30.0, 25.0, 0.2);
+        assert!((max_right - 0.46).abs() < 1.0e-6);
+        let max_left = road_corner_lean_rad(-1.0 / 30.0, 25.0, -0.2);
+        assert!((max_left + 0.46).abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn chase_corner_roll_ramps_above_4_mps_and_clamps() {
+        // Zero roll at or below 4.0 m/s.
+        assert_eq!(chase_corner_roll_rad(0.105, 0.25, 0.0), 0.0);
+        assert_eq!(chase_corner_roll_rad(0.105, 0.25, 4.0), 0.0);
+        assert_eq!(chase_corner_roll_rad(0.105, 0.25, f32::NAN), 0.0);
+
+        // Smooth ramp above 4.0 m/s.
+        let medium = chase_corner_roll_rad(0.105, 0.12, 8.0);
+        let fast = chase_corner_roll_rad(0.105, 0.12, 15.0);
+        assert!(medium > 0.0 && medium < fast);
+        let expected_fast = 0.105 * 0.35 + 0.12 * 0.14;
+        assert!((fast - expected_fast).abs() < 1.0e-5);
+
+        // Left turn produces matching negative roll.
+        let left = chase_corner_roll_rad(-0.105, -0.12, 15.0);
+        assert!((left + fast).abs() < 1.0e-6);
+
+        // Strictly clamped to +-0.085 rad even under extreme inputs.
+        let clamped_pos = chase_corner_roll_rad(0.5, 0.46, 22.0);
+        assert!((clamped_pos - 0.085).abs() < 1.0e-6);
+        let clamped_neg = chase_corner_roll_rad(-0.5, -0.46, 22.0);
+        assert!((clamped_neg + 0.085).abs() < 1.0e-6);
+
+        // ChaseState::frame keeps roll_rad == 0.0 on flat straights and rolls gently in corners.
+        let mut flat = ChaseState::new();
+        assert_eq!(flat.frame(&flat_chase_ctx(), 0.0).roll_rad, 0.0);
+        let mut turning = ChaseState::new();
+        let right_turn = turning.frame(
+            &ChaseContext {
+                look_ahead_turn_rad: 0.4,
+                speed_mps: 14.0,
+                ..flat_chase_ctx()
+            },
+            0.0,
+        );
+        assert!(right_turn.roll_rad > 0.0 && right_turn.roll_rad <= 0.085);
     }
 }

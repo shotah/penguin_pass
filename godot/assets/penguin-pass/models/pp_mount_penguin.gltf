@@ -23,7 +23,6 @@
   ],
   "materials": [
     {
-      "doubleSided": false,
       "extensions": {
         "KHR_materials_specular": {
           "specularFactor": 0
@@ -43,7 +42,8 @@
           1.0
         ]
       },
-      "alphaMode": "OPAQUE"
+      "alphaMode": "OPAQUE",
+      "doubleSided": false
     }
   ],
   "meshes": [
@@ -71,6 +71,7 @@
   ],
   "images": [
     {
+      "mimeType": "image/png",
       "name": "mount_penguin_rock.png",
       "uri": "../textures/mount_penguin_rock.png"
     }
@@ -79,74 +80,73 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 48778,
+      "count": 15097,
       "max": [
-        118.3042984008789,
-        145,
-        117.6246566772461
+        253.27114868164062,
+        152,
+        194.12989807128906
       ],
       "min": [
-        -122.06163787841797,
-        -45.00000762939453,
-        -74.06314849853516
+        -147.2354278564453,
+        -85,
+        -162.9241180419922
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 48778,
+      "count": 15097,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 48778,
+      "count": 15097,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
-      "componentType": 5123,
-      "count": 48778,
-      "normalized": true,
-      "type": "VEC4"
+      "componentType": 5126,
+      "count": 15097,
+      "type": "VEC3"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 48918,
+      "count": 84936,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 585336,
+      "byteLength": 181164,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 585336,
-      "byteOffset": 585336,
+      "byteLength": 181164,
+      "byteOffset": 181164,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 390224,
-      "byteOffset": 1170672,
+      "byteLength": 120776,
+      "byteOffset": 362328,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 390224,
-      "byteOffset": 1560896,
+      "byteLength": 181164,
+      "byteOffset": 483104,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 97836,
-      "byteOffset": 1951120,
+      "byteLength": 169872,
+      "byteOffset": 664268,
       "target": 34963
     }
   ],
@@ -158,7 +158,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 2048956,
+      "byteLength": 834140,
       "uri": "pp_mount_penguin.bin"
     }
   ]

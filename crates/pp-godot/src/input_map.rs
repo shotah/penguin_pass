@@ -87,6 +87,7 @@ pub fn install() {
         None,
     );
     bind_keys(&mut map, "menu_back", &[Key::ESCAPE], &[JoyButton::B], None);
+    bind_keys(&mut map, "brake", &[Key::B], &[JoyButton::B], None);
     bind_keys(
         &mut map,
         "lane_left",

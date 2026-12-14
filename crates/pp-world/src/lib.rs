@@ -28,6 +28,7 @@
 
 mod animals;
 mod atmosphere;
+mod climb_cues;
 mod crowds;
 mod error;
 mod grid;
@@ -47,11 +48,12 @@ pub use atmosphere::{
     atmosphere_at_lunar, hour_at, mix_atmosphere, rainbow_sun_factor, resolve_weather,
     ride_atmosphere,
 };
+pub use climb_cues::{ClimbCue, ClimbCueKind, plan_climb_cues, sustained_climb_spans};
 pub use crowds::{CheerStyle, Crowd, FanPlacement, FanPose, FanVariant};
 pub use error::WorldError;
 pub use grid::{ChunkBounds, ChunkCoord, ChunkGrid};
 pub use ground::{GroundPlan, GroundVertex, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan};
-pub use heightfield::{Field, GroundNotch};
+pub use heightfield::{Field, GalleryMound, GroundNotch};
 pub use landmarks::{
     GroundQuery, LandmarkRequest, PlacedLandmark, ScatterSite, SiteKind, horizon_anchor,
     horizon_bearing, horizon_in_view, keeps_scatter, place_landmarks,

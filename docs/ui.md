@@ -279,7 +279,8 @@ stands on its top edge.
 
 **Hero power** is the 3-second average, so it holds still long enough to
 read. At 0 W the label reads `COASTING` in `mist` and no ladder segment
-is lit.
+is lit. While the brake is held, the hero zone label reads `BRAKING` in
+`bad` (`#FF5A52`) instead of the Coggan zone caption.
 
 **Next kilometre.** The road from the rider to 1000 m ahead, in 4 px
 columns coloured by the gradient scale, 92 % opaque, with a 2 px `snow`
@@ -330,6 +331,10 @@ Trainer chip states, each with its own mark:
 **Power hint.** Only with the simulated rider: a pill at x 32, y 562,
 height 40, with the up and down glyphs, `Power`, and `±25 W`. It hides
 after the first power change and returns when the pause menu closes.
+
+**Brake hint.** An opening `[B] Brake` chip beside the lane hint until
+the rider uses the brake once; it does not return when the pause menu
+closes.
 
 ### States
 

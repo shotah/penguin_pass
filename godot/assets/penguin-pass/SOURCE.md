@@ -95,6 +95,50 @@ all `origin_at_base: false`, `lift_m: 0.0`.
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle.py"
 ```
 
+## Giant redwoods (pp_redwood_1 .. pp_redwood_8)
+
+`tools/models/pp_redwoods.py` (Blender 5.3, 2026-12-13) builds eight stylized
+solid-mesh coastal giant redwoods with deeply fluted buttress trunks, bare
+cathedral lower boles, and opaque layered high-canopy bough shelves (no alpha
+cutout), all `kind: tree_redwood`, `origin_at_base: false`, `lift_m: 0.0`:
+
+- `pp_redwood_1` Cathedral Spire Giant — 3,020 triangles, 37.0 m above ground,
+  roots buried to −3.6 m (40.6 m AABB height).
+- `pp_redwood_2` Heroic Monarch Giant — 3,265 triangles, 43.0 m above ground,
+  roots buried to −4.0 m (47.0 m AABB height).
+- `pp_redwood_3` Lightning-Crowned Ancient — 2,504 triangles, 33.0 m above
+  ground, roots buried to −3.6 m (36.6 m AABB height).
+- `pp_redwood_4` Twin-Trunk Cathedral Giant — 3,488 triangles, 30.0 m above
+  ground, fused twin boles, roots buried to −3.4 m (33.4 m AABB height).
+- `pp_redwood_5` Coastal Windswept Banner Giant — 1,971 triangles, 34.0 m above
+  ground, roots buried to −3.6 m (37.6 m AABB height).
+- `pp_redwood_6` Old-Growth Burl & Broad-Crown Titan — 3,052 triangles, 39.0 m
+  above ground, roots buried to −4.0 m (43.0 m AABB height).
+- `pp_redwood_7` Candelabra Forked Giant — 3,233 triangles, 35.0 m above
+  ground, roots buried to −3.8 m (38.824 m AABB height).
+- `pp_redwood_8` Standing Dead Ancient Redwood Snag — 2,319 triangles, 29.0 m
+  above ground, zero foliage, roots buried to −3.6 m (32.6 m AABB height);
+  surface `Bark_Redwood_Dead` uses `redwood_dead_bark.png`.
+
+Shared 512×512 seamless matte OPAQUE textures:
+
+- `textures/redwood_bark.png` (furrowed cinnamon-red sequoia bark).
+- `textures/redwood_foliage.png` (dense evergreen high-canopy cushions).
+- `textures/redwood_dead_bark.png` (weathered gray snag bark for `pp_redwood_8`).
+
+Surfaces `Bark_Redwood`, `Leaves_Redwood`, and `Bark_Redwood_Dead` carry
+per-vertex `COLOR_0` AO.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_redwoods.py" -- --export
+```
+
+Previews: `tools/models/previews/pp_redwoods_lineup.png`,
+`tools/models/previews/pp_redwoods_detail.png`,
+`tools/models/previews/pp_redwoods_roots.png`, plus the four new variants in
+`tools/models/previews/pp_redwoods_new_lineup.png`,
+`pp_redwoods_new_detail.png`, and `pp_redwoods_new_roots.png`.
+
 ## Undergrowth (`pp_shrub_*`, `pp_fern`, `pp_flowers_*`, `pp_desert_sage`)
 
 `tools/models/pp_undergrowth.py` (Blender 5.3, regenerated 2026-12-03) builds
@@ -178,10 +222,12 @@ triangles, 27 m tall). Authored for future course placement; registered in
 
 ## `pp_mount_penguin`
 
-`tools/models/pp_mount_penguin.py` — high-resolution 190 m snow-covered alpine
-granite cliff shaped like a penguin head (16,306 triangles, crown +145 m above
-datum, −45.0 m buried bedrock skirt and rear mountain-insertion mass for
-embedding into course mountains). Self-contained 1024×1024 `mount_penguin_rock.png`.
+`tools/models/pp_mount_penguin.py` — smooth-shaded 237 m monumental natural
+alpine granite peak whose summit crag forms a Mount-Rushmore-style penguin head
+(28,312 triangles, +152 m snow-capped crown, −85.0 m concave buried mountain
+apron for seamless embedding into the alpine horizon range, +48° 3/4 gaze,
+sweeping snow-blanketed left ridge, selective 34° geological creases).
+Self-contained 1024×1024 `mount_penguin_rock.png` (shared with `pp_massifs.py`).
 `kind: landmark`; `origin_at_base: false`, `lift_m: 0.0`.
 
 ## Arcade fish (`pp_fish`, `pp_fish_gold`)
@@ -211,6 +257,35 @@ Modular 1:1 m Blender village from `pp_houses.py`, `pp_church.py`,
 The `village` landmark in `landmarks.rs` lays a lane along Z = −24..+24 m with
 alternating houses at ±12.5 m, church at Z = 32 m, fountain at Z = 4 m, and
 stone-wall flanks at X = ±5.5 m.
+
+## Lonely Road abandoned building kit
+
+Flatpak Blender 5.3 scripts (`tools/models/pp_abandoned_barn.py`,
+`pp_abandoned_house.py`, `pp_abandoned_wooden_house.py`, `pp_abandoned_shed.py`,
+`pp_abandoned_fence.py`, `pp_abandoned_wall.py`, `pp_abandoned_well.py`),
+authored 2026-12-13, CC0 1.0. Building meshes bury a battered fieldstone foundation
+to **Y = −1.20 m**; the fence buries post roots to **Y = −0.80 m**
+(`origin_at_base: false`, `lift_m: 0.0`).
+
+| id | triangles | height_m | textures |
+| --- | ---: | ---: | --- |
+| `pp_abandoned_barn` | 6,100 | 12.718 | `abandoned_barn_stone.png`, `abandoned_barn_red.png`, `abandoned_barn_wood.png`, `abandoned_barn_roof.png`, `abandoned_barn_trim.png` |
+| `pp_abandoned_house` | 5,988 | 10.069 | `abandoned_house_stone.png`, `abandoned_house_plaster.png`, `abandoned_house_wood.png`, `abandoned_house_roof.png` |
+| `pp_abandoned_wooden_house` | 7,008 | 8.548 | `abandoned_wooden_stone.png`, `abandoned_wooden_wood.png`, `abandoned_wooden_roof.png`, `abandoned_wooden_trim.png` |
+| `pp_abandoned_shed` | 3,548 | 5.118 | `abandoned_shed_stone.png`, `abandoned_shed_wood.png`, `abandoned_shed_red.png`, `abandoned_shed_roof.png` |
+| `pp_abandoned_fence` | 1,424 | 1.89 | `abandoned_fence_wood.png` — 4.00 m tile along glTF X |
+| `pp_abandoned_wall` | 2,978 | 2.456 | `abandoned_wall_stone.png` — 6.00 m tile along glTF X |
+| `pp_abandoned_well` | 4,942 | 4.727 | `abandoned_well_stone.png`, `abandoned_well_wood.png`, `abandoned_well_roof.png` |
+
+Previews: `tools/models/previews/pp_abandoned_barn.png`,
+`pp_abandoned_house.png`, `pp_abandoned_wooden_house.png`, `pp_abandoned_shed.png`,
+`pp_abandoned_fence.png`, `pp_abandoned_wall.png`, `pp_abandoned_well.png`.
+
+Lonely Road pins five composed landmark ids in `landmarks.rs`
+(`abandoned_farmstead`, `abandoned_barn`, `abandoned_house`, `abandoned_wooden_house`,
+`abandoned_shed`) with `pp_abandoned_fence` / `pp_abandoned_wall` runs,
+`pp_abandoned_well` yard props, `pp_dead_tree_*`, and
+`pp_dead_bush_desert_*` accents — no livestock or fountains.
 
 ## `pp_bush_forest` and `pp_bush_desert`
 
@@ -338,6 +413,39 @@ courtyards:
   `lift_m: 0.0`).
 - `textures/fence_timber.png` (256×256 seamless matte weathered larch/cedar).
 
+## Stylized road ribbon textures (`road_cobble`, `road_brick`, `road_gravel`, `road_dirt`)
+
+`tools/models/pp_road_cobble.py`, `pp_road_brick.py`, `pp_road_gravel.py`, and
+`pp_road_dirt.py` (Blender 5.3) each export a 1024×1024 seamless albedo +
+OpenGL normal pair for the 9 m road ribbon shader (`tile_m` 3.0 for cobble and
+brick, 3.5 for gravel, 4.0 for dirt). Registered in `manifest.json` as
+`road_texture` entries. Previews live under `tools/models/previews/pp_road_*.png`.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_road_cobble.py"
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_road_brick.py"
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_road_gravel.py"
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_road_dirt.py"
+```
+
+Previews: `tools/models/previews/pp_road_*.png`.
+
+## Stylized singletrack trail textures (`trail_gravel`, `trail_dirt`)
+
+`tools/models/pp_trail_gravel.py` (`tile_m` 2.0, compact pea-gravel and sandy-silt
+screening for 1.65 m trails) and `tools/models/pp_trail_dirt.py` (`tile_m` 2.2,
+woodland hero-dirt loam, subtle dirt-dusted roots, and pine needles for 1.65 m
+trails) (Blender 5.3) each export a 1024×1024 seamless albedo + OpenGL normal pair
+for the narrow singletrack ribbon shader. Registered in `manifest.json` as
+`road_texture` entries. Previews live under `tools/models/previews/pp_trail_*.png`.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_trail_gravel.py"
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_trail_dirt.py"
+```
+
+Previews: `tools/models/previews/pp_trail_*.png`.
+
 ```text
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fence.py"
 ```
@@ -374,37 +482,64 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_anim
 Previews: `tools/models/previews/pp_animals_lineup.png`,
 `pp_animals_detail.png`, `pp_animals_poses.png`.
 
-## Roadside cheering fans (`pp_fan_alpine`, `pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`)
+## Roadside cheering fans (`pp_fan_*`, 10 variants)
 
 `tools/models/pp_fans_base.py` and `tools/models/pp_fans.py` (Blender 5.3,
-2026-12-04) build five sculpted stylized roadside spectators as five-part rigid
-glTFs (`Legs`, `Torso`, `Head`, `ArmL`, `ArmR`) with joint pivot translations
-preserved in glTF Y-up space (facing glTF `-Z`, standing shoe soles at
-`Y = 0.0`, `kind: crowd`, `origin_at_base: true`, `lift_m: 0.0`):
+2026-12-13) build ten smooth-shaded sculpted stylized roadside spectators with
+varied body builds, relaxed grounded stances, sloping shoulders, curved arms,
+and six sculpted hairstyles as five-part rigid glTFs (`Legs`, `Torso`, `Head`,
+`ArmL`, `ArmR`) with joint pivot translations preserved in glTF Y-up space
+(facing glTF `-Z`, standing shoe soles at `Y = 0.0`, `kind: crowd`,
+`origin_at_base: true`, `lift_m: 0.0`):
 
-- `pp_fan_alpine` — classic alpine cycling fan (2,384 triangles,
-  `0.668 × 1.787 × 0.301 m`): forest-pine quilted puffy jacket, warm cream knit
-  scarf, sun-gold ribbed knit beanie, charcoal trousers, tan boots, and brass
+- `pp_fan_alpine` — classic alpine cycling fan (7,964 triangles,
+  `0.617 × 1.794 × 0.304 m`): broad build, forest-pine quilted puffer vest over
+  cream knit sweater sleeves, plush cream scarf with alpine red stripe, trimmed
+  beard, sun-gold ribbed knit beanie, charcoal trousers, tan boots, and brass
   alpine cowbell with leather strap & clapper in right hand.
-- `pp_fan_jersey` — cycling super-fan (1,752 triangles,
-  `1.006 × 1.781 × 0.294 m`): fitted ember-orange mountain jersey with cream
-  chest stripe, navy athletic shorts, cream cycling socks, slate sneakers,
-  navy/ember cycling cap, and wooden-pole sun-gold/ember triangular race pennant
-  flag.
-- `pp_fan_hiker` — alpine hiker spectator (1,928 triangles,
-  `0.563 × 1.667 × 0.426 m`): glacier-teal windbreaker with high collar,
-  sculpted warm-ochre alpine daypack with shoulder straps, olive-khaki trekking
-  pants, dark hiking boots, dark-chestnut hair with faceted ponytail, and empty
-  clapping/waving hands.
-- `pp_fan_winter` — mountain-pass winter fan (2,176 triangles,
-  `0.841 × 1.918 × 0.313 m`): crimson-berry mid-hip winter parka with warm
-  cream fleece collar trim, dark slate trousers, dark brown boots, navy knit
-  bobble hat with cream pom-pom, and hand-held cream cardboard cheer sign with
-  navy & sun-gold chevron.
-- `pp_fan_casual` — sunny valley villager fan (2,004 triangles,
-  `0.596 × 1.721 × 0.407 m`): ochre-mustard cardigan with cream shirt collar &
-  V-neck insert, slate-denim trousers, brown shoes, wide-brim woven sun hat with
-  navy hatband ribbon, and empty clapping/waving hands.
+- `pp_fan_jersey` — cycling super-fan (6,048 triangles,
+  `0.936 × 1.783 × 0.295 m`): athletic V-taper build, ember-orange mountain
+  jersey with cream chest stripe, navy athletic shorts, cream cycling socks,
+  slate sneakers, panoramic cycling sunglasses, curved-brim navy cycling cap
+  with ember racing stripe, and waving sun-gold/ember triangular race pennant.
+- `pp_fan_hiker` — alpine hiker spectator (6,432 triangles,
+  `0.495 × 1.629 × 0.404 m`): slender build, glacier-teal windbreaker with high
+  storm collar, ergonomic contoured warm-ochre alpine daypack with curved
+  body-hugging shoulder straps, olive-khaki trekking pants, dark hiking boots,
+  flowing dark-chestnut ponytail with teal scrunchie, and empty hands.
+- `pp_fan_winter` — mountain-pass winter fan (6,560 triangles,
+  `0.767 × 1.913 × 0.314 m`): tall broad build, crimson-berry mid-hip winter
+  parka with plush cream shearling collar, dark slate trousers, dark brown
+  boots, navy alpine-stripe knit bobble hat with fluffy cream pom-pom, and
+  beveled cardboard cheer sign with navy & sun-gold chevron.
+- `pp_fan_casual` — sunny valley spectator (7,520 triangles,
+  `0.515 × 1.709 × 0.465 m`): relaxed build, ochre-mustard cardigan with cream
+  shirt collar & V-neck insert, slate-denim trousers, brown shoes, dark chin-bob
+  hair, wide-brim woven sun hat with navy hatband ribbon & bow, and empty hands.
+- `pp_fan_photographer` — roadside race photographer (8,248 triangles,
+  `0.541 × 1.726 × 0.424 m`): slender tall build, olive utility field vest with
+  twin front lens pockets over rolled slate-blue Henley sleeves, sand-khaki
+  chinos, tousled auburn fringe hair, round wire-rim spectacles, telephoto DSLR
+  camera hanging on a chest neck strap, and empty hands.
+- `pp_fan_villager` — alpine village local (7,404 triangles,
+  `0.502 × 1.585 × 0.318 m`): petite build, deep burgundy cardigan with folded
+  cream alpine shawl, flowing navy A-line midi skirt over dark tights, silver
+  hair bun, round wire-rim spectacles, and empty hands.
+- `pp_fan_kid` — young roadside cheerleader (6,404 triangles,
+  `0.496 × 1.480 × 0.265 m`): youth proportions (`1.44 m` body, `head_scale=1.18`),
+  sky-blue long-sleeve hoodie with draped collar hood & kangaroo pocket, mustard
+  shorts, white socks, red sneakers, dark curly hair puff, and oversized
+  sun-gold `#1` foam hand in right hand.
+- `pp_fan_cyclist_offbike` — off-bike club cyclist (6,176 triangles,
+  `0.524 × 1.713 × 0.403 m`): athletic slender build, mint-teal cycling club
+  gilet with full-length navy zip over white short jersey sleeves, navy tights,
+  white road shoes, aerodynamic white & mint road helmet over a blonde ponytail,
+  and team cycling bidon bottle in right hand.
+- `pp_fan_tourist` — summer mountain tourist (6,728 triangles,
+  `0.718 × 1.744 × 0.342 m`): relaxed broad build, terracotta summer shirt with
+  open cream collar, sand shorts, white socks, brown shoes, body-hugging leather
+  crossbody sling bag, sun-gold bucket hat with navy band, and wooden alpine
+  ratchet noisemaker in right hand.
 - `textures/fan_fabric.png` (512×512 shared subtle neutral matte fabric/knit
   grain).
 
@@ -412,5 +547,123 @@ preserved in glTF Y-up space (facing glTF `-Z`, standing shoe soles at
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fans.py"
 ```
 
-Previews: `tools/models/previews/pp_fans_lineup.png`,
-`pp_fans_detail.png`, `pp_fans_poses.png`.
+Previews: `tools/models/previews/pp_fans_heads_a.png`, `pp_fans_heads_b.png`,
+`pp_fans_lineup.png`, `pp_fans_detail.png`, `pp_fans_poses.png`.
+
+## Cosmetic road bikes (`pp_bike_*`, 5 variants)
+
+`tools/models/pp_bikes.py` (Blender 5.3, CC0-1.0) authors five multi-part rigid
+glTF bike presets (`kind: bike` in `manifest.json`), each nine named meshes
+with joint pivots preserved in glTF Y-up space (`mesh_count: 9`,
+`origin_at_base: true`, `lift_m: 0.0`, hooves/wheels at ground contact):
+
+- `pp_bike_all_rounder.glb` — All-Rounder road bike (7,636 tris).
+- `pp_bike_aero.glb` — Aero Race road bike (7,672 tris).
+- `pp_bike_gravel.glb` — Gravel / Adventure bike (9,564 tris).
+- `pp_bike_classic_steel.glb` — Classic Steel road bike (7,904 tris).
+- `pp_bike_tt.glb` — TT / Triathlon bike (7,240 tris).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_bikes.py"
+```
+
+## Cosmetic riders (`pp_rider_*`, 10 presets)
+
+`tools/models/pp_riders.py` (Blender 5.3, CC0-1.0) authors ten multi-part rigid
+glTF rider presets (`kind: rider` in `manifest.json`), each fifteen named meshes
+with joint pivots preserved in glTF Y-up space (`mesh_count: 15`,
+`origin_at_base: false`, `lift_m: 0.0`):
+
+**Tier-1 humans:** `pp_rider_nils.glb` (18,762 tris), `pp_rider_sigrid.glb`
+(20,716 tris), `pp_rider_henrik.glb` (19,642 tris), `pp_rider_maya.glb`
+(17,988 tris), `pp_rider_tomas.glb` (18,762 tris).
+
+**Tier-2 characters:** `pp_rider_penguin.glb` (17,776 tris), `pp_rider_goblin.glb`
+(18,334 tris), `pp_rider_orc.glb` (18,494 tris), `pp_rider_yeti.glb` (18,374 tris),
+`pp_rider_cyber.glb` (14,616 tris).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_riders.py"
+```
+
+## Distant forest clumps (`pp_forest_clump_pine_a`, `pp_forest_clump_pine_b`, `pp_forest_clump_broadleaf_a`)
+
+`tools/models/pp_forest_clumps.py` (Blender 5.3, 2026-12-13) builds three
+ultra-light merged stylized canopy cluster glTFs (`kind: forest_clump`,
+`origin_at_base: false`, `lift_m: 0.0`) designed to tile across midground
+hillsides (95–620 m from the road) via MultiMesh at minimal GPU cost, reusing
+`textures/undergrowth_matte.png` (single opaque `Foliage_Clump` surface,
+`LAMBERT_WRAP`, flat-shaded linear `COLOR_0`):
+
+- `pp_forest_clump_pine_a` — 7 asymmetric solid-tiered alpine conifers (154
+  triangles, `23.39 × 23.50 × 21.19 m`, 11–18 m above ground, buried skirt to
+  `−5.5 m`).
+- `pp_forest_clump_pine_b` — 7 cooler blue-spruce conifers with twin tall hero
+  spires (148 triangles, `26.41 × 24.50 × 19.55 m`, 10–19 m above ground,
+  buried skirt to `−5.5 m`).
+- `pp_forest_clump_broadleaf_a` — 6 merged rounded-faceted valley broadleaf
+  crowns in olive-sage + golden-autumn accent (168 triangles,
+  `21.63 × 19.30 × 21.80 m`, 9–15 m above ground, buried skirt to `−4.5 m`).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_forest_clumps.py"
+```
+
+Preview: `tools/models/previews/pp_forest_clumps.png`.
+
+## Hero alpine mountain massifs (`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque`)
+
+`tools/models/pp_massifs.py` (Blender 5.3, 2026-12-13) builds four monumental
+flat-shaded cleaved-granite alpine mountain massif glTFs (`kind: landmark`,
+`origin_at_base: false`, `lift_m: 0.0`) with buried `−80.0 m` mountain skirts,
+reusing `textures/mount_penguin_rock.png` (single opaque `Rock` surface +
+per-facet travel-poster glacial snow, cleaved slate granite, and pine-slate
+talus `COLOR_0`):
+
+- `pp_massif_horn` — Matterhorn-style sculpted pyramidal spire with 3 sweeping
+  concave knife-edge arêtes and snow couloirs (360 triangles,
+  `626.74 × 540.00 × 569.52 m`, `+460 m` summit, `−80 m` skirt).
+- `pp_massif_ridge` — Asymmetric Dolomite / Chamonix sawtooth massif crowning
+  into 3 stepped jagged needles along a diagonal crest (418 triangles,
+  `636.54 × 515.00 × 539.96 m`, `+435 m` summit, `−80 m` skirt).
+- `pp_massif_wall` — Broad monumental Eiger-style sheer cliff massif with
+  diagonal snow cornice crest, projecting granite buttresses, and perched
+  snowfield (418 triangles, `624.14 × 500.00 × 559.88 m`, `+420 m` summit,
+  `−80 m` skirt).
+- `pp_massif_cirque` — Sweeping crescent glacial amphitheatre framing a bright
+  terraced high snow bowl between twin rocky shoulder peaks (502 triangles,
+  `721.98 × 495.00 × 548.75 m`, `+415 m` summit, `−80 m` skirt).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_massifs.py"
+```
+
+Preview: `tools/models/previews/pp_massifs.png`.
+
+## Alpine avalanche galleries & rock tunnels (`pp_avalanche_gallery_bay`, `pp_rock_tunnel_bay`, `pp_rock_tunnel_portal`)
+
+`tools/models/pp_gallery.py` (Blender 5.3, 2026-12-13) builds three modular
+alpine cliffside gallery and stone barrel-vault tunnel glTFs (`kind: gallery`,
+`origin_at_base: false`, `lift_m: 0.0`, road deck at `Y = 0.0`, buried `−3.0 m`
+foundation skirts, `±4.25 m` clear envelope, `>= 5.65 m` headroom), reusing
+`textures/bridge_stone.png`, `textures/bridge_plank.png`, and
+`textures/rock_granite.png` plus warm emissive `Tunnel_Lantern` sconces:
+
+- `pp_avalanche_gallery_bay` — 8.0 m Swiss alpine avalanche snow-shed bay:
+  solid cliff retaining wall (`−X`), sloped timber-rafter roof + snow-dusted
+  granite talus cap, open chamfered stone colonnade + parapet (`+X`) (764
+  triangles, `11.57 × 11.94 × 8.06 m`).
+- `pp_rock_tunnel_bay` — 8.0 m stone barrel-vault tunnel bay with projecting
+  interior stone rib arches, raised drainage curbs, warm glowing amber wall
+  sconces, and sculpted granite outer rock hood (1,236 triangles,
+  `14.796 × 11.538 × 8.06 m`).
+- `pp_rock_tunnel_portal` — 4.0 m carved stone entrance/exit tunnel portal
+  with projecting radial voussoirs, keystone crest plaque, stepped wing
+  buttresses, entrance sconces, and granite brow (1,424 triangles,
+  `16.46 × 11.566 × 4.52 m`).
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_gallery.py" -- --export
+```
+
+Preview: `tools/models/previews/pp_gallery.png`.

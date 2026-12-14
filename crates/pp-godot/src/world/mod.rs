@@ -170,9 +170,7 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
         .iter()
         .map(|sample| [sample.position.x, sample.position.y, sample.position.z])
         .collect();
-    let mut field = terrain::Field::new(&raw, theme.seed as i32);
-    field.use_relief(theme.relief.clone(), theme.seed);
-    terrain::apply_crossing_notches(course, &mut field);
+    let mut field = terrain::closed_course_field(course, &raw, theme);
     let mut placed = landmarks::prepare(course, &mut field, theme);
     if let Some(village) = terrain::penguin_pass_km0_village_landmark(course, &field) {
         placed.push(village);
@@ -184,9 +182,9 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
     let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
     field.set_pads(pads);
     let cancel = std::sync::atomic::AtomicBool::new(false);
-    match bake::plan_closed_scatter(&field, theme, &placed, course.is_trail(), &cancel) {
+    match bake::plan_closed_scatter(course, &field, theme, &placed, course.is_trail(), &cancel) {
         Ok((_, _, report)) => report.checksum,
-        Err(_) => scenery::recompute_checksum(&field, theme, &placed, course.is_trail()).1,
+        Err(_) => scenery::recompute_checksum(course, &field, theme, &placed, course.is_trail()).1,
     }
 }
 
@@ -265,37 +263,122 @@ pub(crate) fn add_road(
         );
         return;
     }
-    let material = road::road_material(catalog);
+    let asphalt = road::road_material(catalog);
+    let cobble = road::road_cobble_material(catalog);
+    let brick = road::road_brick_material(catalog);
+    let road_gravel = road::road_gravel_material(catalog);
+    let road_dirt = road::road_dirt_material(catalog);
     let mut run_start: Option<usize> = None;
+    let mut run_kind = bake::RoadRunKind::Asphalt;
     let mut road_index = 1usize;
-    for (index, sample) in samples.iter().enumerate() {
-        if index > 0 && road::samples_gap(&samples[index - 1], sample) {
+    for index in 0..samples.len() {
+        if inside_crossing_span(samples[index].distance_m, crossing_spans) {
             if let Some(start) = run_start.take()
                 && index - start >= 2
             {
-                add_road_run(parent, &samples[start..index], &material, road_index);
+                let material = road_run_material(
+                    run_kind,
+                    &asphalt,
+                    &cobble,
+                    &brick,
+                    &road_gravel,
+                    &road_dirt,
+                );
+                add_road_run(
+                    parent,
+                    course,
+                    &samples[start..index],
+                    &material,
+                    road_index,
+                );
                 road_index += 1;
             }
-            run_start = Some(index);
             continue;
         }
-        if inside_crossing_span(sample.distance_m, crossing_spans) {
+        if index > 0 && road::samples_gap(&samples[index - 1], &samples[index]) {
             if let Some(start) = run_start.take()
                 && index - start >= 2
             {
-                add_road_run(parent, &samples[start..index], &material, road_index);
+                let material = road_run_material(
+                    run_kind,
+                    &asphalt,
+                    &cobble,
+                    &brick,
+                    &road_gravel,
+                    &road_dirt,
+                );
+                add_road_run(
+                    parent,
+                    course,
+                    &samples[start..index],
+                    &material,
+                    road_index,
+                );
                 road_index += 1;
             }
+            run_start = Some(index);
+            run_kind = course
+                .map(|course| bake::road_surface_kind(course, samples[index].distance_m))
+                .unwrap_or(bake::RoadRunKind::Asphalt);
             continue;
         }
-        if run_start.is_none() {
-            run_start = Some(index);
+        let kind = course
+            .map(|course| bake::road_surface_kind(course, samples[index].distance_m))
+            .unwrap_or(bake::RoadRunKind::Asphalt);
+        match run_start {
+            None => {
+                run_start = Some(index);
+                run_kind = kind;
+            }
+            Some(start) if kind != run_kind => {
+                let end = index + 1;
+                if end - start >= 2 {
+                    let material = road_run_material(
+                        run_kind,
+                        &asphalt,
+                        &cobble,
+                        &brick,
+                        &road_gravel,
+                        &road_dirt,
+                    );
+                    add_road_run(parent, course, &samples[start..end], &material, road_index);
+                    road_index += 1;
+                }
+                run_start = Some(index);
+                run_kind = kind;
+            }
+            Some(_) => {}
         }
     }
     if let Some(start) = run_start
         && samples.len() - start >= 2
     {
-        add_road_run(parent, &samples[start..], &material, road_index);
+        let material = road_run_material(
+            run_kind,
+            &asphalt,
+            &cobble,
+            &brick,
+            &road_gravel,
+            &road_dirt,
+        );
+        add_road_run(parent, course, &samples[start..], &material, road_index);
+    }
+}
+
+fn road_run_material(
+    kind: bake::RoadRunKind,
+    asphalt: &Gd<godot::classes::ShaderMaterial>,
+    cobble: &Gd<godot::classes::ShaderMaterial>,
+    brick: &Gd<godot::classes::ShaderMaterial>,
+    road_gravel: &Gd<godot::classes::ShaderMaterial>,
+    road_dirt: &Gd<godot::classes::ShaderMaterial>,
+) -> Gd<godot::classes::ShaderMaterial> {
+    match kind {
+        bake::RoadRunKind::Cobble => cobble.clone(),
+        bake::RoadRunKind::Brick => brick.clone(),
+        bake::RoadRunKind::RoadGravel => road_gravel.clone(),
+        bake::RoadRunKind::RoadDirt => road_dirt.clone(),
+        _ => asphalt.clone(),
     }
 }
 
@@ -399,6 +482,7 @@ fn inside_crossing_span(distance_m: f64, spans: &[(f64, f64)]) -> bool {
 
 fn add_road_run(
     parent: &mut Gd<Node3D>,
+    course: Option<&Course>,
     samples: &[CenterSample],
     material: &Gd<godot::classes::ShaderMaterial>,
     index: usize,
@@ -406,7 +490,16 @@ fn add_road_run(
     if samples.len() < 2 {
         return;
     }
-    let mesh = road::build_ribbon(samples, road::RIBBON_WIDTH_M);
+    let bank_course = course.filter(|course| {
+        !course.is_trail()
+            && matches!(
+                samples
+                    .first()
+                    .map(|sample| bake::road_surface_kind(course, sample.distance_m)),
+                Some(bake::RoadRunKind::Asphalt)
+            )
+    });
+    let mesh = road::build_ribbon(samples, road::RIBBON_WIDTH_M, bank_course);
     let mut road = MeshInstance3D::new_alloc();
     if index == 1 {
         road.set_name("Road");

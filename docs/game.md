@@ -58,8 +58,9 @@ corner. Vsync is on. The ride does not pause while the menu is open.
 | Look around | I, J, K, L, or drag in the 3D view | Right stick | |
 | Look behind (hold) | Q | LB | |
 | Recenter camera | V, middle mouse click | Right-stick click (R3) | |
+| Brake (hold) | B | B | B |
 | Full screen | F11 | | |
-| Open or close the menu | Esc, or click the menu chip | Start (B also opens it) | On/Off |
+| Open or close the menu | Esc, or click the menu chip | Start | On/Off |
 | Move in the menu | Arrows | D-pad or left stick | Arrows |
 | Change a value | Left, Right | D-pad left / right | Left, Right |
 | Select | Enter, Space | A | A |
@@ -70,7 +71,7 @@ edge of the asphalt onto the gravel shoulder; you start in the middle of the
 right lane. A trail course uses three positions—left, center, and right—and
 starts in the center.
 
-The powerup chip and the menu chip name the Deck and Zwift buttons beside the keyboard keys. After a Deck or Zwift press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
+The powerup chip and the menu chip name the Deck and Zwift buttons beside the keyboard keys. After a Deck or Zwift press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. While riding, hold **B** on the keyboard, Steam Deck, or Zwift to brake. On the simulated rider, braking all the way to a stop clears target power to 0 W so releasing the brake leaves the bike parked; a short tap while still rolling scrubs speed without clearing power. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
 and only changes while the simulated rider is the source. C (or Y on Deck and
 Zwift) cycles the ride camera while you are riding: chase, scenic, handlebars,
 drone, then helicopter, and back to chase. Scenic is a calm, hands-free TV
@@ -188,7 +189,13 @@ steep descents the pitch eases toward the horizon instead of diving at the
 pavement; in bends it swings slightly toward the outside while looking into the
 corner or switchback; over tall viaducts and bridges it pulls back and widens;
 it glances subtly at revealed roadside landmarks; and it widens the FOV
-smoothly with speed. An earlier framing sat lower, closer, and nearly level,
+smoothly with speed. Paved road curves also compute a smooth superelevation
+bank angle (`road_bank_rad`, deadzoned on near-straights, ramping to ±6° on
+medium/fast sweepers, and easing back toward ±2.6° on tight climbing hairpins),
+a centripetal speed-coupled bike lean (`road_corner_lean_rad`, clamped to
+±26.4°), and a subtle zero-nausea chase-camera horizon roll
+(`chase_corner_roll_rad` / `AerialFrame::roll_rad`, ramping in above 4 m/s and
+clamped to ±4.9°). An earlier framing sat lower, closer, and nearly level,
 which turned the 6 m ribbon into a flat black wedge; the wider, horizon-biased
 chase view keeps shoulders and scenery readable.
 On a gravel trail the bike leans less into corners, and the chase, scenic, drone,

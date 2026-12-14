@@ -364,6 +364,36 @@ fn new_starts_on_the_simulated_rider() {
 }
 
 #[test]
+fn braking_slows_a_moving_session_and_restart_clears_it() {
+    let mut session = Session::new(offline());
+    session.set_sim_power(300);
+    for _ in 0..80 {
+        session.tick(0.1);
+    }
+    assert!(session.telemetry().speed_mps > 2.0);
+    session.set_brake(1.0);
+    assert_eq!(session.brake(), 1.0);
+    assert!(session.is_braking());
+    for _ in 0..500 {
+        session.tick(0.05);
+        if session.telemetry().speed_mps == 0.0 {
+            break;
+        }
+    }
+    assert_eq!(session.telemetry().speed_mps, 0.0);
+    assert!(session.sim_power_w() > 0);
+    for _ in 0..20 {
+        assert_eq!(session.tick(0.05).speed_mps, 0.0);
+    }
+    session.restart();
+    assert_eq!(session.brake(), 0.0);
+    assert!(!session.is_braking());
+    session.set_sim_power(300);
+    session.tick(1.0);
+    assert!(session.telemetry().speed_mps > 0.0);
+}
+
+#[test]
 fn tick_matches_a_hand_stepped_ride_and_zero_dt_is_a_noop() {
     let mut session = Session::new(offline());
     let mut ride = Ride::new(Course::penguin_pass(), RiderProfile::default());

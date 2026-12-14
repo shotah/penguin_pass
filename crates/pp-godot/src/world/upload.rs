@@ -4,10 +4,11 @@ use std::collections::HashMap;
 
 use godot::classes::base_material_3d::{Flags, SpecularMode};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
+use godot::classes::light_3d::Param as LightParam;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::{
-    Mesh, MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, Shader, ShaderMaterial,
-    StandardMaterial3D,
+    Mesh, MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, OmniLight3D, Shader,
+    ShaderMaterial, StandardMaterial3D,
 };
 use godot::obj::Gd;
 use godot::prelude::*;
@@ -20,9 +21,9 @@ use crate::road::{self, CenterSample};
 use crate::theme::Theme;
 
 use super::bake::{
-    PreparedBridge, PreparedChunkMesh, PreparedClosedWorld, PreparedEndlessWorld, PreparedHut,
-    PreparedMountPenguin, PreparedPost, PreparedRoadRun, PreparedScatterChunk, RoadRunKind,
-    ScatterInstance,
+    PreparedBridge, PreparedChunkMesh, PreparedClosedWorld, PreparedEndlessWorld,
+    PreparedGalleryPiece, PreparedHut, PreparedMassif, PreparedMountPenguin, PreparedPost,
+    PreparedRoadRun, PreparedScatterChunk, RoadRunKind, ScatterInstance,
 };
 use super::landmarks;
 use super::scenery::{self, ScatterMeshCache, ScatterReport};
@@ -116,6 +117,7 @@ pub(crate) fn upload_horizon_peak(
     node.set_name("HorizonPeak");
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, material);
+    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     parent.add_child(&node);
 }
 
@@ -180,7 +182,11 @@ pub(crate) fn upload_road_run(
 
 fn road_run_node_name(kind: RoadRunKind, index: usize) -> String {
     match kind {
-        RoadRunKind::Asphalt => {
+        RoadRunKind::Asphalt
+        | RoadRunKind::Cobble
+        | RoadRunKind::Brick
+        | RoadRunKind::RoadGravel
+        | RoadRunKind::RoadDirt => {
             if index == 1 {
                 "Road".to_owned()
             } else {
@@ -201,6 +207,10 @@ fn road_run_material(kind: RoadRunKind, catalog: &Catalog, theme_name: &str) -> 
     let desert = theme_name == "desert";
     match kind {
         RoadRunKind::Asphalt => road::road_material(catalog),
+        RoadRunKind::Cobble => road::road_cobble_material(catalog),
+        RoadRunKind::Brick => road::road_brick_material(catalog),
+        RoadRunKind::RoadGravel => road::road_gravel_material(catalog),
+        RoadRunKind::RoadDirt => road::road_dirt_material(catalog),
         RoadRunKind::TrailGravel => road::trail_gravel_material(catalog, desert),
         RoadRunKind::TrailDirt => road::trail_dirt_material(catalog, desert),
         RoadRunKind::TrailPlank => road::trail_plank_material(),
@@ -226,6 +236,68 @@ fn matte_vertex_color_material(roughness: f32) -> Gd<StandardMaterial3D> {
     material.set_specular(0.0);
     material.set_specular_mode(SpecularMode::DISABLED);
     material
+}
+
+pub(crate) fn upload_gallery_piece(
+    parent: &mut Gd<Node3D>,
+    piece: &PreparedGalleryPiece,
+    catalog: &Catalog,
+    attach_tunnel_lantern: bool,
+) {
+    let Some(prop) = catalog.prop(piece.prop_id) else {
+        return;
+    };
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name(piece.prop_id);
+    node.set_mesh(&prop.mesh);
+    node.set_position(Vector3::new(
+        piece.position[0],
+        piece.position[1] + prop.lift,
+        piece.position[2],
+    ));
+    node.set_rotation(Vector3::new(piece.pitch, piece.yaw, 0.0));
+    node.set_scale(Vector3::new(1.0, 1.0, piece.scale_z));
+    parent.add_child(&node);
+    if attach_tunnel_lantern && piece.prop_id == "pp_rock_tunnel_bay" {
+        let mut light = OmniLight3D::new_alloc();
+        light.set_name("TunnelLantern");
+        light.set_position(Vector3::new(0.0, 4.1, 0.0));
+        light.set_color(Color::from_rgb(1.0, 0.78, 0.42));
+        light.set_param(LightParam::ENERGY, 2.8);
+        light.set_param(LightParam::RANGE, 16.5);
+        light.set_param(LightParam::ATTENUATION, 1.4);
+        light.set_shadow(false);
+        node.add_child(&light);
+    }
+}
+
+pub(crate) fn upload_galleries(
+    parent: &mut Gd<Node3D>,
+    pieces: &[PreparedGalleryPiece],
+    catalog: &Catalog,
+) {
+    if pieces.is_empty() {
+        return;
+    }
+    let mut group = Node3D::new_alloc();
+    group.set_name("Galleries");
+    let tunnel_lantern_pieces: HashMap<usize, ()> = pieces
+        .iter()
+        .enumerate()
+        .filter(|(_, piece)| piece.prop_id == "pp_rock_tunnel_bay")
+        .enumerate()
+        .filter_map(|(bay_index, (piece_index, _))| {
+            bay_index.is_multiple_of(2).then_some((piece_index, ()))
+        })
+        .collect();
+    for (index, piece) in pieces.iter().enumerate() {
+        let mut slot = Node3D::new_alloc();
+        slot.set_name(&format!("Gallery{index}"));
+        let attach_tunnel_lantern = tunnel_lantern_pieces.contains_key(&index);
+        upload_gallery_piece(&mut slot, piece, catalog, attach_tunnel_lantern);
+        group.add_child(&slot);
+    }
+    parent.add_child(&group);
 }
 
 pub(crate) fn upload_bridge(parent: &mut Gd<Node3D>, bridge: &PreparedBridge, catalog: &Catalog) {
@@ -269,22 +341,53 @@ pub(crate) fn upload_mount_penguin(
     mount: &PreparedMountPenguin,
     catalog: &Catalog,
 ) {
-    let Some(prop) = catalog.prop("pp_mount_penguin") else {
+    if let Some(prop) = catalog.prop("pp_mount_penguin") {
+        let mut node = MeshInstance3D::new_alloc();
+        node.set_name("MountPenguin");
+        node.set_mesh(&prop.mesh);
+        node.set_position(Vector3::new(
+            mount.position[0],
+            mount.position[1] + prop.lift,
+            mount.position[2],
+        ));
+        node.set_rotation(Vector3::new(0.0, mount.yaw, 0.0));
+        let uniform = mount.scale;
+        node.set_scale(Vector3::new(uniform, uniform, uniform));
+        node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        parent.add_child(&node);
+    }
+    upload_massifs(parent, &mount.massifs, catalog);
+}
+
+pub(crate) fn upload_massifs(
+    parent: &mut Gd<Node3D>,
+    massifs: &[PreparedMassif],
+    catalog: &Catalog,
+) {
+    if massifs.is_empty() {
         return;
-    };
-    let mut node = MeshInstance3D::new_alloc();
-    node.set_name("MountPenguin");
-    node.set_mesh(&prop.mesh);
-    node.set_position(Vector3::new(
-        mount.position[0],
-        mount.position[1] + prop.lift,
-        mount.position[2],
-    ));
-    node.set_rotation(Vector3::new(0.0, mount.yaw, 0.0));
-    let uniform = mount.scale;
-    node.set_scale(Vector3::new(uniform, uniform, uniform));
-    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-    parent.add_child(&node);
+    }
+    let mut group = Node3D::new_alloc();
+    group.set_name("AlpineMassifs");
+    for (index, massif) in massifs.iter().enumerate() {
+        let Some(prop) = catalog.prop(massif.prop_id) else {
+            continue;
+        };
+        let mut node = MeshInstance3D::new_alloc();
+        node.set_name(&format!("Massif{index}_{}", massif.prop_id));
+        node.set_mesh(&prop.mesh);
+        node.set_position(Vector3::new(
+            massif.position[0],
+            massif.position[1] + prop.lift,
+            massif.position[2],
+        ));
+        node.set_rotation(Vector3::new(0.0, massif.yaw, 0.0));
+        let uniform = massif.scale;
+        node.set_scale(Vector3::new(uniform, uniform, uniform));
+        node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        group.add_child(&node);
+    }
+    parent.add_child(&group);
 }
 
 pub(crate) fn upload_hut(parent: &mut Gd<Node3D>, hut: &PreparedHut, catalog: &Catalog) {
@@ -499,6 +602,7 @@ pub(crate) fn upload_closed_world(
     for bridge in &prepared.bridges {
         upload_bridge(parent, bridge, catalog);
     }
+    upload_galleries(parent, &prepared.galleries, catalog);
     if let Some(ref hut) = prepared.hut {
         upload_hut(parent, hut, catalog);
     }

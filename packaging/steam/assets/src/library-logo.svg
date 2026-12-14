@@ -1,10 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-labelledby="title desc">
   <title id="title">Penguin Pass</title>
-  <desc id="desc">Steam library logo on a transparent background. The cycling penguin head mascot beside the bold outlined Penguin Pass wordmark.</desc>
+  <desc id="desc">Steam library logo on a transparent background. The faceted Emperor penguin PP emblem beside the slanted glacier-blue and amber-gold Penguin Pass wordmark.</desc>
+  <defs>
+    <linearGradient id="wordBlue" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0%" stop-color="#A8E1FF"/>
+      <stop offset="48%" stop-color="#55B0FF"/>
+      <stop offset="100%" stop-color="#2A74C8"/>
+    </linearGradient>
+    <linearGradient id="wordGold" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0%" stop-color="#FFD35C"/>
+      <stop offset="50%" stop-color="#F58A24"/>
+      <stop offset="100%" stop-color="#D45314"/>
+    </linearGradient>
+  </defs>
   <!-- Transparent background: Steam composites this PNG over library-hero. -->
   <image href="mascot.svg" x="34" y="182" width="356" height="356"/>
-  <g font-family="Barlow Semi Condensed" font-weight="700" text-anchor="start">
-    <text x="418" y="406" font-size="122" fill="#0B1220" opacity="0.48" letter-spacing="3.5" transform="translate(0 7)">PENGUIN PASS</text>
-    <text x="418" y="406" font-size="122" fill="#FFFFFF" stroke="#0B1220" stroke-width="14" paint-order="stroke" stroke-linejoin="round" letter-spacing="3.5">PENGUIN PASS</text>
+  <g transform="translate(426, 408) skewX(-9) translate(-426, -408)" font-family="Barlow Semi Condensed" font-weight="700" text-anchor="start">
+    <text x="426" y="408" font-size="138" letter-spacing="1.5" fill="#070D19" opacity="0.68" transform="translate(5 9)"><tspan>Penguin</tspan><tspan dx="24">Pass</tspan></text>
+    <text x="426" y="408" font-size="138" letter-spacing="1.5" stroke="#0B1220" stroke-width="18" paint-order="stroke" stroke-linejoin="round"><tspan fill="url(#wordBlue)">Penguin</tspan><tspan dx="24" fill="url(#wordGold)">Pass</tspan></text>
   </g>
 </svg>

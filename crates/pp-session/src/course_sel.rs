@@ -87,7 +87,7 @@ pub enum CourseChoice {
 /// A built-in loop, a generated course, or an endless centerline.
 #[derive(Clone)]
 pub(crate) enum BuiltRoad {
-    Course(Course),
+    Course(Box<Course>),
     Endless {
         route: Arc<EndlessRoute>,
         name: String,
@@ -109,7 +109,7 @@ impl PreparedRoad {
     #[must_use]
     pub fn course(&self) -> Option<&Course> {
         match &self.0 {
-            BuiltRoad::Course(course) => Some(course),
+            BuiltRoad::Course(course) => Some(course.as_ref()),
             BuiltRoad::Endless { .. } => None,
         }
     }
@@ -522,6 +522,7 @@ pub(crate) fn build_course(choice: &CourseChoice, custom: &[RouteEntry]) -> Resu
                         mood: choice.mood_name().to_owned(),
                         description: choice.description().to_owned(),
                         bots,
+                        ..CourseMeta::default()
                     })
                 })
         }
@@ -542,6 +543,7 @@ pub(crate) fn build_road(
                 mood: choice.mood_name().to_owned(),
                 description: choice.description().to_owned(),
                 bots: false,
+                ..CourseMeta::default()
             };
             Ok(BuiltRoad::Endless {
                 route: Arc::new(EndlessRoute::new(*seed)),
@@ -551,7 +553,7 @@ pub(crate) fn build_road(
         }
         _ => {
             let course = build_course_dir(choice, reversed, custom)?;
-            Ok(BuiltRoad::Course(course))
+            Ok(BuiltRoad::Course(Box::new(course)))
         }
     }
 }
@@ -567,10 +569,14 @@ pub(crate) fn open_course(
             let course = Course::penguin_pass();
             let course = if reversed { course.reversed() } else { course };
             if matches!(choice, CourseChoice::Custom { .. }) {
-                (BuiltRoad::Course(course), choice.clone(), Some(detail))
+                (
+                    BuiltRoad::Course(Box::new(course)),
+                    choice.clone(),
+                    Some(detail),
+                )
             } else {
                 (
-                    BuiltRoad::Course(course),
+                    BuiltRoad::Course(Box::new(course)),
                     CourseChoice::PenguinPass,
                     Some(detail),
                 )

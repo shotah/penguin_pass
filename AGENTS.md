@@ -39,8 +39,9 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Power zones | [session.md](docs/session.md) | [`pp-session/src/zones.rs`](crates/pp-session/src/zones.rs) |
 | Course list, reverse, generated presets | [course.md](docs/course.md), [route-generator.md](docs/route-generator.md) | [`pp-session/src/course_sel.rs`](crates/pp-session/src/course_sel.rs) |
 | Road geometry and bike physics | [course.md](docs/course.md) | [`pp-course/src/course.rs`](crates/pp-course/src/course.rs), [`physics.rs`](crates/pp-course/src/physics.rs), [`ride.rs`](crates/pp-course/src/ride.rs) |
-| Authored route JSON | [course.md](docs/course.md) | [`godot/routes/penguin_pass/route.json`](godot/routes/penguin_pass/route.json), [`godot/routes/lonely_road/route.json`](godot/routes/lonely_road/route.json) |
-| Seeded route generator | [route-generator.md](docs/route-generator.md) | [`pp-routegen/src/`](crates/pp-routegen/src) |
+| Authored route JSON | [course.md](docs/course.md), [course-design.md](docs/course-design.md) | [`godot/routes/penguin_pass/route.json`](godot/routes/penguin_pass/route.json), [`godot/routes/lonely_road/route.json`](godot/routes/lonely_road/route.json) |
+| Course design rules, sightlines, linter | [course-design.md](docs/course-design.md) | [`pp-course/src/lint.rs`](crates/pp-course/src/lint.rs), [`pp-course/src/bin/pp-course-check.rs`](crates/pp-course/src/bin/pp-course-check.rs) |
+| Seeded route generator | [route-generator.md](docs/route-generator.md), [course-design.md](docs/course-design.md) | [`pp-routegen/src/`](crates/pp-routegen/src) |
 | Which world chunks exist | [world-chunks.md](docs/world-chunks.md) | [`pp-world/src/`](crates/pp-world/src) |
 | Terrain, scatter, landmarks, sky | [world.md](docs/world.md), [world-chunks.md](docs/world-chunks.md) | [`pp-godot/src/world/`](crates/pp-godot/src/world), [`pp-view/src/relief.rs`](crates/pp-view/src/relief.rs), [`scatter.rs`](crates/pp-view/src/scatter.rs), [`roadbed.rs`](crates/pp-view/src/roadbed.rs) |
 | Visual style, palettes, silhouette rules | [art-direction.md](docs/art-direction.md) | [`godot/themes/`](godot/themes), [`tools/models/`](tools/models) |
@@ -252,6 +253,8 @@ Play and the screen:
 The ride:
 
 - [course.md](docs/course.md) — Penguin Pass geometry and the bike model
+- [course-design.md](docs/course-design.md) — course-building rules, anti-robot track shapes, cyclist sightlines, and `./x course-check` review gate
+- [Course_building_fixing_todo.md](docs/Course_building_fixing_todo.md) — course-building overhaul roadmap and progress tracker
 - [route-generator.md](docs/route-generator.md) — seeded routes and the stable JSON
 - [world.md](docs/world.md) — ground, themes, time of day, weather
 - [world-chunks.md](docs/world-chunks.md) — which chunks load around the rider
@@ -301,13 +304,15 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 
 ## Commands
 
-`./x` usage: `toolbox`, `build`, `test`, `test-unit`, `test-integration`, `fmt`, `clippy`, `lint`, `typecheck`, `smoke`, `shots`, `trailer`, `run`, `scan`, `controllers`, `fetch`, `play`, `export`, `package`, `licenses`, `release`.
+`./x` usage: `toolbox`, `build`, `test`, `test-unit`, `test-integration`, `fmt`, `clippy`, `lint`, `typecheck`, `course-check`, `course-shots`, `smoke`, `shots`, `trailer`, `run`, `scan`, `controllers`, `fetch`, `play`, `export`, `package`, `licenses`, `release`.
 
 | Check | Command |
 | --- | --- |
 | One crate | `CRATE=pp-view ./x test` |
 | Format and clippy | `./x lint` |
 | Typecheck | `./x typecheck` |
+| Course quality linter & review sheet | `./x course-check [--report-dir <dir>] <route.json>` or `./x course-check --built-in` |
+| Multi-act course tour shots | `./x course-shots <course> [dir]` — review sheet SVGs/JSON + 6 tour PNGs in `target/shots/course-tour/<slug>/` |
 | The game loads | `./x smoke` |
 | Visual verification PNGs | `./x shots` — after visual, world, terrain, shader, or UI changes; inspect `target/shots/verify/` |
 | Steam + web gameplay trailer | `./x trailer` — renders `target/trailer/trailer.mp4` (1080p60 Steam master) and `docs/img/trailer.mp4` (720p30 web copy) |

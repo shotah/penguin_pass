@@ -7,12 +7,12 @@ use pp_core::{RiderProfile, Telemetry, TrainerSample};
 
 use crate::course::{Course, CourseMeta};
 use crate::path::PathSample;
-use crate::physics::acceleration_mps2;
+use crate::physics::{BRAKE_DECEL_MPS2, acceleration_mps2};
 
 /// Fastest speed [`Ride`] will report, in meters per second.
 ///
-/// 80 km/h. An indoor trainer has no brakes, so a long descent is held here
-/// instead of running away. [`acceleration_mps2`](crate::acceleration_mps2)
+/// 80 km/h. An indoor trainer has no brakes, so a long unbraked descent is
+/// held here instead of running away. [`acceleration_mps2`](crate::acceleration_mps2)
 /// itself does not apply this cap.
 pub const MAX_SPEED_MPS: f32 = 80.0 / 3.6;
 
@@ -56,6 +56,7 @@ pub struct Ride {
     lap: u32,
     elapsed_s: f64,
     started: bool,
+    brake: f32,
     last: Telemetry,
 }
 
@@ -132,6 +133,7 @@ impl Ride {
             lap: 0,
             elapsed_s: 0.0,
             started: false,
+            brake: 0.0,
             last: Telemetry::default(),
         };
         ride.last = ride.snapshot(0.0, None, None);
@@ -213,9 +215,29 @@ impl Ride {
         self.rider = rider;
     }
 
+    /// Brake amount for later steps, as a fraction of full braking.
+    ///
+    /// `0.0` releases the brake. `1.0` is full braking. Non-finite values become
+    /// `0.0`. Finite inputs are clamped into `0.0..=1.0`.
+    pub fn set_brake(&mut self, amount: f32) {
+        self.brake = if amount.is_finite() {
+            amount.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+    }
+
+    /// Brake amount applied on the last integration step.
+    #[must_use]
+    pub fn brake(&self) -> f32 {
+        self.brake
+    }
+
     fn integrate(&mut self, h: f64, power_w: f32) {
         let grade = self.path.grade_pct_at(self.lap_distance_m) as f32;
-        let a = acceleration_mps2(self.speed_mps, power_w, grade, &self.rider);
+        let effective_power = power_w * (1.0 - self.brake);
+        let a = acceleration_mps2(self.speed_mps, effective_power, grade, &self.rider)
+            - self.brake * BRAKE_DECEL_MPS2;
         let mut speed = self.speed_mps + a * h as f32;
         if !speed.is_finite() {
             speed = self.speed_mps;
@@ -726,5 +748,140 @@ mod tests {
                 frame.speed_mps
             );
         }
+    }
+
+    fn graded_line(length_m: f64, grade_pct: f64) -> Course {
+        let json = serde_json::json!({
+            "name": "Graded line",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": length_m}],
+            "grade": [{"type": "hold", "length_m": length_m, "grade_pct": grade_pct}]
+        });
+        Course::from_str(&json.to_string()).expect("graded line parses")
+    }
+
+    #[test]
+    fn full_brake_on_flat_stops_under_25s_while_power_reports_input() {
+        let mut ride = Ride::new(flat_circle(80.0), RiderProfile::default());
+        let push = sample(300);
+        for _ in 0..600 {
+            ride.step(0.05, &push);
+        }
+        assert!(ride.telemetry().speed_mps > 5.0);
+        ride.set_brake(1.0);
+        let mut elapsed = 0.0;
+        let mut stopped_at = None;
+        for _ in 0..500 {
+            let frame = ride.step(0.05, &push);
+            elapsed += 0.05;
+            assert_eq!(frame.power_w, 300.0);
+            if frame.speed_mps == 0.0 {
+                stopped_at = Some(elapsed);
+                break;
+            }
+        }
+        let stop_s = stopped_at.expect("full brake did not stop the bike");
+        assert!(stop_s < 2.5, "stopped in {stop_s} s, wanted under 2.5 s");
+        for _ in 0..20 {
+            assert_eq!(ride.step(0.05, &push).speed_mps, 0.0);
+        }
+    }
+
+    #[test]
+    fn full_brake_on_steep_descent_holds_stopped() {
+        let course = graded_line(50_000.0, -10.0);
+        let mut ride = Ride::new(course, RiderProfile::default());
+        let coast = TrainerSample::default();
+        for _ in 0..800 {
+            ride.step(0.05, &coast);
+        }
+        assert!(
+            ride.telemetry().speed_mps >= 15.0,
+            "speed {}",
+            ride.telemetry().speed_mps
+        );
+        ride.set_brake(1.0);
+        let push = sample(400);
+        let mut saw_zero = false;
+        for _ in 0..2_000 {
+            let frame = ride.step(0.05, &push);
+            if frame.speed_mps == 0.0 {
+                saw_zero = true;
+                break;
+            }
+        }
+        assert!(saw_zero, "brake did not stop descent");
+        for _ in 0..100 {
+            assert_eq!(ride.step(0.05, &push).speed_mps, 0.0);
+        }
+    }
+
+    #[test]
+    fn partial_brake_decelerates_slower_than_full_brake() {
+        let start_speed = || {
+            let mut ride = Ride::new(flat_circle(60.0), RiderProfile::default());
+            let push = sample(250);
+            for _ in 0..500 {
+                ride.step(0.05, &push);
+            }
+            ride.telemetry().speed_mps
+        };
+        let v0 = start_speed();
+        let decel_over = |brake: f32| -> f32 {
+            let mut ride = Ride::new(flat_circle(60.0), RiderProfile::default());
+            let push = sample(250);
+            for _ in 0..500 {
+                ride.step(0.05, &push);
+            }
+            ride.set_brake(brake);
+            let speed_before = ride.telemetry().speed_mps;
+            for _ in 0..40 {
+                ride.step(0.05, &push);
+            }
+            speed_before - ride.telemetry().speed_mps
+        };
+        let half = decel_over(0.5);
+        let full = decel_over(1.0);
+        assert!(v0 > 8.0);
+        assert!(full > half, "full delta {full} vs half {half}");
+        assert!(half > 0.0);
+    }
+
+    #[test]
+    fn set_brake_sanitizes_non_finite_and_out_of_range() {
+        let mut ride = Ride::new(flat_circle(20.0), RiderProfile::default());
+        ride.set_brake(f32::NAN);
+        assert_eq!(ride.brake(), 0.0);
+        ride.set_brake(f32::INFINITY);
+        assert_eq!(ride.brake(), 0.0);
+        ride.set_brake(-0.5);
+        assert_eq!(ride.brake(), 0.0);
+        ride.set_brake(2.5);
+        assert_eq!(ride.brake(), 1.0);
+    }
+
+    #[test]
+    fn releasing_brake_restores_acceleration() {
+        let mut ride = Ride::new(flat_circle(60.0), RiderProfile::default());
+        let push = sample(300);
+        for _ in 0..400 {
+            ride.step(0.05, &push);
+        }
+        let cruise = ride.telemetry().speed_mps;
+        ride.set_brake(1.0);
+        for _ in 0..200 {
+            ride.step(0.05, &push);
+        }
+        assert_eq!(ride.telemetry().speed_mps, 0.0);
+        ride.set_brake(0.0);
+        for _ in 0..100 {
+            ride.step(0.05, &push);
+        }
+        assert!(
+            ride.telemetry().speed_mps > cruise * 0.15,
+            "speed after release {}",
+            ride.telemetry().speed_mps
+        );
     }
 }

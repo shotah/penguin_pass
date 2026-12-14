@@ -26,7 +26,7 @@ uniform float rim_glow = 3.2;
 uniform float fresnel_power = 1.85;
 
 void fragment() {
-    vec3 base = COLOR.rgb;
+    vec3 base = clamp(COLOR.rgb, vec3(0.0), vec3(1.0));
     vec3 n = normalize(NORMAL);
     vec3 v = normalize(VIEW);
     float ndotv = clamp(dot(n, v), 0.0, 1.0);

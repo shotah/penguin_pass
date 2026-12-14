@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use pp_core::{RiderProfile, TrainerSample};
-use pp_course::{Course, MAX_SPEED_MPS, Ride, acceleration_mps2};
+use pp_course::{Course, MAX_SPEED_MPS, Ride, acceleration_mps2, lint_course};
 use serde_json::{Value, json};
 
 const MIN_PLAN_CLEARANCE_220_M: f64 = 155.0;
@@ -36,6 +36,11 @@ const VIADUCT_DROP_M: f64 = 26.0;
 const VALLEY_BRIDGE_START_M: f64 = 120.0;
 const VALLEY_BRIDGE_LEN_M: f64 = 11.6;
 const VALLEY_BRIDGE_DROP_M: f64 = 2.15;
+const AVALANCHE_GALLERY_LENGTH_M: f64 = 72.0;
+const ROCK_TUNNEL_LENGTH_M: f64 = 64.0;
+const GALLERY_FEATURE_CLEARANCE_M: f64 = 60.0;
+const GALLERY_MIN_RADIUS_AVALANCHE_M: f64 = 80.0;
+const GALLERY_MIN_RADIUS_TUNNEL_M: f64 = 100.0;
 
 #[derive(Clone, Copy)]
 enum Step {
@@ -43,8 +48,9 @@ enum Step {
     Line(f64),
     /// Straight segment whose length stays fixed (unscaled by `k`).
     FixedLine(f64),
-    /// First closure straight (oriented roughly East on the high ridge).
-    ClosureA,
+    /// Half of the first closure straight (two halves flank a gentle ridge S-bend
+    /// so every alpine straight stays well below the 950 m biome cap).
+    ClosureAHalf,
     /// Second closure straight (oriented roughly South on the lower descent).
     ClosureB,
     /// Circular arc with fixed alpine radius (metres) and signed turn (degrees).
@@ -57,26 +63,26 @@ enum Step {
 ///
 /// Heading starts at 180 deg (-X, west) and turns a net -360 deg clockwise in
 /// `(x, z)` back to 180 deg. The sum of all arc angles is exactly -360 deg:
-///   Act 1: -35 + 25 - 50 - 30 = -90 deg   (180 -> 90, North)
-///   Act 2: -40 + 55 - 50 - 110 + 75 + 35 = -35 deg (90 -> 55, NE)
-///   Act 3: -35 + 140 - 25 - 145 + 25 - 20 = -60 deg (55 -> -5, East)
-///   Act 4: -35 + 30 - 55 = -60 deg        (-5 -> -65, SSE)
-///   Act 5: -45 + 50 - 65 - 110 + 95 + 45 - 55 - 45 + 15 = -115 deg (-65 -> -180, West)
+///   Act 1: -35 + 25 - 50 - 30 = -90 deg                      (180 -> 90, North)
+///   Act 2: -40 + 55 - 50 - 110 + 75 + 35 = -35 deg           (90 -> 55, NE)
+///   Act 3: -35 + (18+94+18) - 30 + (-18-94-18) + 25 - 20 = -60 deg (55 -> -5, East)
+///   Act 4: 12 - 12 + 14 - 14 - 35 + 30 - 55 = -60 deg        (-5 -> -65, SSE)
+///   Act 5: -45 + 50 - 65 - 110 + 95 + 45 - 55 - 45 + 22 - 22 + 15 = -115 deg (-65 -> -180, West)
 ///   Total: -90 - 35 - 60 - 60 - 115 = -360 deg.
 const PLAN: &[Step] = &[
-    // --- Act 1: Valley village & flowing meadow river approach (~0 - 2.8 km) ---
+    // --- Act 1: Valley village & flowing meadow river approach (~0 - 2.7 km) ---
     Step::FixedLine(600.0), // Village start straight, wooden creek bridge at 120 m, 0-300 m sprint
     Step::Arc(480.0, -35.0),
     Step::Line(340.0),
     Step::Mark("flat1_end"),
     Step::Arc(360.0, 25.0),
-    Step::Line(340.0),
+    Step::Line(360.0),
     Step::Arc(340.0, -50.0),
-    Step::Line(380.0),
+    Step::Line(400.0),
     Step::Arc(380.0, -30.0),
-    Step::Line(180.0),
+    Step::Line(283.0),
     Step::Mark("climb_start"),
-    // --- Act 2: Winding forest gorge & mid-climb viaduct balcony (~2.8 - 7.4 km) ---
+    // --- Act 2: Winding forest gorge & mid-climb viaduct balcony (~2.7 - 7.1 km) ---
     Step::Arc(260.0, -40.0),
     Step::Line(510.0),
     Step::Mark("pitch1_end"),
@@ -90,22 +96,28 @@ const PLAN: &[Step] = &[
     Step::Mark("breather_start"),
     Step::Arc(240.0, 75.0),
     Step::Mark("viaduct1_start"),
-    Step::FixedLine(920.0), // Panoramic mid-climb balcony & Stone Viaduct 1
+    Step::FixedLine(860.0), // Panoramic mid-climb balcony & Stone Viaduct 1 (<= 950 m cap)
     Step::Mark("viaduct1_end"),
     Step::Arc(300.0, 35.0),
     Step::Mark("breather_end"),
-    // --- Act 3: Upper alpine ascent & signature hairpin pair (~7.4 - 12.0 km) ---
-    Step::Line(780.0),
+    // --- Act 3: Upper alpine ascent & compound-eased signature hairpin pair (~7.1 - 12.1 km) ---
+    Step::Line(740.0),
     Step::Arc(240.0, -35.0),
     Step::Line(420.0),
     Step::Mark("hairpin1_start"),
-    Step::Arc(92.0, 130.0), // Signature Pass Hairpin 1 (wide-spaced alpine spur)
+    // Signature Pass Hairpin 1: smooth 3-arc compound easement (205 -> 92 -> 205 m, total +130 deg)
+    Step::Arc(205.0, 18.0),
+    Step::Arc(92.0, 94.0),
+    Step::Arc(205.0, 18.0),
     Step::Mark("hairpin1_end"),
-    Step::Line(800.0),
+    Step::Line(760.0),
     Step::Arc(260.0, -30.0),
-    Step::Line(460.0),
+    Step::Line(440.0),
     Step::Mark("hairpin2_start"),
-    Step::Arc(95.0, -130.0), // Signature Pass Hairpin 2
+    // Signature Pass Hairpin 2: smooth 3-arc compound easement (210 -> 95 -> 210 m, total -130 deg)
+    Step::Arc(210.0, -18.0),
+    Step::Arc(95.0, -94.0),
+    Step::Arc(210.0, -18.0),
     Step::Mark("hairpin2_end"),
     Step::Mark("viaduct2_start"),
     Step::FixedLine(380.0), // High alpine gorge balcony & Stone Viaduct 2
@@ -116,27 +128,32 @@ const PLAN: &[Step] = &[
     Step::Arc(460.0, -20.0),
     Step::FixedLine(560.0), // 10.9% summit kick up to the Pass Saddle
     Step::Mark("ridge_start"),
-    // --- Act 4: Panoramic high alpine ridge traverse (~12.0 - 14.8 km) ---
-    Step::ClosureA, // Heading -5 deg (East) — exact X closure
+    // --- Act 4: Panoramic high alpine ridge traverse (~12.1 - 15.1 km) ---
+    Step::Arc(380.0, 12.0), // Gentle saddle S-sweep breaking summit kick from ridge straight
+    Step::Arc(380.0, -12.0), // Net 0 deg: preserves East (-5 deg) heading for ClosureA
+    Step::ClosureAHalf,     // Heading -5 deg (East) — first half of exact X closure
+    Step::Arc(420.0, 14.0), // Gentle panoramic ridge S-bend (net 0 deg)
+    Step::Arc(420.0, -14.0),
+    Step::ClosureAHalf, // Heading -5 deg (East) — second half of exact X closure
     Step::Arc(520.0, -35.0),
-    Step::Line(460.0),
-    Step::Arc(420.0, 30.0),
     Step::Line(440.0),
+    Step::Arc(420.0, 30.0),
+    Step::Line(420.0),
     Step::Arc(360.0, -55.0),
     Step::Line(240.0),
     Step::Mark("descent_start"),
-    // --- Act 5: Thrilling, fast, flowing alpine canyon descent (~14.8 - 24.0 km) ---
-    Step::Line(820.0),
+    // --- Act 5: Thrilling, fast, flowing alpine canyon descent (~15.1 - 24.5 km) ---
+    Step::Line(620.0), // Combined with 240 m ridge lead-out = 860*k <= 950 m alpine cap
     Step::Arc(320.0, -45.0),
-    Step::Line(740.0),
+    Step::Line(720.0),
     Step::Mark("desc_chute1_end"),
     Step::Arc(280.0, 50.0),
-    Step::Line(700.0),
+    Step::Line(680.0),
     Step::Arc(240.0, -65.0),
-    Step::Line(640.0),
+    Step::Line(620.0),
     Step::Mark("desc_ease_start"),
     Step::Arc(165.0, -110.0), // Bold mountain-shoulder canyon horseshoe
-    Step::Line(640.0),
+    Step::Line(620.0),
     Step::Arc(200.0, 95.0),
     Step::Mark("desc_ease_end"),
     Step::Mark("viaduct3_start"),
@@ -145,14 +162,19 @@ const PLAN: &[Step] = &[
     Step::Arc(320.0, 45.0),
     Step::ClosureB, // Heading -95 deg (South) — exact Z closure (orthogonal to ClosureA)
     Step::Arc(340.0, -55.0),
-    Step::Line(880.0),
+    Step::Line(800.0),
     Step::Mark("desc_chute2_end"),
     Step::Arc(380.0, -45.0),
-    Step::Line(1_120.0),
-    Step::Arc(420.0, 15.0),
+    Step::Line(520.0),
+    Step::Arc(420.0, 22.0), // Gentle sweeping valley-exit S-bend (keeps every straight <= 950 m)
+    Step::Line(520.0),
+    Step::Arc(420.0, -22.0),
+    Step::Line(380.0),
+    Step::Arc(440.0, 15.0),
     Step::Mark("flat2_start"),
-    // --- Act 6: Valley meadow return & flat finish straight (~23.8 - 25.0 km) ---
-    Step::FixedLine(950.0),
+    // --- Act 6: Valley meadow return & flat finish straight (~24.6 - 25.0 km) ---
+    // Wraps seamlessly into the 600 m launch straight (340 + 600 = 940 m <= 950 m alpine cap).
+    Step::FixedLine(340.0),
     Step::Mark("end"),
 ];
 
@@ -308,9 +330,9 @@ fn build_plan(k: f64, len_a: f64, len_b: f64) -> Built {
         match step {
             Step::Line(len) => b.line(len * k),
             Step::FixedLine(len) => b.line(len),
-            Step::ClosureA => {
+            Step::ClosureAHalf => {
                 heading_a = b.heading;
-                b.line(len_a);
+                b.line(len_a * 0.5);
             }
             Step::ClosureB => {
                 heading_b = b.heading;
@@ -723,21 +745,795 @@ impl Span {
     }
 }
 
+fn span_grade_at(spans: &[Span], target_h: f64) -> f64 {
+    let mut cursor = 0.0;
+    let mut prev = 0.0;
+    for span in spans {
+        let len = span.length();
+        let next_cursor = cursor + len;
+        if target_h <= next_cursor || len <= 0.0 {
+            let local = (target_h - cursor).clamp(0.0, len);
+            let t = if len > 0.0 { local / len } else { 0.0 };
+            return match *span {
+                Span::Hold { grade, .. } => grade,
+                Span::Smooth { to, .. } => {
+                    let s = t * t * (3.0 - 2.0 * t);
+                    prev + (to - prev) * s
+                }
+                Span::Wave {
+                    amplitude, cycles, ..
+                } => amplitude * (TAU * f64::from(cycles) * t).sin(),
+            };
+        }
+        prev = match *span {
+            Span::Hold { grade, .. } => grade,
+            Span::Smooth { to, .. } => to,
+            Span::Wave { .. } => 0.0,
+        };
+        cursor = next_cursor;
+    }
+    prev
+}
+
+/// Convert a horizontal distance `s_h` along `spans` to exact 3D centerline metres.
+fn h_to_3d(spans: &[Span], total_3d: f64, s_h: f64) -> f64 {
+    if s_h <= 0.0 {
+        return 0.0;
+    }
+    let step = 1.0_f64;
+    let mut h = 0.0;
+    let mut s3d = 0.0;
+    while h < s_h {
+        let dh = (s_h - h).min(step);
+        let mid_g = span_grade_at(spans, h + dh * 0.5) / 100.0;
+        s3d += dh * (1.0 + mid_g * mid_g).sqrt();
+        h += dh;
+    }
+    s3d.min(total_3d)
+}
+
+struct ZoneStyle {
+    enclosure: &'static str,
+    cut_side: &'static str,
+    scatter_density: f64,
+    crowds: &'static str,
+    furniture: &'static str,
+}
+
+fn zone_json(id: &str, start_m: f64, end_m: f64, style: &ZoneStyle) -> Value {
+    json!({
+        "id": id,
+        "start_m": (start_m * 10.0).round() / 10.0,
+        "end_m": (end_m * 10.0).round() / 10.0,
+        "enclosure": style.enclosure,
+        "cut_side": style.cut_side,
+        "scatter_density": style.scatter_density,
+        "crowds": style.crowds,
+        "furniture": style.furniture,
+    })
+}
+
+fn build_zones(
+    built: &Built,
+    spans: &[Span],
+    course: &Course,
+    crest_m: f64,
+) -> Result<Vec<Value>, String> {
+    let total = course.length_m();
+    let m3d = |name: &str| -> Result<f64, String> { Ok(h_to_3d(spans, total, built.mark(name)?)) };
+
+    let s_flat1 = m3d("flat1_end")?;
+    let s_climb = m3d("climb_start")?;
+    let s_p1 = m3d("pitch1_end")?;
+    let s_p2 = m3d("pitch2_end")?;
+    let s_b0 = m3d("breather_start")?;
+    let s_b1 = m3d("breather_end")?;
+    let s_h1_0 = m3d("hairpin1_start")?;
+    let s_h1_1 = m3d("hairpin1_end")?;
+    let s_h2_0 = m3d("hairpin2_start")?;
+    let s_h2_1 = m3d("hairpin2_end")?;
+    let s_v2_1 = m3d("viaduct2_end")?;
+    let s_ridge = m3d("ridge_start")?;
+    let s_descent = m3d("descent_start")?;
+    let s_c1 = m3d("desc_chute1_end")?;
+    let s_e0 = m3d("desc_ease_start")?;
+    let s_v3_0 = m3d("viaduct3_start")?;
+    let s_v3_1 = m3d("viaduct3_end")?;
+    let s_flat2 = m3d("flat2_start")?;
+
+    // Build contiguous, strictly non-overlapping 6-act compression -> release zones.
+    let mut zones: Vec<Value> = Vec::new();
+    let mut cursor = 0.0_f64;
+    let mut push = |id: &str,
+                    end_m: f64,
+                    enclosure: &'static str,
+                    cut_side: &'static str,
+                    scatter_density: f64,
+                    crowds: &'static str,
+                    furniture: &'static str| {
+        let clamped = end_m.min(total);
+        if clamped > cursor + 1.0 {
+            let style = ZoneStyle {
+                enclosure,
+                cut_side,
+                scatter_density,
+                crowds,
+                furniture,
+            };
+            zones.push(zone_json(id, cursor, clamped, &style));
+            cursor = clamped;
+        }
+    };
+
+    // Act 1: Valley Village & Meadow River Bends
+    push(
+        "valley-village",
+        520.0,
+        "village-lane",
+        "none",
+        0.35,
+        "high",
+        "stone-wall",
+    );
+    push(
+        "meadow-river-bends",
+        s_flat1 + 320.0,
+        "open",
+        "none",
+        0.85,
+        "low",
+        "wood-fence",
+    );
+    push(
+        "river-bench-approach",
+        s_climb,
+        "open-left",
+        "right",
+        0.95,
+        "low",
+        "wood-fence",
+    );
+
+    // Act 2: Lower Forest Gorge Climb & Mid-Climb Viaduct 1 Balcony
+    let p1_span = s_p1 - s_climb;
+    push(
+        "lower-pine-gorge",
+        s_climb + p1_span * 0.48,
+        "forest-tunnel",
+        "left",
+        1.25,
+        "normal",
+        "none",
+    );
+    push(
+        "gorge-granite-cut",
+        s_p1,
+        "canyon-cut",
+        "right",
+        1.15,
+        "normal",
+        "stone-wall",
+    );
+
+    let p2_span = s_p2 - s_p1;
+    push(
+        "spruce-corridor",
+        s_p1 + p2_span * 0.35,
+        "forest-tunnel",
+        "left",
+        1.25,
+        "normal",
+        "none",
+    );
+    push(
+        "gorge-meadow-clearing",
+        s_p1 + p2_span * 0.70,
+        "open-right",
+        "left",
+        0.75,
+        "normal",
+        "wood-fence",
+    );
+    push(
+        "upper-spruce-entry",
+        s_p2,
+        "forest-tunnel",
+        "right",
+        1.25,
+        "normal",
+        "none",
+    );
+
+    // Upper Act 2 steep 9.7% ramp (~1.6 km): ~230 m compression/release beats (~85-95 s at 200 W)
+    let g_span = s_b0 - s_p2;
+    let g_n = (g_span / 230.0).ceil().max(1.0) as usize;
+    let g_styles = [
+        (
+            "deep-forest-tunnel",
+            "forest-tunnel",
+            "right",
+            1.30,
+            "normal",
+            "none",
+        ),
+        (
+            "gorge-ledge-view",
+            "open-left",
+            "right",
+            0.65,
+            "high",
+            "stone-wall",
+        ),
+        (
+            "rock-chimney-climb",
+            "canyon-cut",
+            "both",
+            1.10,
+            "normal",
+            "stone-wall",
+        ),
+        (
+            "spruce-balcony",
+            "open-right",
+            "left",
+            0.70,
+            "high",
+            "stone-wall",
+        ),
+        (
+            "canyon-shadow-wall",
+            "forest-tunnel",
+            "left",
+            1.25,
+            "normal",
+            "none",
+        ),
+        (
+            "gorge-overlook",
+            "open-left",
+            "right",
+            0.65,
+            "high",
+            "parapet",
+        ),
+        (
+            "balcony-entry",
+            "open-right",
+            "left",
+            0.70,
+            "high",
+            "parapet",
+        ),
+    ];
+    for i in 0..g_n {
+        let end = s_p2 + g_span * (i + 1) as f64 / g_n as f64;
+        let (base_id, enc, cut, dens, crowds, furn) = g_styles[i % g_styles.len()];
+        let id = if i < g_styles.len() {
+            base_id.to_owned()
+        } else {
+            format!("{base_id}-{}", i + 1)
+        };
+        push(&id, end, enc, cut, dens, crowds, furn);
+    }
+
+    // Mid-climb panoramic breather & Stone Viaduct 1 (~2.0% grade, ~6.2 m/s -> ~450 m beats)
+    push(
+        "viaduct1-balcony-west",
+        s_b0 + (s_b1 - s_b0) * 0.35,
+        "open-right",
+        "left",
+        0.55,
+        "high",
+        "parapet",
+    );
+    push(
+        "viaduct1-balcony",
+        s_b0 + (s_b1 - s_b0) * 0.70,
+        "open-right",
+        "left",
+        0.55,
+        "high",
+        "parapet",
+    );
+    push(
+        "viaduct1-terrace",
+        s_b1,
+        "open-right",
+        "left",
+        0.55,
+        "high",
+        "parapet",
+    );
+
+    // Act 3: Upper Alpine Ascent & Signature Compound Hairpins (9.5% - 10.9%)
+    // At 200 W (~2.3-2.6 m/s), ~240 m sub-zones give true compression -> release every ~85-100 s.
+    let r1_span = s_h1_0 - s_b1;
+    let r1_n = (r1_span / 230.0).ceil().max(1.0) as usize;
+    let r1_styles = [
+        (
+            "alpine-ramp-tunnel",
+            "forest-tunnel",
+            "left",
+            1.15,
+            "normal",
+            "stone-wall",
+        ),
+        (
+            "alpine-ramp-balcony",
+            "open-right",
+            "left",
+            0.60,
+            "high",
+            "parapet",
+        ),
+        (
+            "alpine-ramp-cut",
+            "canyon-cut",
+            "both",
+            0.90,
+            "normal",
+            "stone-wall",
+        ),
+        (
+            "alpine-ramp-ledge",
+            "open-left",
+            "right",
+            0.60,
+            "high",
+            "parapet",
+        ),
+        (
+            "hairpin1-approach",
+            "open-left",
+            "right",
+            0.55,
+            "high",
+            "parapet",
+        ),
+    ];
+    for i in 0..r1_n {
+        let end = s_b1 + r1_span * (i + 1) as f64 / r1_n as f64;
+        let (base_id, enc, cut, dens, crowds, furn) = r1_styles[i % r1_styles.len()];
+        let id = if i < r1_styles.len() {
+            base_id.to_owned()
+        } else {
+            format!("{base_id}-{}", i + 1)
+        };
+        push(&id, end, enc, cut, dens, crowds, furn);
+    }
+
+    // Hairpin 1 turns RIGHT (+130 deg): inside wall on right, open valley drop on left.
+    push(
+        "hairpin1-terrace",
+        s_h1_1,
+        "open-left",
+        "right",
+        0.50,
+        "high",
+        "parapet",
+    );
+
+    // Traverse between Hairpin 1 and Hairpin 2 (10.1%)
+    let t_span = s_h2_0 - s_h1_1;
+    let t_n = (t_span / 220.0).ceil().max(1.0) as usize;
+    let t_styles = [
+        (
+            "traverse-wall-a",
+            "canyon-cut",
+            "right",
+            0.85,
+            "normal",
+            "stone-wall",
+        ),
+        (
+            "traverse-balcony-a",
+            "open-left",
+            "right",
+            0.55,
+            "high",
+            "parapet",
+        ),
+        (
+            "traverse-pasture",
+            "open",
+            "none",
+            0.65,
+            "high",
+            "wood-fence",
+        ),
+        (
+            "traverse-wall-b",
+            "canyon-cut",
+            "left",
+            0.80,
+            "normal",
+            "stone-wall",
+        ),
+        (
+            "hairpin2-approach",
+            "open-right",
+            "left",
+            0.55,
+            "high",
+            "parapet",
+        ),
+    ];
+    for i in 0..t_n {
+        let end = s_h1_1 + t_span * (i + 1) as f64 / t_n as f64;
+        let (base_id, enc, cut, dens, crowds, furn) = t_styles[i % t_styles.len()];
+        let id = if i < t_styles.len() {
+            base_id.to_owned()
+        } else {
+            format!("{base_id}-{}", i + 1)
+        };
+        push(&id, end, enc, cut, dens, crowds, furn);
+    }
+
+    // Hairpin 2 turns LEFT (-130 deg): inside wall on left, open valley drop on right.
+    push(
+        "hairpin2-terrace",
+        s_h2_1,
+        "open-right",
+        "left",
+        0.50,
+        "high",
+        "parapet",
+    );
+
+    // High Viaduct 2 Gorge Balcony
+    push(
+        "viaduct2-gorge",
+        s_v2_1,
+        "canyon-cut",
+        "both",
+        0.55,
+        "high",
+        "parapet",
+    );
+
+    // Final 10.9% Summit Kick (~1.25 km -> ~210 m compression/release beats)
+    let k_span = s_ridge - s_v2_1;
+    let k_n = (k_span / 210.0).ceil().max(1.0) as usize;
+    let k_styles = [
+        (
+            "summit-kick-wall",
+            "canyon-cut",
+            "left",
+            0.70,
+            "high",
+            "stone-wall",
+        ),
+        (
+            "summit-kick-balcony",
+            "open-right",
+            "left",
+            0.50,
+            "high",
+            "parapet",
+        ),
+        (
+            "summit-kick-cut",
+            "canyon-cut",
+            "both",
+            0.65,
+            "high",
+            "stone-wall",
+        ),
+        (
+            "summit-kick-ramp",
+            "open-left",
+            "right",
+            0.45,
+            "high",
+            "parapet",
+        ),
+        (
+            "summit-kick-shelf",
+            "open-right",
+            "left",
+            0.45,
+            "high",
+            "parapet",
+        ),
+        (
+            "summit-crest-gate",
+            "open",
+            "none",
+            0.45,
+            "high",
+            "stone-wall",
+        ),
+    ];
+    for i in 0..k_n {
+        let end = s_v2_1 + k_span * (i + 1) as f64 / k_n as f64;
+        let (base_id, enc, cut, dens, crowds, furn) = k_styles[i % k_styles.len()];
+        let id = if i < k_styles.len() {
+            base_id.to_owned()
+        } else {
+            format!("{base_id}-{}", i + 1)
+        };
+        push(&id, end, enc, cut, dens, crowds, furn);
+    }
+
+    // Act 4: Pass Saddle & High Alpine Ridge Traverse
+    let saddle_end = (crest_m + 350.0).min(s_descent - 900.0);
+    push(
+        "pass-saddle",
+        saddle_end,
+        "open",
+        "none",
+        0.55,
+        "high",
+        "stone-wall",
+    );
+    let ridge_span = s_descent - saddle_end;
+    push(
+        "high-ridge-traverse",
+        saddle_end + ridge_span * 0.34,
+        "open-right",
+        "left",
+        0.65,
+        "normal",
+        "stone-wall",
+    );
+    push(
+        "high-ridge-balcony",
+        saddle_end + ridge_span * 0.68,
+        "open-left",
+        "right",
+        0.60,
+        "normal",
+        "parapet",
+    );
+    push(
+        "high-ridge-overlook",
+        s_descent,
+        "open",
+        "none",
+        0.60,
+        "normal",
+        "parapet",
+    );
+
+    // Act 5: Fast Sweeping Canyon Descent
+    push(
+        "upper-descent-gorge",
+        s_c1,
+        "canyon-cut",
+        "both",
+        0.85,
+        "low",
+        "guardrail",
+    );
+    push(
+        "canyon-chute-overlook",
+        s_e0,
+        "open-left",
+        "right",
+        0.70,
+        "low",
+        "guardrail",
+    );
+    push(
+        "horseshoe-overlook",
+        s_v3_0,
+        "open-right",
+        "left",
+        0.65,
+        "normal",
+        "parapet",
+    );
+    push(
+        "viaduct3-canyon",
+        s_v3_1 + 550.0,
+        "canyon-cut",
+        "both",
+        0.80,
+        "low",
+        "guardrail",
+    );
+    let lower_mid = 0.5 * (s_v3_1 + 550.0 + s_flat2);
+    push(
+        "lower-canyon-sweepers",
+        lower_mid,
+        "open-left",
+        "right",
+        0.90,
+        "low",
+        "guardrail",
+    );
+    push(
+        "valley-return-meadow",
+        s_flat2,
+        "open",
+        "none",
+        0.80,
+        "normal",
+        "wood-fence",
+    );
+
+    // Act 6: Village Finish Straight
+    push(
+        "village-finish",
+        total,
+        "village-lane",
+        "none",
+        0.35,
+        "high",
+        "stone-wall",
+    );
+
+    // Guarantee final zone ends exactly within course length (rounded down slightly if needed).
+    if let Some(last) = zones.last_mut() {
+        last["end_m"] = json!((total * 100.0).floor() / 100.0);
+    }
+
+    Ok(zones)
+}
+
+fn build_landmarks(
+    built: &Built,
+    spans: &[Span],
+    course: &Course,
+    crest_m: f64,
+) -> Result<Vec<Value>, String> {
+    let total = course.length_m();
+    let m3d = |name: &str| -> Result<f64, String> { Ok(h_to_3d(spans, total, built.mark(name)?)) };
+
+    let s_flat1 = m3d("flat1_end")?;
+    let s_climb = m3d("climb_start")?;
+    let s_p1 = m3d("pitch1_end")?;
+    let s_p2 = m3d("pitch2_end")?;
+    let s_v1_0 = m3d("viaduct1_start")?;
+    let s_h1_1 = m3d("hairpin1_end")?;
+    let s_h2_0 = m3d("hairpin2_start")?;
+    let s_v2_1 = m3d("viaduct2_end")?;
+    let s_ridge = m3d("ridge_start")?;
+
+    // Place "meadow" on the straight leading into pitch2_end so it sits cleanly inside the forward cone.
+    let meadow_m = ((s_p1 + s_p2) * 0.55).round();
+    let mill_m = ((s_flat1 + s_climb) * 0.52).round();
+    let herd_m = (s_v1_0 + 180.0).round();
+    let animals_m = ((s_h1_1 + s_h2_0) * 0.50).round();
+    let sign_m = ((s_v2_1 + s_ridge) * 0.55).round();
+
+    Ok(vec![
+        json!({
+            "id": "village",
+            "distance_m": 45.0,
+            "side": "left",
+            "road_m": 42.0,
+            "footprint_m": 42.0,
+            "parallel_to_road": true,
+        }),
+        json!({
+            "id": "mill",
+            "distance_m": mill_m,
+            "side": "right",
+            "road_m": 28.0,
+            "footprint_m": 12.0,
+            "parallel_to_road": false,
+        }),
+        json!({
+            "id": "meadow",
+            "distance_m": meadow_m,
+            "side": "right",
+            "road_m": 22.0,
+            "footprint_m": 15.0,
+            "parallel_to_road": false,
+        }),
+        json!({
+            "id": "herd",
+            "distance_m": herd_m,
+            "side": "right",
+            "road_m": 24.0,
+            "footprint_m": 15.0,
+            "parallel_to_road": false,
+        }),
+        json!({
+            "id": "animals",
+            "distance_m": animals_m,
+            "side": "right",
+            "road_m": 24.0,
+            "footprint_m": 12.0,
+            "parallel_to_road": false,
+        }),
+        json!({
+            "id": "sign",
+            "distance_m": sign_m,
+            "side": "right",
+            "road_m": 15.0,
+            "footprint_m": 4.0,
+            "parallel_to_road": false,
+        }),
+        json!({
+            "id": "hut",
+            "distance_m": crest_m.round(),
+            "side": "left",
+            "road_m": 15.0,
+            "footprint_m": 5.5,
+            "parallel_to_road": false,
+        }),
+    ])
+}
+
+fn build_named_segments(
+    built: &Built,
+    spans: &[Span],
+    course: &Course,
+) -> Result<Vec<Value>, String> {
+    let total = course.length_m();
+    let m3d = |name: &str| -> Result<f64, String> { Ok(h_to_3d(spans, total, built.mark(name)?)) };
+
+    let s_climb = m3d("climb_start")?;
+    let s_b0 = m3d("breather_start")?;
+    let s_b1 = m3d("breather_end")?;
+    let s_ridge = m3d("ridge_start")?;
+
+    Ok(vec![
+        json!({
+            "id": "sprint",
+            "name": "Village Creek Sprint",
+            "kind": "sprint",
+            "start_m": 0.0,
+            "end_m": 300.0,
+        }),
+        json!({
+            "id": "forest-gorge",
+            "name": "Forest Gorge Climb",
+            "kind": "climb",
+            "start_m": (s_climb - 100.0).round(),
+            "end_m": s_b0.round(),
+            "category": "Cat 2",
+        }),
+        json!({
+            "id": "col-du-pingouin",
+            "name": "Col du Pingouin",
+            "kind": "climb",
+            "start_m": (s_b1 - 80.0).round(),
+            "end_m": s_ridge.round(),
+            "category": "Cat 1",
+        }),
+    ])
+}
+
+#[derive(Default)]
+struct CourseExtras<'a> {
+    crossings: &'a [Value],
+    zones: &'a [Value],
+    landmarks: &'a [Value],
+    named_segments: &'a [Value],
+    galleries: &'a [Value],
+}
+
 fn course_json(
     built: &Built,
     spans: &[Span],
     start_x: f64,
     start_z: f64,
-    crossings: &[Value],
+    extras: &CourseExtras<'_>,
 ) -> Value {
-    json!({
+    let mut obj = json!({
         "name": "Penguin Pass",
         "description": "25 km flagship alpine grand tour: valley village, winding forest gorge, mid-climb viaduct, upper pass hairpins, panoramic alpine ridge, and a fast flowing descent back to the start arch.",
         "start": {"x": start_x, "z": start_z, "heading_rad": PI},
         "segments": built.segments,
         "grade": spans.iter().map(Span::json).collect::<Vec<_>>(),
-        "crossings": crossings,
-    })
+        "crossings": extras.crossings,
+    });
+    if !extras.zones.is_empty() {
+        obj["zones"] = json!(extras.zones);
+    }
+    if !extras.landmarks.is_empty() {
+        obj["landmarks"] = json!(extras.landmarks);
+    }
+    if !extras.named_segments.is_empty() {
+        obj["named_segments"] = json!(extras.named_segments);
+    }
+    if !extras.galleries.is_empty() {
+        obj["galleries"] = json!(extras.galleries);
+    }
+    obj
 }
 
 fn deck_on_line_piece(built: &Built, start_m: f64, deck_m: f64, arc_margin_m: f64) -> bool {
@@ -792,6 +1588,189 @@ fn crossing_on_straight(
     best.map(|(start, _)| start).ok_or_else(|| {
         format!("no straight deck near {target_m:.0} m (±{WINDOW_M:.0} m, grade ≤{GRADE_LIMIT}%)")
     })
+}
+
+fn min_radius_along(course: &Course, start_m: f64, length_m: f64) -> f64 {
+    if length_m <= 0.0 {
+        return f64::MAX;
+    }
+    let mut min_radius = f64::MAX;
+    let mut d = start_m;
+    let end = start_m + length_m;
+    while d <= end {
+        let curvature = f64::from(course.signed_curvature_at(d)).abs();
+        if curvature > 1.0e-6 {
+            min_radius = min_radius.min(1.0 / curvature);
+        }
+        d += 4.0;
+    }
+    min_radius
+}
+
+/// Picks a gallery start on a straight near `target_m` with a minimum bend radius.
+fn gallery_on_straight(
+    built: &Built,
+    course: &Course,
+    target_m: f64,
+    length_m: f64,
+    min_radius_m: f64,
+) -> Result<f64, String> {
+    const ARC_MARGIN_M: f64 = 12.0;
+    const WINDOW_M: f64 = 450.0;
+    let lap = course.length_m();
+    let mut best: Option<(f64, f64)> = None;
+    let mut start = (target_m - WINDOW_M).max(ARC_MARGIN_M);
+    let limit = (target_m + WINDOW_M).min(lap - length_m - ARC_MARGIN_M);
+    while start <= limit {
+        if deck_on_line_piece(built, start, length_m, ARC_MARGIN_M) {
+            let radius = min_radius_along(course, start, length_m);
+            if radius >= min_radius_m {
+                let window = (start + length_m * 0.5 - target_m).abs();
+                if best.is_none_or(|(_, best_score)| window < best_score) {
+                    best = Some((start, window));
+                }
+            }
+        }
+        start += 2.0;
+    }
+    best.map(|(start, _)| start).ok_or_else(|| {
+        format!(
+            "no straight gallery slot near {target_m:.0} m (±{WINDOW_M:.0} m, radius ≥{min_radius_m:.0} m)"
+        )
+    })
+}
+
+fn interval_clearance_m(start_a: f64, end_a: f64, start_b: f64, end_b: f64) -> f64 {
+    if end_a < start_b {
+        start_b - end_a
+    } else if end_b < start_a {
+        start_a - end_b
+    } else {
+        0.0
+    }
+}
+
+fn build_galleries(
+    built: &Built,
+    spans: &[Span],
+    course: &Course,
+    plan_scale_k: f64,
+    crossings: &[Value],
+    landmarks: &[Value],
+    named_segments: &[Value],
+) -> Result<Vec<Value>, String> {
+    let total = course.length_m();
+
+    // --- Alpine Avalanche Gallery (Act 3 summit-kick cliff shelf) ---
+    // Final unscaled 560 m straight at 10.9% between the last summit easement and Pass Saddle.
+    let h_ridge = built.mark("ridge_start")?;
+    let summit_kick_straight_h = 560.0;
+    let summit_kick_start_h = h_ridge - summit_kick_straight_h;
+    let avalanche_target_h =
+        summit_kick_start_h + (summit_kick_straight_h - AVALANCHE_GALLERY_LENGTH_M) * 0.5;
+    let avalanche_target = h_to_3d(spans, total, avalanche_target_h);
+    let avalanche_start = gallery_on_straight(
+        built,
+        course,
+        avalanche_target,
+        AVALANCHE_GALLERY_LENGTH_M,
+        GALLERY_MIN_RADIUS_AVALANCHE_M,
+    )?;
+
+    // Summit-kick shelf zones (`summit-kick-shelf`, `summit-kick-balcony`) open to the right
+    // with the rock cut on the rider's left — colonnade faces the valley below.
+    let avalanche_open_side = "right";
+
+    // --- Alpine Rock Tunnel (Act 5 lower-canyon sweeper straight) ---
+    let h_chute2 = built.mark("desc_chute2_end")?;
+    let lower_sweeper_straight_h = 800.0 * plan_scale_k;
+    let tunnel_target_h = h_chute2 - lower_sweeper_straight_h
+        + (lower_sweeper_straight_h - ROCK_TUNNEL_LENGTH_M) * 0.5;
+    let tunnel_target = h_to_3d(spans, total, tunnel_target_h);
+    let tunnel_start = gallery_on_straight(
+        built,
+        course,
+        tunnel_target,
+        ROCK_TUNNEL_LENGTH_M,
+        GALLERY_MIN_RADIUS_TUNNEL_M,
+    )?;
+
+    let mut obstacles: Vec<(f64, f64)> = crossings
+        .iter()
+        .map(|entry| {
+            let start = entry["start_m"].as_f64().unwrap_or(0.0);
+            let len = entry["length_m"].as_f64().unwrap_or(0.0);
+            (start, len)
+        })
+        .collect();
+    for landmark in landmarks {
+        let center = landmark["distance_m"].as_f64().unwrap_or(0.0);
+        let road = landmark["footprint_m"].as_f64().unwrap_or(12.0);
+        obstacles.push((center - road * 0.5, road));
+    }
+    for segment in named_segments {
+        let start = segment["start_m"].as_f64().unwrap_or(0.0);
+        let end = segment["end_m"].as_f64().unwrap_or(start);
+        obstacles.push((start - 8.0, 16.0));
+        obstacles.push((end - 8.0, 16.0));
+    }
+
+    for (label, start, len) in [
+        (
+            "avalanche gallery",
+            avalanche_start,
+            AVALANCHE_GALLERY_LENGTH_M,
+        ),
+        ("rock tunnel", tunnel_start, ROCK_TUNNEL_LENGTH_M),
+    ] {
+        let g0 = start;
+        let g1 = start + len;
+        for (obs_start, obs_len) in &obstacles {
+            let gap = interval_clearance_m(g0, g1, *obs_start, obs_start + obs_len);
+            if gap < GALLERY_FEATURE_CLEARANCE_M {
+                return Err(format!(
+                    "{label} at {start:.1}..{:.1} m has only {gap:.1} m clearance to feature at {obs_start:.1} m (need {GALLERY_FEATURE_CLEARANCE_M} m)",
+                    start + len
+                ));
+            }
+        }
+    }
+
+    Ok(vec![
+        json!({
+            "start_m": (avalanche_start * 10.0).round() / 10.0,
+            "length_m": AVALANCHE_GALLERY_LENGTH_M,
+            "kind": "avalanche-gallery",
+            "open_side": avalanche_open_side,
+        }),
+        json!({
+            "start_m": (tunnel_start * 10.0).round() / 10.0,
+            "length_m": ROCK_TUNNEL_LENGTH_M,
+            "kind": "rock-tunnel",
+        }),
+    ])
+}
+
+fn report_galleries(course: &Course, galleries: &[Value]) {
+    println!("galleries:");
+    for entry in galleries {
+        let start = entry["start_m"].as_f64().unwrap_or(0.0);
+        let len = entry["length_m"].as_f64().unwrap_or(0.0);
+        let kind = entry["kind"].as_str().unwrap_or("?");
+        let open = entry["open_side"].as_str().unwrap_or("—");
+        let mid = start + len * 0.5;
+        let grade = course.grade_pct_at(mid);
+        let radius = min_radius_along(course, start, len);
+        let radius_label = if radius.is_finite() && radius < 1.0e12 {
+            format!("{radius:>6.1} m")
+        } else {
+            "straight".to_owned()
+        };
+        println!(
+            "  {start:>9.1}..{end:>9.1} m  {kind:<17} open={open:<5} grade {grade:>6.2}%  min_radius {radius_label}",
+            end = start + len,
+        );
+    }
 }
 
 fn build_crossings(built: &Built, course: &Course) -> Result<Vec<Value>, String> {
@@ -878,7 +1857,7 @@ fn fit() -> Result<(f64, f64, f64), String> {
         let (len_a, len_b) = solve_closure(k)?;
         let built = build_plan(k, len_a, len_b);
         let spans = balance(&built)?;
-        let value = course_json(&built, &spans, 0.0, 0.0, &[]);
+        let value = course_json(&built, &spans, 0.0, 0.0, &CourseExtras::default());
         let text = serde_json::to_string(&value).map_err(|err| err.to_string())?;
         let course = Course::from_str(&text).map_err(|err| err.to_string())?;
         let length = course.length_m();
@@ -1217,9 +2196,26 @@ fn publish(text: &str, crossings: &[Value]) -> Result<(), Box<dyn std::error::Er
     }
     println!("crest {crest:.2} m at {crest_at:.0} m");
     report_crossings(&course, crossings);
+    if let Some(galleries) = serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|v| v.get("galleries").cloned())
+        .and_then(|g| g.as_array().cloned())
+    {
+        report_galleries(&course, &galleries);
+    }
     let failures = spec_failures(&course);
     if !failures.is_empty() {
         return Err(format!("spec failed: {}", failures.join("; ")).into());
+    }
+    let report = lint_course(&course);
+    println!("{}", report.format_summary());
+    if report.error_count() > 0 || report.warning_count() > 0 {
+        return Err(format!(
+            "course-check failed: {} errors, {} warnings",
+            report.error_count(),
+            report.warning_count()
+        )
+        .into());
     }
     let (climb_start, climb_end, descent_start, descent_end) = region_bounds(&course);
     let average = mean_grade(&course, climb_start, climb_end);
@@ -1243,16 +2239,45 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let built = build_plan(k, len_a, len_b);
     let spans = balance(&built)?;
     print_spans(&spans);
-    let rough = course_json(&built, &spans, 0.0, 0.0, &[]);
+    let rough = course_json(&built, &spans, 0.0, 0.0, &CourseExtras::default());
     let rough_course = Course::from_str(&rough.to_string())?;
     let crossings = build_crossings(&built, &rough_course)?;
+    let mut crest = 0.0f32;
+    let mut crest_at = 0.0;
+    let mut d = 0.0;
+    while d <= rough_course.length_m() {
+        let elev = rough_course.elevation_at(d);
+        if elev > crest {
+            crest = elev;
+            crest_at = d;
+        }
+        d += 1.0;
+    }
+    let zones = build_zones(&built, &spans, &rough_course, crest_at)?;
+    let landmarks = build_landmarks(&built, &spans, &rough_course, crest_at)?;
+    let named_segments = build_named_segments(&built, &spans, &rough_course)?;
+    let galleries = build_galleries(
+        &built,
+        &spans,
+        &rough_course,
+        k,
+        &crossings,
+        &landmarks,
+        &named_segments,
+    )?;
     let (min_x, max_x, min_z, max_z) = bbox(&rough_course);
     let value = course_json(
         &built,
         &spans,
         -0.5 * (min_x + max_x),
         -0.5 * (min_z + max_z),
-        &crossings,
+        &CourseExtras {
+            crossings: &crossings,
+            zones: &zones,
+            landmarks: &landmarks,
+            named_segments: &named_segments,
+            galleries: &galleries,
+        },
     );
     let text = serde_json::to_string_pretty(&value)? + "\n";
     println!(

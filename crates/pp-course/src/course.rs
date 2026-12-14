@@ -9,10 +9,10 @@ use std::sync::OnceLock;
 
 use glam::DVec3;
 use pp_core::RoadSurface;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// Course-picker and world metadata carried in route JSON.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CourseMeta {
     /// Theme file stem under `godot/themes/<theme>.json` (default `"alpine"`).
     pub theme: String,
@@ -22,6 +22,8 @@ pub struct CourseMeta {
     pub description: String,
     /// Whether pacing bots ride this course (default `true`).
     pub bots: bool,
+    /// Optional horizon peak bearing in radians from +X toward +Z.
+    pub horizon_bearing_rad: Option<f32>,
 }
 
 impl Default for CourseMeta {
@@ -31,6 +33,7 @@ impl Default for CourseMeta {
             mood: "energetic".to_owned(),
             description: String::new(),
             bots: true,
+            horizon_bearing_rad: None,
         }
     }
 }
@@ -85,6 +88,239 @@ pub struct Crossing {
     pub drop_m: f64,
     /// Surface under the wheels for this span. A wooden bridge is [`RoadSurface::WoodenBoards`].
     pub surface: RoadSurface,
+}
+
+/// Lateral visual framing and foliage canopy character along a [`CourseZone`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ZoneEnclosure {
+    /// Unobstructed sides.
+    #[default]
+    Open,
+    /// Tight tree canopy enclosing both sides.
+    ForestTunnel,
+    /// Steep rock or earth walls on both sides.
+    CanyonCut,
+    /// Open view to the left, enclosed or walled on the right.
+    OpenLeft,
+    /// Open view to the right, enclosed or walled on the left.
+    OpenRight,
+    /// Village walls, houses, or lanes framing the road.
+    VillageLane,
+}
+
+impl ZoneEnclosure {
+    /// Mirror left/right enclosure when travelling the course in reverse.
+    #[must_use]
+    pub fn flipped(self) -> Self {
+        match self {
+            Self::OpenLeft => Self::OpenRight,
+            Self::OpenRight => Self::OpenLeft,
+            other => other,
+        }
+    }
+}
+
+/// Which side of the road cuts into a rising hillside (the opposite side drops into a valley).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CutSide {
+    /// Natural undirected terrain relief.
+    #[default]
+    None,
+    /// Rising hillside wall on the rider's left, open valley drop-off on the right.
+    Left,
+    /// Rising hillside wall on the rider's right, open valley drop-off on the left.
+    Right,
+    /// Rising canyon or gorge walls on both sides.
+    Both,
+}
+
+impl CutSide {
+    /// Mirror left/right hillside cuts when travelling the course in reverse.
+    #[must_use]
+    pub fn flipped(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+            other => other,
+        }
+    }
+}
+
+/// Roadside spectator crowd density along a [`CourseZone`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CrowdDensity {
+    /// Standard spectator placement.
+    #[default]
+    Normal,
+    /// No roadside spectators.
+    None,
+    /// Sparse roadside spectators.
+    Low,
+    /// Dense climb or finish-line crowds.
+    High,
+}
+
+/// Roadside edge barrier or furniture style along a [`CourseZone`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RoadFurniture {
+    /// No special roadside barrier.
+    #[default]
+    None,
+    /// Low alpine stone wall.
+    StoneWall,
+    /// Timber post-and-rail fence.
+    WoodFence,
+    /// Masonry balcony or cliff parapet.
+    Parapet,
+    /// Metal highway guardrail.
+    Guardrail,
+}
+
+fn default_scatter_density() -> f32 {
+    1.0
+}
+
+/// An authored scenery, enclosure, and terrain zone along the stored forward centerline.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CourseZone {
+    /// Non-empty zone identifier (e.g. `"village"`, `"pine_gorge"`, `"balcony"`).
+    pub id: String,
+    /// Start distance along the 3D centerline in metres (`0 <= start_m < end_m <= length_m`).
+    pub start_m: f64,
+    /// End distance along the 3D centerline in metres.
+    pub end_m: f64,
+    /// Lateral enclosure style for scatter and scenery.
+    #[serde(default)]
+    pub enclosure: ZoneEnclosure,
+    /// Directed hillside cut side for terrain relief.
+    #[serde(default)]
+    pub cut_side: CutSide,
+    /// Relative scatter density multiplier (`0.0..=3.0`, default `1.0`).
+    #[serde(default = "default_scatter_density")]
+    pub scatter_density: f32,
+    /// Spectator crowd density along this zone.
+    #[serde(default)]
+    pub crowds: CrowdDensity,
+    /// Roadside furniture or barrier style.
+    #[serde(default)]
+    pub furniture: RoadFurniture,
+}
+
+/// Which side of the road a [`PinnedLandmark`] stands on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LandmarkSide {
+    /// On the rider's right (default).
+    #[default]
+    Right,
+    /// On the rider's left.
+    Left,
+    /// On the outside of a bend or scenic overlook line.
+    Vista,
+    /// Spans directly across the road (e.g. an arch or gate).
+    Span,
+}
+
+impl LandmarkSide {
+    /// Mirror left/right side when travelling the course in reverse.
+    #[must_use]
+    pub fn flipped(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+            other => other,
+        }
+    }
+}
+
+fn default_landmark_road_m() -> f32 {
+    24.0
+}
+
+fn default_landmark_footprint_m() -> f32 {
+    14.0
+}
+
+/// An authored landmark pinned to a specific distance along the stored forward centerline.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PinnedLandmark {
+    /// Non-empty landmark kind identifier (e.g. `"village"`, `"hut"`, `"waterfall"`, `"arch"`).
+    pub id: String,
+    /// Distance along the 3D centerline in metres (`0.0 <= distance_m <= length_m`).
+    pub distance_m: f64,
+    /// Which side of the road the landmark occupies.
+    #[serde(default)]
+    pub side: LandmarkSide,
+    /// Lateral offset from the road centerline in metres (`0.0..=150.0`, default `24.0`).
+    #[serde(default = "default_landmark_road_m")]
+    pub road_m: f32,
+    /// Cleared footprint radius in metres (`1.0..=80.0`, default `14.0`).
+    #[serde(default = "default_landmark_footprint_m")]
+    pub footprint_m: f32,
+    /// Whether the landmark aligns parallel to the road instead of facing the approach.
+    #[serde(default)]
+    pub parallel_to_road: bool,
+}
+
+/// Whether an authored [`NamedSegment`] is a timed climb or sprint.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NamedSegmentKind {
+    /// Timed uphill climb segment.
+    Climb,
+    /// Timed flat or fast sprint segment.
+    Sprint,
+}
+
+/// An authored timed climb or sprint segment along the stored forward centerline.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NamedSegment {
+    /// Non-empty stable slug identifier.
+    pub id: String,
+    /// Non-empty rider-facing display name (e.g. `"Col du Pingouin"`).
+    pub name: String,
+    /// Climb or sprint segment kind.
+    pub kind: NamedSegmentKind,
+    /// Start distance along the 3D centerline in metres (`0.0 <= start_m <= length_m`).
+    pub start_m: f64,
+    /// End distance along the 3D centerline in metres (`0.0 <= end_m <= length_m`, `start_m != end_m`).
+    pub end_m: f64,
+    /// Optional climb category label (e.g. `"HC"`, `"Cat 1"`, `"Cat 2"`, `"Cat 3"`, `"Cat 4"`).
+    #[serde(default)]
+    pub category: Option<String>,
+}
+
+fn default_gallery_open_side() -> LandmarkSide {
+    LandmarkSide::Right
+}
+
+/// Overhead alpine structure covering a stretch of road.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GalleryKind {
+    /// Open-sided pillared snowshed anchored into a mountainside cliff.
+    AvalancheGallery,
+    /// Carved stone barrel-vault tunnel bored through a rocky spur.
+    RockTunnel,
+}
+
+/// One overhead alpine avalanche gallery or rock tunnel along the course.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CourseGallery {
+    /// Distance along the centerline where the structure starts, metres.
+    pub start_m: f64,
+    /// Total covered length along the road, metres (`>= 8.0`).
+    pub length_m: f64,
+    /// Avalanche snowshed or enclosed rock tunnel.
+    pub kind: GalleryKind,
+    /// Which side opens onto the valley view for [`GalleryKind::AvalancheGallery`]
+    /// (ignored for [`GalleryKind::RockTunnel`]).
+    #[serde(default = "default_gallery_open_side")]
+    pub open_side: LandmarkSide,
 }
 
 /// Why [`FromStr`](std::str::FromStr) rejected a description.
@@ -147,6 +383,10 @@ pub struct Course {
     kind: CourseKind,
     surfaces: Vec<SurfaceSpan>,
     crossings: Vec<Crossing>,
+    zones: Vec<CourseZone>,
+    landmarks: Vec<PinnedLandmark>,
+    named_segments: Vec<NamedSegment>,
+    galleries: Vec<CourseGallery>,
     /// Horizontal distance at uniform 3D-distance samples.
     ///
     /// `s_h_at_s3d[i]` is the horizontal distance at 3D distance
@@ -243,6 +483,12 @@ impl Course {
         self.meta.bots
     }
 
+    /// Optional horizon peak bearing in radians from +X toward +Z.
+    #[must_use]
+    pub fn horizon_bearing_rad(&self) -> Option<f32> {
+        self.meta.horizon_bearing_rad
+    }
+
     /// Road or trail bed kind from the route JSON.
     #[must_use]
     pub fn kind(&self) -> CourseKind {
@@ -273,6 +519,17 @@ impl Course {
     pub fn reversed(&self) -> Self {
         let mut course = self.clone();
         course.reversed = !course.reversed;
+        if !course.galleries.is_empty() {
+            let total_length = course.length_m;
+            for gallery in &mut course.galleries {
+                gallery.start_m =
+                    (total_length - (gallery.start_m + gallery.length_m)).clamp(0.0, total_length);
+                gallery.open_side = gallery.open_side.flipped();
+            }
+            course
+                .galleries
+                .sort_by(|a, b| a.start_m.total_cmp(&b.start_m));
+        }
         course
     }
 
@@ -329,6 +586,39 @@ impl Course {
         } else {
             tangent
         }
+    }
+
+    /// Signed horizontal curvature `κ = d(heading)/ds` at `distance_m`, in `rad/m`.
+    ///
+    /// Sign convention in Penguin Pass's right-handed Y-up world (where
+    /// `flat_right(tangent) = [-tangent.z, 0, tangent.x]`):
+    /// - Positive (`> 0`): turning RIGHT (apex on the rider's right `+side`).
+    /// - Negative (`< 0`): turning LEFT (apex on the rider's left `-side`).
+    /// - Zero (`0.0`): straight.
+    ///
+    /// Sampled symmetrically across `distance_m ± 1.5 m` (clamped at open-course
+    /// endpoints and wrapped seamlessly across the start/finish line on closed
+    /// loops), honoring [`Course::reversed`]. Non-finite distances return `0.0`.
+    #[must_use]
+    pub fn signed_curvature_at(&self, distance_m: f64) -> f32 {
+        if !distance_m.is_finite() || self.length_m <= 1.0e-6 {
+            return 0.0;
+        }
+        let half = 1.5_f64.min(self.length_m * 0.25);
+        let (d0, d1, span) = if self.closed {
+            (distance_m - half, distance_m + half, 2.0 * half)
+        } else {
+            let clamped = distance_m.clamp(0.0, self.length_m);
+            let d0 = (clamped - half).max(0.0);
+            let d1 = (clamped + half).min(self.length_m);
+            (d0, d1, d1 - d0)
+        };
+        if span <= 1.0e-6 {
+            return 0.0;
+        }
+        let (_, _, h0) = self.pose_at(self.s_h_at(self.forward_distance(d0)));
+        let (_, _, h1) = self.pose_at(self.s_h_at(self.forward_distance(d1)));
+        (angle_diff(h1, h0) / span) as f32
     }
 
     /// Elevation above the course datum at `distance_m`, in meters.
@@ -417,6 +707,147 @@ impl Course {
         None
     }
 
+    /// Authored zones on the stored forward centerline, ordered by `start_m`.
+    ///
+    /// [`Course::reversed`] does not rewrite these spans; use [`Course::zone_at`]
+    /// for the active direction of travel.
+    #[must_use]
+    pub fn zones(&self) -> &[CourseZone] {
+        &self.zones
+    }
+
+    /// Zone covering `distance_m` in the active direction of travel.
+    ///
+    /// On a reversed course, distances mirror to travel order and left/right
+    /// attributes ([`CourseZone::cut_side`] and [`CourseZone::enclosure`]) flip.
+    /// Non-finite distances return `None`.
+    #[must_use]
+    pub fn zone_at(&self, distance_m: f64) -> Option<CourseZone> {
+        if !distance_m.is_finite() || self.length_m <= 0.0 || self.zones.is_empty() {
+            return None;
+        }
+        let along = if self.closed {
+            distance_m.rem_euclid(self.length_m)
+        } else {
+            distance_m.clamp(0.0, self.length_m)
+        };
+        if !self.reversed {
+            for zone in &self.zones {
+                let at_open_end = !self.closed
+                    && (along - self.length_m).abs() < 1.0e-9
+                    && (zone.end_m - self.length_m).abs() < 1.0e-9;
+                if (along >= zone.start_m && along < zone.end_m) || at_open_end {
+                    return Some(zone.clone());
+                }
+            }
+        } else {
+            for zone in self.zones.iter().rev() {
+                let travel_start = (self.length_m - zone.end_m).max(0.0);
+                let travel_end = (self.length_m - zone.start_m).min(self.length_m);
+                let at_open_end = !self.closed
+                    && (along - self.length_m).abs() < 1.0e-9
+                    && (travel_end - self.length_m).abs() < 1.0e-9;
+                if (along >= travel_start && along < travel_end) || at_open_end {
+                    return Some(CourseZone {
+                        id: zone.id.clone(),
+                        start_m: travel_start,
+                        end_m: travel_end,
+                        enclosure: zone.enclosure.flipped(),
+                        cut_side: zone.cut_side.flipped(),
+                        scatter_density: zone.scatter_density,
+                        crowds: zone.crowds,
+                        furniture: zone.furniture,
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    /// Authored pinned landmarks on the stored forward centerline, ordered by `distance_m`.
+    ///
+    /// [`Course::reversed`] does not rewrite this slice; use
+    /// [`Course::landmark_distance`] or [`Course::landmarks_in_travel_order`]
+    /// for the active direction of travel.
+    #[must_use]
+    pub fn landmarks(&self) -> &[PinnedLandmark] {
+        &self.landmarks
+    }
+
+    /// Travel distance of `landmark` in the current direction of travel.
+    #[must_use]
+    pub fn landmark_distance(&self, landmark: &PinnedLandmark) -> f64 {
+        if !self.reversed {
+            landmark.distance_m
+        } else if self.closed {
+            (self.length_m - landmark.distance_m).rem_euclid(self.length_m)
+        } else {
+            (self.length_m - landmark.distance_m).clamp(0.0, self.length_m)
+        }
+    }
+
+    /// Pinned landmarks ordered in the active direction of travel.
+    ///
+    /// On a reversed course, each landmark's `distance_m` is mirrored and
+    /// [`LandmarkSide::Left`] / [`LandmarkSide::Right`] are swapped.
+    #[must_use]
+    pub fn landmarks_in_travel_order(&self) -> Vec<PinnedLandmark> {
+        if !self.reversed {
+            return self.landmarks.clone();
+        }
+        let mut out: Vec<PinnedLandmark> = self
+            .landmarks
+            .iter()
+            .map(|landmark| PinnedLandmark {
+                id: landmark.id.clone(),
+                distance_m: self.landmark_distance(landmark),
+                side: landmark.side.flipped(),
+                road_m: landmark.road_m,
+                footprint_m: landmark.footprint_m,
+                parallel_to_road: landmark.parallel_to_road,
+            })
+            .collect();
+        out.sort_by(|a, b| a.distance_m.total_cmp(&b.distance_m));
+        out
+    }
+
+    /// Authored timed climb and sprint segments on the stored forward centerline.
+    #[must_use]
+    pub fn named_segments(&self) -> &[NamedSegment] {
+        &self.named_segments
+    }
+
+    /// Overhead avalanche galleries and rock tunnels in the active direction of
+    /// travel, ordered by `start_m`.
+    ///
+    /// [`Course::reversed`] mirrors each gallery's `start_m`, flips
+    /// `Left`/`Right` on `open_side`, and sorts by `start_m` ascending.
+    #[must_use]
+    pub fn galleries(&self) -> &[CourseGallery] {
+        &self.galleries
+    }
+
+    /// Overhead gallery or rock tunnel covering `distance_m` in the active
+    /// direction of travel.
+    ///
+    /// Wraps `distance_m` on closed loops and clamps on open courses.
+    /// Returns the gallery with `start_m <= d <= start_m + length_m`, or
+    /// `None` if no gallery covers that distance (or `distance_m` is non-finite).
+    #[must_use]
+    pub fn gallery_at(&self, distance_m: f64) -> Option<&CourseGallery> {
+        if !distance_m.is_finite() || self.length_m <= 0.0 || self.galleries.is_empty() {
+            return None;
+        }
+        let along = if self.closed {
+            distance_m.rem_euclid(self.length_m)
+        } else {
+            distance_m.clamp(0.0, self.length_m)
+        };
+        self.galleries
+            .iter()
+            .find(|g| along >= g.start_m && along <= g.start_m + g.length_m)
+    }
+
     /// Elevation chart from the start line to the lap length.
     ///
     /// `step_m` is the 3D spacing in meters, walked in the direction of
@@ -467,6 +898,109 @@ impl Course {
     #[must_use]
     pub fn total_ascent_m(&self) -> f32 {
         self.total_ascent_m
+    }
+
+    /// Raw horizontal/3D segments in the active direction of travel, for linting.
+    pub(crate) fn raw_segments(&self) -> Vec<RawSegment> {
+        if !self.reversed {
+            self.placed
+                .iter()
+                .map(|seg| {
+                    let len_h = horizontal_len(&seg.kind);
+                    let s_3d0 = self.s_3d_at_h(seg.s0);
+                    let s_3d1 = self.s_3d_at_h(seg.s0 + len_h);
+                    let (end_heading, arc) = match seg.kind {
+                        SegKind::Line { .. } => (seg.heading, None),
+                        SegKind::Arc { radius, angle } => {
+                            (seg.heading + angle, Some((radius, angle)))
+                        }
+                    };
+                    RawSegment {
+                        s_3d0,
+                        length_3d: (s_3d1 - s_3d0).max(0.0),
+                        length_h: len_h,
+                        start_heading: seg.heading,
+                        end_heading,
+                        arc,
+                    }
+                })
+                .collect()
+        } else {
+            self.placed
+                .iter()
+                .rev()
+                .map(|seg| {
+                    let len_h = horizontal_len(&seg.kind);
+                    let fwd_s_h1 = seg.s0 + len_h;
+                    let fwd_s_3d0 = self.s_3d_at_h(seg.s0);
+                    let fwd_s_3d1 = self.s_3d_at_h(fwd_s_h1);
+                    let s_3d0 = (self.length_m - fwd_s_3d1).max(0.0);
+                    let (start_heading, end_heading, arc) = match seg.kind {
+                        SegKind::Line { .. } => {
+                            let h = seg.heading + std::f64::consts::PI;
+                            (h, h, None)
+                        }
+                        SegKind::Arc { radius, angle } => (
+                            seg.heading + angle + std::f64::consts::PI,
+                            seg.heading + std::f64::consts::PI,
+                            Some((radius, -angle)),
+                        ),
+                    };
+                    RawSegment {
+                        s_3d0,
+                        length_3d: (fwd_s_3d1 - fwd_s_3d0).max(0.0),
+                        length_h: len_h,
+                        start_heading,
+                        end_heading,
+                        arc,
+                    }
+                })
+                .collect()
+        }
+    }
+
+    /// Horizontal turn radius at `distance_m` (`None` on a straight segment).
+    pub(crate) fn radius_at(&self, distance_m: f64) -> Option<f64> {
+        let s_h = self.s_h_at(self.forward_distance(distance_m));
+        let s = if s_h.is_finite() {
+            s_h.clamp(0.0, self.horizontal_m)
+        } else {
+            0.0
+        };
+        let first = self.placed.first()?;
+        let mut chosen = first;
+        for seg in &self.placed {
+            if s + 1.0e-9 >= seg.s0 {
+                chosen = seg;
+            } else {
+                break;
+            }
+        }
+        match chosen.kind {
+            SegKind::Line { .. } => None,
+            SegKind::Arc { radius, .. } => Some(radius),
+        }
+    }
+
+    fn s_3d_at_h(&self, s_h: f64) -> f64 {
+        let n = self.s_h_at_s3d.len().saturating_sub(1);
+        if n == 0 || self.length_m <= 0.0 || self.horizontal_m <= 0.0 {
+            return 0.0;
+        }
+        let clamped = s_h.clamp(0.0, self.horizontal_m);
+        let idx = self.s_h_at_s3d.partition_point(|&h| h < clamped).min(n);
+        if idx == 0 {
+            return 0.0;
+        }
+        let h0 = self.s_h_at_s3d[idx - 1];
+        let h1 = self.s_h_at_s3d[idx];
+        let t = if h1 > h0 {
+            ((clamped - h0) / (h1 - h0)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let step = self.length_m / n as f64;
+        ((idx - 1) as f64 + t) * step
     }
 
     // 3D distance on the stored centerline for a travel distance.
@@ -643,13 +1177,24 @@ fn sample_arc(
     )
 }
 
-fn angle_diff(a: f64, b: f64) -> f64 {
+pub(crate) fn angle_diff(a: f64, b: f64) -> f64 {
     let d = (a - b).rem_euclid(std::f64::consts::TAU);
     if d > std::f64::consts::PI {
         d - std::f64::consts::TAU
     } else {
         d
     }
+}
+
+/// Read-only segment summary in the active travel direction for course linting.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct RawSegment {
+    pub(crate) s_3d0: f64,
+    pub(crate) length_3d: f64,
+    pub(crate) length_h: f64,
+    pub(crate) start_heading: f64,
+    pub(crate) end_heading: f64,
+    pub(crate) arc: Option<(f64, f64)>,
 }
 
 fn smoothstep(t: f64) -> f64 {
@@ -856,6 +1401,8 @@ struct CourseFile {
     mood: Option<String>,
     #[serde(default)]
     bots: Option<bool>,
+    #[serde(default)]
+    horizon_bearing_rad: Option<f32>,
     start: StartFile,
     segments: Vec<SegmentFile>,
     grade: Vec<GradeFile>,
@@ -865,6 +1412,69 @@ struct CourseFile {
     kind: Option<String>,
     #[serde(default)]
     surfaces: Vec<SurfaceSpanFile>,
+    #[serde(default)]
+    zones: Vec<CourseZoneFile>,
+    #[serde(default)]
+    landmarks: Vec<PinnedLandmarkFile>,
+    #[serde(default)]
+    named_segments: Vec<NamedSegmentFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    galleries: Vec<CourseGalleryFile>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseZoneFile {
+    id: String,
+    start_m: f64,
+    end_m: f64,
+    #[serde(default)]
+    enclosure: ZoneEnclosure,
+    #[serde(default)]
+    cut_side: CutSide,
+    #[serde(default = "default_scatter_density")]
+    scatter_density: f32,
+    #[serde(default)]
+    crowds: CrowdDensity,
+    #[serde(default)]
+    furniture: RoadFurniture,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PinnedLandmarkFile {
+    id: String,
+    distance_m: f64,
+    #[serde(default)]
+    side: LandmarkSide,
+    #[serde(default = "default_landmark_road_m")]
+    road_m: f32,
+    #[serde(default = "default_landmark_footprint_m")]
+    footprint_m: f32,
+    #[serde(default)]
+    parallel_to_road: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NamedSegmentFile {
+    id: String,
+    name: String,
+    kind: NamedSegmentKind,
+    start_m: f64,
+    end_m: f64,
+    #[serde(default)]
+    category: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseGalleryFile {
+    start_m: f64,
+    length_m: f64,
+    kind: GalleryKind,
+    #[serde(default = "default_gallery_open_side")]
+    open_side: LandmarkSide,
 }
 
 #[derive(Debug, Deserialize)]
@@ -935,11 +1545,17 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
     }
     let description = file.description.as_deref().unwrap_or("").trim().to_owned();
     let bots = file.bots.unwrap_or(true);
+    if let Some(bearing) = file.horizon_bearing_rad
+        && !bearing.is_finite()
+    {
+        return Err(CourseError::new("horizon_bearing_rad must be finite"));
+    }
     let meta = CourseMeta {
         theme: theme.to_owned(),
         mood: mood.to_owned(),
         description,
         bots,
+        horizon_bearing_rad: file.horizon_bearing_rad,
     };
     let kind = parse_kind(file.kind.as_deref())?;
     if !file.start.x.is_finite() || !file.start.z.is_finite() || !file.start.heading_rad.is_finite()
@@ -1008,18 +1624,252 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         kind,
         surfaces: Vec::new(),
         crossings: Vec::new(),
+        zones: Vec::new(),
+        landmarks: Vec::new(),
+        named_segments: Vec::new(),
+        galleries: Vec::new(),
         s_h_at_s3d: Vec::new(),
     };
     let (length_m, s_h_at_s3d) = build_arc_table(&draft);
     let crossings = parse_crossings(&file.crossings, length_m)?;
     let surfaces = parse_surfaces(&file.surfaces, length_m, kind)?;
+    let zones = parse_zones(&file.zones, length_m)?;
+    let landmarks = parse_landmarks(&file.landmarks, length_m)?;
+    let named_segments = parse_named_segments(&file.named_segments, length_m)?;
+    let galleries = parse_galleries(&file.galleries, length_m)?;
     Ok(Course {
         length_m,
         s_h_at_s3d,
         crossings,
         surfaces,
+        zones,
+        landmarks,
+        named_segments,
+        galleries,
         ..draft
     })
+}
+
+fn parse_zones(file: &[CourseZoneFile], lap_length_m: f64) -> Result<Vec<CourseZone>, CourseError> {
+    let mut zones = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let id = entry.id.trim();
+        if id.is_empty() {
+            return Err(CourseError::new(format!(
+                "zone {index} id must not be empty"
+            )));
+        }
+        if !entry.start_m.is_finite() || !entry.end_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "zone {index} distances must be finite"
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "zone {index} start_m must be non-negative"
+            )));
+        }
+        if entry.end_m <= entry.start_m {
+            return Err(CourseError::new(format!(
+                "zone {index} start_m must be less than end_m"
+            )));
+        }
+        if entry.end_m > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "zone {index} ends at {} m past the {lap_length_m} m lap",
+                entry.end_m
+            )));
+        }
+        if !entry.scatter_density.is_finite() || !(0.0..=3.0).contains(&entry.scatter_density) {
+            return Err(CourseError::new(format!(
+                "zone {index} scatter_density {} must be within 0.0..=3.0",
+                entry.scatter_density
+            )));
+        }
+        zones.push(CourseZone {
+            id: id.to_owned(),
+            start_m: entry.start_m,
+            end_m: entry.end_m,
+            enclosure: entry.enclosure,
+            cut_side: entry.cut_side,
+            scatter_density: entry.scatter_density,
+            crowds: entry.crowds,
+            furniture: entry.furniture,
+        });
+    }
+    let mut order: Vec<usize> = (0..zones.len()).collect();
+    order.sort_by(|&a, &b| zones[a].start_m.total_cmp(&zones[b].start_m));
+    for pair in order.windows(2) {
+        let left = &zones[pair[0]];
+        let right = &zones[pair[1]];
+        if left.end_m > right.start_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "zone {} overlaps zone {}",
+                pair[0], pair[1]
+            )));
+        }
+    }
+    Ok(order.into_iter().map(|i| zones[i].clone()).collect())
+}
+
+fn parse_landmarks(
+    file: &[PinnedLandmarkFile],
+    lap_length_m: f64,
+) -> Result<Vec<PinnedLandmark>, CourseError> {
+    let mut landmarks = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let id = entry.id.trim();
+        if id.is_empty() {
+            return Err(CourseError::new(format!(
+                "landmark {index} id must not be empty"
+            )));
+        }
+        if !entry.distance_m.is_finite()
+            || entry.distance_m < 0.0
+            || entry.distance_m > lap_length_m + 1.0e-9
+        {
+            return Err(CourseError::new(format!(
+                "landmark {index} distance_m {} must be within 0.0..={lap_length_m}",
+                entry.distance_m
+            )));
+        }
+        if !entry.road_m.is_finite() || !(0.0..=150.0).contains(&entry.road_m) {
+            return Err(CourseError::new(format!(
+                "landmark {index} road_m {} must be within 0.0..=150.0",
+                entry.road_m
+            )));
+        }
+        if !entry.footprint_m.is_finite() || !(1.0..=80.0).contains(&entry.footprint_m) {
+            return Err(CourseError::new(format!(
+                "landmark {index} footprint_m {} must be within 1.0..=80.0",
+                entry.footprint_m
+            )));
+        }
+        landmarks.push(PinnedLandmark {
+            id: id.to_owned(),
+            distance_m: entry.distance_m,
+            side: entry.side,
+            road_m: entry.road_m,
+            footprint_m: entry.footprint_m,
+            parallel_to_road: entry.parallel_to_road,
+        });
+    }
+    landmarks.sort_by(|a, b| a.distance_m.total_cmp(&b.distance_m));
+    Ok(landmarks)
+}
+
+fn parse_named_segments(
+    file: &[NamedSegmentFile],
+    lap_length_m: f64,
+) -> Result<Vec<NamedSegment>, CourseError> {
+    let mut segments = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let id = entry.id.trim();
+        if id.is_empty() {
+            return Err(CourseError::new(format!(
+                "named_segment {index} id must not be empty"
+            )));
+        }
+        let name = entry.name.trim();
+        if name.is_empty() {
+            return Err(CourseError::new(format!(
+                "named_segment {index} name must not be empty"
+            )));
+        }
+        if !entry.start_m.is_finite() || !entry.end_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "named_segment {index} distances must be finite"
+            )));
+        }
+        if entry.start_m < 0.0 || entry.start_m > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "named_segment {index} start_m {} must be within 0.0..={lap_length_m}",
+                entry.start_m
+            )));
+        }
+        if entry.end_m < 0.0 || entry.end_m > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "named_segment {index} end_m {} must be within 0.0..={lap_length_m}",
+                entry.end_m
+            )));
+        }
+        if (entry.start_m - entry.end_m).abs() < 1.0e-6 {
+            return Err(CourseError::new(format!(
+                "named_segment {index} start_m and end_m must differ"
+            )));
+        }
+        let category = match entry.category.as_deref() {
+            Some(raw) => {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    return Err(CourseError::new(format!(
+                        "named_segment {index} category must not be empty"
+                    )));
+                }
+                Some(trimmed.to_owned())
+            }
+            None => None,
+        };
+        segments.push(NamedSegment {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            kind: entry.kind,
+            start_m: entry.start_m,
+            end_m: entry.end_m,
+            category,
+        });
+    }
+    Ok(segments)
+}
+
+fn parse_galleries(
+    file: &[CourseGalleryFile],
+    lap_length_m: f64,
+) -> Result<Vec<CourseGallery>, CourseError> {
+    let mut galleries = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.start_m.is_finite() || !entry.length_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "gallery {index} distances must be finite"
+            )));
+        }
+        if entry.length_m < 8.0 {
+            return Err(CourseError::new(format!(
+                "gallery {index} length_m {} must be at least 8.0 m",
+                entry.length_m
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "gallery {index} start_m must be non-negative"
+            )));
+        }
+        let end = entry.start_m + entry.length_m;
+        if end > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "gallery {index} ends at {end} m past the {lap_length_m} m lap"
+            )));
+        }
+        galleries.push(CourseGallery {
+            start_m: entry.start_m,
+            length_m: entry.length_m,
+            kind: entry.kind,
+            open_side: entry.open_side,
+        });
+    }
+    let mut order: Vec<usize> = (0..galleries.len()).collect();
+    order.sort_by(|&a, &b| galleries[a].start_m.total_cmp(&galleries[b].start_m));
+    for pair in order.windows(2) {
+        let left = &galleries[pair[0]];
+        let right = &galleries[pair[1]];
+        if left.start_m + left.length_m > right.start_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "gallery {} overlaps gallery {}",
+                pair[0], pair[1]
+            )));
+        }
+    }
+    Ok(order.into_iter().map(|i| galleries[i].clone()).collect())
 }
 
 fn parse_kind(kind: Option<&str>) -> Result<CourseKind, CourseError> {
@@ -1503,10 +2353,10 @@ mod tests {
             max_g = max_g.max(g);
             d += 10.0;
         }
-        assert!(max_g <= 2.5, "max grade {max_g}%");
-        assert!(min_g >= -2.5, "min grade {min_g}%");
-        assert!(f64::from(course.total_ascent_m()) >= 80.0);
-        assert!(f64::from(course.total_ascent_m()) <= 125.0);
+        assert!(max_g <= 3.8, "max grade {max_g}%");
+        assert!(min_g >= -3.5, "min grade {min_g}%");
+        assert!(f64::from(course.total_ascent_m()) >= 100.0);
+        assert!(f64::from(course.total_ascent_m()) <= 150.0);
 
         let mut longest_straight = 0.0_f64;
         let mut run = 0.0_f64;
@@ -1527,7 +2377,7 @@ mod tests {
         }
         longest_straight = longest_straight.max(run);
         assert!(
-            longest_straight > 4_000.0,
+            (800.0..=1_850.0).contains(&longest_straight),
             "longest near-straight run {longest_straight} m"
         );
 
@@ -2625,5 +3475,423 @@ mod tests {
         assert!(Course::from_str(&past_end.to_string()).is_err());
 
         assert!(Course::from_str(&tiny_loop_json().to_string()).is_ok());
+    }
+
+    #[test]
+    fn authored_course_logic_defaults_when_omitted() {
+        let course = Course::from_str(&tiny_loop_json().to_string()).expect("tiny loop");
+        assert_eq!(course.horizon_bearing_rad(), None);
+        assert_eq!(course.meta().horizon_bearing_rad, None);
+        assert!(course.zones().is_empty());
+        assert!(course.zone_at(10.0).is_none());
+        assert!(course.landmarks().is_empty());
+        assert!(course.landmarks_in_travel_order().is_empty());
+        assert!(course.named_segments().is_empty());
+    }
+
+    #[test]
+    fn authored_zones_landmarks_segments_and_horizon_parse_and_reverse() {
+        let mut doc = tiny_loop_json();
+        let lap = Course::from_str(&doc.to_string())
+            .expect("measure")
+            .length_m();
+        let obj = doc.as_object_mut().unwrap();
+        obj.insert("horizon_bearing_rad".to_owned(), serde_json::json!(1.25));
+        obj.insert(
+            "zones".to_owned(),
+            serde_json::json!([
+                {
+                    "id": "balcony",
+                    "start_m": 100.0,
+                    "end_m": 200.0,
+                    "enclosure": "open-right",
+                    "cut_side": "left",
+                    "scatter_density": 0.4,
+                    "crowds": "high",
+                    "furniture": "parapet"
+                },
+                {
+                    "id": "village",
+                    "start_m": 0.0,
+                    "end_m": 80.0
+                }
+            ]),
+        );
+        obj.insert(
+            "landmarks".to_owned(),
+            serde_json::json!([
+                {
+                    "id": "hut",
+                    "distance_m": 180.0,
+                    "side": "left",
+                    "road_m": 30.0,
+                    "footprint_m": 18.0,
+                    "parallel_to_road": true
+                },
+                {
+                    "id": "village",
+                    "distance_m": 20.0
+                }
+            ]),
+        );
+        obj.insert(
+            "named_segments".to_owned(),
+            serde_json::json!([
+                {
+                    "id": "col_du_pingouin",
+                    "name": "Col du Pingouin",
+                    "kind": "climb",
+                    "start_m": 50.0,
+                    "end_m": 210.0,
+                    "category": "Cat 2"
+                },
+                {
+                    "id": "village_sprint",
+                    "name": "Village Sprint",
+                    "kind": "sprint",
+                    "start_m": 0.0,
+                    "end_m": 45.0
+                }
+            ]),
+        );
+
+        let course = Course::from_str(&doc.to_string()).expect("authored course");
+        assert_eq!(course.horizon_bearing_rad(), Some(1.25));
+
+        // Zones sorted by start_m, defaults filled on minimal entry.
+        assert_eq!(course.zones().len(), 2);
+        let z0 = &course.zones()[0];
+        assert_eq!(z0.id, "village");
+        assert_eq!(z0.enclosure, ZoneEnclosure::Open);
+        assert_eq!(z0.cut_side, CutSide::None);
+        assert_eq!(z0.scatter_density, 1.0);
+        assert_eq!(z0.crowds, CrowdDensity::Normal);
+        assert_eq!(z0.furniture, RoadFurniture::None);
+
+        let z1 = &course.zones()[1];
+        assert_eq!(z1.id, "balcony");
+        assert_eq!(z1.enclosure, ZoneEnclosure::OpenRight);
+        assert_eq!(z1.cut_side, CutSide::Left);
+        assert!((z1.scatter_density - 0.4).abs() < 1e-6);
+        assert_eq!(z1.crowds, CrowdDensity::High);
+        assert_eq!(z1.furniture, RoadFurniture::Parapet);
+
+        assert_eq!(course.zone_at(10.0).unwrap().id, "village");
+        assert!(course.zone_at(90.0).is_none());
+        let hit = course.zone_at(150.0).unwrap();
+        assert_eq!(hit.id, "balcony");
+        assert_eq!(hit.cut_side, CutSide::Left);
+        assert_eq!(hit.enclosure, ZoneEnclosure::OpenRight);
+
+        // Landmarks sorted by distance_m with defaults filled.
+        assert_eq!(course.landmarks().len(), 2);
+        assert_eq!(course.landmarks()[0].id, "village");
+        assert_eq!(course.landmarks()[0].side, LandmarkSide::Right);
+        assert_eq!(course.landmarks()[0].road_m, 24.0);
+        assert_eq!(course.landmarks()[0].footprint_m, 14.0);
+        assert!(!course.landmarks()[0].parallel_to_road);
+        assert_eq!(course.landmarks()[1].id, "hut");
+        assert_eq!(course.landmarks()[1].side, LandmarkSide::Left);
+        assert!(course.landmarks()[1].parallel_to_road);
+
+        // Named segments parsed.
+        assert_eq!(course.named_segments().len(), 2);
+        assert_eq!(course.named_segments()[0].kind, NamedSegmentKind::Climb);
+        assert_eq!(
+            course.named_segments()[0].category.as_deref(),
+            Some("Cat 2")
+        );
+        assert_eq!(course.named_segments()[1].kind, NamedSegmentKind::Sprint);
+        assert_eq!(course.named_segments()[1].category, None);
+
+        // Reversed course mirrors distances and flips Left <-> Right.
+        let rev = course.reversed();
+        let rev_balcony_mid = lap - 150.0;
+        let rev_hit = rev.zone_at(rev_balcony_mid).expect("reversed balcony");
+        assert_eq!(rev_hit.id, "balcony");
+        assert_eq!(rev_hit.cut_side, CutSide::Right);
+        assert_eq!(rev_hit.enclosure, ZoneEnclosure::OpenLeft);
+        assert!((rev_hit.start_m - (lap - 200.0)).abs() < 1e-6);
+        assert!((rev_hit.end_m - (lap - 100.0)).abs() < 1e-6);
+        assert!(rev.zone_at(lap - 90.0).is_none());
+
+        let rev_lms = rev.landmarks_in_travel_order();
+        assert_eq!(rev_lms.len(), 2);
+        assert_eq!(rev_lms[0].id, "hut");
+        assert!((rev_lms[0].distance_m - (lap - 180.0)).abs() < 1e-6);
+        assert_eq!(rev_lms[0].side, LandmarkSide::Right);
+        assert_eq!(rev_lms[1].id, "village");
+        assert!((rev_lms[1].distance_m - (lap - 20.0)).abs() < 1e-6);
+        assert_eq!(rev_lms[1].side, LandmarkSide::Left);
+    }
+
+    #[test]
+    fn authored_course_logic_validation_errors() {
+        let lap = Course::from_str(&tiny_loop_json().to_string())
+            .expect("measure")
+            .length_m();
+
+        // Non-finite horizon_bearing_rad (overflows f32 to inf).
+        let mut bad_horizon = tiny_loop_json();
+        bad_horizon
+            .as_object_mut()
+            .unwrap()
+            .insert("horizon_bearing_rad".to_owned(), serde_json::json!(1.0e50));
+        assert!(Course::from_str(&bad_horizon.to_string()).is_err());
+
+        // Overlapping zones.
+        let mut overlap = tiny_loop_json();
+        overlap.as_object_mut().unwrap().insert(
+            "zones".to_owned(),
+            serde_json::json!([
+                {"id": "a", "start_m": 10.0, "end_m": 60.0},
+                {"id": "b", "start_m": 50.0, "end_m": 90.0}
+            ]),
+        );
+        let err = Course::from_str(&overlap.to_string()).unwrap_err();
+        assert!(err.to_string().contains("overlaps"), "{err}");
+
+        // Out-of-range scatter_density.
+        let mut bad_density = tiny_loop_json();
+        bad_density.as_object_mut().unwrap().insert(
+            "zones".to_owned(),
+            serde_json::json!([
+                {"id": "a", "start_m": 10.0, "end_m": 60.0, "scatter_density": 3.5}
+            ]),
+        );
+        let err = Course::from_str(&bad_density.to_string()).unwrap_err();
+        assert!(err.to_string().contains("scatter_density"), "{err}");
+
+        // Empty zone id.
+        let mut empty_zone_id = tiny_loop_json();
+        empty_zone_id.as_object_mut().unwrap().insert(
+            "zones".to_owned(),
+            serde_json::json!([{"id": "  ", "start_m": 0.0, "end_m": 20.0}]),
+        );
+        assert!(Course::from_str(&empty_zone_id.to_string()).is_err());
+
+        // Landmark past end of lap.
+        let mut bad_lm = tiny_loop_json();
+        bad_lm.as_object_mut().unwrap().insert(
+            "landmarks".to_owned(),
+            serde_json::json!([{"id": "hut", "distance_m": lap + 5.0}]),
+        );
+        assert!(Course::from_str(&bad_lm.to_string()).is_err());
+
+        // Landmark road_m out of range.
+        let mut bad_lm_road = tiny_loop_json();
+        bad_lm_road.as_object_mut().unwrap().insert(
+            "landmarks".to_owned(),
+            serde_json::json!([{"id": "hut", "distance_m": 20.0, "road_m": 200.0}]),
+        );
+        assert!(Course::from_str(&bad_lm_road.to_string()).is_err());
+
+        // Landmark footprint_m out of range.
+        let mut bad_lm_fp = tiny_loop_json();
+        bad_lm_fp.as_object_mut().unwrap().insert(
+            "landmarks".to_owned(),
+            serde_json::json!([{"id": "hut", "distance_m": 20.0, "footprint_m": 0.5}]),
+        );
+        assert!(Course::from_str(&bad_lm_fp.to_string()).is_err());
+
+        // Named segment with start == end.
+        let mut bad_seg = tiny_loop_json();
+        bad_seg.as_object_mut().unwrap().insert(
+            "named_segments".to_owned(),
+            serde_json::json!([{
+                "id": "s1",
+                "name": "Zero",
+                "kind": "sprint",
+                "start_m": 50.0,
+                "end_m": 50.0
+            }]),
+        );
+        assert!(Course::from_str(&bad_seg.to_string()).is_err());
+
+        // Named segment past lap length.
+        let mut past_seg = tiny_loop_json();
+        past_seg.as_object_mut().unwrap().insert(
+            "named_segments".to_owned(),
+            serde_json::json!([{
+                "id": "s1",
+                "name": "Far",
+                "kind": "climb",
+                "start_m": 10.0,
+                "end_m": lap + 10.0
+            }]),
+        );
+        assert!(Course::from_str(&past_seg.to_string()).is_err());
+    }
+
+    #[test]
+    fn galleries_parse_wrap_reverse_and_keep_v1_compat() {
+        // Without "galleries" field: backwards-compatible empty slice.
+        let plain = Course::from_str(&tiny_loop_json().to_string()).expect("plain loop");
+        assert!(plain.galleries().is_empty());
+        assert!(plain.gallery_at(25.0).is_none());
+
+        let lap = plain.length_m();
+
+        // Valid galleries (unsorted input gets sorted ascending by start_m; default open_side = Right).
+        let mut with_galleries = tiny_loop_json();
+        with_galleries.as_object_mut().unwrap().insert(
+            "galleries".to_owned(),
+            serde_json::json!([
+                {
+                    "start_m": 120.0,
+                    "length_m": 30.0,
+                    "kind": "rock-tunnel",
+                    "open_side": "left"
+                },
+                {
+                    "start_m": 20.0,
+                    "length_m": 40.0,
+                    "kind": "avalanche-gallery"
+                }
+            ]),
+        );
+        let course = Course::from_str(&with_galleries.to_string()).expect("galleries parse");
+        assert_eq!(course.galleries().len(), 2);
+        assert_eq!(course.galleries()[0].kind, GalleryKind::AvalancheGallery);
+        assert_eq!(course.galleries()[0].open_side, LandmarkSide::Right);
+        assert!((course.galleries()[0].start_m - 20.0).abs() < 1e-9);
+        assert_eq!(course.galleries()[1].kind, GalleryKind::RockTunnel);
+        assert_eq!(course.galleries()[1].open_side, LandmarkSide::Left);
+
+        // gallery_at covers inclusive [start_m, start_m + length_m] and wraps on closed loops.
+        assert!(course.gallery_at(19.9).is_none());
+        assert_eq!(
+            course.gallery_at(20.0).map(|g| g.kind),
+            Some(GalleryKind::AvalancheGallery)
+        );
+        assert_eq!(
+            course.gallery_at(60.0).map(|g| g.kind),
+            Some(GalleryKind::AvalancheGallery)
+        );
+        assert_eq!(
+            course.gallery_at(20.0 + lap).map(|g| g.kind),
+            Some(GalleryKind::AvalancheGallery)
+        );
+        assert_eq!(
+            course.gallery_at(135.0 - lap).map(|g| g.kind),
+            Some(GalleryKind::RockTunnel)
+        );
+        assert!(course.gallery_at(f64::NAN).is_none());
+
+        // Reversed course mirrors start_m, flips Left <-> Right, and sorts ascending.
+        let rev = course.reversed();
+        assert_eq!(rev.galleries().len(), 2);
+        assert_eq!(rev.galleries()[0].kind, GalleryKind::RockTunnel);
+        assert_eq!(rev.galleries()[0].open_side, LandmarkSide::Right);
+        assert!((rev.galleries()[0].start_m - (lap - 150.0)).abs() < 1e-9);
+        assert_eq!(rev.galleries()[1].kind, GalleryKind::AvalancheGallery);
+        assert_eq!(rev.galleries()[1].open_side, LandmarkSide::Left);
+        assert!((rev.galleries()[1].start_m - (lap - 60.0)).abs() < 1e-9);
+        assert_eq!(
+            rev.gallery_at(lap - 40.0).map(|g| g.open_side),
+            Some(LandmarkSide::Left)
+        );
+
+        // Double reversal restores forward galleries identically.
+        let back = rev.reversed();
+        assert_eq!(back.galleries().len(), 2);
+        assert_eq!(back.galleries()[0].kind, GalleryKind::AvalancheGallery);
+        assert_eq!(back.galleries()[0].open_side, LandmarkSide::Right);
+        assert!((back.galleries()[0].start_m - 20.0).abs() < 1e-9);
+        assert_eq!(back.galleries()[1].kind, GalleryKind::RockTunnel);
+        assert_eq!(back.galleries()[1].open_side, LandmarkSide::Left);
+        assert!((back.galleries()[1].start_m - 120.0).abs() < 1e-9);
+
+        // Validation errors: length_m < 8.0, negative start_m, past lap, overlapping.
+        let mut short_gal = tiny_loop_json();
+        short_gal.as_object_mut().unwrap().insert(
+            "galleries".to_owned(),
+            serde_json::json!([{"start_m": 10.0, "length_m": 6.0, "kind": "rock-tunnel"}]),
+        );
+        assert!(Course::from_str(&short_gal.to_string()).is_err());
+
+        let mut neg_gal = tiny_loop_json();
+        neg_gal.as_object_mut().unwrap().insert(
+            "galleries".to_owned(),
+            serde_json::json!([{"start_m": -5.0, "length_m": 20.0, "kind": "rock-tunnel"}]),
+        );
+        assert!(Course::from_str(&neg_gal.to_string()).is_err());
+
+        let mut past_gal = tiny_loop_json();
+        past_gal.as_object_mut().unwrap().insert(
+            "galleries".to_owned(),
+            serde_json::json!([{"start_m": lap - 10.0, "length_m": 20.0, "kind": "rock-tunnel"}]),
+        );
+        assert!(Course::from_str(&past_gal.to_string()).is_err());
+
+        let mut overlap_gal = tiny_loop_json();
+        overlap_gal.as_object_mut().unwrap().insert(
+            "galleries".to_owned(),
+            serde_json::json!([
+                {"start_m": 10.0, "length_m": 30.0, "kind": "avalanche-gallery"},
+                {"start_m": 35.0, "length_m": 20.0, "kind": "rock-tunnel"}
+            ]),
+        );
+        assert!(Course::from_str(&overlap_gal.to_string()).is_err());
+    }
+
+    #[test]
+    fn signed_curvature_sign_convention_matches_right_handed_world() {
+        // Open S-curve: straight -> right arc (R=100 m) -> straight -> left arc (R=80 m).
+        // Heading starts along -Z (-PI/2) so rider's right is +X (flat_right(0, 0, -1) = (+1, 0, 0)).
+        let r_right = 100.0;
+        let r_left = 80.0;
+        let arc_right = r_right * std::f64::consts::FRAC_PI_2;
+        let arc_left = r_left * std::f64::consts::FRAC_PI_2;
+        let total = 50.0 + arc_right + 50.0 + arc_left;
+        let doc = serde_json::json!({
+            "name": "S-Bend",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": -std::f64::consts::FRAC_PI_2},
+            "segments": [
+                {"type": "line", "length_m": 50.0},
+                {"type": "arc", "radius_m": r_right, "angle_rad": std::f64::consts::FRAC_PI_2},
+                {"type": "line", "length_m": 50.0},
+                {"type": "arc", "radius_m": r_left, "angle_rad": -std::f64::consts::FRAC_PI_2}
+            ],
+            "grade": [{"type": "hold", "length_m": total, "grade_pct": 0.0}]
+        });
+        let course = Course::from_str(&doc.to_string()).expect("s-bend");
+
+        // Straight segment has zero curvature.
+        assert!(course.signed_curvature_at(25.0).abs() < 1e-6);
+
+        // First arc turns from -Z toward +X (rider's right, +side): curvature must be +1 / 100.
+        let t_entry = course.tangent_at(50.0);
+        let t_mid = course.tangent_at(50.0 + arc_right * 0.5);
+        let flat_right_entry = [-t_entry[2], 0.0, t_entry[0]];
+        let dot_right = flat_right_entry[0] * t_mid[0] + flat_right_entry[2] * t_mid[2];
+        assert!(dot_right > 0.5, "first arc must turn toward rider's right");
+        let k_right = course.signed_curvature_at(50.0 + arc_right * 0.5);
+        assert!(
+            (k_right - (1.0 / r_right as f32)).abs() < 1e-4,
+            "expected +{}, got {k_right}",
+            1.0 / r_right
+        );
+
+        // Second arc turns toward rider's left (-side): curvature must be -1 / 80.
+        let k_left = course.signed_curvature_at(50.0 + arc_right + 50.0 + arc_left * 0.5);
+        assert!(
+            (k_left - (-1.0 / r_left as f32)).abs() < 1e-4,
+            "expected -{}, got {k_left}",
+            1.0 / r_left
+        );
+
+        // Reversing flips the sign of curvature at the mirrored position.
+        let rev = course.reversed();
+        let mirrored_first_mid = course.length_m() - (50.0 + arc_right * 0.5);
+        let k_rev = rev.signed_curvature_at(mirrored_first_mid);
+        assert!(
+            (k_rev + k_right).abs() < 1e-4,
+            "reversed curvature {k_rev} should negate forward {k_right}"
+        );
+
+        // Non-finite distances return 0.0.
+        assert_eq!(course.signed_curvature_at(f64::NAN), 0.0);
     }
 }

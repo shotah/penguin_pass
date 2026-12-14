@@ -22,11 +22,14 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+pub mod blueprint;
+pub mod easement;
 mod endless;
 mod error;
 mod generate;
 mod geom;
 mod grade;
+mod organic;
 mod plan;
 mod rng;
 mod spec;
@@ -34,9 +37,15 @@ mod survey;
 mod svg;
 mod weave;
 
+pub use blueprint::{Blueprint, BlueprintStep, ClimbPersonality, CompiledBlueprint, GradePlan};
+pub use easement::{
+    CompoundArc, EasementConfig, apply_easements, apply_easements_with_config, solve_compound_arc,
+};
 pub use endless::EndlessRoute;
 pub use error::RouteGenError;
 pub use generate::{GeneratedRoute, generate};
+pub use geom::{Role, Seg};
+pub use organic::generate_organic;
 pub use rng::fingerprint;
 pub use spec::{
     CENTERLINE_CLEARANCE_M, CLEARANCE_WINDOW_M, MAX_ATTEMPTS, MAX_DISTANCE_M, MAX_ELEVATION_M,

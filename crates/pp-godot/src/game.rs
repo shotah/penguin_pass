@@ -7,6 +7,7 @@
 use std::collections::VecDeque;
 use std::io::BufWriter;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use godot::classes::image::Format as ImageFormat;
@@ -26,6 +27,7 @@ use pp_core::{Telemetry, TrainerSample};
 use pp_course::{Course, PathSample};
 use pp_session::{Session, Settings};
 
+use crate::camera::ChaseDynamics;
 use crate::camera::{CameraRig, MenuFrame};
 use crate::fake_trainer::FakeHub;
 use crate::hud::Hud;
@@ -41,7 +43,7 @@ use pp_session::CourseChoice;
 use pp_session::{JoinTarget, RideState, TogetherStatus, Visibility as NetVisibility};
 use pp_view::camera::{
     self, CameraMode, ChaseContext, CrossingSpan, ExpFollow, ScenicSpot, TRAIL_CAMERA_YAW_TAU_S,
-    TRAIL_TURN_TAU_S, YawFollow,
+    TRAIL_TURN_TAU_S, YawFollow, road_corner_lean_rad,
 };
 use pp_view::shell::{
     CourseCard, CourseLoadStage, Screen, Shell, ShellEffect, course_loading_banner,
@@ -110,12 +112,15 @@ pub struct Game {
     camera: Option<Gd<CameraRig>>,
     camera_mode: CameraMode,
     trail_turn: ExpFollow,
+    road_kappa: ExpFollow,
     trail_yaw: YawFollow,
     lane: pp_view::lane::Lane,
     controllers: Option<Box<dyn pp_controllers::ControllerLink>>,
     pad_up: bool,
     pad_down: bool,
+    pad_brake: bool,
     lane_moved: bool,
+    brake_used: bool,
     pad_badge: crate::hud::PadBadge,
     input_mode: pp_view::prompts::InputMode,
     input_locked: bool,
@@ -162,7 +167,7 @@ pub struct Game {
     net_boot_applied: bool,
     last_summary_results: Vec<String>,
     /// Asset manifest and mesh cache, loaded once per run.
-    catalog: Option<crate::assets::Catalog>,
+    catalog: Option<Rc<crate::assets::Catalog>>,
     cached_workout_plans: Vec<pp_workout::Workout>,
     cached_workout_summaries: Vec<pp_session::WorkoutSummary>,
     workout_cache_valid: bool,
@@ -177,6 +182,7 @@ pub struct Game {
     pending_screenshots: VecDeque<PendingScreenshot>,
     tv_cast: crate::tv_cast::TvCastRig,
     boost_visual: pp_view::arcade::BoostVisualState,
+    debug_powerup_override: Option<pp_session::PowerupKind>,
 }
 
 #[godot_api]
@@ -213,6 +219,7 @@ impl INode3D for Game {
             camera: None,
             camera_mode: CameraMode::default(),
             trail_turn: ExpFollow::new(),
+            road_kappa: ExpFollow::new(),
             trail_yaw: YawFollow::new(),
             lane: pp_view::lane::Lane::new(pp_view::lane::LaneSpec::right_lane(
                 crate::road::ASPHALT_WIDTH_M * 0.5,
@@ -222,7 +229,9 @@ impl INode3D for Game {
             controllers: None,
             pad_up: false,
             pad_down: false,
+            pad_brake: false,
             lane_moved: false,
+            brake_used: false,
             pad_badge: crate::hud::PadBadge::Off,
             input_mode: pp_view::prompts::InputMode::Keyboard,
             input_locked: false,
@@ -278,6 +287,7 @@ impl INode3D for Game {
             pending_screenshots: VecDeque::new(),
             tv_cast: crate::tv_cast::TvCastRig::new(),
             boost_visual: pp_view::arcade::BoostVisualState::default(),
+            debug_powerup_override: None,
         }
     }
 
@@ -394,9 +404,11 @@ impl INode3D for Game {
         let world_ms = stamp(world_mark);
 
         let hud_mark = Time::singleton().get_ticks_msec();
+        let catalog_rc = Rc::clone(self.catalog.as_ref().expect("catalog"));
         let mut rider = Rider::new_alloc();
         rider.set_name("Rider");
         rider.set_physics_interpolation_mode(PhysicsInterpolationMode::OFF);
+        rider.bind_mut().set_catalog(Rc::clone(&catalog_rc));
         self.base_mut().add_child(&rider);
         let mut root = self.base_mut().clone();
         let (school, banners) = {
@@ -408,10 +420,17 @@ impl INode3D for Game {
         };
         self.fish = Some(school);
         self.banners = Some(banners);
-        self.bots = Some(crate::bots::BotField::new(&mut root));
+        self.bots = Some(crate::bots::BotField::new(
+            &mut root,
+            Rc::clone(&catalog_rc),
+        ));
         let mut ghost = Rider::new_alloc();
         ghost.set_name("Ghost");
-        ghost.bind_mut().mark_ghost();
+        {
+            let mut ghost = ghost.bind_mut();
+            ghost.set_catalog(Rc::clone(&catalog_rc));
+            ghost.mark_ghost();
+        }
         ghost.set_visible(false);
         self.base_mut().add_child(&ghost);
         self.ghost_rider = Some(ghost);
@@ -572,11 +591,19 @@ impl INode3D for Game {
                     .bind_mut()
                     .set_looking_back(input.is_action_pressed("camera_look_back"));
             }
+            let braking = Input::singleton().is_action_pressed("brake") || self.pad_brake;
+            if braking {
+                self.brake_used = true;
+            }
+            self.session_mut()
+                .set_brake(if braking { 1.0 } else { 0.0 });
         } else {
             self.mouse_look_drag = false;
             if let Some(camera) = self.camera.as_mut() {
                 camera.bind_mut().set_looking_back(false);
             }
+            self.pad_brake = false;
+            self.session_mut().set_brake(0.0);
             self.poll_shell(dt);
             if self.shell.holds_rider() {
                 self.session_mut().set_sim_power(0);
@@ -587,6 +614,10 @@ impl INode3D for Game {
         self.poll_zwift();
         self.show_events();
         let telemetry = self.step_ride(dt);
+        if self.session().is_braking() && telemetry.speed_mps <= 0.0 {
+            self.keys.set_target_power(0.0);
+            self.session_mut().set_sim_power(0);
+        }
         // After the tick so countdown, HUD neighbours, and lobby feed see this frame.
         let together = self.session().together();
         self.sync_together(dt, &together);
@@ -649,7 +680,9 @@ impl INode3D for Game {
                 return;
             }
         }
-        if event.is_action_pressed("pause_menu") || event.is_action_pressed("menu_back") {
+        if event.is_action_pressed("pause_menu")
+            || (!riding && event.is_action_pressed("menu_back"))
+        {
             self.on_menu_key();
         } else if event.is_action_pressed("toggle_camera") {
             if !riding {
@@ -1158,6 +1191,21 @@ impl Game {
         self.session_mut().activate_powerup();
     }
 
+    /// Preview a specific powerup's visual state (`feather`, `aero`, `burst`, or empty to clear).
+    #[func]
+    pub fn debug_preview_powerup(&mut self, kind: GString) {
+        let name = kind.to_string();
+        self.debug_powerup_override = match name.as_str() {
+            "feather" | "Feather" => Some(pp_session::PowerupKind::Feather),
+            "aero" | "Aero" => Some(pp_session::PowerupKind::Aero),
+            "burst" | "Burst" => Some(pp_session::PowerupKind::Burst),
+            _ => None,
+        };
+        if self.debug_powerup_override.is_none() {
+            self.boost_visual.reset();
+        }
+    }
+
     /// Leave the title and start the ride.
     #[func]
     pub fn debug_start_ride(&mut self) {
@@ -1450,6 +1498,15 @@ impl Game {
         }
     }
 
+    /// Apply or release the bike brake (`0.0` to `1.0`), for smoke checks.
+    #[func]
+    pub fn debug_set_brake(&mut self, amount: f32) {
+        if amount > 0.0 {
+            self.brake_used = true;
+        }
+        self.session_mut().set_brake(amount);
+    }
+
     /// Show the named rider preset.
     #[func]
     pub fn debug_set_rider(&mut self, id: GString) {
@@ -1692,7 +1749,7 @@ impl Game {
 
     fn ensure_catalog_loaded(&mut self) {
         if self.catalog.is_none() {
-            self.catalog = Some(crate::assets::Catalog::load());
+            self.catalog = Some(Rc::new(crate::assets::Catalog::load()));
         }
     }
 
@@ -1770,6 +1827,7 @@ impl Game {
             }
             // Up for the opening of the ride, and until the first lane change.
             hud.set_lane_hint(!self.lane_moved);
+            hud.set_brake_hint(!self.brake_used);
             hud.set_pad_badge(self.pad_badge);
             let fish_line = if self.session().effective_arcade() && self.session().effective_fish()
             {
@@ -1846,6 +1904,12 @@ impl Game {
             );
         }
         let mut chrome = ride_chrome(&play, self.session().effective_powerups());
+        if let Some(kind) = self.debug_powerup_override {
+            chrome.power_name = pp_view::arcade::powerup_name(&format!("{kind:?}")).to_owned();
+            chrome.power_kind = power_code(kind);
+            chrome.power_active = true;
+            chrome.power_fill = 0.78;
+        }
         let boost_visual = self.boost_visual.step(
             chrome.power_kind,
             chrome.power_active && self.shell.screen() == Screen::Riding,
@@ -1884,15 +1948,29 @@ impl Game {
         self.push_prompts();
         let side = crate::road::flat_right(tangent);
         let lateral = lane.offset_m;
+        const ROAD_KAPPA_TAU_S: f32 = 0.18;
+        let bank_rad = if course.is_trail() {
+            0.0
+        } else {
+            crate::road::smoothed_road_bank_rad(course, distance)
+        };
+        let smoothed_kappa = if course.is_trail() {
+            0.0
+        } else {
+            let kappa = course.signed_curvature_at(distance);
+            self.road_kappa.follow(kappa, dt, ROAD_KAPPA_TAU_S)
+        };
         let lean = if course.is_trail() {
             let filtered = self.trail_turn.follow(turn, dt, TRAIL_TURN_TAU_S);
             camera::trail_corner_lean(filtered, telemetry.speed_mps, lane.lean_rad)
         } else {
-            (turn * telemetry.speed_mps * 0.18 + lane.lean_rad).clamp(-0.35, 0.35)
+            road_corner_lean_rad(smoothed_kappa, telemetry.speed_mps, lane.lean_rad)
         };
         let mut position = position + side * lateral;
         if course.is_trail() {
             position.y += crate::road::trail_tyre_lift_m(lateral);
+        } else {
+            position.y += crate::road::road_bank_tyre_dy(lateral, bank_rad);
         }
         let ftp_w = f32::from(self.session().settings().ftp_w);
         if let Some(rider) = self.rider.as_mut() {
@@ -1975,7 +2053,23 @@ impl Game {
             };
             let mut cam = camera.bind_mut();
             cam.set_boost_fov(boost_visual.fov_boost_deg);
-            cam.follow(camera_transform, dt, camera_mode, menu_frame, &chase_ctx);
+            let dynamics = if course.is_trail() {
+                None
+            } else {
+                Some(ChaseDynamics {
+                    bank_rad,
+                    corner_lean_rad: lean,
+                    gallery_up_cap_m: gallery_chase_up_cap(course, distance),
+                })
+            };
+            cam.follow(
+                camera_transform,
+                dt,
+                camera_mode,
+                menu_frame,
+                &chase_ctx,
+                dynamics,
+            );
         }
         self.sync_tv_cast(dt, telemetry);
     }
@@ -2845,6 +2939,7 @@ impl Game {
     fn reset_lane_for_course(&mut self, course: &Course) {
         self.lane = pp_view::lane::Lane::new(lane_spec_for_course(course));
         self.trail_turn.reset();
+        self.road_kappa.reset();
         self.trail_yaw.reset();
     }
 
@@ -2967,6 +3062,7 @@ impl Game {
             }
             self.pad_up = false;
             self.pad_down = false;
+            self.pad_brake = false;
         }
         let state = self.controllers.as_ref().map(|link| link.state());
         self.pad_badge = if !enabled {
@@ -3042,36 +3138,38 @@ impl Game {
             })
             .collect();
         for event in &events {
+            if let pp_controllers::ControllerEvent::Released { button, .. } = event {
+                if matches!(
+                    button,
+                    pp_controllers::Button::Up
+                        | pp_controllers::Button::Plus
+                        | pp_controllers::Button::ShiftUp
+                        | pp_controllers::Button::ShiftUpRight
+                        | pp_controllers::Button::ShiftDownRight
+                        | pp_controllers::Button::PowerUpRight
+                ) {
+                    self.pad_up = false;
+                }
+                if matches!(
+                    button,
+                    pp_controllers::Button::Down
+                        | pp_controllers::Button::Minus
+                        | pp_controllers::Button::ShiftDown
+                        | pp_controllers::Button::ShiftDownLeft
+                        | pp_controllers::Button::ShiftUpLeft
+                        | pp_controllers::Button::PowerUpLeft
+                ) {
+                    self.pad_down = false;
+                }
+                if matches!(button, pp_controllers::Button::B) {
+                    self.pad_brake = false;
+                }
+                continue;
+            }
             let Some(action) = pp_view::controllers::map_event(event, riding, skip_shift) else {
                 continue;
             };
-            match event {
-                pp_controllers::ControllerEvent::Released { button, .. } => {
-                    if matches!(
-                        button,
-                        pp_controllers::Button::Up
-                            | pp_controllers::Button::Plus
-                            | pp_controllers::Button::ShiftUp
-                            | pp_controllers::Button::ShiftUpRight
-                            | pp_controllers::Button::ShiftDownRight
-                            | pp_controllers::Button::PowerUpRight
-                    ) {
-                        self.pad_up = false;
-                    }
-                    if matches!(
-                        button,
-                        pp_controllers::Button::Down
-                            | pp_controllers::Button::Minus
-                            | pp_controllers::Button::ShiftDown
-                            | pp_controllers::Button::ShiftDownLeft
-                            | pp_controllers::Button::ShiftUpLeft
-                            | pp_controllers::Button::PowerUpLeft
-                    ) {
-                        self.pad_down = false;
-                    }
-                }
-                _ => self.apply_pad(action),
-            }
+            self.apply_pad(action);
         }
         for text in actions {
             if let Some(screens) = self.screens.as_mut() {
@@ -3128,6 +3226,7 @@ impl Game {
             }
             PadAction::PowerUp => self.pad_up = true,
             PadAction::PowerDown => self.pad_down = true,
+            PadAction::Brake => self.pad_brake = true,
             PadAction::Camera => self.cycle_camera(),
             PadAction::NextTrack => self.skip_track(),
             PadAction::Pause => self.on_menu_key(),
@@ -4751,7 +4850,16 @@ fn place_ghost(
     let mut origin = position + crate::road::flat_right(tangent) * offset;
     if course.is_trail() {
         origin.y += crate::road::trail_tyre_lift_m(offset);
+    } else {
+        let bank = crate::road::smoothed_road_bank_rad(course, view.total_distance_m);
+        origin.y += crate::road::road_bank_tyre_dy(offset, bank);
     }
+    let ghost_lean = if course.is_trail() {
+        0.0
+    } else {
+        let kappa = course.signed_curvature_at(view.total_distance_m);
+        road_corner_lean_rad(kappa, speed.clamp(2.0, 20.0), 0.0)
+    };
     let cadence = if speed < 0.8 {
         75.0
     } else {
@@ -4767,7 +4875,7 @@ fn place_ghost(
             view.total_distance_m,
             Some(cadence),
             dt,
-            0.0,
+            ghost_lean,
         );
     }
 }
@@ -4879,6 +4987,18 @@ struct ChaseContextArgs<'a> {
     heading_x: f32,
     heading_z: f32,
     scenic_spots: &'a [ScenicSpot],
+}
+
+fn gallery_chase_up_cap(course: &Course, distance_m: f64) -> Option<f32> {
+    let near_gallery = |d: f64| course.gallery_at(d).is_some();
+    if near_gallery(distance_m)
+        || near_gallery(distance_m - 12.0)
+        || near_gallery(distance_m + 12.0)
+    {
+        Some(3.85)
+    } else {
+        None
+    }
 }
 
 fn build_chase_context(args: ChaseContextArgs<'_>) -> ChaseContext {

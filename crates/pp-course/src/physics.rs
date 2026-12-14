@@ -26,6 +26,12 @@ pub const AIR_DENSITY_KG_PER_M3: f32 = 1.225;
 /// ignored.
 pub const LOW_SPEED_FLOOR_MPS: f32 = 1.0;
 
+/// Full-brake deceleration, in meters per second squared.
+///
+/// Firm, controlled road-bike braking (~0.6 g): stops from 36 km/h on the
+/// flat in under two seconds and holds the bike stopped on steep descents.
+pub const BRAKE_DECEL_MPS2: f32 = 6.0;
+
 /// Base extra deceleration while coasting (0 W), on mild grades, in m/s².
 pub const COAST_BASE_MPS2: f32 = 0.18;
 

@@ -5,8 +5,11 @@ use std::f32::consts::TAU;
 use godot::classes::{INode3D, MeshInstance3D, Node3D};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_course::Course;
-use pp_world::{Crowd, FanPlacement, FanPose, FanVariant, PlacedLandmark};
+use pp_course::{Course, CrowdDensity};
+use pp_world::{
+    ClimbCueKind, Crowd, FanPlacement, FanPose, FanVariant, PlacedLandmark, plan_climb_cues,
+    sustained_climb_spans,
+};
 
 use crate::assets::{Catalog, PartProp};
 use crate::road::flat_right;
@@ -19,12 +22,15 @@ const CROWD_TICK_DISTANCE_M: f32 = 165.0;
 /// Maximum group-local distance (metres) for rider excitement and head tracking.
 const RIDER_AWARENESS_DISTANCE_M: f32 = 65.0;
 
-/// Maximum number of sprinkled roadside cheer pockets per course.
-const MAX_ROADSIDE_POCKETS: usize = 14;
+/// Maximum number of roadside cheer pockets per course (climb moments + sprinkled).
+const MAX_ROADSIDE_POCKETS: usize = 18;
 
-/// Cached 5-part rigid glTF meshes for all five [`FanVariant`] archetypes.
+/// Minimum separation between two roadside cheer pockets, in metres.
+const MIN_POCKET_SEPARATION_M: f64 = 220.0;
+
+/// Cached 5-part rigid glTF meshes for all [`FanVariant`] archetypes.
 pub(crate) struct FanMeshSet {
-    parts: [Option<PartProp>; 5],
+    parts: [Option<PartProp>; FanVariant::ALL.len()],
 }
 
 impl FanMeshSet {
@@ -48,6 +54,11 @@ const fn variant_index(variant: FanVariant) -> usize {
         FanVariant::Hiker => 2,
         FanVariant::Winter => 3,
         FanVariant::Casual => 4,
+        FanVariant::Photographer => 5,
+        FanVariant::Villager => 6,
+        FanVariant::Kid => 7,
+        FanVariant::CyclistOffbike => 8,
+        FanVariant::Tourist => 9,
     }
 }
 
@@ -263,162 +274,167 @@ pub(crate) fn spawn_course_crowds(
     let mut pockets = 0usize;
     let mut total_fans = 0usize;
 
-    // A) Start / Finish festival crowd flanking the start arch.
-    let start_pos = course.position_at(18.0);
-    let start_origin = Vector3::new(start_pos[0], start_pos[1], start_pos[2]);
-    let mut start_placements = Vec::new();
-    let (distances, lat_front, lat_back, min_road_dist): (&[f64], (f32, f32), (f32, f32), f32) =
-        if trail {
-            (&[10.0, 14.5, 19.5, 25.0], (4.2, 4.8), (4.9, 5.6), 3.8)
-        } else {
-            (
-                &[5.0, 8.5, 12.0, 24.0, 27.5, 31.5, 35.5, 40.0],
-                (5.3, 5.9),
-                (6.2, 7.1),
-                4.9,
-            )
-        };
-
-    for (row_idx, &base_dist) in distances.iter().enumerate() {
-        for (side_idx, &side) in [-1.0_f32, 1.0_f32].iter().enumerate() {
-            let dist = (base_dist + f64::from(rng.range_f32(-0.9, 0.9))).max(1.5);
-            if dist >= course.length_m() - 1.0 || in_crossing(dist, &crossings) {
-                continue;
-            }
-            let (lat_lo, lat_hi) = if (row_idx + side_idx).is_multiple_of(2) {
-                lat_front
+    // A) Start / Finish festival crowd flanking the start arch (unless zone disables crowds).
+    if crowd_density_at(course, 18.0) != CrowdDensity::None {
+        let start_pos = course.position_at(18.0);
+        let start_origin = Vector3::new(start_pos[0], start_pos[1], start_pos[2]);
+        let mut start_placements = Vec::new();
+        let (distances, lat_front, lat_back, min_road_dist): (&[f64], (f32, f32), (f32, f32), f32) =
+            if trail {
+                (&[10.0, 14.5, 19.5, 25.0], (4.2, 4.8), (4.9, 5.6), 3.8)
             } else {
-                lat_back
+                (
+                    &[5.0, 8.5, 12.0, 24.0, 27.5, 31.5, 35.5, 40.0],
+                    (5.3, 5.9),
+                    (6.2, 7.1),
+                    4.9,
+                )
             };
-            let lateral = rng.range_f32(lat_lo, lat_hi);
-            if let Some(p) = try_roadside_fan(
-                course,
-                field,
-                start_origin,
-                dist,
-                side,
-                lateral,
-                min_road_dist,
-                0.58,
-                &mut rng,
-            ) {
-                start_placements.push(p);
+
+        for (row_idx, &base_dist) in distances.iter().enumerate() {
+            for (side_idx, &side) in [-1.0_f32, 1.0_f32].iter().enumerate() {
+                let dist = (base_dist + f64::from(rng.range_f32(-0.9, 0.9))).max(1.5);
+                if dist >= course.length_m() - 1.0 || in_crossing(dist, &crossings) {
+                    continue;
+                }
+                let (lat_lo, lat_hi) = if (row_idx + side_idx).is_multiple_of(2) {
+                    lat_front
+                } else {
+                    lat_back
+                };
+                let lateral = rng.range_f32(lat_lo, lat_hi);
+                if let Some(p) = try_roadside_fan(
+                    course,
+                    field,
+                    start_origin,
+                    dist,
+                    side,
+                    lateral,
+                    min_road_dist,
+                    0.58,
+                    &mut rng,
+                ) {
+                    start_placements.push(p);
+                }
             }
+        }
+
+        if !trail {
+            const SECOND_ROW: [(f64, f32); 4] =
+                [(9.5, -1.0), (13.5, 1.0), (25.5, -1.0), (33.0, 1.0)];
+            for &(base_dist, side) in &SECOND_ROW {
+                let dist = (base_dist + f64::from(rng.range_f32(-0.8, 0.8))).max(1.5);
+                if dist >= course.length_m() - 1.0 || in_crossing(dist, &crossings) {
+                    continue;
+                }
+                let lateral = rng.range_f32(6.6, 7.6);
+                if let Some(p) = try_roadside_fan(
+                    course,
+                    field,
+                    start_origin,
+                    dist,
+                    side,
+                    lateral,
+                    min_road_dist,
+                    0.58,
+                    &mut rng,
+                ) {
+                    start_placements.push(p);
+                }
+            }
+        }
+
+        let start_count = spawn_crowd_group(
+            &mut root,
+            "StartFinishCrowd",
+            start_origin,
+            theme_seed ^ 0x5354_4152_5443_5257,
+            start_placements,
+            &meshes,
+        );
+        if start_count > 0 {
+            pockets += 1;
+            total_fans += start_count;
         }
     }
 
-    if !trail {
-        const SECOND_ROW: [(f64, f32); 4] = [(9.5, -1.0), (13.5, 1.0), (25.5, -1.0), (33.0, 1.0)];
-        for &(base_dist, side) in &SECOND_ROW {
-            let dist = (base_dist + f64::from(rng.range_f32(-0.8, 0.8))).max(1.5);
-            if dist >= course.length_m() - 1.0 || in_crossing(dist, &crossings) {
-                continue;
-            }
-            let lateral = rng.range_f32(6.6, 7.6);
-            if let Some(p) = try_roadside_fan(
-                course,
-                field,
-                start_origin,
-                dist,
-                side,
-                lateral,
-                min_road_dist,
-                0.58,
-                &mut rng,
-            ) {
-                start_placements.push(p);
-            }
-        }
-    }
-
-    let start_count = spawn_crowd_group(
-        &mut root,
-        "StartFinishCrowd",
-        start_origin,
-        theme_seed ^ 0x5354_4152_5443_5257,
-        start_placements,
-        &meshes,
-    );
-    if start_count > 0 {
-        pockets += 1;
-        total_fans += start_count;
-    }
-
-    // B) Sprinkled roadside cheer pockets along longer courses.
+    // B) High-value climb moments (steep kicks, hairpin exits, summit approaches)
+    // and sprinkled roadside cheer pockets, all respecting zone crowd density.
     let length_m = course.length_m();
     if length_m > 600.0 {
-        let mut cursor = 280.0;
-        let max_dist = length_m - 220.0;
         let mut pocket_idx = 0usize;
+        let mut placed_dists: Vec<f64> = Vec::new();
         let min_road_dist = if trail { 3.8 } else { 5.0 };
         let (lat_lo, lat_hi) = if trail { (4.2, 5.6) } else { (5.4, 7.2) };
 
+        let climb_spans = sustained_climb_spans(course);
+        let cues = plan_climb_cues(course, &climb_spans);
+        for cue in &cues {
+            if pocket_idx >= MAX_ROADSIDE_POCKETS {
+                break;
+            }
+            let candidate_dist = match cue.kind {
+                ClimbCueKind::KickCheer => cue.distance_m,
+                // Hairpin signs sit 25 m before the apex; fans cheer at the exit.
+                ClimbCueKind::Hairpin { .. } => cue.distance_m + 35.0,
+                ClimbCueKind::SummitCountdown { .. } => continue,
+            };
+            if candidate_dist < 220.0 || candidate_dist > length_m - 200.0 {
+                continue;
+            }
+            if too_close_to_existing(candidate_dist, &placed_dists) {
+                continue;
+            }
+            let spawned = spawn_roadside_pocket(
+                &mut root,
+                course,
+                field,
+                &crossings,
+                &meshes,
+                candidate_dist,
+                pocket_idx,
+                theme_seed,
+                min_road_dist,
+                (lat_lo, lat_hi),
+                true,
+                &mut rng,
+            );
+            if spawned > 0 {
+                placed_dists.push(candidate_dist);
+                pocket_idx += 1;
+                pockets += 1;
+                total_fans += spawned;
+            }
+        }
+
+        let mut cursor = 280.0;
+        let max_dist = length_m - 220.0;
         while cursor <= max_dist && pocket_idx < MAX_ROADSIDE_POCKETS {
             let jittered =
                 (cursor + f64::from(rng.range_f32(-180.0, 180.0))).clamp(240.0, length_m - 200.0);
             let center_dist = nudge_toward_climb(course, jittered, 120.0);
             cursor += 900.0;
 
-            if in_crossing(center_dist, &crossings) {
+            if too_close_to_existing(center_dist, &placed_dists) {
                 continue;
             }
 
-            let cpos = course.position_at(center_dist);
-            let origin = Vector3::new(cpos[0], cpos[1], cpos[2]);
-            let fan_count = if rng.next_u32().is_multiple_of(2) {
-                5
-            } else {
-                4
-            };
-            let both_sides = !rng.next_u32().is_multiple_of(3);
-            let primary_side = if rng.next_u32().is_multiple_of(2) {
-                1.0_f32
-            } else {
-                -1.0_f32
-            };
-
-            let mut placements = Vec::with_capacity(fan_count);
-            for i in 0..fan_count {
-                let spread = if fan_count > 1 {
-                    let frac = i as f32 / (fan_count - 1) as f32;
-                    -6.0 + frac * 12.0 + rng.range_f32(-0.8, 0.8)
-                } else {
-                    0.0
-                };
-                let dist = (center_dist + f64::from(spread)).clamp(200.0, length_m - 180.0);
-                if in_crossing(dist, &crossings) {
-                    continue;
-                }
-                let side = if both_sides && i % 2 == 1 {
-                    -primary_side
-                } else {
-                    primary_side
-                };
-                let lateral = rng.range_f32(lat_lo, lat_hi);
-                if let Some(p) = try_roadside_fan(
-                    course,
-                    field,
-                    origin,
-                    dist,
-                    side,
-                    lateral,
-                    min_road_dist,
-                    0.55,
-                    &mut rng,
-                ) {
-                    placements.push(p);
-                }
-            }
-
-            let spawned = spawn_crowd_group(
+            let spawned = spawn_roadside_pocket(
                 &mut root,
-                &format!("Pocket_{pocket_idx}"),
-                origin,
-                theme_seed ^ (0x504F_434B_4554_0000_u64 + pocket_idx as u64),
-                placements,
+                course,
+                field,
+                &crossings,
                 &meshes,
+                center_dist,
+                pocket_idx,
+                theme_seed,
+                min_road_dist,
+                (lat_lo, lat_hi),
+                false,
+                &mut rng,
             );
             if spawned > 0 {
+                placed_dists.push(center_dist);
                 pocket_idx += 1;
                 pockets += 1;
                 total_fans += spawned;
@@ -428,6 +444,115 @@ pub(crate) fn spawn_course_crowds(
 
     godot_print!("PENGUIN_PASS_CROWDS pockets={pockets} fans={total_fans}");
     parent.add_child(&root);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn spawn_roadside_pocket(
+    root: &mut Gd<Node3D>,
+    course: &Course,
+    field: &Field,
+    crossings: &[(f64, f64)],
+    meshes: &FanMeshSet,
+    center_dist: f64,
+    pocket_idx: usize,
+    theme_seed: u64,
+    min_road_dist: f32,
+    lateral_range: (f32, f32),
+    climb_highlight: bool,
+    rng: &mut CrowdRng,
+) -> usize {
+    if in_crossing(center_dist, crossings) {
+        return 0;
+    }
+    let density = crowd_density_at(course, center_dist);
+    let base_count = if climb_highlight || rng.next_u32().is_multiple_of(2) {
+        5
+    } else {
+        4
+    };
+    let fan_count = scaled_fan_count(base_count, density);
+    if fan_count == 0 {
+        return 0;
+    }
+
+    let length_m = course.length_m();
+    let cpos = course.position_at(center_dist);
+    let origin = Vector3::new(cpos[0], cpos[1], cpos[2]);
+    let both_sides =
+        density == CrowdDensity::High || climb_highlight || !rng.next_u32().is_multiple_of(3);
+    let primary_side = if rng.next_u32().is_multiple_of(2) {
+        1.0_f32
+    } else {
+        -1.0_f32
+    };
+    let half_spread = if density == CrowdDensity::High {
+        7.5_f32
+    } else {
+        6.0_f32
+    };
+
+    let mut placements = Vec::with_capacity(fan_count);
+    for i in 0..fan_count {
+        let spread = if fan_count > 1 {
+            let frac = i as f32 / (fan_count - 1) as f32;
+            -half_spread + frac * (half_spread * 2.0) + rng.range_f32(-0.8, 0.8)
+        } else {
+            0.0
+        };
+        let dist = (center_dist + f64::from(spread)).clamp(200.0, length_m - 180.0);
+        if in_crossing(dist, crossings) || crowd_density_at(course, dist) == CrowdDensity::None {
+            continue;
+        }
+        let side = if both_sides && i % 2 == 1 {
+            -primary_side
+        } else {
+            primary_side
+        };
+        let lateral = rng.range_f32(lateral_range.0, lateral_range.1);
+        if let Some(p) = try_roadside_fan(
+            course,
+            field,
+            origin,
+            dist,
+            side,
+            lateral,
+            min_road_dist,
+            0.55,
+            rng,
+        ) {
+            placements.push(p);
+        }
+    }
+
+    spawn_crowd_group(
+        root,
+        &format!("Pocket_{pocket_idx}"),
+        origin,
+        theme_seed ^ (0x504F_434B_4554_0000_u64 + pocket_idx as u64),
+        placements,
+        meshes,
+    )
+}
+
+fn crowd_density_at(course: &Course, distance_m: f64) -> CrowdDensity {
+    course
+        .zone_at(distance_m)
+        .map_or(CrowdDensity::Normal, |zone| zone.crowds)
+}
+
+fn scaled_fan_count(base: usize, density: CrowdDensity) -> usize {
+    match density {
+        CrowdDensity::None => 0,
+        CrowdDensity::Low => (base / 2).max(2),
+        CrowdDensity::Normal => base,
+        CrowdDensity::High => (base.saturating_mul(3) / 2).clamp(6, 8),
+    }
+}
+
+fn too_close_to_existing(dist: f64, placed: &[f64]) -> bool {
+    placed
+        .iter()
+        .any(|&other| (dist - other).abs() < MIN_POCKET_SEPARATION_M)
 }
 
 /// Spawn cheerful villagers along a village landmark's central lane beside the fountain.

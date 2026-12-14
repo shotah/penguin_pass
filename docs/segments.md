@@ -26,7 +26,28 @@ The id is stable for a given course, so a record survives a restart.
 | `sprint` | The one sprint. |
 | `climb-273` | A climb whose start rounds to that metre. |
 
-The longest climb is named after the course with any trailing route distance stripped (`Penguin Pass climb`, `Rolling climb`, `Desert climb`). Any other climb is numbered in lap order (`Climb 2`, `Climb 3`, …). The start arch shows the segment name and its actual length (for example `Desert climb` and `750 m` on two lines). The sprint is `Sprint`. The lap is `Lap`.
+The longest climb is named after the course with any trailing route distance stripped (`Penguin Pass climb`, `Rolling climb`, `Desert climb`). Any other climb is numbered in lap order (`Climb 2`, `Climb 3`, …). The start arch shows the segment name, optional category, and actual length on two lines (for example `COL DU PINGOUIN · CAT 1` and `5.2 KM`, or `DESERT CLIMB` and `750 M`). The sprint is `Sprint`. The lap is `Lap`.
+
+## Authored `named_segments`
+
+A route JSON may provide an explicit `named_segments` array (`Course::named_segments()`). When present, `detect` uses those authored climbs and sprints directly instead of running grade auto-detection, preserving each entry's stable `id`, display `name`, `start_m`, `end_m`, and optional `category` (for example `"HC"`, `"Cat 1"`, `"Cat 2"`, `"Cat 3"`, `"Cat 4"`). The `Lap` segment (`0..length_m`) is always included.
+
+Authored climbs are kept only when their net elevation gain along the active direction of travel exceeds 5 m. When a course is ridden in reverse:
+
+- Sprints mirror to travel order and remain active.
+- Forward-only climbs become descents and are skipped; if no authored climb remains uphill in reverse, `detect` falls back to auto-detecting the reverse-direction climbs (and dropping any sprint that overlaps them).
+
+When `named_segments` is empty or omitted, `detect` keeps the automatic climb and sprint rules below.
+
+## Climb micro-goals and cheer pockets
+
+Long sustained climbs (`>= 800 m`) receive deterministic roadside micro-goals planned by [`pp_world::plan_climb_cues`](../../crates/pp-world/src/climb_cues.rs) and rendered by [`pp_godot/src/banners.rs`](../../crates/pp-godot/src/banners.rs) and [`pp_godot/src/world/crowds.rs`](../../crates/pp-godot/src/world/crowds.rs):
+
+- **Numbered hairpin signs** (`ClimbCueKind::Hairpin`): sharp bends with at least 85° of integrated heading change over a 150 m window (separated by at least 180 m) are numbered sequentially (`1..=total`) with the apex elevation (`HAIRPIN 1/2` / `447 M`). Each `pp_milestone` sign stands 25 m ahead of the apex on the outside shoulder of the bend, facing back along the approach tangent, and is skipped within 15 m of any bridge crossing.
+- **Summit distance countdowns** (`ClimbCueKind::SummitCountdown`): climbs at least 1,200 m long place uppercase markers at 2 km, 1 km, and 500 m remaining (`2 KM TO SUMMIT`, `1 KM TO SUMMIT`, `500 M TO SUMMIT`) whenever strictly inside `(start_m + 200 m)..(end_m - 150 m)`.
+- **Climb & zone-aware cheer pockets** (`ClimbCueKind::KickCheer`): the steepest sustained `>= 8.0%` kick, hairpin exits, and the final 250 m summit approach on climbs `>= 2,000 m` feed directly into roadside spectator placement. Every pocket respects the authored `CourseZone::crowds` density (`none` omits fans, `low` halves the cluster, `normal` keeps standard clusters, and `high` builds denser two-sided cheering crowds) as well as road, slope, and crossing clearances.
+
+Cues are sorted by `distance_m` and deduplicated within 45 m, giving priority to hairpins over summit countdowns and kick cheers.
 
 ## How they are found
 

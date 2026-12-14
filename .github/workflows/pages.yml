@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: deploy
+    name: Build & publish website
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

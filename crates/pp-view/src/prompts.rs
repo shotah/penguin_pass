@@ -36,6 +36,8 @@ pub struct RidePrompts {
     pub powerup: String,
     /// Shown only while a workout is running.
     pub workout: String,
+    /// Brake chip.
+    pub brake: String,
 }
 
 /// Prompts for one mode.
@@ -78,6 +80,7 @@ pub fn ride_prompts(mode: InputMode, powerup_held: bool, workout: bool) -> RideP
         } else {
             String::new()
         },
+        brake: "[B] Brake".to_owned(),
     }
 }
 
@@ -109,18 +112,21 @@ mod tests {
             "[Esc \u{00B7} Deck Start \u{00B7} Zwift On/Off] Menu"
         );
         assert_eq!(keys.workout, "[ / ] Intensity");
+        assert_eq!(keys.brake, "[B] Brake");
         let pad = ride_prompts(InputMode::Gamepad, false, true);
         assert_eq!(pad.power, "[LT/RT] Power");
         assert_eq!(pad.lane, "[D-Pad] Lane");
         assert!(pad.powerup.is_empty());
         assert_eq!(pad.menu, "[Start] Menu");
         assert_eq!(pad.workout, "Pause menu");
+        assert_eq!(pad.brake, "[B] Brake");
         let zwift = ride_prompts(InputMode::Zwift, true, false);
         assert_eq!(zwift.power, "[+/-] Power");
         assert_eq!(zwift.lane, "[Left/Right] Lane");
         assert_eq!(zwift.powerup, "[A] Powerup");
         assert_eq!(zwift.menu, "[On/Off] Menu");
         assert!(zwift.workout.is_empty());
+        assert_eq!(zwift.brake, "[B] Brake");
     }
 
     #[test]

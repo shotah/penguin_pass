@@ -27,18 +27,33 @@ pub enum FanVariant {
     Hiker,
     /// Cold-weather fan holding a painted cheer sign in the right hand.
     Winter,
-    /// Empty-handed casual spectator.
+    /// Empty-handed casual spectator in a wide-brim sun hat.
     Casual,
+    /// Roadside race photographer with a DSLR camera strapped on the chest.
+    Photographer,
+    /// Petite alpine villager in a burgundy cardigan, shawl, and midi skirt.
+    Villager,
+    /// Young spectator in a hoodie holding an oversized #1 foam hand.
+    Kid,
+    /// Off-bike club cyclist in a gilet and helmet holding a team bidon bottle.
+    CyclistOffbike,
+    /// Summer tourist in a bucket hat waving a wooden alpine ratchet noisemaker.
+    Tourist,
 }
 
 impl FanVariant {
     /// Every fan variant in canonical order.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 10] = [
         Self::Alpine,
         Self::Jersey,
         Self::Hiker,
         Self::Winter,
         Self::Casual,
+        Self::Photographer,
+        Self::Villager,
+        Self::Kid,
+        Self::CyclistOffbike,
+        Self::Tourist,
     ];
 
     /// glTF manifest id for this fan variant.
@@ -50,13 +65,27 @@ impl FanVariant {
             Self::Hiker => "pp_fan_hiker",
             Self::Winter => "pp_fan_winter",
             Self::Casual => "pp_fan_casual",
+            Self::Photographer => "pp_fan_photographer",
+            Self::Villager => "pp_fan_villager",
+            Self::Kid => "pp_fan_kid",
+            Self::CyclistOffbike => "pp_fan_cyclist_offbike",
+            Self::Tourist => "pp_fan_tourist",
         }
     }
 
-    /// True when the fan carries a prop in their right hand (cowbell, flag, or sign).
+    /// True when the fan carries a prop in their right hand (cowbell, flag, sign,
+    /// foam hand, cycling bidon, or wooden noisemaker).
     #[must_use]
     pub const fn has_right_prop(self) -> bool {
-        matches!(self, Self::Alpine | Self::Jersey | Self::Winter)
+        matches!(
+            self,
+            Self::Alpine
+                | Self::Jersey
+                | Self::Winter
+                | Self::Kid
+                | Self::CyclistOffbike
+                | Self::Tourist
+        )
     }
 
     /// Picks a natural default cheering style for this variant from a deterministic roll.
@@ -601,31 +630,56 @@ mod tests {
 
     #[test]
     fn variant_metadata_and_default_styles() {
-        assert_eq!(FanVariant::ALL.len(), 5);
+        assert_eq!(FanVariant::ALL.len(), 10);
         assert_eq!(FanVariant::Alpine.manifest_id(), "pp_fan_alpine");
         assert_eq!(FanVariant::Jersey.manifest_id(), "pp_fan_jersey");
         assert_eq!(FanVariant::Hiker.manifest_id(), "pp_fan_hiker");
         assert_eq!(FanVariant::Winter.manifest_id(), "pp_fan_winter");
         assert_eq!(FanVariant::Casual.manifest_id(), "pp_fan_casual");
+        assert_eq!(
+            FanVariant::Photographer.manifest_id(),
+            "pp_fan_photographer"
+        );
+        assert_eq!(FanVariant::Villager.manifest_id(), "pp_fan_villager");
+        assert_eq!(FanVariant::Kid.manifest_id(), "pp_fan_kid");
+        assert_eq!(
+            FanVariant::CyclistOffbike.manifest_id(),
+            "pp_fan_cyclist_offbike"
+        );
+        assert_eq!(FanVariant::Tourist.manifest_id(), "pp_fan_tourist");
 
-        assert!(FanVariant::Alpine.has_right_prop());
-        assert!(FanVariant::Jersey.has_right_prop());
-        assert!(FanVariant::Winter.has_right_prop());
-        assert!(!FanVariant::Hiker.has_right_prop());
-        assert!(!FanVariant::Casual.has_right_prop());
+        let prop_variants = [
+            FanVariant::Alpine,
+            FanVariant::Jersey,
+            FanVariant::Winter,
+            FanVariant::Kid,
+            FanVariant::CyclistOffbike,
+            FanVariant::Tourist,
+        ];
+        let empty_variants = [
+            FanVariant::Hiker,
+            FanVariant::Casual,
+            FanVariant::Photographer,
+            FanVariant::Villager,
+        ];
 
-        for variant in [FanVariant::Alpine, FanVariant::Jersey, FanVariant::Winter] {
+        for variant in prop_variants {
+            assert!(variant.has_right_prop(), "{variant:?} should hold a prop");
             for r in 0..10 {
                 assert_eq!(variant.default_style(r), CheerStyle::WaveRightProp);
             }
         }
 
-        let empty_styles: Vec<CheerStyle> = (0..6)
-            .map(|r| FanVariant::Casual.default_style(r))
-            .collect();
-        assert!(empty_styles.contains(&CheerStyle::WaveBoth));
-        assert!(empty_styles.contains(&CheerStyle::Clap));
-        assert!(empty_styles.contains(&CheerStyle::FistPump));
+        for variant in empty_variants {
+            assert!(
+                !variant.has_right_prop(),
+                "{variant:?} should be empty-handed"
+            );
+            let empty_styles: Vec<CheerStyle> = (0..6).map(|r| variant.default_style(r)).collect();
+            assert!(empty_styles.contains(&CheerStyle::WaveBoth));
+            assert!(empty_styles.contains(&CheerStyle::Clap));
+            assert!(empty_styles.contains(&CheerStyle::FistPump));
+        }
     }
 
     #[test]

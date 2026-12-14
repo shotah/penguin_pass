@@ -82,25 +82,25 @@ def shade_travel_poster(
     ao: float = 1.0,
     min_lum: float = 0.185,
 ) -> tuple[float, float, float, float]:
-    """Graphic Travel-Poster directional shading (sRGB vertex color for Blender).
-    Compensates for `TEX_MEAN_SRGB`, keeps AO >= 0.56 and sRGB luma in [0.18, 0.88]."""
+    """Subtle Travel-Poster directional tint (sRGB vertex color for Blender).
+    Gentle normal lift/shade so smooth vertex normals carry lighting cleanly without facet banding."""
     nz = normal.z
     if nz >= 0.0:
-        lift = 1.0 + 0.045 * (nz**0.85)
-        r = target_srgb[0] * lift * 1.006
+        lift = 1.0 + 0.024 * (nz**0.85)
+        r = target_srgb[0] * lift * 1.004
         g = target_srgb[1] * lift
-        b = target_srgb[2] * lift * 0.988
+        b = target_srgb[2] * lift * 0.992
     else:
         t = (-nz) ** 0.85
-        shade = 1.0 - 0.22 * t
-        r = target_srgb[0] * shade * (1.0 - 0.04 * t)
-        g = target_srgb[1] * shade * (1.0 - 0.01 * t)
-        b = target_srgb[2] * shade * (1.0 + 0.06 * t)
+        shade = 1.0 - 0.10 * t
+        r = target_srgb[0] * shade * (1.0 - 0.02 * t)
+        g = target_srgb[1] * shade * (1.0 - 0.005 * t)
+        b = target_srgb[2] * shade * (1.0 + 0.03 * t)
 
-    ao_c = max(0.58, min(1.04, ao))
+    ao_c = max(0.62, min(1.04, ao))
     r *= ao_c
     g *= ao_c
-    b *= ao_c * (1.0 + 0.03 * (1.0 - min(1.0, ao_c)))
+    b *= ao_c * (1.0 + 0.02 * (1.0 - min(1.0, ao_c)))
 
     lum = srgb_lum((r, g, b))
     if lum < min_lum and lum > 1e-5:
@@ -257,6 +257,7 @@ def _add_face_outward(
     verts: list[bmesh.types.BMVert],
     expected_normal: Vector,
     color_fn,
+    smooth: bool = True,
 ) -> None:
     vs = list(verts)
     exp = expected_normal.normalized() if expected_normal.length > 1e-8 else Vector((0, 0, 1))
@@ -266,7 +267,7 @@ def _add_face_outward(
         fn = -fn
     face = bm.faces.new(vs)
     face.material_index = 0
-    face.smooth = False
+    face.smooth = smooth
     cen = sum((v.co for v in vs), Vector((0.0, 0.0, 0.0))) / len(vs)
     rgba = color_fn(cen, fn)
     for loop in face.loops:
@@ -274,12 +275,12 @@ def _add_face_outward(
         loop[col_layer] = rgba
 
 
-def shade_part_colors(bm: bmesh.types.BMesh, color_fn) -> None:
-    """Apply flat-shaded UVs and `Col` vertex colors across every face in `bm`."""
+def shade_part_colors(bm: bmesh.types.BMesh, color_fn, smooth: bool = True) -> None:
+    """Apply UVs and `Col` vertex colors across every face in `bm`."""
     uv_layer, col_layer = _ensure_layers(bm)
     bm.faces.ensure_lookup_table()
     for face in bm.faces:
-        face.smooth = False
+        face.smooth = smooth
         cen = face.calc_center_median()
         fn = face.normal.normalized() if face.normal.length > 1e-8 else Vector((0, 0, 1))
         rgba = color_fn(cen, fn)
@@ -298,13 +299,17 @@ def make_ellipse_ring(
     front_flat: float = 0.0,
     back_flat: float = 0.0,
     phase: float = 0.0,
+    jaw_taper: float = 0.0,
+    cheek_flare: float = 0.0,
 ) -> list[Vector]:
     pts: list[Vector] = []
     for i in range(n_sides):
         ang = phase + 2.0 * math.pi * i / n_sides
-        ca, sa = math.cos(ang), math.sin(ang)
-        x = ca * rx
-        y = sa * ry
+        ca, sa = math.cos(ang), math.sin(ang)  # ca = right (+X), sa = front (+Y)
+        x_sc = 1.0 - jaw_taper * (max(0.0, sa) ** 1.6)
+        cheek = cheek_flare * (max(0.0, sa) ** 1.2) * (ca * ca)
+        x = ca * rx * x_sc + ca * cheek
+        y = sa * ry + sa * cheek * 0.45
         if sa > 0.0 and front_flat > 0.0:
             y *= 1.0 - front_flat * (sa * sa)
         elif sa < 0.0 and back_flat > 0.0:
@@ -319,6 +324,7 @@ def add_faceted_loft(
     color_fn,
     start_tip: Vector | None = None,
     end_tip: Vector | None = None,
+    smooth: bool = True,
 ) -> None:
     """Watertight outward-wound sculpted loft from equal-length cross-section rings."""
     uv_layer, col_layer = _ensure_layers(bm)
@@ -342,27 +348,73 @@ def add_faceted_loft(
             radial = radial - sd * radial.dot(sd)
             if radial.length < 1e-6:
                 radial = _face_normal_verts(quad)
-            _add_face_outward(bm, uv_layer, col_layer, quad, radial, color_fn)
+            _add_face_outward(bm, uv_layer, col_layer, quad, radial, color_fn, smooth=smooth)
 
-    # Start cap
+    # Start cap (dome caps smooth, flat lids crisp so side normals stay unpinched)
     r0, c0 = b_rings[0], centers[0]
     d0 = (c0 - centers[1]).normalized() if (c0 - centers[1]).length > 1e-6 else Vector((0, 0, -1))
     v_tip0 = bm.verts.new(start_tip if start_tip is not None else c0)
+    cap0_smooth = smooth and (start_tip is not None)
     for i in range(n_sides):
         j = (i + 1) % n_sides
         tri = [r0[j], r0[i], v_tip0]
         exp = ((r0[i].co + r0[j].co + v_tip0.co) / 3.0 - c0) * 0.65 + d0 * 0.65 if start_tip else d0
-        _add_face_outward(bm, uv_layer, col_layer, tri, exp, color_fn)
+        _add_face_outward(bm, uv_layer, col_layer, tri, exp, color_fn, smooth=cap0_smooth)
 
     # End cap
     rn, cn = b_rings[-1], centers[-1]
     dn = (cn - centers[-2]).normalized() if (cn - centers[-2]).length > 1e-6 else Vector((0, 0, 1))
     v_tipn = bm.verts.new(end_tip if end_tip is not None else cn)
+    capn_smooth = smooth and (end_tip is not None)
     for i in range(n_sides):
         j = (i + 1) % n_sides
         tri = [rn[i], rn[j], v_tipn]
         exp = ((rn[i].co + rn[j].co + v_tipn.co) / 3.0 - cn) * 0.65 + dn * 0.65 if end_tip else dn
-        _add_face_outward(bm, uv_layer, col_layer, tri, exp, color_fn)
+        _add_face_outward(bm, uv_layer, col_layer, tri, exp, color_fn, smooth=capn_smooth)
+
+
+def add_open_grid_shell(
+    bm: bmesh.types.BMesh,
+    outer_grid: list[list[Vector]],
+    inner_grid: list[list[Vector]],
+    color_fn,
+    smooth: bool = True,
+) -> None:
+    """Watertight outward-wound smooth contoured shell between an outer and inner NxM grid."""
+    uv_layer, col_layer = _ensure_layers(bm)
+    rows = len(outer_grid)
+    cols = len(outer_grid[0])
+    out_v = [[bm.verts.new(p) for p in row] for row in outer_grid]
+    in_v = [[bm.verts.new(p) for p in row] for row in inner_grid]
+
+    # Outer & inner faces (outward normal points from inner_grid toward outer_grid)
+    for r in range(rows - 1):
+        for c in range(cols - 1):
+            q_out = [out_v[r][c], out_v[r][c + 1], out_v[r + 1][c + 1], out_v[r + 1][c]]
+            mid_o = (q_out[0].co + q_out[1].co + q_out[2].co + q_out[3].co) * 0.25
+            mid_i = (in_v[r][c].co + in_v[r][c + 1].co + in_v[r + 1][c + 1].co + in_v[r + 1][c].co) * 0.25
+            out_dir = mid_o - mid_i
+            _add_face_outward(bm, uv_layer, col_layer, q_out, out_dir, color_fn, smooth=smooth)
+            q_in = [in_v[r][c], in_v[r + 1][c], in_v[r + 1][c + 1], in_v[r][c + 1]]
+            _add_face_outward(bm, uv_layer, col_layer, q_in, -out_dir, color_fn, smooth=smooth)
+
+    # Bottom & top rims
+    for c in range(cols - 1):
+        q_bot = [out_v[0][c], in_v[0][c], in_v[0][c + 1], out_v[0][c + 1]]
+        d_bot = (out_v[0][c].co - out_v[1][c].co) + (out_v[0][c + 1].co - out_v[1][c + 1].co)
+        _add_face_outward(bm, uv_layer, col_layer, q_bot, d_bot, color_fn, smooth=smooth)
+        q_top = [out_v[-1][c], out_v[-1][c + 1], in_v[-1][c + 1], in_v[-1][c]]
+        d_top = (out_v[-1][c].co - out_v[-2][c].co) + (out_v[-1][c + 1].co - out_v[-2][c + 1].co)
+        _add_face_outward(bm, uv_layer, col_layer, q_top, d_top, color_fn, smooth=smooth)
+
+    # Left & right rims
+    for r in range(rows - 1):
+        q_l = [out_v[r][0], out_v[r + 1][0], in_v[r + 1][0], in_v[r][0]]
+        d_l = (out_v[r][0].co - out_v[r][1].co) + (out_v[r + 1][0].co - out_v[r + 1][1].co)
+        _add_face_outward(bm, uv_layer, col_layer, q_l, d_l, color_fn, smooth=smooth)
+        q_r = [out_v[r][-1], in_v[r][-1], in_v[r + 1][-1], out_v[r + 1][-1]]
+        d_r = (out_v[r][-1].co - out_v[r][-2].co) + (out_v[r + 1][-1].co - out_v[r + 1][-2].co)
+        _add_face_outward(bm, uv_layer, col_layer, q_r, d_r, color_fn, smooth=smooth)
 
 
 def add_capsule(
@@ -371,10 +423,11 @@ def add_capsule(
     p1: Vector | tuple[float, float, float],
     r0: float,
     r1: float,
-    segs: int = 8,
+    segs: int = 12,
     color_fn=None,
+    smooth: bool = True,
 ) -> None:
-    """Watertight tapered capsule between `p0` and `p1` with rounded dome ends."""
+    """Watertight tapered smooth capsule between `p0` and `p1` with rounded dome ends."""
     v0, v1 = Vector(p0), Vector(p1)
     axis = v1 - v0
     length = axis.length
@@ -385,17 +438,19 @@ def add_capsule(
     v = fwd.cross(u).normalized()
 
     rings: list[list[Vector]] = []
-    # Start hemisphere ring + shaft ends + end hemisphere ring
-    rings.append(make_ellipse_ring(v0 - fwd * (r0 * 0.55), u, v, r0 * 0.72, r0 * 0.72, segs))
+    rings.append(make_ellipse_ring(v0 - fwd * (r0 * 0.72), u, v, r0 * 0.58, r0 * 0.58, segs))
+    rings.append(make_ellipse_ring(v0 - fwd * (r0 * 0.30), u, v, r0 * 0.92, r0 * 0.92, segs))
     rings.append(make_ellipse_ring(v0, u, v, r0, r0, segs))
     rings.append(make_ellipse_ring(v1, u, v, r1, r1, segs))
-    rings.append(make_ellipse_ring(v1 + fwd * (r1 * 0.55), u, v, r1 * 0.72, r1 * 0.72, segs))
+    rings.append(make_ellipse_ring(v1 + fwd * (r1 * 0.30), u, v, r1 * 0.92, r1 * 0.92, segs))
+    rings.append(make_ellipse_ring(v1 + fwd * (r1 * 0.72), u, v, r1 * 0.58, r1 * 0.58, segs))
     add_faceted_loft(
         bm,
         rings,
         color_fn,
         start_tip=v0 - fwd * r0,
         end_tip=v1 + fwd * r1,
+        smooth=smooth,
     )
 
 
@@ -408,8 +463,9 @@ def add_faceted_sphere(
     color_fn,
     subdivisions: int = 2,
     rot_euler: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    smooth: bool = True,
 ) -> None:
-    """Watertight flat-shaded faceted ellipsoid (`subdivisions=1`: 20 tris, `2`: 80 tris)."""
+    """Watertight smooth ellipsoid (`subdivisions=2`: 80 tris, `3`: 320 tris)."""
     uv_layer, col_layer = _ensure_layers(bm)
     c = Vector(center)
     tmp = bmesh.new()
@@ -423,7 +479,7 @@ def add_faceted_sphere(
     for f in tmp.faces:
         vs = [vmap[v.index] for v in f.verts]
         mid = sum((v.co for v in vs), Vector((0, 0, 0))) / len(vs)
-        _add_face_outward(bm, uv_layer, col_layer, vs, mid - c, color_fn)
+        _add_face_outward(bm, uv_layer, col_layer, vs, mid - c, color_fn, smooth=smooth)
     tmp.free()
 
 
@@ -436,10 +492,22 @@ def add_faceted_sphere(
 class PersonSpec:
     height_m: float = 1.72
     shoulder_w: float = 0.42
-    hip_w: float = 0.22
+    hip_w: float = 0.23
     torso_depth: float = 0.22
+    waist_taper: float = 0.88      # 0.78 slender/hourglass, 0.86 athletic, 0.98 broad
+    stance_spread: float = 1.28    # 1.15 narrow/petite .. 1.38 relaxed athletic stance
+    toe_out_deg: float = 11.0      # Natural outward foot splay (kills toy-soldier parallel feet)
+    head_scale: float = 1.08       # 1.06-1.10 warm stylized adult; ~1.18 youth
     jacket_flare: float = 1.0
     shorts: bool = False
+    skirt: bool = False
+    sleeve_style: str = "long"     # "long", "short", "rolled", "vest"
+    sleeve_color: tuple[float, float, float] | None = None
+    hair_style: str = "crop"       # "crop", "fringe", "bob", "ponytail_base", "bun", "curly", "hat_tuck"
+    sunglasses: bool = False
+    glasses: bool = False
+    beard: bool = False
+    chest_stripe: bool = False
     skin: tuple[float, float, float] = hex_srgb(0xE0AC88)
     pants: tuple[float, float, float] = hex_srgb(0x3B4D61)
     shoes: tuple[float, float, float] = hex_srgb(0x4E3D34)
@@ -448,18 +516,20 @@ class PersonSpec:
     shirt_trim: tuple[float, float, float] = hex_srgb(0xF0DEC4)
     eyes: tuple[float, float, float] = hex_srgb(0x2A2D34)
     hair: tuple[float, float, float] = hex_srgb(0x4E3829)
+    lips: tuple[float, float, float] = hex_srgb(0x9E594B)
 
 
 def part_pivots(spec: PersonSpec) -> dict[str, tuple[float, float, float]]:
     """Canonical Blender Z-up joint pivot positions for all 5 rigid parts."""
     s = spec.height_m / 1.72
-    sx = spec.shoulder_w * 0.50
+    # Place shoulder pivot anatomically inside the sloped deltoid silhouette (not bolted outside!)
+    sx = spec.shoulder_w * 0.445
     return {
-        "Legs": (0.0, 0.0, round(0.85 * s, 5)),
-        "Torso": (0.0, 0.0, round(0.90 * s, 5)),
-        "Head": (0.0, 0.0, round(1.42 * s, 5)),
-        "ArmL": (round(-sx, 5), 0.0, round(1.34 * s, 5)),
-        "ArmR": (round(sx, 5), 0.0, round(1.34 * s, 5)),
+        "Legs": (0.0, 0.0, round(0.84 * s, 5)),
+        "Torso": (0.0, 0.0, round(0.89 * s, 5)),
+        "Head": (0.0, 0.0, round(1.40 * s, 5)),
+        "ArmL": (round(-sx, 5), 0.0, round(1.315 * s, 5)),
+        "ArmR": (round(sx, 5), 0.0, round(1.315 * s, 5)),
     }
 
 
@@ -467,7 +537,7 @@ def hand_grip_local(spec: PersonSpec, side: int = 1) -> tuple[float, float, floa
     """Exact local XYZ of the closed fist center relative to `ArmL` (-1) or `ArmR` (+1) pivot."""
     s = spec.height_m / 1.72
     sgn = 1.0 if side >= 0 else -1.0
-    return (round(sgn * 0.068 * s, 5), round(0.078 * s, 5), round(-0.555 * s, 5))
+    return (round(sgn * 0.056 * s, 5), round(0.068 * s, 5), round(-0.545 * s, 5))
 
 
 def _build_legs(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
@@ -475,70 +545,135 @@ def _build_legs(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
     bm = bmesh.new()
     rx_unit, ry_unit = Vector((1, 0, 0)), Vector((0, 1, 0))
     hip_z = pivot.z
-    leg_x = spec.hip_w * 0.44
+    base_leg_x = spec.hip_w * 0.41
+    spread = spec.stance_spread
+    toe_rad = math.radians(spec.toe_out_deg)
 
     def leg_color(p: Vector, n: Vector) -> tuple[float, float, float, float]:
         wz = p.z + hip_z
-        if wz < 0.095 * s:
-            return shade_travel_poster(spec.shoes, n, ao=0.88 if wz < 0.025 * s else 0.96)
+        if wz < 0.088 * s:
+            return shade_travel_poster(spec.shoes, n, ao=0.90 if wz < 0.022 * s else 0.97)
         if spec.shorts:
             if wz < 0.20 * s:
-                return shade_travel_poster(spec.socks, n, ao=0.96)
-            if wz < 0.50 * s:
+                return shade_travel_poster(spec.socks, n, ao=0.97)
+            if wz < 0.49 * s:
                 return shade_travel_poster(spec.skin, n, ao=0.98)
-        ao = 0.88 if wz > 0.72 * s and abs(p.x) < 0.05 * s else 0.98
+        if spec.skirt and wz < 0.36 * s:
+            return shade_travel_poster(spec.socks, n, ao=0.94)
+        ao = 0.92 if wz > 0.72 * s and abs(p.x) < 0.05 * s else 0.98
         return shade_travel_poster(spec.pants, n, ao=ao)
 
-    # Smooth pelvis / hip block enveloping both upper thighs and tucking inside Torso
-    pelvis_stations = [
-        (0.68 * s, spec.hip_w * 0.72, spec.torso_depth * 0.45),
-        (0.76 * s, spec.hip_w * 0.76, spec.torso_depth * 0.48),
-        (0.84 * s, spec.hip_w * 0.70, spec.torso_depth * 0.46),
-        (0.90 * s, spec.hip_w * 0.58, spec.torso_depth * 0.40),
-        (0.95 * s, spec.hip_w * 0.46, spec.torso_depth * 0.34),
-    ]
-    p_rings = [
-        make_ellipse_ring(Vector((0, 0, z - hip_z)), rx_unit, ry_unit, rx, ry, 10, front_flat=0.06, back_flat=0.06, phase=math.pi / 10)
-        for z, rx, ry in pelvis_stations
-    ]
-    add_faceted_loft(
-        bm,
-        p_rings,
-        leg_color,
-        start_tip=Vector((0, 0, 0.65 * s - hip_z)),
-        end_tip=Vector((0, 0, 0.97 * s - hip_z)),
-    )
+    # Smooth sculpted pelvis / hips (or flowing A-line midi skirt when spec.skirt is True!)
+    if spec.skirt:
+        skirt_stations = [
+            (0.360 * s, -0.004 * s, spec.hip_w * 1.10, spec.torso_depth * 0.74),
+            (0.460 * s, -0.003 * s, spec.hip_w * 1.00, spec.torso_depth * 0.68),
+            (0.580 * s, -0.002 * s, spec.hip_w * 0.90, spec.torso_depth * 0.62),
+            (0.710 * s, -0.001 * s, spec.hip_w * 0.80, spec.torso_depth * 0.54),
+            (0.820 * s, 0.000 * s, spec.hip_w * 0.73, spec.torso_depth * 0.48),
+            (0.905 * s, 0.000 * s, spec.hip_w * 0.62, spec.torso_depth * 0.42),
+            (0.955 * s, 0.000 * s, spec.hip_w * 0.48, spec.torso_depth * 0.34),
+        ]
+        sk_rings = [
+            make_ellipse_ring(Vector((0, y, z - hip_z)), rx_unit, ry_unit, rx, ry, 24, phase=math.pi / 24)
+            for z, y, rx, ry in skirt_stations
+        ]
+        add_faceted_loft(
+            bm,
+            sk_rings,
+            leg_color,
+            start_tip=None,
+            end_tip=Vector((0, 0, 0.970 * s - hip_z)),
+            smooth=True,
+        )
+    else:
+        pelvis_stations = [
+            (0.720 * s, -0.005 * s, spec.hip_w * 0.54, spec.torso_depth * 0.37),
+            (0.765 * s, -0.006 * s, spec.hip_w * 0.64, spec.torso_depth * 0.43),
+            (0.815 * s, -0.006 * s, spec.hip_w * 0.67, spec.torso_depth * 0.45),
+            (0.865 * s, -0.004 * s, spec.hip_w * 0.65, spec.torso_depth * 0.44),
+            (0.915 * s, -0.001 * s, spec.hip_w * 0.56, spec.torso_depth * 0.39),
+            (0.955 * s, 0.000 * s, spec.hip_w * 0.46, spec.torso_depth * 0.33),
+        ]
+        p_rings = [
+            make_ellipse_ring(
+                Vector((0, y, z - hip_z)),
+                rx_unit,
+                ry_unit,
+                rx,
+                ry,
+                20,
+                front_flat=0.05,
+                back_flat=0.02,
+                phase=math.pi / 20,
+            )
+            for z, y, rx, ry in pelvis_stations
+        ]
+        add_faceted_loft(
+            bm,
+            p_rings,
+            leg_color,
+            start_tip=Vector((0, -0.005 * s, 0.695 * s - hip_z)),
+            end_tip=Vector((0, 0, 0.970 * s - hip_z)),
+            smooth=True,
+        )
 
-    # Left and right legs + grounded chamfered boots/shoes resting cleanly at Z = 0.0
+    # Relaxed grounded stance legs + outward-splayed rounded shoes at exact Z = 0.0
     for side in (-1.0, 1.0):
-        # Leg column tucked inside pelvis at top, tapering cleanly to ankle
+        # Smooth hip -> angled thigh -> relaxed subtly-bent knee -> athletic calf -> grounded ankle
+        def _lx(frac: float) -> float:
+            return side * base_leg_x * (0.82 + (spread - 0.82) * frac)
+
         stations = [
-            (0.78 * s, side * (leg_x * 0.90), 0.000, 0.068 * s, 0.074 * s),
-            (0.62 * s, side * (leg_x * 0.95), 0.004 * s, 0.064 * s, 0.069 * s),
-            (0.46 * s, side * (leg_x * 0.99), 0.010 * s, 0.053 * s, 0.056 * s),  # Knee
-            (0.30 * s, side * (leg_x * 1.02), -0.004 * s, 0.055 * s, 0.058 * s),  # Calf
-            (0.16 * s, side * (leg_x * 1.04), -0.002 * s, 0.043 * s, 0.045 * s),
-            (0.085 * s, side * (leg_x * 1.05), 0.002 * s, 0.042 * s, 0.046 * s),  # Ankle into shoe
+            (0.825 * s, _lx(0.00), -0.004 * s, 0.068 * s, 0.075 * s),
+            (0.735 * s, _lx(0.14), -0.002 * s, 0.067 * s, 0.073 * s),
+            (0.615 * s, _lx(0.32), 0.006 * s, 0.061 * s, 0.066 * s),
+            (0.485 * s, _lx(0.52), 0.015 * s, 0.053 * s, 0.056 * s),  # Relaxed knee ease
+            (0.395 * s, _lx(0.64), 0.006 * s, 0.051 * s, 0.054 * s),
+            (0.295 * s, _lx(0.78), -0.008 * s, 0.054 * s, 0.058 * s), # Calf curve
+            (0.195 * s, _lx(0.90), -0.008 * s, 0.044 * s, 0.047 * s),
+            (0.125 * s, _lx(0.97), -0.004 * s, 0.039 * s, 0.042 * s),
+            (0.080 * s, _lx(1.00), 0.000 * s, 0.041 * s, 0.045 * s),  # Ankle into shoe
         ]
         rings = [
-            make_ellipse_ring(Vector((x, y, z - hip_z)), rx_unit, ry_unit, rx, ry, 8, phase=math.pi / 8)
+            make_ellipse_ring(Vector((x, y, z - hip_z)), rx_unit, ry_unit, rx, ry, 16, phase=math.pi / 16)
             for z, x, y, rx, ry in stations
         ]
-        add_faceted_loft(bm, rings, leg_color, start_tip=Vector((side * leg_x * 0.85, 0, 0.83 * s - hip_z)), end_tip=None)
+        add_faceted_loft(
+            bm,
+            rings,
+            leg_color,
+            start_tip=Vector((_lx(-0.08), -0.004 * s, 0.865 * s - hip_z)),
+            end_tip=None,
+            smooth=True,
+        )
 
-        # Grounded chamfered shoe/boot with flat sole at exact Z = 0.0 (local z = -hip_z)
-        fx = side * (leg_x * 1.05)
+        # Outward-splayed shoe/boot with exact flat sole at Z = 0.0 (local z = -hip_z)
+        fx = _lx(1.00)
+        rot_z = Euler((0.0, 0.0, -side * toe_rad), "XYZ").to_matrix()
+        srx = rot_z @ rx_unit
+        sry = rot_z @ ry_unit
         shoe_stations = [
-            (0.000, fx, 0.042 * s, 0.049 * s, 0.118 * s),       # Flat sole at Z = 0.0
-            (0.024 * s, fx, 0.044 * s, 0.052 * s, 0.122 * s),   # Midsole bumper
-            (0.058 * s, fx, 0.032 * s, 0.048 * s, 0.100 * s),   # Upper vamp
-            (0.095 * s, fx, 0.004 * s, 0.046 * s, 0.056 * s),   # Ankle collar
+            (0.000, 0.038 * s, 0.046 * s, 0.114 * s),       # Flat sole at Z = 0.0
+            (0.014 * s, 0.041 * s, 0.049 * s, 0.119 * s),   # Midsole bumper
+            (0.036 * s, 0.036 * s, 0.047 * s, 0.109 * s),   # Rounded toe box
+            (0.060 * s, 0.022 * s, 0.044 * s, 0.082 * s),   # Instep slope
+            (0.088 * s, 0.003 * s, 0.043 * s, 0.054 * s),   # Ankle collar
         ]
         s_rings = [
-            make_ellipse_ring(Vector((x, y, z - hip_z)), rx_unit, ry_unit, rx, ry, 8, back_flat=0.14, phase=math.pi / 8)
-            for z, x, y, rx, ry in shoe_stations
+            make_ellipse_ring(
+                Vector((fx, 0.0, z - hip_z)) + sry * dy,
+                srx,
+                sry,
+                rx,
+                ry,
+                16,
+                back_flat=0.08,
+                phase=math.pi / 16,
+            )
+            for z, dy, rx, ry in shoe_stations
         ]
-        add_faceted_loft(bm, s_rings, leg_color, start_tip=None, end_tip=None)
+        add_faceted_loft(bm, s_rings, leg_color, start_tip=None, end_tip=None, smooth=True)
 
     return bm
 
@@ -549,134 +684,523 @@ def _build_torso(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
     rx_unit, ry_unit = Vector((1, 0, 0)), Vector((0, 1, 0))
     wz0 = pivot.z
     fl = spec.jacket_flare
+    wt = spec.waist_taper
 
     def torso_color(p: Vector, n: Vector) -> tuple[float, float, float, float]:
         wz = p.z + wz0
-        if wz < 0.905 * s or wz > 1.41 * s:
-            return shade_travel_poster(spec.shirt_trim, n, ao=0.95)
-        if 1.19 * s <= wz <= 1.235 * s:
+        if wz < 0.895 * s or wz > 1.385 * s:
+            return shade_travel_poster(spec.shirt_trim, n, ao=0.96)
+        if spec.chest_stripe and 1.175 * s <= wz <= 1.230 * s:
             return shade_travel_poster(spec.shirt_trim, n, ao=0.99)
-        return shade_travel_poster(spec.shirt_main, n, ao=0.97)
+        return shade_travel_poster(spec.shirt_main, n, ao=0.98)
 
-    # Rounded hip tuck plug down to 0.81*s; jacket hem sits cleanly outside trousers at 0.87*s
+    # Natural S-curve human torso: hip tuck -> waist taper -> ribcage -> chest fullness -> sloping trapezius -> neck collar
+    # Sloping shoulders eliminate the flat wooden-soldier nutcracker shelf!
     stations = [
-        (0.81 * s, 0.0, spec.hip_w * 0.50, spec.torso_depth * 0.35),
-        (0.865 * s, 0.0, spec.hip_w * 0.74 * fl, spec.torso_depth * 0.52 * fl),
-        (0.96 * s, 0.0, spec.hip_w * 0.66 * fl, spec.torso_depth * 0.48 * fl),
-        (1.13 * s, 0.006 * s, spec.shoulder_w * 0.43 * (0.65 + 0.35 * fl), spec.torso_depth * 0.53 * (0.7 + 0.3 * fl)),
-        (1.28 * s, 0.008 * s, spec.shoulder_w * 0.50, spec.torso_depth * 0.53),
-        (1.365 * s, 0.004 * s, spec.shoulder_w * 0.46, spec.torso_depth * 0.47),
-        (1.425 * s, 0.002 * s, 0.098 * s, 0.092 * s),
-        (1.455 * s, 0.002 * s, 0.072 * s, 0.072 * s),
+        (0.800 * s, -0.005 * s, spec.hip_w * 0.50, spec.torso_depth * 0.35),
+        (0.855 * s, -0.005 * s, spec.hip_w * 0.72 * fl, spec.torso_depth * 0.48 * fl),
+        (0.930 * s, -0.003 * s, spec.hip_w * 0.68 * wt * fl, spec.torso_depth * 0.46 * (0.85 + 0.15 * wt) * fl),
+        (1.015 * s, 0.001 * s, spec.hip_w * 0.66 * wt * fl + spec.shoulder_w * 0.07, spec.torso_depth * 0.47 * (0.80 + 0.20 * fl)),
+        (1.105 * s, 0.008 * s, spec.shoulder_w * 0.415 * (0.76 + 0.24 * fl), spec.torso_depth * 0.52 * (0.80 + 0.20 * fl)),
+        (1.185 * s, 0.013 * s, spec.shoulder_w * 0.450 * (0.82 + 0.18 * fl), spec.torso_depth * 0.54),
+        (1.255 * s, 0.012 * s, spec.shoulder_w * 0.468, spec.torso_depth * 0.52),
+        (1.310 * s, 0.007 * s, spec.shoulder_w * 0.455, spec.torso_depth * 0.46),  # Smooth natural shoulder taper
+        (1.352 * s, 0.004 * s, spec.shoulder_w * 0.370, spec.torso_depth * 0.39),  # Sloping trapezius
+        (1.385 * s, 0.003 * s, spec.shoulder_w * 0.245, spec.torso_depth * 0.31),  # Upper trapezius into neck
+        (1.412 * s, 0.004 * s, 0.074 * s, 0.074 * s),                              # Natural collar base
+        (1.430 * s, 0.004 * s, 0.056 * s, 0.056 * s),
     ]
     rings = [
-        make_ellipse_ring(Vector((0, y, z - wz0)), rx_unit, ry_unit, rx, ry, 10, front_flat=0.08, back_flat=0.12, phase=math.pi / 10)
+        make_ellipse_ring(
+            Vector((0, y, z - wz0)),
+            rx_unit,
+            ry_unit,
+            rx,
+            ry,
+            22,
+            front_flat=0.05,
+            back_flat=0.06,
+            phase=math.pi / 22,
+        )
         for z, y, rx, ry in stations
     ]
     add_faceted_loft(
         bm,
         rings,
         torso_color,
-        start_tip=Vector((0, 0, 0.785 * s - wz0)),
-        end_tip=Vector((0, 0, 1.465 * s - wz0)),
+        start_tip=Vector((0, -0.005 * s, 0.775 * s - wz0)),
+        end_tip=Vector((0, 0.004 * s, 1.440 * s - wz0)),
+        smooth=True,
     )
     return bm
 
 
+def _add_fan_sunglasses(bm: bmesh.types.BMesh, hs: float) -> None:
+    """Sleek curved panoramic cycling sunglasses scaled by head_scale `hs`."""
+    lens_fn = lambda p, n: shade_travel_poster(hex_srgb(0x1E2530), n, ao=0.92, min_lum=0.14)
+    rim_fn = lambda p, n: shade_travel_poster(hex_srgb(0x2D3542), n, ao=0.95, min_lum=0.18)
+
+    n_c = 15
+    n_r = 4
+    half_w = 0.080 * hs
+    wrap_back = 0.048 * hs
+    y_front = 0.107 * hs
+    z_mid = 0.147 * hs
+    thick = 0.005 * hs
+    outer_g: list[list[Vector]] = []
+    inner_g: list[list[Vector]] = []
+    for r in range(n_r):
+        vr = r / (n_r - 1)
+        ro: list[Vector] = []
+        ri: list[Vector] = []
+        for c in range(n_c):
+            ut = -1.0 + 2.0 * (c / (n_c - 1))
+            ang = ut * 1.15
+            x = math.sin(ang) * half_w
+            y = y_front - (1.0 - math.cos(ang)) * wrap_back
+            nose_cut = 0.009 * hs * math.exp(-((ut * 4.0) ** 2))
+            z_bot = (z_mid - 0.017 * hs) + nose_cut + 0.006 * hs * (ut * ut)
+            z_top = (z_mid + 0.018 * hs) - 0.003 * hs * (ut * ut)
+            z = z_bot + (z_top - z_bot) * vr
+            nx, ny = math.sin(ang), math.cos(ang)
+            bow = 0.003 * hs * math.sin(vr * math.pi)
+            ro.append(Vector((x + nx * bow, y + ny * bow, z)))
+            ri.append(Vector((x - nx * thick, y - ny * thick, z)))
+        outer_g.append(ro)
+        inner_g.append(ri)
+    add_open_grid_shell(bm, outer_g, inner_g, lens_fn, smooth=True)
+
+    rim_o: list[list[Vector]] = []
+    rim_i: list[list[Vector]] = []
+    for r in range(3):
+        vr = r / 2.0
+        ro = []
+        ri = []
+        for c in range(n_c):
+            ut = -1.0 + 2.0 * (c / (n_c - 1))
+            ang = ut * 1.18
+            x = math.sin(ang) * (half_w + 0.002 * hs)
+            y = (y_front + 0.002 * hs) - (1.0 - math.cos(ang)) * (wrap_back + 0.002 * hs)
+            z = (z_mid + 0.015 * hs) - 0.003 * hs * (ut * ut) + vr * 0.006 * hs
+            nx, ny = math.sin(ang), math.cos(ang)
+            ro.append(Vector((x + nx * 0.002 * hs, y + ny * 0.002 * hs, z)))
+            ri.append(Vector((x - nx * 0.006 * hs, y - ny * 0.006 * hs, z)))
+        rim_o.append(ro)
+        rim_i.append(ri)
+    add_open_grid_shell(bm, rim_o, rim_i, rim_fn, smooth=True)
+
+    for side in (-1.0, 1.0):
+        add_capsule(
+            bm,
+            Vector((side * 0.072 * hs, 0.068 * hs, z_mid + 0.012 * hs)),
+            Vector((side * 0.084 * hs, -0.005 * hs, 0.144 * hs)),
+            0.0042 * hs,
+            0.0036 * hs,
+            segs=8,
+            color_fn=rim_fn,
+            smooth=True,
+        )
+
+
+def _add_round_glasses(bm: bmesh.types.BMesh, hs: float) -> None:
+    """Friendly round wire-rim spectacles."""
+    frame_fn = lambda p, n: shade_travel_poster(hex_srgb(0x3B302A), n, ao=0.95, min_lum=0.18)
+    z_eye = 0.148 * hs
+    y_frame = 0.107 * hs
+    r_lens = 0.022 * hs
+    for side in (-1.0, 1.0):
+        cx = side * 0.032 * hs
+        n_seg = 14
+        for i in range(n_seg):
+            a0 = 2.0 * math.pi * i / n_seg
+            a1 = 2.0 * math.pi * (i + 1) / n_seg
+            p0 = Vector((cx + math.cos(a0) * r_lens, y_frame - 0.004 * hs * abs(math.cos(a0)), z_eye + math.sin(a0) * r_lens))
+            p1 = Vector((cx + math.cos(a1) * r_lens, y_frame - 0.004 * hs * abs(math.cos(a1)), z_eye + math.sin(a1) * r_lens))
+            add_capsule(bm, p0, p1, 0.0030 * hs, 0.0030 * hs, segs=6, color_fn=frame_fn, smooth=True)
+        add_capsule(
+            bm,
+            Vector((cx + side * r_lens, y_frame - 0.004 * hs, z_eye + 0.004 * hs)),
+            Vector((side * 0.084 * hs, -0.004 * hs, 0.142 * hs)),
+            0.0028 * hs,
+            0.0024 * hs,
+            segs=6,
+            color_fn=frame_fn,
+            smooth=True,
+        )
+    add_capsule(
+        bm,
+        Vector((-0.011 * hs, y_frame, z_eye + 0.003 * hs)),
+        Vector((0.011 * hs, y_frame, z_eye + 0.003 * hs)),
+        0.0030 * hs,
+        0.0030 * hs,
+        segs=6,
+        color_fn=frame_fn,
+        smooth=True,
+    )
+
+
+def _add_hair_style(bm: bmesh.types.BMesh, spec: PersonSpec, hs: float, hair_fn) -> None:
+    """Rich library of sculpted natural hair styles (`crop`, `fringe`, `bob`, `ponytail_base`, `bun`, `curly`, `hat_tuck`)."""
+    rx_unit, ry_unit = Vector((1, 0, 0)), Vector((0, 1, 0))
+    style = spec.hair_style
+
+    # Base cranial hair shell shared cleanly by most styles
+    base_stations = [
+        (0.098 * hs, -0.044 * hs, 0.064 * hs, 0.050 * hs),
+        (0.128 * hs, -0.036 * hs, 0.081 * hs, 0.067 * hs),
+        (0.160 * hs, -0.022 * hs, 0.091 * hs, 0.087 * hs),
+        (0.192 * hs, -0.008 * hs, 0.095 * hs, 0.102 * hs),
+        (0.224 * hs, -0.008 * hs, 0.089 * hs, 0.098 * hs),
+        (0.252 * hs, -0.008 * hs, 0.068 * hs, 0.076 * hs),
+        (0.268 * hs, -0.008 * hs, 0.034 * hs, 0.038 * hs),
+    ]
+    if style == "hat_tuck":
+        # Slimmer crown cap so hats sit naturally low without clipping, with hair peeking at temples & nape
+        base_stations = [
+            (0.096 * hs, -0.044 * hs, 0.066 * hs, 0.052 * hs),
+            (0.128 * hs, -0.036 * hs, 0.082 * hs, 0.068 * hs),
+            (0.162 * hs, -0.020 * hs, 0.089 * hs, 0.085 * hs),
+            (0.192 * hs, -0.010 * hs, 0.088 * hs, 0.094 * hs),
+            (0.224 * hs, -0.008 * hs, 0.078 * hs, 0.086 * hs),
+            (0.248 * hs, -0.008 * hs, 0.052 * hs, 0.058 * hs),
+        ]
+    h_rings = [
+        make_ellipse_ring(Vector((0.0, y, z)), rx_unit, ry_unit, rx, ry, 24, phase=math.pi / 24)
+        for z, y, rx, ry in base_stations
+    ]
+    add_faceted_loft(
+        bm,
+        h_rings,
+        hair_fn,
+        start_tip=Vector((0.0, -0.044 * hs, 0.086 * hs)),
+        end_tip=Vector((0.0, -0.008 * hs, base_stations[-1][0] + 0.008 * hs)),
+        smooth=True,
+    )
+
+    if style == "crop":
+        # Soft side-swept top wave + neat sideburns
+        add_faceted_sphere(
+            bm,
+            Vector((-0.014 * hs, 0.028 * hs, 0.236 * hs)),
+            0.076 * hs,
+            0.068 * hs,
+            0.042 * hs,
+            hair_fn,
+            subdivisions=2,
+            rot_euler=(math.radians(-12.0), math.radians(10.0), math.radians(-14.0)),
+            smooth=True,
+        )
+        for side in (-1.0, 1.0):
+            add_capsule(
+                bm,
+                Vector((side * 0.083 * hs, 0.014 * hs, 0.172 * hs)),
+                Vector((side * 0.080 * hs, 0.016 * hs, 0.138 * hs)),
+                0.011 * hs,
+                0.007 * hs,
+                segs=8,
+                color_fn=hair_fn,
+                smooth=True,
+            )
+    elif style == "fringe":
+        # Fuller tousled swept bangs across brow & layered locks at temples
+        add_faceted_sphere(
+            bm,
+            Vector((0.016 * hs, 0.048 * hs, 0.228 * hs)),
+            0.084 * hs,
+            0.066 * hs,
+            0.048 * hs,
+            hair_fn,
+            subdivisions=2,
+            rot_euler=(math.radians(14.0), math.radians(-12.0), math.radians(18.0)),
+            smooth=True,
+        )
+        add_faceted_sphere(
+            bm,
+            Vector((-0.046 * hs, 0.046 * hs, 0.206 * hs)),
+            0.048 * hs,
+            0.054 * hs,
+            0.042 * hs,
+            hair_fn,
+            subdivisions=2,
+            rot_euler=(math.radians(8.0), math.radians(15.0), 0.0),
+            smooth=True,
+        )
+        for side in (-1.0, 1.0):
+            add_capsule(
+                bm,
+                Vector((side * 0.084 * hs, 0.018 * hs, 0.178 * hs)),
+                Vector((side * 0.084 * hs, 0.006 * hs, 0.118 * hs)),
+                0.016 * hs,
+                0.011 * hs,
+                segs=8,
+                color_fn=hair_fn,
+                smooth=True,
+            )
+    elif style == "bob":
+        # Warm chin-length curved bob sweeping around cheeks and nape
+        bob_stations = [
+            (0.058 * hs, -0.020 * hs, 0.098 * hs, 0.092 * hs),
+            (0.102 * hs, -0.018 * hs, 0.108 * hs, 0.104 * hs),
+            (0.156 * hs, -0.014 * hs, 0.106 * hs, 0.106 * hs),
+            (0.204 * hs, -0.010 * hs, 0.099 * hs, 0.105 * hs),
+        ]
+        # Build left & right cheek curtains framing the face so face stays open in +Y
+        for side in (-1.0, 1.0):
+            add_capsule(
+                bm,
+                Vector((side * 0.086 * hs, 0.018 * hs, 0.194 * hs)),
+                Vector((side * 0.088 * hs, 0.022 * hs, 0.072 * hs)),
+                0.026 * hs,
+                0.022 * hs,
+                segs=10,
+                color_fn=hair_fn,
+                smooth=True,
+            )
+            add_capsule(
+                bm,
+                Vector((side * 0.074 * hs, -0.042 * hs, 0.178 * hs)),
+                Vector((side * 0.068 * hs, -0.054 * hs, 0.064 * hs)),
+                0.032 * hs,
+                0.026 * hs,
+                segs=10,
+                color_fn=hair_fn,
+                smooth=True,
+            )
+        add_faceted_sphere(
+            bm,
+            Vector((0.0, -0.062 * hs, 0.115 * hs)),
+            0.082 * hs,
+            0.046 * hs,
+            0.068 * hs,
+            hair_fn,
+            subdivisions=2,
+            smooth=True,
+        )
+        # Soft side-part bangs tucked cleanly below sun hat brim
+        add_faceted_sphere(
+            bm,
+            Vector((-0.026 * hs, 0.052 * hs, 0.196 * hs)),
+            0.060 * hs,
+            0.044 * hs,
+            0.028 * hs,
+            hair_fn,
+            subdivisions=2,
+            rot_euler=(math.radians(8.0), math.radians(10.0), math.radians(-16.0)),
+            smooth=True,
+        )
+    elif style == "ponytail_base":
+        # Sleek side-parted front wisps framing face nicely (ponytail itself added in pp_fans.py)
+        for side in (-1.0, 1.0):
+            add_faceted_sphere(
+                bm,
+                Vector((side * 0.038 * hs, 0.054 * hs, 0.212 * hs)),
+                0.052 * hs,
+                0.046 * hs,
+                0.032 * hs,
+                hair_fn,
+                subdivisions=2,
+                rot_euler=(math.radians(10.0), -side * math.radians(14.0), side * math.radians(14.0)),
+                smooth=True,
+            )
+    elif style == "bun":
+        # Soft parted waves + cozy sculpted chignon bun at back of head (-Y)
+        for side in (-1.0, 1.0):
+            add_faceted_sphere(
+                bm,
+                Vector((side * 0.044 * hs, 0.042 * hs, 0.216 * hs)),
+                0.056 * hs,
+                0.052 * hs,
+                0.036 * hs,
+                hair_fn,
+                subdivisions=2,
+                rot_euler=(math.radians(6.0), -side * math.radians(12.0), 0.0),
+                smooth=True,
+            )
+        add_faceted_sphere(
+            bm,
+            Vector((0.0, -0.118 * hs, 0.168 * hs)),
+            0.046 * hs,
+            0.042 * hs,
+            0.044 * hs,
+            hair_fn,
+            subdivisions=2,
+            smooth=True,
+        )
+    elif style == "curly":
+        # Voluminous playful multi-puff sculpted curls around forehead, temples, crown, and back
+        puffs = [
+            (0.0, 0.054, 0.228, 0.052, 0.046, 0.044),
+            (-0.056, 0.044, 0.218, 0.048, 0.046, 0.044),
+            (0.056, 0.044, 0.218, 0.048, 0.046, 0.044),
+            (-0.088, 0.008, 0.188, 0.044, 0.048, 0.046),
+            (0.088, 0.008, 0.188, 0.044, 0.048, 0.046),
+            (-0.068, -0.052, 0.224, 0.054, 0.054, 0.050),
+            (0.068, -0.052, 0.224, 0.054, 0.054, 0.050),
+            (0.0, -0.012, 0.264, 0.068, 0.064, 0.048),
+            (0.0, -0.082, 0.184, 0.064, 0.054, 0.056),
+            (-0.072, -0.058, 0.146, 0.044, 0.044, 0.044),
+            (0.072, -0.058, 0.146, 0.044, 0.044, 0.044),
+        ]
+        for px, py, pz, rx, ry, rz in puffs:
+            add_faceted_sphere(
+                bm,
+                Vector((px * hs, py * hs, pz * hs)),
+                rx * hs,
+                ry * hs,
+                rz * hs,
+                hair_fn,
+                subdivisions=2,
+                smooth=True,
+            )
+
+
 def _build_head(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
     s = spec.height_m / 1.72
+    hs = s * spec.head_scale
     bm = bmesh.new()
     rx_unit, ry_unit = Vector((1, 0, 0)), Vector((0, 1, 0))
 
-    skin_fn = lambda p, n: shade_travel_poster(spec.skin, n, ao=0.92 if p.z < 0.04 * s else 1.0)
-    hair_fn = lambda p, n: shade_travel_poster(spec.hair, n, ao=0.96)
-    eye_fn = lambda p, n: shade_travel_poster(spec.eyes, n, ao=0.90, min_lum=0.18)
+    skin_fn = lambda p, n: shade_travel_poster(spec.skin, n, ao=0.94 if p.z < 0.03 * hs else 1.0)
+    hair_fn = lambda p, n: shade_travel_poster(spec.hair, n, ao=0.97)
+    eye_fn = lambda p, n: shade_travel_poster(spec.eyes, n, ao=0.90, min_lum=0.14)
+    lip_fn = lambda p, n: shade_travel_poster(spec.lips, n, ao=0.96)
 
-    # Neck plug extending 0.07*s down into Torso so yaw/nod never reveals a gap
+    # Shorter natural anatomical neck tucked seamlessly into Torso (kills tall nutcracker peg neck!)
     neck_rings = [
-        make_ellipse_ring(Vector((0, -0.004 * s, -0.07 * s)), rx_unit, ry_unit, 0.044 * s, 0.044 * s, 8),
-        make_ellipse_ring(Vector((0, 0.0, 0.0)), rx_unit, ry_unit, 0.046 * s, 0.046 * s, 8),
-        make_ellipse_ring(Vector((0, 0.004 * s, 0.075 * s)), rx_unit, ry_unit, 0.046 * s, 0.048 * s, 8),
+        make_ellipse_ring(Vector((0, -0.002 * hs, -0.065 * s)), rx_unit, ry_unit, 0.046 * hs, 0.046 * hs, 16),
+        make_ellipse_ring(Vector((0, 0.002 * hs, -0.012 * s)), rx_unit, ry_unit, 0.045 * hs, 0.046 * hs, 16),
+        make_ellipse_ring(Vector((0, 0.006 * hs, 0.030 * hs)), rx_unit, ry_unit, 0.046 * hs, 0.048 * hs, 16),
+        make_ellipse_ring(Vector((0, 0.010 * hs, 0.064 * hs)), rx_unit, ry_unit, 0.048 * hs, 0.050 * hs, 16),
     ]
-    add_faceted_loft(bm, neck_rings, skin_fn, start_tip=Vector((0, -0.004 * s, -0.085 * s)), end_tip=None)
+    add_faceted_loft(bm, neck_rings, skin_fn, start_tip=Vector((0, -0.002 * hs, -0.080 * s)), end_tip=None, smooth=True)
 
-    # Sculpted faceted human head (chin/jaw -> cheeks -> brow -> cranium -> crown)
+    # Unified 24-segment warm stylized human head seated naturally on neck (chin at 0.036*hs!)
     head_stations = [
-        (0.052 * s, 0.022 * s, 0.044 * s, 0.052 * s),  # Chin / underside of jaw
-        (0.086 * s, 0.018 * s, 0.068 * s, 0.080 * s),  # Jawline / mouth
-        (0.132 * s, 0.014 * s, 0.082 * s, 0.092 * s),  # Cheeks / nose level
-        (0.182 * s, 0.008 * s, 0.085 * s, 0.094 * s),  # Brow / temples
-        (0.226 * s, -0.002 * s, 0.080 * s, 0.090 * s), # Upper cranium (tucked inside hair)
-        (0.262 * s, -0.006 * s, 0.056 * s, 0.066 * s), # Top dome
+        (0.038 * hs, 0.030 * hs, 0.028 * hs, 0.034 * hs, 0.34, 0.000),  # Rounded chin tip
+        (0.054 * hs, 0.028 * hs, 0.050 * hs, 0.060 * hs, 0.25, 0.000),  # Lower chin/jaw
+        (0.076 * hs, 0.024 * hs, 0.067 * hs, 0.078 * hs, 0.15, 0.003),  # Jawline & smile
+        (0.102 * hs, 0.018 * hs, 0.078 * hs, 0.088 * hs, 0.07, 0.007),  # Warm cheeks
+        (0.130 * hs, 0.014 * hs, 0.084 * hs, 0.094 * hs, 0.02, 0.008),  # Cheekbones / nose bridge
+        (0.158 * hs, 0.010 * hs, 0.087 * hs, 0.097 * hs, 0.00, 0.003),  # Eyes & brow
+        (0.188 * hs, 0.004 * hs, 0.086 * hs, 0.096 * hs, 0.00, 0.000),  # Forehead
+        (0.218 * hs, -0.003 * hs, 0.079 * hs, 0.089 * hs, 0.00, 0.000), # Upper cranium
+        (0.242 * hs, -0.006 * hs, 0.059 * hs, 0.068 * hs, 0.00, 0.000), # Crown taper
+        (0.257 * hs, -0.008 * hs, 0.029 * hs, 0.033 * hs, 0.00, 0.000), # Top pole ring
     ]
     h_rings = [
-        make_ellipse_ring(Vector((0, y, z)), rx_unit, ry_unit, rx, ry, 10, front_flat=0.06, phase=math.pi / 10)
-        for z, y, rx, ry in head_stations
+        make_ellipse_ring(
+            Vector((0, y, z)),
+            rx_unit,
+            ry_unit,
+            rx,
+            ry,
+            24,
+            front_flat=0.04,
+            phase=math.pi / 24,
+            jaw_taper=jt,
+            cheek_flare=cf * hs,
+        )
+        for z, y, rx, ry, jt, cf in head_stations
     ]
     add_faceted_loft(
         bm,
         h_rings,
         skin_fn,
-        start_tip=Vector((0, 0.015 * s, 0.038 * s)),
-        end_tip=Vector((0, -0.006 * s, 0.278 * s)),
+        start_tip=Vector((0, 0.028 * hs, 0.030 * hs)),
+        end_tip=Vector((0, -0.008 * hs, 0.263 * hs)),
+        smooth=True,
     )
 
-    # Sculpted nose bridge & tip (+Y)
-    add_capsule(
-        bm,
-        Vector((0.0, 0.088 * s, 0.162 * s)),
-        Vector((0.0, 0.104 * s, 0.132 * s)),
-        0.013 * s,
-        0.015 * s,
-        segs=6,
-        color_fn=skin_fn,
-    )
+    # Soft sculpted nose loft
+    nose_stations = [
+        (0.148 * hs, 0.085 * hs, 0.0075 * hs, 0.0095 * hs),
+        (0.135 * hs, 0.097 * hs, 0.0085 * hs, 0.0105 * hs),
+        (0.122 * hs, 0.108 * hs, 0.0110 * hs, 0.0125 * hs),
+        (0.115 * hs, 0.105 * hs, 0.0080 * hs, 0.0085 * hs),
+    ]
+    n_rings = [
+        make_ellipse_ring(Vector((0.0, y, z)), rx_unit, ry_unit, rx, ry, 12)
+        for z, y, rx, ry in nose_stations
+    ]
+    add_faceted_loft(bm, n_rings, skin_fn, start_tip=None, end_tip=Vector((0.0, 0.102 * hs, 0.110 * hs)), smooth=True)
 
-    # Ears (±X)
+    # Smooth sculpted ears (±X)
     for side in (-1.0, 1.0):
         add_faceted_sphere(
             bm,
-            Vector((side * 0.084 * s, -0.004 * s, 0.146 * s)),
-            0.014 * s,
-            0.020 * s,
-            0.028 * s,
+            Vector((side * 0.085 * hs, -0.004 * hs, 0.132 * hs)),
+            0.012 * hs,
+            0.020 * hs,
+            0.027 * hs,
             skin_fn,
-            subdivisions=1,
+            subdivisions=2,
+            rot_euler=(math.radians(-8.0), 0.0, side * math.radians(-16.0)),
+            smooth=True,
         )
 
-    # Expressive dark stylized eyes on upper face (+Y)
-    for side in (-1.0, 1.0):
-        add_faceted_sphere(
-            bm,
-            Vector((side * 0.032 * s, 0.086 * s, 0.164 * s)),
-            0.013 * s,
-            0.010 * s,
-            0.012 * s,
-            eye_fn,
-            subdivisions=1,
-        )
+    # Eyewear or warm expressive friendly eyes + eyebrows
+    if spec.sunglasses:
+        _add_fan_sunglasses(bm, hs)
+    else:
+        for side in (-1.0, 1.0):
+            # Warm friendly slightly almond-shaped eyes
+            add_faceted_sphere(
+                bm,
+                Vector((side * 0.032 * hs, 0.095 * hs, 0.146 * hs)),
+                0.012 * hs,
+                0.007 * hs,
+                0.010 * hs,
+                eye_fn,
+                subdivisions=2,
+                smooth=True,
+            )
+            # Soft arched eyebrows
+            add_capsule(
+                bm,
+                Vector((side * 0.017 * hs, 0.099 * hs, 0.165 * hs)),
+                Vector((side * 0.047 * hs, 0.089 * hs, 0.162 * hs)),
+                0.0042 * hs,
+                0.0033 * hs,
+                segs=8,
+                color_fn=hair_fn,
+                smooth=True,
+            )
+        if spec.glasses:
+            _add_round_glasses(bm, hs)
 
-    # Clean sculpted hair cap sitting proudly over cranium with zero forehead z-fighting
-    add_faceted_sphere(
-        bm,
-        Vector((0.0, -0.010 * s, 0.228 * s)),
-        0.095 * s,
-        0.106 * s,
-        0.080 * s,
-        hair_fn,
-        subdivisions=2,
-        rot_euler=(math.radians(-8.0), 0.0, 0.0),
-    )
-    # Back hair fullness
-    add_faceted_sphere(
-        bm,
-        Vector((0.0, -0.036 * s, 0.162 * s)),
-        0.086 * s,
-        0.072 * s,
-        0.068 * s,
-        hair_fn,
-        subdivisions=1,
-    )
+    # Warm smile or trimmed beard
+    if spec.beard:
+        beard_stations = [
+            (0.031 * hs, 0.035 * hs, 0.038 * hs, 0.044 * hs, 0.24),
+            (0.050 * hs, 0.033 * hs, 0.058 * hs, 0.068 * hs, 0.15),
+            (0.072 * hs, 0.027 * hs, 0.072 * hs, 0.080 * hs, 0.08),
+            (0.096 * hs, 0.018 * hs, 0.080 * hs, 0.082 * hs, 0.03),
+            (0.114 * hs, 0.006 * hs, 0.082 * hs, 0.068 * hs, 0.00),
+        ]
+        bd_rings = [
+            make_ellipse_ring(Vector((0.0, y, z)), rx_unit, ry_unit, rx, ry, 20, jaw_taper=jt)
+            for z, y, rx, ry, jt in beard_stations
+        ]
+        add_faceted_loft(bm, bd_rings, hair_fn, start_tip=Vector((0.0, 0.035 * hs, 0.024 * hs)), end_tip=None, smooth=True)
+        for side in (-1.0, 1.0):
+            add_capsule(
+                bm,
+                Vector((0.0, 0.105 * hs, 0.096 * hs)),
+                Vector((side * 0.032 * hs, 0.092 * hs, 0.086 * hs)),
+                0.0085 * hs,
+                0.0065 * hs,
+                segs=8,
+                color_fn=hair_fn,
+                smooth=True,
+            )
+    else:
+        p_l = Vector((-0.023 * hs, 0.094 * hs, 0.088 * hs))
+        p_c = Vector((0.0, 0.102 * hs, 0.082 * hs))
+        p_r = Vector((0.023 * hs, 0.094 * hs, 0.088 * hs))
+        add_capsule(bm, p_l, p_c, 0.0038 * hs, 0.0048 * hs, segs=8, color_fn=lip_fn, smooth=True)
+        add_capsule(bm, p_c, p_r, 0.0048 * hs, 0.0038 * hs, segs=8, color_fn=lip_fn, smooth=True)
+
+    _add_hair_style(bm, spec, hs, hair_fn)
     return bm
 
 
@@ -684,44 +1208,48 @@ def _build_arm(spec: PersonSpec, side: int) -> bmesh.types.BMesh:
     s = spec.height_m / 1.72
     sgn = 1.0 if side >= 0 else -1.0
     bm = bmesh.new()
+    sleeve_rgb = spec.sleeve_color if spec.sleeve_color is not None else spec.shirt_main
 
     def arm_color(p: Vector, n: Vector) -> tuple[float, float, float, float]:
-        # Short sleeves when `spec.shorts` is True (cycling jersey style)
-        if spec.shorts:
-            if p.z > -0.17 * s:
-                return shade_travel_poster(spec.shirt_main, n, ao=0.97)
-            if p.z > -0.195 * s:
+        if spec.sleeve_style == "short":
+            if p.z > -0.175 * s:
+                return shade_travel_poster(sleeve_rgb, n, ao=0.98)
+            if p.z > -0.198 * s:
                 return shade_travel_poster(spec.shirt_trim, n, ao=0.98)
             return shade_travel_poster(spec.skin, n, ao=0.98)
-        if p.z > -0.455 * s:
-            return shade_travel_poster(spec.shirt_main, n, ao=0.97)
-        if p.z > -0.495 * s:
-            return shade_travel_poster(spec.shirt_trim, n, ao=0.97)
+        if spec.sleeve_style == "rolled":
+            if p.z > -0.320 * s:
+                return shade_travel_poster(sleeve_rgb, n, ao=0.98)
+            if p.z > -0.350 * s:
+                return shade_travel_poster(spec.shirt_trim, n, ao=0.97)
+            return shade_travel_poster(spec.skin, n, ao=0.98)
+        # Long sleeve (or sweater sleeve under vest when sleeve_color is set)
+        if p.z > -0.450 * s:
+            return shade_travel_poster(sleeve_rgb, n, ao=0.98)
+        if p.z > -0.488 * s:
+            return shade_travel_poster(spec.shirt_trim if spec.sleeve_color is None else sleeve_rgb, n, ao=0.96)
         return shade_travel_poster(spec.skin, n, ao=0.98)
 
-    # Rounded deltoid ball nested smoothly into torso shoulder socket (zero gap on +150 deg raise)
-    add_faceted_sphere(
-        bm,
-        Vector((-sgn * 0.024 * s, 0.0, -0.004 * s)),
-        0.062 * s,
-        0.060 * s,
-        0.060 * s,
-        arm_color,
-        subdivisions=2,
-    )
-
-    # Upper arm -> elbow (10 deg outward abduction) -> forearm (forward bend +Y) -> wrist into fist
-    p_sh = Vector((0.0, 0.0, 0.0))
-    p_el = Vector((sgn * 0.045 * s, -0.012 * s, -0.255 * s))
-    p_wr = Vector((sgn * 0.064 * s, 0.058 * s, -0.492 * s))
-    p_hand_in = Vector((sgn * 0.067 * s, 0.072 * s, -0.538 * s))
+    # One continuous silky-smooth shoulder dome -> bicep -> elbow -> forearm -> wrist (zero shoulder ball crease!)
+    p_dome2 = Vector((-sgn * 0.005 * s, 0.002 * s, 0.032 * s))
+    p_dome1 = Vector((-sgn * 0.004 * s, 0.002 * s, 0.018 * s))
+    p_top = Vector((sgn * 0.001 * s, 0.001 * s, -0.004 * s))
+    p_sh = Vector((sgn * 0.013 * s, -0.002 * s, -0.048 * s))
+    p_el = Vector((sgn * 0.048 * s, -0.018 * s, -0.252 * s))
+    p_wr = Vector((sgn * 0.053 * s, 0.048 * s, -0.482 * s))
+    p_hand_in = Vector((sgn * 0.055 * s, 0.060 * s, -0.522 * s))
     path = [
-        (p_sh, 0.052 * s),
-        (p_sh.lerp(p_el, 0.45), 0.047 * s),
-        (p_el, 0.043 * s),
-        (p_el.lerp(p_wr, 0.50), 0.039 * s),
-        (p_wr, 0.032 * s),
-        (p_hand_in, 0.029 * s),
+        (p_dome2, 0.024 * s),
+        (p_dome1, 0.040 * s),
+        (p_top, 0.048 * s),
+        (p_sh, 0.046 * s),
+        (p_sh.lerp(p_el, 0.35), 0.043 * s),
+        (p_sh.lerp(p_el, 0.70), 0.039 * s),
+        (p_el, 0.037 * s),
+        (p_el.lerp(p_wr, 0.30), 0.037 * s),
+        (p_el.lerp(p_wr, 0.68), 0.032 * s),
+        (p_wr, 0.027 * s),
+        (p_hand_in, 0.025 * s),
     ]
     rings: list[list[Vector]] = []
     for idx, (pt, rad) in enumerate(path):
@@ -734,21 +1262,29 @@ def _build_arm(spec: PersonSpec, side: int) -> bmesh.types.BMesh:
         ref = Vector((0.0, 1.0, 0.0))
         u = fwd.cross(ref).normalized()
         v = fwd.cross(u).normalized()
-        rings.append(make_ellipse_ring(pt, u, v, rad, rad * 0.96, 8))
-    add_faceted_loft(bm, rings, arm_color, start_tip=Vector((0, 0, 0.035 * s)), end_tip=p_hand_in + Vector((0, 0.005 * s, -0.015 * s)))
-
-    # Closed sculpted fist at hand_grip_local + subtle thumb
-    grip = Vector(hand_grip_local(spec, side))
-    skin_fn = lambda p, n: shade_travel_poster(spec.skin, n, ao=0.96)
-    add_faceted_sphere(bm, grip, 0.036 * s, 0.040 * s, 0.044 * s, skin_fn, subdivisions=1)
-    add_faceted_sphere(
+        rings.append(make_ellipse_ring(pt, u, v, rad, rad * 0.94, 16))
+    add_faceted_loft(
         bm,
-        grip + Vector((-sgn * 0.022 * s, 0.022 * s, 0.014 * s)),
-        0.018 * s,
-        0.020 * s,
-        0.018 * s,
-        skin_fn,
-        subdivisions=1,
+        rings,
+        arm_color,
+        start_tip=Vector((-sgn * 0.006 * s, 0.002 * s, 0.040 * s)),
+        end_tip=p_hand_in + Vector((0, 0.005 * s, -0.016 * s)),
+        smooth=True,
+    )
+
+    # Smooth sculpted hand / closed fist at hand_grip_local + natural curved thumb
+    grip = Vector(hand_grip_local(spec, side))
+    skin_fn = lambda p, n: shade_travel_poster(spec.skin, n, ao=0.97)
+    add_faceted_sphere(bm, grip, 0.030 * s, 0.036 * s, 0.040 * s, skin_fn, subdivisions=2, smooth=True)
+    add_capsule(
+        bm,
+        grip + Vector((-sgn * 0.015 * s, 0.014 * s, 0.019 * s)),
+        grip + Vector((-sgn * 0.023 * s, 0.026 * s, -0.002 * s)),
+        0.011 * s,
+        0.009 * s,
+        segs=10,
+        color_fn=skin_fn,
+        smooth=True,
     )
     return bm
 
@@ -781,7 +1317,7 @@ def finalize_parts_to_objects(
     pfx = f"{name_prefix}__" if name_prefix else ""
     for pname in PART_NAMES:
         bm, pivot = parts_dict[pname]
-        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="FIXED")
         bad = [e for e in bm.edges if (not e.is_manifold) or len(e.link_faces) != 2]
         assert not bad, f"{name_prefix}.{pname}: {len(bad)} non-manifold edges"
         vol = bm.calc_volume(signed=True)

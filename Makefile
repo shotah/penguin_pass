@@ -14,8 +14,10 @@
 #   typecheck   cargo check (CRATE= optional)
 #   smoke       Headless Godot load of the Rust extension
 #   shots       Four verification PNGs (default: target/shots/verify/)
+#   course-shots Review sheet SVGs/JSON + 6 multi-act tour PNGs (COURSE=penguin_pass)
 #   run         Launch Godot with per-run Bluetooth D-Bus access
 #   scan        List nearby FTMS trainers via pp-scan on the host
+#   course-check Lint built-in routes against docs/course-design.md
 #   fetch       Download and checksum the Godot editor and export templates
 #   play        Build the debug library if needed and launch the game
 #   export      Export dist/penguin-pass-linux-x86_64
@@ -33,11 +35,18 @@
 
 PROFILE ?= debug
 BUMP ?= patch
+COURSE ?= penguin_pass
 
-.PHONY: toolbox build test test-unit test-integration fmt clippy lint typecheck smoke shots run scan fetch play export package licenses release
+.PHONY: toolbox build test test-unit test-integration fmt clippy lint typecheck smoke shots course-shots run scan course-check fetch play export package licenses release
 
 toolbox build test test-unit test-integration fmt clippy lint typecheck smoke shots run scan fetch play export package licenses:
 	PROFILE="$(PROFILE)" CRATE="$(CRATE)" ./x $@
+
+course-check:
+	./x course-check --built-in
+
+course-shots:
+	./x course-shots "$(COURSE)"
 
 release:
 	./x release $(if $(filter 1,$(DRY)),--dry-run,) $(if $(filter 1,$(NOPUSH)),--no-push,) "$(BUMP)"

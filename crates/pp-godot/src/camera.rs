@@ -7,9 +7,10 @@ use godot::classes::{Camera3D, INode3D, Node3D};
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_view::camera::{
-    self, AerialFrame, CameraMode, ChaseContext, ChaseState, FreeLook, ScenicDirector,
+    self, AerialFrame, CameraMode, ChaseContext, ChaseState, ExpFollow, FreeLook, ScenicDirector,
 };
 
+const CHASE_ROLL_TAU_S: f32 = 0.45;
 const CHASE_LAMBDA: f64 = 7.5;
 const LOOK_LAMBDA: f64 = 9.0;
 const FOV_LAMBDA: f64 = 6.5;
@@ -17,6 +18,14 @@ const FOV_LAMBDA: f64 = 6.5;
 /// 2.9 m at 79 km/h, on top of the 3.05 m offset. Past this the rider on
 /// the descent shrinks by more than about a quarter.
 const CHASE_LAG_CAP_M: f32 = 2.4;
+
+/// Road-banked chase camera overrides computed on the frame loop.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ChaseDynamics {
+    pub bank_rad: f32,
+    pub corner_lean_rad: f32,
+    pub gallery_up_cap_m: Option<f32>,
+}
 
 /// Fixed framing for title and rider-customization menus.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +50,7 @@ pub struct CameraRig {
     mode: CameraMode,
     drone_orbit: f32,
     chase: ChaseState,
+    chase_roll: ExpFollow,
     scenic: ScenicDirector,
     free_look: FreeLook,
     was_looking_back: bool,
@@ -60,6 +70,7 @@ impl INode3D for CameraRig {
             mode: CameraMode::Chase,
             drone_orbit: 0.0,
             chase: ChaseState::new(),
+            chase_roll: ExpFollow::new(),
             scenic: ScenicDirector::new(),
             free_look: FreeLook::new(),
             was_looking_back: false,
@@ -115,12 +126,14 @@ impl CameraRig {
         mode: CameraMode,
         menu_frame: MenuFrame,
         ctx: &ChaseContext,
+        dynamics: Option<ChaseDynamics>,
     ) {
         let menu_shot = menu_frame != MenuFrame::None;
         let entering_drone = mode == CameraMode::Drone && self.mode != CameraMode::Drone;
         if mode != self.mode {
             self.mode = mode;
             self.chase.reset();
+            self.chase_roll.reset();
             self.scenic.reset();
             self.free_look.reset();
             self.was_looking_back = false;
@@ -140,7 +153,7 @@ impl CameraRig {
         }
         self.was_looking_back = self.free_look.looking_back;
 
-        let (desired_pos, desired_look, fov) =
+        let (desired_pos, desired_look, fov, roll_rad) =
             if menu_frame == MenuFrame::Title && mode == CameraMode::Chase {
                 // Left of the rider, looking back at them, so the title menu
                 // (left side) does not cover the bike.
@@ -148,6 +161,7 @@ impl CameraRig {
                     point(rider_global, Vector3::new(-3.4, 1.7, 4.2)),
                     point(rider_global, Vector3::new(0.2, 0.85, 0.0)),
                     50.0,
+                    0.0,
                 )
             } else if menu_frame == MenuFrame::RiderShowcase && mode == CameraMode::Chase {
                 // Front-right close-up: rider and drive-side bike on the right half
@@ -156,6 +170,7 @@ impl CameraRig {
                     point(rider_global, Vector3::new(2.08, 1.28, -2.38)),
                     point(rider_global, Vector3::new(0.54, 0.84, 0.24)),
                     40.0,
+                    0.0,
                 )
             } else if mode == CameraMode::Handlebar {
                 let cam_local = Vector3::new(0.0, 1.62, 1.55);
@@ -168,9 +183,23 @@ impl CameraRig {
                     point(rider_global, cam_local),
                     point(rider_global, look_local),
                     66.0,
+                    0.0,
                 )
             } else if mode == CameraMode::Chase {
                 let mut frame = self.chase.frame(ctx, dt);
+                if !ctx.is_trail
+                    && let Some(chase) = dynamics
+                {
+                    let roll_target = camera::chase_corner_roll_rad(
+                        chase.bank_rad,
+                        chase.corner_lean_rad,
+                        ctx.speed_mps,
+                    );
+                    frame.roll_rad = self.chase_roll.follow(roll_target, dt, CHASE_ROLL_TAU_S);
+                    if let Some(cap) = chase.gallery_up_cap_m {
+                        frame.up_m = frame.up_m.min(cap);
+                    }
+                }
                 if !menu_shot && self.free_look.is_active() {
                     frame = self.free_look.apply_to_aerial(frame);
                 }
@@ -245,7 +274,7 @@ impl CameraRig {
         let applied_fov = self.smoothed_fov;
         if let Some(camera) = self.camera.as_mut() {
             camera.set_fov(applied_fov);
-            camera.look_at_from_position(pos, look);
+            apply_look_with_roll(camera, pos, look, roll_rad);
         }
     }
 
@@ -283,7 +312,7 @@ fn rotate_handlebar_look(cam: Vector3, look: Vector3, yaw: f32, pitch: f32) -> V
     cam + offset
 }
 
-fn aerial_pose(rider_global: Transform3D, frame: &AerialFrame) -> (Vector3, Vector3, f32) {
+fn aerial_pose(rider_global: Transform3D, frame: &AerialFrame) -> (Vector3, Vector3, f32, f32) {
     let origin = rider_global.origin;
     let facing = unit_or(rider_global.basis * Vector3::FORWARD, Vector3::FORWARD);
     let heading = unit_or(Vector3::new(facing.x, 0.0, facing.z), Vector3::FORWARD);
@@ -297,7 +326,22 @@ fn aerial_pose(rider_global: Transform3D, frame: &AerialFrame) -> (Vector3, Vect
         + right * frame.look_right_m
         + Vector3::UP * frame.look_up_m
         + look_dir * frame.look_ahead_m;
-    (pos, look, frame.fov)
+    (pos, look, frame.fov, frame.roll_rad)
+}
+
+fn apply_look_with_roll(camera: &mut Gd<Camera3D>, pos: Vector3, look: Vector3, roll_rad: f32) {
+    if roll_rad.abs() < 1.0e-5 {
+        camera.look_at_from_position(pos, look);
+        return;
+    }
+    let forward = unit_or(look - pos, Vector3::FORWARD);
+    let up = Vector3::UP;
+    let right = unit_or(forward.cross(up), Vector3::RIGHT);
+    let rolled_up = (up * roll_rad.cos() + right * roll_rad.sin()).normalized();
+    camera
+        .look_at_from_position_ex(pos, look)
+        .up(rolled_up)
+        .done();
 }
 
 fn unit_or(vector: Vector3, fallback: Vector3) -> Vector3 {
