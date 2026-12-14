@@ -6,7 +6,7 @@
 use serde::Deserialize;
 
 /// Nothing is scattered inside this distance from the centreline.
-pub const ROAD_KEEP_OUT_M: f32 = 5.0;
+pub const ROAD_KEEP_OUT_M: f32 = 3.8;
 
 /// `true` when `name` can be a theme file stem: 1 to 32 lower-case ASCII
 /// letters, digits, `-`, or `_`. Anything else (a path, an empty string)
@@ -400,7 +400,12 @@ mod tests {
     fn the_built_in_alpine_theme_loads_and_keeps_the_road_clear() {
         let theme = Theme::builtin();
         assert_eq!(theme.name, "alpine");
-        assert!(theme.scatter.iter().all(|layer| layer.min_road_m >= 5.0));
+        assert!(
+            theme
+                .scatter
+                .iter()
+                .all(|layer| layer.min_road_m >= ROAD_KEEP_OUT_M)
+        );
         assert!(!theme.relief.terraced);
         assert!(theme.relief.amplitude_m > 100.0);
         assert!(theme.relief.wavelength_m >= 900.0);
@@ -464,7 +469,12 @@ mod tests {
                 .iter()
                 .any(|layer| layer.texture == "ground_sand")
         );
-        assert!(theme.scatter.iter().all(|layer| layer.min_road_m >= 5.0));
+        assert!(
+            theme
+                .scatter
+                .iter()
+                .all(|layer| layer.min_road_m >= ROAD_KEEP_OUT_M)
+        );
     }
 
     #[test]
@@ -472,7 +482,12 @@ mod tests {
         let theme = Theme::parse(include_str!("../../../godot/themes/jungle.json")).unwrap();
         assert_eq!(theme.name, "jungle");
         assert!(!theme.scatter.is_empty());
-        assert!(theme.scatter.iter().all(|layer| layer.min_road_m >= 5.0));
+        assert!(
+            theme
+                .scatter
+                .iter()
+                .all(|layer| layer.min_road_m >= ROAD_KEEP_OUT_M)
+        );
         assert!(theme.relief.snow_line_m > 1_000.0);
     }
 

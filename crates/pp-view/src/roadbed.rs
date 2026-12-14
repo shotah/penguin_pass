@@ -150,7 +150,7 @@ impl RoadIndex {
         let lateral = vx * right_x + vz * right_z;
         let dist = vx.hypot(vz);
         let fade = 1.0 - crate::relief::smoothstep(crate::relief::FLAT_M, 18.0, dist);
-        -lateral.clamp(-5.6, 5.6) * sin_b * fade
+        -lateral.clamp(-4.6, 4.6) * sin_b * fade
     }
 
     fn nearest_sample_index(&self, x: f32, z: f32, radius_m: f32) -> Option<usize> {
@@ -929,10 +929,10 @@ mod tests {
         let banks = vec![bank; samples.len()];
         index.set_banks(&banks);
         let query_z = 20.0_f32;
-        for lateral in [-5.6_f32, -3.0, 0.0, 3.0, 5.6] {
+        for lateral in [-4.6_f32, -2.4, 0.0, 2.4, 4.6] {
             let x = -lateral;
             let y = index.bank_height_offset(x, query_z);
-            let expect = -lateral.clamp(-5.6, 5.6) * sin_b;
+            let expect = -lateral.clamp(-4.6, 4.6) * sin_b;
             assert!(
                 (y - expect).abs() < 1.0e-4,
                 "lateral {lateral}: got {y}, expect {expect}"

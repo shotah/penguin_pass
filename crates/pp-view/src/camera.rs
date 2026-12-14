@@ -410,20 +410,20 @@ impl ChaseState {
             .slope_follow
             .follow(slope_target, dt_s, CHASE_SLOPE_TAU_S);
 
-        let mut back_m = 4.25_f32;
-        let mut up_m = 1.62_f32;
-        let mut right_m = 0.65_f32;
+        let mut back_m = 3.45_f32;
+        let mut up_m = 1.38_f32;
+        let mut right_m = 0.55_f32;
         let mut look_ahead_m = 7.5_f32;
-        let mut look_up_m = 0.15_f32;
+        let mut look_up_m = 0.18_f32;
         let mut look_right_m = 0.0_f32;
-        let mut fov = 58.0_f32;
+        let mut fov = 65.0_f32;
 
         look_up_m += (ctx.look_ahead_rise_m * 0.04).clamp(-0.35, 0.65);
 
         if grade > 0.0 {
             let climb = grade.min(12.0);
-            up_m += (climb / 12.0) * 0.22;
-            back_m += (climb / 12.0) * 0.45;
+            up_m += (climb / 12.0) * 0.14;
+            back_m -= (climb / 12.0) * 0.15;
         }
         if grade < 0.0 {
             up_m += (-grade).min(12.0) * 0.032;
@@ -440,9 +440,9 @@ impl ChaseState {
         look_ahead_m += viaduct_w * 4.5;
         fov += viaduct_w * 4.0;
 
-        let speed_t = ((ctx.speed_mps - 4.0) / (20.0 - 4.0)).clamp(0.0, 1.0);
-        fov += -2.0 + speed_t * (4.5 - -2.0);
-        fov = fov.clamp(54.0, 68.0);
+        let speed_t = ((ctx.speed_mps - 2.0) / (20.0 - 2.0)).clamp(0.0, 1.0);
+        fov += speed_t * 10.0;
+        fov = fov.clamp(62.0, 78.0);
 
         if ctx.time_s > 0.0 {
             let drift_scale = if ctx.is_trail { 0.35 } else { 1.0 };
@@ -951,12 +951,13 @@ mod tests {
     fn chase_frame_baseline_on_flat_road() {
         let mut state = ChaseState::new();
         let frame = state.frame(&flat_chase_ctx(), 0.0);
-        assert!((frame.back_m - 4.25).abs() < 1.0e-3);
-        assert!((frame.up_m - 1.62).abs() < 1.0e-3);
-        assert!((frame.right_m - 0.65).abs() < 1.0e-3);
+        assert!((frame.back_m - 3.45).abs() < 1.0e-3);
+        assert!((frame.up_m - 1.38).abs() < 1.0e-3);
+        assert!((frame.right_m - 0.55).abs() < 1.0e-3);
         assert!((frame.look_ahead_m - 7.5).abs() < 1.0e-3);
-        assert!((frame.look_up_m - 0.15).abs() < 1.0e-3);
-        let speed_fov = 58.0 + (-2.0 + ((8.0 - 4.0) / 16.0) * 6.5);
+        assert!((frame.look_up_m - 0.18).abs() < 1.0e-3);
+        let speed_t = ((8.0_f32 - 2.0) / (20.0 - 2.0)).clamp(0.0, 1.0);
+        let speed_fov = (65.0_f32 + speed_t * 10.0).clamp(62.0, 78.0);
         assert!((frame.fov - speed_fov).abs() < 1.0e-3);
         assert!((frame.look_slope_follow - 0.35).abs() < 0.02);
     }
@@ -970,7 +971,7 @@ mod tests {
         };
         let frame = state.frame(&ctx, 0.0);
         assert!(frame.look_slope_follow < 0.35);
-        assert!(frame.up_m > 1.62);
+        assert!(frame.up_m > 1.38);
     }
 
     #[test]
@@ -981,8 +982,8 @@ mod tests {
             ..flat_chase_ctx()
         };
         let frame = state.frame(&ctx, 0.0);
-        assert!(frame.up_m > 1.62);
-        assert!(frame.back_m > 4.25);
+        assert!(frame.up_m > 1.38);
+        assert!(frame.back_m < 3.45);
         assert!(frame.look_slope_follow > 0.35);
     }
 
@@ -994,7 +995,7 @@ mod tests {
             ..flat_chase_ctx()
         };
         let frame = state.frame(&ctx, 0.0);
-        assert!(frame.right_m < 0.65);
+        assert!(frame.right_m < 0.55);
         assert!(frame.look_right_m > 0.0);
 
         let mut trail = ChaseState::new();
@@ -1018,9 +1019,9 @@ mod tests {
             },
             0.0,
         );
-        assert!(viaduct.back_m > 4.25);
-        assert!(viaduct.up_m > 1.62);
-        assert!(viaduct.fov > 58.0);
+        assert!(viaduct.back_m > 3.45);
+        assert!(viaduct.up_m > 1.38);
+        assert!(viaduct.fov > 65.0);
 
         let mut fast = ChaseState::new();
         let fast_frame = fast.frame(
@@ -1030,7 +1031,21 @@ mod tests {
             },
             0.0,
         );
-        assert!(fast_frame.fov > 58.0);
+        assert!((fast_frame.fov - 75.0).abs() < 1.0e-3);
+    }
+
+    #[test]
+    fn chase_frame_slow_climb_fov_stays_at_base() {
+        let mut state = ChaseState::new();
+        let frame = state.frame(
+            &ChaseContext {
+                grade_pct: 10.0,
+                speed_mps: 3.0,
+                ..flat_chase_ctx()
+            },
+            0.0,
+        );
+        assert!(frame.fov >= 65.0);
     }
 
     #[test]
@@ -1187,14 +1202,14 @@ mod tests {
 
     fn simple_chase_aerial() -> AerialFrame {
         AerialFrame {
-            right_m: 0.65,
-            up_m: 1.62,
-            back_m: 4.25,
+            right_m: 0.55,
+            up_m: 1.38,
+            back_m: 3.45,
             look_right_m: 0.0,
-            look_up_m: 0.15,
+            look_up_m: 0.18,
             look_ahead_m: 7.5,
             look_slope_follow: 0.35,
-            fov: 58.0,
+            fov: 65.0,
             roll_rad: 0.0,
         }
     }

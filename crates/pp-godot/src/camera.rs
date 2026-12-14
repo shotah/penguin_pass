@@ -84,7 +84,7 @@ impl INode3D for CameraRig {
         let mut camera = Camera3D::new_alloc();
         camera.set_name("Camera");
         camera.set_current(true);
-        camera.set_fov(58.0);
+        camera.set_fov(65.0);
         camera.set_near(0.08);
         camera.set_far(18_000.0);
         self.base_mut().add_child(&camera);
@@ -179,10 +179,12 @@ impl CameraRig {
                     let (yaw, pitch) = self.free_look.handlebar_angles();
                     look_local = rotate_handlebar_look(cam_local, look_local, yaw, pitch);
                 }
+                let hb_speed_t = ((ctx.speed_mps - 2.0) / (20.0 - 2.0)).clamp(0.0, 1.0);
+                let hb_fov = 72.0 + hb_speed_t * 6.0;
                 (
                     point(rider_global, cam_local),
                     point(rider_global, look_local),
-                    66.0,
+                    hb_fov,
                     0.0,
                 )
             } else if mode == CameraMode::Chase {

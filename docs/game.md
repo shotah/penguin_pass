@@ -156,7 +156,7 @@ and pick the file. The file format is described in `docs/recording.md`.
 
 `pp_course::Course::penguin_pass` is the 5 km loop. At startup the game
 samples the centerline about every 2 m, and every 1 m where the tangent
-turns. On a road course that polyline becomes a 9 m ribbon: 6 m of mid-grey
+turns. On a road course that polyline becomes a 7.2 m ribbon: 4.8 m of mid-grey
 asphalt with a dashed centre line and solid edge lines, gravel shoulders, and a
 grass verge. On a trail course it becomes a 1.65 m gravel and dirt ribbon with no
 paint and no shoulders; gravel and dirt spans share one material each, and a
@@ -174,7 +174,7 @@ theme the dirt reads as pale cracked hard-pack with sparse light gravel; in
 alpine and farmland themes the dirt is dark mud with low-contrast gravel and
 darker tyre tracks. Grass on those trails is the real tuft meshes on the
 shoulders, not a green colour painted on the tread. The road ribbon
-stays the flat 9 m asphalt strip.
+stays the flat 7.2 m asphalt strip.
 On a road course, where the course names a crossing, the ribbon stops
 and the `pp_bridge` mesh is drawn with its deck on the road instead. Penguin
 Pass also places `pp_hut` at 170 m, 10 m left of the road, door toward the
@@ -182,22 +182,24 @@ asphalt. A trail
 course still gets terrain, scatter, and landmarks, but not the start arch,
 guard rails, or reflector posts.
 
-The chase camera sits about 4.25 m back with a 58° base field of view and a
-horizon-biased pitch so the rider stays cleanly above the bottom console while
-the mountains, sky, and roadside scenery open up. It reads the road ahead: on
-steep descents the pitch eases toward the horizon instead of diving at the
-pavement; in bends it swings slightly toward the outside while looking into the
-corner or switchback; over tall viaducts and bridges it pulls back and widens;
-it glances subtly at revealed roadside landmarks; and it widens the FOV
-smoothly with speed. Paved road curves also compute a smooth superelevation
+The chase camera sits about 3.45 m back and 1.38 m up with a horizon-biased pitch
+and a dynamic field of view that runs about 65°–75° as speed rises, so the rider
+stays cleanly above the bottom console while the mountains, sky, and roadside
+scenery open up. It reads the road ahead: on steep descents the pitch eases
+toward the horizon instead of diving at the pavement; in bends it swings
+slightly toward the outside while looking into the corner or switchback; over
+tall viaducts and bridges it pulls back and widens; it glances subtly at
+revealed roadside landmarks; and it widens the FOV smoothly with speed. The
+handlebar camera uses a wider about 72°–78° FOV so the road and shoulders fill
+the forward view. Paved road curves also compute a smooth superelevation
 bank angle (`road_bank_rad`, deadzoned on near-straights, ramping to ±6° on
 medium/fast sweepers, and easing back toward ±2.6° on tight climbing hairpins),
 a centripetal speed-coupled bike lean (`road_corner_lean_rad`, clamped to
 ±26.4°), and a subtle zero-nausea chase-camera horizon roll
 (`chase_corner_roll_rad` / `AerialFrame::roll_rad`, ramping in above 4 m/s and
 clamped to ±4.9°). An earlier framing sat lower, closer, and nearly level,
-which turned the 6 m ribbon into a flat black wedge; the wider, horizon-biased
-chase view keeps shoulders and scenery readable.
+which turned the 4.8 m carriageway into a flat black wedge; the tighter,
+horizon-biased chase view keeps shoulders and scenery readable.
 On a gravel trail the bike leans less into corners, and the chase, scenic, drone,
 and helicopter cameras ease their heading over about a second so a weaving
 path does not whip the view; the handlebar camera stays on the bike.

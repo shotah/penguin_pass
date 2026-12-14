@@ -1856,20 +1856,22 @@ pub fn gallery_mounds_for_course(course: &Course) -> Vec<GalleryMound> {
     mounds
 }
 
-/// 6-vertex road cross-section: `(u, drop_m)` across `width_m` (`9.0 m` default).
+/// 6-vertex road cross-section: `(u, drop_m)` across `width_m` (`7.2 m` default ribbon).
 ///
-/// The middle `6.0 m` carriageway (`u = 1/6 .. 5/6`, `±3.00 m`) stays 100% flat
-/// (`drop = 0.0 m`) so tyre contact, paint lines, and bike physics are unchanged.
-/// Beyond `±3.00 m` the gravel shoulders slope smoothly down (`~10°–12°`) to
+/// The middle `4.8 m` carriageway (`u = 1/6 .. 5/6`, `±2.40 m`; outer ribbon edge
+/// `±3.60 m`) stays 100% flat (`drop = 0.0 m`) so tyre contact, paint lines, and
+/// bike physics are unchanged. Normalized `u` fractions match the historic
+/// `9.0 m` layout (`1.5/9.0`, `7.5/9.0`) and keep the exact `2/3` carriageway ratio.
+/// Beyond `±2.40 m` the gravel shoulders slope smoothly down (`~10°–12°`) to
 /// intersect and bury `6 cm` below the `-0.22 m` sunk terrain bed (`drop = 0.28 m`),
 /// eliminating floating edges and broken rider shadows.
 const ROAD_CROSS_SECTION: [(f32, f32); 6] = [
-    (0.0, 0.28),        // -4.50 m: buried 6 cm below the -0.22 m terrain bed
-    (0.95 / 9.0, 0.12), // -3.55 m: gentle sloped gravel shoulder
-    (1.5 / 9.0, 0.0),   // -3.00 m: left edge of flat 6 m carriageway
-    (7.5 / 9.0, 0.0),   // +3.00 m: right edge of flat 6 m carriageway
-    (8.05 / 9.0, 0.12), // +3.55 m: gentle sloped gravel shoulder
-    (1.0, 0.28),        // +4.50 m: buried 6 cm below the -0.22 m terrain bed
+    (0.0, 0.28),        // -3.60 m: buried 6 cm below the -0.22 m terrain bed
+    (0.95 / 9.0, 0.12), // -2.84 m: gentle sloped gravel shoulder
+    (1.5 / 9.0, 0.0),   // -2.40 m: left edge of flat 4.8 m carriageway
+    (7.5 / 9.0, 0.0),   // +2.40 m: right edge of flat 4.8 m carriageway
+    (8.05 / 9.0, 0.12), // +2.84 m: gentle sloped gravel shoulder
+    (1.0, 0.28),        // +3.60 m: buried 6 cm below the -0.22 m terrain bed
 ];
 
 /// Asphalt ribbon matching [`crate::road::build_ribbon`].
@@ -1911,7 +1913,7 @@ pub fn build_road_ribbon_data(
                 vec3_scale(up, total_drop),
             );
             position[1] += bank_dy;
-            // Keep the flat 6 m carriageway vertices strictly `up`, and tilt the
+            // Keep the flat 4.8 m carriageway vertices strictly `up`, and tilt the
             // sloped embankment vertices gently outward along the shoulder slope.
             let slope = if point == 2 || point == 3 {
                 0.0
@@ -2602,7 +2604,7 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
         if turn >= 0.0 {
             outward = vec3_scale(outward, -1.0);
         }
-        let place = vec3_add([at[0], 0.0, at[2]], vec3_scale(outward, 4.65));
+        let place = vec3_add([at[0], 0.0, at[2]], vec3_scale(outward, 3.85));
         let ground = field.height(place[0], place[2]);
         let drop = at[1] - ground;
         if turn.abs() > 0.045 || drop > 1.3 {

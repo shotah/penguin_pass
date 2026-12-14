@@ -192,9 +192,9 @@ impl Banners {
         let right = flat_right(forward);
         let up = Vector3::UP;
 
-        // Place outside the 4.5 m paved ribbon (or narrower trail corridor) on the
+        // Place outside the 3.6 m paved ribbon (or narrower trail corridor) on the
         // cue's outside shoulder.
-        let lateral = if course.is_trail() { 4.2 } else { 5.4 };
+        let lateral = if course.is_trail() { 4.2 } else { 4.5 };
         let side = if cue.outside_right { 1.0_f32 } else { -1.0_f32 };
         let origin = Vector3::new(
             position[0] + right.x * side * lateral,

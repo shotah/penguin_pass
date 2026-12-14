@@ -306,8 +306,8 @@ pub fn prepare(course: &Course, field: &mut Field, theme: &Theme) -> Vec<PlacedL
 }
 
 /// Minimum clearance from road centreline to the outer edge of any non-spanning landmark prop:
-/// 4.5 m road ribbon half-width + 3.0 m verge/shoulder buffer.
-pub(crate) const ROAD_CORRIDOR_CLEARANCE_M: f32 = 7.5;
+/// 3.6 m road ribbon half-width + 2.6 m verge/shoulder buffer.
+pub(crate) const ROAD_CORRIDOR_CLEARANCE_M: f32 = 6.2;
 
 /// World-space `(x, z)` of a child prop offset inside a landmark site rotated by `site.yaw`.
 #[must_use]
@@ -1601,7 +1601,7 @@ mod tests {
             .iter()
             .find(|r| r.id == "pasture")
             .expect("farmland pasture");
-        assert!((pasture.road_m - 22.0).abs() < 0.01);
+        assert!((pasture.road_m - 18.0).abs() < 0.01);
         assert!((pasture.footprint_m - 16.0).abs() < 0.01);
 
         // desert.json currently disables all entries, so fallback defaults keep it populated.

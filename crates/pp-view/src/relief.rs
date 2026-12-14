@@ -9,7 +9,7 @@
 use crate::roadbed::RoadIndex;
 
 /// Half-width of the flat bed: asphalt, verge, and about a metre of shoulder.
-pub const FLAT_M: f32 = 6.2;
+pub const FLAT_M: f32 = 5.2;
 /// Ground under the ribbon sample sits this far below the sample height.
 pub const ROAD_BED_CLEARANCE_M: f32 = 0.22;
 /// Past the trail tread, ground sink fades out over this span.
@@ -339,7 +339,7 @@ mod tests {
                 }
             }
             for step in 0..=16 {
-                let offset = 6.2 + step as f32 * 2.5;
+                let offset = FLAT_M + step as f32 * 2.5;
                 let x = p[0] + right_x * offset;
                 let z = p[2] + right_z * offset;
                 let h = land_height(x, z, &roads, relief, 7);

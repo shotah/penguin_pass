@@ -281,13 +281,13 @@ pub(crate) fn spawn_course_crowds(
         let mut start_placements = Vec::new();
         let (distances, lat_front, lat_back, min_road_dist): (&[f64], (f32, f32), (f32, f32), f32) =
             if trail {
-                (&[10.0, 14.5, 19.5, 25.0], (4.2, 4.8), (4.9, 5.6), 3.8)
+                (&[10.0, 14.5, 19.5, 25.0], (3.6, 4.1), (4.2, 4.9), 3.8)
             } else {
                 (
                     &[5.0, 8.5, 12.0, 24.0, 27.5, 31.5, 35.5, 40.0],
-                    (5.3, 5.9),
-                    (6.2, 7.1),
-                    4.9,
+                    (4.2, 4.7),
+                    (5.0, 5.7),
+                    4.0,
                 )
             };
 
@@ -327,7 +327,7 @@ pub(crate) fn spawn_course_crowds(
                 if dist >= course.length_m() - 1.0 || in_crossing(dist, &crossings) {
                     continue;
                 }
-                let lateral = rng.range_f32(6.6, 7.6);
+                let lateral = rng.range_f32(5.3, 6.1);
                 if let Some(p) = try_roadside_fan(
                     course,
                     field,
@@ -364,8 +364,8 @@ pub(crate) fn spawn_course_crowds(
     if length_m > 600.0 {
         let mut pocket_idx = 0usize;
         let mut placed_dists: Vec<f64> = Vec::new();
-        let min_road_dist = if trail { 3.8 } else { 5.0 };
-        let (lat_lo, lat_hi) = if trail { (4.2, 5.6) } else { (5.4, 7.2) };
+        let min_road_dist = if trail { 3.8 } else { 4.0 };
+        let (lat_lo, lat_hi) = if trail { (3.4, 4.5) } else { (4.3, 5.8) };
 
         let climb_spans = sustained_climb_spans(course);
         let cues = plan_climb_cues(course, &climb_spans);

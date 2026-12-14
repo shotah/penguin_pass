@@ -39,16 +39,16 @@ relief without 800p shimmer:
   glacial-blue troughs and hollows) with wind-scoured granite peeking through
   convex and steep crests.
 - **Roadside verge:** an organic noise-warped earth/gravel/slush verge
-  (`3.4–6.6 m`, warped `±1.5 m` from `UV.x` with patchy tuft breakup) that
+  (`2.6–5.4 m`, warped `±1.5 m` from `UV.x` with patchy tuft breakup) that
   dissolves seamlessly into pulled-in roadside grass, wildflowers, and wheat
-  (`farmland.json` wheat starts at `8.0 m`).
+  (`farmland.json` wheat starts at `5.8 m`).
 
 Two-stage *Firewatch*-style atmospheric
 haze (`ridge_haze_start = 240 m`, `ridge_haze_end = 2000 m`,
 `ridge_haze_strength = 0.42`) steps midground ridges back into the fog mist
 colour, lifts deep valleys below the rider with subtle altitude-grounded mist,
 and melts the outer reach into the sky horizon. The paved road ribbon uses a
-6-vertex cross-section that keeps the 6 m carriageway flat while sloping its
+6-vertex cross-section that keeps the 4.8 m carriageway flat while sloping its
 outer gravel shoulders smoothly down to bury below the `-0.22 m` terrain bed
 and fading its verge (`depth_prepass_alpha`) right around ground contact, so
 rider shadows cross the shoulder continuously with no floating step. At every
@@ -56,8 +56,8 @@ bridge and viaduct crossing, `plan_road_runs` terminates the approach and exit
 ribbons with exact flush endpoints plus a `0.28 m` under-deck tuck (`-2.5 cm`)
 so no daylight or water seam can open between the asphalt and deck. On
 `CourseKind::Road` routes, `surfaces` spans paint
-the same 9 m ribbon directly: `cobblestones-hard` / `cobblestones-soft` and
-`brick-road` use a 6 m textured carriageway with granite kerbs and gravel
+the same 7.2 m ribbon directly: `cobblestones-hard` / `cobblestones-soft` and
+`brick-road` use a 4.8 m textured carriageway with granite kerbs and gravel
 shoulders; `gravel` and `off-road` fill the full tread with the matching
 CC0 stylized textures from `godot/assets/penguin-pass/textures/road_*.png`.
 Smooth pavement and gaps without a span still use the asphalt shader.
@@ -73,7 +73,7 @@ scatter, guardrails, and kilometre posts skip the covered corridor.
 `CourseKind::Trail` routes use dedicated CC0 singletrack textures
 (`godot/assets/penguin-pass/textures/trail_gravel.png` and `trail_dirt.png`,
 `tile_m` 2.0 m and 2.2 m) with single-line centre wear and noise-feathered verge
-edges, distinct from the 9 m `road_gravel` and `road_dirt` road textures.
+edges, distinct from the 7.2 m `road_gravel` and `road_dirt` road textures.
 
 A course crossing cuts the ground under its span down to the deck drop. The
 notch sits centred under the bridge along terrain-driven flow (42 m samples on

@@ -14,8 +14,8 @@ pub struct CenterSample {
     pub tangent: Vector3,
 }
 
-/// Full ribbon width in meters: 6 m of asphalt plus shoulders.
-pub const RIBBON_WIDTH_M: f32 = 9.0;
+/// Full ribbon width in meters: 4.8 m of asphalt plus shoulders.
+pub const RIBBON_WIDTH_M: f32 = 7.2;
 
 /// Gravel and dirt bed on a trail course, at its widest reference.
 pub const TRAIL_WIDTH_M: f32 = 1.65;
@@ -58,8 +58,8 @@ pub(crate) const TRAIL_CROSS: [(f32, f32); 9] = [
 /// Do not stitch ribbon quads when successive centre samples are farther apart than this.
 pub const SAMPLE_GAP_M: f32 = 3.0;
 
-/// Paved width. The shader keeps the asphalt inside the middle 6 m.
-pub const ASPHALT_WIDTH_M: f32 = 6.0;
+/// Paved width. The shader keeps the asphalt inside the middle 4.8 m.
+pub const ASPHALT_WIDTH_M: f32 = 4.8;
 
 /// Half-width of the dashed centre line, in metres (`from_center < 0.008`).
 pub const CENTER_LINE_HALF_M: f32 = 0.008 * RIBBON_WIDTH_M;
@@ -87,8 +87,8 @@ float vnoise(vec2 p) {
 
 uniform sampler2D asphalt_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D gravel_tex : source_color, repeat_enable, filter_linear_mipmap;
-uniform float asphalt_tile = 4.0;
-uniform float gravel_tile = 3.0;
+uniform float asphalt_tile = 3.0;
+uniform float gravel_tile = 2.4;
 uniform float textured = 0.0;
 uniform float snow_cover = 0.0;
 
@@ -96,21 +96,21 @@ void fragment() {
     float u = UV.x;
     float along = UV.y;
     float from_center = abs(u - 0.5);
-    // 9 m ribbon. Asphalt is the middle 6 m (from_center < 0.333).
+    // 7.2 m ribbon. Asphalt is the middle 4.8 m (from_center < 0.333).
     float shoulder = smoothstep(0.30, 0.36, from_center);
     float side = step(0.5, u);
     float edge_n = vnoise(vec2(along * 0.25, side * 13.7)) * 0.030
         + vnoise(vec2(along * 1.1, side * 29.3 + from_center * 12.0)) * 0.015;
     float verge = smoothstep(0.415, 0.475, from_center + edge_n);
-    float grain = hash(floor(vec2(u * 70.0, along * 1.4)));
-    float streak = hash(vec2(floor(along * 0.35), floor(u * 12.0)));
+    float grain = hash(floor(vec2(u * 70.0, along * 2.0)));
+    float streak = hash(vec2(floor(along * 0.55), floor(u * 12.0)));
     // Albedo is this dark so the ribbon still reads as the climb-chase
     // asphalt once the front face takes the sun. The old values were tuned
     // for a back face that only saw the sky.
     vec3 asphalt = mix(vec3(0.15, 0.15, 0.16), vec3(0.20, 0.195, 0.18), grain);
     asphalt = mix(asphalt, vec3(0.11, 0.11, 0.12), streak * 0.35);
     vec3 gravel = mix(vec3(0.32, 0.27, 0.21), vec3(0.40, 0.34, 0.26), grain);
-    vec2 across = vec2((u - 0.5) * 9.0, along);
+    vec2 across = vec2((u - 0.5) * 7.2, along);
     vec3 photo_asphalt = texture(asphalt_tex, across / asphalt_tile).rgb * vec3(0.42, 0.42, 0.44);
     vec3 photo_gravel = texture(gravel_tex, across / gravel_tile).rgb * vec3(0.72, 0.68, 0.62);
     asphalt = mix(asphalt, photo_asphalt, textured);
@@ -118,7 +118,7 @@ void fragment() {
     vec3 surface = mix(asphalt, gravel, shoulder);
     vec3 paint = vec3(0.90, 0.90, 0.86);
     float edge = step(0.30, from_center) * step(from_center, 0.325);
-    float dash = step(fract(along / 6.0), 0.45);
+    float dash = step(fract(along / 4.2), 0.45);
     float center = step(from_center, 0.008);
     float mark = clamp(edge + dash * center, 0.0, 1.0) * (1.0 - verge);
     ALBEDO = mix(surface, paint, mark);
@@ -154,8 +154,8 @@ float vnoise(vec2 p) {
 uniform sampler2D surface_tex : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D surface_normal : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D gravel_tex : source_color, repeat_enable, filter_linear_mipmap;
-uniform float surface_tile = 3.0;
-uniform float gravel_tile = 3.5;
+uniform float surface_tile = 2.5;
+uniform float gravel_tile = 2.8;
 uniform float textured = 0.0;
 uniform float has_normal = 0.0;
 uniform float snow_cover = 0.0;
@@ -165,7 +165,7 @@ void fragment() {
     float u = UV.x;
     float along = UV.y;
     float from_center = abs(u - 0.5);
-    vec2 across = vec2((u - 0.5) * 9.0, along);
+    vec2 across = vec2((u - 0.5) * 7.2, along);
     vec2 surf_uv = across / surface_tile;
     vec3 photo_surf = texture(surface_tex, surf_uv).rgb;
     vec3 photo_norm = texture(surface_normal, surf_uv).rgb;

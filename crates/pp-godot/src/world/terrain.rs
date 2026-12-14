@@ -352,7 +352,7 @@ void fragment() {
     // Layer E — Organic noise-warped roadside earth/gravel verge.
     if (near_detail > 0.005 && tex_t > 0.05 && v_road_dist < 9.5) {
         float verge_warp = (fbm2(world_pos.xz * 0.16 + vec2(17.1, 29.4)) - 0.5) * 3.0;
-        float verge_edge = 1.0 - smoothstep(3.4, 6.6, v_road_dist + verge_warp);
+        float verge_edge = 1.0 - smoothstep(2.6, 5.4, v_road_dist + verge_warp);
         float grit = fbm2(world_pos.xz * 0.88 + vec2(3.7, 11.2));
         float tuft_breakup = mix(0.65, 1.0, smoothstep(0.24, 0.72, grit));
         float verge_mask = verge_edge * tuft_breakup * near_detail * tex_t;
