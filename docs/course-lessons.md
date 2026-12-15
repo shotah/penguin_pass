@@ -1,9 +1,11 @@
 # Course-Building Lessons Learned
 
-Hard-won lessons from authoring and shipping Penguin Pass, Lonely Road, and
-**Millbrook Crossing**. Read this alongside [course-design.md](course-design.md)
-and [blender-assets.md](blender-assets.md) **before** designing a new course,
-editing terrain/water/tunnel meshing, or authoring course-specific landmarks.
+Hard-won lessons from authoring and shipping Penguin Pass, Lonely Road,
+**Millbrook Crossing**, and **Redrock Caldera**. Read this alongside
+[course-design.md](course-design.md) and [blender-assets.md](blender-assets.md)
+**before** designing a new course, editing terrain/water/tunnel meshing, or
+authoring course-specific landmarks. Treat this file as a living retrospective:
+add new findings at the end of every course build.
 
 ---
 
@@ -155,3 +157,48 @@ textures ONLY for unique artwork (striped awnings, signage, road surfaces,
 stained glass). Before adding a new PNG, list the texture directory and point
 existing glTFs at an existing `mat_*.png` plus `COLOR_0` variation when
 warmth or weathering differs.
+
+---
+
+## 8. Course Silhouette & Structural Distinctness (No Reskinned Templates)
+
+- **Do not repeat the same layout skeleton across biomes:** Millbrook Crossing
+  and Redrock Caldera ended up sharing a very similar grade-separated Figure-8
+  rock-tunnel layout and `town → water → climb → return` act flow. Leave
+  shipped routes stable, **but never clone an earlier course's template for the
+  next build** — riders should feel a genuinely different road, not a reskinned
+  level.
+- **Vary at least two structural axes on every new built-in course:**
+  1. **Planform topology:** e.g., coastal headland loop, terraced canyon
+     out-and-back / lollipop, multi-lobed valley circuit, fast urban/harbour
+     criterium, or asymmetric mountain-ring rather than another symmetric
+     Figure-8.
+  2. **Elevation & effort signature:** e.g., punchy sawtooth rollers, a fast
+     flat/false-flat sprint circuit, a dual-peak double-col stage, or a long
+     progressive plateau climb instead of repeating the same single-hump
+     profile.
+  3. **Act order & arrival beats:** vary where the signature landmark, biggest
+     effort, and village/crowd climax land (early punchy climb vs. late summit
+     finish vs. mid-lap coastal viaduct).
+- **Check the roster side by side before coding geometry:** Compare the new
+  course's sketched plan view and 200 W elevation profile against every existing
+  built-in course's `-map.svg` and `-profile.svg` before writing the generator.
+
+---
+
+## 9. Biome Coherence, Over-Road Set-Pieces & Retrospectives
+
+- **Audit crowds, props, and audio for climate fit:** Every new biome must
+  verify that spectators (`CrowdClimate::Cold / Temperate / Hot`), road
+  furniture, vegetation, and ambient audio belong in that climate. Redrock
+  Caldera exposed winter parkas and pom-pom beanies standing in the desert
+  until `CrowdClimate` separated cold, temperate, and hot wardrobes by theme
+  and elevation.
+- **Give natural over-road arches generous camera clearance:** Spanning hero
+  props (such as `pp_sandstone_arch`) need wide abutment piers (`>= 12 m`
+  inner span outside the road corridor) and `>= 6.5 m` vertical headroom so the
+  chase camera passes smoothly without dipping or clipping terrain.
+- **Keep iterating this doc after every course:** Before closing a course
+  build, append what worked, what broke in Godot, and any new engine or design
+  rules to this file (and promote binding rules into
+  [course-design.md](course-design.md)).

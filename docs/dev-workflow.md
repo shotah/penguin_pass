@@ -27,11 +27,11 @@ no staged file matches, so a docs-only commit does not start the toolbox.
 | fmt | A Rust or Cargo file is staged (`*.rs`, `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, rustfmt/clippy config, `.cargo/config`) | `./x fmt` |
 | clippy | The same Rust or Cargo files | `./x clippy` |
 | workflows | A file under `.github/**/*.yml` or `.github/**/*.yaml` is staged | actionlint 1.7.12 via podman |
-| whitespace | Every commit | `git diff --cached --check` |
+| whitespace | Every commit | `python3 tools/fix-staged-whitespace.py` |
 
 `./x fmt` is `cargo fmt --all --check`. `./x clippy` is `cargo clippy --workspace --all-targets -- -D warnings`. rustfmt does not take cargo's build lock, so the two jobs overlap. `./x lint` still runs both, one after the other, for a single local command. The workflow and whitespace jobs do not use `target/`.
 
-`git diff --cached --check` fails the commit when the staged diff adds trailing whitespace or a conflict marker.
+The whitespace job rewrites staged text to drop trailing whitespace and an extra blank line at EOF, updates the index, then runs `git diff --cached --check`. That check still fails the commit when a conflict marker remains.
 
 ## What pre-push runs
 

@@ -51,7 +51,7 @@ pre-commit:
     - name: whitespace
       tags:
         - whitespace
-      run: git diff --cached --check
+      run: python3 tools/fix-staged-whitespace.py
 
 # One after the other. typecheck and test-unit share target/ and cargo's
 # build lock, so two containers at once wait on each other.

@@ -37,11 +37,19 @@ every course must pass before shipping.
    forward sightline minutes before arrival so the eye always has a target.
    On sustained climbs, let upper legs overlook lower road ribbons and valley
    floors so the cyclist physically sees the vertical gain they earned.
+5. **Distinct Roster Identity (No Biome Reskins).** Every new built-in course
+   must stand apart from existing shipped courses on at least **two structural
+   axes** — planform topology (e.g., coastal ring, terraced mountain loop,
+   multi-lobe valley circuit, lollipop headland, fast urban crit — not another
+   identical Figure-8), elevation signature (single col vs. punchy sawtooth
+   rollers vs. dual-peak stage vs. flat tempo circuit), and act ordering. A new
+   course should change *how the ride feels*, not just swap textures and props.
 
 ### Not this
 
 | Avoid | Why | Do instead |
 | --- | --- | --- |
+| Reusing an existing course's planform & act template | Feels like a biome reskin when turn sequence, crossing, and climb rhythm repeat | Choose a fresh topology, climb archetype, and act order distinct from shipped courses |
 | Single-sign convex rectangles or ovals | Feels robotic and loops endlessly in one direction | Mix left and right turns (`>= 25%` minority turn share) |
 | Parallel switchback combs (`>= 4` identical 180° hairpins) | Looks machine-generated and traps the rider in repetitive zig-zags | Cluster 2–3 varied hairpins separated by scenic traverses or viaduct shelves |
 | Abrupt straight-to-tight-arc snaps (`0` → `1/R`) | Chase camera lurches sideways on corner entry and exit | Flank tight arcs (`R < 120 m`) with compound easement arcs (`R_ease >= 1.8 × R`) |
@@ -276,3 +284,8 @@ No new or edited route is complete until every step below passes.
 4. **In-saddle shots:** compression → release contrast reads clearly, hero
    landmarks enter the `±25°` forward cone, outsides of elevated bends stay
    open, and no prop encroaches on the road corridor.
+5. **Roster distinctness & biome coherence:** planform silhouette, elevation
+   archetype, and act order differ clearly from existing built-in courses;
+   crowds (`CrowdClimate`), vegetation, furniture, and audio match the biome.
+6. **Post-build retrospective:** append new engine, terrain, asset, and layout
+   lessons to [course-lessons.md](course-lessons.md) before closing the build.
