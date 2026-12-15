@@ -182,20 +182,20 @@
   ],
   "images": [
     {
-      "name": "abandoned_wooden_wood.png",
-      "uri": "../textures/abandoned_wooden_wood.png"
+      "name": "mat_abandoned_wood.png",
+      "uri": "../textures/mat_abandoned_wood.png"
     },
     {
-      "name": "abandoned_wooden_wood.png",
-      "uri": "../textures/abandoned_wooden_wood.png"
+      "name": "mat_abandoned_wood.png",
+      "uri": "../textures/mat_abandoned_wood.png"
     },
     {
-      "name": "abandoned_wooden_wood.png",
-      "uri": "../textures/abandoned_wooden_wood.png"
+      "name": "mat_abandoned_wood.png",
+      "uri": "../textures/mat_abandoned_wood.png"
     },
     {
-      "name": "abandoned_wooden_wood.png",
-      "uri": "../textures/abandoned_wooden_wood.png"
+      "name": "mat_abandoned_wood.png",
+      "uri": "../textures/mat_abandoned_wood.png"
     }
   ],
   "accessors": [

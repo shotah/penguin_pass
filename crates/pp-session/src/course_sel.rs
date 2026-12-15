@@ -56,6 +56,8 @@ pub enum CourseChoice {
     LonelyRoad,
     /// The built-in Millbrook Crossing town circuit.
     MillbrookCrossing,
+    /// The built-in Redrock Caldera desert circuit.
+    RedrockCaldera,
     /// A JSON route registered at runtime (folder name under `routes/`).
     Custom {
         /// Route id (e.g. `valley_loop`).
@@ -160,6 +162,7 @@ impl CourseChoice {
     pub fn theme_name(&self) -> &'static str {
         match self {
             Self::LonelyRoad => "farmland",
+            Self::RedrockCaldera => "desert",
             Self::Generated {
                 terrain: TerrainPreset::Desert,
                 ..
@@ -180,6 +183,7 @@ impl CourseChoice {
             Self::PenguinPass => Course::penguin_pass().name().to_owned(),
             Self::LonelyRoad => Course::lonely_road().name().to_owned(),
             Self::MillbrookCrossing => Course::millbrook_crossing().name().to_owned(),
+            Self::RedrockCaldera => Course::redrock_caldera().name().to_owned(),
             Self::Custom { id } => id.replace('_', " ").to_owned(),
             Self::Generated {
                 terrain,
@@ -222,6 +226,7 @@ impl CourseChoice {
             Self::PenguinPass => Some("penguin_pass"),
             Self::LonelyRoad => Some("lonely_road"),
             Self::MillbrookCrossing => Some("millbrook_crossing"),
+            Self::RedrockCaldera => Some("redrock_caldera"),
             Self::Custom { id } => Some(id),
             Self::Generated { .. } | Self::Trail { .. } | Self::Endless { .. } => None,
         }
@@ -232,7 +237,7 @@ impl CourseChoice {
     pub fn mood_name(&self) -> &'static str {
         match self {
             Self::LonelyRoad => "solitary",
-            Self::PenguinPass | Self::MillbrookCrossing => "energetic",
+            Self::PenguinPass | Self::MillbrookCrossing | Self::RedrockCaldera => "energetic",
             Self::Generated {
                 terrain: TerrainPreset::Mountain,
                 ..
@@ -275,6 +280,9 @@ impl CourseChoice {
             }
             Self::MillbrookCrossing => {
                 "A 5.8 km alpine valley town circuit with cobbled streets, gravel towpath, a cobbled koppenberg kicker, and a flat waterfront sprint across three river bridges."
+            }
+            Self::RedrockCaldera => {
+                "A 9.5 km desert Figure-8 circuit: Arroyo Oasis Town, a natural sandstone arch framing the horizon volcano, red-dirt badlands, a rock tunnel under a mesa overpass, the El Mirador canyon climb, and an oasis promenade sprint."
             }
             Self::Generated {
                 terrain: TerrainPreset::Flat,
@@ -328,6 +336,7 @@ impl CourseChoice {
                 "penguin_pass" => Some(Self::PenguinPass),
                 "lonely_road" => Some(Self::LonelyRoad),
                 "millbrook_crossing" => Some(Self::MillbrookCrossing),
+                "redrock_caldera" => Some(Self::RedrockCaldera),
                 _ if is_route_id(text) => Some(Self::Custom {
                     id: text.to_owned(),
                 }),
@@ -367,6 +376,7 @@ impl Serialize for CourseChoice {
             Self::PenguinPass => serializer.serialize_str("penguin_pass"),
             Self::LonelyRoad => serializer.serialize_str("lonely_road"),
             Self::MillbrookCrossing => serializer.serialize_str("millbrook_crossing"),
+            Self::RedrockCaldera => serializer.serialize_str("redrock_caldera"),
             Self::Custom { id } => serializer.serialize_str(id),
             Self::Generated {
                 terrain,
@@ -515,6 +525,7 @@ pub(crate) fn build_course(choice: &CourseChoice, custom: &[RouteEntry]) -> Resu
         CourseChoice::PenguinPass => Ok(Course::penguin_pass()),
         CourseChoice::LonelyRoad => Ok(Course::lonely_road()),
         CourseChoice::MillbrookCrossing => Ok(Course::millbrook_crossing()),
+        CourseChoice::RedrockCaldera => Ok(Course::redrock_caldera()),
         CourseChoice::Custom { id } => custom
             .iter()
             .find(|entry| entry.id == *id)
@@ -648,10 +659,11 @@ fn option_from_endless(
     }
 }
 
-fn default_choices() -> [CourseChoice; 13] {
+fn default_choices() -> [CourseChoice; 14] {
     [
         CourseChoice::PenguinPass,
         CourseChoice::MillbrookCrossing,
+        CourseChoice::RedrockCaldera,
         CourseChoice::Generated {
             terrain: TerrainPreset::Rolling,
             distance_km: 5,
@@ -955,23 +967,25 @@ mod tests {
         let catalog = build_default_catalog();
         let elapsed = started.elapsed();
         eprintln!("CATALOG_BUILD {elapsed:?}");
-        assert_eq!(catalog.len(), 13);
+        assert_eq!(catalog.len(), 14);
         assert_eq!(catalog[1].name, "Millbrook Crossing");
         assert_eq!(catalog[1].theme, "alpine");
-        assert_eq!(catalog[4].name, "Rolling gravel 10 km");
-        assert_eq!(catalog[4].theme, "alpine");
-        assert!(!catalog[4].bots);
-        assert_eq!(catalog[7].name, "Desert gravel 10 km");
-        assert_eq!(catalog[7].theme, "desert");
-        assert!(!catalog[7].bots);
-        assert_eq!(catalog[9].name, "Rolling 20 km");
-        assert_eq!(catalog[10].name, "Desert 20 km");
-        assert_eq!(catalog[10].theme, "desert");
-        assert_eq!(catalog[11].name, "Endless Road");
-        assert_eq!(catalog[11].theme, "alpine");
-        assert!(!catalog[11].bots);
-        assert_eq!(catalog[12].name, "Lonely Road");
-        assert_eq!(catalog[12].theme, "farmland");
+        assert_eq!(catalog[2].name, "Redrock Caldera");
+        assert_eq!(catalog[2].theme, "desert");
+        assert_eq!(catalog[5].name, "Rolling gravel 10 km");
+        assert_eq!(catalog[5].theme, "alpine");
+        assert!(!catalog[5].bots);
+        assert_eq!(catalog[8].name, "Desert gravel 10 km");
+        assert_eq!(catalog[8].theme, "desert");
+        assert!(!catalog[8].bots);
+        assert_eq!(catalog[10].name, "Rolling 20 km");
+        assert_eq!(catalog[11].name, "Desert 20 km");
+        assert_eq!(catalog[11].theme, "desert");
+        assert_eq!(catalog[12].name, "Endless Road");
+        assert_eq!(catalog[12].theme, "alpine");
+        assert!(!catalog[12].bots);
+        assert_eq!(catalog[13].name, "Lonely Road");
+        assert_eq!(catalog[13].theme, "farmland");
         for option in &catalog {
             eprintln!(
                 "CATALOG_ROW {} len {:.1} ascent {:.1} grade {:.2}..{:.2} theme {} points {}",

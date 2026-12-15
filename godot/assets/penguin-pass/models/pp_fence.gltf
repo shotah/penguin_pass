@@ -71,8 +71,8 @@
   ],
   "images": [
     {
-      "name": "fence_timber.png",
-      "uri": "../textures/fence_timber.png"
+      "name": "mat_alpine_wood.png",
+      "uri": "../textures/mat_alpine_wood.png"
     }
   ],
   "accessors": [

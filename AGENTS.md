@@ -274,7 +274,8 @@ The ride:
 - [assets.md](docs/assets.md) — packs, licences, credits
 - [art-direction.md](docs/art-direction.md) — visual style, biome palettes, material rules, and asset review gate
 - [flagship-penguin-pass.md](docs/flagship-penguin-pass.md) — 25 km flagship course and alpine visual overhaul plan
-- [millbrook-crossing-todo.md](docs/millbrook-crossing-todo.md) — 5.8 km feature-dense riverside town circuit plan, 15-model tracker, and engine gap checklist
+- [millbrook-crossing-todo.md](docs/millbrook-crossing-todo.md) — 6.0 km grade-separated Figure-8 riverside town circuit plan, model tracker, and engine gap checklist
+- [redrock-caldera-todo.md](docs/redrock-caldera-todo.md) — 9.5 km desert Figure-8 oasis, sandstone arch, and caldera circuit plan and 10-model tracker
 - [alpine-village.md](docs/alpine-village.md) — modular valley village architecture kit (`pp_start_arch`, houses, church, farmhouse, winery, walls, fountain)
 - [blender-assets.md](docs/blender-assets.md) — authoring a static mesh in Blender and loading the glTF
 

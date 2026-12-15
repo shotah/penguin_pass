@@ -48,6 +48,16 @@ text.
 > strictly for genuinely planar hard-surface faces (sign boards, cut masonry
 > slabs) where smooth interpolation would bend a flat plane.
 
+> **Shared material textures (name the material, not the asset):** Name every
+> reusable texture in `godot/assets/penguin-pass/textures/` after the **surface
+> material** (`<material>_<variant>.png`, e.g. `stone_granite_ashlar.png`,
+> `wood_weathered_cedar.png`, `plaster_warm_cream.png`, `roof_terracotta_tile.png`,
+> `bark_palm_date.png`), **never** after the building, item, or variant that uses
+> it (never `lookout_tower_stone.png`, `adobe_house_1_wood.png`,
+> `palm_oasis_2_bark.png`, etc.). Always check `godot/assets/penguin-pass/textures/`
+> first and reuse an existing material texture (varying warmth/age via `COLOR_0`
+> where appropriate) before generating a new PNG. See [Textures](#textures).
+
 ## Where a new prop goes
 
 | What | Path |
@@ -89,8 +99,10 @@ not `objects`.
   them.
 - One mesh (or one clean material per surface like `Bark_Pine` + `Leaves_Pine`),
   metallic 0, roughness about 0.9.
-- Textures stay external. From `models/` textures are `../textures/<name>.png`.
-  Do not embed a copy of a multi-megabyte atlas in every file.
+- Textures stay external and shared by material name. From `models/` textures
+  are `../textures/<material>_<variant>.png` (never per-asset prefixes like
+  `<asset>_stone.png`, and never an embedded copy of an atlas in every file).
+  See [Textures](#textures).
 - Vertex colours multiply the albedo. Use them for dirt/root-collar AO at the
   base and darker undersides, keeping sRGB `>= 0.55` (linear `COLOR_0 >= 0.27`)
   so shaded faces stay rich instead of crushing to black.
@@ -599,6 +611,75 @@ What held up:
   (or `shot.gd` at the placement distance).
 
 ## Textures
+
+### Naming & reuse rule (name the material, not the asset)
+
+Every tileable texture under `godot/assets/penguin-pass/textures/` is part of a
+**shared material library**, not private property of one `.gltf` file. Naming
+textures after the building or prop (`shop_bakery_stone.png`,
+`lookout_tower_stone.png`, `adobe_house_1_wood.png`, `palm_oasis_2_bark.png`)
+creates dozens of near-identical PNGs across the pack, bloats PCK size and
+VRAM, and causes visual drift between neighbouring structures.
+
+1. **Name by surface material (`<material>_<variant>.png`), never by asset.**
+   Use lowercase `snake_case` starting with the material family, followed by the
+   finish, species, or biome variant:
+
+   | Material family | Naming pattern | Good examples | Avoid (asset-named duplicates) |
+   | --- | --- | --- | --- |
+   | Stone & masonry | `stone_<type>.png` / `rock_<type>.png` | `rock_granite.png`, `rock_sandstone.png`, `rock_basalt.png`, `stone_granite_ashlar.png`, `stone_sandstone_coursed.png`, `stone_flagstone.png` | `lookout_tower_stone.png`, `shop_bakery_stone.png`, `plaza_flagstone.png` |
+   | Wood & timber | `wood_<species_or_finish>.png` | `wood_oak_timber.png`, `wood_weathered_cedar.png`, `wood_redwood_stave.png`, `wood_barn_red.png`, `wood_deck_plank.png` | `adobe_house_1_wood.png`, `watermill_wood.png`, `abandoned_barn_wood.png` |
+   | Plaster, stucco & adobe | `plaster_<tone>.png` / `adobe_<tone>.png` | `plaster_warm_cream.png`, `plaster_ochre_stucco.png`, `adobe_sand_buff.png`, `adobe_terracotta.png` | `shop_bike_plaster.png`, `adobe_house_2_stucco.png`, `adobe_cantina_adobe.png` |
+   | Roofing | `roof_<material>.png` | `roof_slate_shingle.png`, `roof_cedar_shake.png`, `roof_terracotta_tile.png`, `roof_corrugated_iron.png` | `farmhouse_roof.png`, `town_hall_roof.png`, `lookout_tower_roof.png` |
+   | Metal | `metal_<type>.png` | `metal_forged_iron.png`, `metal_galvanized_steel.png`, `metal_patina_copper.png` | `street_lamp_iron.png`, `windmill_pump_metal.png`, `town_hall_copper.png` |
+   | Bark & foliage | `bark_<species>.png`, `foliage_<species>.png` | `pine_bark.png`, `pine_foliage.png`, `redwood_bark.png`, `bark_palm_date.png`, `foliage_palm_frond.png`, `bark_willow.png`, `foliage_willow.png` | `palm_oasis_1_bark.png`, `palm_oasis_2_bark.png`, `willow_1_foliage.png`, `willow_2_foliage.png` |
+   | Fabric, glass & water | `fabric_<style>.png`, `glass_<style>.png`, `water_<type>.png` | `fabric_awning_stripe.png`, `fabric_canvas_warm.png`, `glass_warm_window.png`, `water_creek.png`, `water_fall.png` | `adobe_cantina_awning.png`, `lookout_tower_glass.png`, `windmill_pump_water.png` |
+   | Road & trail decks | `road_<surface>.png`, `trail_<surface>.png` | `road_cobble.png`, `road_brick.png`, `road_gravel.png`, `trail_dirt.png` (plus `_normal.png`) | Per-course road copies |
+
+2. **Check existing textures before creating a new one.** Before writing any
+   procedural PNG generator in `tools/models/<name>.py`, inspect
+   `godot/assets/penguin-pass/textures/` and reuse an existing material texture
+   whenever a matching surface already exists (for example `rock_granite.png`,
+   `rock_sandstone.png`, `bridge_stone.png`, `bridge_plank.png`,
+   `pine_bark.png`, `redwood_bark.png`, `water_creek.png`,
+   `undergrowth_matte.png`). Remember that `COLOR_0` multiplies the albedo in
+   Godot: two buildings or two tree variants (e.g. `pp_palm_oasis_1` and
+   `pp_palm_oasis_2`) that only need slight warmth, value, or weathering
+   differences should share the **same** material PNG and carry the subtle
+   variation in smooth vertex colours (`COLOR_0 >= 0.27` linear).
+3. **Keep shared textures parallel-safe without per-asset prefixes.** When a
+   model script references an existing texture in
+   `godot/assets/penguin-pass/textures/`, load it read-only
+   (`bpy.data.images.load(tex_path)`) rather than regenerating and overwriting
+   the file on every run. If a genuinely new material texture is needed, name it
+   `<material>_<variant>.png` and guard generation with
+   `if not os.path.exists(tex_path):` (or write atomically via a temp file +
+   `os.replace`), so concurrent Blender runs never clobber a shared PNG—do
+   **not** work around parallel runs by minting `<asset>_stone.png` copies.
+4. **Rare bespoke exception.** Only use a model-specific texture name when the
+   image is baked to a one-off non-tiling UV layout that cannot be reused on any
+   other prop (for example, a unique sculpted landmark map like
+   `mount_penguin_rock.png` or a bespoke painted sign). Always confirm first
+   that a shared tileable texture plus `COLOR_0` cannot achieve the result.
+5. **Legacy per-asset textures.** Older files in
+   `godot/assets/penguin-pass/textures/` that carry per-building or per-variant
+   prefixes (`shop_bakery_*.png`, `abandoned_barn_*.png`, `lookout_tower_*.png`,
+   `adobe_house_1_*.png`, `willow_1_*.png`, etc.) are historical debt. Never
+   copy that pattern on new models; when revising an existing model, point it at
+   shared material-named textures and remove any orphaned duplicates once no
+   glTF references them.
+
+6. **Canonical `mat_*.png` library.** Always reuse canonical shared `mat_*.png`
+   textures in `godot/assets/penguin-pass/textures/` for common materials
+   (stone, timber, plaster, roof, iron, desert adobe/sandstone, palm/willow);
+   create per-model textures ONLY for unique artwork (striped awnings, signage,
+   road surfaces, stained glass). Examples: `mat_alpine_stone.png`,
+   `mat_desert_sandstone.png`, `mat_palm_bark.png`, `mat_granite_flagstone.png`.
+   glTF `images[].uri` paths use `../textures/mat_*.png`; only
+   `godot/assets/penguin-pass/models/*.gltf` reference these prop textures (not
+   `manifest.json`, which indexes road decks and pack entries separately).
+
+### Procedural stone and texture crafting notes
 
 `Rocks_Diffuse.png` in the Quaternius nature pack is an atlas. The green
 field is empty background. The stone is the grey-blue facets. Wrapping the

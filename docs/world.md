@@ -91,6 +91,14 @@ ridge road passes `14.5 m` above the `72 m` `RockTunnel` (`closed_course_field`
 omits interior rock-tunnel samples from the roadbed heightfield so the upper road
 owns the hillside above the barrel vault, while `build_chunk_mesh` subdivides
 portal zones into `1.0 m` fine sub-quads for razor-clean doorway cuts).
+
+**Redrock Caldera** (`redrock_caldera`) reuses the same flat `water_table_y`
+oasis layout on `godot/themes/desert.json`: three short perpendicular bridge
+inlet/outlet `rivers` under three distinct crossings, Arroyo ride-through adobe
+town blocks, palm-lined lagoon shores, and a grade-separated Figure-8 where the
+upper mesa road passes **`20.5 m`** above the **`76 m` `RockTunnel`** at
+**`85.0°`**.
+
 Authored `rivers` on a course shape a grounded U-shaped channel into
 [`pp_world::Field::height`] via [`Field::set_rivers`]: the bed sits cleanly at
 `water_y − depth_m`, banks smoothstep-blend back to natural relief over roughly
@@ -119,6 +127,8 @@ river polyline is within `30 m`. Riverside `watermill` landmarks snap directly t
 `Field::rivers()`, while `river_dock` snaps to an authored river within `40 m` or
 marches outward to the exact `water_table_y` lake shoreline, seating `pp_dock_boat`
 right on the water edge with flanking `pp_reeds` and a dry gravel landing spur.
+On desert-themed courses, `river_dock` swaps the alpine `pp_willow_2` dock shade
+tree for `pp_palm_oasis_2`.
 
 Town blocks (`shop_row`, `town_square`, and `town_church`) pave their street
 frontages and civic courtyards with modular 3D glTF slabs (`pp_sidewalk_slab`
@@ -236,7 +246,11 @@ enforces a hard world-space road-corridor clearance rule in `landmarks.rs`:
 `town_square`, `shop_row`, `town_church`, and `watermill`) and snaps its Y
 elevation to `field.height(wx, wz)`. Modular town and riverfront landmark ids
 (`river_dock`, `willow_grove`, `redwood_grove`, spanning `bunting`) compose from
-the same manifest props with no course-specific hardcoding. Authored
+the same manifest props with no course-specific hardcoding. Desert Arroyo and
+badlands composers (`adobe_row`, `adobe_square`, `mission_church`, `sandstone_arch`,
+`desert_watertower`, `desert_windmill`, `lookout_tower`, and shoreline `oasis_palms`)
+place the Redrock Caldera kit from the same manifest with buried skirts and
+`URBAN_CORRIDOR_CLEARANCE_M` ride-through clearance. Authored
 `CourseZone.furniture` (`stone-wall`, `wood-fence`, `parapet`, `quay-wall`,
 `town-lamps`; `guardrail` stays on the steep-bend builder) is planned in
 `bake::plan_zone_furniture` and drawn as grouped `MultiMeshInstance3D` props under

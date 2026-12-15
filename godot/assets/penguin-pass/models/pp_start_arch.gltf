@@ -182,16 +182,16 @@
   ],
   "images": [
     {
-      "name": "start_arch_stone.png",
-      "uri": "../textures/start_arch_stone.png"
+      "name": "mat_alpine_stone.png",
+      "uri": "../textures/mat_alpine_stone.png"
     },
     {
-      "name": "start_arch_timber.png",
-      "uri": "../textures/start_arch_timber.png"
+      "name": "mat_alpine_wood.png",
+      "uri": "../textures/mat_alpine_wood.png"
     },
     {
-      "name": "start_arch_roof.png",
-      "uri": "../textures/start_arch_roof.png"
+      "name": "mat_alpine_roof_slate.png",
+      "uri": "../textures/mat_alpine_roof_slate.png"
     },
     {
       "name": "start_arch_paint.png",

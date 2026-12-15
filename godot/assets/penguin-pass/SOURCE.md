@@ -482,64 +482,77 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_anim
 Previews: `tools/models/previews/pp_animals_lineup.png`,
 `pp_animals_detail.png`, `pp_animals_poses.png`.
 
-## Roadside cheering fans (`pp_fan_*`, 10 variants)
+## Roadside cheering fans (`pp_fan_*`, 14 variants)
 
 `tools/models/pp_fans_base.py` and `tools/models/pp_fans.py` (Blender 5.3,
-2026-12-13) build ten smooth-shaded sculpted stylized roadside spectators with
-varied body builds, relaxed grounded stances, sloping shoulders, curved arms,
-and six sculpted hairstyles as five-part rigid glTFs (`Legs`, `Torso`, `Head`,
-`ArmL`, `ArmR`) with joint pivot translations preserved in glTF Y-up space
-(facing glTF `-Z`, standing shoe soles at `Y = 0.0`, `kind: crowd`,
-`origin_at_base: true`, `lift_m: 0.0`):
+2026-12-13) build fourteen smooth-shaded sculpted stylized roadside spectators
+with varied body builds, relaxed grounded stances, sloping shoulders,
+hierarchical articulated arms with spherical shoulder and elbow joints, varied
+sculpted hairstyles, and Cold/Alpine, Temperate, and Hot/Desert climate
+wardrobes as seven-part rigid glTFs (`Legs`, `Torso`, `Head`, `UpperArmL`,
+`ForearmL`, `UpperArmR`, `ForearmR`) with joint pivot translations preserved in
+glTF Y-up space (facing glTF `-Z`, standing shoe soles at `Y = 0.0`,
+`kind: crowd`, `origin_at_base: true`, `lift_m: 0.0`):
 
-- `pp_fan_alpine` — classic alpine cycling fan (7,964 triangles,
-  `0.617 × 1.794 × 0.304 m`): broad build, forest-pine quilted puffer vest over
+- `pp_fan_alpine` — classic alpine cycling fan (8,700 triangles,
+  `0.615 × 1.794 × 0.302 m`): broad build, forest-pine quilted puffer vest over
   cream knit sweater sleeves, plush cream scarf with alpine red stripe, trimmed
   beard, sun-gold ribbed knit beanie, charcoal trousers, tan boots, and brass
   alpine cowbell with leather strap & clapper in right hand.
-- `pp_fan_jersey` — cycling super-fan (6,048 triangles,
-  `0.936 × 1.783 × 0.295 m`): athletic V-taper build, ember-orange mountain
+- `pp_fan_jersey` — cycling super-fan (6,624 triangles,
+  `0.933 × 1.783 × 0.295 m`): athletic V-taper build, ember-orange mountain
   jersey with cream chest stripe, navy athletic shorts, cream cycling socks,
   slate sneakers, panoramic cycling sunglasses, curved-brim navy cycling cap
   with ember racing stripe, and waving sun-gold/ember triangular race pennant.
-- `pp_fan_hiker` — alpine hiker spectator (6,432 triangles,
-  `0.495 × 1.629 × 0.404 m`): slender build, glacier-teal windbreaker with high
+- `pp_fan_hiker` — alpine hiker spectator (7,168 triangles,
+  `0.494 × 1.629 × 0.404 m`): slender build, glacier-teal windbreaker with high
   storm collar, ergonomic contoured warm-ochre alpine daypack with curved
   body-hugging shoulder straps, olive-khaki trekking pants, dark hiking boots,
   flowing dark-chestnut ponytail with teal scrunchie, and empty hands.
-- `pp_fan_winter` — mountain-pass winter fan (6,560 triangles,
-  `0.767 × 1.913 × 0.314 m`): tall broad build, crimson-berry mid-hip winter
+- `pp_fan_winter` — mountain-pass winter fan (7,296 triangles,
+  `0.765 × 1.913 × 0.314 m`): tall broad build, crimson-berry mid-hip winter
   parka with plush cream shearling collar, dark slate trousers, dark brown
   boots, navy alpine-stripe knit bobble hat with fluffy cream pom-pom, and
   beveled cardboard cheer sign with navy & sun-gold chevron.
-- `pp_fan_casual` — sunny valley spectator (7,520 triangles,
-  `0.515 × 1.709 × 0.465 m`): relaxed build, ochre-mustard cardigan with cream
+- `pp_fan_casual` — sunny valley spectator (8,256 triangles,
+  `0.514 × 1.709 × 0.465 m`): relaxed build, ochre-mustard cardigan with cream
   shirt collar & V-neck insert, slate-denim trousers, brown shoes, dark chin-bob
   hair, wide-brim woven sun hat with navy hatband ribbon & bow, and empty hands.
-- `pp_fan_photographer` — roadside race photographer (8,248 triangles,
-  `0.541 × 1.726 × 0.424 m`): slender tall build, olive utility field vest with
+- `pp_fan_photographer` — roadside race photographer (8,984 triangles,
+  `0.539 × 1.726 × 0.424 m`): slender tall build, olive utility field vest with
   twin front lens pockets over rolled slate-blue Henley sleeves, sand-khaki
   chinos, tousled auburn fringe hair, round wire-rim spectacles, telephoto DSLR
   camera hanging on a chest neck strap, and empty hands.
-- `pp_fan_villager` — alpine village local (7,404 triangles,
+- `pp_fan_villager` — alpine village local (8,140 triangles,
   `0.502 × 1.585 × 0.318 m`): petite build, deep burgundy cardigan with folded
   cream alpine shawl, flowing navy A-line midi skirt over dark tights, silver
   hair bun, round wire-rim spectacles, and empty hands.
-- `pp_fan_kid` — young roadside cheerleader (6,404 triangles,
-  `0.496 × 1.480 × 0.265 m`): youth proportions (`1.44 m` body, `head_scale=1.18`),
-  sky-blue long-sleeve hoodie with draped collar hood & kangaroo pocket, mustard
-  shorts, white socks, red sneakers, dark curly hair puff, and oversized
-  sun-gold `#1` foam hand in right hand.
-- `pp_fan_cyclist_offbike` — off-bike club cyclist (6,176 triangles,
-  `0.524 × 1.713 × 0.403 m`): athletic slender build, mint-teal cycling club
+- `pp_fan_kid` — young roadside cheerleader (6,168 triangles,
+  `0.493 × 1.481 × 0.273 m`): upgraded sunny graphic tee, red/navy baseball cap,
+  shorts, and oversized sun-gold `#1` foam hand in right hand.
+- `pp_fan_cyclist_offbike` — off-bike club cyclist (6,912 triangles,
+  `0.522 × 1.713 × 0.403 m`): athletic slender build, mint-teal cycling club
   gilet with full-length navy zip over white short jersey sleeves, navy tights,
   white road shoes, aerodynamic white & mint road helmet over a blonde ponytail,
   and team cycling bidon bottle in right hand.
-- `pp_fan_tourist` — summer mountain tourist (6,728 triangles,
-  `0.718 × 1.744 × 0.342 m`): relaxed broad build, terracotta summer shirt with
+- `pp_fan_tourist` — summer mountain tourist (7,464 triangles,
+  `0.716 × 1.744 × 0.342 m`): relaxed broad build, terracotta summer shirt with
   open cream collar, sand shorts, white socks, brown shoes, body-hugging leather
   crossbody sling bag, sun-gold bucket hat with navy band, and wooden alpine
   ratchet noisemaker in right hand.
+- `pp_fan_nordic` — Cold/Alpine nordic roadside fan (7,500 triangles,
+  `0.586 × 1.840 × 0.301 m`): navy/cream Fair-Isle wool sweater, caramel
+  corduroys, earflap pom-pom beanie, and red camp mug in right hand.
+- `pp_fan_desert_local` — Hot/Desert roadside local (7,932 triangles,
+  `0.611 × 1.809 × 0.451 m`): rolled-sleeve cream linen camp shirt, terracotta
+  bandana kerchief, leather belt/buckle, wide-brim woven straw ranch hat, and
+  brass cowbell in right hand.
+- `pp_fan_summer_dress` — Hot/Desert & Temperate summer spectator (7,776 triangles,
+  `0.504 × 1.693 × 0.391 m`): sleeveless turquoise sundress with saffron waist
+  sash, leather sandals, and woven sun hat with coral ribbon.
+- `pp_fan_summer_runner` — Hot/Desert & Temperate summer athlete spectator (7,012 triangles,
+  `0.553 × 1.715 × 0.438 m`): sleeveless coral racing tank, running shorts, white
+  sport sun visor, sunglasses, turquoise sneakers, and sport bottle in right hand.
 - `textures/fan_fabric.png` (512×512 shared subtle neutral matte fabric/knit
   grain).
 
@@ -705,3 +718,33 @@ Previews: `tools/models/previews/pp_bridge_covered.png`, `pp_bridge_truss.png`,
 `pp_quay_wall.png`, `pp_dock_boat.png`, `pp_street_lamp.png`, `pp_market_stall.png`,
 `pp_bench_planter.png`, `pp_bunting_span.png`, `pp_willow_1.png`, `pp_willow_2.png`,
 `pp_reeds.png`, `pp_sidewalk_slab.png`, `pp_plaza_slab.png`.
+
+## Redrock Caldera desert & oasis kit
+
+Flatpak Blender 5.3 scripts (authored 2026-12-15, CC0 1.0), one glTF per
+`tools/models/<id>.py`. Meshes bury stone plinths, pier footings, or palm roots
+below grade where noted (`origin_at_base: false`, `lift_m: 0.0`). Procedural
+512×512 seamless textures live under `textures/` (listed per id).
+
+| id | triangles | height_m | textures |
+| --- | ---: | ---: | --- |
+| `pp_adobe_house_1` | 3,996 | 8.82 | `adobe_house_1_awning.png`, `mat_desert_adobe.png`, `mat_desert_sandstone.png`, `mat_desert_terracotta.png`, `mat_desert_wood.png` — plinth to Y = −1.6 m |
+| `pp_adobe_house_2` | 4,936 | 10.2 | `mat_desert_adobe.png`, `mat_desert_sandstone.png`, `mat_desert_terracotta.png`, `mat_desert_wood.png` |
+| `pp_adobe_cantina` | 5,672 | 10.0 | `adobe_cantina_awning.png`, `mat_desert_adobe.png`, `mat_desert_sandstone.png`, `mat_desert_terracotta.png`, `mat_desert_wood.png` |
+| `pp_mission_belltower` | 2,282 | 18.5 | `mat_desert_adobe.png`, `mat_desert_sandstone.png`, `mat_desert_terracotta.png`, `mat_desert_wood.png` |
+| `pp_palm_oasis_1` | 3,912 | 12.469 | `mat_palm_bark.png`, `mat_palm_dates.png`, `mat_palm_frond.png` — buried roots below Y = 0 |
+| `pp_palm_oasis_2` | 3,324 | 10.596 | `mat_palm_bark.png`, `mat_palm_dates.png`, `mat_palm_frond.png` — buried roots below Y = 0 |
+| `pp_sandstone_arch` | 4,210 | 20.044 | `sandstone_arch_strata.png`, `sandstone_arch_talus.png` — road-spanning arch, pier footings below Y = 0 |
+| `pp_desert_watertower` | 3,884 | 14.3 | `desert_watertower_metal.png`, `desert_watertower_redwood.png`, `desert_watertower_shingle.png`, `mat_desert_sandstone.png`, `mat_desert_wood.png` |
+| `pp_windmill_pump` | 2,708 | 13.09 | `mat_desert_sandstone.png`, `mat_desert_wood.png`, `windmill_pump_metal.png`, `windmill_pump_water.png` |
+| `pp_lookout_tower` | 4,948 | 16.14 | `lookout_tower_glass.png`, `lookout_tower_siding.png`, `mat_desert_sandstone.png`, `mat_desert_terracotta.png`, `mat_desert_wood.png` |
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_adobe_house_1.py"
+# …repeat per id under tools/models/
+```
+
+Previews: `tools/models/previews/pp_adobe_house_1.png`, `pp_adobe_house_2.png`,
+`pp_adobe_cantina.png`, `pp_mission_belltower.png`, `pp_palm_oasis_1.png`,
+`pp_palm_oasis_2.png`, `pp_sandstone_arch.png`, `pp_desert_watertower.png`,
+`pp_windmill_pump.png`, `pp_lookout_tower.png`.

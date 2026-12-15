@@ -429,8 +429,8 @@
   ],
   "images": [
     {
-      "name": "market_stall_wood.png",
-      "uri": "../textures/market_stall_wood.png"
+      "name": "mat_alpine_wood.png",
+      "uri": "../textures/mat_alpine_wood.png"
     },
     {
       "name": "market_stall_canvas.png",

@@ -71,8 +71,8 @@
   ],
   "images": [
     {
-      "name": "abandoned_wall_stone.png",
-      "uri": "../textures/abandoned_wall_stone.png"
+      "name": "mat_abandoned_stone.png",
+      "uri": "../textures/mat_abandoned_stone.png"
     }
   ],
   "accessors": [

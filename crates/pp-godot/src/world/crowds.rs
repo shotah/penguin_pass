@@ -7,11 +7,11 @@ use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::{Course, CrowdDensity};
 use pp_world::{
-    ClimbCueKind, Crowd, FanPlacement, FanPose, FanVariant, PlacedLandmark, plan_climb_cues,
-    sustained_climb_spans,
+    ClimbCueKind, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant, PlacedLandmark,
+    plan_climb_cues, sustained_climb_spans,
 };
 
-use crate::assets::{Catalog, PartProp};
+use crate::assets::{Catalog, NamedPart, PartProp};
 use crate::road::flat_right;
 use crate::theme::Theme;
 use crate::world::terrain::{Field, crossing_travel_spans};
@@ -28,7 +28,7 @@ const MAX_ROADSIDE_POCKETS: usize = 18;
 /// Minimum separation between two roadside cheer pockets, in metres.
 const MIN_POCKET_SEPARATION_M: f64 = 220.0;
 
-/// Cached 5-part rigid glTF meshes for all [`FanVariant`] archetypes.
+/// Cached 7-part articulated glTF meshes for all [`FanVariant`] archetypes.
 pub(crate) struct FanMeshSet {
     parts: [Option<PartProp>; FanVariant::ALL.len()],
 }
@@ -41,7 +41,7 @@ impl FanMeshSet {
         }
     }
 
-    /// Borrow the loaded 5-part prop for `variant`, if available.
+    /// Borrow the loaded articulated prop for `variant`, if available.
     pub(crate) fn get(&self, variant: FanVariant) -> Option<&PartProp> {
         self.parts[variant_index(variant)].as_ref()
     }
@@ -59,6 +59,10 @@ const fn variant_index(variant: FanVariant) -> usize {
         FanVariant::Kid => 7,
         FanVariant::CyclistOffbike => 8,
         FanVariant::Tourist => 9,
+        FanVariant::Nordic => 10,
+        FanVariant::DesertLocal => 11,
+        FanVariant::SummerDress => 12,
+        FanVariant::SummerRunner => 13,
     }
 }
 
@@ -68,8 +72,10 @@ struct FanActor {
     legs: Option<(Gd<MeshInstance3D>, Vector3)>,
     torso: Option<(Gd<MeshInstance3D>, Vector3)>,
     head: Option<(Gd<MeshInstance3D>, Vector3)>,
-    arm_l: Option<(Gd<MeshInstance3D>, Vector3)>,
-    arm_r: Option<(Gd<MeshInstance3D>, Vector3)>,
+    upper_arm_l: Option<(Gd<MeshInstance3D>, Vector3)>,
+    forearm_l: Option<(Gd<MeshInstance3D>, Vector3)>,
+    upper_arm_r: Option<(Gd<MeshInstance3D>, Vector3)>,
+    forearm_r: Option<(Gd<MeshInstance3D>, Vector3)>,
 }
 
 /// One animated cluster of roadside cheering fans.
@@ -135,7 +141,10 @@ fn apply_fan_poses(actors: &mut [FanActor], poses: &[FanPose]) {
 
         if let Some((node, rest)) = actor.legs.as_mut() {
             node.set_position(*rest);
-            node.set_basis(Basis::IDENTITY);
+            node.set_basis(Basis::from_euler(
+                EulerOrder::YXZ,
+                Vector3::new(pose.legs_pitch_rad, 0.0, 0.0),
+            ));
         }
         if let Some((node, rest)) = actor.torso.as_mut() {
             node.set_position(*rest);
@@ -152,10 +161,14 @@ fn apply_fan_poses(actors: &mut [FanActor], poses: &[FanPose]) {
             node.set_position(*rest);
             node.set_basis(Basis::from_euler(
                 EulerOrder::YXZ,
-                Vector3::new(pose.head_pitch_rad, pose.head_yaw_rad, 0.0),
+                Vector3::new(
+                    pose.head_pitch_rad,
+                    pose.head_yaw_rad - pose.torso_yaw_rad,
+                    pose.head_roll_rad,
+                ),
             ));
         }
-        if let Some((node, rest)) = actor.arm_l.as_mut() {
+        if let Some((node, rest)) = actor.upper_arm_l.as_mut() {
             node.set_position(*rest);
             node.set_basis(Basis::from_euler(
                 EulerOrder::YXZ,
@@ -166,7 +179,14 @@ fn apply_fan_poses(actors: &mut [FanActor], poses: &[FanPose]) {
                 ),
             ));
         }
-        if let Some((node, rest)) = actor.arm_r.as_mut() {
+        if let Some((node, rest)) = actor.forearm_l.as_mut() {
+            node.set_position(*rest);
+            node.set_basis(Basis::from_euler(
+                EulerOrder::YXZ,
+                Vector3::new(pose.forearm_l_pitch_rad, pose.forearm_l_yaw_rad, 0.0),
+            ));
+        }
+        if let Some((node, rest)) = actor.upper_arm_r.as_mut() {
             node.set_position(*rest);
             node.set_basis(Basis::from_euler(
                 EulerOrder::YXZ,
@@ -177,7 +197,31 @@ fn apply_fan_poses(actors: &mut [FanActor], poses: &[FanPose]) {
                 ),
             ));
         }
+        if let Some((node, rest)) = actor.forearm_r.as_mut() {
+            node.set_position(*rest);
+            node.set_basis(Basis::from_euler(
+                EulerOrder::YXZ,
+                Vector3::new(pose.forearm_r_pitch_rad, pose.forearm_r_yaw_rad, 0.0),
+            ));
+        }
     }
+}
+
+fn fan_part<'a>(parts: &'a [NamedPart], name: &str) -> Option<&'a NamedPart> {
+    parts.iter().find(|p| p.name == name)
+}
+
+fn attach_fan_part(
+    parent: &mut Gd<Node3D>,
+    part: &NamedPart,
+    local: Vector3,
+) -> Gd<MeshInstance3D> {
+    let mut mesh_node = MeshInstance3D::new_alloc();
+    mesh_node.set_name(&part.name);
+    mesh_node.set_mesh(&part.mesh);
+    mesh_node.set_position(local);
+    parent.add_child(&mesh_node);
+    mesh_node
 }
 
 fn spawn_crowd_group(
@@ -205,33 +249,93 @@ fn spawn_crowd_group(
         let mut fan_root = Node3D::new_alloc();
         fan_root.set_name(&format!("Fan_{idx}"));
 
+        let legs_p = fan_part(&prop.parts, "Legs");
+        let torso_p = fan_part(&prop.parts, "Torso");
+        let head_p = fan_part(&prop.parts, "Head");
+        let uarm_l_p = fan_part(&prop.parts, "UpperArmL");
+        let farm_l_p = fan_part(&prop.parts, "ForearmL");
+        let uarm_r_p = fan_part(&prop.parts, "UpperArmR");
+        let farm_r_p = fan_part(&prop.parts, "ForearmR");
+
+        let torso_rest = torso_p.map(|p| p.rest_offset).unwrap_or(Vector3::ZERO);
+        let uarm_l_rest = uarm_l_p.map(|p| p.rest_offset).unwrap_or(Vector3::ZERO);
+        let uarm_r_rest = uarm_r_p.map(|p| p.rest_offset).unwrap_or(Vector3::ZERO);
+
         let mut actor = FanActor {
             pose_index: idx,
             root: fan_root.clone(),
             legs: None,
             torso: None,
             head: None,
-            arm_l: None,
-            arm_r: None,
+            upper_arm_l: None,
+            forearm_l: None,
+            upper_arm_r: None,
+            forearm_r: None,
         };
 
-        for part in &prop.parts {
-            let mut mesh_node = MeshInstance3D::new_alloc();
-            mesh_node.set_name(&part.name);
-            mesh_node.set_mesh(&part.mesh);
-            mesh_node.set_position(part.rest_offset);
-            fan_root.add_child(&mesh_node);
-            let slot = match part.name.as_str() {
-                "Legs" => Some(&mut actor.legs),
-                "Torso" => Some(&mut actor.torso),
-                "Head" => Some(&mut actor.head),
-                "ArmL" => Some(&mut actor.arm_l),
-                "ArmR" => Some(&mut actor.arm_r),
-                _ => None,
+        let mut torso_mesh: Option<Gd<Node3D>> = None;
+        let mut uarm_l_mesh: Option<Gd<Node3D>> = None;
+        let mut uarm_r_mesh: Option<Gd<Node3D>> = None;
+
+        if let Some(part) = legs_p {
+            let mesh_node = attach_fan_part(&mut fan_root, part, part.rest_offset);
+            actor.legs = Some((mesh_node, part.rest_offset));
+        }
+        if let Some(part) = torso_p {
+            let mesh_node = attach_fan_part(&mut fan_root, part, part.rest_offset);
+            torso_mesh = Some(mesh_node.clone().upcast());
+            actor.torso = Some((mesh_node, part.rest_offset));
+        }
+        if let Some(part) = head_p {
+            let local = part.rest_offset - torso_rest;
+            let mesh_node = if let Some(torso) = torso_mesh.as_mut() {
+                attach_fan_part(torso, part, local)
+            } else {
+                attach_fan_part(&mut fan_root, part, local)
             };
-            if let Some(target) = slot {
-                *target = Some((mesh_node, part.rest_offset));
-            }
+            actor.head = Some((mesh_node, local));
+        }
+        if let Some(part) = uarm_l_p {
+            let local = part.rest_offset - torso_rest;
+            let mesh_node = if let Some(torso) = torso_mesh.as_mut() {
+                attach_fan_part(torso, part, local)
+            } else {
+                attach_fan_part(&mut fan_root, part, local)
+            };
+            uarm_l_mesh = Some(mesh_node.clone().upcast());
+            actor.upper_arm_l = Some((mesh_node, local));
+        }
+        if let Some(part) = farm_l_p {
+            let local = part.rest_offset - uarm_l_rest;
+            let mesh_node = if let Some(uarm) = uarm_l_mesh.as_mut() {
+                attach_fan_part(uarm, part, local)
+            } else if let Some(torso) = torso_mesh.as_mut() {
+                attach_fan_part(torso, part, local)
+            } else {
+                attach_fan_part(&mut fan_root, part, local)
+            };
+            actor.forearm_l = Some((mesh_node, local));
+        }
+        if let Some(part) = uarm_r_p {
+            let local = part.rest_offset - torso_rest;
+            let mesh_node = if let Some(torso) = torso_mesh.as_mut() {
+                attach_fan_part(torso, part, local)
+            } else {
+                attach_fan_part(&mut fan_root, part, local)
+            };
+            uarm_r_mesh = Some(mesh_node.clone().upcast());
+            actor.upper_arm_r = Some((mesh_node, local));
+        }
+        if let Some(part) = farm_r_p {
+            let local = part.rest_offset - uarm_r_rest;
+            let mesh_node = if let Some(uarm) = uarm_r_mesh.as_mut() {
+                attach_fan_part(uarm, part, local)
+            } else if let Some(torso) = torso_mesh.as_mut() {
+                attach_fan_part(torso, part, local)
+            } else {
+                attach_fan_part(&mut fan_root, part, local)
+            };
+            actor.forearm_r = Some((mesh_node, local));
         }
 
         group.add_child(&fan_root);
@@ -306,6 +410,7 @@ pub(crate) fn spawn_course_crowds(
                 if let Some(p) = try_roadside_fan(
                     course,
                     field,
+                    &theme.name,
                     start_origin,
                     dist,
                     side,
@@ -331,6 +436,7 @@ pub(crate) fn spawn_course_crowds(
                 if let Some(p) = try_roadside_fan(
                     course,
                     field,
+                    &theme.name,
                     start_origin,
                     dist,
                     side,
@@ -389,6 +495,7 @@ pub(crate) fn spawn_course_crowds(
                 &mut root,
                 course,
                 field,
+                &theme.name,
                 &crossings,
                 &meshes,
                 candidate_dist,
@@ -423,6 +530,7 @@ pub(crate) fn spawn_course_crowds(
                 &mut root,
                 course,
                 field,
+                &theme.name,
                 &crossings,
                 &meshes,
                 center_dist,
@@ -451,6 +559,7 @@ fn spawn_roadside_pocket(
     root: &mut Gd<Node3D>,
     course: &Course,
     field: &Field,
+    theme_name: &str,
     crossings: &[(f64, f64)],
     meshes: &FanMeshSet,
     center_dist: f64,
@@ -512,6 +621,7 @@ fn spawn_roadside_pocket(
         if let Some(p) = try_roadside_fan(
             course,
             field,
+            theme_name,
             origin,
             dist,
             side,
@@ -561,6 +671,7 @@ pub(crate) fn spawn_village_crowd(
     field: &Field,
     site: &PlacedLandmark,
     catalog: &Catalog,
+    climate: CrowdClimate,
     seed: u64,
 ) {
     const SPOTS: [(f32, f32); 5] = [
@@ -586,7 +697,7 @@ pub(crate) fn spawn_village_crowd(
         let dx = -lx;
         let dz = target_z - lz;
         let yaw = (-dx).atan2(-dz) + rng.range_f32(-0.24, 0.24);
-        placements.push(make_fan_placement(lx, ly, lz, yaw, &mut rng));
+        placements.push(make_fan_placement(lx, ly, lz, yaw, climate, &mut rng));
     }
 
     spawn_crowd_group(
@@ -600,7 +711,12 @@ pub(crate) fn spawn_village_crowd(
 }
 
 /// Spawn four cheering spectators flanking a segment finish gantry in arch-local space.
-pub(crate) fn spawn_finish_arch_crowd(parent: &mut Gd<Node3D>, meshes: &FanMeshSet, seed: u64) {
+pub(crate) fn spawn_finish_arch_crowd(
+    parent: &mut Gd<Node3D>,
+    meshes: &FanMeshSet,
+    climate: CrowdClimate,
+    seed: u64,
+) {
     const SPOTS: [(f32, f32); 4] = [(-5.2, -1.5), (-5.9, 1.6), (5.2, -1.4), (5.9, 1.7)];
 
     let mut rng = CrowdRng::new(seed ^ 0x4649_4E49_5348_0001);
@@ -610,7 +726,7 @@ pub(crate) fn spawn_finish_arch_crowd(parent: &mut Gd<Node3D>, meshes: &FanMeshS
         let dx = -lx;
         let dz = -lz;
         let yaw = (-dx).atan2(-dz) + rng.range_f32(-0.18, 0.18);
-        placements.push(make_fan_placement(lx, -0.02, lz, yaw, &mut rng));
+        placements.push(make_fan_placement(lx, -0.02, lz, yaw, climate, &mut rng));
     }
 
     spawn_crowd_group(
@@ -627,6 +743,7 @@ pub(crate) fn spawn_finish_arch_crowd(parent: &mut Gd<Node3D>, meshes: &FanMeshS
 fn try_roadside_fan(
     course: &Course,
     field: &Field,
+    theme_name: &str,
     origin: Vector3,
     dist: f64,
     side: f32,
@@ -656,6 +773,7 @@ fn try_roadside_fan(
     }
 
     let wy = field.height(wx, wz) - 0.03;
+    let climate = CrowdClimate::for_theme_and_elevation(theme_name, wy);
     let dx = pos[0] - wx;
     let dz = pos[2] - wz;
     let base_yaw_rad = (-dx).atan2(-dz) + rng.range_f32(-0.22, 0.22);
@@ -665,6 +783,7 @@ fn try_roadside_fan(
         wy - origin.y,
         wz - origin.z,
         base_yaw_rad,
+        climate,
         rng,
     ))
 }
@@ -674,9 +793,11 @@ fn make_fan_placement(
     y: f32,
     z: f32,
     base_yaw_rad: f32,
+    climate: CrowdClimate,
     rng: &mut CrowdRng,
 ) -> FanPlacement {
-    let variant = FanVariant::ALL[(rng.next_u32() as usize) % FanVariant::ALL.len()];
+    let pool = FanVariant::for_climate(climate);
+    let variant = pool[(rng.next_u32() as usize) % pool.len()];
     let style = variant.default_style(rng.next_u32());
     let scale = rng.range_f32(0.94, 1.06);
     let phase_offset = rng.range_f32(0.0, TAU);

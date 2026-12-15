@@ -108,12 +108,12 @@
   ],
   "images": [
     {
-      "name": "quay_wall_stone.png",
-      "uri": "../textures/quay_wall_stone.png"
+      "name": "mat_alpine_stone.png",
+      "uri": "../textures/mat_alpine_stone.png"
     },
     {
-      "name": "quay_wall_iron.png",
-      "uri": "../textures/quay_wall_iron.png"
+      "name": "mat_forged_iron.png",
+      "uri": "../textures/mat_forged_iron.png"
     }
   ],
   "accessors": [

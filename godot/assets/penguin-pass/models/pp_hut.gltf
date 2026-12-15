@@ -155,8 +155,8 @@
       "uri": "../textures/bridge_stone.png"
     },
     {
-      "name": "hut_roof.png",
-      "uri": "../textures/hut_roof.png"
+      "name": "mat_alpine_roof_tile.png",
+      "uri": "../textures/mat_alpine_roof_tile.png"
     },
     {
       "name": "hut_door.png",

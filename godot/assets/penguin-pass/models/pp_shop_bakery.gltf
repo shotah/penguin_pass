@@ -473,20 +473,20 @@
   ],
   "images": [
     {
-      "name": "shop_bakery_stone.png",
-      "uri": "../textures/shop_bakery_stone.png"
+      "name": "mat_alpine_stone.png",
+      "uri": "../textures/mat_alpine_stone.png"
     },
     {
-      "name": "shop_bakery_plaster.png",
-      "uri": "../textures/shop_bakery_plaster.png"
+      "name": "mat_alpine_plaster.png",
+      "uri": "../textures/mat_alpine_plaster.png"
     },
     {
-      "name": "shop_bakery_wood.png",
-      "uri": "../textures/shop_bakery_wood.png"
+      "name": "mat_alpine_wood.png",
+      "uri": "../textures/mat_alpine_wood.png"
     },
     {
-      "name": "shop_bakery_roof.png",
-      "uri": "../textures/shop_bakery_roof.png"
+      "name": "mat_alpine_roof_slate.png",
+      "uri": "../textures/mat_alpine_roof_slate.png"
     },
     {
       "name": "shop_bakery_awning.png",

@@ -75,7 +75,10 @@ and these operational rules:
    on Gemini 4 Neon (`gemini-4-neon-*`).
 2. **Strictly ONE model per Gemini 4 Neon worker:** Never assign two or more
    models to the same subagent task. Each model gets its own dedicated script
-   and unique texture filename prefix so parallel workers never collide.
+   under `tools/models/`, and references shared material-named textures
+   (`<material>_<variant>.png`, read-only if already present) per
+   [`docs/blender-assets.md`](blender-assets.md#textures) instead of creating
+   per-asset duplicate PNGs.
 3. **Two-Pass Authoring Per Model (Reduces runtime & prevents timeouts):**
    - **Pass 1 — Rough Draft / Blockout:**
      - Create `tools/models/<model_id>.py` with exact real-world dimensions,

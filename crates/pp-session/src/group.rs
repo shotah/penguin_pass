@@ -494,6 +494,7 @@ fn seed_of(choice: &CourseChoice) -> u64 {
         CourseChoice::PenguinPass => 1,
         CourseChoice::LonelyRoad => 2,
         CourseChoice::MillbrookCrossing => 3,
+        CourseChoice::RedrockCaldera => 4,
         CourseChoice::Custom { id } => fnv1a(id),
         CourseChoice::Generated { seed, .. } => *seed,
         CourseChoice::Trail { seed, .. } => *seed,

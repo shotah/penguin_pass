@@ -174,12 +174,12 @@
   ],
   "images": [
     {
-      "name": "plaza_flagstone.png",
-      "uri": "../textures/plaza_flagstone.png"
+      "name": "mat_granite_flagstone.png",
+      "uri": "../textures/mat_granite_flagstone.png"
     },
     {
-      "name": "plaza_granite.png",
-      "uri": "../textures/plaza_granite.png"
+      "name": "mat_granite_curb.png",
+      "uri": "../textures/mat_granite_curb.png"
     }
   ],
   "accessors": [

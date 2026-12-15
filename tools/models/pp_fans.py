@@ -440,7 +440,7 @@ def build_fan_alpine(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], s
     base.add_faceted_loft(bm_head, b_rings, beanie_fn, end_tip=h_origin + uz * (0.148 * hs), smooth=True)
 
     # ArmR: brass Swiss cowbell
-    bm_armr, _ = parts["ArmR"]
+    bm_armr, _ = parts["ForearmR"]
     grip = Vector(base.hand_grip_local(spec, side=1))
     add_oriented_box(bm_armr, grip + Vector((0.0, 0.005 * s, -0.025 * s)), (0.022 * s, 0.056 * s, 0.086 * s), leather_fn, bevel=0.005 * s, smooth=True)
     bell_top = grip + Vector((0.0, 0.015 * s, -0.065 * s))
@@ -545,7 +545,7 @@ def build_fan_jersey(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], s
     base.add_faceted_sphere(bm_head, h_origin + uz * (0.116 * hs), 0.011 * hs, 0.011 * hs, 0.006 * hs, ember_fn, subdivisions=2, smooth=True)
     add_curved_cap_brim(bm_head, h_origin, rot_m, hs, navy_fn)
 
-    bm_armr, _ = parts["ArmR"]
+    bm_armr, _ = parts["ForearmR"]
     grip = Vector(base.hand_grip_local(spec, side=1))
     p_butt = grip + Vector((0.0, 0.008 * s, 0.038 * s))
     p_tip = grip + Vector((0.0, 0.008 * s, -0.580 * s))
@@ -802,7 +802,7 @@ def build_fan_winter(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], s
         base.add_faceted_sphere(bm_head, pom_c + off, 0.023 * hs, 0.023 * hs, 0.023 * hs, pom_fn, subdivisions=1, smooth=True)
     base.add_faceted_sphere(bm_head, pom_c + uz * (0.017 * hs), 0.023 * hs, 0.023 * hs, 0.021 * hs, pom_fn, subdivisions=1, smooth=True)
 
-    bm_armr, _ = parts["ArmR"]
+    bm_armr, _ = parts["ForearmR"]
     grip = Vector(base.hand_grip_local(spec, side=1))
     base.add_capsule(bm_armr, grip + Vector((0.0, 0.008 * s, 0.035 * s)), grip + Vector((0.0, 0.008 * s, -0.235 * s)), 0.013 * s, 0.012 * s, segs=12, color_fn=wood_fn, smooth=True)
     sign_c = grip + Vector((0.0, 0.008 * s, -0.355 * s))
@@ -1098,70 +1098,79 @@ def build_fan_kid(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], str]
         height_m=1.44,
         shoulder_w=0.35,
         hip_w=0.20,
-        torso_depth=0.19,
+        torso_depth=0.185,
         waist_taper=0.92,
         stance_spread=1.36,
         toe_out_deg=13.0,
         head_scale=1.18,  # Natural youthful head-to-body ratio!
-        jacket_flare=1.05,
+        jacket_flare=1.02,
         shorts=True,
-        sleeve_style="long",
-        hair_style="curly",
+        sleeve_style="short",
+        hair_style="hat_tuck",
+        chest_stripe=True,
         skin=base.hex_srgb(0xC58C68),
         pants=base.hex_srgb(0xD29B3C),  # Warm mustard shorts
         shoes=base.hex_srgb(0xD94E3B),  # Bright coral sneakers
         socks=base.hex_srgb(0xF0ECE2),
-        shirt_main=base.hex_srgb(0x3D85B8),  # Bright sky-blue hoodie
-        shirt_trim=base.hex_srgb(0x2F6B96),
+        shirt_main=base.hex_srgb(0x3D85B8),  # Bright sky-blue summer graphic tee
+        shirt_trim=base.hex_srgb(0xF0E6CC),
         eyes=base.hex_srgb(0x282422),
         hair=base.hex_srgb(0x32241C),
     )
     s = spec.height_m / 1.72
+    hs = s * spec.head_scale
     parts = base.build_base_person(spec, mat)
 
-    hoodie_fn = _color_const(base.hex_srgb(0x3D85B8), ao=0.98)
-    hoodie_dark_fn = _color_const(base.hex_srgb(0x2F6B96), ao=0.96)
+    tee_fn = _color_const(base.hex_srgb(0x3D85B8), ao=0.98)
+    cap_fn = _color_const(base.hex_srgb(0xD94E3B), ao=0.98)
+    cap_brim_fn = _color_const(base.hex_srgb(0x2A3F5F), ao=0.96)
     foam_fn = _color_const(base.hex_srgb(0xF0B840), ao=1.00)
     foam_stripe_fn = _color_const(base.hex_srgb(0x2A3F5F), ao=0.96)
 
     bm_torso, t_piv = parts["Torso"]
     tz = t_piv[2]
-    # Cozy ribbed hoodie hem + front kangaroo pocket
     add_waist_hem(
         bm_torso,
         tz,
         [
-            (0.835 * s, -0.004 * s, spec.hip_w * 0.80, spec.torso_depth * 0.56),
-            (0.895 * s, -0.003 * s, spec.hip_w * 0.83, spec.torso_depth * 0.58),
-            (0.960 * s, -0.001 * s, spec.hip_w * 0.76, spec.torso_depth * 0.54),
+            (0.840 * s, -0.004 * s, spec.hip_w * 0.76, spec.torso_depth * 0.52),
+            (0.895 * s, -0.003 * s, spec.hip_w * 0.77, spec.torso_depth * 0.53),
+            (0.955 * s, -0.001 * s, spec.hip_w * 0.71, spec.torso_depth * 0.49),
         ],
-        hoodie_fn,
+        tee_fn,
     )
-    add_oriented_box(bm_torso, (0.0, spec.torso_depth * 0.55, 0.99 * s - tz), (0.165 * s, 0.036 * s, 0.115 * s), hoodie_dark_fn, bevel=0.014 * s, smooth=True)
-    # Draped sweatshirt hood pooled naturally behind neck & upper back (-Y)
-    add_torus_ring(bm_torso, (0.0, -0.012 * s, 1.385 * s - tz), 0.102 * s, 0.108 * s, 0.034 * s, hoodie_fn, major_segs=22, minor_segs=10, rot_euler=(math.radians(-16.0), 0.0, 0.0), tube_rz=0.038 * s)
-    base.add_faceted_sphere(bm_torso, Vector((0.0, -0.095 * s, 1.305 * s - tz)), 0.088 * s, 0.048 * s, 0.072 * s, hoodie_fn, subdivisions=2, smooth=True)
 
-    # ArmR: oversized cheerful sun-gold #1 foam cheer hand worn right over the fist!
-    bm_armr, _ = parts["ArmR"]
+    # Head: cheerful red & navy baseball cap with curved visor + curly hair tufts peeking out back
+    bm_head, _ = parts["Head"]
+    tilt = math.radians(-10.0)
+    rot_m = Euler((tilt, 0.0, 0.0), "XYZ").to_matrix()
+    h_origin = Vector((0.0, -0.006 * hs, 0.200 * hs))
+    rx_u, ry_u, uz = rot_m @ Vector((1, 0, 0)), rot_m @ Vector((0, 1, 0)), rot_m @ Vector((0, 0, 1))
+    cap_rings = [
+        base.make_ellipse_ring(h_origin + uz * (0.000 * hs), rx_u, ry_u, 0.097 * hs, 0.106 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.036 * hs), rx_u, ry_u, 0.095 * hs, 0.104 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.070 * hs), rx_u, ry_u, 0.082 * hs, 0.089 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.094 * hs), rx_u, ry_u, 0.052 * hs, 0.056 * hs, 24),
+    ]
+    base.add_faceted_loft(bm_head, cap_rings, cap_fn, end_tip=h_origin + uz * (0.104 * hs), smooth=True)
+    add_curved_cap_brim(bm_head, h_origin + uz * (0.005 * hs), rot_m, hs * 1.06, cap_brim_fn)
+    base.add_faceted_sphere(bm_head, h_origin + uz * (0.106 * hs), 0.011 * hs, 0.011 * hs, 0.008 * hs, cap_brim_fn, subdivisions=1, smooth=True)
+
+    # ForearmR: oversized cheerful sun-gold #1 foam cheer hand worn right over the fist!
+    bm_armr, _ = parts["ForearmR"]
     grip = Vector(base.hand_grip_local(spec, side=1))
-    # Remember local -Z points UP overhead when ArmR pitches +145 deg!
     palm_c = grip + Vector((0.0, 0.006 * s, -0.095 * s))
-    # Wide flat rounded foam mitten palm
     add_oriented_box(bm_armr, palm_c, (0.155 * s, 0.036 * s, 0.185 * s), foam_fn, bevel=0.016 * s, smooth=True)
-    # Tall pointing index finger extending toward -Z (straight up when waving!)
     base.add_capsule(bm_armr, palm_c + Vector((-0.040 * s, 0.0, -0.080 * s)), palm_c + Vector((-0.040 * s, 0.0, -0.255 * s)), 0.025 * s, 0.021 * s, segs=12, color_fn=foam_fn, smooth=True)
-    # Side thumb sticking out
     base.add_capsule(bm_armr, palm_c + Vector((-0.068 * s, 0.0, 0.025 * s)), palm_c + Vector((-0.115 * s, 0.0, -0.035 * s)), 0.022 * s, 0.019 * s, segs=10, color_fn=foam_fn, smooth=True)
-    # Navy "#1" graphic bar on both faces of the foam palm
     for face_sgn in (-1.0, 1.0):
         add_oriented_box(bm_armr, palm_c + Vector((0.010 * s, face_sgn * 0.020 * s, 0.005 * s)), (0.024 * s, 0.008 * s, 0.095 * s), foam_stripe_fn, smooth=False)
 
     objs = base.finalize_parts_to_objects(parts, mat, name_prefix="pp_fan_kid")
     notes = (
-        "Naturally proportioned 5-part rigid cheering youth fan (~1.44 m, facing glTF -Z, soles at Y = 0.0). "
-        "Sky-blue hoodie with kangaroo pocket and draped hood, mustard shorts, bright coral sneakers, "
-        "sculpted curly hair, and oversized sun-gold #1 foam cheer hand. tools/models/pp_fans.py."
+        "Naturally proportioned 7-part articulated cheering youth fan (~1.44 m, facing glTF -Z, soles at Y = 0.0). "
+        "Sky-blue graphic short-sleeve tee, red & navy baseball cap, mustard shorts, bright coral sneakers, "
+        "and oversized sun-gold #1 foam cheer hand. tools/models/pp_fans.py."
     )
     return objs, notes
 
@@ -1240,7 +1249,7 @@ def build_fan_cyclist_offbike(mat: bpy.types.Material) -> tuple[list[bpy.types.O
     add_ponytail(bm_head, hs, hair_fn, mint_fn, z_anchor=0.168)
 
     # ArmR: team cycling bidon (water bottle) held up to cheer / offer hand-up!
-    bm_armr, _ = parts["ArmR"]
+    bm_armr, _ = parts["ForearmR"]
     grip = Vector(base.hand_grip_local(spec, side=1))
     b_rings = [
         base.make_ellipse_ring(grip + Vector((0.0, 0.008 * s, 0.070 * s)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.037 * s, 0.037 * s, 18),
@@ -1365,7 +1374,7 @@ def build_fan_tourist(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], 
     add_torus_ring(bm_head, h_origin + uz * (0.022 * hs), 0.099 * hs, 0.110 * hs, 0.011 * hs, navy_fn, major_segs=24, minor_segs=10, rot_euler=(tilt, 0.0, 0.0), tube_rz=0.015 * hs)
 
     # ArmR: traditional wooden alpine ratchet / clapper noisemaker!
-    bm_armr, _ = parts["ArmR"]
+    bm_armr, _ = parts["ForearmR"]
     grip = Vector(base.hand_grip_local(spec, side=1))
     base.add_capsule(bm_armr, grip + Vector((0.0, 0.008 * s, 0.030 * s)), grip + Vector((0.0, 0.008 * s, -0.155 * s)), 0.013 * s, 0.012 * s, segs=10, color_fn=wood_dark_fn, smooth=True)
     # Ratchet wheel hub + flat wooden soundboard paddle sticking out sideways (+X)
@@ -1378,6 +1387,354 @@ def build_fan_tourist(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], 
         "Naturally proportioned 5-part rigid cheering roadside tourist fan (~1.73 m, facing glTF -Z, soles at Y = 0.0). "
         "Terracotta summer shirt, sand shorts, leather crossbody sling bag, sun-gold & navy bucket hat, "
         "and wooden alpine ratchet noisemaker in right hand. tools/models/pp_fans.py."
+    )
+    return objs, notes
+
+
+# ---------------------------------------------------------------------------
+# 11. pp_fan_nordic (Cold/Alpine: Fair-Isle wool sweater, earflap hat, camp mug)
+# ---------------------------------------------------------------------------
+
+
+def build_fan_nordic(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], str]:
+    spec = base.PersonSpec(
+        height_m=1.76,
+        shoulder_w=0.44,
+        hip_w=0.24,
+        torso_depth=0.23,
+        waist_taper=0.92,
+        stance_spread=1.32,
+        toe_out_deg=12.0,
+        head_scale=1.07,
+        jacket_flare=1.04,
+        sleeve_style="long",
+        hair_style="hat_tuck",
+        chest_stripe=True,
+        skin=base.hex_srgb(0xE8C0A2),
+        pants=base.hex_srgb(0x8C643C),  # Warm caramel corduroy trousers
+        shoes=base.hex_srgb(0x4A3428),
+        socks=base.hex_srgb(0xEFEAE0),
+        shirt_main=base.hex_srgb(0x2B4464),  # Deep Nordic navy wool sweater
+        shirt_trim=base.hex_srgb(0xEFE8D8),  # Cream Fair-Isle band & cuffs
+        eyes=base.hex_srgb(0x2A3240),
+        hair=base.hex_srgb(0xB88B54),
+    )
+    s = spec.height_m / 1.72
+    hs = s * spec.head_scale
+    parts = base.build_base_person(spec, mat)
+
+    navy_fn = _color_const(base.hex_srgb(0x2B4464), ao=0.98)
+    cream_fn = _color_const(base.hex_srgb(0xEFE8D8), ao=0.99)
+    rust_fn = _color_const(base.hex_srgb(0xC8523A), ao=0.98)
+    mug_fn = _color_const(base.hex_srgb(0xD84C38), ao=0.99)
+
+    bm_torso, t_piv = parts["Torso"]
+    tz = t_piv[2]
+    add_waist_hem(
+        bm_torso,
+        tz,
+        [
+            (0.835 * s, -0.004 * s, spec.hip_w * 0.77, spec.torso_depth * 0.53),
+            (0.895 * s, -0.003 * s, spec.hip_w * 0.78, spec.torso_depth * 0.54),
+            (0.955 * s, -0.001 * s, spec.hip_w * 0.72, spec.torso_depth * 0.50),
+        ],
+        navy_fn,
+    )
+    # Chunky turtleneck knit collar + rust Nordic accent stripe around upper chest
+    add_torus_ring(bm_torso, (0.0, 0.004 * s, 1.392 * s - tz), 0.082 * s, 0.080 * s, 0.026 * s, cream_fn, major_segs=22, minor_segs=10, tube_rz=0.032 * s)
+    add_torus_ring(bm_torso, (0.0, 0.011 * s, 1.245 * s - tz), spec.shoulder_w * 0.46, spec.torso_depth * 0.53, 0.012 * s, rust_fn, major_segs=24, minor_segs=8)
+
+    # Head: cozy knit Nordic beanie with side earflaps and cream pom-pom
+    bm_head, _ = parts["Head"]
+    tilt = math.radians(-10.0)
+    rot_m = Euler((tilt, 0.0, 0.0), "XYZ").to_matrix()
+    h_origin = Vector((0.0, -0.008 * hs, 0.194 * hs))
+    rx_u, ry_u, uz = rot_m @ Vector((1, 0, 0)), rot_m @ Vector((0, 1, 0)), rot_m @ Vector((0, 0, 1))
+    add_torus_ring(bm_head, h_origin + uz * (0.008 * hs), 0.097 * hs, 0.106 * hs, 0.018 * hs, cream_fn, major_segs=24, minor_segs=10, rot_euler=(tilt, 0.0, 0.0))
+    hat_rings = [
+        base.make_ellipse_ring(h_origin + uz * (0.012 * hs), rx_u, ry_u, 0.098 * hs, 0.107 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.056 * hs), rx_u, ry_u, 0.090 * hs, 0.099 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.098 * hs), rx_u, ry_u, 0.068 * hs, 0.074 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.128 * hs), rx_u, ry_u, 0.030 * hs, 0.033 * hs, 24),
+    ]
+    base.add_faceted_loft(bm_head, hat_rings, rust_fn, end_tip=h_origin + uz * (0.138 * hs), smooth=True)
+    base.add_faceted_sphere(bm_head, h_origin + uz * (0.152 * hs), 0.030 * hs, 0.030 * hs, 0.028 * hs, cream_fn, subdivisions=2, smooth=True)
+    for side in (-1.0, 1.0):
+        base.add_capsule(
+            bm_head,
+            h_origin + rx_u * (side * 0.095 * hs) + uz * (0.002 * hs),
+            h_origin + rx_u * (side * 0.092 * hs) + uz * (-0.075 * hs),
+            0.022 * hs,
+            0.015 * hs,
+            segs=10,
+            color_fn=rust_fn,
+            smooth=True,
+        )
+
+    # ForearmR: warm red enameled alpine camp mug held upright in hand
+    bm_armr, _ = parts["ForearmR"]
+    grip = Vector(base.hand_grip_local(spec, side=1))
+    m_rings = [
+        base.make_ellipse_ring(grip + Vector((0.0, 0.012 * s, 0.052 * s)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.042 * s, 0.042 * s, 16),
+        base.make_ellipse_ring(grip + Vector((0.0, 0.012 * s, -0.048 * s)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.044 * s, 0.044 * s, 16),
+    ]
+    base.add_faceted_loft(bm_armr, m_rings, mug_fn, smooth=True)
+    add_torus_ring(bm_armr, grip + Vector((0.0, 0.012 * s, -0.048 * s)), 0.044 * s, 0.044 * s, 0.006 * s, cream_fn, major_segs=18, minor_segs=8)
+
+    objs = base.finalize_parts_to_objects(parts, mat, name_prefix="pp_fan_nordic")
+    notes = (
+        "Naturally proportioned 7-part articulated cold-weather Nordic alpine fan (~1.76 m, facing glTF -Z, soles at Y = 0.0). "
+        "Navy & cream wool sweater with rust Nordic chest band, caramel corduroys, earflap pom-pom beanie, and "
+        "enameled camp mug. tools/models/pp_fans.py."
+    )
+    return objs, notes
+
+
+# ---------------------------------------------------------------------------
+# 12. pp_fan_desert_local (Hot/Desert: linen camp shirt, bandana, straw canyon hat, cowbell)
+# ---------------------------------------------------------------------------
+
+
+def build_fan_desert_local(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], str]:
+    spec = base.PersonSpec(
+        height_m=1.78,
+        shoulder_w=0.44,
+        hip_w=0.235,
+        torso_depth=0.22,
+        waist_taper=0.89,
+        stance_spread=1.34,
+        toe_out_deg=13.0,
+        head_scale=1.07,
+        jacket_flare=1.02,
+        sleeve_style="rolled",
+        hair_style="hat_tuck",
+        beard=True,
+        skin=base.hex_srgb(0xC2865E),
+        pants=base.hex_srgb(0x4D6682),  # Sun-faded desert denim
+        shoes=base.hex_srgb(0x7A4F30),  # Tan desert leather boots
+        socks=base.hex_srgb(0xEFEAE0),
+        shirt_main=base.hex_srgb(0xEFE4CC),  # Breezy cream sun-bleached linen camp shirt
+        shirt_trim=base.hex_srgb(0xD8C6A4),
+        eyes=base.hex_srgb(0x28221E),
+        hair=base.hex_srgb(0x362820),
+    )
+    s = spec.height_m / 1.72
+    hs = s * spec.head_scale
+    parts = base.build_base_person(spec, mat)
+
+    linen_fn = _color_const(base.hex_srgb(0xEFE4CC), ao=0.98)
+    bandana_fn = _color_const(base.hex_srgb(0xC85234), ao=0.98)
+    leather_fn = _color_const(base.hex_srgb(0x6D4528), ao=0.95)
+    straw_fn = _color_const(base.hex_srgb(0xDFC27D), ao=0.99)
+    brass_fn = _color_const(base.hex_srgb(0xD8AC3C), ao=1.00)
+    clapper_fn = _color_const(base.hex_srgb(0x4E4234), ao=0.90)
+
+    bm_torso, t_piv = parts["Torso"]
+    tz = t_piv[2]
+    # Leather belt & brass buckle at waist + terracotta bandana kerchief around collar
+    add_torus_ring(bm_torso, (0.0, -0.002 * s, 0.875 * s - tz), spec.hip_w * 0.72, spec.torso_depth * 0.49, 0.015 * s, leather_fn, major_segs=24, minor_segs=8, tube_rz=0.022 * s)
+    add_oriented_box(bm_torso, (0.0, spec.torso_depth * 0.51, 0.875 * s - tz), (0.048 * s, 0.018 * s, 0.036 * s), brass_fn, bevel=0.004 * s, smooth=False)
+    add_torus_ring(bm_torso, (0.0, 0.006 * s, 1.385 * s - tz), 0.090 * s, 0.088 * s, 0.020 * s, bandana_fn, major_segs=24, minor_segs=10, rot_euler=(math.radians(10.0), 0.0, 0.0))
+    # Triangular bandana knot hanging over chest
+    b_rings = [
+        base.make_ellipse_ring(Vector((0.0, spec.torso_depth * 0.50, 1.355 * s - tz)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.068 * s, 0.020 * s, 14),
+        base.make_ellipse_ring(Vector((0.0, spec.torso_depth * 0.54, 1.295 * s - tz)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.044 * s, 0.018 * s, 14),
+        base.make_ellipse_ring(Vector((0.0, spec.torso_depth * 0.54, 1.235 * s - tz)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.014 * s, 0.012 * s, 14),
+    ]
+    base.add_faceted_loft(bm_torso, b_rings, bandana_fn, end_tip=Vector((0.0, spec.torso_depth * 0.53, 1.215 * s - tz)), smooth=True)
+    # Shirt chest pockets
+    for side in (-1.0, 1.0):
+        add_oriented_box(bm_torso, (side * 0.075 * s, spec.torso_depth * 0.53, 1.195 * s - tz), (0.068 * s, 0.016 * s, 0.074 * s), linen_fn, bevel=0.004 * s, smooth=True)
+
+    # Head: wide-brim woven straw desert ranch / canyon hat with turned-up side curl & leather band
+    bm_head, _ = parts["Head"]
+    tilt = math.radians(-8.0)
+    rot_m = Euler((tilt, 0.0, 0.0), "XYZ").to_matrix()
+    h_origin = Vector((0.0, -0.008 * hs, 0.206 * hs))
+    rx_u, ry_u, uz = rot_m @ Vector((1, 0, 0)), rot_m @ Vector((0, 1, 0)), rot_m @ Vector((0, 0, 1))
+    add_curved_sun_hat_brim(bm_head, h_origin, rot_m, hs, straw_fn, outer_rx=0.195, outer_ry=0.205, drop_z=-0.016, wave_amp=0.014)
+    crown_rings = [
+        base.make_ellipse_ring(h_origin + uz * (0.000 * hs), rx_u, ry_u, 0.100 * hs, 0.114 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.050 * hs), rx_u, ry_u, 0.092 * hs, 0.106 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.095 * hs), rx_u, ry_u, 0.076 * hs, 0.090 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.112 * hs), rx_u, ry_u, 0.048 * hs, 0.062 * hs, 24),
+    ]
+    base.add_faceted_loft(bm_head, crown_rings, straw_fn, end_tip=h_origin + uz * (0.116 * hs), smooth=True)
+    add_torus_ring(bm_head, h_origin + uz * (0.018 * hs), 0.100 * hs, 0.112 * hs, 0.011 * hs, leather_fn, major_segs=24, minor_segs=8, rot_euler=(tilt, 0.0, 0.0), tube_rz=0.015 * hs)
+
+    # ForearmR: brass roadside race cowbell!
+    bm_armr, _ = parts["ForearmR"]
+    grip = Vector(base.hand_grip_local(spec, side=1))
+    add_oriented_box(bm_armr, grip + Vector((0.0, 0.005 * s, -0.025 * s)), (0.022 * s, 0.056 * s, 0.086 * s), leather_fn, bevel=0.005 * s, smooth=True)
+    bell_top = grip + Vector((0.0, 0.015 * s, -0.065 * s))
+    bell_dir = Vector((0.0, 0.18, -0.983)).normalized()
+    bell_right = Vector((1.0, 0.0, 0.0))
+    bell_fwd = bell_right.cross(bell_dir).normalized()
+
+    def _bell_ring(dist: float, hx: float, hy: float) -> list[Vector]:
+        cen = bell_top + bell_dir * dist
+        return [
+            cen + bell_right * (math.copysign(abs(math.cos(2 * math.pi * i / 16)) ** 0.72, math.cos(2 * math.pi * i / 16)) * hx)
+            + bell_fwd * (math.copysign(abs(math.sin(2 * math.pi * i / 16)) ** 0.72, math.sin(2 * math.pi * i / 16)) * hy)
+            for i in range(16)
+        ]
+
+    bell_rings = [
+        _bell_ring(0.000, 0.032 * s, 0.021 * s),
+        _bell_ring(0.022 * s, 0.043 * s, 0.029 * s),
+        _bell_ring(0.080 * s, 0.056 * s, 0.039 * s),
+        _bell_ring(0.132 * s, 0.066 * s, 0.045 * s),
+        _bell_ring(0.152 * s, 0.072 * s, 0.049 * s),
+    ]
+    base.add_faceted_loft(bm_armr, bell_rings, brass_fn, smooth=True)
+    base.add_faceted_sphere(bm_armr, bell_top + bell_dir * (0.140 * s), 0.048 * s, 0.030 * s, 0.018 * s, clapper_fn, subdivisions=2, smooth=True)
+    base.add_faceted_sphere(bm_armr, bell_top + bell_dir * (0.162 * s), 0.019 * s, 0.019 * s, 0.019 * s, clapper_fn, subdivisions=2, smooth=True)
+
+    objs = base.finalize_parts_to_objects(parts, mat, name_prefix="pp_fan_desert_local")
+    notes = (
+        "Naturally proportioned 7-part articulated desert local fan (~1.78 m, facing glTF -Z, soles at Y = 0.0). "
+        "Rolled-sleeve cream linen camp shirt, terracotta bandana kerchief, leather belt, faded jeans, wide-brim "
+        "woven straw canyon hat, and brass cowbell. tools/models/pp_fans.py."
+    )
+    return objs, notes
+
+
+# ---------------------------------------------------------------------------
+# 13. pp_fan_summer_dress (Hot/Desert & Warm: turquoise sundress, sandals, sun hat)
+# ---------------------------------------------------------------------------
+
+
+def build_fan_summer_dress(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], str]:
+    spec = base.PersonSpec(
+        height_m=1.66,
+        shoulder_w=0.38,
+        hip_w=0.23,
+        torso_depth=0.20,
+        waist_taper=0.79,
+        stance_spread=1.22,
+        toe_out_deg=11.0,
+        head_scale=1.08,
+        jacket_flare=1.00,
+        skirt=True,
+        sandals=True,
+        sleeve_style="sleeveless",
+        hair_style="bob",
+        skin=base.hex_srgb(0xB87A56),
+        pants=base.hex_srgb(0x2E8C8E),  # Flowing turquoise summer sundress skirt
+        shoes=base.hex_srgb(0x7E5236),  # Warm tan leather summer sandals
+        socks=base.hex_srgb(0xB87A56),
+        shirt_main=base.hex_srgb(0x2E8C8E),  # Matching turquoise sleeveless sundress bodice
+        shirt_trim=base.hex_srgb(0xE8B244),  # Warm saffron waist sash & neckline trim
+        eyes=base.hex_srgb(0x241E1C),
+        hair=base.hex_srgb(0x2B201B),
+        lips=base.hex_srgb(0x8C483E),
+    )
+    s = spec.height_m / 1.72
+    hs = s * spec.head_scale
+    parts = base.build_base_person(spec, mat)
+
+    saffron_fn = _color_const(base.hex_srgb(0xE8B244), ao=0.99)
+    coral_fn = _color_const(base.hex_srgb(0xD95A42), ao=0.98)
+    straw_fn = _color_const(base.hex_srgb(0xE4CA86), ao=0.99)
+
+    bm_torso, t_piv = parts["Torso"]
+    tz = t_piv[2]
+    # Bright woven saffron waist sash + tie bow on side
+    add_torus_ring(bm_torso, (0.0, -0.002 * s, 0.905 * s - tz), spec.hip_w * 0.72, spec.torso_depth * 0.49, 0.018 * s, saffron_fn, major_segs=24, minor_segs=10, tube_rz=0.026 * s)
+    base.add_faceted_sphere(bm_torso, Vector((-spec.hip_w * 0.72, 0.025 * s, 0.905 * s - tz)), 0.024 * s, 0.022 * s, 0.020 * s, coral_fn, subdivisions=2, smooth=True)
+
+    # Head: breezy wide-brim woven sun hat with coral ribbon
+    bm_head, _ = parts["Head"]
+    tilt = math.radians(-13.0)
+    rot_m = Euler((tilt, 0.0, 0.0), "XYZ").to_matrix()
+    h_origin = Vector((0.0, -0.010 * hs, 0.214 * hs))
+    rx_u, ry_u, uz = rot_m @ Vector((1, 0, 0)), rot_m @ Vector((0, 1, 0)), rot_m @ Vector((0, 0, 1))
+    add_curved_sun_hat_brim(bm_head, h_origin, rot_m, hs, straw_fn, outer_rx=0.188, outer_ry=0.192, drop_z=0.018, wave_amp=0.012)
+    crown_rings = [
+        base.make_ellipse_ring(h_origin + uz * (0.002 * hs), rx_u, ry_u, 0.100 * hs, 0.112 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.044 * hs), rx_u, ry_u, 0.094 * hs, 0.105 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.082 * hs), rx_u, ry_u, 0.078 * hs, 0.086 * hs, 24),
+        base.make_ellipse_ring(h_origin + uz * (0.106 * hs), rx_u, ry_u, 0.042 * hs, 0.048 * hs, 24),
+    ]
+    base.add_faceted_loft(bm_head, crown_rings, straw_fn, end_tip=h_origin + uz * (0.112 * hs), smooth=True)
+    add_torus_ring(bm_head, h_origin + uz * (0.020 * hs), 0.100 * hs, 0.110 * hs, 0.011 * hs, coral_fn, major_segs=24, minor_segs=10, rot_euler=(tilt, 0.0, 0.0), tube_rz=0.016 * hs)
+
+    objs = base.finalize_parts_to_objects(parts, mat, name_prefix="pp_fan_summer_dress")
+    notes = (
+        "Naturally proportioned 7-part articulated warm-weather sundress spectator (~1.66 m, facing glTF -Z, soles at Y = 0.0). "
+        "Sleeveless turquoise sundress with saffron waist sash, leather sandals, dark wavy bob, and wide woven "
+        "straw sun hat with coral ribbon. tools/models/pp_fans.py."
+    )
+    return objs, notes
+
+
+# ---------------------------------------------------------------------------
+# 14. pp_fan_summer_runner (Hot/Desert & Warm: sleeveless tank, shorts, visor, bottle)
+# ---------------------------------------------------------------------------
+
+
+def build_fan_summer_runner(mat: bpy.types.Material) -> tuple[list[bpy.types.Object], str]:
+    spec = base.PersonSpec(
+        height_m=1.74,
+        shoulder_w=0.42,
+        hip_w=0.22,
+        torso_depth=0.21,
+        waist_taper=0.84,
+        stance_spread=1.34,
+        toe_out_deg=11.0,
+        head_scale=1.07,
+        jacket_flare=0.98,
+        shorts=True,
+        sleeve_style="sleeveless",
+        hair_style="ponytail_base",
+        sunglasses=True,
+        chest_stripe=True,
+        skin=base.hex_srgb(0x88563E),
+        pants=base.hex_srgb(0x2F3846),  # Charcoal athletic running shorts
+        shoes=base.hex_srgb(0x3CA39E),  # Bright turquoise running sneakers
+        socks=base.hex_srgb(0xF2EFE6),
+        shirt_main=base.hex_srgb(0xE26442),  # Vibrant coral athletic racing singlet/tank
+        shirt_trim=base.hex_srgb(0xF4EFE4),  # Crisp white athletic stripe
+        eyes=base.hex_srgb(0x241E1C),
+        hair=base.hex_srgb(0x241C18),
+        lips=base.hex_srgb(0x6E3E34),
+    )
+    s = spec.height_m / 1.72
+    hs = s * spec.head_scale
+    parts = base.build_base_person(spec, mat)
+
+    visor_fn = _color_const(base.hex_srgb(0xF4EFE4), ao=0.99)
+    coral_fn = _color_const(base.hex_srgb(0xE26442), ao=0.98)
+    hair_fn = _color_const(base.hex_srgb(0x241C18), ao=0.96)
+    bottle_fn = _color_const(base.hex_srgb(0x3CA39E), ao=0.99)
+    cap_fn = _color_const(base.hex_srgb(0x2F3846), ao=0.95)
+
+    # Head: open-top athletic sun visor + dark ponytail out the back
+    bm_head, _ = parts["Head"]
+    tilt = math.radians(-8.0)
+    rot_m = Euler((tilt, 0.0, 0.0), "XYZ").to_matrix()
+    h_origin = Vector((0.0, -0.004 * hs, 0.194 * hs))
+    add_torus_ring(bm_head, h_origin + Vector((0.0, 0.0, 0.004 * hs)), 0.095 * hs, 0.104 * hs, 0.015 * hs, visor_fn, major_segs=24, minor_segs=8, rot_euler=(tilt, 0.0, 0.0), tube_rz=0.020 * hs)
+    add_curved_cap_brim(bm_head, h_origin + Vector((0.0, 0.0, 0.002 * hs)), rot_m, hs * 1.06, visor_fn)
+    add_ponytail(bm_head, hs, hair_fn, coral_fn, z_anchor=0.175)
+
+    # ForearmR: bright teal sports water bottle held in hand
+    bm_armr, _ = parts["ForearmR"]
+    grip = Vector(base.hand_grip_local(spec, side=1))
+    b_rings = [
+        base.make_ellipse_ring(grip + Vector((0.0, 0.008 * s, 0.068 * s)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.036 * s, 0.036 * s, 16),
+        base.make_ellipse_ring(grip + Vector((0.0, 0.008 * s, -0.048 * s)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.037 * s, 0.037 * s, 16),
+        base.make_ellipse_ring(grip + Vector((0.0, 0.008 * s, -0.088 * s)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.031 * s, 0.031 * s, 16),
+        base.make_ellipse_ring(grip + Vector((0.0, 0.008 * s, -0.125 * s)), Vector((1, 0, 0)), Vector((0, 1, 0)), 0.034 * s, 0.034 * s, 16),
+    ]
+    base.add_faceted_loft(bm_armr, b_rings, bottle_fn, smooth=True)
+    base.add_capsule(bm_armr, grip + Vector((0.0, 0.008 * s, -0.125 * s)), grip + Vector((0.0, 0.008 * s, -0.158 * s)), 0.012 * s, 0.009 * s, segs=10, color_fn=cap_fn, smooth=True)
+
+    objs = base.finalize_parts_to_objects(parts, mat, name_prefix="pp_fan_summer_runner")
+    notes = (
+        "Naturally proportioned 7-part articulated warm-weather athletic spectator (~1.74 m, facing glTF -Z, soles at Y = 0.0). "
+        "Sleeveless coral racing tank, charcoal shorts, white sport sun visor, cycling sunglasses, ponytail, "
+        "turquoise sneakers, and sport water bottle. tools/models/pp_fans.py."
     )
     return objs, notes
 
@@ -1403,6 +1760,10 @@ def main() -> int:
         ("pp_fan_kid", build_fan_kid),
         ("pp_fan_cyclist_offbike", build_fan_cyclist_offbike),
         ("pp_fan_tourist", build_fan_tourist),
+        ("pp_fan_nordic", build_fan_nordic),
+        ("pp_fan_desert_local", build_fan_desert_local),
+        ("pp_fan_summer_dress", build_fan_summer_dress),
+        ("pp_fan_summer_runner", build_fan_summer_runner),
     ]
 
     fan_objs: dict[str, list[bpy.types.Object]] = {}
@@ -1411,7 +1772,7 @@ def main() -> int:
     for asset_id, builder in builders:
         objs, notes = builder(mat)
         gltf_path = base.export_fan_gltf(objs, asset_id)
-        info = base.verify_fan_gltf(gltf_path, asset_id, tri_range=(2500, 10500))
+        info = base.verify_fan_gltf(gltf_path, asset_id, tri_range=(2500, 12500))
         fan_objs[asset_id] = objs
 
         manifest_entries.append(
@@ -1427,7 +1788,7 @@ def main() -> int:
                 origin_at_base=True,
                 lift_m=0.0,
                 up_axis="Y",
-                scale="1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+                scale="1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
                 material_count=info["material_count"],
                 mesh_count=info["mesh_count"],
                 alpha_cutout=False,
@@ -1449,93 +1810,55 @@ def main() -> int:
     base.upsert_manifest(manifest_entries)
     print(f"updated {base.MANIFEST_PATH} with {len(manifest_entries)} crowd entries")
 
-    # 1. Close-up head portraits A (fans 1-5) & B (fans 6-10)
-    head_xs = [-1.18, -0.59, 0.00, 0.59, 1.18]
-    for suffix, chunk in [("a", builders[:5]), ("b", builders[5:])]:
-        head_instances = [
-            (fan_objs[aid], f"head_{aid}", (x, 0.0, 0.0), 156.0, None)
-            for (aid, _), x in zip(chunk, head_xs)
-        ]
-        base.render_studio_scene(
-            instances=head_instances,
-            out_path=os.path.join(base.PREVIEW_DIR, f"pp_fans_heads_{suffix}.png"),
-            cam_loc=(0.0, -4.35, 1.54),
-            cam_target=(0.0, 0.0, 1.48),
-            width=1600,
-            height=620,
-            samples=32,
-            scale_post_x=None,
-        )
+    # 1. Hot/Desert vs Cold/Alpine climate showcase with natural bent-elbow cheering poses!
+    cold_crew = [
+        ("pp_fan_alpine", (-2.65, -0.30, 0.0), 160.0, {"Torso": (-4, 3, 6), "Head": (4, 0, -14), "UpperArmL": (28, -14, 0), "ForearmL": (78, 0, -12), "UpperArmR": (118, 20, 0), "ForearmR": (56, 0, 10)}),
+        ("pp_fan_winter", (-1.75, -0.30, 0.0), 162.0, {"Torso": (-3, -2, 0), "Head": (3, 0, -8), "UpperArmL": (32, -16, 0), "ForearmL": (70, 0, -10), "UpperArmR": (128, 14, 0), "ForearmR": (36, 0, 8)}),
+        ("pp_fan_nordic", (-0.85, -0.30, 0.0), 164.0, {"Torso": (-4, 2, -4), "Head": (4, 0, 10), "UpperArmL": (112, -22, 0), "ForearmL": (42, 0, -12), "UpperArmR": (52, 12, 0), "ForearmR": (64, 0, 10)}),
+        ("pp_fan_villager", (-2.20, 0.65, 0.0), 165.0, {"Torso": (-3, 0, 0), "Head": (4, 0, -10), "UpperArmL": (34, -10, -12), "ForearmL": (92, 0, -28), "UpperArmR": (34, 10, 12), "ForearmR": (92, 0, 28)}),
+        ("pp_fan_hiker", (-1.25, 0.65, 0.0), 160.0, {"Torso": (-5, 3, 4), "Head": (5, 0, 14), "UpperArmL": (126, -24, 0), "ForearmL": (38, 0, -14), "UpperArmR": (126, 24, 0), "ForearmR": (38, 0, 14)}),
+    ]
+    hot_crew = [
+        ("pp_fan_desert_local", (0.55, -0.30, 0.0), 162.0, {"Torso": (-5, 3, 6), "Head": (4, 0, -12), "UpperArmL": (24, -12, 0), "ForearmL": (68, 0, -10), "UpperArmR": (120, 22, 0), "ForearmR": (58, 0, 10)}),
+        ("pp_fan_summer_dress", (1.45, -0.30, 0.0), 166.0, {"Torso": (-4, -3, 0), "Head": (4, 0, 10), "UpperArmL": (36, -10, -12), "ForearmL": (94, 0, -30), "UpperArmR": (36, 10, 12), "ForearmR": (94, 0, 30)}),
+        ("pp_fan_summer_runner", (2.35, -0.30, 0.0), 162.0, {"Torso": (-5, 4, -6), "Head": (5, 0, -14), "UpperArmL": (118, -22, 0), "ForearmL": (46, 0, -14), "UpperArmR": (124, 18, 0), "ForearmR": (42, 0, 12)}),
+        ("pp_fan_kid", (1.00, 0.65, 0.0), 164.0, {"Torso": (-6, 3, 0), "Head": (6, 0, -8), "UpperArmL": (122, -20, 0), "ForearmL": (36, 0, -10), "UpperArmR": (134, 16, 0), "ForearmR": (30, 0, 8)}),
+        ("pp_fan_tourist", (1.95, 0.65, 0.0), 162.0, {"Torso": (-4, -2, 5), "Head": (5, 0, 12), "UpperArmL": (28, -14, 0), "ForearmL": (76, 0, -10), "UpperArmR": (122, 20, 0), "ForearmR": (52, 0, 10)}),
+    ]
+    base.render_studio_scene(
+        instances=[
+            (fan_objs[aid], f"hc_{aid}", pos, yaw, pose)
+            for aid, pos, yaw, pose in cold_crew + hot_crew
+        ],
+        out_path=os.path.join(base.PREVIEW_DIR, "pp_fans_poses.png"),
+        cam_loc=(0.0, -9.20, 1.65),
+        cam_target=(0.0, 0.0, 1.02),
+        width=1680,
+        height=780,
+        samples=32,
+        scale_post_x=None,
+    )
 
-    # 2. Full 10-fan 2-row staggered lineup next to 1.8m scale post
-    front_xs = [-2.10, -1.05, 0.00, 1.05, 2.10]
-    back_xs = [-1.58, -0.53, 0.53, 1.58, 2.63]
+    # 2. Full 14-fan lineup in 2 rows (neutral relaxed elbow bend)
+    relaxed = {"ForearmL": (14.0, 0.0, 0.0), "ForearmR": (14.0, 0.0, 0.0)}
+    front_xs = [-2.70, -1.80, -0.90, 0.00, 0.90, 1.80, 2.70]
+    back_xs = [-2.25, -1.35, -0.45, 0.45, 1.35, 2.25, 3.15]
     lineup_instances = [
-        (fan_objs[aid], f"lin_{aid}", (x, -0.55, 0.0), 162.0, None)
-        for (aid, _), x in zip(builders[:5], front_xs)
+        (fan_objs[aid], f"lin_{aid}", (x, -0.55, 0.0), 162.0, relaxed)
+        for (aid, _), x in zip(builders[:7], front_xs)
     ] + [
-        (fan_objs[aid], f"lin_{aid}", (x, 0.65, 0.0), 168.0, None)
-        for (aid, _), x in zip(builders[5:], back_xs)
+        (fan_objs[aid], f"lin_{aid}", (x, 0.65, 0.0), 166.0, relaxed)
+        for (aid, _), x in zip(builders[7:], back_xs)
     ]
     base.render_studio_scene(
         instances=lineup_instances,
         out_path=os.path.join(base.PREVIEW_DIR, "pp_fans_lineup.png"),
-        cam_loc=(0.25, -8.80, 1.65),
-        cam_target=(0.25, 0.0, 0.94),
-        width=1600,
+        cam_loc=(0.20, -10.50, 1.70),
+        cam_target=(0.20, 0.0, 0.96),
+        width=1720,
         height=780,
         samples=32,
-        scale_post_x=3.35,
-    )
-
-    # 3. Detail preview: showcasing the 5 new fans + key back/prop details
-    detail_instances = [
-        (fan_objs["pp_fan_photographer"], "det_photo", (-1.45, -0.45, 0.0), 152.0, None),
-        (fan_objs["pp_fan_villager"], "det_villager", (-0.45, -0.48, 0.0), 164.0, None),
-        (fan_objs["pp_fan_kid"], "det_kid", (0.48, -0.52, 0.0), 166.0, None),
-        (fan_objs["pp_fan_tourist"], "det_tourist", (1.45, -0.45, 0.0), 192.0, None),
-        (fan_objs["pp_fan_hiker"], "det_hiker_back", (-0.95, 0.58, 0.0), 42.0, None),
-        (fan_objs["pp_fan_cyclist_offbike"], "det_cyc_back", (0.95, 0.58, 0.0), 148.0, None),
-    ]
-    base.render_studio_scene(
-        instances=detail_instances,
-        out_path=os.path.join(base.PREVIEW_DIR, "pp_fans_detail.png"),
-        cam_loc=(0.00, -5.50, 1.50),
-        cam_target=(0.00, -0.05, 0.98),
-        width=1500,
-        height=820,
-        samples=32,
-        scale_post_x=None,
-    )
-
-    # 4. Poses preview: all 10 fans actively cheering/clapping/waving in 2 lively rows!
-    pose_front = [
-        ("pp_fan_alpine", (-2.10, -0.50, 0.0), 162.0, {"Torso": (4, 0, 0), "Head": (5, 0, -14), "ArmL": (32, -16, 0), "ArmR": (152, 14, 0)}),
-        ("pp_fan_jersey", (-1.05, -0.50, 0.0), 165.0, {"Torso": (5, 0, 0), "Head": (6, 0, 12), "ArmL": (128, -22, 0), "ArmR": (148, 12, 0)}),
-        ("pp_fan_kid", (0.00, -0.55, 0.0), 166.0, {"Torso": (6, 0, 0), "Head": (8, 0, -8), "ArmL": (132, -20, 0), "ArmR": (154, 14, 0)}),
-        ("pp_fan_winter", (1.05, -0.50, 0.0), 168.0, {"Torso": (4, 0, 0), "Head": (4, 0, -10), "ArmL": (120, -18, 0), "ArmR": (145, 10, 0)}),
-        ("pp_fan_tourist", (2.10, -0.50, 0.0), 162.0, {"Torso": (5, 0, 0), "Head": (5, 0, 12), "ArmL": (38, -18, 0), "ArmR": (148, 16, 0)}),
-    ]
-    pose_back = [
-        ("pp_fan_photographer", (-1.58, 0.65, 0.0), 160.0, {"Torso": (-4, 0, 0), "Head": (4, 0, 18), "ArmL": (68, 20, -16), "ArmR": (68, -20, 16)}),
-        ("pp_fan_hiker", (-0.53, 0.65, 0.0), 162.0, {"Torso": (-4, 0, 0), "Head": (2, 0, 24), "ArmL": (136, -24, 0), "ArmR": (136, 24, 0)}),
-        ("pp_fan_villager", (0.53, 0.65, 0.0), 166.0, {"Torso": (3, 0, 0), "Head": (4, 0, -12), "ArmL": (66, 20, -16), "ArmR": (66, -20, 16)}),
-        ("pp_fan_cyclist_offbike", (1.58, 0.65, 0.0), 168.0, {"Torso": (5, 0, 0), "Head": (6, 0, -10), "ArmL": (124, -18, 0), "ArmR": (150, 12, 0)}),
-        ("pp_fan_casual", (2.63, 0.65, 0.0), 162.0, {"Torso": (4, 0, 0), "Head": (6, 0, 14), "ArmL": (138, -24, 0), "ArmR": (138, 24, 0)}),
-    ]
-    pose_instances = [
-        (fan_objs[aid], f"pose_{aid}", pos, yaw, pose)
-        for aid, pos, yaw, pose in pose_front + pose_back
-    ]
-    base.render_studio_scene(
-        instances=pose_instances,
-        out_path=os.path.join(base.PREVIEW_DIR, "pp_fans_poses.png"),
-        cam_loc=(0.25, -8.80, 1.65),
-        cam_target=(0.25, 0.0, 1.05),
-        width=1600,
-        height=780,
-        samples=32,
-        scale_post_x=None,
+        scale_post_x=3.85,
     )
 
     print("PP_FANS_OK")

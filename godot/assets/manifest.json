@@ -4620,32 +4620,32 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_alpine.gltf",
       "license": "CC0-1.0",
-      "triangles": 7964,
+      "triangles": 8700,
       "height_m": 1.794,
-      "footprint_radius_m": 0.353,
+      "footprint_radius_m": 0.346,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.288,
+        -0.287,
         -0.0,
-        -0.16
+        -0.158
       ],
       "aabb_size_m": [
-        0.617,
+        0.615,
         1.794,
-        0.304
+        0.302
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 7964,
+          "triangles": 8700,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -4660,15 +4660,15 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_jersey.gltf",
       "license": "CC0-1.0",
-      "triangles": 6048,
+      "triangles": 6624,
       "height_m": 1.783,
-      "footprint_radius_m": 0.662,
+      "footprint_radius_m": 0.658,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
@@ -4678,14 +4678,14 @@
         -0.167
       ],
       "aabb_size_m": [
-        0.936,
+        0.933,
         1.783,
         0.295
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 6048,
+          "triangles": 6624,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -4700,32 +4700,32 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_hiker.gltf",
       "license": "CC0-1.0",
-      "triangles": 6432,
+      "triangles": 7168,
       "height_m": 1.629,
       "footprint_radius_m": 0.259,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.248,
+        -0.247,
         0.0,
         -0.151
       ],
       "aabb_size_m": [
-        0.495,
+        0.494,
         1.629,
         0.404
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 6432,
+          "triangles": 7168,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -4740,15 +4740,15 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_winter.gltf",
       "license": "CC0-1.0",
-      "triangles": 6560,
+      "triangles": 7296,
       "height_m": 1.913,
-      "footprint_radius_m": 0.486,
+      "footprint_radius_m": 0.481,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
@@ -4758,14 +4758,14 @@
         -0.163
       ],
       "aabb_size_m": [
-        0.767,
+        0.765,
         1.913,
         0.314
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 6560,
+          "triangles": 7296,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -4780,32 +4780,32 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_casual.gltf",
       "license": "CC0-1.0",
-      "triangles": 7520,
+      "triangles": 8256,
       "height_m": 1.709,
-      "footprint_radius_m": 0.267,
+      "footprint_radius_m": 0.257,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.258,
+        -0.257,
         -0.0,
         -0.218
       ],
       "aabb_size_m": [
-        0.515,
+        0.514,
         1.709,
         0.465
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 7520,
+          "triangles": 8256,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -5740,15 +5740,15 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_photographer.gltf",
       "license": "CC0-1.0",
-      "triangles": 8248,
+      "triangles": 8984,
       "height_m": 1.726,
       "footprint_radius_m": 0.305,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
@@ -5758,14 +5758,14 @@
         -0.305
       ],
       "aabb_size_m": [
-        0.541,
+        0.539,
         1.726,
         0.424
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 8248,
+          "triangles": 8984,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -5780,15 +5780,15 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_villager.gltf",
       "license": "CC0-1.0",
-      "triangles": 7404,
+      "triangles": 8140,
       "height_m": 1.585,
-      "footprint_radius_m": 0.258,
+      "footprint_radius_m": 0.252,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
@@ -5805,7 +5805,7 @@
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 7404,
+          "triangles": 8140,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -5820,39 +5820,39 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_kid.gltf",
       "license": "CC0-1.0",
-      "triangles": 6404,
-      "height_m": 1.48,
-      "footprint_radius_m": 0.278,
+      "triangles": 6168,
+      "height_m": 1.481,
+      "footprint_radius_m": 0.274,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
         -0.228,
         -0.0,
-        -0.13
+        -0.163
       ],
       "aabb_size_m": [
-        0.496,
-        1.48,
-        0.265
+        0.493,
+        1.481,
+        0.273
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 6404,
+          "triangles": 6168,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Naturally proportioned 5-part rigid cheering youth fan (~1.44 m, facing glTF -Z, soles at Y = 0.0). Sky-blue hoodie with kangaroo pocket and draped hood, mustard shorts, bright coral sneakers, sculpted curly hair, and oversized sun-gold #1 foam cheer hand. tools/models/pp_fans.py."
+      "notes": "Naturally proportioned 7-part articulated cheering youth fan (~1.44 m, facing glTF -Z, soles at Y = 0.0). Sky-blue graphic short-sleeve tee, red & navy baseball cap, mustard shorts, bright coral sneakers, and oversized sun-gold #1 foam cheer hand. tools/models/pp_fans.py."
     },
     {
       "id": "pp_fan_cyclist_offbike",
@@ -5860,32 +5860,32 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_cyclist_offbike.gltf",
       "license": "CC0-1.0",
-      "triangles": 6176,
+      "triangles": 6912,
       "height_m": 1.713,
-      "footprint_radius_m": 0.278,
+      "footprint_radius_m": 0.272,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.259,
+        -0.258,
         0.0,
         -0.154
       ],
       "aabb_size_m": [
-        0.524,
+        0.522,
         1.713,
         0.403
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 6176,
+          "triangles": 6912,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -5900,32 +5900,32 @@
       "kind": "crowd",
       "path": "res://assets/penguin-pass/models/pp_fan_tourist.gltf",
       "license": "CC0-1.0",
-      "triangles": 6728,
+      "triangles": 7464,
       "height_m": 1.744,
-      "footprint_radius_m": 0.445,
+      "footprint_radius_m": 0.44,
       "origin_at_base": true,
       "lift_m": 0.0,
       "up_axis": "Y",
-      "scale": "1 unit = 1 metre. 5 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
       "material_count": 1,
-      "mesh_count": 5,
+      "mesh_count": 7,
       "alpha_cutout": false,
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -0.283,
+        -0.282,
         -0.0,
         -0.157
       ],
       "aabb_size_m": [
-        0.718,
+        0.716,
         1.744,
         0.342
       ],
       "surfaces": [
         {
           "material": "FanFabric",
-          "triangles": 6728,
+          "triangles": 7464,
           "transparency": "none",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
@@ -7885,6 +7885,1094 @@
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "notes": "Modular 12 m alpine town square and courtyard plaza slab for Millbrook civic spaces. tools/models/pp_plaza_slab.py."
+    },
+    {
+      "id": "pp_adobe_house_1",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_adobe_house_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3996,
+      "height_m": 8.82,
+      "footprint_radius_m": 5.067,
+      "aabb_min_m": [
+        -3.9,
+        -1.6,
+        -3.14
+      ],
+      "aabb_size_m": [
+        7.8,
+        8.82,
+        6.86
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "CedarWood",
+          "triangles": 2304,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ShutterTurquoise",
+          "triangles": 648,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobePlaster",
+          "triangles": 424,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeTerracottaWash",
+          "triangles": 256,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WindowIndigo",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TerracottaClay",
+          "triangles": 100,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SandstonePlinth",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WroughtIron",
+          "triangles": 36,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AwningStriped",
+          "triangles": 24,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CedarDoorDark",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Arroyo adobe storefront with cedar vigas, turquoise shutters, and striped shade awning; sandstone plinth buried to Y = \u22121.6 m. tools/models/pp_adobe_house_1.py."
+    },
+    {
+      "id": "pp_adobe_house_2",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_adobe_house_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4936,
+      "height_m": 10.2,
+      "footprint_radius_m": 5.391,
+      "aabb_min_m": [
+        -4.1,
+        -1.6,
+        -3.5
+      ],
+      "aabb_size_m": [
+        8.2,
+        10.2,
+        7.0
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "CedarTimber",
+          "triangles": 1656,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TerracottaClay",
+          "triangles": 1044,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TurquoiseTrim",
+          "triangles": 716,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CedarDark",
+          "triangles": 572,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeStuccoSun",
+          "triangles": 316,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OasisAgave",
+          "triangles": 252,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WindowSlate",
+          "triangles": 188,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SlateShadow",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeStucco",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SandstonePlinth",
+          "triangles": 48,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Stepped two-story pueblo terrace with timber balustrade, exterior ladder, and clay pots; battered plinth below grade. tools/models/pp_adobe_house_2.py."
+    },
+    {
+      "id": "pp_adobe_cantina",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_adobe_cantina.gltf",
+      "license": "CC0-1.0",
+      "triangles": 5672,
+      "height_m": 10.0,
+      "footprint_radius_m": 5.841,
+      "aabb_min_m": [
+        -4.6,
+        -1.6,
+        -3.64
+      ],
+      "aabb_size_m": [
+        9.2,
+        10.0,
+        7.38
+      ],
+      "material_count": 13,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "CedarWood",
+          "triangles": 1962,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeTerracotta",
+          "triangles": 700,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WroughtIron",
+          "triangles": 696,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TurquoisePaint",
+          "triangles": 620,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionTile",
+          "triangles": 500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CedarDark",
+          "triangles": 372,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "DesertSage",
+          "triangles": 224,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AmberLantern",
+          "triangles": 180,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeSand",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Sandstone",
+          "triangles": 108,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeDeep",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionBronze",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AwningTurquoiseSand",
+          "triangles": 10,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Corner cantina with portal arcade, festive signage, and canvas awning; buried sandstone footing skirt. tools/models/pp_adobe_cantina.py."
+    },
+    {
+      "id": "pp_mission_belltower",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_mission_belltower.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2282,
+      "height_m": 18.5,
+      "footprint_radius_m": 7.317,
+      "aabb_min_m": [
+        -5.525,
+        -2.0,
+        -4.85
+      ],
+      "aabb_size_m": [
+        11.175,
+        18.5,
+        10.65
+      ],
+      "material_count": 9,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "MissionTerracotta",
+          "triangles": 714,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionSandstone",
+          "triangles": 440,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionCedar",
+          "triangles": 292,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionAdobeCream",
+          "triangles": 244,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionBronze",
+          "triangles": 232,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionIron",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionGlass",
+          "triangles": 108,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionTurquoise",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionAdobeWarm",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Mission church bell tower with curved gable, open twin-arch belfry, and bronze bells; hero spire to ~18.5 m with plinth below Y = 0. tools/models/pp_mission_belltower.py."
+    },
+    {
+      "id": "pp_palm_oasis_1",
+      "pack": "penguin-pass",
+      "kind": "tree",
+      "path": "res://assets/penguin-pass/models/pp_palm_oasis_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3912,
+      "height_m": 12.469,
+      "footprint_radius_m": 3.196,
+      "aabb_min_m": [
+        -2.482,
+        -2.0,
+        -2.473
+      ],
+      "aabb_size_m": [
+        5.591,
+        12.469,
+        5.273
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Palm_Oasis_Frond",
+          "triangles": 2304,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Palm_Oasis_Dates",
+          "triangles": 936,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Palm_Oasis_Bark",
+          "triangles": 672,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Leaning ringed date palm with bold sculpted opaque fronds (zero alpha cards); buried roots below Y = 0. tools/models/pp_palm_oasis_1.py."
+    },
+    {
+      "id": "pp_palm_oasis_2",
+      "pack": "penguin-pass",
+      "kind": "tree",
+      "path": "res://assets/penguin-pass/models/pp_palm_oasis_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3324,
+      "height_m": 10.596,
+      "footprint_radius_m": 3.979,
+      "aabb_min_m": [
+        -3.914,
+        -2.0,
+        -2.752
+      ],
+      "aabb_size_m": [
+        7.813,
+        10.596,
+        5.141
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Palm_Oasis_2_Frond",
+          "triangles": 2268,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Palm_Oasis_2_Bark",
+          "triangles": 600,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Palm_Oasis_2_Dates",
+          "triangles": 456,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Twin-trunk desert palm cluster complementing pp_palm_oasis_1; buried roots below Y = 0. tools/models/pp_palm_oasis_2.py."
+    },
+    {
+      "id": "pp_sandstone_arch",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_sandstone_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4210,
+      "height_m": 20.044,
+      "footprint_radius_m": 15.441,
+      "aabb_min_m": [
+        -15.36,
+        -3.8,
+        -5.436
+      ],
+      "aabb_size_m": [
+        30.432,
+        20.044,
+        11.602
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "SandstoneStrata",
+          "triangles": 2710,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SandstoneTalus",
+          "triangles": 1500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Road-spanning stratified red sandstone arch landmark (~18 m outer width, buried pier footings); ride-under framing for Redrock Caldera. tools/models/pp_sandstone_arch.py."
+    },
+    {
+      "id": "pp_desert_watertower",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_desert_watertower.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3884,
+      "height_m": 14.3,
+      "footprint_radius_m": 4.362,
+      "aabb_min_m": [
+        -2.92,
+        -1.8,
+        -2.92
+      ],
+      "aabb_size_m": [
+        5.84,
+        14.3,
+        7.282
+      ],
+      "material_count": 9,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "TrestleTimber",
+          "triangles": 1716,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 1488,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Sandstone",
+          "triangles": 204,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TimberDark",
+          "triangles": 146,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GalvanizedSpout",
+          "triangles": 132,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CedarShingle",
+          "triangles": 98,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RedwoodTank",
+          "triangles": 76,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GaugeCream",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GaugeEmber",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Cross-braced timber trestle water tower with banded redwood tank, conical shake roof, and steel spout; footings below grade. tools/models/pp_desert_watertower.py."
+    },
+    {
+      "id": "pp_windmill_pump",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_windmill_pump.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2708,
+      "height_m": 13.09,
+      "footprint_radius_m": 2.42,
+      "aabb_min_m": [
+        -1.99,
+        -1.6,
+        -2.358
+      ],
+      "aabb_size_m": [
+        3.91,
+        13.09,
+        3.788
+      ],
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "RanchCedar",
+          "triangles": 864,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CastIron",
+          "triangles": 500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GalvanizedBlade",
+          "triangles": 480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RanchCedarDark",
+          "triangles": 432,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "DesertSandstone",
+          "triangles": 264,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RedOchre",
+          "triangles": 92,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OasisWater",
+          "triangles": 76,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Timber lattice windmill pump with 12-blade turbine, tail vane, and stone trough; footings below Y = 0. tools/models/pp_windmill_pump.py."
+    },
+    {
+      "id": "pp_lookout_tower",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_lookout_tower.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4948,
+      "height_m": 16.14,
+      "footprint_radius_m": 4.347,
+      "aabb_min_m": [
+        -3.127,
+        -2.2,
+        -3.127
+      ],
+      "aabb_size_m": [
+        6.253,
+        16.14,
+        6.267
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "TimberCedar",
+          "triangles": 2136,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TrimOlive",
+          "triangles": 952,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TimberDark",
+          "triangles": 884,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WeatheredIron",
+          "triangles": 404,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SkyGlass",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Sandstone",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RoofShakes",
+          "triangles": 116,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ShutterTerra",
+          "triangles": 96,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WarmBrass",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CabSiding",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Firewatch-inspired timber lookout with switchback stairs, wraparound catwalk, glazed cab, and pyramidal roof; pier footings below grade. tools/models/pp_lookout_tower.py."
+    },
+    {
+      "id": "pp_fan_nordic",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_nordic.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7500,
+      "height_m": 1.84,
+      "footprint_radius_m": 0.311,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.284,
+        0.0,
+        -0.16
+      ],
+      "aabb_size_m": [
+        0.586,
+        1.84,
+        0.301
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated cold-weather Nordic alpine fan (~1.76 m, facing glTF -Z, soles at Y = 0.0). Navy & cream wool sweater with rust Nordic chest band, caramel corduroys, earflap pom-pom beanie, and enameled camp mug. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_desert_local",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_desert_local.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7932,
+      "height_m": 1.809,
+      "footprint_radius_m": 0.345,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.285,
+        -0.0,
+        -0.216
+      ],
+      "aabb_size_m": [
+        0.611,
+        1.809,
+        0.451
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7932,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated desert local fan (~1.78 m, facing glTF -Z, soles at Y = 0.0). Rolled-sleeve cream linen camp shirt, terracotta bandana kerchief, leather belt, faded jeans, wide-brim woven straw canyon hat, and brass cowbell. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_summer_dress",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_summer_dress.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7776,
+      "height_m": 1.693,
+      "footprint_radius_m": 0.252,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.252,
+        -0.0,
+        -0.178
+      ],
+      "aabb_size_m": [
+        0.504,
+        1.693,
+        0.391
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7776,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated warm-weather sundress spectator (~1.66 m, facing glTF -Z, soles at Y = 0.0). Sleeveless turquoise sundress with saffron waist sash, leather sandals, dark wavy bob, and wide woven straw sun hat with coral ribbon. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_summer_runner",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_summer_runner.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7012,
+      "height_m": 1.715,
+      "footprint_radius_m": 0.287,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.274,
+        -0.0,
+        -0.181
+      ],
+      "aabb_size_m": [
+        0.553,
+        1.715,
+        0.438
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7012,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated warm-weather athletic spectator (~1.74 m, facing glTF -Z, soles at Y = 0.0). Sleeveless coral racing tank, charcoal shorts, white sport sun visor, cycling sunglasses, ponytail, turquoise sneakers, and sport water bottle. tools/models/pp_fans.py."
     }
   ]
 }

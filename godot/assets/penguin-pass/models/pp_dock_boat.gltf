@@ -145,12 +145,12 @@
   ],
   "images": [
     {
-      "name": "dock_boat_wood.png",
-      "uri": "../textures/dock_boat_wood.png"
+      "name": "mat_alpine_wood.png",
+      "uri": "../textures/mat_alpine_wood.png"
     },
     {
-      "name": "dock_boat_stone.png",
-      "uri": "../textures/dock_boat_stone.png"
+      "name": "mat_alpine_stone.png",
+      "uri": "../textures/mat_alpine_stone.png"
     },
     {
       "name": "dock_boat_hull.png",

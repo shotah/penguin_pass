@@ -400,6 +400,12 @@ impl GroundQuery for DryLandmarkGround<'_> {
     }
 }
 
+/// Whether landmark `id` spans directly across the road carriageway (`local_x = 0, local_z = 0`).
+#[must_use]
+pub(crate) fn is_spanning_landmark_id(id: &str) -> bool {
+    matches!(id, "arch" | "bunting" | "sandstone_arch")
+}
+
 /// Plan landmark sites for `course`, filtering out wet auto-placed countryside sites
 /// whenever `field.water_table_y()` is set.
 #[must_use]
@@ -429,7 +435,7 @@ pub(crate) fn plan_landmarks_for_field(
             let is_pinned = pinned
                 .iter()
                 .any(|&(id, dist)| id == site.id && (dist - site.distance_m).abs() <= 0.5);
-            if is_pinned || matches!(site.id.as_str(), "arch" | "bunting") {
+            if is_pinned || is_spanning_landmark_id(&site.id) {
                 return true;
             }
             auto_landmark_site_dry(field, site.x, site.z, site.footprint_m)
@@ -438,13 +444,39 @@ pub(crate) fn plan_landmarks_for_field(
     placed
 }
 
+/// Enforce the centered road-spanning placement contract for `"sandstone_arch"`:
+/// zero lateral offset on the carriageway centreline, seated at exact road centerline
+/// elevation `road_y` so both `-3.80 m` buried bedrock pillars sink deeply into the ground,
+/// aligned perpendicular to the road tangent, with no terrain pad and an `>= 18 m`
+/// scatter-exclusion radius clear of both arch piers.
+fn align_sandstone_arch_site(course: &Course, site: &mut PlacedLandmark) {
+    let d = site.distance_m.clamp(0.0, course.length_m());
+    let pos = course.position_at(d);
+    let tangent = course.tangent_at(d);
+    let tlen = tangent[0].hypot(tangent[2]);
+    let (tx, tz) = if tlen > 1.0e-4 {
+        (tangent[0] / tlen, tangent[2] / tlen)
+    } else {
+        (0.0, -1.0)
+    };
+    site.x = pos[0];
+    site.z = pos[2];
+    site.ground_y = pos[1];
+    site.yaw = (-tx).atan2(-tz);
+    site.pad = None;
+    site.footprint_m = site.footprint_m.max(18.0);
+}
+
 /// Choose sites and level pads into `field` before the ground mesh is built.
 pub fn prepare(course: &Course, field: &mut Field, theme: &Theme) -> Vec<PlacedLandmark> {
     let requests = requests_for_theme(&theme.name);
     let mut placed = plan_landmarks_for_field(course, theme.seed, &requests, field);
     for site in &mut placed {
-        if site.id == "waterfall" {
+        if site.id == "waterfall" || is_spanning_landmark_id(&site.id) {
             site.pad = None;
+        }
+        if site.id == "sandstone_arch" {
+            align_sandstone_arch_site(course, site);
         }
     }
     let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
@@ -702,8 +734,109 @@ pub(crate) fn landmark_clearance_m(id: &str, spans_road: bool) -> f32 {
         return ROAD_CORRIDOR_CLEARANCE_M;
     }
     match id {
-        "town_square" | "shop_row" | "town_church" | "watermill" => URBAN_CORRIDOR_CLEARANCE_M,
+        "town_square" | "shop_row" | "town_church" | "watermill" | "adobe_row" | "adobe_square"
+        | "mission_church" => URBAN_CORRIDOR_CLEARANCE_M,
         _ => ROAD_CORRIDOR_CLEARANCE_M,
+    }
+}
+
+/// Recognized landmark composers dispatched by [`spawn_one`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LandmarkKind {
+    Village,
+    Mill,
+    Statue,
+    Arch,
+    Animals,
+    Camp,
+    Sign,
+    Tower,
+    Waterfall,
+    Cactus,
+    Temple,
+    Ruin,
+    Wreck,
+    Barn,
+    SiloRow,
+    Farmstead,
+    Pasture,
+    Windmill,
+    HayYard,
+    AbandonedBarn,
+    AbandonedHouse,
+    AbandonedWoodenHouse,
+    AbandonedShed,
+    AbandonedFarmstead,
+    AbandonedWell,
+    Hut,
+    Bridge,
+    TownSquare,
+    ShopRow,
+    TownChurch,
+    Watermill,
+    RiverDock,
+    Bunting,
+    WillowGrove,
+    RedwoodGrove,
+    AdobeRow,
+    AdobeSquare,
+    MissionChurch,
+    SandstoneArch,
+    DesertWatertower,
+    DesertWindmill,
+    LookoutTower,
+    OasisPalms,
+}
+
+impl LandmarkKind {
+    #[must_use]
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        match id {
+            "village" => Some(Self::Village),
+            "mill" | "winery" => Some(Self::Mill),
+            "statue" => Some(Self::Statue),
+            "arch" => Some(Self::Arch),
+            "meadow" | "herd" | "animals" => Some(Self::Animals),
+            "camp" => Some(Self::Camp),
+            "sign" => Some(Self::Sign),
+            "tower" => Some(Self::Tower),
+            "waterfall" => Some(Self::Waterfall),
+            "cactus" | "cactus_b" => Some(Self::Cactus),
+            "ruins" | "temple" => Some(Self::Temple),
+            "ruin" => Some(Self::Ruin),
+            "wreck" => Some(Self::Wreck),
+            "barn" => Some(Self::Barn),
+            "silo_row" => Some(Self::SiloRow),
+            "farmstead" | "farmhouse" => Some(Self::Farmstead),
+            "pasture" => Some(Self::Pasture),
+            "windmill" => Some(Self::Windmill),
+            "hay_yard" => Some(Self::HayYard),
+            "abandoned_barn" => Some(Self::AbandonedBarn),
+            "abandoned_house" => Some(Self::AbandonedHouse),
+            "abandoned_wooden_house" => Some(Self::AbandonedWoodenHouse),
+            "abandoned_shed" => Some(Self::AbandonedShed),
+            "abandoned_farmstead" => Some(Self::AbandonedFarmstead),
+            "abandoned_well" => Some(Self::AbandonedWell),
+            "hut" => Some(Self::Hut),
+            "bridge" => Some(Self::Bridge),
+            "town_square" => Some(Self::TownSquare),
+            "shop_row" => Some(Self::ShopRow),
+            "town_church" => Some(Self::TownChurch),
+            "watermill" => Some(Self::Watermill),
+            "river_dock" => Some(Self::RiverDock),
+            "bunting" => Some(Self::Bunting),
+            "willow_grove" => Some(Self::WillowGrove),
+            "redwood_grove" => Some(Self::RedwoodGrove),
+            "adobe_row" => Some(Self::AdobeRow),
+            "adobe_square" => Some(Self::AdobeSquare),
+            "mission_church" => Some(Self::MissionChurch),
+            "sandstone_arch" => Some(Self::SandstoneArch),
+            "desert_watertower" => Some(Self::DesertWatertower),
+            "desert_windmill" => Some(Self::DesertWindmill),
+            "lookout_tower" => Some(Self::LookoutTower),
+            "oasis_palms" => Some(Self::OasisPalms),
+            _ => None,
+        }
     }
 }
 
@@ -711,8 +844,10 @@ struct LandmarkPlacer<'a> {
     catalog: &'a Catalog,
     field: &'a Field,
     site: &'a PlacedLandmark,
+    theme: &'a Theme,
     spans_road: bool,
     clearance_m: f32,
+    is_desert: bool,
     root: &'a mut Gd<Node3D>,
 }
 
@@ -721,14 +856,14 @@ pub fn spawn(
     parent: &mut Gd<Node3D>,
     _course: &Course,
     field: &Field,
-    _theme: &Theme,
+    theme: &Theme,
     placed: &[PlacedLandmark],
     catalog: &Catalog,
 ) {
     let mut group = Node3D::new_alloc();
     group.set_name("Landmarks");
     for (index, site) in placed.iter().enumerate() {
-        spawn_site(&mut group, site, index, field, _theme, catalog);
+        spawn_site(&mut group, site, index, field, theme, catalog);
     }
     parent.add_child(&group);
 }
@@ -739,10 +874,10 @@ pub(crate) fn spawn_site(
     site: &PlacedLandmark,
     index: usize,
     field: &Field,
-    _theme: &Theme,
+    theme: &Theme,
     catalog: &Catalog,
 ) {
-    spawn_one(group, site, index, field, catalog);
+    spawn_one(group, site, index, field, theme, catalog);
     godot_print!(
         "PENGUIN_PASS_LANDMARK id={} dist={:.0} x={:.1} z={:.1} yaw={:.2}",
         site.id,
@@ -758,6 +893,7 @@ fn spawn_one(
     site: &PlacedLandmark,
     index: usize,
     field: &Field,
+    theme: &Theme,
     catalog: &Catalog,
 ) {
     let mut root = Node3D::new_alloc();
@@ -765,63 +901,75 @@ fn spawn_one(
     root.set_position(Vector3::new(site.x, site.ground_y, site.z));
     root.set_rotation(Vector3::new(0.0, site.yaw, 0.0));
     root.set_meta("reveal_m", &site.reveal_m.to_variant());
-    let spans_road = matches!(site.id.as_str(), "arch" | "bunting");
+    let spans_road = is_spanning_landmark_id(&site.id);
     let clearance_m = landmark_clearance_m(&site.id, spans_road);
     let mut placer = LandmarkPlacer {
         catalog,
         field,
         site,
+        theme,
         spans_road,
         clearance_m,
+        is_desert: theme.name == "desert",
         root: &mut root,
     };
-    match site.id.as_str() {
-        "village" => build_village_models(&mut placer),
-        "mill" | "winery" => build_mill(&mut placer),
-        "statue" => build_statue(&mut placer),
-        "arch" => build_arch(&mut placer),
-        "meadow" | "herd" | "animals" => build_animals(&mut placer),
-        "camp" => build_camp(&mut placer),
-        "sign" => {
-            manifest_prop(
-                &mut placer,
-                "Milestone",
-                "pp_milestone",
-                Vector3::ZERO,
-                0.0,
-                1.0,
-            );
+    if let Some(kind) = LandmarkKind::from_id(&site.id) {
+        match kind {
+            LandmarkKind::Village => build_village_models(&mut placer),
+            LandmarkKind::Mill => build_mill(&mut placer),
+            LandmarkKind::Statue => build_statue(&mut placer),
+            LandmarkKind::Arch => build_arch(&mut placer),
+            LandmarkKind::Animals => build_animals(&mut placer),
+            LandmarkKind::Camp => build_camp(&mut placer),
+            LandmarkKind::Sign => {
+                manifest_prop(
+                    &mut placer,
+                    "Milestone",
+                    "pp_milestone",
+                    Vector3::ZERO,
+                    0.0,
+                    1.0,
+                );
+            }
+            LandmarkKind::Tower => build_castle(&mut placer),
+            LandmarkKind::Waterfall => build_waterfall_models(&mut placer),
+            LandmarkKind::Cactus => build_cacti(&mut placer),
+            LandmarkKind::Temple => build_temple_models(&mut placer),
+            LandmarkKind::Ruin => build_ruin(&mut placer),
+            LandmarkKind::Wreck => build_wreck(&mut placer),
+            LandmarkKind::Barn => build_barn(&mut placer),
+            LandmarkKind::SiloRow => build_silo_row(&mut placer),
+            LandmarkKind::Farmstead => build_farmstead(&mut placer),
+            LandmarkKind::Pasture => build_pasture(&mut placer),
+            LandmarkKind::Windmill => build_windmill(&mut placer),
+            LandmarkKind::HayYard => build_hay_yard(&mut placer),
+            LandmarkKind::AbandonedBarn => build_abandoned_barn(&mut placer),
+            LandmarkKind::AbandonedHouse => build_abandoned_house(&mut placer),
+            LandmarkKind::AbandonedWoodenHouse => build_abandoned_wooden_house(&mut placer),
+            LandmarkKind::AbandonedShed => build_abandoned_shed(&mut placer),
+            LandmarkKind::AbandonedFarmstead => build_abandoned_farmstead(&mut placer),
+            LandmarkKind::AbandonedWell => build_abandoned_well(&mut placer),
+            LandmarkKind::Hut => {
+                manifest_prop(&mut placer, "Hut", "pp_hut", Vector3::ZERO, 0.0, 1.0);
+            }
+            LandmarkKind::Bridge => {}
+            LandmarkKind::TownSquare => build_town_square(&mut placer),
+            LandmarkKind::ShopRow => build_shop_row(&mut placer),
+            LandmarkKind::TownChurch => build_town_church(&mut placer),
+            LandmarkKind::Watermill => build_riverside_watermill(&mut placer),
+            LandmarkKind::RiverDock => build_river_dock(&mut placer),
+            LandmarkKind::Bunting => build_bunting_span(&mut placer),
+            LandmarkKind::WillowGrove => build_willow_grove(&mut placer),
+            LandmarkKind::RedwoodGrove => build_redwood_grove(&mut placer),
+            LandmarkKind::AdobeRow => build_adobe_row(&mut placer),
+            LandmarkKind::AdobeSquare => build_adobe_square(&mut placer),
+            LandmarkKind::MissionChurch => build_mission_church(&mut placer),
+            LandmarkKind::SandstoneArch => build_sandstone_arch(&mut placer),
+            LandmarkKind::DesertWatertower => build_desert_watertower(&mut placer),
+            LandmarkKind::DesertWindmill => build_desert_windmill(&mut placer),
+            LandmarkKind::LookoutTower => build_lookout_tower(&mut placer),
+            LandmarkKind::OasisPalms => build_oasis_palms(&mut placer),
         }
-        "tower" => build_castle(&mut placer),
-        "waterfall" => build_waterfall_models(&mut placer),
-        "cactus" | "cactus_b" => build_cacti(&mut placer),
-        "ruins" | "temple" => build_temple_models(&mut placer),
-        "ruin" => build_ruin(&mut placer),
-        "wreck" => build_wreck(&mut placer),
-        "barn" => build_barn(&mut placer),
-        "silo_row" => build_silo_row(&mut placer),
-        "farmstead" | "farmhouse" => build_farmstead(&mut placer),
-        "pasture" => build_pasture(&mut placer),
-        "windmill" => build_windmill(&mut placer),
-        "hay_yard" => build_hay_yard(&mut placer),
-        "abandoned_barn" => build_abandoned_barn(&mut placer),
-        "abandoned_house" => build_abandoned_house(&mut placer),
-        "abandoned_wooden_house" => build_abandoned_wooden_house(&mut placer),
-        "abandoned_shed" => build_abandoned_shed(&mut placer),
-        "abandoned_farmstead" => build_abandoned_farmstead(&mut placer),
-        "hut" => {
-            manifest_prop(&mut placer, "Hut", "pp_hut", Vector3::ZERO, 0.0, 1.0);
-        }
-        "bridge" => {}
-        "town_square" => build_town_square(&mut placer),
-        "shop_row" => build_shop_row(&mut placer),
-        "town_church" => build_town_church(&mut placer),
-        "watermill" => build_riverside_watermill(&mut placer),
-        "river_dock" => build_river_dock(&mut placer),
-        "bunting" => build_bunting_span(&mut placer),
-        "willow_grove" => build_willow_grove(&mut placer),
-        "redwood_grove" => build_redwood_grove(&mut placer),
-        _ => {}
     }
     parent.add_child(&root);
 }
@@ -1475,6 +1623,7 @@ fn build_town_square(placer: &mut LandmarkPlacer<'_>) {
         placer.field,
         placer.site,
         placer.catalog,
+        pp_world::CrowdClimate::for_theme_and_elevation(&placer.theme.name, placer.site.ground_y),
         site_seed(placer.site) ^ 0x5351_5552,
     );
 }
@@ -1646,6 +1795,7 @@ fn build_shop_row(placer: &mut LandmarkPlacer<'_>) {
         placer.field,
         placer.site,
         placer.catalog,
+        pp_world::CrowdClimate::for_theme_and_elevation(&placer.theme.name, placer.site.ground_y),
         site_seed(placer.site) ^ 0x5348_4F50,
     );
 }
@@ -1956,24 +2106,13 @@ fn build_river_dock(placer: &mut LandmarkPlacer<'_>) {
             Vector3::new(abut_lx, 0.0, abut_lz),
             None,
         );
-        spawn_river_edge_prop(
-            placer,
-            "WillowA",
-            "pp_willow_1",
-            &bank,
-            half_w + 2.0,
-            -7.5,
-            0.35,
-        );
-        spawn_river_edge_prop(
-            placer,
-            "WillowB",
-            "pp_willow_2",
-            &bank,
-            half_w + 2.2,
-            7.5,
-            0.9,
-        );
+        let (tree_a, tree_b) = if placer.is_desert {
+            ("pp_palm_oasis_1", "pp_palm_oasis_2")
+        } else {
+            ("pp_willow_1", "pp_willow_2")
+        };
+        spawn_river_edge_prop(placer, "WillowA", tree_a, &bank, half_w + 2.0, -7.5, 0.35);
+        spawn_river_edge_prop(placer, "WillowB", tree_b, &bank, half_w + 2.2, 7.5, 0.9);
         for (i, (off_bank, along)) in [
             (0.6_f32, -4.5_f32),
             (1.2, -3.2),
@@ -2063,10 +2202,15 @@ fn build_river_dock(placer: &mut LandmarkPlacer<'_>) {
         -std::f32::consts::FRAC_PI_2,
         1.0,
     );
+    let dock_tree = if placer.is_desert {
+        "pp_palm_oasis_2"
+    } else {
+        "pp_willow_2"
+    };
     manifest_prop(
         placer,
         "Willow",
-        "pp_willow_2",
+        dock_tree,
         Vector3::new(-2.0, 0.0, 5.0),
         0.6,
         1.0,
@@ -2145,6 +2289,777 @@ fn build_redwood_grove(placer: &mut LandmarkPlacer<'_>) {
             1.0,
         );
     }
+}
+
+fn add_sidewalk_strip(
+    placer: &mut LandmarkPlacer<'_>,
+    road_edge_z: f32,
+    xs: &[f32],
+    face_road: f32,
+) {
+    for (i, &x) in xs.iter().enumerate() {
+        manifest_paving_prop(
+            placer,
+            &format!("Sidewalk{i}"),
+            "pp_sidewalk_slab",
+            Vector3::new(x, 0.0, road_edge_z + 2.75),
+            face_road,
+            1.0,
+        );
+    }
+}
+
+fn add_plaza_pad(
+    placer: &mut LandmarkPlacer<'_>,
+    prefix: &str,
+    road_edge_z: f32,
+    rows: &[(f32, f32)],
+    cols: &[f32],
+    face_road: f32,
+) {
+    for (row_i, &(dz, y_off)) in rows.iter().enumerate() {
+        for (col_i, &x) in cols.iter().enumerate() {
+            manifest_paving_prop(
+                placer,
+                &format!("{prefix}R{row_i}C{col_i}"),
+                "pp_plaza_slab",
+                Vector3::new(x, y_off, road_edge_z + dz),
+                face_road,
+                1.0,
+            );
+        }
+    }
+}
+
+fn spawn_dry_palm(
+    placer: &mut LandmarkPlacer<'_>,
+    name: &str,
+    id: &str,
+    local: (f32, f32),
+    yaw: f32,
+    placed_local: &mut Vec<(f32, f32)>,
+) {
+    let radius = placer
+        .catalog
+        .prop(id)
+        .map_or(0.0, |prop| prop.footprint_radius_m);
+    let Some((lx, lz)) = find_dry_willow_local(
+        placer.field,
+        placer.site,
+        local,
+        placer.clearance_m,
+        radius,
+        placed_local,
+    ) else {
+        return;
+    };
+    placed_local.push((lx, lz));
+    manifest_prop(placer, name, id, Vector3::new(lx, 0.0, lz), yaw, 1.0);
+}
+
+/// Probe the flat water-table shoreline outward from the nearest main road edge along
+/// staggered shore offsets, returning site-local `(lx, lz)` points seated on the waterline
+/// (`ground_y ≈ wy`). Works for both `parallel_to_road: true` and `false` lakeside pins.
+#[must_use]
+pub(crate) fn oasis_shoreline_reed_locals(
+    field: &Field,
+    site: &PlacedLandmark,
+    along_offsets: &[f32],
+) -> Vec<(f32, f32)> {
+    let Some(wy) = field.water_table_y() else {
+        return Vec::new();
+    };
+    let Some(edge_local) = road_edge_local_from(field, site, Vector3::ZERO, None) else {
+        return Vec::new();
+    };
+    let edge_len = edge_local.x.hypot(edge_local.z);
+    if edge_len <= 1.0e-4 {
+        return Vec::new();
+    }
+    let out_x = -edge_local.x / edge_len;
+    let out_z = -edge_local.z / edge_len;
+    let along_x = -out_z;
+    let along_z = out_x;
+
+    let (edge_wx, edge_wz) = child_world_xz(site, edge_local.x, edge_local.z);
+    let edge_road_dist = field.road_segment_distance(edge_wx, edge_wz);
+    let center_lx = edge_local.x - out_x * edge_road_dist;
+    let center_lz = edge_local.z - out_z * edge_road_dist;
+
+    let mut out = Vec::with_capacity(along_offsets.len());
+    for &along in along_offsets {
+        let base_lx = center_lx + along_x * along;
+        let base_lz = center_lz + along_z * along;
+        let start_s = WATER_TABLE_SHORE_START_M;
+        let end_s = WATER_TABLE_SHORE_END_M;
+        let (wx0, wz0) = child_world_xz(site, base_lx + out_x * start_s, base_lz + out_z * start_s);
+        let mut prev_s = start_s;
+        let mut prev_h = field.height(wx0, wz0);
+        if !prev_h.is_finite() || prev_h <= wy {
+            continue;
+        }
+        let mut offset = WATER_TABLE_SHORE_STEP_M;
+        while start_s + offset <= end_s + WATER_TABLE_SHORE_STEP_M - 0.01 {
+            let s = (start_s + offset).min(end_s);
+            let lx = base_lx + out_x * s;
+            let lz = base_lz + out_z * s;
+            let (wx, wz) = child_world_xz(site, lx, lz);
+            let h = field.height(wx, wz);
+            if h.is_finite() && h <= wy {
+                let denom = prev_h - h;
+                let frac = if denom > 1.0e-5 {
+                    ((prev_h - wy) / denom).clamp(0.0, 1.0)
+                } else {
+                    0.5
+                };
+                let cross_s = prev_s + (s - prev_s) * frac;
+                out.push((base_lx + out_x * cross_s, base_lz + out_z * cross_s));
+                break;
+            }
+            if s >= end_s {
+                break;
+            }
+            if h.is_finite() {
+                prev_s = s;
+                prev_h = h;
+            }
+            offset += WATER_TABLE_SHORE_STEP_M;
+        }
+    }
+    out
+}
+
+fn build_adobe_row(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    let seed = site_seed(placer.site);
+    let curb_opt = sidewalk_curb_local_z(placer.field, placer.site);
+    let curb_z = curb_opt.unwrap_or(-6.95);
+    // Sun-baked gravel side-alley running perpendicular between adjacent adobe blocks.
+    if let Some(alley_start) = road_edge_local_from(
+        placer.field,
+        placer.site,
+        Vector3::new(23.5, 0.0, 0.0),
+        Some((0.0, -1.0)),
+    ) {
+        build_connecting_road(
+            placer,
+            "AdobeSideAlley",
+            false,
+            4.0,
+            alley_start,
+            Vector3::new(23.5, 0.0, 18.0),
+        );
+    }
+    const FRONT_X: [f32; 5] = [-19.0, -9.5, 0.0, 9.5, 19.0];
+    if let Some(road_edge_z) = curb_opt {
+        add_sidewalk_strip(placer, road_edge_z, &FRONT_X, face_road);
+        add_plaza_pad(
+            placer,
+            "Courtyard",
+            road_edge_z,
+            &[(10.5, -0.02)],
+            &[-12.0, 0.0, 12.0],
+            face_road,
+        );
+    }
+    const FRONT_KITS: [[(&str, &str); 5]; 4] = [
+        [
+            ("AdobeA", "pp_adobe_house_1"),
+            ("PuebloA", "pp_adobe_house_2"),
+            ("Cantina", "pp_adobe_cantina"),
+            ("AdobeB", "pp_adobe_house_1"),
+            ("PuebloB", "pp_adobe_house_2"),
+        ],
+        [
+            ("PuebloA", "pp_adobe_house_2"),
+            ("AdobeA", "pp_adobe_house_1"),
+            ("PuebloB", "pp_adobe_house_2"),
+            ("Cantina", "pp_adobe_cantina"),
+            ("AdobeB", "pp_adobe_house_1"),
+        ],
+        [
+            ("Cantina", "pp_adobe_cantina"),
+            ("AdobeA", "pp_adobe_house_1"),
+            ("PuebloA", "pp_adobe_house_2"),
+            ("AdobeB", "pp_adobe_house_1"),
+            ("PuebloB", "pp_adobe_house_2"),
+        ],
+        [
+            ("AdobeA", "pp_adobe_house_1"),
+            ("Cantina", "pp_adobe_cantina"),
+            ("AdobeB", "pp_adobe_house_1"),
+            ("PuebloA", "pp_adobe_house_2"),
+            ("AdobeC", "pp_adobe_house_1"),
+        ],
+    ];
+    let kit = &FRONT_KITS[(seed as usize) % FRONT_KITS.len()];
+    for (i, (&x, &(name, id))) in FRONT_X.iter().zip(kit.iter()).enumerate() {
+        let jitter = (((seed.wrapping_add(i as u64 * 13) % 9) as f32) / 8.0 - 0.5) * 0.8;
+        let base_z = if id == "pp_adobe_cantina" {
+            curb_z + 7.4
+        } else {
+            curb_z + 6.7
+        };
+        manifest_prop(
+            placer,
+            name,
+            id,
+            Vector3::new(x, 0.0, base_z + jitter),
+            face_road,
+            1.0,
+        );
+    }
+
+    // Raised pedestrian streetscape (+0.16 m sidewalk deck).
+    for (i, x) in [-14.2_f32, 4.8].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Bench{i}"),
+            "pp_bench_planter",
+            Vector3::new(*x, 0.16, curb_z + 2.35),
+            face_road,
+            1.0,
+        );
+    }
+    for (i, x) in [-21.5_f32, -4.8, 14.2].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Lamp{i}"),
+            "pp_street_lamp",
+            Vector3::new(*x, 0.16, curb_z + 1.05),
+            face_road,
+            1.0,
+        );
+    }
+
+    // Second-row adobe backdrop and occasional dry oasis palm for Arroyo Town depth.
+    let (back_a, back_b) = if seed.is_multiple_of(2) {
+        ("pp_adobe_house_2", "pp_adobe_house_1")
+    } else {
+        ("pp_adobe_house_1", "pp_adobe_house_2")
+    };
+    manifest_prop(
+        placer,
+        "BackAdobeA",
+        back_a,
+        Vector3::new(-12.0, 0.0, 12.0),
+        face_road + 0.06,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "BackAdobeB",
+        back_b,
+        Vector3::new(10.0, 0.0, 12.0),
+        face_road - 0.06,
+        1.0,
+    );
+    let mut placed_palms: Vec<(f32, f32)> = Vec::new();
+    match seed % 3 {
+        0 => {
+            spawn_dry_palm(
+                placer,
+                "CourtPalmA",
+                "pp_palm_oasis_1",
+                (-1.5, 11.5),
+                0.4,
+                &mut placed_palms,
+            );
+        }
+        1 => {
+            spawn_dry_palm(
+                placer,
+                "CourtPalmB",
+                "pp_palm_oasis_2",
+                (17.5, 12.5),
+                1.1,
+                &mut placed_palms,
+            );
+        }
+        _ => {
+            spawn_dry_palm(
+                placer,
+                "CourtPalmA",
+                "pp_palm_oasis_1",
+                (-1.5, 11.5),
+                0.6,
+                &mut placed_palms,
+            );
+            spawn_dry_palm(
+                placer,
+                "CourtPalmB",
+                "pp_palm_oasis_2",
+                (17.5, 12.5),
+                1.4,
+                &mut placed_palms,
+            );
+        }
+    }
+
+    super::crowds::spawn_village_crowd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        pp_world::CrowdClimate::for_theme_and_elevation(&placer.theme.name, placer.site.ground_y),
+        seed ^ 0x4144_4F42,
+    );
+}
+
+fn build_adobe_square(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    let curb_opt = sidewalk_curb_local_z(placer.field, placer.site);
+    let curb_z = curb_opt.unwrap_or(-9.45);
+    connect_to_main_road(
+        placer,
+        "AdobeSquareEntry",
+        true,
+        4.2,
+        Vector3::new(0.0, 0.0, -2.0),
+        Some((0.0, -1.0)),
+    );
+    if let Some(road_edge_z) = curb_opt {
+        add_sidewalk_strip(placer, road_edge_z, &[-9.5, 0.0, 9.5], face_road);
+        add_plaza_pad(
+            placer,
+            "Plaza",
+            road_edge_z,
+            &[(9.5, -0.02), (21.0, -0.025)],
+            &[-12.0, 0.0, 12.0],
+            face_road,
+        );
+    }
+    manifest_prop(
+        placer,
+        "Cantina",
+        "pp_adobe_cantina",
+        Vector3::new(0.0, 0.12, 5.0),
+        face_road,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "FlankAdobeL",
+        "pp_adobe_house_2",
+        Vector3::new(-13.5, 0.12, 8.5),
+        face_road + 0.22,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "FlankAdobeR",
+        "pp_adobe_house_1",
+        Vector3::new(13.5, 0.12, 8.5),
+        face_road - 0.22,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Fountain",
+        "pp_fountain",
+        Vector3::new(0.0, 0.12, -2.5),
+        0.25,
+        1.0,
+    );
+    for (i, (x, z, yaw_off)) in [
+        (-9.5_f32, -1.0_f32, 0.18_f32),
+        (9.5, -1.0, -0.18),
+        (-10.5, 4.5, 0.35),
+    ]
+    .iter()
+    .enumerate()
+    {
+        manifest_prop(
+            placer,
+            &format!("Stall{i}"),
+            "pp_market_stall",
+            Vector3::new(*x, 0.12, *z),
+            face_road + *yaw_off,
+            1.0,
+        );
+    }
+    for (i, (x, z)) in [(-5.2_f32, -3.2_f32), (5.2, -3.2)].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Bench{i}"),
+            "pp_bench_planter",
+            Vector3::new(*x, 0.12, *z),
+            face_road,
+            1.0,
+        );
+    }
+    for (i, x) in [-12.5_f32, 0.0, 12.5].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Lamp{i}"),
+            "pp_street_lamp",
+            Vector3::new(*x, 0.16, curb_z + 1.2),
+            face_road,
+            1.0,
+        );
+    }
+    let mut placed_palms: Vec<(f32, f32)> = Vec::new();
+    for (name, id, local, yaw) in [
+        ("PalmA", "pp_palm_oasis_1", (-13.0_f32, 1.5_f32), 0.4_f32),
+        ("PalmB", "pp_palm_oasis_2", (13.0, 2.0), 1.1),
+        ("PalmC", "pp_palm_oasis_1", (10.5, 11.5), 2.0),
+    ] {
+        spawn_dry_palm(placer, name, id, local, yaw, &mut placed_palms);
+    }
+    super::crowds::spawn_village_crowd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        pp_world::CrowdClimate::for_theme_and_elevation(&placer.theme.name, placer.site.ground_y),
+        site_seed(placer.site) ^ 0x4153_5152,
+    );
+}
+
+fn build_mission_church(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    let curb_opt = sidewalk_curb_local_z(placer.field, placer.site);
+    let curb_z = curb_opt.unwrap_or(-9.95);
+    connect_to_main_road(
+        placer,
+        "MissionEntryRoad",
+        true,
+        4.0,
+        Vector3::new(0.0, 0.0, 3.0),
+        Some((0.0, -1.0)),
+    );
+    if let Some(road_edge_z) = curb_opt {
+        add_sidewalk_strip(placer, road_edge_z, &[-9.5, 0.0, 9.5], face_road);
+        add_plaza_pad(
+            placer,
+            "MissionYard",
+            road_edge_z,
+            &[(9.5, -0.02), (21.0, -0.025)],
+            &[-6.0, 6.0],
+            face_road,
+        );
+    }
+    manifest_prop(
+        placer,
+        "MissionBelltower",
+        "pp_mission_belltower",
+        Vector3::new(0.0, 0.12, 4.0),
+        face_road,
+        1.0,
+    );
+    build_stone_wall_run(
+        placer,
+        "CourtL",
+        Vector3::new(-10.5, 0.0, -3.5),
+        0.0,
+        1.0,
+        3,
+    );
+    build_stone_wall_run(placer, "CourtR", Vector3::new(10.5, 0.0, -3.5), 0.0, 1.0, 3);
+    build_stone_wall_run(
+        placer,
+        "FrontWallL",
+        Vector3::new(-10.5, 0.0, -3.5),
+        1.0,
+        0.0,
+        1,
+    );
+    build_stone_wall_run(
+        placer,
+        "FrontWallR",
+        Vector3::new(4.5, 0.0, -3.5),
+        1.0,
+        0.0,
+        1,
+    );
+    for (i, x) in [-4.5_f32, 4.5].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Lamp{i}"),
+            "pp_street_lamp",
+            Vector3::new(*x, 0.16, curb_z + 1.2),
+            face_road,
+            1.0,
+        );
+    }
+    for (i, x) in [-6.5_f32, 6.5].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Bench{i}"),
+            "pp_bench_planter",
+            Vector3::new(*x, 0.12, -1.5),
+            face_road,
+            1.0,
+        );
+    }
+    let mut placed_palms: Vec<(f32, f32)> = Vec::new();
+    for (name, id, local, yaw) in [
+        ("PalmA", "pp_palm_oasis_1", (9.5_f32, 6.5_f32), 0.5_f32),
+        ("PalmB", "pp_palm_oasis_2", (-9.5, 7.0), 1.3),
+        ("PalmC", "pp_palm_oasis_1", (-13.0, 0.5), 2.1),
+    ] {
+        spawn_dry_palm(placer, name, id, local, yaw, &mut placed_palms);
+    }
+}
+
+fn build_sandstone_arch(placer: &mut LandmarkPlacer<'_>) {
+    manifest_prop(
+        placer,
+        "SandstoneArch",
+        "pp_sandstone_arch",
+        Vector3::ZERO,
+        0.0,
+        1.0,
+    );
+}
+
+fn build_desert_watertower(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    connect_to_main_road(
+        placer,
+        "WatertowerSpur",
+        false,
+        3.8,
+        Vector3::new(0.0, 0.0, -2.5),
+        None,
+    );
+    manifest_prop(
+        placer,
+        "Watertower",
+        "pp_desert_watertower",
+        Vector3::ZERO,
+        face_road,
+        1.0,
+    );
+    build_fence_run(placer, "FenceL", Vector3::new(-8.0, 0.0, -4.5), 0.0, 1.0, 3);
+    build_fence_run(
+        placer,
+        "FenceBack",
+        Vector3::new(-8.0, 0.0, 7.5),
+        1.0,
+        0.0,
+        4,
+    );
+    manifest_prop(
+        placer,
+        "RockA",
+        "pp_rock_block_a_sandstone",
+        Vector3::new(5.2, 0.0, -2.0),
+        0.4,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "RockB",
+        "pp_rock_cluster_sandstone",
+        Vector3::new(-5.5, 0.0, 4.2),
+        1.3,
+        0.95,
+    );
+    manifest_prop(
+        placer,
+        "RockC",
+        "pp_rock_slab_sandstone",
+        Vector3::new(6.5, 0.0, 4.5),
+        2.1,
+        0.9,
+    );
+    manifest_prop(
+        placer,
+        "Sage",
+        "pp_desert_sage",
+        Vector3::new(4.2, 0.0, -4.2),
+        0.7,
+        0.85,
+    );
+}
+
+fn build_desert_windmill(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    manifest_prop(
+        placer,
+        "WindmillPump",
+        "pp_windmill_pump",
+        Vector3::ZERO,
+        face_road + 0.25,
+        1.0,
+    );
+    build_fence_run(placer, "FenceW", Vector3::new(-6.5, 0.0, -4.0), 0.0, 1.0, 3);
+    build_fence_run(
+        placer,
+        "FenceBack",
+        Vector3::new(-6.5, 0.0, 8.0),
+        1.0,
+        0.0,
+        3,
+    );
+    build_fence_run(placer, "FenceE", Vector3::new(5.5, 0.0, -4.0), 0.0, 1.0, 3);
+    manifest_prop(
+        placer,
+        "RockA",
+        "pp_rock_block_b_sandstone",
+        Vector3::new(-4.8, 0.0, 2.5),
+        0.8,
+        0.9,
+    );
+    manifest_prop(
+        placer,
+        "Sage",
+        "pp_desert_sage",
+        Vector3::new(4.2, 0.0, -2.5),
+        0.3,
+        0.8,
+    );
+    manifest_prop(
+        placer,
+        "Bush",
+        "pp_dead_bush_desert_1",
+        Vector3::new(-3.5, 0.0, -3.5),
+        1.4,
+        1.0,
+    );
+}
+
+fn build_lookout_tower(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    connect_to_main_road(
+        placer,
+        "LookoutPullout",
+        false,
+        4.4,
+        Vector3::new(0.0, 0.0, -3.5),
+        None,
+    );
+    manifest_prop(
+        placer,
+        "LookoutTower",
+        "pp_lookout_tower",
+        Vector3::new(0.0, 0.0, 1.0),
+        face_road,
+        1.0,
+    );
+    // Wooden guardrail posts framing the El Mirador gravel pullout & overlook edge.
+    for (i, x) in [-9.0_f32, -6.2, -3.4, 3.4, 6.2, 9.0].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("GuardPost{i}"),
+            "pp_fence_post",
+            Vector3::new(*x, 0.0, -5.5),
+            0.0,
+            1.0,
+        );
+    }
+    build_fence_run(
+        placer,
+        "RimRailL",
+        Vector3::new(-11.5, 0.0, -5.0),
+        1.0,
+        0.0,
+        1,
+    );
+    build_fence_run(
+        placer,
+        "RimRailR",
+        Vector3::new(7.5, 0.0, -5.0),
+        1.0,
+        0.0,
+        1,
+    );
+    manifest_prop(
+        placer,
+        "CragL",
+        "pp_rock_crag_sandstone",
+        Vector3::new(-7.5, 0.0, 4.5),
+        0.5,
+        0.95,
+    );
+    manifest_prop(
+        placer,
+        "SlabR",
+        "pp_rock_slab_sandstone",
+        Vector3::new(7.0, 0.0, 3.0),
+        1.6,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Sage",
+        "pp_desert_sage",
+        Vector3::new(5.0, 0.0, -3.0),
+        0.9,
+        0.85,
+    );
+}
+
+fn build_oasis_palms(placer: &mut LandmarkPlacer<'_>) {
+    let seed = site_seed(placer.site);
+    let yaw_base = ((seed % 64) as f32 / 64.0) * std::f32::consts::TAU;
+    let mut placed_local: Vec<(f32, f32)> = Vec::new();
+    let specs: [(&str, &str, (f32, f32), f32); 5] = [
+        ("PalmA", "pp_palm_oasis_1", (-1.5, -10.0), 0.25),
+        ("PalmB", "pp_palm_oasis_2", (1.2, -4.2), 1.15),
+        ("PalmC", "pp_palm_oasis_1", (-2.0, 1.4), 2.20),
+        ("PalmD", "pp_palm_oasis_2", (0.8, 6.8), 3.35),
+        ("PalmE", "pp_palm_oasis_1", (-1.2, 11.8), 4.60),
+    ];
+    for (name, id, local, yaw_off) in specs {
+        spawn_dry_palm(
+            placer,
+            name,
+            id,
+            local,
+            yaw_base + yaw_off,
+            &mut placed_local,
+        );
+    }
+
+    const REED_ALONG: [f32; 6] = [-12.0, -7.2, -2.6, 2.4, 7.0, 11.8];
+    let shore_pts = oasis_shoreline_reed_locals(placer.field, placer.site, &REED_ALONG);
+    if !shore_pts.is_empty() {
+        for (i, (lx, lz)) in shore_pts.into_iter().enumerate() {
+            manifest_prop(
+                placer,
+                &format!("ShoreReeds{i}A"),
+                "pp_reeds",
+                Vector3::new(lx, 0.0, lz),
+                i as f32 * 0.55,
+                1.0,
+            );
+            manifest_prop(
+                placer,
+                &format!("ShoreReeds{i}B"),
+                "pp_reeds",
+                Vector3::new(lx + 0.6, 0.0, lz + 0.8),
+                i as f32 * 0.55 + 0.8,
+                1.0,
+            );
+        }
+    } else {
+        reeds_cluster(placer, "ReedsA", -2.0, -6.0);
+        reeds_cluster(placer, "ReedsB", -3.0, 1.5);
+        reeds_cluster(placer, "ReedsC", -2.0, 8.0);
+    }
+}
+
+fn build_abandoned_well(placer: &mut LandmarkPlacer<'_>) {
+    const PI: f32 = std::f32::consts::PI;
+    manifest_prop(
+        placer,
+        "Well",
+        "pp_abandoned_well",
+        Vector3::ZERO,
+        PI + 0.22,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Rock",
+        "pp_rock_block_a_sandstone",
+        Vector3::new(-3.8, 0.0, 2.0),
+        0.5,
+        0.9,
+    );
+    dead_bush_accents(placer, "Well");
 }
 
 fn build_village_wall_run(
@@ -2255,6 +3170,7 @@ fn build_village_models(placer: &mut LandmarkPlacer<'_>) {
         placer.field,
         placer.site,
         placer.catalog,
+        pp_world::CrowdClimate::for_theme_and_elevation(&placer.theme.name, placer.site.ground_y),
         site_seed(placer.site) ^ 0x5649_4C4C,
     );
 }
@@ -3981,5 +4897,297 @@ mod tests {
         // Without a flat water table, `water_table_shoreline` returns None.
         field.set_water_table_y(None);
         assert!(water_table_shoreline(&field, site).is_none());
+    }
+
+    #[test]
+    fn desert_landmark_ids_are_all_recognized_and_classified() {
+        const DESERT_IDS: [&str; 8] = [
+            "adobe_row",
+            "adobe_square",
+            "mission_church",
+            "sandstone_arch",
+            "desert_watertower",
+            "desert_windmill",
+            "lookout_tower",
+            "oasis_palms",
+        ];
+        for id in DESERT_IDS {
+            assert!(
+                LandmarkKind::from_id(id).is_some(),
+                "desert landmark id '{id}' must resolve to a composer (not fallback)"
+            );
+        }
+        assert_eq!(
+            LandmarkKind::from_id("abandoned_well"),
+            Some(LandmarkKind::AbandonedWell)
+        );
+        assert!(LandmarkKind::from_id("unknown_placeholder_id").is_none());
+
+        // Spanning contract matches "arch" and "bunting".
+        assert!(is_spanning_landmark_id("sandstone_arch"));
+        assert!(is_spanning_landmark_id("bunting"));
+        assert!(is_spanning_landmark_id("arch"));
+        for non_span in [
+            "adobe_row",
+            "adobe_square",
+            "mission_church",
+            "desert_watertower",
+            "desert_windmill",
+            "lookout_tower",
+            "oasis_palms",
+        ] {
+            assert!(
+                !is_spanning_landmark_id(non_span),
+                "'{non_span}' must not span the road"
+            );
+        }
+
+        // Arroyo town streetfront IDs use snug urban corridor clearance; rural desert IDs keep 7.5 m.
+        for urban_id in ["adobe_row", "adobe_square", "mission_church"] {
+            assert_eq!(
+                landmark_clearance_m(urban_id, false),
+                URBAN_CORRIDOR_CLEARANCE_M,
+                "'{urban_id}' should use urban corridor clearance"
+            );
+        }
+        for rural_id in [
+            "desert_watertower",
+            "desert_windmill",
+            "lookout_tower",
+            "oasis_palms",
+        ] {
+            assert_eq!(
+                landmark_clearance_m(rural_id, false),
+                ROAD_CORRIDOR_CLEARANCE_M,
+                "'{rural_id}' should use rural road corridor clearance"
+            );
+        }
+        assert_eq!(
+            landmark_clearance_m("sandstone_arch", true),
+            ROAD_CORRIDOR_CLEARANCE_M
+        );
+    }
+
+    #[test]
+    fn sandstone_arch_centers_on_carriageway_and_aligns_perpendicular_to_road() {
+        let radius = 200.0_f64;
+        let lap_m = radius * std::f64::consts::TAU;
+        let q = lap_m / 4.0;
+        let arch_dist = q;
+        let json = format!(
+            r#"{{
+                "name": "Redrock Arch Test",
+                "theme": "desert",
+                "water_table_y": -2.4,
+                "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+                "segments": [{{"type": "arc", "radius_m": {radius}, "angle_rad": {tau}}}],
+                "grade": [
+                    {{"type": "smooth", "length_m": {q}, "to_grade_pct": 3.0}},
+                    {{"type": "smooth", "length_m": {q}, "to_grade_pct": 0.0}},
+                    {{"type": "smooth", "length_m": {q}, "to_grade_pct": -3.0}},
+                    {{"type": "smooth", "length_m": {q}, "to_grade_pct": 0.0}}
+                ],
+                "landmarks": [
+                    {{"id": "sandstone_arch", "distance_m": {arch_dist}, "side": "span", "road_m": 0.0, "footprint_m": 18.0, "parallel_to_road": false}}
+                ]
+            }}"#,
+            tau = std::f64::consts::TAU
+        );
+        let course: Course = json.parse().expect("desert test course");
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 2.0;
+        }
+        let mut field = Field::new(&raw, 11);
+        let theme = Theme::parse(theme_json_text("desert").expect("desert json"))
+            .expect("parse desert theme");
+        field.use_relief_reach(theme.relief.clone(), theme.seed, 128.0);
+        field.set_water_table_y(course.water_table_y());
+
+        let placed = prepare(&course, &mut field, &theme);
+        let site = placed
+            .iter()
+            .find(|s| s.id == "sandstone_arch")
+            .expect("pinned sandstone_arch should be prepared");
+
+        let pos = course.position_at(site.distance_m);
+        let tangent = course.tangent_at(site.distance_m);
+        let tlen = tangent[0].hypot(tangent[2]);
+        let (tx, tz) = (tangent[0] / tlen, tangent[2] / tlen);
+
+        // Zero lateral offset: centered directly on the road carriageway.
+        assert!(
+            (site.x - pos[0]).abs() < 1.0e-4,
+            "site.x={} pos.x={}",
+            site.x,
+            pos[0]
+        );
+        assert!(
+            (site.z - pos[2]).abs() < 1.0e-4,
+            "site.z={} pos.z={}",
+            site.z,
+            pos[2]
+        );
+        assert!(
+            field.road_segment_distance(site.x, site.z) < 0.05,
+            "sandstone_arch must sit dead-center on carriageway"
+        );
+
+        // Seated at exact road centerline elevation (`road_y`) so -3.80 m bedrock pillars bury cleanly.
+        assert!(
+            pos[1] > 1.0,
+            "test course should place arch at non-zero elevation, got {}",
+            pos[1]
+        );
+        assert!(
+            (site.ground_y - pos[1]).abs() < 1.0e-4,
+            "site.ground_y={} should match road_y={}",
+            site.ground_y,
+            pos[1]
+        );
+
+        // Arch opening runs along glTF Z (local -Z aligns with road forward tangent),
+        // and pillars on local +/-X stand perpendicular across the carriageway.
+        let (sin_y, cos_y) = site.yaw.sin_cos();
+        let forward_dot = (-sin_y) * tx + (-cos_y) * tz;
+        let span_dot = cos_y * tx + (-sin_y) * tz;
+        assert!(
+            forward_dot > 0.999,
+            "arch glTF -Z should align with road tangent (dot={forward_dot:.4})"
+        );
+        assert!(
+            span_dot.abs() < 1.0e-4,
+            "arch pillar axis (+/-X) must be perpendicular to road (dot={span_dot:.4})"
+        );
+
+        // Both piers at local_x = +/-6.0 m sit cleanly outside the carriageway on opposite sides.
+        for side_x in [-6.0_f32, 6.0_f32] {
+            let (px, pz) = child_world_xz(site, side_x, 0.0);
+            let dist = field.road_segment_distance(px, pz);
+            assert!(
+                (dist - 6.0).abs() < 0.25,
+                "pier at local_x={side_x} should sit ~6.0 m off centreline, got {dist:.2} m"
+            );
+        }
+
+        // No terrain pad carved across the road; >= 18 m scatter-exclusion radius clears both piers.
+        assert!(site.pad.is_none());
+        assert!(site.footprint_m >= 18.0);
+    }
+
+    #[test]
+    fn arroyo_town_sidewalks_and_oasis_palms_clear_road_and_stay_dry() {
+        let radius = 200.0_f64;
+        let lap_m = radius * std::f64::consts::TAU;
+        let wy = -2.4_f32;
+        let json = format!(
+            r#"{{
+                "name": "Arroyo Oasis Test",
+                "theme": "desert",
+                "water_table_y": {wy},
+                "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+                "segments": [{{"type": "arc", "radius_m": {radius}, "angle_rad": {tau}}}],
+                "grade": [{{"type": "hold", "length_m": {lap_m}, "grade_pct": 0.0}}],
+                "zones": [
+                    {{"id": "arroyo-town", "start_m": 0.0, "end_m": 450.0, "enclosure": "village-lane", "cut_side": "none"}},
+                    {{"id": "oasis-shore", "start_m": 450.0, "end_m": {lap_m}, "enclosure": "open-left", "cut_side": "right"}}
+                ],
+                "landmarks": [
+                    {{"id": "adobe_row", "distance_m": 120.0, "side": "right", "road_m": 10.5, "footprint_m": 14.0, "parallel_to_road": false}},
+                    {{"id": "adobe_square", "distance_m": 240.0, "side": "right", "road_m": 13.0, "footprint_m": 18.0, "parallel_to_road": false}},
+                    {{"id": "mission_church", "distance_m": 360.0, "side": "right", "road_m": 13.5, "footprint_m": 18.0, "parallel_to_road": false}},
+                    {{"id": "oasis_palms", "distance_m": 700.0, "side": "left", "road_m": 16.0, "footprint_m": 14.0, "parallel_to_road": true}}
+                ]
+            }}"#,
+            tau = std::f64::consts::TAU
+        );
+        let course: Course = json.parse().expect("arroyo oasis test course");
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 2.0;
+        }
+        let mut field = Field::new(&raw, 11);
+        field.set_course_zones(&course);
+        let theme = Theme::parse(theme_json_text("desert").expect("desert json"))
+            .expect("parse desert theme");
+        field.use_relief_reach(theme.relief.clone(), theme.seed, 128.0);
+        field.set_water_table_y(course.water_table_y());
+
+        let placed = prepare(&course, &mut field, &theme);
+
+        // Arroyo adobe_row curb aligns flush at road_dist ~3.55 m and buildings clear urban corridor.
+        let adobe_row = placed
+            .iter()
+            .find(|s| s.id == "adobe_row")
+            .expect("adobe_row");
+        let curb_z = sidewalk_curb_local_z(&field, adobe_row).expect("adobe_row curb_z");
+        let (swx, swz) = child_world_xz(adobe_row, 0.0, curb_z + 2.75);
+        assert!(paving_prop_allowed(&field, swx, swz));
+        let (bwx, bwz) = child_world_xz(adobe_row, 0.0, curb_z + 7.4);
+        assert!(
+            child_clears_road_with(&field, bwx, bwz, URBAN_CORRIDOR_CLEARANCE_M, 6.0),
+            "adobe_cantina should clear urban corridor"
+        );
+
+        // Mission church hero sanctuary clears urban corridor.
+        let mission = placed
+            .iter()
+            .find(|s| s.id == "mission_church")
+            .expect("mission_church");
+        let (mwx, mwz) = child_world_xz(mission, 0.0, 4.0);
+        assert!(
+            child_clears_road_with(&field, mwx, mwz, URBAN_CORRIDOR_CLEARANCE_M, 7.4),
+            "mission_belltower should clear urban corridor"
+        );
+
+        // Oasis palms (parallel_to_road: true) nudge strictly onto dry shore (> wy + 0.45 m)
+        // and shoreline reed probes land inside the valid waterline band.
+        let palms = placed
+            .iter()
+            .find(|s| s.id == "oasis_palms")
+            .expect("oasis_palms");
+        let mut placed_palms = Vec::new();
+        for local in [(-1.5_f32, -10.0_f32), (1.2, -4.2), (-2.0, 1.4)] {
+            let dry = find_dry_willow_local(
+                &field,
+                palms,
+                local,
+                ROAD_CORRIDOR_CLEARANCE_M,
+                3.5,
+                &placed_palms,
+            )
+            .expect("oasis palm should resolve to dry shoreline");
+            placed_palms.push(dry);
+            let (pwx, pwz) = child_world_xz(palms, dry.0, dry.1);
+            let py = field.height(pwx, pwz);
+            assert!(
+                !is_below_water_table(&field, py, WATER_TABLE_LANDMARK_DRY_MARGIN_M),
+                "oasis palm must sit strictly above water_table_y + 0.45 m (py={py:.2}, wy={wy:.2})"
+            );
+            assert!(
+                child_clears_road_with(&field, pwx, pwz, ROAD_CORRIDOR_CLEARANCE_M, 3.5),
+                "oasis palm must clear road corridor"
+            );
+        }
+
+        let reed_pts = oasis_shoreline_reed_locals(&field, palms, &[-12.0, -2.6, 2.4, 11.8]);
+        assert!(
+            !reed_pts.is_empty(),
+            "oasis_palms should locate open water-table shoreline reed spots"
+        );
+        for (rlx, rlz) in reed_pts {
+            let (rwx, rwz) = child_world_xz(palms, rlx, rlz);
+            let ry = field.height(rwx, rwz);
+            assert!(
+                landmark_prop_water_allowed(&field, "pp_reeds", ry),
+                "oasis shoreline reeds at ({rlx:.1}, {rlz:.1}) should sit on waterline (ry={ry:.2}, wy={wy:.2})"
+            );
+        }
     }
 }

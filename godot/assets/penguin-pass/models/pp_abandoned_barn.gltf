@@ -219,24 +219,24 @@
   ],
   "images": [
     {
-      "name": "abandoned_barn_stone.png",
-      "uri": "../textures/abandoned_barn_stone.png"
+      "name": "mat_abandoned_stone.png",
+      "uri": "../textures/mat_abandoned_stone.png"
     },
     {
-      "name": "abandoned_barn_red.png",
-      "uri": "../textures/abandoned_barn_red.png"
+      "name": "mat_abandoned_red.png",
+      "uri": "../textures/mat_abandoned_red.png"
     },
     {
-      "name": "abandoned_barn_wood.png",
-      "uri": "../textures/abandoned_barn_wood.png"
+      "name": "mat_abandoned_wood.png",
+      "uri": "../textures/mat_abandoned_wood.png"
     },
     {
-      "name": "abandoned_barn_roof.png",
-      "uri": "../textures/abandoned_barn_roof.png"
+      "name": "mat_abandoned_roof.png",
+      "uri": "../textures/mat_abandoned_roof.png"
     },
     {
-      "name": "abandoned_barn_trim.png",
-      "uri": "../textures/abandoned_barn_trim.png"
+      "name": "mat_abandoned_wood.png",
+      "uri": "../textures/mat_abandoned_wood.png"
     }
   ],
   "accessors": [

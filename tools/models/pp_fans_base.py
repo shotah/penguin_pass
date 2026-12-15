@@ -44,7 +44,7 @@ TEX_SIZE = 512
 ROUGHNESS_MATTE = 0.96
 TEX_MEAN_SRGB = 0.880  # Calibrates vertex colors against neutral fabric luma
 
-PART_NAMES = ("Legs", "Torso", "Head", "ArmL", "ArmR")
+PART_NAMES = ("Legs", "Torso", "Head", "UpperArmL", "ForearmL", "UpperArmR", "ForearmR")
 
 
 # ---------------------------------------------------------------------------
@@ -501,7 +501,8 @@ class PersonSpec:
     jacket_flare: float = 1.0
     shorts: bool = False
     skirt: bool = False
-    sleeve_style: str = "long"     # "long", "short", "rolled", "vest"
+    sandals: bool = False
+    sleeve_style: str = "long"     # "long", "short", "rolled", "sleeveless", "vest"
     sleeve_color: tuple[float, float, float] | None = None
     hair_style: str = "crop"       # "crop", "fringe", "bob", "ponytail_base", "bun", "curly", "hat_tuck"
     sunglasses: bool = False
@@ -520,24 +521,30 @@ class PersonSpec:
 
 
 def part_pivots(spec: PersonSpec) -> dict[str, tuple[float, float, float]]:
-    """Canonical Blender Z-up joint pivot positions for all 5 rigid parts."""
+    """Canonical Blender Z-up joint pivot positions for all 7 articulated rigid parts."""
     s = spec.height_m / 1.72
     # Place shoulder pivot anatomically inside the sloped deltoid silhouette (not bolted outside!)
     sx = spec.shoulder_w * 0.445
+    sh_z = 1.315 * s
+    el_dx = 0.046 * s
+    el_y = -0.014 * s
+    el_z = sh_z - 0.254 * s
     return {
         "Legs": (0.0, 0.0, round(0.84 * s, 5)),
         "Torso": (0.0, 0.0, round(0.89 * s, 5)),
         "Head": (0.0, 0.0, round(1.40 * s, 5)),
-        "ArmL": (round(-sx, 5), 0.0, round(1.315 * s, 5)),
-        "ArmR": (round(sx, 5), 0.0, round(1.315 * s, 5)),
+        "UpperArmL": (round(-sx, 5), 0.0, round(sh_z, 5)),
+        "ForearmL": (round(-(sx + el_dx), 5), round(el_y, 5), round(el_z, 5)),
+        "UpperArmR": (round(sx, 5), 0.0, round(sh_z, 5)),
+        "ForearmR": (round(sx + el_dx, 5), round(el_y, 5), round(el_z, 5)),
     }
 
 
 def hand_grip_local(spec: PersonSpec, side: int = 1) -> tuple[float, float, float]:
-    """Exact local XYZ of the closed fist center relative to `ArmL` (-1) or `ArmR` (+1) pivot."""
+    """Exact local XYZ of the hand grip center relative to `ForearmL` (-1) or `ForearmR` (+1) pivot."""
     s = spec.height_m / 1.72
     sgn = 1.0 if side >= 0 else -1.0
-    return (round(sgn * 0.056 * s, 5), round(0.068 * s, 5), round(-0.545 * s, 5))
+    return (round(sgn * 0.008 * s, 5), round(0.068 * s, 5), round(-0.278 * s, 5))
 
 
 def _build_legs(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
@@ -551,16 +558,26 @@ def _build_legs(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
 
     def leg_color(p: Vector, n: Vector) -> tuple[float, float, float, float]:
         wz = p.z + hip_z
-        if wz < 0.088 * s:
-            return shade_travel_poster(spec.shoes, n, ao=0.90 if wz < 0.022 * s else 0.97)
+        if spec.sandals:
+            if wz < 0.018 * s:
+                return shade_travel_poster(spec.shoes, n, ao=0.90)
+            if wz < 0.052 * s and (p.y > 0.032 * s or abs(p.y - 0.005 * s) < 0.014 * s):
+                return shade_travel_poster(spec.shoes, n, ao=0.96)
+            if wz < 0.38 * s:
+                return shade_travel_poster(spec.skin, n, ao=0.98)
+        else:
+            if wz < 0.018 * s:
+                return shade_travel_poster(hex_srgb(0xECE8DE), n, ao=0.92)
+            if wz < 0.088 * s:
+                return shade_travel_poster(spec.shoes, n, ao=0.97)
         if spec.shorts:
-            if wz < 0.20 * s:
+            if not spec.sandals and wz < 0.19 * s:
                 return shade_travel_poster(spec.socks, n, ao=0.97)
             if wz < 0.49 * s:
                 return shade_travel_poster(spec.skin, n, ao=0.98)
         if spec.skirt and wz < 0.36 * s:
-            return shade_travel_poster(spec.socks, n, ao=0.94)
-        ao = 0.92 if wz > 0.72 * s and abs(p.x) < 0.05 * s else 0.98
+            return shade_travel_poster(spec.skin if spec.sandals else spec.socks, n, ao=0.96)
+        ao = 0.90 if wz > 0.72 * s and abs(p.x) < 0.05 * s else 0.98
         return shade_travel_poster(spec.pants, n, ao=ao)
 
     # Smooth sculpted pelvis / hips (or flowing A-line midi skirt when spec.skirt is True!)
@@ -697,8 +714,8 @@ def _build_torso(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
     # Natural S-curve human torso: hip tuck -> waist taper -> ribcage -> chest fullness -> sloping trapezius -> neck collar
     # Sloping shoulders eliminate the flat wooden-soldier nutcracker shelf!
     stations = [
-        (0.800 * s, -0.005 * s, spec.hip_w * 0.50, spec.torso_depth * 0.35),
-        (0.855 * s, -0.005 * s, spec.hip_w * 0.72 * fl, spec.torso_depth * 0.48 * fl),
+        (0.800 * s, -0.005 * s, spec.hip_w * 0.56, spec.torso_depth * 0.39),
+        (0.855 * s, -0.005 * s, spec.hip_w * 0.77 * fl, spec.torso_depth * 0.51 * fl),
         (0.930 * s, -0.003 * s, spec.hip_w * 0.68 * wt * fl, spec.torso_depth * 0.46 * (0.85 + 0.15 * wt) * fl),
         (1.015 * s, 0.001 * s, spec.hip_w * 0.66 * wt * fl + spec.shoulder_w * 0.07, spec.torso_depth * 0.47 * (0.80 + 0.20 * fl)),
         (1.105 * s, 0.008 * s, spec.shoulder_w * 0.415 * (0.76 + 0.24 * fl), spec.torso_depth * 0.52 * (0.80 + 0.20 * fl)),
@@ -1060,9 +1077,22 @@ def _build_head(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
     bm = bmesh.new()
     rx_unit, ry_unit = Vector((1, 0, 0)), Vector((0, 1, 0))
 
-    skin_fn = lambda p, n: shade_travel_poster(spec.skin, n, ao=0.94 if p.z < 0.03 * hs else 1.0)
+    def skin_fn(p: Vector, n: Vector) -> tuple[float, float, float, float]:
+        # Subtle warm rosy cheek blush + gentle under-chin/neck ambient occlusion
+        ao = 0.92 if p.z < 0.035 * hs else 1.0
+        rgb = spec.skin
+        if p.y > 0.062 * hs and 0.095 * hs < p.z < 0.136 * hs and 0.024 * hs < abs(p.x) < 0.072 * hs:
+            blush = 0.16 * max(0.0, 1.0 - abs(abs(p.x) - 0.048 * hs) / (0.026 * hs))
+            rgb = (
+                clamp01(rgb[0] * (1.0 - blush) + 0.90 * blush),
+                clamp01(rgb[1] * (1.0 - blush) + 0.50 * blush),
+                clamp01(rgb[2] * (1.0 - blush) + 0.48 * blush),
+            )
+        return shade_travel_poster(rgb, n, ao=ao)
+
     hair_fn = lambda p, n: shade_travel_poster(spec.hair, n, ao=0.97)
-    eye_fn = lambda p, n: shade_travel_poster(spec.eyes, n, ao=0.90, min_lum=0.14)
+    sclera_fn = lambda p, n: shade_travel_poster(hex_srgb(0xF6F3EC), n, ao=0.99)
+    eye_fn = lambda p, n: shade_travel_poster(spec.eyes, n, ao=0.88, min_lum=0.14)
     lip_fn = lambda p, n: shade_travel_poster(spec.lips, n, ao=0.96)
 
     # Shorter natural anatomical neck tucked seamlessly into Torso (kills tall nutcracker peg neck!)
@@ -1138,27 +1168,37 @@ def _build_head(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
             smooth=True,
         )
 
-    # Eyewear or warm expressive friendly eyes + eyebrows
+    # Eyewear or warm expressive friendly eyes (crisp sclera + iris) + eyebrows
     if spec.sunglasses:
         _add_fan_sunglasses(bm, hs)
     else:
         for side in (-1.0, 1.0):
-            # Warm friendly slightly almond-shaped eyes
+            # Subtle white sclera backing + crisp warm dark iris (far livelier than dark pinprick dots!)
             add_faceted_sphere(
                 bm,
-                Vector((side * 0.032 * hs, 0.095 * hs, 0.146 * hs)),
-                0.012 * hs,
-                0.007 * hs,
-                0.010 * hs,
+                Vector((side * 0.032 * hs, 0.092 * hs, 0.146 * hs)),
+                0.0155 * hs,
+                0.0065 * hs,
+                0.0115 * hs,
+                sclera_fn,
+                subdivisions=2,
+                smooth=True,
+            )
+            add_faceted_sphere(
+                bm,
+                Vector((side * 0.031 * hs, 0.0965 * hs, 0.146 * hs)),
+                0.0095 * hs,
+                0.0055 * hs,
+                0.0095 * hs,
                 eye_fn,
                 subdivisions=2,
                 smooth=True,
             )
-            # Soft arched eyebrows
+            # Soft arched cheerful eyebrows
             add_capsule(
                 bm,
-                Vector((side * 0.017 * hs, 0.099 * hs, 0.165 * hs)),
-                Vector((side * 0.047 * hs, 0.089 * hs, 0.162 * hs)),
+                Vector((side * 0.017 * hs, 0.098 * hs, 0.168 * hs)),
+                Vector((side * 0.048 * hs, 0.088 * hs, 0.169 * hs)),
                 0.0042 * hs,
                 0.0033 * hs,
                 segs=8,
@@ -1204,52 +1244,39 @@ def _build_head(spec: PersonSpec, pivot: Vector) -> bmesh.types.BMesh:
     return bm
 
 
-def _build_arm(spec: PersonSpec, side: int) -> bmesh.types.BMesh:
+def _build_upper_arm(spec: PersonSpec, side: int) -> bmesh.types.BMesh:
+    """Upper arm from shoulder pivot `(0, 0, 0)` to elbow hinge `(sgn*0.046*s, -0.014*s, -0.254*s)`."""
     s = spec.height_m / 1.72
     sgn = 1.0 if side >= 0 else -1.0
     bm = bmesh.new()
     sleeve_rgb = spec.sleeve_color if spec.sleeve_color is not None else spec.shirt_main
 
-    def arm_color(p: Vector, n: Vector) -> tuple[float, float, float, float]:
-        if spec.sleeve_style == "short":
-            if p.z > -0.175 * s:
-                return shade_travel_poster(sleeve_rgb, n, ao=0.98)
-            if p.z > -0.198 * s:
-                return shade_travel_poster(spec.shirt_trim, n, ao=0.98)
+    def upper_color(p: Vector, n: Vector) -> tuple[float, float, float, float]:
+        if spec.sleeve_style == "sleeveless":
             return shade_travel_poster(spec.skin, n, ao=0.98)
-        if spec.sleeve_style == "rolled":
-            if p.z > -0.320 * s:
+        if spec.sleeve_style == "short":
+            if p.z > -0.155 * s:
                 return shade_travel_poster(sleeve_rgb, n, ao=0.98)
-            if p.z > -0.350 * s:
+            if p.z > -0.178 * s:
                 return shade_travel_poster(spec.shirt_trim, n, ao=0.97)
             return shade_travel_poster(spec.skin, n, ao=0.98)
-        # Long sleeve (or sweater sleeve under vest when sleeve_color is set)
-        if p.z > -0.450 * s:
-            return shade_travel_poster(sleeve_rgb, n, ao=0.98)
-        if p.z > -0.488 * s:
-            return shade_travel_poster(spec.shirt_trim if spec.sleeve_color is None else sleeve_rgb, n, ao=0.96)
-        return shade_travel_poster(spec.skin, n, ao=0.98)
+        # "long" or "rolled": full upper arm is sleeved
+        return shade_travel_poster(sleeve_rgb, n, ao=0.98)
 
-    # One continuous silky-smooth shoulder dome -> bicep -> elbow -> forearm -> wrist (zero shoulder ball crease!)
-    p_dome2 = Vector((-sgn * 0.005 * s, 0.002 * s, 0.032 * s))
-    p_dome1 = Vector((-sgn * 0.004 * s, 0.002 * s, 0.018 * s))
+    p_dome2 = Vector((-sgn * 0.008 * s, 0.002 * s, 0.036 * s))
+    p_dome1 = Vector((-sgn * 0.005 * s, 0.002 * s, 0.020 * s))
     p_top = Vector((sgn * 0.001 * s, 0.001 * s, -0.004 * s))
-    p_sh = Vector((sgn * 0.013 * s, -0.002 * s, -0.048 * s))
-    p_el = Vector((sgn * 0.048 * s, -0.018 * s, -0.252 * s))
-    p_wr = Vector((sgn * 0.053 * s, 0.048 * s, -0.482 * s))
-    p_hand_in = Vector((sgn * 0.055 * s, 0.060 * s, -0.522 * s))
+    p_sh = Vector((sgn * 0.014 * s, -0.002 * s, -0.048 * s))
+    p_el = Vector((sgn * 0.046 * s, -0.014 * s, -0.254 * s))
     path = [
-        (p_dome2, 0.024 * s),
-        (p_dome1, 0.040 * s),
-        (p_top, 0.048 * s),
-        (p_sh, 0.046 * s),
-        (p_sh.lerp(p_el, 0.35), 0.043 * s),
-        (p_sh.lerp(p_el, 0.70), 0.039 * s),
-        (p_el, 0.037 * s),
-        (p_el.lerp(p_wr, 0.30), 0.037 * s),
-        (p_el.lerp(p_wr, 0.68), 0.032 * s),
-        (p_wr, 0.027 * s),
-        (p_hand_in, 0.025 * s),
+        (p_dome2, 0.028 * s),
+        (p_dome1, 0.044 * s),
+        (p_top, 0.051 * s),
+        (p_sh, 0.048 * s),
+        (p_sh.lerp(p_el, 0.35), 0.044 * s),
+        (p_sh.lerp(p_el, 0.72), 0.040 * s),
+        (p_el, 0.038 * s),
+        (p_el + Vector((sgn * 0.002 * s, -0.002 * s, -0.020 * s)), 0.031 * s),
     ]
     rings: list[list[Vector]] = []
     for idx, (pt, rad) in enumerate(path):
@@ -1266,22 +1293,117 @@ def _build_arm(spec: PersonSpec, side: int) -> bmesh.types.BMesh:
     add_faceted_loft(
         bm,
         rings,
-        arm_color,
-        start_tip=Vector((-sgn * 0.006 * s, 0.002 * s, 0.040 * s)),
-        end_tip=p_hand_in + Vector((0, 0.005 * s, -0.016 * s)),
+        upper_color,
+        start_tip=Vector((-sgn * 0.009 * s, 0.002 * s, 0.044 * s)),
+        end_tip=p_el + Vector((sgn * 0.003 * s, -0.002 * s, -0.036 * s)),
+        smooth=True,
+    )
+    # Spherical elbow joint ball embedded at exact elbow center so 0..130 deg flexion stays gap-free
+    add_faceted_sphere(
+        bm,
+        p_el,
+        0.039 * s,
+        0.039 * s,
+        0.039 * s,
+        upper_color,
+        subdivisions=2,
+        smooth=True,
+    )
+    return bm
+
+
+def _build_forearm(spec: PersonSpec, side: int) -> bmesh.types.BMesh:
+    """Articulated forearm + sculpted hand rooted at the exact elbow pivot `(0, 0, 0)`."""
+    s = spec.height_m / 1.72
+    sgn = 1.0 if side >= 0 else -1.0
+    bm = bmesh.new()
+    sleeve_rgb = spec.sleeve_color if spec.sleeve_color is not None else spec.shirt_main
+
+    def forearm_color(p: Vector, n: Vector) -> tuple[float, float, float, float]:
+        if spec.sleeve_style in ("sleeveless", "short"):
+            return shade_travel_poster(spec.skin, n, ao=0.98)
+        if spec.sleeve_style == "rolled":
+            if p.z > -0.068 * s:
+                return shade_travel_poster(sleeve_rgb, n, ao=0.98)
+            if p.z > -0.095 * s:
+                return shade_travel_poster(spec.shirt_trim, n, ao=0.96)
+            return shade_travel_poster(spec.skin, n, ao=0.98)
+        # Long sleeve down to wrist cuff
+        if p.z > -0.195 * s:
+            return shade_travel_poster(sleeve_rgb, n, ao=0.98)
+        if p.z > -0.228 * s:
+            return shade_travel_poster(spec.shirt_trim if spec.sleeve_color is None else sleeve_rgb, n, ao=0.95)
+        return shade_travel_poster(spec.skin, n, ao=0.98)
+
+    p_el_top = Vector((0.0, 0.0, 0.022 * s))
+    p_el = Vector((0.0, 0.0, 0.0))
+    p_mid = Vector((sgn * 0.004 * s, 0.024 * s, -0.095 * s))
+    p_wr = Vector((sgn * 0.006 * s, 0.056 * s, -0.224 * s))
+    p_palm_base = Vector((sgn * 0.007 * s, 0.064 * s, -0.256 * s))
+    path = [
+        (p_el_top, 0.026 * s),
+        (p_el, 0.038 * s),
+        (p_el.lerp(p_mid, 0.45), 0.038 * s),
+        (p_mid, 0.035 * s),
+        (p_mid.lerp(p_wr, 0.55), 0.030 * s),
+        (p_wr, 0.025 * s),
+        (p_palm_base, 0.024 * s),
+    ]
+    rings: list[list[Vector]] = []
+    for idx, (pt, rad) in enumerate(path):
+        if idx == 0:
+            fwd = (path[1][0] - pt).normalized()
+        elif idx == len(path) - 1:
+            fwd = (pt - path[idx - 1][0]).normalized()
+        else:
+            fwd = (path[idx + 1][0] - path[idx - 1][0]).normalized()
+        ref = Vector((0.0, 1.0, 0.0))
+        u = fwd.cross(ref).normalized()
+        v = fwd.cross(u).normalized()
+        rings.append(make_ellipse_ring(pt, u, v, rad, rad * 0.94, 16))
+    add_faceted_loft(
+        bm,
+        rings,
+        forearm_color,
+        start_tip=Vector((0.0, 0.0, 0.036 * s)),
+        end_tip=p_palm_base + Vector((0.0, 0.004 * s, -0.015 * s)),
         smooth=True,
     )
 
-    # Smooth sculpted hand / closed fist at hand_grip_local + natural curved thumb
+    # Sculpted stylized hand: tapered palm wedge + curled fingers cushion + natural angled thumb
     grip = Vector(hand_grip_local(spec, side))
     skin_fn = lambda p, n: shade_travel_poster(spec.skin, n, ao=0.97)
-    add_faceted_sphere(bm, grip, 0.030 * s, 0.036 * s, 0.040 * s, skin_fn, subdivisions=2, smooth=True)
+    # Palm
+    add_faceted_sphere(
+        bm,
+        grip + Vector((0.0, -0.002 * s, 0.010 * s)),
+        0.024 * s,
+        0.034 * s,
+        0.036 * s,
+        skin_fn,
+        subdivisions=2,
+        rot_euler=(math.radians(14.0), 0.0, 0.0),
+        smooth=True,
+    )
+    # Slightly curled fingers block extending softly below palm
+    add_faceted_sphere(
+        bm,
+        grip + Vector((-sgn * 0.004 * s, 0.012 * s, -0.022 * s)),
+        0.021 * s,
+        0.030 * s,
+        0.030 * s,
+        skin_fn,
+        subdivisions=2,
+        rot_euler=(math.radians(22.0), 0.0, 0.0),
+        smooth=True,
+    )
+    # Natural angled thumb on inner side (-sgn * X, +Y)
     add_capsule(
         bm,
-        grip + Vector((-sgn * 0.015 * s, 0.014 * s, 0.019 * s)),
-        grip + Vector((-sgn * 0.023 * s, 0.026 * s, -0.002 * s)),
-        0.011 * s,
-        0.009 * s,
+        grip + Vector((-sgn * 0.014 * s, 0.016 * s, 0.022 * s)),
+        grip + Vector((-sgn * 0.025 * s, 0.032 * s, -0.004 * s)),
+        0.0115 * s,
+        0.0090 * s,
         segs=10,
         color_fn=skin_fn,
         smooth=True,
@@ -1294,7 +1416,7 @@ def build_base_person(
     mat: bpy.types.Material | None = None,
     prefix: str = "",
 ) -> dict[str, tuple[bmesh.types.BMesh, tuple[float, float, float]]]:
-    """Build the 5 rigid anatomical part BMesh geometries in each part's local space.
+    """Build the 7 articulated rigid anatomical part BMesh geometries in each part's local space.
     Returns `dict[part_name -> (bm, pivot_blender_xyz)]` ready for Stage 2 outfit additions."""
     _ = (mat, prefix)
     pivs = part_pivots(spec)
@@ -1302,8 +1424,10 @@ def build_base_person(
         "Legs": (_build_legs(spec, Vector(pivs["Legs"])), pivs["Legs"]),
         "Torso": (_build_torso(spec, Vector(pivs["Torso"])), pivs["Torso"]),
         "Head": (_build_head(spec, Vector(pivs["Head"])), pivs["Head"]),
-        "ArmL": (_build_arm(spec, -1), pivs["ArmL"]),
-        "ArmR": (_build_arm(spec, 1), pivs["ArmR"]),
+        "UpperArmL": (_build_upper_arm(spec, -1), pivs["UpperArmL"]),
+        "ForearmL": (_build_forearm(spec, -1), pivs["ForearmL"]),
+        "UpperArmR": (_build_upper_arm(spec, 1), pivs["UpperArmR"]),
+        "ForearmR": (_build_forearm(spec, 1), pivs["ForearmR"]),
     }
 
 
@@ -1448,7 +1572,7 @@ def _read_accessor(doc: dict, blob: bytes, index: int):
 
 
 def verify_fan_gltf(path: str, asset_id: str, tri_range: tuple[int, int] = (500, 2800)) -> dict:
-    """Verify exported 5-part fan glTF against Penguin Pass contracts."""
+    """Verify exported 7-part articulated fan glTF against Penguin Pass contracts."""
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     with open(path[:-5] + ".bin", "rb") as bf:
@@ -1456,8 +1580,8 @@ def verify_fan_gltf(path: str, asset_id: str, tri_range: tuple[int, int] = (500,
 
     nodes = doc.get("nodes", [])
     node_names = [n.get("name") for n in nodes]
-    assert set(node_names) == set(PART_NAMES) and len(nodes) == 5, (
-        f"{asset_id}: expected exact 5 parts {PART_NAMES}, got {node_names}"
+    assert set(node_names) == set(PART_NAMES) and len(nodes) == len(PART_NAMES), (
+        f"{asset_id}: expected exact {len(PART_NAMES)} parts {PART_NAMES}, got {node_names}"
     )
 
     assert len(doc.get("materials", [])) == 1
@@ -1506,7 +1630,7 @@ def verify_fan_gltf(path: str, asset_id: str, tri_range: tuple[int, int] = (500,
         aabb_min_m=[round(v, 3) for v in mins],
         aabb_size_m=size,
         material_count=1,
-        mesh_count=5,
+        mesh_count=len(PART_NAMES),
         pivots=pivots,
         c0_min=round(c0_min, 4),
         c0_max=round(c0_max, 4),
@@ -1576,7 +1700,8 @@ def spawn_posed_fan(
     yaw_deg: float = 160.0,
     part_rotations: dict[str, tuple[float, float, float]] | None = None,
 ) -> list[bpy.types.Object]:
-    """Instantiate a 5-part fan at `world_pos`/`yaw_deg` with per-part Euler degrees."""
+    """Instantiate a 7-part articulated fan with true parent-child hierarchy:
+    Root -> Legs, Root -> Torso -> (Head, UpperArmL -> ForearmL, UpperArmR -> ForearmR)."""
     root = bpy.data.objects.new(f"{prefix}_root", None)
     root.location = world_pos
     root.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
@@ -1584,17 +1709,37 @@ def spawn_posed_fan(
 
     created = [root]
     rots = part_rotations or {}
+    by_name: dict[str, bpy.types.Object] = {}
+    src_locs: dict[str, Vector] = {}
     for src in parts:
         pname = src.get("pp_part_name", src.name)
         dup = src.copy()
         dup.name = f"{prefix}_{pname}"
-        dup.parent = root
-        dup.location = src.location.copy()
         rx, ry, rz = rots.get(pname, (0.0, 0.0, 0.0))
         dup.rotation_euler = (math.radians(rx), math.radians(ry), math.radians(rz))
         dup.hide_render = False
         bpy.context.collection.objects.link(dup)
+        by_name[pname] = dup
+        src_locs[pname] = src.location.copy()
         created.append(dup)
+
+    parent_map = {
+        "Legs": None,
+        "Torso": None,
+        "Head": "Torso",
+        "UpperArmL": "Torso",
+        "ForearmL": "UpperArmL",
+        "UpperArmR": "Torso",
+        "ForearmR": "UpperArmR",
+    }
+    for pname, dup in by_name.items():
+        par_name = parent_map.get(pname)
+        if par_name and par_name in by_name:
+            dup.parent = by_name[par_name]
+            dup.location = src_locs[pname] - src_locs[par_name]
+        else:
+            dup.parent = root
+            dup.location = src_locs[pname]
     return created
 
 
@@ -1725,18 +1870,24 @@ def main() -> int:
     for o in objs:
         o.hide_render = True
 
-    # Left: neutral standing (yaw 158 deg faces camera at -Y in 3/4 view)
-    # Right: cheering pose (arms raised +148 deg around +X with outward roll, head +35 deg left, torso tilted back)
+    # Left: relaxed idle with natural 16 deg elbow bend
+    # Right: dynamic bent-elbow cheering pose (Torso lean + Head turn + UpperArm + Forearm bend!)
+    idle_rots = {
+        "ForearmL": (16.0, 0.0, 0.0),
+        "ForearmR": (18.0, 0.0, 0.0),
+    }
     cheer_rots = {
-        "Torso": (5.0, 0.0, 0.0),
-        "Head": (4.0, 0.0, 35.0),
-        "ArmL": (148.0, -14.0, 0.0),
-        "ArmR": (148.0, 14.0, 0.0),
+        "Torso": (-5.0, 4.0, 8.0),
+        "Head": (4.0, 0.0, 22.0),
+        "UpperArmL": (32.0, -18.0, 12.0),
+        "ForearmL": (92.0, 0.0, -14.0),
+        "UpperArmR": (122.0, 24.0, 0.0),
+        "ForearmR": (46.0, 0.0, 12.0),
     }
     preview_path = os.path.join(PREVIEW_DIR, "pp_fans_base.png")
     render_studio_scene(
         instances=[
-            (objs, "neutral", (-0.62, 0.0, 0.0), 158.0, None),
+            (objs, "neutral", (-0.62, 0.0, 0.0), 158.0, idle_rots),
             (objs, "cheering", (0.56, 0.0, 0.0), 158.0, cheer_rots),
         ],
         out_path=preview_path,

@@ -106,6 +106,23 @@ lakeside `landmarks`, and three `named_segments` (Towpath Gravel Sector sprint,
 Millbrook Koppenberg Cat 4 climb, Waterfront Sprint). Passes
 `./x course-check --strict` with zero errors and zero warnings.
 
+## Redrock Caldera
+
+Built-in 9.50 km grade-separated desert Figure-8 oasis circuit
+(`theme: "desert"`, `mood: "energetic"`, `bots: true`), generated reproducibly by
+`crates/pp-course/examples/generate_redrock_caldera.rs` (with modular zone builders
+under `crates/pp-course/examples/redrock_caldera/{oasis,town,badlands,canyon}.rs`).
+The two-lobe Figure-8 closure (`9.50 km`, `183 m` ascent, exact `50.0%` L/R turn
+balance, `23:00` at 200 W) features a turquoise oasis lagoon on a flat desert
+water table, **Arroyo Oasis** adobe town (`adobe_row`, `adobe_square`,
+`mission_church`), a road-spanning natural **`pp_sandstone_arch`**, a red-dirt
+badlands mining sector, a `76 m` cut-stone `rock-tunnel` underpass crossed at
+`85.0°` directly overhead by the mesa road (`Δy = 20.5 m`), the **El Mirador** Cat 3
+climb to a *Firewatch*-style **`lookout_tower`** crest, three styled bridge
+crossings over short perpendicular oasis rivers, and three `named_segments`
+(Badlands Gravel Sector sprint, El Mirador Cat 3 climb, Oasis Promenade Sprint).
+Passes `./x course-check --strict` with zero errors and zero warnings.
+
 ## Lonely Road
 
 Built-in 18 km solitary farmland loop (`theme: "farmland"`, `mood: "solitary"`,
@@ -148,7 +165,7 @@ with the trait in scope). Invalid data is a `CourseError`, not a panic.
 
 Built-in handcrafted routes ship as one subfolder per id under
 `godot/routes/<id>/route.json` (for example `penguin_pass`,
-`millbrook_crossing`, and `lonely_road`). At runtime the Godot extension also scans
+`millbrook_crossing`, `redrock_caldera`, and `lonely_road`). At runtime the Godot extension also scans
 `res://routes/` and `user://routes/` for more closed loops.
 
 Custom routes can use either layout:

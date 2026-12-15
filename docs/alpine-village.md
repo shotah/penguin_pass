@@ -29,9 +29,11 @@ deep eaves and recessed openings, and matte travel-poster colour harmony:
 ## Technical Contract (Every Model)
 
 1. **Blender 5.3 headless script** under `tools/models/`, exporting `.gltf` +
-   `.bin` to `godot/assets/penguin-pass/models/` and 512×512 seamless textures to
-   `godot/assets/penguin-pass/textures/` using each slice's own filename prefix so
-   parallel builds never overwrite each other's files.
+   `.bin` to `godot/assets/penguin-pass/models/` and reusing shared 512×512
+   material-named seamless textures (`<material>_<variant>.png`) in
+   `godot/assets/penguin-pass/textures/` per [`blender-assets.md`](blender-assets.md#textures)
+   (do not mint per-building duplicate textures on new or revised passes; the
+   per-slice prefixes in the table below reflect the original initial export).
 2. **Opaque matte PBR:** `alphaMode: "OPAQUE"`, `doubleSided: false`,
    `metallicFactor: 0.0`, `roughnessFactor: 0.96`,
    `KHR_materials_specular.specularFactor: 0.0`, texture sRGB luminance kept

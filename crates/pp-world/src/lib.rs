@@ -49,7 +49,7 @@ pub use atmosphere::{
     ride_atmosphere,
 };
 pub use climb_cues::{ClimbCue, ClimbCueKind, plan_climb_cues, sustained_climb_spans};
-pub use crowds::{CheerStyle, Crowd, FanPlacement, FanPose, FanVariant};
+pub use crowds::{CheerStyle, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant};
 pub use error::WorldError;
 pub use grid::{ChunkBounds, ChunkCoord, ChunkGrid};
 pub use ground::{GroundPlan, GroundVertex, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan};

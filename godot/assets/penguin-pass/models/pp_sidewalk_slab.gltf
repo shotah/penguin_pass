@@ -175,12 +175,12 @@
   ],
   "images": [
     {
-      "name": "sidewalk_granite.png",
-      "uri": "../textures/sidewalk_granite.png"
+      "name": "mat_granite_curb.png",
+      "uri": "../textures/mat_granite_curb.png"
     },
     {
-      "name": "sidewalk_flagstone.png",
-      "uri": "../textures/sidewalk_flagstone.png"
+      "name": "mat_granite_flagstone.png",
+      "uri": "../textures/mat_granite_flagstone.png"
     },
     {
       "name": "sidewalk_cobble.png",

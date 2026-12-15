@@ -295,16 +295,16 @@
   ],
   "images": [
     {
-      "name": "bench_planter_stone.png",
-      "uri": "../textures/bench_planter_stone.png"
+      "name": "mat_alpine_stone.png",
+      "uri": "../textures/mat_alpine_stone.png"
     },
     {
-      "name": "bench_planter_iron.png",
-      "uri": "../textures/bench_planter_iron.png"
+      "name": "mat_forged_iron.png",
+      "uri": "../textures/mat_forged_iron.png"
     },
     {
-      "name": "bench_planter_wood.png",
-      "uri": "../textures/bench_planter_wood.png"
+      "name": "mat_alpine_wood.png",
+      "uri": "../textures/mat_alpine_wood.png"
     }
   ],
   "accessors": [

@@ -145,12 +145,12 @@
   ],
   "images": [
     {
-      "name": "willow_2_bark.png",
-      "uri": "../textures/willow_2_bark.png"
+      "name": "mat_willow_bark.png",
+      "uri": "../textures/mat_willow_bark.png"
     },
     {
-      "name": "willow_2_foliage.png",
-      "uri": "../textures/willow_2_foliage.png"
+      "name": "mat_willow_foliage.png",
+      "uri": "../textures/mat_willow_foliage.png"
     }
   ],
   "accessors": [

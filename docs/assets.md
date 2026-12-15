@@ -40,9 +40,10 @@ credits and the Steam page.
 | Penguin Pass desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`) | Penguin Pass | CC0 1.0 | `tools/models/pp_desert_flora.py` | Desert cactus scatter and sandstone arch landmarks |
 | Penguin Pass Lonely Road abandoned kit (`pp_abandoned_barn`, `pp_abandoned_house`, `pp_abandoned_wooden_house`, `pp_abandoned_shed`, `pp_abandoned_fence`, `pp_abandoned_wall`, `pp_abandoned_well`) | Penguin Pass | CC0 1.0 | `tools/models/pp_abandoned_*.py` | Seven weathered homestead meshes and modular fence/wall tiles plus a wishing well (1,424–7,008 tris, buried skirts) composed into five Lonely Road landmark ids in `landmarks.rs` |
 | Penguin Pass Millbrook Crossing kit (`pp_bridge_covered`, `pp_bridge_truss`, `pp_shop_bakery`, `pp_shop_bike`, `pp_town_hall`, `pp_watermill`, `pp_quay_wall`, `pp_dock_boat`, `pp_street_lamp`, `pp_market_stall`, `pp_bench_planter`, `pp_bunting_span`, `pp_willow_1`, `pp_willow_2`, `pp_reeds`, `pp_sidewalk_slab`, `pp_plaza_slab`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Seventeen riverside-town glTFs for Millbrook Crossing (728–6,408 tris): two ridable bridges, four buildings, nine props (including modular sidewalk and plaza slabs), two willows, reed clumps; procedural 512×512 textures in `godot/assets/penguin-pass/textures/` (`sidewalk_granite.png`, `sidewalk_flagstone.png`, `sidewalk_cobble.png`, `plaza_granite.png`, `plaza_flagstone.png`, plus per-id textures listed in `SOURCE.md`) |
+| Penguin Pass Redrock Caldera kit (`pp_adobe_house_1`, `pp_adobe_house_2`, `pp_adobe_cantina`, `pp_mission_belltower`, `pp_palm_oasis_1`, `pp_palm_oasis_2`, `pp_sandstone_arch`, `pp_desert_watertower`, `pp_windmill_pump`, `pp_lookout_tower`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Ten desert-town and badlands glTFs for Redrock Caldera (2,282–5,672 tris): four adobe buildings, two oasis palms, road-spanning sandstone arch prop, water tower, windmill pump, and El Mirador lookout; shared material-named textures (`mat_desert_*.png`, `mat_palm_*.png`, and per-id textures listed in `SOURCE.md`), buried skirts (`origin_at_base: false`, `lift_m: 0.0`) |
 | Penguin Pass wooden fences (`pp_fence`, `pp_fence_post`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fence.py` | Modular alpine post-and-rail pasture fences and corner posts |
 | Penguin Pass pasture animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) | Penguin Pass | CC0 1.0 | `tools/models/pp_animals.py` | Four multi-part rigid animated quadrupeds (7 named joint-pivoted meshes each, hooves at `Y = 0`) for alpine meadows/herds and farmland pastures/barnyards |
-| Penguin Pass roadside fans (`pp_fan_*`, 10 variants) | Penguin Pass | CC0 1.0 | `tools/models/pp_fans.py` | Ten multi-part rigid animated spectators (5 named joint-pivoted meshes each, soles at `Y = 0`) for start/finish crowds, segment finish arches, villages, and roadside cheer pockets |
+| Penguin Pass roadside fans (`pp_fan_*`, 14 variants) | Penguin Pass | CC0 1.0 | `tools/models/pp_fans.py` | Fourteen multi-part rigid animated spectators (7 hierarchical joint-pivoted meshes each: `Legs`, `Torso`, `Head`, `UpperArmL`, `ForearmL`, `UpperArmR`, `ForearmR`, soles at `Y = 0`) grouped into Cold/Alpine, Temperate, and Hot/Desert climate wardrobes for start/finish crowds, segment finish arches, villages, and roadside cheer pockets |
 | Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
 | Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
 | Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Ridable alpine stone-arch bridge (radial voussoirs, entrance piers, flush timber deck & wheel-guard curbs). Penguin Pass at 80 m for 11.6 m |
@@ -132,6 +133,17 @@ exports with self-contained procedural 512×512 textures (`bridge_covered_*.png`
 `godot/assets/penguin-pass/SOURCE.md`), buried skirts where needed, and manifest
 `origin_at_base: false` / `lift_m: 0.0`.
 
+The ten-mesh **Redrock Caldera** desert and oasis kit (`pp_adobe_house_1`,
+`pp_adobe_house_2`, `pp_adobe_cantina`, `pp_mission_belltower`, `pp_palm_oasis_1`,
+`pp_palm_oasis_2`, `pp_sandstone_arch`, `pp_desert_watertower`, `pp_windmill_pump`,
+`pp_lookout_tower`; one script per id under `tools/models/`) supplies Arroyo adobe
+storefronts, mission bell tower, shoreline date palms, the ride-under sandstone
+arch, badlands water tower and windmill pump, and the summit lookout tower for
+the planned `redrock_caldera` course. Each mesh exports with procedural 512×512
+textures (`mat_desert_adobe.png`, `mat_palm_frond.png`, `sandstone_arch_strata.png`,
+and the rest listed in `godot/assets/penguin-pass/SOURCE.md`), buried footings or
+roots where needed, and manifest `origin_at_base: false` / `lift_m: 0.0`.
+
 The eighteen `pp_rock_*` ids live in `godot/assets/penguin-pass/` and replace
 both the removed Quaternius stones and the earlier smooth `pp_boulder_*` meshes
 in `alpine.json` and `desert.json`. Flatpak Blender 5.3 runs `tools/models/pp_rocks.py`
@@ -177,13 +189,15 @@ Four multi-part rigid pasture animals (`pp_cow_holstein`, `pp_cow_brown`,
 joint-pivoted meshes (`Body`, `Head`, `Tail`, `LegFL`, `LegFR`, `LegBL`,
 `LegBR`, hooves at `Y = 0`, facing `-Z`) loaded via `Catalog::part_prop` and
 animated in-game by `pp_world::Herd` and `PastureHerd`.
-Ten multi-part rigid roadside fans (`pp_fan_alpine`, `pp_fan_jersey`,
+Fourteen multi-part rigid roadside fans (`pp_fan_alpine`, `pp_fan_jersey`,
 `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`, `pp_fan_photographer`,
-`pp_fan_villager`, `pp_fan_kid`, `pp_fan_cyclist_offbike`, and `pp_fan_tourist`
-from `tools/models/pp_fans.py`)
-export 5 named joint-pivoted meshes (`Legs`, `Torso`, `Head`, `ArmL`, `ArmR`,
-soles at `Y = 0`, facing `-Z`) loaded via `Catalog::part_prop` and animated
-in-game by `pp_world::Crowd` and `CrowdGroup`.
+`pp_fan_villager`, `pp_fan_kid`, `pp_fan_cyclist_offbike`, `pp_fan_tourist`,
+`pp_fan_nordic`, `pp_fan_desert_local`, `pp_fan_summer_dress`, and
+`pp_fan_summer_runner` from `tools/models/pp_fans.py`)
+export 7 named joint-pivoted meshes (`Legs`, `Torso`, `Head`, `UpperArmL`,
+`ForearmL`, `UpperArmR`, `ForearmR`, soles at `Y = 0`, facing `-Z`) loaded via
+`Catalog::part_prop` and animated in-game by `pp_world::Crowd` and
+`CrowdGroup`.
 Five cosmetic bike meshes (`pp_bike_all_rounder`, `pp_bike_aero`, `pp_bike_gravel`,
 `pp_bike_classic_steel`, `pp_bike_tt` from `tools/models/pp_bikes.py`) and ten
 rider presets (`pp_rider_*` from `tools/models/pp_riders.py`) export as nine-
@@ -508,9 +522,9 @@ coasting layer uses the spoke recording below and is not a freehub.
 | `ui-move.ogg` | `click_001.ogg` | Kenney | CC0 1.0 | Same treatment. |
 | `ui-select.ogg` | `confirmation_001.ogg` | Kenney | CC0 1.0 | Same treatment. |
 | `ui-back.ogg` | `back_001.ogg` | Kenney | CC0 1.0 | Same treatment. |
-| `crowd-cheer.ogg` | https://commons.wikimedia.org/wiki/File:Clapping_hurray.ogg | starlite (PDSounds record 38) | Public domain, stated on the file page | 4.8 s mono trim (1.0–5.8 s), 40 ms fade-in / 120 ms fade-out, peak 0.38, Ogg Vorbis q3. Seam gap 1. |
-| `crowd-applause.ogg` | https://commons.wikimedia.org/wiki/File:277021_sandermotions_applause-2.wav | Sandermotions | CC0 1.0, stated on the file page | 4.8 s mono trim (0.7–5.5 s), 40 ms fade-in / 120 ms fade-out, peak 0.40, Ogg Vorbis q3. Seam gap 2. |
-| `crowd-ambience.ogg` | https://commons.wikimedia.org/wiki/File:Slow_starting_applause.ogg | stephan (PDSounds record 331) | Public domain, stated on the file page | 12 s seamless crossfaded mono loop from 8.0–21.5 s (80 Hz high-pass, 1.5 s equal-power loop crossfade, 40 ms end fades), peak 0.40, Ogg Vorbis q3. Seam gap 16. |
+| `crowd-cheer.ogg` | `https://freesound.org/people/4Cairnz/sounds/650783/` | `4Cairnz` | CC0 1.0, stated on the Freesound page | Outdoor UCI Road World Championships (Wollongong) roadside cycling crowd cheering & cowbells; 5.80 s mono trim (34.0–39.8 s), 120 Hz high-pass, 40 ms fade-in / 160 ms fade-out, peak 0.396, 44.1 kHz Ogg Vorbis q4. Seam gap 1. |
+| `crowd-applause.ogg` | `https://freesound.org/people/simonlgr/sounds/517484/` | `simonlgr` | CC0 1.0, stated on the Freesound page | Outdoor Montreal Marathon roadside spectator applause & cheers; 5.60 s mono trim (18.2–23.8 s), 120 Hz high-pass, 40 ms fade-in / 180 ms fade-out, peak 0.383, 44.1 kHz Ogg Vorbis q4. Seam gap 2. |
+| `crowd-ambience.ogg` | `https://freesound.org/people/jusufa/sounds/198942/` | `jusufa` | CC0 1.0, stated on the Freesound page | Outdoor Marathon Germany roadside cheering, clapping & wooden rattle; 12.00 s seamless equal-power crossfaded mono loop from 8.0–21.5 s (120 Hz high-pass, 1.5 s equal-power loop crossfade), peak 0.407, 44.1 kHz Ogg Vorbis q4. Seam gap 65. |
 
 `hawk.ogg` is not in the folder. Hawk calls found on Commons were CC-BY-SA.
 The "Birds and Wind" pack on

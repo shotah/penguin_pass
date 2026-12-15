@@ -253,16 +253,16 @@
       "uri": "../textures/bridge_covered_red.png"
     },
     {
-      "name": "bridge_covered_timber.png",
-      "uri": "../textures/bridge_covered_timber.png"
+      "name": "mat_alpine_wood.png",
+      "uri": "../textures/mat_alpine_wood.png"
     },
     {
-      "name": "bridge_covered_stone.png",
-      "uri": "../textures/bridge_covered_stone.png"
+      "name": "mat_alpine_stone.png",
+      "uri": "../textures/mat_alpine_stone.png"
     },
     {
-      "name": "bridge_covered_roof.png",
-      "uri": "../textures/bridge_covered_roof.png"
+      "name": "mat_alpine_roof_tile.png",
+      "uri": "../textures/mat_alpine_roof_tile.png"
     },
     {
       "name": "bridge_covered_plank.png",

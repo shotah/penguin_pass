@@ -122,6 +122,10 @@ pub(crate) const LONELY_ROAD_JSON: &str =
 pub(crate) const MILLBROOK_CROSSING_JSON: &str =
     include_str!("../../../godot/routes/millbrook_crossing/route.json");
 
+/// Embedded Redrock Caldera route, the same file `pp-course` parses.
+pub(crate) const REDROCK_CALDERA_JSON: &str =
+    include_str!("../../../godot/routes/redrock_caldera/route.json");
+
 /// The session's room. The variants are boxed because a room is much larger
 /// than the pointer, and only one of them exists.
 pub(crate) enum Seat {

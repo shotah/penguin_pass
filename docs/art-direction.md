@@ -279,7 +279,11 @@ rather than turning black.
 
 **Texture rule:** subtle low-frequency stylized grain, stone courses, strata
 bands, or soft colour gradients at 512×512 (or 1K max for hero architecture). No
-raw photoreal photographs.
+raw photoreal photographs. Name tileable textures in
+`godot/assets/penguin-pass/textures/` after the **surface material**
+(`<material>_<variant>.png`), never after the individual building or prop, and
+reuse existing material PNGs before creating new ones (see
+[blender-assets.md](blender-assets.md#textures)).
 
 **Preview rule:** inspect every Blender prop under neutral matte daylight, then
 in-game with `./x shots` (see [blender-assets.md](blender-assets.md)).

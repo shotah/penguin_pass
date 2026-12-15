@@ -145,16 +145,16 @@
   ],
   "images": [
     {
-      "name": "abandoned_well_stone.png",
-      "uri": "../textures/abandoned_well_stone.png"
+      "name": "mat_abandoned_stone.png",
+      "uri": "../textures/mat_abandoned_stone.png"
     },
     {
-      "name": "abandoned_well_wood.png",
-      "uri": "../textures/abandoned_well_wood.png"
+      "name": "mat_abandoned_wood.png",
+      "uri": "../textures/mat_abandoned_wood.png"
     },
     {
-      "name": "abandoned_well_roof.png",
-      "uri": "../textures/abandoned_well_roof.png"
+      "name": "mat_abandoned_roof.png",
+      "uri": "../textures/mat_abandoned_roof.png"
     }
   ],
   "accessors": [

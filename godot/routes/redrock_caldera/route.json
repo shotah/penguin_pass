@@ -1,0 +1,1372 @@
+{
+  "bots": true,
+  "crossings": [
+    {
+      "drop_m": 2.6,
+      "length_m": 16.0,
+      "start_m": 900.5,
+      "style": "stone-arch",
+      "surface": "wooden-boards"
+    },
+    {
+      "drop_m": 3.4,
+      "length_m": 26.0,
+      "start_m": 4067.3,
+      "style": "iron-truss",
+      "surface": "concrete-plates"
+    },
+    {
+      "drop_m": 3.0,
+      "length_m": 20.0,
+      "start_m": 8601.2,
+      "style": "covered-wood",
+      "surface": "wooden-boards"
+    }
+  ],
+  "description": "A 9.5 km desert Figure-8 circuit: Arroyo Oasis Town, a natural sandstone arch framing the horizon volcano, red-dirt badlands, a rock tunnel under a mesa overpass, the El Mirador canyon climb, and an oasis promenade sprint.",
+  "galleries": [
+    {
+      "kind": "rock-tunnel",
+      "length_m": 76.0,
+      "start_m": 4347.6
+    }
+  ],
+  "grade": [
+    {
+      "grade_pct": 0.0,
+      "length_m": 130.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.07147533676373245,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.07147533676373245,
+      "length_m": 644.5419995750292,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 48.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 65.0,
+      "to_grade_pct": 3.792690351055032,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 3.792690351055032,
+      "length_m": 923.7440452281699,
+      "type": "hold"
+    },
+    {
+      "length_m": 65.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 89.99999999999977,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": -5.548438496454026,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -5.548438496454026,
+      "length_m": 377.5541323984803,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 40.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 6.892713511008137,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 6.892713511008137,
+      "length_m": 423.7664531145351,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 50.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 65.0,
+      "to_grade_pct": -5.793944648539813,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -5.793944648539813,
+      "length_m": 728.9323343655501,
+      "type": "hold"
+    },
+    {
+      "length_m": 65.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 59.999999999999545,
+      "type": "hold"
+    },
+    {
+      "length_m": 35.0,
+      "to_grade_pct": 0.5147073889536311,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.5147073889536311,
+      "length_m": 159.2851455917389,
+      "type": "hold"
+    },
+    {
+      "length_m": 35.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 176.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 7.7086791864779025,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 7.7086791864779025,
+      "length_m": 581.2155800425685,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 9.049319044995798,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 9.049319044995798,
+      "length_m": 629.6502117127825,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 135.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 60.0,
+      "to_grade_pct": -5.897229675499784,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -5.897229675499784,
+      "length_m": 753.5590067719239,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": -5.665965766656655,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -5.665965766656655,
+      "length_m": 695.5929293279297,
+      "type": "hold"
+    },
+    {
+      "length_m": 60.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 171.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": -3.0037974779941545,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -3.0037974779941545,
+      "length_m": 644.1150420042022,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 56.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 50.0,
+      "to_grade_pct": -0.21991390806880629,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -0.21991390806880629,
+      "length_m": 632.0851001068513,
+      "type": "hold"
+    },
+    {
+      "length_m": 50.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 130.0,
+      "type": "hold"
+    }
+  ],
+  "horizon_bearing_rad": 1.309,
+  "landmarks": [
+    {
+      "distance_m": 1013.5,
+      "footprint_m": 12.0,
+      "id": "river_dock",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1168.5,
+      "footprint_m": 14.0,
+      "id": "oasis_palms",
+      "parallel_to_road": true,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1488.5,
+      "footprint_m": 14.0,
+      "id": "oasis_palms",
+      "parallel_to_road": true,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 8751.2,
+      "footprint_m": 14.0,
+      "id": "oasis_palms",
+      "parallel_to_road": true,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 8971.2,
+      "footprint_m": 14.0,
+      "id": "oasis_palms",
+      "parallel_to_road": true,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 70.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 70.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 155.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 155.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 240.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 240.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 560.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 560.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 650.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 650.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 740.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 740.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 345.0,
+      "footprint_m": 18.0,
+      "id": "adobe_square",
+      "parallel_to_road": false,
+      "road_m": 13.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 345.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 455.0,
+      "footprint_m": 18.0,
+      "id": "mission_church",
+      "parallel_to_road": false,
+      "road_m": 13.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 455.0,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 195.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 395.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 605.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 9045.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 9045.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 9130.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 9130.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 9215.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 9215.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 9300.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 9300.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 9385.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 9385.389104450027,
+      "footprint_m": 14.0,
+      "id": "adobe_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 9090.389104450027,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 9255.389104450027,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 9420.389104450027,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 2031.9850802611008,
+      "footprint_m": 18.0,
+      "id": "sandstone_arch",
+      "parallel_to_road": false,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 2589.354362603659,
+      "footprint_m": 14.0,
+      "id": "desert_watertower",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 3001.0299433409946,
+      "footprint_m": 12.0,
+      "id": "desert_windmill",
+      "parallel_to_road": false,
+      "road_m": 20.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 3412.70552407833,
+      "footprint_m": 16.0,
+      "id": "abandoned_barn",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 3721.4622096313324,
+      "footprint_m": 10.0,
+      "id": "abandoned_well",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 4775.575066543795,
+      "footprint_m": 10.0,
+      "id": "abandoned_well",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5938.575534040986,
+      "footprint_m": 14.0,
+      "id": "lookout_tower",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "right"
+    }
+  ],
+  "mood": "energetic",
+  "name": "Redrock Caldera",
+  "named_segments": [
+    {
+      "end_m": 9491.329367379183,
+      "id": "oasis-promenade-sprint",
+      "kind": "sprint",
+      "name": "Oasis Promenade Sprint",
+      "start_m": 8651.2
+    },
+    {
+      "end_m": 3904.8271770541887,
+      "id": "badlands-gravel-sector",
+      "kind": "sprint",
+      "name": "Badlands Gravel Sector",
+      "start_m": 2106.985080261101
+    },
+    {
+      "category": "Cat 3",
+      "end_m": 5896.075534040986,
+      "id": "el-mirador",
+      "kind": "climb",
+      "name": "El Mirador",
+      "start_m": 4515.575066543795
+    }
+  ],
+  "rivers": [
+    {
+      "depth_m": 3.4,
+      "id": "oasis_east",
+      "points": [
+        {
+          "water_y": -2.4,
+          "x": 466.168,
+          "z": -815.484
+        },
+        {
+          "water_y": -2.4,
+          "x": 469.095,
+          "z": -830.286
+        },
+        {
+          "water_y": -2.4,
+          "x": 473.585,
+          "z": -844.95
+        },
+        {
+          "water_y": -2.4,
+          "x": 476.039,
+          "z": -859.793
+        },
+        {
+          "water_y": -2.4,
+          "x": 477.346,
+          "z": -874.736
+        },
+        {
+          "water_y": -2.4,
+          "x": 478.653,
+          "z": -889.679
+        },
+        {
+          "water_y": -2.4,
+          "x": 479.852,
+          "z": -903.376
+        },
+        {
+          "water_y": -2.4,
+          "x": 481.05,
+          "z": -917.074
+        },
+        {
+          "water_y": -2.4,
+          "x": 482.836,
+          "z": -930.72
+        },
+        {
+          "water_y": -2.4,
+          "x": 486.671,
+          "z": -944.187
+        },
+        {
+          "water_y": -2.4,
+          "x": 490.368,
+          "z": -957.666
+        },
+        {
+          "water_y": -2.4,
+          "x": 491.814,
+          "z": -971.342
+        },
+        {
+          "water_y": -2.4,
+          "x": 492.718,
+          "z": -985.066
+        },
+        {
+          "water_y": -2.4,
+          "x": 493.21,
+          "z": -998.825
+        }
+      ],
+      "width_m": 18.0
+    },
+    {
+      "depth_m": 3.4,
+      "id": "canyon_wash",
+      "points": [
+        {
+          "water_y": -2.4,
+          "x": -597.928,
+          "z": -116.15
+        },
+        {
+          "water_y": -2.4,
+          "x": -593.005,
+          "z": -102.866
+        },
+        {
+          "water_y": -2.4,
+          "x": -586.023,
+          "z": -90.331
+        },
+        {
+          "water_y": -2.4,
+          "x": -578.493,
+          "z": -77.996
+        },
+        {
+          "water_y": -2.4,
+          "x": -572.936,
+          "z": -64.943
+        },
+        {
+          "water_y": -2.4,
+          "x": -568.09,
+          "z": -51.63
+        },
+        {
+          "water_y": -2.4,
+          "x": -563.245,
+          "z": -38.318
+        },
+        {
+          "water_y": -2.4,
+          "x": -558.756,
+          "z": -25.985
+        },
+        {
+          "water_y": -2.4,
+          "x": -554.267,
+          "z": -13.651
+        },
+        {
+          "water_y": -2.4,
+          "x": -549.426,
+          "z": -1.446
+        },
+        {
+          "water_y": -2.4,
+          "x": -542.78,
+          "z": 10.103
+        },
+        {
+          "water_y": -2.4,
+          "x": -535.754,
+          "z": 21.513
+        },
+        {
+          "water_y": -2.4,
+          "x": -530.674,
+          "z": 33.631
+        },
+        {
+          "water_y": -2.4,
+          "x": -526.336,
+          "z": 46.02
+        },
+        {
+          "water_y": -2.4,
+          "x": -522.36,
+          "z": 58.54
+        }
+      ],
+      "width_m": 24.0
+    },
+    {
+      "depth_m": 3.4,
+      "id": "oasis_west",
+      "points": [
+        {
+          "water_y": -2.4,
+          "x": -1117.611,
+          "z": -686.094
+        },
+        {
+          "water_y": -2.4,
+          "x": -1105.06,
+          "z": -689.985
+        },
+        {
+          "water_y": -2.4,
+          "x": -1092.662,
+          "z": -694.298
+        },
+        {
+          "water_y": -2.4,
+          "x": -1080.579,
+          "z": -699.475
+        },
+        {
+          "water_y": -2.4,
+          "x": -1069.323,
+          "z": -706.925
+        },
+        {
+          "water_y": -2.4,
+          "x": -1057.906,
+          "z": -713.93
+        },
+        {
+          "water_y": -2.4,
+          "x": -1045.722,
+          "z": -718.83
+        },
+        {
+          "water_y": -2.4,
+          "x": -1033.388,
+          "z": -723.319
+        },
+        {
+          "water_y": -2.4,
+          "x": -1021.055,
+          "z": -727.808
+        },
+        {
+          "water_y": -2.4,
+          "x": -1006.959,
+          "z": -732.938
+        },
+        {
+          "water_y": -2.4,
+          "x": -992.864,
+          "z": -738.068
+        },
+        {
+          "water_y": -2.4,
+          "x": -979.228,
+          "z": -744.461
+        },
+        {
+          "water_y": -2.4,
+          "x": -966.407,
+          "z": -753.093
+        },
+        {
+          "water_y": -2.4,
+          "x": -952.961,
+          "z": -760.005
+        },
+        {
+          "water_y": -2.4,
+          "x": -938.831,
+          "z": -765.041
+        }
+      ],
+      "width_m": 22.0
+    }
+  ],
+  "segments": [
+    {
+      "length_m": 130.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 250.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 286.49965763151073,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.2617993877991494,
+      "radius_m": 260.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 426.7080385160232,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.2792526803190927,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.6632251157578453,
+      "radius_m": 112.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.2792526803190927,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 230.7913908698281,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.4363323129985824,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 147.22899072730414,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.4363323129985824,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 400.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 1.1344640137963142,
+      "radius_m": 102.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 310.3746291008033,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.7853981633974483,
+      "radius_m": 210.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 374.0412196855835,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.7853981633974483,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 438.52641165681194,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 190.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 260.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.8726646259971648,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 226.19062455057423,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3141592653589793,
+      "radius_m": 200.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -1.2915436464758039,
+      "radius_m": 94.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.3141592653589793,
+      "radius_m": 200.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 103.45820970026777,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 215.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 1.3962634015954636,
+      "radius_m": 106.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 215.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 67.64575249632892,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3141592653589793,
+      "radius_m": 210.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -1.117010721276371,
+      "radius_m": 98.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.3141592653589793,
+      "radius_m": 210.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 223.03877184221102,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.2617993877991494,
+      "radius_m": 210.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.4363323129985824,
+      "radius_m": 102.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.2617993877991494,
+      "radius_m": 210.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 183.04144793124297,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -1.2217304763960306,
+      "radius_m": 98.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 445.66613409346115,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.8726646259971648,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 123.35401925801158,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 255.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.7853981633974483,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 434.67897733503764,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 180.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.29670597283903605,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.8901179185171081,
+      "radius_m": 100.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.29670597283903605,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 79.58323823097521,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.4363323129985824,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 400.5830099853157,
+      "type": "line"
+    }
+  ],
+  "start": {
+    "heading_rad": 0.0,
+    "x": -407.7226867675781,
+    "z": -1046.7769775390618
+  },
+  "surfaces": [
+    {
+      "length_m": 260.0,
+      "start_m": 0.0,
+      "surface": "smooth"
+    },
+    {
+      "length_m": 338.5421666227445,
+      "start_m": 260.0,
+      "surface": "brick-road"
+    },
+    {
+      "length_m": 301.9578333772555,
+      "start_m": 598.5421666227445,
+      "surface": "smooth"
+    },
+    {
+      "length_m": 855.3598756218319,
+      "start_m": 916.5,
+      "surface": "gravel"
+    },
+    {
+      "length_m": 440.125204639269,
+      "start_m": 1771.8598756218319,
+      "surface": "gravel"
+    },
+    {
+      "length_m": 1715.3149197388993,
+      "start_m": 2211.985080261101,
+      "surface": "off-road"
+    },
+    {
+      "length_m": 140.0,
+      "start_m": 3927.3,
+      "surface": "concrete-plates"
+    },
+    {
+      "length_m": 422.2750665437952,
+      "start_m": 4093.3,
+      "surface": "concrete-plates"
+    },
+    {
+      "length_m": 4085.6249334562053,
+      "start_m": 4515.575066543795,
+      "surface": "smooth"
+    },
+    {
+      "length_m": 379.1891044500262,
+      "start_m": 8621.2,
+      "surface": "concrete-plates"
+    },
+    {
+      "length_m": 500.94026292915623,
+      "start_m": 9000.389104450027,
+      "surface": "smooth"
+    }
+  ],
+  "theme": "desert",
+  "water_table_y": -2.4,
+  "zones": [
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 260.0,
+      "furniture": "town-lamps",
+      "id": "arroyo-launch",
+      "start_m": 0.0
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 818.5421666227445,
+      "furniture": "town-lamps",
+      "id": "arroyo-plaza",
+      "start_m": 260.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 1048.5,
+      "furniture": "stone-wall",
+      "id": "oasis-east-crossing",
+      "scatter_density": 0.7,
+      "start_m": 818.5421666227445
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 1771.8598756218319,
+      "furniture": "wood-fence",
+      "id": "oasis-shore-gravel",
+      "scatter_density": 0.75,
+      "start_m": 1048.5
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 2211.985080261101,
+      "furniture": "none",
+      "id": "sandstone-arch-approach",
+      "scatter_density": 0.8,
+      "start_m": 1771.8598756218319
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3960.3,
+      "furniture": "wood-fence",
+      "id": "badlands-mining-sector",
+      "scatter_density": 0.85,
+      "start_m": 2211.985080261101
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 4515.575066543795,
+      "furniture": "stone-wall",
+      "id": "canyon-tunnel-approach",
+      "scatter_density": 0.75,
+      "start_m": 3960.3
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 5286.573858718721,
+      "furniture": "stone-wall",
+      "id": "el-mirador-lower",
+      "scatter_density": 0.8,
+      "start_m": 4515.575066543795
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 5896.075534040986,
+      "furniture": "parapet",
+      "id": "el-mirador-upper",
+      "scatter_density": 0.75,
+      "start_m": 5286.573858718721
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 6183.575534040986,
+      "furniture": "parapet",
+      "id": "caldera-summit-crest",
+      "scatter_density": 0.65,
+      "start_m": 5896.075534040986
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 7483.818657203639,
+      "furniture": "parapet",
+      "id": "mesa-canyon-descent",
+      "scatter_density": 0.8,
+      "start_m": 6183.575534040986
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 8491.2,
+      "furniture": "stone-wall",
+      "id": "mesa-overpass-ridge",
+      "scatter_density": 0.75,
+      "start_m": 7483.818657203639
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 9000.389104450027,
+      "furniture": "quay-wall",
+      "id": "oasis-promenade",
+      "scatter_density": 0.45,
+      "start_m": 8491.2
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 9501.329367379183,
+      "furniture": "town-lamps",
+      "id": "arroyo-finish",
+      "start_m": 9000.389104450027
+    }
+  ]
+}

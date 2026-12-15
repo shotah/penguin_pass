@@ -28,6 +28,7 @@ pub fn load_all() -> Vec<RouteEntry> {
             entry.id != "penguin_pass"
                 && entry.id != "lonely_road"
                 && entry.id != "millbrook_crossing"
+                && entry.id != "redrock_caldera"
         })
         .count();
     if custom > 0 {

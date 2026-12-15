@@ -143,3 +143,15 @@ editing terrain/water/tunnel meshing, or authoring course-specific landmarks.
   3D models into one worker prompt. Use `gemini-4-neon-high` for all visual, 3D
   modeling, terrain, shader, landmark, and course-layout work; keep
   `composer-2.5-fast` strictly for small, mechanical non-visual Rust/test slices.
+
+---
+
+## 7. Shared `mat_*.png` Textures (No Per-Model Duplicates)
+
+Always reuse canonical shared `mat_*.png` textures in
+`godot/assets/penguin-pass/textures/` for common materials (stone, timber,
+plaster, roof, iron, desert adobe/sandstone, palm/willow); create per-model
+textures ONLY for unique artwork (striped awnings, signage, road surfaces,
+stained glass). Before adding a new PNG, list the texture directory and point
+existing glTFs at an existing `mat_*.png` plus `COLOR_0` variation when
+warmth or weathering differs.

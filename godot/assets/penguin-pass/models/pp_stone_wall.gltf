@@ -71,8 +71,8 @@
   ],
   "images": [
     {
-      "name": "village_props_stone.png",
-      "uri": "../textures/village_props_stone.png"
+      "name": "mat_alpine_stone.png",
+      "uri": "../textures/mat_alpine_stone.png"
     }
   ],
   "accessors": [

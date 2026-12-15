@@ -182,20 +182,20 @@
   ],
   "images": [
     {
-      "name": "abandoned_shed_stone.png",
-      "uri": "../textures/abandoned_shed_stone.png"
+      "name": "mat_abandoned_stone.png",
+      "uri": "../textures/mat_abandoned_stone.png"
     },
     {
-      "name": "abandoned_shed_wood.png",
-      "uri": "../textures/abandoned_shed_wood.png"
+      "name": "mat_abandoned_wood.png",
+      "uri": "../textures/mat_abandoned_wood.png"
     },
     {
-      "name": "abandoned_shed_red.png",
-      "uri": "../textures/abandoned_shed_red.png"
+      "name": "mat_abandoned_red.png",
+      "uri": "../textures/mat_abandoned_red.png"
     },
     {
-      "name": "abandoned_shed_roof.png",
-      "uri": "../textures/abandoned_shed_roof.png"
+      "name": "mat_abandoned_roof.png",
+      "uri": "../textures/mat_abandoned_roof.png"
     }
   ],
   "accessors": [

@@ -564,6 +564,20 @@ impl Course {
             .clone()
     }
 
+    /// The built-in Redrock Caldera loop.
+    #[must_use]
+    pub fn redrock_caldera() -> Self {
+        static COURSE: OnceLock<Course> = OnceLock::new();
+        COURSE
+            .get_or_init(|| {
+                parse_course(include_str!(
+                    "../../../godot/routes/redrock_caldera/route.json"
+                ))
+                .expect("built-in Redrock Caldera course is valid")
+            })
+            .clone()
+    }
+
     /// Course name, as given in the description.
     ///
     /// Reversing the course does not change the name. Direction is
@@ -3497,6 +3511,11 @@ mod tests {
         assert_eq!(millbrook.kind(), CourseKind::Road);
         assert!(!millbrook.is_trail());
         assert!(!millbrook.surfaces().is_empty());
+
+        let redrock = Course::redrock_caldera();
+        assert_eq!(redrock.kind(), CourseKind::Road);
+        assert!(!redrock.is_trail());
+        assert!(!redrock.surfaces().is_empty());
     }
 
     #[test]

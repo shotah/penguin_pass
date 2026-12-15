@@ -1340,7 +1340,7 @@ pub fn plan_arch(course: &Course) -> PreparedArch {
 }
 
 fn landmark_spans_road(id: &str) -> bool {
-    id == "arch" || id == "bunting"
+    matches!(id, "arch" | "bunting" | "sandstone_arch")
 }
 
 fn furniture_lateral_sides(enclosure: ZoneEnclosure, furniture: RoadFurniture) -> (bool, bool) {
