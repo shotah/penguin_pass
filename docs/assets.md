@@ -39,6 +39,7 @@ credits and the Steam page.
 | Penguin Pass rocks (`pp_rock_*`, `pp_cliff_*`, 21 glTFs) | Penguin Pass | CC0 1.0 | `tools/models/pp_rocks.py` | Six rock archetypes × three stone types plus three cliff buttresses; buried bedrock skirts (`origin_at_base: false`, `lift_m: 0.0`) |
 | Penguin Pass desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`) | Penguin Pass | CC0 1.0 | `tools/models/pp_desert_flora.py` | Desert cactus scatter and sandstone arch landmarks |
 | Penguin Pass Lonely Road abandoned kit (`pp_abandoned_barn`, `pp_abandoned_house`, `pp_abandoned_wooden_house`, `pp_abandoned_shed`, `pp_abandoned_fence`, `pp_abandoned_wall`, `pp_abandoned_well`) | Penguin Pass | CC0 1.0 | `tools/models/pp_abandoned_*.py` | Seven weathered homestead meshes and modular fence/wall tiles plus a wishing well (1,424–7,008 tris, buried skirts) composed into five Lonely Road landmark ids in `landmarks.rs` |
+| Penguin Pass Millbrook Crossing kit (`pp_bridge_covered`, `pp_bridge_truss`, `pp_shop_bakery`, `pp_shop_bike`, `pp_town_hall`, `pp_watermill`, `pp_quay_wall`, `pp_dock_boat`, `pp_street_lamp`, `pp_market_stall`, `pp_bench_planter`, `pp_bunting_span`, `pp_willow_1`, `pp_willow_2`, `pp_reeds`, `pp_sidewalk_slab`, `pp_plaza_slab`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Seventeen riverside-town glTFs for Millbrook Crossing (728–6,408 tris): two ridable bridges, four buildings, nine props (including modular sidewalk and plaza slabs), two willows, reed clumps; procedural 512×512 textures in `godot/assets/penguin-pass/textures/` (`sidewalk_granite.png`, `sidewalk_flagstone.png`, `sidewalk_cobble.png`, `plaza_granite.png`, `plaza_flagstone.png`, plus per-id textures listed in `SOURCE.md`) |
 | Penguin Pass wooden fences (`pp_fence`, `pp_fence_post`) | Penguin Pass | CC0 1.0 | `tools/models/pp_fence.py` | Modular alpine post-and-rail pasture fences and corner posts |
 | Penguin Pass pasture animals (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) | Penguin Pass | CC0 1.0 | `tools/models/pp_animals.py` | Four multi-part rigid animated quadrupeds (7 named joint-pivoted meshes each, hooves at `Y = 0`) for alpine meadows/herds and farmland pastures/barnyards |
 | Penguin Pass roadside fans (`pp_fan_*`, 10 variants) | Penguin Pass | CC0 1.0 | `tools/models/pp_fans.py` | Ten multi-part rigid animated spectators (5 named joint-pivoted meshes each, soles at `Y = 0`) for start/finish crowds, segment finish arches, villages, and roadside cheer pockets |
@@ -114,6 +115,22 @@ mountain apron, smooth-shaded with selective 34° creases, `origin_at_base: fals
 alpine village kit (`pp_start_arch`, `pp_house_1`/`pp_house_2`, `pp_church`,
 `pp_farmhouse`, `pp_winery`, `pp_stone_wall`, `pp_fountain`) are registered in
 `manifest.json` and documented in `godot/assets/penguin-pass/SOURCE.md`.
+
+The seventeen-mesh **Millbrook Crossing** riverside-town kit (`pp_bridge_covered`,
+`pp_bridge_truss`, `pp_shop_bakery`, `pp_shop_bike`, `pp_town_hall`,
+`pp_watermill`, `pp_quay_wall`, `pp_dock_boat`, `pp_street_lamp`,
+`pp_market_stall`, `pp_bench_planter`, `pp_bunting_span`, `pp_willow_1`,
+`pp_willow_2`, `pp_reeds`, `pp_sidewalk_slab`, `pp_plaza_slab`; one script per
+id under `tools/models/`) supplies ridable bridges, shopfronts, quay furniture,
+festival bunting, riverbank willows, reed clumps, and modular granite curb
+sidewalk (`pp_sidewalk_slab`, 9.50 m pitch) plus civic plaza paving
+(`pp_plaza_slab`, 12 m square) for the `millbrook_crossing` course. Each mesh
+exports with self-contained procedural 512×512 textures (`bridge_covered_*.png`,
+`shop_bakery_*.png`, `willow_*_*.png`, `sidewalk_granite.png`,
+`sidewalk_flagstone.png`, `sidewalk_cobble.png`, `plaza_granite.png`,
+`plaza_flagstone.png`, and the rest listed in
+`godot/assets/penguin-pass/SOURCE.md`), buried skirts where needed, and manifest
+`origin_at_base: false` / `lift_m: 0.0`.
 
 The eighteen `pp_rock_*` ids live in `godot/assets/penguin-pass/` and replace
 both the removed Quaternius stones and the earlier smooth `pp_boulder_*` meshes

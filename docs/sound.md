@@ -10,11 +10,13 @@ from the files. Judge them by ear before shipping.
 
 Alpine rides get birds and a light breeze. The breeze gets louder with
 height and with a steeper grade. Every so often a cowbell is scheduled as a
-one-shot. A running-water loop (`stream.ogg`) plays on every theme when the
-route has a bridge or crossing: the game measures horizontal distance from
-the rider to the nearest crossing midpoint and fades the layer in within 55 m,
-loudest on the deck. The loop is seamless and runs continuously while the mix
-is up; level follows proximity, not a random timer.
+one-shot. A running-water loop (`stream.ogg`) plays on every theme near water:
+the game takes the minimum horizontal distance from the rider to either the
+nearest crossing midpoint or the nearest authored river edge
+(`Field::river_edge_distance_m`), then fades the layer in within 55 m (loudest
+within 8 m). That covers bridges, riverbanks, towpaths, and quays. The loop is
+seamless and runs continuously while the mix is up; level follows proximity,
+not a random timer.
 
 A roadside crowd layer (`crowd-ambience.ogg`) fades in within 54 m of any
 roadside spectator cluster or segment finish arch (full level within 16 m) on

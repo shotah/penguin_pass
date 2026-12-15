@@ -502,6 +502,18 @@ fn visit_chunks(field: &Field, max_road_m: f32, mut visit: impl FnMut(i32, i32))
 
 const CHUNK_M: f32 = 128.0;
 
+/// Minimum dry-bank clearance above a course's flat valley water table before
+/// terrestrial scatter (trees, bushes, grass, flowers, rocks, crops, posts,
+/// clutter) may spawn.
+const WATER_TABLE_DRY_MARGIN_M: f32 = 0.45;
+
+fn is_terrestrial_scatter(kind: &str) -> bool {
+    matches!(
+        kind,
+        "tree" | "bush" | "grass" | "flower" | "rock" | "wheat" | "cactus" | "post" | "clutter"
+    )
+}
+
 /// Instances for one layer in one chunk. Depends only on that chunk's coordinates.
 pub fn plan_chunk(
     field: &Field,
@@ -524,6 +536,13 @@ pub fn plan_chunk(
     } else {
         layer.max_road_m + 1.0
     };
+    let water_dry_floor_y = is_terrestrial_scatter(&layer.kind)
+        .then(|| {
+            field
+                .water_table_y()
+                .map(|wy| wy + WATER_TABLE_DRY_MARGIN_M)
+        })
+        .flatten();
     pp_view::scatter::plan_chunk(theme.seed, layer, cx, cz, |x, z| {
         let road_m = field.road(x, z).0;
         if road_m < layer.min_road_m || road_m > outer_limit {
@@ -541,6 +560,13 @@ pub fn plan_chunk(
                 slope: 0.0,
             };
         }
+        if water_dry_floor_y.is_some_and(|floor_y| height <= floor_y) {
+            return pp_view::scatter::Ground {
+                road_m,
+                height: layer.altitude[0] - 1.0,
+                slope: f32::INFINITY,
+            };
+        }
         pp_view::scatter::Ground {
             road_m,
             height,
@@ -550,6 +576,7 @@ pub fn plan_chunk(
     .into_iter()
     .filter(|placed| {
         keeps_scatter(&layer.kind, placed.x, placed.z, sites)
+            && keep_out_of_river(field, &layer.kind, placed.x, placed.y, placed.z)
             && keep_outer_tree(layer, field, placed.x, placed.z)
             && active_rules.is_none_or(|r| r.keeps(&layer.kind, placed.x, placed.z, &chunk_vistas))
     })
@@ -560,6 +587,23 @@ pub fn plan_chunk(
         slope: placed.slope,
     })
     .collect()
+}
+
+/// Reject terrestrial scatter inside carved rivers or at/below the valley water table.
+fn keep_out_of_river(field: &Field, kind: &str, x: f32, y: f32, z: f32) -> bool {
+    if !is_terrestrial_scatter(kind) {
+        return true;
+    }
+    if field.is_in_river(x, z, 0.8) {
+        return false;
+    }
+    if field
+        .water_table_y()
+        .is_some_and(|wy| y <= wy + WATER_TABLE_DRY_MARGIN_M)
+    {
+        return false;
+    }
+    true
 }
 
 /// Full density near the road. Past 120 m, keep about three fifths of near-road
@@ -794,4 +838,125 @@ fn instance_hash(layer: &ScatterLayer, instance: &Instance) -> i64 {
         instance.position.y,
         instance.position.z,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sloped_road_field() -> Field {
+        let samples: Vec<[f32; 3]> = (0..=64)
+            .map(|i| {
+                let z = i as f32 * 2.0;
+                let y = (z / 128.0) * 30.0;
+                [64.0, y, z]
+            })
+            .collect();
+        Field::new(&samples, 1)
+    }
+
+    #[test]
+    fn water_table_rejects_terrestrial_scatter_in_keep_out_of_river() {
+        let mut field = sloped_road_field();
+        let water_y = 5.0_f32;
+        field.set_water_table_y(Some(water_y));
+
+        for kind in [
+            "tree", "bush", "grass", "flower", "rock", "wheat", "cactus", "post", "clutter",
+        ] {
+            assert!(
+                !keep_out_of_river(&field, kind, 40.0, water_y - 1.0, 40.0),
+                "{kind} below water table should be rejected"
+            );
+            assert!(
+                !keep_out_of_river(&field, kind, 40.0, water_y, 40.0),
+                "{kind} on water table should be rejected"
+            );
+            assert!(
+                !keep_out_of_river(&field, kind, 40.0, water_y + WATER_TABLE_DRY_MARGIN_M, 40.0),
+                "{kind} at water table dry margin should be rejected"
+            );
+            assert!(
+                keep_out_of_river(
+                    &field,
+                    kind,
+                    40.0,
+                    water_y + WATER_TABLE_DRY_MARGIN_M + 0.05,
+                    40.0,
+                ),
+                "{kind} above water table dry margin should be kept"
+            );
+        }
+
+        assert!(
+            keep_out_of_river(&field, "boat", 40.0, water_y, 40.0),
+            "non-terrestrial kinds should not be blocked by the water table"
+        );
+
+        field.set_water_table_y(None);
+        for kind in [
+            "tree", "bush", "grass", "flower", "rock", "wheat", "cactus", "post", "clutter",
+        ] {
+            assert!(
+                keep_out_of_river(&field, kind, 40.0, water_y - 1.0, 40.0),
+                "{kind} should be allowed when no water table is configured"
+            );
+        }
+    }
+
+    #[test]
+    fn plan_chunk_rejects_scatter_at_or_below_water_table() {
+        let mut field = sloped_road_field();
+        let theme = Theme::builtin();
+        let water_y = 12.0_f32;
+        let dry_floor_y = water_y + WATER_TABLE_DRY_MARGIN_M;
+
+        for kind in ["tree", "bush", "grass", "flower", "rock"] {
+            let layer = ScatterLayer {
+                kind: kind.to_string(),
+                ids: Vec::new(),
+                density_per_ha: 80.0,
+                altitude: [-50.0, 100.0],
+                max_slope: 2.0,
+                min_road_m: 5.0,
+                max_road_m: 25.0,
+                scale: [1.0, 1.0],
+                random_yaw: false,
+                tilt_to_slope: false,
+                cluster: 0.0,
+                cluster_frequency: 0.02,
+                seed: 11,
+                visibility_m: 200.0,
+            };
+
+            field.set_water_table_y(None);
+            let baseline = plan_chunk(&field, &theme, &layer, 0, 0, &[], None);
+            let wet_count = baseline
+                .iter()
+                .filter(|instance| instance.position.y <= dry_floor_y)
+                .count();
+            let dry_count = baseline
+                .iter()
+                .filter(|instance| instance.position.y > dry_floor_y)
+                .count();
+            assert!(
+                wet_count > 0 && dry_count > 0,
+                "expected wet ({wet_count}) and dry ({dry_count}) {kind} candidates"
+            );
+
+            field.set_water_table_y(Some(water_y));
+            let filtered = plan_chunk(&field, &theme, &layer, 0, 0, &[], None);
+            assert_eq!(
+                filtered.len(),
+                dry_count,
+                "{kind} dry scatter above the water table should be preserved"
+            );
+            assert!(
+                filtered
+                    .iter()
+                    .all(|instance| instance.position.y > dry_floor_y),
+                "{kind} instance spawned at or below water_table_y + WATER_TABLE_DRY_MARGIN_M"
+            );
+        }
+    }
 }

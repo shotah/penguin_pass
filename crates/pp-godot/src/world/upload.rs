@@ -23,7 +23,7 @@ use crate::theme::Theme;
 use super::bake::{
     PreparedBridge, PreparedChunkMesh, PreparedClosedWorld, PreparedEndlessWorld,
     PreparedGalleryPiece, PreparedHut, PreparedMassif, PreparedMountPenguin, PreparedPost,
-    PreparedRoadRun, PreparedScatterChunk, RoadRunKind, ScatterInstance,
+    PreparedRiver, PreparedRoadRun, PreparedScatterChunk, RoadRunKind, ScatterInstance,
 };
 use super::landmarks;
 use super::scenery::{self, ScatterMeshCache, ScatterReport};
@@ -300,15 +300,38 @@ pub(crate) fn upload_galleries(
     parent.add_child(&group);
 }
 
+pub(crate) fn upload_rivers(parent: &mut Gd<Node3D>, rivers: &[PreparedRiver]) {
+    if rivers.is_empty() {
+        return;
+    }
+    let material = terrain::river_water_material();
+    let mut group = Node3D::new_alloc();
+    group.set_name("Rivers");
+    for river in rivers {
+        if river.mesh.positions.len() < 2 {
+            continue;
+        }
+        let mesh = mesh_util::upload_mesh(&river.mesh);
+        let mut node = MeshInstance3D::new_alloc();
+        node.set_name(&format!("River_{}", river.id));
+        node.set_mesh(&mesh);
+        node.set_surface_override_material(0, &material);
+        node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        group.add_child(&node);
+    }
+    parent.add_child(&group);
+}
+
 pub(crate) fn upload_bridge(parent: &mut Gd<Node3D>, bridge: &PreparedBridge, catalog: &Catalog) {
     let Some(prop) = catalog.prop(bridge.prop_id) else {
         return;
     };
     let mut node = MeshInstance3D::new_alloc();
-    node.set_name(if bridge.prop_id == "pp_viaduct" {
-        "Viaduct"
-    } else {
-        "Bridge"
+    node.set_name(match bridge.prop_id {
+        "pp_viaduct" => "Viaduct",
+        "pp_bridge_covered" => "CoveredBridge",
+        "pp_bridge_truss" => "TrussBridge",
+        _ => "Bridge",
     });
     node.set_mesh(&prop.mesh);
     node.set_position(Vector3::new(
@@ -421,6 +444,49 @@ pub(crate) fn upload_start_arch(
     let aim = Vector3::new(arch.aim[0], arch.aim[1] + prop.lift, arch.aim[2]);
     node.look_at_from_position(origin, aim);
     parent.add_child(&node);
+}
+
+pub(crate) fn upload_zone_furniture(
+    parent: &mut Gd<Node3D>,
+    furniture: &[super::bake::PreparedFurniture],
+    catalog: &Catalog,
+) {
+    use std::collections::HashMap;
+
+    if furniture.is_empty() {
+        return;
+    }
+    let mut by_prop: HashMap<&str, Vec<&super::bake::PreparedFurniture>> = HashMap::new();
+    for piece in furniture {
+        by_prop.entry(piece.prop_id).or_default().push(piece);
+    }
+    let mut group = Node3D::new_alloc();
+    group.set_name("ZoneFurniture");
+    for (prop_id, pieces) in by_prop {
+        let Some(prop) = catalog.prop(prop_id) else {
+            continue;
+        };
+        let mut multi = MultiMesh::new_gd();
+        multi.set_transform_format(TransformFormat::TRANSFORM_3D);
+        multi.set_mesh(&prop.mesh);
+        multi.set_instance_count(pieces.len() as i32);
+        for (index, piece) in pieces.iter().enumerate() {
+            let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(0.0, piece.yaw, 0.0));
+            let pos = Vector3::new(
+                piece.position[0],
+                piece.position[1] + prop.lift,
+                piece.position[2],
+            );
+            multi.set_instance_transform(index as i32, Transform3D::new(basis, pos));
+        }
+        let mut node = MultiMeshInstance3D::new_alloc();
+        node.set_name(prop_id);
+        node.set_multimesh(&multi);
+        group.add_child(&node);
+    }
+    if group.get_child_count() > 0 {
+        parent.add_child(&group);
+    }
 }
 
 pub(crate) fn upload_posts(parent: &mut Gd<Node3D>, posts: &[PreparedPost], catalog: &Catalog) {
@@ -599,6 +665,7 @@ pub(crate) fn upload_closed_world(
         }
     }
 
+    upload_rivers(&mut terrain_group, &prepared.rivers);
     for bridge in &prepared.bridges {
         upload_bridge(parent, bridge, catalog);
     }
@@ -649,6 +716,7 @@ pub(crate) fn upload_closed_world(
             upload_start_arch(parent, arch, catalog);
         }
         upload_posts(parent, &prepared.posts, catalog);
+        upload_zone_furniture(parent, &prepared.furniture, catalog);
     }
 
     super::crowds::spawn_course_crowds(parent, course, &prepared.field, theme, catalog);

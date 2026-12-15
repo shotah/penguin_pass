@@ -230,7 +230,10 @@ Roads must never pinch into neighbouring legs, and hillside terraces need clear
 vertical separation so the upper road reads cleanly above the lower road.
 
 - **Minimum plan clearance:** `>= 25 m` horizontal separation between any two
-  points more than `200 m` apart along the centreline (**Error** below `25 m`).
+  points more than `200 m` apart along the centreline (**Error** below `25 m`),
+  except intentional grade-separated crossings (`>= 10 m` vertical separation
+  with the lower leg inside a `rock-tunnel` gallery or the upper leg on a
+  bridge/viaduct `crossing`).
 - **Terraced climb stacking:** on climbing courses (`total_ascent_m > 150 m`),
   whenever two distinct legs (`> 400 m` apart along-track) pass within `120 m`
   horizontally, maintain `>= 25 m` vertical separation (linter **Warning**

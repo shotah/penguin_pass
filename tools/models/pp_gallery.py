@@ -19,14 +19,15 @@ zero new PNGs) and renders a 4-panel contact sheet at
    Smooth-vaulted alpine stone ashlar barrel tunnel (X = -4.25..+4.25 m,
    crown Z = +6.30 m) with projecting stone rib arches every 4 m, raised side
    drainage curbs, recessed wrought-iron & warm glowing amber wall lanterns,
-   and a sculpted granite outer rock hood so the tunnel reads naturally from
-   both chase and helicopter cameras.
+   and a compact 0.85 m thick solid outer stone masonry casing tucked cleanly
+   underneath the real alpine mountain terrain.
 
-3. `pp_rock_tunnel_portal` (4.0 m carved entrance/exit hood along Y = -2..+2 m):
-   Monumental stone portal arch with projecting radial voussoir ring, proud
-   keystone, battered headwall, flared wing retaining walls with chamfered
-   stone coping, and sculpted alpine granite brow wrapping the rear face to
-   mate seamlessly with `pp_rock_tunnel_bay`.
+3. `pp_rock_tunnel_portal` (4.0 m carved entrance/exit collar along Y = -2..+2 m):
+   Monumental cut-stone alpine tunnel portal with projecting radial voussoir
+   ring, proud keystone crest plaque (Z = +8.80 m), heavy stone cornice and
+   parapet headwall collar burying back to Y = -2.0 m into the real hillside,
+   battered retaining cheeks, and +/-8.2 m stepped ashlar wing-walls framing
+   and sealing the cut terrain portal hole cleanly on left, right, and top.
 
 Dimensional contract (Blender Z-up -> glTF Y-up, road forward = +Y -> -Z):
 - Road deck: Z = 0.0 m (`origin_at_base: false`, `lift_m: 0.0`).
@@ -87,10 +88,19 @@ COL_TIMBER_HI = (0.86, 0.76, 0.62)
 COL_TIMBER_DK = (0.64, 0.54, 0.42)
 
 COL_ROCK_HI = (0.94, 0.93, 0.90)
-COL_ROCK_MID = (0.78, 0.80, 0.82)
-COL_ROCK_DK = (0.62, 0.65, 0.70)
+COL_ROCK_MID = (0.79, 0.81, 0.83)
+COL_ROCK_DK = (0.63, 0.66, 0.72)
 COL_SNOW_CAP = (1.00, 1.00, 1.00)
 COL_SNOW_SHADE = (0.86, 0.90, 0.95)
+
+# Calibrated sRGB alpine cut-stone palette for tunnel masonry (all >= 0.56 sRGB -> >= 0.27 linear COLOR_0)
+COL_TUN_KEYSTONE = (0.96, 0.94, 0.88)
+COL_TUN_STONE_HI = (0.89, 0.88, 0.83)
+COL_TUN_STONE_MID = (0.77, 0.76, 0.73)
+COL_TUN_STONE_DK = (0.65, 0.65, 0.63)
+COL_TUN_STONE_BASE = (0.58, 0.58, 0.57)
+COL_TUN_IRON = (0.56, 0.57, 0.59)
+COL_TUN_LANTERN = (1.00, 0.90, 0.62)
 
 COL_IRON = (0.24, 0.25, 0.28)
 COL_LANTERN_GLOW = (1.00, 0.76, 0.34)
@@ -105,6 +115,11 @@ def col4(rgb: tuple[float, float, float]) -> tuple[float, float, float, float]:
     return (srgb_to_lin(rgb[0]), srgb_to_lin(rgb[1]), srgb_to_lin(rgb[2]), 1.0)
 
 
+def col4_srgb(rgb: tuple[float, float, float]) -> tuple[float, float, float, float]:
+    """Direct sRGB tuple for Blender BYTE_COLOR (glTF exporter converts sRGB -> linear COLOR_0 once)."""
+    return (max(0.0, min(1.0, rgb[0])), max(0.0, min(1.0, rgb[1])), max(0.0, min(1.0, rgb[2])), 1.0)
+
+
 def lerp3(
     a: tuple[float, float, float],
     b: tuple[float, float, float],
@@ -112,6 +127,22 @@ def lerp3(
 ) -> tuple[float, float, float]:
     t = max(0.0, min(1.0, t))
     return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+
+def smoothstep(edge0: float, edge1: float, x: float) -> float:
+    if edge1 <= edge0:
+        return 1.0 if x >= edge1 else 0.0
+    t = max(0.0, min(1.0, (x - edge0) / (edge1 - edge0)))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def clamp_color_floor(rgb: tuple[float, float, float], floor_srgb: float = 0.56) -> tuple[float, float, float]:
+    """Guarantee linear COLOR_0 >= 0.27 (sRGB >= 0.56) across all vertices."""
+    return (
+        max(floor_srgb, min(1.0, rgb[0])),
+        max(floor_srgb, min(1.0, rgb[1])),
+        max(floor_srgb, min(1.0, rgb[2])),
+    )
 
 
 def hash2(x: float, y: float, seed: float = 0.0) -> float:
@@ -153,18 +184,27 @@ def add_box(
     bevel: float = 0.0,
     cap_y0: bool = True,
     cap_y1: bool = True,
+    x0_top: float | None = None,
+    x1_top: float | None = None,
+    y0_top: float | None = None,
+    y1_top: float | None = None,
+    srgb_color: bool = False,
 ) -> list[bmesh.types.BMFace]:
-    """Axis-aligned solid box with world-projected UVs and vertical COLOR_0."""
+    """Axis-aligned or battered solid block with world-projected UVs and vertical COLOR_0."""
     if col_top is None:
         col_top = col_bot
+    tx0 = x0 if x0_top is None else x0_top
+    tx1 = x1 if x1_top is None else x1_top
+    ty0 = y0 if y0_top is None else y0_top
+    ty1 = y1 if y1_top is None else y1_top
     v000 = bm.verts.new((x0, y0, z0))
     v100 = bm.verts.new((x1, y0, z0))
     v110 = bm.verts.new((x1, y1, z0))
     v010 = bm.verts.new((x0, y1, z0))
-    v001 = bm.verts.new((x0, y0, z1))
-    v101 = bm.verts.new((x1, y0, z1))
-    v111 = bm.verts.new((x1, y1, z1))
-    v011 = bm.verts.new((x0, y1, z1))
+    v001 = bm.verts.new((tx0, ty0, z1))
+    v101 = bm.verts.new((tx1, ty0, z1))
+    v111 = bm.verts.new((tx1, ty1, z1))
+    v011 = bm.verts.new((tx0, ty1, z1))
 
     quads = [
         (v000, v010, v110, v100),  # -Z bottom
@@ -213,7 +253,8 @@ def add_box(
         for lp in f.loops:
             co = lp.vert.co
             t = (co.z - z0) / dz
-            lp[col_layer] = col4(lerp3(col_bot, col_top, t))
+            rgb = lerp3(col_bot, col_top, t)
+            lp[col_layer] = col4_srgb(clamp_color_floor(rgb)) if srgb_color else col4(rgb)
             if az >= ax and az >= ay:
                 lp[uv_layer].uv = (co.x * uv_scale, co.y * uv_scale)
             elif ax >= ay:
@@ -234,6 +275,7 @@ def add_extruded_profile_y(
     smooth_sides: bool = False,
     cap_ends: bool = True,
     steps_y: int = 1,
+    srgb_color: bool = False,
 ) -> list[bmesh.types.BMFace]:
     """Extrude a closed 2D CCW (x, z) profile along Y from y0 to y1."""
     n = len(profile_xz)
@@ -291,7 +333,8 @@ def add_extruded_profile_y(
         ax, ay, az = abs(nm.x), abs(nm.y), abs(nm.z)
         for lp in f.loops:
             co = lp.vert.co
-            lp[col_layer] = col4(col_fn(co.x, co.y, co.z, nm))
+            rgb = col_fn(co.x, co.y, co.z, nm)
+            lp[col_layer] = col4_srgb(clamp_color_floor(rgb)) if srgb_color else col4(rgb)
             if ay >= ax and ay >= az:
                 lp[uv_layer].uv = (co.x * uv_scale, co.z * uv_scale)
             elif az >= ax:
@@ -692,18 +735,23 @@ def add_tunnel_vault_shell(
     uv_layer = bm.loops.layers.uv.verify()
     col_layer = bm.loops.layers.color.verify()
 
-    # Cumulative arc-length along the inner perimeter so stone courses stay
-    # completely continuous from left skirt -> left wall -> crown -> right wall -> right skirt!
+    # Cumulative arc-length along inner and outer perimeters so ashlar courses stay
+    # completely continuous and unstretched on both interior vault and outer casing!
     arc_s = [0.0]
+    out_arc_s = [0.0]
     for i in range(1, m):
-        dx = in_pts[i][0] - in_pts[i - 1][0]
-        dz = in_pts[i][1] - in_pts[i - 1][1]
-        arc_s.append(arc_s[-1] + math.hypot(dx, dz))
+        arc_s.append(arc_s[-1] + math.hypot(in_pts[i][0] - in_pts[i - 1][0], in_pts[i][1] - in_pts[i - 1][1]))
+        out_arc_s.append(
+            out_arc_s[-1] + math.hypot(out_pts[i][0] - out_pts[i - 1][0], out_pts[i][1] - out_pts[i - 1][1])
+        )
 
     vert_arc: dict[bmesh.types.BMVert, float] = {}
     for ring in in_rings:
         for i, v in enumerate(ring):
             vert_arc[v] = arc_s[i]
+    for ring in out_rings:
+        for i, v in enumerate(ring):
+            vert_arc[v] = out_arc_s[i]
 
     for f in faces_in:
         f.normal_update()
@@ -711,15 +759,15 @@ def add_tunnel_vault_shell(
         for lp in f.loops:
             co = lp.vert.co
             lp[uv_layer].uv = (co.y * 0.34, vert_arc[lp.vert] * 0.34)
-            lp[col_layer] = col4(col_in_fn(co.x, co.y, co.z, nm))
+            lp[col_layer] = col4_srgb(clamp_color_floor(col_in_fn(co.x, co.y, co.z, nm)))
 
     for f in faces_out:
         f.normal_update()
         nm = f.normal
         for lp in f.loops:
             co = lp.vert.co
-            lp[uv_layer].uv = (co.y * 0.28, (co.x + co.z) * 0.28)
-            lp[col_layer] = col4(col_out_fn(co.x, co.y, co.z, nm))
+            lp[uv_layer].uv = (co.y * 0.32, vert_arc[lp.vert] * 0.32)
+            lp[col_layer] = col4_srgb(clamp_color_floor(col_out_fn(co.x, co.y, co.z, nm)))
 
     for f in faces_cap:
         f.normal_update()
@@ -727,104 +775,7 @@ def add_tunnel_vault_shell(
         for lp in f.loops:
             co = lp.vert.co
             lp[uv_layer].uv = (co.x * 0.34, co.z * 0.34)
-            lp[col_layer] = col4(col_out_fn(co.x, co.y, co.z, nm))
-
-
-def add_sculpted_rock_hood(
-    bm: bmesh.types.BMesh,
-    y0: float,
-    y1: float,
-    rx_base: float,
-    crown_z: float,
-    seed: float,
-    steps_y: int = 5,
-    segments: int = 16,
-    taper_front: bool = False,
-) -> None:
-    """Smooth-sculpted alpine granite outer spur wrapping a rock tunnel."""
-    ys = [y0 + (y1 - y0) * (j / steps_y) for j in range(steps_y + 1)]
-    grid = []
-    for j, y in enumerate(ys):
-        ty = j / steps_y
-        # Keep seam rings at y0/y1 cleanly periodic unless taper_front (portal)
-        seam_env = 1.0 if taper_front else math.sin(math.pi * ty)
-        front_scale = (1.0 - 0.16 * ty * ty) if taper_front else 1.0
-        row = []
-        # Left skirt -> arch -> right skirt
-        for i in range(segments + 3):
-            if i == 0:
-                x, z = -rx_base * 1.08 * front_scale, SKIRT_Z
-            elif i == segments + 2:
-                x, z = rx_base * 1.08 * front_scale, SKIRT_Z
-            else:
-                ang = math.pi * (1.0 - (i - 1) / segments)
-                n1 = smooth_noise2(math.cos(ang) * 1.8 + 3.0, y * 0.22, seed) - 0.5
-                n2 = smooth_noise2(math.sin(ang) * 2.5, y * 0.45, seed + 17.0) - 0.5
-                bump = (0.75 * n1 + 0.35 * n2) * (0.30 + 0.70 * seam_env)
-                # Slightly asymmetric craggy alpine shoulder
-                shoulder = 0.55 * math.sin(ang * 2.0 + 0.4)
-                rx = (rx_base + bump + shoulder * 0.45) * front_scale
-                rz = (crown_z - 1.2 + bump * 0.9) * front_scale
-                x = rx * math.cos(ang)
-                z = 1.2 + rz * math.sin(ang)
-                # Guarantee outer hood stays strictly outside tunnel inner vault
-                if z < 0.0:
-                    z = 0.0
-            row.append(bm.verts.new((x, y, z)))
-        grid.append(row)
-
-    faces = []
-    cols = len(grid[0])
-    for j in range(steps_y):
-        for i in range(cols - 1):
-            f = bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
-            f.material_index = MAT_ROCK
-            f.smooth = True
-            faces.append(f)
-
-    # Cap front (-Y) and back (+Y) outer hood edges strictly onto the outer masonry shell
-    # (never pulling inside TUN_CLEAR_X / TUN_CROWN_Z so rock never pokes into the vault!).
-    shell_rx = TUN_CLEAR_X + 0.58
-    shell_rz = (TUN_CROWN_Z - TUN_SPRING_Z) + 0.58
-    for end_idx, reverse_w in ((0, False), (-1, True)):
-        r = grid[end_idx]
-        y_end = ys[end_idx]
-        inner_r = []
-        for i, _v in enumerate(r):
-            if i == 0:
-                ix, iz = -shell_rx, SKIRT_Z
-            elif i == cols - 1:
-                ix, iz = shell_rx, SKIRT_Z
-            else:
-                ang = math.pi * (1.0 - (i - 1) / segments)
-                ix = shell_rx * math.cos(ang)
-                iz = TUN_SPRING_Z + shell_rz * math.sin(ang)
-                if i == 1:
-                    iz = 0.0
-                elif i == cols - 2:
-                    iz = 0.0
-            inner_r.append(bm.verts.new((ix, y_end, iz)))
-        for i in range(cols - 1):
-            vs = (r[i], inner_r[i], inner_r[i + 1], r[i + 1])
-            if reverse_w:
-                vs = tuple(reversed(vs))
-            f = bm.faces.new(vs)
-            f.material_index = MAT_ROCK
-            f.smooth = False
-            faces.append(f)
-
-    uv_layer = bm.loops.layers.uv.verify()
-    col_layer = bm.loops.layers.color.verify()
-    for f in faces:
-        f.normal_update()
-        nm = f.normal
-        for lp in f.loops:
-            co = lp.vert.co
-            h_t = max(0.0, min(1.0, (co.z - 0.5) / 8.0))
-            snow_w = max(0.0, min(1.0, (nm.z - 0.66) * 2.6)) * h_t * 0.78
-            rock_c = lerp3(COL_ROCK_DK, COL_ROCK_HI, 0.25 + 0.65 * h_t)
-            lp[col_layer] = col4(lerp3(rock_c, COL_SNOW_CAP, snow_w))
-            lp[uv_layer].uv = (co.x * 0.20, (co.y + co.z) * 0.20)
+            lp[col_layer] = col4_srgb(clamp_color_floor(col_out_fn(co.x, co.y, co.z, nm)))
 
 
 # ---------------------------------------------------------------------------
@@ -836,20 +787,23 @@ def build_rock_tunnel_bay(mats: list[bpy.types.Material]) -> bpy.types.Object:
     bm = bmesh.new()
     y0, y1 = -BAY_HALF - 0.03, BAY_HALF + 0.03
 
-    # 1. Main ashlar stone barrel vault
+    # 1. Main ashlar stone barrel vault with compact 0.85 m solid outer masonry casing
+    # (hidden cleanly underneath the real alpine mountain terrain — zero fake turf dome)
     add_tunnel_vault_shell(
         bm,
         y0=y0,
         y1=y1,
         rx_in=TUN_CLEAR_X,
-        rx_out=TUN_CLEAR_X + 0.75,
+        rx_out=TUN_CLEAR_X + 0.85,
         spring_z=TUN_SPRING_Z,
         crown_in=TUN_CROWN_Z,
-        crown_out=TUN_CROWN_Z + 0.75,
+        crown_out=TUN_CROWN_Z + 0.85,
         segments=18,
         mat_idx=MAT_STONE,
-        col_in_fn=lambda x, y, z, n: lerp3(COL_STONE_DK, COL_STONE_HI, 0.35 + 0.50 * max(0.0, min(1.0, z / 6.3))),
-        col_out_fn=lambda x, y, z, n: COL_STONE_MID,
+        col_in_fn=lambda x, y, z, n: lerp3(
+            COL_TUN_STONE_DK, COL_TUN_STONE_HI, 0.35 + 0.55 * max(0.0, min(1.0, z / 6.3))
+        ),
+        col_out_fn=lambda x, y, z, n: COL_TUN_STONE_MID,
         steps_y=2,
         cap_y0=True,
         cap_y1=True,
@@ -868,16 +822,44 @@ def build_rock_tunnel_bay(mats: list[bpy.types.Material]) -> bpy.types.Object:
             crown_out=TUN_CROWN_Z + 0.08,
             segments=18,
             mat_idx=MAT_STONE,
-            col_in_fn=lambda x, y, z, n: lerp3(COL_STONE_MID, COL_KEYSTONE, max(0.0, min(1.0, z / 6.3))),
-            col_out_fn=lambda x, y, z, n: COL_STONE_HI,
+            col_in_fn=lambda x, y, z, n: lerp3(
+                COL_TUN_STONE_MID, COL_TUN_KEYSTONE, max(0.0, min(1.0, z / 6.3))
+            ),
+            col_out_fn=lambda x, y, z, n: COL_TUN_STONE_HI,
             steps_y=1,
             cap_y0=True,
             cap_y1=True,
         )
 
-    # 3. Raised side stone drainage curbs (left & right)
-    add_box(bm, -TUN_CLEAR_X - 0.05, -3.95, y0, y1, SKIRT_Z, 0.38, MAT_STONE, COL_STONE_BASE, COL_STONE_HI, bevel=0.04)
-    add_box(bm, 3.95, TUN_CLEAR_X + 0.05, y0, y1, SKIRT_Z, 0.38, MAT_STONE, COL_STONE_BASE, COL_STONE_HI, bevel=0.04)
+    # 3. Raised side stone drainage curbs (left & right, buried to SKIRT_Z = -3.0 m)
+    add_box(
+        bm,
+        -TUN_CLEAR_X - 0.05,
+        -3.95,
+        y0,
+        y1,
+        SKIRT_Z,
+        0.38,
+        MAT_STONE,
+        COL_TUN_STONE_BASE,
+        COL_TUN_STONE_HI,
+        bevel=0.04,
+        srgb_color=True,
+    )
+    add_box(
+        bm,
+        3.95,
+        TUN_CLEAR_X + 0.05,
+        y0,
+        y1,
+        SKIRT_Z,
+        0.38,
+        MAT_STONE,
+        COL_TUN_STONE_BASE,
+        COL_TUN_STONE_HI,
+        bevel=0.04,
+        srgb_color=True,
+    )
 
     # 4. Warm glowing amber tunnel wall lantern sconces on both walls at Y = 0.0 m, Z = 3.2 m
     for side in (-1.0, 1.0):
@@ -885,41 +867,68 @@ def build_rock_tunnel_bay(mats: list[bpy.types.Material]) -> bpy.types.Object:
         in_x = side * (TUN_CLEAR_X - 0.36)
         x_lo, x_hi = min(wx, in_x), max(wx, in_x)
         # Wrought-iron backing plate & hood cap
-        add_box(bm, x_lo, x_hi, -0.26, 0.26, 2.86, 2.98, MAT_STONE, COL_IRON, COL_IRON, bevel=0.02)
-        add_box(bm, x_lo, x_hi, -0.28, 0.28, 3.44, 3.58, MAT_STONE, COL_IRON, COL_IRON, bevel=0.02)
+        add_box(
+            bm,
+            x_lo,
+            x_hi,
+            -0.26,
+            0.26,
+            2.86,
+            2.98,
+            MAT_STONE,
+            COL_TUN_IRON,
+            COL_TUN_IRON,
+            bevel=0.02,
+            srgb_color=True,
+        )
+        add_box(
+            bm,
+            x_lo,
+            x_hi,
+            -0.28,
+            0.28,
+            3.44,
+            3.58,
+            MAT_STONE,
+            COL_TUN_IRON,
+            COL_TUN_IRON,
+            bevel=0.02,
+            srgb_color=True,
+        )
         # Glowing frosted amber lantern housing
         gx_lo = min(side * (TUN_CLEAR_X - 0.08), side * (TUN_CLEAR_X - 0.33))
         gx_hi = max(side * (TUN_CLEAR_X - 0.08), side * (TUN_CLEAR_X - 0.33))
-        add_box(bm, gx_lo, gx_hi, -0.20, 0.20, 2.98, 3.44, MAT_LANTERN, COL_LANTERN_GLOW, COL_LANTERN_GLOW, bevel=0.03)
+        add_box(
+            bm,
+            gx_lo,
+            gx_hi,
+            -0.20,
+            0.20,
+            2.98,
+            3.44,
+            MAT_LANTERN,
+            COL_TUN_LANTERN,
+            COL_TUN_LANTERN,
+            bevel=0.03,
+            srgb_color=True,
+        )
 
-    # 5. Thick smooth-sculpted alpine granite outer rock hood
-    add_sculpted_rock_hood(
-        bm,
-        y0=y0,
-        y1=y1,
-        rx_base=6.85,
-        crown_z=8.35,
-        seed=41.0,
-        steps_y=5,
-        segments=16,
-        taper_front=False,
-    )
-
-    return finalize_mesh(bm, "pp_rock_tunnel_bay", mats, edge_split_deg=50.0)
+    return finalize_mesh(bm, "pp_rock_tunnel_bay", mats, edge_split_deg=44.0)
 
 
 # ---------------------------------------------------------------------------
-# Model 3: pp_rock_tunnel_portal (4.0 m carved stone entrance/exit portal)
+# Model 3: pp_rock_tunnel_portal (4.0 m carved cut-stone portal collar)
 # ---------------------------------------------------------------------------
 
 
 def build_rock_tunnel_portal(mats: list[bpy.types.Material]) -> bpy.types.Object:
     bm = bmesh.new()
-    # Rear mates at Y = -2.0 m with tunnel bay; carved front face sits at Y = +2.0 m
+    # Rear mates at Y = -2.0 m with tunnel bay & buries into real hillside;
+    # carved front facade sits at Y = +2.0 m.
     y_back = -PORTAL_HALF - 0.04
     y_front = PORTAL_HALF
 
-    # 1. Inner stone barrel vault sleeve matching pp_rock_tunnel_bay exactly
+    # 1. Inner stone barrel vault sleeve matching pp_rock_tunnel_bay 1:1 (0.85 m casing)
     add_tunnel_vault_shell(
         bm,
         y0=y_back,
@@ -931,22 +940,24 @@ def build_rock_tunnel_portal(mats: list[bpy.types.Material]) -> bpy.types.Object
         crown_out=TUN_CROWN_Z + 0.85,
         segments=18,
         mat_idx=MAT_STONE,
-        col_in_fn=lambda x, y, z, n: lerp3(COL_STONE_DK, COL_STONE_HI, 0.35 + 0.50 * max(0.0, min(1.0, z / 6.3))),
-        col_out_fn=lambda x, y, z, n: COL_STONE_MID,
+        col_in_fn=lambda x, y, z, n: lerp3(
+            COL_TUN_STONE_DK, COL_TUN_STONE_HI, 0.35 + 0.55 * max(0.0, min(1.0, z / 6.3))
+        ),
+        col_out_fn=lambda x, y, z, n: COL_TUN_STONE_MID,
         steps_y=1,
         cap_y0=True,
         cap_y1=True,
     )
 
-    # 2. Monumental projecting radial voussoir arch ring on front face (Y = +1.72..+2.28 m)
+    # 2. Monumental projecting radial voussoir arch ring on front face (Y = +1.78..+2.36 m)
     v_count = 15
     rz_in = TUN_CROWN_Z - TUN_SPRING_Z
     for k in range(v_count):
         a0 = math.pi * (1.0 - k / v_count)
         a1 = math.pi * (1.0 - (k + 1) / v_count)
         is_key = k == v_count // 2
-        thick = 0.82 if is_key else 0.58
-        proud = 0.34 if is_key else 0.22
+        thick = 0.86 if is_key else 0.62
+        proud = 0.36 if is_key else 0.24
         r0x, r0z = TUN_CLEAR_X - 0.04, rz_in - 0.04
         r1x, r1z = TUN_CLEAR_X + thick, rz_in + thick
         prof = [
@@ -955,7 +966,7 @@ def build_rock_tunnel_portal(mats: list[bpy.types.Material]) -> bpy.types.Object
             (r1x * math.cos(a1), TUN_SPRING_Z + r1z * math.sin(a1)),
             (r0x * math.cos(a1), TUN_SPRING_Z + r0z * math.sin(a1)),
         ]
-        c_v = COL_KEYSTONE if is_key else (COL_STONE_HI if k % 2 == 0 else COL_STONE_MID)
+        c_v = COL_TUN_KEYSTONE if is_key else (COL_TUN_STONE_HI if k % 2 == 0 else COL_TUN_STONE_MID)
         add_extruded_profile_y(
             bm,
             prof,
@@ -965,83 +976,297 @@ def build_rock_tunnel_portal(mats: list[bpy.types.Material]) -> bpy.types.Object
             col_fn=lambda x, y, z, n, col=c_v: col,
             uv_scale=0.35,
             cap_ends=True,
+            srgb_color=True,
         )
 
-    # 3. Massive battered headwall piers & spandrel wall above the arch (Y = +1.10..+2.02 m)
-    # Left & right vertical flanking masonry piers
+    # 3. Deep carved cut-stone headwall collar, battered retaining cheeks & +/-8.2 m stepped wing-walls
+    # All walls bury back to y_back (-2.04 m) into the real mountain hillside and down to SKIRT_Z (-3.0 m),
+    # completely sealing the +/-4.65 m cut terrain portal doorway on left, right, and top with zero gaps.
+    def lr(side: float, a: float, b: float) -> tuple[float, float]:
+        va, vb = side * a, side * b
+        return (min(va, vb), max(va, vb))
+
     for side in (-1.0, 1.0):
-        x_in = side * TUN_CLEAR_X
-        x_out = side * 6.35
-        x0, x1 = min(x_in, x_out), max(x_in, x_out)
-        add_box(bm, x0, x1, 0.85, y_front + 0.02, SKIRT_Z, 7.45, MAT_STONE, COL_STONE_BASE, COL_STONE_HI, bevel=0.04)
+        # 3a. Battered main headwall pier (|X| = 4.30..6.50 at base -> 4.30..6.20 at Z=7.98)
+        px0_b, px1_b = lr(side, 4.30, 6.50)
+        px0_t, px1_t = lr(side, 4.30, 6.20)
+        add_box(
+            bm,
+            px0_b,
+            px1_b,
+            y_back,
+            y_front + 0.10,
+            SKIRT_Z,
+            7.98,
+            MAT_STONE,
+            COL_TUN_STONE_BASE,
+            COL_TUN_STONE_HI,
+            bevel=0.05,
+            x0_top=px0_t,
+            x1_top=px1_t,
+            y0_top=y_back,
+            y1_top=y_front + 0.02,
+            srgb_color=True,
+        )
 
-        # Flared angled wing retaining walls stepping outward cleanly into hillside
-        w_in = side * 6.25
-        w_out = side * 8.15
-        wx0, wx1 = min(w_in, w_out), max(w_in, w_out)
-        add_box(bm, wx0, wx1, 0.35, y_front + 0.38, SKIRT_Z, 4.95, MAT_STONE, COL_STONE_BASE, COL_STONE_MID, bevel=0.05)
-        # Wing wall stone coping slab
-        add_box(bm, wx0 - 0.08, wx1 + 0.08, 0.25, y_front + 0.48, 4.92, 5.20, MAT_STONE, COL_STONE_MID, COL_KEYSTONE, bevel=0.04)
+        # Proud battered stone base plinth along the front of the headwall pier
+        bx0_b, bx1_b = lr(side, 4.32, 6.58)
+        bx0_t, bx1_t = lr(side, 4.32, 6.50)
+        add_box(
+            bm,
+            bx0_b,
+            bx1_b,
+            y_front - 0.20,
+            y_front + 0.22,
+            SKIRT_Z,
+            0.72,
+            MAT_STONE,
+            COL_TUN_STONE_BASE,
+            COL_TUN_STONE_MID,
+            bevel=0.04,
+            x0_top=bx0_t,
+            x1_top=bx1_t,
+            y0_top=y_front - 0.20,
+            y1_top=y_front + 0.14,
+            srgb_color=True,
+        )
 
-        # Raised inner curb matching tunnel bay
-        c_in = side * 3.95
-        c_out = side * (TUN_CLEAR_X + 0.08)
-        add_box(bm, min(c_in, c_out), max(c_in, c_out), y_back, y_front + 0.20, SKIRT_Z, 0.38, MAT_STONE, COL_STONE_BASE, COL_STONE_HI, bevel=0.03)
+        # 3b. Inner battered stone retaining cheek (|X| = 6.10..7.35 -> 6.10..7.12, Z = -3.0..6.10)
+        cx0_b, cx1_b = lr(side, 6.10, 7.35)
+        cx0_t, cx1_t = lr(side, 6.10, 7.12)
+        add_box(
+            bm,
+            cx0_b,
+            cx1_b,
+            y_back,
+            y_front + 0.44,
+            SKIRT_Z,
+            6.10,
+            MAT_STONE,
+            COL_TUN_STONE_BASE,
+            COL_TUN_STONE_MID,
+            bevel=0.05,
+            x0_top=cx0_t,
+            x1_top=cx1_t,
+            y0_top=y_back,
+            y1_top=y_front + 0.18,
+            srgb_color=True,
+        )
+        # Inner cheek chamfered stone coping slab
+        cc0, cc1 = lr(side, 6.08, 7.26)
+        add_box(
+            bm,
+            cc0,
+            cc1,
+            y_back,
+            y_front + 0.28,
+            6.06,
+            6.36,
+            MAT_STONE,
+            COL_TUN_STONE_MID,
+            COL_TUN_KEYSTONE,
+            bevel=0.04,
+            srgb_color=True,
+        )
 
-    # Spandrel wall above the arch (built cleanly as stepped arch-hugging blocks from arch extrados to Z = 7.45)
+        # 3c. Outer stepped ashlar wing-wall reaching +/-8.20 m (Z = -3.0..4.10)
+        wx0_b, wx1_b = lr(side, 7.05, 8.22)
+        wx0_t, wx1_t = lr(side, 7.05, 8.04)
+        add_box(
+            bm,
+            wx0_b,
+            wx1_b,
+            y_back,
+            y_front + 0.74,
+            SKIRT_Z,
+            4.10,
+            MAT_STONE,
+            COL_TUN_STONE_BASE,
+            COL_TUN_STONE_MID,
+            bevel=0.05,
+            x0_top=wx0_t,
+            x1_top=wx1_t,
+            y0_top=y_back,
+            y1_top=y_front + 0.46,
+            srgb_color=True,
+        )
+        # Outer wing-wall chamfered stone coping slab
+        wc0, wc1 = lr(side, 7.02, 8.20)
+        add_box(
+            bm,
+            wc0,
+            wc1,
+            y_back,
+            y_front + 0.56,
+            4.06,
+            4.36,
+            MAT_STONE,
+            COL_TUN_STONE_MID,
+            COL_TUN_KEYSTONE,
+            bevel=0.04,
+            srgb_color=True,
+        )
+
+        # 3d. Raised inner stone drainage curb matching tunnel bay
+        kx0, kx1 = lr(side, 3.95, TUN_CLEAR_X + 0.08)
+        add_box(
+            bm,
+            kx0,
+            kx1,
+            y_back,
+            y_front + 0.20,
+            SKIRT_Z,
+            0.38,
+            MAT_STONE,
+            COL_TUN_STONE_BASE,
+            COL_TUN_STONE_HI,
+            bevel=0.03,
+            srgb_color=True,
+        )
+
+    # 4. Deep spandrel headwall above the arch (arch extrados -> Z = 7.98 m, Y = -2.04..+1.98 m)
     sp_steps = 12
     for k in range(sp_steps):
         a0 = math.pi * (1.0 - k / sp_steps)
         a1 = math.pi * (1.0 - (k + 1) / sp_steps)
-        x0 = (TUN_CLEAR_X + 0.48) * math.cos(a0)
-        z0 = TUN_SPRING_Z + (rz_in + 0.48) * math.sin(a0)
-        x1 = (TUN_CLEAR_X + 0.48) * math.cos(a1)
-        z1 = TUN_SPRING_Z + (rz_in + 0.48) * math.sin(a1)
+        x0 = (TUN_CLEAR_X + 0.50) * math.cos(a0)
+        z0 = TUN_SPRING_Z + (rz_in + 0.50) * math.sin(a0)
+        x1 = (TUN_CLEAR_X + 0.50) * math.cos(a1)
+        z1 = TUN_SPRING_Z + (rz_in + 0.50) * math.sin(a1)
         prof = [
             (x0, z0),
-            (x0, 7.45),
-            (x1, 7.45),
+            (x0, 7.98),
+            (x1, 7.98),
             (x1, z1),
         ]
         add_extruded_profile_y(
             bm,
             prof,
-            0.85,
-            y_front + 0.02,
+            y_back,
+            y_front - 0.02,
             MAT_STONE,
-            col_fn=lambda x, y, z, n: lerp3(COL_STONE_MID, COL_STONE_HI, max(0.0, min(1.0, (z - 5.0) / 2.5))),
+            col_fn=lambda x, y, z, n: lerp3(
+                COL_TUN_STONE_MID, COL_TUN_STONE_HI, max(0.0, min(1.0, (z - 5.0) / 3.0))
+            ),
             uv_scale=0.34,
             cap_ends=True,
+            srgb_color=True,
         )
 
-    # Top monumental cornice coping slab + central carved alpine crest plaque
-    add_box(bm, -6.55, 6.55, 0.72, y_front + 0.24, 7.40, 7.78, MAT_STONE, COL_STONE_MID, COL_KEYSTONE, bevel=0.05)
-    add_box(bm, -1.55, 1.55, y_front - 0.05, y_front + 0.36, 7.20, 8.15, MAT_STONE, COL_STONE_HI, COL_KEYSTONE, bevel=0.05)
+    # 5. Monumental cornice stringcourse, upper parapet collar (burying back to Y = -2.04 m),
+    # flanking corner capstones, and central carved keystone crest plaque up to Z = +8.80 m.
+    add_box(
+        bm,
+        -6.55,
+        6.55,
+        y_back,
+        y_front + 0.28,
+        7.94,
+        8.26,
+        MAT_STONE,
+        COL_TUN_STONE_MID,
+        COL_TUN_KEYSTONE,
+        bevel=0.05,
+        srgb_color=True,
+    )
+    # Upper stone parapet collar sealing the terrain cut cleanly across +/-6.30 m up to Z = 8.66 m
+    add_box(
+        bm,
+        -6.30,
+        6.30,
+        y_back,
+        y_front + 0.04,
+        8.24,
+        8.66,
+        MAT_STONE,
+        COL_TUN_STONE_MID,
+        COL_TUN_STONE_HI,
+        bevel=0.04,
+        srgb_color=True,
+    )
+    # Flanking corner pier capstones framing the headwall skyline
+    for side in (-1.0, 1.0):
+        px0, px1 = lr(side, 5.25, 6.42)
+        add_box(
+            bm,
+            px0,
+            px1,
+            y_back,
+            y_front + 0.16,
+            8.24,
+            8.76,
+            MAT_STONE,
+            COL_TUN_STONE_HI,
+            COL_TUN_KEYSTONE,
+            bevel=0.04,
+            srgb_color=True,
+        )
+    # Central carved alpine keystone crest plaque rising to Z = +8.80 m
+    add_box(
+        bm,
+        -1.85,
+        1.85,
+        y_back,
+        y_front + 0.34,
+        7.52,
+        8.80,
+        MAT_STONE,
+        COL_TUN_STONE_HI,
+        COL_TUN_KEYSTONE,
+        bevel=0.05,
+        srgb_color=True,
+    )
 
-    # Warm entrance lantern sconces just inside the portal opening
+    # 6. Warm entrance lantern sconces just inside the portal opening
     for side in (-1.0, 1.0):
         wx = side * (TUN_CLEAR_X - 0.02)
         in_x = side * (TUN_CLEAR_X - 0.34)
-        add_box(bm, min(wx, in_x), max(wx, in_x), 0.72, 1.24, 2.86, 2.98, MAT_STONE, COL_IRON, COL_IRON, bevel=0.02)
-        add_box(bm, min(wx, in_x), max(wx, in_x), 0.70, 1.26, 3.44, 3.58, MAT_STONE, COL_IRON, COL_IRON, bevel=0.02)
+        add_box(
+            bm,
+            min(wx, in_x),
+            max(wx, in_x),
+            0.72,
+            1.24,
+            2.86,
+            2.98,
+            MAT_STONE,
+            COL_TUN_IRON,
+            COL_TUN_IRON,
+            bevel=0.02,
+            srgb_color=True,
+        )
+        add_box(
+            bm,
+            min(wx, in_x),
+            max(wx, in_x),
+            0.70,
+            1.26,
+            3.44,
+            3.58,
+            MAT_STONE,
+            COL_TUN_IRON,
+            COL_TUN_IRON,
+            bevel=0.02,
+            srgb_color=True,
+        )
         gx_lo = min(side * (TUN_CLEAR_X - 0.08), side * (TUN_CLEAR_X - 0.31))
         gx_hi = max(side * (TUN_CLEAR_X - 0.08), side * (TUN_CLEAR_X - 0.31))
-        add_box(bm, gx_lo, gx_hi, 0.78, 1.18, 2.98, 3.44, MAT_LANTERN, COL_LANTERN_GLOW, COL_LANTERN_GLOW, bevel=0.03)
+        add_box(
+            bm,
+            gx_lo,
+            gx_hi,
+            0.78,
+            1.18,
+            2.98,
+            3.44,
+            MAT_LANTERN,
+            COL_TUN_LANTERN,
+            COL_TUN_LANTERN,
+            bevel=0.03,
+            srgb_color=True,
+        )
 
-    # 4. Rugged granite brow wrapping rear of portal (Y = -2.04 .. +1.25 m)
-    add_sculpted_rock_hood(
-        bm,
-        y0=y_back,
-        y1=1.25,
-        rx_base=6.95,
-        crown_z=8.45,
-        seed=73.0,
-        steps_y=4,
-        segments=16,
-        taper_front=True,
-    )
-
-    return finalize_mesh(bm, "pp_rock_tunnel_portal", mats, edge_split_deg=50.0)
+    return finalize_mesh(bm, "pp_rock_tunnel_portal", mats, edge_split_deg=44.0)
 
 
 # ---------------------------------------------------------------------------
@@ -1205,7 +1430,7 @@ def export_gltf(obj: bpy.types.Object) -> dict:
             mat["emissiveFactor"] = [0.95, 0.64, 0.24]
         else:
             pbr["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
-            pbr["roughnessFactor"] = 0.95
+            pbr["roughnessFactor"] = 0.96
             mat.setdefault("extensions", {})["KHR_materials_specular"] = {"specularFactor": 0.0}
     if any("KHR_materials_specular" in m.get("extensions", {}) for m in doc.get("materials", [])):
         used_ext = doc.setdefault("extensionsUsed", [])
@@ -1252,6 +1477,29 @@ def inspect_gltf(path: str, asset_id: str) -> dict:
         tris = accessors[prim["indices"]]["count"] // 3
         total_tris += tris
         mname = mats[prim["material"]]["name"] if "material" in prim else "default"
+        min_col_lin = None
+        if "COLOR_0" in attrs:
+            cacc = accessors[attrs["COLOR_0"]]
+            cbv = views[cacc["bufferView"]]
+            cstart = cbv.get("byteOffset", 0) + cacc.get("byteOffset", 0)
+            ctype = cacc["componentType"]
+            cnum = 4 if cacc["type"] == "VEC4" else 3
+            if ctype == 5123:  # UNSIGNED_SHORT
+                cstride = cbv.get("byteStride", 2 * cnum)
+                cmin = 1.0
+                for i in range(cacc["count"]):
+                    vals = struct.unpack_from(f"<{cnum}H", blob, cstart + i * cstride)
+                    cmin = min(cmin, vals[0] / 65535.0, vals[1] / 65535.0, vals[2] / 65535.0)
+                min_col_lin = round(cmin, 3)
+            elif ctype == 5126:  # FLOAT
+                cstride = cbv.get("byteStride", 4 * cnum)
+                cmin = 1.0
+                for i in range(cacc["count"]):
+                    vals = struct.unpack_from(f"<{cnum}f", blob, cstart + i * cstride)
+                    cmin = min(cmin, vals[0], vals[1], vals[2])
+                min_col_lin = round(cmin, 3)
+            if (asset_id in ("pp_rock_tunnel_bay", "pp_rock_tunnel_portal") or mname == "Gallery_Rock") and min_col_lin is not None:
+                assert min_col_lin >= 0.27, f"{asset_id} {mname} COLOR_0 linear min {min_col_lin} < 0.27"
         surfaces.append({
             "material": mname,
             "triangles": tris,
@@ -1259,9 +1507,13 @@ def inspect_gltf(path: str, asset_id: str) -> dict:
             "alpha_scissor_threshold": 0.0,
             "cull_disabled": False,
             "vertex_color": "COLOR_0" in attrs,
+            "min_color0_linear": min_col_lin,
         })
 
     assert not has_c1, f"{asset_id} unexpectedly exported COLOR_1"
+    for node in doc.get("nodes", []):
+        for xform_key in ("translation", "rotation", "scale", "matrix"):
+            assert xform_key not in node, f"{asset_id} node has non-identity transform key {xform_key}"
     size = [round(maxs[i] - mins[i], 3) for i in range(3)]
     return {
         "id": asset_id,
@@ -1398,12 +1650,230 @@ def render_preview(
     return out_sheet
 
 
+def render_overburden_preview(
+    bay_obj: bpy.types.Object,
+    portal_obj: bpy.types.Object,
+) -> str:
+    """Render 4-panel verification sheet at tools/models/previews/pp_rock_tunnel_overburden.png.
+
+    Setup A (X = 0): Portal + 2 Tiled Bays + Exit Portal framed inside a real arching
+    alpine mountain terrain with crisp +/-4.65 m cut doorway holes behind the portals.
+    Setup B (X = 70): Bare standalone cut-stone portal + vault bays on flat road datum
+    so the clean stripped masonry collar (zero fake green turf dome) is clearly visible.
+    """
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    scene = bpy.data.scenes.new("OverburdenPreview")
+    bpy.context.window.scene = scene
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.render.resolution_x = 640
+    scene.render.resolution_y = 360
+    scene.render.film_transparent = False
+    scene.view_settings.view_transform = "Standard"
+
+    world = bpy.data.worlds.new("OverburdenWorld")
+    scene.world = world
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = (0.48, 0.65, 0.80, 1.0)
+        bg.inputs["Strength"].default_value = 0.95
+
+    sun_data = bpy.data.lights.new("OverburdenSun", type="SUN")
+    sun_data.energy = 3.2
+    sun_data.color = (1.0, 0.96, 0.88)
+    sun = bpy.data.objects.new("OverburdenSun", sun_data)
+    scene.collection.objects.link(sun)
+    sun.rotation_euler = (math.radians(52.0), math.radians(-18.0), math.radians(-58.0))
+
+    def spawn_copy(src: bpy.types.Object, loc: tuple[float, float, float], rot_z: float = 0.0):
+        cp = bpy.data.objects.new(src.name + "_ov", src.data)
+        cp.location = loc
+        cp.rotation_euler = (0.0, 0.0, rot_z)
+        scene.collection.objects.link(cp)
+        return cp
+
+    def add_road(name: str, cx: float):
+        bm_road = bmesh.new()
+        v0 = bm_road.verts.new((cx - 3.2, -36.0, 0.01))
+        v1 = bm_road.verts.new((cx + 3.2, -36.0, 0.01))
+        v2 = bm_road.verts.new((cx + 3.2, 36.0, 0.01))
+        v3 = bm_road.verts.new((cx - 3.2, 36.0, 0.01))
+        bm_road.faces.new((v0, v1, v2, v3))
+        road_mesh = bpy.data.meshes.new(name)
+        bm_road.to_mesh(road_mesh)
+        bm_road.free()
+        road_mat = bpy.data.materials.new(name + "_m")
+        r_bsdf = road_mat.node_tree.nodes.get("Principled BSDF")
+        r_bsdf.inputs["Base Color"].default_value = (0.045, 0.052, 0.062, 1.0)
+        r_bsdf.inputs["Roughness"].default_value = 0.96
+        road_mesh.materials.append(road_mat)
+        road_obj = bpy.data.objects.new(name, road_mesh)
+        scene.collection.objects.link(road_obj)
+
+    # Setup A (X = 0): Tunnel nested inside real arching alpine mountain with cut +/-4.65 m portal holes
+    spawn_copy(portal_obj, (0.0, 10.0, 0.0), 0.0)
+    spawn_copy(bay_obj, (0.0, 4.0, 0.0), 0.0)
+    spawn_copy(bay_obj, (0.0, -4.0, 0.0), 0.0)
+    spawn_copy(portal_obj, (0.0, -10.0, 0.0), math.pi)
+    add_road("OvRoadA", 0.0)
+
+    # Real alpine mountain arching smoothly over the tunnel bays (|Y| <= 9.0 m -> Z = 8.4..13.6 m)
+    # and sloping down right onto the carved stone portal headwall (Z = 8.66..8.80 m) and
+    # +/-8.2 m stepped wing-walls, with crisp +/-4.65 m doorway holes cut right behind the portals.
+    bm_t = bmesh.new()
+    xs = [-40.0 + i * 0.75 for i in range(107)]
+    ys = [-32.0 + j * 0.75 for j in range(86)]
+    t_grid = []
+    for y in ys:
+        abs_y = abs(y)
+        # Mountain arch over the tunnel drops smoothly into the stone headwall collar (Y = 8..11.5 m)
+        over_along = 1.0 - smoothstep(6.0, 12.2, abs_y)
+        flank_along = 1.0 if abs_y <= 10.5 else (1.0 - smoothstep(10.5, 29.0, abs_y))
+        row = []
+        for x in xs:
+            d = abs(x)
+            dome_across = 1.0 - smoothstep(12.0, 36.0, d)
+            # Crown rises to ~13.2 m over mid-tunnel and meets ~8.1 m right at the stone parapet collar
+            z_over = 13.2 * (over_along ** 0.65) * dome_across
+            # Flanking mountain slopes rise cleanly behind the +/-8.2 m stepped wing-walls
+            flank_rise = smoothstep(5.2, 13.5, d) * (1.0 - smoothstep(18.0, 40.0, d))
+            undul = 0.90 + 0.10 * math.sin(y * 0.13 + d * 0.10)
+            z_flank = 14.0 * flank_along * flank_rise * undul
+            z = -0.04 + max(z_over, z_flank)
+            row.append(bm_t.verts.new((x, y, z)))
+        t_grid.append(row)
+
+    t_faces = []
+    for j in range(len(ys) - 1):
+        yc = 0.5 * (ys[j] + ys[j + 1])
+        for i in range(len(xs) - 1):
+            xc = 0.5 * (xs[i] + xs[i + 1])
+            # Cut crisp +/-4.65 m terrain doorway hole where the sloping hillside drops across
+            # the portal mouth (|Y| = 9.5..12.5 m), sealed 100% by the +/-8.2 m & Z=8.8 m stone collar!
+            if abs(xc) < 4.65 and 9.6 < abs(yc) < 12.6:
+                continue
+            f = bm_t.faces.new((t_grid[j][i], t_grid[j][i + 1], t_grid[j + 1][i + 1], t_grid[j + 1][i]))
+            f.smooth = True
+            t_faces.append(f)
+
+    col_layer = bm_t.loops.layers.color.verify()
+    meadow_srgb = (0.31, 0.43, 0.21)
+    meadow_hi = (0.39, 0.50, 0.25)
+    rock_srgb = (0.47, 0.51, 0.55)
+    for f in t_faces:
+        f.normal_update()
+        slope = 1.0 - max(0.0, min(1.0, f.normal.z))
+        rock_w = smoothstep(0.24, 0.48, slope)
+        for lp in f.loops:
+            co = lp.vert.co
+            g_col = lerp3(meadow_srgb, meadow_hi, max(0.0, min(1.0, co.z / 14.0)))
+            lp[col_layer] = col4_srgb(lerp3(g_col, rock_srgb, rock_w))
+
+    t_mesh = bpy.data.meshes.new("OvHillside")
+    bm_t.to_mesh(t_mesh)
+    bm_t.free()
+    if t_mesh.color_attributes:
+        t_mesh.color_attributes[0].name = "Col"
+    t_mat = bpy.data.materials.new("OvHillside_m")
+    nodes = t_mat.node_tree.nodes
+    links = t_mat.node_tree.links
+    nodes.clear()
+    out = nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+    vc = nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = "Col"
+    links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.96
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.0
+    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    t_mesh.materials.append(t_mat)
+    t_obj = bpy.data.objects.new("OvHillside", t_mesh)
+    scene.collection.objects.link(t_obj)
+
+    # Setup B (X = 160): Bare standalone cut-stone portal + 2 bays (zero hillside) to inspect pure masonry
+    bx = 160.0
+    spawn_copy(portal_obj, (bx, 10.0, 0.0), 0.0)
+    spawn_copy(bay_obj, (bx, 4.0, 0.0), 0.0)
+    spawn_copy(bay_obj, (bx, -4.0, 0.0), 0.0)
+    spawn_copy(portal_obj, (bx, -10.0, 0.0), math.pi)
+    add_road("OvRoadB", bx)
+
+    bm_g = bmesh.new()
+    gv0 = bm_g.verts.new((bx - 24.0, -32.0, -0.04))
+    gv1 = bm_g.verts.new((bx + 24.0, -32.0, -0.04))
+    gv2 = bm_g.verts.new((bx + 24.0, 32.0, -0.04))
+    gv3 = bm_g.verts.new((bx - 24.0, 32.0, -0.04))
+    bm_g.faces.new((gv0, gv1, gv2, gv3))
+    g_mesh = bpy.data.meshes.new("OvDatumB")
+    bm_g.to_mesh(g_mesh)
+    bm_g.free()
+    g_mat = bpy.data.materials.new("OvDatumB_m")
+    g_bsdf = g_mat.node_tree.nodes.get("Principled BSDF")
+    g_bsdf.inputs["Base Color"].default_value = (0.18, 0.24, 0.14, 1.0)
+    g_bsdf.inputs["Roughness"].default_value = 0.96
+    g_mesh.materials.append(g_mat)
+    scene.collection.objects.link(bpy.data.objects.new("OvDatumB", g_mesh))
+
+    cam_data = bpy.data.cameras.new("OvCam")
+    cam = bpy.data.objects.new("OvCam", cam_data)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+
+    def aim_cam(loc, target, lens=30.0):
+        cam_data.lens = lens
+        cam.location = Vector(loc)
+        direction = Vector(target) - cam.location
+        cam.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+
+    panels = [
+        # TL: Elevated 3/4 view of cut-stone portal sealed cleanly into real arching alpine mountain
+        ("ov0.png", (19.0, 29.0, 14.5), (0.0, 4.0, 5.2), 30.0),
+        # TR: Approaching cyclist 3/4 view of carved stone portal, voussoirs, crest & +/-8.2 m stepped wings
+        ("ov1.png", (7.8, 27.5, 4.8), (0.0, 9.5, 4.6), 30.0),
+        # BL: Bare standalone portal + 2 vault bays (proving zero fake green dome & clean 0.85 m stone casing)
+        ("ov2.png", (bx + 19.5, 25.0, 12.0), (bx, 2.5, 4.2), 30.0),
+        # BR: Rider's-eye interior vault check (open clearance, stone ribs, curbs, warm amber lanterns)
+        ("ov3.png", (0.4, 17.5, 2.6), (0.0, -8.0, 2.6), 26.0),
+    ]
+    tmp_paths = []
+    for fname, loc, tgt, lens in panels:
+        aim_cam(loc, tgt, lens)
+        out_p = os.path.join(PREVIEW_DIR, "_ov_" + fname)
+        scene.render.filepath = out_p
+        bpy.ops.render.render(write_still=True)
+        tmp_paths.append(out_p)
+
+    imgs = [bpy.data.images.load(p) for p in tmp_paths]
+    w, h = imgs[0].size
+    sheet = bpy.data.images.new("ov_sheet", width=w * 2, height=h * 2, alpha=False)
+    import numpy as np
+
+    buf = np.zeros((h * 2, w * 2, 4), dtype=np.float32)
+    coords = [(h, 0), (h, w), (0, 0), (0, w)]
+    for img, (y0_px, x0_px) in zip(imgs, coords):
+        arr = np.array(img.pixels[:], dtype=np.float32).reshape((h, w, 4))
+        buf[y0_px : y0_px + h, x0_px : x0_px + w, :] = arr
+    buf[h - 1 : h + 1, :, :3] = 0.08
+    buf[:, w - 1 : w + 1, :3] = 0.08
+    sheet.pixels.foreach_set(buf.ravel())
+    out_sheet = os.path.join(PREVIEW_DIR, "pp_rock_tunnel_overburden.png")
+    sheet.filepath_raw = out_sheet
+    sheet.file_format = "PNG"
+    sheet.save()
+
+    for p in tmp_paths:
+        if os.path.isfile(p):
+            os.remove(p)
+    return out_sheet
+
+
 def main() -> None:
     do_export = "--export" in sys.argv
+    tunnel_only = "--tunnel-only" in sys.argv
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
     mats = [
-        make_textured_material("Gallery_Stone", "bridge_stone.png", 0.95),
+        make_textured_material("Gallery_Stone", "bridge_stone.png", 0.96),
         make_textured_material("Gallery_Timber", "bridge_plank.png", 0.93),
         make_textured_material("Gallery_Rock", "rock_granite.png", 0.96),
         make_lantern_material(),
@@ -1415,7 +1885,8 @@ def main() -> None:
 
     stats = []
     if do_export:
-        for obj in (gal, bay, portal):
+        targets = (bay, portal) if tunnel_only else (gal, bay, portal)
+        for obj in targets:
             stats.append(export_gltf(obj))
         stats_path = os.path.join(ROOT, "target", "pp_gallery_stats.json")
         os.makedirs(os.path.dirname(stats_path), exist_ok=True)
@@ -1426,8 +1897,11 @@ def main() -> None:
         for s in stats:
             print(json.dumps(s))
 
-    sheet = render_preview(gal, bay, portal)
-    print("Rendered preview:", sheet)
+    ov_sheet = render_overburden_preview(bay, portal)
+    print("Rendered overburden preview:", ov_sheet)
+    if not tunnel_only:
+        sheet = render_preview(gal, bay, portal)
+        print("Rendered preview:", sheet)
 
 
 if __name__ == "__main__":

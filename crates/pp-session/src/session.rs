@@ -1690,7 +1690,7 @@ impl Session {
 
     /// Register JSON routes from Godot (`res://routes/` and `user://routes/`).
     ///
-    /// Built-in ids `penguin_pass` and `lonely_road` are ignored. Duplicate ids
+    /// Built-in ids `penguin_pass`, `millbrook_crossing`, and `lonely_road` are ignored. Duplicate ids
     /// keep the first entry. The course catalog is rebuilt. When the saved
     /// course is a custom route that was not loaded yet, it is activated here.
     pub fn register_routes(&mut self, routes: Vec<RouteEntry>) {
@@ -1700,7 +1700,10 @@ impl Session {
             if !pp_course::is_route_id(&route.id) {
                 continue;
             }
-            if route.id == "penguin_pass" || route.id == "lonely_road" {
+            if route.id == "penguin_pass"
+                || route.id == "millbrook_crossing"
+                || route.id == "lonely_road"
+            {
                 continue;
             }
             if !seen.insert(route.id.clone()) {
@@ -3758,6 +3761,15 @@ impl Session {
                 reversed,
                 route_json: crate::room::LONELY_ROAD_JSON.to_owned(),
                 fingerprint: pp_routegen::fingerprint(crate::room::LONELY_ROAD_JSON),
+                label,
+            },
+            CourseChoice::MillbrookCrossing => pp_net::CoursePayload {
+                offer: pp_net::CourseOffer::Custom {
+                    id: "millbrook_crossing".to_owned(),
+                },
+                reversed,
+                route_json: crate::room::MILLBROOK_CROSSING_JSON.to_owned(),
+                fingerprint: pp_routegen::fingerprint(crate::room::MILLBROOK_CROSSING_JSON),
                 label,
             },
             CourseChoice::Custom { id } => {

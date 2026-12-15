@@ -31,14 +31,16 @@ mod report;
 mod ride;
 
 pub use course::{
-    Course, CourseError, CourseGallery, CourseKind, CourseMeta, CourseZone, Crossing, CrowdDensity,
-    CutSide, GalleryKind, LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark,
-    ProfilePoint, RoadFurniture, SurfaceSpan, ZoneEnclosure, is_route_id,
+    Course, CourseError, CourseGallery, CourseKind, CourseMeta, CourseRiver, CourseZone, Crossing,
+    CrossingStyle, CrowdDensity, CutSide, GalleryKind, LandmarkSide, NamedSegment,
+    NamedSegmentKind, PinnedLandmark, ProfilePoint, RiverPoint, RiverSample, RoadFurniture,
+    SurfaceSpan, ZoneEnclosure, is_route_id,
 };
 pub use lint::{CourseLintReport, CourseMetrics, LintFinding, Severity, lint_course};
 pub use path::PathSample;
 pub use physics::{
     AIR_DENSITY_KG_PER_M3, BRAKE_DECEL_MPS2, GRAVITY_MPS2, LOW_SPEED_FLOOR_MPS, acceleration_mps2,
+    surface_crr_multiplier,
 };
 pub use report::{
     ReviewSheetFiles, TourStop, course_slug, plan_tour_stops, render_map_svg, render_profile_svg,

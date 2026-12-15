@@ -1607,6 +1607,7 @@ fn metrics_route_label(route_id: &str) -> String {
     match route_id {
         "penguin_pass" => "Penguin Pass".to_owned(),
         "lonely_road" => "Lonely Road".to_owned(),
+        "millbrook_crossing" => "Millbrook Crossing".to_owned(),
         "farmland" => "Farmland".to_owned(),
         "flat" => "Flat".to_owned(),
         "rolling" => "Rolling".to_owned(),
@@ -1635,6 +1636,7 @@ fn metrics_record_base_name(base: &str) -> String {
     match base {
         "penguin_pass" => "Penguin Pass".to_owned(),
         "lonely_road" => "Lonely Road".to_owned(),
+        "millbrook_crossing" => "Millbrook Crossing".to_owned(),
         _ if base.starts_with("endless-") => "Endless Road".to_owned(),
         _ if let Some(id) = base.strip_prefix("route:") => id.to_owned(),
         _ => {

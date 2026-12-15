@@ -54,6 +54,8 @@ pub enum CourseChoice {
     PenguinPass,
     /// The built-in Lonely Road loop.
     LonelyRoad,
+    /// The built-in Millbrook Crossing town circuit.
+    MillbrookCrossing,
     /// A JSON route registered at runtime (folder name under `routes/`).
     Custom {
         /// Route id (e.g. `valley_loop`).
@@ -177,6 +179,7 @@ impl CourseChoice {
         match self {
             Self::PenguinPass => Course::penguin_pass().name().to_owned(),
             Self::LonelyRoad => Course::lonely_road().name().to_owned(),
+            Self::MillbrookCrossing => Course::millbrook_crossing().name().to_owned(),
             Self::Custom { id } => id.replace('_', " ").to_owned(),
             Self::Generated {
                 terrain,
@@ -218,6 +221,7 @@ impl CourseChoice {
         match self {
             Self::PenguinPass => Some("penguin_pass"),
             Self::LonelyRoad => Some("lonely_road"),
+            Self::MillbrookCrossing => Some("millbrook_crossing"),
             Self::Custom { id } => Some(id),
             Self::Generated { .. } | Self::Trail { .. } | Self::Endless { .. } => None,
         }
@@ -228,7 +232,7 @@ impl CourseChoice {
     pub fn mood_name(&self) -> &'static str {
         match self {
             Self::LonelyRoad => "solitary",
-            Self::PenguinPass => "energetic",
+            Self::PenguinPass | Self::MillbrookCrossing => "energetic",
             Self::Generated {
                 terrain: TerrainPreset::Mountain,
                 ..
@@ -268,6 +272,9 @@ impl CourseChoice {
             }
             Self::LonelyRoad => {
                 "An 18 km solitary highway across open wheatfields, red barns, and vast flat horizons — no bots, just you and the road."
+            }
+            Self::MillbrookCrossing => {
+                "A 5.8 km alpine valley town circuit with cobbled streets, gravel towpath, a cobbled koppenberg kicker, and a flat waterfront sprint across three river bridges."
             }
             Self::Generated {
                 terrain: TerrainPreset::Flat,
@@ -320,6 +327,7 @@ impl CourseChoice {
             return match text {
                 "penguin_pass" => Some(Self::PenguinPass),
                 "lonely_road" => Some(Self::LonelyRoad),
+                "millbrook_crossing" => Some(Self::MillbrookCrossing),
                 _ if is_route_id(text) => Some(Self::Custom {
                     id: text.to_owned(),
                 }),
@@ -358,6 +366,7 @@ impl Serialize for CourseChoice {
         match self {
             Self::PenguinPass => serializer.serialize_str("penguin_pass"),
             Self::LonelyRoad => serializer.serialize_str("lonely_road"),
+            Self::MillbrookCrossing => serializer.serialize_str("millbrook_crossing"),
             Self::Custom { id } => serializer.serialize_str(id),
             Self::Generated {
                 terrain,
@@ -505,6 +514,7 @@ pub(crate) fn build_course(choice: &CourseChoice, custom: &[RouteEntry]) -> Resu
     match choice {
         CourseChoice::PenguinPass => Ok(Course::penguin_pass()),
         CourseChoice::LonelyRoad => Ok(Course::lonely_road()),
+        CourseChoice::MillbrookCrossing => Ok(Course::millbrook_crossing()),
         CourseChoice::Custom { id } => custom
             .iter()
             .find(|entry| entry.id == *id)
@@ -638,9 +648,10 @@ fn option_from_endless(
     }
 }
 
-fn default_choices() -> [CourseChoice; 12] {
+fn default_choices() -> [CourseChoice; 13] {
     [
         CourseChoice::PenguinPass,
+        CourseChoice::MillbrookCrossing,
         CourseChoice::Generated {
             terrain: TerrainPreset::Rolling,
             distance_km: 5,
@@ -944,21 +955,23 @@ mod tests {
         let catalog = build_default_catalog();
         let elapsed = started.elapsed();
         eprintln!("CATALOG_BUILD {elapsed:?}");
-        assert_eq!(catalog.len(), 12);
-        assert_eq!(catalog[3].name, "Rolling gravel 10 km");
-        assert_eq!(catalog[3].theme, "alpine");
-        assert!(!catalog[3].bots);
-        assert_eq!(catalog[6].name, "Desert gravel 10 km");
-        assert_eq!(catalog[6].theme, "desert");
-        assert!(!catalog[6].bots);
-        assert_eq!(catalog[8].name, "Rolling 20 km");
-        assert_eq!(catalog[9].name, "Desert 20 km");
-        assert_eq!(catalog[9].theme, "desert");
-        assert_eq!(catalog[10].name, "Endless Road");
-        assert_eq!(catalog[10].theme, "alpine");
-        assert!(!catalog[10].bots);
-        assert_eq!(catalog[11].name, "Lonely Road");
-        assert_eq!(catalog[11].theme, "farmland");
+        assert_eq!(catalog.len(), 13);
+        assert_eq!(catalog[1].name, "Millbrook Crossing");
+        assert_eq!(catalog[1].theme, "alpine");
+        assert_eq!(catalog[4].name, "Rolling gravel 10 km");
+        assert_eq!(catalog[4].theme, "alpine");
+        assert!(!catalog[4].bots);
+        assert_eq!(catalog[7].name, "Desert gravel 10 km");
+        assert_eq!(catalog[7].theme, "desert");
+        assert!(!catalog[7].bots);
+        assert_eq!(catalog[9].name, "Rolling 20 km");
+        assert_eq!(catalog[10].name, "Desert 20 km");
+        assert_eq!(catalog[10].theme, "desert");
+        assert_eq!(catalog[11].name, "Endless Road");
+        assert_eq!(catalog[11].theme, "alpine");
+        assert!(!catalog[11].bots);
+        assert_eq!(catalog[12].name, "Lonely Road");
+        assert_eq!(catalog[12].theme, "farmland");
         for option in &catalog {
             eprintln!(
                 "CATALOG_ROW {} len {:.1} ascent {:.1} grade {:.2}..{:.2} theme {} points {}",

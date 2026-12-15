@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 use pp_core::{RiderProfile, TrainerSample};
 use serde::Serialize;
 
-use crate::course::{Course, RawSegment, angle_diff};
+use crate::course::{Course, GalleryKind, RawSegment, angle_diff};
 use crate::ride::Ride;
 
 /// Severity of a [`LintFinding`].
@@ -1035,6 +1035,72 @@ fn along_track_gap(course: &Course, d_a: f64, d_b: f64) -> f64 {
     }
 }
 
+/// Whether `d` lies in a travel-distance span `[start, start + len]`, expanded by `margin_m`.
+fn distance_in_travel_span(course: &Course, d: f64, start: f64, len: f64, margin_m: f64) -> bool {
+    let lap = course.length_m();
+    if lap <= 0.0 || !d.is_finite() || !start.is_finite() || len < 0.0 {
+        return false;
+    }
+    let along = if course.is_closed() {
+        d.rem_euclid(lap)
+    } else {
+        d.clamp(0.0, lap)
+    };
+    let lo = start - margin_m;
+    let hi = start + len + margin_m;
+    if !course.is_closed() {
+        return along >= lo.max(0.0) && along <= hi.min(lap);
+    }
+    if lo >= 0.0 && hi <= lap {
+        return along >= lo && along <= hi;
+    }
+    if lo < 0.0 {
+        return along >= lo.rem_euclid(lap) || along <= hi.min(lap);
+    }
+    along >= lo || along <= hi.rem_euclid(lap)
+}
+
+/// Intentional grade-separated crossing: `>= 10 m` vertical separation with the lower leg in a
+/// rock tunnel or the upper leg on a bridge/viaduct crossing span.
+fn is_grade_separated_crossing(course: &Course, d_a: f64, d_b: f64) -> bool {
+    let pa = course.position_at(d_a);
+    let pb = course.position_at(d_b);
+    let dy = (f64::from(pa[1]) - f64::from(pb[1])).abs();
+    if dy < 10.0 {
+        return false;
+    }
+    let (d_low, d_high) = if pa[1] <= pb[1] {
+        (d_a, d_b)
+    } else {
+        (d_b, d_a)
+    };
+
+    const TUNNEL_MARGIN_M: f64 = 6.0;
+    const CROSSING_MARGIN_M: f64 = 4.0;
+
+    for gallery in course.galleries() {
+        if gallery.kind != GalleryKind::RockTunnel {
+            continue;
+        }
+        if distance_in_travel_span(
+            course,
+            d_low,
+            gallery.start_m,
+            gallery.length_m,
+            TUNNEL_MARGIN_M,
+        ) {
+            return true;
+        }
+    }
+    for crossing in course.crossings() {
+        let start = course.crossing_travel_start(crossing);
+        if distance_in_travel_span(course, d_high, start, crossing.length_m, CROSSING_MARGIN_M) {
+            return true;
+        }
+    }
+    false
+}
+
 /// Rule 9 (`visual-stacking`): minimum plan clearance (< 25 m Error) and terraced vertical
 /// separation when distinct legs (> 400 m apart) pass within 120 m horizontally on climbing
 /// courses (`total_ascent_m > 150 m`).
@@ -1060,7 +1126,12 @@ fn check_visual_stacking(course: &Course, findings: &mut Vec<LintFinding>) -> f6
 
     for i in 0..n {
         for j in (i + 1)..n {
-            if along_track_gap(course, pts[i].0, pts[j].0) <= 200.0 {
+            let da = pts[i].0;
+            let db = pts[j].0;
+            if along_track_gap(course, da, db) <= 200.0 {
+                continue;
+            }
+            if is_grade_separated_crossing(course, da, db) {
                 continue;
             }
             let dx = pts[j].1 - pts[i].1;
@@ -1068,7 +1139,7 @@ fn check_visual_stacking(course: &Course, findings: &mut Vec<LintFinding>) -> f6
             let dsq = dx * dx + dz * dz;
             if dsq < min_sq {
                 min_sq = dsq;
-                best_pair = Some((pts[i].0, pts[j].0));
+                best_pair = Some((da, db));
             }
         }
     }
@@ -1100,6 +1171,9 @@ fn check_visual_stacking(course: &Course, findings: &mut Vec<LintFinding>) -> f6
                 if along_track_gap(course, a_w, b_w) <= 200.0 {
                     continue;
                 }
+                if is_grade_separated_crossing(course, a_w, b_w) {
+                    continue;
+                }
                 let pb = course.position_at(b);
                 let dx = f64::from(pb[0] - pa[0]);
                 let dz = f64::from(pb[2] - pa[2]);
@@ -1112,9 +1186,14 @@ fn check_visual_stacking(course: &Course, findings: &mut Vec<LintFinding>) -> f6
         }
     }
 
-    let min_clearance = min_sq.sqrt();
+    let min_clearance = if min_sq.is_finite() {
+        min_sq.sqrt()
+    } else {
+        f64::INFINITY
+    };
     if let Some((a, b)) = best_pair
         && min_clearance < 25.0
+        && !is_grade_separated_crossing(course, a, b)
     {
         findings.push(LintFinding {
             rule: "visual-stacking",
@@ -1162,6 +1241,9 @@ fn check_visual_stacking(course: &Course, findings: &mut Vec<LintFinding>) -> f6
                         }
                         let (dj, xj, yj, zj, _, _) = fine_pts[j];
                         if along_track_gap(course, di, dj) <= 400.0 {
+                            continue;
+                        }
+                        if is_grade_separated_crossing(course, di, dj) {
                             continue;
                         }
                         let dx = xj - xi;
@@ -1698,6 +1780,78 @@ mod tests {
                 .iter()
                 .any(|f| f.rule == "climb-crest-payoff" && f.severity == Severity::Warning),
             "expected climb-crest-payoff warning, got {:?}",
+            report.findings
+        );
+    }
+
+    fn figure_eight_crossing_json(peak_grade_pct: f64, rock_tunnel: bool) -> Value {
+        let r = 80.0_f64;
+        let arc_len = 1.5 * PI * r;
+        let half_lap = 2.0 * r + arc_len;
+        // Symmetric smooth ramp up over the first half-lap to peak elevation at the
+        // upper crossing (`s = half_lap`), then mirrored descent back to 0 m.
+        let ramp = 40.0_f64;
+        let climb_hold = half_lap - 2.0 * ramp;
+        let mut doc = json!({
+            "name": "Figure Eight Test",
+            "start": {"x": -r, "z": 0.0, "heading_rad": 0.0},
+            "segments": [
+                {"type": "line", "length_m": 2.0 * r},
+                {"type": "arc", "radius_m": r, "angle_rad": 1.5 * PI},
+                {"type": "line", "length_m": 2.0 * r},
+                {"type": "arc", "radius_m": r, "angle_rad": -1.5 * PI}
+            ],
+            "grade": [
+                {"type": "hold", "length_m": r, "grade_pct": 0.0},
+                {"type": "smooth", "length_m": ramp, "to_grade_pct": peak_grade_pct},
+                {"type": "hold", "length_m": climb_hold - r, "grade_pct": peak_grade_pct},
+                {"type": "smooth", "length_m": ramp, "to_grade_pct": 0.0},
+                {"type": "hold", "length_m": r, "grade_pct": 0.0},
+                {"type": "smooth", "length_m": ramp, "to_grade_pct": -peak_grade_pct},
+                {"type": "hold", "length_m": climb_hold - r, "grade_pct": -peak_grade_pct},
+                {"type": "smooth", "length_m": ramp, "to_grade_pct": 0.0}
+            ]
+        });
+        if rock_tunnel {
+            doc.as_object_mut().unwrap().insert(
+                "galleries".to_owned(),
+                json!([{
+                    "kind": "rock-tunnel",
+                    "start_m": r - 35.0,
+                    "length_m": 70.0
+                }]),
+            );
+        }
+        doc
+    }
+
+    #[test]
+    fn grade_separated_rock_tunnel_crossing_passes_visual_stacking() {
+        let doc = figure_eight_crossing_json(3.5, true);
+        let course = Course::from_str(&doc.to_string()).expect("figure-eight rock tunnel");
+        let report = lint_course(&course);
+        assert!(
+            !report
+                .findings
+                .iter()
+                .any(|f| f.rule == "visual-stacking" && f.severity == Severity::Error),
+            "expected no visual-stacking error for grade-separated rock tunnel, got {:?}",
+            report.findings
+        );
+    }
+
+    #[test]
+    fn flat_pinch_without_rock_tunnel_still_triggers_visual_stacking_error() {
+        let doc = figure_eight_crossing_json(0.5, false);
+        let course = Course::from_str(&doc.to_string()).expect("flat figure-eight");
+        let report = lint_course(&course);
+        assert!(report.metrics.min_clearance_m < 25.0);
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|f| f.rule == "visual-stacking" && f.severity == Severity::Error),
+            "expected visual-stacking error without grade-separated tunnel, got {:?}",
             report.findings
         );
     }

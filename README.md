@@ -110,7 +110,7 @@ Details are in [docs/coaching.md](docs/coaching.md).
 
 ## What you get
 
-- **Twelve courses** — Penguin Pass (25 km alpine flagship), Lonely Road, rolling and mountain
+- **Built-in loops** — Penguin Pass (25 km alpine flagship), Millbrook Crossing (5.8 km valley town showcase), Lonely Road (18 km solitary farmland), plus rolling and mountain
   routes, desert and flat roads, two gravel trails, and Endless Road where
   the world streams in and never laps.
 - **Structured training** — Fifteen built-in workouts with ERG mode, Zwift

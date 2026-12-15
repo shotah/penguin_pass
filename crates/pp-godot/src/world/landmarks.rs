@@ -3,16 +3,18 @@
 //! The places come from [`pp_world::place_landmarks`].
 
 use godot::classes::MeshInstance3D;
+use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::Course;
 use pp_world::{
-    AnimalSpecies, LandmarkRequest, ObstacleDisc, PastureBounds, PlacedLandmark, SiteKind,
-    place_landmarks,
+    AnimalSpecies, GroundQuery, LandmarkRequest, ObstacleDisc, PastureBounds, PlacedLandmark,
+    SiteKind, place_landmarks,
 };
 use serde::Deserialize;
 
 use crate::assets::Catalog;
+use crate::road::{self, CenterSample};
 use crate::theme::Theme;
 use crate::world::animals;
 use crate::world::terrain::Field;
@@ -291,10 +293,155 @@ fn kinds_for(theme: &str) -> Vec<Kind> {
     ]
 }
 
+/// Minimum elevation above [`Field::water_table_y`] required for terrestrial landmark props
+/// (willows, trees, buildings, fences, benches, etc.) so they never stand in water, metres.
+pub(crate) const WATER_TABLE_LANDMARK_DRY_MARGIN_M: f32 = 0.45;
+
+/// Minimum elevation above [`Field::water_table_y`] required across an auto-placed
+/// countryside landmark's centre and footprint probes so herds, fences, and villages
+/// never spawn in a lake or on tiny submerged/waterlogged spits, metres.
+pub(crate) const WATER_TABLE_AUTO_SITE_DRY_MARGIN_M: f32 = 0.60;
+
+/// Water-edge elevation band for `pp_reeds` relative to [`Field::water_table_y`], metres.
+const WATER_TABLE_REEDS_MIN_OFFSET_M: f32 = -0.35;
+const WATER_TABLE_REEDS_MAX_OFFSET_M: f32 = 0.55;
+
+/// River clearance margin for auto-placed countryside landmark footprints when a flat
+/// water table is active, metres.
+const WATER_TABLE_AUTO_SITE_RIVER_MARGIN_M: f32 = 2.0;
+
+/// Default footprint probe radius used while filtering auto-placed candidate sites
+/// inside [`pp_world::place_landmarks`], metres.
+const WATER_TABLE_CANDIDATE_PROBE_RADIUS_M: f32 = 14.0;
+
+/// Whether elevation `y` sits at or below the course's flat water table plus `margin_m`.
+/// Always `false` when `field.water_table_y()` is `None`.
+#[must_use]
+pub(crate) fn is_below_water_table(field: &Field, y: f32, margin_m: f32) -> bool {
+    field.water_table_y().is_some_and(|wy| y <= wy + margin_m)
+}
+
+/// Whether `id` is an aquatic or water-edge prop that intentionally sits at the waterline.
+#[must_use]
+pub(crate) fn is_aquatic_landmark_prop(id: &str) -> bool {
+    matches!(
+        id,
+        "pp_dock_boat" | "pp_watermill" | "pp_reeds" | "pp_quay_wall"
+    )
+}
+
+/// Whether landmark prop `id` is allowed at ground elevation `ground_y` given `field`'s
+/// flat water table (if any).
+#[must_use]
+pub(crate) fn landmark_prop_water_allowed(field: &Field, id: &str, ground_y: f32) -> bool {
+    let Some(wy) = field.water_table_y() else {
+        return true;
+    };
+    if id == "pp_reeds" {
+        return (wy + WATER_TABLE_REEDS_MIN_OFFSET_M..=wy + WATER_TABLE_REEDS_MAX_OFFSET_M)
+            .contains(&ground_y);
+    }
+    if is_aquatic_landmark_prop(id) {
+        return true;
+    }
+    !is_below_water_table(field, ground_y, WATER_TABLE_LANDMARK_DRY_MARGIN_M)
+}
+
+/// Whether an auto-placed countryside landmark site at `(wx, wz)` with radius `footprint_m`
+/// sits on continuous dry ground above `water_table_y + WATER_TABLE_AUTO_SITE_DRY_MARGIN_M`
+/// and clear of authored rivers.
+#[must_use]
+pub(crate) fn auto_landmark_site_dry(field: &Field, wx: f32, wz: f32, footprint_m: f32) -> bool {
+    if field.water_table_y().is_none() {
+        return true;
+    }
+    let point_dry = |px: f32, pz: f32| -> bool {
+        !field.is_in_river(px, pz, WATER_TABLE_AUTO_SITE_RIVER_MARGIN_M)
+            && !is_below_water_table(
+                field,
+                field.height(px, pz),
+                WATER_TABLE_AUTO_SITE_DRY_MARGIN_M,
+            )
+    };
+    if !point_dry(wx, wz) {
+        return false;
+    }
+    let outer_r = footprint_m.clamp(6.0, 32.0);
+    let inner_r = outer_r * 0.5;
+    for r in [inner_r, outer_r] {
+        for i in 0..8 {
+            let angle = (i as f32) * std::f32::consts::FRAC_PI_4;
+            let (sin_a, cos_a) = angle.sin_cos();
+            if !point_dry(wx + r * cos_a, wz + r * sin_a) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// [`GroundQuery`] adapter that rejects wet/waterlogged candidate sites during auto-placement
+/// (`stand_off`, `vista_point`) while leaving authored pinned landmarks untouched.
+struct DryLandmarkGround<'a> {
+    field: &'a Field,
+    probe_radius_m: f32,
+}
+
+impl GroundQuery for DryLandmarkGround<'_> {
+    fn height(&self, x: f32, z: f32) -> f32 {
+        self.field.height(x, z)
+    }
+
+    fn road_distance(&self, x: f32, z: f32) -> f32 {
+        if !auto_landmark_site_dry(self.field, x, z, self.probe_radius_m) {
+            return 0.0;
+        }
+        GroundQuery::road_distance(self.field, x, z)
+    }
+}
+
+/// Plan landmark sites for `course`, filtering out wet auto-placed countryside sites
+/// whenever `field.water_table_y()` is set.
+#[must_use]
+pub(crate) fn plan_landmarks_for_field(
+    course: &Course,
+    seed: u32,
+    requests: &[LandmarkRequest],
+    field: &Field,
+) -> Vec<PlacedLandmark> {
+    let dry_ground = DryLandmarkGround {
+        field,
+        probe_radius_m: WATER_TABLE_CANDIDATE_PROBE_RADIUS_M,
+    };
+    let mut placed = place_landmarks(course, seed, requests, &dry_ground);
+    if field.water_table_y().is_some() {
+        let pinned: Vec<(&str, f64)> = course
+            .landmarks()
+            .iter()
+            .map(|pin| {
+                (
+                    pin.id.as_str(),
+                    pin.distance_m.clamp(0.0, course.length_m()),
+                )
+            })
+            .collect();
+        placed.retain(|site| {
+            let is_pinned = pinned
+                .iter()
+                .any(|&(id, dist)| id == site.id && (dist - site.distance_m).abs() <= 0.5);
+            if is_pinned || matches!(site.id.as_str(), "arch" | "bunting") {
+                return true;
+            }
+            auto_landmark_site_dry(field, site.x, site.z, site.footprint_m)
+        });
+    }
+    placed
+}
+
 /// Choose sites and level pads into `field` before the ground mesh is built.
 pub fn prepare(course: &Course, field: &mut Field, theme: &Theme) -> Vec<PlacedLandmark> {
     let requests = requests_for_theme(&theme.name);
-    let mut placed = place_landmarks(course, theme.seed, &requests, field);
+    let mut placed = plan_landmarks_for_field(course, theme.seed, &requests, field);
     for site in &mut placed {
         if site.id == "waterfall" {
             site.pad = None;
@@ -305,9 +452,11 @@ pub fn prepare(course: &Course, field: &mut Field, theme: &Theme) -> Vec<PlacedL
     placed
 }
 
-/// Minimum clearance from road centreline to the outer edge of any non-spanning landmark prop:
-/// 3.6 m road ribbon half-width + 2.6 m verge/shoulder buffer.
-pub(crate) const ROAD_CORRIDOR_CLEARANCE_M: f32 = 6.2;
+/// Minimum clearance from road centreline to the outer edge of any rural landmark prop.
+pub(crate) const ROAD_CORRIDOR_CLEARANCE_M: f32 = 7.5;
+
+/// Tight street-front clearance for bilateral ride-through town landmarks.
+pub(crate) const URBAN_CORRIDOR_CLEARANCE_M: f32 = 3.8;
 
 /// World-space `(x, z)` of a child prop offset inside a landmark site rotated by `site.yaw`.
 #[must_use]
@@ -319,10 +468,243 @@ pub(crate) fn child_world_xz(site: &PlacedLandmark, local_x: f32, local_z: f32) 
     )
 }
 
+/// Inverse of [`child_world_xz`]: convert world `(wx, wz)` into site-local `(lx, lz)`.
+#[must_use]
+pub(crate) fn world_to_site_local_xz(site: &PlacedLandmark, wx: f32, wz: f32) -> (f32, f32) {
+    let dx = wx - site.x;
+    let dz = wz - site.z;
+    let (sin_y, cos_y) = site.yaw.sin_cos();
+    (dx * cos_y - dz * sin_y, dx * sin_y + dz * cos_y)
+}
+
+/// Closest authored river bank sample for river-snapped landmarks (dock, watermill).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct NearestRiverBank {
+    pub center_x: f32,
+    pub center_z: f32,
+    pub water_y: f32,
+    pub width_m: f32,
+    pub flow_x: f32,
+    pub flow_z: f32,
+    /// Unit horizontal normal pointing from the river centreline toward `(query_x, query_z)`.
+    pub to_site_x: f32,
+    pub to_site_z: f32,
+}
+
+/// Search `field.rivers()` for the closest river centerline sample within `max_dist_m`.
+#[must_use]
+pub(crate) fn nearest_river_bank(
+    field: &Field,
+    query_x: f32,
+    query_z: f32,
+    max_dist_m: f32,
+) -> Option<NearestRiverBank> {
+    let mut best_dist_sq = max_dist_m * max_dist_m;
+    let mut best: Option<NearestRiverBank> = None;
+
+    for river in field.rivers() {
+        if river.points.len() < 2 {
+            continue;
+        }
+        for window in river.points.windows(2) {
+            let p0 = window[0];
+            let p1 = window[1];
+            let ax = p1.x - p0.x;
+            let az = p1.z - p0.z;
+            let len_sq = ax * ax + az * az;
+            if len_sq <= 1.0e-12 || !len_sq.is_finite() {
+                continue;
+            }
+            let t = (((query_x - p0.x) * ax + (query_z - p0.z) * az) / len_sq).clamp(0.0, 1.0);
+            let cx = p0.x + t * ax;
+            let cz = p0.z + t * az;
+            let dx = query_x - cx;
+            let dz = query_z - cz;
+            let dist_sq = dx * dx + dz * dz;
+            if dist_sq < best_dist_sq {
+                best_dist_sq = dist_sq;
+                let seg_len = len_sq.sqrt();
+                let flow_x = ax / seg_len;
+                let flow_z = az / seg_len;
+                let dist = dist_sq.sqrt();
+                let (to_site_x, to_site_z) = if dist > 1.0e-4 {
+                    (dx / dist, dz / dist)
+                } else {
+                    (-flow_z, flow_x)
+                };
+                best = Some(NearestRiverBank {
+                    center_x: cx,
+                    center_z: cz,
+                    water_y: p0.water_y + t * (p1.water_y - p0.water_y),
+                    width_m: river.width_m,
+                    flow_x,
+                    flow_z,
+                    to_site_x,
+                    to_site_z,
+                });
+            }
+        }
+    }
+
+    best
+}
+
+/// Maximum distance from a `river_dock` site to an authored river polyline before
+/// falling back to probing the flat [`Field::water_table_y`] lake shoreline, metres.
+pub(crate) const RIVER_DOCK_MAX_RIVER_DIST_M: f32 = 40.0;
+
+/// Outward shoreline probe bounds and step from the road along a site's `+Z` direction, metres.
+const WATER_TABLE_SHORE_START_M: f32 = 8.0;
+const WATER_TABLE_SHORE_END_M: f32 = 75.0;
+const WATER_TABLE_SHORE_STEP_M: f32 = 1.5;
+
+/// Minimum dry clearance above [`Field::water_table_y`] for a dock's gravel connecting spur, metres.
+pub(crate) const WATER_TABLE_DOCK_LANDING_MARGIN_M: f32 = 0.25;
+
+/// Shoreward offset behind the `pp_dock_boat` origin where its granite bank abutment ends, metres.
+const WATER_TABLE_DOCK_ABUTMENT_BACK_M: f32 = 0.8;
+
+/// First open water-table shoreline crossing probed outward from the road along a
+/// landmark site's outward `+Z` side direction.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WaterTableShoreline {
+    pub shore_x: f32,
+    pub shore_z: f32,
+    pub water_y: f32,
+    pub shore_local_z: f32,
+    /// World yaw aiming glTF `-Z` straight out over the water (matching `build_river_dock`).
+    pub dock_yaw: f32,
+    /// Site-local `z` of the dry dock landing strictly above `water_y + 0.25 m`.
+    pub landing_local_z: f32,
+    pub probe_start_local_z: f32,
+    pub probe_end_local_z: f32,
+}
+
+/// Probe outward along `site`'s `+Z` side direction at `local_x` in `1.5 m` steps,
+/// returning the linearly interpolated site-local `z` of the first dry-to-wet crossing
+/// where `field.height(wx, wz) <= wy`.
+#[must_use]
+fn probe_water_table_crossing_local_z(
+    field: &Field,
+    site: &PlacedLandmark,
+    wy: f32,
+    local_x: f32,
+    start_lz: f32,
+    end_lz: f32,
+) -> Option<f32> {
+    let (wx0, wz0) = child_world_xz(site, local_x, start_lz);
+    let mut prev_lz = start_lz;
+    let mut prev_h = field.height(wx0, wz0);
+    if !prev_h.is_finite() || prev_h <= wy {
+        return None;
+    }
+
+    let mut offset = WATER_TABLE_SHORE_STEP_M;
+    while start_lz + offset <= end_lz + WATER_TABLE_SHORE_STEP_M - 0.01 {
+        let lz = (start_lz + offset).min(end_lz);
+        let (wx, wz) = child_world_xz(site, local_x, lz);
+        let h = field.height(wx, wz);
+        if h.is_finite() && h <= wy {
+            let denom = prev_h - h;
+            let frac = if denom > 1.0e-5 {
+                ((prev_h - wy) / denom).clamp(0.0, 1.0)
+            } else {
+                0.5
+            };
+            return Some(prev_lz + (lz - prev_lz) * frac);
+        }
+        if lz >= end_lz {
+            break;
+        }
+        if h.is_finite() {
+            prev_lz = lz;
+            prev_h = h;
+        }
+        offset += WATER_TABLE_SHORE_STEP_M;
+    }
+    None
+}
+
+/// Locate the open water-table shoreline outward from the road along `site`'s `+Z`
+/// direction (`8.0..=75.0 m` in `1.5 m` steps) when `field.water_table_y()` is set.
+#[must_use]
+pub(crate) fn water_table_shoreline(
+    field: &Field,
+    site: &PlacedLandmark,
+) -> Option<WaterTableShoreline> {
+    let wy = field.water_table_y()?;
+    let (road_center_lz, road_edge_lz) =
+        if let Some(edge) = road_edge_local_from(field, site, Vector3::ZERO, Some((0.0, -1.0))) {
+            let (ewx, ewz) = child_world_xz(site, edge.x, edge.z);
+            let edge_dist = field.road_segment_distance(ewx, ewz);
+            (edge.z - edge_dist, edge.z)
+        } else {
+            (0.0, CONNECTING_ROAD_EDGE_DIST_M)
+        };
+    let probe_start_local_z = road_center_lz + WATER_TABLE_SHORE_START_M;
+    let probe_end_local_z = road_center_lz + WATER_TABLE_SHORE_END_M;
+
+    let shore_local_z = probe_water_table_crossing_local_z(
+        field,
+        site,
+        wy,
+        0.0,
+        probe_start_local_z,
+        probe_end_local_z,
+    )?;
+    let (shore_x, shore_z) = child_world_xz(site, 0.0, shore_local_z);
+    let (out_x, out_z) = site.yaw.sin_cos();
+    // `pp_dock_boat` juts waterward along glTF `-Z`; aim `-Z` straight out over the water
+    // (`+Z` granite abutment shoreward toward the road), matching the river-bank convention.
+    let dock_yaw = (-out_x).atan2(-out_z);
+
+    let mut landing_local_z = (shore_local_z - WATER_TABLE_DOCK_ABUTMENT_BACK_M).max(road_edge_lz);
+    while landing_local_z > road_edge_lz {
+        let (lwx, lwz) = child_world_xz(site, 0.0, landing_local_z);
+        if field.height(lwx, lwz) > wy + WATER_TABLE_DOCK_LANDING_MARGIN_M {
+            break;
+        }
+        landing_local_z = (landing_local_z - 0.25).max(road_edge_lz);
+    }
+
+    Some(WaterTableShoreline {
+        shore_x,
+        shore_z,
+        water_y: wy,
+        shore_local_z,
+        dock_yaw,
+        landing_local_z,
+        probe_start_local_z,
+        probe_end_local_z,
+    })
+}
+
 /// Hard road-corridor invariant: non-spanning landmark props must never encroach on the road or shoulder.
 #[must_use]
 pub(crate) fn child_clears_road(field: &Field, wx: f32, wz: f32, footprint_radius_m: f32) -> bool {
-    field.road_segment_distance(wx, wz) >= ROAD_CORRIDOR_CLEARANCE_M + footprint_radius_m.max(0.0)
+    child_clears_road_with(field, wx, wz, ROAD_CORRIDOR_CLEARANCE_M, footprint_radius_m)
+}
+
+#[must_use]
+pub(crate) fn child_clears_road_with(
+    field: &Field,
+    wx: f32,
+    wz: f32,
+    clearance_m: f32,
+    footprint_radius_m: f32,
+) -> bool {
+    field.road_segment_distance(wx, wz) >= clearance_m + footprint_radius_m.max(0.0)
+}
+
+#[must_use]
+pub(crate) fn landmark_clearance_m(id: &str, spans_road: bool) -> f32 {
+    if spans_road {
+        return ROAD_CORRIDOR_CLEARANCE_M;
+    }
+    match id {
+        "town_square" | "shop_row" | "town_church" | "watermill" => URBAN_CORRIDOR_CLEARANCE_M,
+        _ => ROAD_CORRIDOR_CLEARANCE_M,
+    }
 }
 
 struct LandmarkPlacer<'a> {
@@ -330,6 +712,7 @@ struct LandmarkPlacer<'a> {
     field: &'a Field,
     site: &'a PlacedLandmark,
     spans_road: bool,
+    clearance_m: f32,
     root: &'a mut Gd<Node3D>,
 }
 
@@ -382,17 +765,19 @@ fn spawn_one(
     root.set_position(Vector3::new(site.x, site.ground_y, site.z));
     root.set_rotation(Vector3::new(0.0, site.yaw, 0.0));
     root.set_meta("reveal_m", &site.reveal_m.to_variant());
-    let spans_road = matches!(site.id.as_str(), "arch");
+    let spans_road = matches!(site.id.as_str(), "arch" | "bunting");
+    let clearance_m = landmark_clearance_m(&site.id, spans_road);
     let mut placer = LandmarkPlacer {
         catalog,
         field,
         site,
         spans_road,
+        clearance_m,
         root: &mut root,
     };
     match site.id.as_str() {
         "village" => build_village_models(&mut placer),
-        "mill" => build_mill(&mut placer),
+        "mill" | "winery" => build_mill(&mut placer),
         "statue" => build_statue(&mut placer),
         "arch" => build_arch(&mut placer),
         "meadow" | "herd" | "animals" => build_animals(&mut placer),
@@ -415,7 +800,7 @@ fn spawn_one(
         "wreck" => build_wreck(&mut placer),
         "barn" => build_barn(&mut placer),
         "silo_row" => build_silo_row(&mut placer),
-        "farmstead" => build_farmstead(&mut placer),
+        "farmstead" | "farmhouse" => build_farmstead(&mut placer),
         "pasture" => build_pasture(&mut placer),
         "windmill" => build_windmill(&mut placer),
         "hay_yard" => build_hay_yard(&mut placer),
@@ -428,6 +813,14 @@ fn spawn_one(
             manifest_prop(&mut placer, "Hut", "pp_hut", Vector3::ZERO, 0.0, 1.0);
         }
         "bridge" => {}
+        "town_square" => build_town_square(&mut placer),
+        "shop_row" => build_shop_row(&mut placer),
+        "town_church" => build_town_church(&mut placer),
+        "watermill" => build_riverside_watermill(&mut placer),
+        "river_dock" => build_river_dock(&mut placer),
+        "bunting" => build_bunting_span(&mut placer),
+        "willow_grove" => build_willow_grove(&mut placer),
+        "redwood_grove" => build_redwood_grove(&mut placer),
         _ => {}
     }
     parent.add_child(&root);
@@ -475,14 +868,24 @@ fn manifest_prop(
     };
     let (wx, wz) = child_world_xz(placer.site, position.x, position.z);
     if !placer.spans_road
-        && !child_clears_road(placer.field, wx, wz, prop.footprint_radius_m * scale)
+        && !child_clears_road_with(
+            placer.field,
+            wx,
+            wz,
+            placer.clearance_m,
+            prop.footprint_radius_m * scale,
+        )
     {
+        return;
+    }
+    let ground_y = placer.field.height(wx, wz);
+    if !placer.spans_road && !landmark_prop_water_allowed(placer.field, id, ground_y) {
         return;
     }
     let ground_delta = if placer.spans_road {
         0.0
     } else {
-        placer.field.height(wx, wz) - placer.site.ground_y
+        ground_y - placer.site.ground_y
     };
     let mut node = MeshInstance3D::new_alloc();
     node.set_name(name);
@@ -495,6 +898,334 @@ fn manifest_prop(
     node.set_rotation(Vector3::new(0.0, yaw, 0.0));
     node.set_scale(Vector3::new(scale, scale, scale));
     placer.root.add_child(&node);
+}
+
+/// Spawn a manifest prop at exact world-space coordinates `(wx, wy, wz)` and `world_yaw`,
+/// bypassing `field.height` snapping (for water-level docks and riverside watermills).
+#[allow(clippy::too_many_arguments)]
+fn spawn_world_prop(
+    placer: &mut LandmarkPlacer<'_>,
+    name: &str,
+    id: &str,
+    wx: f32,
+    wy: f32,
+    wz: f32,
+    world_yaw: f32,
+    scale: f32,
+) {
+    let Some(prop) = placer.catalog.prop(id) else {
+        godot_error!("Penguin Pass: manifest prop missing {id}");
+        return;
+    };
+    if placer.field.road_segment_distance(wx, wz) < URBAN_CORRIDOR_CLEARANCE_M {
+        return;
+    }
+    let (lx, lz) = world_to_site_local_xz(placer.site, wx, wz);
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name(name);
+    node.set_mesh(&prop.mesh);
+    node.set_position(Vector3::new(lx, wy - placer.site.ground_y + prop.lift, lz));
+    node.set_rotation(Vector3::new(0.0, world_yaw - placer.site.yaw, 0.0));
+    node.set_scale(Vector3::new(scale, scale, scale));
+    placer.root.add_child(&node);
+}
+
+/// Minimum road-centreline distance for a paving slab centre so it stays off the ±3.5 m carriageway.
+const PAVING_MIN_ROAD_DIST_M: f32 = 3.5;
+/// River clearance margin for modular sidewalk/plaza slabs, metres.
+const PAVING_RIVER_MARGIN_M: f32 = 0.5;
+/// Road-centreline distance where the outer edge of `pp_sidewalk_slab`'s granite curb meets the shoulder.
+const SIDEWALK_CURB_ROAD_DIST_M: f32 = 3.55;
+
+#[must_use]
+pub(crate) fn paving_prop_allowed(field: &Field, wx: f32, wz: f32) -> bool {
+    field.road_segment_distance(wx, wz) >= PAVING_MIN_ROAD_DIST_M
+        && !field.is_in_river(wx, wz, PAVING_RIVER_MARGIN_M)
+        && !is_below_water_table(
+            field,
+            field.height(wx, wz),
+            WATER_TABLE_LANDMARK_DRY_MARGIN_M,
+        )
+}
+
+/// Spawn a modular 3D paving slab (`pp_sidewalk_slab`, `pp_plaza_slab`) snapped to
+/// ground height without rejecting on `prop.footprint_radius_m` road clearance.
+fn manifest_paving_prop(
+    placer: &mut LandmarkPlacer<'_>,
+    name: &str,
+    id: &str,
+    position: Vector3,
+    yaw: f32,
+    scale: f32,
+) {
+    let Some(prop) = placer.catalog.prop(id) else {
+        godot_error!("Penguin Pass: manifest prop missing {id}");
+        return;
+    };
+    let (wx, wz) = child_world_xz(placer.site, position.x, position.z);
+    if !paving_prop_allowed(placer.field, wx, wz) {
+        return;
+    }
+    let ground_delta = placer.field.height(wx, wz) - placer.site.ground_y;
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name(name);
+    node.set_mesh(&prop.mesh);
+    node.set_position(Vector3::new(
+        position.x,
+        position.y + ground_delta + prop.lift,
+        position.z,
+    ));
+    node.set_rotation(Vector3::new(0.0, yaw, 0.0));
+    node.set_scale(Vector3::new(scale, scale, scale));
+    placer.root.add_child(&node);
+}
+
+/// Distance from main road centreline where connecting side-streets/driveways
+/// tuck flush underneath the paved carriageway edge, metres.
+const CONNECTING_ROAD_EDGE_DIST_M: f32 = 2.2;
+/// Longitudinal sample spacing along a connecting side-street or driveway, metres.
+const CONNECTING_ROAD_STEP_M: f32 = 1.5;
+/// River clearance margin so connecting roads stop short of water channels, metres.
+const CONNECTING_ROAD_RIVER_MARGIN_M: f32 = 0.8;
+/// Maximum reach when searching from a landmark toward the nearest main road edge, metres.
+const CONNECTING_ROAD_MAX_REACH_M: f32 = 85.0;
+
+/// Locate a site-local point right at the main road edge (`road_dist ≈ 2.2 m`) starting
+/// from `from_local`. When `dir_local` is `Some((dx, dz))`, marches strictly along that
+/// local direction (e.g. `(0.0, -1.0)` for perpendicular town side-alleys); otherwise
+/// follows the steepest descent of [`Field::road_segment_distance`] toward the nearest road.
+#[must_use]
+pub(crate) fn road_edge_local_from(
+    field: &Field,
+    site: &PlacedLandmark,
+    from_local: Vector3,
+    dir_local: Option<(f32, f32)>,
+) -> Option<Vector3> {
+    road_edge_local_at_dist(
+        field,
+        site,
+        from_local,
+        dir_local,
+        CONNECTING_ROAD_EDGE_DIST_M,
+    )
+}
+
+/// Site-local `z` where the street-facing side (`-Z`) of a town landmark meets the
+/// outer road shoulder (`road_dist ≈ 3.55 m`) so `pp_sidewalk_slab`'s front curb
+/// sits flush with the carriageway with zero grass sliver.
+#[must_use]
+pub(crate) fn sidewalk_curb_local_z(field: &Field, site: &PlacedLandmark) -> Option<f32> {
+    road_edge_local_at_dist(
+        field,
+        site,
+        Vector3::ZERO,
+        Some((0.0, -1.0)),
+        SIDEWALK_CURB_ROAD_DIST_M,
+    )
+    .map(|pt| pt.z)
+}
+
+fn road_edge_local_at_dist(
+    field: &Field,
+    site: &PlacedLandmark,
+    from_local: Vector3,
+    dir_local: Option<(f32, f32)>,
+    target_dist_m: f32,
+) -> Option<Vector3> {
+    let (start_wx, start_wz) = child_world_xz(site, from_local.x, from_local.z);
+    let d0 = field.road_segment_distance(start_wx, start_wz);
+    if !d0.is_finite() || d0 > CONNECTING_ROAD_MAX_REACH_M {
+        return None;
+    }
+    if d0 <= target_dist_m {
+        return Some(Vector3::new(from_local.x, 0.0, from_local.z));
+    }
+
+    let grad_step = if d0 > 22.0 { 8.0_f32 } else { 1.0_f32 };
+    let (dx, dz) = match dir_local {
+        Some((lx, lz)) => {
+            let len = lx.hypot(lz);
+            if len <= 1.0e-4 {
+                return None;
+            }
+            (lx / len, lz / len)
+        }
+        None => {
+            let gx = field.road_segment_distance(start_wx + grad_step, start_wz)
+                - field.road_segment_distance(start_wx - grad_step, start_wz);
+            let gz = field.road_segment_distance(start_wx, start_wz + grad_step)
+                - field.road_segment_distance(start_wx, start_wz - grad_step);
+            let glen = gx.hypot(gz);
+            if glen <= 1.0e-4 {
+                return None;
+            }
+            let (wx1, wz1) = (start_wx - gx / glen, start_wz - gz / glen);
+            let (lx1, lz1) = world_to_site_local_xz(site, wx1, wz1);
+            let lx = lx1 - from_local.x;
+            let lz = lz1 - from_local.z;
+            let len = lx.hypot(lz);
+            if len <= 1.0e-4 {
+                return None;
+            }
+            (lx / len, lz / len)
+        }
+    };
+
+    let road_dist_at = |s: f32| -> f32 {
+        let (wx, wz) = child_world_xz(site, from_local.x + dx * s, from_local.z + dz * s);
+        field.road_segment_distance(wx, wz)
+    };
+
+    // Require the chosen direction to actually move closer to the road.
+    if road_dist_at(grad_step) >= d0 - 0.05 {
+        return None;
+    }
+
+    let mut prev_s = 0.0_f32;
+    let mut s = 1.0_f32;
+    while s <= CONNECTING_ROAD_MAX_REACH_M + 0.01 {
+        let probe = s.min(CONNECTING_ROAD_MAX_REACH_M);
+        let (wx, wz) = child_world_xz(site, from_local.x + dx * probe, from_local.z + dz * probe);
+        if field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M) {
+            return None;
+        }
+        if field.road_segment_distance(wx, wz) <= target_dist_m {
+            let mut lo = prev_s;
+            let mut hi = probe;
+            for _ in 0..12 {
+                let mid = 0.5 * (lo + hi);
+                if road_dist_at(mid) <= target_dist_m {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            return Some(Vector3::new(
+                from_local.x + dx * hi,
+                0.0,
+                from_local.z + dz * hi,
+            ));
+        }
+        if probe >= CONNECTING_ROAD_MAX_REACH_M {
+            break;
+        }
+        prev_s = probe;
+        s += 1.0;
+    }
+    None
+}
+
+/// Pure-Rust site-local [`CenterSample`] polyline hugging `field.height(wx, wz) + 0.08`
+/// between `start_local` and `end_local`, stopping cleanly before any authored river.
+#[must_use]
+pub(crate) fn connecting_road_samples(
+    field: &Field,
+    site: &PlacedLandmark,
+    start_local: Vector3,
+    end_local: Vector3,
+) -> Vec<CenterSample> {
+    let dx = end_local.x - start_local.x;
+    let dz = end_local.z - start_local.z;
+    let horiz_len = dx.hypot(dz);
+    if !horiz_len.is_finite() || horiz_len < 0.5 {
+        return Vec::new();
+    }
+    let steps = (horiz_len / CONNECTING_ROAD_STEP_M).ceil().max(2.0) as usize;
+    let mut pts: Vec<Vector3> = Vec::with_capacity(steps + 1);
+    for i in 0..=steps {
+        let t = i as f32 / steps as f32;
+        let lx = start_local.x + dx * t;
+        let lz = start_local.z + dz * t;
+        let (wx, wz) = child_world_xz(site, lx, lz);
+        if field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M) {
+            if pts.is_empty() {
+                continue;
+            }
+            break;
+        }
+        let ground_y = field.height(wx, wz);
+        if is_below_water_table(field, ground_y, WATER_TABLE_DOCK_LANDING_MARGIN_M) {
+            if pts.is_empty() {
+                continue;
+            }
+            break;
+        }
+        let wy = ground_y + 0.08;
+        pts.push(Vector3::new(lx, wy - site.ground_y, lz));
+    }
+    if pts.len() < 2 {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(pts.len());
+    let mut dist_m = 0.0_f64;
+    for i in 0..pts.len() {
+        if i > 0 {
+            dist_m += f64::from(pts[i].distance_to(pts[i - 1]));
+        }
+        let delta = if i == 0 {
+            pts[1] - pts[0]
+        } else if i + 1 == pts.len() {
+            pts[i] - pts[i - 1]
+        } else {
+            pts[i + 1] - pts[i - 1]
+        };
+        let tangent = if delta.length_squared() > 1.0e-8 {
+            delta.normalized()
+        } else {
+            Vector3::new(dx / horiz_len, 0.0, dz / horiz_len)
+        };
+        out.push(CenterSample {
+            distance_m: dist_m,
+            position: pts[i],
+            tangent,
+        });
+    }
+    out
+}
+
+/// Build a real road ribbon (cobble side-street/alley or rural gravel driveway)
+/// using [`crate::road::build_ribbon`], hugging `field.height(wx, wz) + 0.08`.
+fn build_connecting_road(
+    placer: &mut LandmarkPlacer<'_>,
+    name: &str,
+    cobble: bool,
+    width_m: f32,
+    start_local: Vector3,
+    end_local: Vector3,
+) {
+    let samples = connecting_road_samples(placer.field, placer.site, start_local, end_local);
+    if samples.len() < 2 {
+        return;
+    }
+    let mesh = road::build_ribbon(&samples, width_m, None);
+    let material = if cobble {
+        road::road_cobble_material(placer.catalog)
+    } else {
+        road::road_gravel_material(placer.catalog)
+    };
+    let mut node = MeshInstance3D::new_alloc();
+    node.set_name(name);
+    node.set_mesh(&mesh);
+    node.set_surface_override_material(0, &material);
+    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    placer.root.add_child(&node);
+}
+
+/// Connect `end_local` directly back to the main road edge (`road_dist ≈ 2.2 m`)
+/// with a real cobble or gravel road ribbon.
+fn connect_to_main_road(
+    placer: &mut LandmarkPlacer<'_>,
+    name: &str,
+    cobble: bool,
+    width_m: f32,
+    end_local: Vector3,
+    dir_local: Option<(f32, f32)>,
+) {
+    let Some(start_local) = road_edge_local_from(placer.field, placer.site, end_local, dir_local)
+    else {
+        return;
+    };
+    build_connecting_road(placer, name, cobble, width_m, start_local, end_local);
 }
 
 fn build_tiled_run(
@@ -637,6 +1368,785 @@ fn wheat_cluster(placer: &mut LandmarkPlacer<'_>, prefix: &str, x: f32, z: f32, 
     }
 }
 
+fn reeds_cluster(placer: &mut LandmarkPlacer<'_>, prefix: &str, x: f32, z: f32) {
+    for (i, (ox, oz)) in [(0.0_f32, 0.0), (1.4, 0.9), (-1.1, 1.2)].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("{prefix}{i}"),
+            "pp_reeds",
+            Vector3::new(x + ox, 0.0, z + oz),
+            i as f32 * 0.35,
+            1.0,
+        );
+    }
+}
+
+fn build_town_square(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    let curb_opt = sidewalk_curb_local_z(placer.field, placer.site);
+    let curb_z = curb_opt.unwrap_or(-9.45);
+    connect_to_main_road(
+        placer,
+        "SquareEntryRoad",
+        true,
+        4.2,
+        Vector3::new(0.0, 0.0, -2.0),
+        Some((0.0, -1.0)),
+    );
+    if let Some(road_edge_z) = curb_opt {
+        for (i, x) in [-9.5_f32, 0.0, 9.5].iter().enumerate() {
+            manifest_paving_prop(
+                placer,
+                &format!("Sidewalk{i}"),
+                "pp_sidewalk_slab",
+                Vector3::new(*x, 0.0, road_edge_z + 2.75),
+                face_road,
+                1.0,
+            );
+        }
+        for (row_i, (dz, y_off)) in [(9.5_f32, -0.02_f32), (21.0, -0.025)].iter().enumerate() {
+            for (col_i, x) in [-12.0_f32, 0.0, 12.0].iter().enumerate() {
+                manifest_paving_prop(
+                    placer,
+                    &format!("PlazaR{row_i}C{col_i}"),
+                    "pp_plaza_slab",
+                    Vector3::new(*x, *y_off, road_edge_z + *dz),
+                    face_road,
+                    1.0,
+                );
+            }
+        }
+    }
+    manifest_prop(
+        placer,
+        "TownHall",
+        "pp_town_hall",
+        Vector3::new(0.0, 0.12, 4.5),
+        face_road,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Fountain",
+        "pp_fountain",
+        Vector3::new(0.0, 0.12, -2.5),
+        0.25,
+        1.0,
+    );
+    for (i, (x, z, yaw_off)) in [
+        (-9.5_f32, -1.0_f32, 0.18_f32),
+        (9.5, -1.0, -0.18),
+        (-10.5, 5.0, 0.35),
+    ]
+    .iter()
+    .enumerate()
+    {
+        manifest_prop(
+            placer,
+            &format!("Stall{i}"),
+            "pp_market_stall",
+            Vector3::new(*x, 0.12, *z),
+            face_road + *yaw_off,
+            1.0,
+        );
+    }
+    for (i, (x, z)) in [(-5.2_f32, -3.2_f32), (5.2, -3.2)].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Bench{i}"),
+            "pp_bench_planter",
+            Vector3::new(*x, 0.12, *z),
+            face_road,
+            1.0,
+        );
+    }
+    for (i, x) in [-12.5_f32, 0.0, 12.5].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Lamp{i}"),
+            "pp_street_lamp",
+            Vector3::new(*x, 0.16, curb_z + 1.2),
+            face_road,
+            1.0,
+        );
+    }
+    super::crowds::spawn_village_crowd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        site_seed(placer.site) ^ 0x5351_5552,
+    );
+}
+
+fn build_shop_row(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    let seed = site_seed(placer.site);
+    let curb_opt = sidewalk_curb_local_z(placer.field, placer.site);
+    let curb_z = curb_opt.unwrap_or(-6.95);
+    // Cobble side-alley running perpendicular between adjacent shop_row blocks from the main road.
+    if let Some(alley_start) = road_edge_local_from(
+        placer.field,
+        placer.site,
+        Vector3::new(23.5, 0.0, 0.0),
+        Some((0.0, -1.0)),
+    ) {
+        build_connecting_road(
+            placer,
+            "SideAlley",
+            true,
+            4.0,
+            alley_start,
+            Vector3::new(23.5, 0.0, 18.0),
+        );
+    }
+    const FRONT_X: [f32; 5] = [-19.0, -9.5, 0.0, 9.5, 19.0];
+    if let Some(road_edge_z) = curb_opt {
+        for (i, &x) in FRONT_X.iter().enumerate() {
+            manifest_paving_prop(
+                placer,
+                &format!("Sidewalk{i}"),
+                "pp_sidewalk_slab",
+                Vector3::new(x, 0.0, road_edge_z + 2.75),
+                face_road,
+                1.0,
+            );
+        }
+        for (i, &x) in [-12.0_f32, 0.0, 12.0].iter().enumerate() {
+            manifest_paving_prop(
+                placer,
+                &format!("Courtyard{i}"),
+                "pp_plaza_slab",
+                Vector3::new(x, -0.02, road_edge_z + 10.5),
+                face_road,
+                1.0,
+            );
+        }
+    }
+    const FRONT_KITS: [[(&str, &str); 5]; 4] = [
+        [
+            ("Bakery", "pp_shop_bakery"),
+            ("House1", "pp_house_1"),
+            ("Bike", "pp_shop_bike"),
+            ("House2", "pp_house_2"),
+            ("Farmhouse", "pp_farmhouse"),
+        ],
+        [
+            ("House2", "pp_house_2"),
+            ("Bike", "pp_shop_bike"),
+            ("House1", "pp_house_1"),
+            ("Bakery", "pp_shop_bakery"),
+            ("House2B", "pp_house_2"),
+        ],
+        [
+            ("Farmhouse", "pp_farmhouse"),
+            ("House1", "pp_house_1"),
+            ("Bakery", "pp_shop_bakery"),
+            ("House2", "pp_house_2"),
+            ("Bike", "pp_shop_bike"),
+        ],
+        [
+            ("Bike", "pp_shop_bike"),
+            ("House2", "pp_house_2"),
+            ("House1", "pp_house_1"),
+            ("Bakery", "pp_shop_bakery"),
+            ("House1B", "pp_house_1"),
+        ],
+    ];
+    let kit = &FRONT_KITS[(seed as usize) % FRONT_KITS.len()];
+    for (i, (&x, &(name, id))) in FRONT_X.iter().zip(kit.iter()).enumerate() {
+        let jitter = (((seed.wrapping_add(i as u64 * 13) % 9) as f32) / 8.0 - 0.5) * 0.8;
+        let base_z = if id == "pp_farmhouse" {
+            curb_z + 8.8
+        } else {
+            curb_z + 6.6
+        };
+        manifest_prop(
+            placer,
+            name,
+            id,
+            Vector3::new(x, 0.0, base_z + jitter),
+            face_road,
+            1.0,
+        );
+    }
+
+    // Sidewalk streetscape tucked along the raised pedestrian pavement (+0.16 m deck).
+    for (i, x) in [-14.2_f32, 4.8].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Bench{i}"),
+            "pp_bench_planter",
+            Vector3::new(*x, 0.16, curb_z + 2.35),
+            face_road,
+            1.0,
+        );
+    }
+    for (i, x) in [-21.5_f32, -4.8, 14.2].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Lamp{i}"),
+            "pp_street_lamp",
+            Vector3::new(*x, 0.16, curb_z + 1.05),
+            face_road,
+            1.0,
+        );
+    }
+    let stall_x = if seed.is_multiple_of(2) { -4.8 } else { 14.2 };
+    manifest_prop(
+        placer,
+        "SidewalkStall",
+        "pp_market_stall",
+        Vector3::new(stall_x, 0.16, curb_z + 2.95),
+        face_road,
+        1.0,
+    );
+
+    // Second-row backdrop houses and garden trees for real town depth down alleys.
+    let (back_a, back_b) = if seed.is_multiple_of(2) {
+        ("pp_house_2", "pp_house_1")
+    } else {
+        ("pp_house_1", "pp_house_2")
+    };
+    manifest_prop(
+        placer,
+        "BackHouseA",
+        back_a,
+        Vector3::new(-12.0, 0.0, 11.5),
+        face_road + 0.06,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "BackHouseB",
+        back_b,
+        Vector3::new(10.0, 0.0, 11.5),
+        face_road - 0.06,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "GardenTreeA",
+        "pp_broadleaf_1",
+        Vector3::new(-1.5, 0.0, 10.5),
+        0.4,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "GardenTreeB",
+        "pp_broadleaf_2",
+        Vector3::new(17.5, 0.0, 12.0),
+        1.1,
+        1.0,
+    );
+
+    super::crowds::spawn_village_crowd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        site_seed(placer.site) ^ 0x5348_4F50,
+    );
+}
+
+fn build_town_church(placer: &mut LandmarkPlacer<'_>) {
+    let face_road = std::f32::consts::PI;
+    let curb_opt = sidewalk_curb_local_z(placer.field, placer.site);
+    let curb_z = curb_opt.unwrap_or(-9.45);
+    connect_to_main_road(
+        placer,
+        "ChurchEntryRoad",
+        true,
+        4.0,
+        Vector3::new(0.0, 0.0, 3.0),
+        Some((0.0, -1.0)),
+    );
+    if let Some(road_edge_z) = curb_opt {
+        for (i, x) in [-9.5_f32, 0.0, 9.5].iter().enumerate() {
+            manifest_paving_prop(
+                placer,
+                &format!("Sidewalk{i}"),
+                "pp_sidewalk_slab",
+                Vector3::new(*x, 0.0, road_edge_z + 2.75),
+                face_road,
+                1.0,
+            );
+        }
+        for (row_i, (dz, y_off)) in [(9.5_f32, -0.02_f32), (21.0, -0.025)].iter().enumerate() {
+            for (col_i, x) in [-6.0_f32, 6.0].iter().enumerate() {
+                manifest_paving_prop(
+                    placer,
+                    &format!("ChurchyardR{row_i}C{col_i}"),
+                    "pp_plaza_slab",
+                    Vector3::new(*x, *y_off, road_edge_z + *dz),
+                    face_road,
+                    1.0,
+                );
+            }
+        }
+    }
+    manifest_prop(
+        placer,
+        "Church",
+        "pp_church",
+        Vector3::new(0.0, 0.12, 3.5),
+        face_road,
+        1.0,
+    );
+    build_stone_wall_run(
+        placer,
+        "CourtL",
+        Vector3::new(-10.5, 0.0, -3.0),
+        0.0,
+        1.0,
+        3,
+    );
+    build_stone_wall_run(placer, "CourtR", Vector3::new(10.5, 0.0, -3.0), 0.0, 1.0, 3);
+    manifest_prop(
+        placer,
+        "Fountain",
+        "pp_fountain",
+        Vector3::new(-5.8, 0.12, -2.5),
+        0.4,
+        1.0,
+    );
+    for (i, x) in [-4.5_f32, 4.5].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("Lamp{i}"),
+            "pp_street_lamp",
+            Vector3::new(*x, 0.16, curb_z + 1.2),
+            face_road,
+            1.0,
+        );
+    }
+    manifest_prop(
+        placer,
+        "TreeA",
+        "pp_broadleaf_1",
+        Vector3::new(9.5, 0.0, 6.0),
+        0.5,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "TreeB",
+        "pp_broadleaf_2",
+        Vector3::new(-9.5, 0.0, 6.5),
+        1.2,
+        1.0,
+    );
+}
+
+/// Resolve a dry shoreline site-local `(lx, lz)` for a willow tree.
+///
+/// When `field.water_table_y()` is set and the nominal spot sits at or below
+/// `wy + WATER_TABLE_LANDMARK_DRY_MARGIN_M` (or inside an authored river), probes
+/// expanding concentric rings around `local` for the nearest dry shoreline spot
+/// (`ground_y > wy + WATER_TABLE_LANDMARK_DRY_MARGIN_M`) that clears the road corridor
+/// and stays separated from `existing_local`. Returns `None` if no dry spot is found.
+#[must_use]
+pub(crate) fn find_dry_willow_local(
+    field: &Field,
+    site: &PlacedLandmark,
+    local: (f32, f32),
+    clearance_m: f32,
+    footprint_radius_m: f32,
+    existing_local: &[(f32, f32)],
+) -> Option<(f32, f32)> {
+    const MIN_TREE_SEP_SQ: f32 = 4.0 * 4.0;
+    const PROBE_RADII_M: [f32; 8] = [2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 15.0, 18.0];
+    const RING_STEPS: usize = 16;
+
+    let (local_x, local_z) = local;
+    let point_ok = |lx: f32, lz: f32| -> Option<f32> {
+        if existing_local
+            .iter()
+            .any(|&(ex, ez)| (lx - ex) * (lx - ex) + (lz - ez) * (lz - ez) < MIN_TREE_SEP_SQ)
+        {
+            return None;
+        }
+        let (wx, wz) = child_world_xz(site, lx, lz);
+        if !child_clears_road_with(field, wx, wz, clearance_m, footprint_radius_m) {
+            return None;
+        }
+        let gy = field.height(wx, wz);
+        if field.water_table_y().is_some()
+            && (is_below_water_table(field, gy, WATER_TABLE_LANDMARK_DRY_MARGIN_M)
+                || field.is_in_river(wx, wz, 0.5))
+        {
+            return None;
+        }
+        Some(gy)
+    };
+
+    if point_ok(local_x, local_z).is_some() {
+        return Some((local_x, local_z));
+    }
+    field.water_table_y()?;
+
+    for &r in &PROBE_RADII_M {
+        let mut best: Option<(f32, f32, f32)> = None;
+        for step in 0..RING_STEPS {
+            // Angle 0 points along local -Z (toward the road / dry shoreline).
+            let theta = (step as f32) * (std::f32::consts::TAU / RING_STEPS as f32);
+            let lx = local_x + r * theta.sin();
+            let lz = local_z - r * theta.cos();
+            let Some(gy) = point_ok(lx, lz) else {
+                continue;
+            };
+            if best.is_none_or(|(_, _, best_y)| gy < best_y) {
+                best = Some((lx, lz, gy));
+            }
+        }
+        if let Some((lx, lz, _)) = best {
+            return Some((lx, lz));
+        }
+    }
+    None
+}
+
+fn spawn_river_edge_prop(
+    placer: &mut LandmarkPlacer<'_>,
+    name: &str,
+    id: &str,
+    bank: &NearestRiverBank,
+    from_center_m: f32,
+    along_flow_m: f32,
+    yaw: f32,
+) {
+    let wx = bank.center_x + bank.to_site_x * from_center_m + bank.flow_x * along_flow_m;
+    let wz = bank.center_z + bank.to_site_z * from_center_m + bank.flow_z * along_flow_m;
+    let (mut lx, mut lz) = world_to_site_local_xz(placer.site, wx, wz);
+    if matches!(id, "pp_willow_1" | "pp_willow_2") {
+        let radius = placer
+            .catalog
+            .prop(id)
+            .map_or(0.0, |prop| prop.footprint_radius_m);
+        let Some((dry_lx, dry_lz)) = find_dry_willow_local(
+            placer.field,
+            placer.site,
+            (lx, lz),
+            placer.clearance_m,
+            radius,
+            &[],
+        ) else {
+            return;
+        };
+        lx = dry_lx;
+        lz = dry_lz;
+    }
+    manifest_prop(placer, name, id, Vector3::new(lx, 0.0, lz), yaw, 1.0);
+}
+
+fn build_riverside_watermill(placer: &mut LandmarkPlacer<'_>) {
+    if let Some(bank) = nearest_river_bank(placer.field, placer.site.x, placer.site.z, 60.0) {
+        let half_w = bank.width_m * 0.5;
+        let mill_x = bank.center_x + bank.to_site_x * (half_w + 2.2);
+        let mill_z = bank.center_z + bank.to_site_z * (half_w + 2.2);
+        let mill_y = bank.water_y + 0.45;
+        // `pp_watermill` has its overshot waterwheel on glTF `+X`; aim `+X` straight into the river.
+        let mill_yaw = bank.to_site_z.atan2(-bank.to_site_x);
+        spawn_world_prop(
+            placer,
+            "Mill",
+            "pp_watermill",
+            mill_x,
+            mill_y,
+            mill_z,
+            mill_yaw,
+            1.0,
+        );
+        let yard_x = mill_x + bank.to_site_x * 2.5;
+        let yard_z = mill_z + bank.to_site_z * 2.5;
+        let (yard_lx, yard_lz) = world_to_site_local_xz(placer.site, yard_x, yard_z);
+        connect_to_main_road(
+            placer,
+            "MillDriveway",
+            false,
+            3.8,
+            Vector3::new(yard_lx, 0.0, yard_lz),
+            None,
+        );
+        spawn_river_edge_prop(
+            placer,
+            "Willow",
+            "pp_willow_1",
+            &bank,
+            half_w + 1.8,
+            9.5,
+            0.3,
+        );
+        for (i, (off_bank, along)) in [(0.7_f32, -7.5_f32), (1.3, -6.0), (0.8, 6.5), (1.4, 8.0)]
+            .iter()
+            .enumerate()
+        {
+            spawn_river_edge_prop(
+                placer,
+                &format!("Reeds{i}"),
+                "pp_reeds",
+                &bank,
+                half_w + *off_bank,
+                *along,
+                i as f32 * 0.45,
+            );
+        }
+        return;
+    }
+
+    connect_to_main_road(
+        placer,
+        "MillDriveway",
+        false,
+        3.8,
+        Vector3::new(6.0, 0.0, 0.0),
+        None,
+    );
+    manifest_prop(
+        placer,
+        "Mill",
+        "pp_watermill",
+        Vector3::new(8.0, 0.0, 0.0),
+        -std::f32::consts::FRAC_PI_2,
+        1.0,
+    );
+    build_stone_wall_run(placer, "Wall", Vector3::new(4.0, 0.0, -6.0), 0.0, 1.0, 3);
+    manifest_prop(
+        placer,
+        "Willow",
+        "pp_willow_1",
+        Vector3::new(2.0, 0.0, 7.0),
+        0.3,
+        1.0,
+    );
+    reeds_cluster(placer, "Reeds", 0.5, 9.0);
+}
+
+fn build_river_dock(placer: &mut LandmarkPlacer<'_>) {
+    if let Some(bank) = nearest_river_bank(
+        placer.field,
+        placer.site.x,
+        placer.site.z,
+        RIVER_DOCK_MAX_RIVER_DIST_M,
+    ) {
+        let half_w = bank.width_m * 0.5;
+        let bank_x = bank.center_x + bank.to_site_x * (half_w - 0.5);
+        let bank_z = bank.center_z + bank.to_site_z * (half_w - 0.5);
+        // `pp_dock_boat` juts riverward along glTF `-Z`; aim `-Z` straight out over the river center.
+        let dock_yaw = bank.to_site_x.atan2(bank.to_site_z);
+        spawn_world_prop(
+            placer,
+            "Dock",
+            "pp_dock_boat",
+            bank_x,
+            bank.water_y,
+            bank_z,
+            dock_yaw,
+            1.0,
+        );
+        let abut_x = bank.center_x + bank.to_site_x * (half_w + 2.2);
+        let abut_z = bank.center_z + bank.to_site_z * (half_w + 2.2);
+        let (abut_lx, abut_lz) = world_to_site_local_xz(placer.site, abut_x, abut_z);
+        connect_to_main_road(
+            placer,
+            "DockLane",
+            false,
+            3.8,
+            Vector3::new(abut_lx, 0.0, abut_lz),
+            None,
+        );
+        spawn_river_edge_prop(
+            placer,
+            "WillowA",
+            "pp_willow_1",
+            &bank,
+            half_w + 2.0,
+            -7.5,
+            0.35,
+        );
+        spawn_river_edge_prop(
+            placer,
+            "WillowB",
+            "pp_willow_2",
+            &bank,
+            half_w + 2.2,
+            7.5,
+            0.9,
+        );
+        for (i, (off_bank, along)) in [
+            (0.6_f32, -4.5_f32),
+            (1.2, -3.2),
+            (0.7, 4.2),
+            (1.4, 5.5),
+            (0.9, 9.0),
+        ]
+        .iter()
+        .enumerate()
+        {
+            spawn_river_edge_prop(
+                placer,
+                &format!("Reeds{i}"),
+                "pp_reeds",
+                &bank,
+                half_w + *off_bank,
+                *along,
+                i as f32 * 0.4,
+            );
+        }
+        return;
+    }
+
+    if let Some(shore) = water_table_shoreline(placer.field, placer.site) {
+        spawn_world_prop(
+            placer,
+            "Dock",
+            "pp_dock_boat",
+            shore.shore_x,
+            shore.water_y,
+            shore.shore_z,
+            shore.dock_yaw,
+            1.0,
+        );
+        let landing_local = Vector3::new(0.0, 0.0, shore.landing_local_z);
+        if let Some(start_local) =
+            road_edge_local_from(placer.field, placer.site, landing_local, Some((0.0, -1.0)))
+                .or_else(|| road_edge_local_from(placer.field, placer.site, landing_local, None))
+        {
+            build_connecting_road(placer, "DockLane", false, 3.8, start_local, landing_local);
+        }
+        for (i, (along_x, shore_off_z)) in [
+            (-11.5_f32, -0.2_f32),
+            (-8.2, 0.15),
+            (-5.4, -0.15),
+            (5.6, -0.1),
+            (8.6, 0.2),
+            (11.8, -0.25),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let flank_lz = probe_water_table_crossing_local_z(
+                placer.field,
+                placer.site,
+                shore.water_y,
+                *along_x,
+                shore.probe_start_local_z,
+                shore.probe_end_local_z,
+            )
+            .unwrap_or(shore.shore_local_z);
+            manifest_prop(
+                placer,
+                &format!("Reeds{i}"),
+                "pp_reeds",
+                Vector3::new(*along_x, 0.0, flank_lz + *shore_off_z),
+                i as f32 * 0.55,
+                1.0,
+            );
+        }
+        return;
+    }
+
+    connect_to_main_road(
+        placer,
+        "DockLane",
+        false,
+        3.8,
+        Vector3::new(4.0, 0.0, 0.0),
+        None,
+    );
+    manifest_prop(
+        placer,
+        "Dock",
+        "pp_dock_boat",
+        Vector3::new(6.0, 0.0, 0.0),
+        -std::f32::consts::FRAC_PI_2,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Willow",
+        "pp_willow_2",
+        Vector3::new(-2.0, 0.0, 5.0),
+        0.6,
+        1.0,
+    );
+    reeds_cluster(placer, "Reeds", 3.0, -3.0);
+}
+
+fn build_bunting_span(placer: &mut LandmarkPlacer<'_>) {
+    manifest_prop(
+        placer,
+        "Bunting",
+        "pp_bunting_span",
+        Vector3::ZERO,
+        0.0,
+        1.0,
+    );
+}
+
+fn build_willow_grove(placer: &mut LandmarkPlacer<'_>) {
+    let mut placed_local: Vec<(f32, f32)> = Vec::new();
+    for (name, id, x, z, yaw) in [
+        ("WillowA", "pp_willow_1", -4.0_f32, 0.0_f32, 0.2_f32),
+        ("WillowB", "pp_willow_2", 5.0_f32, 4.0_f32, 0.7_f32),
+    ] {
+        let radius = placer
+            .catalog
+            .prop(id)
+            .map_or(0.0, |prop| prop.footprint_radius_m);
+        let Some((lx, lz)) = find_dry_willow_local(
+            placer.field,
+            placer.site,
+            (x, z),
+            placer.clearance_m,
+            radius,
+            &placed_local,
+        ) else {
+            continue;
+        };
+        placed_local.push((lx, lz));
+        manifest_prop(placer, name, id, Vector3::new(lx, 0.0, lz), yaw, 1.0);
+    }
+    reeds_cluster(placer, "ReedsA", -1.0, 8.0);
+    reeds_cluster(placer, "ReedsB", 3.5, -5.0);
+    reeds_cluster(placer, "ReedsC", 8.0, 2.0);
+}
+
+fn build_redwood_grove(placer: &mut LandmarkPlacer<'_>) {
+    for (i, (id, x, z)) in [
+        ("pp_redwood_1", -6.0_f32, -4.0),
+        ("pp_redwood_2", 5.0, -2.0),
+        ("pp_redwood_3", -2.0, 6.0),
+        ("pp_redwood_4", 8.0, 5.0),
+    ]
+    .iter()
+    .enumerate()
+    {
+        manifest_prop(
+            placer,
+            &format!("Redwood{i}"),
+            id,
+            Vector3::new(*x, 0.0, *z),
+            i as f32 * 0.4,
+            1.0,
+        );
+    }
+    for (i, (x, z)) in [(4.0_f32, 0.0), (-4.5, 3.0), (1.0, -6.0)]
+        .iter()
+        .enumerate()
+    {
+        manifest_prop(
+            placer,
+            &format!("Fern{i}"),
+            "pp_fern",
+            Vector3::new(*x, 0.0, *z),
+            i as f32 * 0.5,
+            1.0,
+        );
+    }
+}
+
 fn build_village_wall_run(
     placer: &mut LandmarkPlacer<'_>,
     prefix: &str,
@@ -666,6 +2176,23 @@ fn build_village_models(placer: &mut LandmarkPlacer<'_>) {
     const HOUSE_IDS: [&str; 4] = ["pp_house_1", "pp_house_2", "pp_farmhouse", "pp_winery"];
     const HOUSE_X: f32 = 12.5;
     const LANE_Z: [f32; 4] = [-21.0, -7.0, 7.0, 21.0];
+
+    connect_to_main_road(
+        placer,
+        "VillageAccessLane",
+        false,
+        4.0,
+        Vector3::new(0.0, 0.0, -24.0),
+        None,
+    );
+    build_connecting_road(
+        placer,
+        "VillageMainLane",
+        false,
+        4.0,
+        Vector3::new(0.0, 0.0, -24.0),
+        Vector3::new(0.0, 0.0, 28.0),
+    );
 
     let mut pick = 0usize;
     for (lane_i, &z) in LANE_Z.iter().enumerate() {
@@ -733,6 +2260,7 @@ fn build_village_models(placer: &mut LandmarkPlacer<'_>) {
 }
 
 fn build_mill(placer: &mut LandmarkPlacer<'_>) {
+    connect_to_main_road(placer, "WineryDriveway", false, 3.8, Vector3::ZERO, None);
     manifest_prop(placer, "Mill", "pp_winery", Vector3::ZERO, 0.2, 1.0);
     build_stone_wall_run(placer, "Wall", Vector3::new(-9.0, 0.0, -6.0), 0.0, 1.0, 4);
     manifest_prop(
@@ -854,15 +2382,21 @@ fn build_animals(placer: &mut LandmarkPlacer<'_>) {
             },
         ],
     };
-    animals::spawn_herd(
-        placer.root,
+    if !is_below_water_table(
         placer.field,
-        placer.site,
-        placer.catalog,
-        site_seed(placer.site),
-        species,
-        bounds,
-    );
+        placer.site.ground_y,
+        WATER_TABLE_LANDMARK_DRY_MARGIN_M,
+    ) {
+        animals::spawn_herd(
+            placer.root,
+            placer.field,
+            placer.site,
+            placer.catalog,
+            site_seed(placer.site),
+            species,
+            bounds,
+        );
+    }
 }
 
 fn build_camp(placer: &mut LandmarkPlacer<'_>) {
@@ -1099,6 +2633,14 @@ fn build_silo_row(placer: &mut LandmarkPlacer<'_>) {
 }
 
 fn build_farmstead(placer: &mut LandmarkPlacer<'_>) {
+    connect_to_main_road(
+        placer,
+        "FarmDriveway",
+        false,
+        4.0,
+        Vector3::new(0.5, 0.0, 1.0),
+        None,
+    );
     manifest_prop(
         placer,
         "Farm",
@@ -1588,6 +3130,30 @@ mod tests {
     }
 
     #[test]
+    fn urban_landmark_ids_use_snug_corridor_clearance() {
+        assert_eq!(
+            landmark_clearance_m("town_square", false),
+            URBAN_CORRIDOR_CLEARANCE_M
+        );
+        assert_eq!(
+            landmark_clearance_m("shop_row", false),
+            URBAN_CORRIDOR_CLEARANCE_M
+        );
+        assert_eq!(
+            landmark_clearance_m("watermill", false),
+            URBAN_CORRIDOR_CLEARANCE_M
+        );
+        assert_eq!(
+            landmark_clearance_m("village", false),
+            ROAD_CORRIDOR_CLEARANCE_M
+        );
+        assert_eq!(
+            landmark_clearance_m("bunting", true),
+            ROAD_CORRIDOR_CLEARANCE_M
+        );
+    }
+
+    #[test]
     fn theme_json_landmarks_merge_without_starving_themes() {
         let alpine = requests_for_theme("alpine");
         assert!(alpine.iter().any(|r| r.id == "village"));
@@ -1745,5 +3311,675 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn world_to_site_local_xz_round_trips_child_world_xz() {
+        let site = PlacedLandmark {
+            id: "shop_row".to_owned(),
+            x: 120.5,
+            z: -42.25,
+            ground_y: 12.0,
+            yaw: 1.13,
+            distance_m: 300.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 11.0,
+            reveal_x: 100.0,
+            reveal_z: -20.0,
+            reveal_m: 260.0,
+        };
+        let (wx, wz) = child_world_xz(&site, -9.5, 4.2);
+        let (lx, lz) = world_to_site_local_xz(&site, wx, wz);
+        assert!((lx - (-9.5)).abs() < 1.0e-4, "lx={lx}");
+        assert!((lz - 4.2).abs() < 1.0e-4, "lz={lz}");
+    }
+
+    #[test]
+    fn nearest_river_bank_and_connecting_road_work_on_river_course() {
+        use pp_course::{CourseRiver, RiverPoint};
+        let raw: Vec<[f32; 3]> = (0..=40)
+            .map(|i| [0.0_f32, 0.0, -(i as f32) * 4.0])
+            .collect();
+        let mut field = Field::new(&raw, 0);
+        field.set_rivers(vec![CourseRiver {
+            id: "brook".to_owned(),
+            width_m: 12.0,
+            depth_m: 2.0,
+            points: vec![
+                RiverPoint {
+                    x: 24.0,
+                    z: 0.0,
+                    water_y: -1.5,
+                },
+                RiverPoint {
+                    x: 24.0,
+                    z: -160.0,
+                    water_y: -2.5,
+                },
+            ],
+        }]);
+
+        let bank = nearest_river_bank(&field, 14.0, -80.0, 60.0).expect("river bank");
+        assert!((bank.center_x - 24.0).abs() < 1.0e-3);
+        assert!((bank.center_z - (-80.0)).abs() < 1.0e-3);
+        assert!((bank.water_y - (-2.0)).abs() < 1.0e-3);
+        assert!(
+            bank.to_site_x < -0.99,
+            "normal should point toward site (-X)"
+        );
+
+        let site = PlacedLandmark {
+            id: "river_dock".to_owned(),
+            x: 14.0,
+            z: -80.0,
+            ground_y: 0.0,
+            yaw: std::f32::consts::FRAC_PI_2,
+            distance_m: 80.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 10.0,
+            reveal_x: 0.0,
+            reveal_z: -50.0,
+            reveal_m: 50.0,
+        };
+        let edge = road_edge_local_from(&field, &site, Vector3::ZERO, None).expect("road edge");
+        let (edge_wx, edge_wz) = child_world_xz(&site, edge.x, edge.z);
+        let edge_dist = field.road_segment_distance(edge_wx, edge_wz);
+        assert!(
+            (edge_dist - CONNECTING_ROAD_EDGE_DIST_M).abs() < 0.1,
+            "road edge dist={edge_dist:.3}"
+        );
+        let samples = connecting_road_samples(&field, &site, edge, Vector3::ZERO);
+        assert!(samples.len() >= 6, "expected dense gravel lane samples");
+    }
+
+    #[test]
+    fn connecting_road_starts_at_main_road_edge_hugs_ground_and_stops_before_river() {
+        use crate::world::bake::{CenterPoint, build_road_ribbon_data};
+        use pp_course::{CourseRiver, RiverPoint};
+
+        // Straight road along +X at z = 0, road ribbon elevation y = 10.08 m.
+        let mut raw = Vec::new();
+        let mut x = -60.0_f32;
+        while x <= 180.0 {
+            raw.push([x, 10.08, 0.0]);
+            x += 2.0;
+        }
+        let mut field = Field::new(&raw, 3);
+        field.use_relief_reach(pp_view::theme::Theme::builtin().relief.clone(), 3, 256.0);
+        // Authored river behind the shop block at z = 25, width 10 -> edge z = 20.
+        field.set_rivers(vec![CourseRiver {
+            id: "back_creek".to_owned(),
+            width_m: 10.0,
+            depth_m: 3.0,
+            points: vec![
+                RiverPoint {
+                    x: 40.0,
+                    z: 25.0,
+                    water_y: 8.0,
+                },
+                RiverPoint {
+                    x: 120.0,
+                    z: 25.0,
+                    water_y: 8.0,
+                },
+            ],
+        }]);
+
+        // Streetfront shop_row on right (+Z) side of road at road_m = 10.5, yaw = 0 (-Z faces road).
+        let ground_y = field.height(60.0, 10.5);
+        let site = PlacedLandmark {
+            id: "shop_row".to_owned(),
+            x: 60.0,
+            z: 10.5,
+            ground_y,
+            yaw: 0.0,
+            distance_m: 120.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 20.0,
+            reveal_x: 30.0,
+            reveal_z: 0.0,
+            reveal_m: 90.0,
+        };
+
+        let start = road_edge_local_from(
+            &field,
+            &site,
+            Vector3::new(23.5, 0.0, 0.0),
+            Some((0.0, -1.0)),
+        )
+        .expect("alley road edge");
+        let (start_wx, start_wz) = child_world_xz(&site, start.x, start.z);
+        assert!(
+            (field.road_segment_distance(start_wx, start_wz) - CONNECTING_ROAD_EDGE_DIST_M).abs()
+                < 0.1,
+            "side-alley should start flush at main road edge (~2.2 m)"
+        );
+
+        let samples = connecting_road_samples(&field, &site, start, Vector3::new(23.5, 0.0, 18.0));
+        assert!(samples.len() >= 10, "expected dense alley samples");
+        for sample in &samples {
+            let (wx, wz) = child_world_xz(&site, sample.position.x, sample.position.z);
+            let expect_y = field.height(wx, wz) + 0.08 - site.ground_y;
+            assert!(
+                (sample.position.y - expect_y).abs() < 1.0e-4,
+                "sample y {:.4} != ground+0.08 {:.4}",
+                sample.position.y,
+                expect_y
+            );
+            assert!(
+                !field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M),
+                "alley sample at ({wx:.2}, {wz:.2}) entered authored river"
+            );
+        }
+
+        let points: Vec<CenterPoint> = samples
+            .iter()
+            .map(|s| CenterPoint {
+                distance_m: s.distance_m,
+                position: [s.position.x, s.position.y, s.position.z],
+                tangent: [s.tangent.x, s.tangent.y, s.tangent.z],
+            })
+            .collect();
+        let ribbon = build_road_ribbon_data(&points, 4.0, None);
+        assert!(!ribbon.positions.is_empty(), "expected road ribbon mesh");
+
+        // Rural site past the 24 m exact-segment threshold (e.g. village / farmhouse at 42 m)
+        // must still resolve its gradient toward the main road edge cleanly.
+        let rural = PlacedLandmark {
+            id: "farmhouse".to_owned(),
+            x: 60.0,
+            z: -42.0,
+            ground_y: field.height(60.0, -42.0),
+            yaw: std::f32::consts::PI,
+            distance_m: 120.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 16.0,
+            reveal_x: 30.0,
+            reveal_z: 0.0,
+            reveal_m: 90.0,
+        };
+        let rural_edge =
+            road_edge_local_from(&field, &rural, Vector3::ZERO, None).expect("rural road edge");
+        let (rwx, rwz) = child_world_xz(&rural, rural_edge.x, rural_edge.z);
+        assert!(
+            (field.road_segment_distance(rwx, rwz) - CONNECTING_ROAD_EDGE_DIST_M).abs() < 0.1,
+            "rural driveway should start at main road edge (~2.2 m)"
+        );
+    }
+
+    #[test]
+    fn town_sidewalk_and_plaza_slabs_align_flush_with_curb_and_skip_rivers() {
+        use pp_course::{CourseRiver, RiverPoint};
+
+        let mut raw = Vec::new();
+        let mut x = -60.0_f32;
+        while x <= 180.0 {
+            raw.push([x, 10.08, 0.0]);
+            x += 2.0;
+        }
+        let mut field = Field::new(&raw, 3);
+        field.use_relief_reach(pp_view::theme::Theme::builtin().relief.clone(), 3, 256.0);
+        field.set_rivers(vec![CourseRiver {
+            id: "town_brook".to_owned(),
+            width_m: 10.0,
+            depth_m: 3.0,
+            points: vec![
+                RiverPoint {
+                    x: 40.0,
+                    z: 28.0,
+                    water_y: 8.0,
+                },
+                RiverPoint {
+                    x: 120.0,
+                    z: 28.0,
+                    water_y: 8.0,
+                },
+            ],
+        }]);
+
+        let shop_site = PlacedLandmark {
+            id: "shop_row".to_owned(),
+            x: 60.0,
+            z: 10.5,
+            ground_y: field.height(60.0, 10.5),
+            yaw: 0.0,
+            distance_m: 120.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 20.0,
+            reveal_x: 30.0,
+            reveal_z: 0.0,
+            reveal_m: 90.0,
+        };
+        let curb_z = sidewalk_curb_local_z(&field, &shop_site).expect("shop_row curb_z");
+        assert!(
+            (curb_z - (-6.95)).abs() < 0.05,
+            "expected curb_z ≈ -6.95 for road_m=10.5, got {curb_z:.3}"
+        );
+        // Sidewalk slab at local_z = curb_z + 2.75 puts front curb (-2.80 m) at road_dist ≈ 3.50 m
+        // and slab centre cleanly outside the ±3.5 m carriageway.
+        for lx in [-19.0_f32, -9.5, 0.0, 9.5, 19.0] {
+            let (wx, wz) = child_world_xz(&shop_site, lx, curb_z + 2.75);
+            assert!(
+                paving_prop_allowed(&field, wx, wz),
+                "sidewalk slab at lx={lx} should be allowed"
+            );
+            let (curb_wx, curb_wz) = child_world_xz(&shop_site, lx, curb_z + 2.75 - 2.80);
+            let curb_dist = field.road_segment_distance(curb_wx, curb_wz);
+            assert!(
+                (curb_dist - 3.50).abs() < 0.08,
+                "front curb at lx={lx} should sit at road_dist ≈ 3.50 m, got {curb_dist:.3}"
+            );
+        }
+        // Paving slab centre on the road carriageway or inside a river must be rejected.
+        assert!(!paving_prop_allowed(&field, 60.0, 2.0));
+        assert!(!paving_prop_allowed(&field, 60.0, 28.0));
+    }
+
+    #[test]
+    fn water_table_rejects_terrestrial_props_and_allows_aquatic_waterline_props() {
+        let raw: Vec<[f32; 3]> = (0..=40)
+            .map(|i| [0.0_f32, 10.08, -(i as f32) * 4.0])
+            .collect();
+        let mut field = Field::new(&raw, 0);
+
+        // Without a flat water table, every landmark prop is allowed at any elevation.
+        assert!(!is_below_water_table(
+            &field,
+            -10.0,
+            WATER_TABLE_LANDMARK_DRY_MARGIN_M
+        ));
+        assert!(landmark_prop_water_allowed(&field, "pp_willow_1", -10.0));
+        assert!(landmark_prop_water_allowed(&field, "pp_fence", -10.0));
+
+        let wy = -2.4_f32;
+        field.set_water_table_y(Some(wy));
+        let boundary = wy + WATER_TABLE_LANDMARK_DRY_MARGIN_M;
+
+        assert!(is_below_water_table(
+            &field,
+            wy,
+            WATER_TABLE_LANDMARK_DRY_MARGIN_M
+        ));
+        assert!(is_below_water_table(
+            &field,
+            boundary,
+            WATER_TABLE_LANDMARK_DRY_MARGIN_M
+        ));
+        assert!(!is_below_water_table(
+            &field,
+            boundary + 0.05,
+            WATER_TABLE_LANDMARK_DRY_MARGIN_M
+        ));
+
+        // Non-aquatic terrestrial props must not spawn at or below water_table_y + 0.45 m.
+        for id in [
+            "pp_willow_1",
+            "pp_willow_2",
+            "pp_broadleaf_1",
+            "pp_fence",
+            "pp_house_1",
+            "pp_bench_planter",
+        ] {
+            assert!(
+                !landmark_prop_water_allowed(&field, id, wy - 0.50),
+                "{id} should be rejected underwater"
+            );
+            assert!(
+                !landmark_prop_water_allowed(&field, id, wy),
+                "{id} should be rejected at waterline"
+            );
+            assert!(
+                !landmark_prop_water_allowed(&field, id, boundary),
+                "{id} should be rejected at water_table_y + 0.45 m"
+            );
+            assert!(
+                landmark_prop_water_allowed(&field, id, boundary + 0.05),
+                "{id} should be allowed above water_table_y + 0.45 m"
+            );
+        }
+
+        // Reeds grow along the shallow waterline band [wy - 0.35, wy + 0.55].
+        assert!(landmark_prop_water_allowed(&field, "pp_reeds", wy - 0.35));
+        assert!(landmark_prop_water_allowed(&field, "pp_reeds", wy));
+        assert!(landmark_prop_water_allowed(&field, "pp_reeds", wy + 0.30));
+        assert!(landmark_prop_water_allowed(&field, "pp_reeds", wy + 0.55));
+        assert!(!landmark_prop_water_allowed(&field, "pp_reeds", wy - 0.80));
+        assert!(!landmark_prop_water_allowed(&field, "pp_reeds", wy + 1.20));
+
+        // Docks, watermills, and quay walls remain allowed at the waterline.
+        for aquatic_id in ["pp_dock_boat", "pp_watermill", "pp_quay_wall"] {
+            assert!(is_aquatic_landmark_prop(aquatic_id));
+            assert!(
+                landmark_prop_water_allowed(&field, aquatic_id, wy),
+                "{aquatic_id} should remain allowed at waterline"
+            );
+            assert!(
+                landmark_prop_water_allowed(&field, aquatic_id, wy - 0.25),
+                "{aquatic_id} should remain allowed slightly below waterline"
+            );
+        }
+    }
+
+    #[test]
+    fn willow_grove_nudges_onto_dry_shoreline_and_auto_sites_skip_wet_ground() {
+        use pp_course::{CourseRiver, RiverPoint};
+
+        let raw: Vec<[f32; 3]> = (0..=40)
+            .map(|i| [0.0_f32, 10.08, -(i as f32) * 4.0])
+            .collect();
+        let mut field = Field::new(&raw, 0);
+        let wy = -2.4_f32;
+        field.set_water_table_y(Some(wy));
+        // River channel along x = -24 (water edges x = -32..-16), dry bank rising toward road x = 0.
+        field.set_rivers(vec![CourseRiver {
+            id: "valley_river".to_owned(),
+            width_m: 16.0,
+            depth_m: 3.0,
+            points: vec![
+                RiverPoint {
+                    x: -24.0,
+                    z: 0.0,
+                    water_y: wy,
+                },
+                RiverPoint {
+                    x: -24.0,
+                    z: -160.0,
+                    water_y: wy,
+                },
+            ],
+        }]);
+
+        // Willow site pinned at x = -18 (submerged inside the river bank), yaw = -PI/2 so
+        // local -Z points toward the road (+X).
+        let site = PlacedLandmark {
+            id: "willow_grove".to_owned(),
+            x: -18.0,
+            z: -80.0,
+            ground_y: field.height(-18.0, -80.0),
+            yaw: -std::f32::consts::FRAC_PI_2,
+            distance_m: 80.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 14.0,
+            reveal_x: 0.0,
+            reveal_z: -50.0,
+            reveal_m: 50.0,
+        };
+        assert!(
+            is_below_water_table(&field, site.ground_y, WATER_TABLE_LANDMARK_DRY_MARGIN_M),
+            "nominal willow site should start submerged (ground_y={:.2})",
+            site.ground_y
+        );
+
+        let nudged = find_dry_willow_local(
+            &field,
+            &site,
+            (0.0, 0.0),
+            ROAD_CORRIDOR_CLEARANCE_M,
+            3.0,
+            &[],
+        )
+        .expect("willow should nudge onto nearby dry bank");
+        let (wx, wz) = child_world_xz(&site, nudged.0, nudged.1);
+        let gy = field.height(wx, wz);
+        assert!(
+            !is_below_water_table(&field, gy, WATER_TABLE_LANDMARK_DRY_MARGIN_M),
+            "nudged willow must sit strictly above water_table_y + 0.45 m (gy={gy:.2})"
+        );
+        assert!(
+            child_clears_road_with(&field, wx, wz, ROAD_CORRIDOR_CLEARANCE_M, 3.0),
+            "nudged willow must still clear the road corridor"
+        );
+        assert!(
+            !field.is_in_river(wx, wz, 0.5),
+            "nudged willow must sit outside the river channel"
+        );
+
+        // Auto-placed countryside sites reject both river centres and narrow banks whose
+        // footprint probes dip into the river/water table, while allowing dry hillside sites.
+        assert!(!auto_landmark_site_dry(&field, -24.0, -80.0, 15.0));
+        assert!(!auto_landmark_site_dry(&field, -12.0, -80.0, 15.0));
+        assert!(auto_landmark_site_dry(&field, 24.0, -80.0, 15.0));
+
+        // When the entire terrain sits below the water table, willows skip cleanly and
+        // auto-placed countryside landmarks are skipped while pinned landmarks remain.
+        field.set_water_table_y(Some(50.0));
+        assert!(
+            find_dry_willow_local(
+                &field,
+                &site,
+                (0.0, 0.0),
+                ROAD_CORRIDOR_CLEARANCE_M,
+                3.0,
+                &[],
+            )
+            .is_none(),
+            "completely submerged willow should skip instead of spawning underwater"
+        );
+        assert!(!auto_landmark_site_dry(&field, 24.0, -80.0, 15.0));
+
+        let radius = 200.0_f64;
+        let lap_m = radius * std::f64::consts::TAU;
+        let json = format!(
+            r#"{{
+                "name": "Flooded Valley",
+                "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+                "segments": [{{"type": "arc", "radius_m": {radius}, "angle_rad": {tau}}}],
+                "grade": [{{"type": "hold", "length_m": {lap_m}, "grade_pct": 0.0}}],
+                "landmarks": [
+                    {{"id": "river_dock", "distance_m": 120.0, "side": "left", "road_m": 16.0, "footprint_m": 12.0}},
+                    {{"id": "watermill", "distance_m": 320.0, "side": "right", "road_m": 16.0, "footprint_m": 14.0}},
+                    {{"id": "willow_grove", "distance_m": 520.0, "side": "left", "road_m": 16.0, "footprint_m": 14.0}}
+                ]
+            }}"#,
+            tau = std::f64::consts::TAU
+        );
+        let course: Course = json.parse().expect("course");
+        let mut loop_raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            loop_raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 4.0;
+        }
+        let mut flooded_field = Field::new(&loop_raw, 1);
+        flooded_field.set_water_table_y(Some(50.0));
+        let placed =
+            plan_landmarks_for_field(&course, 1, &requests_for_theme("alpine"), &flooded_field);
+        assert!(
+            placed.iter().any(|s| s.id == "river_dock"),
+            "pinned river_dock should remain"
+        );
+        assert!(
+            placed.iter().any(|s| s.id == "watermill"),
+            "pinned watermill should remain"
+        );
+        assert!(
+            placed.iter().any(|s| s.id == "willow_grove"),
+            "pinned willow_grove should remain"
+        );
+        assert!(
+            placed
+                .iter()
+                .all(|s| matches!(s.id.as_str(), "river_dock" | "watermill" | "willow_grove")),
+            "no auto-placed countryside landmarks should spawn below the water table, got: {:?}",
+            placed.iter().map(|s| s.id.as_str()).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn river_dock_snaps_to_water_table_shoreline_when_no_river_is_nearby() {
+        use pp_course::{CourseRiver, RiverPoint};
+
+        let radius = 200.0_f64;
+        let lap_m = radius * std::f64::consts::TAU;
+        let wy = -2.4_f32;
+        let json = format!(
+            r#"{{
+                "name": "Lake Towpath",
+                "water_table_y": {wy},
+                "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+                "segments": [{{"type": "arc", "radius_m": {radius}, "angle_rad": {tau}}}],
+                "grade": [{{"type": "hold", "length_m": {lap_m}, "grade_pct": 0.0}}],
+                "zones": [
+                    {{"id": "towpath", "start_m": 0.0, "end_m": {lap_m}, "enclosure": "open-left", "cut_side": "right"}}
+                ],
+                "landmarks": [
+                    {{"id": "river_dock", "distance_m": 200.0, "side": "left", "road_m": 18.0, "footprint_m": 12.0}}
+                ]
+            }}"#,
+            tau = std::f64::consts::TAU
+        );
+        let course: Course = json.parse().expect("course");
+        let mut loop_raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            loop_raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 4.0;
+        }
+        let mut field = Field::new(&loop_raw, 0);
+        field.set_course_zones(&course);
+        field.use_relief_reach(pp_view::theme::Theme::builtin().relief.clone(), 0, 128.0);
+        field.set_water_table_y(course.water_table_y());
+
+        let placed = plan_landmarks_for_field(&course, 0, &requests_for_theme("alpine"), &field);
+        let site = placed
+            .iter()
+            .find(|s| s.id == "river_dock")
+            .expect("pinned river_dock");
+
+        // A river polyline more than 40 m away must not hijack the open-lake dock.
+        field.set_rivers(vec![CourseRiver {
+            id: "far_bridge_river".to_owned(),
+            width_m: 14.0,
+            depth_m: 2.5,
+            points: vec![
+                RiverPoint {
+                    x: site.x + 120.0,
+                    z: site.z - 20.0,
+                    water_y: wy,
+                },
+                RiverPoint {
+                    x: site.x + 120.0,
+                    z: site.z + 20.0,
+                    water_y: wy,
+                },
+            ],
+        }]);
+        assert!(
+            nearest_river_bank(&field, site.x, site.z, RIVER_DOCK_MAX_RIVER_DIST_M).is_none(),
+            "river > 40 m away should fall through to water-table shoreline snapping"
+        );
+
+        let shore = water_table_shoreline(&field, site).expect("open water-table shoreline");
+        assert!((shore.water_y - wy).abs() < 1.0e-5);
+        let shore_ground_y = field.height(shore.shore_x, shore.shore_z);
+        assert!(
+            (shore_ground_y - wy).abs() < 0.15,
+            "dock should snap to water_table_y={wy:.2}, got ground_y={shore_ground_y:.3}"
+        );
+        let shore_road_dist = field.road_segment_distance(shore.shore_x, shore.shore_z);
+        assert!(
+            (WATER_TABLE_SHORE_START_M..=WATER_TABLE_SHORE_END_M).contains(&shore_road_dist),
+            "shoreline road_dist={shore_road_dist:.2} outside 8..=75 m probe band"
+        );
+
+        // `pp_dock_boat` juts waterward along glTF `-Z`: (-sin(yaw), -cos(yaw)) must point
+        // straight along the site's outward side vector (sin(site.yaw), cos(site.yaw)).
+        let (out_x, out_z) = site.yaw.sin_cos();
+        let dock_fwd_x = -shore.dock_yaw.sin();
+        let dock_fwd_z = -shore.dock_yaw.cos();
+        let align = dock_fwd_x * out_x + dock_fwd_z * out_z;
+        assert!(
+            align > 0.999,
+            "pp_dock_boat glTF -Z should point straight out over the lake (dot={align:.4})"
+        );
+
+        // Dry dock landing and gravel connecting spur stop cleanly above water_table_y + 0.25 m.
+        let (lwx, lwz) = child_world_xz(site, 0.0, shore.landing_local_z);
+        let landing_y = field.height(lwx, lwz);
+        assert!(
+            landing_y > wy + WATER_TABLE_DOCK_LANDING_MARGIN_M,
+            "dock landing must stay above wy + 0.25 m (landing_y={landing_y:.3})"
+        );
+        let landing_local = Vector3::new(0.0, 0.0, shore.landing_local_z);
+        let start_local = road_edge_local_from(&field, site, landing_local, Some((0.0, -1.0)))
+            .expect("road edge");
+        let spur = connecting_road_samples(&field, site, start_local, landing_local);
+        assert!(spur.len() >= 2, "expected gravel spur samples to dock");
+        for sample in &spur {
+            let (swx, swz) = child_world_xz(site, sample.position.x, sample.position.z);
+            let sy = field.height(swx, swz);
+            assert!(
+                sy > wy + WATER_TABLE_DOCK_LANDING_MARGIN_M,
+                "gravel spur sample dipped into waterline (sy={sy:.3}, wy={wy:.2})"
+            );
+        }
+        let clipped_spur = connecting_road_samples(
+            &field,
+            site,
+            start_local,
+            Vector3::new(0.0, 0.0, shore.shore_local_z + 10.0),
+        );
+        assert!(clipped_spur.len() >= 2);
+        for sample in &clipped_spur {
+            let (swx, swz) = child_world_xz(site, sample.position.x, sample.position.z);
+            let sy = field.height(swx, swz);
+            assert!(
+                sy > wy + WATER_TABLE_DOCK_LANDING_MARGIN_M,
+                "clipped spur should stop before wy + 0.25 m (sy={sy:.3})"
+            );
+        }
+
+        // Flanking shoreline reed probes (+/-5..12 m) land inside the valid reed waterline band.
+        for along_x in [-11.5_f32, -5.4, 5.6, 11.8] {
+            let flank_lz = probe_water_table_crossing_local_z(
+                &field,
+                site,
+                wy,
+                along_x,
+                shore.probe_start_local_z,
+                shore.probe_end_local_z,
+            )
+            .expect("flank shoreline");
+            let (rwx, rwz) = child_world_xz(site, along_x, flank_lz);
+            assert!(
+                landmark_prop_water_allowed(&field, "pp_reeds", field.height(rwx, rwz)),
+                "flank reeds at along_x={along_x} should sit on the waterline"
+            );
+        }
+
+        // A river polyline within 40 m still takes the existing `nearest_river_bank` path.
+        field.set_rivers(vec![CourseRiver {
+            id: "nearby_brook".to_owned(),
+            width_m: 12.0,
+            depth_m: 2.0,
+            points: vec![
+                RiverPoint {
+                    x: site.x + out_x * 20.0 - out_z * 20.0,
+                    z: site.z + out_z * 20.0 + out_x * 20.0,
+                    water_y: wy,
+                },
+                RiverPoint {
+                    x: site.x + out_x * 20.0 + out_z * 20.0,
+                    z: site.z + out_z * 20.0 - out_x * 20.0,
+                    water_y: wy,
+                },
+            ],
+        }]);
+        assert!(
+            nearest_river_bank(&field, site.x, site.z, RIVER_DOCK_MAX_RIVER_DIST_M).is_some(),
+            "river within 40 m must keep using nearest_river_bank"
+        );
+
+        // Without a flat water table, `water_table_shoreline` returns None.
+        field.set_water_table_y(None);
+        assert!(water_table_shoreline(&field, site).is_none());
     }
 }

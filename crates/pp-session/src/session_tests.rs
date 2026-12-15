@@ -1810,40 +1810,41 @@ fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
     let started = Instant::now();
     let catalog = session.course_catalog();
     eprintln!("course_catalog first call {:?}", started.elapsed());
-    assert_eq!(catalog.len(), 12);
+    assert_eq!(catalog.len(), 13);
     assert_eq!(catalog[0].name, "Penguin Pass");
     assert_eq!(catalog[0].theme, "alpine");
     assert!(matches!(catalog[0].choice, CourseChoice::PenguinPass));
-    assert_eq!(catalog[1].name, "Rolling 5 km");
-    assert_eq!(catalog[2].name, "Rolling 10 km");
-    assert_eq!(catalog[3].name, "Rolling gravel 10 km");
-    assert_eq!(catalog[3].theme, "alpine");
-    assert!(!catalog[3].bots);
-    assert_eq!(catalog[4].name, "Mountain 10 km");
+    assert_eq!(catalog[1].name, "Millbrook Crossing");
+    assert_eq!(catalog[2].name, "Rolling 5 km");
+    assert_eq!(catalog[3].name, "Rolling 10 km");
+    assert_eq!(catalog[4].name, "Rolling gravel 10 km");
     assert_eq!(catalog[4].theme, "alpine");
-    assert_eq!(catalog[5].name, "Desert 10 km");
-    assert_eq!(catalog[5].theme, "desert");
-    assert_eq!(catalog[6].name, "Desert gravel 10 km");
+    assert!(!catalog[4].bots);
+    assert_eq!(catalog[5].name, "Mountain 10 km");
+    assert_eq!(catalog[5].theme, "alpine");
+    assert_eq!(catalog[6].name, "Desert 10 km");
     assert_eq!(catalog[6].theme, "desert");
-    assert!(!catalog[6].bots);
-    assert_eq!(catalog[7].name, "Flat 10 km");
-    assert_eq!(catalog[7].theme, "alpine");
-    assert_eq!(catalog[8].name, "Rolling 20 km");
-    assert_eq!(catalog[9].name, "Desert 20 km");
-    assert_eq!(catalog[9].theme, "desert");
-    assert_eq!(catalog[10].name, "Endless Road");
-    assert_eq!(catalog[11].name, "Lonely Road");
-    assert!((catalog[1].length_m - 5_000.0).abs() < 200.0);
-    assert!((catalog[7].length_m - 10_000.0).abs() < 200.0);
-    assert!(
-        (catalog[8].length_m - 20_000.0).abs() < 1_000.0,
-        "{}",
-        catalog[8].length_m
-    );
+    assert_eq!(catalog[7].name, "Desert gravel 10 km");
+    assert_eq!(catalog[7].theme, "desert");
+    assert!(!catalog[7].bots);
+    assert_eq!(catalog[8].name, "Flat 10 km");
+    assert_eq!(catalog[8].theme, "alpine");
+    assert_eq!(catalog[9].name, "Rolling 20 km");
+    assert_eq!(catalog[10].name, "Desert 20 km");
+    assert_eq!(catalog[10].theme, "desert");
+    assert_eq!(catalog[11].name, "Endless Road");
+    assert_eq!(catalog[12].name, "Lonely Road");
+    assert!((catalog[2].length_m - 5_000.0).abs() < 200.0);
+    assert!((catalog[8].length_m - 10_000.0).abs() < 200.0);
     assert!(
         (catalog[9].length_m - 20_000.0).abs() < 1_000.0,
         "{}",
         catalog[9].length_m
+    );
+    assert!(
+        (catalog[10].length_m - 20_000.0).abs() < 1_000.0,
+        "{}",
+        catalog[10].length_m
     );
     for option in catalog {
         assert!(option.profile.len() <= 64, "{}", option.profile.len());
@@ -1854,16 +1855,16 @@ fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
     let cached = cached_at.elapsed();
     eprintln!("course_catalog cached call {cached:?}");
     assert!(cached < Duration::from_millis(50), "{cached:?}");
-    assert_eq!(again[3].name, "Rolling gravel 10 km");
+    assert_eq!(again[4].name, "Rolling gravel 10 km");
 
     assert!(session.reroll(0).is_none());
-    assert!(session.reroll(11).is_none());
-    let endless_roll = session.reroll(10).expect("endless reroll");
+    assert!(session.reroll(12).is_none());
+    let endless_roll = session.reroll(11).expect("endless reroll");
     assert!(matches!(
         endless_roll.choice,
         CourseChoice::Endless { seed: 2 }
     ));
-    let rolled = session.reroll(7).expect("new flat route");
+    let rolled = session.reroll(8).expect("new flat route");
     match &rolled.choice {
         CourseChoice::Generated {
             terrain,
@@ -1876,12 +1877,13 @@ fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
         }
         CourseChoice::PenguinPass => panic!("flat row should stay generated"),
         CourseChoice::LonelyRoad => panic!("flat row should stay generated"),
+        CourseChoice::MillbrookCrossing => panic!("flat row should stay generated"),
         CourseChoice::Custom { .. } => panic!("flat row should stay generated"),
         CourseChoice::Endless { .. } | CourseChoice::Trail { .. } => {
             panic!("flat row should stay generated")
         }
     }
-    assert_eq!(session.course_catalog()[7].name, "Flat 10 km");
+    assert_eq!(session.course_catalog()[8].name, "Flat 10 km");
     assert_eq!(session.course_choice(), &CourseChoice::PenguinPass);
 }
 
@@ -1909,7 +1911,7 @@ fn custom_routes_register_catalog_select_and_reverse() {
         session.course_choice(),
         CourseChoice::Custom { .. }
     ));
-    assert_eq!(session.course_catalog().len(), 12);
+    assert_eq!(session.course_catalog().len(), 13);
 
     session.register_routes(vec![RouteEntry {
         id: CUSTOM_ID.to_owned(),
@@ -1918,7 +1920,7 @@ fn custom_routes_register_catalog_select_and_reverse() {
         user_route: true,
     }]);
     let catalog = session.course_catalog();
-    assert_eq!(catalog.len(), 13);
+    assert_eq!(catalog.len(), 14);
     let row = catalog.last().expect("custom row");
     assert_eq!(row.theme, "desert");
     assert_eq!(row.mood, "solitary");

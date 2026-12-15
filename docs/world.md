@@ -69,11 +69,74 @@ share the same bank height (`road_bank_tyre_dy`). Speed-coupled corner lean uses
 camera rolls via `chase_corner_roll_rad` and clamps height to 3.85 m under gallery
 roofs. Authored `galleries` tile CC0 `pp_avalanche_gallery_bay` modules (open-side
 yaw for valley colonnades) or `pp_rock_tunnel_portal` / `pp_rock_tunnel_bay` chains;
-scatter, guardrails, and kilometre posts skip the covered corridor.
+scatter, guardrails, and kilometre posts skip the covered corridor. For
+`RockTunnel` (`cliff_side == 0`) mounds, `Field::with_gallery_mounds` arches real
+alpine terrain continuously over the tunnel roof (`road_y + 11.5..13.5 m`, tapering
+off across `14..46 m` laterally and keeping the open approach road in front of the
+stone portal clear), while `Field::in_tunnel_portal_hole` marks the entrance and
+exit doorway openings (`|across| <= 4.65 m`, `|along| ∈ [half_length_m − 6.5,
+half_length_m + 6.5]`) so `bake::build_chunk_mesh` skips the terrain quads crossing
+the stone portal mouth with zero stray dirt triangles and zero sky gaps past the
+`±8.2 m` stone wing-walls.
 `CourseKind::Trail` routes use dedicated CC0 singletrack textures
 (`godot/assets/penguin-pass/textures/trail_gravel.png` and `trail_dirt.png`,
 `tile_m` 2.0 m and 2.2 m) with single-line centre wear and noise-feathered verge
 edges, distinct from the 7.2 m `road_gravel` and `road_dirt` road textures.
+
+**Millbrook Crossing** (`millbrook_crossing`) ships a valley alpine lake on a flat
+water table (`water_table_y: -2.40 m`) paired with three short perpendicular bridge
+inlet/outlet `rivers` (`mill_outlet`, `north_inlet`, `west_outlet`) under three
+styled bridge crossings, plus a grade-separated Figure-8 crossing where the upper
+ridge road passes `14.5 m` above the `72 m` `RockTunnel` (`closed_course_field`
+omits interior rock-tunnel samples from the roadbed heightfield so the upper road
+owns the hillside above the barrel vault, while `build_chunk_mesh` subdivides
+portal zones into `1.0 m` fine sub-quads for razor-clean doorway cuts).
+Authored `rivers` on a course shape a grounded U-shaped channel into
+[`pp_world::Field::height`] via [`Field::set_rivers`]: the bed sits cleanly at
+`water_y − depth_m`, banks smoothstep-blend back to natural relief over roughly
+4–12 m, and parallel road shoulders stay protected within 4.5 m of the centreline
+except under bridge [`GroundNotch`] spans. When a course declares `water_table_y`,
+[`Field::set_water_table_y`] switches river carving to strictly **down-carve only**
+(and smoothly submerges low levee strips into the water table so floating berms
+cannot form inside the lake), `plan_bridges` omits legacy creek water pieces, and
+`plan_rivers` emits one flat `~24 m`-subdivided matte water-table plane at exact
+`water_table_y` spanning the union of the course and river bounding boxes padded
+by `180 m` so both carved riverbeds and naturally low valley basins fill
+seamlessly with water. When `water_table_y` is omitted, sloped river ribbons still
+raise bank lips to `water_y + 0.35 m` (so floating water edges cannot open over
+low ground) and `plan_rivers` resamples each directed river every ~3 m with
+Catmull–Rom smoothing at `width_m / 2 + 1.5 m` half-width. Both modes upload with
+the shared matte travel-poster water shader (`diffuse_burley`, glacier-teal
+`#317688`, bank `#488E96`, downstream flow bands, soft bank foam, light sky
+fresnel). Scatter, landmarks, and audio query [`Field::river_edge_distance_m`],
+[`Field::is_in_river`], and [`Field::water_table_y`]. Closed courses call
+`set_rivers` and `set_water_table_y` from `closed_course_field` after bridge
+notches. Terrestrial scatter (trees, bushes, grass, flowers, rocks, posts) and
+non-aquatic landmark props skip both `is_in_river(..., 0.8 m)` and ground at or
+below `water_table_y + 0.45 m` so foliage and buildings never stand underwater;
+`QuayWall` furniture automatically prefers the lower lake-facing shore when no
+river polyline is within `30 m`. Riverside `watermill` landmarks snap directly to
+`Field::rivers()`, while `river_dock` snaps to an authored river within `40 m` or
+marches outward to the exact `water_table_y` lake shoreline, seating `pp_dock_boat`
+right on the water edge with flanking `pp_reeds` and a dry gravel landing spur.
+
+Town blocks (`shop_row`, `town_square`, and `town_church`) pave their street
+frontages and civic courtyards with modular 3D glTF slabs (`pp_sidewalk_slab`
+overlapped at `9.50 m` pitch flush against the outer road shoulder at
+`road_dist ≈ 3.50 m`, and `12 m × 12 m` `pp_plaza_slab` tiles under shop
+courtyards, the `3×2` town square, and the `2×2` churchyard), seating street
+lamps, benches, stalls, and civic props directly atop the raised stonework while
+keeping `manifest_paving_prop` clear of the `±3.5 m` carriageway and authored
+rivers. Town side-streets, civic entries, and rural driveways continue to use real
+[`road::build_ribbon`] connectors (`build_connecting_road` in `landmarks.rs`)
+instead of flat procedural aprons. Each connector starts flush at the main road
+edge (`road_dist ≈ 2.2 m`, tucked cleanly under the paved carriageway), hugs
+`Field::height(wx, wz) + 0.08 m`, and stops cleanly before any authored river:
+`shop_row` blocks add perpendicular `4.0 m` cobblestone side-alleys at
+`local_x = +23.5 m`, `town_square` and `town_church` add `4.0–4.2 m` cobble
+entry roads (`road_cobble_material`), and rural/riverside sites (`watermill`,
+`river_dock`, `farmhouse`/`farmstead`, `winery`/`mill`, and `village`) link to
+the main road with `3.8–4.0 m` gravel lanes (`road_gravel_material`).
 
 A course crossing cuts the ground under its span down to the deck drop. The
 notch sits centred under the bridge along terrain-driven flow (42 m samples on
@@ -85,11 +148,17 @@ approach), spanning 16.8 m across
 the flow (8.4 m each side, clearing only the creek under the arch and each
 culvert mouth), with compact 3.8 m side blends and no basin pads. The floor
 sits 4 cm below the riverbed props so meadow grass does not poke through the
-water kit. Along that flow the game snaps `pp_creek_tunnel` → `pp_creek`
-(under the arch) → `pp_creek_tunnel`: the stream emerges from a hillside
-stone-arch culvert, flows under the bridge, and disappears into a matching
-culvert on the meadow bank without carving or uplifting a broad pond shelf.
-Scatter exclusions keep trees and rocks out of both culvert mouths.
+water kit. `CrossingStyle` selects the prop and notch inset: `StoneArch` (default)
+keeps today’s `pp_bridge` / auto `pp_viaduct` behaviour; `Viaduct` always tiles
+`pp_viaduct` with length/span scaling; `CoveredWood` uses `pp_bridge_covered`
+(3.0 m deck, abutment inset 1.85 m); `IronTruss` uses `pp_bridge_truss` (4.0 m
+deck, inset 2.25 m). The chase camera applies the same 3.85 m roof headroom
+clamp in galleries and through covered/truss bridges (±8 m along the span).
+Where a crossing sits on an authored river (`is_in_river` at the span centre,
+6 m margin), the continuous ribbon replaces the modular `pp_creek_tunnel` /
+`pp_creek` chain and culvert scatter exclusions. Elsewhere the game still snaps
+`pp_creek_tunnel` → `pp_creek` (under the arch) → `pp_creek_tunnel`. Scatter
+exclusions keep trees and rocks out of both culvert mouths when those kits spawn.
 
 Trees are the real models all the way out to the theme's visibility distance,
 about 400 m, and they fade into the fog. In `alpine.json`, vegetation follows
@@ -136,6 +205,13 @@ while `keeps_zone_scatter` honours `scatter_density` (deterministic thinning
 when `< 1.0`) and `enclosure` (`open-left` / `open-right` clear trees on the
 open drop side, `village-lane` pushes tall trees outside `16 m`, and
 `forest-tunnel` preserves full near-road forest density without vista thinning).
+`enclosure: village-lane` also engineers a level town terrace in
+`Field::height_exact`: along-track strength fades over ~30 m at zone edges, the
+building shelf from `4 m` to `24 m` off the centreline blends gently to local
+road elevation, and relief returns between `24 m` and `38 m`; river carving still
+runs afterward so creeks beside a town keep their full channel. Landmark pads
+Hermite-fade from zero within `4.2 m` of the centreline to full strength beyond
+`6.2 m` so snug ride-through plazas level without touching the paved ribbon.
 
 Landmarks that pass a look at the rider's-eye frames are placed from original
 CC0 `penguin-pass` models (`pp_*`). `pp_world::place_landmarks` places authored
@@ -154,9 +230,18 @@ deterministically varies candidate choice and rolls `rarity`. When a course
 pins `"village"` or `"hut"`, the legacy Penguin Pass fallback hooks step aside
 so the authored site is never duplicated. Every non-spanning landmark child prop
 enforces a hard world-space road-corridor clearance rule in `landmarks.rs`:
-`road_segment_distance(wx, wz) >= 7.5 m + footprint_radius_m * scale` (`4.5 m`
-ribbon half-width + `3.0 m` verge margin) and snaps its Y elevation to
-`field.height(wx, wz)`. Pastures, meadows, barns, and hay yards use wooden
+`road_segment_distance(wx, wz) >= clearance_m + footprint_radius_m * scale`
+(`ROAD_CORRIDOR_CLEARANCE_M = 7.5 m` for rural sites,
+`URBAN_CORRIDOR_CLEARANCE_M = 3.8 m` for snug ride-through town kits such as
+`town_square`, `shop_row`, `town_church`, and `watermill`) and snaps its Y
+elevation to `field.height(wx, wz)`. Modular town and riverfront landmark ids
+(`river_dock`, `willow_grove`, `redwood_grove`, spanning `bunting`) compose from
+the same manifest props with no course-specific hardcoding. Authored
+`CourseZone.furniture` (`stone-wall`, `wood-fence`, `parapet`, `quay-wall`,
+`town-lamps`; `guardrail` stays on the steep-bend builder) is planned in
+`bake::plan_zone_furniture` and drawn as grouped `MultiMeshInstance3D` props under
+`ZoneFurniture`, respecting zone enclosure, crossings, galleries, river water,
+and landmark door clearance. Pastures, meadows, barns, and hay yards use wooden
 fences (`pp_fence` + `pp_fence_post`), while village lanes and stone courtyards
 use `pp_stone_wall`. Alpine meadows/herds (`animals`, `meadow`, `herd`) and
 farmland pastures, barns, farmsteads, and hay yards spawn live animated herds

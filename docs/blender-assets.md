@@ -555,7 +555,12 @@ What held up:
 
 - **Wind outward directly.** Build boxes CCW from outside and pass an
   `expected_normal` into a face helper (`add_face`) that reverses vertex order
-  whenever `dot(normal, expected_normal) < 0`. Skip post-hoc `reverse_faces`.
+  whenever `dot(normal, expected_normal) < 0`. Skip post-hoc `reverse_faces`
+  and **never call global `bmesh.ops.recalc_face_normals(bm, faces=bm.faces)`**
+  on overlapping multi-box or per-face-vertex meshes — Blender flips
+  overlapping shells inside-out (invisible in Cycles double-sided previews,
+  completely see-through in Godot under `doubleSided: false`). Verify zero
+  closed inverted shells (`signed_volume < 0`) directly on the exported glTF.
 - **Keep gables inside the roof slab.** End the stone gable triangle at the
   outer wall plane (`X0`/`X1`) and tuck its peak a few centimetres inside the
   roof slab's vertical thickness (`roof_bot_z` to `roof_top_z`). Never place

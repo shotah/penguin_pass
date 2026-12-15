@@ -6,7 +6,7 @@
 
 use std::f32::consts::PI;
 
-use pp_course::{Course, CutSide};
+use pp_course::{Course, CourseRiver, CutSide, RiverSample, ZoneEnclosure};
 use pp_view::relief::{self, Relief};
 use pp_view::roadbed::RoadIndex;
 use pp_view::theme::Theme;
@@ -52,6 +52,40 @@ const ZONE_SIGMA_M: f32 = 45.0;
 const ZONE_FADE_START_M: f32 = 160.0;
 /// Distance from the road where directed cut bias reaches zero, metres.
 const ZONE_FADE_END_M: f32 = 240.0;
+/// Full roadbed protection from parallel river carving, metres.
+const RIVER_ROAD_PROTECT_M: f32 = 4.5;
+/// River carve begins fading in beyond this road distance, metres.
+const RIVER_ROAD_CARVE_START_M: f32 = 4.6;
+/// Full river carve strength beyond this road distance, metres.
+const RIVER_ROAD_CARVE_END_M: f32 = 7.5;
+/// Along-track fade length at `VillageLane` zone boundaries, metres.
+const VILLAGE_LANE_FADE_M: f64 = 30.0;
+/// Inside this road distance the village terrace leaves the carriageway alone, metres.
+const VILLAGE_TERRACE_INNER_M: f32 = 4.0;
+/// Full town-building shelf flattening out to this road distance, metres.
+const VILLAGE_TERRACE_FULL_M: f32 = 24.0;
+/// Outside blend back to natural relief ends here, metres.
+const VILLAGE_TERRACE_OUTER_M: f32 = 38.0;
+/// Pad effect is zero inside this road distance (paved ribbon + margin), metres.
+const PAD_ROAD_KEEP_START_M: f32 = 4.2;
+/// Pad effect reaches full strength beyond this road distance, metres.
+const PAD_ROAD_KEEP_END_M: f32 = 6.2;
+/// Muddy bank rise above the water surface at the channel lip, metres.
+const RIVER_BANK_LIP_ABOVE_WATER_M: f32 = 0.35;
+/// Extra reach beyond `half_width` for the valley water-table basin blend, metres.
+const WATER_TABLE_OUTER_BASIN_EXTRA_M: f32 = 44.0;
+/// Distance beyond `half_width` where the water-table basin blend begins fading out, metres.
+const WATER_TABLE_OUTER_FADE_START_M: f32 = 26.0;
+/// Target basin floor depth below `water_table_y` across submerged low-valley flats, metres.
+const WATER_TABLE_BASIN_DEPTH_M: f32 = 1.6;
+/// Natural terrain height above `water_table_y` up to which full basin carving applies, metres.
+const WATER_TABLE_LOW_VALLEY_FULL_M: f32 = 1.4;
+/// Natural terrain height above `water_table_y` where basin carving fades to zero, metres.
+const WATER_TABLE_LOW_VALLEY_ZERO_M: f32 = 3.0;
+/// Road distance inside which the dry shoulder stays protected from outer basin carving, metres.
+const WATER_TABLE_ROAD_KEEP_START_M: f32 = 8.0;
+/// Road distance where outer basin carving reaches full strength, metres.
+const WATER_TABLE_ROAD_KEEP_END_M: f32 = 15.0;
 
 #[derive(Clone, Copy, Debug)]
 struct CutZoneSample {
@@ -203,6 +237,60 @@ impl ZoneSpatialGrid {
         let far_fade = 1.0 - relief::smoothstep(ZONE_FADE_START_M, ZONE_FADE_END_M, dist);
         ((sum_bias / sum_w) * far_fade).clamp(-1.0, 1.0)
     }
+
+    fn terrace_strength_at(&self, x: f32, z: f32, dist: f32) -> f32 {
+        if self.samples.is_empty()
+            || dist <= VILLAGE_TERRACE_INNER_M
+            || dist >= VILLAGE_TERRACE_OUTER_M
+        {
+            return 0.0;
+        }
+        let search_r = (dist + ZONE_EXCESS_RADIUS_M).min(ZONE_QUERY_RADIUS_M);
+        let min_ix = (((x - search_r - self.origin_x) / ZONE_CELL_M).floor() as i32).max(0);
+        let max_ix =
+            (((x + search_r - self.origin_x) / ZONE_CELL_M).floor() as i32).min(self.nx - 1);
+        let min_iz = (((z - search_r - self.origin_z) / ZONE_CELL_M).floor() as i32).max(0);
+        let max_iz =
+            (((z + search_r - self.origin_z) / ZONE_CELL_M).floor() as i32).min(self.nz - 1);
+        if min_ix > max_ix || min_iz > max_iz {
+            return 0.0;
+        }
+        let max_d2 = search_r * search_r;
+        let radial_start = search_r * 0.75;
+        let dist2 = dist * dist;
+        let inv_two_sigma2 = 1.0 / (2.0 * ZONE_SIGMA_M * ZONE_SIGMA_M);
+        let mut sum_w = 0.0_f32;
+        let mut sum_strength = 0.0_f32;
+        let nx = self.nx as usize;
+        for iz in min_iz..=max_iz {
+            let row = iz as usize * nx;
+            for ix in min_ix..=max_ix {
+                let (start, len) = self.cells[row + ix as usize];
+                if len == 0 {
+                    continue;
+                }
+                let slice = &self.samples[start as usize..(start + len) as usize];
+                for sample in slice {
+                    let dx = x - sample.x;
+                    let dz = z - sample.z;
+                    let d2 = dx * dx + dz * dz;
+                    if d2 >= max_d2 {
+                        continue;
+                    }
+                    let d = d2.sqrt();
+                    let radial = 1.0 - relief::smoothstep(radial_start, search_r, d);
+                    let excess_d2 = (d2 - dist2).max(0.0);
+                    let w = (-excess_d2 * inv_two_sigma2).exp() * radial;
+                    sum_w += w;
+                    sum_strength += w * sample.both;
+                }
+            }
+        }
+        if sum_w <= 1.0e-20 {
+            return 0.0;
+        }
+        (sum_strength / sum_w).clamp(0.0, 1.0)
+    }
 }
 
 /// Cuts the meadow under a bridge span. Blends only to the sides of the road.
@@ -286,11 +374,17 @@ pub struct Field {
     /// Flat pads for landmarks, `(x, z, radius_m, height_m)`.
     pads: Vec<(f32, f32, f32, f32)>,
     notches: Vec<GroundNotch>,
+    rivers: Vec<CourseRiver>,
+    river_bounds: Vec<[f32; 4]>,
+    water_table_y: Option<f32>,
     gallery_mounds: Vec<GalleryMound>,
     bias_nx: i32,
     bias_nz: i32,
     cut_bias: Vec<f32>,
     has_explicit_zones: bool,
+    terrace_nx: i32,
+    terrace_nz: i32,
+    village_terrace: Vec<f32>,
     baked_reach_m: Option<f32>,
 }
 
@@ -404,11 +498,17 @@ impl Field {
             snow_line: 200.0,
             pads: Vec::new(),
             notches: Vec::new(),
+            rivers: Vec::new(),
+            river_bounds: Vec::new(),
+            water_table_y: None,
             gallery_mounds: Vec::new(),
             bias_nx: 0,
             bias_nz: 0,
             cut_bias: Vec::new(),
             has_explicit_zones: false,
+            terrace_nx: 0,
+            terrace_nz: 0,
+            village_terrace: Vec::new(),
             baked_reach_m: None,
         };
         field.bake_cut_bias_grid(&auto_grid);
@@ -426,6 +526,7 @@ impl Field {
     /// re-baked with the new zones.
     pub fn set_course_zones(&mut self, course: &Course) {
         let length = course.length_m();
+        self.rebuild_village_terrace_grid(course);
         let has_cut = course.zones().iter().any(|z| z.cut_side != CutSide::None);
         if length <= 0.0 {
             if self.has_explicit_zones {
@@ -438,6 +539,9 @@ impl Field {
             return;
         }
         if !has_cut && !self.has_explicit_zones {
+            if let Some(reach_m) = self.baked_reach_m {
+                self.bake_surface(reach_m);
+            }
             return;
         }
 
@@ -538,6 +642,83 @@ impl Field {
         self.cut_bias.clear();
     }
 
+    fn clear_village_terrace_grid(&mut self) {
+        self.terrace_nx = 0;
+        self.terrace_nz = 0;
+        self.village_terrace.clear();
+    }
+
+    fn rebuild_village_terrace_grid(&mut self, course: &Course) {
+        let length = course.length_m();
+        if length <= 0.0
+            || !course
+                .zones()
+                .iter()
+                .any(|z| z.enclosure == ZoneEnclosure::VillageLane)
+        {
+            self.clear_village_terrace_grid();
+            return;
+        }
+        let n = ((length / ZONE_STEP_M).ceil() as usize).max(1);
+        let step = length / n as f64;
+        let mut raw_samples = Vec::new();
+        for i in 0..n {
+            let d = (i as f64 + 0.5) * step;
+            let strength = village_lane_along_strength(course, d);
+            if strength <= 1.0e-5 {
+                continue;
+            }
+            let pos = course.position_at(d);
+            let tangent = course.tangent_at(d);
+            let mut right_x = -tangent[2];
+            let mut right_z = tangent[0];
+            let span = right_x.hypot(right_z);
+            if span > 1.0e-4 {
+                right_x /= span;
+                right_z /= span;
+            } else {
+                right_x = 0.0;
+                right_z = 1.0;
+            }
+            raw_samples.push(CutZoneSample {
+                x: pos[0],
+                z: pos[2],
+                right_x,
+                right_z,
+                asym: 0.0,
+                both: strength,
+            });
+        }
+        if raw_samples.is_empty() {
+            self.clear_village_terrace_grid();
+            return;
+        }
+        let zone_grid = ZoneSpatialGrid::build(raw_samples);
+        let terrace_nx = ((self.nx - 1) / BIAS_GRID_STRIDE + 1).max(1);
+        let terrace_nz = ((self.nz - 1) / BIAS_GRID_STRIDE + 1).max(1);
+        let mut grid = vec![0.0_f32; (terrace_nx * terrace_nz) as usize];
+        let limit_m = VILLAGE_TERRACE_OUTER_M + BIAS_CELL_M;
+        for bz in 0..terrace_nz {
+            let gz = (bz * BIAS_GRID_STRIDE).min(self.nz - 1);
+            let z = self.origin_z + gz as f32 * self.cell;
+            let dist_row = (gz * self.nx) as usize;
+            let terrace_row = (bz * terrace_nx) as usize;
+            for bx in 0..terrace_nx {
+                let gx = (bx * BIAS_GRID_STRIDE).min(self.nx - 1);
+                let grid_dist = self.dist[dist_row + gx as usize];
+                if grid_dist >= limit_m {
+                    continue;
+                }
+                let x = self.origin_x + gx as f32 * self.cell;
+                let query_dist = grid_dist.max(VILLAGE_TERRACE_INNER_M + 0.1);
+                grid[terrace_row + bx as usize] = zone_grid.terrace_strength_at(x, z, query_dist);
+            }
+        }
+        self.terrace_nx = terrace_nx;
+        self.terrace_nz = terrace_nz;
+        self.village_terrace = grid;
+    }
+
     /// Pre-bake the smooth Gaussian sidehill bias onto a 16 m corridor grid so
     /// every per-vertex height lookup runs in O(1) (4 array reads + bilinear blend).
     fn bake_cut_bias_grid(&mut self, zone_grid: &ZoneSpatialGrid) {
@@ -573,7 +754,8 @@ impl Field {
     }
 
     /// Level small pads into the ground. A pad never changes the road bed:
-    /// inside 12 m of the centreline the height is left alone.
+    /// pad strength Hermite-fades from zero within 4.2 m of the centreline to
+    /// full beyond 6.2 m so snug town plazas can sit on level ground.
     pub fn set_pads(&mut self, pads: Vec<(f32, f32, f32, f32)>) {
         self.pads = pads;
     }
@@ -581,6 +763,63 @@ impl Field {
     /// Bridge and crossing cuts under the span. Applied after landmark pads.
     pub fn set_notches(&mut self, notches: Vec<GroundNotch>) {
         self.notches = notches;
+    }
+
+    /// Authored river centerlines for terrain carving.
+    pub fn set_rivers(&mut self, rivers: Vec<CourseRiver>) {
+        self.rivers = rivers;
+        self.rebuild_river_bounds();
+    }
+
+    fn rebuild_river_bounds(&mut self) {
+        let has_water_table = self.water_table_y.is_some();
+        self.river_bounds = self
+            .rivers
+            .iter()
+            .map(|river| {
+                let half_w = river.width_m * 0.5;
+                let bank_reach = half_w + (half_w * 0.85).clamp(4.0, 12.0);
+                let reach = if has_water_table {
+                    bank_reach.max(half_w + WATER_TABLE_OUTER_BASIN_EXTRA_M)
+                } else {
+                    bank_reach
+                };
+                let pad = reach + 1.0;
+                let mut min_x = f32::INFINITY;
+                let mut max_x = f32::NEG_INFINITY;
+                let mut min_z = f32::INFINITY;
+                let mut max_z = f32::NEG_INFINITY;
+                for pt in &river.points {
+                    min_x = min_x.min(pt.x);
+                    max_x = max_x.max(pt.x);
+                    min_z = min_z.min(pt.z);
+                    max_z = max_z.max(pt.z);
+                }
+                [min_x - pad, max_x + pad, min_z - pad, max_z + pad]
+            })
+            .collect();
+    }
+
+    /// River paths currently driving [`Self::height`] carving.
+    #[must_use]
+    pub fn rivers(&self) -> &[CourseRiver] {
+        &self.rivers
+    }
+
+    /// Set an optional constant valley water-table elevation, in metres.
+    ///
+    /// When `Some(wy)`, river carving is strictly down-carve only (`height.min(target)`):
+    /// terrain is never pushed upward into an artificial levee or berm, so both
+    /// carved riverbeds and naturally low valley basins fill cleanly at `wy`.
+    pub fn set_water_table_y(&mut self, water_table_y: Option<f32>) {
+        self.water_table_y = water_table_y.filter(|y| y.is_finite());
+        self.rebuild_river_bounds();
+    }
+
+    /// Constant valley water-table elevation, when configured.
+    #[must_use]
+    pub fn water_table_y(&self) -> Option<f32> {
+        self.water_table_y
     }
 
     /// Camber per centreline sample (`bank_rad`), matched to ribbon samples in length.
@@ -651,9 +890,13 @@ impl Field {
     /// The exact relief formula, before the far bake is blended in.
     #[must_use]
     pub fn height_exact(&self, x: f32, z: f32) -> f32 {
+        self.with_rivers(x, z, self.relief_height(x, z))
+    }
+
+    fn relief_height(&self, x: f32, z: f32) -> f32 {
         let (dist, road_y, field_y) = self.road_inputs(x, z);
         let cut_bias = self.cut_bias_at(x, z, dist);
-        relief::compose_directed(
+        let height = relief::compose_directed(
             x,
             z,
             dist,
@@ -662,7 +905,47 @@ impl Field {
             &self.relief,
             self.relief_seed,
             cut_bias,
-        )
+        );
+        self.with_village_terrace(x, z, dist, road_y, height)
+    }
+
+    fn with_village_terrace(&self, x: f32, z: f32, dist: f32, road_y: f32, height: f32) -> f32 {
+        let along = self.village_terrace_at(x, z, dist);
+        if along <= 0.0 {
+            return height;
+        }
+        let lateral = village_terrace_lateral_blend(dist);
+        if lateral <= 0.0 {
+            return height;
+        }
+        let blend = along * lateral;
+        height * (1.0 - blend) + road_y * blend
+    }
+
+    fn village_terrace_at(&self, x: f32, z: f32, dist: f32) -> f32 {
+        if self.village_terrace.is_empty()
+            || dist <= VILLAGE_TERRACE_INNER_M
+            || dist >= VILLAGE_TERRACE_OUTER_M
+        {
+            return 0.0;
+        }
+        let fx = (x - self.origin_x) / BIAS_CELL_M;
+        let fz = (z - self.origin_z) / BIAS_CELL_M;
+        let x0 = fx.floor() as i32;
+        let z0 = fz.floor() as i32;
+        if x0 < 0 || z0 < 0 || x0 + 1 >= self.terrace_nx || z0 + 1 >= self.terrace_nz {
+            return 0.0;
+        }
+        let tx = fx - x0 as f32;
+        let tz = fz - z0 as f32;
+        let nx = self.terrace_nx as usize;
+        let row0 = z0 as usize * nx + x0 as usize;
+        let row1 = row0 + nx;
+        let a = self.village_terrace[row0]
+            + (self.village_terrace[row0 + 1] - self.village_terrace[row0]) * tx;
+        let b = self.village_terrace[row1]
+            + (self.village_terrace[row1 + 1] - self.village_terrace[row1]) * tx;
+        (a + (b - a) * tz).clamp(0.0, 1.0)
     }
 
     fn cut_bias_at(&self, x: f32, z: f32, dist: f32) -> f32 {
@@ -743,18 +1026,8 @@ impl Field {
         let base = if self.road(x, z).0 > EXACT_FAR_M + 16.0 {
             self.sample_surface(x, z)
         } else {
-            let (dist, road_y, field_y) = self.road_inputs(x, z);
-            let cut_bias = self.cut_bias_at(x, z, dist);
-            let exact = relief::compose_directed(
-                x,
-                z,
-                dist,
-                road_y,
-                field_y,
-                &self.relief,
-                self.relief_seed,
-                cut_bias,
-            );
+            let (dist, _, _) = self.road_inputs(x, z);
+            let exact = self.relief_height(x, z);
             let fade = relief::smoothstep(EXACT_NEAR_M, EXACT_FAR_M, dist);
             if fade <= 0.0 {
                 exact
@@ -762,7 +1035,162 @@ impl Field {
                 exact + (self.sample_surface(x, z) - exact) * fade
             }
         };
-        self.with_gallery_mounds(x, z, self.with_notches(x, z, self.with_pads(x, z, base)))
+        let carved = self.with_rivers(x, z, self.with_pads(x, z, base));
+        self.with_gallery_mounds(x, z, self.with_notches(x, z, carved))
+    }
+
+    /// Signed distance to the nearest river water edge. Negative inside the water surface,
+    /// positive outside, and `None` when no rivers are configured.
+    #[must_use]
+    pub fn river_edge_distance_m(&self, x: f32, z: f32) -> Option<f32> {
+        self.closest_river_query(x, z)
+            .map(|(sample, river)| sample.lateral_distance_m - river.width_m * 0.5)
+    }
+
+    /// Horizontal distance from the water edge (zero on the lip). Alias of [`Self::river_edge_distance_m`].
+    #[must_use]
+    pub fn river_distance_m(&self, x: f32, z: f32) -> Option<f32> {
+        self.river_edge_distance_m(x, z)
+    }
+
+    /// Whether `(x, z)` sits inside the river water plus `margin_m` outside the banks.
+    #[must_use]
+    pub fn is_in_river(&self, x: f32, z: f32, margin_m: f32) -> bool {
+        self.river_edge_distance_m(x, z)
+            .is_some_and(|edge| edge <= margin_m)
+    }
+
+    fn closest_river_query(&self, x: f32, z: f32) -> Option<(RiverSample, &CourseRiver)> {
+        let mut best: Option<(RiverSample, usize)> = None;
+        for (index, river) in self.rivers.iter().enumerate() {
+            let Some(sample) = river.closest_sample(x, z) else {
+                continue;
+            };
+            if best.is_none_or(|(b, _)| sample.lateral_distance_m < b.lateral_distance_m) {
+                best = Some((sample, index));
+            }
+        }
+        best.map(|(sample, index)| (sample, &self.rivers[index]))
+    }
+
+    fn with_rivers(&self, x: f32, z: f32, height: f32) -> f32 {
+        if self.rivers.is_empty() {
+            return height;
+        }
+        let down_carve_only = self.water_table_y.is_some();
+        let mut carved: Option<f32> = None;
+        let mut cached_road_dist: Option<f32> = None;
+        for (index, river) in self.rivers.iter().enumerate() {
+            if let Some(&[min_x, max_x, min_z, max_z]) = self.river_bounds.get(index)
+                && (x < min_x || x > max_x || z < min_z || z > max_z)
+            {
+                continue;
+            }
+            let Some(sample) = river.closest_sample(x, z) else {
+                continue;
+            };
+            let half_width = river.width_m * 0.5;
+            let bank_blend_m = (half_width * 0.85).clamp(4.0, 12.0);
+            let outer_basin_m = half_width + WATER_TABLE_OUTER_BASIN_EXTRA_M;
+            let reach_m = if down_carve_only {
+                outer_basin_m.max(half_width + bank_blend_m)
+            } else {
+                half_width + bank_blend_m
+            };
+            if sample.lateral_distance_m > reach_m {
+                continue;
+            }
+            let target = if let Some(wy) = self.water_table_y {
+                // Down-carve only: never lift natural valley ground into a raised
+                // aqueduct berm above natural relief, and smoothly submerge low
+                // valley strips between the river channel and the natural lake.
+                let bed_y = wy - river.depth_m;
+                let lip_y = (wy + RIVER_BANK_LIP_ABOVE_WATER_M).min(height);
+                let raw = if sample.lateral_distance_m <= half_width {
+                    if half_width <= 1.0e-3 {
+                        bed_y
+                    } else {
+                        let t = (sample.lateral_distance_m / half_width).clamp(0.0, 1.0);
+                        let bowl = t * t * (3.0 - 2.0 * t);
+                        bed_y + (lip_y - bed_y) * bowl
+                    }
+                } else if sample.lateral_distance_m < half_width + bank_blend_m {
+                    let bank_t = relief::smoothstep(
+                        half_width,
+                        half_width + bank_blend_m,
+                        sample.lateral_distance_m,
+                    );
+                    lip_y * (1.0 - bank_t) + height * bank_t
+                } else {
+                    height
+                };
+                let basin_y = wy - WATER_TABLE_BASIN_DEPTH_M;
+                let low_valley = 1.0
+                    - relief::smoothstep(
+                        wy + WATER_TABLE_LOW_VALLEY_FULL_M,
+                        wy + WATER_TABLE_LOW_VALLEY_ZERO_M,
+                        height,
+                    );
+                let road_dist =
+                    *cached_road_dist.get_or_insert_with(|| self.road_segment_distance(x, z));
+                let away_from_road = relief::smoothstep(
+                    WATER_TABLE_ROAD_KEEP_START_M,
+                    WATER_TABLE_ROAD_KEEP_END_M,
+                    road_dist,
+                );
+                let outer_fade = 1.0
+                    - relief::smoothstep(
+                        half_width + WATER_TABLE_OUTER_FADE_START_M,
+                        outer_basin_m,
+                        sample.lateral_distance_m,
+                    );
+                let basin_w = low_valley * away_from_road * outer_fade;
+                let basin_raw = if basin_w > 0.0 && raw > basin_y {
+                    raw + (basin_y - raw) * basin_w
+                } else {
+                    raw
+                };
+                height.min(basin_raw)
+            } else if sample.lateral_distance_m <= half_width {
+                river_channel_height(
+                    sample.lateral_distance_m,
+                    half_width,
+                    sample.water_y,
+                    river.depth_m,
+                )
+            } else {
+                let lip_y =
+                    river_channel_height(half_width, half_width, sample.water_y, river.depth_m);
+                let bank_t = relief::smoothstep(
+                    half_width,
+                    half_width + bank_blend_m,
+                    sample.lateral_distance_m,
+                );
+                lip_y * (1.0 - bank_t) + height * bank_t
+            };
+            carved = Some(match carved {
+                Some(prev) => prev.min(target),
+                None => target,
+            });
+        }
+        let Some(carved) = carved else {
+            return height;
+        };
+        let carved = if down_carve_only {
+            height.min(carved)
+        } else {
+            carved
+        };
+        let road_dist = cached_road_dist.unwrap_or_else(|| self.road_segment_distance(x, z));
+        let carve_weight = river_carve_weight(road_dist, self.in_bridge_notch_span(x, z));
+        height + (carved - height) * carve_weight
+    }
+
+    fn in_bridge_notch_span(&self, x: f32, z: f32) -> bool {
+        self.notches.iter().any(|notch| {
+            let along = (x - notch.x) * notch.dir_x + (z - notch.z) * notch.dir_z;
+            along.abs() <= notch.half_length_m
+        })
     }
 
     fn with_notches(&self, x: f32, z: f32, height: f32) -> f32 {
@@ -792,6 +1220,79 @@ impl Field {
         out
     }
 
+    /// Fast chunk-level AABB test for whether any `RockTunnel` portal doorway
+    /// can intersect `[min_x, max_x] × [min_z, max_z]`.
+    #[must_use]
+    pub fn box_intersects_tunnel_portal_hole(
+        &self,
+        min_x: f32,
+        max_x: f32,
+        min_z: f32,
+        max_z: f32,
+    ) -> bool {
+        for mound in &self.gallery_mounds {
+            if mound.cliff_side != 0 {
+                continue;
+            }
+            let r = mound.half_length_m + 12.0;
+            if mound.x + r >= min_x
+                && mound.x - r <= max_x
+                && mound.z + r >= min_z
+                && mound.z - r <= max_z
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn in_tunnel_portal_box(
+        &self,
+        x: f32,
+        z: f32,
+        inner_m: f32,
+        outer_m: f32,
+        half_width_m: f32,
+    ) -> bool {
+        for mound in &self.gallery_mounds {
+            if mound.cliff_side != 0 {
+                continue;
+            }
+            let along = (x - mound.x) * mound.dir_x + (z - mound.z) * mound.dir_z;
+            let abs_along = along.abs();
+            let hole_inner = (mound.half_length_m - inner_m).max(0.0);
+            let hole_outer = mound.half_length_m + outer_m;
+            if abs_along < hole_inner || abs_along > hole_outer {
+                continue;
+            }
+            let right_x = -mound.dir_z;
+            let right_z = mound.dir_x;
+            let across = (x - mound.x) * right_x + (z - mound.z) * right_z;
+            if across.abs() <= half_width_m {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Returns `true` strictly inside the entrance and exit doorway openings of
+    /// any `RockTunnel` (`cliff_side == 0`) mound so terrain chunk meshing cuts
+    /// cleanly through the rising earth curtain without exposing sky past the
+    /// `±8.2 m` stone wing-walls or above the `+8.80 m` stone portal cornice.
+    #[must_use]
+    pub fn in_tunnel_portal_hole(&self, x: f32, z: f32) -> bool {
+        self.in_tunnel_portal_box(x, z, 2.2, 3.2, 4.15)
+    }
+
+    /// Returns `true` in a compact ring around the entrance and exit doorways
+    /// of any `RockTunnel` (`cliff_side == 0`) mound so chunk meshing can
+    /// subdivide only those portal quads into `1 m` sub-quads for a razor-clean
+    /// `±4.15 m` doorway cutout at any tunnel angle.
+    #[must_use]
+    pub fn in_tunnel_portal_subdivide_zone(&self, x: f32, z: f32) -> bool {
+        self.in_tunnel_portal_box(x, z, 6.0, 6.0, 6.5)
+    }
+
     fn with_gallery_mounds(&self, x: f32, z: f32, height: f32) -> f32 {
         if self.gallery_mounds.is_empty() {
             return height;
@@ -800,62 +1301,113 @@ impl Field {
         for mound in &self.gallery_mounds {
             let along = (x - mound.x) * mound.dir_x + (z - mound.z) * mound.dir_z;
             let abs_along = along.abs();
-            let taper_end = mound.half_length_m + 22.0;
-            if abs_along > taper_end {
-                continue;
-            }
-            let env_along = if abs_along <= mound.half_length_m {
-                1.0
-            } else {
-                1.0 - relief::smoothstep(mound.half_length_m, taper_end, abs_along)
-            };
             let right_x = -mound.dir_z;
             let right_z = mound.dir_x;
             let across = (x - mound.x) * right_x + (z - mound.z) * right_z;
-            let env_across = if mound.cliff_side == 0 {
+            let rise_m = if mound.cliff_side == 0 {
                 let d = across.abs();
-                if d <= 8.2 {
-                    0.0
-                } else {
-                    let rise = relief::smoothstep(8.2, 15.5, d);
-                    let outer = 1.0 - relief::smoothstep(18.0, 48.0, d);
-                    let undulation = 0.82 + 0.18 * (along * 0.11 + d * 0.09).sin();
-                    rise * outer * undulation
+                if d >= 46.0 || abs_along > mound.half_length_m + 12.0 {
+                    continue;
                 }
+                let env_across = if d <= 14.0 {
+                    1.0
+                } else {
+                    1.0 - relief::smoothstep(14.0, 46.0, d)
+                };
+                // Centerline roof over the tunnel barrel: sits at +8.15 m right behind
+                // the stone headwall (half_length_m - 2.2 m) — +1.0 m above the +7.15 m
+                // outer barrel vault and -0.65 m below the +8.80 m stone parapet cornice —
+                // then climbs smoothly inward to full peak_height_m by half_length_m - 14.0 m,
+                // while clearing down to road level by half_length_m + 3.0 m.
+                let peak = mound.peak_height_m;
+                let portal_roof_m = 8.15_f32.min(peak);
+                let peak_start = (mound.half_length_m - 14.0).max(0.0);
+                let portal_back = (mound.half_length_m - 2.2).max(0.0);
+                let road_clear = mound.half_length_m + 3.0;
+                let roof_m = if abs_along <= peak_start {
+                    peak
+                } else if abs_along <= portal_back {
+                    let t = relief::smoothstep(peak_start, portal_back, abs_along);
+                    peak + (portal_roof_m - peak) * t
+                } else if abs_along < road_clear {
+                    let t = relief::smoothstep(portal_back, road_clear, abs_along);
+                    portal_roof_m * (1.0 - t)
+                } else {
+                    0.0
+                };
+                // Mountain flanks outside the doorway rise smoothly over
+                // half_length_m + 12.0 -> half_length_m - 6.0 into and behind the
+                // ±8.2 m stepped stone wing-walls while keeping the open approach road
+                // (|across| <= 4.5, abs_along >= half_length_m + 3.0) clear at road level.
+                let flank_peak = (mound.half_length_m - 6.0).max(0.0);
+                let flank_end = mound.half_length_m + 12.0;
+                let flank_env = if abs_along <= flank_peak {
+                    1.0
+                } else {
+                    1.0 - relief::smoothstep(flank_peak, flank_end, abs_along)
+                };
+                let flank_m = peak * flank_env;
+                let flank_blend = relief::smoothstep(4.5, 8.2, d);
+                (roof_m * (1.0 - flank_blend) + flank_m * flank_blend) * env_across
             } else {
+                let taper_end = mound.half_length_m + 22.0;
+                if abs_along > taper_end {
+                    continue;
+                }
+                let env_along = if abs_along <= mound.half_length_m {
+                    1.0
+                } else {
+                    1.0 - relief::smoothstep(mound.half_length_m, taper_end, abs_along)
+                };
                 let d = across * (mound.cliff_side as f32);
-                if d <= 7.2 {
+                let env_across = if d <= 7.2 {
                     0.0
                 } else {
                     let rise = relief::smoothstep(7.2, 13.5, d);
                     let outer = 1.0 - relief::smoothstep(20.0, 54.0, d);
                     rise * outer
-                }
+                };
+                mound.peak_height_m * env_along * env_across
             };
-            if env_along <= 0.0 || env_across <= 0.0 {
+            if rise_m <= 0.0 {
                 continue;
             }
             let road_y_here = mound.base_y + along * mound.slope_y;
-            let target_y = road_y_here + mound.peak_height_m * env_along * env_across;
+            let target_y = road_y_here + rise_m;
             out = out.max(target_y);
         }
         out
     }
 
     fn with_pads(&self, x: f32, z: f32, height: f32) -> f32 {
-        if self.pads.is_empty() || self.road(x, z).0 < 12.0 {
+        if self.pads.is_empty() {
             return height;
         }
-        let mut out = height;
+        let mut padded = height;
+        let mut hit = false;
         for &(px, pz, radius, flat) in &self.pads {
-            let distance = (x - px).hypot(z - pz);
-            if distance >= radius {
+            let dx = x - px;
+            let dz = z - pz;
+            if dx * dx + dz * dz >= radius * radius {
                 continue;
             }
+            let distance = dx.hypot(dz);
             let edge = relief::smoothstep(radius * 0.45, radius, distance);
-            out = flat * (1.0 - edge) + height * edge;
+            padded = flat * (1.0 - edge) + height * edge;
+            hit = true;
         }
-        out
+        if !hit {
+            return height;
+        }
+        let road_keep = relief::smoothstep(
+            PAD_ROAD_KEEP_START_M,
+            PAD_ROAD_KEEP_END_M,
+            self.road_segment_distance(x, z),
+        );
+        if road_keep <= 0.0 {
+            return height;
+        }
+        height + (padded - height) * road_keep
     }
 
     fn sample_surface(&self, x: f32, z: f32) -> f32 {
@@ -1123,6 +1675,67 @@ fn unit_xz(dx: f32, dz: f32) -> Option<(f32, f32)> {
     (len > 1.0e-4).then_some((dx / len, dz / len))
 }
 
+fn village_lane_along_strength(course: &Course, distance_m: f64) -> f32 {
+    let mut strength = 0.0_f32;
+    for zone in course.zones() {
+        if zone.enclosure != ZoneEnclosure::VillageLane {
+            continue;
+        }
+        if distance_m < zone.start_m || distance_m > zone.end_m {
+            continue;
+        }
+        let fade = VILLAGE_LANE_FADE_M as f32;
+        let start = relief::smoothstep(
+            zone.start_m as f32,
+            zone.start_m as f32 + fade,
+            distance_m as f32,
+        );
+        let end = 1.0
+            - relief::smoothstep(
+                zone.end_m as f32 - fade,
+                zone.end_m as f32,
+                distance_m as f32,
+            );
+        strength = strength.max(start * end);
+    }
+    strength
+}
+
+fn village_terrace_lateral_blend(road_dist: f32) -> f32 {
+    if road_dist <= VILLAGE_TERRACE_INNER_M || road_dist >= VILLAGE_TERRACE_OUTER_M {
+        return 0.0;
+    }
+    if road_dist <= VILLAGE_TERRACE_FULL_M {
+        return 1.0;
+    }
+    1.0 - relief::smoothstep(VILLAGE_TERRACE_FULL_M, VILLAGE_TERRACE_OUTER_M, road_dist)
+}
+
+fn river_carve_weight(road_dist: f32, in_bridge_span: bool) -> f32 {
+    if in_bridge_span {
+        return 1.0;
+    }
+    if road_dist <= RIVER_ROAD_PROTECT_M {
+        0.0
+    } else if road_dist >= RIVER_ROAD_CARVE_END_M {
+        1.0
+    } else {
+        relief::smoothstep(RIVER_ROAD_CARVE_START_M, RIVER_ROAD_CARVE_END_M, road_dist)
+    }
+}
+
+/// Curved U-trough elevation inside the water channel (0 at centreline, `half_width` at lip).
+fn river_channel_height(lateral: f32, half_width: f32, water_y: f32, depth_m: f32) -> f32 {
+    let bed_y = water_y - depth_m;
+    if half_width <= 1.0e-3 {
+        return bed_y;
+    }
+    let t = (lateral / half_width).clamp(0.0, 1.0);
+    let bowl = t * t * (3.0 - 2.0 * t);
+    let lip_y = water_y + RIVER_BANK_LIP_ABOVE_WATER_M;
+    bed_y + (lip_y - bed_y) * bowl
+}
+
 fn tight_bounds(samples: &[[f32; 3]]) -> (f32, f32, f32, f32) {
     let mut min_x = f32::MAX;
     let mut max_x = f32::MIN;
@@ -1194,7 +1807,7 @@ fn far_distance_grid(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pp_course::Course;
+    use pp_course::{Course, CourseRiver, RiverPoint};
     use pp_routegen::{RouteSpec, Terrain, TerrainPreset, generate};
     use pp_view::theme::Theme;
     use std::time::Instant;
@@ -1415,15 +2028,18 @@ mod tests {
     }
 
     #[test]
-    fn gallery_mound_never_raises_road_or_tunnel_interior() {
-        let samples = vec![[0.0_f32, 50.0, -100.0], [0.0, 50.0, 500.0]];
+    fn rock_tunnel_mound_arches_real_mountain_over_tunnel_with_portal_holes() {
+        let samples: Vec<[f32; 3]> = (-100..=500)
+            .step_by(4)
+            .map(|z| [0.0_f32, 50.0, z as f32])
+            .collect();
         let mut field = Field::new(&samples, 7);
         field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
         let centre_z = 200.0_f32;
-        let natural_centre = field.height(0.0, centre_z);
-        let natural_interior = field.height(4.0, centre_z);
-        let natural_left = field.height(-4.0, centre_z);
+        let half_len = 40.0_f32;
+        let peak_h = 13.5_f32;
         let base_y = samples[1][1] - relief::ROAD_BED_CLEARANCE_M;
+        let natural_approach = field.height(0.0, centre_z + half_len + 10.0);
         field.set_gallery_mounds(vec![GalleryMound {
             x: 0.0,
             z: centre_z,
@@ -1431,27 +2047,69 @@ mod tests {
             dir_z: 1.0,
             base_y,
             slope_y: 0.0,
-            half_length_m: 40.0,
+            half_length_m: half_len,
             cliff_side: 0,
-            peak_height_m: 15.0,
+            peak_height_m: peak_h,
         }]);
-        assert!(
-            (field.height(0.0, centre_z) - natural_centre).abs() < 0.05,
-            "road centre must not rise"
-        );
-        assert!(
-            (field.height(4.0, centre_z) - natural_interior).abs() < 0.05,
-            "tunnel interior right must not rise"
-        );
-        assert!(
-            (field.height(-4.0, centre_z) - natural_left).abs() < 0.05,
-            "tunnel interior left must not rise"
-        );
         let (_, road_y) = field.road(0.0, centre_z);
-        let flank = field.height(22.0, centre_z);
+        // Center of tunnel (along = 0) has real mountain roof >= road_y + 12 m.
+        for across in [-12.0_f32, -4.0, 0.0, 4.0, 12.0] {
+            let roof_h = field.height(across, centre_z);
+            assert!(
+                roof_h >= road_y + 12.0,
+                "rock tunnel roof at across={across} should rise >= 12 m above road ({roof_h:.2} vs {road_y:.2})"
+            );
+        }
+        // Right behind the portal headwall (abs_along = half_length_m - 2.5, across = 0):
+        // clears the +7.15 m outer vault AND tucks under the +8.80 m stone parapet cornice.
+        for portal_z in [centre_z - half_len + 2.5, centre_z + half_len - 2.5] {
+            let portal_roof_h = field.height(0.0, portal_z);
+            assert!(
+                (road_y + 7.4..=road_y + 8.7).contains(&portal_roof_h),
+                "roof behind portal at z={portal_z} should sit in [road_y+7.4, road_y+8.7] ({portal_roof_h:.2} vs road_y {road_y:.2})"
+            );
+        }
+        // Flank behind the stepped wing-wall (abs_along = half_length_m - 1.0, across = 6.0):
+        // never deleted and rises solidly behind the ±8.2 m wing-walls.
+        let flank_z = centre_z + half_len - 1.0;
         assert!(
-            flank >= road_y + 10.0,
-            "rock tunnel flank should rise >= 10 m above road ({flank:.2} vs {road_y:.2})"
+            !field.in_tunnel_portal_hole(6.0, flank_z),
+            "flank behind wing-wall must not be deleted by portal hole"
+        );
+        let flank_h = field.height(6.0, flank_z);
+        assert!(
+            flank_h > road_y + 4.0,
+            "flank behind wing-wall should rise > 4 m above road ({flank_h:.2} vs {road_y:.2})"
+        );
+        // Center of doorway (abs_along = half_length_m, across = 0.0):
+        // inside both portal hole and portal subdivide zone.
+        for doorway_z in [centre_z - half_len, centre_z + half_len] {
+            assert!(field.in_tunnel_portal_hole(0.0, doorway_z));
+            assert!(field.in_tunnel_portal_subdivide_zone(0.0, doorway_z));
+        }
+        assert!(
+            !field.in_tunnel_portal_hole(0.0, centre_z),
+            "tunnel center must keep solid mountain roof"
+        );
+        assert!(
+            !field.in_tunnel_portal_subdivide_zone(0.0, centre_z),
+            "tunnel center should not trigger portal subdivision"
+        );
+        assert!(
+            !field.in_tunnel_portal_hole(4.25, centre_z + half_len),
+            "flanks at |across| >= 4.25 m must never be deleted"
+        );
+        // Approach road well outside portal (abs_along = half_length_m + 10.0, across = 0.0):
+        // outside portal hole and stays clear at road level.
+        let approach_z = centre_z + half_len + 10.0;
+        assert!(
+            !field.in_tunnel_portal_hole(0.0, approach_z),
+            "approach road past portal must not be inside portal hole"
+        );
+        let approach_h = field.height(0.0, approach_z);
+        assert!(
+            (approach_h - natural_approach).abs() < 0.05,
+            "open approach road should stay at road level ({approach_h:.2} vs {natural_approach:.2})"
         );
     }
 
@@ -1729,6 +2387,545 @@ mod tests {
             (ov_left - ov_right) > (auto_left - auto_right) + 10.0,
             "explicit override should decisively shift bias over auto curvature"
         );
+    }
+
+    fn river_field(rivers: Vec<CourseRiver>) -> Field {
+        let samples = vec![[0.0_f32, 80.0, -200.0], [0.0, 80.0, 600.0]];
+        let mut field = Field::new(&samples, 9);
+        field.use_relief_reach(Theme::builtin().relief, 9, 640.0);
+        field.set_rivers(rivers);
+        field
+    }
+
+    #[test]
+    fn river_channel_carves_u_trough_and_blends_to_terrain() {
+        let river = CourseRiver {
+            id: "test".to_owned(),
+            width_m: 24.0,
+            depth_m: 4.0,
+            points: vec![
+                RiverPoint {
+                    x: 180.0,
+                    z: -120.0,
+                    water_y: 62.0,
+                },
+                RiverPoint {
+                    x: 180.0,
+                    z: 120.0,
+                    water_y: 62.0,
+                },
+            ],
+        };
+        let field = river_field(vec![river.clone()]);
+        let mut without = Field::new(&[[0.0_f32, 80.0, -200.0], [0.0, 80.0, 600.0]], 9);
+        without.use_relief_reach(Theme::builtin().relief, 9, 640.0);
+        let natural = without.height_exact(180.0, 0.0);
+        assert!(
+            natural > 62.0 - 4.0 + 0.5,
+            "natural meadow should sit above the river bed ({natural:.2})"
+        );
+        let center = field.height_exact(180.0, 0.0);
+        assert!(
+            (center - (62.0 - 4.0)).abs() < 0.08,
+            "river centre should reach bed_y, got {center:.3}"
+        );
+        let off_channel_x = 205.0;
+        let far_bank = field.height_exact(off_channel_x, 0.0);
+        assert!(
+            (far_bank - without.height_exact(off_channel_x, 0.0)).abs() < 0.15,
+            "outside bank blend should match natural ({far_bank:.2})"
+        );
+        let mut prev = field.height_exact(off_channel_x, -40.0);
+        for step in (-39..=40).step_by(1) {
+            let h = field.height_exact(off_channel_x, step as f32);
+            assert!(
+                (h - prev).abs() < 0.35,
+                "river transect step {}: jump {:.3}",
+                step,
+                (h - prev).abs()
+            );
+            prev = h;
+        }
+        assert_eq!(field.rivers().len(), 1);
+        assert_eq!(field.rivers()[0].id, river.id);
+    }
+
+    #[test]
+    fn parallel_river_protects_roadbed_but_bridge_notch_allows_depth() {
+        let samples = vec![[0.0_f32, 55.0, -100.0], [0.0, 55.0, 500.0]];
+        let river = CourseRiver {
+            id: "mill".to_owned(),
+            width_m: 28.0,
+            depth_m: 5.0,
+            points: vec![
+                RiverPoint {
+                    x: -120.0,
+                    z: 200.0,
+                    water_y: 50.0,
+                },
+                RiverPoint {
+                    x: 120.0,
+                    z: 200.0,
+                    water_y: 50.0,
+                },
+            ],
+        };
+        let mut field = Field::new(&samples, 3);
+        field.use_relief_reach(Theme::builtin().relief, 3, 512.0);
+        field.set_rivers(vec![river]);
+        let bed_y = 50.0 - 5.0;
+        let natural_beside_road = field.height_exact(4.2, 200.0);
+        let channel_mid = field.height_exact(-12.0, 200.0);
+        assert!(
+            channel_mid <= bed_y + 0.12,
+            "open channel should reach bed ({channel_mid:.3})"
+        );
+        let protected = field.height_exact(3.5, 200.0);
+        assert!(
+            (protected - natural_beside_road).abs() < 0.08,
+            "road shoulder must stay natural ({protected:.3} vs {natural_beside_road:.3})"
+        );
+        field.set_notches(vec![GroundNotch {
+            x: 0.0,
+            z: 200.0,
+            dir_x: 0.0,
+            dir_z: 1.0,
+            half_length_m: 26.0,
+            half_width_m: 12.0,
+            floor_y: bed_y,
+            side_blend_m: 6.0,
+        }]);
+        let under_bridge = field.height(0.0, 200.0);
+        assert!(
+            under_bridge <= bed_y + 0.08,
+            "bridge notch span should allow river bed ({under_bridge:.3})"
+        );
+        assert!(
+            (field.height_exact(3.5, 230.0) - field.height_exact(4.2, 230.0)).abs() < 0.1,
+            "past the notch span, road protection should return"
+        );
+    }
+
+    #[test]
+    fn snug_landmark_pad_levels_at_9m_without_touching_roadbed() {
+        let mut samples = Vec::new();
+        let mut z = -100.0_f32;
+        while z <= 500.0 {
+            samples.push([0.0, 70.0, z]);
+            z += 25.0;
+        }
+        let mut baseline = Field::new(&samples, 5);
+        baseline.use_relief_reach(Theme::builtin().relief, 5, 512.0);
+        let mut padded = Field::new(&samples, 5);
+        padded.use_relief_reach(Theme::builtin().relief, 5, 512.0);
+        let z = 200.0_f32;
+        let (_, road_y) = padded.road(9.0, z);
+        padded.set_pads(vec![(9.0, z, 18.0, road_y)]);
+        for step in 0..=8 {
+            let x = step as f32 * 0.5;
+            if x <= 4.0 {
+                assert!(
+                    (baseline.height(x, z) - padded.height(x, z)).abs() < 0.02,
+                    "road corridor at x={x:.1} drifted {:.3}",
+                    (padded.height(x, z) - baseline.height(x, z)).abs()
+                );
+            }
+        }
+        let at_pad = padded.height(9.0, z);
+        assert!(
+            (at_pad - road_y).abs() < 0.15,
+            "pad centre should level to target ({at_pad:.3} vs {road_y:.3})"
+        );
+    }
+
+    #[test]
+    fn village_lane_terrace_levels_building_shelf_and_keeps_river_carve() {
+        use std::str::FromStr;
+
+        let course = Course::from_str(
+            r#"{
+            "name": "Village Terrace",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 500.0}],
+            "grade": [{"type": "hold", "length_m": 500.0, "grade_pct": 0.0}],
+            "zones": [
+                {
+                    "id": "town",
+                    "start_m": 100.0,
+                    "end_m": 400.0,
+                    "enclosure": "village-lane",
+                    "cut_side": "left"
+                }
+            ]
+        }"#,
+        )
+        .expect("village terrace course");
+        let cut_only = Course::from_str(
+            r#"{
+            "name": "Hillside Shelf",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 500.0}],
+            "grade": [{"type": "hold", "length_m": 500.0, "grade_pct": 0.0}],
+            "zones": [
+                {"id": "town", "start_m": 100.0, "end_m": 400.0, "cut_side": "left"}
+            ]
+        }"#,
+        )
+        .expect("hillside shelf course");
+        let mut raw = Vec::new();
+        let mut d = 0.0;
+        while d <= course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 2.0;
+        }
+        let river = CourseRiver {
+            id: "town_creek".to_owned(),
+            width_m: 28.0,
+            depth_m: 5.0,
+            points: vec![
+                RiverPoint {
+                    x: 180.0,
+                    z: -120.0,
+                    water_y: -2.0,
+                },
+                RiverPoint {
+                    x: 220.0,
+                    z: 120.0,
+                    water_y: -2.0,
+                },
+            ],
+        };
+        let bed_y = -2.0 - 5.0;
+
+        let mut town = Field::new(&raw, 4);
+        town.set_course_zones(&course);
+        town.use_relief_reach(Theme::builtin().relief, 4, 512.0);
+        town.set_rivers(vec![river]);
+
+        let mut hills = Field::new(&raw, 4);
+        hills.set_course_zones(&cut_only);
+        hills.use_relief_reach(Theme::builtin().relief, 4, 512.0);
+
+        let along_m = 300.0_f64;
+        let tangent = course.tangent_at(along_m);
+        let mut right_x = -tangent[2];
+        let mut right_z = tangent[0];
+        let span = right_x.hypot(right_z).max(1.0e-4);
+        right_x /= span;
+        right_z /= span;
+        let pos = course.position_at(along_m);
+        let lot_offset_m = 15.0_f32;
+        let lot_x = pos[0] + right_x * lot_offset_m;
+        let lot_z = pos[2] + right_z * lot_offset_m;
+        let (_, road_y) = town.road(lot_x, lot_z);
+        let hillside_lot = hills.height_exact(lot_x, lot_z);
+        let terraced_lot = town.height_exact(lot_x, lot_z);
+        assert!(
+            (terraced_lot - road_y).abs() < 0.2,
+            "VillageLane terrace should level lot near road ({terraced_lot:.2} vs {road_y:.2})"
+        );
+        assert!(
+            (terraced_lot - road_y).abs() + 0.05 < (hillside_lot - road_y).abs(),
+            "terrace should pull shelf closer to road than cut bias alone (hillside {hillside_lot:.2}, terraced {terraced_lot:.2}, road {road_y:.2})"
+        );
+        let channel = town.height_exact(198.0, -12.0);
+        assert!(
+            channel <= bed_y + 0.15,
+            "river beside town must stay fully carved ({channel:.3} vs bed {bed_y:.2})"
+        );
+    }
+
+    #[test]
+    fn river_raises_low_valley_bank_lip_above_water_with_no_floating_edges() {
+        let samples = vec![[0.0_f32, 80.0, -200.0], [0.0, 80.0, 600.0]];
+        let mut without = Field::new(&samples, 9);
+        without.use_relief_reach(Theme::builtin().relief, 9, 640.0);
+
+        // Place a river whose water surface sits well ABOVE the natural terrain at x = 180, z = 0
+        // so we prove banks never drop under the water ribbon and leave floating water edges.
+        let natural_at_lip = without.height_exact(192.0, 0.0);
+        let water_y = natural_at_lip + 6.0;
+        let depth_m = 3.5;
+        let river = CourseRiver {
+            id: "elevated_flume".to_owned(),
+            width_m: 24.0,
+            depth_m,
+            points: vec![
+                RiverPoint {
+                    x: 180.0,
+                    z: -120.0,
+                    water_y,
+                },
+                RiverPoint {
+                    x: 180.0,
+                    z: 120.0,
+                    water_y,
+                },
+            ],
+        };
+        let field = river_field(vec![river]);
+
+        assert!(
+            natural_at_lip < water_y - 1.0,
+            "test setup: natural terrain ({natural_at_lip:.2}) must sit below water_y ({water_y:.2})"
+        );
+        let center_y = field.height_exact(180.0, 0.0);
+        assert!(
+            (center_y - (water_y - depth_m)).abs() < 0.05,
+            "channel centre should sit at water_y - depth_m ({:.2}), got {center_y:.3}",
+            water_y - depth_m
+        );
+        let expected_lip_y = water_y + RIVER_BANK_LIP_ABOVE_WATER_M;
+        let lip_right = field.height_exact(192.0, 0.0);
+        let lip_left = field.height_exact(168.0, 0.0);
+        assert!(
+            (lip_right - expected_lip_y).abs() < 0.05,
+            "right bank lip must rise to water_y + lip ({expected_lip_y:.2}), got {lip_right:.3}"
+        );
+        assert!(
+            (lip_left - expected_lip_y).abs() < 0.05,
+            "left bank lip must rise to water_y + lip ({expected_lip_y:.2}), got {lip_left:.3}"
+        );
+        // Outside the bank blend, terrain returns cleanly to natural relief.
+        let far_x = 205.0;
+        assert!(
+            (field.height_exact(far_x, 0.0) - without.height_exact(far_x, 0.0)).abs() < 0.05,
+            "terrain past bank blend should return to natural height"
+        );
+        // Mid-blend sits strictly between natural terrain and lip_y.
+        let mid_x = 197.0;
+        let mid_y = field.height_exact(mid_x, 0.0);
+        let mid_nat = without.height_exact(mid_x, 0.0);
+        assert!(
+            mid_y > mid_nat && mid_y < expected_lip_y,
+            "bank transition at x={mid_x} should smoothly blend ({mid_nat:.2} < {mid_y:.2} < {expected_lip_y:.2})"
+        );
+    }
+
+    #[test]
+    fn river_proximity_queries_match_geometry() {
+        let river = CourseRiver {
+            id: "q".to_owned(),
+            width_m: 20.0,
+            depth_m: 3.0,
+            points: vec![
+                RiverPoint {
+                    x: 300.0,
+                    z: -50.0,
+                    water_y: 40.0,
+                },
+                RiverPoint {
+                    x: 300.0,
+                    z: 50.0,
+                    water_y: 40.0,
+                },
+            ],
+        };
+        let field = river_field(vec![river]);
+        let centre = field.river_edge_distance_m(300.0, 0.0).expect("river");
+        let on_lip = field.river_edge_distance_m(310.0, 0.0).expect("river");
+        let outside = field.river_edge_distance_m(325.0, 0.0).expect("river");
+        assert!(centre < -5.0, "inside water {centre:.3}");
+        assert!(on_lip.abs() < 0.05, "on lip {on_lip:.3}");
+        assert!((outside - 15.0).abs() < 0.05, "outside {outside:.3}");
+        assert!(field.is_in_river(300.0, 0.0, 0.0));
+        assert!(field.is_in_river(309.0, 0.0, 1.0));
+        assert!(!field.is_in_river(325.0, 0.0, 0.0));
+        assert_eq!(field.river_distance_m(300.0, 0.0), Some(centre));
+    }
+
+    #[test]
+    fn water_table_y_down_carves_river_without_raising_low_valley_or_touching_roadbed() {
+        let samples: Vec<[f32; 3]> = (-50..=150)
+            .map(|step| [0.0_f32, 4.0, step as f32 * 4.0])
+            .collect();
+        let mut baseline = Field::new(&samples, 9);
+        baseline.use_relief_reach(Theme::builtin().relief, 9, 640.0);
+
+        // Pick a water table that sits above a natural valley depression at (140, 0)
+        // while staying below the roadbed, proving down-carve-only never lifts berms.
+        let natural_valley = baseline.height(140.0, 0.0);
+        let natural_channel = baseline.height(80.0, 0.0);
+        let water_y = natural_valley.min(natural_channel) + 1.5;
+        let depth_m = 3.4_f32;
+        let river_high = CourseRiver {
+            id: "valley_river".to_owned(),
+            width_m: 16.0,
+            depth_m,
+            points: vec![
+                RiverPoint {
+                    x: 80.0,
+                    z: -150.0,
+                    water_y,
+                },
+                RiverPoint {
+                    x: 80.0,
+                    z: 150.0,
+                    water_y,
+                },
+            ],
+        };
+        let river_crossing_road = CourseRiver {
+            id: "near_road".to_owned(),
+            width_m: 16.0,
+            depth_m,
+            points: vec![
+                RiverPoint {
+                    x: -60.0,
+                    z: 240.0,
+                    water_y,
+                },
+                RiverPoint {
+                    x: 60.0,
+                    z: 240.0,
+                    water_y,
+                },
+            ],
+        };
+        let mut field = Field::new(&samples, 9);
+        field.use_relief_reach(Theme::builtin().relief, 9, 640.0);
+        field.set_rivers(vec![river_high, river_crossing_road]);
+        field.set_water_table_y(Some(water_y));
+        assert_eq!(field.water_table_y(), Some(water_y));
+
+        // Channel centre carves down to water_y - depth_m (never above natural ground).
+        let center_y = field.height(80.0, 0.0);
+        let expected_bed = (water_y - depth_m).min(natural_channel);
+        assert!(
+            (center_y - expected_bed).abs() < 0.08,
+            "riverbed should carve down to {expected_bed:.2}, got {center_y:.3}"
+        );
+
+        // Down-carve-only invariant: terrain is NEVER pushed upward into a raised levee/berm,
+        // and natural valley basins dipping below water_y stay untouched!
+        for &(x, z) in &[
+            (72.0_f32, 0.0_f32),
+            (88.0, 0.0),
+            (94.0, 0.0),
+            (140.0, 0.0),
+            (-120.0, 0.0),
+            (200.0, 100.0),
+        ] {
+            let nat = baseline.height(x, z);
+            let h = field.height(x, z);
+            assert!(
+                h <= nat + 1.0e-4,
+                "water_table_y raised terrain into a berm at ({x}, {z}): {h:.3} > natural {nat:.3}"
+            );
+        }
+        assert!(
+            (field.height(140.0, 0.0) - natural_valley).abs() < 1.0e-4,
+            "natural valley floor below water_y must remain at natural height ({:.3} vs {:.3})",
+            field.height(140.0, 0.0),
+            natural_valley
+        );
+
+        // Non-bridge roadbed stays protected even where a river crosses the corridor.
+        let natural_road = baseline.height(0.0, 240.0);
+        let road_h = field.height(0.0, 240.0);
+        assert!(
+            (road_h - natural_road).abs() < 0.05,
+            "non-bridge roadbed must stay protected ({road_h:.3} vs {natural_road:.3})"
+        );
+    }
+
+    #[test]
+    fn water_table_y_submerges_low_valley_levee_while_keeping_hills_and_road_dry() {
+        let samples: Vec<[f32; 3]> = (-25..=150)
+            .map(|step| {
+                let z = step as f32 * 4.0;
+                let y = 1.0 + 9.0 * relief::smoothstep(100.0, 300.0, z);
+                [0.0_f32, y, z]
+            })
+            .collect();
+        let mut flat_relief = Theme::builtin().relief;
+        flat_relief.amplitude_m = 0.0;
+        flat_relief.side_m = 0.0;
+
+        let mut baseline = Field::new(&samples, 9);
+        baseline.use_relief_reach(flat_relief.clone(), 9, 640.0);
+
+        // River runs parallel to the road at x = 24 m (half_width = 8 m).
+        // At x = 42 m (18 m from river centerline, 42 m from road), place water_y
+        // 0.8 m below the natural valley shoulder so it would otherwise form an
+        // isolated green levee outside half_width + bank_blend_m (14.8 m).
+        let low_x = 42.0_f32;
+        let low_z = 0.0_f32;
+        let baseline_low = baseline.height(low_x, low_z);
+        let water_y = baseline_low - 0.8;
+
+        let hill_x = 42.0_f32;
+        let hill_z = 450.0_f32;
+        let baseline_hill = baseline.height(hill_x, hill_z);
+        assert!(
+            baseline_hill >= water_y + 4.5,
+            "test setup expects hillside >= water_y + 4.5 m ({baseline_hill:.2} vs {water_y:.2})"
+        );
+
+        let river = CourseRiver {
+            id: "valley_canal".to_owned(),
+            width_m: 16.0,
+            depth_m: 3.4,
+            points: vec![
+                RiverPoint {
+                    x: 24.0,
+                    z: -80.0,
+                    water_y,
+                },
+                RiverPoint {
+                    x: 24.0,
+                    z: 520.0,
+                    water_y,
+                },
+            ],
+        };
+
+        let mut field = Field::new(&samples, 9);
+        field.use_relief_reach(flat_relief, 9, 640.0);
+        // Set rivers before water_table_y (matching production course setup) to verify
+        // river_bounds expands to cover the outer basin blend.
+        field.set_rivers(vec![river]);
+        field.set_water_table_y(Some(water_y));
+
+        // Low valley shoulder 18 m outside river centerline is submerged cleanly below water_y.
+        let submerged_h = field.height(low_x, low_z);
+        let submerged_exact = field.height_exact(low_x, low_z);
+        assert!(
+            submerged_h < water_y - 1.0,
+            "low valley shoulder must submerge below water_y ({submerged_h:.3} vs {water_y:.3})"
+        );
+        assert!(
+            (submerged_h - submerged_exact).abs() < 1.0e-4,
+            "height ({submerged_h:.3}) and height_exact ({submerged_exact:.3}) should agree"
+        );
+
+        // Channel centerline keeps its full authored depth.
+        let center_y = field.height(24.0, low_z);
+        let expected_bed = (water_y - 3.4).min(baseline.height(24.0, low_z));
+        assert!(
+            (center_y - expected_bed).abs() < 0.08,
+            "river channel centre must preserve depth ({center_y:.3} vs {expected_bed:.3})"
+        );
+
+        // Higher hillside (>= water_y + 4.5 m) at the same 18 m lateral offset stays untouched.
+        let hill_h = field.height(hill_x, hill_z);
+        assert!(
+            (hill_h - baseline_hill).abs() < 1.0e-4,
+            "higher hillside must stay untouched ({hill_h:.3} vs {baseline_hill:.3})"
+        );
+
+        // Roadbed and dry shoulder (road_dist <= 8 m) remain untouched.
+        for &(x, z) in &[(0.0_f32, 0.0_f32), (7.5, 0.0), (0.0, 450.0)] {
+            let nat = baseline.height(x, z);
+            let h = field.height(x, z);
+            assert!(
+                (h - nat).abs() < 1.0e-4,
+                "road/shoulder at ({x}, {z}) must stay dry ({h:.3} vs {nat:.3})"
+            );
+        }
     }
 
     #[test]

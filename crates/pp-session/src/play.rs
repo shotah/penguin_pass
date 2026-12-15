@@ -912,6 +912,7 @@ fn records_key(choice: &CourseChoice, reversed: bool) -> String {
     let key = match choice {
         CourseChoice::PenguinPass => "penguin_pass".to_owned(),
         CourseChoice::LonelyRoad => "lonely_road".to_owned(),
+        CourseChoice::MillbrookCrossing => "millbrook_crossing".to_owned(),
         CourseChoice::Custom { id } => format!("route:{id}"),
         CourseChoice::Generated {
             terrain,
@@ -932,6 +933,7 @@ fn badge_course(choice: &CourseChoice) -> String {
     match choice {
         CourseChoice::PenguinPass => "penguin_pass".to_owned(),
         CourseChoice::LonelyRoad => "farmland".to_owned(),
+        CourseChoice::MillbrookCrossing => "millbrook_crossing".to_owned(),
         CourseChoice::Custom { id } => id.clone(),
         CourseChoice::Generated { terrain, .. } => terrain.as_str().to_owned(),
         CourseChoice::Trail { terrain, .. } => format!("{}-gravel", terrain.as_str()),
@@ -943,6 +945,7 @@ fn layout_seed(choice: &CourseChoice) -> u64 {
     match choice {
         CourseChoice::PenguinPass => 1,
         CourseChoice::LonelyRoad => 2,
+        CourseChoice::MillbrookCrossing => 3,
         CourseChoice::Custom { id } => fnv1a(id),
         CourseChoice::Generated { seed, .. } => *seed,
         CourseChoice::Trail { seed, .. } => *seed,

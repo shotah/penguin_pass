@@ -5,7 +5,26 @@
 //! deceleration is applied so flat and gentle roads come to a stop. [`crate::Ride`]
 //! integrates the result and clamps speed into `0..=`[`crate::MAX_SPEED_MPS`].
 
-use pp_core::RiderProfile;
+use pp_core::{RiderProfile, RoadSurface};
+
+/// Rolling-resistance multiplier for [`RoadSurface`] vs smooth asphalt.
+///
+/// [`RoadSurface::Smooth`] and unknown variants map to `1.0`. Ice is lower
+/// than asphalt; coarse surfaces are higher.
+#[must_use]
+pub fn surface_crr_multiplier(surface: RoadSurface) -> f32 {
+    match surface {
+        RoadSurface::Smooth => 1.0,
+        RoadSurface::ConcretePlates => 1.05,
+        RoadSurface::WoodenBoards | RoadSurface::CattleGrid => 1.15,
+        RoadSurface::BrickRoad => 1.35,
+        RoadSurface::CobblestonesSoft => 1.45,
+        RoadSurface::CobblestonesHard => 1.60,
+        RoadSurface::Gravel => 1.75,
+        RoadSurface::OffRoad => 1.90,
+        RoadSurface::Ice => 0.85,
+    }
+}
 
 /// Gravitational acceleration, in meters per second squared.
 pub const GRAVITY_MPS2: f32 = 9.80665;
@@ -401,6 +420,22 @@ mod tests {
             speed > 8.0,
             "after 60 s on -6% coast speed should stay above 8 m/s, got {speed}"
         );
+    }
+
+    #[test]
+    fn surface_crr_multipliers_match_road_surface() {
+        use pp_core::RoadSurface;
+
+        assert_eq!(surface_crr_multiplier(RoadSurface::Smooth), 1.0);
+        assert_eq!(surface_crr_multiplier(RoadSurface::ConcretePlates), 1.05);
+        assert_eq!(surface_crr_multiplier(RoadSurface::WoodenBoards), 1.15);
+        assert_eq!(surface_crr_multiplier(RoadSurface::CattleGrid), 1.15);
+        assert_eq!(surface_crr_multiplier(RoadSurface::BrickRoad), 1.35);
+        assert_eq!(surface_crr_multiplier(RoadSurface::CobblestonesSoft), 1.45);
+        assert_eq!(surface_crr_multiplier(RoadSurface::CobblestonesHard), 1.60);
+        assert_eq!(surface_crr_multiplier(RoadSurface::Gravel), 1.75);
+        assert_eq!(surface_crr_multiplier(RoadSurface::OffRoad), 1.90);
+        assert_eq!(surface_crr_multiplier(RoadSurface::Ice), 0.85);
     }
 
     #[test]

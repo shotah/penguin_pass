@@ -54,6 +54,8 @@ pub struct CompletedWorld {
     pub endless_world: Option<EndlessWorld>,
     pub scene_course: Option<Arc<Course>>,
     pub scenic_spots: Vec<ScenicSpot>,
+    /// Heightfield kept for ride-time queries (river proximity, and similar).
+    pub scene_field: Option<pp_world::Field>,
 }
 
 pub enum PollResult {
@@ -420,6 +422,7 @@ enum ClosedStep {
     GuardRails,
     Arch,
     Posts,
+    Furniture,
     Scatter,
     Landmark,
 }
@@ -456,11 +459,13 @@ struct ClosedUpload {
     landmark_i: usize,
     step: ClosedStep,
     bridges_done: bool,
+    rivers_done: bool,
     galleries_done: bool,
     hut_done: bool,
     guard_done: bool,
     arch_done: bool,
     posts_done: bool,
+    furniture_done: bool,
     steps_done: u32,
 }
 
@@ -510,7 +515,7 @@ impl WorldUploader {
                 landmarks_group.set_name("Landmarks");
                 staging_world.add_child(&landmarks_group);
 
-                let mut extra = 6u32; // bridges, galleries, hut, guard, arch, posts
+                let mut extra = 7u32; // bridges, galleries, hut, guard, arch, posts, furniture
                 if closed.trail {
                     extra = 0;
                 }
@@ -537,11 +542,13 @@ impl WorldUploader {
                         landmark_i: 0,
                         step: ClosedStep::TerrainChunk,
                         bridges_done: false,
+                        rivers_done: false,
                         galleries_done: false,
                         hut_done: false,
                         guard_done: false,
                         arch_done: false,
                         posts_done: false,
+                        furniture_done: false,
                         steps_done: 0,
                     }),
                     endless_upload: None,
@@ -712,6 +719,10 @@ impl WorldUploader {
                 state.step = ClosedStep::Bridges;
             }
             ClosedStep::Bridges => {
+                if !state.rivers_done {
+                    upload::upload_rivers(&mut self.terrain_group, &prepared.rivers);
+                    state.rivers_done = true;
+                }
                 if !state.bridges_done {
                     for bridge in &prepared.bridges {
                         upload::upload_bridge(&mut self.staging_world, bridge, catalog);
@@ -788,6 +799,21 @@ impl WorldUploader {
                         state.steps_done += 1;
                     }
                     state.posts_done = true;
+                }
+                state.step = ClosedStep::Furniture;
+                return true;
+            }
+            ClosedStep::Furniture => {
+                if !state.furniture_done {
+                    if !prepared.trail {
+                        upload::upload_zone_furniture(
+                            &mut self.staging_world,
+                            &prepared.furniture,
+                            catalog,
+                        );
+                        state.steps_done += 1;
+                    }
+                    state.furniture_done = true;
                 }
                 state.step = ClosedStep::Scatter;
                 return true;
@@ -954,6 +980,7 @@ impl WorldUploader {
             scene_course,
             endless_world,
             scenic_spots,
+            scene_field,
         ) = if let Some(closed) = self.closed.take() {
             let prepared = closed.prepared;
             godot_print!(
@@ -973,10 +1000,11 @@ impl WorldUploader {
                 Some(prepared.course),
                 None,
                 scenic_spots,
+                Some(prepared.field),
             )
         } else {
             let ew = self.finished_endless.take().expect("endless world");
-            (0, 0, 0, None, Some(ew), Vec::new())
+            (0, 0, 0, None, Some(ew), Vec::new(), None)
         };
 
         CompletedWorld {
@@ -992,6 +1020,7 @@ impl WorldUploader {
             endless_world,
             scene_course,
             scenic_spots,
+            scene_field,
         }
     }
 }

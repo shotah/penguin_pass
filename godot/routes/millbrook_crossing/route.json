@@ -1,0 +1,1154 @@
+{
+  "bots": true,
+  "crossings": [
+    {
+      "drop_m": 2.2,
+      "length_m": 14.0,
+      "start_m": 549.8,
+      "style": "stone-arch",
+      "surface": "wooden-boards"
+    },
+    {
+      "drop_m": 2.8,
+      "length_m": 18.0,
+      "start_m": 1905.0,
+      "style": "covered-wood",
+      "surface": "wooden-boards"
+    },
+    {
+      "drop_m": 3.8,
+      "length_m": 32.0,
+      "start_m": 5264.2,
+      "style": "iron-truss",
+      "surface": "smooth"
+    }
+  ],
+  "description": "A 6.0 km alpine valley Figure-8 circuit: Old Town, lakeside bridges, a rock tunnel under a ridge overpass, the Koppenberg climb, and a waterfront sprint.",
+  "galleries": [
+    {
+      "kind": "rock-tunnel",
+      "length_m": 72.0,
+      "start_m": 2126.8
+    }
+  ],
+  "grade": [
+    {
+      "grade_pct": 0.0,
+      "length_m": 110.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 45.0,
+      "to_grade_pct": 0.06548031080440285,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.06548031080440285,
+      "length_m": 336.7941560277234,
+      "type": "hold"
+    },
+    {
+      "length_m": 45.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 40.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.035708619342743865,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.035708619342743865,
+      "length_m": 1205.1999413103654,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 44.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 35.0,
+      "to_grade_pct": 0.548787917832138,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.548787917832138,
+      "length_m": 110.77580409572761,
+      "type": "hold"
+    },
+    {
+      "length_m": 35.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 92.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 6.749093320997672,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 6.749093320997672,
+      "length_m": 408.14560561272293,
+      "type": "hold"
+    },
+    {
+      "length_m": 50.0,
+      "to_grade_pct": 7.765085863943558,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 7.765085863943558,
+      "length_m": 442.1577394137832,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 110.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": -5.399265421353841,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -5.399265421353841,
+      "length_m": 505.67017934746724,
+      "type": "hold"
+    },
+    {
+      "length_m": 50.0,
+      "to_grade_pct": -4.788027826483595,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -4.788027826483595,
+      "length_m": 466.7724732438159,
+      "type": "hold"
+    },
+    {
+      "length_m": 55.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 92.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 45.0,
+      "to_grade_pct": -2.2079019839048764,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -2.2079019839048764,
+      "length_m": 602.6736786435213,
+      "type": "hold"
+    },
+    {
+      "length_m": 45.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 60.0,
+      "type": "hold"
+    },
+    {
+      "length_m": 45.0,
+      "to_grade_pct": -0.31707710496557956,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": -0.31707710496557956,
+      "length_m": 491.1471936564267,
+      "type": "hold"
+    },
+    {
+      "length_m": 45.0,
+      "to_grade_pct": 0.0,
+      "type": "smooth"
+    },
+    {
+      "grade_pct": 0.0,
+      "length_m": 110.0,
+      "type": "hold"
+    }
+  ],
+  "horizon_bearing_rad": 0.45,
+  "landmarks": [
+    {
+      "distance_m": 534.8,
+      "footprint_m": 14.0,
+      "id": "watermill",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 846.8,
+      "footprint_m": 12.0,
+      "id": "river_dock",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 966.8,
+      "footprint_m": 14.0,
+      "id": "willow_grove",
+      "parallel_to_road": true,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 3231.574803505424,
+      "footprint_m": 16.0,
+      "id": "winery",
+      "parallel_to_road": false,
+      "road_m": 26.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1480.0,
+      "footprint_m": 16.0,
+      "id": "farmhouse",
+      "parallel_to_road": false,
+      "road_m": 26.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1740.0,
+      "footprint_m": 16.0,
+      "id": "redwood_grove",
+      "parallel_to_road": true,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 3696.574803505424,
+      "footprint_m": 16.0,
+      "id": "meadow",
+      "parallel_to_road": true,
+      "road_m": 24.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 65.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 65.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 135.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 135.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 205.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 205.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 275.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 275.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 345.0,
+      "footprint_m": 18.0,
+      "id": "town_square",
+      "parallel_to_road": false,
+      "road_m": 13.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 345.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 425.0,
+      "footprint_m": 18.0,
+      "id": "town_church",
+      "parallel_to_road": false,
+      "road_m": 13.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 425.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 165.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 310.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 455.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 5365.2,
+      "footprint_m": 18.0,
+      "id": "town_church",
+      "parallel_to_road": false,
+      "road_m": 13.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5635.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 5635.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 5705.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 5705.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 5775.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 5775.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 5845.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 5845.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 5915.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "left"
+    },
+    {
+      "distance_m": 5915.0,
+      "footprint_m": 14.0,
+      "id": "shop_row",
+      "parallel_to_road": false,
+      "road_m": 10.5,
+      "side": "right"
+    },
+    {
+      "distance_m": 5670.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 5810.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 5945.0,
+      "footprint_m": 14.0,
+      "id": "bunting",
+      "parallel_to_road": true,
+      "road_m": 0.0,
+      "side": "span"
+    }
+  ],
+  "mood": "energetic",
+  "name": "Millbrook Crossing",
+  "named_segments": [
+    {
+      "end_m": 5598.9978804851,
+      "id": "waterfront-sprint",
+      "kind": "sprint",
+      "name": "Waterfront Sprint",
+      "start_m": 5310.2
+    },
+    {
+      "category": "Cat 4",
+      "end_m": 3221.574803505424,
+      "id": "koppenberg",
+      "kind": "climb",
+      "name": "Millbrook Koppenberg",
+      "start_m": 2247.7871386391867
+    },
+    {
+      "end_m": 1280.0,
+      "id": "towpath-sector",
+      "kind": "sprint",
+      "name": "Towpath Gravel Sector",
+      "start_m": 616.8
+    }
+  ],
+  "rivers": [
+    {
+      "depth_m": 3.4,
+      "id": "mill_outlet",
+      "points": [
+        {
+          "water_y": -2.4,
+          "x": 317.047,
+          "z": -642.472
+        },
+        {
+          "water_y": -2.4,
+          "x": 327.025,
+          "z": -652.577
+        },
+        {
+          "water_y": -2.4,
+          "x": 337.328,
+          "z": -662.453
+        },
+        {
+          "water_y": -2.4,
+          "x": 345.922,
+          "z": -673.526
+        },
+        {
+          "water_y": -2.4,
+          "x": 353.952,
+          "z": -684.994
+        },
+        {
+          "water_y": -2.4,
+          "x": 361.983,
+          "z": -696.462
+        },
+        {
+          "water_y": -2.4,
+          "x": 369.869,
+          "z": -707.725
+        },
+        {
+          "water_y": -2.4,
+          "x": 377.756,
+          "z": -718.989
+        },
+        {
+          "water_y": -2.4,
+          "x": 386.126,
+          "z": -729.914
+        },
+        {
+          "water_y": -2.4,
+          "x": 396.181,
+          "z": -739.659
+        },
+        {
+          "water_y": -2.4,
+          "x": 406.122,
+          "z": -749.484
+        },
+        {
+          "water_y": -2.4,
+          "x": 414.212,
+          "z": -760.605
+        },
+        {
+          "water_y": -2.4,
+          "x": 421.856,
+          "z": -772.038
+        },
+        {
+          "water_y": -2.4,
+          "x": 429.163,
+          "z": -783.707
+        }
+      ],
+      "width_m": 18.0
+    },
+    {
+      "depth_m": 3.4,
+      "id": "north_inlet",
+      "points": [
+        {
+          "water_y": -2.4,
+          "x": -131.325,
+          "z": -86.257
+        },
+        {
+          "water_y": -2.4,
+          "x": -126.308,
+          "z": -73.894
+        },
+        {
+          "water_y": -2.4,
+          "x": -119.252,
+          "z": -62.274
+        },
+        {
+          "water_y": -2.4,
+          "x": -112.421,
+          "z": -50.571
+        },
+        {
+          "water_y": -2.4,
+          "x": -107.446,
+          "z": -38.193
+        },
+        {
+          "water_y": -2.4,
+          "x": -102.886,
+          "z": -25.663
+        },
+        {
+          "water_y": -2.4,
+          "x": -98.325,
+          "z": -13.134
+        },
+        {
+          "water_y": -2.4,
+          "x": -93.439,
+          "z": 0.29
+        },
+        {
+          "water_y": -2.4,
+          "x": -88.553,
+          "z": 13.714
+        },
+        {
+          "water_y": -2.4,
+          "x": -82.906,
+          "z": 26.861
+        },
+        {
+          "water_y": -2.4,
+          "x": -75.283,
+          "z": 39.289
+        },
+        {
+          "water_y": -2.4,
+          "x": -68.34,
+          "z": 51.965
+        },
+        {
+          "water_y": -2.4,
+          "x": -63.407,
+          "z": 65.372
+        },
+        {
+          "water_y": -2.4,
+          "x": -58.914,
+          "z": 78.939
+        }
+      ],
+      "width_m": 20.0
+    },
+    {
+      "depth_m": 3.4,
+      "id": "west_outlet",
+      "points": [
+        {
+          "water_y": -2.4,
+          "x": -586.368,
+          "z": -554.389
+        },
+        {
+          "water_y": -2.4,
+          "x": -573.557,
+          "z": -559.452
+        },
+        {
+          "water_y": -2.4,
+          "x": -560.95,
+          "z": -564.95
+        },
+        {
+          "water_y": -2.4,
+          "x": -548.61,
+          "z": -571.023
+        },
+        {
+          "water_y": -2.4,
+          "x": -537.385,
+          "z": -579.486
+        },
+        {
+          "water_y": -2.4,
+          "x": -526.228,
+          "z": -588.096
+        },
+        {
+          "water_y": -2.4,
+          "x": -514.057,
+          "z": -594.53
+        },
+        {
+          "water_y": -2.4,
+          "x": -501.596,
+          "z": -600.341
+        },
+        {
+          "water_y": -2.4,
+          "x": -489.134,
+          "z": -606.152
+        },
+        {
+          "water_y": -2.4,
+          "x": -475.539,
+          "z": -612.492
+        },
+        {
+          "water_y": -2.4,
+          "x": -461.945,
+          "z": -618.831
+        },
+        {
+          "water_y": -2.4,
+          "x": -448.918,
+          "z": -626.388
+        },
+        {
+          "water_y": -2.4,
+          "x": -436.898,
+          "z": -636.105
+        },
+        {
+          "water_y": -2.4,
+          "x": -424.105,
+          "z": -644.162
+        },
+        {
+          "water_y": -2.4,
+          "x": -410.468,
+          "z": -650.41
+        }
+      ],
+      "width_m": 28.0
+    }
+  ],
+  "segments": [
+    {
+      "length_m": 110.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.2617993877991494,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.5235987755982988,
+      "radius_m": 115.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.2617993877991494,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 89.92348183063916,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.4363323129985824,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 150.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.2617993877991494,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 110.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.2617993877991494,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 121.20121464129627,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 86.01376522930703,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 1.3089969389957472,
+      "radius_m": 100.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 384.11972324174684,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 160.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 170.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.2617993877991494,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 115.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.2617993877991494,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 255.53934186201167,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.6632251157578453,
+      "radius_m": 185.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 97.74291503330345,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.4188790204786391,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -1.3962634015954636,
+      "radius_m": 98.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.4188790204786391,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 242.59318989812277,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -1.1344640137963142,
+      "radius_m": 98.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": -0.3490658503988659,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 164.20809725594978,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.3490658503988659,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 121.20121464129627,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.8726646259971648,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 292.9303644452927,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.7853981633974483,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 332.0389922024208,
+      "type": "line"
+    },
+    {
+      "angle_rad": -0.4363323129985824,
+      "radius_m": 220.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 160.0,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.3141592653589793,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.9424777960769379,
+      "radius_m": 100.0,
+      "type": "arc"
+    },
+    {
+      "angle_rad": 0.3141592653589793,
+      "radius_m": 230.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 187.66639686394262,
+      "type": "line"
+    },
+    {
+      "angle_rad": 0.4363323129985824,
+      "radius_m": 240.0,
+      "type": "arc"
+    },
+    {
+      "length_m": 110.0,
+      "type": "line"
+    }
+  ],
+  "start": {
+    "heading_rad": 0.0,
+    "x": -70.5692138671875,
+    "z": -975.2206420898438
+  },
+  "surfaces": [
+    {
+      "length_m": 310.0,
+      "start_m": 0.0,
+      "surface": "cobblestones-hard"
+    },
+    {
+      "length_m": 239.79999999999995,
+      "start_m": 310.0,
+      "surface": "brick-road"
+    },
+    {
+      "length_m": 736.2,
+      "start_m": 563.8,
+      "surface": "gravel"
+    },
+    {
+      "length_m": 605.0,
+      "start_m": 1300.0,
+      "surface": "off-road"
+    },
+    {
+      "length_m": 324.78713863918665,
+      "start_m": 1923.0,
+      "surface": "smooth"
+    },
+    {
+      "length_m": 973.7876648662373,
+      "start_m": 2247.7871386391867,
+      "surface": "cobblestones-soft"
+    },
+    {
+      "length_m": 2042.625196494576,
+      "start_m": 3221.574803505424,
+      "surface": "smooth"
+    },
+    {
+      "length_m": 302.7978804851,
+      "start_m": 5296.2,
+      "surface": "concrete-plates"
+    },
+    {
+      "length_m": 402.38747956425414,
+      "start_m": 5598.9978804851,
+      "surface": "smooth"
+    }
+  ],
+  "theme": "alpine",
+  "water_table_y": -2.4,
+  "zones": [
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 260.0,
+      "furniture": "town-lamps",
+      "id": "old-town-launch",
+      "start_m": 0.0
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 481.794229670264,
+      "furniture": "town-lamps",
+      "id": "market-square",
+      "start_m": 260.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 696.8,
+      "furniture": "wood-fence",
+      "id": "watermill-crossing",
+      "scatter_density": 0.75,
+      "start_m": 481.794229670264
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 1300.0,
+      "furniture": "wood-fence",
+      "id": "towpath-gravel",
+      "scatter_density": 0.85,
+      "start_m": 696.8
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 2054.0,
+      "furniture": "wood-fence",
+      "id": "willow-bank",
+      "scatter_density": 0.85,
+      "start_m": 1300.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "forest-tunnel",
+      "end_m": 2247.7871386391867,
+      "furniture": "stone-wall",
+      "id": "tunnel-approach",
+      "start_m": 2054.0
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3221.574803505424,
+      "furniture": "stone-wall",
+      "id": "koppenberg-cobbles",
+      "start_m": 2247.7871386391867
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 3536.574803505424,
+      "furniture": "wood-fence",
+      "id": "upper-ridge",
+      "start_m": 3221.574803505424
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 4291.40682484751,
+      "furniture": "wood-fence",
+      "id": "open-valley-descent",
+      "scatter_density": 0.85,
+      "start_m": 3536.574803505424
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 5160.2,
+      "furniture": "stone-wall",
+      "id": "over-tunnel-ridge",
+      "start_m": 4291.40682484751
+    },
+    {
+      "crowds": "high",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 5598.9978804851,
+      "furniture": "quay-wall",
+      "id": "waterfront-promenade",
+      "scatter_density": 0.45,
+      "start_m": 5160.2
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 6001.385360049354,
+      "furniture": "town-lamps",
+      "id": "finish-corridor",
+      "start_m": 5598.9978804851
+    }
+  ]
+}

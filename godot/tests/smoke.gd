@@ -511,12 +511,13 @@ func _end_and_course(game: Node) -> bool:
 	if abs(float(game.course_length_m()) - penguin) < 1.0:
 		_fail("generated course length did not change")
 		return false
-	# Course is title index 1. Rolling 10 km is catalog index 2.
+	# Course is title index 1. Rolling 10 km is catalog index 3 (after Penguin Pass, Millbrook Crossing, Lonely Road).
 	game.debug_menu_action("down")
 	game.debug_menu_action("accept")
 	if str(game.debug_screen()) != "course":
 		_fail("course picker did not open: %s" % game.debug_screen())
 		return false
+	game.debug_menu_action("up")
 	game.debug_menu_action("up")
 	game.debug_menu_action("up")
 	game.debug_menu_action("accept")
@@ -528,9 +529,9 @@ func _end_and_course(game: Node) -> bool:
 
 func _async_course_load(game: Node) -> bool:
 	game.debug_show_title()
-	# Test 1 — instant non-blocking pick (Rolling 20 km, catalog index 8).
+	# Test 1 — instant non-blocking pick (Rolling 20 km, catalog index 9).
 	var t0: int = Time.get_ticks_msec()
-	game.debug_pick_course_async(8)
+	game.debug_pick_course_async(9)
 	var pick_ms: int = Time.get_ticks_msec() - t0
 	if pick_ms >= 250:
 		_fail("async pick blocked %s ms (budget 250)" % pick_ms)
@@ -551,9 +552,9 @@ func _async_course_load(game: Node) -> bool:
 	var rapid_timeout_ms := 30000 if OS.is_debug_build() else 120000
 	var load_timeout_ms := 120000 if OS.is_debug_build() else 300000
 	# Test 3 — rapid re-pick and cancellation (Desert 20 km -> Rolling gravel 10 km).
-	game.debug_pick_course_async(9)
+	game.debug_pick_course_async(10)
 	await process_frame
-	game.debug_pick_course_async(3)
+	game.debug_pick_course_async(4)
 	var frames := 0
 	var pump_start: int = Time.get_ticks_msec()
 	while game.debug_is_course_loading():
@@ -576,8 +577,8 @@ func _async_course_load(game: Node) -> bool:
 	if game.scatter_checksum() != game.debug_scatter_checksum_again():
 		_fail("scatter checksum mismatch after gravel 10 km")
 		return false
-	# Test 4 — Endless Road async pick (catalog index 10).
-	game.debug_pick_course_async(10)
+	# Test 4 — Endless Road async pick (catalog index 11).
+	game.debug_pick_course_async(11)
 	await process_frame
 	if not game.debug_is_course_loading() and abs(float(game.course_length_m())) >= 1.0:
 		_fail("Endless Road pick did not start loading")
@@ -597,9 +598,9 @@ func _async_course_load(game: Node) -> bool:
 		_fail("Endless Road length should be 0, got %s" % game.course_length_m())
 		return false
 	game.debug_advance(0.1)
-	# Test 5 — start_when_ready while loading Lonely Road (catalog index 11).
+	# Test 5 — start_when_ready while loading Lonely Road (catalog index 12).
 	game.debug_show_title()
-	game.debug_pick_course_async(11)
+	game.debug_pick_course_async(12)
 	if not game.debug_is_course_loading():
 		_fail("Lonely Road pick did not start loading")
 		return false

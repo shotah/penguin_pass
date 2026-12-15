@@ -87,6 +87,25 @@ is percent, positive uphill.
 | 24 000 | 49.99 | −8.11 |
 | 25 001 | 0.00 | 0.00 |
 
+## Millbrook Crossing
+
+Built-in 6.0 km grade-separated alpine Figure-8 town and lake circuit
+(`theme: "alpine"`, `mood: "energetic"`, `bots: true`), generated reproducibly by
+`crates/pp-course/examples/generate_millbrook_crossing.rs` (with modular zone
+builders under `crates/pp-course/examples/millbrook_crossing/{lake,mountain,countryside,cityscape}.rs`).
+The two-lobe Figure-8 closure (`6 001.4 m`, `71.0 m` ascent, exact `50.0%` L/R turn
+balance `443° L / 443° R`) features a `72 m` cut-stone `rock-tunnel` underpass at
+`y = +1.50 m` crossed at `85°` directly overhead by the descending upper ridge road
+at `y = +16.00 m` (`Δy = 14.50 m`) on real terrain. Includes village `zones`
+(`village-lane`, `quay-wall`, `town-lamps`), six road `surfaces` (smooth asphalt,
+hard/soft cobbles, red brick, gravel, packed dirt, concrete plates), a flat alpine
+valley lake (`water_table_y: -2.40`) fed by three short perpendicular bridge
+inlet/outlet `rivers` (`mill_outlet`, `north_inlet`, `west_outlet`), three styled
+`crossings` (`stone-arch`, `covered-wood`, `iron-truss`), bilateral Old Town and
+lakeside `landmarks`, and three `named_segments` (Towpath Gravel Sector sprint,
+Millbrook Koppenberg Cat 4 climb, Waterfront Sprint). Passes
+`./x course-check --strict` with zero errors and zero warnings.
+
 ## Lonely Road
 
 Built-in 18 km solitary farmland loop (`theme: "farmland"`, `mood: "solitary"`,
@@ -128,8 +147,8 @@ with the trait in scope). Invalid data is a `CourseError`, not a panic.
 ## Modular and custom routes
 
 Built-in handcrafted routes ship as one subfolder per id under
-`godot/routes/<id>/route.json` (for example `penguin_pass` and
-`lonely_road`). At runtime the Godot extension also scans
+`godot/routes/<id>/route.json` (for example `penguin_pass`,
+`millbrook_crossing`, and `lonely_road`). At runtime the Godot extension also scans
 `res://routes/` and `user://routes/` for more closed loops.
 
 Custom routes can use either layout:
@@ -143,7 +162,7 @@ Godot maps `user://` to
 
 Each JSON file may include optional metadata fields on the root object
 (alongside `name`, `start`, `segments`, `grade`, `crossings`, `surfaces`,
-`zones`, `landmarks`, `named_segments`, and `galleries`):
+`rivers`, `zones`, `landmarks`, `named_segments`, and `galleries`):
 
 | Field | Default | Valid values |
 | --- | --- | --- |
@@ -154,6 +173,7 @@ Each JSON file may include optional metadata fields on the root object
 | `mood` | `"energetic"` | `energetic`, `cruising`, or `solitary` (ride music) |
 | `bots` | `true` | `true` or `false` — when `false`, the route rides without pacing bots |
 | `horizon_bearing_rad` | omitted | Optional finite angle in radians from +X toward +Z for the distant horizon peak |
+| `water_table_y` | omitted | Optional finite valley water-table elevation (metres); renders one flat subdivided water plane at `y` instead of sloped river ribbons |
 
 Invalid JSON, or a **closed** course whose geometry does not close, is
 rejected at parse time. The picker skips ids that fail slug validation.
@@ -189,12 +209,26 @@ from 0%.
 `crossings` is an optional array of deck openings (bridges and similar).
 Each entry has `start_m`, `length_m`, and `drop_m` in 3D centreline metres
 (the same measure as `position_at` sampling), plus a `surface` label such as
-`wooden-boards` or the other `RoadSurface` kebab names in `pp-core`. Distances must
-stay inside one lap without wrapping past the start line; spans must not
-overlap. A crossing does not change the grade profile. Penguin Pass names
-four crossings: the valley creek bridge at 120 m (`wooden-boards`, 11.6 m),
-and three alpine viaduct decks at about 6.5 km, 10.5 km, and 20.4 km
-(`smooth`, 44 m each, 26 m gorge drop). Omitted or empty `crossings` is valid.
+`wooden-boards` or the other `RoadSurface` kebab names in `pp-core`. Optional
+`style` picks the bridge prop (`stone-arch` default, or `viaduct`,
+`covered-wood`, `iron-truss`). Distances must stay inside one lap without
+wrapping past the start line; spans must not overlap. A crossing does not
+change the grade profile. Penguin Pass names four crossings: the valley creek
+bridge at 120 m (`wooden-boards`, 11.6 m), and three alpine viaduct decks at
+about 6.5 km, 10.5 km, and 20.4 km (`smooth`, 44 m each, 26 m gorge drop).
+Omitted or empty `crossings` is valid. Entries without `style` deserialize as
+`stone-arch`.
+
+`rivers` is an optional array of continuous river centerlines for terrain
+carving and water meshes. Each river has a non-empty `id`, positive `width_m`
+and `depth_m`, and at least two waypoints with finite `x`, `z`, and `water_y`
+(metres). [`CourseRiver::closest_sample`] projects a horizontal query onto the
+polyline and returns lateral distance, signed offset, interpolated `water_y`,
+and a unit flow tangent. [`Course::rivers`] and the polylines themselves are
+unchanged by [`Course::reversed`]. Omitted or empty `rivers` is valid. When
+optional `water_table_y` is also set (`Course::water_table_y()`, preserved across
+[`Course::reversed`]), the valley shares a single flat water surface at that
+elevation while `rivers` still carve the channel bed and banks beneath it.
 
 `surfaces` is an optional array of gravel and dirt spans along the 3D centreline
 (the same measure as `crossings`). Each entry has `start_m`, `length_m`, and a
@@ -227,7 +261,7 @@ zone boundaries while staying within `BANK_TAN`.
 | `cut_side` | `"none"` | `none`, `left`, `right`, `both` |
 | `scatter_density` | `1.0` | Finite float in `0.0..=3.0` |
 | `crowds` | `"normal"` | `normal`, `none`, `low`, `high` |
-| `furniture` | `"none"` | `none`, `stone-wall`, `wood-fence`, `parapet`, `guardrail` |
+| `furniture` | `"none"` | `none`, `stone-wall`, `wood-fence`, `parapet`, `guardrail`, `quay-wall`, `town-lamps` |
 
 `landmarks` pins specific landmarks along the course (`0 <= distance_m <= length_m`).
 [`Course::landmarks_in_travel_order`] mirrors distances and flips `left`/`right`
@@ -327,6 +361,14 @@ F = P / max(v, 1 m/s)
     - 0.5 * rho * CdA * v^2
 a = F / m
 ```
+
+When a ride has a parsed [`Course`], [`Ride::step`] multiplies the rider's
+`Crr` by [`surface_crr_multiplier`] for the deck or bed at the current lap
+distance ([`Course::surface_at`]). Smooth asphalt is `1.0`; concrete plates
+`1.05`; wooden boards and cattle grids `1.15`; brick `1.35`; soft cobbles
+`1.45`; hard cobbles `1.60`; gravel `1.75`; packed dirt (`off-road`) `1.90`;
+ice `0.85`. The stored rider profile is unchanged — only the force balance
+for that step sees the scaled value. Roads with no surface span keep `1.0`.
 
 At 0 W an extra coast deceleration is subtracted from `a` (not folded into
 Crr or CdA):

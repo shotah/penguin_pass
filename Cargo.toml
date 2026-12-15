@@ -9,9 +9,13 @@ version = "0.1.18"
 license = "MIT"
 publish = false
 
-# The terrain maths lives in pp-view and runs a few hundred thousand times
-# while a course loads. Unoptimised, that is most of a debug start-up.
+# The terrain maths lives in pp-view and pp-world and runs a few hundred
+# thousand times while a course loads. Unoptimised, that is most of a debug
+# start-up.
 [profile.dev.package.pp-view]
+opt-level = 3
+
+[profile.dev.package.pp-world]
 opt-level = 3
 
 [workspace.lints.rust]

@@ -667,3 +667,41 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_gall
 ```
 
 Preview: `tools/models/previews/pp_gallery.png`.
+
+## Millbrook Crossing riverside-town kit
+
+Flatpak Blender 5.3 scripts (authored 2026-12-14, CC0 1.0), one glTF per
+`tools/models/<id>.py`. Meshes bury stone or root skirts below grade where noted
+(`origin_at_base: false`, `lift_m: 0.0`). Procedural 512×512 seamless textures
+live under `textures/` (listed per id); all are self-contained CC0 images.
+
+| id | triangles | height_m | textures |
+| --- | ---: | ---: | --- |
+| `pp_bridge_covered` | 3,082 | 15.13 | `bridge_covered_stone.png`, `bridge_covered_timber.png`, `bridge_covered_red.png`, `bridge_covered_roof.png`, `bridge_covered_plank.png` |
+| `pp_bridge_truss` | 4,468 | 16.074 | `bridge_truss_stone.png`, `bridge_truss_iron.png`, `bridge_truss_deck.png`, `bridge_truss_curb.png` |
+| `pp_shop_bakery` | 3,894 | 10.4 | `shop_bakery_stone.png`, `shop_bakery_plaster.png`, `shop_bakery_wood.png`, `shop_bakery_roof.png`, `shop_bakery_awning.png` |
+| `pp_shop_bike` | 3,746 | 10.35 | `shop_bike_stone.png`, `shop_bike_plaster.png`, `shop_bike_wood.png`, `shop_bike_green.png`, `shop_bike_roof.png` |
+| `pp_town_hall` | 6,408 | 18.7 | `town_hall_stone.png`, `town_hall_plaster.png`, `town_hall_roof.png`, `town_hall_copper.png`, `town_hall_wood.png` |
+| `pp_watermill` | 4,894 | 11.88 | `watermill_stone.png`, `watermill_plaster.png`, `watermill_wood.png`, `watermill_roof.png` |
+| `pp_quay_wall` | 1,394 | 4.15 | `quay_wall_stone.png`, `quay_wall_iron.png` — 8.0 m tile along glTF X |
+| `pp_dock_boat` | 3,968 | 3.85 | `dock_boat_stone.png`, `dock_boat_wood.png`, `dock_boat_hull.png` |
+| `pp_street_lamp` | 1,452 | 5.0 | `street_lamp_stone.png`, `street_lamp_iron.png`, `street_lamp_glass.png` |
+| `pp_market_stall` | 3,416 | 4.15 | `market_stall_wood.png`, `market_stall_canvas.png` |
+| `pp_bench_planter` | 2,672 | 1.654 | `bench_planter_stone.png`, `bench_planter_iron.png`, `bench_planter_wood.png` |
+| `pp_bunting_span` | 2,808 | 9.4 | `bunting_span_stone.png`, `bunting_span_wood.png`, `bunting_span_cloth.png` — ~12 m along glTF X |
+| `pp_willow_1` | 3,504 | 12.77 | `willow_1_bark.png`, `willow_1_foliage.png` — roots to Y = −2.2 m |
+| `pp_willow_2` | 3,640 | 11.164 | `willow_2_bark.png`, `willow_2_foliage.png` — roots to Y = −2.2 m |
+| `pp_reeds` | 766 | 2.179 | `reeds_foliage.png`, `reeds_cattail.png` |
+| `pp_sidewalk_slab` | 1,067 | 2.52 | `sidewalk_granite.png`, `sidewalk_flagstone.png`, `sidewalk_cobble.png` — 9.50 m pitch along glTF X, skirt to Y = −1.8 m |
+| `pp_plaza_slab` | 728 | 1.945 | `plaza_granite.png`, `plaza_flagstone.png` — 12.00 m square tile, skirt to Y = −1.8 m |
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_bridge_covered.py"
+# …repeat per id under tools/models/
+```
+
+Previews: `tools/models/previews/pp_bridge_covered.png`, `pp_bridge_truss.png`,
+`pp_shop_bakery.png`, `pp_shop_bike.png`, `pp_town_hall.png`, `pp_watermill.png`,
+`pp_quay_wall.png`, `pp_dock_boat.png`, `pp_street_lamp.png`, `pp_market_stall.png`,
+`pp_bench_planter.png`, `pp_bunting_span.png`, `pp_willow_1.png`, `pp_willow_2.png`,
+`pp_reeds.png`, `pp_sidewalk_slab.png`, `pp_plaza_slab.png`.

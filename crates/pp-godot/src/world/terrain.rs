@@ -10,7 +10,7 @@ use godot::classes::base_material_3d::Flags;
 use godot::classes::{MeshInstance3D, Shader, ShaderMaterial};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_course::{Course, Crossing, PathSample};
+use pp_course::{Course, Crossing, CrossingStyle, GalleryKind, PathSample};
 pub use pp_world::Field;
 use pp_world::{GroundNotch, GroundPlan, PlacedLandmark, PlannedChunk, SiteKind};
 
@@ -21,6 +21,7 @@ const PENGUIN_PASS_KM0_VILLAGE_OFFSET_M: f32 = 42.0;
 const PENGUIN_PASS_KM0_VILLAGE_FOOTPRINT_M: f32 = 42.0;
 const PENGUIN_PASS_KM0_VILLAGE_REVEAL_M: f64 = 8.0;
 const PENGUIN_PASS_CREST_STEP_M: f64 = 25.0;
+const ROCK_TUNNEL_PORTAL_MARGIN_M: f64 = 3.0;
 
 pub(crate) const TERRAIN_SHADER: &str = r#"shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
@@ -452,6 +453,37 @@ pub(crate) fn terrain_material() -> Gd<ShaderMaterial> {
     material
 }
 
+/// Matte travel-poster water for authored river ribbons (`#317688` → `#488E96`).
+pub(crate) const RIVER_WATER_SHADER: &str = r#"shader_type spatial;
+render_mode diffuse_burley, specular_disabled, cull_disabled;
+
+uniform vec3 center_color : source_color = vec3(0.192, 0.463, 0.533);
+uniform vec3 bank_color : source_color = vec3(0.282, 0.557, 0.588);
+
+void fragment() {
+	float bank_t = abs(UV.x - 0.5) * 2.0;
+	vec3 base = mix(center_color, bank_color, smoothstep(0.32, 1.0, bank_t));
+	float flow = UV.y * 0.07 - TIME * 0.42;
+	float streak = smoothstep(0.58, 0.94, sin(flow * 6.2831853) * 0.5 + 0.5);
+	base = mix(base, center_color * 1.06, streak * 0.14);
+	float foam = smoothstep(0.8, 1.0, bank_t)
+		* (0.32 + 0.18 * sin(UV.y * 0.38 - TIME * 1.35));
+	base = mix(base, vec3(0.91, 0.96, 0.98), foam * 0.5);
+	float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 2.8);
+	base = mix(base, vec3(0.58, 0.74, 0.8), fresnel * 0.16);
+	ALBEDO = base;
+	ROUGHNESS = 0.9;
+}
+"#;
+
+pub(crate) fn river_water_material() -> Gd<ShaderMaterial> {
+    let mut shader = Shader::new_gd();
+    shader.set_code(RIVER_WATER_SHADER);
+    let mut material = ShaderMaterial::new_gd();
+    material.set_shader(&shader);
+    material
+}
+
 pub(crate) fn ground_color_rgba(
     theme: &Theme,
     height: f32,
@@ -650,19 +682,39 @@ pub(crate) fn apply_crossing_notches(course: &Course, field: &mut Field) {
     field.set_notches(notches_for_crossings(course, field));
 }
 
+fn crossing_uses_viaduct_notch(crossing: &Crossing, span: &CrossingSpan) -> bool {
+    match crossing.style {
+        CrossingStyle::Viaduct => true,
+        CrossingStyle::StoneArch => is_viaduct_crossing(span.length_m, span.drop_m),
+        CrossingStyle::CoveredWood | CrossingStyle::IronTruss => false,
+    }
+}
+
+/// True when a crossing sits on an authored river ribbon (skip modular creek kits).
+#[must_use]
+pub(crate) fn crossing_over_authored_river(field: &Field, span: &CrossingSpan) -> bool {
+    field.is_in_river(span.pos[0], span.pos[2], 6.0)
+}
+
 pub(crate) fn notches_for_crossings(course: &Course, field: &Field) -> Vec<GroundNotch> {
     let mut notches = Vec::new();
     for crossing in course.crossings() {
         let Some(span) = crossing_span(course, crossing, field) else {
             continue;
         };
-        let viaduct = is_viaduct_crossing(span.length_m, span.drop_m);
+        let viaduct = crossing_uses_viaduct_notch(crossing, &span);
         // Inset the terrain cut cleanly inside the solid stone abutments / end piers
         // so the 4 m terrain grid does not slope down into a pit outside the bridge.
         let half_length_m = if viaduct {
             (span.half_length_m - 1.15).max(8.0)
         } else {
-            (span.half_length_m - 1.35).max(2.0)
+            match crossing.style {
+                CrossingStyle::CoveredWood => (span.half_length_m - 1.85).max(4.0),
+                CrossingStyle::IronTruss => (span.half_length_m - 2.25).max(8.0),
+                CrossingStyle::StoneArch | CrossingStyle::Viaduct => {
+                    (span.half_length_m - 1.35).max(2.0)
+                }
+            }
         };
         notches.push(GroundNotch {
             x: span.pos[0],
@@ -690,7 +742,9 @@ pub(crate) fn crossing_water_landmarks(course: &Course, field: &Field) -> Vec<Pl
         let Some(span) = crossing_span(course, crossing, field) else {
             continue;
         };
-        if is_viaduct_crossing(span.length_m, span.drop_m) {
+        if is_viaduct_crossing(span.length_m, span.drop_m)
+            || crossing_over_authored_river(field, &span)
+        {
             continue;
         }
         let reveal = course.position_at(span.mid_m);
@@ -878,15 +932,67 @@ pub(crate) fn penguin_pass_km0_village_landmark(
     )
 }
 
+fn in_rock_tunnel_interior(course: &Course, distance_m: f64) -> bool {
+    course.galleries().iter().any(|gallery| {
+        if gallery.kind != GalleryKind::RockTunnel {
+            return false;
+        }
+        let interior_start = gallery.start_m + ROCK_TUNNEL_PORTAL_MARGIN_M;
+        let interior_end = gallery.start_m + gallery.length_m - ROCK_TUNNEL_PORTAL_MARGIN_M;
+        distance_m > interior_start && distance_m < interior_end
+    })
+}
+
+fn rock_tunnel_roadbed_keep_mask(course: &Course, sample_count: usize) -> Vec<bool> {
+    let centerline = sample_centerline(course);
+    if sample_count == centerline.len() {
+        return centerline
+            .iter()
+            .map(|sample| !in_rock_tunnel_interior(course, sample.distance_m))
+            .collect();
+    }
+    let denom = sample_count.saturating_sub(1).max(1) as f64;
+    let length = course.length_m();
+    (0..sample_count)
+        .map(|i| !in_rock_tunnel_interior(course, length * (i as f64) / denom))
+        .collect()
+}
+
 /// Closed-course [`Field`] with directed authored zones, theme relief, and bridge notches.
 #[must_use]
 pub(crate) fn closed_course_field(course: &Course, raw: &[[f32; 3]], theme: &Theme) -> Field {
-    let mut field = Field::new(raw, theme.seed as i32);
+    let has_rock_tunnel = course
+        .galleries()
+        .iter()
+        .any(|gallery| gallery.kind == GalleryKind::RockTunnel);
+    let banks = super::bake::road_bank_rad_per_centerline_sample(course);
+    let (mut field, field_banks) = if has_rock_tunnel {
+        let keep_mask = rock_tunnel_roadbed_keep_mask(course, raw.len());
+        let filtered_raw: Vec<[f32; 3]> = raw
+            .iter()
+            .zip(&keep_mask)
+            .filter_map(|(&sample, &keep)| keep.then_some(sample))
+            .collect();
+        let filtered_banks: Vec<f32> = if banks.len() == keep_mask.len() {
+            banks
+                .iter()
+                .zip(&keep_mask)
+                .filter_map(|(&bank, &keep)| keep.then_some(bank))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        (Field::new(&filtered_raw, theme.seed as i32), filtered_banks)
+    } else {
+        (Field::new(raw, theme.seed as i32), banks)
+    };
     field.set_course_zones(course);
     field.use_relief(theme.relief.clone(), theme.seed);
     apply_crossing_notches(course, &mut field);
+    field.set_rivers(course.rivers().to_vec());
+    field.set_water_table_y(course.water_table_y());
     field.set_gallery_mounds(super::bake::gallery_mounds_for_course(course));
-    field.set_road_banks(&super::bake::road_bank_rad_per_centerline_sample(course));
+    field.set_road_banks(&field_banks);
     field
 }
 
@@ -1058,6 +1164,8 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
 
 #[cfg(test)]
 mod crossing_tests {
+    use std::str::FromStr;
+
     use super::*;
     use pp_course::Course;
 
@@ -1101,6 +1209,36 @@ mod crossing_tests {
     }
 
     #[test]
+    fn covered_wood_notch_insets_inside_abutments() {
+        let json = r#"{
+            "name": "Wood",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 120.0}],
+            "grade": [{"type": "hold", "length_m": 120.0, "grade_pct": 0.0}],
+            "crossings": [{
+                "start_m": 30.0,
+                "length_m": 12.0,
+                "drop_m": 2.0,
+                "surface": "wooden-boards",
+                "style": "covered-wood"
+            }]
+        }"#;
+        let course = Course::from_str(json).expect("covered");
+        let samples = sample_centerline(&course);
+        let raw: Vec<[f32; 3]> = samples
+            .iter()
+            .map(|s| [s.position.x, s.position.y, s.position.z])
+            .collect();
+        let mut field = Field::new(&raw, 0);
+        field.use_relief(pp_view::theme::Theme::builtin().relief.clone(), 0);
+        let notches = notches_for_crossings(&course, &field);
+        assert_eq!(notches.len(), 1);
+        let half_span = (course.crossings()[0].length_m * 0.5) as f32;
+        assert!((notches[0].half_length_m - (half_span - 1.85).max(4.0)).abs() < 0.01);
+    }
+
+    #[test]
     fn viaduct_water_chain_along_gorge_floor() {
         let span = CrossingSpan {
             mid_m: 100.0,
@@ -1126,6 +1264,93 @@ mod crossing_tests {
         });
         assert_eq!(creek.len(), 3);
         assert_eq!(creek[0].0, "pp_creek_tunnel");
+    }
+
+    #[test]
+    fn closed_course_field_excludes_rock_tunnel_interior_under_overpass() {
+        let arc_angle = 1.5 * std::f64::consts::PI;
+        let arc_len = 100.0 * arc_angle;
+        let climb_len = 280.0;
+        let upper_flat_len = arc_len - climb_len + 200.0;
+        let json = format!(
+            r#"{{
+                "name": "OverpassTunnel",
+                "closed": false,
+                "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+                "segments": [
+                    {{"type": "line", "length_m": 200.0}},
+                    {{"type": "arc", "radius_m": 100.0, "angle_rad": {arc_angle:.15}}},
+                    {{"type": "line", "length_m": 200.0}}
+                ],
+                "grade": [
+                    {{"type": "hold", "length_m": 200.0, "grade_pct": 0.0}},
+                    {{"type": "hold", "length_m": {climb_len:.1}, "grade_pct": 5.0}},
+                    {{"type": "hold", "length_m": {upper_flat_len:.15}, "grade_pct": 0.0}}
+                ],
+                "galleries": [
+                    {{"start_m": 10.0, "length_m": 20.0, "kind": "avalanche-gallery", "open_side": "right"}},
+                    {{"start_m": 65.0, "length_m": 70.0, "kind": "rock-tunnel"}}
+                ]
+            }}"#
+        );
+        let course = Course::from_str(&json).expect("self-crossing tunnel course");
+        let theme = Theme::builtin();
+
+        assert!(!in_rock_tunnel_interior(&course, 20.0));
+        assert!(!in_rock_tunnel_interior(&course, 65.0));
+        assert!(!in_rock_tunnel_interior(&course, 68.0));
+        assert!(in_rock_tunnel_interior(&course, 68.1));
+        assert!(in_rock_tunnel_interior(&course, 100.0));
+        assert!(in_rock_tunnel_interior(&course, 131.9));
+        assert!(!in_rock_tunnel_interior(&course, 132.0));
+        assert!(!in_rock_tunnel_interior(&course, 135.0));
+
+        for variant in [course.clone(), course.reversed()] {
+            let samples = sample_centerline(&variant);
+            let raw: Vec<[f32; 3]> = samples
+                .iter()
+                .map(|s| [s.position.x, s.position.y, s.position.z])
+                .collect();
+            let keep_mask = rock_tunnel_roadbed_keep_mask(&variant, raw.len());
+            let banks = crate::world::bake::road_bank_rad_per_centerline_sample(&variant);
+            assert_eq!(keep_mask.len(), raw.len());
+            assert_eq!(keep_mask.len(), banks.len());
+            assert!(
+                keep_mask.iter().filter(|&&k| !k).count() >= 25,
+                "expected ~64 m tunnel interior to omit samples"
+            );
+
+            let field = closed_course_field(&variant, &raw, &theme);
+
+            let crossing_h = field.height(100.0, 0.0);
+            assert!(
+                (13.7..=14.1).contains(&crossing_h),
+                "expected overpass crossing height near upper road (~13.86 m), got {crossing_h} (reversed={})",
+                variant.is_reversed()
+            );
+            let (crossing_road_dist, crossing_road_y) = field.road(100.0, 0.0);
+            assert!(
+                crossing_road_dist < 1.5 && (13.7..=14.1).contains(&crossing_road_y),
+                "expected roadbed at crossing to match upper road, got dist={crossing_road_dist}, y={crossing_road_y}"
+            );
+
+            for approach_x in [55.0_f32, 145.0_f32] {
+                let approach_h = field.height(approach_x, 0.0);
+                assert!(
+                    (-0.4..=0.2).contains(&approach_h),
+                    "expected approach at x={approach_x} near 0 m, got {approach_h} (reversed={})",
+                    variant.is_reversed()
+                );
+            }
+
+            for portal_x in [66.0_f32, 134.0_f32] {
+                let (dist, road_y) = field.road(portal_x, 0.0);
+                assert!(
+                    dist < 1.5 && (-0.4..=0.2).contains(&road_y),
+                    "expected portal threshold at x={portal_x} kept in roadbed, got dist={dist}, y={road_y}"
+                );
+            }
+        }
     }
 }
 

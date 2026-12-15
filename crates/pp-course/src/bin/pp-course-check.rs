@@ -91,7 +91,9 @@ fn main() -> ExitCode {
 
     if args.help {
         println!("{}", Args::usage());
-        println!("  --built-in          check built-in routes (Penguin Pass, Lonely Road)");
+        println!(
+            "  --built-in          check built-in routes (Penguin Pass, Millbrook Crossing, Lonely Road)"
+        );
         println!("  --strict            treat warnings as failures (non-zero exit)");
         println!("  --json              emit machine-readable JSON reports to stdout");
         println!(
@@ -107,6 +109,10 @@ fn main() -> ExitCode {
         let pass = Course::penguin_pass();
         let pass_report = lint_course(&pass);
         checked.push((pass, pass_report));
+
+        let millbrook = Course::millbrook_crossing();
+        let millbrook_report = lint_course(&millbrook);
+        checked.push((millbrook, millbrook_report));
 
         let lonely = Course::lonely_road();
         let lonely_report = lint_course(&lonely);

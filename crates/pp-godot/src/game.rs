@@ -24,7 +24,7 @@ use godot::global::MouseButton;
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_core::{Telemetry, TrainerSample};
-use pp_course::{Course, PathSample};
+use pp_course::{Course, CrossingStyle, PathSample};
 use pp_session::{Session, Settings};
 
 use crate::camera::ChaseDynamics;
@@ -176,6 +176,7 @@ pub struct Game {
     together_view_dirty: bool,
     /// Course geometry for rendering without borrowing the session each frame.
     scene_course: Arc<Course>,
+    scene_field: Option<pp_world::Field>,
     scenic_spots: Vec<ScenicSpot>,
     mouse_look_drag: bool,
     endless_world: Option<world::stream::EndlessWorld>,
@@ -281,6 +282,7 @@ impl INode3D for Game {
             together_feed_s: 0.0,
             together_view_dirty: false,
             scene_course: Arc::new(Course::penguin_pass()),
+            scene_field: None,
             scenic_spots: Vec::new(),
             mouse_look_drag: false,
             endless_world: None,
@@ -2871,6 +2873,7 @@ impl Game {
             node.queue_free();
         }
         self.endless_world = None;
+        self.scene_field = None;
         let mut staging = completed.staging_world;
         staging.set_name("World");
         self.base_mut().add_child(&staging);
@@ -2883,6 +2886,7 @@ impl Game {
         self.scatter_violations = completed.scatter_violations;
         self.endless_world = completed.endless_world;
         self.scenic_spots = completed.scenic_spots;
+        self.scene_field = completed.scene_field;
         if let Some(course) = completed.scene_course {
             let length_m = course.length_m();
             let profile: Vec<(f64, f32)> = course
@@ -3812,20 +3816,32 @@ impl Game {
         let rider_pos = course.map(|course| course.position_at(telemetry.distance_m));
         let water_proximity = course
             .map(|course| {
-                let crossings = course.crossings();
-                if crossings.is_empty() {
-                    return 0.0;
-                }
                 let rider = course.position_at(telemetry.distance_m);
-                let mut nearest_m = f32::INFINITY;
-                for crossing in crossings {
+                let mut crossing_m = f32::INFINITY;
+                for crossing in course.crossings() {
                     let mid_m = course.crossing_travel_start(crossing) + crossing.length_m * 0.5;
                     let mid = course.position_at(mid_m);
                     let dx = rider[0] - mid[0];
                     let dz = rider[2] - mid[2];
-                    nearest_m = nearest_m.min((dx * dx + dz * dz).sqrt());
+                    crossing_m = crossing_m.min((dx * dx + dz * dz).sqrt());
                 }
-                pp_view::sound::water_proximity(nearest_m)
+                let river_edge_m = self
+                    .scene_field
+                    .as_ref()
+                    .or_else(|| {
+                        self.endless_world
+                            .as_ref()
+                            .map(world::stream::EndlessWorld::terrain_field)
+                    })
+                    .and_then(|field| {
+                        field
+                            .river_edge_distance_m(rider[0], rider[2])
+                            .map(|d| d.max(0.0))
+                    });
+                if !crossing_m.is_finite() && river_edge_m.is_none() {
+                    return 0.0;
+                }
+                pp_view::sound::stream_water_proximity(crossing_m, river_edge_m)
             })
             .unwrap_or(0.0);
         let crowd_proximity = rider_pos
@@ -4995,10 +5011,25 @@ fn gallery_chase_up_cap(course: &Course, distance_m: f64) -> Option<f32> {
         || near_gallery(distance_m - 12.0)
         || near_gallery(distance_m + 12.0)
     {
-        Some(3.85)
-    } else {
-        None
+        return Some(3.85);
     }
+    const CROSSING_HEADROOM_LEAD_M: f64 = 8.0;
+    for crossing in course.crossings() {
+        if !matches!(
+            crossing.style,
+            CrossingStyle::CoveredWood | CrossingStyle::IronTruss
+        ) {
+            continue;
+        }
+        let start = course.crossing_travel_start(crossing);
+        let end = start + crossing.length_m;
+        if distance_m >= start - CROSSING_HEADROOM_LEAD_M
+            && distance_m <= end + CROSSING_HEADROOM_LEAD_M
+        {
+            return Some(3.85);
+        }
+    }
+    None
 }
 
 fn build_chase_context(args: ChaseContextArgs<'_>) -> ChaseContext {

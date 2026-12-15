@@ -16,9 +16,10 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 6. A behavior change updates the matching file under [`docs/`](docs/) in the same change. Update [`README.md`](README.md) when the player-facing summary changes.
 7. Trust the code when a doc still says the session does not call it yet. FIT recording is already in [`session.rs`](crates/pp-session/src/session.rs). Strava is already in [`group.rs`](crates/pp-session/src/group.rs). [`docs/multiplayer.md`](docs/multiplayer.md) is ride-together design and status. The protocol and room are in [`pp-net`](crates/pp-net); the session owns lobby and room; Godot paints the hub and HUD. Steam matchmaking is in [`pp-steam`](crates/pp-steam) behind `STEAM=1 ./x build` and has not been run against a live Steam client.
 8. A generated route is a byte-for-byte promise. The same `RouteSpec` keeps producing the same JSON. Read [`docs/route-generator.md`](docs/route-generator.md) before editing [`pp-routegen`](crates/pp-routegen).
-9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifest.json`](godot/assets/manifest.json). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md). **Never delegate 3D model or Blender asset authoring (`tools/models/*.py`, meshes, textures) to Composer (`composer-2.5` / `composer-2.5-fast`)** — 3D modeling always runs on Gemini 4 Neon (directly in the parent session when running on Gemini 4 Neon, or via a `gemini-4-neon-*` subagent).
+9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifest.json`](godot/assets/manifest.json). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md). A new or revised course follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). **Never delegate visual, 3D modeling, Blender (`tools/models/*.py`, meshes, textures), terrain/world aesthetics, shaders, landmarks, or course-layout design to Composer (`composer-2.5` / `composer-2.5-fast`)** — those always run on **`gemini-4-neon-high`**.
 10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
 11. Make the smallest change that solves the task. The workspace is `crates/*` ([`Cargo.toml`](Cargo.toml)), edition 2024. Add a new crate only when none of the ones below already own the job.
+12. **One focused task per subagent.** Never bundle multiple unrelated features, fixes, or multiple 3D models/passes into a single worker prompt (for example, do not combine water-table physics, tunnel portal holes, and 3D sidewalk placement in one agent). Split work into small, single-concern slices — one feature/fix or one 3D model and one pass per worker. When two slices touch the same file, run them sequentially as separate single-purpose workers rather than merging them into one mega-prompt. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices.
 
 ## Where to change it
 
@@ -39,8 +40,8 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Power zones | [session.md](docs/session.md) | [`pp-session/src/zones.rs`](crates/pp-session/src/zones.rs) |
 | Course list, reverse, generated presets | [course.md](docs/course.md), [route-generator.md](docs/route-generator.md) | [`pp-session/src/course_sel.rs`](crates/pp-session/src/course_sel.rs) |
 | Road geometry and bike physics | [course.md](docs/course.md) | [`pp-course/src/course.rs`](crates/pp-course/src/course.rs), [`physics.rs`](crates/pp-course/src/physics.rs), [`ride.rs`](crates/pp-course/src/ride.rs) |
-| Authored route JSON | [course.md](docs/course.md), [course-design.md](docs/course-design.md) | [`godot/routes/penguin_pass/route.json`](godot/routes/penguin_pass/route.json), [`godot/routes/lonely_road/route.json`](godot/routes/lonely_road/route.json) |
-| Course design rules, sightlines, linter | [course-design.md](docs/course-design.md) | [`pp-course/src/lint.rs`](crates/pp-course/src/lint.rs), [`pp-course/src/bin/pp-course-check.rs`](crates/pp-course/src/bin/pp-course-check.rs) |
+| Authored route JSON | [course.md](docs/course.md), [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md) | [`godot/routes/penguin_pass/route.json`](godot/routes/penguin_pass/route.json), [`godot/routes/millbrook_crossing/route.json`](godot/routes/millbrook_crossing/route.json), [`godot/routes/lonely_road/route.json`](godot/routes/lonely_road/route.json) |
+| Course design rules, sightlines, linter | [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md) | [`pp-course/src/lint.rs`](crates/pp-course/src/lint.rs), [`pp-course/src/bin/pp-course-check.rs`](crates/pp-course/src/bin/pp-course-check.rs) |
 | Seeded route generator | [route-generator.md](docs/route-generator.md), [course-design.md](docs/course-design.md) | [`pp-routegen/src/`](crates/pp-routegen/src) |
 | Which world chunks exist | [world-chunks.md](docs/world-chunks.md) | [`pp-world/src/`](crates/pp-world/src) |
 | Terrain, scatter, landmarks, sky | [world.md](docs/world.md), [world-chunks.md](docs/world-chunks.md) | [`pp-godot/src/world/`](crates/pp-godot/src/world), [`pp-view/src/relief.rs`](crates/pp-view/src/relief.rs), [`scatter.rs`](crates/pp-view/src/scatter.rs), [`roadbed.rs`](crates/pp-view/src/roadbed.rs) |
@@ -86,7 +87,7 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 | --- | --- |
 | [`pp-core`](crates/pp-core) | Shared types: telemetry, units, rider profile. One file, [`src/lib.rs`](crates/pp-core/src/lib.rs). |
 | [`pp-ftms`](crates/pp-ftms) | GATT codecs: FTMS, cycling power, FE-C, Wahoo, Zwift, CSC, heart rate. No sockets. Modules: `control`, `csc`, `cycling_power`, `fec`, `heart_rate`, `indoor_bike`, `wahoo`, `wire`, `zwift`, `uuid`. |
-| [`pp-course`](crates/pp-course) | Centerline, grade, `Ride::step`. Compiles the two route JSON files in `godot/routes/`. |
+| [`pp-course`](crates/pp-course) | Centerline, grade, `Ride::step`. Compiles the built-in route JSON files in `godot/routes/`. |
 | [`pp-trainer`](crates/pp-trainer) | `Trainer` trait, BlueZ (`ble.rs`), keyboard rider (`sim.rs`), heart-rate strap, BLE trace. |
 | [`pp-controllers`](crates/pp-controllers) | Zwift controller radio (`ble.rs`), byte layout (`protocol.rs`), `SimControllers` (`sim.rs`). |
 | [`pp-routegen`](crates/pp-routegen) | Seeded courses. `generate` is closed and stable. `endless` is the open-road generator for Endless Road rides. |
@@ -195,7 +196,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`godot/main.tscn`](godot/main.tscn) | The one authored scene. |
 | [`godot/penguin_pass.gdextension`](godot/penguin_pass.gdextension) | Loads `res://bin/libpp_godot.*` (`.so`, `.dll`, `.dylib`). |
 | [`godot/bin/`](godot/bin) | `./x build` output. |
-| [`godot/routes/<id>/route.json`](godot/routes/penguin_pass/route.json) | Authored courses. Built-ins are Penguin Pass and Lonely Road. Extra folders are picked up by [`routes.rs`](crates/pp-godot/src/routes.rs). |
+| [`godot/routes/<id>/route.json`](godot/routes/penguin_pass/route.json) | Authored courses. Built-ins are Penguin Pass, Millbrook Crossing, and Lonely Road. Extra folders are picked up by [`routes.rs`](crates/pp-godot/src/routes.rs). |
 | [`godot/themes/`](godot/themes) | `alpine.json`, `desert.json`, `farmland.json`. `PENGUIN_PASS_THEME` overrides the name. |
 | [`godot/assets/manifest.json`](godot/assets/manifest.json) | Asset index. |
 | [`godot/assets/penguin-pass/`](godot/assets/penguin-pass) | Original CC0 3D meshes (`LICENSE.txt`, `SOURCE.md`). |
@@ -252,8 +253,9 @@ Play and the screen:
 
 The ride:
 
-- [course.md](docs/course.md) — Penguin Pass geometry and the bike model
+- [course.md](docs/course.md) — Penguin Pass, Millbrook Crossing, and Lonely Road geometry and the bike model
 - [course-design.md](docs/course-design.md) — course-building rules, anti-robot track shapes, cyclist sightlines, and `./x course-check` review gate
+- [course-lessons.md](docs/course-lessons.md) — hard-won course-building lessons learned (water tables vs. rivers, Figure-8 rock tunnels, shell winding, startup perf, Godot shot checks)
 - [Course_building_fixing_todo.md](docs/Course_building_fixing_todo.md) — course-building overhaul roadmap and progress tracker
 - [route-generator.md](docs/route-generator.md) — seeded routes and the stable JSON
 - [world.md](docs/world.md) — ground, themes, time of day, weather
@@ -272,6 +274,7 @@ The ride:
 - [assets.md](docs/assets.md) — packs, licences, credits
 - [art-direction.md](docs/art-direction.md) — visual style, biome palettes, material rules, and asset review gate
 - [flagship-penguin-pass.md](docs/flagship-penguin-pass.md) — 25 km flagship course and alpine visual overhaul plan
+- [millbrook-crossing-todo.md](docs/millbrook-crossing-todo.md) — 5.8 km feature-dense riverside town circuit plan, 15-model tracker, and engine gap checklist
 - [alpine-village.md](docs/alpine-village.md) — modular valley village architecture kit (`pp_start_arch`, houses, church, farmhouse, winery, walls, fountain)
 - [blender-assets.md](docs/blender-assets.md) — authoring a static mesh in Blender and loading the glTF
 

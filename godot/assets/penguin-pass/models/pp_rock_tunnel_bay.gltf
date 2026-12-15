@@ -35,30 +35,7 @@
           "index": 0
         },
         "metallicFactor": 0.0,
-        "roughnessFactor": 0.95,
-        "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
-          1.0
-        ]
-      },
-      "alphaMode": "OPAQUE"
-    },
-    {
-      "doubleSided": false,
-      "extensions": {
-        "KHR_materials_specular": {
-          "specularFactor": 0.0
-        }
-      },
-      "name": "Gallery_Rock",
-      "pbrMetallicRoughness": {
-        "baseColorTexture": {
-          "index": 1
-        },
-        "metallicFactor": 0.0,
-        "roughnessFactor": 0.95,
+        "roughnessFactor": 0.96,
         "baseColorFactor": [
           1.0,
           1.0,
@@ -112,16 +89,6 @@
           },
           "indices": 9,
           "material": 1
-        },
-        {
-          "attributes": {
-            "POSITION": 10,
-            "NORMAL": 11,
-            "TEXCOORD_0": 12,
-            "COLOR_0": 13
-          },
-          "indices": 14,
-          "material": 2
         }
       ]
     }
@@ -130,20 +97,12 @@
     {
       "sampler": 0,
       "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
     }
   ],
   "images": [
     {
       "name": "bridge_stone.png",
       "uri": "../textures/bridge_stone.png"
-    },
-    {
-      "name": "rock_granite.png",
-      "uri": "../textures/rock_granite.png"
     }
   ],
   "accessors": [
@@ -152,12 +111,12 @@
       "componentType": 5126,
       "count": 1230,
       "max": [
-        5,
-        7.050000190734863,
+        5.099999904632568,
+        7.150000095367432,
         4.03000020980835
       ],
       "min": [
-        -5,
+        -5.099999904632568,
         -3,
         -4.03000020980835
       ],
@@ -191,47 +150,6 @@
     {
       "bufferView": 5,
       "componentType": 5126,
-      "count": 302,
-      "max": [
-        7.3979997634887695,
-        8.5383882522583,
-        4.03000020980835
-      ],
-      "min": [
-        -7.3979997634887695,
-        -3,
-        -4.03000020980835
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 6,
-      "componentType": 5126,
-      "count": 302,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 7,
-      "componentType": 5126,
-      "count": 302,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 8,
-      "componentType": 5123,
-      "count": 302,
-      "normalized": true,
-      "type": "VEC4"
-    },
-    {
-      "bufferView": 9,
-      "componentType": 5123,
-      "count": 756,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 10,
-      "componentType": 5126,
       "count": 192,
       "max": [
         4.170000076293945,
@@ -246,26 +164,26 @@
       "type": "VEC3"
     },
     {
-      "bufferView": 11,
+      "bufferView": 6,
       "componentType": 5126,
       "count": 192,
       "type": "VEC3"
     },
     {
-      "bufferView": 12,
+      "bufferView": 7,
       "componentType": 5126,
       "count": 192,
       "type": "VEC2"
     },
     {
-      "bufferView": 13,
+      "bufferView": 8,
       "componentType": 5123,
       "count": 192,
       "normalized": true,
       "type": "VEC4"
     },
     {
-      "bufferView": 14,
+      "bufferView": 9,
       "componentType": 5123,
       "count": 264,
       "type": "SCALAR"
@@ -304,62 +222,32 @@
     },
     {
       "buffer": 0,
-      "byteLength": 3624,
+      "byteLength": 2304,
       "byteOffset": 54576,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 3624,
-      "byteOffset": 58200,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 2416,
-      "byteOffset": 61824,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 2416,
-      "byteOffset": 64240,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 1512,
-      "byteOffset": 66656,
-      "target": 34963
-    },
-    {
-      "buffer": 0,
       "byteLength": 2304,
-      "byteOffset": 68168,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 2304,
-      "byteOffset": 70472,
+      "byteOffset": 56880,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 1536,
-      "byteOffset": 72776,
+      "byteOffset": 59184,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 1536,
-      "byteOffset": 74312,
+      "byteOffset": 60720,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 528,
-      "byteOffset": 75848,
+      "byteOffset": 62256,
       "target": 34963
     }
   ],
@@ -371,7 +259,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 76376,
+      "byteLength": 62784,
       "uri": "pp_rock_tunnel_bay.bin"
     }
   ]

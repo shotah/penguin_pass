@@ -7,7 +7,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use pp_core::RoadSurface;
-use pp_course::{Course, GalleryKind, LandmarkSide};
+use pp_course::{
+    Course, Crossing, CrossingStyle, GalleryKind, LandmarkSide, RiverPoint, RoadFurniture,
+    ZoneEnclosure,
+};
 use pp_session::EndlessRoute;
 use pp_view::camera::road_bank_rad;
 use pp_view::relief::ROAD_BED_CLEARANCE_M;
@@ -26,10 +29,10 @@ use crate::theme::{ScatterLayer, Theme};
 use crate::world::landmarks;
 use crate::world::scenery::{self, CourseScatterRules, ScatterReport};
 use crate::world::terrain::{
-    closed_course_field, crossing_span, crossing_travel_spans, crossing_water_landmarks,
-    crossing_water_pieces, detail_noise, field_from_samples_streaming, ground_color_rgba,
-    is_viaduct_crossing, penguin_pass_hut_landmark, penguin_pass_km0_village_landmark,
-    sample_centerline, sample_path_window,
+    closed_course_field, crossing_over_authored_river, crossing_span, crossing_travel_spans,
+    crossing_water_landmarks, crossing_water_pieces, detail_noise, field_from_samples_streaming,
+    ground_color_rgba, is_viaduct_crossing, penguin_pass_hut_landmark,
+    penguin_pass_km0_village_landmark, sample_centerline, sample_path_window,
 };
 
 /// Interleaved mesh surface for `ArrayMesh::add_surface_from_arrays`.
@@ -113,6 +116,12 @@ pub struct PreparedBridge {
 }
 
 #[derive(Clone, Debug)]
+pub struct PreparedRiver {
+    pub id: String,
+    pub mesh: MeshData,
+}
+
+#[derive(Clone, Debug)]
 pub struct PreparedMountPenguin {
     pub position: [f32; 3],
     pub yaw: f32,
@@ -145,6 +154,13 @@ pub struct PreparedArch {
 pub struct PreparedPost {
     pub position: [f32; 3],
     pub kind: &'static str,
+}
+
+#[derive(Clone, Debug)]
+pub struct PreparedFurniture {
+    pub prop_id: &'static str,
+    pub position: [f32; 3],
+    pub yaw: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -184,12 +200,14 @@ pub struct PreparedClosedWorld {
     pub volcano_mesh: Option<MeshData>,
     pub volcano_plume: Option<(MeshData, [f32; 3])>,
     pub road_runs: Vec<PreparedRoadRun>,
+    pub rivers: Vec<PreparedRiver>,
     pub bridges: Vec<PreparedBridge>,
     pub galleries: Vec<PreparedGalleryPiece>,
     pub hut: Option<PreparedHut>,
     pub guard_rails: Option<MeshData>,
     pub arch: Option<PreparedArch>,
     pub posts: Vec<PreparedPost>,
+    pub furniture: Vec<PreparedFurniture>,
     pub scatter_layers: Vec<ScatterLayer>,
     pub scatter_chunks: Vec<PreparedScatterChunk>,
     pub scatter_report: ScatterReport,
@@ -987,6 +1005,283 @@ pub fn plan_road_runs(
     runs
 }
 
+const RIVER_RIBBON_SAMPLE_M: f32 = 3.0;
+const RIVER_BANK_TUCK_M: f32 = 1.5;
+
+fn catmull_rom_scalar(p0: f32, p1: f32, p2: f32, p3: f32, t: f32) -> f32 {
+    let t2 = t * t;
+    let t3 = t2 * t;
+    0.5 * ((2.0 * p1)
+        + (-p0 + p2) * t
+        + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+        + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+}
+
+fn catmull_rom_river(
+    p0: RiverPoint,
+    p1: RiverPoint,
+    p2: RiverPoint,
+    p3: RiverPoint,
+    t: f32,
+) -> [f32; 3] {
+    [
+        catmull_rom_scalar(p0.x, p1.x, p2.x, p3.x, t),
+        catmull_rom_scalar(p0.water_y, p1.water_y, p2.water_y, p3.water_y, t),
+        catmull_rom_scalar(p0.z, p1.z, p2.z, p3.z, t),
+    ]
+}
+
+fn resample_river_centerline(points: &[RiverPoint]) -> Vec<[f32; 3]> {
+    let count = points.len();
+    if count < 2 {
+        return Vec::new();
+    }
+    let mut samples = Vec::new();
+    for seg in 0..(count - 1) {
+        let p0 = points[seg.saturating_sub(1)];
+        let p1 = points[seg];
+        let p2 = points[seg + 1];
+        let p3 = points[(seg + 2).min(count - 1)];
+        let dx = p2.x - p1.x;
+        let dz = p2.z - p1.z;
+        let seg_len = (dx * dx + dz * dz).sqrt();
+        let steps = ((seg_len / RIVER_RIBBON_SAMPLE_M).ceil() as u32).max(1);
+        let last_seg = seg + 1 == count - 1;
+        let end = if last_seg {
+            steps
+        } else {
+            steps.saturating_sub(1)
+        };
+        for step in 0..=end {
+            let t = step as f32 / steps as f32;
+            samples.push(catmull_rom_river(p0, p1, p2, p3, t));
+        }
+    }
+    samples
+}
+
+fn build_river_ribbon_mesh(id: &str, width_m: f32, centerline: &[[f32; 3]]) -> PreparedRiver {
+    let half_w = width_m * 0.5 + RIVER_BANK_TUCK_M;
+    let mut mesh = MeshData::default();
+    if centerline.len() < 2 {
+        return PreparedRiver {
+            id: id.to_owned(),
+            mesh,
+        };
+    }
+    let mut chain_m = 0.0_f32;
+    for index in 0..centerline.len() {
+        let pos = centerline[index];
+        let (tan_x, tan_z) = if index == 0 {
+            let next = centerline[index + 1];
+            let dx = next[0] - pos[0];
+            let dz = next[2] - pos[2];
+            let len = (dx * dx + dz * dz).sqrt().max(1.0e-6);
+            (dx / len, dz / len)
+        } else if index + 1 == centerline.len() {
+            let prev = centerline[index - 1];
+            let dx = pos[0] - prev[0];
+            let dz = pos[2] - prev[2];
+            let len = (dx * dx + dz * dz).sqrt().max(1.0e-6);
+            (dx / len, dz / len)
+        } else {
+            let prev = centerline[index - 1];
+            let next = centerline[index + 1];
+            let dx = next[0] - prev[0];
+            let dz = next[2] - prev[2];
+            let len = (dx * dx + dz * dz).sqrt().max(1.0e-6);
+            (dx / len, dz / len)
+        };
+        if index > 0 {
+            let prev = centerline[index - 1];
+            let dx = pos[0] - prev[0];
+            let dy = pos[1] - prev[1];
+            let dz = pos[2] - prev[2];
+            chain_m += (dx * dx + dy * dy + dz * dz).sqrt();
+        }
+        let left_x = -tan_z;
+        let left_z = tan_x;
+        let y = pos[1];
+        let base = mesh.positions.len() as i32;
+        mesh.positions
+            .push([pos[0] - left_x * half_w, y, pos[2] - left_z * half_w]);
+        mesh.positions
+            .push([pos[0] + left_x * half_w, y, pos[2] + left_z * half_w]);
+        mesh.normals.push([0.0, 1.0, 0.0]);
+        mesh.normals.push([0.0, 1.0, 0.0]);
+        mesh.uvs.push([0.0, chain_m]);
+        mesh.uvs.push([1.0, chain_m]);
+        mesh.colors.push([1.0, 1.0, 1.0, 1.0]);
+        mesh.colors.push([1.0, 1.0, 1.0, 1.0]);
+        mesh.tangents
+            .extend_from_slice(&[1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0]);
+        if index > 0 {
+            mesh.indices
+                .extend_from_slice(&[base - 2, base, base - 1, base - 1, base, base + 1]);
+        }
+    }
+    PreparedRiver {
+        id: id.to_owned(),
+        mesh,
+    }
+}
+
+/// Horizontal padding beyond the union of course and river bounds for a flat water table, metres.
+const WATER_TABLE_PAD_M: f32 = 180.0;
+/// Target grid cell size for subdividing a flat valley water-table plane, metres.
+const WATER_TABLE_CELL_M: f32 = 24.0;
+
+fn build_water_table_mesh(course: &Course, water_y: f32) -> Option<PreparedRiver> {
+    let mut min_x = f32::INFINITY;
+    let mut max_x = f32::NEG_INFINITY;
+    let mut min_z = f32::INFINITY;
+    let mut max_z = f32::NEG_INFINITY;
+    let mut flow_dir: Option<(f32, f32)> = None;
+
+    let length = course.length_m();
+    if length > 0.0 {
+        let mut d = 0.0_f64;
+        while d < length {
+            let at = course.position_at(d);
+            min_x = min_x.min(at[0]);
+            max_x = max_x.max(at[0]);
+            min_z = min_z.min(at[2]);
+            max_z = max_z.max(at[2]);
+            d += 8.0;
+        }
+        let end = course.position_at(length);
+        min_x = min_x.min(end[0]);
+        max_x = max_x.max(end[0]);
+        min_z = min_z.min(end[2]);
+        max_z = max_z.max(end[2]);
+    }
+
+    for river in course.rivers() {
+        if river.points.len() >= 2 && flow_dir.is_none() {
+            let first = river.points[0];
+            let last = river.points[river.points.len() - 1];
+            let dx = last.x - first.x;
+            let dz = last.z - first.z;
+            let len = dx.hypot(dz);
+            if len > 1.0e-3 {
+                flow_dir = Some((dx / len, dz / len));
+            }
+        }
+        for pt in &river.points {
+            min_x = min_x.min(pt.x);
+            max_x = max_x.max(pt.x);
+            min_z = min_z.min(pt.z);
+            max_z = max_z.max(pt.z);
+        }
+    }
+    if !min_x.is_finite() || !max_x.is_finite() || !min_z.is_finite() || !max_z.is_finite() {
+        return None;
+    }
+
+    min_x -= WATER_TABLE_PAD_M;
+    max_x += WATER_TABLE_PAD_M;
+    min_z -= WATER_TABLE_PAD_M;
+    max_z += WATER_TABLE_PAD_M;
+
+    let nx = ((max_x - min_x) / WATER_TABLE_CELL_M).ceil().max(1.0) as usize;
+    let nz = ((max_z - min_z) / WATER_TABLE_CELL_M).ceil().max(1.0) as usize;
+    let cols = nx + 1;
+    let rows = nz + 1;
+    let (flow_x, flow_z) = flow_dir.unwrap_or((0.0, 1.0));
+
+    let mut mesh = MeshData::default();
+    mesh.positions.reserve(cols * rows);
+    mesh.normals.reserve(cols * rows);
+    mesh.uvs.reserve(cols * rows);
+    mesh.colors.reserve(cols * rows);
+    mesh.tangents.reserve(cols * rows * 4);
+    mesh.indices.reserve(nx * nz * 6);
+
+    for iz in 0..rows {
+        let tz = iz as f32 / nz as f32;
+        let z = min_z + (max_z - min_z) * tz;
+        for ix in 0..cols {
+            let tx = ix as f32 / nx as f32;
+            let x = min_x + (max_x - min_x) * tx;
+            let along_m = x * flow_x + z * flow_z;
+            mesh.positions.push([x, water_y, z]);
+            mesh.normals.push([0.0, 1.0, 0.0]);
+            mesh.uvs.push([0.5, along_m]);
+            mesh.colors.push([1.0, 1.0, 1.0, 1.0]);
+            mesh.tangents.extend_from_slice(&[1.0, 0.0, 0.0, 1.0]);
+        }
+    }
+
+    for iz in 0..nz {
+        for ix in 0..nx {
+            let a = (iz * cols + ix) as i32;
+            let b = a + 1;
+            let c = ((iz + 1) * cols + ix) as i32;
+            let d = c + 1;
+            mesh.indices.extend_from_slice(&[a, b, d, a, d, c]);
+        }
+    }
+
+    Some(PreparedRiver {
+        id: "water_table".to_owned(),
+        mesh,
+    })
+}
+
+/// Continuous water ribbons for authored [`Course::rivers`], or one flat
+/// subdivided valley water-table plane when [`Course::water_table_y`] is set.
+pub fn plan_rivers(course: &Course) -> Vec<PreparedRiver> {
+    if let Some(water_y) = course.water_table_y() {
+        return build_water_table_mesh(course, water_y)
+            .into_iter()
+            .collect();
+    }
+    course
+        .rivers()
+        .iter()
+        .filter(|river| river.points.len() >= 2)
+        .map(|river| {
+            let centerline = resample_river_centerline(&river.points);
+            build_river_ribbon_mesh(&river.id, river.width_m, &centerline)
+        })
+        .collect()
+}
+
+fn bridge_placement(
+    crossing: &Crossing,
+    span: &crate::world::terrain::CrossingSpan,
+) -> (&'static str, f32, f32, f32) {
+    match crossing.style {
+        CrossingStyle::StoneArch => {
+            let viaduct = is_viaduct_crossing(span.length_m, span.drop_m);
+            if viaduct {
+                let scale_z = (span.length_m / 44.0).clamp(0.75, 1.45);
+                let scale_y = (span.drop_m / 26.0).clamp(0.75, 1.45);
+                ("pp_viaduct", scale_z, scale_y, 26.0 * scale_y)
+            } else {
+                ("pp_bridge", 1.0, 1.0, 2.15)
+            }
+        }
+        CrossingStyle::Viaduct => {
+            let scale_z = (span.length_m / 44.0).clamp(0.75, 1.45);
+            let scale_y = (span.drop_m / 26.0).clamp(0.75, 1.45);
+            ("pp_viaduct", scale_z, scale_y, 26.0 * scale_y)
+        }
+        CrossingStyle::CoveredWood => (
+            "pp_bridge_covered",
+            (span.length_m / 18.0).clamp(0.75, 1.45),
+            1.0,
+            3.0,
+        ),
+        CrossingStyle::IronTruss => (
+            "pp_bridge_truss",
+            (span.length_m / 32.0).clamp(0.75, 1.45),
+            1.0,
+            4.0,
+        ),
+    }
+}
+
 pub fn plan_bridges(course: &Course, field: &Field) -> Vec<PreparedBridge> {
     let mut bridges = Vec::new();
     for crossing in course.crossings() {
@@ -994,30 +1289,20 @@ pub fn plan_bridges(course: &Course, field: &Field) -> Vec<PreparedBridge> {
             continue;
         };
         let yaw = (-span.dir_x).atan2(-span.dir_z);
-        let water = crossing_water_pieces(&span)
-            .into_iter()
-            .map(|(prop_id, position, piece_yaw)| PreparedWaterPiece {
-                prop_id,
-                position,
-                yaw: piece_yaw,
-            })
-            .collect();
-        let viaduct = is_viaduct_crossing(span.length_m, span.drop_m);
-        let (prop_id, scale_z, scale_y) = if viaduct {
-            (
-                "pp_viaduct",
-                (span.length_m / 44.0).clamp(0.75, 1.45),
-                (span.drop_m / 26.0).clamp(0.75, 1.45),
-            )
-        } else {
-            ("pp_bridge", 1.0, 1.0)
-        };
-        // Pivot around the roadway deck centre so sloped viaducts stay flush with the road at both ends.
-        let deck_h = if viaduct {
-            26.0 * scale_y
-        } else {
-            2.15 * scale_y
-        };
+        let water =
+            if course.water_table_y().is_some() || crossing_over_authored_river(field, &span) {
+                Vec::new()
+            } else {
+                crossing_water_pieces(&span)
+                    .into_iter()
+                    .map(|(prop_id, position, piece_yaw)| PreparedWaterPiece {
+                        prop_id,
+                        position,
+                        yaw: piece_yaw,
+                    })
+                    .collect()
+            };
+        let (prop_id, scale_z, scale_y, deck_h) = bridge_placement(crossing, &span);
         let pitch = span.pitch_rad;
         let base_x = span.pos[0] + span.dir_x * deck_h * pitch.sin();
         let base_y = span.pos[1] + 0.08 - deck_h * pitch.cos();
@@ -1052,6 +1337,182 @@ pub fn plan_arch(course: &Course) -> PreparedArch {
         ]
     };
     PreparedArch { origin, aim }
+}
+
+fn landmark_spans_road(id: &str) -> bool {
+    id == "arch" || id == "bunting"
+}
+
+fn furniture_lateral_sides(enclosure: ZoneEnclosure, furniture: RoadFurniture) -> (bool, bool) {
+    match furniture {
+        RoadFurniture::Guardrail | RoadFurniture::None => (false, false),
+        RoadFurniture::TownLamps => (true, true),
+        RoadFurniture::QuayWall => (true, true),
+        _ => match enclosure {
+            ZoneEnclosure::OpenLeft => (false, true),
+            ZoneEnclosure::OpenRight => (true, false),
+            ZoneEnclosure::Open
+            | ZoneEnclosure::VillageLane
+            | ZoneEnclosure::ForestTunnel
+            | ZoneEnclosure::CanyonCut => (true, true),
+        },
+    }
+}
+
+struct FurnitureRun {
+    prop_id: &'static str,
+    step_m: f64,
+    lateral_m: f32,
+}
+
+fn furniture_run(furniture: RoadFurniture) -> Option<FurnitureRun> {
+    match furniture {
+        RoadFurniture::None | RoadFurniture::Guardrail => None,
+        RoadFurniture::StoneWall => Some(FurnitureRun {
+            prop_id: "pp_stone_wall",
+            step_m: 6.0,
+            lateral_m: 4.8,
+        }),
+        RoadFurniture::WoodFence => Some(FurnitureRun {
+            prop_id: "pp_fence",
+            step_m: 4.0,
+            lateral_m: 4.9,
+        }),
+        RoadFurniture::Parapet => Some(FurnitureRun {
+            prop_id: "pp_stone_wall",
+            step_m: 6.0,
+            lateral_m: 4.7,
+        }),
+        RoadFurniture::QuayWall => Some(FurnitureRun {
+            prop_id: "pp_stone_wall",
+            step_m: 8.0,
+            lateral_m: 5.0,
+        }),
+        RoadFurniture::TownLamps => Some(FurnitureRun {
+            prop_id: "pp_street_lamp",
+            step_m: 20.0,
+            lateral_m: 4.3,
+        }),
+    }
+}
+
+fn inside_crossing_span(distance_m: f64, crossing_spans: &[(f64, f64)], margin_m: f64) -> bool {
+    crossing_spans
+        .iter()
+        .any(|&(start, end)| distance_m >= start - margin_m && distance_m <= end + margin_m)
+}
+
+fn near_landmark_door(wx: f32, wz: f32, landmarks: &[PlacedLandmark]) -> bool {
+    landmarks.iter().any(|site| {
+        !landmark_spans_road(&site.id) && {
+            let dx = wx - site.x;
+            let dz = wz - site.z;
+            dx * dx + dz * dz < 5.0_f32 * 5.0_f32
+        }
+    })
+}
+
+fn river_favors_right(field: &Field, at_x: f32, at_z: f32, right_x: f32, right_z: f32) -> bool {
+    const RIVER_NEAR_M: f32 = 30.0;
+    let probe = 8.0_f32;
+    let dist_right = field.river_edge_distance_m(at_x + right_x * probe, at_z + right_z * probe);
+    let dist_left = field.river_edge_distance_m(at_x - right_x * probe, at_z - right_z * probe);
+    let near_river = match (dist_left, dist_right) {
+        (Some(dl), Some(dr)) => dr.min(dl) <= RIVER_NEAR_M,
+        (Some(d), None) | (None, Some(d)) => d <= RIVER_NEAR_M,
+        (None, None) => false,
+    };
+    if !near_river && field.water_table_y().is_some() {
+        let h_right = 0.5
+            * (field.height(at_x + right_x * 24.0, at_z + right_z * 24.0)
+                + field.height(at_x + right_x * 44.0, at_z + right_z * 44.0));
+        let h_left = 0.5
+            * (field.height(at_x - right_x * 24.0, at_z - right_z * 24.0)
+                + field.height(at_x - right_x * 44.0, at_z - right_z * 44.0));
+        return h_right <= h_left;
+    }
+    match (dist_left, dist_right) {
+        (Some(dl), Some(dr)) => dr <= dl,
+        (None, Some(_)) => true,
+        (Some(_), None) => false,
+        (None, None) => true,
+    }
+}
+
+pub fn plan_zone_furniture(
+    course: &Course,
+    field: &Field,
+    crossing_spans: &[(f64, f64)],
+    landmarks: &[PlacedLandmark],
+) -> Vec<PreparedFurniture> {
+    let mut out = Vec::new();
+    for zone in course.zones() {
+        let Some(run) = furniture_run(zone.furniture) else {
+            continue;
+        };
+        let (mut place_left, mut place_right) =
+            furniture_lateral_sides(zone.enclosure, zone.furniture);
+        if zone.furniture == RoadFurniture::QuayWall {
+            place_left = true;
+            place_right = true;
+        }
+        let mut distance = zone.start_m;
+        let mut lamp_on_right = false;
+        while distance < zone.end_m - 0.5 {
+            if inside_crossing_span(distance, crossing_spans, 4.0)
+                || in_gallery_road_corridor(course, distance, 4.0)
+            {
+                distance += run.step_m;
+                continue;
+            }
+            let at = course.position_at(distance);
+            let tangent = course.tangent_at(distance);
+            let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+                .sqrt()
+                .max(1.0e-6);
+            let right_x = -tangent[2] / horiz;
+            let right_z = tangent[0] / horiz;
+            let yaw = (-right_x).atan2(-right_z);
+            let mut sides = Vec::new();
+            if zone.furniture == RoadFurniture::TownLamps {
+                let sign = if lamp_on_right { 1.0_f32 } else { -1.0_f32 };
+                lamp_on_right = !lamp_on_right;
+                sides.push(sign);
+            } else if zone.furniture == RoadFurniture::QuayWall {
+                let on_right = river_favors_right(field, at[0], at[2], right_x, right_z);
+                sides.push(if on_right { 1.0 } else { -1.0 });
+            } else {
+                if place_left {
+                    sides.push(-1.0);
+                }
+                if place_right {
+                    sides.push(1.0);
+                }
+            }
+            for side in sides {
+                let wx = at[0] + right_x * run.lateral_m * side;
+                let wz = at[2] + right_z * run.lateral_m * side;
+                if near_landmark_door(wx, wz, landmarks) {
+                    continue;
+                }
+                let in_water = field.is_in_river(wx, wz, 0.2);
+                if in_water && zone.furniture != RoadFurniture::QuayWall {
+                    continue;
+                }
+                if zone.furniture == RoadFurniture::QuayWall && field.is_in_river(wx, wz, -0.5) {
+                    continue;
+                }
+                let wy = field.height(wx, wz);
+                out.push(PreparedFurniture {
+                    prop_id: run.prop_id,
+                    position: [wx, wy, wz],
+                    yaw,
+                });
+            }
+            distance += run.step_m;
+        }
+    }
+    out
 }
 
 pub fn plan_posts(course: &Course) -> Vec<PreparedPost> {
@@ -1221,25 +1682,60 @@ pub fn build_chunk_mesh(
             }
         }
     }
+    let chunk_span = chunk.steps as f32 * chunk.cell;
+    let check_tunnel_holes = field.box_intersects_tunnel_portal_hole(
+        origin_x,
+        origin_x + chunk_span,
+        origin_z,
+        origin_z + chunk_span,
+    );
+    let mut portal_subdivided = if check_tunnel_holes && chunk.cell > 1.25 {
+        vec![false; steps * steps]
+    } else {
+        Vec::new()
+    };
+    if !portal_subdivided.is_empty() {
+        for iz in 0..chunk.steps {
+            for ix in 0..chunk.steps {
+                let x0 = origin_x + ix as f32 * chunk.cell;
+                let z0 = origin_z + iz as f32 * chunk.cell;
+                portal_subdivided[(iz * chunk.steps + ix) as usize] =
+                    quad_in_portal_subdivide_zone(field, x0, z0, chunk.cell);
+            }
+        }
+    }
+    let neighbor_fine = |nix: i32, niz: i32| -> bool {
+        let idx = (niz * chunk.steps + nix) as usize;
+        (trail && subdivided[idx]) || (!portal_subdivided.is_empty() && portal_subdivided[idx])
+    };
     let mut next_vertex = n * n;
     for iz in 0..chunk.steps {
         for ix in 0..chunk.steps {
-            let subdivide = trail && subdivided[(iz * chunk.steps + ix) as usize];
-            if subdivide {
-                let i00 = iz * n + ix;
-                let i10 = i00 + 1;
-                let i01 = i00 + n;
-                let i11 = i01 + 1;
-                let h00 = chunk.heights[i00 as usize];
-                let h10 = chunk.heights[i10 as usize];
-                let h01 = chunk.heights[i01 as usize];
-                let h11 = chunk.heights[i11 as usize];
+            let i00 = iz * n + ix;
+            let i10 = i00 + 1;
+            let i01 = i00 + n;
+            let i11 = i01 + 1;
+            let x0 = origin_x + ix as f32 * chunk.cell;
+            let z0 = origin_z + iz as f32 * chunk.cell;
+            let h00 = chunk.heights[i00 as usize];
+            let h10 = chunk.heights[i10 as usize];
+            let h01 = chunk.heights[i01 as usize];
+            let h11 = chunk.heights[i11 as usize];
+            if check_tunnel_holes && chunk.cell <= 1.25 {
+                let qx = x0 + chunk.cell * 0.5;
+                let qz = z0 + chunk.cell * 0.5;
+                if field.in_tunnel_portal_hole(qx, qz) {
+                    continue;
+                }
+            }
+            let q_idx = (iz * chunk.steps + ix) as usize;
+            let trail_fine = trail && subdivided[q_idx];
+            let portal_fine = !portal_subdivided.is_empty() && portal_subdivided[q_idx];
+            if trail_fine || portal_fine {
                 let c00 = mesh.uvs[i00 as usize][1];
                 let c10 = mesh.uvs[i10 as usize][1];
                 let c01 = mesh.uvs[i01 as usize][1];
                 let c11 = mesh.uvs[i11 as usize][1];
-                let x0 = origin_x + ix as f32 * chunk.cell;
-                let z0 = origin_z + iz as f32 * chunk.cell;
                 let cell = chunk.cell;
                 let west_far = field.road_segment_distance(x0, z0) >= 5.2
                     && field.road_segment_distance(x0, z0 + cell) >= 5.2;
@@ -1249,6 +1745,18 @@ pub fn build_chunk_mesh(
                     && field.road_segment_distance(x0 + cell, z0) >= 5.2;
                 let north_far = field.road_segment_distance(x0, z0 + cell) >= 5.2
                     && field.road_segment_distance(x0 + cell, z0 + cell) >= 5.2;
+                let west_border_fine = (trail && !west_far)
+                    || (!portal_subdivided.is_empty()
+                        && quad_in_portal_subdivide_zone(field, x0 - cell, z0, cell));
+                let east_border_fine = (trail && !east_far)
+                    || (!portal_subdivided.is_empty()
+                        && quad_in_portal_subdivide_zone(field, x0 + cell, z0, cell));
+                let south_border_fine = (trail && !south_far)
+                    || (!portal_subdivided.is_empty()
+                        && quad_in_portal_subdivide_zone(field, x0, z0 - cell, cell));
+                let north_border_fine = (trail && !north_far)
+                    || (!portal_subdivided.is_empty()
+                        && quad_in_portal_subdivide_zone(field, x0, z0 + cell, cell));
                 let snap = TrailFineSnap {
                     h00,
                     h10,
@@ -1258,16 +1766,28 @@ pub fn build_chunk_mesh(
                     c10,
                     c01,
                     c11,
-                    snap_west: (ix > 0 && !subdivided[(iz * chunk.steps + (ix - 1)) as usize])
-                        || (ix == 0 && west_far),
-                    snap_east: (ix + 1 < chunk.steps
-                        && !subdivided[(iz * chunk.steps + (ix + 1)) as usize])
-                        || (ix + 1 == chunk.steps && east_far),
-                    snap_south: (iz > 0 && !subdivided[((iz - 1) * chunk.steps + ix) as usize])
-                        || (iz == 0 && south_far),
-                    snap_north: (iz + 1 < chunk.steps
-                        && !subdivided[((iz + 1) * chunk.steps + ix) as usize])
-                        || (iz + 1 == chunk.steps && north_far),
+                    snap_west: if ix > 0 {
+                        !neighbor_fine(ix - 1, iz)
+                    } else {
+                        !west_border_fine
+                    },
+                    snap_east: if ix + 1 < chunk.steps {
+                        !neighbor_fine(ix + 1, iz)
+                    } else {
+                        !east_border_fine
+                    },
+                    snap_south: if iz > 0 {
+                        !neighbor_fine(ix, iz - 1)
+                    } else {
+                        !south_border_fine
+                    },
+                    snap_north: if iz + 1 < chunk.steps {
+                        !neighbor_fine(ix, iz + 1)
+                    } else {
+                        !north_border_fine
+                    },
+                    apply_trail_sink: trail_fine,
+                    skip_tunnel_holes: portal_fine,
                 };
                 next_vertex = push_trail_fine_quad(
                     field,
@@ -1284,10 +1804,6 @@ pub fn build_chunk_mesh(
                     &snap,
                 );
             } else {
-                let i00 = iz * n + ix;
-                let i10 = i00 + 1;
-                let i01 = i00 + n;
-                let i11 = i01 + 1;
                 mesh.indices.extend([i00, i10, i01, i10, i11, i01]);
             }
         }
@@ -1297,8 +1813,18 @@ pub fn build_chunk_mesh(
         push_skirt(theme, textured, skirt, snow, cursor, &mut mesh);
         cursor += 4;
     }
-    let tris = chunk.steps * chunk.steps * 2 + chunk.skirts.len() as i32 * 4;
+    let tris = (mesh.indices.len() / 3) as i32;
     (mesh, tris)
+}
+
+fn quad_in_portal_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {
+    let qx = x0 + cell * 0.5;
+    let qz = z0 + cell * 0.5;
+    field.in_tunnel_portal_subdivide_zone(qx, qz)
+        || field.in_tunnel_portal_subdivide_zone(x0, z0)
+        || field.in_tunnel_portal_subdivide_zone(x0 + cell, z0)
+        || field.in_tunnel_portal_subdivide_zone(x0, z0 + cell)
+        || field.in_tunnel_portal_subdivide_zone(x0 + cell, z0 + cell)
 }
 
 struct TrailFineSnap {
@@ -1314,6 +1840,8 @@ struct TrailFineSnap {
     snap_east: bool,
     snap_south: bool,
     snap_north: bool,
+    apply_trail_sink: bool,
+    skip_tunnel_holes: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1335,6 +1863,25 @@ fn push_trail_fine_quad(
     let fine_cell = cell / div as f32;
     let x0 = origin_x + ix as f32 * cell;
     let z0 = origin_z + iz as f32 * cell;
+    if snap.skip_tunnel_holes {
+        let mut any_visible = false;
+        for fz in 0..div {
+            for fx in 0..div {
+                let sub_qx = x0 + (fx as f32 + 0.5) * fine_cell;
+                let sub_qz = z0 + (fz as f32 + 0.5) * fine_cell;
+                if !field.in_tunnel_portal_hole(sub_qx, sub_qz) {
+                    any_visible = true;
+                    break;
+                }
+            }
+            if any_visible {
+                break;
+            }
+        }
+        if !any_visible {
+            return base;
+        }
+    }
     let fine_n = div + 1;
     let mut heights = vec![0.0_f32; (fine_n * fine_n) as usize];
     let mut dists = vec![TERRAIN_ROAD_DIST_MAX_M; (fine_n * fine_n) as usize];
@@ -1345,7 +1892,12 @@ fn push_trail_fine_quad(
             let dist = field.road_segment_distance(x, z);
             let idx = (fz * fine_n + fx) as usize;
             dists[idx] = dist.clamp(0.0, TERRAIN_ROAD_DIST_MAX_M);
-            heights[idx] = field.height(x, z) - crate::road::trail_ground_sink_m(dist);
+            let sink = if snap.apply_trail_sink {
+                crate::road::trail_ground_sink_m(dist)
+            } else {
+                0.0
+            };
+            heights[idx] = field.height(x, z) - sink;
         }
     }
     if snap.snap_west {
@@ -1427,6 +1979,13 @@ fn push_trail_fine_quad(
     }
     for fz in 0..div {
         for fx in 0..div {
+            if snap.skip_tunnel_holes {
+                let sub_qx = x0 + (fx as f32 + 0.5) * fine_cell;
+                let sub_qz = z0 + (fz as f32 + 0.5) * fine_cell;
+                if field.in_tunnel_portal_hole(sub_qx, sub_qz) {
+                    continue;
+                }
+            }
             let i00 = base + fz * fine_n + fx;
             let i10 = i00 + 1;
             let i01 = i00 + fine_n;
@@ -1838,7 +2397,7 @@ pub fn gallery_mounds_for_course(course: &Course) -> Vec<GalleryMound> {
                 (cliff_side, gallery.length_m as f32 * 0.5 + 4.0, 13.5_f32)
             }
             GalleryKind::RockTunnel => {
-                (0, (gallery.length_m as f32 * 0.5 - 3.5).max(8.0), 15.0_f32)
+                (0, (gallery.length_m as f32 * 0.5 - 3.5).max(8.0), 13.5_f32)
             }
         };
         mounds.push(GalleryMound {
@@ -2421,6 +2980,7 @@ pub fn prepare_closed_world(
     };
     let crossing_spans = crossing_travel_spans(&course);
     let road_runs = plan_road_runs(&course, &samples, &crossing_spans);
+    let rivers = plan_rivers(&course);
     let bridges = plan_bridges(&course, &field);
     let galleries = plan_gallery_placements(&course);
     // Huts (both authored pinned huts and the Penguin Pass fallback) now spawn via `landmarks::spawn`.
@@ -2440,6 +3000,11 @@ pub fn prepare_closed_world(
     } else {
         plan_posts(&course)
     };
+    let furniture = if trail {
+        Vec::new()
+    } else {
+        plan_zone_furniture(&course, &field, &crossing_spans, &placed)
+    };
     check_cancel(cancel)?;
     progress.store(LoadStage::Scenery as u8, Ordering::Relaxed);
     let (scatter_layers, scatter_chunks, scatter_report) =
@@ -2458,12 +3023,14 @@ pub fn prepare_closed_world(
         volcano_mesh,
         volcano_plume,
         road_runs,
+        rivers,
         bridges,
         galleries,
         hut,
         guard_rails,
         arch,
         posts,
+        furniture,
         scatter_layers,
         scatter_chunks,
         scatter_report,
@@ -3470,5 +4037,490 @@ mod trail_mesh_tests {
             assert!(dist.is_finite() && (0.0..=TERRAIN_ROAD_DIST_MAX_M).contains(&dist));
             assert!(conc.is_finite() && (-1.0..=1.0).contains(&conc));
         }
+    }
+}
+
+#[cfg(test)]
+mod river_and_bridge_tests {
+    use std::str::FromStr;
+
+    use super::*;
+    use crate::world::terrain::crossing_travel_spans;
+    use pp_view::theme::Theme;
+
+    fn line_course_json(extra: &str) -> String {
+        format!(
+            r#"{{
+            "name": "River test",
+            "closed": false,
+            "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+            "segments": [{{"type": "line", "length_m": 240.0}}],
+            "grade": [{{"type": "hold", "length_m": 240.0, "grade_pct": 0.0}}]
+            {extra}
+        }}"#
+        )
+    }
+
+    fn field_for(course: &Course) -> Field {
+        let samples = sample_centerline(course);
+        let raw: Vec<[f32; 3]> = samples
+            .iter()
+            .map(|s| [s.position.x, s.position.y, s.position.z])
+            .collect();
+        closed_course_field(course, &raw, &Theme::builtin())
+    }
+
+    #[test]
+    fn plan_rivers_builds_upward_ribbon_at_water_y() {
+        let json = line_course_json(
+            r#",
+            "rivers": [{
+                "id": "mill",
+                "width_m": 10.0,
+                "depth_m": 2.0,
+                "points": [
+                    {"x": 0.0, "z": 40.0, "water_y": 8.0},
+                    {"x": 120.0, "z": 40.0, "water_y": 8.5},
+                    {"x": 240.0, "z": 40.0, "water_y": 9.0}
+                ]
+            }]"#,
+        );
+        let course = Course::from_str(&json).expect("river course");
+        let rivers = plan_rivers(&course);
+        assert_eq!(rivers.len(), 1);
+        let mesh = &rivers[0].mesh;
+        assert!(mesh.positions.len() >= 4, "expected a quad strip");
+        assert_eq!(mesh.indices.len(), (mesh.positions.len() / 2 - 1) * 6);
+        assert!(mesh.normals.iter().all(|n| n[1] > 0.99));
+        let mid_index = mesh.positions.len() / 4;
+        let y = mesh.positions[mid_index * 2][1];
+        assert!((y - 8.25).abs() < 0.6, "water surface y={y}");
+    }
+
+    #[test]
+    fn plan_rivers_emits_flat_water_table_when_water_table_y_is_set() {
+        let json = line_course_json(
+            r#",
+            "water_table_y": -2.4,
+            "rivers": [{
+                "id": "mill",
+                "width_m": 16.0,
+                "depth_m": 3.4,
+                "points": [
+                    {"x": 10.0, "z": 20.0, "water_y": -2.4},
+                    {"x": 110.0, "z": 80.0, "water_y": -2.4}
+                ]
+            }]"#,
+        );
+        let course = Course::from_str(&json).expect("water table course");
+        let rivers = plan_rivers(&course);
+        assert_eq!(rivers.len(), 1);
+        assert_eq!(rivers[0].id, "water_table");
+        let mesh = &rivers[0].mesh;
+        assert!(!mesh.positions.is_empty());
+        assert!(!mesh.indices.is_empty());
+        assert!(
+            mesh.positions
+                .iter()
+                .all(|p| (p[1] - (-2.4)).abs() < 1.0e-5)
+        );
+        assert!(mesh.normals.iter().all(|n| n[1] > 0.99));
+        let min_x = mesh
+            .positions
+            .iter()
+            .map(|p| p[0])
+            .fold(f32::INFINITY, f32::min);
+        let max_x = mesh
+            .positions
+            .iter()
+            .map(|p| p[0])
+            .fold(f32::NEG_INFINITY, f32::max);
+        let min_z = mesh
+            .positions
+            .iter()
+            .map(|p| p[2])
+            .fold(f32::INFINITY, f32::min);
+        let max_z = mesh
+            .positions
+            .iter()
+            .map(|p| p[2])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!((min_x - (-180.0)).abs() < 1.0e-3, "min_x={min_x}");
+        assert!((max_x - 420.0).abs() < 1.0e-3, "max_x={max_x}");
+        assert!((min_z - (-180.0)).abs() < 1.0e-3, "min_z={min_z}");
+        assert!((max_z - 260.0).abs() < 1.0e-3, "max_z={max_z}");
+    }
+
+    #[test]
+    fn build_chunk_mesh_skips_rock_tunnel_portal_hole_and_keeps_center_mountain() {
+        let json = line_course_json(
+            r#",
+            "galleries": [{
+                "kind": "rock-tunnel",
+                "start_m": 28.0,
+                "length_m": 72.0
+            }]"#,
+        );
+        let course = Course::from_str(&json).expect("tunnel course");
+        let theme = Theme::builtin();
+        let field = field_for(&course);
+        // Chunk (0, 0) spans x = 0..128 m, z = 0..128 m (road lies along +X at z = 0).
+        // Tunnel spans x = 28..100 m, midpoint at x = 64 m, portals at x ≈ 31.5 m and 96.5 m.
+        let cell = 4.0_f32;
+        let steps = 32_i32;
+        let n = steps + 1;
+        let mut heights = Vec::with_capacity((n * n) as usize);
+        for iz in 0..n {
+            for ix in 0..n {
+                heights.push(field.height(ix as f32 * cell, iz as f32 * cell));
+            }
+        }
+        let chunk = PlannedChunk {
+            cx: 0,
+            cz: 0,
+            cell,
+            steps,
+            heights,
+            sampled: vec![true; (n * n) as usize],
+            skirts: Vec::new(),
+        };
+        let (mesh, tris) = build_chunk_mesh(&field, &theme, &chunk, true, false);
+        let full_tris = steps * steps * 2;
+        assert!(
+            tris > full_tris,
+            "expected portal zone coarse quads to subdivide at 1 m resolution ({tris} vs coarse {full_tris})"
+        );
+        assert_eq!(tris as usize * 3, mesh.indices.len());
+        assert!(
+            field.in_tunnel_portal_hole(31.5, 1.5),
+            "expected west tunnel doorway to lie inside portal hole"
+        );
+
+        // No emitted triangle centroid should land inside a tunnel portal hole,
+        // while solid terrain triangles stay intact right beside the doorway
+        // (behind the ±8.2 m stone wing-walls), right behind the headwall, and
+        // over the tunnel center.
+        let half_length_m = 72.0_f32 * 0.5 - 3.5;
+        let mut saw_beside_doorway = false;
+        let mut saw_behind_headwall = false;
+        let mut saw_center_mountain = false;
+        let (_, road_y) = field.road(64.0, 0.0);
+        for tri in mesh.indices.as_chunks::<3>().0 {
+            let p0 = mesh.positions[tri[0] as usize];
+            let p1 = mesh.positions[tri[1] as usize];
+            let p2 = mesh.positions[tri[2] as usize];
+            let cx = (p0[0] + p1[0] + p2[0]) / 3.0;
+            let cy = (p0[1] + p1[1] + p2[1]) / 3.0;
+            let cz = (p0[2] + p1[2] + p2[2]) / 3.0;
+            assert!(
+                !field.in_tunnel_portal_hole(cx, cz),
+                "triangle centroid ({cx:.1}, {cz:.1}) emitted inside portal hole"
+            );
+            let abs_along = (cx - 64.0).abs();
+            if (abs_along - half_length_m).abs() <= 2.5
+                && (5.5..=7.5).contains(&cz.abs())
+                && cy >= road_y + 3.0
+            {
+                saw_beside_doorway = true;
+            }
+            if (abs_along - (half_length_m - 3.5)).abs() <= 1.0
+                && cz.abs() <= 2.0
+                && cy >= road_y + 7.0
+            {
+                saw_behind_headwall = true;
+            }
+            if (cx - 64.0).abs() <= 4.0 && cz.abs() <= 4.0 && cy >= road_y + 11.5 {
+                saw_center_mountain = true;
+            }
+        }
+        assert!(
+            saw_beside_doorway,
+            "expected solid terrain right beside doorway (|across| = 5.5..7.5 m behind ±8.2 m wing-walls)"
+        );
+        assert!(
+            saw_behind_headwall,
+            "expected solid terrain right behind headwall (abs_along ≈ half_length_m - 3.5 m, |across| <= 2 m)"
+        );
+        assert!(
+            saw_center_mountain,
+            "expected continuous real mountain terrain over tunnel center (x=64, z=0)"
+        );
+    }
+
+    #[test]
+    fn plan_bridges_uses_covered_and_truss_meshes_with_deck_heights() {
+        for (style, prop, deck_h) in [
+            ("covered-wood", "pp_bridge_covered", 3.0_f32),
+            ("iron-truss", "pp_bridge_truss", 4.0_f32),
+        ] {
+            let json = line_course_json(&format!(
+                r#",
+            "crossings": [{{
+                "start_m": 40.0,
+                "length_m": 14.0,
+                "drop_m": 2.0,
+                "surface": "wooden-boards",
+                "style": "{style}"
+            }}]"#
+            ));
+            let course = Course::from_str(&json).expect("crossing course");
+            let field = field_for(&course);
+            let bridges = plan_bridges(&course, &field);
+            assert_eq!(bridges.len(), 1, "{style}");
+            assert_eq!(bridges[0].prop_id, prop);
+            let crossing = &course.crossings()[0];
+            let span = crossing_span(&course, crossing, &field).expect("span");
+            let pitch = span.pitch_rad;
+            let expect_y = span.pos[1] + 0.08 - deck_h * pitch.cos();
+            assert!(
+                (bridges[0].position[1] - expect_y).abs() < 1.0e-3,
+                "{prop} deck pivot y"
+            );
+        }
+    }
+
+    #[test]
+    fn plan_bridges_skips_creek_pieces_on_authored_river() {
+        let crossing_only = line_course_json(
+            r#",
+            "crossings": [{
+                "start_m": 40.0,
+                "length_m": 14.0,
+                "drop_m": 2.15,
+                "surface": "wooden-boards"
+            }]"#,
+        );
+        let probe = Course::from_str(&crossing_only).expect("crossing layout");
+        let probe_field = field_for(&probe);
+        let span = crossing_span(&probe, &probe.crossings()[0], &probe_field).expect("span");
+        let water_y = span.pos[1] - 0.5;
+        let json = line_course_json(&format!(
+            r#",
+            "crossings": [{{
+                "start_m": 40.0,
+                "length_m": 14.0,
+                "drop_m": 2.15,
+                "surface": "wooden-boards"
+            }}],
+            "rivers": [{{
+                "id": "brook",
+                "width_m": 24.0,
+                "depth_m": 2.0,
+                "points": [
+                    {{"x": {}, "z": {}, "water_y": {water_y}}},
+                    {{"x": {}, "z": {}, "water_y": {water_y}}}
+                ]
+            }}]"#,
+            span.pos[0] - 50.0,
+            span.pos[2],
+            span.pos[0] + 50.0,
+            span.pos[2],
+        ));
+        let course = Course::from_str(&json).expect("river crossing");
+        let field = field_for(&course);
+        let crossing = &course.crossings()[0];
+        let span = crossing_span(&course, crossing, &field).expect("span");
+        assert!(crossing_over_authored_river(&field, &span));
+        let bridges = plan_bridges(&course, &field);
+        assert_eq!(bridges.len(), 1);
+        assert!(bridges[0].water.is_empty());
+    }
+
+    #[test]
+    fn plan_bridges_skips_creek_pieces_on_water_table_course() {
+        let json = line_course_json(
+            r#",
+            "water_table_y": -2.4,
+            "crossings": [{
+                "start_m": 40.0,
+                "length_m": 14.0,
+                "drop_m": 2.15,
+                "surface": "wooden-boards"
+            }]"#,
+        );
+        let course = Course::from_str(&json).expect("water table crossing");
+        let field = field_for(&course);
+        let bridges = plan_bridges(&course, &field);
+        assert_eq!(bridges.len(), 1);
+        assert!(bridges[0].water.is_empty());
+    }
+
+    #[test]
+    fn plan_zone_furniture_places_stone_walls_and_town_lamps() {
+        let json = line_course_json(
+            r#",
+            "zones": [
+                {
+                    "id": "wall_lane",
+                    "start_m": 20.0,
+                    "end_m": 80.0,
+                    "enclosure": "village-lane",
+                    "furniture": "stone-wall"
+                },
+                {
+                    "id": "lamps",
+                    "start_m": 100.0,
+                    "end_m": 160.0,
+                    "furniture": "town-lamps"
+                }
+            ]"#,
+        );
+        let course = Course::from_str(&json).expect("zoned course");
+        let field = field_for(&course);
+        let spans = crossing_travel_spans(&course);
+        let furniture = plan_zone_furniture(&course, &field, &spans, &[]);
+        assert!(
+            furniture.iter().any(|item| item.prop_id == "pp_stone_wall"),
+            "expected stone wall segments"
+        );
+        let lamps: Vec<_> = furniture
+            .iter()
+            .filter(|item| item.prop_id == "pp_street_lamp")
+            .collect();
+        assert!(!lamps.is_empty(), "expected street lamps");
+        assert!(
+            lamps.len() <= furniture.len() / 2 + 2,
+            "lamps should alternate one side at a time"
+        );
+    }
+
+    #[test]
+    fn plan_zone_furniture_open_right_puts_walls_on_left_only() {
+        let json = line_course_json(
+            r#",
+            "zones": [{
+                "id": "balcony",
+                "start_m": 30.0,
+                "end_m": 90.0,
+                "enclosure": "open-right",
+                "furniture": "parapet"
+            }]"#,
+        );
+        let course = Course::from_str(&json).expect("open-right zone");
+        let field = field_for(&course);
+        let furniture = plan_zone_furniture(&course, &field, &[], &[]);
+        assert!(!furniture.is_empty());
+        for piece in &furniture {
+            let dist = (piece.position[0] as f64).clamp(30.0, 89.0);
+            let at = course.position_at(dist);
+            let tangent = course.tangent_at(dist);
+            let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+                .sqrt()
+                .max(1.0e-6);
+            let right_x = -tangent[2] / horiz;
+            let right_z = tangent[0] / horiz;
+            let side =
+                (piece.position[0] - at[0]) * right_x + (piece.position[2] - at[2]) * right_z;
+            assert!(
+                side < 0.0,
+                "parapet should sit on rider's left when open-right (side={side:.2})"
+            );
+        }
+    }
+
+    #[test]
+    fn river_favors_right_picks_lower_water_table_shore_when_no_river_within_30m() {
+        // Distant river on the dry right hillside (> 30 m away) while cut_side "right"
+        // drops the left side into the valley lake (water_table_y).
+        let left_lake_json = line_course_json(
+            r#",
+            "water_table_y": -2.4,
+            "zones": [{
+                "id": "waterfront",
+                "start_m": 0.0,
+                "end_m": 240.0,
+                "cut_side": "right",
+                "furniture": "quay-wall"
+            }],
+            "rivers": [{
+                "id": "distant_right",
+                "width_m": 10.0,
+                "depth_m": 2.0,
+                "points": [
+                    {"x": 0.0, "z": 120.0, "water_y": -2.4},
+                    {"x": 240.0, "z": 120.0, "water_y": -2.4}
+                ]
+            }]"#,
+        );
+        let left_course = Course::from_str(&left_lake_json).expect("left lake course");
+        let left_field = field_for(&left_course);
+        let at = left_course.position_at(120.0);
+        let tangent = left_course.tangent_at(120.0);
+        let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+            .sqrt()
+            .max(1.0e-6);
+        let right_x = -tangent[2] / horiz;
+        let right_z = tangent[0] / horiz;
+        assert!(
+            left_field.height(at[0] - right_x * 44.0, at[2] - right_z * 44.0)
+                < left_field.height(at[0] + right_x * 44.0, at[2] + right_z * 44.0),
+            "expected left lake shore to sit lower than right hillside"
+        );
+        assert!(
+            !river_favors_right(&left_field, at[0], at[2], right_x, right_z),
+            "quay wall should pick lower left water-table shore over distant right river"
+        );
+
+        // Mirror: cut_side "left" drops the right side into the valley lake while
+        // a distant river sits on the dry left hillside.
+        let right_lake_json = line_course_json(
+            r#",
+            "water_table_y": -2.4,
+            "zones": [{
+                "id": "waterfront",
+                "start_m": 0.0,
+                "end_m": 240.0,
+                "cut_side": "left",
+                "furniture": "quay-wall"
+            }],
+            "rivers": [{
+                "id": "distant_left",
+                "width_m": 10.0,
+                "depth_m": 2.0,
+                "points": [
+                    {"x": 0.0, "z": -120.0, "water_y": -2.4},
+                    {"x": 240.0, "z": -120.0, "water_y": -2.4}
+                ]
+            }]"#,
+        );
+        let right_course = Course::from_str(&right_lake_json).expect("right lake course");
+        let right_field = field_for(&right_course);
+        assert!(
+            right_field.height(at[0] + right_x * 44.0, at[2] + right_z * 44.0)
+                < right_field.height(at[0] - right_x * 44.0, at[2] - right_z * 44.0),
+            "expected right lake shore to sit lower than left hillside"
+        );
+        assert!(
+            river_favors_right(&right_field, at[0], at[2], right_x, right_z),
+            "quay wall should pick lower right water-table shore over distant left river"
+        );
+
+        // Nearby river (<= 30 m) still takes precedence over terrain slope.
+        let near_river_json = line_course_json(
+            r#",
+            "water_table_y": -2.4,
+            "zones": [{
+                "id": "waterfront",
+                "start_m": 0.0,
+                "end_m": 240.0,
+                "cut_side": "right",
+                "furniture": "quay-wall"
+            }],
+            "rivers": [{
+                "id": "near_right",
+                "width_m": 10.0,
+                "depth_m": 2.0,
+                "points": [
+                    {"x": 0.0, "z": 22.0, "water_y": -2.4},
+                    {"x": 240.0, "z": 22.0, "water_y": -2.4}
+                ]
+            }]"#,
+        );
+        let near_course = Course::from_str(&near_river_json).expect("near river course");
+        let near_field = field_for(&near_course);
+        assert!(
+            river_favors_right(&near_field, at[0], at[2], right_x, right_z),
+            "river within 30 m on the right should still favor the right side"
+        );
     }
 }

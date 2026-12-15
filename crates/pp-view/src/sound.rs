@@ -731,6 +731,28 @@ pub fn cue_for(event: SoundEvent) -> Cue {
     }
 }
 
+/// Shortest horizontal distance to running water (crossing centre or river edge), metres.
+#[must_use]
+pub fn nearest_stream_distance_m(
+    crossing_distance_m: f32,
+    river_edge_distance_m: Option<f32>,
+) -> f32 {
+    let mut nearest = crossing_distance_m;
+    if let Some(edge_m) = river_edge_distance_m.filter(|value| value.is_finite()) {
+        nearest = nearest.min(edge_m.max(0.0));
+    }
+    nearest
+}
+
+/// Stream layer loudness from crossing and river-edge distances.
+#[must_use]
+pub fn stream_water_proximity(crossing_distance_m: f32, river_edge_distance_m: Option<f32>) -> f32 {
+    water_proximity(nearest_stream_distance_m(
+        crossing_distance_m,
+        river_edge_distance_m,
+    ))
+}
+
 /// Loudness from horizontal distance to the nearest crossing, metres.
 #[must_use]
 pub fn water_proximity(distance_m: f32) -> f32 {
@@ -1272,6 +1294,18 @@ mod tests {
         let clips: Vec<Clip> = mix.cues().iter().flatten().map(|cue| cue.clip).collect();
         assert!(clips.contains(&Clip::LapBell));
         assert!(clips.contains(&Clip::CrowdCheer));
+    }
+
+    #[test]
+    fn stream_water_proximity_uses_nearest_river_or_crossing() {
+        assert_eq!(nearest_stream_distance_m(40.0, Some(6.0)), 6.0);
+        assert_eq!(nearest_stream_distance_m(5.0, Some(80.0)), 5.0);
+        assert!(stream_water_proximity(120.0, Some(4.0)) > 0.95);
+        assert_eq!(stream_water_proximity(120.0, None), 0.0);
+        assert_eq!(
+            stream_water_proximity(f32::INFINITY, Some(4.0)),
+            water_proximity(4.0)
+        );
     }
 
     #[test]

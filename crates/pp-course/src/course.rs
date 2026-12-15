@@ -77,6 +77,21 @@ pub struct SurfaceSpan {
     pub surface: RoadSurface,
 }
 
+/// Bridge or viaduct mesh style for a [`Crossing`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum CrossingStyle {
+    /// Classic stone arch deck (default when `style` is omitted).
+    #[default]
+    StoneArch,
+    /// Multi-span stone viaduct.
+    Viaduct,
+    /// Timber covered bridge.
+    CoveredWood,
+    /// Riveted iron truss.
+    IronTruss,
+}
+
 /// A bridge or similar opening along the stored forward centerline.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Crossing {
@@ -88,6 +103,98 @@ pub struct Crossing {
     pub drop_m: f64,
     /// Surface under the wheels for this span. A wooden bridge is [`RoadSurface::WoodenBoards`].
     pub surface: RoadSurface,
+    /// Prop and structure style for Godot bridge placement.
+    pub style: CrossingStyle,
+}
+
+/// One horizontal waypoint on an authored river centerline.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RiverPoint {
+    /// Easting, metres.
+    pub x: f32,
+    /// Northing, metres.
+    pub z: f32,
+    /// Water surface elevation at this point, metres.
+    pub water_y: f32,
+}
+
+/// Sample of the nearest point on a [`CourseRiver`] centerline.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RiverSample {
+    /// Absolute distance from the query point to the centerline, metres.
+    pub lateral_distance_m: f32,
+    /// Signed lateral offset from the centerline: positive is to the left of downstream flow.
+    pub signed_offset_m: f32,
+    /// Interpolated water surface elevation at the closest centerline point, metres.
+    pub water_y: f32,
+    /// Unit horizontal flow direction `(dx, dz)` along the river at the sample.
+    pub flow_tangent_xz: (f32, f32),
+}
+
+/// A continuous river path for terrain carving and water rendering.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CourseRiver {
+    /// Non-empty river identifier.
+    pub id: String,
+    /// Channel width at the water surface, metres.
+    pub width_m: f32,
+    /// Channel depth below the water surface, metres.
+    pub depth_m: f32,
+    /// Centerline polyline in the horizontal plane, at least two points.
+    pub points: Vec<RiverPoint>,
+}
+
+impl CourseRiver {
+    /// Closest point on the river centerline to `(x, z)` in the horizontal plane.
+    ///
+    /// Each segment is a straight line; `water_y` and the flow tangent interpolate
+    /// along the segment that wins the minimum squared distance.
+    #[must_use]
+    pub fn closest_sample(&self, x: f32, z: f32) -> Option<RiverSample> {
+        if self.points.len() < 2 {
+            return None;
+        }
+        if !x.is_finite() || !z.is_finite() {
+            return None;
+        }
+        let mut best_dist_sq = f32::INFINITY;
+        let mut best = None;
+        for window in self.points.windows(2) {
+            let p0 = window[0];
+            let p1 = window[1];
+            let ax = p1.x - p0.x;
+            let az = p1.z - p0.z;
+            let len_sq = ax * ax + az * az;
+            if len_sq <= 1.0e-12 || !len_sq.is_finite() {
+                continue;
+            }
+            let apx = x - p0.x;
+            let apz = z - p0.z;
+            let t = ((apx * ax + apz * az) / len_sq).clamp(0.0, 1.0);
+            let cx = p0.x + t * ax;
+            let cz = p0.z + t * az;
+            let dx = x - cx;
+            let dz = z - cz;
+            let dist_sq = dx * dx + dz * dz;
+            if dist_sq < best_dist_sq {
+                best_dist_sq = dist_sq;
+                let seg_len = len_sq.sqrt();
+                let flow_dx = ax / seg_len;
+                let flow_dz = az / seg_len;
+                let left_x = -flow_dz;
+                let left_z = flow_dx;
+                let signed = dx * left_x + dz * left_z;
+                let water_y = p0.water_y + t * (p1.water_y - p0.water_y);
+                best = Some(RiverSample {
+                    lateral_distance_m: dist_sq.sqrt(),
+                    signed_offset_m: signed,
+                    water_y,
+                    flow_tangent_xz: (flow_dx, flow_dz),
+                });
+            }
+        }
+        best
+    }
 }
 
 /// Lateral visual framing and foliage canopy character along a [`CourseZone`].
@@ -178,6 +285,10 @@ pub enum RoadFurniture {
     Parapet,
     /// Metal highway guardrail.
     Guardrail,
+    /// Granite riverbank quay wall with optional railing.
+    QuayWall,
+    /// Forged-iron town street lamps along the curb.
+    TownLamps,
 }
 
 fn default_scatter_density() -> f32 {
@@ -387,6 +498,8 @@ pub struct Course {
     landmarks: Vec<PinnedLandmark>,
     named_segments: Vec<NamedSegment>,
     galleries: Vec<CourseGallery>,
+    rivers: Vec<CourseRiver>,
+    water_table_y: Option<f32>,
     /// Horizontal distance at uniform 3D-distance samples.
     ///
     /// `s_h_at_s3d[i]` is the horizontal distance at 3D distance
@@ -433,6 +546,20 @@ impl Course {
             .get_or_init(|| {
                 parse_course(include_str!("../../../godot/routes/lonely_road/route.json"))
                     .expect("built-in Lonely Road course is valid")
+            })
+            .clone()
+    }
+
+    /// The built-in Millbrook Crossing loop.
+    #[must_use]
+    pub fn millbrook_crossing() -> Self {
+        static COURSE: OnceLock<Course> = OnceLock::new();
+        COURSE
+            .get_or_init(|| {
+                parse_course(include_str!(
+                    "../../../godot/routes/millbrook_crossing/route.json"
+                ))
+                .expect("built-in Millbrook Crossing course is valid")
             })
             .clone()
     }
@@ -653,6 +780,25 @@ impl Course {
     #[must_use]
     pub fn crossings(&self) -> &[Crossing] {
         &self.crossings
+    }
+
+    /// Authored river paths for terrain carving and water meshes.
+    ///
+    /// [`Course::reversed`] keeps these polylines unchanged; flow direction is
+    /// defined by the stored point order, not ride direction.
+    #[must_use]
+    pub fn rivers(&self) -> &[CourseRiver] {
+        &self.rivers
+    }
+
+    /// Optional constant valley water-table elevation, in meters.
+    ///
+    /// When `Some(y)`, the renderer emits a single flat water plane at `y`
+    /// across the river corridor while the terrain carves channels below `y`
+    /// and keeps dry valley ground above it. Preserved across [`Course::reversed`].
+    #[must_use]
+    pub fn water_table_y(&self) -> Option<f32> {
+        self.water_table_y
     }
 
     /// Travel distance of the near end of `crossing` in the current direction.
@@ -1420,6 +1566,10 @@ struct CourseFile {
     named_segments: Vec<NamedSegmentFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     galleries: Vec<CourseGalleryFile>,
+    #[serde(default)]
+    rivers: Vec<CourseRiverFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    water_table_y: Option<f32>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1492,6 +1642,17 @@ struct CrossingFile {
     length_m: f64,
     drop_m: f64,
     surface: RoadSurface,
+    #[serde(default)]
+    style: CrossingStyle,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseRiverFile {
+    id: String,
+    width_m: f32,
+    depth_m: f32,
+    points: Vec<RiverPoint>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1549,6 +1710,11 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         && !bearing.is_finite()
     {
         return Err(CourseError::new("horizon_bearing_rad must be finite"));
+    }
+    if let Some(wy) = file.water_table_y
+        && !wy.is_finite()
+    {
+        return Err(CourseError::new("water_table_y must be finite"));
     }
     let meta = CourseMeta {
         theme: theme.to_owned(),
@@ -1628,6 +1794,8 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         landmarks: Vec::new(),
         named_segments: Vec::new(),
         galleries: Vec::new(),
+        rivers: Vec::new(),
+        water_table_y: file.water_table_y,
         s_h_at_s3d: Vec::new(),
     };
     let (length_m, s_h_at_s3d) = build_arc_table(&draft);
@@ -1637,6 +1805,7 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
     let landmarks = parse_landmarks(&file.landmarks, length_m)?;
     let named_segments = parse_named_segments(&file.named_segments, length_m)?;
     let galleries = parse_galleries(&file.galleries, length_m)?;
+    let rivers = parse_rivers(&file.rivers)?;
     Ok(Course {
         length_m,
         s_h_at_s3d,
@@ -1646,6 +1815,7 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         landmarks,
         named_segments,
         galleries,
+        rivers,
         ..draft
     })
 }
@@ -1999,6 +2169,7 @@ fn parse_crossings(file: &[CrossingFile], lap_length_m: f64) -> Result<Vec<Cross
             length_m: entry.length_m,
             drop_m: entry.drop_m,
             surface: entry.surface,
+            style: entry.style,
         });
     }
     let mut order: Vec<usize> = (0..crossings.len()).collect();
@@ -2019,6 +2190,47 @@ fn parse_crossings(file: &[CrossingFile], lap_length_m: f64) -> Result<Vec<Cross
         }
     }
     Ok(crossings)
+}
+
+fn parse_rivers(file: &[CourseRiverFile]) -> Result<Vec<CourseRiver>, CourseError> {
+    let mut rivers = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let id = entry.id.trim();
+        if id.is_empty() {
+            return Err(CourseError::new(format!(
+                "river {index} id must not be empty"
+            )));
+        }
+        if !entry.width_m.is_finite() || entry.width_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "river {index} width_m must be finite and positive"
+            )));
+        }
+        if !entry.depth_m.is_finite() || entry.depth_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "river {index} depth_m must be finite and positive"
+            )));
+        }
+        if entry.points.len() < 2 {
+            return Err(CourseError::new(format!(
+                "river {index} needs at least two points"
+            )));
+        }
+        for (pt_index, point) in entry.points.iter().enumerate() {
+            if !point.x.is_finite() || !point.z.is_finite() || !point.water_y.is_finite() {
+                return Err(CourseError::new(format!(
+                    "river {index} point {pt_index} coordinates must be finite"
+                )));
+            }
+        }
+        rivers.push(CourseRiver {
+            id: id.to_owned(),
+            width_m: entry.width_m,
+            depth_m: entry.depth_m,
+            points: entry.points.clone(),
+        });
+    }
+    Ok(rivers)
 }
 
 fn horizontal_len(kind: &SegKind) -> f64 {
@@ -3280,6 +3492,11 @@ mod tests {
         assert_eq!(lonely.kind(), CourseKind::Road);
         assert!(!lonely.is_trail());
         assert!(lonely.surfaces().is_empty());
+
+        let millbrook = Course::millbrook_crossing();
+        assert_eq!(millbrook.kind(), CourseKind::Road);
+        assert!(!millbrook.is_trail());
+        assert!(!millbrook.surfaces().is_empty());
     }
 
     #[test]
@@ -3433,6 +3650,133 @@ mod tests {
     #[test]
     fn lonely_road_has_no_crossings() {
         assert!(Course::lonely_road().crossings().is_empty());
+    }
+
+    #[test]
+    fn crossing_style_defaults_to_stone_arch() {
+        let course = Course::from_str(&tiny_loop_json().to_string()).expect("loop");
+        assert!(course.crossings().is_empty());
+        for crossing in Course::penguin_pass().crossings() {
+            assert_eq!(crossing.style, CrossingStyle::StoneArch);
+        }
+    }
+
+    #[test]
+    fn crossing_style_parses_from_json() {
+        let mut base = tiny_loop_json();
+        base.as_object_mut().unwrap().insert(
+            "crossings".to_owned(),
+            serde_json::json!([{
+                "start_m": 10.0,
+                "length_m": 5.0,
+                "drop_m": 1.0,
+                "surface": "wooden-boards",
+                "style": "covered-wood"
+            }]),
+        );
+        let course = Course::from_str(&base.to_string()).expect("crossing style");
+        assert_eq!(course.crossings().len(), 1);
+        assert_eq!(course.crossings()[0].style, CrossingStyle::CoveredWood);
+    }
+
+    #[test]
+    fn road_furniture_parses_quay_and_lamps() {
+        let lap = Course::from_str(&tiny_loop_json().to_string())
+            .expect("loop")
+            .length_m();
+        let mut json = tiny_loop_json();
+        json.as_object_mut().unwrap().insert(
+            "zones".to_owned(),
+            serde_json::json!([
+                {
+                    "id": "promenade",
+                    "start_m": 0.0,
+                    "end_m": lap / 2.0,
+                    "furniture": "quay-wall"
+                },
+                {
+                    "id": "old_town",
+                    "start_m": lap / 2.0,
+                    "end_m": lap,
+                    "furniture": "town-lamps"
+                }
+            ]),
+        );
+        let course = Course::from_str(&json.to_string()).expect("furniture");
+        assert_eq!(course.zones()[0].furniture, RoadFurniture::QuayWall);
+        assert_eq!(course.zones()[1].furniture, RoadFurniture::TownLamps);
+    }
+
+    #[test]
+    fn rivers_parse_validate_and_query() {
+        let mut json = tiny_loop_json();
+        json.as_object_mut().unwrap().insert(
+            "rivers".to_owned(),
+            serde_json::json!([{
+                "id": "millbrook",
+                "width_m": 12.0,
+                "depth_m": 2.5,
+                "points": [
+                    {"x": 0.0, "z": 0.0, "water_y": 10.0},
+                    {"x": 100.0, "z": 0.0, "water_y": 10.0},
+                    {"x": 100.0, "z": 50.0, "water_y": 11.0}
+                ]
+            }]),
+        );
+        let course = Course::from_str(&json.to_string()).expect("rivers");
+        assert_eq!(course.rivers().len(), 1);
+        let river = &course.rivers()[0];
+        assert_eq!(river.id, "millbrook");
+        let sample = river.closest_sample(50.0, 5.0).expect("on segment");
+        assert!((sample.lateral_distance_m - 5.0).abs() < 1.0e-4);
+        assert!((sample.signed_offset_m - 5.0).abs() < 1.0e-4);
+        assert!((sample.water_y - 10.0).abs() < 1.0e-4);
+        assert!((sample.flow_tangent_xz.0 - 1.0).abs() < 1.0e-4);
+
+        let mut empty_id = json.clone();
+        empty_id["rivers"][0]["id"] = serde_json::json!("  ");
+        assert!(Course::from_str(&empty_id.to_string()).is_err());
+
+        let mut one_point = json.clone();
+        one_point["rivers"][0]["points"] =
+            serde_json::json!([{"x": 0.0, "z": 0.0, "water_y": 1.0}]);
+        assert!(Course::from_str(&one_point.to_string()).is_err());
+    }
+
+    #[test]
+    fn reversed_preserves_rivers() {
+        let mut json = tiny_loop_json();
+        json.as_object_mut().unwrap().insert(
+            "rivers".to_owned(),
+            serde_json::json!([{
+                "id": "brook",
+                "width_m": 8.0,
+                "depth_m": 1.5,
+                "points": [
+                    {"x": -10.0, "z": 0.0, "water_y": 5.0},
+                    {"x": 10.0, "z": 0.0, "water_y": 5.0}
+                ]
+            }]),
+        );
+        let forward = Course::from_str(&json.to_string()).expect("rivers");
+        let reversed = forward.reversed();
+        assert_eq!(forward.rivers(), reversed.rivers());
+    }
+
+    #[test]
+    fn water_table_y_round_trips_and_survives_reverse() {
+        let base = Course::from_str(&tiny_loop_json().to_string()).expect("base");
+        assert_eq!(base.water_table_y(), None);
+
+        let mut json = tiny_loop_json();
+        json.as_object_mut()
+            .unwrap()
+            .insert("water_table_y".to_owned(), serde_json::json!(-2.4));
+        let serialized = serde_json::to_string(&json).expect("serialize");
+        let forward = Course::from_str(&serialized).expect("water table course");
+        assert_eq!(forward.water_table_y(), Some(-2.4));
+        let reversed = forward.reversed();
+        assert_eq!(reversed.water_table_y(), Some(-2.4));
     }
 
     #[test]

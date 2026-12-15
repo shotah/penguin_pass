@@ -7,7 +7,7 @@ use pp_core::{RiderProfile, Telemetry, TrainerSample};
 
 use crate::course::{Course, CourseMeta};
 use crate::path::PathSample;
-use crate::physics::{BRAKE_DECEL_MPS2, acceleration_mps2};
+use crate::physics::{BRAKE_DECEL_MPS2, acceleration_mps2, surface_crr_multiplier};
 
 /// Fastest speed [`Ride`] will report, in meters per second.
 ///
@@ -236,7 +236,13 @@ impl Ride {
     fn integrate(&mut self, h: f64, power_w: f32) {
         let grade = self.path.grade_pct_at(self.lap_distance_m) as f32;
         let effective_power = power_w * (1.0 - self.brake);
-        let a = acceleration_mps2(self.speed_mps, effective_power, grade, &self.rider)
+        let mut rider = self.rider;
+        if let Some(course) = self.course.as_ref()
+            && let Some(surface) = course.surface_at(self.lap_distance_m)
+        {
+            rider.crr *= surface_crr_multiplier(surface);
+        }
+        let a = acceleration_mps2(self.speed_mps, effective_power, grade, &rider)
             - self.brake * BRAKE_DECEL_MPS2;
         let mut speed = self.speed_mps + a * h as f32;
         if !speed.is_finite() {
@@ -859,6 +865,50 @@ mod tests {
         assert_eq!(ride.brake(), 0.0);
         ride.set_brake(2.5);
         assert_eq!(ride.brake(), 1.0);
+    }
+
+    fn flat_loop_with_surface(surface: &str) -> Course {
+        let radius = 80.0;
+        let length = radius * std::f64::consts::TAU;
+        let json = serde_json::json!({
+            "name": "Surface loop",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::TAU}],
+            "grade": [{"type": "hold", "length_m": length, "grade_pct": 0.0}],
+            "surfaces": [{"start_m": 0.0, "length_m": length, "surface": surface}]
+        });
+        Course::from_str(&json.to_string()).expect("surface loop")
+    }
+
+    fn settle_speed(course: Course, power_w: u16) -> f32 {
+        let mut ride = Ride::new(course, RiderProfile::default());
+        let sample_pwr = sample(power_w);
+        for _ in 0..12_000 {
+            ride.step(0.05, &sample_pwr);
+        }
+        ride.telemetry().speed_mps
+    }
+
+    #[test]
+    fn gravel_surface_slower_than_smooth_at_same_power() {
+        let smooth = settle_speed(flat_loop_with_surface("smooth"), 200);
+        let gravel = settle_speed(flat_loop_with_surface("gravel"), 200);
+        let cobbles = settle_speed(flat_loop_with_surface("cobblestones-hard"), 200);
+        assert!(smooth > cobbles, "smooth {smooth} vs cobbles {cobbles}");
+        assert!(cobbles > gravel, "cobbles {cobbles} vs gravel {gravel}");
+        assert!(smooth > 8.0);
+        assert!(gravel > 6.0);
+    }
+
+    #[test]
+    fn rider_crr_unchanged_after_gravel_step() {
+        let course = flat_loop_with_surface("gravel");
+        let rider_before = RiderProfile::default();
+        let mut ride = Ride::new(course, rider_before);
+        for _ in 0..200 {
+            ride.step(0.05, &sample(200));
+        }
+        assert_eq!(ride.rider().crr, rider_before.crr);
     }
 
     #[test]

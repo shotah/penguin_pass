@@ -185,6 +185,11 @@ impl EndlessWorld {
         }
     }
 
+    #[must_use]
+    pub(crate) fn terrain_field(&self) -> &pp_world::Field {
+        &self.field
+    }
+
     pub(crate) fn tick(
         &mut self,
         parent: &mut Gd<Node3D>,
