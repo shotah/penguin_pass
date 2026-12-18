@@ -506,8 +506,7 @@ For repeatable 1920×1080 60 fps gameplay clips, run `./x trailer` (calls
 full **1080p60** Steam upload master to `target/trailer/trailer.mp4`
 (gitignored), plus a smaller **720p30** web copy at `docs/img/trailer.mp4`
 and a poster frame at `docs/img/trailer-poster.jpg` for the README and
-GitHub Pages. Set `WRITE_WEB=0` to skip updating `docs/img/`. Example:
-`./x trailer sunrise multiplayer`. Desktop capture or Godot
+GitHub Pages. Set `WRITE_WEB=0` to skip updating `docs/img/`. The default cut is Millbrook Crossing at dawn, Redrock Caldera at sunset, the gravel trail, a structured workout on Millbrook, a ride-together start on Millbrook, and a Redrock night ride. `./x trailer millbrook redrock` captures just those two. Desktop capture or Godot
 `--write-movie` still works; encode to the H.264/AAC preset above.
 
 ## 8. Licences and credits

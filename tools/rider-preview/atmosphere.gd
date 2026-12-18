@@ -19,6 +19,9 @@ var _bench_warm := 0
 var _bench_sum := 0.0
 var _bench_n := 0
 var _last_usec := 0
+var _load_started := false
+var _settle := 0
+var _pending_name := ""
 
 
 func _init() -> void:
@@ -63,6 +66,12 @@ func _on_drawn() -> void:
 		return
 	if _seen < 4:
 		return
+	if _settle > 0:
+		_settle -= 1
+		if _settle == 0 and _pending_name != "":
+			_shot = _out.path_join("%s.png" % _pending_name)
+			_pending_name = ""
+		return
 	if _shot != "":
 		var image := _viewport.get_texture().get_image()
 		if image != null:
@@ -82,60 +91,71 @@ func _on_drawn() -> void:
 
 
 func _setup() -> void:
-	if _game.has_method("debug_start_ride"):
-		_game.debug_start_ride()
+	var theme := "desert" if OS.get_environment("PENGUIN_PASS_THEME") == "desert" else "alpine"
+	if not _load_started:
+		_load_started = true
+		var course := "redrock_caldera" if theme == "desert" else "millbrook_crossing"
+		_game.debug_show_title()
+		if not _game.debug_load_course(course, 0, 0):
+			push_error("failed to load course %s" % course)
+			quit(1)
+		return
+	if _game.debug_is_course_loading():
+		return
+	_game.debug_start_ride()
 	_free = Camera3D.new()
 	_free.near = 0.05
 	_free.far = 20000.0
 	_free.fov = 68.0
 	_viewport.add_child(_free)
-	var theme := "desert" if OS.get_environment("PENGUIN_PASS_THEME") == "desert" else "alpine"
+	var distance := 1965.0 if theme == "desert" else 315.0
 	if _bench:
-		for item in [["day", 12.0, "clear"], ["rain", 12.0, "rain"], ["snow", 12.0, "snow"], ["night", 22.5, "clear"]]:
-			_queue.append(_begin_bench.bind(theme, str(item[0]), float(item[1]), str(item[2])))
+		for item in [["day", "clear"], ["day", "rain"], ["day", "snow"], ["night", "clear"]]:
+			_queue.append(_begin_bench.bind(str(item[0]), str(item[1]), distance))
 		return
 	if theme == "desert":
-		_queue.append(_shoot.bind(theme, "desert-sunset", 17.2, "clear"))
+		_queue.append(_shoot.bind("desert-sunset", "sunset", "light-clouds", 1965.0, 0.0))
 	else:
-		_queue.append(_shoot.bind(theme, "alpine-dawn", 6.7, "clear"))
-		_queue.append(_shoot.bind(theme, "alpine-sunset", 17.2, "clear"))
-		_queue.append(_shoot.bind(theme, "alpine-night", 22.5, "clear"))
-		_queue.append(_shoot.bind(theme, "alpine-rain", 12.0, "rain"))
-		_queue.append(_shoot.bind(theme, "alpine-snow", 12.0, "snow"))
+		_queue.append(_shoot.bind("alpine-dawn", "dawn", "clear", 510.0, 0.0))
+		_queue.append(_shoot.bind("alpine-sunset", "sunset", "clear", 315.0, 0.0))
+		_queue.append(_shoot.bind("alpine-night", "night", "clear", 140.0, 0.0))
+		_queue.append(_shoot.bind("moon-night", "night", "clear", 1560.0, 18.0))
+		_queue.append(_shoot.bind("alpine-clouds", "day", "light-clouds", 510.0, 0.0))
+		_queue.append(_shoot.bind("alpine-fog", "day", "fog", 5225.0, 0.0))
+		_queue.append(_shoot.bind("alpine-rain", "day", "rain", 140.0, 0.0))
+		_queue.append(_shoot.bind("alpine-rainbow", "day", "rainbow", 510.0, 0.0))
+		_queue.append(_shoot.bind("alpine-snow", "day", "snow", 315.0, 0.0))
 
 
-func _place_camera() -> void:
+func _place_camera(distance: float, tilt_deg: float) -> void:
 	_free.current = false
-	_game.debug_set_first_person(true)
-	_game.debug_seek(240.0, 180.0, 0.0)
+	_game.debug_set_first_person(false)
+	_game.debug_set_camera("chase")
+	_game.debug_seek(distance, 160.0, 0.0)
 	_game.debug_advance(0.05)
 	var cam := _game.find_child("Camera", true, false) as Camera3D
 	if cam != null:
 		_free.global_transform = cam.global_transform
 		_free.fov = cam.fov
+	if absf(tilt_deg) > 0.01:
+		_free.rotate_object_local(Vector3.RIGHT, deg_to_rad(tilt_deg))
 	_free.current = true
 
 
-func _apply(theme: String, hour: float, weather: String) -> void:
-	_place_camera()
-	var atmo := _game.find_child("Atmosphere", true, false)
-	var cam := _game.find_child("Camera", true, false) as Camera3D
-	if atmo == null or cam == null:
-		print("ATMOS_MISSING")
-		return
-	var forward := -cam.global_transform.basis.z
-	atmo.apply_named(theme, hour, weather, cam.global_position.x, cam.global_position.y, cam.global_position.z, forward.x, forward.y, forward.z)
-	_free.global_transform = cam.global_transform
+func _apply(time_of_day: String, weather: String, distance: float, tilt_deg: float) -> void:
+	_place_camera(distance, tilt_deg)
+	_game.debug_set_sky(time_of_day, weather)
 
 
-func _shoot(theme: String, name: String, hour: float, weather: String) -> void:
-	_apply(theme, hour, weather)
-	_shot = _out.path_join("%s.png" % name)
+func _shoot(name: String, time_of_day: String, weather: String, distance: float, tilt_deg: float) -> void:
+	_apply(time_of_day, weather, distance, tilt_deg)
+	_pending_name = name
+	_settle = 48
 
 
-func _begin_bench(theme: String, name: String, hour: float, weather: String) -> void:
-	_apply(theme, hour, weather)
-	_bench_name = name
+func _begin_bench(time_of_day: String, weather: String, distance: float) -> void:
+	_apply(time_of_day, weather, distance, 0.0)
+	_bench_name = "%s-%s" % [time_of_day, weather]
 	_bench_warm = 40
 	_bench_left = 120
 	_bench_sum = 0.0

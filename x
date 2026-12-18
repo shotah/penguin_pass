@@ -251,7 +251,7 @@ EOF
         echo "shots: Rust extension did not report PENGUIN_PASS_SET_DONE" >&2
         failed=1
     fi
-    for name in alpine-ride gravel-title gravel-ride desert-ride; do
+    for name in millbrook-ride gravel-title gravel-ride desert-ride; do
         path="$out_dir/$name.png"
         if [[ ! -s "$path" ]]; then
             echo "shots: missing or empty $path" >&2

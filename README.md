@@ -17,13 +17,13 @@ subscription and no account.
 [![CI](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml/badge.svg)](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<img src="docs/img/shots/showcase/ride-together.png" alt="Chase view on Penguin Pass with other riders ahead carrying name tags, a Riders chip, 3D trout pickups, alpine meadow trees, and volumetric clouds." width="800">
+<img src="docs/img/shots/showcase/ride-together.png" alt="Chase view riding together through Millbrook Market Square with Alex 8 metres ahead, the Riders chip listing five riders, Town Hall, church spire, and Mount Penguin behind." width="800">
 
 ## Gameplay trailer
 
 <a href="https://shotah.github.io/penguin_pass/#trailer"><img src="docs/img/trailer-poster.jpg" alt="Penguin Pass gameplay trailer — click to watch on the website." width="800"></a>
 
-▶ [Watch the 38-second gameplay trailer on the website](https://shotah.github.io/penguin_pass/#trailer) (or open [docs/img/trailer.mp4](docs/img/trailer.mp4) directly). Regenerated with `./x trailer`.
+▶ [Watch the 44-second gameplay trailer on the website](https://shotah.github.io/penguin_pass/#trailer) (or open [docs/img/trailer.mp4](docs/img/trailer.mp4) directly). Regenerated with `./x trailer`.
 
 ## What's new
 
@@ -41,26 +41,26 @@ fog, snowfall, rain, and post-rain double rainbows. Details are in
 <table>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-dawn.png" alt="Alpine sunrise with the rising Sun glowing through golden volumetric morning clouds over a snowy summit road." width="400">
+<img src="docs/img/world/atmosphere/alpine-dawn.png" alt="Dawn by the Millbrook Crossing watermill and river, with Mount Penguin ahead." width="400">
 <br>
-Alpine sunrise with rising Sun and morning volumetric clouds.
+Dawn by the Millbrook watermill and river, with Mount Penguin ahead.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-sunset.png" alt="Alpine sunset with the setting Sun breaking through rose-gold volumetric clouds over a descent." width="400">
+<img src="docs/img/world/atmosphere/alpine-sunset.png" alt="Sunset in Millbrook Market Square with glowing street lamps, Town Hall, church spire, Mount Penguin, and the rising Moon." width="400">
 <br>
-Alpine sunset with setting Sun and rose-gold volumetric clouds.
+Sunset in Millbrook Market Square with glowing lamps, Mount Penguin, and the rising Moon.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/desert-sunset.png" alt="Desert sunset over red-rock mesas, saguaro cacti, and peach-violet volumetric clouds." width="400">
+<img src="docs/img/world/atmosphere/desert-sunset.png" alt="Sunset on Redrock Caldera with the cratered Moon perched above the Natural Sandstone Arch and caldera dome." width="400">
 <br>
-Desert sunset over red-rock mesas and volumetric clouds.
+Sunset on Redrock Caldera with the Moon perched above the Natural Sandstone Arch.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/moon-night.png" alt="Moonlit night ride under the cratered Moon, silver halo, and rotating starry sky with bike headlight on the mountain road." width="400">
+<img src="docs/img/world/atmosphere/moon-night.png" alt="Moonlit night ride on Millbrook Crossing with the cratered Moon, silver halo, starry sky, alpine peaks, and bike headlight." width="400">
 <br>
-Moonlit night ride under the cratered Moon and starry sky.
+Moonlit night ride on Millbrook Crossing with the cratered Moon, silver halo, stars, and headlight.
 </td>
 </tr>
 </table>
@@ -110,7 +110,7 @@ Details are in [docs/coaching.md](docs/coaching.md).
 
 ## What you get
 
-- **Built-in loops** — Penguin Pass (25 km alpine flagship), Millbrook Crossing (5.8 km valley town showcase), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), plus rolling and mountain
+- **Built-in loops** — Penguin Pass (25 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), plus rolling and mountain
   routes, desert and flat roads, two gravel trails, and Endless Road where
   the world streams in and never laps.
 - **Structured training** — Fifteen built-in workouts with ERG mode, Zwift
@@ -163,69 +163,78 @@ Details are in [docs/coaching.md](docs/coaching.md).
 <table>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/alpine-ride.png" alt="Alpine climb on Penguin Pass approaching the valley village and church spire beneath snowy peaks and volumetric clouds." width="400"><br>
-An alpine road with fish to collect, the stone hut, and conifers.
+<img src="docs/img/shots/showcase/millbrook-ride.png" alt="Millbrook Crossing Market Square with brick plaza, Town Hall clock tower, market stalls, church spire, and Mount Penguin ahead." width="400"><br>
+Millbrook Crossing rolling through Market Square past Town Hall, cheering fans, and Mount Penguin.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/desert-ride.png" alt="Desert road curving past red rock mesas and cacti toward a volcano cone under drifting volumetric clouds." width="400"><br>
-A desert road curving past mesas and cacti toward the volcano under a daytime moon.
-</td>
-</tr>
-<tr>
-<td width="400" valign="top">
-<img src="docs/img/shots/steam/workout-1080.png" alt="Structured ERG workout panel reading Easy spin 2 of 3 with target wattage and a coloured interval bar on the alpine climb." width="400"><br>
-A structured workout with the interval bar and countdown on screen.
-</td>
-<td width="400" valign="top">
-<img src="docs/img/world/atmosphere/moon-night.png" alt="Moonlit night ride with rotating starry sky, cratered Moon with silver halo, and bike headlight on the mountain road." width="400"><br>
-A moonlit night ride under a rotating starry sky and the cratered Moon.
+<img src="docs/img/shots/showcase/desert-ride.png" alt="Redrock Caldera approaching the Natural Sandstone Arch with redrock mesas, saguaros, and the caldera dome behind." width="400"><br>
+Redrock Caldera approaching the Natural Sandstone Arch with stratified mesas and the caldera dome behind.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-clouds.png" alt="Daytime blue alpine sky with sculpted 3D volumetric cumulus clouds drifting over the valley descent." width="400"><br>
-Volumetric cumulus clouds drifting across an alpine sky.
+<img src="docs/img/shots/showcase/penguin-pass-ride.png" alt="Penguin Pass 25 km flagship climbing Col du Pingouin at 10.9% through snowfields toward the stone Avalanche Gallery." width="400"><br>
+Penguin Pass (25 km) climbing Col du Pingouin through alpine snowfields toward the Avalanche Gallery.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-fog.png" alt="Cool mountain fog shrouding the alpine peak and valley behind the village and road." width="400"><br>
-Mountain fog shrouding the alpine valley and peak.
-</td>
-</tr>
-<tr>
-<td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-snow.png" alt="Alpine road blanketed in fresh snow under falling snowflakes." width="400"><br>
-Snowfall blanketing the alpine valley and road verges in white.
-</td>
-<td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-rainbow.png" alt="Double rainbow arching over an alpine climb as rain clears." width="400"><br>
-A post-rain double rainbow arching over the alpine climb.
+<img src="docs/img/shots/showcase/lonely-road-ride.png" alt="Lonely Road riding between golden wheatfields and wooden fences past a weathered abandoned barn." width="400"><br>
+Lonely Road across open golden wheatfields past a weathered abandoned barn.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/arcade/power-active.png" alt="Active Aero slipstream powerup with speed lines, countdown ring, and 3D trout pickups ahead on the climb." width="400"><br>
-An Aero powerup in full flow and a segment finish card on the HUD.
+<img src="docs/img/shots/steam/desert-volcano-1080.png" alt="Arroyo Oasis Town on Redrock Caldera with adobe cantinas, oasis palms, bunting, Mission belltower, and caldera volcano." width="400"><br>
+Arroyo Oasis Town on Redrock Caldera — adobe cantinas, oasis palms, Mission belltower, and caldera volcano.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/tv/round3-1080.png" alt="Companion dashboard web page with power, speed, grade, and the course profile." width="400"><br>
-The companion dashboard in a browser with power, grade, and the course
-profile.
-</td>
-</tr>
-<tr>
-<td width="400" valign="top">
-<img src="docs/img/shots/showcase/coaching-hr-zone.png" alt="Alpine climb with the ride console showing heart rate in zone colour and bpm · Z2 beside climb progress." width="400"><br>
-The ride console on a climb with live heart rate coloured by your personal zone and climb progress on the profile.
-</td>
-<td width="400" valign="top">
-<img src="docs/img/shots/showcase/coaching-metrics.png" alt="Metrics screen with Critical Power, W-prime, peak power curve, and LTHR heart-rate zone boundaries." width="400"><br>
-The Metrics screen with Critical Power, W′, your peak power curve, and personal heart-rate zone boundaries.
+<img src="docs/img/shots/steam/workout-1080.png" alt="Structured ERG Sweet Spot workout holding 182 W on target while climbing the cobbled Millbrook Koppenberg at 6.7%." width="400"><br>
+Structured ERG Sweet Spot workout (182 W on target) climbing the cobbled Millbrook Koppenberg.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/course-picker.png" alt="Two-pane Course picker with a route map, elevation sparkline, and a list of courses." width="400"><br>
-Two-pane Course picker with route map, elevation sparkline, and direction toggle.
+<img src="docs/img/world/atmosphere/alpine-clouds.png" alt="Volumetric clouds drifting over the Millbrook watermill, river, and Mount Penguin." width="400"><br>
+Volumetric clouds drifting over the Millbrook watermill and Mount Penguin.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/alpine-fog.png" alt="Valley fog wrapping the Millbrook iron-truss river bridge and distant peaks." width="400"><br>
+Valley fog wrapping the Millbrook iron-truss river bridge and peaks.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/alpine-snow.png" alt="Snow falling across Millbrook Market Square, Town Hall, and Mount Penguin." width="400"><br>
+Snowfall blanketing Millbrook Market Square and Mount Penguin.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/alpine-rainbow.png" alt="Post-rain double rainbow arcing over the Millbrook river valley, watermill, and Mount Penguin." width="400"><br>
+Post-rain double rainbow arcing across the Millbrook river valley and Mount Penguin.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/world/atmosphere/alpine-rain.png" alt="Rain streaks over wet gleaming cobblestones in Millbrook Old Town." width="400"><br>
+Rain over wet cobblestones in Millbrook Old Town.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/companion-dashboard.png" alt="Companion dashboard web page showing live Millbrook Crossing Koppenberg power, grade, heart rate, and course profiles." width="400"><br>
+The companion dashboard in a browser with live power, grade, heart rate, and course profiles.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/coaching-hr-zone.png" alt="Climbing Millbrook Koppenberg with Fake Neo 2T connected, showing 142 bpm · Z2 heart rate and climb progress." width="400"><br>
+Climbing Millbrook Koppenberg with live heart rate coloured by your personal zone and segment progress.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/coaching-metrics.png" alt="Metrics screen listing Critical Power, peak watts, and LTHR heart-rate zone boundaries." width="400"><br>
+The Metrics screen with Critical Power, peak watts, and personal heart-rate zone boundaries.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/course-picker.png" alt="Two-pane Course picker showing Penguin Pass, Millbrook Crossing, Redrock Caldera, route map, and elevation chart." width="400"><br>
+Two-pane Course picker with route list, Figure-8 map preview, and elevation chart.
 </td>
 <td width="400" valign="top">
 <img src="docs/img/shots/showcase/workout-picker.png" alt="Workout picker listing 4-week plans and ERG workouts with colour-coded zone sparklines." width="400"><br>
@@ -238,8 +247,8 @@ Workout picker with 4-week training plans and colour-coded zone profiles.
 Progress screen tracking lifetime totals, badges, and unlock milestones.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/settings.png" alt="Centered Settings menu grouped into five sections." width="400"><br>
-Grouped Settings menu for smart trainers, rider zones, weather, audio, and Strava.
+<img src="docs/img/shots/showcase/settings.png" alt="Settings menu open on the trainer row, with rider weight, bike weight, and FTP below." width="400"><br>
+Settings open on the trainer and the rider zones.
 </td>
 </tr>
 </table>

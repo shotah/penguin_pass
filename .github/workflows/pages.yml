@@ -13,7 +13,6 @@ on:
       - "docs/img/shots/showcase/**"
       - "docs/img/shots/steam/**"
       - "docs/img/world/atmosphere/**"
-      - "docs/img/tv/**"
       - "docs/img/trailer*"
       - "tools/models/previews/**"
       - "packaging/steam/assets/**"

@@ -184,6 +184,8 @@ pub struct Game {
     tv_cast: crate::tv_cast::TvCastRig,
     boost_visual: pp_view::arcade::BoostVisualState,
     debug_powerup_override: Option<pp_session::PowerupKind>,
+    /// When set, the sky uses this time and weather instead of the session clock.
+    debug_sky: Option<(String, String)>,
 }
 
 #[godot_api]
@@ -290,6 +292,7 @@ impl INode3D for Game {
             tv_cast: crate::tv_cast::TvCastRig::default(),
             boost_visual: pp_view::arcade::BoostVisualState::default(),
             debug_powerup_override: None,
+            debug_sky: None,
         }
     }
 
@@ -1217,6 +1220,12 @@ impl Game {
         }
     }
 
+    /// Pin the sky for screenshot captures. `weather` may be `rainbow`.
+    #[func]
+    pub fn debug_set_sky(&mut self, time_of_day: GString, weather: GString) {
+        self.debug_sky = Some((time_of_day.to_string(), weather.to_string()));
+    }
+
     /// Load a generated course. Returns false until the session can swap courses.
     #[func]
     pub fn debug_load_course(&mut self, terrain: GString, distance_km: i64, seed: i64) -> bool {
@@ -1226,6 +1235,12 @@ impl Game {
         }
         if terrain_name == "penguin_pass" {
             return self.load_choice(CourseChoice::PenguinPass);
+        }
+        if terrain_name == "millbrook_crossing" {
+            return self.load_choice(CourseChoice::MillbrookCrossing);
+        }
+        if terrain_name == "redrock_caldera" {
+            return self.load_choice(CourseChoice::RedrockCaldera);
         }
         if self
             .session()
@@ -2104,14 +2119,24 @@ impl Game {
         let Some(mut atmosphere) = self.atmosphere.clone() else {
             return;
         };
+        let pinned = self.debug_sky.clone();
         let session = self.session();
-        let state = pp_world::ride_atmosphere(
+        let (time_id, weather_id) = match pinned.as_ref() {
+            Some((time, weather)) => (time.as_str(), weather.as_str()),
+            None => (session.effective_time_of_day(), session.effective_weather()),
+        };
+        let rainbow = matches!(weather_id, "rainbow" | "after-rain");
+        let mut state = pp_world::ride_atmosphere(
             &self.theme_name,
-            parse_time(session.effective_time_of_day()),
-            parse_weather(session.effective_weather()),
+            parse_time(time_id),
+            parse_weather(if rainbow { "clear" } else { weather_id }),
             ride_s,
             1,
         );
+        if rainbow {
+            state.wetness = 0.42;
+            state.rainbow = 0.92 * pp_world::rainbow_sun_factor(state.sun_elevation_deg);
+        }
         atmosphere
             .bind_mut()
             .apply_atmosphere(&state, position, forward, dt);

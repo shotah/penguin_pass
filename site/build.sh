@@ -26,8 +26,10 @@ copy_asset() {
 # Showcase captures
 copy_asset "docs/img/shots/showcase/ride-together.png" "ride-together.png"
 copy_asset "docs/img/shots/showcase/gravel-ride.png" "gravel-ride.png"
-copy_asset "docs/img/shots/showcase/alpine-ride.png" "alpine-ride.png"
+copy_asset "docs/img/shots/showcase/millbrook-ride.png" "millbrook-ride.png"
 copy_asset "docs/img/shots/showcase/desert-ride.png" "desert-ride.png"
+copy_asset "docs/img/shots/showcase/penguin-pass-ride.png" "penguin-pass-ride.png"
+copy_asset "docs/img/shots/showcase/lonely-road-ride.png" "lonely-road-ride.png"
 copy_asset "docs/img/shots/showcase/title.png" "title.png"
 copy_asset "docs/img/shots/showcase/course-picker.png" "course-picker.png"
 copy_asset "docs/img/shots/showcase/workout-picker.png" "workout-picker.png"
@@ -37,6 +39,7 @@ copy_asset "docs/img/shots/showcase/settings.png" "settings.png"
 copy_asset "docs/img/shots/showcase/coaching-metrics.png" "coaching-metrics.png"
 copy_asset "docs/img/shots/showcase/coaching-hr-zone.png" "coaching-hr-zone.png"
 copy_asset "docs/img/shots/showcase/coaching-trends.png" "coaching-trends.png"
+copy_asset "docs/img/shots/showcase/companion-dashboard.png" "companion-dashboard.png"
 
 # Model preview renders (asset toolkit page)
 for name in pp_water_chain pp_pines_lineup pp_rocks_shapes pp_bridge pp_hut pp_waterfall pp_bush_types; do
@@ -44,12 +47,9 @@ for name in pp_water_chain pp_pines_lineup pp_rocks_shapes pp_bridge pp_hut pp_w
 done
 
 # Steam screenshots → flat asset names
-for name in desert-volcano-1080 workout-1080; do
+for name in alpine-peloton-1080 desert-volcano-1080 workout-1080; do
   copy_asset "docs/img/shots/steam/${name}.png" "${name}.png"
 done
-
-# Companion dashboard (TV layout capture)
-copy_asset "docs/img/tv/round3-1080.png" "companion-dashboard.png"
 
 # Atmosphere strip
 for name in alpine-dawn alpine-sunset desert-sunset alpine-night moon-night alpine-clouds alpine-fog alpine-rain alpine-rainbow alpine-snow; do

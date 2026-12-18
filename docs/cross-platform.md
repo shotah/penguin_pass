@@ -29,15 +29,25 @@ the Mach-O signature blob and that
 
 `.github/workflows/macos.yml` and `.github/workflows/windows.yml` each
 run Rust tests, clippy, and a release library build on `macos-latest`
-and `windows-latest`. They do not wait on each other. A `v*` tag or a
-manual run exports that desktop's player zip. The export job runs on
-generic Linux (`ubuntu-26.04`) via the shared
-`.github/actions/godot-export` composite action and
-`tools/export-player.sh` (the same path as `.github/workflows/flatpak.yml`).
-All three workflows share one cached Linux Godot 4.7.2 editor and export
-templates archive (`godot-4.7.2-stable-linux-x86_64-editor-and-templates`).
-A tag attaches that zip to the GitHub Release. Neither cross-desktop
-workflow updates the Flatpak `latest` prerelease.
+and `windows-latest`. They do not wait on each other. On the reusable
+`.github/workflows/desktop-player.yml` workflow, macOS `rust` jobs share
+concurrency group `hosted-macos` with `cancel-in-progress: false`, so a
+`main` push, a matching `v*` tag, and the Steam macOS job take one hosted
+runner at a time instead of racing GitHub's arm64 queue. Windows `rust`
+jobs keep a per-run concurrency group and do not wait on macOS.
+`.github/workflows/macos-retry.yml` watches completed `macOS` and `Steam`
+runs and re-queues a workflow only when a job was cancelled with zero
+steps and the hosted-runner "not acquired by Runner" annotation, at most
+two extra attempts (`run_attempt` 3 stops retrying). It does not rerun
+compile or test failures. A `v*` tag or a manual run exports that
+desktop's player zip. The export job runs on generic Linux
+(`ubuntu-26.04`) via the shared `.github/actions/godot-export` composite
+action and `tools/export-player.sh` (the same path as
+`.github/workflows/flatpak.yml`). All three workflows share one cached
+Linux Godot 4.7.2 editor and export templates archive
+(`godot-4.7.2-stable-linux-x86_64-editor-and-templates`). A tag attaches
+that zip to the GitHub Release. Neither cross-desktop workflow updates the
+Flatpak `latest` prerelease.
 
 ## Export keys checked in the 4.7.2 editor binary
 

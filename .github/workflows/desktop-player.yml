@@ -35,6 +35,13 @@ jobs:
     name: Build & test Rust library (${{ inputs.label }})
     runs-on: ${{ inputs.os }}
     timeout-minutes: 45
+    concurrency:
+      # One hosted macOS runner at a time. A tag push and a main push otherwise
+      # both sit in GitHub's arm64 queue, and the loser is cancelled at ~15 min
+      # with "not acquired by Runner" before any step runs. Windows keeps a
+      # per-run group so this does not queue Windows behind macOS.
+      group: ${{ startsWith(inputs.os, 'macos') && 'hosted-macos' || format('desktop-player-{0}-{1}', inputs.label, github.run_id) }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
 

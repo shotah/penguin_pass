@@ -190,5 +190,5 @@ Each phase is verified with `./x typecheck`, `./x lint`, crate tests,
 - [x] Capture and visually validate screenshots across multiple sections of the
   25 km track (Km 0 Valley Village & Start Arch, Valley Creek Bridge, Mid-Climb
   Viaduct #1, Upper Climb Snowfield, Summit Viaduct #2, Pass Saddle & `pp_hut`,
-  and Sweeping Descent Gorge Viaduct #3) plus `./x shots` (`alpine-ride`,
+  and Sweeping Descent Gorge Viaduct #3) plus `./x shots` (`millbrook-ride`,
   `gravel-title`, `gravel-ride`, `desert-ride`).

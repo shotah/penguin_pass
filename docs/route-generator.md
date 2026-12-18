@@ -318,3 +318,6 @@ against [course-design.md](course-design.md):
   - Every candidate is validated with `pp_course::lint_course` and accepted
     only with zero linter errors, zero `anti-comb` findings, and zero
     `corner-easement` warnings on paved roads.
+  - The preset × distance × seed lint matrix lives in
+    [`organic_properties.rs`](../../crates/pp-routegen/tests/organic_properties.rs)
+    and runs with `./x test-integration`. It is not part of `./x test-unit`.

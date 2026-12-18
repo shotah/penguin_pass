@@ -175,7 +175,7 @@ Capsules and library art (generated, Steam-required sizes):
 
 Screenshots (1920×1080 for Steam store):
 
-- `docs/img/shots/steam/` — alpine peloton, desert volcano, and workout HUD (1920×1080)
+- `docs/img/shots/steam/` — Millbrook peloton, Redrock Caldera, and the workout HUD (1920×1080)
 - `docs/img/shots/showcase/` — title, menus, and coaching
 - Additional ride shots: `docs/img/shots/`
 

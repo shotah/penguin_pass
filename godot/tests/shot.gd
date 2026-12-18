@@ -71,7 +71,7 @@ func _init() -> void:
 			if settings_file != null:
 				var body := "fullscreen = false\ndashboard_enabled = true\n"
 				if _steam:
-					body += "time_of_day = \"day\"\nweather = \"clear\"\nbots_count = 8\n"
+					body = "fullscreen = false\ndashboard_enabled = false\nmusic_volume = 0\ntime_of_day = \"day\"\nweather = \"light-clouds\"\nbots_count = 24\n"
 				settings_file.store_string(body)
 				settings_file.close()
 				OS.set_environment("PENGUIN_PASS_SETTINGS", settings_path)
@@ -170,18 +170,18 @@ func _on_drawn() -> void:
 func _views() -> Array:
 	if _verify:
 		return [
-			["alpine-ride", 120.0, false, 1280, 800, "ride"],
+			["millbrook-ride", 315.0, false, 1280, 800, "async-millbrook-ride"],
 			["gravel-title", 28.0, false, 1280, 800, "async-gravel-title"],
-			["gravel-ride", 200.0, false, 1280, 800, "ride"],
-			["desert-ride", 200.0, false, 1280, 800, "async-desert-ride"],
+			["gravel-ride", 185.0, false, 1280, 800, "ride"],
+			["desert-ride", 1965.0, false, 1280, 800, "async-redrock-ride"],
 		]
 	if _steam:
 		return [
-			["title-1080", 8.0, false, 1920, 1080, "title"],
-			["alpine-peloton-1080", 8.0, false, 1920, 1080, "peloton"],
-			["workout-1080", 8.0, false, 1920, 1080, "workout-green"],
+			["title-1080", 28.0, false, 1920, 1080, "async-millbrook-title"],
+			["alpine-peloton-1080", 300.0, false, 1920, 1080, "peloton"],
+			["workout-1080", 2490.0, false, 1920, 1080, "workout-green"],
 			["progress-1080", 8.0, false, 1920, 1080, "progress"],
-			["desert-volcano-1080", 8.0, false, 1920, 1080, "desert"],
+			["desert-volcano-1080", 330.0, false, 1920, 1080, "async-redrock-ride"],
 		]
 	if _extras:
 		return [
@@ -402,26 +402,21 @@ func _pose(kind: String) -> void:
 	elif kind == "peloton":
 		_game.debug_show_title()
 		_game.debug_start_ride()
-		_game.debug_seek(22.0, 180.0, 0.0)
+		_game.debug_seek(float(_views()[_view][1]), 220.0, 0.0)
 		_game.debug_show_fish()
 	elif kind == "workout-green":
 		_game.debug_show_title()
-		_game.debug_select_workout(0)
+		# Workout index 2 is Sweet spot (3x10 min @ 91% FTP = 182 W at 200 W FTP).
+		_game.debug_select_workout(2)
 		_game.debug_start_ride()
-		_game.debug_seek(40.0, 82.0, 0.0)
-		_game.debug_advance(4.0)
+		_game.debug_seek(2510.0, 182.0, 0.0)
+		_game.debug_advance(30.0)
 	elif kind == "desert":
 		_game.debug_show_title()
 		_game.debug_select_workout(-1)
-		_game.debug_load_course("desert", 10, 7)
+		_game.debug_load_course("redrock_caldera", 0, 0)
 		_game.debug_start_ride()
-		var reveal := 200.0
-		for pattern in ["Landmark_temple_*", "Landmark_ruins_*", "Landmark_ruin_*"]:
-			var marks := _game.find_children(pattern, "Node3D", true, false)
-			if marks.size() > 0:
-				reveal = float(marks[0].get_meta("reveal_m", reveal))
-				break
-		_game.debug_seek(reveal, 180.0, 0.0)
+		_game.debug_seek(float(_views()[_view][1]), 220.0, 0.0)
 	elif kind == "progress":
 		_game.debug_show_title()
 		# Progress is title index 7.
@@ -511,11 +506,12 @@ func _on_set_frame(dt_ms: float) -> void:
 				quit(1)
 			return
 		var view: Array = _views()[_view]
-		if _wait_load_kind == "async-gravel-title":
+		if _wait_load_kind == "async-gravel-title" or _wait_load_kind == "async-millbrook-title":
 			_game.debug_start_ride()
 			_game.debug_seek(28.0, 40.0, 0.0)
 			_game.debug_park_title()
-		elif _wait_load_kind == "async-desert-ride":
+		elif _wait_load_kind == "async-millbrook-ride" or _wait_load_kind == "async-redrock-ride":
+			_game.debug_select_workout(-1)
 			_game.debug_start_ride()
 			_game.debug_seek(float(view[1]), _power, 0.0)
 			_game.debug_set_first_person(false)
@@ -536,14 +532,30 @@ func _on_set_frame(dt_ms: float) -> void:
 		var kind := str(view[5]) if view.size() > 5 else "ride"
 		if kind == "async-gravel-title":
 			_game.debug_show_title()
-			_game.debug_pick_course_async(3)
+			# Catalog index 5 is Rolling gravel 10 km.
+			_game.debug_pick_course_async(5)
 			_wait_load_kind = kind
 			_load_started_ms = Time.get_ticks_msec()
 			_settle = 1
 			return
-		if kind == "async-desert-ride":
+		if kind == "async-millbrook-ride" or kind == "async-millbrook-title":
 			_game.debug_show_title()
-			_game.debug_pick_course_async(5)
+			if not _game.debug_load_course("millbrook_crossing", 0, 0):
+				push_error("failed to load millbrook_crossing")
+				_release()
+				quit(1)
+				return
+			_wait_load_kind = kind
+			_load_started_ms = Time.get_ticks_msec()
+			_settle = 1
+			return
+		if kind == "async-redrock-ride":
+			_game.debug_show_title()
+			if not _game.debug_load_course("redrock_caldera", 0, 0):
+				push_error("failed to load redrock_caldera")
+				_release()
+				quit(1)
+				return
 			_wait_load_kind = kind
 			_load_started_ms = Time.get_ticks_msec()
 			_settle = 1

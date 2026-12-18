@@ -1,0 +1,155 @@
+name: Retry starved macOS
+
+on:
+  workflow_run:
+    workflows:
+      - macOS
+      - Steam
+    types:
+      - completed
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    steps:
+      - name: Retry runner-starved workflow jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          repo = os.environ["GH_REPO"]
+          run_id = os.environ["RUN_ID"]
+          token = os.environ["GH_TOKEN"]
+          env = {**os.environ, "GH_TOKEN": token}
+          needle = "not acquired by Runner"
+
+
+          def gh_api(path: str) -> dict:
+              out = subprocess.run(
+                  ["gh", "api", path],
+                  capture_output=True,
+                  text=True,
+                  env=env,
+                  check=True,
+              )
+              return json.loads(out.stdout)
+
+
+          def job_annotations(job_id: int) -> list | None:
+              path = f"repos/{repo}/check-runs/{job_id}/annotations"
+              proc = subprocess.run(
+                  ["gh", "api", path],
+                  capture_output=True,
+                  text=True,
+                  env=env,
+              )
+              if proc.returncode != 0:
+                  return None
+              return json.loads(proc.stdout)
+
+
+          def is_starved(job: dict) -> bool:
+              if job.get("conclusion") != "cancelled":
+                  return False
+              steps = job.get("steps") or []
+              if len(steps) != 0:
+                  return False
+              job_id = job.get("id")
+              if job_id is None:
+                  return False
+              annotations = job_annotations(int(job_id))
+              if not annotations:
+                  return False
+              for ann in annotations:
+                  blob = " ".join(
+                      str(ann.get(k) or "") for k in ("message", "title", "raw_details")
+                  )
+                  if needle in blob:
+                      return True
+              return False
+
+
+          payload = gh_api(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100")
+          jobs = payload.get("jobs") or []
+          if not jobs:
+              print(f"Run {run_id}: no jobs listed; nothing to retry.")
+              sys.exit(0)
+
+          for job in jobs:
+              if job.get("conclusion") == "failure":
+                  name = job.get("name", job.get("id"))
+                  print(
+                      f"Run {run_id}: job {name!r} failed (compile/test); not rerunning."
+                  )
+                  sys.exit(0)
+
+          starved = [j for j in jobs if is_starved(j)]
+          if not starved:
+              print(f"Run {run_id}: no runner-starved jobs; not rerunning.")
+              sys.exit(0)
+
+          for job in jobs:
+              if is_starved(job):
+                  continue
+              conclusion = job.get("conclusion")
+              if conclusion in ("success", "skipped"):
+                  continue
+              name = job.get("name", job.get("id"))
+              print(
+                  f"Run {run_id}: job {name!r} conclusion={conclusion!r}; "
+                  "not a runner-starve pattern (concurrency cancel, mid-job cancel, etc.)."
+              )
+              sys.exit(0)
+
+          any_success = any(j.get("conclusion") == "success" for j in jobs)
+          if any_success:
+              accepted = 0
+              for job in starved:
+                  job_id = job.get("id")
+                  name = job.get("name", job_id)
+                  proc = subprocess.run(
+                      ["gh", "run", "rerun", str(run_id), "--job", str(job_id)],
+                      env=env,
+                      capture_output=True,
+                      text=True,
+                  )
+                  if proc.returncode == 0:
+                      accepted += 1
+                      print(
+                          f"Run {run_id}: requeued starved job {name!r} (id {job_id})."
+                      )
+                  else:
+                      print(proc.stderr, file=sys.stderr, end="")
+                      if accepted >= 1:
+                          print(
+                              f"Run {run_id}: at least one --job rerun accepted; "
+                              "treating later error as rerun already in progress."
+                          )
+                          sys.exit(0)
+                      proc.check_returncode()
+              print(f"Run {run_id}: requeued {accepted} starved job(s) with --job.")
+          else:
+              subprocess.run(
+                  ["gh", "run", "rerun", str(run_id)],
+                  env=env,
+                  check=True,
+              )
+              names = ", ".join(j.get("name", j.get("id")) for j in starved)
+              print(f"Run {run_id}: full rerun (no successful jobs; starved: {names}).")
+          PY

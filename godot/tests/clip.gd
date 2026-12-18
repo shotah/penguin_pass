@@ -6,7 +6,7 @@ extends SceneTree
 ##   --raw PATH (required)
 ##   --width N --height N --frames N --settle N
 ##   --distance M --power W --camera chase|first|drone|helicopter
-##   --course penguin_pass|gravel|desert
+##   --course penguin_pass|millbrook_crossing|redrock_caldera|gravel|desert
 ##   --workout N
 ##   --fish --net
 
@@ -17,6 +17,8 @@ var _frames := 360
 var _settle := 30
 var _distance := 120.0
 var _power := 240.0
+var _seek_power := -1.0
+var _advance := 0.0
 var _camera := "chase"
 var _course := "penguin_pass"
 var _workout := -1
@@ -89,6 +91,8 @@ func _read_args() -> void:
 	_settle = int(_arg(args, "--settle", str(_settle)))
 	_distance = float(_arg(args, "--distance", str(_distance)))
 	_power = float(_arg(args, "--power", str(_power)))
+	_seek_power = float(_arg(args, "--seek-power", str(_seek_power)))
+	_advance = float(_arg(args, "--advance", str(_advance)))
 	_camera = _arg(args, "--camera", _camera)
 	_course = _arg(args, "--course", _course)
 	_workout = int(_arg(args, "--workout", str(_workout)))
@@ -106,13 +110,24 @@ func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
 func _start_course_load() -> void:
 	if _course == "gravel":
 		_game.debug_show_title()
-		_game.debug_pick_course_async(3)
+		# Catalog index 5 is Rolling gravel 10 km.
+		_game.debug_pick_course_async(5)
 		_load_started_ms = Time.get_ticks_msec()
 		_phase = "loading"
 		return
 	if _course == "desert":
 		_game.debug_show_title()
 		_game.debug_load_course("desert", 10, 7)
+		_load_started_ms = Time.get_ticks_msec()
+		_phase = "loading"
+		return
+	if _course != "" and _course != "penguin_pass":
+		_game.debug_show_title()
+		if not _game.debug_load_course(_course, 0, 0):
+			push_error("failed to load course: %s" % _course)
+			_release()
+			quit(1)
+			return
 		_load_started_ms = Time.get_ticks_msec()
 		_phase = "loading"
 		return
@@ -125,7 +140,11 @@ func _apply_ride_setup() -> void:
 	if _workout >= 0:
 		_game.debug_select_workout(_workout)
 	_game.debug_start_ride()
-	_game.debug_seek(_distance, _power, 0.0)
+	var sp := _seek_power if _seek_power > 0.0 else _power
+	_game.debug_seek(_distance, sp, 0.0)
+	_game.debug_set_target_power(_power)
+	if _advance > 0.0:
+		_game.debug_advance(_advance)
 	_game.debug_set_camera(_camera)
 	if _fish:
 		_game.debug_show_fish()
@@ -176,9 +195,11 @@ func _on_frame() -> void:
 			if str(_game.debug_screen()) != "ride" or _game.debug_together_open():
 				return
 			if _distance > 0.0:
-				_game.debug_seek(_distance, _power, 0.0)
-			else:
-				_game.debug_set_target_power(_power)
+				var sp := _seek_power if _seek_power > 0.0 else _power
+				_game.debug_seek(_distance, sp, 0.0)
+			_game.debug_set_target_power(_power)
+			if _advance > 0.0:
+				_game.debug_advance(_advance)
 			_game.debug_set_camera(_camera)
 			_setup_done = true
 			_settle_left = _settle

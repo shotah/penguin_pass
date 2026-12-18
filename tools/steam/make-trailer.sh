@@ -37,7 +37,7 @@ FRAMES=$(python3 -c "print(int(float('${CLIP_SECS}') * float('${FPS}')))")
 if [[ $# -gt 0 ]]; then
   SCENES=("$@")
 else
-  SCENES=(sunrise multiplayer gravel workout desert night)
+  SCENES=(millbrook redrock penguin gravel workout multiplayer night)
 fi
 
 mkdir -p "$OUT_DIR/clips"
@@ -59,15 +59,14 @@ scene_time_of_day() {
   case "$1" in
     sunrise) echo dawn ;;
     night) echo night ;;
-    desert) echo sunset ;;
+    redrock | desert) echo sunset ;;
     *) echo day ;;
   esac
 }
 
 scene_weather() {
   case "$1" in
-    sunrise | multiplayer | gravel | desert) echo light-clouds ;;
-    workout) echo cloudy ;;
+    millbrook | sunrise | penguin | multiplayer | gravel | redrock | desert | workout) echo light-clouds ;;
     night) echo clear ;;
     *) echo light-clouds ;;
   esac
@@ -75,29 +74,32 @@ scene_weather() {
 
 scene_bots() {
   case "$1" in
-    sunrise) echo 6 ;;
     multiplayer) echo 0 ;;
-    gravel | desert | night) echo 4 ;;
-    workout) echo 6 ;;
-    *) echo 6 ;;
+    millbrook | sunrise | penguin | workout) echo 16 ;;
+    gravel | redrock | desert | night) echo 12 ;;
+    *) echo 12 ;;
   esac
 }
 
 scene_course() {
   case "$1" in
+    millbrook | sunrise | workout | multiplayer) echo millbrook_crossing ;;
+    penguin) echo penguin_pass ;;
     gravel) echo gravel ;;
+    redrock | night) echo redrock_caldera ;;
     desert) echo desert ;;
-    *) echo penguin_pass ;;
+    *) echo millbrook_crossing ;;
   esac
 }
 
 scene_caption() {
   case "$1" in
-    sunrise) echo 'REAL SMART-TRAINER RESISTANCE' ;;
+    millbrook | sunrise) echo 'MILLBROOK CROSSING' ;;
+    penguin) echo '25 KM FLAGSHIP ALPINE PASS' ;;
     multiplayer) echo 'RIDE TOGETHER UP TO 16' ;;
     gravel) echo 'PAVED ROADS & GRAVEL TRAILS' ;;
     workout) echo '15 STRUCTURED ERG WORKOUTS' ;;
-    desert) echo '12 COURSES & DYNAMIC WEATHER' ;;
+    redrock | desert) echo 'REDROCK CALDERA' ;;
     night) echo 'DAY, DUSK & NIGHT RIDING' ;;
     *) echo '' ;;
   esac
@@ -107,23 +109,32 @@ scene_godot_args() {
   local scene="$1"
   local -a args=()
   case "$scene" in
+    millbrook)
+      args+=(--course millbrook_crossing --distance 260 --power 240 --camera chase --fish)
+      ;;
     sunrise)
-      args+=(--course penguin_pass --distance 110 --power 240 --camera chase --fish)
+      args+=(--course millbrook_crossing --distance 260 --power 240 --camera chase --fish)
+      ;;
+    penguin)
+      args+=(--course penguin_pass --distance 11700 --power 260 --camera chase)
       ;;
     multiplayer)
-      args+=(--course penguin_pass --net --distance 340 --power 450 --camera chase --settle 15)
+      args+=(--course millbrook_crossing --net --distance 260 --seek-power 480 --power 235 --camera chase --settle 240)
       ;;
     gravel)
-      args+=(--course gravel --distance 160 --power 240 --camera first)
+      args+=(--course gravel --distance 150 --power 240 --camera chase)
+      ;;
+    redrock)
+      args+=(--course redrock_caldera --distance 1935 --power 230 --camera chase)
       ;;
     desert)
-      args+=(--course desert --distance 200 --power 240 --camera drone)
+      args+=(--course redrock_caldera --distance 1935 --power 230 --camera chase)
       ;;
     workout)
-      args+=(--course penguin_pass --distance 2740 --power 150 --camera chase --workout 0)
+      args+=(--course millbrook_crossing --distance 2510 --power 182 --advance 26 --camera chase --workout 2)
       ;;
     night)
-      args+=(--course penguin_pass --distance 16400 --power 210 --camera chase)
+      args+=(--course redrock_caldera --distance 310 --power 220 --camera chase)
       ;;
     *)
       echo "unknown scene: $scene" >&2
@@ -157,9 +168,20 @@ capture_scene() {
   work_dir=$(mktemp -d "${TMPDIR:-$OUT_DIR/tmp}/pp-trailer-${scene}-XXXXXX")
   local raw="$work_dir/frames.raw"
   local settings="$work_dir/settings.toml"
+  local course_line=""
+  case "$course" in
+    millbrook_crossing | redrock_caldera | penguin_pass | lonely_road)
+      course_line="course = \"$course\""
+      ;;
+  esac
   cat >"$settings" <<EOF
 fullscreen = false
 dashboard_enabled = false
+music_volume = 0
+ftp_w = 200
+rider = "nils"
+kit = "default"
+${course_line}
 time_of_day = "$tod"
 weather = "$weather"
 bots_count = $bots
