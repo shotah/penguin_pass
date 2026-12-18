@@ -1,5 +1,6 @@
 //! The ride: physics, trainer, and the companion dashboard on one frame tick.
 
+use std::collections::VecDeque;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -238,7 +239,7 @@ pub struct Session {
     dashboard_port_override: Option<u16>,
     drop_threads: Vec<JoinHandle<()>>,
     tv_cast: Option<TvCastManager>,
-    tv_cast_http: Option<CastServer>,
+    cast_grades: VecDeque<(f64, f32)>,
     clock_s: f64,
     power: PowerWindow,
     stats: RideStats,
@@ -410,7 +411,7 @@ impl Session {
             dashboard_port_override: options.dashboard_port,
             drop_threads: Vec::new(),
             tv_cast: None,
-            tv_cast_http: None,
+            cast_grades: VecDeque::new(),
             clock_s: 0.0,
             power: PowerWindow::new(),
             stats: RideStats::new(),
@@ -957,6 +958,7 @@ impl Session {
         };
         match trainer.connect(id) {
             Ok(()) => {
+                self.cast_grades.clear();
                 self.connect_error = None;
                 self.want_trainer = true;
                 self.observe_link();
@@ -976,6 +978,7 @@ impl Session {
     /// destructor joins any helper that is still running, so the thread is
     /// not detached. `last_trainer_id` is left as it is.
     pub fn disconnect(&mut self) {
+        self.cast_grades.clear();
         self.want_trainer = false;
         self.using_trainer = false;
         self.saw_connected = false;
@@ -1076,8 +1079,8 @@ impl Session {
         }
     }
 
-    /// Start casting to `device_id` using the dashboard or a cast-only server.
-    pub fn start_tv_cast(&mut self, device_id: &str) {
+    /// Start casting to `device_id` with stereo audio at the game's mix rate.
+    pub fn start_tv_cast(&mut self, device_id: &str, mix_rate_hz: u32) {
         if self.tv_cast.is_none() {
             self.tv_cast = Some(TvCastManager::new());
         }
@@ -1102,44 +1105,36 @@ impl Session {
             }
         };
 
-        let endpoints = if let Some(pair) = from_dashboard {
-            Some(pair)
-        } else {
-            if self.tv_cast_http.is_none() {
-                let bind = SocketAddr::new(self.dashboard_host, 0);
-                let course = self.dashboard_profile();
-                if let Ok(server) = CastServer::start(CastConfig { bind, course }) {
-                    self.tv_cast_http = Some(server);
-                }
-            }
-            self.tv_cast_http.as_ref().and_then(|server| {
-                server
-                    .cast_stream_url_for_peer(&device.host, device.port)
-                    .map(|url| (server.hls_slot(), url))
-            })
-        };
-
-        let Some((hls_slot, stream_url)) = endpoints else {
-            return;
-        };
         let quality = pp_cast::CastQuality::parse(&self.settings.cast_quality);
-        cast.start_cast(device_id, quality, hls_slot, stream_url);
+        self.cast_grades.clear();
+        cast.start_cast(
+            device_id,
+            quality,
+            mix_rate_hz,
+            from_dashboard,
+            self.dashboard_host,
+        );
     }
 
     /// Stop the active Cast session and tear down any cast-only HTTP server.
     pub fn stop_tv_cast(&mut self) {
+        self.cast_grades.clear();
         if let Some(cast) = self.tv_cast.as_ref() {
             cast.stop_cast();
         }
-        if let Some(server) = self.tv_cast_http.take() {
-            self.defer_drop(server);
-        }
     }
 
-    /// Hand one viewport frame to the active HLS encoder. Non-blocking.
+    /// Hand one viewport frame to the active Cast encoder. Non-blocking.
     pub fn push_tv_cast_frame(&self, frame: CastVideoFrame) {
         if let Some(cast) = self.tv_cast.as_ref() {
             cast.push_frame(frame);
+        }
+    }
+
+    /// Hand stereo Master bus samples to the same stream as the viewport.
+    pub fn push_tv_cast_audio(&self, frames: &[[f32; 2]]) {
+        if let Some(cast) = self.tv_cast.as_ref() {
+            cast.push_audio(frames);
         }
     }
 
@@ -1159,6 +1154,9 @@ impl Session {
         let old_endpoint = self.dashboard_endpoint();
         let rider_changed = new.rider_profile() != self.settings.rider_profile();
         let control_changed = new.control_trainer != self.settings.control_trainer;
+        if control_changed || new.cast_delay_s != self.settings.cast_delay_s {
+            self.cast_grades.clear();
+        }
         let reversed_changed = new.course_reversed != self.settings.course_reversed;
         let previous_reversed = self.settings.course_reversed;
         let requested = new.course.clone();
@@ -1947,6 +1945,7 @@ impl Session {
     }
 
     fn swap_road(&mut self, road: BuiltRoad, choice: Option<CourseChoice>) {
+        self.cast_grades.clear();
         let riding = self.phase == RidePhase::Riding;
         if riding {
             self.finish_play();
@@ -2463,13 +2462,53 @@ impl Session {
         self.sim.set_cadence(cadence);
     }
 
+    // Store raw road samples, never queued trainer commands. Apply the current
+    // difficulty only when a sample is due, and skip over missed frames.
+    fn cast_grade(&mut self, grade_pct: f32, playback: Option<bool>) -> f32 {
+        let delay_s = f64::from(self.settings.cast_delay_s);
+        if delay_s == 0.0 || playback.is_none() {
+            self.cast_grades.clear();
+            return grade_pct;
+        }
+        if playback == Some(false) {
+            self.cast_grades.clear();
+            return 0.0;
+        }
+        // Bound the history even for zero-dt ticks or uncapped rendering.
+        let now = self.clock_s;
+        if self
+            .cast_grades
+            .back()
+            .is_none_or(|(at, _)| now - at >= 1.0 / 60.0)
+        {
+            self.cast_grades.push_back((now, grade_pct));
+        }
+        let cutoff = now - delay_s;
+        while self.cast_grades.get(1).is_some_and(|(at, _)| *at <= cutoff) {
+            self.cast_grades.pop_front();
+        }
+        self.cast_grades
+            .front()
+            .filter(|(at, _)| *at <= cutoff)
+            .map_or(0.0, |(_, grade)| *grade)
+    }
+
     fn send_grade(&mut self, grade_pct: f32) {
-        if self.group.holding_erg() {
+        if self.group.holding_erg()
+            || (self.using_trainer && (!self.controlling_trainer() || self.trainer_down()))
+        {
+            self.cast_grades.clear();
             return;
         }
-        if self.using_trainer && !self.controlling_trainer() {
-            return;
-        }
+        let grade_pct = if self.phase == RidePhase::Riding && self.settings.cast_delay_s > 0.0 {
+            let playback = self
+                .tv_cast
+                .as_ref()
+                .and_then(TvCastManager::playback_active);
+            self.cast_grade(grade_pct, playback)
+        } else {
+            grade_pct
+        };
         let scaled = grade_pct * self.settings.trainer_difficulty;
         if !scaled.is_finite() {
             return;
@@ -2479,9 +2518,6 @@ impl Session {
             let Some(trainer) = self.trainer.as_mut() else {
                 return;
             };
-            if !matches!(trainer.state(), ConnectionState::Connected) {
-                return;
-            }
             let _ = trainer.send(command);
             self.last_grade_sent = Some(scaled);
             return;
@@ -4500,6 +4536,7 @@ impl Session {
     }
 
     fn rebuild_ride(&mut self) {
+        self.cast_grades.clear();
         let reversed = if matches!(self.choice, CourseChoice::Endless { .. }) {
             false
         } else {
@@ -4577,9 +4614,6 @@ impl Drop for Session {
         }
         if let Some(cast) = self.tv_cast.take() {
             drop(cast);
-        }
-        if let Some(server) = self.tv_cast_http.take() {
-            self.defer_drop(server);
         }
         self.drop_threads.append(&mut handles);
         for handle in self.drop_threads.drain(..) {

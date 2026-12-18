@@ -1,17 +1,21 @@
 //! mDNS Chromecast discovery and CastV2 media session control.
 
-use crate::hls::HlsEncoder;
-use crate::server::HlsSlot;
+mod mirror;
+
+use crate::hls::{CastInput, HlsEncoder};
+use crate::server::{CastServer, HlsSlot};
 use crate::tv::{
     CastDeviceInfo, CastPhase, CastQuality, CastSnapshot, CastVideoFrame, parse_cast_txt,
 };
 use mdns_sd::{Receiver, ServiceDaemon, ServiceEvent, TryRecvError};
 use rust_cast::channels::heartbeat::HeartbeatResponse;
-use rust_cast::channels::media::{GenericMediaMetadata, Media, Metadata, StreamType};
+use rust_cast::channels::media::{
+    GenericMediaMetadata, Media, MediaResponse, Metadata, PlayerState, ResumeState, StreamType,
+};
 use rust_cast::channels::receiver::CastDeviceApp;
 use rust_cast::{CastDevice, ChannelMessage};
 use std::collections::HashMap;
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, JoinHandle};
@@ -20,15 +24,15 @@ use std::time::{Duration, Instant};
 const CAST_SERVICE: &str = "_googlecast._tcp.local.";
 const SCAN_JOIN: Duration = Duration::from_secs(2);
 const CAST_JOIN: Duration = Duration::from_secs(3);
+const PLAYBACK_POLL: Duration = Duration::from_secs(1);
 
 struct CastSessionState {
-    stop: Option<Arc<AtomicBool>>,
     thread: Option<JoinHandle<()>>,
-    encoder: Arc<Mutex<Option<Arc<HlsEncoder>>>>,
+    input: Option<Arc<CastInput>>,
     hls_slot: Option<HlsSlot>,
 }
 
-/// Discovers Cast targets and keeps a live HLS Cast session on a background thread.
+/// Discovers Cast targets and runs Cast Streaming or HLS on a background thread.
 pub struct TvCastManager {
     snapshot: Arc<RwLock<CastSnapshot>>,
     scan_stop: Mutex<Option<Arc<AtomicBool>>>,
@@ -45,9 +49,8 @@ impl TvCastManager {
             scan_stop: Mutex::new(None),
             scan_thread: Mutex::new(None),
             cast: Mutex::new(CastSessionState {
-                stop: None,
                 thread: None,
-                encoder: Arc::new(Mutex::new(None)),
+                input: None,
                 hls_slot: None,
             }),
             reap: Mutex::new(Vec::new()),
@@ -116,18 +119,24 @@ impl TvCastManager {
                 CastPhase::Scanning | CastPhase::Error(_) | CastPhase::Idle
             )
         {
+            let failed = matches!(snap.phase, CastPhase::Error(_));
             snap.phase = CastPhase::Idle;
             snap.devices.clear();
+            drop(snap);
+            if failed {
+                self.stop_cast();
+            }
         }
     }
 
-    /// Start casting to `device_id` using a live HLS playlist at `stream_url`.
+    /// Start casting the game picture and stereo mix at the engine's sample rate.
     pub fn start_cast(
         &self,
         device_id: &str,
         quality: CastQuality,
-        hls_slot: HlsSlot,
-        stream_url: String,
+        mix_rate_hz: u32,
+        dashboard: Option<(HlsSlot, String)>,
+        bind_host: IpAddr,
     ) {
         self.stop_cast();
         let device = self.device_by_id(device_id);
@@ -139,7 +148,7 @@ impl TvCastManager {
             return;
         };
 
-        let (w, h) = quality.dimensions();
+        let input = Arc::new(CastInput::new(quality, mix_rate_hz));
         if let Ok(mut snap) = self.snapshot.write() {
             snap.quality = quality;
             snap.phase = CastPhase::Connecting {
@@ -149,64 +158,53 @@ impl TvCastManager {
             snap.error = None;
         }
 
-        let stop = Arc::new(AtomicBool::new(false));
         let snapshot = Arc::clone(&self.snapshot);
-        let cast = self.cast.lock().expect("cast session lock");
-        let encoder_slot = Arc::clone(&cast.encoder);
-        drop(cast);
-
-        let device_name = device.name.clone();
-        let stop_for_thread = Arc::clone(&stop);
-        let hls_for_thread = hls_slot.clone();
+        let thread_input = Arc::clone(&input);
+        let hls_slot = dashboard.as_ref().map(|(slot, _)| slot.clone());
         let handle = thread::Builder::new()
             .name("pp-cast-tv".to_owned())
             .spawn(move || {
                 cast_thread(CastRun {
                     snapshot,
-                    stop: stop_for_thread,
-                    encoder_slot,
-                    hls_slot: hls_for_thread,
+                    input: thread_input,
+                    dashboard,
                     device,
-                    device_name,
-                    stream_url,
-                    width: w,
-                    height: h,
+                    bind_host,
                 });
             });
 
-        if let Ok(mut cast) = self.cast.lock() {
-            cast.stop = Some(stop);
-            cast.hls_slot = Some(hls_slot);
-            cast.thread = handle.ok();
+        match handle {
+            Ok(thread) => {
+                let mut cast = self.cast.lock().expect("cast session lock");
+                cast.input = Some(input);
+                cast.hls_slot = hls_slot;
+                cast.thread = Some(thread);
+            }
+            Err(err) => {
+                let mut snap = self.snapshot.write().expect("cast snapshot");
+                let msg = format!("start casting: {err}");
+                snap.phase = CastPhase::Error(msg.clone());
+                snap.error = Some(msg);
+            }
         }
     }
 
     /// Request stop without blocking the caller.
     pub fn stop_cast(&self) {
-        let (encoder_slot, hls_slot, thread) = {
+        let (hls_slot, thread) = {
             let mut cast = self.cast.lock().expect("cast session lock");
-            if let Some(stop) = cast.stop.take() {
-                stop.store(true, Ordering::Relaxed);
+            if let Some(input) = cast.input.take() {
+                input.cancelled.store(true, Ordering::Relaxed);
             }
-            if let Ok(mut enc) = cast.encoder.lock() {
-                *enc = None;
-            }
-            (
-                Arc::clone(&cast.encoder),
-                cast.hls_slot.take(),
-                cast.thread.take(),
-            )
+            (cast.hls_slot.take(), cast.thread.take())
         };
-        if let Ok(mut enc) = encoder_slot.lock() {
-            *enc = None;
-        }
-        if let Some(slot) = hls_slot {
-            slot.set(None);
-        }
         if let Some(handle) = thread {
             self.push_reap(handle);
         }
         if let Ok(mut snap) = self.snapshot.write() {
+            if let Some(slot) = hls_slot {
+                slot.set(None);
+            }
             snap.phase = CastPhase::Idle;
             snap.stream_url = None;
             snap.error = None;
@@ -221,13 +219,29 @@ impl TvCastManager {
 
     /// Non-blocking frame handoff to the active encoder.
     pub fn push_frame(&self, frame: CastVideoFrame) {
-        let cast = self.cast.lock().expect("cast session lock");
-        let Ok(slot) = cast.encoder.lock() else {
-            return;
-        };
-        if let Some(encoder) = slot.as_ref() {
-            encoder.push_frame(frame);
+        if let Ok(cast) = self.cast.try_lock()
+            && let Some(input) = &cast.input
+        {
+            input.push_frame(frame);
         }
+    }
+
+    /// Non-blocking handoff of left/right Master bus samples.
+    pub fn push_audio(&self, frames: &[[f32; 2]]) {
+        if let Ok(cast) = self.cast.try_lock()
+            && let Some(input) = &cast.input
+        {
+            input.push_audio(frames);
+        }
+    }
+
+    /// None when not casting. While connecting, stalled or awaiting a fresh
+    /// playback report, a trainer following the TV should stay flat.
+    pub fn playback_active(&self) -> Option<bool> {
+        let Ok(cast) = self.cast.try_lock() else {
+            return Some(false);
+        };
+        cast.input.as_ref().map(|input| input.is_playing())
     }
 
     /// Clone of the latest Cast state for menus and HUD.
@@ -264,8 +278,8 @@ impl TvCastManager {
             stop.store(true, Ordering::Relaxed);
         }
         if let Ok(mut cast) = self.cast.lock() {
-            if let Some(stop) = cast.stop.take() {
-                stop.store(true, Ordering::Relaxed);
+            if let Some(input) = cast.input.take() {
+                input.cancelled.store(true, Ordering::Relaxed);
             }
             if let Some(hls) = cast.hls_slot.take() {
                 hls.set(None);
@@ -295,7 +309,7 @@ impl Drop for TvCastManager {
 }
 
 fn scan_thread(
-    _daemon: ServiceDaemon,
+    daemon: ServiceDaemon,
     browse_rx: Receiver<ServiceEvent>,
     stop: Arc<AtomicBool>,
     snapshot: Arc<RwLock<CastSnapshot>>,
@@ -354,6 +368,11 @@ fn scan_thread(
             snap.devices = list;
         }
     }
+    // The daemon owns a separate thread. Stop it before Godot unloads the
+    // extension, even when discovery was closed during an active cast.
+    if let Ok(done) = daemon.shutdown() {
+        let _ = done.recv_timeout(SCAN_JOIN);
+    }
 }
 
 fn prefer_ipv4(resolved: &mdns_sd::ResolvedService) -> Option<Ipv4Addr> {
@@ -365,62 +384,100 @@ fn prefer_ipv4(resolved: &mdns_sd::ResolvedService) -> Option<Ipv4Addr> {
 
 struct CastRun {
     snapshot: Arc<RwLock<CastSnapshot>>,
-    stop: Arc<AtomicBool>,
-    encoder_slot: Arc<Mutex<Option<Arc<HlsEncoder>>>>,
-    hls_slot: HlsSlot,
+    input: Arc<CastInput>,
+    dashboard: Option<(HlsSlot, String)>,
     device: CastDeviceInfo,
-    device_name: String,
-    stream_url: String,
-    width: u32,
-    height: u32,
+    bind_host: IpAddr,
+}
+
+impl CastRun {
+    fn mark_playing(&self, url: Option<String>) {
+        if let Ok(mut snap) = self.snapshot.write()
+            && !self.input.cancelled.load(Ordering::Relaxed)
+        {
+            let (width, height) = self.input.quality.dimensions();
+            snap.phase = CastPhase::Casting {
+                device_name: self.device.name.clone(),
+                width,
+                height,
+            };
+            snap.stream_url = url;
+            snap.error = None;
+        }
+    }
 }
 
 fn cast_thread(run: CastRun) {
     let CastRun {
         snapshot,
-        stop,
-        encoder_slot,
-        hls_slot,
+        input,
+        dashboard,
         device,
-        device_name,
-        stream_url,
-        width,
-        height,
-    } = run;
+        bind_host,
+    } = &run;
 
+    let stop = &input.cancelled;
     let finish_err = |msg: String| {
-        if stop.load(Ordering::Relaxed) {
-            return;
-        }
-        hls_slot.set(None);
-        if let Ok(mut enc) = encoder_slot.lock() {
-            *enc = None;
-        }
-        if let Ok(mut snap) = snapshot.write() {
+        input.confirm_playback_for(Duration::ZERO);
+        if let Ok(mut snap) = snapshot.write()
+            && !stop.load(Ordering::Relaxed)
+        {
+            eprintln!("PENGUIN_PASS_CAST error={msg}");
+            if let Some((slot, _)) = dashboard {
+                slot.set(None);
+            }
             snap.phase = CastPhase::Error(msg.clone());
             snap.error = Some(msg);
             snap.stream_url = None;
         }
     };
 
-    let encoder = match HlsEncoder::start_ready(width, height, Duration::from_secs(8), &stop) {
-        Ok(enc) => Arc::new(enc),
-        Err(msg) => {
-            if stop.load(Ordering::Relaxed) {
+    // rust_cast and chromiacast link rustls alongside the game's other TLS users.
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    if std::env::var("PENGUIN_PASS_CAST_HLS").as_deref() != Ok("1") {
+        match mirror::run(&run) {
+            Ok(true) => return,
+            Ok(false) => eprintln!("PENGUIN_PASS_CAST mirroring unavailable; using HLS"),
+            Err(err) => {
+                finish_err(format!("Cast mirroring: {err}"));
                 return;
             }
+        }
+    }
+    if stop.load(Ordering::Relaxed) {
+        return;
+    }
+    // Only the compatibility receiver needs HTTP. Keep the temporary server
+    // and its startup/shutdown entirely on this worker, never on Session::tick.
+    let server;
+    let (hls_slot, stream_url) = if let Some(pair) = dashboard {
+        pair.clone()
+    } else {
+        server = match CastServer::start(crate::CastConfig {
+            bind: SocketAddr::new(*bind_host, 0),
+            course: Default::default(),
+        }) {
+            Ok(server) => server,
+            Err(err) => return finish_err(format!("Cast HTTP: {err}")),
+        };
+        let Some(url) = server.cast_stream_url_for_peer(&device.host, device.port) else {
+            return finish_err("No local address for Cast HTTP".into());
+        };
+        (server.hls_slot(), url)
+    };
+    let encoder = match HlsEncoder::start_ready(input, Duration::from_secs(12)) {
+        Ok(enc) => enc,
+        Err(msg) => {
             finish_err(msg);
             return;
         }
     };
-    hls_slot.set(Some(encoder.dir().to_path_buf()));
-    if let Ok(mut slot) = encoder_slot.lock() {
-        *slot = Some(Arc::clone(&encoder));
-    }
-
-    if stop.load(Ordering::Relaxed) {
-        hls_slot.set(None);
-        return;
+    {
+        let _guard = snapshot.read().expect("cast snapshot");
+        if stop.load(Ordering::Relaxed) {
+            return;
+        }
+        hls_slot.set(Some(encoder.dir().to_path_buf()));
     }
 
     let cast = match CastDevice::connect_without_host_verification(&device.host, device.port) {
@@ -431,6 +488,9 @@ fn cast_thread(run: CastRun) {
         }
     };
 
+    if stop.load(Ordering::Relaxed) {
+        return;
+    }
     if let Err(err) = cast.connection.connect("receiver-0") {
         finish_err(format!("cast connection: {err}"));
         return;
@@ -447,6 +507,10 @@ fn cast_thread(run: CastRun) {
         }
     };
 
+    if stop.load(Ordering::Relaxed) {
+        let _ = cast.receiver.stop_app(&app.session_id);
+        return;
+    }
     if let Err(err) = cast.connection.connect(&app.transport_id) {
         finish_err(format!("cast app connect: {err}"));
         return;
@@ -463,37 +527,111 @@ fn cast_thread(run: CastRun) {
         })),
     };
 
-    if let Err(err) = cast.media.load(&app.transport_id, &app.session_id, &media) {
-        finish_err(format!("cast load: {err}"));
-        return;
-    }
+    let mut player_state = match cast.media.load(&app.transport_id, &app.session_id, &media) {
+        Ok(ref status)
+            if let Some(entry) = status.entries.first()
+                && (entry.player_state != PlayerState::Idle || entry.idle_reason.is_none()) =>
+        {
+            entry.player_state
+        }
+        Ok(_) => {
+            finish_err("TV could not play the stream".to_owned());
+            return;
+        }
+        Err(err) => {
+            finish_err(format!("cast load: {err}"));
+            return;
+        }
+    };
+    eprintln!("PENGUIN_PASS_CAST receiver={player_state}");
 
-    if stop.load(Ordering::Relaxed) {
-        let _ = cast.receiver.stop_app(&app.session_id);
-        hls_slot.set(None);
-        return;
-    }
-
-    if let Ok(mut snap) = snapshot.write() {
-        snap.phase = CastPhase::Casting {
-            device_name: device_name.clone(),
-            width,
-            height,
-        };
-        snap.stream_url = Some(stream_url);
-        snap.error = None;
-    }
+    run.mark_playing(Some(stream_url.clone()));
 
     let session_id = app.session_id.clone();
-    let mut last_ping = Instant::now();
+    let trace = std::env::var_os("PENGUIN_PASS_CAST_TRACE").is_some();
+    let mut check_live_edge = true;
+    let mut previous_time = 0.0;
+    // An idle receiver need not send unsolicited traffic. Ping first, then
+    // wait for its reply, so receive() cannot prevent the first heartbeat.
+    let mut next_ping = Instant::now();
     while !stop.load(Ordering::Relaxed) {
-        if last_ping.elapsed() >= Duration::from_secs(5) {
-            let _ = cast.heartbeat.ping();
-            last_ping = Instant::now();
+        if Instant::now() >= next_ping {
+            if let Err(err) = cast.heartbeat.ping() {
+                finish_err(format!("cast heartbeat: {err}"));
+                return;
+            }
+            next_ping = Instant::now() + PLAYBACK_POLL;
         }
         match cast.receive() {
             Ok(ChannelMessage::Heartbeat(HeartbeatResponse::Ping)) => {
                 let _ = cast.heartbeat.pong();
+            }
+            Ok(ChannelMessage::Heartbeat(HeartbeatResponse::Pong)) => {
+                let mut playing = false;
+                if let Ok(status) = cast.media.get_status(&app.transport_id, None) {
+                    for entry in status.entries {
+                        if trace {
+                            eprintln!(
+                                "PENGUIN_PASS_CAST player={} time={:?} speed={}",
+                                entry.player_state, entry.current_time, entry.playback_rate
+                            );
+                        }
+                        // Some receivers report PLAYING at zero speed while
+                        // filling their buffer. Only catch up once, after it
+                        // starts moving. Never chase the user after a pause.
+                        let current = entry.current_time.unwrap_or_default();
+                        playing = entry.player_state == PlayerState::Playing
+                            && entry.playback_rate > 0.0
+                            && current > previous_time;
+                        previous_time = current;
+                        if playing && check_live_edge && !stop.load(Ordering::Relaxed) {
+                            check_live_edge = false;
+                            if let Some(target) = encoder.live_seek_target(current) {
+                                match cast.media.seek(
+                                    &app.transport_id,
+                                    entry.media_session_id,
+                                    Some(target),
+                                    Some(ResumeState::PlaybackStart),
+                                ) {
+                                    Ok(_) => {
+                                        playing = false;
+                                        eprintln!(
+                                            "PENGUIN_PASS_CAST live seek {current:.1}s -> {target:.1}s"
+                                        );
+                                    }
+                                    Err(err) => eprintln!("PENGUIN_PASS_CAST seek skipped: {err}"),
+                                }
+                            }
+                        }
+                    }
+                }
+                input.confirm_playback_for(if playing {
+                    3 * PLAYBACK_POLL
+                } else {
+                    Duration::ZERO
+                });
+                while Instant::now() < next_ping && !stop.load(Ordering::Relaxed) {
+                    thread::sleep(Duration::from_millis(100));
+                }
+            }
+            Ok(ChannelMessage::Media(MediaResponse::Status(status))) => {
+                for entry in status.entries {
+                    if entry.player_state != PlayerState::Playing || entry.playback_rate <= 0.0 {
+                        input.confirm_playback_for(Duration::ZERO);
+                    }
+                    if entry.player_state == PlayerState::Idle && entry.idle_reason.is_some() {
+                        finish_err(format!("TV stopped playback: {:?}", entry.idle_reason));
+                        return;
+                    }
+                    if player_state != entry.player_state {
+                        player_state = entry.player_state;
+                        eprintln!("PENGUIN_PASS_CAST receiver={player_state}");
+                    }
+                }
+            }
+            Ok(ChannelMessage::Media(MediaResponse::LoadFailed(_) | MediaResponse::Error(_))) => {
+                finish_err("TV could not play the stream".to_owned());
+                return;
             }
             Ok(_) => {}
             Err(_) if stop.load(Ordering::Relaxed) => break,
@@ -505,18 +643,8 @@ fn cast_thread(run: CastRun) {
         }
     }
 
+    drop(encoder);
     let _ = cast.receiver.stop_app(&session_id);
-    hls_slot.set(None);
-    if let Ok(mut enc) = encoder_slot.lock() {
-        *enc = None;
-    }
-    if stop.load(Ordering::Relaxed) {
-        return;
-    }
-    if let Ok(mut snap) = snapshot.write() {
-        snap.phase = CastPhase::Idle;
-        snap.stream_url = None;
-    }
 }
 
 fn join_budget(handle: JoinHandle<()>, budget: Duration) {
@@ -529,4 +657,28 @@ fn join_budget(handle: JoinHandle<()>, budget: Duration) {
         return;
     }
     let _unused = waiter.join();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn playback_needs_recent_progress_from_this_cast() {
+        let cast = TvCastManager::new();
+        assert_eq!(cast.playback_active(), None);
+        cast.snapshot.write().unwrap().phase = CastPhase::Scanning;
+        assert_eq!(cast.playback_active(), None);
+        let input = Arc::new(CastInput::new(CastQuality::FullHd1080, 48000));
+        cast.cast.lock().unwrap().input = Some(Arc::clone(&input));
+        assert_eq!(cast.playback_active(), Some(false));
+        input.confirm_playback_for(3 * PLAYBACK_POLL);
+        assert_eq!(cast.playback_active(), Some(true));
+        input.confirm_playback_for(Duration::ZERO);
+        assert_eq!(cast.playback_active(), Some(false));
+        cast.snapshot.write().unwrap().phase = CastPhase::Error("disconnected".into());
+        cast.stop_scan();
+        input.confirm_playback_for(3 * PLAYBACK_POLL);
+        assert_eq!(cast.playback_active(), None);
+    }
 }

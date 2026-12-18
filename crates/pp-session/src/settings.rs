@@ -44,6 +44,8 @@ pub const MIN_TRAINER_DIFFICULTY: f32 = 0.0;
 pub const MAX_TRAINER_DIFFICULTY: f32 = 1.0;
 /// Default trainer difficulty, as a fraction of the real road grade.
 pub const DEFAULT_TRAINER_DIFFICULTY: f32 = 0.5;
+/// Longest trainer grade offset for Google Cast playback, in seconds.
+pub const MAX_CAST_DELAY_S: f32 = 12.0;
 
 /// Lowest TCP port the companion dashboard may bind.
 pub const MIN_DASHBOARD_PORT: u16 = 1024;
@@ -108,6 +110,7 @@ const HEADER: &str = "\
 # resting_hr_bpm, max_hr_bpm, and lthr_bpm personalize heart-rate zones. Omit when unknown.
 # resting_hr_bpm is 30 to 110. max_hr_bpm is 120 to 230. lthr_bpm is 100 to 215.
 # cast_quality is 1080p or 720p for Google Cast TV streaming. Missing loads as 1080p.
+# cast_delay_s delays trainer grades during Google Cast only (0 to 12 seconds, 0 is off).
 ";
 
 /// Rider, trainer, and display preferences.
@@ -171,6 +174,9 @@ pub struct Settings {
     /// to `1080p`.
     #[serde(default = "default_cast_quality")]
     pub cast_quality: String,
+    /// Delay trainer grades to match Google Cast playback, in seconds. Zero disables it.
+    #[serde(default, deserialize_with = "de_cast_delay_s")]
+    pub cast_delay_s: f32,
     /// Whether the game window starts in fullscreen. The session stores this;
     /// Godot applies it to the window.
     #[serde(default = "default_true")]
@@ -350,6 +356,7 @@ impl Default for Settings {
             dashboard_enabled: default_true(),
             dashboard_port: default_dashboard_port(),
             cast_quality: default_cast_quality(),
+            cast_delay_s: 0.0,
             fullscreen: default_true(),
             control_trainer: default_true(),
             course: CourseChoice::PenguinPass,
@@ -575,6 +582,8 @@ impl Settings {
         settings.cast_quality = CastQuality::parse(settings.cast_quality.trim())
             .as_str()
             .to_owned();
+        settings.cast_delay_s =
+            clamp_f32(f64::from(settings.cast_delay_s), 0.0, 0.0, MAX_CAST_DELAY_S);
         settings
     }
 
@@ -796,6 +805,7 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
             )?,
             "music_folder" => expect_string(key, item)?,
             "cast_quality" => expect_string(key, item)?,
+            "cast_delay_s" => note_f32(&mut notes, key, item, 0.0, 0.0, MAX_CAST_DELAY_S)?,
             "rider" | "heart_rate_id" | "heart_rate_name" | "rides_folder" | "time_of_day"
             | "weather" | "display_name" | "bike" | "bot_riders" => {
                 expect_string(key, item)?;
@@ -1043,6 +1053,10 @@ fn de_trainer_difficulty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f
         MIN_TRAINER_DIFFICULTY,
         MAX_TRAINER_DIFFICULTY,
     )
+}
+
+fn de_cast_delay_s<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    de_f32(deserializer, 0.0, 0.0, MAX_CAST_DELAY_S)
 }
 
 fn de_ftp_w<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
@@ -1366,6 +1380,7 @@ mod tests {
             max_hr_bpm: None,
             lthr_bpm: None,
             cast_quality: "720p".to_owned(),
+            cast_delay_s: 3.5,
         };
 
         settings.save(&path).expect("save");
@@ -1818,20 +1833,27 @@ fullscreen = false
     }
 
     #[test]
-    fn cast_quality_defaults_round_trips_and_normalizes() {
+    fn cast_settings_default_round_trip_and_normalize() {
         let defaults = Settings::default();
         assert_eq!(defaults.cast_quality, "1080p");
+        assert_eq!(defaults.cast_delay_s, 0.0);
 
         let dir = TempDir::new();
         let path = dir.path().join("cast.toml");
         let settings = Settings {
             cast_quality: "720p".to_owned(),
+            cast_delay_s: 3.5,
             ..Settings::default()
         };
         settings.save(&path).expect("save");
         let loaded = Settings::load(&path);
         assert_eq!(loaded.warning, None);
         assert_eq!(loaded.settings.cast_quality, "720p");
+        assert_eq!(loaded.settings.cast_delay_s, 3.5);
+        for (raw, expected) in [("99", MAX_CAST_DELAY_S), ("-2", 0.0), ("nan", 0.0)] {
+            let settings: Settings = toml::from_str(&format!("cast_delay_s = {raw}")).unwrap();
+            assert_eq!(settings.cast_delay_s, expected);
+        }
 
         let mixed = Settings {
             cast_quality: "720P".to_owned(),

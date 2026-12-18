@@ -19,7 +19,7 @@ use godot::global::HorizontalAlignment;
 use crate::ui_style::{self, Role, Surface};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_session::{Session, Settings};
+use pp_session::{CastSnapshot, Session, Settings};
 use pp_view::menu::{Action, Device, MenuState, MenuView, Page, Snapshot};
 
 /// Gap the view uses between a row label and its value.
@@ -66,6 +66,7 @@ pub struct RideMenu {
     footer: Gd<Label>,
     selected: usize,
     state: MenuState,
+    last_cast: CastSnapshot,
     music_report: String,
     controller_status: String,
     /// Set by [`Self::bind_pointer`]. Rows created later use the same target.
@@ -184,6 +185,7 @@ impl RideMenu {
             footer,
             selected: 0,
             state: MenuState::default(),
+            last_cast: CastSnapshot::default(),
             music_report: String::new(),
             controller_status: String::new(),
             pointer_target: None,
@@ -310,7 +312,17 @@ impl RideMenu {
         effect
     }
 
-    /// Redraw from the live session. Call this every frame the menu is open.
+    /// Discovery and receiver replies arrive without a menu key press.
+    pub fn refresh_cast(&mut self, cast: &CastSnapshot, session: &mut Session) {
+        if self.is_open()
+            && matches!(self.state.page(), Page::Main | Page::Cast)
+            && self.last_cast != *cast
+        {
+            self.refresh(session);
+        }
+    }
+
+    /// Redraw from the live session.
     pub fn refresh(&mut self, session: &mut Session) {
         if !self.state.open {
             self.layer.set_visible(false);
@@ -320,6 +332,7 @@ impl RideMenu {
         let report = self.music_report.clone();
         let snap = snapshot(session, &report, &status);
         let view = self.state.view(&snap);
+        self.last_cast = snap.cast;
         self.paint(&view);
     }
 
@@ -384,7 +397,8 @@ impl RideMenu {
                 Effect::None
             }
             Action::StartCast(id) => {
-                session.start_tv_cast(&id);
+                let rate = godot::classes::AudioServer::singleton().get_mix_rate();
+                session.start_tv_cast(&id, rate.round() as u32);
                 Effect::None
             }
             Action::StopCast => {

@@ -266,6 +266,68 @@ fn offline() -> Settings {
 }
 
 #[test]
+fn cast_delay_follows_elapsed_time_and_drops_old_hills() {
+    let mut session = session_with(
+        Settings {
+            cast_delay_s: 3.5,
+            ..offline()
+        },
+        &Handle::new(),
+    );
+    assert_eq!(session.cast_grade(9.0, None), 9.0);
+    assert_eq!(session.cast_grade(9.0, Some(false)), 0.0);
+    assert_eq!(session.cast_grade(9.0, Some(true)), 0.0);
+    for _ in 0..1000 {
+        assert_eq!(session.cast_grade(9.0, Some(true)), 0.0);
+    }
+    assert_eq!(session.cast_grades.len(), 1);
+    session.clock_s = 0.25;
+    assert_eq!(session.cast_grade(-4.0, Some(true)), 0.0);
+    session.clock_s = 3.49;
+    assert_eq!(session.cast_grade(1.0, Some(true)), 0.0);
+    session.clock_s = 3.5;
+    assert_eq!(session.cast_grade(1.0, Some(true)), 9.0);
+    session.clock_s = 3.75;
+    assert_eq!(session.cast_grade(1.0, Some(true)), -4.0);
+    assert_eq!(session.cast_grade(1.0, Some(false)), 0.0);
+    session.clock_s = 8.0;
+    assert_eq!(session.cast_grade(2.0, Some(true)), 0.0);
+    let mut settings = session.settings().clone();
+    settings.cast_delay_s = 0.5;
+    session.apply_settings(settings);
+    session.clock_s = 9.0;
+    assert_eq!(session.cast_grade(5.0, Some(true)), 0.0);
+    session.stop_tv_cast();
+    assert!(session.cast_grades.is_empty());
+    assert_eq!(session.cast_grade(5.0, None), 5.0);
+}
+
+#[test]
+fn cast_delay_leaves_local_trainer_and_live_ride_unchanged() {
+    let handle = Handle::new();
+    handle.set_discovered(vec![neo()]);
+    let mut session = session_with(
+        Settings {
+            cast_delay_s: 3.5,
+            ..offline()
+        },
+        &handle,
+    );
+    session.connect("neo-1");
+    handle.set_state(ConnectionState::Connected);
+    session.tv_cast = Some(TvCastManager::new());
+    session.tick(0.0);
+    ride_until(&mut session, &handle, 1.0);
+    assert_grade(&mut session, &handle, 0.5);
+    assert!(session.cast_grades.is_empty());
+    session.cast_grade(9.0, Some(true));
+    session.restart();
+    assert!(session.cast_grades.is_empty());
+    session.apply_settings(offline());
+    assert_eq!(session.cast_grade(9.0, Some(false)), 9.0);
+}
+
+#[test]
 fn tv_cast_status_idle_without_scan() {
     let handle = Handle::new();
     let session = session_with(offline(), &handle);

@@ -597,6 +597,8 @@ Rows, top to bottom. First row at y 108.
 | FTP | value | 50 to 600 W, step 5, default 200 W | The power you can hold for an hour. It sets the power zones on the ride screen. |
 | Bot riders | toggle | `Classic` (default) or `All` | `Classic`: computer riders use the five grounded human presets. `All`: the peloton mixes in Penguin, Goblin, Orc, Yeti, and Cyber-Rider. Your own rider choice in **Rider & bike** is separate. |
 | Companion dashboard | toggle | default on; address or error beside it | Ride numbers on a phone or tablet on the same Wi-Fi. Open the address in its browser. |
+| Cast to TV | nav | off, connection state or TV name | The detail identifies real-time mirroring or buffered HLS. Open to choose a TV, change quality or stop. |
+| Cast delay | value | Off to 12 s, step 0.5 s, default Off | Leave Off for real-time mirroring. Increase only if hills feel early. |
 | Full screen | toggle | | Fill the whole display. Off puts the game in a window. |
 | Restart ride | action | opens the confirm dialog | Go back to the start line. Time and distance return to zero. |
 | Quit | action | opens the confirm dialog | End this ride and see the summary. |

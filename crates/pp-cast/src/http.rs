@@ -124,7 +124,16 @@ async fn cast_segment(
         return cors_no_store(StatusCode::NOT_FOUND).into_response();
     };
     let path = dir.join(&segment);
-    match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+    let result = tokio::task::spawn_blocking(move || std::fs::read(path)).await;
+    if std::env::var_os("PENGUIN_PASS_CAST_TRACE").is_some() {
+        let bytes = result
+            .as_ref()
+            .ok()
+            .and_then(|r| r.as_ref().ok())
+            .map_or(0, Vec::len);
+        eprintln!("PENGUIN_PASS_CAST segment={segment} bytes={bytes}");
+    }
+    match result {
         Ok(Ok(bytes)) => {
             cors_no_store(([(header::CONTENT_TYPE, "video/mp2t")], bytes)).into_response()
         }

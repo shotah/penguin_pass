@@ -1,43 +1,87 @@
 # Google Cast
 
-Penguin Pass on a TV: the 3D ride, the HUD, and the menus, streamed from
-the computer or Steam Deck over the home LAN to a Chromecast, Google TV,
-or Android TV stick. The TV shows what you see in the game window, at
-16:9, not ride numbers in a browser.
+Stream the 3D ride, HUD and stereo game audio from a computer or Steam Deck
+to a Chromecast or Cast-enabled TV. Menus and controls stay on the computer.
+
+1. Put the TV and computer on the same trusted LAN. The game needs `ffmpeg`
+   on its PATH with either `h264_vaapi` (Linux) or `libx264`. The game
+   includes Opus for mirroring. Only the HLS fallback needs FFmpeg AAC.
+   A sandboxed build needs these codecs **inside** the sandbox.
+2. Open **Settings → Cast to TV**, select 1080p or 720p, then pick the TV.
+   If the TV is missing, try **Scan for TVs**. Guest Wi-Fi isolation can
+   block discovery and media delivery.
+3. Look for **Real-time mirroring** in the selected Cast row's detail.
+   Keep using the computer's mouse and keyboard. The local picture stays live.
+   Music, ambience and effects follow the game volume sliders. Local
+   sound stays on; mute the computer's speakers at the system level if
+   you hear an echo.
+4. Start with **Settings → Cast delay** set to **Off**. In particular,
+   remove any multi-second offset saved for the old buffered stream.
+5. Choose **Stop casting** on the Cast page to end TV playback.
+
+Mirroring uses authenticated Cast control and encrypted media. **Buffered
+HLS** uses unencrypted HTTP and can be opened by other devices on the LAN
+while casting. Neither captures the desktop or microphone.
+
+## Matching hills to the TV
+
+For buffered playback, compare the ride timer on both screens. Start
+with the difference, for example **3.5 s** for HLS on the tested Bravia. Use left
+or right to adjust in half-second steps up to 12 s. Increase the delay
+if resistance arrives before the hill, decrease it if it arrives late.
+The setting is saved. It only applies to the game's Google Cast stream.
+
+With a delay set, the trainer gets flat grade until the receiver responds and
+there is enough grade history. A reported stall or playback error clears
+the history. Confirmation expires after one second without video acknowledgements
+in mirroring, or three seconds without playback progress in HLS.
+Stopping Cast, dismissing the failed session
+or setting the delay to Off restores live grades.
+
+Power, steering, braking, road vibration, workout targets and the game
+clock stay live. This is a fixed offset, not automatic synchronization.
+Recheck after buffering. For fast feedback from the picture itself, use
+[Steam Link](play.md#playing-on-a-tv-steam-link-and-remote-play).
 
 ## Status
 
-**Built — Option A (Default Media Receiver `CC1AD845`).** [`pp-cast`](../crates/pp-cast)
-browses `_googlecast._tcp.local.` with mDNS, runs a CastV2 session over
-TLS (`rust_cast`), and serves a live HLS feed at `/cast/stream.m3u8`
-(`ffmpeg` H.264 with VA-API when available, `libx264` fallback).
+**Real-time mirroring is the default.** [`pp-cast`](../crates/pp-cast)
+uses [chromiacast](https://docs.rs/chromiacast/) to speak the
+[Open Screen/libcast streaming protocol](https://chromium.googlesource.com/openscreen/+/HEAD/cast/protocol/streaming_session_protocol.md)
+in Rust. It does not embed Google's C++ library, install a TV app, or
+require a custom Web Receiver. We reuse the game's own GPU and mixer
+capture, not a desktop capture or the standalone libcast file sender.
 [`pp-session`](../crates/pp-session) stores **Cast quality** (720p / 1080p)
-in `settings.toml`, starts the cast HTTP server on demand, and accepts
-encoded frames on a background path. [`pp-view`](../crates/pp-view) adds
+in `settings.toml` and accepts
+raw frames and samples for background encoding. [`pp-view`](../crates/pp-view) adds
 **Settings → Cast to TV** (device list, quality, stop). [`pp-godot`](../crates/pp-godot)
 renders at TV resolution in an offscreen `SubViewport` (shared
 `World3D`, HUD reparented), mirrors the chase camera, captures frames at
-30 fps with async GPU readback, and shows single-render **Deck card**
-mode on the local screen while the TV is active.
+30 fps with async GPU readback, and displays the same viewport locally
+without encoding or decoding the local picture.
 
-**Verified:** unit and integration tests, `./x lint`, `./x typecheck`, and
-`./x smoke` headless on Linux. On this Steam Deck, HLS encoding probes
-pass for both VA-API and `libx264` fallbacks.
+**Verified on Linux:** the Sony BRAVIA 4K VH21 accepted 1080p H.264
+and stereo Opus. In a two-minute simulated ride it acknowledged 3,529
+video frames and 6,357 audio packets and reported 150 ms playout delay.
+That is receiver feedback, not a measurement of glass-to-glass latency,
+speaker output or physical trainer timing.
 
-**Not verified yet:** end-to-end playback on a physical Chromecast or
-Google TV over home Wi-Fi, real-world glass latency and thermals during
-long rides, and **Option B** (custom Web Receiver / WebRTC) — still
-future work.
+**HLS comparison:** a loopback Cast receiver fetched 720p and 1080p
+segments from the running game. Both decoded to H.264 video and non-silent
+stereo AAC. A Sony BRAVIA 4K VH21 discovered through the game picker
+stalled with the original four-second playlist. With the longer playlist
+it initially reported `PLAYING` at speed zero, then sustained normal
+playback speed about ten seconds behind at 1080p before catch-up. In a
+simulated ride the automatic seek moved playback from 24.3 s to 32.0 s.
+The receiver subsequently reported 53.8 s at normal speed when FFmpeg
+had run for about 57 s. That still leaves roughly 3–4 s of delay.
 
 [`pp-cast`](../crates/pp-cast) also serves the
 [companion dashboard](companion-dashboard.md): live telemetry in a browser
 on port 7878. That is numbers and the lap profile. Google Cast is the game
-picture on a television. The two share the cast HTTP server on the LAN,
-but they are different products.
+picture on a television. Only HLS shares the dashboard HTTP server.
 
-Casting works the same no matter how you launched Penguin Pass: Flatpak,
-`./x play`, a desktop export, or the Steam non-Steam shortcut. For
-streaming the whole desktop or game window to a TV today, use Steam Link or
+For streaming the whole desktop or game window to a TV, use Steam Link or
 Remote Play. The steps are in [Playing on a TV (Steam Link and Remote Play)](play.md#playing-on-a-tv-steam-link-and-remote-play).
 
 ## The short version
@@ -45,42 +89,26 @@ Remote Play. The steps are in [Playing on a TV (Steam Link and Remote Play)](pla
 - **Discovery.** The game browses `_googlecast._tcp.local.` on the LAN,
   reusing `mdns-sd` (already in [`pp-net`](../crates/pp-net) for ride
   together).
-- **Control.** CastV2 over TLS on TCP port 8009: load a receiver, start
-  playback, pause, stop.
-- **Media.** `pp-cast` serves a live H.264 stream over HTTP (default
-  receiver) or a WebRTC track (custom receiver), on the same host that
-  already serves the companion dashboard. URLs come from
-  `CastServer::urls()` plus new cast paths.
+- **Control.** CastV2 over TLS on TCP port 8009: authenticate the TV,
+  launch its mirroring app (`0F5096E8`) and negotiate both tracks.
+- **Media.** Encrypted RTP over the negotiated UDP port, with RTCP
+  receiver feedback. No segment files or HTTP player in mirroring mode.
 - **Picture.** An offscreen `SubViewport` in [`pp-godot`](../crates/pp-godot)
   renders the shared `World3D` and HUD at the TV target resolution
   (16:9, typically 1920×1080), not at the Deck's 1280×800 window.
 - **Frame loop.** GPU frames are read with
   `RenderingDevice::texture_get_data_async` (same path as segment
-  screenshots in `game.rs`). Encoding runs on a background thread. A
-  bounded one- or two-slot channel drops frames on backpressure so
-  `Session::tick` and `_process` never wait.
+  screenshots in `game.rs`). At most three readbacks are in flight.
+  Only the latest completed frame waits for the background encoder.
 
-## Receiver options
+## Receiver compatibility
 
-| | Option A: Default Media Receiver | Option B: Custom Web Receiver |
-| --- | --- | --- |
-| App ID | `CC1AD845` (Google's stock player) | Your own Cast app (Developer Console) |
-| Registration cost | $0 | $5 one-time |
-| Internet on the TV | Not required after cast session starts | Tiny receiver HTML once (can cache); video stays LAN |
-| Transport | HTTP live H.264 (fragmented MP4 or low-latency HLS) from `pp-cast` | WebRTC video/audio on the LAN |
-| Typical latency | ~2–4 s buffer | ~100–250 ms |
-| TV resolution | CastV2 `GET_STATUS` does not expose raw panel pixels; game defaults 1920×1080 16:9, with a **720p / 1080p** setting | Receiver JS uses `cast.framework.CastReceiverContext.getInstance().getDeviceCapabilities()` and viewport size to report real display size back to the game |
-| Companion dashboard on TV | Separate: open the browser URL, or cast a tab | Same receiver page can show dashboard-only mode without re-encoding 3D |
-| Offline LAN | Fully offline on home Wi-Fi | Video/audio offline; first load of receiver page needs GitHub Pages or a cached copy |
-
-**Option A** fits steady riding and workouts where a few seconds of glass
-latency is acceptable. **Option B** fits lanes, fish, powerups, and menu
-navigation where the TV should feel like a second screen.
-
-**Open decision before implementation:** ship Phase 1 with `CC1AD845`
-only (no Google developer account, zero recurring cost) or go straight to
-the custom Web Receiver on
-[`site/`](https://shotah.github.io/penguin_pass/) for low latency.
+If the TV reports that mirroring is unavailable or declines the audio/video
+offer, the worker tries the Default Media Receiver (`CC1AD845`) with HLS.
+This requires TCP access back to the game. When the dashboard is off the
+worker starts a temporary HTTP server. To force this compatibility path,
+run `PENGUIN_PASS_CAST_HLS=1 ./x play`. A failed device authentication,
+user stop or loss of an active stream does not trigger a second launch.
 
 ## Rendering at the TV's resolution
 
@@ -92,23 +120,22 @@ small.
 **Dedicated offscreen `SubViewport`**
 
 - Size the sub-viewport to the cast target: **1920×1080** by default, or
-  **1280×720**, or dimensions reported by a custom receiver / user
-  setting.
+  **1280×720**.
 - Call `set_world_3d` so it shares the ride's existing `World3D`.
 - Each frame, copy the active `Camera3D` transform and field of view from
   the main chase (or drone) camera.
-- Draw HUD and menus on a `CanvasLayer` inside the sub-viewport. Godot
+- Draw the HUD on a `CanvasLayer` inside the sub-viewport. Godot
   already uses `window/stretch/mode="canvas_items"` and
   `window/stretch/aspect="expand"` in `godot/project.godot`; the HUD
   layout scales the same way inside the sub-viewport.
 
-**Single-render Deck mode**
+**Single render on both screens**
 
-While casting, stop drawing the 3D world on the local 1280×800 viewport.
-Show a lightweight card instead: `Casting to <TV> · 1080p`, live watts,
-and the usual pause/menu controls. The GPU renders the scene once, at TV
-resolution, which keeps frame rate and thermals under control on Deck
-hardware.
+The GPU renders the world once at TV resolution. A `SubViewportContainer`
+displays that render in the local window and forwards pointer input to the
+HUD. At 1280×800, the 16:9 ride occupies 1280×720, centred vertically.
+Pause and settings remain on local layers above it. Stopping restores the
+original viewport and HUD without restarting the ride.
 
 **4K TVs**
 
@@ -122,23 +149,47 @@ default output on Deck so rides stay smooth.
 readback from the viewport texture via `RenderingDevice::texture_get_data_async`,
 mirroring `save_segment_screenshot` in
 [`crates/pp-godot/src/game.rs`](../crates/pp-godot/src/game.rs). Completed
-buffers go to `pp-cast` through a channel with capacity 1–2. If the encoder
-falls behind, drop the oldest pending frame.
+buffers replace the pending frame in `pp-cast`. Mirroring skips stale
+frames and frames over the receiver's in-flight budget before encoding.
+If an encoded frame is lost, dependent frames wait for a new key frame.
+FFmpeg produces an IDR every 15 encoded frames. Only HLS repeats pictures.
 
 **Video.** Prefer hardware H.264 through VA-API on Linux and Steam Deck.
 The Flatpak manifest already grants `--device=dri` and `--share=network` in
 [`packaging/flatpak/io.github.shotah.PenguinPass.yml`](../packaging/flatpak/io.github.shotah.PenguinPass.yml).
-Software H.264 (`openh264` or `x264`) is the fallback when VA-API is
+Software H.264 (`libx264`) is the fallback when VA-API is
 missing. VideoToolbox and MediaFoundation are platform follow-ups for
 macOS and Windows exports.
 
-**Audio.** Tap the Master bus with Godot `AudioEffectCapture`. Encode to
-Opus for the WebRTC receiver or AAC for fragmented MP4 / HLS. Video-only
-casting is an acceptable first milestone.
+**Audio.** `SoundPlayer` taps the Master bus with `AudioEffectCapture`
+while connecting or casting. It removes the effect on stop, failure or
+exit. The game hands off stereo floats at the actual Godot mix rate, even
+between video readbacks. The queue holds at most 125 ms; a stall drops old
+samples and an underrun produces silence. Mirroring uses 20 ms stereo
+Opus packets (48 kHz, 96 kb/s), resampling other rates with `rubato`.
+The reader keeps at most two further packets of mixer jitter. Both tracks
+use the same monotonic clock. `PENGUIN_PASS_CAST_TRACE=1 ./x play` logs
+acknowledgements, skipped frames, round-trip time and receiver playout.
 
-**Server.** Extend the existing `axum` router in `pp-cast` with stream
-endpoints (and signaling for WebRTC when Option B is enabled). The
-companion dashboard keeps its current routes; cast media is additional.
+### Buffered HLS only
+
+Two pipe writers use the same
+clock so FFmpeg can read either input first. It resamples to 48 kHz and
+encodes stereo AAC at 128 kb/s alongside the H.264 picture in MPEG-TS.
+
+**Server.** FFmpeg publishes one-second segments. Wait for five complete
+segments before loading the receiver, advertise the most recent twelve,
+and retain four more for late requests. Video targets 4 Mb/s at 1080p or
+2.5 Mb/s at 720p. `PENGUIN_PASS_CAST_TRACE=1 ./x play` logs segment
+requests and prints playback time and rate. The Cast worker polls once
+per second, even without tracing. Check for a
+clock advancing at speed 1, not just the `PLAYING` label.
+
+**Catch-up.** Once playback moves at positive speed, compare the receiver's
+position with the end of the newest complete segment. If more than five
+seconds behind, request one seek to three seconds behind that end. The
+older segments stay available for recovery. The receiver chooses whether
+to accept the seek; it is not a guarantee of a particular latency.
 
 ## Crate ownership and UI
 
@@ -146,10 +197,10 @@ Boundaries match [AGENTS.md](../AGENTS.md).
 
 | Crate | Owns |
 | --- | --- |
-| [`pp-cast`](../crates/pp-cast) | mDNS browse for `_googlecast._tcp.local.`; CastV2 TLS client and Protobuf framing; HTTP stream and WebRTC endpoints; encoder and cast I/O on background threads |
+| [`pp-cast`](../crates/pp-cast) | mDNS discovery, Cast Streaming and HLS fallback, encoding and Cast I/O on background threads |
 | [`pp-session`](../crates/pp-session) | Discovered Cast devices, active session state, start/stop commands, cast quality in `settings.toml` |
-| [`pp-view`](../crates/pp-view) | Settings rows: **Cast to TV**, device list, **720p / 1080p**, **Stop casting**; strings for local "Casting to &lt;TV&gt;" status |
-| [`pp-godot`](../crates/pp-godot) | Offscreen `SubViewport`, camera and HUD mirroring, async readback, Deck casting card while the main view is idle |
+| [`pp-view`](../crates/pp-view) | Settings rows: **Cast to TV**, device list, **720p / 1080p**, **Stop casting** and connection feedback |
+| [`pp-godot`](../crates/pp-godot) | Shared `SubViewport`, local mirror, camera and HUD, async readback and Master bus capture |
 
 The frame loop rule still applies: discovery, CastV2, encode, and network
 send do not block `Session::tick`, `Trainer::latest_sample`, or Godot
@@ -172,6 +223,12 @@ Use the same headless flags as the rest of the project:
 Tests must not open the public internet or require a physical Chromecast
 in CI.
 
+After `CRATE=pp-cast ./x test`, on a host with FFmpeg, `libx264` and AAC run the
+`pp_cast-…` unit-test binary printed by the runner on that host with
+`--ignored`. This checks the single-frame H.264 pipe and decodes an HLS
+segment. Regular tests cover stereo Opus at 44.1 and 48 kHz input, offer
+timing and keeping only the newest video frame.
+
 ### Real hardware checklist
 
 On a home Wi-Fi network, from a Steam Deck (Flatpak and `./x play`) to a
@@ -179,8 +236,10 @@ Chromecast or Google TV:
 
 - Picture fills 16:9 with no unintended pillarboxing; HUD readable from
   the bike.
+- Listen for music, ambience and a short cue. Check cue timing against
+  the TV picture, change the game volume, then stop and reconnect.
 - Glass-to-glass latency measured for the chosen receiver option (buffer
-  vs WebRTC).
+  vs mirroring).
 - GPU temperature and frame rate during a 20+ minute ride with
   single-render Deck mode.
 - Stop casting restores the normal 1280×800 3D view without restarting the
@@ -188,4 +247,4 @@ Chromecast or Google TV:
 
 Companion dashboard behaviour stays covered by existing `pp-cast` tests
 and [companion-dashboard.md](companion-dashboard.md); this checklist is
-only for Cast video.
+only for Cast video and audio.

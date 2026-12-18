@@ -38,6 +38,15 @@ In a race (`RideMode::Race`, `laps >= 1`), each session sends one `Finish` when 
 
 `trainer_difficulty` is the fraction of the real road grade sent to the trainer, from 0.0 to 1.0. The default is 0.5.
 
+For [Google Cast](google-cast.md#matching-hills-to-the-tv), `cast_delay_s`
+can offset the grade sent to the trainer. `Session::send_grade` keeps a
+bounded history of raw grades by ride time and applies the current difficulty
+to the most recent sample at least that old. It sends flat grade while
+waiting for playback or history. A stall, delay change, course change,
+restart or loss of trainer control discards old grades. Power, physics,
+recording, road feel and ERG remain live. Ending a ride still sends flat
+grade immediately.
+
 On-screen speed always uses the real grade. Difficulty only scales what the legs feel. `0.0` holds the trainer flat. `1.0` sends the road grade unchanged. It does not change telemetry, the course, or the physics.
 
 ## Connect, disconnect, reconnect
@@ -111,6 +120,7 @@ music_folder = "/home/rider/Music/rides"
 | `bike_mass_kg` | 9 | 4 to 30 kg |
 | `ftp_w` | 200 | 50 to 600 W |
 | `trainer_difficulty` | 0.5 | 0.0 to 1.0 |
+| `cast_delay_s` | 0.0 (off) | 0.0 to 12.0 seconds, Google Cast only |
 | `last_trainer_id` | absent | trainer address or name |
 | `dashboard_enabled` | true | true or false |
 | `dashboard_port` | 7878 | 1024 to 65535 |

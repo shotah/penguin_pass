@@ -287,7 +287,7 @@ impl INode3D for Game {
             mouse_look_drag: false,
             endless_world: None,
             pending_screenshots: VecDeque::new(),
-            tv_cast: crate::tv_cast::TvCastRig::new(),
+            tv_cast: crate::tv_cast::TvCastRig::default(),
             boost_visual: pp_view::arcade::BoostVisualState::default(),
             debug_powerup_override: None,
         }
@@ -2073,11 +2073,14 @@ impl Game {
                 dynamics,
             );
         }
-        self.sync_tv_cast(dt, telemetry);
+        self.sync_tv_cast(dt);
     }
 
-    fn sync_tv_cast(&mut self, dt: f64, telemetry: &Telemetry) {
+    fn sync_tv_cast(&mut self, dt: f64) {
         let cast = self.session().tv_cast_status();
+        if let (Some(menu), Some(session)) = (&mut self.menu, &mut self.session) {
+            menu.refresh_cast(&cast, session);
+        }
         let camera_state = self
             .camera
             .as_ref()
@@ -2091,7 +2094,6 @@ impl Game {
             hud.as_mut(),
             camera_state,
             &cast,
-            telemetry,
             dt,
         ) {
             self.session().push_tv_cast_frame(frame);
@@ -3790,10 +3792,11 @@ impl Game {
 
     fn sync_sound(&mut self, dt: f64) {
         let input = self.ride_sound_input();
+        let cast = self.session.as_ref().filter(|_| self.tv_cast.is_active());
         let quit = self
             .sound
             .as_mut()
-            .is_some_and(|sound| sound.bind_mut().sync(input, dt as f32, None));
+            .is_some_and(|sound| sound.bind_mut().sync(input, dt as f32, cast));
         if let Some(watts) = self
             .sound
             .as_ref()

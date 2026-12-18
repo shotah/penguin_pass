@@ -277,6 +277,7 @@ esac
 mkdir -p "$OUT/licenses"
 cp -a "$ROOT/LICENSE" "$OUT/licenses/LICENSE"
 cp -a "$ROOT/docs/assets.md" "$OUT/licenses/assets.md"
+cp -a "$ROOT/docs/cast-notices.md" "$OUT/licenses/cast-notices.md"
 if [[ -f "$ROOT/tools/godot/4.7.2/LICENSE.txt" ]]; then
     cp -a "$ROOT/tools/godot/4.7.2/LICENSE.txt" "$OUT/licenses/GODOT-LICENSE.txt"
 fi

@@ -2,7 +2,7 @@
 
 use std::net::{IpAddr, UdpSocket};
 
-/// Target resolution for the HLS stream sent to a Chromecast.
+/// Target resolution for mirroring and compatibility playback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CastQuality {
     Hd720,
@@ -126,6 +126,7 @@ pub struct CastSnapshot {
     pub phase: CastPhase,
     pub devices: Vec<CastDeviceInfo>,
     pub quality: CastQuality,
+    /// Present only for HLS. Real-time mirroring has no HTTP stream.
     pub stream_url: Option<String>,
     pub error: Option<String>,
 }

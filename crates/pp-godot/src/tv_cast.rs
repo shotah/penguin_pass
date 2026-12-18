@@ -1,58 +1,35 @@
-//! Offscreen TV-resolution viewport, Deck casting card, and frame capture.
+//! One TV-resolution ride, presented locally and captured for Cast.
 
-use godot::builtin::Side;
-use godot::classes::control::{LayoutPreset, MouseFilter};
+use std::collections::VecDeque;
+
+use godot::classes::control::MouseFilter;
 use godot::classes::image::Format as ImageFormat;
 use godot::classes::rendering_device::DataFormat;
 use godot::classes::rendering_device::TextureUsageBits;
 use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::viewport::Msaa;
-use godot::classes::{
-    Camera3D, CanvasLayer, ColorRect, Label, Node, Node3D, RenderingServer, SubViewport,
-    VBoxContainer,
-};
+use godot::classes::{Camera3D, Node, Node3D, RenderingServer, SubViewport, SubViewportContainer};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_core::Telemetry;
 use pp_session::{CastPhase, CastSnapshot, CastVideoFrame, VideoPixelFormat};
 
 use crate::hud::Hud;
-use crate::ui_style::{self, Role};
 
-/// Owns the Cast sub-viewport, the local Deck card, and async readback pacing.
+/// Owns the shared viewport, its interactive local mirror and readback pacing.
+#[derive(Default)]
 pub struct TvCastRig {
     sub_viewport: Option<Gd<SubViewport>>,
     cast_camera: Option<Gd<Camera3D>>,
     size: (u32, u32),
-    card_layer: Option<Gd<CanvasLayer>>,
-    card_headline: Option<Gd<Label>>,
-    card_stats: Option<Gd<Label>>,
-    card_hint: Option<Gd<Label>>,
+    mirror: Option<Gd<SubViewportContainer>>,
     accum_s: f64,
-    in_flight: Option<(u32, u32, VideoPixelFormat)>,
+    in_flight: VecDeque<(u32, u32, VideoPixelFormat)>,
     hud_reparented: bool,
     disabled_main_3d: bool,
 }
 
 impl TvCastRig {
-    pub fn new() -> Self {
-        Self {
-            sub_viewport: None,
-            cast_camera: None,
-            size: (0, 0),
-            card_layer: None,
-            card_headline: None,
-            card_stats: None,
-            card_hint: None,
-            accum_s: 0.0,
-            in_flight: None,
-            hud_reparented: false,
-            disabled_main_3d: false,
-        }
-    }
-
     /// Keep the TV viewport, HUD, and capture path aligned with Cast session state.
-    #[allow(clippy::too_many_arguments)]
     pub fn sync(
         &mut self,
         game_node: &mut Gd<Node3D>,
@@ -60,26 +37,30 @@ impl TvCastRig {
         hud: Option<&mut Gd<Hud>>,
         camera_state: Option<(Transform3D, f32, f32, f32)>,
         cast: &CastSnapshot,
-        telemetry: &Telemetry,
         dt: f64,
     ) -> Option<CastVideoFrame> {
-        let target = cast_target_size(cast);
-        if target.is_none() {
+        let Some((w, h)) = cast_target_size(cast) else {
             if self.is_active() {
                 self.deactivate(game_node, hud);
             }
             return None;
-        }
-        let (w, h) = target.unwrap_or((0, 0));
+        };
         self.ensure_sub_viewport(game_node, hud, w, h);
-        self.ensure_casting_card(game_node);
         if let Some(mut main_vp) = game_node.get_viewport()
-            && !self.disabled_main_3d
+            && let Some(mirror) = &mut self.mirror
         {
-            main_vp.set_disable_3d(true);
-            self.disabled_main_3d = true;
+            if !self.disabled_main_3d {
+                main_vp.set_disable_3d(true);
+                self.disabled_main_3d = true;
+            }
+            // Keep the TV's aspect ratio and map pointer input through the
+            // same transform. Menus remain above this in the main viewport.
+            let window = main_vp.get_visible_rect().size;
+            let size = Vector2::new(w as f32, h as f32);
+            let scale = (window.x / size.x).min(window.y / size.y);
+            mirror.set_scale(Vector2::splat(scale));
+            mirror.set_position((window - size * scale) * 0.5);
         }
-        self.update_casting_card(cast, telemetry);
         if let (Some(cam), Some((xf, fov, near, far))) = (self.cast_camera.as_mut(), camera_state) {
             cam.set_global_transform(xf);
             cam.set_fov(fov);
@@ -88,17 +69,20 @@ impl TvCastRig {
         }
 
         self.accum_s += dt;
-        if self.accum_s < 1.0 / 30.0 || self.in_flight.is_some() {
+        let interval = 1.0 / f64::from(cast.quality.fps());
+        // A readback spans multiple render frames. Allow the next one to
+        // start before the previous callback, without queuing a backlog.
+        if self.accum_s < interval || self.in_flight.len() >= 3 {
             return None;
         }
-        self.accum_s = 0.0;
+        self.accum_s %= interval;
         self.capture_frame(game_gd)
     }
 
     /// Finish an async GPU readback started by [`Self::sync`].
     pub fn on_frame_data(&mut self, data: PackedByteArray) -> Option<CastVideoFrame> {
-        let (width, height, format) = self.in_flight.take()?;
-        if data.is_empty() {
+        let (width, height, format) = self.in_flight.pop_front()?;
+        if data.is_empty() || self.size != (width, height) {
             return None;
         }
         Some(CastVideoFrame {
@@ -109,7 +93,7 @@ impl TvCastRig {
         })
     }
 
-    /// Tear down the TV viewport, restore the main view, and hide the Deck card.
+    /// Tear down the mirror and return the HUD to the local viewport.
     pub fn deactivate(&mut self, game_node: &mut Gd<Node3D>, hud: Option<&mut Gd<Hud>>) {
         if self.disabled_main_3d {
             if let Some(mut main_vp) = game_node.get_viewport() {
@@ -118,29 +102,23 @@ impl TvCastRig {
             self.disabled_main_3d = false;
         }
         if self.hud_reparented {
-            if let (Some(hud), Some(parent)) = (hud, Some(game_node.clone())) {
+            if let Some(hud) = hud {
                 let mut node: Gd<Node> = hud.clone().upcast();
-                node.reparent(&parent);
+                node.reparent(&*game_node);
             }
             self.hud_reparented = false;
         }
-        if let Some(layer) = self.card_layer.as_mut() {
-            layer.set_visible(false);
+        if let Some(mut mirror) = self.mirror.take() {
+            mirror.queue_free();
         }
-        if let Some(mut vp) = self.sub_viewport.take() {
-            vp.queue_free();
-        }
+        self.sub_viewport = None;
         self.cast_camera = None;
         self.size = (0, 0);
-        self.in_flight = None;
         self.accum_s = 0.0;
     }
 
-    fn is_active(&self) -> bool {
+    pub fn is_active(&self) -> bool {
         self.sub_viewport.is_some()
-            || self.disabled_main_3d
-            || self.hud_reparented
-            || self.card_layer.as_ref().is_some_and(|l| l.is_visible())
     }
 
     fn ensure_sub_viewport(
@@ -166,11 +144,18 @@ impl TvCastRig {
             camera.set_name("TvCastCamera");
             camera.set_current(true);
             sub_vp.add_child(&camera);
-            game_node.add_child(&sub_vp);
+            let mut mirror = SubViewportContainer::new_alloc();
+            mirror.set_name("CastMirror");
+            mirror.set_mouse_filter(MouseFilter::PASS);
+            mirror.add_child(&sub_vp);
+            game_node.add_child(&mirror);
+            self.mirror = Some(mirror);
             self.cast_camera = Some(camera);
             self.sub_viewport = Some(sub_vp);
             self.size = (width, height);
-        } else if let Some(sub_vp) = self.sub_viewport.as_mut() {
+        } else if self.size != (width, height)
+            && let Some(sub_vp) = self.sub_viewport.as_mut()
+        {
             sub_vp.set_size(Vector2i::new(width as i32, height as i32));
             self.size = (width, height);
         }
@@ -181,68 +166,6 @@ impl TvCastRig {
             let mut node: Gd<Node> = hud.clone().upcast();
             node.reparent(sub_vp);
             self.hud_reparented = true;
-        }
-    }
-
-    fn ensure_casting_card(&mut self, game_node: &mut Gd<Node3D>) {
-        if self.card_layer.is_some() {
-            if let Some(layer) = self.card_layer.as_mut() {
-                layer.set_visible(true);
-            }
-            return;
-        }
-        let mut layer = CanvasLayer::new_alloc();
-        layer.set_name("CastingCard");
-        layer.set_layer(15);
-        layer.set_visible(true);
-
-        let mut backdrop = ColorRect::new_alloc();
-        backdrop.set_name("Backdrop");
-        backdrop.set_anchors_preset(LayoutPreset::FULL_RECT);
-        backdrop.set_color(ui_style::DUSK);
-        backdrop.set_mouse_filter(MouseFilter::IGNORE);
-        layer.add_child(&backdrop);
-
-        let mut column = VBoxContainer::new_alloc();
-        column.set_name("Lines");
-        column.set_anchors_preset(LayoutPreset::CENTER);
-        column.set_offset(Side::LEFT, -280.0);
-        column.set_offset(Side::TOP, -72.0);
-        column.set_offset(Side::RIGHT, 280.0);
-        column.set_offset(Side::BOTTOM, 72.0);
-        column.add_theme_constant_override("separation", 12);
-
-        let headline = ui_style::label("", Role::Title);
-        let stats = ui_style::label("", Role::Row);
-        let mut hint = ui_style::label("", Role::Body);
-        hint.add_theme_color_override("font_color", ui_style::MIST);
-        column.add_child(&headline);
-        column.add_child(&stats);
-        column.add_child(&hint);
-        layer.add_child(&column);
-        game_node.add_child(&layer);
-
-        self.card_headline = Some(headline);
-        self.card_stats = Some(stats);
-        self.card_hint = Some(hint);
-        self.card_layer = Some(layer);
-    }
-
-    fn update_casting_card(&mut self, cast: &CastSnapshot, telemetry: &Telemetry) {
-        let (headline, stats, hint) = pp_view::menu::cast_card_lines(
-            cast,
-            telemetry.power_w,
-            telemetry.speed_kph(),
-            telemetry.grade_pct,
-        );
-        if let Some(label) = self.card_headline.as_mut() {
-            label.set_text(&headline);
-        }
-        if let Some(label) = self.card_stats.as_mut() {
-            label.set_text(&stats);
-        }
-        if let Some(label) = self.card_hint.as_mut() {
-            label.set_text(&hint);
         }
     }
 
@@ -265,7 +188,7 @@ impl TvCastRig {
                 {
                     let cb = Callable::from_object_method(game_gd, "on_tv_cast_frame");
                     if rd.texture_get_data_async(rd_tex, 0, &cb) == godot::global::Error::OK {
-                        self.in_flight = Some((width, height, format));
+                        self.in_flight.push_back((width, height, format));
                         return None;
                     }
                 }

@@ -6,9 +6,9 @@
 
 use pp_session::{
     CastDeviceInfo, CastPhase, CastQuality, CastSnapshot, DashboardRun, MAX_BIKE_MASS_KG,
-    MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM, MAX_RESTING_HR_BPM, MAX_RIDER_MASS_KG,
-    MAX_TRAINER_DIFFICULTY, MIN_BIKE_MASS_KG, MIN_FTP_W, MIN_LTHR_BPM, MIN_MAX_HR_BPM,
-    MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
+    MAX_CAST_DELAY_S, MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM, MAX_RESTING_HR_BPM,
+    MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY, MIN_BIKE_MASS_KG, MIN_FTP_W, MIN_LTHR_BPM,
+    MIN_MAX_HR_BPM, MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
 };
 
 /// One row on the main settings page, in focus order.
@@ -66,6 +66,8 @@ pub enum MainRow {
     Dashboard,
     /// Google Cast TV streaming.
     CastTv,
+    /// Trainer grade timing during Google Cast playback.
+    CastDelay,
     /// Strava connect row.
     Strava,
     /// Strava auto-upload.
@@ -102,6 +104,7 @@ impl MainRow {
         MainRow::MusicFolder,
         MainRow::Dashboard,
         MainRow::CastTv,
+        MainRow::CastDelay,
         MainRow::Strava,
         MainRow::StravaAutoUpload,
         MainRow::OpenRidesFolder,
@@ -176,6 +179,7 @@ const SECTIONS: &[(&str, &[MainRow])] = &[
         &[
             MainRow::Dashboard,
             MainRow::CastTv,
+            MainRow::CastDelay,
             MainRow::Strava,
             MainRow::StravaAutoUpload,
             MainRow::OpenRidesFolder,
@@ -578,6 +582,7 @@ impl MenuState {
                         return Action::Apply(settings);
                     }
                     MainRow::TrainerDifficulty
+                    | MainRow::CastDelay
                     | MainRow::RiderWeight
                     | MainRow::BikeWeight
                     | MainRow::Ftp
@@ -722,7 +727,9 @@ impl MenuState {
         let index = self.index.min(lines.len().saturating_sub(1));
         self.index = index;
 
-        let (detail, warn) = if index == 0 {
+        let (detail, warn) = if matches!(snap.cast.phase, CastPhase::Error(_)) {
+            cast_page_status_detail(snap)
+        } else if index == 0 {
             (
                 "1080p (16:9) matches most TVs; switch to 720p if the stream stutters.".to_owned(),
                 false,
@@ -875,6 +882,7 @@ impl MenuState {
                 Some(MainRow::MaxHr) => "Max HR sets percent-of-max zones when threshold and resting are not both set. Auto uses your highest sustained HR from rides.".to_owned(),
                 Some(MainRow::ThresholdHr) => "Threshold HR overrides Karvonen and max HR for zone boundaries. Auto leaves it unset.".to_owned(),
                 Some(MainRow::CastTv) => cast_detail,
+                Some(MainRow::CastDelay) => "Leave Off for real-time mirroring. Increase only if hills feel early.".to_owned(),
                 _ => String::new(),
             }
         };
@@ -1054,6 +1062,14 @@ fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
         MainRow::MusicFolder => format!("Music folder    {}", music_folder_line(snap)),
         MainRow::Dashboard => format!("Companion dashboard    {}", dashboard_value(snap)),
         MainRow::CastTv => cast_main_line(&snap.cast),
+        MainRow::CastDelay => {
+            let delay = if settings.cast_delay_s == 0.0 {
+                "Off".to_owned()
+            } else {
+                format!("{:.1} s", settings.cast_delay_s)
+            };
+            format!("Cast delay    ◀ {delay} ▶")
+        }
         MainRow::Strava => crate::extras::strava_line(&strava_row(snap)),
         MainRow::StravaAutoUpload => format!(
             "Strava auto-upload    {}",
@@ -1081,6 +1097,11 @@ fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> Option<Setti
         | MainRow::Arcade
         | MainRow::Ghost
         | MainRow::StravaAutoUpload => Some(toggled(settings, row)),
+        MainRow::CastDelay => {
+            settings.cast_delay_s =
+                step_f32(settings.cast_delay_s, 0.5, increase, 0.0, MAX_CAST_DELAY_S);
+            Some(settings)
+        }
         MainRow::TrainerDifficulty => {
             settings.trainer_difficulty = step_f32(
                 settings.trainer_difficulty,
@@ -1219,15 +1240,20 @@ fn cast_main_detail(cast: &CastSnapshot) -> (bool, String) {
             width,
             height,
             ..
-        } => (
-            false,
-            format!(
-                "Streaming to {device_name} at {width}×{height} (16:9). Open to change or stop."
-            ),
-        ),
+        } => {
+            let mode = if cast.stream_url.is_some() {
+                "Buffered HLS"
+            } else {
+                "Real-time mirroring"
+            };
+            (
+                false,
+                format!("{mode} to {device_name} at {width}×{height}. Open to change or stop."),
+            )
+        }
         _ => (
             false,
-            "Stream the 3D ride and HUD to a Chromecast or Google TV on this Wi-Fi at 16:9."
+            "Show the ride on both screens with stereo game audio on a Chromecast or Google TV."
                 .to_owned(),
         ),
     }
@@ -1245,18 +1271,16 @@ fn cast_page_status_detail(snap: &Snapshot) -> (String, bool) {
     match &snap.cast.phase {
         CastPhase::Error(msg) => (msg.clone(), true),
         CastPhase::Connecting { device_name } => (
-            format!("Connecting to {device_name} and starting live video…"),
+            format!("Connecting to {device_name} and starting video and audio…"),
             false,
         ),
-        CastPhase::Casting {
-            device_name,
-            width,
-            height,
-            ..
-        } => (
-            format!(
-                "Casting to {device_name} at {width}×{height}. Press Accept on Stop casting to return to this screen."
-            ),
+        CastPhase::Casting { .. } if snap.cast.stream_url.is_some() => (
+            "Buffered HLS. The TV may be several seconds behind the local screen.".to_owned(),
+            false,
+        ),
+        CastPhase::Casting { .. } => (
+            "Real-time mirroring with stereo audio. Keep Cast delay Off unless hills feel early."
+                .to_owned(),
             false,
         ),
         CastPhase::Scanning if snap.cast.devices.is_empty() => (
@@ -1269,33 +1293,6 @@ fn cast_page_status_detail(snap: &Snapshot) -> (String, bool) {
         ),
         _ => (String::new(), false),
     }
-}
-
-/// Text lines for the local screen while single-render TV casting is active.
-pub fn cast_card_lines(
-    cast: &CastSnapshot,
-    power_w: f32,
-    speed_kph: f32,
-    grade_pct: f32,
-) -> (String, String, String) {
-    let headline = match &cast.phase {
-        CastPhase::Connecting { device_name } => format!("Connecting to {device_name}…"),
-        CastPhase::Casting {
-            device_name,
-            height,
-            ..
-        } => format!("Casting to {device_name} · {height}p"),
-        _ => String::new(),
-    };
-    let stats_line = format!(
-        "{:.0} W  ·  {:.1} km/h  ·  {:+.1}%",
-        power_w.round(),
-        speed_kph,
-        grade_pct
-    );
-    let hint_line =
-        "3D rendering moved to the TV (16:9). Open Settings → Cast to TV to stop.".to_owned();
-    (headline, stats_line, hint_line)
 }
 
 fn step_volume(value: u8, increase: bool) -> u8 {
@@ -1508,6 +1505,32 @@ mod tests {
                 },
             ],
         }
+    }
+
+    #[test]
+    fn cast_delay_is_a_bounded_stepper_right_after_cast() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        let mut sample = snap();
+        menu.index = MainRow::CastTv.index();
+        menu.handle(Command::Down, &sample);
+        assert_eq!(menu.index, MainRow::CastDelay.index());
+        let row = display_index(MainRow::CastDelay);
+        assert_eq!(menu.view(&sample).lines[row], "Cast delay    ◀ Off ▶");
+        for (command, from, to) in [
+            (Command::Left, 0.0, 0.0),
+            (Command::Right, 3.0, 3.5),
+            (Command::Left, 4.0, 3.5),
+            (Command::Right, MAX_CAST_DELAY_S, MAX_CAST_DELAY_S),
+        ] {
+            sample.settings.cast_delay_s = from;
+            let Action::Apply(settings) = menu.handle(command, &sample) else {
+                panic!("Cast delay must apply immediately");
+            };
+            assert_eq!(settings.cast_delay_s, to);
+        }
+        sample.settings.cast_delay_s = 3.5;
+        assert_eq!(menu.view(&sample).lines[row], "Cast delay    ◀ 3.5 s ▶");
     }
 
     #[test]
@@ -2013,6 +2036,12 @@ mod tests {
         };
         assert_eq!(id, "cast-living-room");
 
+        let mut failed = discovered.clone();
+        failed.cast.phase = CastPhase::Error("TV stopped playback".to_owned());
+        let view = menu.view(&failed);
+        assert!(view.warn);
+        assert_eq!(view.detail, "TV stopped playback");
+
         let mut casting = discovered.clone();
         casting.cast.phase = CastPhase::Casting {
             device_name: "Living Room TV".to_owned(),
@@ -2021,6 +2050,9 @@ mod tests {
         };
         menu.page = Page::Cast;
         menu.index = 1;
+        assert!(menu.view(&casting).detail.contains("Real-time mirroring"));
+        casting.cast.stream_url = Some("http://localhost/cast/stream.m3u8".into());
+        assert!(menu.view(&casting).detail.contains("local screen"));
         assert!(matches!(
             menu.handle(Command::Accept, &casting),
             Action::StopCast
@@ -2034,30 +2066,5 @@ mod tests {
         ));
         assert_eq!(menu.page(), Page::Main);
         assert_eq!(menu.index, MainRow::CastTv.index());
-    }
-
-    #[test]
-    fn cast_card_lines_format_headline_stats_and_hint() {
-        let cast = CastSnapshot {
-            phase: CastPhase::Casting {
-                device_name: "Living Room TV".to_owned(),
-                width: 1920,
-                height: 1080,
-            },
-            ..CastSnapshot::default()
-        };
-        let (headline, stats, hint) = cast_card_lines(&cast, 212.4, 31.26, 4.8);
-        assert_eq!(headline, "Casting to Living Room TV · 1080p");
-        assert_eq!(stats, "212 W  ·  31.3 km/h  ·  +4.8%");
-        assert!(hint.contains("Cast to TV"));
-
-        let connecting = CastSnapshot {
-            phase: CastPhase::Connecting {
-                device_name: "Kitchen TV".to_owned(),
-            },
-            ..CastSnapshot::default()
-        };
-        let (headline, _, _) = cast_card_lines(&connecting, 0.0, 0.0, 0.0);
-        assert_eq!(headline, "Connecting to Kitchen TV…");
     }
 }

@@ -7,6 +7,7 @@ use godot::classes::{
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
+use pp_session::Session;
 use pp_view::sound::{Clip, Cue, DEMO_SECS, Demo, Director, Layer, Mix, RideInput, SoundEvent};
 
 const POOL: usize = 6;
@@ -89,6 +90,7 @@ impl INode for SoundPlayer {
 
     fn exit_tree(&mut self) {
         self.finish_capture();
+        self.stop_record();
         for slot in &mut self.layers {
             free_player(slot.take());
         }
@@ -129,22 +131,31 @@ impl SoundPlayer {
     }
 
     /// One frame. `true` when a capture has been written and the game should quit.
-    pub fn sync(&mut self, input: RideInput, dt: f32, event: Option<SoundEvent>) -> bool {
+    pub fn sync(&mut self, input: RideInput, dt: f32, cast: Option<&Session>) -> bool {
         if !self.started {
             return false;
         }
         if self.capture_done {
             return true;
         }
-        if self.demo.is_some() && self.capture_fx.is_none() {
+        if self.demo.is_some() || cast.is_some() {
             self.start_record();
+            let offset = self.pcm.len();
+            self.drain_capture();
+            if let Some(session) = cast {
+                session.push_tv_cast_audio(self.pcm[offset..].as_chunks::<2>().0);
+            }
+            if self.demo.is_none() {
+                self.pcm.clear();
+            }
+        } else {
+            self.stop_record();
         }
-        self.drain_capture();
         let (input, event) = if let Some(demo) = self.demo.as_mut() {
             let (input, event) = demo.advance(dt);
             (input, event)
         } else {
-            (input, event)
+            (input, None)
         };
         if let Some(event) = event {
             self.director.push(event);
@@ -346,10 +357,26 @@ impl SoundPlayer {
             return;
         }
         let mut capture = AudioEffectCapture::new_gd();
-        capture.set_buffer_length(12.0);
+        capture.set_buffer_length(if self.demo.is_some() { 12.0 } else { 0.25 });
         let effect = capture.clone().upcast::<AudioEffect>();
         AudioServer::singleton().add_bus_effect(0, &effect);
         self.capture_fx = Some(capture);
+    }
+
+    fn stop_record(&mut self) {
+        let Some(capture) = self.capture_fx.take() else {
+            return;
+        };
+        let mut server = AudioServer::singleton();
+        for index in 0..server.get_bus_effect_count(0) {
+            if server
+                .get_bus_effect(0, index)
+                .is_some_and(|effect| effect.instance_id() == capture.instance_id())
+            {
+                server.remove_bus_effect(0, index);
+                break;
+            }
+        }
     }
 
     fn drain_capture(&mut self) {
@@ -365,10 +392,7 @@ impl SoundPlayer {
             return;
         };
         let frames = capture.get_buffer(available);
-        for index in 0..frames.len() {
-            let Some(frame) = frames.get(index) else {
-                continue;
-            };
+        for frame in frames.as_slice() {
             self.pcm.push(frame.x);
             self.pcm.push(frame.y);
         }
@@ -382,7 +406,7 @@ impl SoundPlayer {
             return;
         }
         self.drain_capture();
-        self.capture_fx.take();
+        self.stop_record();
         let rate = AudioServer::singleton().get_mix_rate();
         match write_wav(&path, rate, &self.pcm) {
             Ok(peak) => eprintln!(

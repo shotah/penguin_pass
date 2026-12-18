@@ -217,9 +217,17 @@ streaming client** so the Deck adopts the TV's size while you stream.
 `window/stretch/aspect="expand"`, so when the game runs at 1080p on a 16:9 TV
 the 3D view and HUD fill the screen without squashing the image.
 
-Steam Link and Remote Play work the same for this non-Steam shortcut and for a
-future store build. Casting the game video without Steam is not built yet; the
-design is in [google-cast.md](google-cast.md).
+### Google Cast without Steam
+
+On the same home network as your Chromecast or Google TV, open **Settings →
+Cast to TV**, pick 720p or 1080p, then select your TV. The game sends the
+ride, HUD and stereo audio. The Cast row shows **Real-time mirroring** or
+**Buffered HLS**. Mirroring skips old pictures to keep up. Start with
+**Settings → Cast delay** off, especially if switching from HLS. Increase
+it only if trainer resistance arrives before the hill. It has no effect
+on Steam Link. Use **Stop casting** on the Cast page to switch back.
+This requires FFmpeg; see [Google Cast](google-cast.md) for codecs,
+network requirements and playback delay.
 
 ## Controls
 
@@ -281,9 +289,8 @@ does not start the game.
 - Pairing a trainer from inside Steam's Linux runtime container has not
   been tested. `./x play` does not connect to a trainer.
 - Game Mode and streaming to a TV were not tested here.
-- There is no Google Cast video yet. The planned design is in
-  [google-cast.md](google-cast.md). The settings menu is in the game; see
-  `docs/game.md`.
+- A Sony Bravia reported Google Cast playback at 1080p. See the
+  [Cast verification notes](google-cast.md#status).
 - The project window mode is still 1280x800 windowed. `./x play` asks
   Godot for full screen on the command line. A double-clicked export does
   not, until `project.godot` sets the window mode or the Steam launch
