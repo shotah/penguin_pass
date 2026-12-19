@@ -7,6 +7,20 @@ runs natively on Linux and Steam Deck. Pair your smart trainer, pick a
 course, and put down the miles — the game tracks every ride, with no
 subscription and no account.
 
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logos/godot/logo_large_color_dark.svg">
+    <img src="docs/img/logos/godot/logo_large_color_light.svg" alt="Godot Engine" height="56">
+  </picture>
+  &nbsp;&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logos/rust/rust-logo-white-outline.svg">
+    <img src="docs/img/logos/rust/rust-logo.svg" alt="Rust" height="56">
+  </picture>
+</p>
+
+Written in Rust. Built with Godot Engine. Compiled for Windows, macOS, and Linux.
+
 [Website](https://shotah.github.io/penguin_pass/) ·
 [Trailer](https://shotah.github.io/penguin_pass/#trailer) ·
 [Download](https://github.com/shotah/penguin_pass/releases/latest) ·
@@ -353,4 +367,4 @@ repo lives at
 
 ## License
 
-Penguin Pass code is licensed under the MIT License (see `LICENSE`). Bundled art, audio, and fonts keep their respective licenses (CC0 1.0 and SIL OFL 1.1; see `docs/assets.md` and `docs/third-party-licenses.md`).
+Penguin Pass code is licensed under the MIT License (see `LICENSE`). Bundled art, audio, and fonts keep their respective licenses (CC0 1.0 and SIL OFL 1.1; see `docs/assets.md` and `docs/third-party-licenses.md`). The Godot Engine and Rust logos in `docs/img/logos/` are CC BY 4.0 and remain trademarks of their owners.

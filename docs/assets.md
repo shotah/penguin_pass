@@ -55,6 +55,8 @@ credits and the Steam page.
 | Zen Theme | beardalaxy, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/zen-theme | Title-screen music |
 | Cyber March | iamoneabe, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/cyber-march | Ride music |
 | Bathing in the sun electronic, Pro Sensory, Rocking the Synth Machine, Forever, Intense Fight | Pro Sensory, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/bathing-in-the-sun-electronic | Ride music |
+| Godot Engine logo (`docs/img/logos/godot/`) | Andrea Calabró / Godot Engine | CC BY 4.0 | https://godotengine.org/press/ | README and launch posts. Official files, unmodified. Credit: Godot Engine logo by Andrea Calabró, CC BY 4.0. Does not imply endorsement. |
+| Rust logo (`docs/img/logos/rust/`) | The Rust Project Developers | CC BY 4.0 | https://github.com/rust-lang/rust-artwork/tree/main/logo | README and launch posts. Official files, unmodified. Credit: Rust logo by The Rust Project Developers, CC BY 4.0. Does not imply endorsement. |
 
 Per-track pages, download links, and checksums for the music are in
 `godot/assets/music/CREDITS.md`.
@@ -77,6 +79,12 @@ The one exception is the interface font in
 1.1. It may ship inside a commercial build; `OFL.txt` must ship with it, and
 the font files may not be sold on their own. No other licence is in the
 library.
+
+The Godot Engine and Rust logos under `docs/img/logos/` are documentation
+and launch art, not game assets. They are CC BY 4.0. Keep the official
+files unmodified, keep each pack's `LICENSE.txt` and `SOURCE.md`, and do
+not use the logos in a way that implies endorsement by Godot or the Rust
+Foundation.
 
 ## Landmarks
 

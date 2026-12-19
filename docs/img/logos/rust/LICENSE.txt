@@ -1,0 +1,9 @@
+Rust logo
+Copyright The Rust Project Developers
+
+This work is licensed under the Creative Commons Attribution 4.0 International
+license (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+The Rust name and logo are trademarks of the Rust Foundation. Use must follow
+the Rust trademark policy:
+https://foundation.rust-lang.org/policies/logo-policy-and-media-guide/
