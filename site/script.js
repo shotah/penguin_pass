@@ -25,7 +25,7 @@
     },
     {
       src: "assets/penguin-pass-ride.png",
-      label: "Penguin Pass (25 km) climbing Col du Pingouin through alpine snowfields",
+      label: "Penguin Pass (16.5 km) climbing Col du Pingouin through alpine snowfields",
       tab: "Penguin Pass",
       width: 1280,
       height: 800,

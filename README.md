@@ -110,7 +110,7 @@ Details are in [docs/coaching.md](docs/coaching.md).
 
 ## What you get
 
-- **Built-in loops** — Penguin Pass (25 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), plus rolling and mountain
+- **Built-in loops** — Penguin Pass (16.5 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), plus rolling and mountain
   routes, desert and flat roads, two gravel trails, and Endless Road where
   the world streams in and never laps.
 - **Structured training** — Fifteen built-in workouts with ERG mode, Zwift
@@ -173,8 +173,8 @@ Redrock Caldera approaching the Natural Sandstone Arch with stratified mesas and
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/penguin-pass-ride.png" alt="Penguin Pass 25 km flagship climbing Col du Pingouin at 10.9% through snowfields toward the stone Avalanche Gallery." width="400"><br>
-Penguin Pass (25 km) climbing Col du Pingouin through alpine snowfields toward the Avalanche Gallery.
+<img src="docs/img/shots/showcase/penguin-pass-ride.png" alt="Penguin Pass 16.5 km flagship climbing Col du Pingouin at 10.9% through snowfields toward the stone Avalanche Gallery." width="400"><br>
+Penguin Pass (16.5 km) climbing Col du Pingouin through alpine snowfields toward the Avalanche Gallery.
 </td>
 <td width="400" valign="top">
 <img src="docs/img/shots/showcase/lonely-road-ride.png" alt="Lonely Road riding between golden wheatfields and wooden fences past a weathered abandoned barn." width="400"><br>

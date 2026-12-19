@@ -95,7 +95,7 @@ scene_course() {
 scene_caption() {
   case "$1" in
     millbrook | sunrise) echo 'MILLBROOK CROSSING' ;;
-    penguin) echo '25 KM FLAGSHIP ALPINE PASS' ;;
+    penguin) echo '16.5 KM FLAGSHIP ALPINE PASS' ;;
     multiplayer) echo 'RIDE TOGETHER UP TO 16' ;;
     gravel) echo 'PAVED ROADS & GRAVEL TRAILS' ;;
     workout) echo '15 STRUCTURED ERG WORKOUTS' ;;
@@ -116,7 +116,7 @@ scene_godot_args() {
       args+=(--course millbrook_crossing --distance 260 --power 240 --camera chase --fish)
       ;;
     penguin)
-      args+=(--course penguin_pass --distance 11700 --power 260 --camera chase)
+      args+=(--course penguin_pass --distance 7880 --power 260 --camera chase)
       ;;
     multiplayer)
       args+=(--course millbrook_crossing --net --distance 260 --seek-power 480 --power 235 --camera chase --settle 240)
