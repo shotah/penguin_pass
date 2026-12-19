@@ -171,6 +171,7 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
         .map(|sample| [sample.position.x, sample.position.y, sample.position.z])
         .collect();
     let mut field = terrain::closed_course_field(course, &raw, theme);
+    field.set_branch_roads(course);
     let mut placed = landmarks::prepare(course, &mut field, theme);
     if let Some(village) = terrain::penguin_pass_km0_village_landmark(course, &field) {
         placed.push(village);

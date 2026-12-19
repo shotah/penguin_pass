@@ -8,8 +8,8 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use pp_core::RoadSurface;
 use pp_course::{
-    Course, Crossing, CrossingStyle, GalleryKind, LandmarkSide, RiverPoint, RoadFurniture,
-    ZoneEnclosure,
+    Course, CourseZone, Crossing, CrossingStyle, CutSide, GalleryKind, LandmarkSide, RiverPoint,
+    RoadFurniture, ZoneEnclosure,
 };
 use pp_session::EndlessRoute;
 use pp_view::camera::road_bank_rad;
@@ -17,11 +17,13 @@ use pp_view::relief::ROAD_BED_CLEARANCE_M;
 use pp_view::relief::snapped_edge_height;
 use pp_world::ScatterSite;
 use pp_world::{
-    ChunkCoord, ChunkPlanner, Field, GalleryMound, GroundPlan, PlacedLandmark, PlannedChunk,
-    PlannedFar, PlannerConfig, SKIRT_M, Skirt, horizon_anchor, horizon_in_view, plan,
+    BranchRoadPolyline, ChunkCoord, ChunkPlanner, Field, GalleryMound, GroundPlan, PlacedLandmark,
+    PlannedChunk, PlannedFar, PlannerConfig, SKIRT_M, Skirt, horizon_anchor, horizon_in_view, plan,
 };
 
 use crate::road::{
+    BRANCH_CROSS_SECTION, BRANCH_EDGE_START_M, BRANCH_FLARE_SIDE_M, BRANCH_FLARE_SPAN_M,
+    BRANCH_MAIN_EDGE_MIN_M, BRANCH_TAIL_DROP_M, BRANCH_TAIL_TAPER_M, BRANCH_TERRAIN_LIFT_M,
     RIBBON_WIDTH_M, SAMPLE_GAP_M, TRAIL_CROSS, TRAIL_CROSS_DROPS, TRAIL_STRIP_WIDTH_M,
     TRAIL_WIDTH_M,
 };
@@ -95,6 +97,7 @@ pub struct PreparedRoadRun {
     pub kind: RoadRunKind,
     pub mesh: MeshData,
     pub index: usize,
+    pub is_branch: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -161,6 +164,7 @@ pub struct PreparedFurniture {
     pub prop_id: &'static str,
     pub position: [f32; 3],
     pub yaw: f32,
+    pub scale: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -329,29 +333,29 @@ fn alpine_horizon_radius(bound_r: f32, angle: f32, radial: f32) -> f32 {
 }
 
 fn alpine_mount_penguin_angle(course: &Course, center_x: f32, center_z: f32, bound_r: f32) -> f32 {
-    let start = course.position_at(0.0);
-    let sightline = course.horizon_bearing_rad().unwrap_or_else(|| {
-        let tangent = course.tangent_at(0.0);
-        let tlen = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
-            .sqrt()
-            .max(0.001);
-        let look_dist = bound_r + ALPINE_HORIZON_INNER_PAD_M + 600.0;
-        let look_x = start[0] + (tangent[0] / tlen) * look_dist;
-        let look_z = start[2] + (tangent[2] / tlen) * look_dist;
-        (look_z - center_z).atan2(look_x - center_x)
-    });
-
-    let mut best_angle = alpine_peak_angle(0);
-    let mut best_delta = wrap_angle_delta(best_angle, sightline).abs();
-    for index in 1..ALPINE_HORIZON_PEAKS {
-        let candidate = alpine_peak_angle(index);
-        let delta = wrap_angle_delta(candidate, sightline).abs();
-        if delta < best_delta {
-            best_delta = delta;
-            best_angle = candidate;
-        }
+    if let Some(bearing) = course.horizon_bearing_rad() {
+        return bearing;
     }
-    best_angle
+    let start = course.position_at(0.0);
+    let tangent = course.tangent_at(0.0);
+    let tlen = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+        .sqrt()
+        .max(0.001);
+    let tx = tangent[0] / tlen;
+    let tz = tangent[2] / tlen;
+    // Intersect the Km 0 forward sightline ray with Mount Penguin's target
+    // horizon ring so Mount Penguin towers dead-center at the end of the
+    // village straight without snapping off-axis onto a procedural peak.
+    let target_r = bound_r + ALPINE_HORIZON_INNER_PAD_M + 240.15 * 4.4;
+    let ox = start[0] - center_x;
+    let oz = start[2] - center_z;
+    let b = ox * tx + oz * tz;
+    let c = ox * ox + oz * oz - target_r * target_r;
+    let disc = (b * b - c).max(0.0);
+    let hit_t = (-b + disc.sqrt()).max(1.0);
+    let hit_x = start[0] + tx * hit_t;
+    let hit_z = start[2] + tz * hit_t;
+    (hit_z - center_z).atan2(hit_x - center_x)
 }
 
 fn alpine_peak_envelope(angle: f32, radial: f32, mount_angle: Option<f32>) -> f32 {
@@ -376,15 +380,17 @@ fn alpine_peak_envelope(angle: f32, radial: f32, mount_angle: Option<f32>) -> f3
     let rim = smoothstep(0.0, 0.38, radial) * (1.0 - smoothstep(0.78, 1.0, radial));
     let mut height = shaped * rim;
 
-    // Dedicated host mountain shoulder directly beneath Mount Penguin so its
-    // -180 m bedrock skirt stays buried in solid rock while its snow-covered
-    // penguin face rises unobstructed above the crest from Km 0.
+    // Dip the procedural horizon ridge into a low alpine saddle cradle
+    // (~165..235 m) within `±0.22 rad` of Mount Penguin so his chiseled-granite
+    // face, eye, and beak tower unobstructed in the Km 0 sightline while
+    // flanking alpine peaks rise tall on his left and right.
     if let Some(target) = mount_angle {
         let delta = wrap_angle_delta(angle, target).abs();
-        let host_ang = (1.0 - delta / 0.34).clamp(0.0, 1.0).powf(1.35);
-        let host_rim = smoothstep(0.0, 0.28, radial) * (1.0 - smoothstep(0.74, 1.0, radial));
-        let host_h = 680.0 * host_ang * host_rim * (0.88 + 0.18 * crease);
-        height = height.max(host_h);
+        let cradle = smoothstep(0.36, 0.22, delta);
+        let saddle_rim = smoothstep(0.0, 0.34, radial) * (1.0 - smoothstep(0.76, 1.0, radial));
+        let saddle_h = (165.0 + 70.0 * crease) * saddle_rim;
+        let dipped = height.min(saddle_h);
+        height = height + (dipped - height) * cradle;
     }
     height
 }
@@ -508,6 +514,11 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
     mesh
 }
 
+/// Depth of `pp_mount_penguin`'s buried concave bedrock apron below local `Y = 0`, metres.
+const MOUNT_PENGUIN_APRON_DEPTH_M: f32 = 100.0;
+/// Minimum depth the scaled bedrock apron stays buried below `field.height(px, pz)`, metres.
+const MOUNT_PENGUIN_BURY_MARGIN_M: f32 = 40.0;
+
 #[must_use]
 pub fn plan_mount_penguin(
     course: &Course,
@@ -522,16 +533,24 @@ pub fn plan_mount_penguin(
     let start = course.position_at(0.0);
     let best_angle = alpine_mount_penguin_angle(course, center_x, center_z, bound_r);
 
-    // Seat Mount Penguin squarely on the upper crest of its host mountain peak
-    // (`radial = 0.42`) so its entire -180 m buried skirt stays locked inside rock.
-    let radial = 0.42_f32;
-    let rim_r = alpine_horizon_radius(bound_r, best_angle, radial);
+    // Seat Pass 2 Mount Penguin (`aabb_min_m = [-326.8, -100.0, -240.15]`,
+    // `height_m = 226.0`, `footprint_radius_m = 364.47`) proudly on the dipped
+    // horizon saddle (`scale = 4.2..4.6`) so its front apron stays strictly
+    // outside `bound_r + ALPINE_HORIZON_INNER_PAD_M`, its `-100 m * scale`
+    // concave bedrock apron embeds >= 40 m below ground with zero floating gap,
+    // and its granite face, eye, and beak tower cleanly above the saddle at Km 0.
+    let scale = (4.4 + peak_hash(best_angle, bound_r) * 0.2).clamp(4.2, 4.6);
+    let radial = 0.56_f32;
+    let min_rim_r = bound_r + ALPINE_HORIZON_INNER_PAD_M + 240.15 * scale;
+    let rim_r = alpine_horizon_radius(bound_r, best_angle, radial).max(min_rim_r);
     let px = center_x + best_angle.cos() * rim_r;
     let pz = center_z + best_angle.sin() * rim_r;
     let ground = field.height(px, pz);
-    let scale = (3.8 + peak_hash(px, pz) * 0.2).clamp(3.6, 4.4);
-    let peak_h = alpine_peak_envelope(best_angle, radial, Some(best_angle));
-    let py = ground + (peak_h * 0.80).max(520.0);
+    let py = ground + (MOUNT_PENGUIN_APRON_DEPTH_M * scale - MOUNT_PENGUIN_BURY_MARGIN_M);
+    // `pp_mount_penguin`'s hero 3/4 portrait faces local `-Z` (left eye aimed
+    // nearly straight along `-Z`, carved granite beak angled +45 deg right).
+    // Aiming local `-Z` toward the midpoint of Km 0 and the course center frames
+    // the penguin face cleanly across both the village straight and high viaducts.
     let face_x = start[0] * 0.5 + center_x * 0.5 - px;
     let face_z = start[2] * 0.5 + center_z * 0.5 - pz;
     let yaw = (-face_x).atan2(-face_z);
@@ -797,6 +816,7 @@ fn flush_road_run(
             kind: run_kind,
             mesh: build_road_ribbon_data(run_points, RIBBON_WIDTH_M, bank_course),
             index: *road_index,
+            is_branch: false,
         });
         *road_index += 1;
     }
@@ -907,6 +927,7 @@ pub fn plan_road_runs(
                         kind: trail_bed_kind(run_bed),
                         mesh: build_trail_ribbon_data(slice, TRAIL_WIDTH_M),
                         index: trail_index,
+                        is_branch: false,
                     });
                     trail_index += 1;
                 }
@@ -920,6 +941,7 @@ pub fn plan_road_runs(
                 kind: trail_bed_kind(run_bed),
                 mesh: build_trail_ribbon_data(slice, TRAIL_WIDTH_M),
                 index: trail_index,
+                is_branch: false,
             });
         }
         return runs;
@@ -1002,6 +1024,45 @@ pub fn plan_road_runs(
         &mut road_index,
         course,
     );
+    runs
+}
+
+fn branch_road_run_kind(surface: RoadSurface) -> RoadRunKind {
+    match surface {
+        RoadSurface::CobblestonesHard | RoadSurface::CobblestonesSoft => RoadRunKind::Cobble,
+        RoadSurface::BrickRoad => RoadRunKind::Brick,
+        RoadSurface::Gravel => RoadRunKind::RoadGravel,
+        RoadSurface::OffRoad => RoadRunKind::RoadDirt,
+        RoadSurface::WoodenBoards => RoadRunKind::TrailPlank,
+        RoadSurface::Smooth
+        | RoadSurface::ConcretePlates
+        | RoadSurface::CattleGrid
+        | RoadSurface::Ice => RoadRunKind::Asphalt,
+    }
+}
+
+/// Build flared spur ribbon runs for every fake connecting branch road on `field`.
+#[must_use]
+pub fn plan_branch_road_runs(
+    field: &Field,
+    course: Option<&Course>,
+    start_index: usize,
+) -> Vec<PreparedRoadRun> {
+    let mut runs = Vec::new();
+    let mut index = start_index.max(1);
+    for polyline in field.branch_roads() {
+        let mesh = build_branch_road_ribbon_data(polyline, field, course);
+        if mesh.positions.len() < 3 {
+            continue;
+        }
+        runs.push(PreparedRoadRun {
+            kind: branch_road_run_kind(polyline.branch.surface),
+            mesh,
+            index,
+            is_branch: true,
+        });
+        index += 1;
+    }
     runs
 }
 
@@ -1289,19 +1350,22 @@ pub fn plan_bridges(course: &Course, field: &Field) -> Vec<PreparedBridge> {
             continue;
         };
         let yaw = (-span.dir_x).atan2(-span.dir_z);
-        let water =
-            if course.water_table_y().is_some() || crossing_over_authored_river(field, &span) {
-                Vec::new()
-            } else {
-                crossing_water_pieces(&span)
-                    .into_iter()
-                    .map(|(prop_id, position, piece_yaw)| PreparedWaterPiece {
-                        prop_id,
-                        position,
-                        yaw: piece_yaw,
-                    })
-                    .collect()
-            };
+        let water = if course
+            .water_table_y()
+            .is_some_and(|wy| span.pos[1] - span.drop_m <= wy + 2.0)
+            || crossing_over_authored_river(field, &span)
+        {
+            Vec::new()
+        } else {
+            crossing_water_pieces(&span)
+                .into_iter()
+                .map(|(prop_id, position, piece_yaw)| PreparedWaterPiece {
+                    prop_id,
+                    position,
+                    yaw: piece_yaw,
+                })
+                .collect()
+        };
         let (prop_id, scale_z, scale_y, deck_h) = bridge_placement(crossing, &span);
         let pitch = span.pitch_rad;
         let base_x = span.pos[0] + span.dir_x * deck_h * pitch.sin();
@@ -1343,19 +1407,75 @@ fn landmark_spans_road(id: &str) -> bool {
     matches!(id, "arch" | "bunting" | "sandstone_arch")
 }
 
-fn furniture_lateral_sides(enclosure: ZoneEnclosure, furniture: RoadFurniture) -> (bool, bool) {
-    match furniture {
+fn furniture_lateral_sides(zone: &CourseZone) -> (bool, bool) {
+    match zone.furniture {
         RoadFurniture::Guardrail | RoadFurniture::None => (false, false),
-        RoadFurniture::TownLamps => (true, true),
-        RoadFurniture::QuayWall => (true, true),
-        _ => match enclosure {
-            ZoneEnclosure::OpenLeft => (false, true),
-            ZoneEnclosure::OpenRight => (true, false),
+        RoadFurniture::TownLamps | RoadFurniture::QuayWall => (true, true),
+        RoadFurniture::SnowPoles => match zone.enclosure {
+            ZoneEnclosure::OpenLeft => (true, false),
+            ZoneEnclosure::OpenRight => (false, true),
             ZoneEnclosure::Open
             | ZoneEnclosure::VillageLane
             | ZoneEnclosure::ForestTunnel
-            | ZoneEnclosure::CanyonCut => (true, true),
+            | ZoneEnclosure::CanyonCut => match zone.cut_side {
+                CutSide::Right => (true, false),
+                CutSide::Left | CutSide::None | CutSide::Both => (false, true),
+            },
         },
+        RoadFurniture::SnowFence => match zone.cut_side {
+            CutSide::Left => (true, false),
+            CutSide::Right => (false, true),
+            CutSide::None | CutSide::Both => match zone.enclosure {
+                ZoneEnclosure::OpenLeft => (false, true),
+                ZoneEnclosure::OpenRight => (true, false),
+                ZoneEnclosure::Open
+                | ZoneEnclosure::VillageLane
+                | ZoneEnclosure::ForestTunnel
+                | ZoneEnclosure::CanyonCut => (false, true),
+            },
+        },
+        RoadFurniture::StoneWall | RoadFurniture::WoodFence | RoadFurniture::Parapet => {
+            match zone.enclosure {
+                ZoneEnclosure::OpenLeft => (false, true),
+                ZoneEnclosure::OpenRight => (true, false),
+                ZoneEnclosure::Open
+                | ZoneEnclosure::VillageLane
+                | ZoneEnclosure::ForestTunnel
+                | ZoneEnclosure::CanyonCut => (true, true),
+            }
+        }
+    }
+}
+
+/// Returns `true` when the authored zone at `distance_m` places a solid roadside
+/// barrier (`StoneWall`, `Parapet`, `WoodFence`, `QuayWall`, or `SnowFence`) on `side`.
+///
+/// Reused by both [`build_guard_rails_data`] (so guardrails never double-stack in front
+/// of walls or fences) and roadside fan crowds (so spectators never spawn inside walls).
+#[must_use]
+pub(crate) fn zone_has_barrier_on_side(
+    course: &Course,
+    distance_m: f64,
+    side: LandmarkSide,
+) -> bool {
+    let Some(zone) = course.zone_at(distance_m) else {
+        return false;
+    };
+    if !matches!(
+        zone.furniture,
+        RoadFurniture::StoneWall
+            | RoadFurniture::Parapet
+            | RoadFurniture::WoodFence
+            | RoadFurniture::QuayWall
+            | RoadFurniture::SnowFence
+    ) {
+        return false;
+    }
+    let (left, right) = furniture_lateral_sides(&zone);
+    match side {
+        LandmarkSide::Left => left,
+        LandmarkSide::Right => right,
+        LandmarkSide::Vista | LandmarkSide::Span => left || right,
     }
 }
 
@@ -1363,6 +1483,7 @@ struct FurnitureRun {
     prop_id: &'static str,
     step_m: f64,
     lateral_m: f32,
+    scale: f32,
 }
 
 fn furniture_run(furniture: RoadFurniture) -> Option<FurnitureRun> {
@@ -1372,26 +1493,43 @@ fn furniture_run(furniture: RoadFurniture) -> Option<FurnitureRun> {
             prop_id: "pp_stone_wall",
             step_m: 6.0,
             lateral_m: 4.8,
+            scale: 1.0,
         }),
         RoadFurniture::WoodFence => Some(FurnitureRun {
             prop_id: "pp_fence",
             step_m: 4.0,
             lateral_m: 4.9,
+            scale: 1.0,
         }),
         RoadFurniture::Parapet => Some(FurnitureRun {
             prop_id: "pp_stone_wall",
             step_m: 6.0,
             lateral_m: 4.7,
+            scale: 1.0,
         }),
         RoadFurniture::QuayWall => Some(FurnitureRun {
             prop_id: "pp_stone_wall",
             step_m: 8.0,
             lateral_m: 5.0,
+            scale: 1.0,
         }),
         RoadFurniture::TownLamps => Some(FurnitureRun {
             prop_id: "pp_street_lamp",
             step_m: 20.0,
             lateral_m: 4.3,
+            scale: 1.0,
+        }),
+        RoadFurniture::SnowFence => Some(FurnitureRun {
+            prop_id: "pp_snow_fence",
+            step_m: 6.0,
+            lateral_m: 7.8,
+            scale: 1.0,
+        }),
+        RoadFurniture::SnowPoles => Some(FurnitureRun {
+            prop_id: "pp_snow_pole_marker",
+            step_m: 42.0,
+            lateral_m: 3.95,
+            scale: 0.65,
         }),
     }
 }
@@ -1450,8 +1588,7 @@ pub fn plan_zone_furniture(
         let Some(run) = furniture_run(zone.furniture) else {
             continue;
         };
-        let (mut place_left, mut place_right) =
-            furniture_lateral_sides(zone.enclosure, zone.furniture);
+        let (mut place_left, mut place_right) = furniture_lateral_sides(zone);
         if zone.furniture == RoadFurniture::QuayWall {
             place_left = true;
             place_right = true;
@@ -1470,9 +1607,11 @@ pub fn plan_zone_furniture(
             let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
                 .sqrt()
                 .max(1.0e-6);
-            let right_x = -tangent[2] / horiz;
-            let right_z = tangent[0] / horiz;
-            let yaw = (-right_x).atan2(-right_z);
+            let tx = tangent[0] / horiz;
+            let tz = tangent[2] / horiz;
+            let right_x = -tz;
+            let right_z = tx;
+            let default_yaw = (-right_x).atan2(-right_z);
             let mut sides = Vec::new();
             if zone.furniture == RoadFurniture::TownLamps {
                 let sign = if lamp_on_right { 1.0_f32 } else { -1.0_f32 };
@@ -1490,6 +1629,14 @@ pub fn plan_zone_furniture(
                 }
             }
             for side in sides {
+                let landmark_side = if side < 0.0 {
+                    LandmarkSide::Left
+                } else {
+                    LandmarkSide::Right
+                };
+                if !field.branch_road_clear_at_s(course, distance, landmark_side) {
+                    continue;
+                }
                 let wx = at[0] + right_x * run.lateral_m * side;
                 let wz = at[2] + right_z * run.lateral_m * side;
                 if near_landmark_door(wx, wz, landmarks) {
@@ -1502,11 +1649,31 @@ pub fn plan_zone_furniture(
                 if zone.furniture == RoadFurniture::QuayWall && field.is_in_river(wx, wz, -0.5) {
                     continue;
                 }
+                let yaw = match zone.furniture {
+                    RoadFurniture::SnowFence => {
+                        // `pp_snow_fence` chains its 6.0 m tile along local Z, with its
+                        // slatted front face on local -X leaning 18 deg toward local +X.
+                        // Point local +X away from the road (`side * right`) so the slats
+                        // run parallel to the road and tilt cleanly outward from the verge.
+                        if side >= 0.0 {
+                            (-tx).atan2(-tz)
+                        } else {
+                            tx.atan2(tz)
+                        }
+                    }
+                    RoadFurniture::SnowPoles => {
+                        // `pp_snow_pole_marker` has its hero reflector plaque on local -Z
+                        // (and reverse reflector on +Z); aim local -Z into oncoming riders.
+                        tx.atan2(tz)
+                    }
+                    _ => default_yaw,
+                };
                 let wy = field.height(wx, wz);
                 out.push(PreparedFurniture {
                     prop_id: run.prop_id,
                     position: [wx, wy, wz],
                     yaw,
+                    scale: run.scale,
                 });
             }
             distance += run.step_m;
@@ -1515,12 +1682,101 @@ pub fn plan_zone_furniture(
     out
 }
 
-pub fn plan_posts(course: &Course) -> Vec<PreparedPost> {
+/// Auto-stage a junction signpost (`pp_road_junction_sign`) and optional winter-closed
+/// barrier gate (`pp_road_barrier_gate`) for every fake connecting branch road on `field`.
+#[must_use]
+pub fn plan_branch_road_furniture(course: &Course, field: &Field) -> Vec<PreparedFurniture> {
+    const SIGN_MIN_MAIN_ROAD_M: f32 = 4.6;
+    const SIGN_SIDE_MARGIN_M: f32 = 1.35;
+    const SIGN_DEFAULT_S_M: f32 = 5.5;
+    const GATE_TARGET_S_M: f32 = 16.0;
+
+    let mut out = Vec::new();
+    let course_len = course.length_m();
+    let closed = course.is_closed();
+
+    for polyline in field.branch_roads() {
+        let half_w = polyline.branch.width_m * 0.5;
+        let lateral_offset = half_w + SIGN_SIDE_MARGIN_M;
+        let main_tan = course.tangent_at(polyline.branch.at_m);
+        let main_h = main_tan[0].hypot(main_tan[2]).max(1.0e-5);
+        let mtx = main_tan[0] / main_h;
+        let mtz = main_tan[2] / main_h;
+
+        let base_s = SIGN_DEFAULT_S_M.min((polyline.branch.length_m * 0.5).max(1.0));
+        let base_sample = polyline.sample_at(base_s);
+        // Prefer the near shoulder corner facing oncoming riders approaching from `-main_tan`.
+        let near_dot = -(base_sample.right_xz[0] * mtx + base_sample.right_xz[1] * mtz);
+        let near_sign = if near_dot >= 0.0 { 1.0_f32 } else { -1.0_f32 };
+
+        let mut sign_xz: Option<(f32, f32)> = None;
+        'find_sign: for corner_sign in [near_sign, -near_sign] {
+            let mut s_try = base_s;
+            let max_s = (polyline.branch.length_m - 2.0).max(base_s).min(14.5);
+            for _ in 0..8 {
+                let sample = polyline.sample_at(s_try);
+                let sx = sample.position[0] + sample.right_xz[0] * lateral_offset * corner_sign;
+                let sz = sample.position[2] + sample.right_xz[1] * lateral_offset * corner_sign;
+                if field.road(sx, sz).0 >= SIGN_MIN_MAIN_ROAD_M {
+                    sign_xz = Some((sx, sz));
+                    break 'find_sign;
+                }
+                if s_try >= max_s {
+                    break;
+                }
+                s_try = (s_try + 1.5).min(max_s);
+            }
+        }
+
+        if let Some((sx, sz)) = sign_xz {
+            let sy = field.height(sx, sz);
+            let approach_s = if closed && course_len > 0.0 {
+                (polyline.branch.at_m - 18.0).rem_euclid(course_len)
+            } else {
+                (polyline.branch.at_m - 18.0).max(0.0)
+            };
+            let approach = course.position_at(approach_s);
+            let face_x = approach[0] - sx;
+            let face_z = approach[2] - sz;
+            let yaw = if face_x.hypot(face_z) > 1.0e-3 {
+                (-face_x).atan2(-face_z)
+            } else {
+                mtx.atan2(mtz)
+            };
+            out.push(PreparedFurniture {
+                prop_id: "pp_road_junction_sign",
+                position: [sx, sy, sz],
+                yaw,
+                scale: 1.0,
+            });
+        }
+
+        if polyline.branch.closed_gate {
+            let gate_s = GATE_TARGET_S_M.min((polyline.branch.length_m - 2.0).max(4.0));
+            let sample = polyline.sample_at(gate_s);
+            // `pp_road_barrier_gate` spans across local X and its front diamond sign faces local -Z.
+            // Rotating local -Z to `(-tx, -tz)` (back toward the main road) aligns the boom cleanly
+            // perpendicular to the spur tangent: `yaw = (-(-tx)).atan2(-(-tz)) = tx.atan2(tz)`.
+            let yaw = sample.tangent[0].atan2(sample.tangent[2]);
+            out.push(PreparedFurniture {
+                prop_id: "pp_road_barrier_gate",
+                position: sample.position,
+                yaw,
+                scale: 1.0,
+            });
+        }
+    }
+    out
+}
+
+pub fn plan_posts(course: &Course, field: &Field) -> Vec<PreparedPost> {
     let mut posts = Vec::new();
     let length = course.length_m();
     let mut distance = 20.0;
     while distance < length - 10.0 {
-        if in_gallery_road_corridor(course, distance, 4.0) {
+        if in_gallery_road_corridor(course, distance, 4.0)
+            || !field.branch_road_clear_at_s(course, distance, LandmarkSide::Right)
+        {
             distance += 24.0;
             continue;
         }
@@ -2394,7 +2650,7 @@ pub fn gallery_mounds_for_course(course: &Course) -> Vec<GalleryMound> {
                 } else {
                     1
                 };
-                (cliff_side, gallery.length_m as f32 * 0.5 + 4.0, 13.5_f32)
+                (cliff_side, gallery.length_m as f32 * 0.5, 16.5_f32)
             }
             GalleryKind::RockTunnel => {
                 (0, (gallery.length_m as f32 * 0.5 - 3.5).max(8.0), 13.5_f32)
@@ -2507,6 +2763,464 @@ pub fn build_road_ribbon_data(
     mesh.normals.reserve(vert_count);
     mesh.uvs.reserve(vert_count);
     for index in 0..samples.len() - 1 {
+        let next = index + 1;
+        let base = index * cross_count;
+        let base_next = next * cross_count;
+        for col in 0..strips {
+            let corners = [
+                (
+                    ring_pos[base + col],
+                    ring_nrm[base + col],
+                    ring_uv[base + col],
+                ),
+                (
+                    ring_pos[base_next + col],
+                    ring_nrm[base_next + col],
+                    ring_uv[base_next + col],
+                ),
+                (
+                    ring_pos[base + col + 1],
+                    ring_nrm[base + col + 1],
+                    ring_uv[base + col + 1],
+                ),
+                (
+                    ring_pos[base_next + col],
+                    ring_nrm[base_next + col],
+                    ring_uv[base_next + col],
+                ),
+                (
+                    ring_pos[base_next + col + 1],
+                    ring_nrm[base_next + col + 1],
+                    ring_uv[base_next + col + 1],
+                ),
+                (
+                    ring_pos[base + col + 1],
+                    ring_nrm[base + col + 1],
+                    ring_uv[base + col + 1],
+                ),
+            ];
+            for (position, nrm, uv) in corners {
+                mesh.positions.push(position);
+                mesh.normals.push(nrm);
+                mesh.uvs.push(uv);
+            }
+        }
+    }
+    populate_tangents(&mut mesh);
+    mesh
+}
+
+/// Outer shoulder distance by which a branch spur has smoothly transitioned from
+/// the main-road edge seam (`BRANCH_EDGE_START_M`) onto terrain-hugging height
+/// (`field.height(x, z) + BRANCH_TERRAIN_LIFT_M`), matching `relief::FLAT_M`, metres.
+const BRANCH_SEAM_BLEND_END_M: f32 = 5.20;
+/// Vertical tuck below the banked main-road carriageway edge at `BRANCH_EDGE_START_M`
+/// (`2.32 m`, underneath the outer white edge line `2.16..2.34 m`), metres.
+const BRANCH_SEAM_TUCK_M: f32 = 0.025;
+/// Extra safety clearance above the exact interpolated 4 m terrain chunk triangle
+/// across the branch junction mouth and shoulder so grass never pokes through gravel, metres.
+const BRANCH_CHUNK_CLEARANCE_M: f32 = 0.03;
+
+/// Exact interpolated height of the terrain chunk triangle at `(x, z)` using the chunk's
+/// actual [`Field::chunk_cell`] spacing and [`build_chunk_mesh`]'s `[i00, i10, i01, i10, i11, i01]`
+/// triangulation.
+fn chunk_grid_y(field: &Field, x: f32, z: f32) -> f32 {
+    const CHUNK_M: f32 = 128.0;
+    let cx = (x / CHUNK_M).floor() as i32;
+    let cz = (z / CHUNK_M).floor() as i32;
+    let cell = field.chunk_cell(cx, cz);
+    let gx = (x / cell).floor();
+    let gz = (z / cell).floor();
+    let x0 = gx * cell;
+    let z0 = gz * cell;
+    let fx = ((x - x0) / cell).clamp(0.0, 1.0);
+    let fz = ((z - z0) / cell).clamp(0.0, 1.0);
+    let h10 = field.height(x0 + cell, z0);
+    let h01 = field.height(x0, z0 + cell);
+    if fx + fz <= 1.0 {
+        let h00 = field.height(x0, z0);
+        h00 + (h10 - h00) * fx + (h01 - h00) * fz
+    } else {
+        let h11 = field.height(x0 + cell, z0 + cell);
+        h11 + (h01 - h11) * (1.0 - fx) + (h10 - h11) * (1.0 - fz)
+    }
+}
+
+/// Main road ribbon cross-section drop at `abs_lat_m` from centreline, matching
+/// [`ROAD_CROSS_SECTION`] across `RIBBON_WIDTH_M` (`7.2 m`).
+fn main_ribbon_cross_drop(abs_lat_m: f32) -> f32 {
+    if abs_lat_m <= 2.40 {
+        0.0
+    } else if abs_lat_m <= 2.84 {
+        0.12 * ((abs_lat_m - 2.40) / (2.84 - 2.40))
+    } else if abs_lat_m <= 3.60 {
+        0.12 + (0.28 - 0.12) * ((abs_lat_m - 2.84) / (3.60 - 2.84))
+    } else {
+        0.28
+    }
+}
+
+/// Find the nearest centreline distance along `course` to horizontal world `(x, z)`.
+fn nearest_course_distance_m(course: &Course, x: f32, z: f32) -> f64 {
+    let length = course.length_m();
+    if length <= 1.0e-6 {
+        return 0.0;
+    }
+    let closed = course.is_closed();
+    let coarse_step = 8.0_f64;
+    let mut best_s = 0.0_f64;
+    let mut best_d2 = f32::MAX;
+    let mut s = 0.0_f64;
+    while s <= length {
+        let p = course.position_at(s);
+        let d2 = (p[0] - x) * (p[0] - x) + (p[2] - z) * (p[2] - z);
+        if d2 < best_d2 {
+            best_d2 = d2;
+            best_s = s;
+        }
+        s += coarse_step;
+    }
+    for &step in &[1.0_f64, 0.25_f64] {
+        let span = step * 8.0;
+        let center = best_s;
+        let mut off = -span;
+        while off <= span + 1.0e-6 {
+            let cand = if closed {
+                (center + off).rem_euclid(length)
+            } else {
+                (center + off).clamp(0.0, length)
+            };
+            let p = course.position_at(cand);
+            let d2 = (p[0] - x) * (p[0] - x) + (p[2] - z) * (p[2] - z);
+            if d2 < best_d2 {
+                best_d2 = d2;
+                best_s = cand;
+            }
+            off += step;
+        }
+    }
+    best_s
+}
+
+/// Exact main-road surface elevation at world `(x, z)`: `(main_dist_m, banked_deck_y, has_exact_bank)`.
+///
+/// `banked_deck_y` matches [`build_road_ribbon_data`] (`course_y + 0.08 - lateral * sin(bank_rad) -
+/// shoulder_drop`) using the interpolated centreline segment from `field` (`bed_y +
+/// ROAD_BED_CLEARANCE_M`, which already includes the `+0.08 m` ribbon lift from
+/// `sample_centerline`). On the outside of a banked curve it conservatively caps at the unbanked
+/// deck so tucked junctions never rise above the carriageway edge.
+#[must_use]
+pub(crate) fn main_road_deck_y_at(
+    course: Option<&Course>,
+    field: &Field,
+    x: f32,
+    z: f32,
+) -> (f32, f32, bool) {
+    if let Some((dist, bed_y, signed_lateral, field_bank_sin)) = field.road_segment_deck(x, z) {
+        let unbanked_deck_y = bed_y + ROAD_BED_CLEARANCE_M;
+        let ribbon_drop = main_ribbon_cross_drop(signed_lateral.abs());
+        let unbanked_surface_y = unbanked_deck_y - ribbon_drop;
+        let bank_sin = field_bank_sin.or_else(|| {
+            course.filter(|_| dist < 5.0).map(|course| {
+                let s = nearest_course_distance_m(course, x, z);
+                smoothed_road_bank_rad(course, s).sin()
+            })
+        });
+        if let Some(sin_b) = bank_sin {
+            let bank_dy = -signed_lateral.clamp(-3.60, 3.60) * sin_b;
+            let banked_surface_y = unbanked_surface_y + bank_dy;
+            return (dist, banked_surface_y.min(unbanked_surface_y), true);
+        }
+        return (dist, unbanked_surface_y, false);
+    }
+    let (dist, bed_y) = field.road(x, z);
+    (dist, bed_y + ROAD_BED_CLEARANCE_M, false)
+}
+
+/// Exact banked main-road flat carriageway height at `(x, z)` (without shoulder drop),
+/// matching the outer paved edge (`|lat| <= 2.40 m`) of [`build_road_ribbon_data`].
+fn main_road_carriageway_y_at(
+    course: Option<&Course>,
+    field: &Field,
+    x: f32,
+    z: f32,
+) -> (f32, f32) {
+    if let Some((dist, bed_y, signed_lateral, field_bank_sin)) = field.road_segment_deck(x, z) {
+        let unbanked_deck_y = bed_y + ROAD_BED_CLEARANCE_M;
+        let bank_sin = field_bank_sin.or_else(|| {
+            course.filter(|_| dist < 8.0).map(|course| {
+                let s = nearest_course_distance_m(course, x, z);
+                smoothed_road_bank_rad(course, s).sin()
+            })
+        });
+        if let Some(sin_b) = bank_sin {
+            let bank_dy = -signed_lateral.clamp(-2.40, 2.40) * sin_b;
+            return (dist, unbanked_deck_y + bank_dy);
+        }
+        return (dist, unbanked_deck_y);
+    }
+    let (dist, bed_y) = field.road(x, z);
+    (dist, bed_y + ROAD_BED_CLEARANCE_M)
+}
+
+/// Build a flared, terrain-hugging spur ribbon mesh from a deterministic [`BranchRoadPolyline`].
+///
+/// Zero geometry is emitted inside the main black asphalt carriageway (`main_dist < 2.25 m`).
+/// Every cross-section column starts cleanly along the main road's outer paved edge
+/// (`main_dist = 2.32 m`, tucked `2.5 cm` underneath the outer half of the white edge stripe
+/// `2.16..2.34 m`), transitions smoothly onto perpendicular spur rings with a curved T/Y apron
+/// flare, emerges flush across the main road's sloped gravel shoulder (`2.32..5.20 m`) above
+/// the 4 m terrain chunk mesh so zero grass gap appears, and hugs `field.height(x, z) + 0.06 m`
+/// out to the gently buried far tip.
+#[must_use]
+pub fn build_branch_road_ribbon_data(
+    polyline: &BranchRoadPolyline,
+    field: &Field,
+    course: Option<&Course>,
+) -> MeshData {
+    if polyline.samples.len() < 2 {
+        return MeshData::default();
+    }
+    let length_m = polyline.branch.length_m.max(1.0);
+    let base_w = polyline.branch.width_m.max(1.0);
+    let first = polyline.samples[0];
+
+    let (d0x, d0z) = {
+        let len = first.tangent[0].hypot(first.tangent[2]);
+        if len > 1.0e-5 {
+            (first.tangent[0] / len, first.tangent[2] / len)
+        } else {
+            (0.0, -1.0)
+        }
+    };
+    let [r0x, r0z] = first.right_xz;
+    let side_sign = match polyline.branch.side {
+        LandmarkSide::Left => -1.0_f32,
+        LandmarkSide::Right | LandmarkSide::Vista | LandmarkSide::Span => 1.0_f32,
+    };
+    let angle_rad = polyline.branch.angle_deg.to_radians();
+    let (cos_a, sin_a) = (angle_rad.cos(), angle_rad.sin());
+    let sx_raw = sin_a * d0x + (side_sign * cos_a) * r0x;
+    let sz_raw = sin_a * d0z + (side_sign * cos_a) * r0z;
+    let s_len = sx_raw.hypot(sz_raw).max(1.0e-5);
+    let (side_world_x, side_world_z) = (sx_raw / s_len, sz_raw / s_len);
+
+    let width_at_s = |s_m: f32| -> f32 {
+        let flare_t = 1.0
+            - smoothstep(
+                BRANCH_EDGE_START_M,
+                BRANCH_EDGE_START_M + BRANCH_FLARE_SPAN_M,
+                s_m.max(BRANCH_EDGE_START_M),
+            );
+        base_w + 2.0 * BRANCH_FLARE_SIDE_M * flare_t
+    };
+
+    let sample_frame = |s_m: f32| -> ([f32; 3], [f32; 3], [f32; 3]) {
+        if s_m < 0.0 {
+            let tan = vec3_normalize(first.tangent, FORWARD);
+            let pos = vec3_add(first.position, vec3_scale(tan, s_m));
+            let side = [first.right_xz[0], 0.0, first.right_xz[1]];
+            (pos, tan, side)
+        } else {
+            let sample = polyline.sample_at(s_m);
+            let tan = vec3_normalize(sample.tangent, FORWARD);
+            let side = [sample.right_xz[0], 0.0, sample.right_xz[1]];
+            (sample.position, tan, side)
+        }
+    };
+
+    let column_xz = |s_m: f32, u: f32| -> (f32, f32) {
+        let (center_pos, _, side) = sample_frame(s_m);
+        let lateral = (u - 0.5) * width_at_s(s_m);
+        (
+            center_pos[0] + side[0] * lateral,
+            center_pos[2] + side[2] * lateral,
+        )
+    };
+
+    let signed_main_edge_dist = |wx: f32, wz: f32| -> f32 {
+        if let Some((_, _, signed_lateral, _)) = field.road_segment_deck(wx, wz) {
+            side_sign * signed_lateral
+        } else {
+            (wx - first.position[0]) * side_world_x + (wz - first.position[2]) * side_world_z
+        }
+    };
+
+    // Find the exact spur distance `s_start[col]` where each cross-section column crosses
+    // `BRANCH_EDGE_START_M` (`2.32 m`) on the branch side of the main road.
+    let cross_count = BRANCH_CROSS_SECTION.len();
+    let mut s_start = vec![BRANCH_EDGE_START_M; cross_count];
+    let search_hi = length_m.min(18.0);
+    for (col, &(u, _)) in BRANCH_CROSS_SECTION.iter().enumerate() {
+        let mut lo = -6.0_f32;
+        let mut hi = search_hi;
+        let mut found = false;
+        let mut prev_s = lo;
+        let (px0, pz0) = column_xz(prev_s, u);
+        let mut prev_d = signed_main_edge_dist(px0, pz0);
+        let step = 0.25_f32;
+        let mut s = lo + step;
+        while s <= search_hi + 1.0e-4 {
+            let cur_s = s.min(search_hi);
+            let (wx, wz) = column_xz(cur_s, u);
+            let cur_d = signed_main_edge_dist(wx, wz);
+            if prev_d < BRANCH_EDGE_START_M && cur_d >= BRANCH_EDGE_START_M {
+                lo = prev_s;
+                hi = cur_s;
+                found = true;
+                break;
+            }
+            if cur_d >= BRANCH_EDGE_START_M && prev_d >= BRANCH_EDGE_START_M {
+                lo = prev_s;
+                hi = prev_s;
+                found = true;
+                break;
+            }
+            prev_s = cur_s;
+            prev_d = cur_d;
+            s += step;
+        }
+        let mut resolved = if found {
+            for _ in 0..14 {
+                let mid = 0.5 * (lo + hi);
+                let (wx, wz) = column_xz(mid, u);
+                if signed_main_edge_dist(wx, wz) < BRANCH_EDGE_START_M {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            hi
+        } else {
+            BRANCH_EDGE_START_M
+        };
+        // Safety guard: guarantee every leading-edge vertex sits strictly >= BRANCH_MAIN_EDGE_MIN_M
+        // and aligned with BRANCH_EDGE_START_M.
+        let min_edge_dist = (BRANCH_EDGE_START_M - 0.005).max(BRANCH_MAIN_EDGE_MIN_M);
+        let mut guard = 0;
+        while guard < 40 && resolved < length_m - 0.5 {
+            let (wx, wz) = column_xz(resolved, u);
+            let (main_dist, _) = main_road_carriageway_y_at(course, field, wx, wz);
+            if main_dist >= min_edge_dist && signed_main_edge_dist(wx, wz) > 0.0 {
+                break;
+            }
+            resolved += 0.05;
+            guard += 1;
+        }
+        s_start[col] = resolved.min((length_m - 1.0).max(0.0));
+    }
+
+    let s_max_start = s_start.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    let s_merge = (s_max_start + 2.5).min(length_m);
+    let tail_start = (length_m - BRANCH_TAIL_TAPER_M).max(0.0);
+
+    // Build ring schedule: 6 smooth transition rings from `s_start[col]` to `s_merge`,
+    // then regular perpendicular rings out to `length_m`.
+    const TRANSITION_STEPS: usize = 5;
+    let mut ring_s_per_col: Vec<Vec<f32>> = Vec::with_capacity(polyline.samples.len() + 24);
+    for step in 0..=TRANSITION_STEPS {
+        let t = step as f32 / TRANSITION_STEPS as f32;
+        let row: Vec<f32> = s_start.iter().map(|&s0| s0 + (s_merge - s0) * t).collect();
+        ring_s_per_col.push(row);
+    }
+
+    let mut post_distances: Vec<f32> = Vec::with_capacity(polyline.samples.len() + 16);
+    let dense_end = (s_merge + BRANCH_FLARE_SPAN_M).min(length_m);
+    let mut d = s_merge + 0.5;
+    while d < dense_end - 1.0e-3 {
+        post_distances.push(d);
+        d += 0.5;
+    }
+    if dense_end > s_merge + 1.0e-3 {
+        post_distances.push(dense_end);
+    }
+    if tail_start > s_merge + 1.0e-3 {
+        post_distances.push(tail_start);
+    }
+    for sample in &polyline.samples {
+        if sample.s_m > s_merge + 1.0e-3 {
+            post_distances.push(sample.s_m);
+        }
+    }
+    if length_m > s_merge + 1.0e-3 {
+        post_distances.push(length_m);
+    }
+    post_distances.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    post_distances.dedup_by(|a, b| (*a - *b).abs() < 1.0e-3);
+    for s_m in post_distances {
+        ring_s_per_col.push(vec![s_m; cross_count]);
+    }
+
+    let ring_count = ring_s_per_col.len();
+    let mut ring_pos: Vec<[f32; 3]> = Vec::with_capacity(ring_count * cross_count);
+    let mut ring_nrm: Vec<[f32; 3]> = Vec::with_capacity(ring_count * cross_count);
+    let mut ring_uv: Vec<[f32; 2]> = Vec::with_capacity(ring_count * cross_count);
+
+    for row in &ring_s_per_col {
+        for (point, (&(u, drop), &s_m)) in BRANCH_CROSS_SECTION.iter().zip(row).enumerate() {
+            let (center_pos, tangent, side) = sample_frame(s_m);
+            let up = ribbon_up(tangent, side);
+            let width_m = width_at_s(s_m);
+            let tail_drop = smoothstep(tail_start, length_m, s_m) * BRANCH_TAIL_DROP_M;
+            let lateral = (u - 0.5) * width_m;
+            let raw_pos = vec3_add(center_pos, vec3_scale(side, lateral));
+            let wx = raw_pos[0];
+            let wz = raw_pos[2];
+
+            // Sample both exact field height and the 4 m terrain chunk triangle height so the
+            // carriageway hugs hillside cross-slopes without ever being clipped by a 4 m chord.
+            let ground_y = field.height(wx, wz);
+            let chunk_y = chunk_grid_y(field, wx, wz);
+            let mut hug_y = ground_y + BRANCH_TERRAIN_LIFT_M - drop - tail_drop;
+            if drop == 0.0 && s_m <= tail_start {
+                hug_y = hug_y.max(chunk_y + BRANCH_CHUNK_CLEARANCE_M);
+            }
+
+            let (main_dist, exact_banked_carriageway_y) =
+                main_road_carriageway_y_at(course, field, wx, wz);
+            let mut y = hug_y;
+            if main_dist < BRANCH_SEAM_BLEND_END_M {
+                let seam_y = exact_banked_carriageway_y - BRANCH_SEAM_TUCK_M - drop - tail_drop;
+                let blend_t = smoothstep(BRANCH_EDGE_START_M, BRANCH_SEAM_BLEND_END_M, main_dist);
+                y = seam_y * (1.0 - blend_t) + hug_y * blend_t;
+                if drop == 0.0 && main_dist > 2.42 {
+                    y = y.max(chunk_y + BRANCH_CHUNK_CLEARANCE_M);
+                }
+                if main_dist <= 2.42 {
+                    y = y.min(exact_banked_carriageway_y - BRANCH_SEAM_TUCK_M - drop * 0.5);
+                }
+            }
+            let position = [wx, y, wz];
+
+            let slope = if drop == 0.0 {
+                0.0
+            } else {
+                let (prev_u, prev_drop) = BRANCH_CROSS_SECTION[point.saturating_sub(1)];
+                let (next_u, next_drop) = BRANCH_CROSS_SECTION[(point + 1).min(cross_count - 1)];
+                let span = (next_u - prev_u) * width_m;
+                if span.abs() < 1.0e-4 {
+                    0.0
+                } else {
+                    (next_drop - prev_drop) / span
+                }
+            };
+            let mut normal = vec3_normalize(vec3_add(up, vec3_scale(side, slope)), [0.0, 1.0, 0.0]);
+            if normal[1] < 0.0 {
+                normal = vec3_scale(normal, -1.0);
+            }
+            ring_pos.push(position);
+            ring_nrm.push(normal);
+            ring_uv.push([u, s_m]);
+        }
+    }
+
+    let strips = cross_count - 1;
+    let mut mesh = MeshData::default();
+    let vert_count = ring_count.saturating_sub(1) * strips * 6;
+    mesh.positions.reserve(vert_count);
+    mesh.normals.reserve(vert_count);
+    mesh.uvs.reserve(vert_count);
+    for index in 0..ring_count.saturating_sub(1) {
         let next = index + 1;
         let base = index * cross_count;
         let base_next = next * cross_count;
@@ -2845,6 +3559,26 @@ pub fn center_points_from_samples(samples: &[crate::road::CenterSample]) -> Vec<
         .collect()
 }
 
+const BRANCH_SCATTER_CLEARANCE_M: f32 = 2.8;
+
+fn keep_scatter_clear_of_branch_roads(field: &Field, x: f32, z: f32) -> bool {
+    let branches = field.branch_roads();
+    if branches.is_empty() {
+        return true;
+    }
+    let max_half_w = branches
+        .iter()
+        .map(|branch| branch.branch.width_m * 0.5)
+        .fold(0.0_f32, f32::max);
+    if field.branch_road_distance(x, z) >= max_half_w + BRANCH_SCATTER_CLEARANCE_M {
+        return true;
+    }
+    !branches.iter().any(|branch| {
+        branch.distance_to_centerline(x, z)
+            < branch.branch.width_m * 0.5 + BRANCH_SCATTER_CLEARANCE_M
+    })
+}
+
 pub fn plan_closed_scatter(
     course: &Course,
     field: &Field,
@@ -2873,7 +3607,13 @@ pub fn plan_closed_scatter(
     for (layer_index, layer) in layers.iter().enumerate() {
         check_cancel(cancel)?;
         scenery::visit_chunks_public(field, layer.max_road_m, |cx, cz| {
-            let instances = scenery::plan_chunk(field, theme, layer, cx, cz, &sites, Some(&rules));
+            let mut instances =
+                scenery::plan_chunk(field, theme, layer, cx, cz, &sites, Some(&rules));
+            if !field.branch_roads().is_empty() {
+                instances.retain(|inst| {
+                    keep_scatter_clear_of_branch_roads(field, inst.position.x, inst.position.z)
+                });
+            }
             if instances.is_empty() {
                 return;
             }
@@ -2930,6 +3670,7 @@ pub fn prepare_closed_world(
     let samples = center_points_from_samples(&samples_godot);
     let raw: Vec<[f32; 3]> = samples.iter().map(|s| s.position).collect();
     let mut field = closed_course_field(&course, &raw, &theme);
+    field.set_branch_roads(&course);
     let mut placed = landmarks::prepare(&course, &mut field, &theme);
     if let Some(village) = penguin_pass_km0_village_landmark(&course, &field) {
         placed.push(village);
@@ -2979,7 +3720,13 @@ pub fn prepare_closed_world(
         }
     };
     let crossing_spans = crossing_travel_spans(&course);
-    let road_runs = plan_road_runs(&course, &samples, &crossing_spans);
+    let mut road_runs = plan_road_runs(&course, &samples, &crossing_spans);
+    let next_road_index = road_runs.iter().map(|run| run.index).max().unwrap_or(0) + 1;
+    road_runs.extend(plan_branch_road_runs(
+        &field,
+        Some(&course),
+        next_road_index,
+    ));
     let rivers = plan_rivers(&course);
     let bridges = plan_bridges(&course, &field);
     let galleries = plan_gallery_placements(&course);
@@ -2998,13 +3745,16 @@ pub fn prepare_closed_world(
     let posts = if trail {
         Vec::new()
     } else {
-        plan_posts(&course)
+        plan_posts(&course, &field)
     };
-    let furniture = if trail {
+    let mut furniture = if trail {
         Vec::new()
     } else {
         plan_zone_furniture(&course, &field, &crossing_spans, &placed)
     };
+    if !trail {
+        furniture.extend(plan_branch_road_furniture(&course, &field));
+    }
     check_cancel(cancel)?;
     progress.store(LoadStage::Scenery as u8, Ordering::Relaxed);
     let (scatter_layers, scatter_chunks, scatter_report) =
@@ -3095,6 +3845,7 @@ pub fn prepare_endless_world(
             kind: RoadRunKind::Asphalt,
             mesh: build_road_ribbon_data(&road_samples, RIBBON_WIDTH_M, None),
             index: 1,
+            is_branch: false,
         }]
     } else {
         Vec::new()
@@ -3168,8 +3919,17 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
             continue;
         }
         outward = vec3_scale(outward, 1.0 / span);
-        if turn >= 0.0 {
+        let rail_side = if turn >= 0.0 {
             outward = vec3_scale(outward, -1.0);
+            LandmarkSide::Left
+        } else {
+            LandmarkSide::Right
+        };
+        if !field.branch_road_clear_at_s(course, distance, rail_side)
+            || zone_has_barrier_on_side(course, distance, rail_side)
+        {
+            distance += 4.0;
+            continue;
         }
         let place = vec3_add([at[0], 0.0, at[2]], vec3_scale(outward, 3.85));
         let ground = field.height(place[0], place[2]);
@@ -3561,6 +4321,30 @@ mod road_run_tests {
     }
 
     #[test]
+    fn gallery_mounds_for_avalanche_gallery_match_exact_span_and_alpine_peak() {
+        let json = serde_json::json!({
+            "name": "Avalanche gallery mound",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 400.0}],
+            "grade": [{"type": "hold", "length_m": 400.0, "grade_pct": 8.0}],
+            "galleries": [
+                {"start_m": 60.0, "length_m": 72.0, "kind": "avalanche-gallery", "open_side": "right"},
+                {"start_m": 220.0, "length_m": 48.0, "kind": "avalanche-gallery", "open_side": "left"}
+            ]
+        });
+        let course = Course::from_str(&json.to_string()).expect("gallery course");
+        let mounds = gallery_mounds_for_course(&course);
+        assert_eq!(mounds.len(), 2);
+        assert_eq!(mounds[0].cliff_side, -1);
+        assert!((mounds[0].half_length_m - 36.0).abs() < 1.0e-4);
+        assert!((mounds[0].peak_height_m - 16.5).abs() < 1.0e-4);
+        assert_eq!(mounds[1].cliff_side, 1);
+        assert!((mounds[1].half_length_m - 24.0).abs() < 1.0e-4);
+        assert!((mounds[1].peak_height_m - 16.5).abs() < 1.0e-4);
+    }
+
+    #[test]
     fn plan_road_runs_splits_road_surfaces_with_shared_boundaries() {
         let radius = 40.0;
         let lap_m = radius * std::f64::consts::TAU;
@@ -3881,16 +4665,80 @@ mod trail_mesh_tests {
             r >= bound_r + ALPINE_HORIZON_INNER_PAD_M,
             "mount penguin at r={r:.1} is inside horizon inner ring"
         );
+        // Front apron (`-240.15 m` local Z) must stay outside the inner horizon rim.
         assert!(
-            (3.6..=4.4).contains(&mount.scale),
+            r - 240.15 * mount.scale >= bound_r + ALPINE_HORIZON_INNER_PAD_M - 15.0,
+            "mount penguin front apron encroaches inside horizon inner rim (r={r:.1}, scale={:.2})",
+            mount.scale
+        );
+        assert!(
+            (4.2..=4.6).contains(&mount.scale),
             "scale {} out of heroic range",
             mount.scale
         );
         let ground = field.height(mount.position[0], mount.position[2]);
+        // Buried `-100 m` concave bedrock apron must extend well below ground (zero floating gap).
+        let apron_bottom = mount.position[1] - MOUNT_PENGUIN_APRON_DEPTH_M * mount.scale;
         assert!(
-            mount.position[1] > ground + 500.0,
-            "mount penguin y={} should sit high on the mountain flank above ground {ground}",
-            mount.position[1]
+            apron_bottom <= ground - MOUNT_PENGUIN_BURY_MARGIN_M + 0.01,
+            "mount penguin apron bottom {apron_bottom:.1} should stay buried >= 40 m below ground {ground:.1}"
+        );
+        // Crown (`+226 m` local Y) rises commandingly above the alpine range.
+        let summit_y = mount.position[1] + 226.0 * mount.scale;
+        assert!(
+            summit_y >= ground + 1_300.0,
+            "mount penguin summit {summit_y:.1} should tower above ground {ground:.1}"
+        );
+        // Procedural horizon ridge dips into a low (~160..240 m) saddle cradle directly
+        // in front of Mount Penguin (`±0.22 rad`) while flanking alpine peaks rise tall.
+        let mount_bearing = (mount.position[2] - cz).atan2(mount.position[0] - cx);
+        let mut cradle_max = 0.0_f32;
+        for step in 0..=24 {
+            let radial = step as f32 / 24.0;
+            for offset in [-0.20_f32, 0.0, 0.20] {
+                cradle_max = cradle_max.max(alpine_peak_envelope(
+                    mount_bearing + offset,
+                    radial,
+                    Some(mount_bearing),
+                ));
+            }
+        }
+        assert!(
+            (150.0..=245.0).contains(&cradle_max),
+            "mount penguin saddle cradle max height {cradle_max:.1} should stay within 150..=245 m"
+        );
+        let mut flank_max = 0.0_f32;
+        for index in 0..ALPINE_HORIZON_PEAKS {
+            let peak_a = alpine_peak_angle(index);
+            if wrap_angle_delta(peak_a, mount_bearing).abs() >= 0.40 {
+                flank_max = flank_max.max(alpine_peak_envelope(peak_a, 0.50, Some(mount_bearing)));
+            }
+        }
+        assert!(
+            flank_max >= 420.0,
+            "flanking alpine peaks should stay tall ({flank_max:.1} m)"
+        );
+        // Mount Penguin sits squarely down the Km 0 forward sightline.
+        let start = course.position_at(0.0);
+        let tangent = course.tangent_at(0.0);
+        let tlen = tangent[0].hypot(tangent[2]).max(1.0e-5);
+        let to_mp_x = mount.position[0] - start[0];
+        let to_mp_z = mount.position[2] - start[2];
+        let to_mp_len = to_mp_x.hypot(to_mp_z).max(1.0e-5);
+        let sight_dot = (tangent[0] * to_mp_x + tangent[2] * to_mp_z) / (tlen * to_mp_len);
+        assert!(
+            sight_dot > 0.999,
+            "mount penguin should frame straight down Km 0 village sightline (dot={sight_dot:.4})"
+        );
+        // Local `-Z` (hero 3/4 penguin portrait) aims cleanly toward the Km 0 / course-center midpoint.
+        let target_x = start[0] * 0.5 + cx * 0.5 - mount.position[0];
+        let target_z = start[2] * 0.5 + cz * 0.5 - mount.position[2];
+        let target_len = target_x.hypot(target_z).max(1.0e-5);
+        let (sin_y, cos_y) = mount.yaw.sin_cos();
+        let face_dot = ((-sin_y) * target_x + (-cos_y) * target_z) / target_len;
+        assert!(
+            face_dot > 0.999,
+            "mount penguin local -Z should face valley/viaduct midpoint (dot={face_dot:.4})"
         );
     }
 
@@ -4067,7 +4915,9 @@ mod river_and_bridge_tests {
             .iter()
             .map(|s| [s.position.x, s.position.y, s.position.z])
             .collect();
-        closed_course_field(course, &raw, &Theme::builtin())
+        let mut field = closed_course_field(course, &raw, &Theme::builtin());
+        field.set_branch_roads(course);
+        field
     }
 
     #[test]
@@ -4346,6 +5196,59 @@ mod river_and_bridge_tests {
     }
 
     #[test]
+    fn plan_bridges_keeps_high_viaduct_gorge_water_on_water_table_course() {
+        let json = r#"{
+            "name": "Alpine water table + high viaduct",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 1400.0}],
+            "grade": [
+                {"type": "hold", "length_m": 120.0, "grade_pct": 0.0},
+                {"type": "hold", "length_m": 1000.0, "grade_pct": 10.0},
+                {"type": "hold", "length_m": 280.0, "grade_pct": 0.0}
+            ],
+            "water_table_y": -1.55,
+            "crossings": [
+                {
+                    "start_m": 40.0,
+                    "length_m": 14.0,
+                    "drop_m": 2.15,
+                    "surface": "wooden-boards",
+                    "style": "stone-arch"
+                },
+                {
+                    "start_m": 1200.0,
+                    "length_m": 44.0,
+                    "drop_m": 26.0,
+                    "surface": "smooth",
+                    "style": "stone-arch"
+                }
+            ]
+        }"#;
+        let course = Course::from_str(json).expect("alpine water table course");
+        let field = field_for(&course);
+        let bridges = plan_bridges(&course, &field);
+        assert_eq!(bridges.len(), 2);
+
+        // Valley bridge sits at the water table (gorge floor ≈ -2.15 <= -1.55 + 2.0):
+        // skip legacy modular creek props.
+        assert!(
+            bridges[0].water.is_empty(),
+            "valley bridge near water_table_y should omit legacy creek water"
+        );
+
+        // Elevated mountain viaduct sits far above the valley water table
+        // (deck ≈ +100 m, gorge floor ≈ +74 m >> -1.55 + 2.0): keep gorge stream pieces.
+        assert_eq!(bridges[1].prop_id, "pp_viaduct");
+        assert_eq!(
+            bridges[1].water.len(),
+            5,
+            "elevated mountain viaduct must keep all 5 gorge stream pieces"
+        );
+        assert!(bridges[1].water.iter().all(|w| w.prop_id == "pp_creek"));
+    }
+
+    #[test]
     fn plan_zone_furniture_places_stone_walls_and_town_lamps() {
         let json = line_course_json(
             r#",
@@ -4416,6 +5319,181 @@ mod river_and_bridge_tests {
                 "parapet should sit on rider's left when open-right (side={side:.2})"
             );
         }
+    }
+
+    #[test]
+    fn plan_zone_furniture_places_snow_fence_and_snow_poles_and_skips_hazards() {
+        let json = line_course_json(
+            r#",
+            "zones": [
+                {
+                    "id": "windward_ridge",
+                    "start_m": 10.0,
+                    "end_m": 70.0,
+                    "enclosure": "open",
+                    "cut_side": "left",
+                    "furniture": "snow-fence"
+                },
+                {
+                    "id": "snow_bends",
+                    "start_m": 80.0,
+                    "end_m": 236.0,
+                    "enclosure": "open-left",
+                    "furniture": "snow-poles"
+                }
+            ],
+            "crossings": [
+                {"start_m": 30.0, "length_m": 16.0, "drop_m": 6.0, "surface": "wooden-boards", "style": "stone-arch"}
+            ],
+            "galleries": [
+                {"start_m": 154.0, "length_m": 20.0, "open_side": "right", "kind": "avalanche-gallery"}
+            ],
+            "branch_roads": [
+                {"at_m": 206.0, "side": "left", "angle_deg": 45.0, "length_m": 40.0, "width_m": 5.0}
+            ]"#,
+        );
+        let course = Course::from_str(&json).expect("alpine furniture course");
+        let field = field_for(&course);
+        let spans = crossing_travel_spans(&course);
+        let furniture = plan_zone_furniture(&course, &field, &spans, &[]);
+
+        let fences: Vec<_> = furniture
+            .iter()
+            .filter(|item| item.prop_id == "pp_snow_fence")
+            .collect();
+        let poles: Vec<_> = furniture
+            .iter()
+            .filter(|item| item.prop_id == "pp_snow_pole_marker")
+            .collect();
+        assert!(!fences.is_empty(), "expected pp_snow_fence segments");
+        assert!(!poles.is_empty(), "expected pp_snow_pole_marker poles");
+
+        // `line_course_json` runs along +X (`tx = 1, tz = 0`, so `right = (0, 1)` = +Z).
+        // With `cut_side: "left"`, snow fence sits strictly single-sided up on the left (-Z)
+        // uphill bank at 7.8 m offset, chains at 6.0 m intervals, keeps scale 1.0, aligns
+        // local Z parallel to +X, and leans local +X outward away from the road (-Z).
+        for fence in &fences {
+            let x = f64::from(fence.position[0]);
+            assert!(
+                !(26.0..=50.0).contains(&x),
+                "snow fence at x={x:.1} should skip bridge crossing span"
+            );
+            assert!(
+                (fence.position[2] - (-7.8)).abs() < 0.05,
+                "snow fence should sit on left uphill bank at z=-7.8, got {:.2}",
+                fence.position[2]
+            );
+            assert!(
+                (fence.scale - 1.0).abs() < 1.0e-5,
+                "snow fence scale should remain 1.0, got {}",
+                fence.scale
+            );
+            let (sin_y, cos_y) = fence.yaw.sin_cos();
+            // Local Z = (sin_y, cos_y) parallel to road tangent (+X = (1, 0)).
+            assert!(
+                sin_y.abs() > 0.999 && cos_y.abs() < 1.0e-3,
+                "snow fence 6m Z-tile must run parallel to road (sin={sin_y:.3}, cos={cos_y:.3})"
+            );
+            // Local +X = (cos_y, -sin_y) leans away from road toward -Z (left verge outward).
+            assert!(
+                -sin_y < -0.999,
+                "snow fence local +X lean must tilt away from road (-Z), got ({cos_y:.3}, {:.3})",
+                -sin_y
+            );
+        }
+        // Adjacent uninterrupted snow fence tiles space cleanly by 6.0 m.
+        assert!(
+            fences
+                .windows(2)
+                .any(|w| (w[1].position[0] - w[0].position[0] - 6.0).abs() < 0.05),
+            "expected 6.0 m snow fence tile spacing"
+        );
+
+        // With `enclosure: "open-left"`, snow poles sit strictly single-sided on the outer/valley
+        // left verge (-3.95 m) at slender 0.65 scale and airy 42.0 m spacing, skipping the
+        // avalanche gallery (150..178 m) and the left branch road mouth (~206 m).
+        let left_poles: Vec<_> = poles.iter().filter(|p| p.position[2] < 0.0).collect();
+        let right_poles: Vec<_> = poles.iter().filter(|p| p.position[2] > 0.0).collect();
+        assert!(
+            !left_poles.is_empty(),
+            "expected left valley-verge snow poles"
+        );
+        assert!(
+            right_poles.is_empty(),
+            "open-left snow poles must stay strictly single-sided on the valley verge"
+        );
+        for pole in &poles {
+            let x = f64::from(pole.position[0]);
+            assert!(
+                !(150.0..=178.0).contains(&x),
+                "snow pole at x={x:.1} should skip avalanche gallery corridor"
+            );
+            assert!(
+                (pole.position[2] - (-3.95)).abs() < 0.05,
+                "snow pole should sit at -3.95 m valley verge offset, got {:.2}",
+                pole.position[2]
+            );
+            assert!(
+                (pole.scale - 0.65).abs() < 1.0e-5,
+                "snow pole scale should be slender 0.65, got {}",
+                pole.scale
+            );
+            // Local -Z reflector plaque = (-sin_y, -cos_y) faces oncoming riders (-X).
+            let (sin_y, cos_y) = pole.yaw.sin_cos();
+            assert!(
+                -sin_y < -0.999 && cos_y.abs() < 1.0e-3,
+                "snow pole reflector (-Z) should face oncoming riders (-X)"
+            );
+        }
+        // Left branch road at 206 m clears the left-side snow pole at 206 m.
+        assert!(
+            !left_poles
+                .iter()
+                .any(|p| (p.position[0] - 206.0).abs() < 3.0),
+            "left snow pole should clear branch road mouth at 206 m"
+        );
+        assert!(
+            left_poles
+                .windows(2)
+                .any(|w| (w[1].position[0] - w[0].position[0] - 42.0).abs() < 0.05),
+            "expected 42.0 m snow pole spacing"
+        );
+
+        // Open-right and fully open zones also place snow poles on ONE outer verge only.
+        let sample_zone = |enclosure, cut_side, furniture| CourseZone {
+            id: "check".to_owned(),
+            start_m: 0.0,
+            end_m: 100.0,
+            enclosure,
+            cut_side,
+            furniture,
+            scatter_density: 1.0,
+            crowds: pp_course::CrowdDensity::Low,
+        };
+        assert_eq!(
+            furniture_lateral_sides(&sample_zone(
+                ZoneEnclosure::OpenRight,
+                CutSide::Left,
+                RoadFurniture::SnowPoles,
+            )),
+            (false, true)
+        );
+        assert_eq!(
+            furniture_lateral_sides(&sample_zone(
+                ZoneEnclosure::Open,
+                CutSide::None,
+                RoadFurniture::SnowPoles,
+            )),
+            (false, true)
+        );
+        assert_eq!(
+            furniture_lateral_sides(&sample_zone(
+                ZoneEnclosure::CanyonCut,
+                CutSide::Right,
+                RoadFurniture::SnowFence,
+            )),
+            (false, true)
+        );
     }
 
     #[test]
@@ -4521,6 +5599,663 @@ mod river_and_bridge_tests {
         assert!(
             river_favors_right(&near_field, at[0], at[2], right_x, right_z),
             "river within 30 m on the right should still favor the right side"
+        );
+    }
+
+    #[test]
+    fn branch_roads_build_flared_ribbons_stage_sign_and_gate_and_clear_junction() {
+        let json = line_course_json(
+            r#",
+            "zones": [{
+                "id": "village_walls",
+                "start_m": 0.0,
+                "end_m": 240.0,
+                "enclosure": "village-lane",
+                "furniture": "stone-wall"
+            }],
+            "branch_roads": [
+                {
+                    "at_m": 90.0,
+                    "side": "right",
+                    "angle_deg": 90.0,
+                    "length_m": 55.0,
+                    "width_m": 5.8,
+                    "surface": "smooth",
+                    "grade_pct": 2.0,
+                    "closed_gate": true
+                },
+                {
+                    "at_m": 165.0,
+                    "side": "left",
+                    "angle_deg": 65.0,
+                    "length_m": 45.0,
+                    "width_m": 4.8,
+                    "surface": "gravel",
+                    "grade_pct": -1.5,
+                    "closed_gate": false
+                }
+            ]"#,
+        );
+        let course = Course::from_str(&json).expect("branch road course");
+        let field = field_for(&course);
+        assert_eq!(field.branch_roads().len(), 2);
+
+        // 1. Flared spur ribbons: one per branch, matching surface kind, tucked under main deck,
+        //    wider at the junction mouth (0..7 m), terrain-hugging past the shoulder, and softly
+        //    tapered below ground over the last 5 m.
+        let runs = plan_branch_road_runs(&field, Some(&course), 10);
+        assert_eq!(runs.len(), 2);
+        assert_eq!(runs[0].kind, RoadRunKind::Asphalt);
+        assert_eq!(runs[0].index, 10);
+        assert_eq!(runs[1].kind, RoadRunKind::RoadGravel);
+        assert_eq!(runs[1].index, 11);
+        for run in &runs {
+            assert!(
+                !run.mesh.positions.is_empty(),
+                "branch run should emit triangles"
+            );
+            assert_eq!(run.mesh.positions.len(), run.mesh.normals.len());
+            assert_eq!(run.mesh.positions.len(), run.mesh.uvs.len());
+            assert_eq!(run.mesh.tangents.len(), run.mesh.positions.len() * 4);
+        }
+
+        // Verify flared apron width, starting tuck below main asphalt, terrain-hugging lift,
+        // and far-end soft taper below ground on the 90° right-hand spur.
+        let spur0 = &field.branch_roads()[0];
+        let mesh0 = &runs[0].mesh;
+        let p0 = spur0.samples[0].position;
+        let (_, main_deck_y, _) = main_road_deck_y_at(Some(&course), &field, p0[0], p0[2]);
+
+        let span_at_s = |target_s: f32| -> (f32, f32, [f32; 3]) {
+            let mut min_lat = f32::INFINITY;
+            let mut max_lat = f32::NEG_INFINITY;
+            let mut carriage_pos = [f32::NAN; 3];
+            let sample = if target_s < 0.0 {
+                spur0.samples[0]
+            } else {
+                spur0.sample_at(target_s)
+            };
+            let [rx, rz] = sample.right_xz;
+            for (pos, uv) in mesh0.positions.iter().zip(&mesh0.uvs) {
+                if (uv[1] - target_s).abs() < 0.05 {
+                    let lat =
+                        (pos[0] - sample.position[0]) * rx + (pos[2] - sample.position[2]) * rz;
+                    min_lat = min_lat.min(lat);
+                    max_lat = max_lat.max(lat);
+                    if (uv[0] - 1.5 / 9.0).abs() < 0.02 {
+                        carriage_pos = *pos;
+                    }
+                }
+            }
+            (max_lat - min_lat, carriage_pos[1], carriage_pos)
+        };
+
+        let mid_s = spur0
+            .samples
+            .iter()
+            .find(|sample| sample.s_m >= 10.0)
+            .expect("mid spur sample")
+            .s_m;
+        let (mouth_w, seam_y, _) = span_at_s(BRANCH_EDGE_START_M);
+        let (mid_w, clear_y, mid_pos) = span_at_s(mid_s);
+        let (_, tip_y, tip_pos) = span_at_s(spur0.branch.length_m);
+        let mid_ground_y = field.height(mid_pos[0], mid_pos[2]);
+        let tip_ground_y = field.height(tip_pos[0], tip_pos[2]);
+
+        assert!(
+            (mouth_w - (5.8 + 3.6)).abs() < 0.15,
+            "junction mouth should flare by +1.8 m per side: got {mouth_w:.2}"
+        );
+        assert!(
+            (mid_w - 5.8).abs() < 0.15,
+            "spur width past flare span should settle to nominal 5.8 m: got {mid_w:.2}"
+        );
+        assert!(
+            seam_y <= main_deck_y - 0.02 && seam_y >= main_deck_y - 0.05,
+            "leading edge at main_dist=2.32 m should tuck cleanly under outer white edge stripe: got {seam_y:.4} vs {main_deck_y:.4}"
+        );
+        assert!(
+            (clear_y - (mid_ground_y + BRANCH_TERRAIN_LIFT_M)).abs() < 0.05,
+            "clear spur carriageway should hug field.height + 0.06: got {clear_y:.4} vs {:.4}",
+            mid_ground_y + BRANCH_TERRAIN_LIFT_M
+        );
+        // Zero branch vertices inside the black asphalt carriageway (`main_dist < 2.25 m`),
+        // and any edge vertex inside `<= 2.42 m` stays strictly tucked below the main deck.
+        for run in &runs {
+            assert!(run.is_branch, "branch road run must be flagged is_branch");
+            for pos in &run.mesh.positions {
+                let (main_dist, local_main_deck_y) =
+                    main_road_carriageway_y_at(Some(&course), &field, pos[0], pos[2]);
+                assert!(
+                    main_dist >= BRANCH_MAIN_EDGE_MIN_M,
+                    "branch vertex must never enter main black asphalt (< 2.25 m): got main_dist={main_dist:.3}"
+                );
+                if main_dist <= 2.42 {
+                    assert!(
+                        pos[1] <= local_main_deck_y - 0.02,
+                        "branch edge vertex at main_dist={main_dist:.2} must stay under white edge line ({:.4} vs {:.4})",
+                        pos[1],
+                        local_main_deck_y
+                    );
+                }
+            }
+        }
+        assert!(
+            tip_y < tip_ground_y - 0.15,
+            "far end should taper cleanly below ground: got {tip_y:.4} vs ground {tip_ground_y:.4}"
+        );
+
+        // 2. Auto-staged junction signs (2) and barrier gate (1, only where closed_gate: true).
+        let staged = plan_branch_road_furniture(&course, &field);
+        let signs: Vec<_> = staged
+            .iter()
+            .filter(|piece| piece.prop_id == "pp_road_junction_sign")
+            .collect();
+        let gates: Vec<_> = staged
+            .iter()
+            .filter(|piece| piece.prop_id == "pp_road_barrier_gate")
+            .collect();
+        assert_eq!(signs.len(), 2, "every branch road gets one junction sign");
+        assert_eq!(gates.len(), 1, "only closed_gate: true gets a barrier gate");
+        for sign in &signs {
+            let main_dist = field.road(sign.position[0], sign.position[2]).0;
+            assert!(
+                main_dist >= 4.6,
+                "junction sign must sit >= 4.6 m from main road centerline: got {main_dist:.2}"
+            );
+            let ground = field.height(sign.position[0], sign.position[2]);
+            assert!(
+                (sign.position[1] - ground).abs() < 1.0e-3,
+                "junction sign should be seated on field.height(x, z)"
+            );
+        }
+        let gate = gates[0];
+        let gate_sample = spur0.sample_at(16.0);
+        assert!(
+            (gate.position[0] - gate_sample.position[0]).abs() < 1.0e-3
+                && (gate.position[1] - gate_sample.position[1]).abs() < 1.0e-3
+                && (gate.position[2] - gate_sample.position[2]).abs() < 1.0e-3,
+            "barrier gate should sit on spur centerline at s = 16 m"
+        );
+        // Verify local X (boom axis) is perpendicular to spur tangent and local -Z faces back toward main road.
+        let (sin_y, cos_y) = gate.yaw.sin_cos();
+        let boom_x = [cos_y, -sin_y];
+        let front_neg_z = [-sin_y, -cos_y];
+        let tan_h = spur0.sample_at(16.0).tangent;
+        let tan_len = tan_h[0].hypot(tan_h[2]).max(1.0e-5);
+        let tx = tan_h[0] / tan_len;
+        let tz = tan_h[2] / tan_len;
+        assert!(
+            (boom_x[0] * tx + boom_x[1] * tz).abs() < 1.0e-3,
+            "barrier gate boom must be perpendicular to spur tangent"
+        );
+        assert!(
+            front_neg_z[0] * (-tx) + front_neg_z[1] * (-tz) > 0.999,
+            "barrier gate front face (-Z) must face back toward the main road"
+        );
+
+        // 3. Roadside furniture opens cleanly across the right-hand junction mouth at s = 90 m
+        //    while keeping the opposite (left) side wall intact.
+        let zone_furniture = plan_zone_furniture(&course, &field, &[], &[]);
+        let at90 = course.position_at(90.0);
+        let tan90 = course.tangent_at(90.0);
+        let h90 = tan90[0].hypot(tan90[2]).max(1.0e-5);
+        let (fx90, fz90) = (tan90[0] / h90, tan90[2] / h90);
+        let (rx90, rz90) = (-fz90, fx90);
+        let right_mouth_blocks = zone_furniture
+            .iter()
+            .filter(|piece| {
+                let dx = piece.position[0] - at90[0];
+                let dz = piece.position[2] - at90[2];
+                let along = dx * fx90 + dz * fz90;
+                let lateral = dx * rx90 + dz * rz90;
+                along.abs() <= 5.5 && lateral > 0.0
+            })
+            .count();
+        let left_opposite_walls = zone_furniture
+            .iter()
+            .filter(|piece| {
+                let dx = piece.position[0] - at90[0];
+                let dz = piece.position[2] - at90[2];
+                let along = dx * fx90 + dz * fz90;
+                let lateral = dx * rx90 + dz * rz90;
+                along.abs() <= 6.0 && lateral < 0.0
+            })
+            .count();
+        assert_eq!(
+            right_mouth_blocks, 0,
+            "stone wall must open cleanly across the right-hand branch road mouth"
+        );
+        assert!(
+            left_opposite_walls > 0,
+            "opposite-side stone wall should remain intact across the junction"
+        );
+
+        // 4. Scatter clearance rejects every point within half_width + 2.8 m of a branch road.
+        let mid_spur = spur0.sample_at(24.0);
+        assert!(
+            !keep_scatter_clear_of_branch_roads(&field, mid_spur.position[0], mid_spur.position[2]),
+            "scatter on branch centerline must be rejected"
+        );
+        let edge_x = mid_spur.position[0] + mid_spur.right_xz[0] * (5.8 * 0.5 + 1.5);
+        let edge_z = mid_spur.position[2] + mid_spur.right_xz[1] * (5.8 * 0.5 + 1.5);
+        assert!(
+            !keep_scatter_clear_of_branch_roads(&field, edge_x, edge_z),
+            "scatter inside half_width + 2.8 m must be rejected"
+        );
+        let far_x = mid_spur.position[0] + mid_spur.right_xz[0] * (5.8 * 0.5 + 4.0);
+        let far_z = mid_spur.position[2] + mid_spur.right_xz[1] * (5.8 * 0.5 + 4.0);
+        assert!(
+            keep_scatter_clear_of_branch_roads(&field, far_x, far_z),
+            "scatter outside half_width + 2.8 m should be kept"
+        );
+
+        // 5. Full prepare_closed_world wires set_branch_roads, branch ribbons, and staged props.
+        let cancel = AtomicBool::new(false);
+        let progress = AtomicU8::new(0);
+        let prepared = prepare_closed_world(
+            Arc::new(course),
+            Theme::builtin(),
+            false,
+            &cancel,
+            &progress,
+        )
+        .expect("prepare closed world with branch roads");
+        assert_eq!(prepared.field.branch_roads().len(), 2);
+        assert!(
+            prepared.road_runs.len() >= 3,
+            "main road + 2 branch road ribbons should be present, got {}",
+            prepared.road_runs.len()
+        );
+        assert_eq!(
+            prepared
+                .furniture
+                .iter()
+                .filter(|piece| piece.prop_id == "pp_road_junction_sign")
+                .count(),
+            2
+        );
+        assert_eq!(
+            prepared
+                .furniture
+                .iter()
+                .filter(|piece| piece.prop_id == "pp_road_barrier_gate")
+                .count(),
+            1
+        );
+        for chunk in &prepared.scatter_chunks {
+            for inst in &chunk.instances {
+                assert!(
+                    keep_scatter_clear_of_branch_roads(
+                        &prepared.field,
+                        inst.position[0],
+                        inst.position[2]
+                    ),
+                    "prepared scatter instance landed inside branch road clearance zone"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn branch_road_surface_kind_maps_all_surfaces() {
+        assert_eq!(
+            branch_road_run_kind(RoadSurface::Smooth),
+            RoadRunKind::Asphalt
+        );
+        assert_eq!(
+            branch_road_run_kind(RoadSurface::CobblestonesHard),
+            RoadRunKind::Cobble
+        );
+        assert_eq!(
+            branch_road_run_kind(RoadSurface::CobblestonesSoft),
+            RoadRunKind::Cobble
+        );
+        assert_eq!(
+            branch_road_run_kind(RoadSurface::BrickRoad),
+            RoadRunKind::Brick
+        );
+        assert_eq!(
+            branch_road_run_kind(RoadSurface::Gravel),
+            RoadRunKind::RoadGravel
+        );
+        assert_eq!(
+            branch_road_run_kind(RoadSurface::OffRoad),
+            RoadRunKind::RoadDirt
+        );
+        assert_eq!(
+            branch_road_run_kind(RoadSurface::WoodenBoards),
+            RoadRunKind::TrailPlank
+        );
+    }
+
+    fn triangle_y_at_xz(a: [f32; 3], b: [f32; 3], c: [f32; 3], x: f32, z: f32) -> Option<f32> {
+        let v0x = b[0] - a[0];
+        let v0z = b[2] - a[2];
+        let v1x = c[0] - a[0];
+        let v1z = c[2] - a[2];
+        let denom = v0x * v1z - v1x * v0z;
+        if denom.abs() < 1.0e-7 {
+            return None;
+        }
+        let v2x = x - a[0];
+        let v2z = z - a[2];
+        let u = (v2x * v1z - v1x * v2z) / denom;
+        let v = (v0x * v2z - v2x * v0z) / denom;
+        let w = 1.0 - u - v;
+        if u >= -1.0e-4 && v >= -1.0e-4 && w >= -1.0e-4 {
+            Some(a[1] * w + b[1] * u + c[1] * v)
+        } else {
+            None
+        }
+    }
+
+    #[test]
+    fn penguin_pass_all_seven_branch_junctions_clear_banked_asphalt_and_hug_terrain() {
+        let course = Course::penguin_pass();
+        let samples_godot = sample_centerline(&course);
+        let samples = center_points_from_samples(&samples_godot);
+        let crossing_spans = crossing_travel_spans(&course);
+        let main_runs = plan_road_runs(&course, &samples, &crossing_spans);
+        assert!(
+            main_runs.iter().all(|run| !run.is_branch),
+            "main road runs must have is_branch = false so they draw ahead of branch spurs"
+        );
+        let raw: Vec<[f32; 3]> = samples.iter().map(|s| s.position).collect();
+        let theme = Theme::builtin();
+        let mut field = closed_course_field(&course, &raw, &theme);
+        field.set_branch_roads(&course);
+        let placed = crate::world::landmarks::prepare(&course, &mut field, &theme);
+        let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
+        field.set_pads(pads);
+        let ground = pp_world::plan(&field);
+
+        let branch_runs = plan_branch_road_runs(&field, Some(&course), 100);
+        assert_eq!(
+            branch_runs.len(),
+            7,
+            "Penguin Pass should emit all 7 branch road ribbons"
+        );
+        assert_eq!(field.branch_roads().len(), 7);
+
+        let sample_max_y =
+            |tris: &[([f32; 3], [f32; 3], [f32; 3])], x: f32, z: f32| -> Option<f32> {
+                let mut hit: Option<f32> = None;
+                for &(a, b, c) in tris {
+                    if let Some(y) = triangle_y_at_xz(a, b, c, x, z) {
+                        hit = Some(hit.map_or(y, |prev| prev.max(y)));
+                    }
+                }
+                hit
+            };
+
+        let mut saw_banked_junction = false;
+        for (idx, (run, polyline)) in branch_runs.iter().zip(field.branch_roads()).enumerate() {
+            assert!(run.is_branch, "branch #{idx} run must be flagged is_branch");
+            let label = polyline.branch.label.as_deref().unwrap_or("branch");
+            let at_m = polyline.branch.at_m;
+            let length_m = polyline.branch.length_m;
+            let side_sign = match polyline.branch.side {
+                LandmarkSide::Left => -1.0_f32,
+                _ => 1.0_f32,
+            };
+            let bank_deg = smoothed_road_bank_rad(&course, at_m).to_degrees().abs();
+            if bank_deg > 1.5 {
+                saw_banked_junction = true;
+            }
+
+            // Collect actual `build_road_ribbon_data` AND `build_chunk_mesh` triangles
+            // overlapping this junction's XZ box.
+            let p_at = course.position_at(at_m);
+            let mut min_x = p_at[0] - 20.0;
+            let mut max_x = p_at[0] + 20.0;
+            let mut min_z = p_at[2] - 20.0;
+            let mut max_z = p_at[2] + 20.0;
+            for pos in &run.mesh.positions {
+                min_x = min_x.min(pos[0]);
+                max_x = max_x.max(pos[0]);
+                min_z = min_z.min(pos[2]);
+                max_z = max_z.max(pos[2]);
+            }
+            min_x -= 8.0;
+            max_x += 8.0;
+            min_z -= 8.0;
+            max_z += 8.0;
+
+            let mut local_main_tris: Vec<([f32; 3], [f32; 3], [f32; 3])> = Vec::new();
+            for main_run in &main_runs {
+                for tri in main_run.mesh.positions.as_chunks::<3>().0 {
+                    let t_min_x = tri[0][0].min(tri[1][0]).min(tri[2][0]);
+                    let t_max_x = tri[0][0].max(tri[1][0]).max(tri[2][0]);
+                    let t_min_z = tri[0][2].min(tri[1][2]).min(tri[2][2]);
+                    let t_max_z = tri[0][2].max(tri[1][2]).max(tri[2][2]);
+                    if t_max_x >= min_x && t_min_x <= max_x && t_max_z >= min_z && t_min_z <= max_z
+                    {
+                        local_main_tris.push((tri[0], tri[1], tri[2]));
+                    }
+                }
+            }
+            assert!(
+                !local_main_tris.is_empty(),
+                "branch #{idx} ({label} @ {at_m}m) should overlap main road ribbon"
+            );
+
+            let mut local_terrain_tris: Vec<([f32; 3], [f32; 3], [f32; 3])> = Vec::new();
+            for chunk in &ground.chunks {
+                let ox = chunk.cx as f32 * 128.0;
+                let oz = chunk.cz as f32 * 128.0;
+                let span = chunk.steps as f32 * chunk.cell;
+                if ox + span < min_x || ox > max_x || oz + span < min_z || oz > max_z {
+                    continue;
+                }
+                let (cmesh, _) = build_chunk_mesh(&field, &theme, chunk, true, false);
+                for tri in cmesh.indices.as_chunks::<3>().0 {
+                    let a = cmesh.positions[tri[0] as usize];
+                    let b = cmesh.positions[tri[1] as usize];
+                    let c = cmesh.positions[tri[2] as usize];
+                    let t_min_x = a[0].min(b[0]).min(c[0]);
+                    let t_max_x = a[0].max(b[0]).max(c[0]);
+                    let t_min_z = a[2].min(b[2]).min(c[2]);
+                    let t_max_z = a[2].max(b[2]).max(c[2]);
+                    if t_max_x >= min_x && t_min_x <= max_x && t_max_z >= min_z && t_min_z <= max_z
+                    {
+                        local_terrain_tris.push((a, b, c));
+                    }
+                }
+            }
+            assert!(
+                !local_terrain_tris.is_empty(),
+                "branch #{idx} ({label} @ {at_m}m) should overlap terrain chunk mesh"
+            );
+
+            let branch_all_tris: Vec<([f32; 3], [f32; 3], [f32; 3])> = run
+                .mesh
+                .positions
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|t| (t[0], t[1], t[2]))
+                .collect();
+            let branch_carriage_tris: Vec<([f32; 3], [f32; 3], [f32; 3])> = run
+                .mesh
+                .positions
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .zip(run.mesh.uvs.as_chunks::<3>().0.iter())
+                .filter(|(_, u)| {
+                    let u_min = u[0][0].min(u[1][0]).min(u[2][0]);
+                    let u_max = u[0][0].max(u[1][0]).max(u[2][0]);
+                    u_min >= 1.5 / 9.0 - 0.01 && u_max <= 7.5 / 9.0 + 0.01
+                })
+                .map(|(p, _)| (p[0], p[1], p[2]))
+                .collect();
+
+            let actual_main_y = |x: f32, z: f32| -> Option<f32> {
+                let mut hit: Option<f32> = None;
+                for &(a, b, c) in &local_main_tris {
+                    if let Some(y) = triangle_y_at_xz(a, b, c, x, z) {
+                        hit = Some(hit.map_or(y, |prev| prev.min(y)));
+                    }
+                }
+                hit
+            };
+
+            let mut edge_verts_checked = 0_usize;
+            let mut away_carriage_checked = 0_usize;
+            let mut tip_verts_checked = 0_usize;
+            let mut shoulder_seam_checked = 0_usize;
+            let mut lane_terrain_checked = 0_usize;
+
+            // 1. Check every branch vertex: NEVER inside black asphalt (< 2.25 m), tucked cleanly
+            //    under the outer white edge line (2.25..2.42 m), and hugging terrain beyond.
+            for (pos, uv) in run.mesh.positions.iter().zip(&run.mesh.uvs) {
+                let (main_dist, _, _) = main_road_deck_y_at(Some(&course), &field, pos[0], pos[2]);
+                assert!(
+                    main_dist >= BRANCH_MAIN_EDGE_MIN_M,
+                    "branch #{idx} ({label} @ {at_m}m) emitted vertex inside main black asphalt: main_dist={main_dist:.3}m"
+                );
+                if main_dist <= 2.42
+                    && let Some(main_y) = actual_main_y(pos[0], pos[2])
+                {
+                    edge_verts_checked += 1;
+                    assert!(
+                        pos[1] <= main_y - 0.02,
+                        "branch #{idx} ({label} @ {at_m}m, bank={bank_deg:.2}°) edge vertex at main_dist={main_dist:.2}m poked above white edge line: branch_y={:.4} vs actual_main_y={:.4}",
+                        pos[1],
+                        main_y
+                    );
+                }
+
+                let ground_y = field.height(pos[0], pos[2]);
+                let visible_ground_y = sample_max_y(&local_terrain_tris, pos[0], pos[2])
+                    .map_or(ground_y, |ty| ground_y.max(ty));
+                let u = uv[0];
+                let s_m = uv[1];
+                if main_dist >= BRANCH_SEAM_BLEND_END_M {
+                    if (1.5 / 9.0 - 0.01..=7.5 / 9.0 + 0.01).contains(&u)
+                        && s_m <= length_m - BRANCH_TAIL_TAPER_M
+                    {
+                        away_carriage_checked += 1;
+                        let delta = (pos[1] - visible_ground_y).abs();
+                        assert!(
+                            delta <= 0.12,
+                            "branch #{idx} ({label}) carriageway at s={s_m:.1}m u={u:.2} hovered from visible ground: y={:.4} vs visible_ground={:.4} (delta={delta:.4}m)",
+                            pos[1],
+                            visible_ground_y
+                        );
+                    }
+                    if u <= 0.01 || u >= 0.99 {
+                        assert!(
+                            pos[1] <= ground_y - 0.10,
+                            "branch #{idx} ({label}) outer skirt at s={s_m:.1}m must bury below ground: y={:.4} vs ground={:.4}",
+                            pos[1],
+                            ground_y
+                        );
+                    }
+                }
+                if (s_m - length_m).abs() < 0.05 {
+                    tip_verts_checked += 1;
+                    assert!(
+                        pos[1] < ground_y - 0.10,
+                        "branch #{idx} ({label}) far tip must bury cleanly below ground: y={:.4} vs ground={:.4}",
+                        pos[1],
+                        ground_y
+                    );
+                }
+            }
+
+            // 2. Check triangle edges & centroids so ZERO branch triangles cross into `< 2.25 m`.
+            for &(a, b, c) in &branch_all_tris {
+                let probes = [
+                    [
+                        (a[0] + b[0]) * 0.5,
+                        (a[1] + b[1]) * 0.5,
+                        (a[2] + b[2]) * 0.5,
+                    ],
+                    [
+                        (b[0] + c[0]) * 0.5,
+                        (b[1] + c[1]) * 0.5,
+                        (b[2] + c[2]) * 0.5,
+                    ],
+                    [
+                        (c[0] + a[0]) * 0.5,
+                        (c[1] + a[1]) * 0.5,
+                        (c[2] + a[2]) * 0.5,
+                    ],
+                    [
+                        (a[0] + b[0] + c[0]) / 3.0,
+                        (a[1] + b[1] + c[1]) / 3.0,
+                        (a[2] + b[2] + c[2]) / 3.0,
+                    ],
+                ];
+                for p in probes {
+                    let (main_dist, _, _) = main_road_deck_y_at(Some(&course), &field, p[0], p[2]);
+                    assert!(
+                        main_dist >= BRANCH_MAIN_EDGE_MIN_M,
+                        "branch #{idx} ({label} @ {at_m}m) triangle probe entered main black asphalt: main_dist={main_dist:.3}m"
+                    );
+                }
+            }
+
+            // 3. 3-Mesh verification across the junction (`at_m - 12..=at_m + 12`):
+            //    (a) ZERO terrain chunk triangles poke above banked main asphalt inside `|lat| <= 2.40 m`.
+            //    (b) ZERO branch triangles overlap the main black asphalt inside `|lat| <= 2.24 m`.
+            //    (c) Across the outer shoulder (`2.5..7.0 m`), the branch carriageway stays strictly
+            //        above `build_chunk_mesh` terrain triangles so ZERO green-grass gap appears.
+            for ds in -12..=12 {
+                let s = at_m + ds as f64;
+                let p = course.position_at(s);
+                let t = course.tangent_at(s);
+                let side = flat_right(t);
+                for &d_lat in &[-2.4_f32, -2.2, -1.5, -0.5, 0.0, 0.5, 1.5, 2.2, 2.4] {
+                    let wx = p[0] + side[0] * d_lat;
+                    let wz = p[2] + side[2] * d_lat;
+                    if let Some(main_y) = actual_main_y(wx, wz) {
+                        if let Some(terr_y) = sample_max_y(&local_terrain_tris, wx, wz) {
+                            lane_terrain_checked += 1;
+                            assert!(
+                                terr_y <= main_y - 0.03,
+                                "branch #{idx} ({label} @ {at_m}m) terrain chunk triangle poked into banked main asphalt at s={s:.0} lat={d_lat:+.1}: terr_y={terr_y:.4} vs main_y={main_y:.4}"
+                            );
+                        }
+                        if d_lat.abs() <= 2.24 {
+                            assert!(
+                                sample_max_y(&branch_all_tris, wx, wz).is_none(),
+                                "branch #{idx} ({label} @ {at_m}m) emitted triangle inside main black asphalt at s={s:.0} lat={d_lat:+.1}"
+                            );
+                        }
+                    }
+                }
+                for &out_lat in &[2.5_f32, 2.8, 3.2, 3.6, 4.0, 4.5, 5.5, 7.0] {
+                    let lat = side_sign * out_lat;
+                    let wx = p[0] + side[0] * lat;
+                    let wz = p[2] + side[2] * lat;
+                    if let Some(terr_y) = sample_max_y(&local_terrain_tris, wx, wz)
+                        && let Some(branch_y) = sample_max_y(&branch_carriage_tris, wx, wz)
+                    {
+                        shoulder_seam_checked += 1;
+                        assert!(
+                            branch_y >= terr_y + 0.01,
+                            "branch #{idx} ({label} @ {at_m}m) green-grass gap at s={s:.0} out_lat={out_lat:.1}m: branch_y={branch_y:.4} < terr_y={terr_y:.4}"
+                        );
+                    }
+                }
+            }
+
+            assert!(
+                edge_verts_checked > 0 && lane_terrain_checked > 0 && shoulder_seam_checked > 0,
+                "branch #{idx} ({label}) should verify edge verts ({edge_verts_checked}), lane terrain ({lane_terrain_checked}), and shoulder seam ({shoulder_seam_checked})"
+            );
+            assert!(
+                away_carriage_checked > 0 && tip_verts_checked > 0,
+                "branch #{idx} ({label}) should have away-from-road carriageway & tip vertices"
+            );
+        }
+
+        assert!(
+            saw_banked_junction,
+            "Penguin Pass regression test must cover at least one banked curve junction"
         );
     }
 }

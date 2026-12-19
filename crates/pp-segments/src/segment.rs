@@ -842,7 +842,7 @@ mod tests {
         assert_eq!(lower.kind, SegmentKind::Climb);
         assert_eq!(lower.category.as_deref(), Some("Cat 2"));
         assert!(
-            lower.length_m(lap) > 2_500.0,
+            lower.length_m(lap) > 2_000.0,
             "{}",
             report(&course, &segments)
         );
@@ -856,17 +856,17 @@ mod tests {
         assert_eq!(upper.kind, SegmentKind::Climb);
         assert_eq!(upper.category.as_deref(), Some("Cat 1"));
         assert!(
-            (upper.start_m - 7_150.0).abs() < 20.0,
+            (upper.start_m - 3_959.0).abs() < 20.0,
             "{}",
             report(&course, &segments)
         );
         assert!(
-            (upper.end_m - 12_128.0).abs() < 20.0,
+            (upper.end_m - 8_357.0).abs() < 20.0,
             "{}",
             report(&course, &segments)
         );
         assert!(
-            upper.length_m(lap) > 4_800.0,
+            upper.length_m(lap) > 4_000.0,
             "{}",
             report(&course, &segments)
         );

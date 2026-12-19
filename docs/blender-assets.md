@@ -122,14 +122,38 @@ leave it as a follow-up fix:
 | Giant redwoods (`pp_redwood_*`) | **`-3.20 m` to `-4.20 m`** | Wide dramatic fluted buttress roots flaring cleanly into the slope with continuous furrowed bark UVs and a closed bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
 | Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`, `pp_dead_bush_*`) | **`-0.45 m`** | Solid tapered woody root-stem / darkened lower foliage skirt below `Z = 0`, closed at the bottom. | `origin_at_base: false`, `lift_m: 0.0` |
 | Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **`-0.50 m`** cobbles, **`-1.60 m`** rocks, **`-5.50 m`** cliffs | Flared solid bedrock skirt below `Z = 0` with continuous rock UVs and closed bottom cap. | `origin_at_base: false`, `lift_m: 0.0` |
-| Buildings, village props, walls, fences, arches, markers | **`-0.80 m`** (fences, fountains, posts, delineators) to **`-1.20 m`..`-2.00 m`** (houses, church, winery, farmhouse, stone walls, arches) | Extend battered stone plinths, masonry footings, or timber post roots cleanly below `Z = 0` with continuous world-aligned stone/wood UVs. | `origin_at_base: false`, `lift_m: 0.0` |
-| Horizon landmark (`pp_mount_penguin`) | **`-85.0 m`** concave buried apron | Sweeping snow-blanketed left ridge and sheer granite cliff flaring concavely into `-85 m` for seamless seating on the alpine horizon range; snow-capped crown reads +152 m above datum. | `origin_at_base: false`, `lift_m: 0.0` |
+| Buildings, village props, walls, fences, arches, markers | **`-0.80 m`** (fences, fountains, posts, delineators) to **`-1.20 m`..`-2.00 m`** (houses, church, winery, farmhouse, stone walls, arches) | Extend battered stone plinths, masonry footings, or timber post roots cleanly below `Z = 0` with continuous world-aligned stone/wood UVs. **Every exterior doorway must also carry sub-stairs below `Z = 0`** (see below). | `origin_at_base: false`, `lift_m: 0.0` |
+| Horizon landmark (`pp_mount_penguin`) | **`-100.0 m`** concave buried apron | The granite flanks widen below the datum to seat the peak in the horizon range. The snowy crown is at +226 m. | `origin_at_base: false`, `lift_m: 0.0` |
 | Datum-contract exceptions (`pp_bridge`, `pp_viaduct`, `pp_water`, small grass/flower tufts) | `0.0 m` (or `-0.12 m` stem if helpful) | Only when contact at `Z = 0` is part of a rideable deck / modular water port contract or tiny flat groundcover. | `origin_at_base: true`, `lift_m: 0.0` |
 
+### Sub-stairs for exterior doors on slopes
+
+A buried sub-foundation prevents a building from floating, but if its doorstep
+stops at `Z = 0.0`, any door facing downhill opens straight onto a sheer
+masonry drop. For all **new** buildings and doorways:
+
+- **Continue the entrance steps down below `Z = 0.0` to the foundation depth**
+  (typically `-1.20 m` to `-2.00 m`) as solid, closed **sub-stairs** (`~0.18–0.22 m`
+  risers, `~0.28–0.34 m` treads) flanked by stepped or sloped stone/timber cheek
+  walls (or stringers) extending solidly down to the same buried base plane.
+- **On flat ground**, the terrain cleanly buries everything below `Z = 0.0`, so
+  only the normal doorstep/stoop is visible.
+- **On a hillside**, the terrain naturally slices across the buried staircase so
+  however far downhill the ground drops, real steps walk straight down to meet
+  the terrain — never a sheer wall drop under a door.
+- **Side-door / tight-footprint option:** When an outward stair run would jut
+  into a narrow street or road shoulder, run the sub-stairs **parallel to the
+  facade** from a small landing stoop (with a cheek wall / handrail on the outer
+  side) down to the buried foundation depth.
+- Keep world-aligned masonry/timber UVs continuous across both the above-ground
+  stoop and the buried sub-stairs, and keep the entire stair block solid and
+  outward-wound (`0` inverted closed shells).
+
 **Preview gate:** Keep the turntable studio floor at `Z = 0.0` so flat-ground
-seating reads clearly, AND verify buried roots/foundations on a **35° test
-slope** (or translucent `Z = 0` datum render, like `pp_pines_roots.png`) before
-exporting to `manifest.json`.
+seating reads clearly, AND verify buried roots, foundations, and doorway
+sub-stairs on a **35° test slope** (oriented so the main door faces downhill, or
+translucent `Z = 0` datum render, like `pp_pines_roots.png`) before exporting to
+`manifest.json`.
 
 ## Polygon detail floors & budgets
 
@@ -152,7 +176,7 @@ these triangle ranges on first authoring:
 | Grass tufts, ferns, wildflowers | **80 – 450** | Curved multi-segment opaque 3D blades/fronds and multi-petal blooms (zero hair-thin alpha cards that shimmer at 800p). |
 | Rocks & cliffs (`pp_rock_*`, `pp_cliff_*`) | **300 – 800** | Multi-lobe stepped cleavage planes (`bmesh.ops.bisect_plane`), secondary fracture ledges, 1-segment chamfer bevels on sharp ridges, buried bedrock skirts (`-0.5`..`-5.5 m`). |
 | Small roadside & village props (fences, milestones, benches, fountains) | **300 – 1,200** | Chamfered timber/stone members, through-pegs/brackets/caps, stepped bases, buried footings (`-0.80`..`-1.20 m`). |
-| Hero architecture, crossings & landmarks | **2,000 – 8,000** | Real roof thickness, exposed rafters/brackets, recessed doors/windows with mullions & shutters, chamfered quoins/plinths, continuous world-aligned stone/wood UVs, buried stone foundations (`-1.20`..`-2.00 m`). |
+| Hero architecture, crossings & landmarks | **2,000 – 8,000** | Real roof thickness, exposed rafters/brackets, recessed doors/windows with mullions & shutters, chamfered quoins/plinths, continuous world-aligned stone/wood UVs, buried stone foundations (`-1.20`..`-2.00 m`), and descending doorway sub-stairs below `Z = 0`. |
 
 ## Stylized road surface textures
 
@@ -412,12 +436,12 @@ glTF `-Z` with soles at `Y = 0.0`, animated by `CrowdGroup`
 ## Horizon peak (`pp_mount_penguin`)
 
 [`tools/models/pp_mount_penguin.py`](../tools/models/pp_mount_penguin.py) builds
-Mount Penguin as a **28,312-triangle** smooth-shaded natural alpine granite
-mountain peak whose summit crag forms a Mount-Rushmore-style penguin head
-(237 m tall AABB, +152 m snow-capped crown, **−85.0 m** concave buried mountain
-apron, +48° 3/4 gaze with a proud wedge granite beak, sweeping sunlit left snow
-ridge, selective 34° geological creases, 1024×1024 `mount_penguin_rock.png`,
-`origin_at_base: false`, `lift_m: 0.0`).
+Mount Penguin from a continuous summit shell and five flanking ridges
+(19,740 triangles). A hollow beneath the cornice casts the eye shadow. The
+overhang uses the same granite and snow as the slopes. U encodes snow depth
+in `rock_snowline.png`, so the snow edge can cross a triangle without splitting
+its normals. Keep the slope normals smooth and paint occlusion on the shared
+vertices; colouring after an edge split made the triangulation visible.
 
 | Attempt | Why it failed |
 | --- | --- |

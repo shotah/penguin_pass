@@ -222,13 +222,49 @@ triangles, 27 m tall). Authored for future course placement; registered in
 
 ## `pp_mount_penguin`
 
-`tools/models/pp_mount_penguin.py` — smooth-shaded 237 m monumental natural
-alpine granite peak whose summit crag forms a Mount-Rushmore-style penguin head
-(28,312 triangles, +152 m snow-capped crown, −85.0 m concave buried mountain
-apron for seamless embedding into the alpine horizon range, +48° 3/4 gaze,
-sweeping snow-blanketed left ridge, selective 34° geological creases).
-Self-contained 1024×1024 `mount_penguin_rock.png` (shared with `pp_massifs.py`).
-`kind: landmark`; `origin_at_base: false`, `lift_m: 0.0`.
+`tools/models/pp_mount_penguin.py` (Blender 5.3, 2026-12-18, CC0 1.0) —
+19,740 triangles, +226 m crown, −100 m buried apron. A shaded hollow and
+snow-covered overhang in the summit rock suggest a penguin from the valley.
+The script generates `rock_snowline.png` (512×512) from the grain of the
+pack's original `mount_penguin_rock.png`. All five mountains share the new texture.
+`kind: landmark`; `origin_at_base: false`, `lift_m: 0.0`; measured AABB
+`683.4 × 326.0 × 546.9 m`, footprint radius `364.5 m`.
+
+## Penguin Pass Pass 2 alpine showcase kit (11 models)
+
+Flatpak Blender 5.3 scripts (authored 2026-12-18, CC0 1.0), one glTF per
+`tools/models/<id>.py`. Meshes bury stone plinths, pier footings, or fence
+struts below grade where noted (`origin_at_base: false`, `lift_m: 0.0`).
+Shared material-named textures under `textures/` (`mat_alpine_stone.png`,
+`mat_alpine_wood.png`, `mat_alpine_plaster.png`, `mat_alpine_roof_slate.png`,
+`mat_forged_iron.png`, `mat_granite_flagstone.png`, `mount_penguin_rock.png`,
+`road_props_paint.png`, `town_hall_copper.png`, `lookout_tower_glass.png`,
+`bridge_covered_red.png`); per-shell outward winding verified with **0**
+inverted closed shells on export.
+
+| id | triangles | height_m | kind | textures / notes |
+| --- | ---: | ---: | --- | --- |
+| `pp_alpine_lodge` | 5,788 | 13.96 | landmark | `mat_alpine_stone.png`, `mat_alpine_plaster.png`, `mat_alpine_wood.png`, `mat_alpine_roof_slate.png`, `lookout_tower_glass.png` — plinth to Y = −3.8 m |
+| `pp_pass_monument` | 2,970 | 6.82 | landmark | `mat_alpine_stone.png`, `mat_granite_flagstone.png`, `mat_alpine_wood.png`, `mat_forged_iron.png` — plinth to Y = −1.95 m |
+| `pp_gondola_station` | 4,668 | 11.261 | landmark | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_alpine_roof_slate.png`, `mat_forged_iron.png`, `bridge_covered_red.png` — plinth to Y = −3.3 m |
+| `pp_gondola_pylon` | 3,172 | 18.5 | landmark | `mat_alpine_stone.png`, `mat_forged_iron.png`, `bridge_covered_red.png` — footing to Y = −2.51 m |
+| `pp_snow_fence` | 948 | 2.299 | prop | `mat_alpine_wood.png`, `mat_forged_iron.png` — 6.0 m module, struts to Y = −0.9 m |
+| `pp_alpine_chapel` | 4,200 | 13.82 | landmark | `mat_alpine_plaster.png`, `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_alpine_roof_slate.png`, `town_hall_copper.png` — plinth to Y = −2.5 m |
+| `pp_road_junction_sign` | 992 | 3.82 | prop | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_forged_iron.png`, `road_props_paint.png` — footing to Y = −0.9 m |
+| `pp_road_barrier_gate` | 1,280 | 2.15 | prop | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_forged_iron.png`, `bridge_covered_red.png` — piers to Y = −1.2 m |
+| `pp_ski_rack_bench` | 1,892 | 2.539 | prop | `mat_alpine_wood.png`, `mat_alpine_stone.png`, `bridge_covered_red.png`, `road_props_paint.png` — footings to Y = −0.8 m |
+| `pp_hay_barn` | 3,372 | 7.414 | landmark | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_alpine_roof_slate.png` — staddle piers to Y = −2.5 m |
+| `pp_snow_pole_marker` | 448 | 3.2 | prop | `mat_alpine_wood.png`, `road_props_paint.png`, `mat_forged_iron.png` — buried to Y = −0.8 m |
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_alpine_lodge.py"
+# …repeat per id under tools/models/
+```
+
+Previews: `tools/models/previews/pp_alpine_lodge.png`, `pp_pass_monument.png`,
+`pp_gondola_station.png`, `pp_gondola_pylon.png`, `pp_snow_fence.png`,
+`pp_alpine_chapel.png`, `pp_road_junction_sign.png`, `pp_road_barrier_gate.png`,
+`pp_ski_rack_bench.png`, `pp_hay_barn.png`, `pp_snow_pole_marker.png`.
 
 ## Arcade fish (`pp_fish`, `pp_fish_gold`)
 
@@ -411,6 +447,11 @@ courtyards:
 - `pp_fence_post` (78 triangles, `~0.20 × 0.20 m` chamfered corner/gateway post,
   `+1.22 m` pyramid cap, `-0.80 m` buried root, `origin_at_base: false`,
   `lift_m: 0.0`).
+- `pp_fence_gate` (`tools/models/pp_fence_gate.py`, 1,032 triangles, exact
+  `4.00 m` modular X span `-2.00..+2.00 m`, `+1.40 m` chamfered gate posts,
+  `-0.80 m` buried post roots, twin-leaf cross-braced alpine timber farm gate
+  with forged-iron strap hinges and drop-latch, `origin_at_base: false`,
+  `lift_m: 0.0`, reusing shared `mat_alpine_wood.png` and `mat_forged_iron.png`).
 - `textures/fence_timber.png` (256×256 seamless matte weathered larch/cedar).
 
 ## Stylized road ribbon textures (`road_cobble`, `road_brick`, `road_gravel`, `road_dirt`)
@@ -626,26 +667,16 @@ Preview: `tools/models/previews/pp_forest_clumps.png`.
 
 ## Hero alpine mountain massifs (`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque`)
 
-`tools/models/pp_massifs.py` (Blender 5.3, 2026-12-13) builds four monumental
-flat-shaded cleaved-granite alpine mountain massif glTFs (`kind: landmark`,
-`origin_at_base: false`, `lift_m: 0.0`) with buried `−80.0 m` mountain skirts,
-reusing `textures/mount_penguin_rock.png` (single opaque `Rock` surface +
-per-facet travel-poster glacial snow, cleaved slate granite, and pine-slate
-talus `COLOR_0`):
+`tools/models/pp_massifs.py` (Blender 5.3, revised 2026-12-18, CC0 1.0) builds
+four smooth-shaded alpine landmarks, each with 4,836 triangles and a closed
+−80 m skirt (`origin_at_base: false`, `lift_m: 0.0`). They use Mount Penguin's
+`textures/rock_snowline.png` on one opaque `Rock` surface. UVs follow the snow
+depth and `COLOR_0` carries ambient occlusion.
 
-- `pp_massif_horn` — Matterhorn-style sculpted pyramidal spire with 3 sweeping
-  concave knife-edge arêtes and snow couloirs (360 triangles,
-  `626.74 × 540.00 × 569.52 m`, `+460 m` summit, `−80 m` skirt).
-- `pp_massif_ridge` — Asymmetric Dolomite / Chamonix sawtooth massif crowning
-  into 3 stepped jagged needles along a diagonal crest (418 triangles,
-  `636.54 × 515.00 × 539.96 m`, `+435 m` summit, `−80 m` skirt).
-- `pp_massif_wall` — Broad monumental Eiger-style sheer cliff massif with
-  diagonal snow cornice crest, projecting granite buttresses, and perched
-  snowfield (418 triangles, `624.14 × 500.00 × 559.88 m`, `+420 m` summit,
-  `−80 m` skirt).
-- `pp_massif_cirque` — Sweeping crescent glacial amphitheatre framing a bright
-  terraced high snow bowl between twin rocky shoulder peaks (502 triangles,
-  `721.98 × 495.00 × 548.75 m`, `+415 m` summit, `−80 m` skirt).
+- `pp_massif_horn` — pyramidal spire with snow gullies, +456 m summit.
+- `pp_massif_ridge` — three stepped needles and snowy saddles, +438 m summit.
+- `pp_massif_wall` — broad cliff with a diagonal cornice, +424 m summit.
+- `pp_massif_cirque` — twin shoulders enclosing a glacier bowl, +416 m summit.
 
 ```text
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_massifs.py"
@@ -664,8 +695,8 @@ foundation skirts, `±4.25 m` clear envelope, `>= 5.65 m` headroom), reusing
 
 - `pp_avalanche_gallery_bay` — 8.0 m Swiss alpine avalanche snow-shed bay:
   solid cliff retaining wall (`−X`), sloped timber-rafter roof + snow-dusted
-  granite talus cap, open chamfered stone colonnade + parapet (`+X`) (764
-  triangles, `11.57 × 11.94 × 8.06 m`).
+  granite talus cap, open chamfered stone colonnade + parapet (`+X`) (960
+  triangles, `14.92 × 13.60 × 8.06 m`, footprint radius `10.0 m`).
 - `pp_rock_tunnel_bay` — 8.0 m stone barrel-vault tunnel bay with projecting
   interior stone rib arches, raised drainage curbs, warm glowing amber wall
   sconces, and sculpted granite outer rock hood (1,236 triangles,

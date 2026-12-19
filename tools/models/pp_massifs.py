@@ -20,23 +20,22 @@ palette of `pp_mount_penguin.py` (`docs/art-direction.md`, `docs/blender-assets.
 3. `pp_massif_wall` (~620-655 m span, +424 m summit, -80 m skirt, 4,836 tris):
    Monumental Eiger-style sheer cliff massif with a soaring diagonal snow
    cornice crest (+330 m West Bastion rising diagonally to +424 m Fortress Peak),
-   bold projecting granite buttresses, tilted rock strata ledges, perched
+   bold projecting granite buttresses, perched
    "White Spider" glacier snowfield, and sweeping snowy glacier back-slope.
 
 4. `pp_massif_cirque` (~695-735 m span, +418 m & +376 m twin shoulders, -80 m skirt, 4,836 tris):
    Broad crescent glacial amphitheatre with twin sculpted horn shoulders
-   cradling a smooth terraced alpine snow glacier bowl opening toward +Y
+   cradling a smooth glacier bowl opening toward +Y
    (glTF -Z, facing the valley).
 
 Technical contract:
 - Smooth shading (`f.smooth = True`) across the entire mountain surface +
-  gentle volume-preserving Taubin polish + selective `EdgeSplit` (`split_angle = 48°`)
+  gentle volume-preserving Taubin polish + selective 55° creases
   ONLY along genuine sharp glacial arêtes, cliff lips, and the flat -80 m base cap.
-- Continuous per-vertex linear `COLOR_0` evaluated from slope, altitude, mesh
-  curvature (concavity/convexity), strata waves, and smooth 3D FBM noise using
-  the exact `pp_mount_penguin.py` alpine palette.
+- Snow follows the slope, altitude and sheltered gullies. Vertex colours
+  carry ambient occlusion, not horizontal bands of baked-in lighting.
 - Single opaque, single-sided matte material (`Rock`, roughness 0.96, metallic 0.0,
-  specular 0.0) reusing `../textures/mount_penguin_rock.png` (never overwrites
+  specular 0.0) reusing `../textures/rock_snowline.png` (never overwrites
   the texture and writes zero duplicate PNGs into `models/`).
 
 Run:
@@ -55,13 +54,15 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pp_mount_penguin as alpine
+from pp_mount_penguin import clamp, fbm3_np, srgb_to_lin_scalar, sstep_np
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MODELS_DIR = os.path.join(ROOT, "godot", "assets", "penguin-pass", "models")
 TEX_DIR = os.path.join(ROOT, "godot", "assets", "penguin-pass", "textures")
 PREVIEW_DIR = os.path.join(ROOT, "tools", "models", "previews")
 
-ROCK_TEX_NAME = "mount_penguin_rock.png"
-TEX_MEAN_SRGB = 0.940
 SKIRT_Z = -80.0
 
 # Uniform hexagonal-lattice circular disk:
@@ -70,80 +71,11 @@ SKIRT_Z = -80.0
 # = 4,836 triangles per massif (uniform density, zero polar pinching!)
 HEX_RINGS = 26
 
-# Exact calibrated alpine travel-poster palette from `pp_mount_penguin.py` (sRGB)
-COL_SNOW_LIT = np.array([0.925, 0.948, 0.970])     # #ECF2F7 sunlit glacial snow
-COL_SNOW_MID = np.array([0.825, 0.875, 0.928])     # #D2DFED clean snow midtone
-COL_SNOW_SHADE = np.array([0.695, 0.770, 0.855])   # #B1C4DA cool alpine snow shadow
-
-COL_GRANITE_HI = np.array([0.565, 0.612, 0.668])   # #909CAA sunlit granite ridge
-COL_GRANITE_MID = np.array([0.455, 0.502, 0.562])  # #74808F alpine granite midtone
-COL_GRANITE_DK = np.array([0.320, 0.372, 0.440])   # #525F70 cool shaded cliff face
-COL_TALUS = np.array([0.275, 0.345, 0.355])        # #46585B lower pine-slate base blend
-
-
-# ---------------------------------------------------------------------------
-# Smooth Math & Quintic C2 3D Value Noise (matched to `pp_mount_penguin.py`)
-# ---------------------------------------------------------------------------
-
-
-def clamp(v: float, lo: float, hi: float) -> float:
-    return lo if v < lo else (hi if v > hi else v)
-
-
-def sstep_np(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
-    t = np.clip((x - e0) / (e1 - e0 + 1e-12), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
-
 
 def smax_np(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
     """C1 smooth maximum for organic mountain shoulder / sub-peak fusion."""
     h = np.clip(0.5 + 0.5 * (b - a) / max(k, 1e-4), 0.0, 1.0)
     return a * (1.0 - h) + b * h + k * h * (1.0 - h)
-
-
-def srgb_to_lin_np(c: np.ndarray) -> np.ndarray:
-    c = np.clip(c, 0.0, 1.0)
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-
-
-def srgb_to_lin_scalar(c: float) -> float:
-    c = clamp(c, 0.0, 1.0)
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def _hash3_np(ix: np.ndarray, iy: np.ndarray, iz: np.ndarray, salt: float) -> np.ndarray:
-    v = np.sin(ix * 127.1 + iy * 311.7 + iz * 74.7 + salt * 19.19) * 43758.5453123
-    return v - np.floor(v)
-
-
-def fbm3_np(x: np.ndarray, y: np.ndarray, z: np.ndarray, salt: float = 0.0) -> np.ndarray:
-    """Smooth low-frequency 3-octave 3D value noise with quintic C2 interpolation."""
-
-    def _vnoise(px, py, pz, s):
-        ix, iy, iz = np.floor(px), np.floor(py), np.floor(pz)
-        tx, ty, tz = px - ix, py - iy, pz - iz
-        sx = tx * tx * tx * (tx * (tx * 6.0 - 15.0) + 10.0)
-        sy = ty * ty * ty * (ty * (ty * 6.0 - 15.0) + 10.0)
-        sz = tz * tz * tz * (tz * (tz * 6.0 - 15.0) + 10.0)
-        c000 = _hash3_np(ix, iy, iz, s)
-        c100 = _hash3_np(ix + 1, iy, iz, s)
-        c010 = _hash3_np(ix, iy + 1, iz, s)
-        c110 = _hash3_np(ix + 1, iy + 1, iz, s)
-        c001 = _hash3_np(ix, iy, iz + 1, s)
-        c101 = _hash3_np(ix + 1, iy, iz + 1, s)
-        c011 = _hash3_np(ix, iy + 1, iz + 1, s)
-        c111 = _hash3_np(ix + 1, iy + 1, iz + 1, s)
-        x00 = c000 + (c100 - c000) * sx
-        x10 = c010 + (c110 - c010) * sx
-        x01 = c001 + (c101 - c001) * sx
-        x11 = c011 + (c111 - c011) * sx
-        return (x00 + (x10 - x00) * sy) * (1.0 - sz) + (x01 + (x11 - x01) * sy) * sz
-
-    return (
-        0.64 * _vnoise(x, y, z, salt)
-        + 0.26 * _vnoise(x * 2.03 + 3.1, y * 2.03 - 1.7, z * 2.03 + 5.3, salt + 11.7)
-        + 0.10 * _vnoise(x * 4.07 - 2.3, y * 4.07 + 4.9, z * 4.07 - 3.1, salt + 29.3)
-    )
 
 
 def dist_to_segment_2d(
@@ -312,10 +244,34 @@ def _assemble_massif_object(
     seed: float,
     peak_z_target: float,
     snow_base_z: float = 128.0,
-    split_angle_deg: float = 48.0,
     taubin_passes: int = 1,
 ) -> bpy.types.Object:
-    """Assemble smooth-sculpted massif + flared -80 m bedrock skirt, polish, paint COLOR_0, and apply selective EdgeSplit."""
+    """Sculpt the flanks, add the bedrock skirt, then shade the connected surface."""
+    # Split the broad flanks into spurs that fan out towards the valley.
+    # Fade them before the summits and perimeter to preserve each silhouette,
+    # and leave the glacial bowls smooth. No displacement repeats with height.
+    bearing = np.arctan2(y, x) + seed * 0.037
+    slope = sstep_np(0.04, 0.39, ur) * (1.0 - sstep_np(0.67, 1.0, ur))
+    slope *= (1.0 - 0.88 * couloir_mask) * (1.0 - sstep_np(0.65, 0.96, z / peak_z_target))
+    ribs = np.zeros_like(z)
+    for angle, sweep, width, height in (
+        (-2.95, 0.24, 0.32, 46), (-2.27, 0.12, 0.39, 62),
+        (-1.85, 0.27, 0.24, 38), (-1.12, -0.18, 0.32, 51),
+        (-0.46, -0.31, 0.23, 35), (0.04, 0.22, 0.38, 58),
+        (0.68, -0.11, 0.27, 44), (1.22, 0.16, 0.40, 50),
+        (1.70, 0.22, 0.29, 38), (2.50, -0.24, 0.40, 59),
+    ):
+        ribs += height * alpine._angular_arete_np(bearing, angle + sweep * ur, width, sharpness=0.048)
+    # Broad diagonal joint planes break up straight runs of rock without
+    # cutting repeated shelves through the snow.
+    joints = alpine._power_voronoi_planes_np(x, y, z, cell_size=83.0, salt=seed)
+    relief = slope * (ribs - 23.0 + 24.0 * joints)
+    z = np.maximum(0.0, z + 1.29 * relief)
+    flare = 1.0 + 0.0015 * relief
+    x, y = x * flare, y * flare
+    rock_bias = rock_bias + 0.85 * slope * sstep_np(19.0, 47.0, ribs)
+    couloir_mask = np.maximum(couloir_mask, slope * sstep_np(26.0, 8.0, ribs))
+
     bm = bmesh.new()
     v_couloir = bm.verts.layers.float.new("couloir")
     v_sbias = bm.verts.layers.float.new("sbias")
@@ -424,14 +380,9 @@ def _assemble_massif_object(
             avg = sum(nbrs, Vector((0.0, 0.0, 0.0))) / len(nbrs)
             curv_vals[i] = float((avg - v.co).dot(v.normal))
 
-    # Mark ONLY the flat bottom-cap perimeter sharp (EdgeSplit angle handles steep arêtes/cliff lips)
-    bm.edges.ensure_lookup_table()
+    # Preserve normal continuity across the slopes and the snow bowl.
     for e in bm.edges:
-        e.smooth = True
-    for k in range(n_p):
-        e = bm.edges.get((bot_ring[k], bot_ring[(k + 1) % n_p]))
-        if e is not None:
-            e.smooth = False
+        e.smooth = e.calc_face_angle(0.0) < math.radians(55.0)
 
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
@@ -442,7 +393,6 @@ def _assemble_massif_object(
     obj.data.materials.append(mat)
     bpy.context.collection.objects.link(obj)
 
-    assign_smooth_uvs(obj)
     paint_massif_vertex_colors(
         obj,
         curv=curv_vals,
@@ -454,17 +404,6 @@ def _assemble_massif_object(
         seed=seed,
     )
 
-    # Selective EdgeSplit: keeps snow couloirs, talus aprons, and sculpted flanks velvety smooth,
-    # while creasing ONLY genuine sharp high-angle glacial arêtes & sheer cliff lips!
-    mod = obj.modifiers.new(name="SelectiveAreteCrease", type="EDGE_SPLIT")
-    mod.use_edge_sharp = True
-    mod.use_edge_angle = True
-    mod.split_angle = math.radians(split_angle_deg)
-
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.select_all(action="DESELECT")
-    obj.select_set(True)
-    bpy.ops.object.modifier_apply(modifier=mod.name)
     obj.data.update()
     return obj
 
@@ -472,21 +411,6 @@ def _assemble_massif_object(
 # ---------------------------------------------------------------------------
 # Continuous Smooth UVs & `pp_mount_penguin.py`-Calibrated Vertex Colours
 # ---------------------------------------------------------------------------
-
-
-def assign_smooth_uvs(obj: bpy.types.Object) -> None:
-    """Continuous world-space UVs matching `pp_mount_penguin.py` (zero face-boundary seams)."""
-    mesh = obj.data
-    if not mesh.uv_layers:
-        mesh.uv_layers.new(name="UVMap")
-    uv_data = mesh.uv_layers.active.data
-    scale = 0.0050
-    for poly in mesh.polygons:
-        for li in poly.loop_indices:
-            co = mesh.vertices[mesh.loops[li].vertex_index].co
-            u = (co.x * 0.85 + co.y * 0.52) * scale
-            v = co.z * scale
-            uv_data[li].uv = (u, v)
 
 
 def paint_massif_vertex_colors(
@@ -499,131 +423,26 @@ def paint_massif_vertex_colors(
     snow_base_z: float,
     seed: float,
 ) -> None:
-    """Paint smooth continuous linear `COLOR_0` matching `pp_mount_penguin.py`'s exact palette.
-
-    Creates dramatic Swiss alpine travel-poster contrast:
-    - Gleaming sunlit snowfields draping upper shoulders, summit caps & curving glacial couloirs
-    - Rich sculpted dark slate-granite cliff ribs & wind-scoured arêtes
-    - Smooth pine-slate talus transition (`-80..+90 m`) melting into terrain & horizon fog!
-    """
+    """Deposit snow on sheltered slopes and leave windward buttresses bare."""
     mesh = obj.data
-    for layer in list(mesh.color_attributes):
-        mesh.color_attributes.remove(layer)
-    layer = mesh.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="CORNER")
-    mesh.color_attributes.active_color_index = 0
-    mesh.color_attributes.render_color_index = 0
-
     coords = np.array([tuple(v.co) for v in mesh.vertices], dtype=np.float64)
     vnorms = np.array([tuple(v.normal) for v in mesh.vertices], dtype=np.float64)
     vx, vy, vz = coords[:, 0], coords[:, 1], coords[:, 2]
-    nx, ny, nz = vnorms[:, 0], vnorms[:, 1], vnorms[:, 2]
-
-    # Gentle alpine morning directional cue (sun from viewer's upper-left +X/+Y/+Z)
-    sun_dir = np.array([0.52, 0.34, 0.78])
-    sun_dir = sun_dir / np.linalg.norm(sun_dir)
-    sun_ndotl = np.clip(nx * sun_dir[0] + ny * sun_dir[1] + nz * sun_dir[2], 0.0, 1.0)
-
-    broad_n = fbm3_np(vx * 0.0052, vy * 0.0052, vz * 0.0062, seed + 13.7) - 0.5
-    detail_n = fbm3_np(vx * 0.0110, vy * 0.0110, vz * 0.0130, seed + 47.3) - 0.5
-    strata_warp = (fbm3_np(vx * 0.0038, vy * 0.0038, vz * 0.0044, seed + 7.1) - 0.5) * 0.72
-    strata_phase = (vz / 64.0 + vx * 0.0024 + vy * 0.0014 + strata_warp) * math.tau
-    strata_w = np.sin(strata_phase) * 0.5 + 0.5
-
-    # ------------------------------------------------------------------
-    # 1. Sculpted Dark Alpine Slate-Granite & Lower Talus Apron
-    # ------------------------------------------------------------------
-    rock = (
-        COL_GRANITE_DK[None, :] * (1.0 - 0.80 * strata_w[:, None])
-        + COL_GRANITE_MID[None, :] * (0.80 * strata_w[:, None])
-    )
-    ridge_hi = np.clip(0.14 + 0.42 * np.clip(nz, 0.0, 1.0) + 0.36 * sun_ndotl + 0.10 * broad_n, 0.0, 1.0)[:, None]
-    rock = rock * (1.0 - 0.40 * ridge_hi) + COL_GRANITE_HI[None, :] * (0.40 * ridge_hi)
-
-    crevice_dk = sstep_np(0.4, 3.6, curv) * (1.0 - sstep_np(0.40, 0.68, nz)) * 0.44
-    rock = rock * (1.0 - crevice_dk[:, None]) + COL_GRANITE_DK[None, :] * crevice_dk[:, None]
-
-    # Smooth alpine pine-slate talus blend along the lower skirt (-80..+90 m)
-    talus_blend = sstep_np(92.0 + 24.0 * broad_n, -16.0, vz)
-    skirt_force = sstep_np(8.0, -24.0, vz)
-    talus_w = np.clip(np.maximum(talus_blend * 0.80, skirt_force * 0.94), 0.0, 1.0)[:, None]
-    rock = rock * (1.0 - talus_w) + COL_TALUS[None, :] * talus_w
-
-    # ------------------------------------------------------------------
-    # 2. Crisp, Lush Alpine Snowfields, Summit Caps & Curving Glacial Couloirs
-    # ------------------------------------------------------------------
-    alt_t = sstep_np(snow_base_z, peak_z * 0.86, vz)
-    curv_norm = np.clip(curv / 3.4, -1.0, 1.0)
-
-    slope_thresh = (
-        0.65
-        - 0.36 * alt_t
-        - 0.18 * np.clip(curv_norm, 0.0, 1.0)
-        + 0.20 * np.clip(-curv_norm, 0.0, 1.0)
-        - 0.24 * np.clip(snow_bias, -0.8, 1.2)
-        + 0.26 * np.clip(rock_bias, 0.0, 1.0)
-        + 0.08 * broad_n
-        + 0.04 * detail_n
-    )
-    general_snow = sstep_np(slope_thresh - 0.055, slope_thresh + 0.065, nz) * sstep_np(
-        snow_base_z - 22.0 + 22.0 * broad_n,
-        snow_base_z + 24.0 + 22.0 * broad_n,
-        vz,
-    )
-
-    # High summit snow draping (gleaming white upper shoulders & faces facing sky/sun)
-    summit_snow = (
-        sstep_np(peak_z * 0.56 + 20.0 * broad_n, peak_z * 0.78 + 20.0 * broad_n, vz)
-        * sstep_np(
-            0.20 + 0.13 * np.clip(rock_bias, 0.0, 1.0) + 0.16 * np.clip(-curv_norm, 0.0, 1.0),
-            0.35 + 0.13 * np.clip(rock_bias, 0.0, 1.0),
-            nz + 0.16 * sun_ndotl,
-        )
-    )
-
-    # Curving glacial snow couloirs: clean continuous white chutes snaking down gullies to ~95 m!
-    coul_alt = sstep_np(78.0 + 18.0 * broad_n, 130.0 + 18.0 * broad_n, vz)
-    coul_slope = sstep_np(0.18 + 0.05 * detail_n, 0.36 + 0.05 * detail_n, nz)
-    coul_snow = sstep_np(0.22, 0.54, couloir + 0.26 * np.clip(curv_norm, 0.0, 1.0)) * coul_alt * coul_slope
-
-    # Perched glacial snow shelves / cirque bowl / summit cornice snow
-    shelf_snow = (
-        sstep_np(0.22, 0.62, snow_bias)
-        * sstep_np(0.18, 0.38, nz)
-        * sstep_np(82.0 + 16.0 * broad_n, 130.0 + 16.0 * broad_n, vz)
-    )
-
-    # Wind-scoured granite arête exposure: keep bold convex rock ribs & sheer dark cliff faces exposed!
-    arete_scour = (
-        sstep_np(0.14, 0.68, -curv_norm)
-        * sstep_np(0.58, 0.24, nz)
-        * (0.56 + 0.40 * np.clip(rock_bias, 0.0, 1.0))
-    )
-    cliff_rock_guard = sstep_np(0.32, 0.14, nz) * (0.45 + 0.48 * np.clip(rock_bias, 0.0, 1.0))
-    scour = np.clip(np.maximum(arete_scour, cliff_rock_guard), 0.0, 0.88)
-
-    skirt_dry = sstep_np(56.0 + 18.0 * broad_n, 108.0 + 18.0 * broad_n, vz)
-    snow_amt = np.clip(
-        np.maximum.reduce([general_snow, summit_snow, coul_snow, shelf_snow]) * (1.0 - scour) * skirt_dry,
-        0.0,
-        1.0,
-    )
-
-    snow_lit = np.clip(0.16 + 0.44 * np.clip(nz, 0.0, 1.0) + 0.40 * sun_ndotl + 0.05 * broad_n, 0.0, 1.0)
-    snow_col = np.where(
-        snow_lit[:, None] < 0.48,
-        COL_SNOW_SHADE[None, :] * (1.0 - snow_lit[:, None] / 0.48) + COL_SNOW_MID[None, :] * (snow_lit[:, None] / 0.48),
-        COL_SNOW_MID[None, :] * (1.0 - (snow_lit[:, None] - 0.48) / 0.52) + COL_SNOW_LIT[None, :] * ((snow_lit[:, None] - 0.48) / 0.52),
-    )
-
-    srgb = rock * (1.0 - snow_amt[:, None]) + snow_col * snow_amt[:, None]
-
-    tex_lin = srgb_to_lin_scalar(TEX_MEAN_SRGB)
-    vc_lin = np.clip(srgb_to_lin_np(srgb) / tex_lin, 0.0, 1.0)
-
-    loop_vids = np.array([lp.vertex_index for lp in mesh.loops], dtype=np.int32)
-    loop_rgba = np.ones((len(mesh.loops), 4), dtype=np.float32)
-    loop_rgba[:, :3] = vc_lin[loop_vids]
-    layer.data.foreach_set("color", loop_rgba.ravel())
+    nz = vnorms[:, 2]
+    bed = fbm3_np(vx * 0.009, vy * 0.009, vz * 0.004, seed + 13.7) - 0.5
+    drift = fbm3_np((vx + 0.22 * vz) * 0.022, vy * 0.016, vz * 0.006, seed + 47.3) - 0.5
+    altitude = vz + 78.0 * bed + 65.0 * drift
+    high = sstep_np(snow_base_z, 0.91 * peak_z, altitude)
+    shelf = sstep_np(0.24, 0.72, nz)
+    shelter = np.tanh(curv / 3.8)
+    snow = 0.68 * high + 0.20 * shelf + 0.18 * shelter + 0.67 * drift
+    snow += 0.21 * snow_bias - 0.24 * rock_bias + 0.46 * couloir
+    snow *= sstep_np(0.0, snow_base_z + 31.0, altitude)
+    cap = sstep_np(0.56 * peak_z, 0.90 * peak_z, altitude)
+    depth = 0.13 + 0.74 * np.maximum(snow, cap) + 0.14 * bed
+    ao = 0.85 + 0.18 * nz + 0.27 * bed - 0.15 * shelter + 0.12 * drift
+    ao *= 0.65 + 0.35 * sstep_np(SKIRT_Z, 96.0, vz)
+    alpine.apply_snowline(mesh, depth, ao)
 
 
 # ---------------------------------------------------------------------------
@@ -683,15 +502,11 @@ def build_massif_horn(mat: bpy.types.Material) -> bpy.types.Object:
 
     z = z - 30.0 * couloir_mask * sstep_np(30.0, 145.0, z) * (1.0 - sstep_np(395.0, 450.0, z))
 
-    # 4. Natural warped granite strata ledges + broad organic alpine rock relief
-    strata_warp = (fbm3_np(x * 0.0040, y * 0.0040, z * 0.0046, 103.1) - 0.5) * 0.85
-    strata_phase = (z / 64.0 + x * 0.0024 + y * 0.0012 + strata_warp) * math.tau
-    strata_shelf = (3.8 * np.sin(strata_phase) + 1.4 * np.sin(strata_phase * 2.0 + 0.5)) * (1.0 - 0.72 * couloir_mask)
     macro_n = (fbm3_np(x * 0.0052, y * 0.0052, z * 0.0056, 117.3) - 0.5) * 28.0
 
     # Preserves full height of summit + west shoulder, then sweeps cleanly to Z = 0 (zero hat-brim!)
     ground_env = _outer_concave_ground(ur, start_u=0.46, power=1.42)
-    z = np.maximum(0.0, (z + (strata_shelf + macro_n) * sstep_np(16.0, 105.0, z)) * ground_env)
+    z = np.maximum(0.0, (z + macro_n * sstep_np(16.0, 105.0, z)) * ground_env)
     z[ur >= 0.999] = 0.0
 
     hook = sstep_np(225.0, 455.0, z)
@@ -725,7 +540,6 @@ def build_massif_horn(mat: bpy.types.Material) -> bpy.types.Object:
         seed=101.0,
         peak_z_target=456.0,
         snow_base_z=128.0,
-        split_angle_deg=48.0,
         taubin_passes=1,
     )
 
@@ -796,15 +610,11 @@ def build_massif_ridge(mat: bpy.types.Material) -> bpy.types.Object:
 
     z = z - 26.0 * np.maximum(c1, np.maximum(c2, c3)) * sstep_np(35.0, 150.0, z)
 
-    # 4. Natural warped granite strata + broad organic alpine rock sculpting
-    strata_warp = (fbm3_np(x * 0.0040, y * 0.0040, z * 0.0045, 209.3) - 0.5) * 0.80
-    strata_phase = (z / 60.0 + x * 0.0024 - y * 0.0011 + strata_warp) * math.tau
-    strata_shelf = (3.8 * np.sin(strata_phase) + 1.3 * np.sin(strata_phase * 2.0 + 0.4)) * (1.0 - 0.70 * couloir_mask)
     macro_n = (fbm3_np(x * 0.0052, y * 0.0052, z * 0.0056, 227.1) - 0.5) * 26.0
 
     # Start sweep at ur=0.50 so ALL 3 needles keep full height while outer flanks slope naturally!
     ground_env = _outer_concave_ground(ur, start_u=0.50, power=1.45)
-    z = np.maximum(0.0, (z + (strata_shelf + macro_n) * sstep_np(18.0, 105.0, z)) * ground_env)
+    z = np.maximum(0.0, (z + macro_n * sstep_np(18.0, 105.0, z)) * ground_env)
     z[ur >= 0.999] = 0.0
 
     z_max = float(np.max(z))
@@ -834,7 +644,6 @@ def build_massif_ridge(mat: bpy.types.Material) -> bpy.types.Object:
         seed=207.0,
         peak_z_target=438.0,
         snow_base_z=128.0,
-        split_angle_deg=48.0,
         taubin_passes=1,
     )
 
@@ -904,16 +713,11 @@ def build_massif_wall(mat: bpy.types.Material) -> bpy.types.Object:
     spider_chute = np.exp(-(((s_sc + 18.0 * np.sin(t_sc * math.pi)) / (24.0 + 18.0 * t_sc)) ** 2)) * np.sin(t_sc * math.pi)
     z = z - 20.0 * spider_chute * sstep_np(45.0, 150.0, z)
 
-    # 3. Clean diagonal tilted rock strata ledges (organic, zero grid-waffle!)
-    strata_warp = (fbm3_np(x * 0.0038, y * 0.0038, z * 0.0042, 311.7) - 0.5) * 0.72
-    strata_phase = (z / 68.0 - x * 0.0028 + strata_warp) * math.tau
-    front_wall_m = sstep_np(-15.0, 65.0, y)
-    strata_shelf = (3.8 * np.sin(strata_phase) + 1.2 * np.sin(strata_phase * 2.0 + 0.5)) * (0.40 + 0.60 * front_wall_m) * (1.0 - 0.75 * spider_shelf)
     macro_n = (fbm3_np(x * 0.0048, y * 0.0048, z * 0.0052, 331.3) - 0.5) * 24.0
 
     # Start sweep at ur=0.50 so full diagonal fortress wall & West Bastion sweep cleanly into foothills!
     ground_env = _outer_concave_ground(ur, start_u=0.50, power=1.45)
-    z = np.maximum(0.0, (z + (strata_shelf + macro_n) * sstep_np(16.0, 105.0, z)) * ground_env)
+    z = np.maximum(0.0, (z + macro_n * sstep_np(16.0, 105.0, z)) * ground_env)
     z[ur >= 0.999] = 0.0
 
     cornice_push = sstep_np(240.0, 415.0, z) * sstep_np(-45.0, 55.0, y)
@@ -948,7 +752,6 @@ def build_massif_wall(mat: bpy.types.Material) -> bpy.types.Object:
         seed=313.0,
         peak_z_target=424.0,
         snow_base_z=136.0,
-        split_angle_deg=48.0,
         taubin_passes=1,
     )
 
@@ -960,7 +763,7 @@ def build_massif_wall(mat: bpy.types.Material) -> bpy.types.Object:
 
 def build_massif_cirque(mat: bpy.types.Material) -> bpy.types.Object:
     """Broad crescent glacial amphitheatre (~715 m span, +416 m west horn &
-    +378 m east horn shoulders cradling a smooth terraced high snow glacier bowl
+    +378 m east horn shoulders cradling a smooth high snow glacier bowl
     opening toward +Y / glTF -Z, -80 m flared skirt).
     """
     ux, uy, ur, faces, outer_ids = _build_hex_disk_topology(HEX_RINGS)
@@ -977,7 +780,7 @@ def build_massif_cirque(mat: bpy.types.Material) -> bpy.types.Object:
     r_arc = np.hypot(dx_a / 1.08, dy_a / 0.94)
     th_arc = np.arctan2(dy_a, dx_a)
 
-    mouth_open = np.exp(-(((th_arc - math.pi * 0.5) / 0.88) ** 2))
+    mouth_open = np.exp(-((np.arctan2(dx_a, dy_a) / 0.88) ** 2))
     rim_profile = np.exp(-(((r_arc - 174.0) / 88.0) ** 2))
     # Smooth, dignified curved amphitheatre rim (NO tiny detached nose bump in center!)
     rim_h = (
@@ -998,13 +801,10 @@ def build_massif_cirque(mat: bpy.types.Material) -> bpy.types.Object:
     outer_e = _alpine_arete(x, y, 164.0, -16.0, 356.0, 304.0, -116.0, 0.0, 54.0, 112.0, curve_bow=-16.0, crest_soft=7.5, power=1.14)
     outer_bk = _alpine_arete(x, y, 0.0, -148.0, 326.0, 12.0, -266.0, 0.0, 62.0, 122.0, curve_bow=-14.0, crest_soft=9.0, power=1.18)
 
-    # 3. Smooth Terraced High Snow Glacier Bowl flowing gracefully out the valley mouth!
+    # 3. A continuous glacier ramp flows out through the cirque mouth.
     bowl_u = np.clip((y + 135.0) / 365.0, 0.0, 1.0)
     bowl_mask = np.exp(-((x / (150.0 + 44.0 * bowl_u)) ** 2)) * sstep_np(-170.0, -60.0, y) * (1.0 - sstep_np(158.0, 248.0, y))
-    glacier_ramp = (
-        262.0 * ((1.0 - bowl_u) ** 1.32)
-        + 12.0 * np.sin(bowl_u * math.tau * 2.3 - 0.5) * np.sin(bowl_u * math.pi)
-    ) * np.exp(-((x / 205.0) ** 2))
+    glacier_ramp = 262.0 * ((1.0 - bowl_u) ** 1.32) * np.exp(-((x / 205.0) ** 2))
 
     z = smax_np(headwall, glacier_ramp, 32.0)
     z = smax_np(z, horn_w, 26.0)
@@ -1022,14 +822,10 @@ def build_massif_cirque(mat: bpy.types.Material) -> bpy.types.Object:
     )
     z = z - 28.0 * inner_carve
 
-    # 4. Granite strata on outer arms & headwall (kept velvety smooth across the snow glacier bowl!)
-    strata_warp = (fbm3_np(x * 0.0038, y * 0.0038, z * 0.0042, 419.3) - 0.5) * 0.72
-    strata_phase = (z / 62.0 + x * 0.0020 - y * 0.0014 + strata_warp) * math.tau
-    strata_shelf = (3.8 * np.sin(strata_phase) + 1.2 * np.sin(strata_phase * 2.0)) * (1.0 - 0.82 * bowl_mask)
     macro_n = (fbm3_np(x * 0.0048, y * 0.0048, z * 0.0052, 439.1) - 0.5) * 22.0 * (1.0 - 0.55 * bowl_mask)
 
     ground_env = _outer_concave_ground(ur, start_u=0.52, power=1.45)
-    z = np.maximum(0.0, (z + (strata_shelf + macro_n) * sstep_np(16.0, 105.0, z)) * ground_env)
+    z = np.maximum(0.0, (z + macro_n * sstep_np(16.0, 105.0, z)) * ground_env)
     z[ur >= 0.999] = 0.0
 
     z_max = float(np.max(z))
@@ -1064,7 +860,6 @@ def build_massif_cirque(mat: bpy.types.Material) -> bpy.types.Object:
         seed=419.0,
         peak_z_target=416.0,
         snow_base_z=126.0,
-        split_angle_deg=48.5,
         taubin_passes=1,
     )
 
@@ -1074,106 +869,15 @@ def build_massif_cirque(mat: bpy.types.Material) -> bpy.types.Object:
 # ---------------------------------------------------------------------------
 
 
-def make_rock_material(tex_path: str) -> bpy.types.Material:
-    mat = bpy.data.materials.new(name="Rock")
-    nodes = mat.node_tree.nodes
-    links = mat.node_tree.links
-    nodes.clear()
-    out = nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    tex = nodes.new("ShaderNodeTexImage")
-    tex.image = bpy.data.images.load(tex_path, check_existing=True)
-    tex.image.reload()
-    vc = nodes.new("ShaderNodeVertexColor")
-    vc.layer_name = "Col"
-    mix = nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.blend_type = "MULTIPLY"
-    mix.inputs["Factor"].default_value = 1.0
-    links.new(tex.outputs["Color"], mix.inputs["A"])
-    links.new(vc.outputs["Color"], mix.inputs["B"])
-    links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.96
-    bsdf.inputs["Metallic"].default_value = 0.0
-    if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.0
-    links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    return mat
-
-
 def export_and_verify(obj: bpy.types.Object) -> dict:
     asset_id = obj.name
     os.makedirs(MODELS_DIR, exist_ok=True)
     path = os.path.join(MODELS_DIR, f"{asset_id}.gltf")
-    obj.location = (0.0, 0.0, 0.0)
-    obj.rotation_euler = (0.0, 0.0, 0.0)
-    obj.scale = (1.0, 1.0, 1.0)
-
-    bpy.ops.object.select_all(action="DESELECT")
-    obj.hide_viewport = False
-    obj.hide_render = False
-    obj.select_set(True)
-    bpy.context.view_layer.objects.active = obj
-
-    kw = dict(
-        filepath=path,
-        export_format="GLTF_SEPARATE",
-        use_selection=True,
-        export_apply=True,
-        export_yup=True,
-        export_texcoords=True,
-        export_normals=True,
-        export_materials="EXPORT",
-        export_image_format="AUTO",
-        export_vertex_color="ACTIVE",
-        export_all_vertex_colors=False,
-    )
-    try:
-        ret = bpy.ops.export_scene.gltf(**kw)
-    except TypeError:
-        kw.pop("export_all_vertex_colors", None)
-        ret = bpy.ops.export_scene.gltf(**kw)
-    if ret != {"FINISHED"}:
-        raise RuntimeError(f"glTF export failed for {asset_id}: {ret}")
-
+    alpine.export_gltf(obj, path)
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
 
-    uri = f"../textures/{ROCK_TEX_NAME}"
-    for img in doc.get("images", []):
-        old = img.get("uri", "")
-        if old and not old.startswith("../textures/"):
-            stray = os.path.join(MODELS_DIR, old)
-            if os.path.isfile(stray):
-                os.remove(stray)
-        img["uri"] = uri
-        img["name"] = ROCK_TEX_NAME
-        img.pop("mimeType", None)
-        img.pop("bufferView", None)
-
-    used_ext = doc.setdefault("extensionsUsed", [])
-    if "KHR_materials_specular" not in used_ext:
-        used_ext.append("KHR_materials_specular")
-
-    for mat in doc.get("materials", []):
-        mat["name"] = "Rock"
-        mat["alphaMode"] = "OPAQUE"
-        mat.pop("alphaCutoff", None)
-        mat["doubleSided"] = False
-        pbr = mat.setdefault("pbrMetallicRoughness", {})
-        pbr["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
-        pbr["metallicFactor"] = 0.0
-        pbr["roughnessFactor"] = 0.96
-        mat.setdefault("extensions", {})["KHR_materials_specular"] = {"specularFactor": 0.0}
-
-    for node in doc.get("nodes", []):
-        for k in ("translation", "rotation", "scale", "matrix"):
-            node.pop(k, None)
-
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(doc, f, indent=2)
-        f.write("\n")
-
+    uri = f"../textures/{alpine.TEX_NAME}"
     with open(path[:-5] + ".bin", "rb") as bf:
         blob = bf.read()
 
@@ -1207,6 +911,9 @@ def export_and_verify(obj: bpy.types.Object) -> dict:
     signed_vol = float(np.sum(np.einsum("ij,ij->i", v0, face_cross)) / 6.0)
     face_len = np.linalg.norm(face_cross, axis=1, keepdims=True)
     valid = face_len[:, 0] > 1e-8
+    assert np.all(valid), f"{asset_id}: degenerate triangle"
+    shells, inverted, _ = alpine._check_closed_shells(pos, indices)
+    assert shells == 1 and not inverted, f"{asset_id}: invalid mountain shell"
     face_n = face_cross[valid] / face_len[valid]
 
     avg_n = nrm[indices[valid, 0]] + nrm[indices[valid, 1]] + nrm[indices[valid, 2]]
@@ -1227,10 +934,8 @@ def export_and_verify(obj: bpy.types.Object) -> dict:
     else:
         c_lin = np.frombuffer(blob, dtype="<f4", count=c_acc["count"] * ncomp, offset=c_start).reshape(-1, ncomp)[:, :3]
 
-    tex_lin = srgb_to_lin_scalar(TEX_MEAN_SRGB)
-    eff_lin = np.clip(c_lin * tex_lin, 0.0, 1.0)
-    eff_srgb = np.where(eff_lin <= 0.0031308, 12.92 * eff_lin, 1.055 * (eff_lin ** (1.0 / 2.4)) - 0.055)
-    luma = 0.2126 * eff_srgb[:, 0] + 0.7152 * eff_srgb[:, 1] + 0.0722 * eff_srgb[:, 2]
+    assert c_lin.min() >= 0.27 - 1 / 65535 and c_lin.min() < 0.9
+    luma = alpine.snowline_luma(doc, blob, c_lin)
     luma_min, luma_max = float(luma.min()), float(luma.max())
 
     mins = pos.min(axis=0)
@@ -1434,7 +1139,7 @@ def render_contact_sheet(massifs: list[bpy.types.Object]) -> None:
         m.hide_render = False
     _render_panel(
         scene,
-        cam_loc=Vector((180.0, 2650.0, 620.0)),
+        cam_loc=Vector((180.0, 2950.0, 620.0)),
         target=Vector((10.0, -10.0, 195.0)),
         lens=36.0,
         rx=pw,
@@ -1455,13 +1160,13 @@ def render_contact_sheet(massifs: list[bpy.types.Object]) -> None:
         m.hide_render = False
 
     if mp is not None:
-        mp.location = (0.0, 40.0, 85.0)
-        mp.scale = (2.65, 2.65, 2.65)
+        mp.location = (0.0, 40.0, 0.0)
+        mp.scale = (2.3, 2.3, 2.3)
         mp.hide_render = False
 
     _render_panel(
         scene,
-        cam_loc=Vector((0.0, 2280.0, 240.0)),
+        cam_loc=Vector((0.0, 3210.0, 240.0)),
         target=Vector((0.0, -40.0, 220.0)),
         lens=35.0,
         rx=pw,
@@ -1516,11 +1221,7 @@ def main() -> int:
     do_export = "--preview-only" not in sys.argv
     clear_scene()
 
-    tex_path = os.path.join(TEX_DIR, ROCK_TEX_NAME)
-    if not os.path.isfile(tex_path):
-        raise RuntimeError(f"Missing shared alpine rock texture: {tex_path}")
-
-    mat = make_rock_material(tex_path)
+    mat = alpine.build_rock_material(alpine.ensure_rock_texture(TEX_DIR))
     massifs = [
         build_massif_horn(mat),
         build_massif_ridge(mat),

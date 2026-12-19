@@ -289,6 +289,10 @@ pub enum RoadFurniture {
     QuayWall,
     /// Forged-iron town street lamps along the curb.
     TownLamps,
+    /// High-alpine timber snow-drift fence along the windward verge.
+    SnowFence,
+    /// Orange-and-black alpine winter snow-depth marker poles along the verge.
+    SnowPoles,
 }
 
 fn default_scatter_density() -> f32 {
@@ -419,6 +423,52 @@ pub enum GalleryKind {
     RockTunnel,
 }
 
+fn default_branch_angle_deg() -> f32 {
+    65.0
+}
+
+fn default_branch_length_m() -> f32 {
+    70.0
+}
+
+fn default_branch_width_m() -> f32 {
+    5.8
+}
+
+fn default_branch_surface() -> RoadSurface {
+    RoadSurface::Smooth
+}
+
+/// A fake connecting side-road branching off the main centerline (pass fork, village spur).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BranchRoad {
+    /// Distance along the forward centerline in metres (`0.0 <= at_m < length_m`).
+    pub at_m: f64,
+    /// Which side of the main road the spur branches toward (`Left` or `Right` only).
+    pub side: LandmarkSide,
+    /// Branching angle away from the forward road tangent in degrees (`20.0..=160.0`, default `65.0`).
+    #[serde(default = "default_branch_angle_deg")]
+    pub angle_deg: f32,
+    /// Length of the spur road in metres (`15.0..=250.0`, default `70.0`).
+    #[serde(default = "default_branch_length_m")]
+    pub length_m: f32,
+    /// Carriageway plus shoulder ribbon width in metres (`3.0..=9.0`, default `5.8`).
+    #[serde(default = "default_branch_width_m")]
+    pub width_m: f32,
+    /// Surface type of the spur road (default smooth pavement).
+    #[serde(default = "default_branch_surface")]
+    pub surface: RoadSurface,
+    /// Average longitudinal grade of the spur away from the main road, percent (`-18.0..=18.0`).
+    #[serde(default)]
+    pub grade_pct: f32,
+    /// When `true`, place a closed-pass barrier gate across the spur ~16 m down the branch.
+    #[serde(default)]
+    pub closed_gate: bool,
+    /// Optional route or destination note for debugging and route clarity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
 /// One overhead alpine avalanche gallery or rock tunnel along the course.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CourseGallery {
@@ -498,6 +548,7 @@ pub struct Course {
     landmarks: Vec<PinnedLandmark>,
     named_segments: Vec<NamedSegment>,
     galleries: Vec<CourseGallery>,
+    branch_roads: Vec<BranchRoad>,
     rivers: Vec<CourseRiver>,
     water_table_y: Option<f32>,
     /// Horizontal distance at uniform 3D-distance samples.
@@ -670,6 +721,17 @@ impl Course {
             course
                 .galleries
                 .sort_by(|a, b| a.start_m.total_cmp(&b.start_m));
+        }
+        if !course.branch_roads.is_empty() {
+            let total_length = course.length_m;
+            for branch in &mut course.branch_roads {
+                branch.at_m = (total_length - branch.at_m).rem_euclid(total_length);
+                branch.side = branch.side.flipped();
+                branch.angle_deg = 180.0 - branch.angle_deg;
+            }
+            course
+                .branch_roads
+                .sort_by(|a, b| a.at_m.total_cmp(&b.at_m));
         }
         course
     }
@@ -985,6 +1047,17 @@ impl Course {
     #[must_use]
     pub fn galleries(&self) -> &[CourseGallery] {
         &self.galleries
+    }
+
+    /// Fake connecting side-road spurs on the stored forward centerline, ordered by `at_m`.
+    ///
+    /// [`Course::reversed`] mirrors each branch's `at_m`, flips `Left`/`Right` on
+    /// `side`, replaces `angle_deg` with `180.0 - angle_deg`, and sorts by `at_m`
+    /// ascending so the physical spur heading in the world stays the same when
+    /// riding the loop backward.
+    #[must_use]
+    pub fn branch_roads(&self) -> &[BranchRoad] {
+        &self.branch_roads
     }
 
     /// Overhead gallery or rock tunnel covering `distance_m` in the active
@@ -1580,6 +1653,8 @@ struct CourseFile {
     named_segments: Vec<NamedSegmentFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     galleries: Vec<CourseGalleryFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    branch_roads: Vec<BranchRoadFile>,
     #[serde(default)]
     rivers: Vec<CourseRiverFile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1639,6 +1714,27 @@ struct CourseGalleryFile {
     kind: GalleryKind,
     #[serde(default = "default_gallery_open_side")]
     open_side: LandmarkSide,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BranchRoadFile {
+    at_m: f64,
+    side: LandmarkSide,
+    #[serde(default = "default_branch_angle_deg")]
+    angle_deg: f32,
+    #[serde(default = "default_branch_length_m")]
+    length_m: f32,
+    #[serde(default = "default_branch_width_m")]
+    width_m: f32,
+    #[serde(default = "default_branch_surface")]
+    surface: RoadSurface,
+    #[serde(default)]
+    grade_pct: f32,
+    #[serde(default)]
+    closed_gate: bool,
+    #[serde(default)]
+    label: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -1808,6 +1904,7 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         landmarks: Vec::new(),
         named_segments: Vec::new(),
         galleries: Vec::new(),
+        branch_roads: Vec::new(),
         rivers: Vec::new(),
         water_table_y: file.water_table_y,
         s_h_at_s3d: Vec::new(),
@@ -1819,6 +1916,7 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
     let landmarks = parse_landmarks(&file.landmarks, length_m)?;
     let named_segments = parse_named_segments(&file.named_segments, length_m)?;
     let galleries = parse_galleries(&file.galleries, length_m)?;
+    let branch_roads = parse_branch_roads(&file.branch_roads, length_m)?;
     let rivers = parse_rivers(&file.rivers)?;
     Ok(Course {
         length_m,
@@ -1829,6 +1927,7 @@ fn parse_course(data: &str) -> Result<Course, CourseError> {
         landmarks,
         named_segments,
         galleries,
+        branch_roads,
         rivers,
         ..draft
     })
@@ -2054,6 +2153,84 @@ fn parse_galleries(
         }
     }
     Ok(order.into_iter().map(|i| galleries[i].clone()).collect())
+}
+
+fn branch_side_valid(side: LandmarkSide) -> bool {
+    matches!(side, LandmarkSide::Left | LandmarkSide::Right)
+}
+
+fn parse_branch_roads(
+    file: &[BranchRoadFile],
+    lap_length_m: f64,
+) -> Result<Vec<BranchRoad>, CourseError> {
+    let mut branches = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.at_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "branch_road {index} at_m must be finite"
+            )));
+        }
+        if entry.at_m < 0.0 || entry.at_m >= lap_length_m - 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "branch_road {index} at_m {} must be within 0.0..{lap_length_m}",
+                entry.at_m
+            )));
+        }
+        if !branch_side_valid(entry.side) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} side must be left or right"
+            )));
+        }
+        if !entry.angle_deg.is_finite() || !(20.0..=160.0).contains(&entry.angle_deg) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} angle_deg {} must be within 20.0..=160.0",
+                entry.angle_deg
+            )));
+        }
+        if !entry.length_m.is_finite() || !(15.0..=250.0).contains(&entry.length_m) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} length_m {} must be within 15.0..=250.0",
+                entry.length_m
+            )));
+        }
+        if !entry.width_m.is_finite() || !(3.0..=9.0).contains(&entry.width_m) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} width_m {} must be within 3.0..=9.0",
+                entry.width_m
+            )));
+        }
+        if !entry.grade_pct.is_finite() || !(-18.0..=18.0).contains(&entry.grade_pct) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} grade_pct {} must be within -18.0..=18.0",
+                entry.grade_pct
+            )));
+        }
+        let label = match entry.label.as_deref() {
+            Some(raw) => {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    return Err(CourseError::new(format!(
+                        "branch_road {index} label must not be empty"
+                    )));
+                }
+                Some(trimmed.to_owned())
+            }
+            None => None,
+        };
+        branches.push(BranchRoad {
+            at_m: entry.at_m,
+            side: entry.side,
+            angle_deg: entry.angle_deg,
+            length_m: entry.length_m,
+            width_m: entry.width_m,
+            surface: entry.surface,
+            grade_pct: entry.grade_pct,
+            closed_gate: entry.closed_gate,
+            label,
+        });
+    }
+    branches.sort_by(|a, b| a.at_m.total_cmp(&b.at_m));
+    Ok(branches)
 }
 
 fn parse_kind(kind: Option<&str>) -> Result<CourseKind, CourseError> {
@@ -2676,8 +2853,8 @@ mod tests {
         assert_eq!(course.name(), "Penguin Pass");
         let length = course.length_m();
         assert!(
-            (length - 25_000.0).abs() <= 10.0,
-            "lap length {length} m is outside 25000 ± 10"
+            (length - 16_500.0).abs() <= 10.0,
+            "lap length {length} m is outside 16500 ± 10"
         );
 
         let p0 = course.position_at(0.0);
@@ -2757,8 +2934,8 @@ mod tests {
         );
         let ascent = f64::from(course.total_ascent_m());
         assert!(
-            (780.0..=850.0).contains(&ascent),
-            "total ascent {ascent} m is outside 780..=850"
+            (620.0..=680.0).contains(&ascent),
+            "total ascent {ascent} m is outside 620..=680"
         );
         assert!(
             (ascent - up).abs() < 0.5,
@@ -3158,19 +3335,19 @@ mod tests {
         let breather_len = breather.1 - breather.0;
         let breather_mid = (breather.0 + breather.1) * 0.5;
         assert!(
-            (1_200.0..=1_800.0).contains(&breather_len),
+            (400.0..=850.0).contains(&breather_len),
             "breather length {breather_len:.0} m ({breather:?})"
         );
         let breather_fraction = (breather_mid - start) / span;
         assert!(
-            (0.30..=0.60).contains(&breather_fraction),
+            (0.25..=0.60).contains(&breather_fraction),
             "breather sits at {breather_fraction:.2} of the climb, not around the middle"
         );
         let kick = longest_in_band(&climb, 10.2, 11.0).expect("kick run");
         let kick_len = kick.1 - kick.0;
         let kick_mid = (kick.0 + kick.1) * 0.5;
         assert!(
-            (1_100.0..=1_500.0).contains(&kick_len),
+            (450.0..=1_600.0).contains(&kick_len),
             "kick length {kick_len:.0} m ({kick:?})"
         );
         let kick_fraction = (kick_mid - start) / span;
@@ -3217,7 +3394,7 @@ mod tests {
         let ridge_max = ridge.iter().copied().fold(f32::MIN, f32::max);
         let ridge_min = ridge.iter().copied().fold(f32::MAX, f32::min);
         assert!(
-            ridge_max > 4.0 && ridge_min < -4.0,
+            ridge_max > 2.0 && ridge_min < -3.0,
             "ridge between {climb_end:.0} and {descent_start:.0} spans {ridge_min:.1}..{ridge_max:.1}, climb started at {climb_start:.0}"
         );
     }
@@ -3727,6 +3904,31 @@ mod tests {
     }
 
     #[test]
+    fn road_furniture_alpine_snow_fence_and_poles_round_trip() {
+        for (furniture, variant) in [
+            ("snow-fence", RoadFurniture::SnowFence),
+            ("snow-poles", RoadFurniture::SnowPoles),
+        ] {
+            let zone: CourseZone = serde_json::from_value(serde_json::json!({
+                "id": "high_alpine",
+                "start_m": 0.0,
+                "end_m": 500.0,
+                "furniture": furniture,
+            }))
+            .unwrap_or_else(|_| panic!("deserialize {furniture}"));
+            assert_eq!(zone.furniture, variant);
+            let encoded = serde_json::to_string(&zone).expect("serialize zone");
+            assert!(
+                encoded.contains(furniture),
+                "serialized zone should contain {furniture}: {encoded}"
+            );
+            let again: CourseZone =
+                serde_json::from_str(&encoded).expect("round-trip deserialize zone");
+            assert_eq!(again, zone);
+        }
+    }
+
+    #[test]
     fn rivers_parse_validate_and_query() {
         let mut json = tiny_loop_json();
         json.as_object_mut().unwrap().insert(
@@ -4196,6 +4398,126 @@ mod tests {
             ]),
         );
         assert!(Course::from_str(&overlap_gal.to_string()).is_err());
+    }
+
+    #[test]
+    fn branch_roads_parse_defaults_compat_reverse_and_validate() {
+        use pp_core::RoadSurface;
+
+        let plain = Course::from_str(&tiny_loop_json().to_string()).expect("plain loop");
+        assert!(plain.branch_roads().is_empty());
+
+        let lap = plain.length_m();
+
+        let mut with_branches = tiny_loop_json();
+        with_branches.as_object_mut().unwrap().insert(
+            "branch_roads".to_owned(),
+            serde_json::json!([
+                {
+                    "at_m": 120.0,
+                    "side": "left",
+                    "angle_deg": 55.0,
+                    "grade_pct": 4.0,
+                    "surface": "gravel",
+                    "closed_gate": true,
+                    "label": " Col du Neige "
+                },
+                {
+                    "at_m": 30.0,
+                    "side": "right"
+                }
+            ]),
+        );
+        let course = Course::from_str(&with_branches.to_string()).expect("branch roads parse");
+        assert_eq!(course.branch_roads().len(), 2);
+
+        let minimal = &course.branch_roads()[0];
+        assert!((minimal.at_m - 30.0).abs() < 1e-9);
+        assert_eq!(minimal.side, LandmarkSide::Right);
+        assert!((minimal.angle_deg - 65.0).abs() < 1e-6);
+        assert!((minimal.length_m - 70.0).abs() < 1e-6);
+        assert!((minimal.width_m - 5.8).abs() < 1e-6);
+        assert_eq!(minimal.surface, RoadSurface::Smooth);
+        assert!((minimal.grade_pct).abs() < 1e-6);
+        assert!(!minimal.closed_gate);
+        assert_eq!(minimal.label, None);
+
+        let full = &course.branch_roads()[1];
+        assert!((full.at_m - 120.0).abs() < 1e-9);
+        assert_eq!(full.side, LandmarkSide::Left);
+        assert!((full.angle_deg - 55.0).abs() < 1e-6);
+        assert_eq!(full.surface, RoadSurface::Gravel);
+        assert!((full.grade_pct - 4.0).abs() < 1e-6);
+        assert!(full.closed_gate);
+        assert_eq!(full.label.as_deref(), Some("Col du Neige"));
+
+        let rev = course.reversed();
+        assert_eq!(rev.branch_roads().len(), 2);
+        assert!((rev.branch_roads()[0].at_m - (lap - 120.0)).abs() < 1e-9);
+        assert_eq!(rev.branch_roads()[0].side, LandmarkSide::Right);
+        assert!((rev.branch_roads()[0].angle_deg - 125.0).abs() < 1e-6);
+        assert_eq!(rev.branch_roads()[0].surface, RoadSurface::Gravel);
+        assert!(rev.branch_roads()[0].closed_gate);
+        assert_eq!(rev.branch_roads()[0].label.as_deref(), Some("Col du Neige"));
+        assert!((rev.branch_roads()[1].at_m - (lap - 30.0)).abs() < 1e-9);
+        assert_eq!(rev.branch_roads()[1].side, LandmarkSide::Left);
+        assert!((rev.branch_roads()[1].angle_deg - 115.0).abs() < 1e-6);
+
+        let back = rev.reversed();
+        assert_eq!(back.branch_roads(), course.branch_roads());
+
+        let err_cases: &[(&str, serde_json::Value)] = &[
+            (
+                "at_m past lap",
+                serde_json::json!([{"at_m": lap, "side": "left"}]),
+            ),
+            (
+                "negative at_m",
+                serde_json::json!([{"at_m": -1.0, "side": "left"}]),
+            ),
+            (
+                "vista side",
+                serde_json::json!([{"at_m": 20.0, "side": "vista"}]),
+            ),
+            (
+                "span side",
+                serde_json::json!([{"at_m": 20.0, "side": "span"}]),
+            ),
+            (
+                "angle_deg low",
+                serde_json::json!([{"at_m": 20.0, "side": "left", "angle_deg": 19.0}]),
+            ),
+            (
+                "angle_deg high",
+                serde_json::json!([{"at_m": 20.0, "side": "left", "angle_deg": 160.1}]),
+            ),
+            (
+                "length_m low",
+                serde_json::json!([{"at_m": 20.0, "side": "left", "length_m": 14.0}]),
+            ),
+            (
+                "width_m high",
+                serde_json::json!([{"at_m": 20.0, "side": "left", "width_m": 9.5}]),
+            ),
+            (
+                "grade_pct high",
+                serde_json::json!([{"at_m": 20.0, "side": "left", "grade_pct": 19.0}]),
+            ),
+            (
+                "empty label",
+                serde_json::json!([{"at_m": 20.0, "side": "left", "label": "   "}]),
+            ),
+        ];
+        for (name, branches) in err_cases {
+            let mut doc = tiny_loop_json();
+            doc.as_object_mut()
+                .unwrap()
+                .insert("branch_roads".to_owned(), branches.clone());
+            assert!(
+                Course::from_str(&doc.to_string()).is_err(),
+                "expected err for {name}"
+            );
+        }
     }
 
     #[test]

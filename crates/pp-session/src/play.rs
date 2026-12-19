@@ -1176,7 +1176,7 @@ mod tests {
             |event| matches!(event, RideEvent::SegmentEntered { name } if name == "Col du Pingouin"),
         );
         assert!(
-            (7_100.0..7_250.0).contains(&entered),
+            (3_900.0..4_050.0).contains(&entered),
             "climb entry at {entered}"
         );
 

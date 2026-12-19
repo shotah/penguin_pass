@@ -58,6 +58,41 @@ pub(crate) const TRAIL_CROSS: [(f32, f32); 9] = [
 /// Do not stitch ribbon quads when successive centre samples are farther apart than this.
 pub const SAMPLE_GAP_M: f32 = 3.0;
 
+/// 9-vertex branch spur cross-section sharing the main road's exact `u` fractions.
+///
+/// Five flat carriageway vertices (`u = 1/6 .. 5/6`, `drop = 0.0 m`) subdivide wide
+/// flared junction mouths so oblique triangles never bridge above a banked main-road
+/// edge and cross-slopes hug the terrain cleanly. Outer skirts drop `0.28 m` to bury
+/// `22 cm` into `field.height(x, z)` with zero floating edges.
+pub(crate) const BRANCH_CROSS_SECTION: [(f32, f32); 9] = [
+    (0.0, 0.28),
+    (0.95 / 9.0, 0.12),
+    (1.5 / 9.0, 0.0),
+    (3.0 / 9.0, 0.0),
+    (4.5 / 9.0, 0.0),
+    (6.0 / 9.0, 0.0),
+    (7.5 / 9.0, 0.0),
+    (8.05 / 9.0, 0.12),
+    (1.0, 0.28),
+];
+
+/// Nominal terrain-hugging lift of a branch spur carriageway above `field.height(x, z)`, metres.
+pub(crate) const BRANCH_TERRAIN_LIFT_M: f32 = 0.06;
+/// Hard minimum distance from the main road centreline for any branch spur vertex or triangle, metres.
+/// Keeps branch geometry strictly outside the 4.8 m paved black asphalt carriageway.
+pub(crate) const BRANCH_MAIN_EDGE_MIN_M: f32 = 2.25;
+/// Exact distance from the main road centreline where the branch spur's leading edge starts,
+/// tucked cleanly underneath the outer half of the main road's white edge stripe (`2.16..2.34 m`).
+pub(crate) const BRANCH_EDGE_START_M: f32 = 2.32;
+/// Spur distance over which the curved T/Y apron flare eases to nominal width, metres.
+pub(crate) const BRANCH_FLARE_SPAN_M: f32 = 7.0;
+/// Extra ribbon width added to each side at `s = 0` for the curved T/Y junction apron, metres.
+pub(crate) const BRANCH_FLARE_SIDE_M: f32 = 1.8;
+/// Far-end distance over which the ribbon gently tapers down into the terrain bed, metres.
+pub(crate) const BRANCH_TAIL_TAPER_M: f32 = 5.0;
+/// Vertical drop applied at the very far tip of the spur, metres.
+pub(crate) const BRANCH_TAIL_DROP_M: f32 = 0.25;
+
 /// Paved width. The shader keeps the asphalt inside the middle 4.8 m.
 pub const ASPHALT_WIDTH_M: f32 = 4.8;
 

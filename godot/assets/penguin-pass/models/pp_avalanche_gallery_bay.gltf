@@ -35,7 +35,7 @@
           "index": 0
         },
         "metallicFactor": 0.0,
-        "roughnessFactor": 0.95,
+        "roughnessFactor": 0.96,
         "baseColorFactor": [
           1.0,
           1.0,
@@ -58,7 +58,7 @@
           "index": 1
         },
         "metallicFactor": 0.0,
-        "roughnessFactor": 0.95,
+        "roughnessFactor": 0.96,
         "baseColorFactor": [
           1.0,
           1.0,
@@ -81,7 +81,7 @@
           "index": 2
         },
         "metallicFactor": 0.0,
-        "roughnessFactor": 0.95,
+        "roughnessFactor": 0.96,
         "baseColorFactor": [
           1.0,
           1.0,
@@ -243,15 +243,15 @@
     {
       "bufferView": 10,
       "componentType": 5126,
-      "count": 173,
+      "count": 258,
       "max": [
         5.550000190734863,
-        8.939987182617188,
+        10.596579551696777,
         4.03000020980835
       ],
       "min": [
-        -5.699999809265137,
-        6.119999885559082,
+        -9.199999809265137,
+        4.800000190734863,
         -4.03000020980835
       ],
       "type": "VEC3"
@@ -259,26 +259,26 @@
     {
       "bufferView": 11,
       "componentType": 5126,
-      "count": 173,
+      "count": 258,
       "type": "VEC3"
     },
     {
       "bufferView": 12,
       "componentType": 5126,
-      "count": 173,
+      "count": 258,
       "type": "VEC2"
     },
     {
       "bufferView": 13,
       "componentType": 5123,
-      "count": 173,
+      "count": 258,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 14,
       "componentType": 5123,
-      "count": 408,
+      "count": 996,
       "type": "SCALAR"
     }
   ],
@@ -345,32 +345,32 @@
     },
     {
       "buffer": 0,
-      "byteLength": 2076,
+      "byteLength": 3096,
       "byteOffset": 56568,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 2076,
-      "byteOffset": 58644,
+      "byteLength": 3096,
+      "byteOffset": 59664,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 1384,
-      "byteOffset": 60720,
+      "byteLength": 2064,
+      "byteOffset": 62760,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 1384,
-      "byteOffset": 62104,
+      "byteLength": 2064,
+      "byteOffset": 64824,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 816,
-      "byteOffset": 63488,
+      "byteLength": 1992,
+      "byteOffset": 66888,
       "target": 34963
     }
   ],
@@ -382,7 +382,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 64304,
+      "byteLength": 68880,
       "uri": "pp_avalanche_gallery_bay.bin"
     }
   ]

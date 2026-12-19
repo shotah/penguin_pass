@@ -380,8 +380,33 @@ pub(crate) fn auto_landmark_site_dry(field: &Field, wx: f32, wz: f32, footprint_
     true
 }
 
-/// [`GroundQuery`] adapter that rejects wet/waterlogged candidate sites during auto-placement
-/// (`stand_off`, `vista_point`) while leaving authored pinned landmarks untouched.
+/// Extra clearance beyond half a landmark's footprint from any authored fake branch road
+/// centerline so auto-placed pastures, herds, and farms never overlap a branch road, metres.
+const AUTO_LANDMARK_BRANCH_CLEARANCE_M: f32 = 8.0;
+/// Minimum branch-road clearance used while probing candidate sites before the specific
+/// landmark's footprint is known, metres.
+const BRANCH_CANDIDATE_CLEARANCE_M: f32 = 16.0;
+/// Minimum branch-road clearance for individual child props (fence posts, trees, sheds), metres.
+const BRANCH_PROP_CLEARANCE_M: f32 = 4.5;
+
+/// Whether an auto-placed landmark site at `(wx, wz)` with `footprint_m` sits cleanly
+/// separated from every authored fake branch road (`>= footprint_m * 0.5 + 8.0 m`).
+#[must_use]
+pub(crate) fn auto_landmark_site_clear_of_branch_roads(
+    field: &Field,
+    wx: f32,
+    wz: f32,
+    footprint_m: f32,
+) -> bool {
+    if field.branch_roads().is_empty() {
+        return true;
+    }
+    field.branch_road_distance(wx, wz) >= footprint_m * 0.5 + AUTO_LANDMARK_BRANCH_CLEARANCE_M
+}
+
+/// [`GroundQuery`] adapter that rejects wet/waterlogged candidate sites and sites
+/// overlapping authored fake branch roads during auto-placement (`stand_off`, `vista_point`)
+/// while leaving authored pinned landmarks untouched.
 struct DryLandmarkGround<'a> {
     field: &'a Field,
     probe_radius_m: f32,
@@ -396,6 +421,11 @@ impl GroundQuery for DryLandmarkGround<'_> {
         if !auto_landmark_site_dry(self.field, x, z, self.probe_radius_m) {
             return 0.0;
         }
+        if !self.field.branch_roads().is_empty()
+            && self.field.branch_road_distance(x, z) < BRANCH_CANDIDATE_CLEARANCE_M
+        {
+            return 0.0;
+        }
         GroundQuery::road_distance(self.field, x, z)
     }
 }
@@ -407,7 +437,8 @@ pub(crate) fn is_spanning_landmark_id(id: &str) -> bool {
 }
 
 /// Plan landmark sites for `course`, filtering out wet auto-placed countryside sites
-/// whenever `field.water_table_y()` is set.
+/// whenever `field.water_table_y()` is set and keeping auto-placed sites clear of
+/// authored fake `field.branch_roads()`.
 #[must_use]
 pub(crate) fn plan_landmarks_for_field(
     course: &Course,
@@ -420,7 +451,7 @@ pub(crate) fn plan_landmarks_for_field(
         probe_radius_m: WATER_TABLE_CANDIDATE_PROBE_RADIUS_M,
     };
     let mut placed = place_landmarks(course, seed, requests, &dry_ground);
-    if field.water_table_y().is_some() {
+    if field.water_table_y().is_some() || !field.branch_roads().is_empty() {
         let pinned: Vec<(&str, f64)> = course
             .landmarks()
             .iter()
@@ -439,6 +470,7 @@ pub(crate) fn plan_landmarks_for_field(
                 return true;
             }
             auto_landmark_site_dry(field, site.x, site.z, site.footprint_m)
+                && auto_landmark_site_clear_of_branch_roads(field, site.x, site.z, site.footprint_m)
         });
     }
     placed
@@ -478,6 +510,10 @@ pub fn prepare(course: &Course, field: &mut Field, theme: &Theme) -> Vec<PlacedL
         if site.id == "sandstone_arch" {
             align_sandstone_arch_site(course, site);
         }
+        if let Some(min_radius) = landmark_pad_radius_m(&site.id) {
+            let radius = site.pad.map_or(min_radius, |pad| pad.2.max(min_radius));
+            site.pad = Some((site.x, site.z, radius, site.ground_y));
+        }
     }
     let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
     field.set_pads(pads);
@@ -489,6 +525,9 @@ pub(crate) const ROAD_CORRIDOR_CLEARANCE_M: f32 = 7.5;
 
 /// Tight street-front clearance for bilateral ride-through town landmarks.
 pub(crate) const URBAN_CORRIDOR_CLEARANCE_M: f32 = 3.8;
+
+/// Street-front clearance for flagship alpine resort villages so no chalet or lodge clips the road.
+pub(crate) const ALPINE_VILLAGE_CORRIDOR_CLEARANCE_M: f32 = 5.5;
 
 /// World-space `(x, z)` of a child prop offset inside a landmark site rotated by `site.yaw`.
 #[must_use]
@@ -725,7 +764,9 @@ pub(crate) fn child_clears_road_with(
     clearance_m: f32,
     footprint_radius_m: f32,
 ) -> bool {
-    field.road_segment_distance(wx, wz) >= clearance_m + footprint_radius_m.max(0.0)
+    let radius = footprint_radius_m.max(0.0);
+    field.road_segment_distance(wx, wz) >= clearance_m + radius
+        && field.branch_road_distance(wx, wz) >= BRANCH_PROP_CLEARANCE_M + radius
 }
 
 #[must_use]
@@ -736,7 +777,21 @@ pub(crate) fn landmark_clearance_m(id: &str, spans_road: bool) -> f32 {
     match id {
         "town_square" | "shop_row" | "town_church" | "watermill" | "adobe_row" | "adobe_square"
         | "mission_church" => URBAN_CORRIDOR_CLEARANCE_M,
+        "alpine_resort_village" => ALPINE_VILLAGE_CORRIDOR_CLEARANCE_M,
         _ => ROAD_CORRIDOR_CLEARANCE_M,
+    }
+}
+
+/// Minimum level terrain pad radius guaranteed during [`prepare`] for alpine hero landmarks,
+/// metres. `Field::with_pads` protects the carriageway (`4.2..6.2 m`) automatically.
+#[must_use]
+pub(crate) fn landmark_pad_radius_m(id: &str) -> Option<f32> {
+    match id {
+        "alpine_resort_village" => Some(22.0),
+        "pass_summit" => Some(14.0),
+        "gondola_terminal" => Some(12.0),
+        "alpine_chapel" | "hay_barn" => Some(10.0),
+        _ => None,
     }
 }
 
@@ -744,6 +799,11 @@ pub(crate) fn landmark_clearance_m(id: &str, spans_road: bool) -> f32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LandmarkKind {
     Village,
+    AlpineResortVillage,
+    PassSummit,
+    GondolaTerminal,
+    AlpineChapel,
+    HayBarn,
     Mill,
     Statue,
     Arch,
@@ -793,6 +853,11 @@ impl LandmarkKind {
     pub(crate) fn from_id(id: &str) -> Option<Self> {
         match id {
             "village" => Some(Self::Village),
+            "alpine_resort_village" => Some(Self::AlpineResortVillage),
+            "pass_summit" => Some(Self::PassSummit),
+            "gondola_terminal" => Some(Self::GondolaTerminal),
+            "alpine_chapel" => Some(Self::AlpineChapel),
+            "hay_barn" => Some(Self::HayBarn),
             "mill" | "winery" => Some(Self::Mill),
             "statue" => Some(Self::Statue),
             "arch" => Some(Self::Arch),
@@ -842,6 +907,7 @@ impl LandmarkKind {
 
 struct LandmarkPlacer<'a> {
     catalog: &'a Catalog,
+    course: &'a Course,
     field: &'a Field,
     site: &'a PlacedLandmark,
     theme: &'a Theme,
@@ -854,7 +920,7 @@ struct LandmarkPlacer<'a> {
 /// Build the landmark meshes. Pads are already in `field`.
 pub fn spawn(
     parent: &mut Gd<Node3D>,
-    _course: &Course,
+    course: &Course,
     field: &Field,
     theme: &Theme,
     placed: &[PlacedLandmark],
@@ -863,7 +929,7 @@ pub fn spawn(
     let mut group = Node3D::new_alloc();
     group.set_name("Landmarks");
     for (index, site) in placed.iter().enumerate() {
-        spawn_site(&mut group, site, index, field, theme, catalog);
+        spawn_site(&mut group, course, site, index, field, theme, catalog);
     }
     parent.add_child(&group);
 }
@@ -871,13 +937,14 @@ pub fn spawn(
 /// One landmark site for incremental staging upload.
 pub(crate) fn spawn_site(
     group: &mut Gd<Node3D>,
+    course: &Course,
     site: &PlacedLandmark,
     index: usize,
     field: &Field,
     theme: &Theme,
     catalog: &Catalog,
 ) {
-    spawn_one(group, site, index, field, theme, catalog);
+    spawn_one(group, course, site, index, field, theme, catalog);
     godot_print!(
         "PENGUIN_PASS_LANDMARK id={} dist={:.0} x={:.1} z={:.1} yaw={:.2}",
         site.id,
@@ -890,6 +957,7 @@ pub(crate) fn spawn_site(
 
 fn spawn_one(
     parent: &mut Gd<Node3D>,
+    course: &Course,
     site: &PlacedLandmark,
     index: usize,
     field: &Field,
@@ -905,6 +973,7 @@ fn spawn_one(
     let clearance_m = landmark_clearance_m(&site.id, spans_road);
     let mut placer = LandmarkPlacer {
         catalog,
+        course,
         field,
         site,
         theme,
@@ -916,6 +985,11 @@ fn spawn_one(
     if let Some(kind) = LandmarkKind::from_id(&site.id) {
         match kind {
             LandmarkKind::Village => build_village_models(&mut placer),
+            LandmarkKind::AlpineResortVillage => build_alpine_resort_village(&mut placer),
+            LandmarkKind::PassSummit => build_pass_summit(&mut placer),
+            LandmarkKind::GondolaTerminal => build_gondola_terminal(&mut placer),
+            LandmarkKind::AlpineChapel => build_alpine_chapel(&mut placer),
+            LandmarkKind::HayBarn => build_hay_barn(&mut placer),
             LandmarkKind::Mill => build_mill(&mut placer),
             LandmarkKind::Statue => build_statue(&mut placer),
             LandmarkKind::Arch => build_arch(&mut placer),
@@ -1088,6 +1162,7 @@ const SIDEWALK_CURB_ROAD_DIST_M: f32 = 3.55;
 #[must_use]
 pub(crate) fn paving_prop_allowed(field: &Field, wx: f32, wz: f32) -> bool {
     field.road_segment_distance(wx, wz) >= PAVING_MIN_ROAD_DIST_M
+        && field.branch_road_distance(wx, wz) >= CONNECTING_ROAD_BRANCH_MARGIN_M
         && !field.is_in_river(wx, wz, PAVING_RIVER_MARGIN_M)
         && !is_below_water_table(
             field,
@@ -1133,10 +1208,29 @@ fn manifest_paving_prop(
 const CONNECTING_ROAD_EDGE_DIST_M: f32 = 2.2;
 /// Longitudinal sample spacing along a connecting side-street or driveway, metres.
 const CONNECTING_ROAD_STEP_M: f32 = 1.5;
+/// Dense longitudinal sample spacing near the main-road junction (`< 5.0 m`), metres.
+const CONNECTING_ROAD_JUNCTION_STEP_M: f32 = 0.5;
+/// Distance from main road centreline within which connecting roads use dense junction rings, metres.
+const CONNECTING_ROAD_JUNCTION_ZONE_M: f32 = 5.0;
 /// River clearance margin so connecting roads stop short of water channels, metres.
 const CONNECTING_ROAD_RIVER_MARGIN_M: f32 = 0.8;
+/// Branch-road clearance margin so landmark connecting roads stop cleanly before
+/// crossing any authored fake branch road, metres.
+const CONNECTING_ROAD_BRANCH_MARGIN_M: f32 = 3.5;
 /// Maximum reach when searching from a landmark toward the nearest main road edge, metres.
 const CONNECTING_ROAD_MAX_REACH_M: f32 = 85.0;
+/// Distance from main road centreline within which connecting-road vertices stay
+/// strictly underneath the banked paved asphalt and white edge lines, metres.
+const CONNECTING_ROAD_TUCK_END_M: f32 = 2.65;
+/// Outer shoulder distance by which a connecting road has smoothly emerged onto
+/// surrounding terrain (`field.height(wx, wz) + 0.04`), metres.
+const CONNECTING_ROAD_EMERGE_END_M: f32 = 4.40;
+/// Nominal vertical lift of a connecting road above terrain outside the main-road shoulder, metres.
+const CONNECTING_ROAD_TERRAIN_LIFT_M: f32 = 0.04;
+/// Vertical tuck clearance below the exact banked main-road deck inside `<= 2.65 m`, metres.
+const CONNECTING_ROAD_UNDER_DECK_DROP_M: f32 = 0.065;
+/// Conservative fallback clearance below unbanked deck when camber data is unavailable, metres.
+const CONNECTING_ROAD_UNBANKED_FALLBACK_DROP_M: f32 = 0.14;
 
 /// Locate a site-local point right at the main road edge (`road_dist ≈ 2.2 m`) starting
 /// from `from_local`. When `dir_local` is `Some((dx, dz))`, marches strictly along that
@@ -1181,6 +1275,9 @@ fn road_edge_local_at_dist(
     target_dist_m: f32,
 ) -> Option<Vector3> {
     let (start_wx, start_wz) = child_world_xz(site, from_local.x, from_local.z);
+    if field.branch_road_distance(start_wx, start_wz) < CONNECTING_ROAD_BRANCH_MARGIN_M {
+        return None;
+    }
     let d0 = field.road_segment_distance(start_wx, start_wz);
     if !d0.is_finite() || d0 > CONNECTING_ROAD_MAX_REACH_M {
         return None;
@@ -1234,7 +1331,9 @@ fn road_edge_local_at_dist(
     while s <= CONNECTING_ROAD_MAX_REACH_M + 0.01 {
         let probe = s.min(CONNECTING_ROAD_MAX_REACH_M);
         let (wx, wz) = child_world_xz(site, from_local.x + dx * probe, from_local.z + dz * probe);
-        if field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M) {
+        if field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M)
+            || field.branch_road_distance(wx, wz) < CONNECTING_ROAD_BRANCH_MARGIN_M
+        {
             return None;
         }
         if field.road_segment_distance(wx, wz) <= target_dist_m {
@@ -1263,11 +1362,62 @@ fn road_edge_local_at_dist(
     None
 }
 
-/// Pure-Rust site-local [`CenterSample`] polyline hugging `field.height(wx, wz) + 0.08`
-/// between `start_local` and `end_local`, stopping cleanly before any authored river.
+/// Exact world-space surface elevation for a connecting-road sample or ribbon vertex at `(wx, wz)`.
+///
+/// Any point inside the main paved carriageway and white edge stripe (`main_dist <= 2.65 m`)
+/// stays strictly `>= 6.5 cm` below the **exact banked** local main-road deck (or `>= 14 cm`
+/// below the unbanked deck when camber data is unavailable), smoothly emerging across the outer
+/// shoulder (`2.65..4.40 m`) onto `field.height(wx, wz) + 0.04`.
+#[must_use]
+pub(crate) fn connecting_road_surface_y(
+    field: &Field,
+    course: Option<&Course>,
+    wx: f32,
+    wz: f32,
+) -> f32 {
+    let ground_y = field.height(wx, wz);
+    let terrain_y = ground_y + CONNECTING_ROAD_TERRAIN_LIFT_M;
+    let (main_dist, exact_banked_deck_y, has_exact_bank) =
+        crate::world::bake::main_road_deck_y_at(course, field, wx, wz);
+    if main_dist >= CONNECTING_ROAD_EMERGE_END_M {
+        return terrain_y;
+    }
+    let under_drop = if has_exact_bank {
+        CONNECTING_ROAD_UNDER_DECK_DROP_M
+    } else {
+        CONNECTING_ROAD_UNBANKED_FALLBACK_DROP_M
+    };
+    let deck_ceiling = exact_banked_deck_y - under_drop;
+    let under_y = deck_ceiling.min(terrain_y);
+    let emerge_t = pp_view::relief::smoothstep(
+        CONNECTING_ROAD_TUCK_END_M,
+        CONNECTING_ROAD_EMERGE_END_M,
+        main_dist,
+    );
+    let mut y = under_y + (terrain_y - under_y) * emerge_t;
+    if main_dist <= CONNECTING_ROAD_TUCK_END_M {
+        y = y.min(deck_ceiling);
+    }
+    y
+}
+
+fn connecting_road_cross_drop(u: f32) -> f32 {
+    if u <= 0.02 || u >= 0.98 {
+        0.28
+    } else if u < 1.3 / 9.0 || u > 7.7 / 9.0 {
+        0.12
+    } else {
+        0.0
+    }
+}
+
+/// Pure-Rust site-local [`CenterSample`] polyline tucked strictly underneath the exact banked
+/// main paved road inside `main_dist <= 2.65 m`, emerging smoothly onto `field.height(wx, wz) + 0.04`
+/// across `2.65..4.40 m`, and stopping cleanly before any authored river or fake branch road.
 #[must_use]
 pub(crate) fn connecting_road_samples(
     field: &Field,
+    course: Option<&Course>,
     site: &PlacedLandmark,
     start_local: Vector3,
     end_local: Vector3,
@@ -1278,15 +1428,28 @@ pub(crate) fn connecting_road_samples(
     if !horiz_len.is_finite() || horiz_len < 0.5 {
         return Vec::new();
     }
-    let steps = (horiz_len / CONNECTING_ROAD_STEP_M).ceil().max(2.0) as usize;
-    let mut pts: Vec<Vector3> = Vec::with_capacity(steps + 1);
-    for i in 0..=steps {
-        let t = i as f32 / steps as f32;
-        let lx = start_local.x + dx * t;
-        let lz = start_local.z + dz * t;
+    let dir_x = dx / horiz_len;
+    let dir_z = dz / horiz_len;
+    let mut pts: Vec<Vector3> =
+        Vec::with_capacity((horiz_len / CONNECTING_ROAD_STEP_M).ceil() as usize + 8);
+    let mut s = 0.0_f32;
+    loop {
+        let lx = start_local.x + dir_x * s;
+        let lz = start_local.z + dir_z * s;
         let (wx, wz) = child_world_xz(site, lx, lz);
-        if field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M) {
+        if field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M)
+            || field.branch_road_distance(wx, wz) < CONNECTING_ROAD_BRANCH_MARGIN_M
+        {
             if pts.is_empty() {
+                if s >= horiz_len {
+                    break;
+                }
+                let next_s = (s + CONNECTING_ROAD_JUNCTION_STEP_M).min(horiz_len);
+                s = if horiz_len - next_s < 0.05 {
+                    horiz_len
+                } else {
+                    next_s
+                };
                 continue;
             }
             break;
@@ -1294,12 +1457,36 @@ pub(crate) fn connecting_road_samples(
         let ground_y = field.height(wx, wz);
         if is_below_water_table(field, ground_y, WATER_TABLE_DOCK_LANDING_MARGIN_M) {
             if pts.is_empty() {
+                if s >= horiz_len {
+                    break;
+                }
+                let next_s = (s + CONNECTING_ROAD_JUNCTION_STEP_M).min(horiz_len);
+                s = if horiz_len - next_s < 0.05 {
+                    horiz_len
+                } else {
+                    next_s
+                };
                 continue;
             }
             break;
         }
-        let wy = ground_y + 0.08;
+        let wy = connecting_road_surface_y(field, course, wx, wz);
         pts.push(Vector3::new(lx, wy - site.ground_y, lz));
+        if s >= horiz_len {
+            break;
+        }
+        let main_dist = field.road(wx, wz).0;
+        let step = if main_dist < CONNECTING_ROAD_JUNCTION_ZONE_M {
+            CONNECTING_ROAD_JUNCTION_STEP_M
+        } else {
+            CONNECTING_ROAD_STEP_M
+        };
+        let next_s = (s + step).min(horiz_len);
+        s = if horiz_len - next_s < 0.05 {
+            horiz_len
+        } else {
+            next_s
+        };
     }
     if pts.len() < 2 {
         return Vec::new();
@@ -1320,7 +1507,7 @@ pub(crate) fn connecting_road_samples(
         let tangent = if delta.length_squared() > 1.0e-8 {
             delta.normalized()
         } else {
-            Vector3::new(dx / horiz_len, 0.0, dz / horiz_len)
+            Vector3::new(dir_x, 0.0, dir_z)
         };
         out.push(CenterSample {
             distance_m: dist_m,
@@ -1331,8 +1518,41 @@ pub(crate) fn connecting_road_samples(
     out
 }
 
+/// Pure-Rust connecting road ribbon mesh whose every vertex queries `(main_dist, main_bed_y)`
+/// at its exact world `(wx, wz)` so cobble and gravel driveways stay strictly tucked beneath
+/// the main paved asphalt & white edge stripes across steep grades, curves, and oblique angles.
+#[must_use]
+pub(crate) fn connecting_road_ribbon_data(
+    field: &Field,
+    course: Option<&Course>,
+    site: &PlacedLandmark,
+    samples: &[CenterSample],
+    width_m: f32,
+) -> crate::world::bake::MeshData {
+    if samples.len() < 2 {
+        return crate::world::bake::MeshData::default();
+    }
+    let points: Vec<crate::world::bake::CenterPoint> = samples
+        .iter()
+        .map(|s| crate::world::bake::CenterPoint {
+            distance_m: s.distance_m,
+            position: [s.position.x, s.position.y, s.position.z],
+            tangent: [s.tangent.x, s.tangent.y, s.tangent.z],
+        })
+        .collect();
+    let mut data = crate::world::bake::build_road_ribbon_data(&points, width_m, None);
+    for (pos, uv) in data.positions.iter_mut().zip(&data.uvs) {
+        let (wx, wz) = child_world_xz(site, pos[0], pos[2]);
+        let drop = connecting_road_cross_drop(uv[0]);
+        let wy = connecting_road_surface_y(field, course, wx, wz) - drop;
+        pos[1] = wy - site.ground_y;
+    }
+    data
+}
+
 /// Build a real road ribbon (cobble side-street/alley or rural gravel driveway)
-/// using [`crate::road::build_ribbon`], hugging `field.height(wx, wz) + 0.08`.
+/// tucked strictly underneath the banked main road deck inside `<= 2.65 m` and smoothly
+/// emerging onto `field.height(wx, wz) + 0.04` outside `4.40 m`.
 fn build_connecting_road(
     placer: &mut LandmarkPlacer<'_>,
     name: &str,
@@ -1341,11 +1561,27 @@ fn build_connecting_road(
     start_local: Vector3,
     end_local: Vector3,
 ) {
-    let samples = connecting_road_samples(placer.field, placer.site, start_local, end_local);
+    let samples = connecting_road_samples(
+        placer.field,
+        Some(placer.course),
+        placer.site,
+        start_local,
+        end_local,
+    );
     if samples.len() < 2 {
         return;
     }
-    let mesh = road::build_ribbon(&samples, width_m, None);
+    let data = connecting_road_ribbon_data(
+        placer.field,
+        Some(placer.course),
+        placer.site,
+        &samples,
+        width_m,
+    );
+    if data.positions.is_empty() {
+        return;
+    }
+    let mesh = crate::mesh_util::upload_mesh(&data);
     let material = if cobble {
         road::road_cobble_material(placer.catalog)
     } else {
@@ -1448,6 +1684,17 @@ fn build_fence_pen(
     if let Some(gate) = gate_col {
         if gate > 0 {
             build_fence_run(placer, &format!("{prefix}S"), south, 1.0, 0.0, gate);
+        }
+        if gate < cols {
+            let gate_x = south.x + step * (gate as f32 + 0.5);
+            manifest_prop(
+                placer,
+                &format!("{prefix}Gate"),
+                "pp_fence_gate",
+                Vector3::new(gate_x, south.y, south.z),
+                0.0,
+                1.0,
+            );
         }
         if gate + 1 < cols {
             let skip = step * (gate as f32 + 1.0);
@@ -3087,6 +3334,378 @@ fn build_village_wall_run(
     }
 }
 
+/// Spacing between consecutive alpine gondola pylons marching uphill from a terminal, metres.
+const GONDOLA_PYLON_STEP_M: f32 = 42.0;
+/// Footprint clearance radius for `pp_gondola_pylon` (`manifest.json`: 4.468 m), metres.
+const GONDOLA_PYLON_FOOTPRINT_M: f32 = 4.5;
+
+/// Choose the best uphill cableway direction away from the road (`local +Z` fan) for a
+/// `"gondola_terminal"` site, returning `(station_yaw, pylons)` where each pylon entry is
+/// `(local_x, local_z, local_yaw)` at ~42 m intervals along the cable line.
+#[must_use]
+pub(crate) fn gondola_cableway_plan(
+    field: &Field,
+    site: &PlacedLandmark,
+) -> (f32, Vec<(f32, f32, f32)>) {
+    const FAN_ANGLES: [f32; 5] = [-0.35, -0.18, 0.0, 0.18, 0.35];
+    let mut best_yaw = std::f32::consts::PI;
+    let mut best_pylons: Vec<(f32, f32, f32)> = Vec::new();
+    let mut best_score: (usize, f32) = (0, f32::NEG_INFINITY);
+
+    for angle in FAN_ANGLES {
+        let (dx, dz) = angle.sin_cos();
+        // `pp_gondola_station`'s open cable launch bay faces local `-Z`; rotating local `-Z`
+        // to `(dx, dz)` aligns the bay straight down the cable line. `pp_gondola_pylon`'s
+        // cable runs along local `Z` with crossarms along local `X`, matching the same yaw.
+        let yaw = (-dx).atan2(-dz);
+        let mut pylons = Vec::with_capacity(3);
+        let mut max_gain = f32::NEG_INFINITY;
+        for step_i in 1..=3 {
+            let dist = GONDOLA_PYLON_STEP_M * step_i as f32;
+            let lx = dx * dist;
+            let lz = dz * dist;
+            let (wx, wz) = child_world_xz(site, lx, lz);
+            if !child_clears_road_with(
+                field,
+                wx,
+                wz,
+                ROAD_CORRIDOR_CLEARANCE_M,
+                GONDOLA_PYLON_FOOTPRINT_M,
+            ) {
+                break;
+            }
+            let wy = field.height(wx, wz);
+            if !landmark_prop_water_allowed(field, "pp_gondola_pylon", wy) {
+                break;
+            }
+            max_gain = max_gain.max(wy - site.ground_y);
+            pylons.push((lx, lz, yaw));
+        }
+        let score = (pylons.len(), max_gain);
+        if score.0 > best_score.0 || (score.0 == best_score.0 && score.1 > best_score.1) {
+            best_score = score;
+            best_yaw = yaw;
+            best_pylons = pylons;
+        }
+    }
+
+    (best_yaw, best_pylons)
+}
+
+fn build_alpine_resort_village(placer: &mut LandmarkPlacer<'_>) {
+    // Legacy buildings/slabs (`pp_shop_*`, `pp_sidewalk_slab`, `pp_plaza_slab`) face glTF `+Z`,
+    // so `face_legacy = PI` turns them toward the road (site-local `-Z`).
+    // New Pass 2 alpine props (`pp_alpine_lodge`, `pp_ski_rack_bench`) face glTF `-Z` (`yaw = 0`).
+    let face_legacy = std::f32::consts::PI;
+    let curb_opt = sidewalk_curb_local_z(placer.field, placer.site);
+    let curb_z = curb_opt.unwrap_or(-9.45);
+    connect_to_main_road(
+        placer,
+        "ResortEntryRoad",
+        true,
+        4.4,
+        Vector3::new(0.0, 0.0, -3.5),
+        Some((0.0, -1.0)),
+    );
+    if let Some(road_edge_z) = curb_opt {
+        add_sidewalk_strip(placer, road_edge_z, &[-14.0, -4.5, 5.0, 14.5], face_legacy);
+        add_plaza_pad(
+            placer,
+            "ResortPlaza",
+            road_edge_z,
+            &[(9.5, -0.02), (21.0, -0.025)],
+            &[-12.0, 0.0, 12.0],
+            face_legacy,
+        );
+    }
+    manifest_prop(
+        placer,
+        "AlpineLodge",
+        "pp_alpine_lodge",
+        Vector3::new(0.0, 0.12, 6.0),
+        0.0,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "BikeShop",
+        "pp_shop_bike",
+        Vector3::new(-13.2, 0.12, 3.0),
+        face_legacy + 0.16,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Bakery",
+        "pp_shop_bakery",
+        Vector3::new(13.2, 0.12, 3.0),
+        face_legacy - 0.16,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "Fountain",
+        "pp_fountain",
+        Vector3::new(0.0, 0.12, -3.5),
+        0.0,
+        1.0,
+    );
+    for (i, (x, yaw)) in [(-6.2_f32, 0.18_f32), (6.2, -0.18)].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("SkiBench{i}"),
+            "pp_ski_rack_bench",
+            Vector3::new(*x, 0.12, -3.0),
+            *yaw,
+            1.0,
+        );
+    }
+    for (i, (x, yaw)) in [(-7.5_f32, 0.12_f32), (7.5, -0.12)].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("ResortBunting{i}"),
+            "pp_bunting_span",
+            Vector3::new(*x, 0.0, 1.5),
+            *yaw,
+            1.0,
+        );
+    }
+    let lamp_z = curb_z + 2.6;
+    for (i, x) in [-12.0_f32, -4.5, 4.5, 12.0].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("ResortLamp{i}"),
+            "pp_street_lamp",
+            Vector3::new(*x, 0.16, lamp_z),
+            face_legacy,
+            1.0,
+        );
+    }
+    manifest_prop(
+        placer,
+        "ResortPineL",
+        "pp_pine_1",
+        Vector3::new(-18.5, 0.0, 9.0),
+        0.35,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "ResortPineR",
+        "pp_pine_2",
+        Vector3::new(18.5, 0.0, 9.5),
+        1.45,
+        1.0,
+    );
+    super::crowds::spawn_village_crowd(
+        placer.root,
+        placer.field,
+        placer.site,
+        placer.catalog,
+        pp_world::CrowdClimate::for_theme_and_elevation(&placer.theme.name, placer.site.ground_y),
+        site_seed(placer.site) ^ 0x414C_5056,
+    );
+}
+
+fn build_pass_summit(placer: &mut LandmarkPlacer<'_>) {
+    connect_to_main_road(
+        placer,
+        "SummitPullout",
+        true,
+        4.2,
+        Vector3::new(0.0, 0.0, -4.0),
+        Some((0.0, -1.0)),
+    );
+    for (i, x) in [-6.0_f32, 6.0].iter().enumerate() {
+        manifest_paving_prop(
+            placer,
+            &format!("SummitPlaza{i}"),
+            "pp_plaza_slab",
+            Vector3::new(*x, -0.02, 0.5),
+            std::f32::consts::PI,
+            1.0,
+        );
+    }
+    // `pp_pass_monument` front elevation plaque & penguin medallion face glTF `-Z` (toward road).
+    manifest_prop(
+        placer,
+        "PassMonument",
+        "pp_pass_monument",
+        Vector3::new(0.0, 0.12, 0.0),
+        0.0,
+        1.0,
+    );
+    for (i, (x, yaw)) in [(-6.4_f32, 0.22_f32), (6.4, -0.22)].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("SummitBench{i}"),
+            "pp_ski_rack_bench",
+            Vector3::new(*x, 0.12, -1.2),
+            *yaw,
+            1.0,
+        );
+    }
+    // Chained 6.0 m `pp_snow_fence` windbreak behind the summit plaza.
+    // `yaw = -FRAC_PI_2` aligns the 6.0 m local-Z tile along site-local X with slatted front
+    // (`-X`) facing the plaza (`-Z`) and the 18 deg lean (`+X`) tilting backward (`+Z`).
+    for (i, x) in [-6.0_f32, 0.0, 6.0].iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("SummitSnowFence{i}"),
+            "pp_snow_fence",
+            Vector3::new(*x, 0.0, 6.8),
+            -std::f32::consts::FRAC_PI_2,
+            1.0,
+        );
+    }
+}
+
+fn build_gondola_terminal(placer: &mut LandmarkPlacer<'_>) {
+    let (station_yaw, pylons) = gondola_cableway_plan(placer.field, placer.site);
+    connect_to_main_road(
+        placer,
+        "GondolaAccess",
+        false,
+        4.2,
+        Vector3::new(0.0, 0.0, -4.5),
+        Some((0.0, -1.0)),
+    );
+    manifest_prop(
+        placer,
+        "GondolaStation",
+        "pp_gondola_station",
+        Vector3::ZERO,
+        station_yaw,
+        1.0,
+    );
+    // Place `pp_ski_rack_bench` directly beside the station's `-X` boarding terrace.
+    let (sin_s, cos_s) = station_yaw.sin_cos();
+    let bench_lx = -7.2 * cos_s + (-1.5) * sin_s;
+    let bench_lz = -(-7.2) * sin_s + (-1.5) * cos_s;
+    manifest_prop(
+        placer,
+        "BoardingBench",
+        "pp_ski_rack_bench",
+        Vector3::new(bench_lx, 0.0, bench_lz),
+        station_yaw + std::f32::consts::FRAC_PI_2,
+        1.0,
+    );
+    for (i, (lx, lz, yaw)) in pylons.into_iter().enumerate() {
+        manifest_prop(
+            placer,
+            &format!("GondolaPylon{i}"),
+            "pp_gondola_pylon",
+            Vector3::new(lx, 0.0, lz),
+            yaw,
+            1.0,
+        );
+    }
+}
+
+fn build_alpine_chapel(placer: &mut LandmarkPlacer<'_>) {
+    connect_to_main_road(
+        placer,
+        "ChapelPath",
+        false,
+        3.0,
+        Vector3::new(0.0, 0.0, -3.5),
+        Some((0.0, -1.0)),
+    );
+    // `pp_alpine_chapel` entrance porch & stone steps face glTF `-Z` (toward road/valley).
+    manifest_prop(
+        placer,
+        "AlpineChapel",
+        "pp_alpine_chapel",
+        Vector3::new(0.0, 0.0, 1.5),
+        0.0,
+        1.0,
+    );
+    build_stone_wall_run(
+        placer,
+        "TerraceL",
+        Vector3::new(-9.5, 0.0, -3.5),
+        0.0,
+        1.0,
+        2,
+    );
+    build_stone_wall_run(
+        placer,
+        "TerraceR",
+        Vector3::new(9.5, 0.0, -3.5),
+        0.0,
+        1.0,
+        2,
+    );
+    build_stone_wall_run(
+        placer,
+        "EntryWallL",
+        Vector3::new(-9.5, 0.0, -3.5),
+        1.0,
+        0.0,
+        1,
+    );
+    build_stone_wall_run(
+        placer,
+        "EntryWallR",
+        Vector3::new(3.5, 0.0, -3.5),
+        1.0,
+        0.0,
+        1,
+    );
+    manifest_prop(
+        placer,
+        "ChapelPineL",
+        "pp_pine_1",
+        Vector3::new(-7.5, 0.0, 6.5),
+        0.4,
+        1.0,
+    );
+    manifest_prop(
+        placer,
+        "ChapelPineR",
+        "pp_pine_2",
+        Vector3::new(8.0, 0.0, 5.5),
+        1.6,
+        1.0,
+    );
+}
+
+fn build_hay_barn(placer: &mut LandmarkPlacer<'_>) {
+    // `pp_hay_barn` double barn doors & timber loading ramp face glTF `-Z` (toward road).
+    manifest_prop(
+        placer,
+        "HayBarn",
+        "pp_hay_barn",
+        Vector3::new(0.0, 0.0, 0.5),
+        0.12,
+        1.0,
+    );
+    build_fence_run(
+        placer,
+        "PastureFenceF",
+        Vector3::new(-9.0, 0.0, -4.5),
+        1.0,
+        0.0,
+        2,
+    );
+    build_fence_run(
+        placer,
+        "PastureFenceR",
+        Vector3::new(6.5, 0.0, -4.0),
+        0.0,
+        1.0,
+        3,
+    );
+    manifest_prop(
+        placer,
+        "BarnPine",
+        "pp_pine_3",
+        Vector3::new(-7.5, 0.0, 4.5),
+        0.8,
+        1.0,
+    );
+}
+
 fn build_village_models(placer: &mut LandmarkPlacer<'_>) {
     const HOUSE_IDS: [&str; 4] = ["pp_house_1", "pp_house_2", "pp_farmhouse", "pp_winery"];
     const HOUSE_X: f32 = 12.5;
@@ -4306,13 +4925,12 @@ mod tests {
             (edge_dist - CONNECTING_ROAD_EDGE_DIST_M).abs() < 0.1,
             "road edge dist={edge_dist:.3}"
         );
-        let samples = connecting_road_samples(&field, &site, edge, Vector3::ZERO);
+        let samples = connecting_road_samples(&field, None, &site, edge, Vector3::ZERO);
         assert!(samples.len() >= 6, "expected dense gravel lane samples");
     }
 
     #[test]
     fn connecting_road_starts_at_main_road_edge_hugs_ground_and_stops_before_river() {
-        use crate::world::bake::{CenterPoint, build_road_ribbon_data};
         use pp_course::{CourseRiver, RiverPoint};
 
         // Straight road along +X at z = 0, road ribbon elevation y = 10.08 m.
@@ -4374,32 +4992,39 @@ mod tests {
             "side-alley should start flush at main road edge (~2.2 m)"
         );
 
-        let samples = connecting_road_samples(&field, &site, start, Vector3::new(23.5, 0.0, 18.0));
+        let samples =
+            connecting_road_samples(&field, None, &site, start, Vector3::new(23.5, 0.0, 18.0));
         assert!(samples.len() >= 10, "expected dense alley samples");
         for sample in &samples {
             let (wx, wz) = child_world_xz(&site, sample.position.x, sample.position.z);
-            let expect_y = field.height(wx, wz) + 0.08 - site.ground_y;
+            let expect_y = connecting_road_surface_y(&field, None, wx, wz) - site.ground_y;
             assert!(
                 (sample.position.y - expect_y).abs() < 1.0e-4,
-                "sample y {:.4} != ground+0.08 {:.4}",
+                "sample y {:.4} != connecting_road_surface_y {:.4}",
                 sample.position.y,
                 expect_y
             );
+            let (main_dist, main_bed_y) = field.road(wx, wz);
+            if main_dist <= 2.48 {
+                let local_main_deck_y = main_bed_y + pp_view::relief::ROAD_BED_CLEARANCE_M;
+                assert!(
+                    sample.position.y + site.ground_y <= local_main_deck_y - 0.045,
+                    "sample inside main road at dist={main_dist:.2} must sit >= 4.5 cm below main deck"
+                );
+            } else if main_dist >= CONNECTING_ROAD_EMERGE_END_M {
+                let expect_terrain_y = field.height(wx, wz) + CONNECTING_ROAD_TERRAIN_LIFT_M;
+                assert!(
+                    ((sample.position.y + site.ground_y) - expect_terrain_y).abs() < 1.0e-4,
+                    "sample past shoulder should hug field.height + 0.04"
+                );
+            }
             assert!(
                 !field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M),
                 "alley sample at ({wx:.2}, {wz:.2}) entered authored river"
             );
         }
 
-        let points: Vec<CenterPoint> = samples
-            .iter()
-            .map(|s| CenterPoint {
-                distance_m: s.distance_m,
-                position: [s.position.x, s.position.y, s.position.z],
-                tangent: [s.tangent.x, s.tangent.y, s.tangent.z],
-            })
-            .collect();
-        let ribbon = build_road_ribbon_data(&points, 4.0, None);
+        let ribbon = connecting_road_ribbon_data(&field, None, &site, &samples, 4.0);
         assert!(!ribbon.positions.is_empty(), "expected road ribbon mesh");
 
         // Rural site past the 24 m exact-segment threshold (e.g. village / farmhouse at 42 m)
@@ -4425,6 +5050,287 @@ mod tests {
             (field.road_segment_distance(rwx, rwz) - CONNECTING_ROAD_EDGE_DIST_M).abs() < 0.1,
             "rural driveway should start at main road edge (~2.2 m)"
         );
+    }
+
+    #[test]
+    fn connecting_road_tucks_under_main_road_deck_on_steep_grade_and_oblique_angle() {
+        // Steep 10% climbing road along +X at z = 0, ribbon elevation y = 10.08 + 0.10 * x.
+        let mut raw = Vec::new();
+        let mut x = -60.0_f32;
+        while x <= 180.0 {
+            raw.push([x, 10.08 + 0.10 * x, 0.0]);
+            x += 1.0;
+        }
+        let mut field = Field::new(&raw, 7);
+        field.use_relief_reach(pp_view::theme::Theme::builtin().relief.clone(), 7, 256.0);
+        // Raised terrace pad right beside the road so terrain rises steeply past 4.2 m.
+        let pad_base = field.height(60.0, 12.0);
+        field.set_pads(vec![(60.0, 12.0, 14.0, pad_base + 1.2)]);
+
+        let site = PlacedLandmark {
+            id: "farmhouse".to_owned(),
+            x: 60.0,
+            z: 14.0,
+            ground_y: field.height(60.0, 14.0),
+            yaw: 0.0,
+            distance_m: 120.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 16.0,
+            reveal_x: 30.0,
+            reveal_z: 0.0,
+            reveal_m: 90.0,
+        };
+
+        // Oblique 45° driveway starting right inside the paved road edge (z = 1.8 m, main_dist = 1.8 m)
+        // and climbing out across the outer shoulder onto the raised pad.
+        let start_local = Vector3::new(-4.0, 0.0, -12.2); // world (56.0, 1.8)
+        let end_local = Vector3::new(6.0, 0.0, -2.2); // world (66.0, 11.8)
+        let samples = connecting_road_samples(&field, None, &site, start_local, end_local);
+        assert!(samples.len() >= 10, "expected dense junction samples");
+
+        let mut saw_tucked_sample = false;
+        let mut saw_emerged_sample = false;
+        for sample in &samples {
+            let (wx, wz) = child_world_xz(&site, sample.position.x, sample.position.z);
+            let wy = sample.position.y + site.ground_y;
+            let (main_dist, main_bed_y) = field.road(wx, wz);
+            let local_main_deck_y = main_bed_y + pp_view::relief::ROAD_BED_CLEARANCE_M;
+            if main_dist <= 2.48 {
+                saw_tucked_sample = true;
+                assert!(
+                    wy <= local_main_deck_y - 0.045,
+                    "sample at ({wx:.2}, {wz:.2}) dist={main_dist:.2} must sit >= 4.5 cm under main deck ({wy:.4} vs {local_main_deck_y:.4})"
+                );
+            } else if main_dist >= CONNECTING_ROAD_EMERGE_END_M {
+                saw_emerged_sample = true;
+                let expect_y = field.height(wx, wz) + CONNECTING_ROAD_TERRAIN_LIFT_M;
+                assert!(
+                    (wy - expect_y).abs() < 1.0e-4,
+                    "emerged sample at dist={main_dist:.2} should sit at ground+0.04 ({wy:.4} vs {expect_y:.4})"
+                );
+            }
+        }
+        assert!(
+            saw_tucked_sample,
+            "expected samples inside main_dist <= 2.48 m"
+        );
+        assert!(saw_emerged_sample, "expected samples outside 4.40 m");
+
+        // Every vertex across all 6 cross-section columns of the 4.2 m ribbon — including
+        // downhill and oblique outer edges — must stay strictly under the local main-road deck.
+        let ribbon = connecting_road_ribbon_data(&field, None, &site, &samples, 4.2);
+        assert!(!ribbon.positions.is_empty());
+        let mut checked_inner_verts = 0usize;
+        for pos in &ribbon.positions {
+            let (wx, wz) = child_world_xz(&site, pos[0], pos[2]);
+            let wy = pos[1] + site.ground_y;
+            let (main_dist, main_bed_y) = field.road(wx, wz);
+            if main_dist <= 2.48 {
+                checked_inner_verts += 1;
+                let local_main_deck_y = main_bed_y + pp_view::relief::ROAD_BED_CLEARANCE_M;
+                assert!(
+                    wy <= local_main_deck_y - 0.045,
+                    "ribbon vertex at ({wx:.2}, {wz:.2}) dist={main_dist:.2} must sit >= 4.5 cm below main deck ({wy:.4} vs {local_main_deck_y:.4})"
+                );
+            }
+        }
+        assert!(
+            checked_inner_verts > 0,
+            "expected ribbon vertices inside main_dist <= 2.48 m"
+        );
+    }
+
+    #[test]
+    fn connecting_road_clears_banked_inside_curve_asphalt_on_penguin_pass() {
+        let course = Course::penguin_pass();
+        let samples = crate::world::terrain::sample_centerline(&course);
+        let raw: Vec<[f32; 3]> = samples
+            .iter()
+            .map(|s| [s.position.x, s.position.y, s.position.z])
+            .collect();
+        let field = crate::world::terrain::closed_course_field(&course, &raw, &Theme::builtin());
+
+        // Find a strongly banked left-hand curve on Penguin Pass and place a driveway on its inside.
+        let mut best_d = 864.0_f64;
+        let mut best_bank = 0.0_f32;
+        let mut d = 100.0_f64;
+        while d < 3000.0 {
+            let b = crate::world::bake::smoothed_road_bank_rad(&course, d);
+            if b.abs() > best_bank {
+                best_bank = b.abs();
+                best_d = d;
+            }
+            d += 20.0;
+        }
+        assert!(
+            best_bank > 0.04,
+            "expected strongly banked curve on Penguin Pass"
+        );
+        let bank = crate::world::bake::smoothed_road_bank_rad(&course, best_d);
+        let center = course.position_at(best_d);
+        let tan = course.tangent_at(best_d);
+        let h = tan[0].hypot(tan[2]).max(1.0e-5);
+        let (rx, rz) = (-tan[2] / h, tan[0] / h);
+        // Inside of curve: where `-lateral * sin(bank) < 0` => `lateral` has the same sign as `bank`.
+        let inside_sign = if bank >= 0.0 { 1.0_f32 } else { -1.0_f32 };
+        let site_x = center[0] + rx * inside_sign * 14.0;
+        let site_z = center[2] + rz * inside_sign * 14.0;
+        let site = PlacedLandmark {
+            id: "farmhouse".to_owned(),
+            x: site_x,
+            z: site_z,
+            ground_y: field.height(site_x, site_z),
+            yaw: 0.0,
+            distance_m: best_d,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 14.0,
+            reveal_x: center[0],
+            reveal_z: center[2],
+            reveal_m: 90.0,
+        };
+        // Drive from inside the lowered inner asphalt edge (1.8 m from centreline) out to the site.
+        let start_local = Vector3::new(-rx * inside_sign * 12.2, 0.0, -rz * inside_sign * 12.2);
+        let end_local = Vector3::ZERO;
+        let conn = connecting_road_samples(&field, Some(&course), &site, start_local, end_local);
+        assert!(conn.len() >= 8);
+        let ribbon = connecting_road_ribbon_data(&field, Some(&course), &site, &conn, 4.0);
+        let mut checked = 0_usize;
+        for pos in &ribbon.positions {
+            let (wx, wz) = child_world_xz(&site, pos[0], pos[2]);
+            let wy = pos[1] + site.ground_y;
+            let (main_dist, exact_banked_y, has_bank) =
+                crate::world::bake::main_road_deck_y_at(Some(&course), &field, wx, wz);
+            if main_dist <= 2.55 {
+                assert!(has_bank, "closed_course_field must carry exact bank data");
+                checked += 1;
+                assert!(
+                    wy <= exact_banked_y - 0.06,
+                    "connecting road vertex at main_dist={main_dist:.2}m must sit >= 6 cm under banked inside asphalt ({wy:.4} vs {exact_banked_y:.4})"
+                );
+            }
+        }
+        assert!(checked > 0, "expected vertices inside main_dist <= 2.55 m");
+    }
+
+    #[test]
+    fn connecting_road_and_auto_landmarks_stay_clear_of_branch_roads() {
+        let radius = 260.0_f64;
+        let lap_m = radius * std::f64::consts::TAU;
+        let json = format!(
+            r#"{{
+                "name": "Branch Clearance Circuit",
+                "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
+                "segments": [{{"type": "arc", "radius_m": {radius}, "angle_rad": {tau}}}],
+                "grade": [{{"type": "hold", "length_m": {lap_m}, "grade_pct": 0.0}}],
+                "branch_roads": [
+                    {{
+                        "at_m": 220.0,
+                        "side": "left",
+                        "angle_deg": 75.0,
+                        "length_m": 65.0,
+                        "width_m": 5.0,
+                        "surface": "gravel",
+                        "grade_pct": 0.0,
+                        "closed_gate": false
+                    }},
+                    {{
+                        "at_m": 780.0,
+                        "side": "right",
+                        "angle_deg": 65.0,
+                        "length_m": 70.0,
+                        "width_m": 5.4,
+                        "surface": "smooth",
+                        "grade_pct": 1.0,
+                        "closed_gate": true
+                    }}
+                ],
+                "landmarks": [
+                    {{"id": "hay_barn", "distance_m": 500.0, "side": "right", "road_m": 20.0, "footprint_m": 12.0}}
+                ]
+            }}"#,
+            tau = std::f64::consts::TAU
+        );
+        let course: Course = json.parse().expect("course");
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d < course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 2.0;
+        }
+        let mut field = Field::new(&raw, 4);
+        field.use_relief_reach(pp_view::theme::Theme::builtin().relief.clone(), 4, 128.0);
+        field.set_branch_roads(&course);
+        assert_eq!(field.branch_roads().len(), 2);
+
+        // 1. Connecting road polyline crossing a branch road stops cleanly before < 3.5 m.
+        let spur = &field.branch_roads()[0];
+        let mid = spur.sample_at(24.0);
+        let [rx, rz] = mid.right_xz;
+        let site = PlacedLandmark {
+            id: "farmhouse".to_owned(),
+            x: mid.position[0] - rx * 18.0,
+            z: mid.position[2] - rz * 18.0,
+            ground_y: field.height(mid.position[0] - rx * 18.0, mid.position[2] - rz * 18.0),
+            yaw: 0.0,
+            distance_m: 220.0,
+            site: SiteKind::Roadside,
+            pad: None,
+            footprint_m: 16.0,
+            reveal_x: 0.0,
+            reveal_z: 0.0,
+            reveal_m: 180.0,
+        };
+        let end_local = Vector3::new(rx * 36.0, 0.0, rz * 36.0);
+        let clipped =
+            connecting_road_samples(&field, Some(&course), &site, Vector3::ZERO, end_local);
+        assert!(
+            clipped.len() >= 2,
+            "expected connecting road to run up to branch clearance margin"
+        );
+        for sample in &clipped {
+            let (wx, wz) = child_world_xz(&site, sample.position.x, sample.position.z);
+            let branch_dist = field.branch_road_distance(wx, wz);
+            assert!(
+                branch_dist >= CONNECTING_ROAD_BRANCH_MARGIN_M,
+                "connecting road sample at ({wx:.2}, {wz:.2}) encroached on branch road (dist={branch_dist:.2} m)"
+            );
+        }
+        // Individual props and paving slabs also reject points on the branch road.
+        assert!(!child_clears_road(
+            &field,
+            mid.position[0],
+            mid.position[2],
+            1.5
+        ));
+        assert!(!paving_prop_allowed(
+            &field,
+            mid.position[0],
+            mid.position[2]
+        ));
+
+        // 2. Auto-placed pastures/herds/landmarks stay >= footprint_m * 0.5 + 8.0 m away from branch roads.
+        let placed = plan_landmarks_for_field(&course, 4, &requests_for_theme("farmland"), &field);
+        assert!(
+            placed.iter().any(|s| s.id == "hay_barn"),
+            "pinned landmark should remain"
+        );
+        for site in &placed {
+            if site.id == "hay_barn" || is_spanning_landmark_id(&site.id) {
+                continue;
+            }
+            let min_clear = site.footprint_m * 0.5 + AUTO_LANDMARK_BRANCH_CLEARANCE_M;
+            let dist = field.branch_road_distance(site.x, site.z);
+            assert!(
+                dist >= min_clear,
+                "auto-placed '{}' at ({:.1}, {:.1}) too close to branch road ({dist:.2} m < {min_clear:.2} m)",
+                site.id,
+                site.x,
+                site.z
+            );
+        }
     }
 
     #[test]
@@ -4827,7 +5733,7 @@ mod tests {
         let landing_local = Vector3::new(0.0, 0.0, shore.landing_local_z);
         let start_local = road_edge_local_from(&field, site, landing_local, Some((0.0, -1.0)))
             .expect("road edge");
-        let spur = connecting_road_samples(&field, site, start_local, landing_local);
+        let spur = connecting_road_samples(&field, Some(&course), site, start_local, landing_local);
         assert!(spur.len() >= 2, "expected gravel spur samples to dock");
         for sample in &spur {
             let (swx, swz) = child_world_xz(site, sample.position.x, sample.position.z);
@@ -4839,6 +5745,7 @@ mod tests {
         }
         let clipped_spur = connecting_road_samples(
             &field,
+            Some(&course),
             site,
             start_local,
             Vector3::new(0.0, 0.0, shore.shore_local_z + 10.0),
@@ -5187,6 +6094,188 @@ mod tests {
             assert!(
                 landmark_prop_water_allowed(&field, "pp_reeds", ry),
                 "oasis shoreline reeds at ({rlx:.1}, {rlz:.1}) should sit on waterline (ry={ry:.2}, wy={wy:.2})"
+            );
+        }
+    }
+
+    #[test]
+    fn alpine_landmark_ids_clearance_and_pad_radius_are_registered() {
+        for (id, expected_kind, expected_clearance, expected_pad) in [
+            (
+                "alpine_resort_village",
+                LandmarkKind::AlpineResortVillage,
+                ALPINE_VILLAGE_CORRIDOR_CLEARANCE_M,
+                22.0,
+            ),
+            (
+                "pass_summit",
+                LandmarkKind::PassSummit,
+                ROAD_CORRIDOR_CLEARANCE_M,
+                14.0,
+            ),
+            (
+                "gondola_terminal",
+                LandmarkKind::GondolaTerminal,
+                ROAD_CORRIDOR_CLEARANCE_M,
+                12.0,
+            ),
+            (
+                "alpine_chapel",
+                LandmarkKind::AlpineChapel,
+                ROAD_CORRIDOR_CLEARANCE_M,
+                10.0,
+            ),
+            (
+                "hay_barn",
+                LandmarkKind::HayBarn,
+                ROAD_CORRIDOR_CLEARANCE_M,
+                10.0,
+            ),
+        ] {
+            assert_eq!(
+                LandmarkKind::from_id(id),
+                Some(expected_kind),
+                "expected LandmarkKind for '{id}'"
+            );
+            assert!(
+                !is_spanning_landmark_id(id),
+                "'{id}' must not span across the carriageway"
+            );
+            let clearance = landmark_clearance_m(id, false);
+            assert_eq!(clearance, expected_clearance);
+            assert!(
+                clearance >= 5.5,
+                "'{id}' clearance {clearance} m must be >= 5.5 m"
+            );
+            assert_eq!(landmark_pad_radius_m(id), Some(expected_pad));
+        }
+    }
+
+    #[test]
+    fn alpine_landmarks_prepare_pads_and_gondola_cableway_marches_uphill() {
+        let json = r#"{
+            "name": "Alpine Landmarks Test",
+            "closed": false,
+            "theme": "alpine",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 600.0}],
+            "grade": [{"type": "hold", "length_m": 600.0, "grade_pct": 4.0}],
+            "zones": [{
+                "id": "mountain_wall",
+                "start_m": 0.0,
+                "end_m": 600.0,
+                "cut_side": "right",
+                "enclosure": "open-left"
+            }],
+            "landmarks": [
+                {"id": "alpine_resort_village", "distance_m": 80.0, "side": "right", "road_m": 16.0, "footprint_m": 24.0, "parallel_to_road": false},
+                {"id": "hay_barn", "distance_m": 180.0, "side": "right", "road_m": 18.0, "footprint_m": 12.0, "parallel_to_road": false},
+                {"id": "alpine_chapel", "distance_m": 300.0, "side": "right", "road_m": 18.0, "footprint_m": 12.0, "parallel_to_road": false},
+                {"id": "gondola_terminal", "distance_m": 420.0, "side": "right", "road_m": 22.0, "footprint_m": 16.0, "parallel_to_road": false},
+                {"id": "pass_summit", "distance_m": 540.0, "side": "right", "road_m": 18.0, "footprint_m": 16.0, "parallel_to_road": false}
+            ]
+        }"#;
+        let course: Course = json.parse().expect("alpine test course");
+        let mut raw = Vec::new();
+        let mut d = 0.0_f64;
+        while d <= course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 2.0;
+        }
+        let mut field = Field::new(&raw, 7);
+        let theme = Theme::parse(theme_json_text("alpine").expect("alpine json"))
+            .expect("parse alpine theme");
+        field.use_relief_reach(theme.relief.clone(), theme.seed, 256.0);
+        field.set_course_zones(&course);
+
+        let placed = prepare(&course, &mut field, &theme);
+        for id in [
+            "alpine_resort_village",
+            "hay_barn",
+            "alpine_chapel",
+            "gondola_terminal",
+            "pass_summit",
+        ] {
+            let site = placed
+                .iter()
+                .find(|s| s.id == id)
+                .unwrap_or_else(|| panic!("expected pinned '{id}' to be prepared"));
+            let pad = site
+                .pad
+                .unwrap_or_else(|| panic!("expected level terrain pad for '{id}'"));
+            assert!(
+                pad.2 >= landmark_pad_radius_m(id).unwrap(),
+                "pad radius {:.1} for '{id}' smaller than minimum",
+                pad.2
+            );
+        }
+
+        // Verify flagship lodge + shops in `alpine_resort_village` clear road centerline >= 5.5 m.
+        let village = placed
+            .iter()
+            .find(|s| s.id == "alpine_resort_village")
+            .expect("alpine_resort_village");
+        for (local_x, local_z, footprint_r) in [
+            (0.0_f32, 6.0_f32, 8.596_f32),
+            (-13.2, 3.0, 5.293),
+            (13.2, 3.0, 5.371),
+        ] {
+            let (wx, wz) = child_world_xz(village, local_x, local_z);
+            assert!(
+                child_clears_road_with(
+                    &field,
+                    wx,
+                    wz,
+                    ALPINE_VILLAGE_CORRIDOR_CLEARANCE_M,
+                    footprint_r
+                ),
+                "alpine_resort_village building at ({local_x}, {local_z}) should stay >= 5.5 m clear of road"
+            );
+        }
+
+        // Verify `gondola_terminal` aims its launch bay (`-Z`) toward 2..=3 marching pylons at ~42 m.
+        let gondola = placed
+            .iter()
+            .find(|s| s.id == "gondola_terminal")
+            .expect("gondola_terminal");
+        let (station_yaw, pylons) = gondola_cableway_plan(&field, gondola);
+        assert!(
+            (2..=3).contains(&pylons.len()),
+            "expected 2..=3 gondola pylons, got {}",
+            pylons.len()
+        );
+        let (sin_s, cos_s) = station_yaw.sin_cos();
+        // Station launch bay points along local `-Z` rotated by `station_yaw`: `(-sin_s, -cos_s)`.
+        let bay_x = -sin_s;
+        let bay_z = -cos_s;
+        assert!(
+            bay_z > 0.85,
+            "gondola launch bay should point away from road (+Z), got ({bay_x:.2}, {bay_z:.2})"
+        );
+        for (idx, &(lx, lz, yaw)) in pylons.iter().enumerate() {
+            let expected_dist = GONDOLA_PYLON_STEP_M * (idx + 1) as f32;
+            let dist = lx.hypot(lz);
+            assert!(
+                (dist - expected_dist).abs() < 0.05,
+                "pylon {idx} distance {dist:.2} m should match {expected_dist:.1} m"
+            );
+            let align = (lx * bay_x + lz * bay_z) / dist;
+            assert!(
+                align > 0.999,
+                "pylon {idx} must lie straight along station launch bay (dot={align:.4})"
+            );
+            assert!((yaw - station_yaw).abs() < 1.0e-5);
+            let (wx, wz) = child_world_xz(gondola, lx, lz);
+            assert!(
+                child_clears_road_with(
+                    &field,
+                    wx,
+                    wz,
+                    ROAD_CORRIDOR_CLEARANCE_M,
+                    GONDOLA_PYLON_FOOTPRINT_M
+                ),
+                "pylon {idx} must clear the road corridor"
             );
         }
     }

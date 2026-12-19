@@ -381,6 +381,23 @@ impl RoadIndex {
     /// Closest point-to-segment distance on the centreline within `radius_m`.
     #[must_use]
     pub fn nearest_segment_distance(&self, x: f32, z: f32, radius_m: f32) -> Option<f32> {
+        self.nearest_segment_deck(x, z, radius_m)
+            .map(|(dist, _, _, _)| dist)
+    }
+
+    /// Closest point on any centreline segment within `radius_m`:
+    /// `(distance_m, bed_y, signed_lateral_m, bank_sin)`.
+    ///
+    /// `bed_y` is linearly interpolated along the closest segment, `signed_lateral_m` is
+    /// positive to the rider's right (`flat_right`), and `bank_sin` is `Some(sin(bank_rad))`
+    /// when [`Self::set_banks`] was called with matching sample count.
+    #[must_use]
+    pub fn nearest_segment_deck(
+        &self,
+        x: f32,
+        z: f32,
+        radius_m: f32,
+    ) -> Option<(f32, f32, f32, Option<f32>)> {
         if self.samples.is_empty()
             || !x.is_finite()
             || !z.is_finite()
@@ -396,7 +413,15 @@ impl RoadIndex {
         let min_z = cell_of(z - search);
         let max_z = cell_of(z + search);
         let mut best_d_sq = f32::MAX;
+        let mut best_hit: Option<(usize, usize, f32, f32, f32)> = None;
         let gap_guard_sq = 6.0_f32 * 6.0_f32;
+        let mut consider = |a: usize, b: usize| {
+            let (d_sq, t, px, pz) = segment_project(x, z, a, b, &self.samples, gap_guard_sq);
+            if d_sq < best_d_sq {
+                best_d_sq = d_sq;
+                best_hit = Some((a, b, t, px, pz));
+            }
+        };
         for iz in min_z..=max_z {
             for ix in min_x..=max_x {
                 let Some(bucket) = self.cells.get(&(ix, iz)) else {
@@ -405,19 +430,34 @@ impl RoadIndex {
                 for &index in bucket {
                     let idx = index as usize;
                     if idx > 0 {
-                        best_d_sq =
-                            segment_distance_sq(x, z, idx - 1, idx, &self.samples, gap_guard_sq)
-                                .min(best_d_sq);
+                        consider(idx - 1, idx);
                     }
                     if idx + 1 < self.samples.len() {
-                        best_d_sq =
-                            segment_distance_sq(x, z, idx, idx + 1, &self.samples, gap_guard_sq)
-                                .min(best_d_sq);
+                        consider(idx, idx + 1);
                     }
                 }
             }
         }
-        (best_d_sq <= radius_sq).then_some(best_d_sq.sqrt())
+        let (a, b, t, px, pz) = best_hit?;
+        if best_d_sq > radius_sq {
+            return None;
+        }
+        let sa = self.samples[a];
+        let sb = self.samples[b];
+        let bed_y = sa[1] + (sb[1] - sa[1]) * t;
+        let dx = sb[0] - sa[0];
+        let dz = sb[2] - sa[2];
+        let len = dx.hypot(dz);
+        let signed_lateral = if len > 1.0e-5 {
+            let right_x = -dz / len;
+            let right_z = dx / len;
+            (x - px) * right_x + (z - pz) * right_z
+        } else {
+            0.0
+        };
+        let bank_sin = (self.bank_sin.len() == self.samples.len())
+            .then(|| self.bank_sin[a] + (self.bank_sin[b] - self.bank_sin[a]) * t);
+        Some((best_d_sq.sqrt(), bed_y, signed_lateral, bank_sin))
     }
 
     /// Every sample within `radius_m`. `visit` receives distance and height.
@@ -554,14 +594,14 @@ fn cell_of(value: f32) -> i32 {
     (value / CELL_M).floor() as i32
 }
 
-fn segment_distance_sq(
+fn segment_project(
     x: f32,
     z: f32,
     a: usize,
     b: usize,
     samples: &[[f32; 3]],
     gap_guard_sq: f32,
-) -> f32 {
+) -> (f32, f32, f32, f32) {
     let ax = samples[a][0];
     let az = samples[a][2];
     let bx = samples[b][0];
@@ -570,12 +610,12 @@ fn segment_distance_sq(
     let abz = bz - az;
     let ab_len_sq = abx * abx + abz * abz;
     if ab_len_sq > gap_guard_sq {
-        return f32::MAX;
+        return (f32::MAX, 0.0, ax, az);
     }
     if ab_len_sq < 1.0e-12 {
         let dx = x - ax;
         let dz = z - az;
-        return dx * dx + dz * dz;
+        return (dx * dx + dz * dz, 0.0, ax, az);
     }
     let t = ((x - ax) * abx + (z - az) * abz) / ab_len_sq;
     let t = t.clamp(0.0, 1.0);
@@ -583,7 +623,7 @@ fn segment_distance_sq(
     let pz = az + abz * t;
     let dx = x - px;
     let dz = z - pz;
-    dx * dx + dz * dz
+    (dx * dx + dz * dz, t, px, pz)
 }
 
 fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
@@ -962,5 +1002,37 @@ mod tests {
         let (distance, height) = index.nearest(-34.0, 2.0, 50.0).unwrap();
         assert!(distance < 4.0, "{distance}");
         assert!(height > 13.0, "high end took the low end's height {height}");
+    }
+
+    #[test]
+    fn nearest_segment_deck_interpolates_height_lateral_and_bank_sin() {
+        // Road heading along -Z (north), climbing +10% (y = 10.0 - 0.10 * z), banked left->right.
+        let samples: Vec<[f32; 3]> = (0..=10)
+            .map(|i| {
+                let z = -(i as f32) * 2.0;
+                [0.0, 10.0 - 0.10 * z, z]
+            })
+            .collect();
+        let mut index = RoadIndex::build(&samples);
+        // Without banks set, bank_sin is None while bed_y interpolates midway between z = -4 and z = -6.
+        let (dist, bed_y, lat, bank_sin) = index.nearest_segment_deck(2.0, -5.0, 24.0).unwrap();
+        assert!((dist - 2.0).abs() < 1.0e-4, "dist={dist}");
+        assert!((bed_y - 10.5).abs() < 1.0e-4, "bed_y={bed_y}");
+        assert!((lat - 2.0).abs() < 1.0e-4, "right=+2.0, got lat={lat}");
+        assert!(bank_sin.is_none());
+
+        let banks: Vec<f32> = (0..=10).map(|i| 0.01 * i as f32).collect();
+        index.set_banks(&banks);
+        let (_, _, lat_left, bank_left) = index.nearest_segment_deck(-2.4, -5.0, 24.0).unwrap();
+        assert!(
+            (lat_left - (-2.4)).abs() < 1.0e-4,
+            "left=-2.4, got {lat_left}"
+        );
+        let expect_sin = 0.5 * (0.02_f32.sin() + 0.03_f32.sin());
+        assert!(
+            (bank_left.unwrap() - expect_sin).abs() < 1.0e-5,
+            "bank_sin={:?} vs {expect_sin}",
+            bank_left
+        );
     }
 }

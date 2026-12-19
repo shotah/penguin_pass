@@ -259,6 +259,23 @@ with a readable summit before plunging into the descent.
   gain) with `< 60 m` of `|grade| <= 3.0%` crest before dropping steeper than
   `−4.0%` is a **Warning**.
 
+### 6. Roadside furniture restraint (never wall off open roads)
+
+Most of a scenic cycling road should breathe naturally right up to the gravel
+shoulder — grass, alpine wildflowers, mossy rocks, pines, and snow drifts belong
+directly beside the road without continuous barriers.
+
+- **Default to `"furniture": "none"`** across open meadows, forest corridors,
+  and normal climbs/descents.
+- **Keep walls and fences brief and single-sided:** reserve `"parapet"` and
+  `"stone-wall"` for short (~100–250 m), **one-sided** cliff overlooks, hairpin
+  terraces, or village/chapel masonry accents (`open-left` / `open-right`), and
+  `"wood-fence"` for short single-sided pastoral runs beside barns or meadows.
+  Never line both sides of multi-kilometre road stretches with continuous fences
+  or stone walls.
+- **High-alpine snow zones:** prefer airy `"snow-poles"` along exposed snow
+  bends, and keep `"snow-fence"` to brief one-sided windward drift cuts.
+
 ## Mandatory review gate
 
 No new or edited route is complete until every step below passes.

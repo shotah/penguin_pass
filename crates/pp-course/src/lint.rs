@@ -1679,12 +1679,13 @@ mod tests {
     fn built_in_courses_lint_and_report_expected_metrics() {
         let pass = lint_course(&Course::penguin_pass());
         assert_eq!(pass.course_name, "Penguin Pass");
-        assert!((pass.metrics.length_m - 25_000.0).abs() < 20.0);
-        assert!((780.0..=850.0).contains(&pass.metrics.total_ascent_m));
-        assert!(pass.metrics.sim_lap_time_s > 3_500.0);
+        assert!((pass.metrics.length_m - 16_500.0).abs() < 20.0);
+        assert!((620.0..=680.0).contains(&pass.metrics.total_ascent_m));
+        assert!(pass.metrics.sim_lap_time_s > 3_000.0);
         assert!(pass.metrics.minority_turn_fraction > 0.30);
-        assert!((pass.metrics.min_radius_m - 92.0).abs() < 0.5);
-        assert!(pass.metrics.min_clearance_m > 150.0);
+        assert!(pass.metrics.max_straight_m <= 400.0);
+        assert!((pass.metrics.min_radius_m - 68.0).abs() < 0.5);
+        assert!(pass.metrics.min_clearance_m > 120.0);
         assert!(pass.is_ok(), "{}", pass.format_summary());
         assert_eq!(pass.warning_count(), 0, "{}", pass.format_summary());
         assert_eq!(pass.metrics.crossings_count, 4);

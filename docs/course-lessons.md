@@ -18,13 +18,19 @@ add new findings at the end of every course build.
   keep authored `rivers` as **short, perpendicular inlet/outlet channels
   strictly spanning each bridge** (e.g., `mill_outlet`, `north_inlet`,
   `west_outlet` on Millbrook Crossing).
-- **Down-carve only on water-table courses:** When `water_table_y` is `Some(wy)`,
-  `Field::with_rivers` must strictly down-carve (`height.min(target)`) and
-  smoothly submerge low valley levee strips (`height < wy + 3 m`, away from dry
-  road shoulders) into the water table so no dry ribbon floats between the road
-  and the lake.
-- **Skip legacy creek props on water-table courses:** `plan_bridges` omits
-  cul-de-sac creek water pieces whenever `course.water_table_y().is_some()`.
+- **Down-carve only on water-table courses (and no levee berms on non-water-table rivers):**
+  When `water_table_y` is `Some(wy)`, `Field::with_rivers` must strictly
+  down-carve (`height.min(target)`) and smoothly submerge low valley levee
+  strips (`height < wy + 3 m`, away from dry road shoulders) into the water
+  table so no dry ribbon floats between the road and the lake. Even when
+  `water_table_y` is `None`, never raise artificial floating levee berms above
+  natural ground (`lip_y <= natural_height`), and smoothly taper river ends
+  (`river_end_taper`, `~10 m`) so creek cuts blend cleanly into hillsides.
+- **Keep elevated viaduct streams on valley water-table courses:**
+  `plan_bridges` omits legacy cul-de-sac creek props only when the bridge's
+  gorge floor sits near or below `water_table_y + 2.0 m` (valley lake bridges).
+  High mountain viaducts perched hundreds of metres above a valley
+  `water_table_y` still keep rushing gorge streams beneath their arches.
 - **Keep everything terrestrial out of the water:**
   - `scenery.rs` (`plan_chunk` and `keep_out_of_river`) must reject trees,
     bushes, grass, flowers, rocks, crops, posts, and clutter at or below
@@ -91,6 +97,14 @@ add new findings at the end of every course build.
   (`pp_bridge_covered`), iron truss bridges (`pp_bridge_truss`), rock tunnels,
   and overhead `pp_bunting_span` must leave `>= 5.8 m` vertical clearance and
   engage chase-camera headroom clamping inside covered spans.
+- **Sub-stairs on exterior doorways of future buildings:** Any future building
+  with an exterior doorway must extend descending sub-stairs below `Z = 0.0`
+  down to the buried foundation depth so doors never float above steep slopes
+  (see [blender-assets.md](blender-assets.md) *Sub-stairs for exterior doors on
+  slopes*, demonstrated on `pp_gondola_station`).
+- **Close every pasture pen opening with a real farm gate:** Pair modular
+  `4.000 m` `pp_fence` runs with the matching `4.000 m` `pp_fence_gate`
+  (`landmarks.rs::build_fence_pen`) so pastures never leave awkward open gaps.
 
 ---
 
@@ -202,3 +216,109 @@ warmth or weathering differs.
   build, append what worked, what broke in Godot, and any new engine or design
   rules to this file (and promote binding rules into
   [course-design.md](course-design.md)).
+
+---
+
+## 10. Avalanche Galleries Belong on Real Cliffs, Not Isolated Dirt Mounds
+
+- **Never sculpt an avalanche gallery mound as a small isolated loaf:**
+  Peaking at `+16 m` and dropping back down at `d = 60 m` (with an `18 m`
+  along-road cutoff) creates an artificial round green turf bubble stuck to the
+  roadside.
+- **Place avalanche galleries high in real snow on continuous cliff zones:**
+  Anchor `AvalancheGallery` spans above `snow_full_m` (`589 m` on `alpine`,
+  e.g. `7,930..8,002 m` at `599–607 m` on Penguin Pass) framed by `>300 m` of
+  continuous `cut_side` + `open-*` cliff zones before and after so the mountain
+  flank never drops away next to the snowshed.
+- **Extend the cliff shoulder continuously uphill (`avalanche_gallery_cliff_height`):**
+  Lock the terrain flush behind the retaining wall (`d = 4.55..9.5 m`) into the
+  widened uphill snow-talus roof apron (`X = -9.20 m` on
+  `pp_avalanche_gallery_bay`), then climb continuously uphill across
+  `d = 9.5..185 m` with cragged alpine ridge relief and `105 m` along-road
+  feathering (pulling the open toe back to `6.8 m` outside the gallery ends).
+  Always guard the wide flank with `road_segment_distance` so it never buries
+  a nearby switchback leg, and keep the clear roadway (`|d| <= 4.35 m`) and
+  open valley side (`d < 0`) strictly untouched (`0.0` lift).
+
+---
+
+## 11. Viaduct Gorges & Steep-Cliff Terrain Shading (No Square Cuts or Zebra Stripes)
+
+- **Never cut a viaduct notch with a 90° vertical `along` cutoff:**
+  `if along.abs() > half_length_m { continue; }` punches a rectangular
+  flat-bottomed quarry pit straight into flat snow or meadow.
+- **Sculpt deep viaducts (`drop_m >= 8 m`) as sweeping V/U-shaped ravines:**
+  Slope smoothly down from the stone abutments (`~10–14 m` under-deck slope so
+  piers bury solidly), widen organically outside the deck into `35°–45°` canyon
+  walls with S-curve centerline meander and asymmetric rim wobble, stretch the
+  ravine `~220 m` perpendicular across the valley (fading gently into natural
+  terrain with zero abrupt bathtub walls), down-carve only (`height.min`), and
+  apply a `road_segment_distance` guard so long ravines never drop another leg
+  of the course. Keep short creek bridges (`drop_m < 8 m`) narrow with gentle
+  off-road bank tapers (`~3 m`).
+- **Expose slate granite on steep snow cliffs without periodic striping:**
+  In `TERRAIN_SHADER`, transition true steep cliffs (`~37°–52°+`,
+  `smoothstep(0.20, 0.38, cliff_slope)`) from snow into triplanar-textured
+  blue-slate granite so vertical gorge walls never look like stretched white
+  frosting. **Never** use periodic vertical `sin` / triangle-wave strata bands
+  (`strata_phase` / `ledge_phase`) — at mountain distance they read as harsh
+  horizontal barcode/zebra stripes. Use non-periodic multi-scale triplanar FBM
+  and softly tilted cleaved granite facets instead.
+
+---
+
+## 12. Branch Roads, Connecting Driveways & Transparent Pass Overdraw
+
+- **Never emit branch-road ribbon triangles inside the paved main carriageway
+  (`main_dist < 2.25 m`):**
+  Both `ROAD_SHADER` (main asphalt) and `STYLIZED_ROAD_SHADER` (gravel/dirt
+  spurs) use `depth_prepass_alpha` (Godot's transparent render pass) on nodes
+  at world origin `(0, 0, 0)`. At equal `render_priority`, a branch ribbon
+  added after the main road depth-tests only against opaque `Terrain` — so
+  even when a branch vertex sits `16 cm` *below* the main asphalt, anywhere it
+  sits *above* opaque `Terrain` it still overdraws right on top of the black
+  asphalt lane!
+- **Start branch spurs cleanly along the outer edge of the white line:**
+  Solve every cross-section column's exact start along `main_dist = 2.32 m`
+  (hard floor `>= 2.25 m`, zero geometry inside the black asphalt), set
+  `material.set_render_priority(2)` on main road runs vs `0` on branch spurs
+  (`upload.rs::upload_road_run`), match exact banked main-road elevations via
+  `RoadIndex::nearest_segment_deck`, and keep shoulder vertices above the exact
+  interpolated `4 m / 8 m` chunk triangulation (`chunk_grid_y`) so no ugly
+  green-grass strip separates the spur from the white edge stripe.
+- **Hug terrain across cross-slopes & protect banked curves from chunk bridging:**
+  Sample `field.height(x, z)` at every spur/driveway cross-section vertex so
+  downhill edges never hover and far tips bury cleanly below ground. Keep
+  `with_branch_roads` upward terrain protection wide (`6.0..9.5 m` from the
+  main centerline) so `4 m` terrain chunk triangles never bridge upward through
+  the lowered inside edge of a banked curve.
+- **Always regression-test all three meshes together:**
+  Verify `build_road_ribbon_data`, `build_branch_road_ribbon_data`, and
+  `build_chunk_mesh` together at every junction — testing ribbon height alone
+  misses both Godot transparent-pass overdraw and coarse terrain-chunk bridging.
+
+---
+
+## 13. Roadside Furniture Restraint, Snow Stakes & Hero Horizon Framing
+
+- **Default zones to `"furniture": "none"` (let the landscape breathe):**
+  Kilometres of continuous stone walls, fences, or stakes turn alpine views
+  into claustrophobic corridors. Target `>= 60%` open `"none"` zones (see
+  [course-design.md](course-design.md) *Roadside furniture restraint*), reserve
+  walls/fences/parapets for brief single-sided accents, skip guardrails on any
+  side that already carries zone furniture (`zone_has_barrier_on_side`), and
+  shift roadside cheer pockets to the open side so spectators never spawn
+  inside walls or fences.
+- **Keep snow poles delicate, sparse, single-sided, and strictly in white snow:**
+  Never place `"snow-poles"` or `"snow-fence"` below `snow_full_m` (`589 m` on
+  `alpine`, never in green grass!). Keep `pp_snow_pole_marker` slender
+  (`scale = 0.65`), airy (`step_m = 42.0 m`), and **single-sided** on the outer
+  verge so they accent the snowpack rather than cluttering the skyline. Pull
+  `pp_snow_fence` back up onto the snowy uphill bank (`lateral_m = 7.8 m`,
+  strictly single-sided on `cut_side`).
+- **Cradle hero horizon peaks on the Km 0 sightline:**
+  Intersect the Km 0 forward sightline ray directly with the hero peak's ring
+  radius (`alpine_mount_penguin_angle`) and dip the procedural horizon ridge
+  into a `165..235 m` saddle cradle within `±0.22 rad` (`alpine_peak_envelope`)
+  so procedural horizon pyramids never block a hero mountain's silhouette or face
+  from the start straight.

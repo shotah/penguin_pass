@@ -28,6 +28,7 @@
 
 mod animals;
 mod atmosphere;
+mod branch;
 mod climb_cues;
 mod crowds;
 mod error;
@@ -47,6 +48,10 @@ pub use atmosphere::{
     LUNAR_SYNODIC_DAYS, PrecipKind, TimeOfDay, Weather, WeatherMix, atmosphere_at,
     atmosphere_at_lunar, hour_at, mix_atmosphere, rainbow_sun_factor, resolve_weather,
     ride_atmosphere,
+};
+pub use branch::{
+    BRANCH_SIDE_BLEND_M, BRANCH_TIP_FADE_HALF_M, BranchRoadPolyline, BranchRoadProjection,
+    BranchRoadSample, branch_road_polyline, branch_road_polyline_with_ground,
 };
 pub use climb_cues::{ClimbCue, ClimbCueKind, plan_climb_cues, sustained_climb_spans};
 pub use crowds::{CheerStyle, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant};

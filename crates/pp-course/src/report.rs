@@ -1342,9 +1342,9 @@ mod tests {
             );
             assert!(!stop.note.is_empty());
         }
-        // Summit elevation should be near the top of Penguin Pass (~750..850 m).
+        // Summit elevation should be high in the alpine snow (~620..680 m).
         let summit_y = course.elevation_at(stops_a[3].distance_m);
-        assert!(summit_y > 700.0, "expected high summit, got {summit_y} m");
+        assert!(summit_y > 600.0, "expected high summit, got {summit_y} m");
         // Descent stop should sit on a genuine downhill.
         let desc_g = course.grade_pct_at(stops_a[4].distance_m);
         assert!(

@@ -1078,10 +1078,20 @@ mod tests {
             "expected several reveals, got {}",
             placed.len()
         );
+        let pinned = course.landmarks();
+        let is_pinned = |site: &PlacedLandmark| {
+            pinned
+                .iter()
+                .any(|p| p.id == site.id && (p.distance_m - site.distance_m).abs() < 1.0)
+        };
         for (index, site) in placed.iter().enumerate() {
             let road = Flat.road_distance(site.x, site.z);
             assert!(road >= 12.0, "{} is {road:.1} m from the road", site.id);
             for other in placed.iter().skip(index + 1) {
+                // Authored bilateral town landmarks may intentionally share a road metre.
+                if is_pinned(site) && is_pinned(other) {
+                    continue;
+                }
                 let raw_m = (site.distance_m - other.distance_m).abs();
                 let gap_m = raw_m.min((course.length_m() - raw_m).max(0.0));
                 assert!(
@@ -1517,10 +1527,10 @@ mod tests {
             },
         ];
         let placed = place_landmarks(&course, 7, &requests, &Flat);
+        let auto_count = placed.len().saturating_sub(course.landmarks().len());
         assert!(
-            placed.len() <= MAX_AUTO_LANDMARKS,
-            "expected <= {MAX_AUTO_LANDMARKS} auto sites, got {}",
-            placed.len()
+            auto_count <= MAX_AUTO_LANDMARKS,
+            "expected <= {MAX_AUTO_LANDMARKS} auto sites, got {auto_count}"
         );
         let villages = placed.iter().filter(|s| s.id == "village").count();
         assert!(

@@ -6,44 +6,61 @@ build the mesh and calls `Ride::step` each frame.
 
 ## Penguin Pass
 
-Flagship 25 km alpine grand tour loop ([flagship-penguin-pass.md](flagship-penguin-pass.md)).
-The start line sits in the valley village on a flat sprint, heading west across
-the wooden creek bridge. Flowing meadow river bends lead into a winding forest
-gorge climb, a panoramic mid-climb balcony and stone viaduct breather, an upper
-alpine ascent with two wide-spaced compound-eased signature pass hairpins
-(`205 → 92 → 205 m` and `210 → 95 → 210 m`), a high gorge stone viaduct, and a
-`10.9%` summit kick to the rolling pass saddle near 786 m. From the ridge, a
-fast, flowing canyon descent with sweeping S-bends, a bold mountain-shoulder
-horseshoe, and a gorge viaduct carries riders back to the valley finish straight.
-The route authors 6-act compression → release `zones`, 7 pinned alpine
-`landmarks` (including the km 0 village and summit refuge hut), and 3
-`named_segments` (`Village Creek Sprint`, `Forest Gorge Climb`, and
-`Col du Pingouin`), passing `./x course-check --strict` with zero errors and
-zero warnings.
+Flagship 16.5 km high-density alpine grand tour loop ([penguin-pass-todo.md](penguin-pass-todo.md)),
+generated reproducibly by `crates/pp-course/examples/generate_penguin_pass.rs`
+(with modular helpers under `crates/pp-course/examples/penguin_pass/{elevation,zones,features,landmarks,branches}.rs`).
+The start line sits in the bilateral Swiss alpine resort village on a crisp flat
+sprint straight (`370 m` wrapped start/finish), heading west toward Mount Penguin
+across the wooden creek bridge over a real alpine creek (`village_creek`).
+Flowing green meadow S-bends past a Swiss hay barn lead into a winding pine
+forest gorge climb, a panoramic mid-climb balcony and stone viaduct breather,
+an upper stacked pass ascent with two varied compound-eased signature hairpins
+(`165 → 68 → 165 m` and `185 → 74 → 185 m`), a cliffside chapel, gondola
+terminal, high snowline transition (`snow-fence` / `snow-poles`), a `72 m`
+avalanche gallery facing the sunlit valley vista, a high snow-zone stone
+viaduct, and a `10.9%` summit kick to the snowy **Col du Pingouin** saddle near
+`642 m`. From the curved high-alpine snow ridge (obelisk plaza, winter-closed
+glacier spur, alpine refuge hut), a fast carving canyon descent plunges through
+a `64 m` carved stone rock tunnel, an eased canyon horseshoe, a gorge stone
+viaduct, and sweeping valley meadows back to the bilateral resort finish
+straight. The route authors dense 6-act compression → release `zones`, 15
+pinned alpine `landmarks` (keeping `village` and `hut` pinned alongside the
+showcase resort, chapel, gondola, hay barn, and summit obelisk beats), 7 fake
+connecting `branch_roads`, 1 alpine creek `rivers` channel, 2 overhead
+`galleries`, and 3 `named_segments` (`Village Creek Sprint`, `Forest Gorge
+Climb`, and `Col du Pingouin`), passing `./x course-check --strict` with zero
+errors and zero warnings.
 
 | | |
 | --- | --- |
-| Lap length | 25 001.2 m along the 3D centerline |
-| Total ascent | 808.6 m (equals the descent) |
-| Named segments | `Village Creek Sprint` (0–300 m); `Forest Gorge Climb` (2 801–5 872 m, Cat 2); `Col du Pingouin` (7 150–12 128 m, Cat 1) |
-| Elevation | 0 m at the line, crest 785.9 m at 12 921 m |
-| Grade | −9.15% to +10.90%, sampled every 1 m |
-| Steepest grade change | 0.23 percentage points per meter |
-| Minimum horizontal radius | 92.0 m (two compound-eased pass hairpins at 92 m and 95 m flanked by 205–210 m entry/exit arcs; sweeping curves 120–520 m) |
-| Longest straight | 940.0 m (under the 950 m alpine cap; CV 0.30) |
-| Minimum plan clearance | 178.0 m ignoring stretches within 220 m; 257.4 m between distinct road legs (>400 m along centerline) |
-| Footprint | 7 372.3 m east-west by 5 487.8 m north-south, centered on the origin |
-| Crossings | Valley creek bridge at 120 m; three 44 m stone viaducts at 6 583 m, 10 548 m, and 20 195 m |
+| Lap length | 16 501.2 m along the 3D centerline |
+| Total ascent | 646.8 m (equals the descent) |
+| Named segments | `Village Creek Sprint` (0–300 m); `Forest Gorge Climb` (1 031–3 387 m, Cat 2); `Col du Pingouin` (3 959–8 357 m, Cat 1) |
+| Elevation | 0 m at the line, crest 641.5 m at 8 356 m (well above the 580 m snowline) |
+| Grade | −9.75% to +10.90%, sampled every 1 m |
+| Steepest grade change | 0.25 percentage points per meter |
+| Minimum horizontal radius | 68.0 m (two varied compound-eased pass hairpins at 68 m and 74 m flanked by 165–185 m entry/exit arcs; sweeping curves 88–260 m) |
+| Turn balance | 41.6% minority turn share (897.0° L / 1 257.0° R) |
+| Longest straight | 370.0 m (wrapped village start/finish straight; CV 0.34) |
+| Minimum plan clearance | 151.8 m linter clearance (162.3 m ignoring stretches within 220 m; 225.1 m between distinct road legs >400 m along centerline) |
+| Footprint | 4 531.9 m east-west by 3 989.3 m north-south, centered on the origin |
+| Crossings | Wooden creek bridge at 120 m (over `village_creek`); three 44 m stone viaducts at 3 689.5 m, 7 637.2 m, and 12 934.4 m |
+| Galleries | 72 m avalanche gallery at 7 007.7 m (`open_side: "left"`); 64 m rock tunnel at 11 075.0 m |
+| Branch roads | 7 fake connecting spurs (Village Side Street, Meadow Farm Lane, Forest Valley Fork, Lift Access — Winter Closed, Glacier Road — Winter Closed, East Side-Valley Road, Village Bypass) |
 
-Acts along the lap: valley village, creek bridge, sprint, and flowing meadow
-river bends (~0–2.9 km), winding forest gorge (~2.9–5.9 km), mid-climb viaduct
-balcony breather (~5.9–7.2 km at 2.0%), upper alpine ascent with two wide-spaced
-compound-eased signature pass hairpins, high stone viaduct shelf (2.6%), and
-10.9% summit kick (~7.2–12.1 km), panoramic curved high alpine ridge
-(~12.1–15.3 km, ±4.5% waves), fast flowing canyon descent (~15.3–24.6 km with
-sweeping S-bends, a bold canyon horseshoe easing to −6.48%, and a −2.00% gorge
-viaduct shelf), and the closing flat village finish straight. A default rider at
-a steady 200 W takes about 76 minutes for the lap, about 55 minutes on the climb.
+Acts along the lap: bilateral resort village, wooden creek bridge over
+`village_creek`, sprint, and flowing meadow S-bends (~0–1.1 km), winding pine
+forest gorge (~1.1–3.4 km), mid-climb Viaduct 1 balcony breather (~3.4–4.0 km
+at 2.3%), stacked upper pass ascent with two varied compound-eased hairpins,
+cliffside chapel, gondola terminal, snowline transition, 72 m avalanche gallery,
+Viaduct 2 shelf (2.6%), and 10.9% summit kick (~4.0–8.35 km), snowy curved
+**Col du Pingouin** summit ridge (~8.35–9.35 km, ≥180 m saddle breather and
+gentle `|grade| ≤ 3.4%` snow swells with pass obelisk plaza and refuge hut),
+fast carving canyon descent (~9.35–15.3 km with 64 m rock tunnel, eased canyon
+horseshoe, Viaduct 3 shelf at −2.21%, and lower-canyon S-loop), and the valley
+meadow sweep into the bilateral village finish straight (~15.3–16.5 km). A
+default rider at a steady 200 W takes about 56.4 minutes for the lap (about 46.4
+minutes climbing), with a longest dead stretch of 86.3 s.
 
 Distance below is meters along the 3D centerline. The grade spans in
 the file are measured along horizontal distance, which is a few tenths
@@ -52,40 +69,44 @@ is percent, positive uphill.
 
 ```text
 3D m   grade
-   0   .......... valley village, creek bridge & sprint
-1300   ##........ flowing meadow river approach
-2900   ########.. winding forest gorge climb
-5900   ##........ mid-climb balcony breather & viaduct 1
-7200   #########. upper alpine ascent & two compound-eased pass hairpins
-10550  ###....... high gorge viaduct 2 balcony
-10750  ########## 10.9% summit kick
-12100  ####...... panoramic curved high alpine ridge
-15350  ########## fast sweeping canyon descent
-18650  #######... mountain-shoulder horseshoe & overlook
-20200  ##........ gorge viaduct 3 shelf
-20600  #########. sweeping lower canyon descent
-24650  .......... village finish straight
+   0   .......... bilateral resort village, creek bridge & sprint
+ 500   ##........ flowing meadow S-bends & hay barn
+1100   ######.... winding pine forest gorge climb
+3400   ##........ mid-climb balcony breather & viaduct 1
+4000   #########. stacked pass climb, hairpins, chapel & gondola
+7000   #########. snowline & 72 m avalanche gallery
+7640   ###....... high snow viaduct 2 balcony
+7750   ########## 10.9% summit kick
+8350   ###....... snowy Col du Pingouin saddle & summit ridge
+9400   ########## fast carving canyon descent & 64 m rock tunnel
+12150  #######... canyon horseshoe overlook
+12935  ##........ gorge viaduct 3 shelf
+13100  #########. lower canyon sweepers & S-loop
+15300  ########.. valley meadow return & hay barn
+16400  .......... bilateral resort village finish straight
 ```
 
 | Distance (m) | Elevation (m) | Grade (%) |
 | --- | --- | --- |
 | 0 | 0.00 | 0.00 |
 | 120 | 0.00 | 0.00 |
-| 1 500 | 4.96 | 1.70 |
-| 3 000 | 35.72 | 6.20 |
-| 5 000 | 197.48 | 9.70 |
-| 6 500 | 296.26 | 2.00 |
-| 8 000 | 385.59 | 9.50 |
-| 10 500 | 612.67 | 2.60 |
-| 11 500 | 699.74 | 10.90 |
-| 12 921 | 785.89 | 0.00 |
-| 15 500 | 748.14 | −9.15 |
-| 17 500 | 568.24 | −8.77 |
-| 19 500 | 412.69 | −6.48 |
-| 20 500 | 353.61 | −9.15 |
-| 22 000 | 216.86 | −9.15 |
-| 24 000 | 49.99 | −8.11 |
-| 25 001 | 0.00 | 0.00 |
+| 1 000 | 9.44 | 1.80 |
+| 2 000 | 68.11 | 6.20 |
+| 3 000 | 153.42 | 9.10 |
+| 3 700 | 197.56 | 2.30 |
+| 5 000 | 304.97 | 10.90 |
+| 6 000 | 410.48 | 6.40 |
+| 7 000 | 511.90 | 10.90 |
+| 7 650 | 576.74 | 2.60 |
+| 8 356 | 641.53 | 0.00 |
+| 9 000 | 635.37 | −3.40 |
+| 10 000 | 568.20 | −9.65 |
+| 11 100 | 462.00 | −9.75 |
+| 12 500 | 336.35 | −6.64 |
+| 12 950 | 309.84 | −2.21 |
+| 14 500 | 168.76 | −9.65 |
+| 16 000 | 31.33 | −8.65 |
+| 16 501 | 0.00 | 0.00 |
 
 ## Millbrook Crossing
 

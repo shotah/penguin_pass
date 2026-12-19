@@ -274,6 +274,7 @@ The ride:
 - [assets.md](docs/assets.md) — packs, licences, credits
 - [art-direction.md](docs/art-direction.md) — visual style, biome palettes, material rules, and asset review gate
 - [flagship-penguin-pass.md](docs/flagship-penguin-pass.md) — 25 km flagship course and alpine visual overhaul plan
+- [penguin-pass-todo.md](docs/penguin-pass-todo.md) — Penguin Pass visual overhaul, Mount Penguin rebuild, avalanche gallery terrain fix, fake connecting roads, and 12-model tracker
 - [millbrook-crossing-todo.md](docs/millbrook-crossing-todo.md) — 6.0 km grade-separated Figure-8 riverside town circuit plan, model tracker, and engine gap checklist
 - [redrock-caldera-todo.md](docs/redrock-caldera-todo.md) — 9.5 km desert Figure-8 oasis, sandstone arch, and caldera circuit plan and 10-model tracker
 - [alpine-village.md](docs/alpine-village.md) — modular valley village architecture kit (`pp_start_arch`, houses, church, farmhouse, winery, walls, fountain)

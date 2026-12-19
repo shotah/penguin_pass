@@ -33,9 +33,10 @@ credits and the Steam page.
 | Penguin Pass jungle trees (`pp_jungle_1`–`pp_jungle_4`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle.py` | Tropical kapok, coconut palm, strangler fig, and palmetto (`2,332`–`3,570` tris); `jungle_bark.png`, `jungle_foliage.png` |
 | Penguin Pass giant redwoods (`pp_redwood_1`–`pp_redwood_8`) | Penguin Pass | CC0 1.0 | `tools/models/pp_redwoods.py` | Eight coastal giant redwood heroes (`1,971`–`3,488` tris, 29–43 m above ground, buried buttresses to −3.4..−4.0 m); windswept, burl/plateau, candelabra, and dead snag (`pp_redwood_8`); `redwood_bark.png`, `redwood_foliage.png`, `redwood_dead_bark.png` |
 | Penguin Pass deadwood (`pp_dead_tree_*`, `pp_dead_bush_*`) | Penguin Pass | CC0 1.0 | `tools/models/pp_deadwood.py` | Four standing dead trees and three dead woody shrubs (`1,138`–`1,804` tris, buried roots, zero alpha cards); `deadwood_alpine.png`, `deadwood_desert.png`; `alpine.json`, `desert.json`, `farmland.json` |
-| Penguin Pass Mount Penguin (`pp_mount_penguin`) | Penguin Pass | CC0 1.0 | `tools/models/pp_mount_penguin.py` | 28,312-tri smooth-shaded natural alpine granite Rushmore penguin peak (237 m AABB, +152 m crown, −85.0 m concave buried apron); `mount_penguin_rock.png` (1024×1024) |
+| Penguin Pass Mount Penguin (`pp_mount_penguin`) | Penguin Pass | CC0 1.0 | `tools/models/pp_mount_penguin.py` | 19,740-triangle granite massif with a snow-covered overhang (+226 m crown, −100 m buried apron, footprint radius 364.5 m); `rock_snowline.png` (512×512) |
+| Penguin Pass Pass 2 alpine showcase kit (`pp_alpine_lodge`, `pp_pass_monument`, `pp_gondola_station`, `pp_gondola_pylon`, `pp_snow_fence`, `pp_alpine_chapel`, `pp_road_junction_sign`, `pp_road_barrier_gate`, `pp_ski_rack_bench`, `pp_hay_barn`, `pp_snow_pole_marker`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Eleven Pass 2 alpine resort, pass summit, gondola, meadow, and road-junction glTFs (448–5,788 tris): shared `mat_alpine_*.png`, `mat_forged_iron.png`, `road_props_paint.png`, and related textures listed in `SOURCE.md`; buried skirts (`origin_at_base: false`, `lift_m: 0.0`) |
 | Penguin Pass distant forest clumps (`pp_forest_clump_pine_a`, `pp_forest_clump_pine_b`, `pp_forest_clump_broadleaf_a`) | Penguin Pass | CC0 1.0 | `tools/models/pp_forest_clumps.py` | Three ultra-light merged stylized midground canopy clusters (148–168 tris, −4.5..−5.5 m buried hillside skirts) reusing `undergrowth_matte.png` + `COLOR_0` |
-| Penguin Pass alpine mountain massifs (`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque`) | Penguin Pass | CC0 1.0 | `tools/models/pp_massifs.py` | Four sculpted flat-shaded faceted alpine granite massifs (360–502 tris, +415..+460 m summits, −80 m buried skirts) reusing `mount_penguin_rock.png` + `COLOR_0` |
+| Penguin Pass alpine mountain massifs (`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque`) | Penguin Pass | CC0 1.0 | `tools/models/pp_massifs.py` | Four smooth-shaded granite massifs (4,836 triangles each, +416..+456 m summits, −80 m buried skirts) sharing `rock_snowline.png` with Mount Penguin |
 | Penguin Pass rocks (`pp_rock_*`, `pp_cliff_*`, 21 glTFs) | Penguin Pass | CC0 1.0 | `tools/models/pp_rocks.py` | Six rock archetypes × three stone types plus three cliff buttresses; buried bedrock skirts (`origin_at_base: false`, `lift_m: 0.0`) |
 | Penguin Pass desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`) | Penguin Pass | CC0 1.0 | `tools/models/pp_desert_flora.py` | Desert cactus scatter and sandstone arch landmarks |
 | Penguin Pass Lonely Road abandoned kit (`pp_abandoned_barn`, `pp_abandoned_house`, `pp_abandoned_wooden_house`, `pp_abandoned_shed`, `pp_abandoned_fence`, `pp_abandoned_wall`, `pp_abandoned_well`) | Penguin Pass | CC0 1.0 | `tools/models/pp_abandoned_*.py` | Seven weathered homestead meshes and modular fence/wall tiles plus a wishing well (1,424–7,008 tris, buried skirts) composed into five Lonely Road landmark ids in `landmarks.rs` |
@@ -110,8 +111,8 @@ and matte `pine_foliage.png`), and preview sheets (`tools/models/previews/pp_pin
 (`pp_undergrowth.py`) — replace Quaternius grass, bush, and flower scatter ids in
 `alpine.json` and desert scrub. Large `pp_cliff_granite_a`/`b` and
 `pp_cliff_sandstone_a` outcrops (`pp_rocks.py`) sit on sparse cliff scatter
-layers. `pp_viaduct`, rebuilt `pp_mount_penguin` (28,312 triangles, −85 m concave buried
-mountain apron, smooth-shaded with selective 34° creases, `origin_at_base: false`), `pp_fish`/`pp_fish_gold`, road props
+layers. `pp_viaduct`, `pp_mount_penguin` (smooth-shaded summit and five flanking
+ridges, `origin_at_base: false`), `pp_fish`/`pp_fish_gold`, road props
 (`pp_milestone`, `pp_delineator`, `pp_segment_arch`, `pp_finish_arch`), and the
 alpine village kit (`pp_start_arch`, `pp_house_1`/`pp_house_2`, `pp_church`,
 `pp_farmhouse`, `pp_winery`, `pp_stone_wall`, `pp_fountain`) are registered in
@@ -207,13 +208,10 @@ They pair with the ride pose solver in `crates/pp-rider` and are indexed in
 Three ultra-light distant forest clumps (`pp_forest_clump_pine_a`,
 `pp_forest_clump_pine_b`, `pp_forest_clump_broadleaf_a` from
 `tools/models/pp_forest_clumps.py`, 148–168 tris, −4.5..−5.5 m buried skirts,
-`kind: forest_clump`) and four sculpted faceted alpine mountain massifs
-(`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque` from
-`tools/models/pp_massifs.py`, 360–502 tris, +415..+460 m summits, −80 m buried
-skirts, `kind: landmark`) export as flat-shaded single-surface glTFs reusing
-`undergrowth_matte.png` and `mount_penguin_rock.png` with per-facet linear
-`COLOR_0` (previews: `tools/models/previews/pp_forest_clumps.png` and
-`tools/models/previews/pp_massifs.png`).
+`kind: forest_clump`) use flat shading and `undergrowth_matte.png`. The four
+alpine massifs (`kind: landmark`) use smooth shading and the same granite and
+snow as Mount Penguin. Previews: `tools/models/previews/pp_forest_clumps.png`
+and `tools/models/previews/pp_massifs.png`.
 
 ## What is in the library
 

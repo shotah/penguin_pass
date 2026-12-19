@@ -618,7 +618,7 @@ fn spawn_roadside_pocket(
             primary_side
         };
         let lateral = rng.range_f32(lateral_range.0, lateral_range.1);
-        if let Some(p) = try_roadside_fan(
+        let fan = try_roadside_fan(
             course,
             field,
             theme_name,
@@ -629,7 +629,22 @@ fn spawn_roadside_pocket(
             min_road_dist,
             0.55,
             rng,
-        ) {
+        )
+        .or_else(|| {
+            try_roadside_fan(
+                course,
+                field,
+                theme_name,
+                origin,
+                dist,
+                -side,
+                lateral,
+                min_road_dist,
+                0.55,
+                rng,
+            )
+        });
+        if let Some(p) = fan {
             placements.push(p);
         }
     }
@@ -752,6 +767,17 @@ fn try_roadside_fan(
     max_slope: f32,
     rng: &mut CrowdRng,
 ) -> Option<FanPlacement> {
+    let fan_side = if side < 0.0 {
+        pp_course::LandmarkSide::Left
+    } else {
+        pp_course::LandmarkSide::Right
+    };
+    // Never place spectators inside roadside walls/fences, inside galleries/tunnels,
+    // or in the middle of an intersecting branch road.
+    if super::bake::zone_has_barrier_on_side(course, dist, fan_side) {
+        return None;
+    }
+
     let pos = course.position_at(dist);
     let tan = course.tangent_at(dist);
     let flat_fwd = Vector3::new(tan[0], 0.0, tan[2]);
@@ -766,6 +792,9 @@ fn try_roadside_fan(
     let wz = pos[2] + right.z * side * lateral;
 
     if field.road_segment_distance(wx, wz) < min_road_dist {
+        return None;
+    }
+    if field.branch_road_distance(wx, wz) < 5.5 {
         return None;
     }
     if ground_slope(field, wx, wz) > max_slope {

@@ -167,7 +167,7 @@ void fragment() {
         }
 
         // Multi-scale painterly turf grain + soft brushy micro-normal (faded by near_detail).
-        float grass_ground = clamp(wn.r + wn.g, 0.0, 1.0) * (1.0 - snow_mask) * tex_t;
+        float grass_ground = clamp(wn.r + wn.g, 0.0, 1.0) * (1.0 - snow_mask) * meadow_flat * tex_t;
         if (near_detail > 0.005 && grass_ground > 0.05) {
             float turf_broad = fbm2(world_pos.xz * 0.11 + vec2(5.4, 13.8));
             vec2 turf_rot = vec2(
@@ -179,19 +179,6 @@ void fragment() {
             base *= 1.0 + turf_grain * 0.23 * near_detail * grass_ground;
             vec2 g_turf = noise_grad(world_pos.xz * 0.32 + vec2(9.2, 4.7), 0.28);
             n_pert += vec3(-g_turf.x, 0.0, -g_turf.y) * (0.14 * near_detail * grass_ground);
-        }
-
-        // Steep rock strata + carved strata normal perturbation.
-        float strata_coord = world_pos.y * 0.13 + macro_broad * 1.2 + noise(world_pos.xz * 0.05) * 0.32;
-        float rock_strata = smoothstep(0.28, 0.72, fract(strata_coord));
-        float rock_mask = smoothstep(0.24, 0.50, steep);
-        vec3 rock_shift = mix(vec3(0.86, 0.90, 0.96), vec3(1.09, 1.07, 1.02), rock_strata);
-        base *= mix(vec3(1.0), rock_shift, rock_mask * (1.0 - snow_mask));
-        if (mid_detail > 0.005 && rock_mask > 0.05) {
-            float strata_wave = cos(strata_coord * 6.2831853);
-            vec2 g_rock = noise_grad(world_pos.xz * 0.18 + vec2(world_pos.y * 0.08, 3.1), 0.25);
-            vec3 rock_p = vec3(-g_rock.x * 0.16, strata_wave * 0.18, -g_rock.y * 0.16);
-            n_pert += rock_p * (mid_detail * rock_mask * (1.0 - snow_mask * 0.7) * tex_t);
         }
 
         vec3 macro_tint = mix(vec3(0.92, 0.95, 1.0), vec3(1.07, 1.04, 0.95), patch_t);
@@ -300,13 +287,84 @@ void fragment() {
     }
 
     float weather_snow = clamp(snow_cover, 0.0, 1.0) * (1.0 - desert_mode)
-        * smoothstep(0.30, 0.72, ny + (patch_t - 0.5) * 0.28);
+        * smoothstep(0.72, 0.88, ny + (patch_t - 0.5) * 0.10);
     vec3 weather_snow_col = mix(srgb_to_linear(vec3(0.84, 0.89, 0.94)), layer_color3, 0.55);
     base = mix(base, weather_snow_col, weather_snow * 0.86);
     snow_mask = clamp(max(snow_mask, weather_snow * 0.85), 0.0, 1.0);
 
-    // Layer D — Wind-carved alpine snow sastrugi ripples & exposed ridge granite.
-    if (snow_mask > 0.05 && desert_mode < 0.5) {
+    // Layer D — Slope-driven alpine granite cliffs & wind-carved snow sastrugi ripples.
+    // Gentle meadows and snow slopes (< ~36 deg) stay lush green or bright sunlit snow;
+    // true steep gorge walls, avalanche cliffs, and sheer rock cuts (~37..52+ deg) shear
+    // crisply to painterly, faceted cool blue-slate granite with multi-scale triplanar
+    // FBM shading (zero XZ stretch and zero periodic horizontal striping).
+    float alpine_cliff_mask = 0.0;
+    float rock_expose = 0.0;
+    vec3 alpine_granite = vec3(0.0);
+    vec2 tri_w = vec2(0.5, 0.5);
+    if (desert_mode < 0.5 && farmland < 0.5 && tex_t > 0.01
+        && (steep > 0.15 || (snow_mask > 0.05 && conc < -0.12))) {
+        tri_w = abs(wn_dir.xz);
+        float tri_sum = tri_w.x + tri_w.y;
+        tri_w = tri_sum > 0.001 ? (tri_w / tri_sum) : vec2(0.5, 0.5);
+
+        // Broad low-frequency geological massing (~55..75 m) for calm distant cliff planes.
+        float broad_xy = fbm2(vec2(world_pos.x * 0.015, world_pos.y * 0.019) + vec2(3.7, 15.2));
+        float broad_zy = fbm2(vec2(world_pos.z * 0.015, world_pos.y * 0.019) + vec2(29.4, 8.6));
+        float wall_broad = broad_xy * tri_w.y + broad_zy * tri_w.x;
+
+        // Mid-scale triplanar granite structure (~12..18 m), zero XZ stretch on vertical walls.
+        float wall_xy = fbm2(vec2(world_pos.x * 0.055, world_pos.y * 0.095) + vec2(13.1, 7.4));
+        float wall_zy = fbm2(vec2(world_pos.z * 0.055, world_pos.y * 0.095) + vec2(37.9, 19.2));
+        float wall_macro = wall_xy * tri_w.y + wall_zy * tri_w.x;
+
+        // Tilted (~26 deg) cleaved granite facets for painterly Swiss alpine rock planes.
+        vec2 f_xy_p = vec2(
+            world_pos.x * 0.030 - world_pos.y * 0.015,
+            world_pos.x * 0.015 + world_pos.y * 0.036
+        );
+        vec2 f_zy_p = vec2(
+            world_pos.z * 0.030 - world_pos.y * 0.015,
+            world_pos.z * 0.015 + world_pos.y * 0.036
+        );
+        float facet_xy = fbm2(f_xy_p + vec2(51.3, 17.8));
+        float facet_zy = fbm2(f_zy_p + vec2(19.6, 43.1));
+        float wall_facet = smoothstep(0.24, 0.76, facet_xy * tri_w.y + facet_zy * tri_w.x);
+
+        // Close/mid-range granite grain, faded cleanly with distance so far walls stay calm.
+        float wall_detail = 0.5;
+        if (mid_detail > 0.005) {
+            float fine_xy = noise(vec2(world_pos.x * 0.19, world_pos.y * 0.26) + vec2(5.7, 23.8));
+            float fine_zy = noise(vec2(world_pos.z * 0.19, world_pos.y * 0.26) + vec2(41.3, 11.6));
+            wall_detail = mix(0.5, fine_xy * tri_w.y + fine_zy * tri_w.x, mid_detail);
+        }
+
+        float edge_breakup = (wall_broad - 0.5) * 0.040 + (wall_macro - 0.5) * 0.026;
+        float cliff_slope = steep + edge_breakup * smoothstep(0.14, 0.26, steep);
+        alpine_cliff_mask = smoothstep(0.20, 0.38, cliff_slope) * tex_t;
+
+        float convex_expose = smoothstep(-0.15, -0.58, conc)
+            * smoothstep(0.36, 0.68, wall_macro)
+            * snow_mask * tex_t * 0.72;
+        rock_expose = clamp(max(alpine_cliff_mask, convex_expose), 0.0, 1.0);
+
+        float cliff_tone = clamp(
+            wall_broad * 0.38 + wall_facet * 0.32 + wall_macro * 0.20 + wall_detail * 0.10,
+            0.0,
+            1.0
+        );
+        cliff_tone = mix(cliff_tone, smoothstep(0.18, 0.82, cliff_tone), 0.45);
+        vec3 granite_dark = srgb_to_linear(vec3(0.24, 0.29, 0.36));
+        vec3 granite_mid = srgb_to_linear(vec3(0.36, 0.41, 0.48));
+        vec3 granite_lit = srgb_to_linear(vec3(0.46, 0.50, 0.56));
+        alpine_granite = cliff_tone < 0.5
+            ? mix(granite_dark, granite_mid, cliff_tone * 2.0)
+            : mix(granite_mid, granite_lit, (cliff_tone - 0.5) * 2.0);
+        float crevice_shade = smoothstep(0.05, 0.65, conc) * alpine_cliff_mask;
+        alpine_granite *= mix(vec3(1.0), vec3(0.76, 0.81, 0.90), crevice_shade * 0.55);
+    }
+
+    float effective_snow_mask = snow_mask * (1.0 - alpine_cliff_mask);
+    if (effective_snow_mask > 0.05 && desert_mode < 0.5) {
         float ca = 0.8660254;
         float sa = 0.5;
         vec2 rot_p = vec2(
@@ -322,7 +380,7 @@ void fragment() {
         vec3 snow_trough = srgb_to_linear(vec3(0.74, 0.82, 0.90));
         float trough_t = clamp((1.0 - ripple) * 0.72 + hollow_shadow * 0.38, 0.0, 1.0);
         vec3 snow_col = mix(snow_crest, snow_trough, trough_t * (0.45 + 0.55 * mid_detail));
-        base = mix(base, snow_col, snow_mask * 0.88);
+        base = mix(base, snow_col, effective_snow_mask * 0.88);
 
         if (mid_detail > 0.005) {
             vec2 g_sas = noise_grad(sastrugi_p, 0.24);
@@ -331,23 +389,25 @@ void fragment() {
                 g_rot.x * ca + g_rot.y * sa,
                 -g_rot.x * sa + g_rot.y * ca
             );
-            n_pert += vec3(-g_world.x, 0.0, -g_world.y) * (0.34 * snow_mask * mid_detail * tex_t);
+            n_pert += vec3(-g_world.x, 0.0, -g_world.y) * (0.34 * effective_snow_mask * mid_detail * tex_t);
         }
+    }
 
-        float convex_expose = smoothstep(-0.15, -0.58, conc);
-        float steep_expose = smoothstep(0.26, 0.52, steep);
-        float scour_n = fbm2(world_pos.xz * 0.08 + vec2(19.1, 41.7));
-        float rock_peek = clamp(
-            max(convex_expose * 0.78, steep_expose * 0.92) * smoothstep(0.32, 0.66, scour_n),
-            0.0,
-            1.0
-        ) * snow_mask * tex_t;
-        vec3 scoured_granite = mix(
-            srgb_to_linear(vec3(0.32, 0.36, 0.42)),
-            srgb_to_linear(vec3(0.46, 0.50, 0.56)),
-            smoothstep(0.30, 0.72, fract(world_pos.y * 0.15 + macro_broad))
-        );
-        base = mix(base, scoured_granite, rock_peek * 0.85);
+    if (rock_expose > 0.005) {
+        base = mix(base, alpine_granite, rock_expose);
+        if (mid_detail > 0.005 && rock_expose > 0.05) {
+            vec2 gb_xy = noise_grad(vec2(world_pos.x * 0.062, world_pos.y * 0.078) + vec2(17.4, 9.2), 0.26);
+            vec2 gb_zy = noise_grad(vec2(world_pos.z * 0.062, world_pos.y * 0.078) + vec2(23.8, 14.5), 0.26);
+            vec2 g_xy = noise_grad(world_pos.xy * 0.16 + vec2(3.1, 7.4), 0.24);
+            vec2 g_zy = noise_grad(world_pos.zy * 0.16 + vec2(11.3, 5.2), 0.24);
+            float fine_w = 0.09 * near_detail;
+            vec3 rock_p = vec3(
+                -(gb_xy.x * 0.15 + g_xy.x * fine_w) * tri_w.y,
+                -((gb_xy.y * tri_w.y + gb_zy.y * tri_w.x) * 0.13 + (g_xy.y * tri_w.y + g_zy.y * tri_w.x) * fine_w),
+                -(gb_zy.x * 0.15 + g_zy.x * fine_w) * tri_w.x
+            );
+            n_pert += rock_p * (mid_detail * rock_expose * tex_t);
+        }
     }
 
     // Layer E — Organic noise-warped roadside earth/gravel verge.
@@ -356,7 +416,7 @@ void fragment() {
         float verge_edge = 1.0 - smoothstep(2.6, 5.4, v_road_dist + verge_warp);
         float grit = fbm2(world_pos.xz * 0.88 + vec2(3.7, 11.2));
         float tuft_breakup = mix(0.65, 1.0, smoothstep(0.24, 0.72, grit));
-        float verge_mask = verge_edge * tuft_breakup * near_detail * tex_t;
+        float verge_mask = verge_edge * tuft_breakup * near_detail * tex_t * (1.0 - alpine_cliff_mask);
         if (verge_mask > 0.005) {
             vec3 verge_col = srgb_to_linear(vec3(0.49, 0.46, 0.39));
             if (farmland > 0.5) {
@@ -364,7 +424,7 @@ void fragment() {
             } else if (desert_mode > 0.5) {
                 verge_col = srgb_to_linear(vec3(0.66, 0.53, 0.39));
             }
-            verge_col = mix(verge_col, srgb_to_linear(vec3(0.68, 0.72, 0.77)), snow_mask);
+            verge_col = mix(verge_col, srgb_to_linear(vec3(0.68, 0.72, 0.77)), effective_snow_mask);
             verge_col *= mix(0.88, 1.12, grit);
             base = mix(base, verge_col, verge_mask * 0.62);
             vec2 g_grit = noise_grad(world_pos.xz * 0.85 + vec2(5.1, 8.9), 0.26);
@@ -406,7 +466,7 @@ void fragment() {
     vec3 mist_col = mix(haze_color, horizon_color, clamp(valley_drop * 0.45 + far_t * 0.35, 0.0, 1.0));
     vec3 graded = mix(base, mist_col, mist_t);
     ALBEDO = mix(graded, horizon_color, clamp(far_t + valley_drop * far_t * 0.12, 0.0, 1.0));
-    ROUGHNESS = mix(0.98, 0.94, snow_mask);
+    ROUGHNESS = mix(0.98, 0.94, effective_snow_mask);
 }
 "#;
 
@@ -1382,5 +1442,36 @@ mod terrain_shader_tests {
         assert!(TERRAIN_SHADER.contains("VIEW_MATRIX * vec4(perturbed_world, 0.0)"));
         assert!(TERRAIN_SHADER.contains("near_detail"));
         assert!(TERRAIN_SHADER.contains("mid_detail"));
+    }
+
+    #[test]
+    fn terrain_shader_exposes_alpine_granite_on_steep_snow_cliffs() {
+        assert!(
+            TERRAIN_SHADER.contains("alpine_cliff_mask = smoothstep(0.20, 0.38, cliff_slope)"),
+            "only true steep slopes (~37..52+ deg) must transition into exposed alpine granite"
+        );
+        assert!(
+            TERRAIN_SHADER.contains("effective_snow_mask = snow_mask * (1.0 - alpine_cliff_mask)"),
+            "snow must shear off steep alpine cliffs instead of plastering gorge walls"
+        );
+        assert!(
+            TERRAIN_SHADER.contains("world_pos.x * 0.055, world_pos.y * 0.095")
+                && TERRAIN_SHADER.contains("world_pos.z * 0.055, world_pos.y * 0.095"),
+            "cliff granite should sample triplanar vertical coordinates so walls do not stretch"
+        );
+        assert!(
+            !TERRAIN_SHADER.contains("strata_phase") && !TERRAIN_SHADER.contains("ledge_phase"),
+            "alpine cliffs must not use periodic horizontal sine/triangle zebra stripes"
+        );
+        assert!(
+            TERRAIN_SHADER.contains("vec3(0.24, 0.29, 0.36)")
+                && TERRAIN_SHADER.contains("vec3(0.36, 0.41, 0.48)")
+                && TERRAIN_SHADER.contains("vec3(0.46, 0.50, 0.56)"),
+            "exposed granite should stay in rich cool slate tones without washing out afar"
+        );
+        assert!(
+            TERRAIN_SHADER.contains("base = mix(base, alpine_granite, rock_expose);"),
+            "exposed granite must override snow albedo on steep alpine cliffs"
+        );
     }
 }

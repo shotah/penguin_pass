@@ -844,6 +844,7 @@ impl WorldUploader {
                     if let Some(group) = self.landmarks_group.as_mut() {
                         landmarks::spawn_site(
                             group,
+                            &prepared.course,
                             site,
                             state.landmark_i,
                             &prepared.field,

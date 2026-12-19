@@ -90,6 +90,7 @@ COL_TIMBER_DK = (0.64, 0.54, 0.42)
 COL_ROCK_HI = (0.94, 0.93, 0.90)
 COL_ROCK_MID = (0.79, 0.81, 0.83)
 COL_ROCK_DK = (0.63, 0.66, 0.72)
+COL_SNOW = (0.93, 0.95, 0.97)
 COL_SNOW_CAP = (1.00, 1.00, 1.00)
 COL_SNOW_SHADE = (0.86, 0.90, 0.95)
 
@@ -565,25 +566,33 @@ def build_avalanche_gallery_bay(mats: list[bpy.types.Material]) -> bpy.types.Obj
         pz = 6.24 - 0.085 * px
         add_box(bm, px - 0.12, px + 0.12, y0, y1, pz - 0.12, pz + 0.14, MAT_TIMBER, COL_TIMBER_DK, COL_TIMBER_HI)
 
-    # 4. Sculpted rocky-scree & snow-dusted avalanche talus cap atop roof
-    # Smoothly merges the roof into the mountain cliff (-X high -> +X thin overhang)
-    xs = [-5.70, -4.40, -2.80, -1.00, 1.00, 3.00, 4.70, 5.55]
+    # 4. Sculpted snow-dusted granite talus cap atop roof + interlocking uphill apron
+    # Extends uphill from X = -5.70 m out to X = -9.20 m (Z = +8.60 -> +10.40 m,
+    # closing solidly down to Z = +4.80 m behind the retaining wall) so the roof
+    # cap physically interlocks across 3.5 m with the raised alpine terrain slope.
+    xs = [-9.20, -7.80, -6.60, -5.85, -5.70, -4.40, -2.80, -1.00, 1.00, 3.00, 4.70, 5.55]
     ys = [y0 + (y1 - y0) * (j / 6.0) for j in range(7)]
     top_grid = []
     bot_grid = []
     for y in ys:
         t_row = []
         b_row = []
+        # Periodic envelope so adjacent 8 m bays join seamlessly at y0 and y1
+        seam_env = math.sin(math.pi * max(0.0, min(1.0, (y - y0) / (y1 - y0))))
         for x in xs:
-            u = (x + 5.70) / (5.55 + 5.70)  # 0 at cliff, 1 at valley eaves
-            roof_top = 7.26 * (1.0 - u) + 6.18 * u
-            # Thick talus wedge on cliff side tapering cleanly toward valley eaves
-            ridge_bump = 0.28 * smooth_noise2(x * 0.45, y * 0.35, 11.0)
-            # Keep tile seam Y=y0 and Y=y1 periodic!
-            seam_env = math.sin(math.pi * max(0.0, min(1.0, (y - y0) / (y1 - y0))))
-            thickness = (1.35 * (1.0 - u) ** 1.35 + 0.14) + ridge_bump * (0.25 + 0.75 * seam_env)
-            t_row.append(bm.verts.new((x, y, roof_top + thickness)))
-            b_row.append(bm.verts.new((x, y, roof_top - 0.06)))
+            ridge_bump = 0.22 * smooth_noise2(x * 0.45, y * 0.35, 11.0) * seam_env
+            if x < -5.70:
+                up_t = (-5.70 - x) / (9.20 - 5.70)  # 0 at -5.70 -> 1 at -9.20
+                z_top = 8.60 + (10.40 - 8.60) * up_t + ridge_bump
+                z_bot = 4.80
+            else:
+                u = (x + 5.70) / (5.55 + 5.70)  # 0 at cliff (-5.70), 1 at valley eaves (+5.55)
+                roof_top = 7.26 * (1.0 - u) + 6.18 * u
+                thickness = 1.20 * (1.0 - u) ** 1.35 + 0.14
+                z_top = roof_top + thickness + ridge_bump
+                z_bot = roof_top - 0.06
+            t_row.append(bm.verts.new((x, y, z_top)))
+            b_row.append(bm.verts.new((x, y, z_bot)))
         top_grid.append(t_row)
         bot_grid.append(b_row)
 
@@ -596,6 +605,11 @@ def build_avalanche_gallery_bay(mats: list[bpy.types.Material]) -> bpy.types.Obj
             f.material_index = MAT_ROCK
             f.smooth = True
             talus_faces.append(f)
+            # Bottom surface (outward -Z) so the talus cap + apron is a closed manifold shell
+            fb = bm.faces.new((bot_grid[j][i], bot_grid[j + 1][i], bot_grid[j + 1][i + 1], bot_grid[j][i + 1]))
+            fb.material_index = MAT_ROCK
+            fb.smooth = False
+            talus_faces.append(fb)
     # Close front (-Y), back (+Y), cliff (-X), valley (+X) skirts of talus cap
     for i in range(nx - 1):
         f = bm.faces.new((bot_grid[0][i], bot_grid[0][i + 1], top_grid[0][i + 1], top_grid[0][i]))
@@ -621,15 +635,24 @@ def build_avalanche_gallery_bay(mats: list[bpy.types.Material]) -> bpy.types.Obj
     for f in talus_faces:
         f.normal_update()
         nm = f.normal
+        ax, ay, az = abs(nm.x), abs(nm.y), abs(nm.z)
         for lp in f.loops:
             co = lp.vert.co
-            u = max(0.0, min(1.0, (co.x + 5.70) / 11.25))
-            # Dust upper flatter talus with alpine snow, keeping rocky slate edge along eaves
-            snow_w = max(0.0, min(1.0, (nm.z - 0.62) * 2.4)) * (0.72 * (1.0 - 0.45 * u))
+            u_roof = max(0.0, min(1.0, (co.x + 5.70) / (5.55 + 5.70)))
+            # Crisp matte alpine snow across the uphill apron & upper roof slope,
+            # transitioning naturally into granite slate scree along the valley eaves
+            flat_w = smoothstep(0.50, 0.80, nm.z)
+            eave_snow = 1.0 - 0.72 * smoothstep(0.55, 1.0, u_roof)
+            snow_w = flat_w * eave_snow
             rock_c = lerp3(COL_ROCK_DK, COL_ROCK_HI, 0.35 + 0.55 * smooth_noise2(co.x * 0.3, co.y * 0.3, 5.0))
-            c = lerp3(rock_c, COL_SNOW_CAP, snow_w)
-            lp[col_layer] = col4(c)
-            lp[uv_layer].uv = (co.x * 0.22, co.y * 0.22)
+            c = lerp3(rock_c, COL_SNOW, snow_w)
+            lp[col_layer] = col4_srgb(clamp_color_floor(c))
+            if ay >= ax and ay >= az:
+                lp[uv_layer].uv = (co.x * 0.22, co.z * 0.22)
+            elif ax >= az:
+                lp[uv_layer].uv = (co.y * 0.22, co.z * 0.22)
+            else:
+                lp[uv_layer].uv = (co.x * 0.22, co.y * 0.22)
 
     return finalize_mesh(bm, "pp_avalanche_gallery_bay", mats, edge_split_deg=52.0)
 
@@ -1535,7 +1558,8 @@ def render_preview(
 ) -> str:
     """Render 4-panel verification contact sheet to tools/models/previews/pp_gallery.png."""
     os.makedirs(PREVIEW_DIR, exist_ok=True)
-    scene = bpy.context.scene
+    scene = bpy.data.scenes.new("GalleryPreview")
+    bpy.context.window.scene = scene
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 640
     scene.render.resolution_y = 360

@@ -31,10 +31,10 @@ mod report;
 mod ride;
 
 pub use course::{
-    Course, CourseError, CourseGallery, CourseKind, CourseMeta, CourseRiver, CourseZone, Crossing,
-    CrossingStyle, CrowdDensity, CutSide, GalleryKind, LandmarkSide, NamedSegment,
-    NamedSegmentKind, PinnedLandmark, ProfilePoint, RiverPoint, RiverSample, RoadFurniture,
-    SurfaceSpan, ZoneEnclosure, is_route_id,
+    BranchRoad, Course, CourseError, CourseGallery, CourseKind, CourseMeta, CourseRiver,
+    CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide, GalleryKind, LandmarkSide,
+    NamedSegment, NamedSegmentKind, PinnedLandmark, ProfilePoint, RiverPoint, RiverSample,
+    RoadFurniture, SurfaceSpan, ZoneEnclosure, is_route_id,
 };
 pub use lint::{CourseLintReport, CourseMetrics, LintFinding, Severity, lint_course};
 pub use path::PathSample;

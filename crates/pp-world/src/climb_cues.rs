@@ -527,8 +527,8 @@ mod tests {
     #[test]
     fn penguin_pass_plans_hairpins_countdowns_and_kick_cheers_deterministically() {
         let course = Course::penguin_pass();
-        // Penguin Pass sustained climbs (lower and upper climbs from segment detection).
-        let climb_spans = [(2_599.0, 5_965.0), (6_996.0, 12_192.0)];
+        // Penguin Pass sustained climbs from the authored named segments.
+        let climb_spans = sustained_climb_spans(&course);
         let cues = plan_climb_cues(&course, &climb_spans);
         assert_eq!(plan_climb_cues(&course, &climb_spans), cues);
         assert!(!cues.is_empty(), "Penguin Pass climbs should produce cues");

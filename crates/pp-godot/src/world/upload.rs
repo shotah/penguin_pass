@@ -163,7 +163,12 @@ pub(crate) fn upload_road_run(
         return;
     }
     let mesh = mesh_util::upload_mesh(&run.mesh);
-    let material = road_run_material(run.kind, catalog, theme_name);
+    let mut material = road_run_material(run.kind, catalog, theme_name);
+    // Both `ROAD_SHADER` and `STYLIZED_ROAD_SHADER` use `depth_prepass_alpha`, so in
+    // Forward Mobile they sort in the transparent pass by `render_priority`. Keep main
+    // road runs strictly ahead of branch spurs so the white edge line and gravel shoulder
+    // always composite cleanly over any branch junction seam.
+    material.set_render_priority(if run.is_branch { 0 } else { 2 });
     let mut node = MeshInstance3D::new_alloc();
     let name = road_run_node_name(run.kind, run.index);
     node.set_name(&name);
@@ -471,10 +476,11 @@ pub(crate) fn upload_zone_furniture(
         multi.set_mesh(&prop.mesh);
         multi.set_instance_count(pieces.len() as i32);
         for (index, piece) in pieces.iter().enumerate() {
-            let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(0.0, piece.yaw, 0.0));
+            let basis = Basis::from_euler(EulerOrder::YXZ, Vector3::new(0.0, piece.yaw, 0.0))
+                .scaled(Vector3::new(piece.scale, piece.scale, piece.scale));
             let pos = Vector3::new(
                 piece.position[0],
-                piece.position[1] + prop.lift,
+                piece.position[1] + prop.lift * piece.scale,
                 piece.position[2],
             );
             multi.set_instance_transform(index as i32, Transform3D::new(basis, pos));
