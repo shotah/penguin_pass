@@ -2259,7 +2259,7 @@ mod tests {
             phase: pp_session::LinkPhase::Idle,
             failure_reason: String::new(),
             connected_name: String::new(),
-            controller_status: String::new(),
+            controller_status: crate::menu::ControllerStatus::default(),
             straps: Vec::new(),
             heart_line: String::new(),
             riders: Vec::new(),

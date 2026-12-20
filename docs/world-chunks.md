@@ -170,8 +170,14 @@ at chunk index x = 1562 (200 km / 128 m).
 
 ## Godot side
 
-Closed courses still call [`build_course`](../../crates/pp-godot/src/world/mod.rs)
-once: every corridor chunk from `pp_world::plan` is uploaded up front.
+Closed courses use the same async loader as Endless install
+([`CourseLoadJob`](../../crates/pp-godot/src/world/loader.rs)): pure-Rust
+`prepare_closed_world` runs off-thread, then every corridor chunk from
+`pp_world::plan` is uploaded incrementally into a detached `staging_world`
+before the atomic swap (menus and trainer I/O stay live). See
+[game.md](game.md#non-blocking-course-loading). A future windowed closed-loop
+path may drive long generated loops through `ChunkPlanner` instead of baking
+every corridor chunk at install time ([world-building.md](world-building.md) W5).
 
 **Endless Road** uses [`EndlessWorld`](../../crates/pp-godot/src/world/stream.rs) in
 `pp-godot`: one `ChunkPlanner`, a sliding `Field` built from

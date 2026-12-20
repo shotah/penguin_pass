@@ -51,6 +51,12 @@ Heart Rate Service (`0x180D`). The strap scan is a separate BlueZ session
 from the trainer scan. A strap only advertises while it is worn, and an
 ANT+-only strap (some older Garmin HRMs) does not appear.
 
+The controller scan also watches the OpenBikeControl service
+(`d273f680-d548-419d-b9d1-fa0472345229`) and browses
+`_openbikecontrol._tcp.local.` on the local network. `./x controllers`
+lists BLE and mDNS. When **Settings → OpenBikeControl** is on, the game
+looks on Bluetooth and the local network. Guest Wi-Fi can block mDNS.
+
 To watch live data without changing resistance:
 
 ```text

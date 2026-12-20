@@ -231,27 +231,36 @@ network requirements and playback delay.
 
 ## Controls
 
-The simulated rider is the keyboard, the Steam Deck gamepad, or a Zwift
-controller. Hold the power keys and the 25 W step repeats. Esc, a click on
-the menu chip, Start, or Zwift On/Off opens the menu (rider and bike weight,
-FTP, trainer difficulty, the companion dashboard, full screen, restart,
-quit). The powerup chip and the menu chip name the Deck and Zwift buttons
-beside the keyboard keys. The bindings and the menu are written up in
-`docs/game.md`.
+The simulated rider is the keyboard, the Steam Deck gamepad, a Zwift
+controller, or an OpenBikeControl remote. Hold the power keys and the 25 W
+step repeats. Esc, a click on the menu chip, Start, Zwift On/Off, or
+OpenBikeControl Menu opens the menu (rider and bike weight, FTP, trainer
+difficulty, the companion dashboard, full screen, restart, quit). The
+powerup chip and the menu chip name the Deck, Zwift, and OpenBikeControl
+buttons beside the keyboard keys. The bindings and the menu are written
+up in `docs/game.md`.
 
-| Action | Keyboard | Steam Deck | Zwift |
-| --- | --- | --- | --- |
-| More power | Up, W | D-pad up, right trigger | Up, or + / right paddle when that is power |
-| Less power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power |
-| Move one lane slot | Left, A / Right, D | D-pad left / right | Left / Right |
-| Use a powerup | Space, E | X | A |
-| Cycle camera (chase, scenic, handlebars, drone, helicopter) | C | Y | Y |
-| Look around | I, J, K, L, or drag in the 3D view | Right stick | |
-| Look behind (hold) | Q | LB | |
-| Recenter camera | V, middle mouse click | Right-stick click (R3) | |
-| Brake (hold) | B | B | B |
-| Full screen | F11 | | |
-| Menu | Esc | Start | On/Off |
+Turn on **Settings → OpenBikeControl** to take remotes over Bluetooth
+and the local network. The default is off. The game looks on Bluetooth
+and the local network. Guest Wi-Fi can block mDNS. BikeControl can
+bridge Di2, AXS, and Zwift remotes onto that path. Native Zwift Click,
+Play, and Ride keep their own setting. When BikeControl already holds a
+Zwift remote, turn Zwift controllers off so the two Bluetooth centrals
+do not fight. A first hardware ride of this path is still pending.
+
+| Action | Keyboard | Steam Deck | Zwift | OpenBikeControl |
+| --- | --- | --- | --- | --- |
+| More power | Up, W | D-pad up, right trigger | Up, or + / right paddle when that is power | Up, Increase Difficulty, or Shift Up when that is power |
+| Less power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power | Down, Decrease Difficulty, or Shift Down when that is power |
+| Move one lane slot | Left, A / Right, D | D-pad left / right | Left / Right | Left / Right, or Steer Left / Steer Right |
+| Use a powerup | Space, E | X | A | Select, or Power-up 1–3 |
+| Cycle camera (chase, scenic, handlebars, drone, helicopter) | C | Y | Y | Camera |
+| Look around | I, J, K, L, or drag in the 3D view | Right stick | | |
+| Look behind (hold) | Q | LB | | |
+| Recenter camera | V, middle mouse click | Right-stick click (R3) | | |
+| Brake (hold) | B | B | B | Brake (hold or analog) |
+| Full screen | F11 | | | |
+| Menu | Esc | Start | On/Off | Menu, or Pause |
 
 Power stays between 0 and 1500 W. Closing the window also leaves the game.
 

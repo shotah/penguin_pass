@@ -19,11 +19,10 @@ only builds geometry that deforms to the course spline (terrain, road ribbon,
 curve guard rails), the 22-part IK rider (`pp-rider`), and dynamic `Label3D`
 text.
 
-> **Model authoring rule:** Never use Composer (`composer-2.5` or
-> `composer-2.5-fast`) to author or modify 3D models (`tools/models/*.py`,
-> procedural geometry, or textures). 3D model authoring must always be done by
-> **Gemini 4 Neon** (directly in the current session when running on Gemini 4
-> Neon, or delegated exclusively to a `gemini-4-neon-*` model—never Composer).
+> **Model authoring rule:** Only `gemini-4-neon-high` may author or modify
+> 3D models (`tools/models/*.py`, procedural geometry, or textures). Grok,
+> Composer (`composer-2.5` / `composer-2.5-fast`), and every other model
+> hand that work to `gemini-4-neon-high`.
 
 > **Stylized exaggeration (flare, height, contrast):** Read the **Heroic
 > exaggeration — video game, not real life** block in

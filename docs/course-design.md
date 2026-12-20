@@ -306,3 +306,15 @@ No new or edited route is complete until every step below passes.
    crowds (`CrowdClimate`), vegetation, furniture, and audio match the biome.
 6. **Post-build retrospective:** append new engine, terrain, asset, and layout
    lessons to [course-lessons.md](course-lessons.md) before closing the build.
+
+## Geometry backlog (post-ship)
+
+Shipped courses already use compound easements and the organic blueprint
+generator ([route-generator.md](route-generator.md)). These optional upgrades
+stay open if biarcs ever need higher-order continuity or roadside width should
+vary by zone:
+
+- **Clothoid / cubic spline segments** in `pp-course` as an optional native
+  segment type when compound easements are not enough.
+- **Variable road width** — optional `width_m` per `CourseZone` (today every
+  zone uses the default paved width).

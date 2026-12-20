@@ -1,12 +1,14 @@
-//! Zwift controllers for Penguin Pass.
+//! Zwift controllers and OpenBikeControl remotes for Penguin Pass.
 //!
 //! [`spawn_ble_controllers`] scans for Zwift Click, Play, and Ride controllers
 //! and, once [`ControllerLink::connect_all`] is called, keeps a link to each
-//! one. The game thread only calls [`ControllerLink::drain_events`] once per
-//! frame. That call does not wait on Bluetooth.
+//! one. [`spawn_ble_openbike`] does the same for OpenBikeControl remotes over
+//! Bluetooth. [`spawn_mdns_openbike`] browses `_openbikecontrol._tcp.local.`
+//! and opens a TCP session. The game thread only drains events once per frame.
+//! That call does not wait on Bluetooth, mDNS, or TCP.
 //!
-//! [`SimControllers`] is the same interface with no radio, for tests and the
-//! game's fake mode.
+//! [`SimControllers`] and [`SimOpenBike`] are the same interfaces with no
+//! radio, for tests and the game's fake mode.
 //!
 //! The byte layout comes from the owner's bridge,
 //! `shotah/zwift-to-mywhoosh-rust` commit `26c0dab`, files `src/zwift.rs` and
@@ -17,9 +19,35 @@
 #![forbid(unsafe_code)]
 
 mod ble;
+mod obc_ble;
+mod obc_edges;
+mod obc_mdns;
+mod obc_protocol;
+mod obc_sim;
 mod protocol;
 mod sim;
 
+pub use obc_protocol::{
+    APP_ID, APP_INFO_VERSION, AppInfo, BATTERY_NONE, ButtonPair, CameraSelect, CruiseControl,
+    DeviceStatus, GearSelect, HAPTIC_ERROR, HAPTIC_SHORT, HAPTIC_STOP, HapticCommand, ID_BACK,
+    ID_BRAKE, ID_CAMERA, ID_CASSETTE_SET, ID_CHAINRING_SET, ID_CHANGE_MODE, ID_CHANGE_ROUTE,
+    ID_CRUISE, ID_DECREASE_DIFFICULTY, ID_DOWN, ID_EMOTE, ID_GEAR_SET, ID_HOME, ID_HUD_TOGGLE,
+    ID_INCREASE_DIFFICULTY, ID_JOIN_RIDER, ID_LAP, ID_LEFT, ID_LOOK_AROUND, ID_MAP_TOGGLE, ID_MENU,
+    ID_PAUSE, ID_POWER_UP_1, ID_POWER_UP_2, ID_POWER_UP_3, ID_PREVIOUS_INTERVAL, ID_PUSH_TO_TALK,
+    ID_RESUME, ID_RIGHT, ID_SCREENSHOT, ID_SELECT, ID_SHIFT_DOWN, ID_SHIFT_UP, ID_SKIP_INTERVAL,
+    ID_SPECTATE, ID_STEER_ANGLE, ID_STEER_LEFT, ID_STEER_RIGHT, ID_TAKE_A_BREAK, ID_U_TURN, ID_UP,
+    LookAround, MAX_APP_STRING_LEN, MSG_APP_INFO, MSG_BUTTON_STATE, MSG_DEVICE_STATUS, MSG_HAPTIC,
+    OBC_APP_INFO_CHAR, OBC_BUTTON_STATE_CHAR, OBC_HAPTIC_CHAR, OBC_SERVICE, STATE_PRESSED,
+    STATE_RELEASED, STATUS_READY, SUPPORTED_BUTTON_IDS, SteerAngle, VIRTUAL_GEAR_MAX,
+    decode_app_info, decode_brake, decode_button_state, decode_camera, decode_cruise,
+    decode_device_status, decode_gear_index, decode_gear_set, decode_haptic, decode_look,
+    decode_steer, encode_app_info, encode_button_state, encode_device_status, encode_haptic,
+    encode_penguin_pass_app_info, is_known_button_id,
+};
+pub use obc_sim::{
+    DiscoveredOpenBike, MAX_QUEUED_EVENTS, OpenBikeEvent, OpenBikeLink, OpenBikeTransport,
+    SimOpenBike,
+};
 pub use protocol::{
     PLAY_PADDLE_FULL, RIDE_ON, RIDE_PADDLE_PRESS, ZWIFT_ASYNC_CHAR, ZWIFT_CUSTOM_SERVICE,
     ZWIFT_MANUFACTURER_ID, ZWIFT_RIDE_CUSTOM_SERVICE, ZWIFT_SYNC_RX_CHAR, ZWIFT_SYNC_TX_CHAR,
@@ -323,4 +351,33 @@ pub trait ControllerLink: Send {
 /// adapter shows up later as [`LinkState::Unavailable`].
 pub fn spawn_ble_controllers() -> Result<Box<dyn ControllerLink>, String> {
     ble::spawn()
+}
+
+/// Start a background scan for OpenBikeControl remotes.
+///
+/// The thread scans until the returned value is dropped. Nothing is connected
+/// until [`OpenBikeLink::connect_all`]. Tests and `--no-bluetooth` stay on
+/// [`SimOpenBike`]; this spawn is the real radio path.
+///
+/// # Errors
+///
+/// Returns an error when the background thread cannot be started. A missing
+/// adapter shows up later as [`LinkState::Unavailable`].
+pub fn spawn_ble_openbike() -> Result<Box<dyn OpenBikeLink>, String> {
+    obc_ble::spawn()
+}
+
+/// Start a background mDNS browse for OpenBikeControl remotes.
+///
+/// The thread browses `_openbikecontrol._tcp.local.` until the returned value
+/// is dropped. Nothing is connected until [`OpenBikeLink::connect_all`]. Tests
+/// stay on [`SimOpenBike`] and a localhost TCP mock; this spawn is the real
+/// LAN path.
+///
+/// # Errors
+///
+/// Returns an error when the background thread cannot be started. A missing
+/// mDNS daemon shows up later as [`LinkState::Unavailable`].
+pub fn spawn_mdns_openbike() -> Result<Box<dyn OpenBikeLink>, String> {
+    obc_mdns::spawn()
 }

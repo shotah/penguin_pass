@@ -113,8 +113,9 @@ add new findings at the end of every course build.
 - **Split handcrafted course generators into modular per-zone files:** Avoid
   monolithic 1,500-line `examples/generate_*.rs` scripts. Keep a thin geometry
   and analytical-closure driver (`examples/generate_<id>.rs`) calling focused
-  per-biome modules (e.g. `lake.rs`, `mountain.rs`, `countryside.rs`,
-  `cityscape.rs`).
+  per-biome or per-act modules (e.g. Millbrook `lake.rs` / `mountain.rs` /
+  `countryside.rs` / `cityscape.rs`; Penguin Pass
+  `penguin_pass/{elevation,zones,features,landmarks,branches}.rs`).
 - **Solve closure analytically before populating landmarks:** Lock closed-loop
   or 2-lobe Figure-8 closure (`0.00 m` gap, exact crossing offset `< 0.1 m`,
   `>= 25%` minority turn share, grade/corner rules) and pass
@@ -125,9 +126,10 @@ add new findings at the end of every course build.
 
 ## 5. Startup & Heightfield Performance Budget (`./x smoke`)
 
-- **`Field::height` is the hottest loop at startup:** On a 25 km course
-  (Penguin Pass: `1,099` chunks, `837k` terrain tris, `36k` scatter instances),
-  `Field::height` runs millions of times during `prepare_closed_world`.
+- **`Field::height` is the hottest loop at startup:** On the shipped
+  16.5 km Penguin Pass flagship (`16 501.2 m`; `1,099` chunks, `837k` terrain
+  tris, `36k` scatter instances), `Field::height` runs millions of times
+  during `prepare_closed_world`.
 - **Keep `Field::height` O(1) for zone effects:** Never linearly scan course
   zones or polygons per vertex inside `Field::height`. Pre-bake continuous zone
   weights (such as `cut_bias` and `village_terrace`) onto the `BIAS_CELL_M`
@@ -139,6 +141,10 @@ add new findings at the end of every course build.
   pure terrain/view math and stay at `opt-level = 3` in `[profile.dev.package.*]`
   in `Cargo.toml` so `./x smoke` stays comfortably inside its `8000 ms` ready
   budget (around `~5.1 s` on Penguin Pass).
+- **Cap auto-placed landmarks:** Uncapped ride-time pacing once spawned `52`
+  auto landmarks and pushed the world build to `16.8 s`. `place_landmarks`
+  now stops at `MAX_AUTO_LANDMARKS = 14` with per-footprint repeat caps, and
+  empty zone/vista scatter chunks take a fast path.
 
 ---
 
@@ -156,8 +162,9 @@ add new findings at the end of every course build.
   `godot/target/...`).
 - **One focused slice per subagent:** Never bundle multiple unrelated fixes
   (e.g., water-table carving + tunnel portals + sidewalk placement) or multiple
-  3D models into one worker prompt. Use `gemini-4-neon-high` for all visual, 3D
-  modeling, terrain, shader, landmark, and course-layout work; keep
+  3D models into one worker prompt. Only `gemini-4-neon-high` may take UI
+  look, images, visual, 3D modeling, terrain, shader, landmark, and
+  course-layout work. Grok and Composer stay off those slices. Keep
   `composer-2.5-fast` strictly for small, mechanical non-visual Rust/test slices.
 
 ---
@@ -216,6 +223,10 @@ warmth or weathering differs.
   build, append what worked, what broke in Godot, and any new engine or design
   rules to this file (and promote binding rules into
   [course-design.md](course-design.md)).
+- **On desert docks, swap the alpine willow for a palm:** `river_dock` on a
+  `desert` theme seats `pp_palm_oasis_2` as the shade tree. An alpine
+  `pp_willow_2` standing on a turquoise oasis shore reads as the wrong climate
+  even when the dock mesh itself is fine.
 
 ---
 
@@ -322,3 +333,213 @@ warmth or weathering differs.
   into a `165..235 m` saddle cradle within `±0.22 rad` (`alpine_peak_envelope`)
   so procedural horizon pyramids never block a hero mountain's silhouette or face
   from the start straight.
+
+---
+
+## 14. Anti-Robot Track Shapes (Pointer + the Baseline That Taught Them)
+
+Binding geometry, grade, pacing, and roster rules live in
+[course-design.md](course-design.md). This section records the failure modes
+that made those rules necessary.
+
+- **v1 generated roads felt like compass-and-ruler loops:** Flat/rolling
+  `pp-routegen` `winding` produced single-sign convex polygons. Mountain
+  `plan.rs` stacked rigid parallel `±180°` East-West hairpin combs. `line →
+  constant arc` curvature steps snapped the chase camera. Grade in `grade.rs`
+  ignored hairpins and vistas and reused one 4-step template.
+- **The first built-in linter run made the cost concrete:** Penguin Pass
+  failed `ride-time-pacing` with a `575 s` dead stretch and warned on a
+  `1,685 m` straight plus two hairpins with no easements. Lonely Road failed
+  `turn-balance` at `5.6%` minority share and a `1,974 s` dead stretch, and
+  warned on a `4,800 m` straight.
+- **Do instead:** Author mixed L/R meanders, compound easements on tight
+  bends, grade–curvature coupling, and 200 W ride-time beats as specified in
+  [course-design.md](course-design.md). Handcrafted generators and
+  `generate_organic` must pass `./x course-check --strict` with **0 errors
+  and 0 warnings** before scenery work. Keep v1 `pp_routegen::generate()`
+  byte-for-byte locked so shared seeds keep their JSON
+  ([route-generator.md](route-generator.md)).
+
+---
+
+## 15. Put Course Logic in `route.json`, Not Rust Hardcoding
+
+- **Never hardcode village, hut, or landmark sites in world Rust:** Early
+  Penguin Pass baked village/hut placement into
+  `crates/pp-godot/src/world/terrain.rs`. `pp-world::place_landmarks` ignored
+  `seed` and `rarity`, and `landmarks.rs` ignored `godot/themes/*.json`
+  landmark definitions, so every new course needed a Rust edit.
+- **Do instead:** Author optional `zones` (`enclosure`, `cut_side`,
+  `scatter_density`, `crowds`, `furniture`), pinned `landmarks`,
+  `named_segments`, `horizon_bearing_rad`, `rivers`, `water_table_y`,
+  `galleries`, and `branch_roads` on the course. `Field::set_course_zones`
+  honours directed `cut_side`. When a course pins `"village"` or `"hut"`,
+  the legacy Penguin Pass fallback hooks step aside so the authored site is
+  never duplicated.
+- **Pace auto landmarks by 200 W ride-time, not a flat `400 m` grid:** A
+  uniform metre spacing felt sparse on a `12 km/h` climb and cramped on a
+  `70 km/h` descent. `place_landmarks` uses `MIN_BEAT_GAP_S = 55 s` and
+  `MIN_SPATIAL_GAP_M = 160 m` (see [world.md](world.md) and
+  [course-design.md](course-design.md) *Ride-time beat cadence*).
+
+---
+
+## 16. World Immersion: Causeway Roads, Tree Cutoffs & Cone Horizons
+
+These mechanisms are specified in [world.md](world.md). The rides that
+exposed them:
+
+- **Kill the causeway effect:** Random sidehill noise in `relief.rs` left
+  the road sitting on a raised ribbon with ground dropping away on both
+  shoulders and empty far terrain showing through. `compose_directed` now
+  wraps inside spurs, opens outside valley views, and frames gentle
+  valley bowls (`45–260 m`) while still obeying `BANK_TAN`.
+- **Erase the hard `120 m` tree cutoff:** A straight mowed forest edge read
+  as a game boundary. Hero trees taper organically; distant
+  `pp_forest_clump_*` layers overlap from `125 m` out to `560–620 m`.
+  Rebuild those clumps from the real hero `pp_pine_*` / `pp_broadleaf_*`
+  glTFs. Early ultra-light blob canopies did not match the near-road trees.
+- **Keep outsides of elevated bends open:** Trees crowded the downhill
+  side of mountain corners and blocked the panorama
+  ([course-design.md](course-design.md) *Open outsides, anchored insides*).
+  `VistaWindow` / `keeps_vista_open` clears ~85% of outside-hemisphere
+  trees on elevated bends (`elev >= 140 m`, heading change `>= 32°` over
+  `100 m`) and leaves grass, rocks, and inside forest in place.
+- **Replace smooth cone horizons with faceted massifs:** A single snow
+  horn plus cone-like procedural peaks lacked alpine facets and layered
+  depth. `build_horizon_mesh` uses `128 × 24` ridged arêtes, and two
+  overlapping rings of `pp_massif_*` (19 peaks) step back into haze.
+  Keep `HorizonPeak` / massif rings strictly outside the course bounding
+  radius, and keep surrounding summits higher than the rider on a pass
+  saddle.
+
+---
+
+## 17. Hero Peak Readability Through Fog
+
+- **A horizon hero must read at several kilometres through alpine fog:**
+  The first `pp_mount_penguin` eye was an occluded grey dimple on a smooth
+  vertical-taffy silhouette, washed out by `~3.5 km` distance fog. Rebuild
+  it as a cleaved granite massif matching `pp_massif_*`, with a
+  valley-readable eye and brow, a proud skyline beak, and a wide snow
+  shoulder. Seat it with the Km 0 saddle cradle in section 13
+  (`plan_mount_penguin`, `scale = 4.2..4.6`, buried `-100 m` concave apron).
+- **Give the valley a vertical beacon:** `pp_church` (or the biome
+  equivalent, such as `pp_mission_belltower`) should stand tall enough
+  that its spire stays a spatial reference from the upper switchbacks.
+
+---
+
+## 18. Two-Pass Models, Sequential Manifest, Opaque Foliage
+
+Binding mesh, texture, winding, and sub-stair rules live in
+[blender-assets.md](blender-assets.md) and [art-direction.md](art-direction.md).
+The course builds taught these process failures:
+
+- **Author one model, one pass, per worker:** Pass 1 is a dimensioned
+  blockout with a Cycles draft preview. Pass 2 adds smooth shading,
+  recessed depth, linear `COLOR_0 >= 0.27`, shared `mat_*.png` textures,
+  and a per-shell signed-volume winding audit (`0` inverted closed
+  shells). Bundling several models into one worker mixed unfinished
+  drafts with finished exports.
+- **Register `manifest.json` in one sequential slice:** Parallel workers
+  writing `godot/assets/manifest.json` collide. Finish Pass 2 first, then
+  update the manifest, `SOURCE.md`, and [assets.md](assets.md) once.
+- **Retire Pass 1 per-asset PNGs:** Redrock Caldera drafts minted
+  per-model textures and grew the pack from a shared set to `187` PNGs.
+  Pass 2 pointed glTFs at shared material-named files and cut the
+  directory to `97`. Check the texture folder before adding a PNG
+  (section 7).
+- **Use opaque sculpted foliage, never alpha cards:** Needle cards,
+  willow drapes, reeds, and palm fronds shimmered at 800p and ride speed.
+  `pp_pine_*`, `pp_willow_*`, `pp_reeds`, and `pp_palm_oasis_*` are solid
+  meshes with buried roots.
+- **Bury rock and cliff skirts:** Flat undersides on `pp_rock_*` and
+  `pp_cliff_*` floated on steep hillsides until the meshes carried deep
+  bedrock skirts below `glTF Y = 0.0 m` (`origin_at_base: false`,
+  `lift_m: 0.0`).
+- **Turn on albedo-from-vertex-color after glTF import:** Godot 4.7
+  `GLTFDocument` leaves `vertex_color_use_as_albedo` false on surface `0`.
+  `tune_prop_materials` in `assets.rs` must enable
+  `Flags::ALBEDO_FROM_VERTEX_COLOR` or painted `COLOR_0` never reaches
+  the ride.
+
+---
+
+## 19. Non-Blocking Course Load (Never Build Godot Nodes Off-Thread)
+
+- **Never construct `Gd<Node3D>` / mesh / material objects on a worker
+  thread:** Godot 4.7 `gdext` handles are `!Send` and main-thread-bound.
+  Building a subtree off-thread and `add_child` on the main thread races
+  `RenderingServer` and double-frees RIDs at shutdown.
+- **Do instead:** Compute a pure-Rust `PreparedWorld` on `pp-world-load`
+  (`prepare_world` in `world/bake.rs`), then upload on the main thread
+  under a millisecond budget into a detached `staging_world` and swap it
+  in on one frame (`world/loader.rs`). See [game.md](game.md#non-blocking-course-loading),
+  [world-chunks.md](world-chunks.md), and [world-building.md](world-building.md).
+- **Cache landmark glTFs by path:** `landmarks.rs::load_model` used to
+  call `GltfDocument::append_from_file` for every fence panel and every
+  house. Courses longer than `8 km` also spawned landmarks twice.
+  `Catalog::model_at_path` loads each `.gltf` once.
+- **Upload world meshes from arrays, not per-vertex `SurfaceTool` FFI:**
+  `emit_chunk` / `build_ribbon` made millions of GDExtension calls on the
+  main thread. Build `MeshData` in Rust and call
+  `ArrayMesh::add_surface_from_arrays` once per mesh, as `rider.rs`
+  already did. Trail ribbons whose shaders write `NORMAL_MAP` must fill
+  `ArrayType::TANGENT` to match the UV basis.
+- **Keep menus, trainer, and room heartbeats alive during a pick:** A
+  synchronous `rebuild_world` froze the title screen for up to `~30 s` on
+  10–20 km courses. Increment `course_load_gen`, cancel the old worker,
+  discard stale generations, and `staging_world.free()` any detached node
+  on cancel, re-pick, or quit so Godot never leaks an unparented `Node3D`.
+- **Keep scatter checksums bit-identical:** Off-thread planning must call
+  the same `plan_chunk` / `keeps_scatter` / `instance_hash` path as
+  `world::scatter_checksum`. Headless tests still use
+  `flush_course_load_sync`; `Game::ready` stays synchronous so `smoke.gd`
+  can inspect frame 1.
+- **Cache the active theme:** `tick_endless_world` used to re-read
+  `res://themes/<name>.json` from disk every frame.
+
+---
+
+## 20. Changing Lap Length, Records & Vertical Biome Progression
+
+- **Key personal records to course length:** `pp_segments::Records::efforts`
+  keys efforts against `length_m`, so a 5 km Penguin Pass PR stays
+  separate from a later 16.5 km effort. After any length change, update
+  course tests, segment windows, and [world-chunks.md](world-chunks.md)
+  prime counts in the same change. The shipped flagship is **16.5 km**
+  (`16 501.2 m`, `646.8 m` ascent). Older revisions briefly shipped a 5 km dev
+  loop and explored a 25 km flagship; neither is the current route (see
+  [course.md](course.md)).
+- **Give a long alpine lap a real vertical story:** Penguin Pass reads as
+  three climate bands — valley resort, pine gorge and viaducts, then snow
+  col above `snow_full_m` — with a valley cloud deck near `~445–450 m` so
+  the climb literally rises above the clouds. A single green meadow from
+  Km 0 to the summit feels like one biome stretched thin.
+- **Pitch viaduct decks to the crossing grade:** A long `pp_viaduct` whose
+  deck stays world-horizontal on a gently sloped crossing leaves a step
+  at the abutments. `upload_bridge` pitches the deck to the crossing's
+  start-to-end road grade. Short valley spans keep `pp_bridge`.
+- **Vary road surfaces, and let `Crr` follow them:** Millbrook Crossing
+  and Redrock Caldera ride asphalt, cobble, brick, gravel, dirt, and
+  concrete plates. `surface_crr_multiplier` in `pp-course` applies the
+  matching rolling resistance in `Ride::step`. Drive `stream.ogg` from
+  distance to the nearest authored river so a waterside course is audible
+  as well as visible.
+
+---
+
+## 21. Road-Corridor Clearance on Dense Landmark Courses
+
+- **Every non-spanning landmark child must clear the carriageway:**
+  Dense village and town kits used to plant walls, lamps, and house
+  corners on the asphalt. `landmarks.rs` enforces
+  `road_segment_distance >= clearance_m + footprint_radius_m * scale`
+  (`ROAD_CORRIDOR_CLEARANCE_M = 7.5 m` rural,
+  `URBAN_CORRIDOR_CLEARANCE_M = 3.8 m` for ride-through town kits). See
+  [art-direction.md](art-direction.md) and [world.md](world.md).
+- **Stage spanning props on the centreline after the first `700 m`:** A
+  road-spanning arch (`pp_sandstone_arch`, start/finish gantry) belongs
+  on the centreline so the rider goes through it, with the camera
+  headroom in section 9.

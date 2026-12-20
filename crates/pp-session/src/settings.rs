@@ -93,6 +93,7 @@ const HEADER: &str = "\
 # Delete music_folder to choose no folder. A folder that is not on disk is kept.
 # rider is the on-screen rider name, such as nils or sigrid. Unknown names are kept.
 # zwift_controllers: when true, the game looks for Zwift controllers.
+# openbikecontrol: when true, the game looks for OpenBikeControl remotes.
 # heart_rate_id and heart_rate_name remember a heart-rate strap. Delete them to forget it.
 # rides_folder is where FIT ride files are written. Delete it to use a rides folder
 # next to the settings file.
@@ -241,6 +242,11 @@ pub struct Settings {
     /// Missing from older files, which load as `false`.
     #[serde(default)]
     pub zwift_controllers: bool,
+    /// Whether the game should look for OpenBikeControl remotes.
+    ///
+    /// Missing from older files, which load as `false`.
+    #[serde(default)]
+    pub openbikecontrol: bool,
     /// Bluetooth address of the remembered heart-rate strap.
     ///
     /// `None` when the rider has not connected a strap, or has forgotten it.
@@ -368,6 +374,7 @@ impl Default for Settings {
             music_folder: None,
             rider: default_rider_name(),
             zwift_controllers: false,
+            openbikecontrol: false,
             heart_rate_id: None,
             heart_rate_name: None,
             rides_folder: None,
@@ -822,7 +829,7 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
                 note_optional_u8(&mut notes, key, item, MIN_MAX_HR_BPM, MAX_MAX_HR_BPM)?
             }
             "lthr_bpm" => note_optional_u8(&mut notes, key, item, MIN_LTHR_BPM, MAX_LTHR_BPM)?,
-            "zwift_controllers" => expect_bool(key, item)?,
+            "zwift_controllers" | "openbikecontrol" => expect_bool(key, item)?,
             _ => {}
         }
     }
@@ -1310,6 +1317,7 @@ mod tests {
         assert_eq!(settings.music_folder, None);
         assert_eq!(settings.rider, "nils");
         assert!(!settings.zwift_controllers);
+        assert!(!settings.openbikecontrol);
         assert_eq!(settings.heart_rate_id, None);
         assert_eq!(settings.heart_rate_name, None);
         assert_eq!(settings.rides_folder, None);
@@ -1362,6 +1370,7 @@ mod tests {
             music_folder: Some(PathBuf::from("/music/rides")),
             rider: "sigrid".to_owned(),
             zwift_controllers: true,
+            openbikecontrol: true,
             heart_rate_id: Some("AA:BB:CC:DD:EE:FF".to_owned()),
             heart_rate_name: Some("HRM-Dual".to_owned()),
             rides_folder: Some(PathBuf::from("/tmp/penguin-rides")),
@@ -1394,6 +1403,7 @@ mod tests {
         assert!(text.contains("music_folder"), "{text}");
         assert!(text.contains("sigrid"), "{text}");
         assert!(text.contains("zwift_controllers"), "{text}");
+        assert!(text.contains("openbikecontrol"), "{text}");
         assert!(text.contains("heart_rate_id"), "{text}");
         assert!(text.contains("arcade"), "{text}");
         assert!(text.contains("ghost"), "{text}");
@@ -1536,6 +1546,7 @@ mod tests {
         assert_eq!(loaded.settings.music_folder, None);
         assert_eq!(loaded.settings.rider, "nils");
         assert!(!loaded.settings.zwift_controllers);
+        assert!(!loaded.settings.openbikecontrol);
         assert_eq!(loaded.settings.heart_rate_id, None);
         assert_eq!(loaded.settings.heart_rate_name, None);
         assert_eq!(loaded.settings.rides_folder, None);

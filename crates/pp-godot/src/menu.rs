@@ -20,7 +20,7 @@ use crate::ui_style::{self, Role, Surface};
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_session::{CastSnapshot, Session, Settings};
-use pp_view::menu::{Action, Device, MenuState, MenuView, Page, Snapshot};
+use pp_view::menu::{Action, ControllerStatus, Device, MenuState, MenuView, Page, Snapshot};
 
 /// Gap the view uses between a row label and its value.
 const VALUE_SPLIT: &str = "    ";
@@ -68,7 +68,7 @@ pub struct RideMenu {
     state: MenuState,
     last_cast: CastSnapshot,
     music_report: String,
-    controller_status: String,
+    controller_status: ControllerStatus,
     /// Set by [`Self::bind_pointer`]. Rows created later use the same target.
     pointer_target: Option<Gd<crate::game::Game>>,
     dialog_style: bool,
@@ -187,7 +187,7 @@ impl RideMenu {
             state: MenuState::default(),
             last_cast: CastSnapshot::default(),
             music_report: String::new(),
-            controller_status: String::new(),
+            controller_status: ControllerStatus::default(),
             pointer_target: None,
             dialog_style: false,
         }
@@ -223,9 +223,9 @@ impl RideMenu {
         }
     }
 
-    /// Status word on the Zwift controllers row.
-    pub fn set_controller_status(&mut self, status: &str) {
-        self.controller_status = status.to_owned();
+    /// Status words on the Zwift and OpenBikeControl rows.
+    pub fn set_controller_status(&mut self, status: ControllerStatus) {
+        self.controller_status = status;
     }
 
     /// Folder scan line shown under the music folder row.
@@ -297,7 +297,7 @@ impl RideMenu {
         let was_open = self.state.open;
         let status = self.controller_status.clone();
         let report = self.music_report.clone();
-        let snap = snapshot(session, &report, &status);
+        let snap = snapshot(session, &report, status);
         let action = self.state.handle(command, &snap);
         let effect = self.perform(action, session, path);
         self.refresh(session);
@@ -330,7 +330,7 @@ impl RideMenu {
         }
         let status = self.controller_status.clone();
         let report = self.music_report.clone();
-        let snap = snapshot(session, &report, &status);
+        let snap = snapshot(session, &report, status);
         let view = self.state.view(&snap);
         self.last_cast = snap.cast;
         self.paint(&view);
@@ -867,7 +867,11 @@ pub(crate) fn bike_options() -> Vec<pp_view::menu::RiderOption> {
         .collect()
 }
 
-fn snapshot(session: &mut Session, music_report: &str, controller_status: &str) -> Snapshot {
+fn snapshot(
+    session: &mut Session,
+    music_report: &str,
+    controller_status: ControllerStatus,
+) -> Snapshot {
     let status = session.status();
     let connection = session.connection();
     let settings: Settings = session.settings().clone();
@@ -881,7 +885,7 @@ fn snapshot(session: &mut Session, music_report: &str, controller_status: &str) 
         phase: connection.phase,
         failure_reason: connection.failure_reason.unwrap_or_default(),
         connected_name: connection.trainer_name.unwrap_or_default(),
-        controller_status: controller_status.to_owned(),
+        controller_status,
         straps: session
             .heart_rate_entries()
             .into_iter()

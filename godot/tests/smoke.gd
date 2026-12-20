@@ -274,7 +274,8 @@ func _menu_and_trainer(game: Node) -> bool:
 	if abs(float(game.debug_difficulty()) - 0.45) > 0.001:
 		_fail("difficulty did not step to 45 percent: %s" % game.debug_difficulty())
 		return false
-	# Heart rate (3) and Zwift controllers (4) sit above rider weight (5).
+	# Heart rate (3), Zwift controllers (4), and OpenBikeControl (5) sit above rider weight (6).
+	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("down")
 	game.debug_menu_action("down")
@@ -385,8 +386,8 @@ func _settings_hides(game: Node) -> bool:
 		_fail("settings panel did not show from the title")
 		return false
 	var quiet: float = game.debug_music_bus_db()
-	# Music volume is settings row 17.
-	for _step in 17:
+	# Music volume is settings row 19.
+	for _step in 19:
 		game.debug_menu_action("down")
 	game.debug_menu_action("right")
 	if abs(float(game.debug_music_bus_db()) - quiet) < 0.05:

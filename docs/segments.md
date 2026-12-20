@@ -57,16 +57,10 @@ A climb is at least 400 m with a mean grade of at least 3%. The body is where th
 
 The sprint is the window of 200 to 300 m, outside every climb, with the lowest mean absolute grade. Ties go to the longer window, then the one that starts earlier. A flat course, whose grade never holds 3% for 400 m, is a sprint and the lap.
 
-On the built-in 25 km Penguin Pass loop, the mid-climb breather splits the ascent into lower and upper climbs, with two rolling saddle rises beyond the summit and a 300 m valley sprint from the start line.
-
-| Segment | Start | End | Length | Average grade |
-| --- | ---: | ---: | ---: | ---: |
-| Lap | 0 | 25 002 | 25 002 m | 0% |
-| Climb 2 | 2 599 | 5 965 | 3 366 m | +7.9% |
-| Penguin Pass climb | 6 996 | 12 192 | 5 196 m | +8.9% |
-| Climb 3 | 12 192 | 12 853 | 661 m | +3.2% |
-| Climb 4 | 13 665 | 14 411 | 746 m | +3.0% |
-| Sprint | 0 | 300 | 300 m | 0% |
+On the shipped **16.5 km** Penguin Pass loop, timed segments come from authored
+`named_segments` in [course.md](course.md) (`Village Creek Sprint`,
+`Forest Gorge Climb`, `Col du Pingouin`). Auto-detect still finds a flat
+**Village Creek Sprint** window at the start line when `named_segments` are absent.
 
 The published generated routes, at the seeds in `docs/route-generator.md` and the course picker:
 

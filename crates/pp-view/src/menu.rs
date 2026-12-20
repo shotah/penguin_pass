@@ -26,6 +26,8 @@ pub enum MainRow {
     HeartRate,
     /// Zwift Click / Play / Ride.
     ZwiftControllers,
+    /// OpenBikeControl remotes over Bluetooth and the local network.
+    OpenBikeControl,
     /// Rider mass.
     RiderWeight,
     /// Bike mass.
@@ -84,6 +86,7 @@ impl MainRow {
         MainRow::TrainerDifficulty,
         MainRow::HeartRate,
         MainRow::ZwiftControllers,
+        MainRow::OpenBikeControl,
         MainRow::RiderWeight,
         MainRow::BikeWeight,
         MainRow::Ftp,
@@ -139,6 +142,7 @@ const SECTIONS: &[(&str, &[MainRow])] = &[
             MainRow::TrainerDifficulty,
             MainRow::HeartRate,
             MainRow::ZwiftControllers,
+            MainRow::OpenBikeControl,
         ],
     ),
     (
@@ -327,6 +331,15 @@ pub struct Device {
     pub remembered: bool,
 }
 
+/// Pad-link words for the two controller rows. Each row reads its own line.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ControllerStatus {
+    /// Zwift Click / Play / Ride. Empty when that row is off.
+    pub zwift: String,
+    /// OpenBikeControl remotes. Empty when that row is off.
+    pub openbike: String,
+}
+
 /// What the menu needs to read. It does not touch the session.
 #[derive(Clone, Debug)]
 pub struct Snapshot {
@@ -350,8 +363,8 @@ pub struct Snapshot {
     pub failure_reason: String,
     /// Trainer name while connecting or connected.
     pub connected_name: String,
-    /// Short Zwift-controller status, empty when the row is off.
-    pub controller_status: String,
+    /// Per-radio pad-link status. A row stays blank when that radio is off.
+    pub controller_status: ControllerStatus,
     /// Heart-rate straps from the strap link.
     pub straps: Vec<Device>,
     /// One line for the heart-rate list: scanning, connected, failed.
@@ -569,6 +582,7 @@ impl MenuState {
                     | MainRow::StravaAutoUpload
                     | MainRow::ControlTrainer
                     | MainRow::ZwiftControllers
+                    | MainRow::OpenBikeControl
                     | MainRow::Dashboard
                     | MainRow::Fullscreen
                     | MainRow::RiderBreathing => {
@@ -858,6 +872,7 @@ impl MenuState {
                 Some(MainRow::TrainerDifficulty) => "How much of the hill the trainer makes you feel. On-screen speed always uses the real hill.".to_owned(),
                 Some(MainRow::HeartRate) => "Open this to scan for a strap. The ride keeps going.".to_owned(),
                 Some(MainRow::ZwiftControllers) => "Look for Zwift Click, Play, and Ride controllers.".to_owned(),
+                Some(MainRow::OpenBikeControl) => "Look for OpenBikeControl remotes over Bluetooth and the local network. BikeControl can bridge Di2, AXS, and Zwift controllers.".to_owned(),
                 Some(MainRow::Dashboard) => dashboard_detail(snap),
                 Some(MainRow::Trainer) => "Open this to scan and connect. The ride keeps going.".to_owned(),
                 Some(MainRow::MusicVolume) => "How loud the music is. Left and right change it immediately.".to_owned(),
@@ -997,6 +1012,7 @@ fn toggled(mut settings: Settings, row: MainRow) -> Settings {
         MainRow::Ghost => settings.ghost = !settings.ghost,
         MainRow::StravaAutoUpload => settings.strava_auto_upload = !settings.strava_auto_upload,
         MainRow::ZwiftControllers => settings.zwift_controllers = !settings.zwift_controllers,
+        MainRow::OpenBikeControl => settings.openbikecontrol = !settings.openbikecontrol,
         MainRow::Dashboard => settings.dashboard_enabled = !settings.dashboard_enabled,
         MainRow::Fullscreen => settings.fullscreen = !settings.fullscreen,
         _ => {}
@@ -1025,6 +1041,11 @@ fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
             "Zwift controllers    {}{}",
             on_off(settings.zwift_controllers),
             zwift_note(snap)
+        ),
+        MainRow::OpenBikeControl => format!(
+            "OpenBikeControl    {}{}",
+            on_off(settings.openbikecontrol),
+            openbike_note(snap)
         ),
         MainRow::RiderWeight => {
             format!("Rider weight    ◀ {:.1} kg ▶", settings.rider_mass_kg)
@@ -1091,6 +1112,7 @@ fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> Option<Setti
     match row {
         MainRow::ControlTrainer
         | MainRow::ZwiftControllers
+        | MainRow::OpenBikeControl
         | MainRow::Dashboard
         | MainRow::Fullscreen
         | MainRow::RiderBreathing
@@ -1306,10 +1328,24 @@ fn step_f32(value: f32, step: f32, increase: bool, min: f32, max: f32) -> f32 {
 }
 
 fn zwift_note(snap: &Snapshot) -> String {
-    if !snap.settings.zwift_controllers || snap.controller_status.is_empty() {
+    controller_note(
+        snap.settings.zwift_controllers,
+        &snap.controller_status.zwift,
+    )
+}
+
+fn openbike_note(snap: &Snapshot) -> String {
+    controller_note(
+        snap.settings.openbikecontrol,
+        &snap.controller_status.openbike,
+    )
+}
+
+fn controller_note(on: bool, status: &str) -> String {
+    if !on || status.is_empty() {
         return String::new();
     }
-    format!("  {}", snap.controller_status)
+    format!("  {status}")
 }
 
 fn music_folder_line(snap: &Snapshot) -> String {
@@ -1455,7 +1491,7 @@ mod tests {
             phase: pp_session::LinkPhase::Idle,
             failure_reason: String::new(),
             connected_name: String::new(),
-            controller_status: String::new(),
+            controller_status: ControllerStatus::default(),
             straps: Vec::new(),
             heart_line: String::new(),
             riders: vec![
@@ -1552,6 +1588,67 @@ mod tests {
         assert_eq!(previous, Some(MAIN_ROW_COUNT - 1));
         assert!(MainRow::HeartRate.index() > MainRow::TrainerDifficulty.index());
         assert!(MainRow::HeartRate.index() < MainRow::ZwiftControllers.index());
+        assert!(MainRow::OpenBikeControl.index() > MainRow::ZwiftControllers.index());
+        assert!(MainRow::OpenBikeControl.index() < MainRow::RiderWeight.index());
+    }
+
+    #[test]
+    fn openbikecontrol_row_toggles_with_accept_and_arrows() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        menu.index = MainRow::OpenBikeControl.index();
+        let view = menu.view(&snap());
+        assert_eq!(
+            view.lines[display_index(MainRow::OpenBikeControl)],
+            "OpenBikeControl    Off"
+        );
+        assert_eq!(
+            view.detail,
+            "Look for OpenBikeControl remotes over Bluetooth and the local network. BikeControl can bridge Di2, AXS, and Zwift controllers."
+        );
+
+        let Action::Apply(settings) = menu.handle(Command::Accept, &snap()) else {
+            panic!("accept should toggle OpenBikeControl");
+        };
+        assert!(settings.openbikecontrol);
+
+        let mut on = snap();
+        on.settings.openbikecontrol = true;
+        let view = menu.view(&on);
+        assert_eq!(
+            view.lines[display_index(MainRow::OpenBikeControl)],
+            "OpenBikeControl    On"
+        );
+
+        let Action::Apply(settings) = menu.handle(Command::Right, &on) else {
+            panic!("right should toggle OpenBikeControl");
+        };
+        assert!(!settings.openbikecontrol);
+
+        let Action::Apply(settings) = menu.handle(Command::Left, &on) else {
+            panic!("left should toggle OpenBikeControl");
+        };
+        assert!(!settings.openbikecontrol);
+    }
+
+    #[test]
+    fn controller_rows_show_their_own_status() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        let mut sample = snap();
+        sample.settings.zwift_controllers = true;
+        sample.settings.openbikecontrol = true;
+        sample.controller_status.zwift = "1 connected".to_owned();
+        sample.controller_status.openbike = "2 connected · 80%".to_owned();
+        let view = menu.view(&sample);
+        assert_eq!(
+            view.lines[display_index(MainRow::ZwiftControllers)],
+            "Zwift controllers    On  1 connected"
+        );
+        assert_eq!(
+            view.lines[display_index(MainRow::OpenBikeControl)],
+            "OpenBikeControl    On  2 connected · 80%"
+        );
     }
 
     #[test]

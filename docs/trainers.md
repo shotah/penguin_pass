@@ -6,8 +6,9 @@ on, one resistance wire. The scan list is a separate choice: a device is
 listed only when it advertises Fitness Machine (`0x1826`), Cycling Power
 (`0x1818`), or Tacx FE-C (`6e40fec1-…`). A Zwift Play, Click, or Ride
 controller advertises the Zwift service `0xFC82` and none of those, so it
-does not show up as a trainer. Controllers are covered in
-`docs/controllers.md`. The byte layouts live in `pp-ftms`. This page is
+does not show up as a trainer. An OpenBikeControl remote advertises
+service `d273f680-…` and is also not listed as a trainer. Controllers
+are covered in `docs/controllers.md`. The byte layouts live in `pp-ftms`. This page is
 which trainers those layouts are meant to cover, and what has actually
 been ridden.
 
@@ -95,9 +96,10 @@ Zwift One, Zwift Hub One, JetBlack Victory) still go over FTMS (`0x2AD9`);
 virtual gear is a separate write that does not wait for the FTMS
 control-point response.
 
-Shift from a Zwift Click, Play, or Ride (shift buttons and paddles) or from
-the keyboard: `,` down, `.` up. Trainers without `0xFC82` ignore gear commands;
-the same pad inputs fall back to simulated power.
+Shift from a Zwift Click, Play, or Ride (shift buttons and paddles), from
+an OpenBikeControl Shift Up or Shift Down, or from the keyboard: `,` down,
+`.` up. Trainers without `0xFC82` ignore gear commands; the same pad
+inputs fall back to simulated power.
 
 ## Verification status
 
@@ -118,6 +120,14 @@ the same pad inputs fall back to simulated power.
 - **Zwift controllers** (Play, Click, Ride). Buttons and steering, not
   trainer resistance. See `docs/controllers.md`. A controller that only
   advertises `0xFC82` is not listed by the trainer scan.
+
+OpenBikeControl remotes are in the game when **Settings →
+OpenBikeControl** is on. The game looks on Bluetooth and the local
+network. They are buttons, not trainer resistance. Guest Wi-Fi can block
+mDNS. A first hardware ride of this path is still pending. See
+`docs/controllers.md` and `docs/openbikecontrol-implementation.md`. A
+device that advertises the OpenBikeControl service is not listed by the
+trainer scan.
 
 ### State machine only
 

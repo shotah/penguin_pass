@@ -134,6 +134,7 @@ music_folder = "/home/rider/Music/rides"
 | `bike` | `all-rounder` | cosmetic frame id: `all-rounder`, `aero`, `gravel`, `classic-steel`, or `tt`; unknown text is kept and falls back to All-Rounder at load when blank |
 | `bot_riders` | `classic` | `classic` (Tier-1 human bots only) or `all` (mix in Penguin, Goblin, Orc, Yeti, Cyber-Rider on the peloton) |
 | `zwift_controllers` | false | true or false |
+| `openbikecontrol` | false | true or false |
 | `heart_rate_id` | absent | Bluetooth address of a heart-rate strap |
 | `heart_rate_name` | absent | advertised name of that strap |
 | `display_name` | empty | any text; blank or missing stays empty |
@@ -151,7 +152,7 @@ Older settings files may still use `tv_dashboard_enabled` or
 
 `music_volume` is the playback level Godot applies, from 0 to 100. `music_folder` is the rider's own folder of music files. An older file without these keys loads volume 60 and no folder. A folder that is not on disk is kept. `Settings::missing_music_folder` returns that path so the menu can say it is missing.
 
-`rider` is the on-screen rider preset. A missing key loads `nils`. Any other text is kept. `kit` is the jersey paint; missing or blank loads `default`. `bike` is the cosmetic frame; missing or blank loads `all-rounder`. `bot_riders` loads `classic` when missing; only `all` (any casing) selects the expanded bot cast—anything else normalizes to `classic`. `zwift_controllers` loads `false` when the key is missing. `heart_rate_id` and `heart_rate_name` remember a strap. Delete them, or call `forget_heart_rate`, to forget it. An older file without these keys loads `nils`, `default` kit, `all-rounder` bike, `classic` bot riders, controllers off, and no strap.
+`rider` is the on-screen rider preset. A missing key loads `nils`. Any other text is kept. `kit` is the jersey paint; missing or blank loads `default`. `bike` is the cosmetic frame; missing or blank loads `all-rounder`. `bot_riders` loads `classic` when missing; only `all` (any casing) selects the expanded bot cast—anything else normalizes to `classic`. `zwift_controllers` and `openbikecontrol` load `false` when the key is missing. `heart_rate_id` and `heart_rate_name` remember a strap. Delete them, or call `forget_heart_rate`, to forget it. An older file without these keys loads `nils`, `default` kit, `all-rounder` bike, `classic` bot riders, controllers off, and no strap.
 
 `display_name` is the name other riders see. A missing or blank value loads as empty. The settings file does not invent a name. `share_heart` loads `false` when the key is missing. When it is true, the room sample includes heart rate.
 

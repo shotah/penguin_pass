@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: CC0-1.0
 """Soaring multi-arch alpine stone viaduct (Landwasser-inspired) for Penguin Pass.
 
-Matches `docs/art-direction.md`, `docs/flagship-penguin-pass.md`, and the
+Matches `docs/art-direction.md`, `docs/course.md` (Penguin Pass viaduct
+crossings), and the
 exact ridable crossing contract:
 - Span along Blender Y (glTF Z): exactly -22.0 m to +22.0 m (44.0 m total).
 - Clear roadway width along X: -3.2 m to +3.2 m (6.4 m between inner parapets).

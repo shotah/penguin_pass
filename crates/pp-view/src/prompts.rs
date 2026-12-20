@@ -10,6 +10,8 @@ pub enum InputMode {
     Gamepad,
     /// A Zwift Play, Click, or Ride.
     Zwift,
+    /// An OpenBikeControl remote.
+    OpenBike,
 }
 
 /// Parse `--input-mode`. Unknown text is `None`.
@@ -19,6 +21,7 @@ pub fn parse_input_mode(text: &str) -> Option<InputMode> {
         "keyboard" | "keys" => Some(InputMode::Keyboard),
         "gamepad" | "pad" | "deck" => Some(InputMode::Gamepad),
         "zwift" => Some(InputMode::Zwift),
+        "openbike" | "obc" => Some(InputMode::OpenBike),
         _ => None,
     }
 }
@@ -65,6 +68,13 @@ pub fn ride_prompts(mode: InputMode, powerup_held: bool, workout: bool) -> RideP
             "[On/Off] Menu",
             "Pause menu",
         ),
+        InputMode::OpenBike => (
+            "[Shift] Gear",
+            "[Steer] Lane",
+            "[Select] Powerup",
+            "[Menu] Menu",
+            "[Difficulty] Intensity",
+        ),
     };
     RidePrompts {
         power: power.to_owned(),
@@ -80,7 +90,11 @@ pub fn ride_prompts(mode: InputMode, powerup_held: bool, workout: bool) -> RideP
         } else {
             String::new()
         },
-        brake: "[B] Brake".to_owned(),
+        brake: match mode {
+            InputMode::Keyboard | InputMode::Gamepad | InputMode::Zwift => "[B] Brake",
+            InputMode::OpenBike => "[Brake] Brake",
+        }
+        .to_owned(),
     }
 }
 
@@ -91,6 +105,7 @@ pub fn menu_footer(mode: InputMode) -> String {
         InputMode::Keyboard => "Arrows Move · Enter Select · Esc Back".to_owned(),
         InputMode::Gamepad => "D-Pad Move · A Select · B Back".to_owned(),
         InputMode::Zwift => "Arrows Move · A Select · B Back".to_owned(),
+        InputMode::OpenBike => "Arrows Move · Select Accept · Back".to_owned(),
     }
 }
 
@@ -127,6 +142,16 @@ mod tests {
         assert_eq!(zwift.menu, "[On/Off] Menu");
         assert!(zwift.workout.is_empty());
         assert_eq!(zwift.brake, "[B] Brake");
+        let openbike = ride_prompts(InputMode::OpenBike, true, true);
+        assert_eq!(openbike.power, "[Shift] Gear");
+        assert_eq!(openbike.lane, "[Steer] Lane");
+        assert_eq!(openbike.powerup, "[Select] Powerup");
+        assert_eq!(openbike.menu, "[Menu] Menu");
+        assert_eq!(openbike.workout, "[Difficulty] Intensity");
+        assert_eq!(openbike.brake, "[Brake] Brake");
+        let openbike_idle = ride_prompts(InputMode::OpenBike, false, false);
+        assert!(openbike_idle.powerup.is_empty());
+        assert!(openbike_idle.workout.is_empty());
     }
 
     #[test]
@@ -143,8 +168,14 @@ mod tests {
             menu_footer(InputMode::Zwift),
             "Arrows Move · A Select · B Back"
         );
+        assert_eq!(
+            menu_footer(InputMode::OpenBike),
+            "Arrows Move · Select Accept · Back"
+        );
         assert_eq!(parse_input_mode("Gamepad"), Some(InputMode::Gamepad));
         assert_eq!(parse_input_mode("deck"), Some(InputMode::Gamepad));
+        assert_eq!(parse_input_mode("openbike"), Some(InputMode::OpenBike));
+        assert_eq!(parse_input_mode("OBC"), Some(InputMode::OpenBike));
         assert_eq!(parse_input_mode("nope"), None);
     }
 }

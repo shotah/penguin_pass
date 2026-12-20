@@ -290,23 +290,24 @@ in-game with `./x shots` (see [blender-assets.md](blender-assets.md)).
 
 ## Current state vs. target (migration map)
 
-The 25 km flagship Penguin Pass course and its alpine visual overhaul are scoped
-in [flagship-penguin-pass.md](flagship-penguin-pass.md). Future rider and bike
-variety (human builds, unlockable character riders, and bike frame classes) is
-scoped in [rider-direction.md](rider-direction.md).
+The shipped flagship is the 16.5 km Penguin Pass overhaul ([course.md](course.md));
+world-building retrospectives and architecture live in
+[course-lessons.md](course-lessons.md) and [world-building.md](world-building.md).
+Future rider and bike variety (human builds, unlockable character riders, and
+bike frame classes) is scoped in [rider-direction.md](rider-direction.md).
 
 | Area | Current status | Next step to match target |
 | --- | --- | --- |
 | UI ([ui.md](ui.md)) | Matches (`ink` / `snow` / `sun` palette) | None for 3D polish |
 | Rider (`pp-rider`) | Matches silhouette and flat-colour style | Keep kit accents in hierarchy band 2 |
 | Original Blender props (`pp_rocks`, `pp_hut`, `pp_bridge`, `pp_water`) | Mostly aligned | Tune textures toward restrained matte bands |
-| Conifers (`pp_pines`) | Good grounded silhouette | Consider bolder, less noisy bough cards to match faceted rocks |
-| Sky (`kloppenheim_06_puresky` HDR in alpine) | Photoreal clouds clash with matte props | Move all themes to procedural gradient sky; optional stylized graphic clouds |
-| Terrain (`TERRAIN_SHADER` + Poly Haven / ambientCG photo maps) | Photo grass and gravel clash | Matte stylized colour-graded ground shader, soft macro variation, stronger aerial depth bands |
-| Remaining Quaternius / Kenney scatter (`grass_common_short`, `bush_common_flowers`, `common_tree_*`) | Mixed saturation and spindly forms | Replace gradually with `pp_*` stylized tufts, sage, and broadleaf |
+| Conifers (`pp_pines`) | Aligned — solid matte scalloped tiers (`pp_pine_1`–`pp_pine_8`, `alpha_cutout: false`, buried roots) plus distant `pp_forest_clump_pine_*` layers | None for bough-card removal; tune crown contrast against terrain as biomes evolve |
+| Sky | Aligned — all built-in themes (`alpine`, `desert`, `farmland`, `jungle`) set `"panorama": "none"`, using the procedural gradient sky plus the volumetric `Clouds` dome and `CloudWisps` valley mist (`kloppenheim_06_puresky_2k.hdr` remains in `manifest.json` unused) | Tune sky and cloud palette curves per time-of-day stage; retire the unused `sky_morning` HDR in a future asset cleanup |
+| Terrain (`TERRAIN_SHADER`) | Aligned — procedural matte colour-graded shader (`diffuse_burley, specular_disabled`) with biome macro variation, triplanar cliffs, sastrugi snow, furrowed farmland, drifting cloud shadows, and two-stage ridge/valley haze (no tiled photo ground textures sampled) | Tune per-biome palette and haze balance in `./x shots`; retire unused legacy ground photo maps from `third_party/` in a future asset cleanup |
+| Scatter flora (`pp_*`, formerly Quaternius / Kenney) | Aligned — all third-party 3D scatter packs are removed; `alpine`, `desert`, `farmland`, and `jungle` scatter only original CC0 `pp_*` trees, tufts, shrubs, flowers, rocks, wheat, cacti, and distant forest clumps | None for pack replacement; keep new biome scatter kits on the same matte, buried-root `pp_*` contract |
 | Deadwood scatter | Stylized `pp_dead_tree_*` and `pp_dead_bush_*` (`pp_deadwood.py`) ship on `alpine.json`, `desert.json`, and `farmland.json` | Tune desert/alpine deadwood density and palette against terrain matte bands |
-| Horizon silhouettes (snow horn, desert mesas, volcano) | Present but not fully graphic | Simplify into bold faceted layered peaks and mesas that catch aerial haze cleanly |
-| Arcade props (fish, segment banners) | Readable but not fully palette-locked | Align colours and shading with the graphic palette |
+| Horizon silhouettes (alpine massifs & Mount Penguin; desert mesa & volcano) | Alpine aligned — annular ridged base range (`128 × 24`), two depth rings of 19 sculpted `pp_massif_*` peaks, and rebuilt `pp_mount_penguin` ship; desert still uses procedural banded mesa and smoking volcano cone (farmland stays open sky) | Optionally replace procedural desert mesa/volcano with layered Blender silhouettes matching the alpine massif grammar |
+| Arcade props (`pp_fish`, `pp_segment_arch`, `pp_finish_arch`) | Aligned — faceted origami `pp_fish` / `pp_fish_gold` use the translucent Fresnel glass shader (`FISH_SHADER`) in glacier / `sun` / `ember`; Blender gantries use `ink` / `snow` / `sun` / `ember` | Optional biome-specific segment arch variants beyond the alpine stone/timber gantry |
 
 ## Asset and scene review checklist
 

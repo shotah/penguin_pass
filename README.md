@@ -171,6 +171,9 @@ Details are in [docs/coaching.md](docs/coaching.md).
   Burst, and unlock badges and three kits.
 - **Music** — Seven bundled CC0 tracks or a folder of your own files, with
   volume in settings.
+- **OpenBikeControl remotes** — Turn on **Settings → OpenBikeControl** to
+  take remotes over Bluetooth and the local network. BikeControl can bridge
+  Di2, AXS, and other remotes onto that path. Guest Wi-Fi can block mDNS.
 
 ## Screenshots
 
@@ -295,7 +298,10 @@ playing locally is covered in [docs/play.md](docs/play.md).
 The game is built for a Bluetooth smart trainer. It speaks FTMS, Tacx FE-C,
 Wahoo legacy control, and the Zwift trainer service. So far we have ridden a
 real Tacx Neo 2T for power and hill resistance and used real Zwift
-controllers for lanes and menus. Other brands in the protocol list are
+controllers for lanes and menus. OpenBikeControl remotes work when that
+setting is on. The game looks on Bluetooth and the local network.
+BikeControl can bridge other remotes. Guest Wi-Fi can block mDNS. Other
+brands in the protocol list are
 implemented and waiting on a first real ride; heart-rate straps are built
 and tested, with a first strap ride still pending. The model list and
 protocol notes are in [docs/trainers.md](docs/trainers.md).
@@ -311,7 +317,10 @@ protocol notes are in [docs/trainers.md](docs/trainers.md).
 | Menu | Esc | Start |
 
 Esc or Start opens the pause menu. Arrows move the highlight, Left and
-Right change a value, and Enter or Space confirms a choice.
+Right change a value, and Enter or Space confirms a choice. Zwift Click,
+Play, and Ride keep their own setting. OpenBikeControl remotes work when
+**Settings → OpenBikeControl** is on. The game looks on Bluetooth and the
+local network.
 
 ## Where it stands
 
@@ -320,11 +329,13 @@ resistance working, and steered with real Zwift controllers. Numbered
 builds are published on GitHub, and the companion dashboard has been
 checked in a desktop browser.
 
-Still waiting on confirmation: standing-start feel tuned from a traced ride,
-a first real Strava upload, ERG on the Neo 2T, the dashboard from a phone
-on the LAN, ride together between two machines on a real network, Steam
-lobbies against a live client, heart-rate on a real strap, and Windows or
-macOS on physical desktops. The milestone list is in
+A real ride FIT has been uploaded to Strava. Still waiting on
+confirmation: standing-start feel tuned from a traced ride, ERG on the
+Neo 2T, the dashboard from a phone on the LAN, ride together between two
+machines on a real network, Steam lobbies against a live client,
+heart-rate on a real strap, a first OpenBikeControl hardware ride, and
+Windows or macOS on physical desktops.
+The milestone list is in
 [docs/roadmap.md](docs/roadmap.md).
 
 ## Go deeper

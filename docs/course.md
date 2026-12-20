@@ -6,7 +6,7 @@ build the mesh and calls `Ride::step` each frame.
 
 ## Penguin Pass
 
-Flagship 16.5 km high-density alpine grand tour loop ([penguin-pass-todo.md](penguin-pass-todo.md)),
+Flagship 16.5 km high-density alpine grand tour loop ([course-design.md](course-design.md)),
 generated reproducibly by `crates/pp-course/examples/generate_penguin_pass.rs`
 (with modular helpers under `crates/pp-course/examples/penguin_pass/{elevation,zones,features,landmarks,branches}.rs`).
 The start line sits in the bilateral Swiss alpine resort village on a crisp flat
@@ -45,7 +45,7 @@ errors and zero warnings.
 | Minimum plan clearance | 151.8 m linter clearance (162.3 m ignoring stretches within 220 m; 225.1 m between distinct road legs >400 m along centerline) |
 | Footprint | 4 531.9 m east-west by 3 989.3 m north-south, centered on the origin |
 | Crossings | Wooden creek bridge at 120 m (over `village_creek`); three 44 m stone viaducts at 3 689.5 m, 7 637.2 m, and 12 934.4 m |
-| Galleries | 72 m avalanche gallery at 7 007.7 m (`open_side: "left"`); 64 m rock tunnel at 11 075.0 m |
+| Galleries | 72 m avalanche gallery at 7 930.0 m (`open_side: "left"`); 64 m rock tunnel at 11 075.0 m |
 | Branch roads | 7 fake connecting spurs (Village Side Street, Meadow Farm Lane, Forest Valley Fork, Lift Access — Winter Closed, Glacier Road — Winter Closed, East Side-Valley Road, Village Bypass) |
 
 Acts along the lap: bilateral resort village, wooden creek bridge over
@@ -74,9 +74,10 @@ is percent, positive uphill.
 1100   ######.... winding pine forest gorge climb
 3400   ##........ mid-climb balcony breather & viaduct 1
 4000   #########. stacked pass climb, hairpins, chapel & gondola
-7000   #########. snowline & 72 m avalanche gallery
+7000   #########. snowline granite cut & pass shelf
 7640   ###....... high snow viaduct 2 balcony
 7750   ########## 10.9% summit kick
+7930   ###....... 72 m avalanche gallery
 8350   ###....... snowy Col du Pingouin saddle & summit ridge
 9400   ########## fast carving canyon descent & 64 m rock tunnel
 12150  #######... canyon horseshoe overlook
@@ -253,7 +254,7 @@ Each entry has `start_m`, `length_m`, and `drop_m` in 3D centreline metres
 wrapping past the start line; spans must not overlap. A crossing does not
 change the grade profile. Penguin Pass names four crossings: the valley creek
 bridge at 120 m (`wooden-boards`, 11.6 m), and three alpine viaduct decks at
-about 6.5 km, 10.5 km, and 20.4 km (`smooth`, 44 m each, 26 m gorge drop).
+3 689.5 m, 7 637.2 m, and 12 934.4 m (`smooth`, 44 m each, 26 m gorge drop).
 Omitted or empty `crossings` is valid. Entries without `style` deserialize as
 `stone-arch`.
 

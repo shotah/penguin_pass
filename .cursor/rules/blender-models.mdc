@@ -12,7 +12,7 @@ Before authoring or editing any 3D prop, mesh, texture, or theme palette, read:
 
 ## Non-Negotiable Rules
 
-1. **Model selection**: Never delegate 3D model or Blender authoring (`tools/models/*.py`, meshes, textures) to Composer (`composer-2.5` / `composer-2.5-fast`). Always run 3D modeling on **Gemini 4 Neon**.
+1. **Model selection**: Only `gemini-4-neon-high` may author or revise 3D models, Blender (`tools/models/*.py`), meshes, or textures. Grok, Composer (`composer-2.5` / `composer-2.5-fast`), and every other model hand that work off.
 2. **Blender owns rigid props**: Author rigid static props in Blender (`tools/models/<name>.py`) and load glTFs at runtime via `godot/assets/manifest.json`. Keep `.import` files and `godot/.godot/` untracked.
 3. **Smoothing by default (less obvious polygons)**: Apply smooth shading (`face.smooth = True`) by default with clean topology, bevels, and selective sharp crease edges (`edge.smooth = False` / `EDGE_SPLIT` at ~40°–55° only on intentional hard corners or primary rock arêtes). Avoid raw flat-shaded polygon grids and per-face random colour jitter on curved, organic, or heroic surfaces.
 4. **Heroic exaggeration & matte readability**: Push silhouettes boldly (+15–30% hero vertical proportions, flared roots/eaves, crisp wide bevels that read at 1280×800), keep linear `COLOR_0 >= 0.27` (sRGB `>= 0.55`) and albedo luminance `0.18..0.88`, zero photoreal grit or alpha-scissor shimmer.

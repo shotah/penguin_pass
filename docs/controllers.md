@@ -2,8 +2,12 @@
 
 Penguin Pass can take steering, menus, and a few ride actions from a Zwift
 Click, Play, or Ride. `pp-controllers` discovers those controllers over
-Bluetooth LE and turns their reports into plain events. Nothing in the game
-calls it yet. The next slice maps the events onto actions.
+Bluetooth LE and turns their reports into plain events. The frame loop
+starts the radio with `spawn_ble_controllers`, polls the link with
+`drain_events`, and maps each event through `pp-view`
+(`map_event_with_context`) onto ride and menu actions. OpenBikeControl
+is a second path over Bluetooth and the local network; see the section
+at the end of this page.
 
 The byte layout is the one in the owner's bridge,
 [zwift-to-mywhoosh-rust](https://github.com/shotah/zwift-to-mywhoosh-rust)
@@ -262,3 +266,21 @@ connect.
 - Shutdown with a live link does not trip the BlueZ "no match" panic. The
   scan path drops the adapter event stream, waits, then stops the scan,
   which is the same order as `pp-trainer`.
+
+## OpenBikeControl
+
+Penguin Pass can also take OpenBikeControl remotes over Bluetooth and
+the local network when **Settings → OpenBikeControl** is on. The default
+is off. The frame loop starts both links with `spawn_ble_openbike` and
+`spawn_mdns_openbike`, polls both with `poll_pads`, and maps each button
+through `pp-view` onto the same ride and menu actions as Zwift.
+BikeControl can bridge Di2, AXS, Zwift remotes, and gamepads onto this
+path. mDNS browses `_openbikecontrol._tcp.local.` and opens a TCP
+session. Guest Wi-Fi can block mDNS. `./x controllers` lists BLE and
+mDNS. When a connected remote reports charge, the settings status
+appends it, for example `1 connected · 85%`. Bluetooth reads Battery
+Service `0x2A19` when the remote has it. mDNS takes the percent from
+device status `0x02`. Native Zwift Click, Play, and Ride stay on the
+path above. The protocol, mapping, and remaining slices are in
+[openbikecontrol-implementation.md](openbikecontrol-implementation.md).
+A first hardware ride of this path is still pending.

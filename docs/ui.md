@@ -310,8 +310,13 @@ is this same y 32.
 | --- | --- | --- |
 | Trainer | left edge x 32 | Mark, name (20 px SemiBold), state (18 px `mist`) |
 | Dashboard | right edge x 1248, y 76 (8 px below the menu chip; clears the centred climb/sprint panel and long left-side chips) | Screen icon, address (18 px `mist`). Absent when the dashboard is off |
-| Menu | right edge x 1248 | Menu glyph (or the keycap from the last device), prompt text from `ride_prompts`: keyboard `[Esc · Deck Start · Zwift On/Off] Menu`, Steam Deck `[Start] Menu`, Zwift `[On/Off] Menu` |
+| Menu | right edge x 1248 | Menu glyph (or the keycap from the last device), prompt text from `ride_prompts`: keyboard `[Esc · Deck Start · Zwift On/Off] Menu`, Steam Deck `[Start] Menu`, Zwift `[On/Off] Menu`, OpenBikeControl `[Menu] Menu` |
 | Riders | right edge x 1248, stacked below Menu, Dashboard, and Ghost | `Solo` or `Riders` plus count in a pill; when a nearby rider is ahead or behind, one 12 px corner card lists each name on the left and a tabular signed gap on the right |
+
+After an OpenBikeControl press the chips switch to that remote:
+`[Shift] Gear`, `[Steer] Lane`, `[Select] Powerup`, `[Menu] Menu`, and
+`[Brake] Brake`. Keyboard chips keep the Deck and Zwift names they
+already show.
 
 Multi-line HUD cards—the climb/sprint panel, finish card, and workout
 card—use the 12 px console corner radius. The powerup slot right-aligns
@@ -899,6 +904,8 @@ is taller than it is wide.
   to the ride.
 - **Keyboard:** arrow keys, `Enter`, `Esc`. `F11` toggles full screen
   anywhere.
+- **OpenBikeControl:** Up and Down move, Left and Right change a value,
+  Select accepts, Back goes back, and Menu opens or closes pause.
 - **Wrap-around:** a fresh press on the last row goes to the first, and
   the reverse. A held direction stops at the end and does not wrap.
   Values clamp at their limits and never wrap.

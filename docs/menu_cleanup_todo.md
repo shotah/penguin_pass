@@ -1,11 +1,23 @@
 # Menu cleanup todo
 
-Audited 3 Dec 2026 from the menu state machines and from the 25
-captures `./godot/tests/menu_shot.sh` writes at 1280×800.
+Audited 3 Dec 2026 from the menu state machines and from the menu
+captures `./godot/tests/menu_shot.sh` writes at 1280×800 (27 frames after
+Phases 1–3).
+
+**Status (Dec 2026):** The proposed menu architecture shipped in Phases
+1–3—title and pause order, grouped settings, **Rider & bike**, layout fixes,
+and the navigation stack. Treat this document as a **residual backlog** plus
+historical audit (inventory tables and pre-ship bug notes below). It is no
+longer a gate before reorder work.
 
 Target ruleset: [`docs/menu_style_guide.md`](menu_style_guide.md).
-This file is the backlog. Do not start the reorder until the proposed
-menus in the architecture section are accepted.
+
+**Still open (summary):** optional **Rider stats** hub instead of three title
+rows; solo-script gaps for **Friends**, **Find**, and in-ride **Riders**
+(`Screen::NetRiders`) captures; **Outrun Light-Cycle** on **Rider & bike**
+([`rider-direction.md`](rider-direction.md) R4 remainder); re-run **`./x smoke`**
+when you care about load budgets (the old 25 km debug ready-time blocker is
+obsolete—Penguin Pass is 16.5 km).
 
 The reproducible inventory is
 [`godot/tests/menu_shot.sh`](../godot/tests/menu_shot.sh), which runs
@@ -497,9 +509,9 @@ is `SHOW_NEVER` (line 92). Vertical scroll is left at the Godot default.
 
 ## Proposed target menu architecture
 
-Review this before any reorder. Names below are the labels to ship.
-Details stay on the right of the row, in the same `ShellRow` / settings
-line the screen already uses.
+**Accepted and shipped (Phases 1–3).** Kept here as the design record. Names
+below are what players see today. Details stay on the right of the row, in the
+same `ShellRow` / settings line each screen uses.
 
 ### Title
 
@@ -542,20 +554,19 @@ the right while the rows cycle.
 | --- | --- |
 | Rider | step, arrows |
 | Kit | step, arrows |
-| Bike | step, arrows. `All-Rounder Road`, ready for R1 `BikeKind` variants |
+| Bike | step, arrows. `BikeKind` variants (Outrun Light-Cycle still planned) |
 
-**R1–R4**
+**R1–R4** (see phase table in [rider-direction.md](rider-direction.md))
 
-| When | What lands here |
-| --- | --- |
-| R1 | `Bike` gains `BikeKind`: All-Rounder Road, Aero Race, Gravel / Adventure, Classic Steel Climber |
-| R2 | Expanded human cast (builds, skin tones, hair) and `Helmet` (vented road, aero shell, casquette). Graphic kit patterns stay on `Kit` |
-| R3 | Emperor Penguin on `Rider`. `Bot riders`: `Classic` / `All` |
-| R4 | Goblin, Orc, Alpine Yeti, and Retro Cyber-Rider on `Rider`. TT / Triathlon and Outrun Light-Cycle join `Bike` |
+| Phase | Planned | On **Rider & bike** today |
+| --- | --- | --- |
+| R1 | `BikeKind` frame variants | **Done** — All-Rounder, Aero, Gravel, Classic Steel, TT |
+| R2 | Expanded human cast, helmets, kit patterns | **Done** |
+| R3 | Emperor Penguin; `Bot riders` Classic / All | **Done** |
+| R4 | Goblin, Orc, Yeti, Cyber-Rider; TT; Outrun Light-Cycle | **Partly done** — all riders and TT ship; **Outrun Light-Cycle** still planned |
 
 Bikes and riders stay cosmetic. Watts, weight, CdA, Crr, FIT, Strava,
 and multiplayer fairness do not follow an unlocked frame or species.
-See [rider-direction.md](rider-direction.md).
 
 ### Pause
 
@@ -589,6 +600,7 @@ title or pause returns to that screen.
 | Trainer difficulty | step, with percent |
 | Heart rate | opens the strap list |
 | Zwift controllers | toggle |
+| OpenBikeControl | toggle |
 
 **Rider and zones**
 
@@ -679,7 +691,7 @@ the tree and the captures have been re-shot.
 ### Phase 3: Menu reorganization and navigation stack
 
 - [x] Reorder the title to the accepted list (`Start ride`, `Course`, `Workout`, `Rider & bike`, `Ride together`, `Trainer`, `Heart rate`, `Progress`, `Metrics`, `Trends`, `Settings`, `Quit`). Quit last. Update `TitleRow::ALL` (`shell.rs` 1161–1173) and `title_rows`.
-- [x] Add the `Rider & bike` screen. Detail `{rider} · {kit}`. Rows today: `Rider`, `Kit`, `Bike` (`All-Rounder Road`, ready for R1 `BikeKind`). Leave room for the R1–R4 slots in [rider-direction.md](rider-direction.md): bike variants, expanded human cast and helmets, unlockable characters (Emperor Penguin, Goblin, Orc, Yeti, Cyber-Rider), and `Bot riders: Classic / All`. Left panel x 40, y 92, width 460, light or zero scrim.
+- [x] Add the `Rider & bike` screen. Detail `{rider} · {kit}`. Rows: `Rider`, `Kit`, `Bike`. R1–R3 and most of R4 from [rider-direction.md](rider-direction.md) are in the tree; **Outrun Light-Cycle** is still outstanding. Left panel x 40, y 92, width 460, light or zero scrim.
 - [x] Reorder pause. Workout rows only while a workout is active. Group rows only in a group. Restart ride on the solo pause, not in Settings. End ride last. Update `pause_row_kinds` (`shell.rs` 1211–1232).
 - [x] Split Settings into the five groups. Remove `MainRow::Quit` and `MainRow::RestartRide`. Remove `Rider` and `Kit` (they live on `Rider & bike`). Add a Heart rate row that opens `Page::Heart`. Rider and zones keeps weight, FTP, and heart-rate zones.
 - [x] Give every subpage a `return_to` (screen plus row). Trainer, Heart rate, and Cast Back return there. Title → Rider & bike → Back returns to the title `Rider & bike` row. Title → Trainer → Back returns to the title Trainer row. Pause → Settings → Back returns to the pause Settings row.
@@ -694,7 +706,7 @@ the tree and the captures have been re-shot.
 - [x] Update `pp-view` unit tests for the new title order, the `Rider & bike` rows, pause conditions, settings groups without `Rider` and `Kit`, confirm order, and progress clock.
 - [x] Update `godot/tests/smoke.gd`, `godot/tests/shot.gd`, and `godot/tests/menu_shot.gd` so scripted Down counts follow the new indexes. Add a `menu_shot.gd` capture for `Rider & bike`: left panel, live rider on the right, focus cycling `Rider`, `Kit`, and `Bike`.
 - [x] Run `./x typecheck`, `CRATE=pp-view ./x lint`, `rustfmt --check` on touched files, and `pp-view` menu/shell tests (all pass; unrelated pre-existing working-tree issues remain in `pp-view::relief` tests, `pp-godot::mesh_util` dead code, and `pp-godot::world/landmarks.rs` formatting).
-- [ ] Run `./x smoke` (blocked on pre-existing 25 km flagship course world-build time `ready=12754 ms > 8000 ms` budget in debug builds; title/HUD load in ~130 ms).
+- [ ] Run `./x smoke` when validating load budgets. The prior debug-build blocker (`ready=12754 ms` on a **25 km** flagship Penguin Pass) is **obsolete**—the course is **16.5 km** now. This doc does not record a current `ready_ms`; run smoke and read the log locally.
 - [x] Run `./godot/tests/menu_shot.sh` and visually inspect all 27 PNGs in `target/shots/menus/` against [`docs/menu_style_guide.md`](menu_style_guide.md) (all 27 verified at 1280×800; exit 0).
 
 ## Verification
@@ -703,4 +715,9 @@ the tree and the captures have been re-shot.
 
 Phases 1–3 are implemented and visually verified across all 27 screenshots: title order with Quit last and no stray scrollbar, the Rider & bike left 460 px panel over the live 3D rider, two-pane Course picker (`1100 × 668`) with full course names and fixed preview, Workout dark-pill zone bars and matching footer, full-width Metrics and Trends (`960 px`) with non-focusable section headers and full-width `TrendChart`, Progress clock `51:47:00` with focus highlight, contextual Pause rows (free ride vs. workout), five grouped Settings sections with scroll reset to 0, direct Back from Title/Pause into Trainer and Heart rate, centered Trainers / Heart rate / Cast to TV panels, safe-first 560 px confirms, growing row pools, and scrollable Summary figures. The 17-Down quit walk and `set_save_error` are gone.
 
-Still open: R1–R4 `BikeKind` frames and unlocked riders in `pp-rider`, the optional stats hub (Title keeps Progress, Metrics, and Trends), and multi-peer shots for Friends / Find / `Screen::NetRiders`.
+Still open:
+
+- **Optional stats hub** — Phase 3 left three title rows (Progress, Metrics, Trends); folding them into one **Rider stats** hub was not chosen.
+- **Multiplayer menu shots** — `menu_shot.sh` still skips Friends, Find, and `Screen::NetRiders`; capture with Steam or an in-group ride before calling those states visually signed off.
+- **Outrun Light-Cycle** — R4 bike variant for the hidden Synthwave course ([`rider-direction.md`](rider-direction.md)); **Rider & bike** already exposes the shipped cast and frames.
+- **`./x smoke`** — unchecked in Phase 4; old 25 km timing must not be treated as current (see Phase 4 item).

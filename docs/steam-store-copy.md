@@ -30,7 +30,7 @@ Penguin Pass reads power and cadence and can drive climb resistance over Bluetoo
 [*] Heart-rate straps over standard BLE heart-rate service
 [/list]
 
-Ridden and confirmed on a Garmin Tacx Neo 2T (power and hill resistance) with real Zwift Play, Click, and Ride controllers. Other trainers in the supported protocol families are implemented and waiting on more real-world reports—share hardware feedback and BLE traces in the Steam Community Hub & Discussions.
+Ridden and confirmed on a Garmin Tacx Neo 2T (power and hill resistance) with real Zwift Play, Click, and Ride controllers. OpenBikeControl remotes over Bluetooth and the local network are in the game (Settings → OpenBikeControl, default off); a first hardware ride of that path is still pending. Other trainers in the supported protocol families are implemented and waiting on more real-world reports—share hardware feedback and BLE traces in the Steam Community Hub & Discussions.
 
 [h2]Twelve built-in courses (+ reverse)[/h2]
 [list]
@@ -65,9 +65,10 @@ Ride solo or share a course with up to sixteen riders:
 [h2]Ride your way[/h2]
 [list]
 [*] Each ride saves as an offline [code].fit[/code] activity file
-[*] Optional Strava upload with your own API keys (tested against a local mock; first live upload pending)
+[*] Optional Strava upload with your own API keys (a real ride FIT has been uploaded)
 [*] Built-in LAN companion dashboard—open live metrics in a phone or tablet browser on the same Wi-Fi; no extra app to install (checked in a desktop browser so far)
 [*] Zwift Play / Click / Ride controller support for lanes, power, and menus
+[*] OpenBikeControl remotes over Bluetooth and the local network (Settings → OpenBikeControl, default off). BikeControl can bridge Di2, AXS, and Zwift remotes onto that path. A first hardware ride of this path is still pending.
 [*] Full keyboard, gamepad, and Steam Deck controls; chase, handlebar, drone, and helicopter cameras
 [/list]
 
@@ -83,7 +84,7 @@ Ready-to-paste answers for Steamworks Early Access fields (no external links; no
 
 ```text
 Why Early Access?
-Penguin Pass already rides on real hardware—hill resistance and power on a Tacx Neo 2T, Zwift controllers, structured workouts, multiplayer plumbing, and offline FIT recording—but many trainer brands, heart-rate straps, ERG sessions, Strava upload, Steam lobbies, and Windows/macOS builds still need confirmation on riders' setups. Early Access lets paying players use the full game while we close those gaps with real-world feedback instead of shipping blind.
+Penguin Pass already rides on real hardware—hill resistance and power on a Tacx Neo 2T, Zwift controllers, structured workouts, multiplayer plumbing, and offline FIT recording—but many trainer brands, heart-rate straps, OpenBikeControl remotes, ERG sessions, Steam lobbies, and Windows/macOS builds still need confirmation on riders' setups. Early Access lets paying players use the full game while we close those gaps with real-world feedback instead of shipping blind.
 
 Approximately how long will this game be in Early Access?
 We expect Early Access to run until core trainer and controller pairing is dependable across the protocol list, Steam Ride Together is reliable for typical home setups, and Windows/macOS builds are exercised on real desktops—not a fixed calendar date. Progress follows community reports and milestone updates, without promising a day-one launch for 1.0.
@@ -92,7 +93,7 @@ How is the full version planned to differ from the Early Access version?
 1.0 aims for broader hardware confidence (more FTMS, FE-C, Wahoo, and Zwift-trainer families confirmed on real rides), finished Steam lobby and invite flow, ERG and heart-rate validated on common setups, companion dashboard checked from phones and tablets on LAN, standing-start feel tuned from traced rides, and polished audio, UI, and performance. Planned content growth includes endless-route streaming improvements, optional TV streaming features, and more landmarks and art where CC0 assets fit.
 
 What is the current state of the Early Access version?
-Playable end-to-end: twelve courses (plus reverse and Endless Road), fifteen built-in workouts with ERG and .zwo import, pace riders and drafting, fish and powerups, segments and ghosts, time of day and weather, offline FIT saves, optional Strava keys, LAN companion dashboard, Ride Together over direct UDP and LAN discovery, and Steam multiplayer hooks in Steam builds. Confirmed on a Tacx Neo 2T for power and grade; Zwift controllers confirmed. Still pending or partial: first real Strava upload, first real ERG trace on Neo 2T, heart-rate on a live strap, ride together between two machines on a real network, Steam lobbies against live Steam accounts, Windows/macOS on physical hardware, and dashboard from a phone browser.
+Playable end-to-end: twelve courses (plus reverse and Endless Road), fifteen built-in workouts with ERG and .zwo import, pace riders and drafting, fish and powerups, segments and ghosts, time of day and weather, offline FIT saves, optional Strava keys, LAN companion dashboard, Ride Together over direct UDP and LAN discovery, Steam multiplayer hooks in Steam builds, and OpenBikeControl remotes over Bluetooth and the local network (setting default off). Confirmed on a Tacx Neo 2T for power and grade; Zwift controllers confirmed. A real ride FIT has been uploaded to Strava. Still pending or partial: first real ERG trace on Neo 2T, heart-rate on a live strap, a first OpenBikeControl hardware ride, ride together between two machines on a real network, Steam lobbies against live Steam accounts, Windows/macOS on physical hardware, and dashboard from a phone browser.
 
 Will the game be priced differently during and after Early Access?
 Early Access launches at $4.99 USD. We plan to move the 1.0 store price toward $9.99 USD when Early Access ends, with advance notice in store news before any increase. Early Access purchasers keep their access; we do not plan to add subscriptions or required accounts.

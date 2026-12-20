@@ -1,5 +1,6 @@
 //! Ride HUD. One console on the bottom edge, drawn in code.
 
+use std::borrow::Cow;
 use std::f32::consts::TAU;
 
 use godot::builtin::Side;
@@ -158,20 +159,20 @@ void fragment() {
 }
 "#;
 
-/// Full-screen HUD layer.
-/// Zwift-controller chip beside the trainer name.
+/// Controller chip beside the trainer name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PadBadge {
     /// The setting is off. Draw nothing.
     Off,
     /// Scanning or connecting.
     Scanning,
-    /// How many controllers finished the handshake.
+    /// How many controllers are connected.
     Count(u8),
     /// Bluetooth is off, or the link failed.
     Unavailable,
 }
 
+/// Full-screen HUD layer.
 #[derive(GodotClass)]
 #[class(base = CanvasLayer)]
 pub struct Hud {
@@ -1729,23 +1730,38 @@ fn paint_fish_mark(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2
     );
 }
 
+/// Maximum controller count painted as an exact decimal; higher counts show `"99+"`.
+const MAX_PAD_COUNT_LABEL: u8 = 99;
+
 fn pad_width(frame: DesignFrame, badge: PadBadge) -> f32 {
     let font = ui_style::font_text(Weight::SemiBold);
     let label = pad_label(badge);
     frame.len(14.0)
         + frame.len(22.0)
         + frame.len(8.0)
-        + measure(&font, label, frame.px(18.0))
+        + measure(&font, &label, frame.px(18.0))
         + frame.len(14.0)
 }
 
-fn pad_label(badge: PadBadge) -> &'static str {
+fn pad_label(badge: PadBadge) -> Cow<'static, str> {
     match badge {
-        PadBadge::Off => "",
-        PadBadge::Scanning => "…",
-        PadBadge::Count(1) => "1",
-        PadBadge::Count(_) => "2",
-        PadBadge::Unavailable => "!",
+        PadBadge::Off => Cow::Borrowed(""),
+        PadBadge::Scanning => Cow::Borrowed("…"),
+        PadBadge::Count(n) => match n {
+            0 => Cow::Borrowed("0"),
+            1 => Cow::Borrowed("1"),
+            2 => Cow::Borrowed("2"),
+            3 => Cow::Borrowed("3"),
+            4 => Cow::Borrowed("4"),
+            5 => Cow::Borrowed("5"),
+            6 => Cow::Borrowed("6"),
+            7 => Cow::Borrowed("7"),
+            8 => Cow::Borrowed("8"),
+            9 => Cow::Borrowed("9"),
+            10..=MAX_PAD_COUNT_LABEL => Cow::Owned(n.to_string()),
+            _ => Cow::Borrowed("99+"),
+        },
+        PadBadge::Unavailable => Cow::Borrowed("!"),
     }
 }
 
@@ -1768,7 +1784,7 @@ fn paint_pad(board: &mut ConsoleBoard, frame: DesignFrame, x: f32, y: f32, badge
             x + frame.len(14.0) + frame.len(22.0) + frame.len(8.0),
             mid.y + frame.len(18.0) * 0.35,
         ),
-        label,
+        &label,
         frame.px(18.0),
         color,
     );

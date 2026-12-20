@@ -1,8 +1,8 @@
 # Rider and bike direction
 
 Follow-up visual and content plan for `crates/pp-rider`, scheduled **after**
-the [25 km flagship Penguin Pass](flagship-penguin-pass.md) course and alpine
-visual overhaul ship. Technical mesh, IK, and animation contracts stay in
+the shipped [16.5 km Penguin Pass](course.md) alpine flagship and its visual
+overhaul landed. Technical mesh, IK, and animation contracts stay in
 [rider.md](rider.md); world colour and silhouette rules stay in
 [art-direction.md](art-direction.md).
 
@@ -50,7 +50,7 @@ drift:
 
 | Rider | Silhouette & personality | Suggested unlock |
 | --- | --- | --- |
-| **Emperor Penguin** | Chunky, determined stylized penguin in cycling bibs and tiny cap/goggles, flippers on the hoods, webbed feet clipped into the pedals | Summit the 25 km flagship Penguin Pass |
+| **Emperor Penguin** | Chunky, determined stylized penguin in cycling bibs and tiny cap/goggles, flippers on the hoods, webbed feet clipped into the pedals | Summit the 16.5 km Penguin Pass flagship |
 | **Goblin** | Compact hunched aero build, pointed ears poking beneath a tilted helmet, cheeky brow under shades | Sprint or climb-record badge |
 | **Orc** | Broad-shouldered powerhouse sprinter, prominent jaw/tusks below sunglasses, heavy cadence silhouette | Peak-power / KOM-effort badge |
 | **Alpine Yeti** | Broad snow-furred mountain climber in a bright orange beanie and scarf | Winter / snow-weather elevation badge |

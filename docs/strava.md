@@ -4,7 +4,7 @@
 
 The crate does not link Godot. `pp-session` already opens it from `crates/pp-session/src/group.rs` once a settings directory is known. The call list below is the original plan, and it matches that code.
 
-The tests talk only to a mock server on `127.0.0.1`. No request was sent to Strava's API or to its OAuth endpoints. The facts below were read from Strava's developer pages on 21 November 2026.
+The tests talk only to a mock server on `127.0.0.1`. The facts below were read from Strava's developer pages on 21 November 2026. A real ride FIT has since been uploaded to Strava.
 
 ## What Strava's docs say
 

@@ -16,10 +16,10 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 6. A behavior change updates the matching file under [`docs/`](docs/) in the same change. Update [`README.md`](README.md) when the player-facing summary changes.
 7. Trust the code when a doc still says the session does not call it yet. FIT recording is already in [`session.rs`](crates/pp-session/src/session.rs). Strava is already in [`group.rs`](crates/pp-session/src/group.rs). [`docs/multiplayer.md`](docs/multiplayer.md) is ride-together design and status. The protocol and room are in [`pp-net`](crates/pp-net); the session owns lobby and room; Godot paints the hub and HUD. Steam matchmaking is in [`pp-steam`](crates/pp-steam) behind `STEAM=1 ./x build` and has not been run against a live Steam client.
 8. A generated route is a byte-for-byte promise. The same `RouteSpec` keeps producing the same JSON. Read [`docs/route-generator.md`](docs/route-generator.md) before editing [`pp-routegen`](crates/pp-routegen).
-9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifest.json`](godot/assets/manifest.json). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md). A new or revised course follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). **Never delegate visual, 3D modeling, Blender (`tools/models/*.py`, meshes, textures), terrain/world aesthetics, shaders, landmarks, or course-layout design to Composer (`composer-2.5` / `composer-2.5-fast`)** — those always run on **`gemini-4-neon-high`**.
+9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifest.json`](godot/assets/manifest.json). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md). A new or revised course follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). **Only `gemini-4-neon-high` may take UI look, images, or 3D.** That includes layout, colour, type, HUD and menu appearance, mockups, shot inspection, Blender (`tools/models/*.py`), meshes, textures, shaders, terrain and world aesthetics, landmarks, and course-layout design. Grok, Composer (`composer-2.5` / `composer-2.5-fast`), and every other model hand that work to `gemini-4-neon-high`. Mechanical wiring that reuses existing layout numbers and strings may stay on a coding agent. See [`.cursor/rules/visual-gemini-only.mdc`](.cursor/rules/visual-gemini-only.mdc).
 10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
 11. Make the smallest change that solves the task. The workspace is `crates/*` ([`Cargo.toml`](Cargo.toml)), edition 2024. Add a new crate only when none of the ones below already own the job.
-12. **One focused task per subagent.** Never bundle multiple unrelated features, fixes, or multiple 3D models/passes into a single worker prompt (for example, do not combine water-table physics, tunnel portal holes, and 3D sidewalk placement in one agent). Split work into small, single-concern slices — one feature/fix or one 3D model and one pass per worker. When two slices touch the same file, run them sequentially as separate single-purpose workers rather than merging them into one mega-prompt. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices.
+12. **One focused task per subagent.** Never bundle multiple unrelated features, fixes, or multiple 3D models/passes into a single worker prompt (for example, do not combine water-table physics, tunnel portal holes, and 3D sidewalk placement in one agent). Split work into small, single-concern slices — one feature/fix or one 3D model and one pass per worker. When two slices touch the same file, run them sequentially as separate single-purpose workers rather than merging them into one mega-prompt. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices. UI look, images, and 3D always use `gemini-4-neon-high`, never Composer and never Grok.
 
 ## Where to change it
 
@@ -58,6 +58,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Heart-rate strap | [bluetooth.md](docs/bluetooth.md) | [`pp-trainer/src/heart.rs`](crates/pp-trainer/src/heart.rs), [`heart_ble.rs`](crates/pp-trainer/src/heart_ble.rs), [`pp-session/src/heart.rs`](crates/pp-session/src/heart.rs) |
 | Hardware traces | [trainer-trace-plan.md](docs/trainer-trace-plan.md) | [`pp-trainer/src/trace.rs`](crates/pp-trainer/src/trace.rs), [`pp-session/src/trace.rs`](crates/pp-session/src/trace.rs) |
 | Zwift Click, Play, Ride | [controllers.md](docs/controllers.md) | [`pp-controllers/src/`](crates/pp-controllers/src), [`pp-view/src/controllers.rs`](crates/pp-view/src/controllers.rs) |
+| OpenBikeControl remotes | [controllers.md](docs/controllers.md), [openbikecontrol-implementation.md](docs/openbikecontrol-implementation.md) | [`pp-controllers`](crates/pp-controllers), [`pp-view/src/controllers.rs`](crates/pp-view/src/controllers.rs), [`pp-godot/src/game.rs`](crates/pp-godot/src/game.rs) |
 | Controller scan binary | [controllers.md](docs/controllers.md) | [`pp-controllers/src/bin/pp-controller-scan.rs`](crates/pp-controllers/src/bin/pp-controller-scan.rs) (`./x controllers`) |
 | Cast, draft, and lanes | [bots.md](docs/bots.md), [bot-cast.md](docs/bot-cast.md) | [`pp-bots/src/`](crates/pp-bots/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs), [`pp-godot/src/bots.rs`](crates/pp-godot/src/bots.rs) |
 | Fish, powerups, badges | [arcade.md](docs/arcade.md) | [`pp-arcade/src/`](crates/pp-arcade/src), [`pp-session/src/play.rs`](crates/pp-session/src/play.rs), [`pp-view/src/arcade.rs`](crates/pp-view/src/arcade.rs), [`pp-godot/src/fish.rs`](crates/pp-godot/src/fish.rs) |
@@ -89,7 +90,7 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 | [`pp-ftms`](crates/pp-ftms) | GATT codecs: FTMS, cycling power, FE-C, Wahoo, Zwift, CSC, heart rate. No sockets. Modules: `control`, `csc`, `cycling_power`, `fec`, `heart_rate`, `indoor_bike`, `wahoo`, `wire`, `zwift`, `uuid`. |
 | [`pp-course`](crates/pp-course) | Centerline, grade, `Ride::step`. Compiles the built-in route JSON files in `godot/routes/`. |
 | [`pp-trainer`](crates/pp-trainer) | `Trainer` trait, BlueZ (`ble.rs`), keyboard rider (`sim.rs`), heart-rate strap, BLE trace. |
-| [`pp-controllers`](crates/pp-controllers) | Zwift controller radio (`ble.rs`), byte layout (`protocol.rs`), `SimControllers` (`sim.rs`). |
+| [`pp-controllers`](crates/pp-controllers) | Zwift controller radio (`ble.rs`), OpenBikeControl BLE (`obc_ble.rs`), OpenBikeControl mDNS and TCP (`obc_mdns.rs`), byte layouts (`protocol.rs`, `obc_protocol.rs`), `SimControllers` (`sim.rs`), `SimOpenBike` (`obc_sim.rs`). |
 | [`pp-routegen`](crates/pp-routegen) | Seeded courses. `generate` is closed and stable. `endless` is the open-road generator for Endless Road rides. |
 | [`pp-world`](crates/pp-world) | Chunk planner, heightfield, landmark placement, atmosphere. No meshes. |
 | [`pp-rider`](crates/pp-rider) | Procedural bike and rider meshes, kits, pedalling pose. No engine types. |
@@ -144,7 +145,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`lane.rs`](crates/pp-view/src/lane.rs) | Nine road positions, from the left edge onto the gravel shoulder. |
 | [`power.rs`](crates/pp-view/src/power.rs) | Keyboard power target. |
 | [`hold.rs`](crates/pp-view/src/hold.rs) | Hold-to-repeat timing. |
-| [`controllers.rs`](crates/pp-view/src/controllers.rs) | Zwift events mapped onto the ride and the menus. |
+| [`controllers.rs`](crates/pp-view/src/controllers.rs) | Zwift and OpenBikeControl events mapped onto the ride and the menus. |
 | [`arcade.rs`](crates/pp-view/src/arcade.rs) | Text for fish, segments, the ghost, powerups, and badges. |
 | [`extras.rs`](crates/pp-view/src/extras.rs) | Text for the sky, the bots, workouts, and Strava. |
 | [`music.rs`](crates/pp-view/src/music.rs) | Playlist rules. |
@@ -256,10 +257,10 @@ The ride:
 - [course.md](docs/course.md) — Penguin Pass, Millbrook Crossing, and Lonely Road geometry and the bike model
 - [course-design.md](docs/course-design.md) — course-building rules, anti-robot track shapes, cyclist sightlines, and `./x course-check` review gate
 - [course-lessons.md](docs/course-lessons.md) — hard-won course-building lessons learned (water tables vs. rivers, Figure-8 rock tunnels, shell winding, startup perf, Godot shot checks)
-- [Course_building_fixing_todo.md](docs/Course_building_fixing_todo.md) — course-building overhaul roadmap and progress tracker
 - [route-generator.md](docs/route-generator.md) — seeded routes and the stable JSON
 - [world.md](docs/world.md) — ground, themes, time of day, weather
 - [world-chunks.md](docs/world-chunks.md) — which chunks load around the rider
+- [world-building.md](docs/world-building.md) — world stack, biome kit proposal, generated-world gaps, and migration slices
 - [rider.md](docs/rider.md) — procedural bike and rider
 - [rider-direction.md](docs/rider-direction.md) — future rider cast, unlockable characters, and bike frame variants
 - [bots.md](docs/bots.md) — pace riders and the draft
@@ -273,10 +274,6 @@ The ride:
 - [sound.md](docs/sound.md) — ambience, coasting, UI sounds
 - [assets.md](docs/assets.md) — packs, licences, credits
 - [art-direction.md](docs/art-direction.md) — visual style, biome palettes, material rules, and asset review gate
-- [flagship-penguin-pass.md](docs/flagship-penguin-pass.md) — 25 km flagship course and alpine visual overhaul plan
-- [penguin-pass-todo.md](docs/penguin-pass-todo.md) — Penguin Pass visual overhaul, Mount Penguin rebuild, avalanche gallery terrain fix, fake connecting roads, and 12-model tracker
-- [millbrook-crossing-todo.md](docs/millbrook-crossing-todo.md) — 6.0 km grade-separated Figure-8 riverside town circuit plan, model tracker, and engine gap checklist
-- [redrock-caldera-todo.md](docs/redrock-caldera-todo.md) — 9.5 km desert Figure-8 oasis, sandstone arch, and caldera circuit plan and 10-model tracker
 - [alpine-village.md](docs/alpine-village.md) — modular valley village architecture kit (`pp_start_arch`, houses, church, farmhouse, winery, walls, fountain)
 - [blender-assets.md](docs/blender-assets.md) — authoring a static mesh in Blender and loading the glTF
 
@@ -284,14 +281,15 @@ Hardware:
 
 - [trainers.md](docs/trainers.md) — which trainers the protocols cover
 - [bluetooth.md](docs/bluetooth.md) — FTMS, FE-C, Wahoo, Zwift, CSC, heart rate
-- [controllers.md](docs/controllers.md) — Zwift Click, Play, and Ride
+- [controllers.md](docs/controllers.md) — Zwift Click, Play, and Ride, and OpenBikeControl over Bluetooth and the local network
+- [openbikecontrol-implementation.md](docs/openbikecontrol-implementation.md) — OpenBikeControl remotes over BLE, mDNS, and TCP; first hardware ride pending
 - [trainer-trace-plan.md](docs/trainer-trace-plan.md) — what to ride on real hardware, and what is still unconfirmed
 
 The second screen:
 
 - [companion-dashboard.md](docs/companion-dashboard.md) — the LAN page
 - [dashboard.md](docs/dashboard.md) — status fields that page shows
-- [google-cast.md](docs/google-cast.md) — planned Google Cast TV streaming and TV-resolution rendering design
+- [google-cast.md](docs/google-cast.md) — Settings → Cast to TV: real-time mirroring (1080p/720p), buffered HLS fallback, optional Cast delay for hills
 
 Shipping:
 

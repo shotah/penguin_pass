@@ -893,6 +893,18 @@ impl Session {
         let next = (self.virtual_gear as i16 + i16::from(delta))
             .clamp(i16::from(MIN_VIRTUAL_GEAR), i16::from(MAX_VIRTUAL_GEAR))
             as u8;
+        self.set_virtual_gear(next)
+    }
+
+    /// Set virtual gear to `gear` when [`Self::virtual_shifting_available`].
+    ///
+    /// Clamps to `1..=24`. Returns the gear after clamping, or `None` when
+    /// shifting is not available.
+    pub fn set_virtual_gear(&mut self, gear: u8) -> Option<u8> {
+        if !self.virtual_shifting_available() {
+            return None;
+        }
+        let next = gear.clamp(MIN_VIRTUAL_GEAR, MAX_VIRTUAL_GEAR);
         self.virtual_gear = next;
         if let Some(trainer) = self.trainer.as_mut() {
             let _ = trainer.send(TrainerCommand::SetVirtualGear { gear: next });

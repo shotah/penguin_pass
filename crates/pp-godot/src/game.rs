@@ -4,7 +4,7 @@
 //! ride, publishes telemetry, then moves the bike and the HUD. The session
 //! owns the physics, the trainer link, and the companion dashboard.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::BufWriter;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -84,6 +84,302 @@ impl PendingScreenshot {
     }
 }
 
+/// Which radio wrote a hold. One radio dropping must not clear the other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PadSource {
+    Zwift,
+    OpenBike,
+}
+
+/// Hold a radio can keep. Both radios release through this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PadHold {
+    Up,
+    Down,
+    Brake,
+    Steer,
+    Look,
+}
+
+/// One radio's held power, brake, look, and steer.
+#[derive(Clone, Copy, Debug, Default)]
+struct PadSide {
+    up: bool,
+    down: bool,
+    brake: bool,
+    brake_amount: f32,
+    /// Analog look yaw, `-1..=1`. Applied each riding frame.
+    look: f32,
+    /// Last analog steer side: `-1` left, `1` right, `0` dead zone.
+    steer_dir: i8,
+}
+
+/// Held pad power and brake. Zwift and OpenBikeControl each keep a side.
+#[derive(Clone, Copy, Debug, Default)]
+struct PadHolds {
+    zwift: PadSide,
+    openbike: PadSide,
+}
+
+impl PadHolds {
+    fn side(&self, source: PadSource) -> &PadSide {
+        match source {
+            PadSource::Zwift => &self.zwift,
+            PadSource::OpenBike => &self.openbike,
+        }
+    }
+
+    fn side_mut(&mut self, source: PadSource) -> &mut PadSide {
+        match source {
+            PadSource::Zwift => &mut self.zwift,
+            PadSource::OpenBike => &mut self.openbike,
+        }
+    }
+
+    fn up(&self) -> bool {
+        self.zwift.up || self.openbike.up
+    }
+
+    fn down(&self) -> bool {
+        self.zwift.down || self.openbike.down
+    }
+
+    fn brake(&self) -> bool {
+        self.zwift.brake || self.openbike.brake
+    }
+
+    fn brake_amount(&self) -> f32 {
+        self.zwift.brake_amount.max(self.openbike.brake_amount)
+    }
+
+    fn look(&self) -> f32 {
+        if self.openbike.look != 0.0 {
+            self.openbike.look
+        } else {
+            self.zwift.look
+        }
+    }
+
+    fn steer_dir(&self, source: PadSource) -> i8 {
+        self.side(source).steer_dir
+    }
+
+    fn set_up(&mut self, source: PadSource, held: bool) {
+        self.side_mut(source).up = held;
+    }
+
+    fn set_down(&mut self, source: PadSource, held: bool) {
+        self.side_mut(source).down = held;
+    }
+
+    fn set_brake(&mut self, source: PadSource, held: bool) {
+        self.side_mut(source).brake = held;
+    }
+
+    fn set_brake_amount(&mut self, source: PadSource, amount: f32) {
+        self.side_mut(source).brake_amount = amount;
+    }
+
+    fn set_look(&mut self, source: PadSource, look: f32) {
+        self.side_mut(source).look = look;
+    }
+
+    fn set_steer_dir(&mut self, source: PadSource, dir: i8) {
+        self.side_mut(source).steer_dir = dir;
+    }
+
+    fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    fn clear_source(&mut self, source: PadSource) {
+        *self.side_mut(source) = PadSide::default();
+    }
+
+    fn clear_brake(&mut self) {
+        self.zwift.brake = false;
+        self.zwift.brake_amount = 0.0;
+        self.openbike.brake = false;
+        self.openbike.brake_amount = 0.0;
+    }
+
+    fn clear_look_and_steer(&mut self) {
+        self.zwift.look = 0.0;
+        self.zwift.steer_dir = 0;
+        self.openbike.look = 0.0;
+        self.openbike.steer_dir = 0;
+    }
+
+    fn release_hold(&mut self, source: PadSource, hold: PadHold) {
+        match hold {
+            PadHold::Up => self.set_up(source, false),
+            PadHold::Down => self.set_down(source, false),
+            PadHold::Brake => {
+                self.set_brake(source, false);
+                self.set_brake_amount(source, 0.0);
+            }
+            PadHold::Steer => self.set_steer_dir(source, 0),
+            PadHold::Look => self.set_look(source, 0.0),
+        }
+    }
+
+    /// Release the hold this Zwift button was keeping.
+    fn release_zwift(&mut self, button: pp_controllers::Button) {
+        if matches!(
+            button,
+            pp_controllers::Button::Up
+                | pp_controllers::Button::Plus
+                | pp_controllers::Button::ShiftUp
+                | pp_controllers::Button::ShiftUpRight
+                | pp_controllers::Button::ShiftDownRight
+                | pp_controllers::Button::PowerUpRight
+        ) {
+            self.release_hold(PadSource::Zwift, PadHold::Up);
+        }
+        if matches!(
+            button,
+            pp_controllers::Button::Down
+                | pp_controllers::Button::Minus
+                | pp_controllers::Button::ShiftDown
+                | pp_controllers::Button::ShiftDownLeft
+                | pp_controllers::Button::ShiftUpLeft
+                | pp_controllers::Button::PowerUpLeft
+        ) {
+            self.release_hold(PadSource::Zwift, PadHold::Down);
+        }
+        if matches!(button, pp_controllers::Button::B) {
+            self.release_hold(PadSource::Zwift, PadHold::Brake);
+        }
+    }
+
+    /// Release the hold this OpenBikeControl ID was keeping.
+    fn release_openbike(&mut self, button_id: u8) {
+        if matches!(
+            button_id,
+            pp_controllers::ID_SHIFT_UP
+                | pp_controllers::ID_UP
+                | pp_controllers::ID_INCREASE_DIFFICULTY
+        ) {
+            self.release_hold(PadSource::OpenBike, PadHold::Up);
+        }
+        if matches!(
+            button_id,
+            pp_controllers::ID_SHIFT_DOWN
+                | pp_controllers::ID_DOWN
+                | pp_controllers::ID_DECREASE_DIFFICULTY
+        ) {
+            self.release_hold(PadSource::OpenBike, PadHold::Down);
+        }
+        if button_id == pp_controllers::ID_BRAKE {
+            self.release_hold(PadSource::OpenBike, PadHold::Brake);
+        }
+        if button_id == pp_controllers::ID_STEER_ANGLE {
+            self.release_hold(PadSource::OpenBike, PadHold::Steer);
+        }
+        if button_id == pp_controllers::ID_LOOK_AROUND {
+            self.release_hold(PadSource::OpenBike, PadHold::Look);
+        }
+    }
+}
+
+/// BLE and mDNS OpenBikeControl links. The frame loop drains both.
+struct OpenBikeHub {
+    ble: Option<Box<dyn pp_controllers::OpenBikeLink>>,
+    mdns: Option<Box<dyn pp_controllers::OpenBikeLink>>,
+    /// Last battery percent reported by each connected remote.
+    battery: HashMap<String, u8>,
+}
+
+impl OpenBikeHub {
+    fn new() -> Self {
+        Self {
+            ble: None,
+            mdns: None,
+            battery: HashMap::new(),
+        }
+    }
+
+    fn is_idle(&self) -> bool {
+        self.ble.is_none() && self.mdns.is_none()
+    }
+
+    fn start(&mut self) {
+        if self.ble.is_none()
+            && let Ok(mut link) = pp_controllers::spawn_ble_openbike()
+        {
+            link.connect_all();
+            self.ble = Some(link);
+        }
+        if self.mdns.is_none()
+            && let Ok(mut link) = pp_controllers::spawn_mdns_openbike()
+        {
+            link.connect_all();
+            self.mdns = Some(link);
+        }
+    }
+
+    fn stop(&mut self) -> bool {
+        let mut dropped = false;
+        if let Some(mut link) = self.ble.take() {
+            link.disconnect();
+            dropped = true;
+        }
+        if let Some(mut link) = self.mdns.take() {
+            link.disconnect();
+            dropped = true;
+        }
+        self.battery.clear();
+        dropped
+    }
+
+    fn state(&self) -> Option<pp_controllers::LinkState> {
+        let ble = self.ble.as_ref().map(|link| link.state());
+        let mdns = self.mdns.as_ref().map(|link| link.state());
+        combine_link_state(ble.as_ref(), mdns.as_ref())
+    }
+
+    fn drain_events(&mut self) -> Vec<pp_controllers::OpenBikeEvent> {
+        let mut events = Vec::new();
+        if let Some(link) = self.ble.as_mut() {
+            events.extend(link.drain_events());
+        }
+        if let Some(link) = self.mdns.as_mut() {
+            events.extend(link.drain_events());
+        }
+        for event in &events {
+            match event {
+                pp_controllers::OpenBikeEvent::Battery { id, percent, .. } => {
+                    self.battery.insert(id.clone(), *percent);
+                }
+                pp_controllers::OpenBikeEvent::Status { id, status } => {
+                    if let Some(percent) = status.battery_percent {
+                        self.battery.insert(id.clone(), percent);
+                    }
+                }
+                pp_controllers::OpenBikeEvent::Disconnected { id, .. } => {
+                    self.battery.remove(id);
+                }
+                _ => {}
+            }
+        }
+        events
+    }
+
+    /// Lowest reported charge among connected remotes, when any have reported.
+    fn battery_percent(&self) -> Option<u8> {
+        self.battery.values().copied().min()
+    }
+
+    fn send_haptic(&mut self, id: &str, command: pp_controllers::HapticCommand) {
+        if let Some(link) = self.ble.as_mut() {
+            link.send_haptic(id, command);
+        }
+        if let Some(link) = self.mdns.as_mut() {
+            link.send_haptic(id, command);
+        }
+    }
+}
+
 /// Root of the Penguin Pass scene. `main.tscn` is this one node.
 #[derive(GodotClass)]
 #[class(base = Node3D)]
@@ -108,6 +404,8 @@ pub struct Game {
     play_step: u32,
     settings_warning: String,
     hud: Option<Gd<Hud>>,
+    /// Runtime HUD hide. `--no-hud` still wins in [`Self::present`].
+    hud_hidden: bool,
     rider: Option<Gd<Rider>>,
     camera: Option<Gd<CameraRig>>,
     camera_mode: CameraMode,
@@ -116,9 +414,8 @@ pub struct Game {
     trail_yaw: YawFollow,
     lane: pp_view::lane::Lane,
     controllers: Option<Box<dyn pp_controllers::ControllerLink>>,
-    pad_up: bool,
-    pad_down: bool,
-    pad_brake: bool,
+    openbike: OpenBikeHub,
+    pads: PadHolds,
     lane_moved: bool,
     brake_used: bool,
     pad_badge: crate::hud::PadBadge,
@@ -218,6 +515,7 @@ impl INode3D for Game {
             play_step: 0,
             settings_warning: String::new(),
             hud: None,
+            hud_hidden: false,
             rider: None,
             camera: None,
             camera_mode: CameraMode::default(),
@@ -230,9 +528,8 @@ impl INode3D for Game {
                 crate::road::EDGE_LINE_M,
             )),
             controllers: None,
-            pad_up: false,
-            pad_down: false,
-            pad_brake: false,
+            openbike: OpenBikeHub::new(),
+            pads: PadHolds::default(),
             lane_moved: false,
             brake_used: false,
             pad_badge: crate::hud::PadBadge::Off,
@@ -548,7 +845,7 @@ impl INode3D for Game {
             let up = Input::singleton().is_action_pressed("power_up");
             let down = Input::singleton().is_action_pressed("power_down");
             self.keys
-                .poll_keys(dt, up || self.pad_up, down || self.pad_down);
+                .poll_keys(dt, up || self.pads.up(), down || self.pads.down());
             if Input::singleton().is_action_just_pressed("lane_left") {
                 self.lane.nudge(false);
                 self.lane_moved = true;
@@ -579,10 +876,11 @@ impl INode3D for Game {
             let input = Input::singleton();
             let axis_x = input.get_axis("look_left", "look_right");
             let axis_y = input.get_axis("look_down", "look_up");
-            if (axis_x != 0.0 || axis_y != 0.0)
+            let look_x = axis_x + self.pads.look();
+            if (look_x != 0.0 || axis_y != 0.0)
                 && let Some(camera) = self.camera.as_mut()
             {
-                let yaw_delta = axis_x * 2.1 * dt as f32;
+                let yaw_delta = look_x * 2.1 * dt as f32;
                 let pitch_delta = axis_y * 1.4 * dt as f32;
                 camera.bind_mut().add_free_look(yaw_delta, pitch_delta);
             }
@@ -596,18 +894,22 @@ impl INode3D for Game {
                     .bind_mut()
                     .set_looking_back(input.is_action_pressed("camera_look_back"));
             }
-            let braking = Input::singleton().is_action_pressed("brake") || self.pad_brake;
-            if braking {
+            let keyboard = Input::singleton().is_action_pressed("brake");
+            let amount = f32::from(keyboard)
+                .max(f32::from(self.pads.brake()))
+                .max(self.pads.brake_amount())
+                .clamp(0.0, 1.0);
+            if amount > 0.0 {
                 self.brake_used = true;
             }
-            self.session_mut()
-                .set_brake(if braking { 1.0 } else { 0.0 });
+            self.session_mut().set_brake(amount);
         } else {
             self.mouse_look_drag = false;
             if let Some(camera) = self.camera.as_mut() {
                 camera.bind_mut().set_looking_back(false);
             }
-            self.pad_brake = false;
+            self.pads.clear_brake();
+            self.pads.clear_look_and_steer();
             self.session_mut().set_brake(0.0);
             self.poll_shell(dt);
             if self.shell.holds_rider() {
@@ -615,8 +917,8 @@ impl INode3D for Game {
             }
         }
         self.sync_rider_preset();
-        self.sync_zwift();
-        self.poll_zwift();
+        self.sync_pads();
+        self.poll_pads();
         self.show_events();
         let telemetry = self.step_ride(dt);
         if self.session().is_braking() && telemetry.speed_mps <= 0.0 {
@@ -1487,7 +1789,7 @@ impl Game {
         }
         self.controllers = Some(Box::new(sim));
         self.pad_preview = true;
-        self.sync_zwift();
+        self.sync_pads();
     }
 
     /// Trainer chip text for a screenshot of a long name.
@@ -1829,7 +2131,7 @@ impl Game {
         self.last = *telemetry;
         let status = self.status_sentence(telemetry);
         let dashboard = self.dashboard_sentence();
-        let hide_hud = self.launch.as_ref().is_some_and(|launch| launch.no_hud);
+        let hide_hud = self.launch.as_ref().is_some_and(|launch| launch.no_hud) || self.hud_hidden;
         let show = self.shell.shows_hud() && !hide_hud;
         let hud_node = self.hud.clone();
         if let Some(mut hud_node) = hud_node {
@@ -3052,59 +3354,76 @@ impl Game {
         }
     }
 
-    fn sync_zwift(&mut self) {
+    fn sync_pads(&mut self) {
         if self.pad_preview {
             let state = self.controllers.as_ref().map(|link| link.state());
             self.pad_badge = pad_badge(true, state.as_ref());
-            let status = state.as_ref().map(zwift_word).unwrap_or_default();
+            let status = pp_view::menu::ControllerStatus {
+                zwift: state.as_ref().map(link_word).unwrap_or_default(),
+                openbike: String::new(),
+            };
             if let Some(menu) = self.menu.as_mut() {
-                menu.set_controller_status(&status);
+                menu.set_controller_status(status);
             }
             return;
         }
-        let enabled = self.session().settings().zwift_controllers;
+        let zwift_on = self.session().settings().zwift_controllers;
+        let openbike_on = self.session().settings().openbikecontrol;
         let real = self
             .launch
             .as_ref()
             .is_some_and(|launch| launch.mode == crate::launch::TrainerMode::Real);
-        let status = if !enabled {
-            String::new()
-        } else if !real {
-            "unavailable".to_owned()
-        } else if self.controllers.is_none() {
-            match pp_controllers::spawn_ble_controllers() {
-                Ok(mut link) => {
-                    link.connect_all();
-                    let word = zwift_word(&link.state());
-                    self.controllers = Some(link);
-                    word
-                }
-                Err(_) => "unavailable".to_owned(),
-            }
-        } else {
-            self.controllers
-                .as_ref()
-                .map(|link| zwift_word(&link.state()))
-                .unwrap_or_default()
-        };
-        if !enabled || !real {
-            if let Some(mut link) = self.controllers.take() {
-                link.disconnect();
-            }
-            self.pad_up = false;
-            self.pad_down = false;
-            self.pad_brake = false;
+        if zwift_on
+            && real
+            && self.controllers.is_none()
+            && let Ok(mut link) = pp_controllers::spawn_ble_controllers()
+        {
+            link.connect_all();
+            self.controllers = Some(link);
         }
-        let state = self.controllers.as_ref().map(|link| link.state());
-        self.pad_badge = if !enabled {
-            crate::hud::PadBadge::Off
-        } else if !real {
-            crate::hud::PadBadge::Unavailable
+        if real && openbike_on {
+            self.openbike.start();
+        }
+        let mut zwift_dropped = false;
+        let mut openbike_dropped = false;
+        if (!zwift_on || !real)
+            && let Some(mut link) = self.controllers.take()
+        {
+            link.disconnect();
+            zwift_dropped = true;
+        }
+        if (!openbike_on || !real) && !self.openbike.is_idle() {
+            openbike_dropped = self.openbike.stop();
+        }
+        if !real || (!zwift_on && !openbike_on) {
+            self.clear_pad_holds();
         } else {
-            pad_badge(true, state.as_ref())
-        };
+            if zwift_dropped {
+                self.pads.clear_source(PadSource::Zwift);
+            }
+            if openbike_dropped {
+                self.pads.clear_source(PadSource::OpenBike);
+            }
+        }
+        let zwift_state = self.controllers.as_ref().map(|link| link.state());
+        let openbike_state = self.openbike.state();
+        self.pad_badge = combined_pad_badge(
+            zwift_on,
+            zwift_state.as_ref(),
+            openbike_on,
+            openbike_state.as_ref(),
+            real,
+        );
+        let status = pad_status(
+            zwift_on,
+            zwift_state.as_ref(),
+            openbike_on,
+            openbike_state.as_ref(),
+            real,
+            self.openbike.battery_percent(),
+        );
         if let Some(menu) = self.menu.as_mut() {
-            menu.set_controller_status(&status);
+            menu.set_controller_status(status);
         }
     }
 
@@ -3142,23 +3461,20 @@ impl Game {
         }
     }
 
-    fn poll_zwift(&mut self) {
-        let Some(link) = self.controllers.as_mut() else {
-            return;
-        };
-        let events = link.drain_events();
-        if !self.input_locked
-            && events
-                .iter()
-                .any(|event| matches!(event, pp_controllers::ControllerEvent::Pressed { .. }))
-        {
-            self.input_mode = pp_view::prompts::InputMode::Zwift;
-        }
-        let riding = self.shell.screen() == Screen::Riding;
-        let skip_shift = pp_view::controllers::batch_has_paddle(&events);
-        let actions: Vec<_> = events
-            .iter()
-            .filter_map(|event| {
+    fn poll_pads(&mut self) {
+        let mut toasts = Vec::new();
+        if let Some(link) = self.controllers.as_mut() {
+            let events = link.drain_events();
+            if !self.input_locked
+                && events
+                    .iter()
+                    .any(|event| matches!(event, pp_controllers::ControllerEvent::Pressed { .. }))
+            {
+                self.input_mode = pp_view::prompts::InputMode::Zwift;
+            }
+            let skip_shift = pp_view::controllers::batch_has_paddle(&events);
+            let context = self.pad_context(skip_shift);
+            toasts.extend(events.iter().filter_map(|event| {
                 if let pp_controllers::ControllerEvent::Connected { name, .. } = event {
                     return Some(format!("{name} connected"));
                 }
@@ -3166,53 +3482,213 @@ impl Game {
                     return Some(format!("{name} disconnected"));
                 }
                 None
-            })
-            .collect();
-        for event in &events {
-            if let pp_controllers::ControllerEvent::Released { button, .. } = event {
-                if matches!(
-                    button,
-                    pp_controllers::Button::Up
-                        | pp_controllers::Button::Plus
-                        | pp_controllers::Button::ShiftUp
-                        | pp_controllers::Button::ShiftUpRight
-                        | pp_controllers::Button::ShiftDownRight
-                        | pp_controllers::Button::PowerUpRight
-                ) {
-                    self.pad_up = false;
+            }));
+            for event in &events {
+                if let pp_controllers::ControllerEvent::Released { button, .. } = event {
+                    self.pads.release_zwift(*button);
+                    continue;
                 }
-                if matches!(
-                    button,
-                    pp_controllers::Button::Down
-                        | pp_controllers::Button::Minus
-                        | pp_controllers::Button::ShiftDown
-                        | pp_controllers::Button::ShiftDownLeft
-                        | pp_controllers::Button::ShiftUpLeft
-                        | pp_controllers::Button::PowerUpLeft
-                ) {
-                    self.pad_down = false;
-                }
-                if matches!(button, pp_controllers::Button::B) {
-                    self.pad_brake = false;
-                }
-                continue;
+                let Some(action) = pp_view::controllers::map_event_with_context(event, &context)
+                else {
+                    continue;
+                };
+                self.apply_pad(action, PadSource::Zwift);
             }
-            let Some(action) = pp_view::controllers::map_event(event, riding, skip_shift) else {
-                continue;
-            };
-            self.apply_pad(action);
         }
-        for text in actions {
+        let events = self.openbike.drain_events();
+        if !self.input_locked
+            && events
+                .iter()
+                .any(|event| matches!(event, pp_controllers::OpenBikeEvent::Press { .. }))
+        {
+            self.input_mode = pp_view::prompts::InputMode::OpenBike;
+        }
+        let context = self.pad_context(false);
+        let mut index = 0;
+        while index < events.len() {
+            match &events[index] {
+                pp_controllers::OpenBikeEvent::Connected { name, .. } => {
+                    toasts.push(format!("{name} connected"));
+                    index += 1;
+                }
+                pp_controllers::OpenBikeEvent::Disconnected { name, .. } => {
+                    toasts.push(format!("{name} disconnected"));
+                    self.pads.clear_source(PadSource::OpenBike);
+                    index += 1;
+                }
+                pp_controllers::OpenBikeEvent::Release { button_id, .. } => {
+                    self.pads.release_openbike(*button_id);
+                    index += 1;
+                }
+                pp_controllers::OpenBikeEvent::Press { id, .. } => {
+                    let device = id.clone();
+                    let mut pairs = Vec::new();
+                    while index < events.len() {
+                        match &events[index] {
+                            pp_controllers::OpenBikeEvent::Press {
+                                id,
+                                button_id,
+                                state,
+                            } if id == &device => {
+                                pairs.push((*button_id, *state));
+                                index += 1;
+                            }
+                            _ => break,
+                        }
+                    }
+                    self.apply_openbike_press(&device, &pairs, &context);
+                }
+                _ => index += 1,
+            }
+        }
+        for text in toasts {
             if let Some(screens) = self.screens.as_mut() {
                 screens.toast(&text, 3.0);
             }
         }
     }
 
-    fn shift_virtual_gear(&mut self, delta: i8) {
-        let Some(gear) = self.session_mut().shift_virtual_gear(delta) else {
+    fn pad_context(&self, skip_shift: bool) -> pp_view::controllers::PadContext {
+        let riding = self.shell.screen() == Screen::Riding;
+        let play = self.session().play();
+        pp_view::controllers::PadContext {
+            riding,
+            menu_open: !riding,
+            workout: play.workout.is_some(),
+            powerup_held: play.powerup_held.is_some(),
+            virtual_shifting: self.session().virtual_shifting_available(),
+            sim_rider: matches!(
+                self.session().status().source,
+                pp_session::ActiveSource::Simulated
+            ),
+            skip_shift,
+        }
+    }
+
+    fn apply_openbike_press(
+        &mut self,
+        device: &str,
+        pairs: &[(u8, u8)],
+        context: &pp_view::controllers::PadContext,
+    ) {
+        let press = pp_view::controllers::ObcPress::new(pairs);
+        if let Some(amount) = press.brake_amount() {
+            self.pads.set_brake_amount(PadSource::OpenBike, amount);
+        }
+        if pairs
+            .iter()
+            .any(|(id, state)| *id == pp_controllers::ID_BRAKE && *state == 0x01)
+        {
+            self.pads.set_brake(PadSource::OpenBike, true);
+        }
+        if context.riding && !context.menu_open {
+            self.apply_openbike_steer(press.steer_angle());
+            self.apply_openbike_look(press.look_around());
+        }
+        let Some(action) = press.map(context) else {
             return;
         };
+        if action == pp_view::controllers::PadAction::Brake {
+            return;
+        }
+        let shift = match action {
+            pp_view::controllers::PadAction::ShiftUp if context.virtual_shifting => Some(1),
+            pp_view::controllers::PadAction::ShiftDown if context.virtual_shifting => Some(-1),
+            _ => None,
+        };
+        if let Some(delta) = shift {
+            if self.shift_virtual_gear(delta) {
+                self.openbike.send_haptic(
+                    device,
+                    pp_controllers::HapticCommand {
+                        pattern: pp_controllers::HAPTIC_SHORT,
+                        duration: 0,
+                        intensity: 0,
+                    },
+                );
+            }
+            return;
+        }
+        if let pp_view::controllers::PadAction::GearSet(gear) = action {
+            if self.set_virtual_gear(gear) {
+                self.openbike.send_haptic(
+                    device,
+                    pp_controllers::HapticCommand {
+                        pattern: pp_controllers::HAPTIC_SHORT,
+                        duration: 0,
+                        intensity: 0,
+                    },
+                );
+            }
+            return;
+        }
+        self.apply_pad(action, PadSource::OpenBike);
+    }
+
+    fn apply_openbike_steer(&mut self, angle: Option<pp_controllers::SteerAngle>) {
+        let Some(angle) = angle else {
+            return;
+        };
+        let dir = match angle {
+            pp_controllers::SteerAngle::Unavailable | pp_controllers::SteerAngle::NoOp => 0,
+            pp_controllers::SteerAngle::Degrees(degrees) => {
+                match pp_view::controllers::steer_lane(degrees) {
+                    Some(pp_view::controllers::PadAction::LaneLeft) => -1,
+                    Some(pp_view::controllers::PadAction::LaneRight) => 1,
+                    _ => 0,
+                }
+            }
+        };
+        if dir != 0 && dir != self.pads.steer_dir(PadSource::OpenBike) {
+            if dir < 0 {
+                self.apply_pad(
+                    pp_view::controllers::PadAction::LaneLeft,
+                    PadSource::OpenBike,
+                );
+            } else {
+                self.apply_pad(
+                    pp_view::controllers::PadAction::LaneRight,
+                    PadSource::OpenBike,
+                );
+            }
+        }
+        self.pads.set_steer_dir(PadSource::OpenBike, dir);
+    }
+
+    fn apply_openbike_look(&mut self, look: Option<pp_controllers::LookAround>) {
+        let Some(look) = look else {
+            return;
+        };
+        match look {
+            pp_controllers::LookAround::Released => self.pads.set_look(PadSource::OpenBike, 0.0),
+            pp_controllers::LookAround::NoOp => {}
+            pp_controllers::LookAround::Amount(amount) => {
+                self.pads.set_look(PadSource::OpenBike, amount);
+            }
+        }
+    }
+
+    fn clear_pad_holds(&mut self) {
+        self.pads.clear();
+    }
+
+    fn shift_virtual_gear(&mut self, delta: i8) -> bool {
+        let Some(gear) = self.session_mut().shift_virtual_gear(delta) else {
+            return false;
+        };
+        self.note_virtual_gear(gear);
+        true
+    }
+
+    fn set_virtual_gear(&mut self, gear: u8) -> bool {
+        let Some(gear) = self.session_mut().set_virtual_gear(gear) else {
+            return false;
+        };
+        self.note_virtual_gear(gear);
+        true
+    }
+
+    fn note_virtual_gear(&mut self, gear: u8) {
         if let Some(screens) = self.screens.as_mut() {
             screens.toast(&format!("Gear {gear} / 24"), 1.8);
         }
@@ -3230,7 +3706,7 @@ impl Game {
         self.present(&last, 0.0, &together);
     }
 
-    fn apply_pad(&mut self, action: pp_view::controllers::PadAction) {
+    fn apply_pad(&mut self, action: pp_view::controllers::PadAction, source: PadSource) {
         use pp_view::controllers::PadAction;
         match action {
             PadAction::LaneLeft => {
@@ -3245,19 +3721,19 @@ impl Game {
                 if self.session().virtual_shifting_available() {
                     self.shift_virtual_gear(1);
                 } else {
-                    self.pad_up = true;
+                    self.pads.set_up(source, true);
                 }
             }
             PadAction::ShiftDown => {
                 if self.session().virtual_shifting_available() {
                     self.shift_virtual_gear(-1);
                 } else {
-                    self.pad_down = true;
+                    self.pads.set_down(source, true);
                 }
             }
-            PadAction::PowerUp => self.pad_up = true,
-            PadAction::PowerDown => self.pad_down = true,
-            PadAction::Brake => self.pad_brake = true,
+            PadAction::PowerUp => self.pads.set_up(source, true),
+            PadAction::PowerDown => self.pads.set_down(source, true),
+            PadAction::Brake => self.pads.set_brake(source, true),
             PadAction::Camera => self.cycle_camera(),
             PadAction::NextTrack => self.skip_track(),
             PadAction::Pause => self.on_menu_key(),
@@ -3268,6 +3744,14 @@ impl Game {
             PadAction::Accept => self.shell_command(Command::Accept, true),
             PadAction::Back => self.on_menu_key(),
             PadAction::Activate => self.activate_powerup(),
+            PadAction::SkipWorkout => self.session_mut().skip_workout_step(),
+            PadAction::WorkoutEasier => self.nudge_workout(-5),
+            PadAction::WorkoutHarder => self.nudge_workout(5),
+            PadAction::GearSet(gear) => {
+                self.set_virtual_gear(gear);
+            }
+            PadAction::Screenshot => self.save_segment_screenshot("openbike"),
+            PadAction::ToggleHud => self.hud_hidden = !self.hud_hidden,
         }
     }
 
@@ -4555,7 +5039,7 @@ fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
         phase: pp_session::LinkPhase::Idle,
         failure_reason: String::new(),
         connected_name: String::new(),
-        controller_status: String::new(),
+        controller_status: pp_view::menu::ControllerStatus::default(),
         straps: Vec::new(),
         heart_line: String::new(),
         riders: rider_options(),
@@ -4962,7 +5446,7 @@ fn pad_badge(on: bool, state: Option<&pp_controllers::LinkState>) -> crate::hud:
     }
     match state {
         Some(LinkState::Connected(count)) if *count > 0 => {
-            crate::hud::PadBadge::Count(u8::try_from(*count).unwrap_or(2).min(2))
+            crate::hud::PadBadge::Count(u8::try_from(*count).unwrap_or(u8::MAX))
         }
         Some(LinkState::Unavailable | LinkState::Failed(_)) | None => {
             crate::hud::PadBadge::Unavailable
@@ -4971,7 +5455,50 @@ fn pad_badge(on: bool, state: Option<&pp_controllers::LinkState>) -> crate::hud:
     }
 }
 
-fn zwift_word(state: &pp_controllers::LinkState) -> String {
+fn combined_pad_badge(
+    zwift_on: bool,
+    zwift_state: Option<&pp_controllers::LinkState>,
+    openbike_on: bool,
+    openbike_state: Option<&pp_controllers::LinkState>,
+    real: bool,
+) -> crate::hud::PadBadge {
+    if !zwift_on && !openbike_on {
+        return crate::hud::PadBadge::Off;
+    }
+    if !real {
+        return crate::hud::PadBadge::Unavailable;
+    }
+    let count = radio_count(zwift_on, zwift_state) + radio_count(openbike_on, openbike_state);
+    if count > 0 {
+        return crate::hud::PadBadge::Count(u8::try_from(count).unwrap_or(u8::MAX));
+    }
+    let zwift_dead = !zwift_on || radio_unavailable(zwift_state);
+    let openbike_dead = !openbike_on || radio_unavailable(openbike_state);
+    if zwift_dead && openbike_dead {
+        crate::hud::PadBadge::Unavailable
+    } else {
+        crate::hud::PadBadge::Scanning
+    }
+}
+
+fn radio_count(on: bool, state: Option<&pp_controllers::LinkState>) -> usize {
+    if !on {
+        return 0;
+    }
+    match state {
+        Some(pp_controllers::LinkState::Connected(count)) => *count,
+        _ => 0,
+    }
+}
+
+fn radio_unavailable(state: Option<&pp_controllers::LinkState>) -> bool {
+    matches!(
+        state,
+        Some(pp_controllers::LinkState::Unavailable | pp_controllers::LinkState::Failed(_)) | None
+    )
+}
+
+fn link_word(state: &pp_controllers::LinkState) -> String {
     match state {
         pp_controllers::LinkState::Connected(1) => "1 connected".to_owned(),
         pp_controllers::LinkState::Connected(count) => format!("{count} connected"),
@@ -4980,6 +5507,96 @@ fn zwift_word(state: &pp_controllers::LinkState) -> String {
         }
         _ => "scanning".to_owned(),
     }
+}
+
+fn pad_status(
+    zwift_on: bool,
+    zwift_state: Option<&pp_controllers::LinkState>,
+    openbike_on: bool,
+    openbike_state: Option<&pp_controllers::LinkState>,
+    real: bool,
+    openbike_battery: Option<u8>,
+) -> pp_view::menu::ControllerStatus {
+    pp_view::menu::ControllerStatus {
+        zwift: radio_status(zwift_on, zwift_state, real, None),
+        openbike: radio_status(openbike_on, openbike_state, real, openbike_battery),
+    }
+}
+
+fn radio_status(
+    on: bool,
+    state: Option<&pp_controllers::LinkState>,
+    real: bool,
+    battery: Option<u8>,
+) -> String {
+    if !on {
+        return String::new();
+    }
+    if !real {
+        return "unavailable".to_owned();
+    }
+    let Some(state) = state else {
+        return "unavailable".to_owned();
+    };
+    let mut word = link_word(state);
+    if matches!(state, pp_controllers::LinkState::Connected(count) if *count > 0)
+        && let Some(percent) = battery
+    {
+        word.push_str(&format!(" · {percent}%"));
+    }
+    word
+}
+
+fn combine_link_state(
+    left: Option<&pp_controllers::LinkState>,
+    right: Option<&pp_controllers::LinkState>,
+) -> Option<pp_controllers::LinkState> {
+    match (left, right) {
+        (None, None) => None,
+        (Some(state), None) | (None, Some(state)) => Some(state.clone()),
+        (Some(left), Some(right)) => Some(merge_link_state(left, right)),
+    }
+}
+
+fn merge_link_state(
+    left: &pp_controllers::LinkState,
+    right: &pp_controllers::LinkState,
+) -> pp_controllers::LinkState {
+    let count = connected_count(left) + connected_count(right);
+    if count > 0 {
+        return pp_controllers::LinkState::Connected(count);
+    }
+    if link_live(left) || link_live(right) {
+        return pp_controllers::LinkState::Scanning;
+    }
+    if matches!(left, pp_controllers::LinkState::Unavailable)
+        || matches!(right, pp_controllers::LinkState::Unavailable)
+    {
+        return pp_controllers::LinkState::Unavailable;
+    }
+    match (left, right) {
+        (pp_controllers::LinkState::Failed(reason), _)
+        | (_, pp_controllers::LinkState::Failed(reason)) => {
+            pp_controllers::LinkState::Failed(reason.clone())
+        }
+        _ => pp_controllers::LinkState::Unavailable,
+    }
+}
+
+fn connected_count(state: &pp_controllers::LinkState) -> usize {
+    match state {
+        pp_controllers::LinkState::Connected(count) => *count,
+        _ => 0,
+    }
+}
+
+fn link_live(state: &pp_controllers::LinkState) -> bool {
+    matches!(
+        state,
+        pp_controllers::LinkState::Idle
+            | pp_controllers::LinkState::Scanning
+            | pp_controllers::LinkState::Connecting
+    )
 }
 
 fn preview_fish(distance_m: f64) -> Vec<crate::fish::FishSpot> {

@@ -65,11 +65,9 @@ You can fold any of these into the same ride or a second short ride
 - **Audio mix:** with speakers or headphones on, check ambient sound,
   downhill wind rush, the coasting click when you stop pedalling while
   rolling, and optional **Rider breathing** in Settings.
-- **Strava FIT upload:** upload one saved `.fit` file from
-  `~/.local/share/godot/app_userdata/Penguin Pass/rides/` to Strava
-  (either by hand first or via **Settings → Connect Strava**) and check
-  how Strava labels the sport type, power, cadence, heart rate, and
-  distance.
+- **Strava FIT upload:** a real ride FIT has been uploaded. A later
+  ride with a heart-rate strap can still check how Strava labels sport
+  type, power, cadence, heart rate, and distance.
 
 ## 3. Sharing the result
 

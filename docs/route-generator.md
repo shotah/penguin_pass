@@ -250,7 +250,8 @@ Open-road plumbing in `pp-course`:
    primes and updates chunks each frame; the sliding field uses a short
    `use_relief_reach` bake (~1 km pad) and the theme snow line. Field refresh
    is every 768 m along the road; the road ribbon refreshes every 256 m.
-   Closed loops still use one-shot `build_course`.
+   Closed loops bake every corridor chunk at install time (async
+   `CourseLoadJob`; see [game.md](game.md#non-blocking-course-loading)).
 
 The session catalog includes **Endless Road** (`CourseChoice::Endless { seed }`).
 Settings save it as `[course]` with `endless = true` and `seed`. The ride uses

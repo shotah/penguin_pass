@@ -1,0 +1,42 @@
+---
+description: UI, images, and 3D models run only on gemini-4-neon-high
+alwaysApply: true
+---
+
+# Visual work is Gemini 4 Neon High only
+
+Only `gemini-4-neon-high` may design, author, revise, or visually judge
+UI, images, or 3D. That includes Grok, Composer, Claude, GPT, and every
+other slug. If the current model is not `gemini-4-neon-high`, stop and
+hand the slice to a `gemini-4-neon-high` worker. Do not implement it
+yourself and do not pass `inherit`.
+
+This project rule overrides the default "always use `composer-2.5-fast`"
+handoff when the slice is visual.
+
+## What counts
+
+- UI look: layout, spacing, colour, type, HUD, menus, chips, mockups,
+  `docs/img/ui/`, `pp-godot` drawing in `hud.rs`, `screens.rs`,
+  `menu.rs`, `ui_style.rs`
+- Images: generated pictures, textures, palettes, Steam capsules,
+  inspecting `./x shots`, `./x course-shots`, or menu shot PNGs
+- 3D: Blender (`tools/models/*.py`), meshes, glTF, shaders, terrain
+  and world aesthetics, landmarks, rider look, course-layout sightlines
+
+## What does not count
+
+Mechanical wiring that reuses numbers and strings the docs already
+own: a new settings row with the existing 48 px row, a toast string,
+a launch flag, a unit test. Those stay on a coding agent.
+
+```text
+# ❌ BAD — Grok restyles the HUD or authors a mesh
+edit crates/pp-godot/src/hud.rs colours
+edit tools/models/pp_pine.py
+
+# ✅ GOOD — hand the visual slice to Gemini 4 Neon High
+Task generalPurpose model=gemini-4-neon-high
+  "Restyle the ride HUD chips. Touch only hud.rs and ui.md.
+   Inspect ./x shots. Return the files changed."
+```

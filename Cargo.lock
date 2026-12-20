@@ -1805,6 +1805,7 @@ version = "0.1.21"
 dependencies = [
  "btleplug",
  "futures-util",
+ "mdns-sd",
  "tokio",
  "uuid",
 ]

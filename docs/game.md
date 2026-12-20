@@ -9,7 +9,33 @@ created in `Game.ready`.
 the path while the odometer reads 0; `ChunkPlanner` loads 128 m
 terrain pieces around `lap_distance_m`, and the road ribbon is refreshed
 as the rider moves. Rider pose uses `Session::path()`, not `Course`.
-Closed routes are unchanged.
+Closed routes use the same `World` shell; loading them is async (see below).
+
+## Non-blocking course loading
+
+Picking a closed course (or installing the host course in multiplayer) must not
+freeze the title screen, menus, trainer polling, audio, or room heartbeats.
+
+`Game::pick_course` starts a `CourseLoadJob` in
+`crates/pp-godot/src/world/loader.rs`:
+
+1. **Background thread** — pure-Rust `prepare_world` in `world/bake.rs` builds a
+   `PreparedWorld` (`Send`, zero `Gd<T>` on the worker).
+2. **Main thread** — `WorldUploader` parents work under a detached
+   `staging_world` node (not in the scene tree) with a ~5 ms/frame upload budget.
+3. **Swap** — one frame replaces the old `World`, attaches `staging_world`, and
+   commits the prepared road into `Session` without re-running route generation.
+
+A new pick increments `course_load_gen`, sets `cancel` on the old worker, and
+`free()`s any detached staging node on cancel, re-pick, or quit. **Start ride**
+while loading sets `start_when_ready` and enters riding when the swap finishes.
+Headless `smoke.gd` / `shot.gd` call `flush_course_load_sync()` for
+same-call loads; `Game::ready` still loads the default course synchronously so
+frame-1 smoke checks stay stable.
+
+Never build Godot nodes on a worker thread. Stack diagram and open follow-ups
+(upload frame-budget tightening) live in [world-building.md](world-building.md);
+chunk install details are in [world-chunks.md](world-chunks.md).
 
 ## Node tree
 
@@ -48,30 +74,39 @@ The window opens at 1280x800. Stretch mode is `canvas_items` with aspect
 `expand`, so the HUD scales up on a 1080p or 4K TV instead of sitting in a
 corner. Vsync is on. The ride does not pause while the menu is open.
 
-| Action | Keyboard | Steam Deck | Zwift |
-| --- | --- | --- | --- |
-| Raise simulated power | Up, W | D-pad up, right trigger | Up, or + / right paddle when that is power |
-| Lower simulated power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power |
-| Move one lane slot | Left, A / Right, D | D-pad left / right, left stick | Left / Right |
-| Use a powerup | Space, E | X | A |
-| Cycle camera (chase, scenic, handlebars, drone, helicopter) | C | Y | Y |
-| Look around | I, J, K, L, or drag in the 3D view | Right stick | |
-| Look behind (hold) | Q | LB | |
-| Recenter camera | V, middle mouse click | Right-stick click (R3) | |
-| Brake (hold) | B | B | B |
-| Full screen | F11 | | |
-| Open or close the menu | Esc, or click the menu chip | Start | On/Off |
-| Move in the menu | Arrows | D-pad or left stick | Arrows |
-| Change a value | Left, Right | D-pad left / right | Left, Right |
-| Select | Enter, Space | A | A |
-| Back | Esc | B | B |
+| Action | Keyboard | Steam Deck | Zwift | OpenBikeControl |
+| --- | --- | --- | --- | --- |
+| Raise simulated power | Up, W | D-pad up, right trigger | Up, or + / right paddle when that is power | Up, Increase Difficulty, or Shift Up when that is power |
+| Lower simulated power | Down, S | D-pad down, left trigger | Down, or − / left paddle when that is power | Down, Decrease Difficulty, or Shift Down when that is power |
+| Move one lane slot | Left, A / Right, D | D-pad left / right, left stick | Left / Right | Left / Right, or Steer Left / Steer Right |
+| Use a powerup | Space, E | X | A | Select, or Power-up 1–3 |
+| Cycle camera (chase, scenic, handlebars, drone, helicopter) | C | Y | Y | Camera |
+| Look around | I, J, K, L, or drag in the 3D view | Right stick | | |
+| Look behind (hold) | Q | LB | | |
+| Recenter camera | V, middle mouse click | Right-stick click (R3) | | |
+| Brake (hold) | B | B | B | Brake (hold or analog) |
+| Full screen | F11 | | | |
+| Open or close the menu | Esc, or click the menu chip | Start | On/Off | Menu, or Pause |
+| Move in the menu | Arrows | D-pad or left stick | Arrows | Up / Down, or Shift Up / Shift Down |
+| Change a value | Left, Right | D-pad left / right | Left, Right | Left / Right, or Steer Left / Steer Right |
+| Select | Enter, Space | A | A | Select |
+| Back | Esc | B | B | Back |
+
+The OpenBikeControl column is Bluetooth and the local network. Turn on
+**Settings → OpenBikeControl** (default off). The game looks on Bluetooth
+and the local network. Guest Wi-Fi can block mDNS. Native Zwift Click,
+Play, and Ride stay on the Zwift column. When BikeControl already holds a
+Zwift remote, turn Zwift controllers off and use OpenBikeControl, because
+one controller accepts one Bluetooth central. BikeControl can bridge Di2,
+AXS, and Zwift remotes onto the OpenBikeControl path. A first hardware
+ride of this path is still pending.
 
 On a road course, lane left and right step through nine positions from the left
 edge of the asphalt onto the gravel shoulder; you start in the middle of the
 right lane. A trail course uses three positions—left, center, and right—and
 starts in the center.
 
-The powerup chip and the menu chip name the Deck and Zwift buttons beside the keyboard keys. After a Deck or Zwift press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. While riding, hold **B** on the keyboard, Steam Deck, or Zwift to brake. On the simulated rider, braking all the way to a stop clears target power to 0 W so releasing the brake leaves the bike parked; a short tap while still rolling scrubs speed without clearing power. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
+The powerup chip and the menu chip name the Deck, Zwift, and OpenBikeControl buttons beside the keyboard keys. After a Deck, Zwift, or OpenBikeControl press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. While riding, hold **B** on the keyboard, Steam Deck, or Zwift, or **Brake** on OpenBikeControl, to brake. On the simulated rider, braking all the way to a stop clears target power to 0 W so releasing the brake leaves the bike parked; a short tap while still rolling scrubs speed without clearing power. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
 and only changes while the simulated rider is the source. C (or Y on Deck and
 Zwift) cycles the ride camera while you are riding: chase, scenic, handlebars,
 drone, then helicopter, and back to chase. Scenic is a calm, hands-free TV
@@ -154,7 +189,7 @@ and pick the file. The file format is described in `docs/recording.md`.
 
 ## World
 
-`pp_course::Course::penguin_pass` is the 5 km loop. At startup the game
+`pp_course::Course::penguin_pass` is the 16.5 km loop (16501.2 m). At startup the game
 samples the centerline about every 2 m, and every 1 m where the tangent
 turns. On a road course that polyline becomes a 7.2 m ribbon: 4.8 m of mid-grey
 asphalt with a dashed centre line and solid edge lines, gravel shoulders, and a
