@@ -112,10 +112,15 @@ fn theme_json_landmarks_are_the_only_auto_placement_source() {
     assert!(desert.iter().any(|r| r.id == "ruins"));
 
     let jungle = requests_for_theme(&theme_named("jungle"));
-    assert!(
-        jungle.is_empty(),
-        "jungle theme landmarks [] must yield no auto requests"
-    );
+    assert_eq!(jungle.len(), 3);
+    let stilt = jungle
+        .iter()
+        .find(|r| r.id == "jungle_stilt_village")
+        .expect("jungle_stilt_village");
+    assert!((stilt.road_m - 44.0).abs() < 0.01);
+    assert!((stilt.footprint_m - 38.0).abs() < 0.01);
+    assert!(jungle.iter().any(|r| r.id == "jungle_ruin"));
+    assert!(jungle.iter().any(|r| r.id == "jungle_dock"));
 }
 
 #[test]
