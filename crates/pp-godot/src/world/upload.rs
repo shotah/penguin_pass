@@ -1363,12 +1363,7 @@ pub(crate) fn install_closed_streaming(
 
     let prime_at = rider_distance_m.max(0.0);
     let ride_cfg = PlannerConfig::from_view_distance_m(view_distance_m);
-    let title_cfg = PlannerConfig {
-        near_radius_m: 400.0,
-        lookahead_m: 400.0,
-        lookbehind_m: 200.0,
-        ..ride_cfg
-    };
+    let title_cfg = super::bake::sync_ready_planner_config(ride_cfg);
     let primed_coords = closed_course_sync_ready_coords(course.as_ref(), prime_at);
     let mut planner = ChunkPlanner::try_new(pp_world::ChunkGrid::default(), ride_cfg)
         .expect("ride planner config");

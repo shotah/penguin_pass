@@ -184,10 +184,11 @@ mesh bake on a worker while menus and audio wire up, uploads the smaller
 subset. Start-window road ribbons upload with that terrain disk; backdrop,
 landmarks, bridges, and other scenery defer to the first `ClosedWorld::tick`
 calls. Remaining corridor chunks stream on later ticks.
-Async course loads upload the full ride window into a detached
-`staging_world`, then upload only
-road, bridges, galleries, landmarks, furniture, and other scenery whose
-course distance falls in the same path keep window before the atomic swap.
+Async course loads upload the same start window as title ready (400 m
+`closed_course_sync_ready_coords` terrain disk plus start-window road ribbons)
+into a detached `staging_world`, seed the live planner, and defer backdrop,
+bridges, landmarks, and the rest of the ride window until after the atomic
+swap and `ClosedWorld::tick` / `EndlessWorld::tick`.
 Bridges use the baked crossing travel span; gallery pieces use the authored
 placement distance from prepare (not an X/Z nearest-point snap). Road meshes,
 posts, furniture, and the hut still map to the centerline through the nearest

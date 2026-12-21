@@ -20,11 +20,13 @@ use crate::theme::Theme;
 
 use super::bake::{
     LoadError, LoadStage, PreparedClosedWorld, PreparedEndlessWorld, PreparedWorld,
-    closed_course_start_window_coords, prepare_closed_world, prepare_endless_world,
+    closed_course_sync_ready_coords, endless_sync_ready_coords, prepare_closed_world,
+    prepare_endless_world, sync_ready_planner_config,
 };
 use super::landmarks::stream::LandmarkStream;
 use super::scenery::ScatterMeshCache;
 use super::stream::EndlessWorld;
+use super::upload::ClosedSceneryTask;
 use super::upload::{self, TerrainUploadStats};
 use super::{build_environment, stream};
 
@@ -485,10 +487,12 @@ struct ClosedUpload {
     landmark_tasks: Vec<usize>,
     landmark_task_i: usize,
     steps_done: u32,
+    defer_backdrop: bool,
 }
 
 struct EndlessUpload {
     prepared: Box<PreparedEndlessWorld>,
+    upload_coords: Vec<pp_world::ChunkCoord>,
     chunk_root: Gd<Node3D>,
     chunks: std::collections::HashMap<(i32, i32), Gd<Node3D>>,
     coord_i: usize,
@@ -534,33 +538,25 @@ impl WorldUploader {
 
                 let prime_at = rider_distance_m.max(0.0);
                 let ride_cfg = PlannerConfig::from_view_distance_m(view_distance_m);
-                let primed_coords = closed_course_start_window_coords(
-                    closed.course.as_ref(),
-                    prime_at,
-                    view_distance_m,
-                );
+                let title_cfg = sync_ready_planner_config(ride_cfg);
+                let primed_coords =
+                    closed_course_sync_ready_coords(closed.course.as_ref(), prime_at);
                 let mut planner = ChunkPlanner::try_new(pp_world::ChunkGrid::default(), ride_cfg)
                     .expect("ride planner config");
-                let _ = planner.prime(closed.course.as_ref(), prime_at);
+                planner.seed_loaded_subset(&primed_coords);
                 let landmark_meta = LandmarkStream::build_meta(&closed);
-                let landmark_tasks = LandmarkStream::indices_for_window(
-                    &closed,
-                    &landmark_meta,
-                    prime_at,
-                    &ride_cfg,
-                );
+                let landmark_tasks = Vec::new();
                 let scenery_meta = upload::build_closed_scenery_meta(&closed);
                 let scenery_tasks = upload::closed_scenery_tasks_for_window(
                     &closed,
                     &scenery_meta,
                     prime_at,
-                    &ride_cfg,
-                );
-                let total_steps = primed_coords.len() as u32
-                    + 1
-                    + scenery_tasks.len() as u32
-                    + landmark_tasks.len() as u32
-                    + 1;
+                    &title_cfg,
+                )
+                .into_iter()
+                .filter(|task| matches!(task, ClosedSceneryTask::Road(_)))
+                .collect::<Vec<_>>();
+                let total_steps = primed_coords.len() as u32 + scenery_tasks.len() as u32 + 1;
                 let sample_count = closed.samples.len();
                 Self {
                     staging_world,
@@ -587,6 +583,7 @@ impl WorldUploader {
                         landmark_tasks,
                         landmark_task_i: 0,
                         steps_done: 0,
+                        defer_backdrop: true,
                     }),
                     endless_upload: None,
                     finished_endless: None,
@@ -619,9 +616,9 @@ impl WorldUploader {
                 let mut planner = ChunkPlanner::try_new(pp_world::ChunkGrid::default(), ride_cfg)
                     .expect("ride planner config");
                 let prime_at = rider_distance_m.max(0.0);
-                let _ = planner.prime(endless.route.as_ref(), prime_at);
-                let total_steps =
-                    endless.primed_coords.len() as u32 + endless.road_runs.len() as u32 + 1;
+                let upload_coords = endless_sync_ready_coords(endless.route.as_ref(), prime_at);
+                planner.seed_loaded_subset(&upload_coords);
+                let total_steps = upload_coords.len() as u32 + endless.road_runs.len() as u32 + 1;
 
                 Self {
                     staging_world,
@@ -634,6 +631,7 @@ impl WorldUploader {
                     closed: None,
                     endless_upload: Some(EndlessUpload {
                         prepared: endless,
+                        upload_coords,
                         chunk_root,
                         chunks: std::collections::HashMap::new(),
                         coord_i: 0,
@@ -732,7 +730,11 @@ impl WorldUploader {
                     state.steps_done += 1;
                     return true;
                 }
-                state.step = ClosedStep::Backdrop;
+                state.step = if state.defer_backdrop {
+                    ClosedStep::SceneryTask
+                } else {
+                    ClosedStep::Backdrop
+                };
             }
             ClosedStep::Backdrop => {
                 if !state.backdrop_static_done {
@@ -864,7 +866,7 @@ impl WorldUploader {
                     scatter,
                     scenery_meta,
                     scenery_loaded,
-                    false,
+                    closed.defer_backdrop,
                 ));
                 return false;
             }
@@ -878,8 +880,8 @@ impl WorldUploader {
         };
         match state.step {
             EndlessStep::PrimedCoord => {
-                if state.coord_i < state.prepared.primed_coords.len() {
-                    let coord = state.prepared.primed_coords[state.coord_i];
+                if state.coord_i < state.upload_coords.len() {
+                    let coord = state.upload_coords[state.coord_i];
                     let mut group = Node3D::new_alloc();
                     group.set_name(&format!("Chunk{}_{}", coord.x, coord.z));
                     state.chunk_root.add_child(&group);

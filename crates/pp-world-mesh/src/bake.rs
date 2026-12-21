@@ -3762,16 +3762,32 @@ const SYNC_READY_RADIUS_M: f64 = 400.0;
 /// frames via [`ChunkPlanner::update`]. The live ride planner uses
 /// [`PlannerConfig::from_view_distance_m`] from Settings → View distance.
 #[must_use]
-pub fn closed_course_sync_ready_coords(course: &Course, rider_distance_m: f64) -> Vec<ChunkCoord> {
-    let cfg = PlannerConfig {
+pub fn sync_ready_planner_config(ride_cfg: PlannerConfig) -> PlannerConfig {
+    PlannerConfig {
         near_radius_m: SYNC_READY_RADIUS_M,
         lookahead_m: SYNC_READY_RADIUS_M,
         lookbehind_m: SYNC_READY_RADIUS_M * 0.5,
-        ..PlannerConfig::default()
-    };
+        ..ride_cfg
+    }
+}
+
+pub fn closed_course_sync_ready_coords(course: &Course, rider_distance_m: f64) -> Vec<ChunkCoord> {
+    let cfg = sync_ready_planner_config(PlannerConfig::default());
     let mut planner =
         ChunkPlanner::try_new(ChunkGrid::default(), cfg).expect("sync ready planner config");
     planner.prime(course, rider_distance_m)
+}
+
+/// Start-window terrain chunks for endless rides (same 400 m disk as closed title ready).
+#[must_use]
+pub fn endless_sync_ready_coords(
+    route: &impl pp_world::Route,
+    rider_distance_m: f64,
+) -> Vec<ChunkCoord> {
+    let cfg = sync_ready_planner_config(PlannerConfig::default());
+    let mut planner =
+        ChunkPlanner::try_new(ChunkGrid::default(), cfg).expect("sync ready planner config");
+    planner.prime(route, rider_distance_m.max(0.0))
 }
 
 impl PreparedClosedWorld {

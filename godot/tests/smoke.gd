@@ -551,7 +551,7 @@ func _async_course_load(game: Node) -> bool:
 		return false
 	var max_frame_ms := 0
 	var rapid_timeout_ms := 30000 if OS.is_debug_build() else 120000
-	var load_timeout_ms := 300000
+	var load_timeout_ms := 120000 if OS.is_debug_build() else 300000
 	# Test 3 — rapid re-pick and cancellation (Redrock Caldera -> Millbrook Crossing).
 	game.debug_pick_course_async(2)
 	await process_frame
