@@ -202,6 +202,8 @@ pub struct Water {
     pub bank_color: [f32; 3],
     /// Dock tree mesh id.
     pub dock_tree_id: String,
+    /// Companion bank tree for river docks; empty uses the legacy willow or oasis pair.
+    pub dock_tree_pair_id: String,
     /// Shore reed mesh id.
     pub shore_reed_id: String,
 }
@@ -345,6 +347,8 @@ struct WaterFile {
     bank_color: Option<[f32; 3]>,
     #[serde(default)]
     dock_tree_id: Option<String>,
+    #[serde(default)]
+    dock_tree_pair_id: Option<String>,
     #[serde(default)]
     shore_reed_id: Option<String>,
 }
@@ -639,6 +643,7 @@ impl NameDefaults {
             } else {
                 "pp_willow_2".to_string()
             },
+            dock_tree_pair_id: String::new(),
             shore_reed_id: "pp_reeds".to_string(),
         };
         let audio = if name == "desert" {
@@ -874,6 +879,7 @@ fn resolve_water(file: Option<WaterFile>, defaults: Water) -> Water {
         deep_color: file.deep_color.unwrap_or(defaults.deep_color),
         bank_color: file.bank_color.unwrap_or(defaults.bank_color),
         dock_tree_id: file.dock_tree_id.unwrap_or(defaults.dock_tree_id),
+        dock_tree_pair_id: file.dock_tree_pair_id.unwrap_or(defaults.dock_tree_pair_id),
         shore_reed_id: file.shore_reed_id.unwrap_or(defaults.shore_reed_id),
     }
 }
@@ -1106,15 +1112,38 @@ mod tests {
         );
         assert!(theme.relief.snow_line_m > 1_000.0);
         assert_eq!(theme.label, "Jungle");
-        assert_eq!(theme.climate.base, "temperate");
+        assert_eq!(theme.climate.base, "hot");
         assert!(!theme.climate.snow_becomes_dust);
-        assert_eq!(theme.ground_style, "alpine_meadow");
-        assert_eq!(theme.horizon.kind, "ridge");
-        assert_eq!(theme.audio.ambience, "alpine");
+        assert_eq!(theme.ground_style, "jungle_canopy");
+        assert_eq!(theme.horizon.kind, "amphitheatre");
+        assert_eq!(theme.horizon.hero_id, "pp_jungle_hero_peak");
+        assert!((theme.horizon.hero_scale - 3.8).abs() < 1e-5);
+        assert_eq!(
+            theme.horizon.massif_ids,
+            ["pp_massif_jungle_spire", "pp_massif_jungle_ridge"]
+        );
+        assert_eq!(theme.water.dock_tree_id, "pp_jungle_dock_1");
+        assert_eq!(theme.water.dock_tree_pair_id, "pp_jungle_dock_2");
+        assert_eq!(theme.water.shore_reed_id, "pp_reeds");
+        assert_eq!(theme.audio.ambience, "tropical");
+        assert_eq!(theme.audio.wind_loop, "jungle-canopy");
+        assert_eq!(theme.audio.extra_loop, "jungle-wildlife");
         assert_eq!(theme.lint.max_straight_m, 1_500.0);
-        assert_eq!(theme.landmarks.len(), 3);
+        assert_eq!(theme.landmarks.len(), 8);
         let ids: Vec<_> = theme.landmarks.iter().map(|row| row.id.as_str()).collect();
-        assert_eq!(ids, ["jungle_stilt_village", "jungle_ruin", "jungle_dock"]);
+        assert_eq!(
+            ids,
+            [
+                "jungle_stilt_village",
+                "jungle_ruin",
+                "jungle_dock",
+                "jungle_arch",
+                "jungle_lookout",
+                "jungle_shrine",
+                "jungle_waterfall",
+                "jungle_grove"
+            ]
+        );
         assert!(
             theme
                 .landmarks
@@ -1122,6 +1151,8 @@ mod tests {
                 .all(|landmark| landmark.road_m >= ROAD_KEEP_OUT_M)
         );
         assert!((theme.atmosphere.ambient - 0.92).abs() < 1e-5);
+        assert!((theme.atmosphere.valley_cloud_opacity - 0.40).abs() < 1e-5);
+        assert!((theme.verge_color[0] - 0.54).abs() < 1e-5);
     }
 
     #[test]

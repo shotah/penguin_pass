@@ -174,6 +174,21 @@ cmd_typecheck() {
     fi
 }
 
+# Flatpak does not inherit the host environment. Godot reads
+# PENGUIN_PASS_THEME from the process environment, so a flatpak launch
+# has to receive it as --env.
+fill_godot_cmd() {
+    if [[ -n "${GODOT:-}" ]]; then
+        godot_cmd=("$GODOT")
+        return
+    fi
+    godot_cmd=(flatpak run)
+    if [[ -n "${PENGUIN_PASS_THEME:-}" ]]; then
+        godot_cmd+=(--env="PENGUIN_PASS_THEME=${PENGUIN_PASS_THEME}")
+    fi
+    godot_cmd+=(org.godotengine.Godot)
+}
+
 refresh_extension_list() {
     # Script mode loads only the extensions named in .godot/extension_list.cfg.
     # `godot --import` is what normally writes that file, but Godot 4.7.2's
@@ -193,11 +208,7 @@ cmd_smoke() {
     local log code
     refresh_extension_list
     local -a godot_cmd
-    if [[ -n "${GODOT:-}" ]]; then
-        godot_cmd=("$GODOT")
-    else
-        godot_cmd=(flatpak run org.godotengine.Godot)
-    fi
+    fill_godot_cmd
     log=$(mktemp)
     set +e
     "${godot_cmd[@]}" --headless --audio-driver Dummy --path "$ROOT/godot" \
@@ -231,11 +242,7 @@ time_of_day = "day"
 weather = "clear"
 EOF
     local -a godot_cmd
-    if [[ -n "${GODOT:-}" ]]; then
-        godot_cmd=("$GODOT")
-    else
-        godot_cmd=(flatpak run org.godotengine.Godot)
-    fi
+    fill_godot_cmd
     log=$(mktemp)
     set +e
     "${godot_cmd[@]}" --audio-driver Dummy --path "$ROOT/godot" \
@@ -428,11 +435,7 @@ course = "$course_id"
 EOF
 
     local -a godot_cmd
-    if [[ -n "${GODOT:-}" ]]; then
-        godot_cmd=("$GODOT")
-    else
-        godot_cmd=(flatpak run org.godotengine.Godot)
-    fi
+    fill_godot_cmd
 
     _CS_SHOT_LOG=$(mktemp)
     local code=0

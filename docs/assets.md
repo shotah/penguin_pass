@@ -38,6 +38,7 @@ into the file that owns its id:
 | `millbrook.json` | Millbrook shops, quay, paving, street furniture |
 | `lonely_road.json` | `pp_abandoned_*` |
 | `redrock.json` | Redrock adobe and town props |
+| `jungle.json` | Jungle architecture landmarks (`pp_jungle_stilt_house`, ruin set, palapa, canopy tower) |
 
 `tools/models/pp_fans.py` and `tools/models/pp_animals.py` upsert
 `godot/assets/manifests/cast.json`. Other Blender scripts print a JSON row for
@@ -67,7 +68,12 @@ credits and the Steam page.
 | Penguin Pass broadleaf trees (`pp_broadleaf_1`–`pp_broadleaf_5`) | Penguin Pass | CC0 1.0 | `tools/models/pp_foliage.py` | Roadside broadleaf silhouettes with sculpted leaf cushions and buried buttresses (`-2.0`..`-2.5 m`); `foliage_broadleaf.png`, `foliage_birch_bark.png`, `foliage_autumn.png` |
 | Penguin Pass jungle trees (`pp_jungle_1`–`pp_jungle_4`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle.py` | Tropical kapok, coconut palm, strangler fig, and palmetto (`2,332`–`3,516` tris); `jungle_bark.png`, `jungle_foliage.png` |
 | Penguin Pass jungle riverbank mangrove (`pp_jungle_dock_1`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle_dock.py` | Smooth-shaded stilt-root mangrove for tropical quays (+10.747 m crown, roots buried to −2.6 m); reuses `jungle_bark.png` and `jungle_foliage.png` |
-| Penguin Pass distant jungle canopy clump (`pp_jungle_clump_a`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle_clumps.py` | Merged midground tropical canopy grove from hero `pp_jungle_1`–`pp_jungle_4` glTFs (−6.125 m buried hillside skirt, `kind: forest_clump`); `jungle_bark.png`, `jungle_foliage.png` |
+| Penguin Pass distant jungle canopy clumps (`pp_jungle_clump_a`, `pp_jungle_clump_b`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle_clumps.py`, `pp_jungle_clump_b.py` | Merged midground tropical canopy groves (`kind: forest_clump`); `jungle_bark.png`, `jungle_foliage.png` |
+| Penguin Pass jungle dock pair mate (`pp_jungle_dock_2`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle_dock_2.py` | Companion riverbank mangrove for `Theme.water.dock_tree_pair_id`; reuses jungle bark and foliage textures |
+| Penguin Pass jungle understory (`pp_jungle_fern_giant`, `pp_jungle_shrub_bloom`, `pp_jungle_log_mossy`) | Penguin Pass | CC0 1.0 | `tools/models/pp_jungle_fern_giant.py`, `pp_jungle_shrub_bloom.py`, `pp_jungle_log_mossy.py` | Giant fern, bloom shrub, and mossy nurse log for jungle scatter (`undergrowth.json`) |
+| Penguin Pass mossy karst cliffs (`pp_cliff_moss_b`) | Penguin Pass | CC0 1.0 | `tools/models/pp_cliff_moss_b.py` | Stepped karst shoulder paired with `pp_cliff_moss_a` on jungle slopes; `stone_karst_mossy.png` |
+| Penguin Pass jungle horizon (`pp_massif_jungle_spire`, `pp_jungle_hero_peak`) | Penguin Pass | CC0 1.0 | `tools/models/pp_massif_jungle_spire.py`, `pp_jungle_hero_peak.py` | Karst sugarloaf massif and twin-fang hero peak for `jungle.json` horizon fields |
+| Penguin Pass jungle landmark kit (`pp_jungle_stilt_house`, `pp_jungle_palapa_pavilion`, `pp_jungle_canopy_tower`, `pp_jungle_ruin_temple`, `pp_jungle_ruin_arch`, `pp_jungle_ruin_pillar`) | Penguin Pass | CC0 1.0 | `tools/models/<id>.py` per mesh | Stilt village, palapa, lookout tower, and carved ruin set registered in `jungle.json` manifest; composed in `godot/kits/jungle_*.json` |
 | Penguin Pass giant redwoods (`pp_redwood_1`–`pp_redwood_8`) | Penguin Pass | CC0 1.0 | `tools/models/pp_redwoods.py` | Coastal giant redwood heroes (`1,971`–`3,488` tris, 29–43 m above ground, buried buttresses to −3.4..−4.0 m); windswept, burl/plateau, candelabra, and dead snag (`pp_redwood_8`); `redwood_bark.png`, `redwood_foliage.png`, `redwood_dead_bark.png` |
 | Penguin Pass deadwood (`pp_dead_tree_*`, `pp_dead_bush_*`) | Penguin Pass | CC0 1.0 | `tools/models/pp_deadwood.py` | Standing dead trees and dead woody shrubs (`1,138`–`1,804` tris, buried roots, zero alpha cards); `deadwood_alpine.png`, `deadwood_desert.png`; `alpine.json`, `desert.json`, `farmland.json` |
 | Penguin Pass Mount Penguin (`pp_mount_penguin`) | Penguin Pass | CC0 1.0 | `tools/models/pp_mount_penguin.py` | 19,740-triangle granite massif with a snow-covered overhang (+226 m crown, −100 m buried apron, footprint radius 364.5 m); `rock_snowline.png` (512×512) |
@@ -151,9 +157,12 @@ and matte `pine_foliage.png`), and preview sheets (`tools/models/previews/pp_pin
 `pp_pines_detail.png`). `pp_grass_1`/`pp_grass_2`, `pp_broadleaf_1`–`pp_broadleaf_5`
 (`pp_foliage.py`, plus `foliage_birch_bark.png` and `foliage_autumn.png`),
 `pp_jungle_1`–`pp_jungle_4` (`pp_jungle.py`, `jungle_bark.png`, `jungle_foliage.png`),
-`pp_jungle_dock_1` (`pp_jungle_dock.py`), `pp_jungle_clump_a` (`pp_jungle_clumps.py`,
-`kind: forest_clump`), `pp_cliff_moss_a` (`pp_cliff_moss.py`, `rock_mossline.png`),
-`pp_massif_jungle_ridge` (`pp_massif_jungle.py`, reuses `jungle_foliage.png`),
+`pp_jungle_dock_1` / `pp_jungle_dock_2` (`pp_jungle_dock.py`, `pp_jungle_dock_2.py`),
+`pp_jungle_clump_a` / `pp_jungle_clump_b` (`pp_jungle_clumps.py`, `pp_jungle_clump_b.py`,
+`kind: forest_clump`), `pp_cliff_moss_a` / `pp_cliff_moss_b` (`pp_cliff_moss.py`,
+`pp_cliff_moss_b.py`, `stone_karst_mossy.png`), `pp_massif_jungle_ridge` /
+`pp_massif_jungle_spire` and `pp_jungle_hero_peak`, jungle architecture and
+understory ids in `godot/assets/manifests/jungle.json` and `undergrowth.json`,
 `pp_redwood_1`–`pp_redwood_8` (`pp_redwoods.py`, `redwood_bark.png`, `redwood_foliage.png`, `redwood_dead_bark.png`),
 `pp_dead_tree_*` and `pp_dead_bush_*` (`pp_deadwood.py`, `deadwood_alpine.png`,
 `deadwood_desert.png`), and the undergrowth kit — `pp_shrub_alpine_a`/`b`,
@@ -552,6 +561,9 @@ coasting layer uses the spoke recording below and is not a freehub.
 | `alpine-breeze.ogg` | https://opengameart.org/content/wind (`Wind.ogg`) | IgnasD, from WolfTech | CC0 1.0, stated on the page | Tiled to 48 s with an 80 ms crossfade. Seam gap 80. |
 | `desert-wind.ogg` | same pack, `Wind2.ogg` | IgnasD, from WolfTech | CC0 1.0 | Tiled to 48 s the same way. Seam gap 74. |
 | `desert-insects.ogg` | https://opengameart.org/content/cicada-sounds (`082526-cicadasounds2`) and https://opengameart.org/content/crickets-ambient-noise-loopable | syncopika (cicadas, a phone recording); Wolfgang_ (crickets; the page also names 2DPIXX and kimdagamer) | CC0 1.0 on both pages | Cicadas with the cricket loop mixed under them, 40 s. Seam gap 4. |
+| `jungle-bird.ogg` | https://opengameart.org/content/ambient-bird-sounds (`birds-isaiah658.ogg`) | isaiah658 | CC0 1.0, stated on the page | Tropical bird loop for optional theme stems. Looped to 50 s with 400 ms end fades, peak about 0.39. |
+| `jungle-canopy.ogg` | https://opengameart.org/content/birds-and-wind-ambient-birds-wind-and-synth (`Birds and Wind - Ambient.ogg`) and https://opengameart.org/content/wind (`Wind.ogg`) | Spring Spring (ambient bed); IgnasD, from WolfTech (wind layer) | CC0 1.0 on both pages | Humid canopy air: lowpassed ambient bed (48 s trim) with tiled breeze under it, mono, peak about 0.38, Ogg Vorbis q3. |
+| `jungle-wildlife.ogg` | https://opengameart.org/content/ambient-bird-sounds, https://opengameart.org/content/cicada-sounds (`082526-cicadasounds`), and the same `Birds and Wind - Ambient` track as `jungle-canopy.ogg` | isaiah658; syncopika; Spring Spring | CC0 1.0 on each page | Birds, cicadas, and wildlife bed mixed to 40 s with 350 ms end fades, peak limit 0.37, Ogg Vorbis q3. |
 | `wind-rush.ogg` | https://opengameart.org/content/short-wind-sound | Nukaze | CC0 1.0, stated on the page | High-passed around 350 Hz and tiled to 24 s. Seam gap 0. |
 | `ratchet.ogg` | https://opengameart.org/content/bicycle-sounds (`bicycle_spokes-1`) | AntumDeluge | CC0 1.0. The page says the spokes sound is an object brushed across a wheel | Tiled to 8 s. This is the coasting layer. It is not a freewheel recording. Seam gap 3. |
 | `cowbell.ogg` | https://commons.wikimedia.org/wiki/File:Cowbell.ogg | Freddythehat | Public domain, stated on the file page | First 2 s of a cowbell pattern, not a distant herd. |
@@ -580,7 +592,7 @@ coasting layer uses the spoke recording below and is not a freehub.
 | `crowd-ambience.ogg` | `https://freesound.org/people/jusufa/sounds/198942/` | `jusufa` | CC0 1.0, stated on the Freesound page | Outdoor Marathon Germany roadside cheering, clapping & wooden rattle; 12.00 s seamless equal-power crossfaded mono loop from 8.0–21.5 s (120 Hz high-pass, 1.5 s equal-power loop crossfade), peak 0.407, 44.1 kHz Ogg Vorbis q4. Seam gap 65. |
 
 `hawk.ogg` is not in the folder. Hawk calls found on Commons were CC-BY-SA.
-The "Birds and Wind" pack on
-OpenGameArt is CC0 and is made of synthesizers plus bird cries, so it was
-not used. The as3sfxr bird-and-cricket zip on OpenGameArt is generated, and
-was not used.
+The "Birds and Wind" ambient bed on OpenGameArt is CC0; the tropical
+`jungle-canopy.ogg` and `jungle-wildlife.ogg` loops process that bed (plus
+`Wind.ogg`, isaiah658 birds, and syncopika cicadas) as listed above. The
+as3sfxr bird-and-cricket zip on OpenGameArt is generated, and was not used.

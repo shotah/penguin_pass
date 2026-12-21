@@ -26,10 +26,11 @@ changes.
 
 Shipped `alpine.json` and `desert.json` still use the same stem ids as
 before (`alpine-breeze` with `alpine-birds`, and `desert-wind` with
-`desert-insects`). `farmland.json` and `jungle.json` still use the alpine
-profile and those alpine stems until jungle ambience clips and theme wiring
-land (`tropical` with `jungle-canopy` and `jungle-wildlife` per the jungle
-kit plan).
+`desert-insects`). `farmland.json` and `jungle.json` still point at the alpine
+profile and those alpine stems until theme wiring switches jungle to
+`audio.ambience` `tropical` with `jungle-canopy` and `jungle-wildlife`. The
+tropical bed defaults and those clip files are in the tree; see
+[assets.md](assets.md).
 
 Alpine-profile rides get birds and a light breeze. The breeze gets louder with
 height and with a steeper grade. Every so often a cowbell is scheduled as a

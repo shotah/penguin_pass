@@ -1,31 +1,37 @@
 # SPDX-License-Identifier: CC0-1.0
-"""Hero-quality distant jungle canopy clump (`pp_jungle_clump_a`) composed from Penguin Pass jungle heroes.
+"""Hero-quality distant jungle canopy clump (`pp_jungle_clump_a`) composed from revised Wave 1 jungle heroes.
 
-Imports our exported tropical hero tree glTFs (`pp_jungle_1`..`pp_jungle_4`) from
-`godot/assets/penguin-pass/models/` and composes one dense, smooth-shaded,
-heroic, hillside-ready rainforest grove for distant tropical slopes (125–620 m+):
+Imports our accepted Wave 1 tropical hero tree glTFs (`pp_jungle_1`, `pp_jungle_3`,
+`pp_jungle_4`) from `godot/assets/penguin-pass/models/` and composes one closed,
+asymmetric, smooth-shaded, hillside-ready rainforest canopy grove for distant
+tropical slopes (125–620 m+):
 
-- `pp_jungle_clump_a` (Emergent Rainforest Canopy Grove, 6 hero jungle trees):
-  Composes one towering emergent kapok (`pp_jungle_1`), two interlocking
-  strangler fig / banyan mid-canopy domes (`pp_jungle_3` x2), two outward-sweeping
-  coconut palms (`pp_jungle_2` x2) for unmistakable 360-degree tropical silhouette
-  readability at 300 m+, and one lush giant banana-palmetto understory apron
-  (`pp_jungle_4`), with welded smooth shading + selective sharp creases, smooth
-  grove-wide travel-poster `COLOR_0` shading, and 2 deduplicated canonical
+- `pp_jungle_clump_a` (Emergent Kapok / Fig / Palmetto Rainforest Canopy Grove):
+  Composes one off-center towering emergent kapok (`pp_jungle_1`), three stepped
+  interlocking strangler fig / banyan mid-canopy domes (`pp_jungle_3` x3), four
+  ground-hugging deep-shade rainforest understory foliage billows derived from
+  revised `pp_jungle_3` smooth crowns (eliminating bare-trunk ground bleed-through
+  across all 360 degrees), and four lush broad-frond banana-palmetto perimeter
+  clusters (`pp_jungle_4` x4). Deliberate off-center peak + stepped asymmetric
+  lobes break up stamp repetition under random yaw and scale at 125–620 m.
+  Uses welded smooth shading + selective sharp creases, smooth grove-wide
+  travel-poster `COLOR_0` stratification (sunlit `#6BA346` crown -> mid `#3B7A47`
+  emerald -> deep `#24543D` understory shade), and 2 deduplicated canonical
   materials (`Bark_Jungle` -> `jungle_bark.png`, `Foliage_Jungle` ->
   `jungle_foliage.png`).
 
 Slope grounding:
-  Outer/flank trees are sunk gently (`z = -0.95..-1.15 m`) on top of each hero's
-  buried root system, and every tree's underground root bottom ring is extended
-  downward to handle worst-case 35-37 deg jungle hillsides (`max_slope_tan = 0.75`)
-  at the true outermost root/buttress/prop-root radius, with proportional bark UV
-  continuation and zero change to above-ground silhouettes.
+  Outer/flank trees are seated cleanly below Z=0 on top of each hero's buried
+  root system, and every tree's underground root bottom ring is extended downward
+  to handle worst-case 35-37 deg jungle hillsides (`max_slope_tan = 0.75`,
+  `min_root_floor_z = -6.125`) at the true outermost root/buttress/prop-root
+  radius, with proportional bark UV continuation and zero change to above-ground
+  silhouettes.
 
 Run (export glTF to godot/assets/penguin-pass/models/ + render previews):
-  flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle_clumps.py" -- --export
+  flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle_clumps.py"
 
-Pass `--preview-only` to render previews without overwriting glTFs.
+Pass `-- --preview-only` to render previews without overwriting glTFs.
 """
 
 from __future__ import annotations
@@ -36,6 +42,7 @@ import os
 import struct
 import sys
 from collections import defaultdict
+from dataclasses import dataclass
 
 import bmesh
 import bpy
@@ -53,84 +60,201 @@ CANONICAL_MAT_TEXTURES: dict[str, str] = {
     "Foliage_Jungle": "jungle_foliage.png",
 }
 
-# Tree placement spec:
-#   (asset_id, x_m, y_m, z_offset_m, yaw_deg, scale, decimate_ratio, foliage_tint, bark_tint)
+
+@dataclass(frozen=True)
+class TreePartSpec:
+    """Placement and decimation spec for one Wave 1 hero tree part inside the clump."""
+
+    asset_id: str
+    x_m: float
+    y_m: float
+    z_offset_m: float
+    yaw_deg: float
+    scale: tuple[float, float, float]
+    bark_decimate: float
+    foliage_decimate: float
+    foliage_tint: tuple[float, float, float]
+    bark_tint: tuple[float, float, float]
+    foliage_only: bool = False
+    understory_shade: bool = False
+
+
 # Coordinates are in Blender world space (Z-up, 1 unit = 1 m).
-# Note: `pp_jungle_2` (palm) curves outward toward local +X, so yaw aims the sweep away from grove center.
-JUNGLE_A_SPECS: list[
-    tuple[str, float, float, float, float, float, float, tuple[float, float, float], tuple[float, float, float]]
-] = [
-    # 1. Central emergent rainforest kapok (~+18.0 m umbrella crowning the layered canopy)
-    (
-        "pp_jungle_1",
-        -0.5,
-        0.5,
-        -0.75,
-        22.0,
-        1.42,
-        0.42,
-        (1.07, 1.05, 0.89),  # sun-kissed warm emerald-chartreuse emergent umbrella
-        (1.00, 1.00, 0.98),
+# Deliberately asymmetric kapok / fig / palmetto grove:
+# - Emergent kapok (`pp_jungle_1`) is decisively off-center WNW so random yaw
+#   scatters skyline peaks across distant slopes instead of stamping centered cupcakes.
+# - Three stepped `pp_jungle_3` mid-canopy figs cascade ESE / SSW / NNE.
+# - Four low-sunk `pp_jungle_3` understory foliage billows seal Z = -2.0..+6.4 m
+#   360 degrees around the grove so zero bright ground bleeds through bare trunks.
+# - Four perimeter `pp_jungle_4` palmetto clusters provide unmistakable broad-leaf
+#   tropical understory silhouettes from every viewing direction.
+JUNGLE_A_SPECS: list[TreePartSpec] = [
+    # --- Stratum 1: Off-center Emergent Rainforest Kapok (~+18.6 m peak, WNW) ---
+    TreePartSpec(
+        asset_id="pp_jungle_1",
+        x_m=-4.1,
+        y_m=2.3,
+        z_offset_m=-1.60,
+        yaw_deg=24.0,
+        scale=(0.98, 0.96, 0.96),
+        bark_decimate=0.34,
+        foliage_decimate=0.58,
+        foliage_tint=(1.10, 1.06, 0.85),  # sunlit warm olive-emerald emergent umbrella (#6BA346)
+        bark_tint=(1.02, 1.00, 0.97),
     ),
-    # 2. East main strangler fig / banyan (~+12.2 m deep lush emerald mid-canopy anchor)
-    (
-        "pp_jungle_3",
-        4.6,
-        -1.0,
-        -0.85,
-        108.0,
-        1.38,
-        0.38,
-        (0.87, 0.98, 0.98),  # deep tropical emerald-viridian mass
-        (0.95, 0.97, 0.94),
+    # --- Stratum 2: Stepped Mid-Canopy Strangler Figs (3 asymmetric interlocking domes) ---
+    # High ESE shoulder bridging into the kapok lower umbrella (~+12.4 m)
+    TreePartSpec(
+        asset_id="pp_jungle_3",
+        x_m=4.6,
+        y_m=-0.7,
+        z_offset_m=-0.85,
+        yaw_deg=112.0,
+        scale=(1.28, 1.20, 1.24),
+        bark_decimate=0.24,
+        foliage_decimate=0.45,
+        foliage_tint=(0.98, 1.02, 0.92),  # warm-mid rainforest emerald shoulder
+        bark_tint=(0.96, 0.97, 0.94),
     ),
-    # 3. North-west strangler fig / banyan (~+11.8 m cooler jade mid-canopy depth layer)
-    (
-        "pp_jungle_3",
-        -4.6,
-        2.5,
-        -0.95,
-        242.0,
-        1.34,
-        0.36,
-        (0.83, 0.95, 1.08),  # cool rainforest blue-jade shadow depth
-        (0.92, 0.94, 0.96),
+    # Broad SSW mid-canopy mass (~+9.6 m)
+    TreePartSpec(
+        asset_id="pp_jungle_3",
+        x_m=-2.6,
+        y_m=-4.2,
+        z_offset_m=-1.90,
+        yaw_deg=236.0,
+        scale=(1.18, 1.14, 1.08),
+        bark_decimate=0.24,
+        foliage_decimate=0.44,
+        foliage_tint=(0.89, 0.99, 0.98),  # dominant mid rainforest emerald (#3B7A47)
+        bark_tint=(0.94, 0.96, 0.94),
     ),
-    # 4. North-east sweeping coconut palm (~+14.1 m bursting above banyan dome toward NE)
-    (
-        "pp_jungle_2",
-        3.0,
-        3.4,
-        -0.85,
-        46.0,
-        1.46,
-        0.48,
-        (1.11, 1.08, 0.85),  # bright sunlit warm palm-lime burst
-        (1.04, 1.00, 0.94),
+    # Cool NNE stepped flank dome (~+8.6 m)
+    TreePartSpec(
+        asset_id="pp_jungle_3",
+        x_m=2.8,
+        y_m=5.2,
+        z_offset_m=-2.30,
+        yaw_deg=328.0,
+        scale=(1.16, 1.10, 1.04),
+        bark_decimate=0.22,
+        foliage_decimate=0.42,
+        foliage_tint=(0.83, 0.95, 1.06),  # cool shaded jade depth layer
+        bark_tint=(0.92, 0.94, 0.96),
     ),
-    # 5. South-west sweeping coconut palm (~+12.3 m curving outward SW for 360-deg silhouette)
-    (
-        "pp_jungle_2",
-        -4.5,
-        -2.9,
-        -1.00,
-        218.0,
-        1.30,
-        0.46,
-        (1.05, 1.06, 0.88),  # vibrant sunlit tropical palm green
-        (1.00, 0.98, 0.94),
+    # --- Stratum 3: Closed Ground-Hugging Understory Foliage Skirt (Z = -2.0..+6.4 m) ---
+    # Core interior shadow thicket plug (blocks all cross-trunk light/ground leaks)
+    TreePartSpec(
+        asset_id="pp_jungle_3",
+        x_m=0.2,
+        y_m=-0.2,
+        z_offset_m=-7.45,
+        yaw_deg=15.0,
+        scale=(1.22, 1.18, 1.30),
+        bark_decimate=0.0,
+        foliage_decimate=0.22,
+        foliage_tint=(0.75, 0.90, 1.06),  # deep cool rainforest understory shade (#24543D)
+        bark_tint=(0.90, 0.92, 0.92),
+        foliage_only=True,
+        understory_shade=True,
     ),
-    # 6. South-east giant banana-palmetto understory (~+7.6 m lush broad-leaf canopy skirt)
-    (
-        "pp_jungle_4",
-        0.8,
-        -4.2,
-        -0.90,
-        312.0,
-        1.44,
-        0.44,
-        (1.09, 1.08, 0.87),  # fresh luminous understory banana-lime
-        (0.94, 0.96, 0.92),
+    # West / kapok-base understory billow (wraps kapok buttresses cleanly)
+    TreePartSpec(
+        asset_id="pp_jungle_3",
+        x_m=-5.2,
+        y_m=1.0,
+        z_offset_m=-7.80,
+        yaw_deg=54.0,
+        scale=(1.12, 1.08, 1.24),
+        bark_decimate=0.0,
+        foliage_decimate=0.30,
+        foliage_tint=(0.78, 0.93, 1.05),
+        bark_tint=(0.90, 0.92, 0.92),
+        foliage_only=True,
+        understory_shade=True,
+    ),
+    # East-Southeast cascading lower skirt (tucked neatly inside SE palmetto fringe)
+    TreePartSpec(
+        asset_id="pp_jungle_3",
+        x_m=4.6,
+        y_m=-3.2,
+        z_offset_m=-7.95,
+        yaw_deg=168.0,
+        scale=(1.08, 1.04, 1.20),
+        bark_decimate=0.0,
+        foliage_decimate=0.30,
+        foliage_tint=(0.80, 0.94, 1.02),
+        bark_tint=(0.90, 0.92, 0.92),
+        foliage_only=True,
+        understory_shade=True,
+    ),
+    # North-Northwest rear cascading lower skirt
+    TreePartSpec(
+        asset_id="pp_jungle_3",
+        x_m=-1.2,
+        y_m=5.4,
+        z_offset_m=-7.95,
+        yaw_deg=284.0,
+        scale=(1.08, 1.04, 1.18),
+        bark_decimate=0.0,
+        foliage_decimate=0.30,
+        foliage_tint=(0.76, 0.92, 1.06),
+        bark_tint=(0.90, 0.92, 0.92),
+        foliage_only=True,
+        understory_shade=True,
+    ),
+    # --- Stratum 4: 360-deg Palmetto Understory Perimeter (4 revised pp_jungle_4) ---
+    # South-East front palmetto fan cluster (frames the SE understory edge)
+    TreePartSpec(
+        asset_id="pp_jungle_4",
+        x_m=4.4,
+        y_m=-5.9,
+        z_offset_m=-1.10,
+        yaw_deg=312.0,
+        scale=(1.32, 1.32, 1.22),
+        bark_decimate=0.34,
+        foliage_decimate=0.20,
+        foliage_tint=(1.08, 1.07, 0.87),  # fresh sunlit tropical palmetto accent
+        bark_tint=(0.94, 0.96, 0.92),
+    ),
+    # West-Southwest flank palmetto cluster
+    TreePartSpec(
+        asset_id="pp_jungle_4",
+        x_m=-6.6,
+        y_m=-2.6,
+        z_offset_m=-1.20,
+        yaw_deg=205.0,
+        scale=(1.26, 1.26, 1.16),
+        bark_decimate=0.34,
+        foliage_decimate=0.20,
+        foliage_tint=(1.04, 1.06, 0.90),
+        bark_tint=(0.94, 0.96, 0.92),
+    ),
+    # East-Northeast flank palmetto cluster
+    TreePartSpec(
+        asset_id="pp_jungle_4",
+        x_m=7.1,
+        y_m=2.2,
+        z_offset_m=-1.10,
+        yaw_deg=58.0,
+        scale=(1.24, 1.24, 1.14),
+        bark_decimate=0.34,
+        foliage_decimate=0.20,
+        foliage_tint=(1.06, 1.06, 0.88),
+        bark_tint=(0.94, 0.96, 0.92),
+    ),
+    # North-Northwest rear palmetto cluster
+    TreePartSpec(
+        asset_id="pp_jungle_4",
+        x_m=-4.2,
+        y_m=6.0,
+        z_offset_m=-1.20,
+        yaw_deg=132.0,
+        scale=(1.20, 1.20, 1.12),
+        bark_decimate=0.34,
+        foliage_decimate=0.20,
+        foliage_tint=(1.02, 1.05, 0.92),
+        bark_tint=(0.94, 0.96, 0.92),
     ),
 ]
 
@@ -163,7 +287,7 @@ def _luma(r: float, g: float, b: float) -> float:
 
 
 def _clamp_srgb_luma(
-    r: float, g: float, b: float, min_srgb_luma: float = 0.56, max_srgb_luma: float = 0.85
+    r: float, g: float, b: float, min_srgb_luma: float = 0.56, max_srgb_luma: float = 0.90
 ) -> tuple[float, float, float]:
     r, g, b = _clamp01(r), _clamp01(g), _clamp01(b)
     lum = _luma(r, g, b)
@@ -238,7 +362,7 @@ def _import_hero_mesh(
     asset_id: str,
     mat_cache: dict[str, bpy.types.Material],
 ) -> bpy.types.Object:
-    """Import one hero jungle glTF mesh, normalize UV/Color slots, and deduplicate materials."""
+    """Import one revised Wave 1 hero jungle glTF mesh, normalize UV/Color slots, and deduplicate materials."""
     path = os.path.join(MODELS_DIR, f"{asset_id}.gltf")
     if not os.path.isfile(path):
         raise RuntimeError(f"Missing hero glTF: {path}")
@@ -288,8 +412,23 @@ def _import_hero_mesh(
     return ob
 
 
+def _strip_bark_faces(ob: bpy.types.Object) -> None:
+    """Keep only foliage faces on deeply-sunk understory canopy billows."""
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bark_idxs = {mi for mi, m in enumerate(me.materials) if m is not None and "Bark" in m.name}
+    if bark_idxs:
+        del_faces = [f for f in bm.faces if f.material_index in bark_idxs]
+        if del_faces:
+            bmesh.ops.delete(bm, geom=del_faces, context="FACES")
+            bm.to_mesh(me)
+            me.update()
+    bm.free()
+
+
 def _strip_thin_distant_wires(ob: bpy.types.Object) -> None:
-    """Remove thin disconnected hanging vine tubes (< 0.16 m radius) from distant kapok clumps.
+    """Remove thin disconnected hanging vine tubes from distant kapok clumps.
 
     Thin liana strands read cleanly up close on roadside hero `pp_jungle_1`, but at 300 m+
     under 800p motion thin wire geometry aliases and pinches under decimation.
@@ -300,9 +439,7 @@ def _strip_thin_distant_wires(ob: bpy.types.Object) -> None:
     bm.verts.ensure_lookup_table()
     bm.faces.ensure_lookup_table()
 
-    bark_mat_idxs = {
-        mi for mi, m in enumerate(me.materials) if m is not None and "Bark" in m.name
-    }
+    bark_mat_idxs = {mi for mi, m in enumerate(me.materials) if m is not None and "Bark" in m.name}
     if not bark_mat_idxs:
         bm.free()
         return
@@ -312,7 +449,6 @@ def _strip_thin_distant_wires(ob: bpy.types.Object) -> None:
     for f in bm.faces:
         if f.index in visited or f.material_index not in bark_mat_idxs:
             continue
-        # Flood-fill connected component within bark material
         stack = [f]
         comp_faces: list[bmesh.types.BMFace] = []
         comp_verts: set[bmesh.types.BMVert] = set()
@@ -332,10 +468,10 @@ def _strip_thin_distant_wires(ob: bpy.types.Object) -> None:
         ys = [v.co.y for v in comp_verts]
         zs = [v.co.z for v in comp_verts]
         z_min, z_max = min(zs), max(zs)
-        # Hanging lianas sit high above ground (z_min > 3.0 m) and have tiny face count / surface area
         area = sum(cf.calc_area() for cf in comp_faces)
         span = max(max(xs) - min(xs), max(ys) - min(ys), z_max - z_min)
-        if z_min > 2.5 and area < 5.5 and span > 1.8:
+        # Thin liana vines are slender tubes (small area-to-span ratio, small total area)
+        if span > 2.0 and area < 14.0 and (area / max(span, 0.1)) < 1.35:
             to_delete.extend(comp_faces)
 
     if to_delete:
@@ -343,6 +479,75 @@ def _strip_thin_distant_wires(ob: bpy.types.Object) -> None:
         bm.to_mesh(me)
         me.update()
     bm.free()
+
+
+def _decimate_by_material(
+    ob: bpy.types.Object,
+    bark_ratio: float,
+    foliage_ratio: float,
+) -> bpy.types.Object:
+    """Decimate bark and foliage separately so smooth foliage cushions stay velvety."""
+    me = ob.data
+    mat_names = [m.name if m else "" for m in me.materials]
+    has_bark = any("Bark" in n for n in mat_names)
+    has_fol = any("Foliage" in n for n in mat_names)
+
+    # Single-material mesh (e.g., foliage-only understory billow)
+    if not (has_bark and has_fol):
+        ratio = foliage_ratio if has_fol else bark_ratio
+        if 0.0 < ratio < 0.999:
+            bpy.ops.object.select_all(action="DESELECT")
+            ob.select_set(True)
+            bpy.context.view_layer.objects.active = ob
+            dec = ob.modifiers.new("Decimate", "DECIMATE")
+            dec.decimate_type = "COLLAPSE"
+            dec.ratio = ratio
+            dec.use_collapse_triangulate = True
+            dec.delimit = {"MATERIAL", "UV"}
+            bpy.ops.object.modifier_apply(modifier="Decimate")
+        ob.data.validate(verbose=False)
+        return ob
+
+    # Split cleanly by material, apply distinct ratios, then rejoin
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    before = set(bpy.data.objects)
+    bpy.ops.mesh.separate(type="MATERIAL")
+    pieces = [ob] + [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
+
+    for piece in pieces:
+        pme = piece.data
+        if len(pme.polygons) == 0:
+            continue
+        first_mi = pme.polygons[0].material_index
+        mname = pme.materials[first_mi].name if first_mi < len(pme.materials) and pme.materials[first_mi] else ""
+        ratio = foliage_ratio if "Foliage" in mname else bark_ratio
+        if 0.0 < ratio < 0.999:
+            bpy.ops.object.select_all(action="DESELECT")
+            piece.select_set(True)
+            bpy.context.view_layer.objects.active = piece
+            dec = piece.modifiers.new("Decimate", "DECIMATE")
+            dec.decimate_type = "COLLAPSE"
+            dec.ratio = ratio
+            dec.use_collapse_triangulate = True
+            dec.delimit = {"MATERIAL", "UV"}
+            bpy.ops.object.modifier_apply(modifier="Decimate")
+        piece.data.validate(verbose=False)
+
+    bpy.ops.object.select_all(action="DESELECT")
+    valid_pieces = [p for p in pieces if len(p.data.polygons) > 0]
+    empty_pieces = [p for p in pieces if len(p.data.polygons) == 0]
+    for p in empty_pieces:
+        bpy.data.objects.remove(p, do_unlink=True)
+    for p in valid_pieces:
+        p.select_set(True)
+    bpy.context.view_layer.objects.active = valid_pieces[0]
+    if len(valid_pieces) > 1:
+        bpy.ops.object.join()
+    joined = bpy.context.view_layer.objects.active
+    joined.data.validate(verbose=False)
+    return joined
 
 
 def _extend_buried_root_bottom(
@@ -353,17 +558,17 @@ def _extend_buried_root_bottom(
     """Extend ONLY the already-buried bottom root ring downward to embed on steep hillsides.
 
     Measures the true outermost horizontal radius across all buried root vertices
-    (including kapok plank buttresses and banyan aerial prop roots) so zero outer
-    roots hover on 35-37 deg slopes from any yaw angle, and shifts bark UVs
-    proportionally so there is no texture stretching.
+    (including kapok plank buttresses, banyan aerial prop roots, and palmetto stems)
+    so zero outer roots hover on 35-37 deg slopes from any yaw angle, and shifts
+    bark UVs proportionally so there is no texture stretching.
     """
     me = ob.data
     zs = [v.co.z for v in me.vertices]
     cur_min_z = min(zs)
-    if cur_min_z > -1.0:
+    if cur_min_z > -0.8:
         return cur_min_z
 
-    band = cur_min_z + 0.20
+    band = cur_min_z + 0.22
     bottom_vidxs = {v.index for v in me.vertices if v.co.z <= band}
     r_root_max = max(math.hypot(me.vertices[i].co.x, me.vertices[i].co.y) for i in bottom_vidxs)
     target_min_z = min(min_root_floor_z, -(r_root_max * max_slope_tan + 0.85))
@@ -374,7 +579,6 @@ def _extend_buried_root_bottom(
     for i in bottom_vidxs:
         me.vertices[i].co.z += dz
 
-    # Keep vertical bark UVs proportional across the extended buried root skirt
     if me.uv_layers:
         uv_data = me.uv_layers[0].data
         for poly in me.polygons:
@@ -392,6 +596,7 @@ def _smooth_and_tint_tree(
     bark_tint: tuple[float, float, float],
     grove_z_min: float,
     grove_z_max: float,
+    understory_shade: bool = False,
 ) -> None:
     """Apply smooth shading with selective creases and smooth continuous `COLOR_0`.
 
@@ -399,20 +604,19 @@ def _smooth_and_tint_tree(
        and graphic rather than raw polygon grids.
     2. Averages loop `COLOR_0` per `(vertex, material)` to eliminate flat-shaded
        triangle-boundary color jumps, then applies per-tree tropical palette
-       separation and a gentle grove-wide sunlit-crown vs cool-underside gradient.
-    3. Splits only sharp intentional structural creases (> 52 deg, e.g., frond
-       midribs, buttress ridges, and flat bottom caps) via `EDGE_SPLIT`.
+       separation and a grove-wide sunlit-crown (#6BA346) vs cool-underside
+       (#24543D) gradient.
+    3. Splits only sharp intentional structural creases (> 58 deg, e.g., frond
+       margins, buttress spines, and flat buried bottom caps) via `EDGE_SPLIT`.
     """
     me = ob.data
     for p in me.polygons:
         p.use_smooth = True
     me.update()
 
-    # Smooth + tint vertex colors cleanly in sRGB luminance bounds
     col_attr = me.color_attributes.get("Color") or me.color_attributes[0]
     is_corner = col_attr.domain == "CORNER"
 
-    # Build map from material index -> is_foliage
     mat_is_fol: dict[int, bool] = {}
     for mi, m in enumerate(me.materials):
         mat_is_fol[mi] = bool(m is not None and "Foliage" in m.name)
@@ -420,7 +624,6 @@ def _smooth_and_tint_tree(
     sun_dir = Vector((0.40, -0.35, 0.85)).normalized()
 
     if is_corner:
-        # Accumulate per-(vertex, material) linear colors to remove flat-facet color steps
         acc: dict[tuple[int, int], list[float]] = defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])
         for poly in me.polygons:
             mi = poly.material_index
@@ -448,19 +651,27 @@ def _smooth_and_tint_tree(
                 lr, lg, lb = avg_lin[(vi, mi)]
                 sr, sg, sb = _lin_to_srgb(lr), _lin_to_srgb(lg), _lin_to_srgb(lb)
 
-                # Apply subtle per-tree hue/value variation + grove-wide vertical/sun shading
                 h_t = _clamp01((v.co.z - grove_z_min) / max(grove_z_max - grove_z_min, 1.0))
                 n_sun = _clamp01(v.normal.dot(sun_dir) * 0.5 + 0.5)
                 if is_fol:
-                    # Heroic sunlit upper crown warmth vs cool shaded rainforest under-canopy
-                    lift = _lerp(0.92, 1.07, 0.58 * h_t + 0.42 * n_sun)
-                    sr = sr * tint[0] * lift * _lerp(0.96, 1.04, h_t)
-                    sg = sg * tint[1] * lift
-                    sb = sb * tint[2] * lift * _lerp(1.05, 0.94, h_t)
-                    sr, sg, sb = _clamp_srgb_luma(sr, sg, sb, min_srgb_luma=0.56, max_srgb_luma=0.85)
+                    if understory_shade:
+                        # Rich cool deep-emerald understory billows (#24543D -> #3B7A47 top)
+                        u_h = _clamp01((v.co.z + 1.5) / 7.5)
+                        lift = _lerp(0.84, 0.98, 0.55 * u_h + 0.45 * n_sun)
+                        sr = sr * tint[0] * lift * _lerp(0.92, 1.00, u_h)
+                        sg = sg * tint[1] * lift
+                        sb = sb * tint[2] * lift * _lerp(1.06, 0.98, u_h)
+                        sr, sg, sb = _clamp_srgb_luma(sr, sg, sb, min_srgb_luma=0.56, max_srgb_luma=0.78)
+                    else:
+                        # Heroic sunlit upper crown warmth vs cool shaded rainforest under-canopy
+                        lift = _lerp(0.90, 1.09, 0.58 * h_t + 0.42 * n_sun)
+                        sr = sr * tint[0] * lift * _lerp(0.94, 1.05, h_t)
+                        sg = sg * tint[1] * lift
+                        sb = sb * tint[2] * lift * _lerp(1.06, 0.92, h_t)
+                        sr, sg, sb = _clamp_srgb_luma(sr, sg, sb, min_srgb_luma=0.56, max_srgb_luma=0.91)
                 else:
-                    # Rich grounded mossy trunks & buried roots without black crush
-                    root_ao = _lerp(0.88, 1.02, _clamp01((v.co.z + 2.5) / 6.0))
+                    # Grounded mossy trunks & buried roots without black crush
+                    root_ao = _lerp(0.88, 1.02, _clamp01((v.co.z + 2.5) / 6.5))
                     sr = sr * tint[0] * root_ao
                     sg = sg * tint[1] * root_ao
                     sb = sb * tint[2] * root_ao
@@ -468,7 +679,6 @@ def _smooth_and_tint_tree(
 
                 col_attr.data[li].color = (_srgb_to_lin(sr), _srgb_to_lin(sg), _srgb_to_lin(sb), 1.0)
     else:
-        # POINT domain fallback
         v_fol: dict[int, bool] = {}
         for poly in me.polygons:
             is_fol = mat_is_fol.get(poly.material_index, False)
@@ -480,17 +690,17 @@ def _smooth_and_tint_tree(
             c = col_attr.data[vi].color
             sr, sg, sb = _lin_to_srgb(c[0]), _lin_to_srgb(c[1]), _lin_to_srgb(c[2])
             h_t = _clamp01((v.co.z - grove_z_min) / max(grove_z_max - grove_z_min, 1.0))
-            lift = _lerp(0.93, 1.06, h_t) if is_fol else _lerp(0.90, 1.02, _clamp01((v.co.z + 2.5) / 6.0))
-            sr, sg, sb = _clamp_srgb_luma(sr * tint[0] * lift, sg * tint[1] * lift, sb * tint[2] * lift, 0.56, 0.85)
+            lift = _lerp(0.92, 1.06, h_t) if is_fol else _lerp(0.90, 1.02, _clamp01((v.co.z + 2.5) / 6.0))
+            sr, sg, sb = _clamp_srgb_luma(sr * tint[0] * lift, sg * tint[1] * lift, sb * tint[2] * lift, 0.56, 0.90)
             col_attr.data[vi].color = (_srgb_to_lin(sr), _srgb_to_lin(sg), _srgb_to_lin(sb), 1.0)
 
-    # Selective sharp creases on true structural edges (> 60 deg) while keeping organic cushions velvety smooth
+    # Selective sharp creases on true structural edges (> 58 deg) while keeping organic cushions velvety smooth
     bpy.ops.object.select_all(action="DESELECT")
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     es = ob.modifiers.new("EdgeSplit", "EDGE_SPLIT")
     es.use_edge_angle = True
-    es.split_angle = math.radians(60.0)
+    es.split_angle = math.radians(58.0)
     es.use_edge_sharp = False
     bpy.ops.object.modifier_apply(modifier="EdgeSplit")
     ob.data.validate(verbose=False)
@@ -498,32 +708,36 @@ def _smooth_and_tint_tree(
 
 def build_jungle_clump(
     name: str,
-    specs: list[
-        tuple[str, float, float, float, float, float, float, tuple[float, float, float], tuple[float, float, float]]
-    ],
+    specs: list[TreePartSpec],
     mat_cache: dict[str, bpy.types.Material],
     max_slope_tan: float = 0.75,
-    min_root_floor_z: float = -5.2,
+    min_root_floor_z: float = -6.125,
 ) -> bpy.types.Object:
-    """Compose hero jungle trees into one smooth-shaded, grounded, deduplicated grove mesh."""
+    """Compose revised Wave 1 hero jungle trees into one closed, smooth-shaded, grounded grove mesh."""
     parts: list[bpy.types.Object] = []
     grove_z_min = 0.0
-    grove_z_max = 18.2
+    grove_z_max = 18.8
 
-    for idx, (asset_id, x, y, z_off, yaw_deg, scale, dec_ratio, fol_tint, bark_tint) in enumerate(specs):
-        ob = _import_hero_mesh(asset_id, mat_cache)
-        ob.name = f"_part_{name}_{idx}_{asset_id}"
+    for idx, spec in enumerate(specs):
+        ob = _import_hero_mesh(spec.asset_id, mat_cache)
+        ob.name = f"_part_{name}_{idx}_{spec.asset_id}"
 
+        sx, sy, sz = spec.scale
         xf = (
-            Matrix.Translation((x, y, z_off))
-            @ Euler((0.0, 0.0, math.radians(yaw_deg)), "XYZ").to_matrix().to_4x4()
-            @ Matrix.Diagonal((scale, scale, scale, 1.0))
+            Matrix.Translation((spec.x_m, spec.y_m, spec.z_offset_m))
+            @ Euler((0.0, 0.0, math.radians(spec.yaw_deg)), "XYZ").to_matrix().to_4x4()
+            @ Matrix.Diagonal((sx, sy, sz, 1.0))
         )
         ob.data.transform(xf)
         ob.data.update()
 
-        # Weld imported flat-split vertices into clean manifold shells, strip thin
-        # distant-shimmering hanging lianas on kapok, then decimate gently per tree.
+        if spec.foliage_only:
+            _strip_bark_faces(ob)
+
+        if spec.asset_id == "pp_jungle_1":
+            _strip_thin_distant_wires(ob)
+
+        # Weld imported UV/normal-split vertices into clean manifold shells
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
         bpy.context.view_layer.objects.active = ob
@@ -532,24 +746,22 @@ def build_jungle_clump(
         weld.merge_threshold = 0.0005
         bpy.ops.object.modifier_apply(modifier="Weld")
 
-        if asset_id == "pp_jungle_1":
-            _strip_thin_distant_wires(ob)
+        # Decimate bark and foliage with separate ratios so canopy silhouettes stay smooth
+        ob = _decimate_by_material(ob, spec.bark_decimate, spec.foliage_decimate)
 
-        if 0.0 < dec_ratio < 1.0:
-            dec = ob.modifiers.new("Decimate", "DECIMATE")
-            dec.decimate_type = "COLLAPSE"
-            dec.ratio = dec_ratio
-            dec.use_collapse_triangulate = True
-            dec.delimit = {"MATERIAL", "UV"}
-            bpy.ops.object.modifier_apply(modifier="Decimate")
-
-        ob.data.validate(verbose=False)
-
-        # Extend buried root bottoms to embed cleanly on 35-37 deg jungle slopes
-        _extend_buried_root_bottom(ob, max_slope_tan=max_slope_tan, min_root_floor_z=min_root_floor_z)
+        # Extend buried root bottoms on all full trees to embed cleanly on 35-37 deg jungle slopes
+        if not spec.foliage_only:
+            _extend_buried_root_bottom(ob, max_slope_tan=max_slope_tan, min_root_floor_z=min_root_floor_z)
 
         # Apply smooth shading + selective sharp creases + smooth grove-tinted COLOR_0
-        _smooth_and_tint_tree(ob, fol_tint, bark_tint, grove_z_min=grove_z_min, grove_z_max=grove_z_max)
+        _smooth_and_tint_tree(
+            ob,
+            spec.foliage_tint,
+            spec.bark_tint,
+            grove_z_min=grove_z_min,
+            grove_z_max=grove_z_max,
+            understory_shade=spec.understory_shade,
+        )
 
         parts.append(ob)
 
@@ -563,6 +775,7 @@ def build_jungle_clump(
     grove = bpy.context.view_layer.objects.active
     grove.name = name
     grove.data.name = name
+    grove.rotation_mode = "XYZ"
     grove.location = (0.0, 0.0, 0.0)
     grove.rotation_euler = (0.0, 0.0, 0.0)
     grove.scale = (1.0, 1.0, 1.0)
@@ -814,7 +1027,7 @@ def export_and_verify(obj: bpy.types.Object) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Preview Contact Sheet & 300 m+ Distant Hillside Verification
+# Preview Contact Sheet, 4-Angle Turntable & 320 m+ Distant Hillside Verification
 # ---------------------------------------------------------------------------
 
 
@@ -872,20 +1085,47 @@ def _render_panel(
     bpy.data.objects.remove(cam, do_unlink=True)
 
 
+def _stitch_2x2(paths: list[str], pw: int, ph: int, out_path: str) -> None:
+    ow, oh = pw * 2, ph * 2
+    out = np.zeros((oh, ow, 4), dtype=np.float32)
+    offsets = [(0, ph), (pw, ph), (0, 0), (pw, 0)]
+    for p_path, (ox, oy) in zip(paths, offsets):
+        im = bpy.data.images.load(p_path, check_existing=False)
+        arr = np.array(im.pixels[:], dtype=np.float32).reshape(ph, pw, 4)
+        out[oy : oy + ph, ox : ox + pw] = arr
+        bpy.data.images.remove(im)
+        os.remove(p_path)
+    out[:, pw - 2 : pw + 2] = (0.08, 0.11, 0.16, 1.0)
+    out[ph - 2 : ph + 2, :] = (0.08, 0.11, 0.16, 1.0)
+
+    sheet = bpy.data.images.new(os.path.basename(out_path), ow, oh, alpha=False)
+    sheet.pixels.foreach_set(out.ravel())
+    sheet.file_format = "PNG"
+    sheet.filepath_raw = out_path
+    sheet.save()
+    bpy.data.images.remove(sheet)
+    print(f"wrote {out_path} ({ow}x{oh})")
+
+
 def render_previews(
     clump: bpy.types.Object,
     mat_cache: dict[str, bpy.types.Material],
-) -> tuple[str, str]:
-    """Render 4-panel contact sheet + 300 m+ distant jungle hillside read check.
+) -> tuple[str, str, str]:
+    """Render 4-panel contact sheet, 4-angle turntable, and 320 m+ distant hillside read check.
 
     Contact sheet (`pp_jungle_clumps.png`):
-      TL: Eye-level hero 3/4 view of `pp_jungle_clump_a` on jungle floor
-      TR: Elevated 3/4 rear/side views (rotated 120 deg & 240 deg) checking 360-deg silhouette
-      BL: 35-deg steep jungle hillside embed test (0 deg & 180 deg) proving ZERO floating roots
-      BR: Side-by-side scale/quality check next to single hero `pp_jungle_1` (kapok) & `pp_jungle_2` (palm)
+      TL: Close eye-level hero 3/4 view of `pp_jungle_clump_a` on bright contrast test ground
+      TR: Elevated 3/4 view of two rotated copies (95 deg & 220 deg) checking asymmetry & closure
+      BL: 35-deg steep hillside embed test (0 deg & 180 deg) proving zero floating roots
+      BR: Side-by-side cohesion check next to revised hero `pp_jungle_1`, `pp_jungle_3`, `pp_jungle_4`
+
+    Turntable (`pp_jungle_clump_a_turntable.png`):
+      4 eye-level azimuths (0, 90, 180, 270 deg) verifying 360-deg silhouette asymmetry
+      and zero bare-trunk ground bleed-through against bright test ground.
 
     Distant hillside (`pp_jungle_clump_distant.png`):
-      Clustered jungle mountainside viewed from ~320 m away checking travel-poster canopy read.
+      Clustered 20-deg tropical mountainside viewed from ~320 m away checking closed
+      rainforest canopy sea & absence of copy-pasted cupcake stamping.
     """
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     clump.hide_render = True
@@ -893,17 +1133,21 @@ def render_previews(
     hero_kapok = _import_hero_mesh("pp_jungle_1", mat_cache)
     hero_kapok.name = "_ref_pp_jungle_1"
     hero_kapok.hide_render = True
-    hero_palm = _import_hero_mesh("pp_jungle_2", mat_cache)
-    hero_palm.name = "_ref_pp_jungle_2"
-    hero_palm.hide_render = True
+    hero_fig = _import_hero_mesh("pp_jungle_3", mat_cache)
+    hero_fig.name = "_ref_pp_jungle_3"
+    hero_fig.hide_render = True
+    hero_palmetto = _import_hero_mesh("pp_jungle_4", mat_cache)
+    hero_palmetto.name = "_ref_pp_jungle_4"
+    hero_palmetto.hide_render = True
 
     scene = bpy.context.scene
     world = scene.world or bpy.data.worlds.new("JungleClumpWorld")
     scene.world = world
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs[0].default_value = (0.56, 0.76, 0.74, 1.0)
-        bg.inputs[1].default_value = 0.85
+        # Luminous seafoam-teal tropical sky matching docs/jungle-kit.md
+        bg.inputs[0].default_value = (0.46, 0.72, 0.64, 1.0)
+        bg.inputs[1].default_value = 0.88
 
     bpy.ops.object.light_add(type="SUN")
     sun = bpy.context.active_object
@@ -912,10 +1156,12 @@ def render_previews(
     sun.data.color = (1.0, 0.95, 0.84)
     sun.rotation_euler = (math.radians(46.0), math.radians(10.0), math.radians(-38.0))
 
-    ground_mat = _make_flat_mat("_prev_jungle_floor", (0.19, 0.34, 0.17, 1.0))
+    # Deliberately bright contrast ground on close/turntable checks so ANY ground bleed-through pops out
+    bright_ground_mat = _make_flat_mat("_prev_bright_test_ground", (0.24, 0.38, 0.21, 1.0))
+    # Authentic forest-floor loam (#2F5934 -> linear ~0.029, 0.100, 0.034; slightly lifted for harsh gap test)
+    slope_ground_mat = _make_flat_mat("_prev_jungle_loam", (0.12, 0.24, 0.12, 1.0))
 
     pw, ph = 960, 540
-    tmp = [os.path.join(PREVIEW_DIR, f"_tmp_jc_{i}.png") for i in range(4)]
 
     def clear_stage() -> None:
         for ob in list(bpy.data.objects):
@@ -932,107 +1178,115 @@ def render_previews(
         d = src.copy()
         d.data = src.data
         d.name = f"_stage_{tag}_{src.name}"
+        d.rotation_mode = "XYZ"
         d.location = loc
         d.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
         d.scale = (scale, scale, scale)
         d.hide_render = False
         bpy.context.collection.objects.link(d)
 
-    # Panel 0 (TL): Eye-level hero angle of pp_jungle_clump_a
+    # --- 1. Main 4-panel contact sheet (`pp_jungle_clumps.png`) ---
+    tmp = [os.path.join(PREVIEW_DIR, f"_tmp_jc_{i}.png") for i in range(4)]
+
+    # Panel 0 (TL): Close eye-level hero 3/4 view
     clear_stage()
     bpy.ops.mesh.primitive_plane_add(size=320.0, location=(0.0, 0.0, 0.0))
     g = bpy.context.active_object
     g.name = "_stage_ground"
-    g.data.materials.append(ground_mat)
+    g.data.materials.append(bright_ground_mat)
     place_copy(clump, "tl", (0.0, 0.0, 0.0), 0.0)
-    _render_panel(scene, Vector((0.0, -48.0, 8.5)), Vector((0.0, 0.0, 8.2)), 42.0, pw, ph, tmp[0])
+    _render_panel(scene, Vector((2.0, -54.0, 8.2)), Vector((0.0, 0.0, 8.0)), 42.0, pw, ph, tmp[0])
 
     # Panel 1 (TR): Elevated 3/4 view of two rotated copies (95 deg & 220 deg)
     clear_stage()
     bpy.ops.mesh.primitive_plane_add(size=320.0, location=(0.0, 0.0, 0.0))
     g = bpy.context.active_object
     g.name = "_stage_ground"
-    g.data.materials.append(ground_mat)
-    place_copy(clump, "tr_a", (-15.0, 0.0, 0.0), 95.0)
-    place_copy(clump, "tr_b", (15.0, 0.0, 0.0), 220.0)
-    _render_panel(scene, Vector((6.0, -76.0, 38.0)), Vector((0.0, 0.0, 7.0)), 40.0, pw, ph, tmp[1])
+    g.data.materials.append(bright_ground_mat)
+    place_copy(clump, "tr_a", (-18.0, 0.0, 0.0), 95.0)
+    place_copy(clump, "tr_b", (18.0, 0.0, 0.0), 220.0)
+    _render_panel(scene, Vector((6.0, -86.0, 42.0)), Vector((0.0, 0.0, 7.0)), 40.0, pw, ph, tmp[1])
 
     # Panel 2 (BL): 35-deg steep hillside embed test (0 deg & 180 deg)
     clear_stage()
     slope_ang = math.radians(35.0)
     tan_s = math.tan(slope_ang)
-    bpy.ops.mesh.primitive_plane_add(size=260.0, location=(0.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_plane_add(size=280.0, location=(0.0, 0.0, 0.0))
     g = bpy.context.active_object
     g.name = "_stage_slope"
     g.rotation_euler = (0.0, slope_ang, 0.0)
-    g.data.materials.append(ground_mat)
-    place_copy(clump, "bl_0", (-15.0, 0.0, 15.0 * tan_s), 0.0)
-    place_copy(clump, "bl_180", (15.0, 0.0, -15.0 * tan_s), 180.0)
-    _render_panel(scene, Vector((4.0, -98.0, 11.0)), Vector((0.0, 0.0, 8.0)), 38.0, pw, ph, tmp[2])
+    g.data.materials.append(bright_ground_mat)
+    place_copy(clump, "bl_0", (-17.0, 0.0, 17.0 * tan_s), 0.0)
+    place_copy(clump, "bl_180", (17.0, 0.0, -17.0 * tan_s), 180.0)
+    _render_panel(scene, Vector((4.0, -108.0, 12.0)), Vector((0.0, 0.0, 8.0)), 38.0, pw, ph, tmp[2])
 
-    # Panel 3 (BR): Side-by-side scale & visual cohesion next to single hero kapok & palm
+    # Panel 3 (BR): Side-by-side scale & visual cohesion next to revised Wave 1 heroes
     clear_stage()
-    bpy.ops.mesh.primitive_plane_add(size=300.0, location=(0.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_plane_add(size=320.0, location=(0.0, 0.0, 0.0))
     g = bpy.context.active_object
     g.name = "_stage_ground"
-    g.data.materials.append(ground_mat)
-    place_copy(hero_kapok, "br_hk", (-21.0, -2.0, 0.0), 15.0)
-    place_copy(clump, "br_clump", (1.5, 1.5, 0.0), 15.0)
-    place_copy(hero_palm, "br_hp", (21.5, -2.0, 0.0), -35.0)
-    _render_panel(scene, Vector((0.0, -76.0, 9.5)), Vector((0.0, 0.0, 8.0)), 40.0, pw, ph, tmp[3])
-
-    ow, oh = pw * 2, ph * 2
-    out = np.zeros((oh, ow, 4), dtype=np.float32)
-    offsets = [(0, ph), (pw, ph), (0, 0), (pw, 0)]
-    for p_path, (ox, oy) in zip(tmp, offsets):
-        im = bpy.data.images.load(p_path, check_existing=False)
-        arr = np.array(im.pixels[:], dtype=np.float32).reshape(ph, pw, 4)
-        out[oy : oy + ph, ox : ox + pw] = arr
-        bpy.data.images.remove(im)
-        os.remove(p_path)
-    out[:, pw - 2 : pw + 2] = (0.08, 0.11, 0.16, 1.0)
-    out[ph - 2 : ph + 2, :] = (0.08, 0.11, 0.16, 1.0)
+    g.data.materials.append(bright_ground_mat)
+    place_copy(hero_kapok, "br_hk", (-26.0, -2.0, 0.0), 15.0)
+    place_copy(clump, "br_clump", (0.5, 2.0, 0.0), 10.0)
+    place_copy(hero_fig, "br_hf", (23.0, -1.0, 0.0), -25.0)
+    place_copy(hero_palmetto, "br_hp", (31.5, -5.0, 0.0), -40.0)
+    _render_panel(scene, Vector((2.0, -88.0, 9.5)), Vector((2.0, 0.0, 8.0)), 40.0, pw, ph, tmp[3])
 
     sheet_path = os.path.join(PREVIEW_DIR, "pp_jungle_clumps.png")
-    sheet = bpy.data.images.new("pp_jungle_clumps_sheet", ow, oh, alpha=False)
-    sheet.pixels.foreach_set(out.ravel())
-    sheet.file_format = "PNG"
-    sheet.filepath_raw = sheet_path
-    sheet.save()
-    bpy.data.images.remove(sheet)
-    print(f"wrote {sheet_path} ({ow}x{oh})")
+    _stitch_2x2(tmp, pw, ph, sheet_path)
 
-    # Bonus verification render: 300 m+ tropical mountainside canopy read
+    # --- 2. 4-angle eye-level turntable (`pp_jungle_clump_a_turntable.png`) ---
+    tt_tmp = [os.path.join(PREVIEW_DIR, f"_tmp_jct_{i}.png") for i in range(4)]
+    for ti, yaw in enumerate((0.0, 90.0, 180.0, 270.0)):
+        clear_stage()
+        bpy.ops.mesh.primitive_plane_add(size=320.0, location=(0.0, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_stage_ground"
+        g.data.materials.append(bright_ground_mat)
+        place_copy(clump, f"tt_{ti}", (0.0, 0.0, 0.0), yaw)
+        _render_panel(scene, Vector((0.0, -56.0, 6.0)), Vector((0.0, 0.0, 7.8)), 42.0, pw, ph, tt_tmp[ti])
+
+    tt_path = os.path.join(PREVIEW_DIR, "pp_jungle_clump_a_turntable.png")
+    _stitch_2x2(tt_tmp, pw, ph, tt_path)
+
+    # --- 3. 320 m+ distant tropical mountainside canopy sea (`pp_jungle_clump_distant.png`) ---
     clear_stage()
-    # +20 deg rotation around +X tilts +Y upward (away from camera) to form a rising jungle ridge
     ridge_ang = math.radians(20.0)
     tan_r = math.tan(ridge_ang)
-    bpy.ops.mesh.primitive_plane_add(size=640.0, location=(0.0, 40.0, 18.0))
+    bpy.ops.mesh.primitive_plane_add(size=720.0, location=(0.0, 40.0, 18.0))
     ridge = bpy.context.active_object
     ridge.name = "_stage_ridge"
     ridge.rotation_euler = (ridge_ang, 0.0, 0.0)
-    ridge.data.materials.append(ground_mat)
+    ridge.data.materials.append(slope_ground_mat)
 
-    # Scatter a dense tropical canopy slope at varied yaw/scale ~310..390 m from camera
+    # Organic clustered rainforest canopy slope (jittered XY, varied yaw & scale [0.95..1.45])
     placements = [
-        (-86.0, -18.0, 12.0, 1.25),
-        (-56.0, -24.0, 95.0, 1.15),
-        (-26.0, -16.0, 188.0, 1.32),
-        (4.0, -22.0, 274.0, 1.20),
-        (36.0, -14.0, 48.0, 1.38),
-        (68.0, -18.0, 142.0, 1.18),
-        (94.0, -10.0, 232.0, 1.28),
-        (-74.0, 14.0, 205.0, 1.40),
-        (-42.0, 10.0, 310.0, 1.30),
-        (-10.0, 16.0, 65.0, 1.45),
-        (22.0, 12.0, 160.0, 1.28),
-        (54.0, 18.0, 290.0, 1.36),
-        (84.0, 14.0, 35.0, 1.22),
-        (-58.0, 48.0, 130.0, 1.42),
-        (-22.0, 50.0, 245.0, 1.35),
-        (14.0, 52.0, 15.0, 1.48),
-        (48.0, 48.0, 112.0, 1.32),
-        (78.0, 46.0, 200.0, 1.38),
+        # Lower organic hillside fringe
+        (-98.0, -28.0, 18.0, 1.12),
+        (-74.0, -16.0, 146.0, 1.30),
+        (-48.0, -30.0, 265.0, 1.06),
+        (-22.0, -19.0, 74.0, 1.36),
+        (4.0, -29.0, 198.0, 1.18),
+        (31.0, -15.0, 316.0, 1.40),
+        (58.0, -27.0, 108.0, 1.10),
+        (85.0, -18.0, 240.0, 1.28),
+        # Mid-slope interlocking swells
+        (-86.0, 9.0, 212.0, 1.34),
+        (-59.0, 1.0, 34.0, 1.22),
+        (-33.0, 14.0, 155.0, 1.44),
+        (-6.0, 3.0, 288.0, 1.20),
+        (19.0, 16.0, 62.0, 1.38),
+        (47.0, 5.0, 176.0, 1.26),
+        (74.0, 17.0, 302.0, 1.18),
+        (98.0, 4.0, 84.0, 1.32),
+        # Upper ridge swells
+        (-72.0, 40.0, 118.0, 1.42),
+        (-45.0, 32.0, 248.0, 1.26),
+        (-16.0, 44.0, 14.0, 1.45),
+        (12.0, 34.0, 134.0, 1.30),
+        (39.0, 46.0, 272.0, 1.42),
+        (68.0, 36.0, 88.0, 1.24),
+        (91.0, 42.0, 195.0, 1.36),
     ]
     for pi, (px, py, pyaw, pscale) in enumerate(placements):
         pz = 18.0 + (py - 40.0) * tan_r
@@ -1042,7 +1296,7 @@ def render_previews(
     _render_panel(
         scene,
         Vector((0.0, -330.0, 16.0)),
-        Vector((0.0, 16.0, 20.0)),
+        Vector((0.0, 14.0, 20.0)),
         48.0,
         1280,
         720,
@@ -1052,11 +1306,10 @@ def render_previews(
     print(f"wrote {dist_path} (1280x720)")
 
     clear_stage()
-    bpy.data.objects.remove(hero_kapok, do_unlink=True)
-    bpy.data.objects.remove(hero_palm, do_unlink=True)
-    bpy.data.objects.remove(sun, do_unlink=True)
+    for ref in (hero_kapok, hero_fig, hero_palmetto, sun):
+        bpy.data.objects.remove(ref, do_unlink=True)
     clump.hide_render = False
-    return sheet_path, dist_path
+    return sheet_path, tt_path, dist_path
 
 
 def clear_scene() -> None:
@@ -1074,7 +1327,7 @@ def main() -> int:
         JUNGLE_A_SPECS,
         mat_cache,
         max_slope_tan=0.75,
-        min_root_floor_z=-5.2,
+        min_root_floor_z=-6.125,
     )
 
     if do_export:

@@ -71,82 +71,82 @@
   ],
   "images": [
     {
-      "name": "rock_mossline.png",
-      "uri": "../textures/rock_mossline.png"
+      "name": "stone_karst_mossy.png",
+      "uri": "../textures/stone_karst_mossy.png"
     }
   ],
   "accessors": [
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 971,
+      "count": 1350,
       "max": [
-        5.576645374298096,
-        9.199999809265137,
-        4.553136348724365
+        5.989377021789551,
+        9.800000190734863,
+        4.627809047698975
       ],
       "min": [
-        -5.583464622497559,
+        -5.9314446449279785,
         -5.5,
-        -4.61558198928833
+        -4.671231269836426
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 971,
+      "count": 1350,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 971,
+      "count": 1350,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 971,
+      "count": 1350,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 1782,
+      "count": 2124,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 11652,
+      "byteLength": 16200,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 11652,
-      "byteOffset": 11652,
+      "byteLength": 16200,
+      "byteOffset": 16200,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 7768,
-      "byteOffset": 23304,
+      "byteLength": 10800,
+      "byteOffset": 32400,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 7768,
-      "byteOffset": 31072,
+      "byteLength": 10800,
+      "byteOffset": 43200,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 3564,
-      "byteOffset": 38840,
+      "byteLength": 4248,
+      "byteOffset": 54000,
       "target": 34963
     }
   ],
@@ -158,7 +158,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 42404,
+      "byteLength": 58248,
       "uri": "pp_cliff_moss_a.bin"
     }
   ]

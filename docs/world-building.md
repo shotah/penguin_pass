@@ -1,14 +1,16 @@
 # World-building architecture and biome kit proposal
 
-> **Status:** Crate extraction X1–X7 and world-isolation closeout L1–L9 have
-> landed. Landmark kits are kit-only; `pp-view` no longer re-exports ground
-> or scatter. World shaders live under `pp-godot/src/world/shaders/` with
-> `include_str!`. W3 upload pacing and **N1** (`pp-atmosphere`) are landed.
-> Section 13 owner decisions are recorded; open world work uses **N2–N7**
-> (optional **N8**) in Section 11.5 and the slice map below. Landed slices keep their X / L / W /
-> C labels in history tables; use the map when translating old W / L ids.
-> The unfinished `jungle` kit is unchanged. Shipped routes, v1
-> `pp_routegen::generate` fingerprints, and `chunk_seed` stay locked.
+> **Status:** Crate extraction X1–X7, closeout L1–L9, data slices W1–W3, **N1**
+> (`pp-atmosphere`), **N2** (closed streaming for every closed course), and **N4**
+> (generator card; route packs own authored picker cards) have landed. Landmark
+> kits are kit-only; `pp-view` no longer re-exports ground or scatter. World
+> shaders live under `pp-godot/src/world/shaders/` with `include_str!`. File
+> splits **N8–N11** have landed. **N6** (jungle kit) has landed. Open world
+> work is **N3**, **N5**, and **N7**. See Section 14. Landed slices keep
+> their X / L / W / C labels in history tables; use the slice map when translating
+> old W / L ids. Jungle kit detail lives in
+> [jungle-kit.md](jungle-kit.md). Shipped routes, v1 `pp_routegen::generate`
+> fingerprints, and `chunk_seed` stay locked.
 
 This document is the world-stack map, the change-isolation rules, and the
 closeout plan. Course-pack registration stays in
@@ -41,7 +43,7 @@ Related specs that remain authoritative:
 
 ### Slice ID map
 
-Open and newly decided world work uses one sequential list **N1**, **N2**, …
+World feature work uses one sequential list **N1**, **N2**, … (open or done).
 Course-isolation **C** numbers stay in [course-isolation.md](course-isolation.md);
 this map does not rename them. Landed extraction **X1–X7**, closeout **L1–L9**,
 and data slices **W1–W3** keep their historical ids in Sections 2 and 11.4.
@@ -49,13 +51,16 @@ and data slices **W1–W3** keep their historical ids in Sections 2 and 11.4.
 | New id | Concern | Old id | Status |
 | --- | --- | --- | --- |
 | **N1** | Extract `pp-atmosphere` (hour, weather, moon, look numbers) | — | **Done** |
-| **N2** | Closed streaming for every closed course; backdrop stays loaded | W5 | Open |
+| **N2** | Closed streaming for every closed course; backdrop stays loaded | W5 | **Done** |
 | **N3** | Endless solitary cruise: background `Field`, theme, horizon | W6 | Open |
-| **N4** | Generator card; route packs own authored picker cards | W4 | Open |
+| **N4** | Generator card; route packs own authored picker cards | W4 | **Done** |
 | **N5** | Endless landmarks and climb cues (solitary) | W7 | Open |
-| **N6** | Jungle kit spin-off — [jungle-kit.md](jungle-kit.md) | W8 | Open |
+| **N6** | Jungle kit spin-off — [jungle-kit.md](jungle-kit.md) | W8 | **Done** |
 | **N7** | Next flagship course | W9 | Open |
-| **N8** | Optional `pp-ground` `heightfield.rs` split | L10 | Optional |
+| **N8** | Split `pp-ground` `heightfield.rs` | L10 | **Done** |
+| **N9** | Split `pp-world-mesh` `bake.rs` | — | **Done** |
+| **N10** | Split `pp-godot` `game.rs` | — | **Done** |
+| **N11** | Split `pp-session` `session.rs` | — | **Done** |
 
 ---
 
@@ -87,7 +92,7 @@ pp-session    ride tick, catalog, settings
 | Route and physics | `pp-course` | Parses `route.json`, integrates the centerline, reverses directional fields, runs `./x course-check`. |
 | Theme JSON | `pp-theme`, `godot/themes/` | Parse, defaults, validation. `Theme.landmarks` is the auto-placement table. Godot `theme.rs` only reads the file. |
 | Ground | `pp-ground` | `Field::height`, relief, road index, hydro, gallery, village pads, branch roads, `GroundPlan`. |
-| Chunks | `pp-world`, Godot `world/stream.rs` | 128 m planner. Closed courses bake through `pp-world-mesh`. Endless streams. |
+| Chunks | `pp-world`, Godot `world/stream.rs` | 128 m `ChunkPlanner`. Closed courses use `ClosedWorld` (start window + backdrop, then tick streaming). Endless uses `EndlessWorld`. Settings `view_distance_m` drives near radius and lookahead on both modes (`PlannerConfig::from_view_distance_m`). |
 | Scatter | `pp-scatter`, Godot `world/scenery.rs` | Deterministic chunk instances. Godot uploads MultiMesh. |
 | Landmarks and life | `pp-place`, `godot/kits/`, Godot `world/landmarks/` | Placement from `Theme.landmarks` and pinned route ids. Layout is kit `props` plus `ops`. Godot loads `res://kits` and executes ops. |
 | Mesh bake | `pp-world-mesh`, Godot `loader.rs` / `upload.rs` | Godot-free `PreparedWorld`. Godot uploads under the frame budget. |
@@ -115,10 +120,17 @@ not edit `pp-godot`.
 | **W1 / C4** | Theme JSON carries `label`, `climate`, `ground_style`, `horizon`, `water`, `audio`, `lint`, `atmosphere`, `landmarks`. |
 | **W2 / C5 / C8** | Horizon, ground style, crowds, ambience, labels, lint caps, and auto-landmarks read `Theme` fields. |
 | **C7** | Penguin Pass terrain fallbacks are deleted. The shipped route pins `village` and `hut`. |
+| **W3** | Godot upload paces uncached Catalog glTF loads (one cold mesh per upload step). |
+| **N1** | `pp-atmosphere` owns hour, weather, moon, and look numbers; Godot paints unchanged. |
+| **N2** | Every closed course uses `ClosedWorld` and `ChunkPlanner`. Install uploads a short start window and start-window roads; backdrop, bridges, landmarks, and later chunks stream on ticks. Backdrop stays for the lap. `Field::height` stays authoritative. |
+| **N4** | Default catalog has one **New route** card (`CourseChoice::catalog_generator`). New generator rides use `generate_organic`. v1 `generate` stays for saved seeds. Authored route packs own picker cards via pack metadata. |
 
 Startup also stopped waiting on the generated course catalog:
 `register_routes` skips default pack ids without building every preset
 route on the ready path.
+
+Asset manifests live under `godot/assets/manifests/`. Course packs live under
+`courses/<id>/` (generators) and `godot/routes/<id>/` (shipped `route.json`).
 
 ---
 
@@ -127,7 +139,8 @@ route on the ready path.
 1. **Single `Field::height`.** Exact roadbed near the corridor, baked relief
    outside 192 m, O(1) zone weights. Crates that evaluate height on the load
    path keep `opt-level = 3` in dev.
-2. **Off-thread bake, budgeted upload, `staging_world` swap.**
+2. **Off-thread bake, budgeted upload, `staging_world` swap.** Closed courses
+   prime a start window and backdrop, then stream the lap (**N2**).
 3. **`chunk_seed`, planner hysteresis, scatter checksum gates.**
 4. **Declarative `route.json`.** Zones, landmarks, rivers, water table,
    galleries, crossings, surfaces, named segments, branch roads, horizon
@@ -304,8 +317,10 @@ only the pack.
 Biome manifest: sky, sun, fog, ground, relief, scatter, `label`,
 `climate`, `ground_style`, `horizon`, `water`, `audio`, `lint`,
 `atmosphere`, `landmarks`. Shipped alpine, desert, farmland, and jungle
-files already carry these blocks. Jungle still has `"landmarks": []`,
-alpine audio, alpine meadow ground, and willow dock trees.
+files carry these blocks. `jungle.json` uses `ground_style` `jungle_canopy`,
+tropical audio, hot climate, full landmark kit ids, jungle horizon hero and
+massifs, and `dock_tree_pair_id` `pp_jungle_dock_2` beside `pp_jungle_dock_1`.
+Visual shot review still follows [jungle-kit.md](jungle-kit.md).
 
 ### C. Kit JSON
 
@@ -358,8 +373,10 @@ A new mesh lands in this order, one model and one pass per worker:
 
 A new landmark id that uses existing ops does not add a Godot composer.
 
-Jungle still lacks distant canopy clumps, a mossy cliff rib, landmark
-kits, and a jungle horizon recipe. Farmland reuses alpine audio.
+The jungle kit (**N6**) is wired: canopy ground, tropical audio, karst
+horizon, dock pair, and landmark kits. Farmland reuses alpine audio. A
+built-in jungle loop is **N7**. Detail is in
+[jungle-kit.md](jungle-kit.md).
 
 ---
 
@@ -377,8 +394,8 @@ op can express the layout.
 
 **Retune Millbrook water-table carve.** `pp-ground` `hydro.rs` and tests.
 
-**Add a 35 km generated loop.** Catalog and generator only, after windowed
-closed streaming exists.
+**Add a long generated loop.** Use the generator card (terrain, theme,
+distance, seed). Closed streaming (**N2**) already window-loads the corridor.
 
 **Change chase-camera headroom.** `pp-view` camera plus Godot painter.
 
@@ -386,28 +403,30 @@ closed streaming exists.
 
 ## 10. Generated-world gaps
 
-Close these using owner decisions in Section 13 and the open slices in
-Section 11.5 (ids **N2–N7**).
+Close these using owner decisions in Section 13 and open slices **N3–N7**
+(Section 11.5 and Section 14).
 
-1. **Long closed loops still bake the whole course up front.**
-   `prepare_closed_world` lives in `pp-world-mesh`. `ChunkPlanner` already
-   wraps closed loops.
-2. **Generated picker rows still use v1 geometry.** `generate_organic`
-   exists and is lint-clean. `CourseChoice` still calls v1 `generate`.
-   v1 seeds stay locked.
-3. **Endless Road is thin.** Streamed terrain, scatter, and ribbon; no
-   landmarks, bots, segments, climb cues, or horizon polish. Theme is
-   hardcoded `"alpine"`. Mid-ride `Field` slides still run on the main
-   thread.
-4. **Picker presets are fixed.** Generated Desert maps to desert; every
-   other generated preset and Endless map to alpine. Farmland and jungle
-   never appear on generated rows. Distance is not free in `2..=100 km`.
-5. **Jungle is unfinished.** Scatter exists. Landmarks are empty. Audio
-   and ground style still follow alpine. Distant clumps and a jungle
-   horizon kit are missing.
-6. **Cold upload pacing (W3 landed).** Uncached Catalog glTF loads during
-   world upload are limited to one cold mesh per upload step; long loops and
-   theme switches still need closed streaming (**N2**) for full relief.
+1. **Closed streaming (N2 landed).** Every closed course uses `ClosedWorld`
+   plus `ChunkPlanner`: start window and backdrop on install, lazy chunks on
+   ticks. `Field::height` is unchanged. See [world-chunks.md](world-chunks.md).
+2. **Generator card (N4 landed).** Default catalog shows one **New route**
+   card. New rides use `generate_organic`; v1 `generate` rebuilds saved seeds.
+   Authored packs register their own cards.
+3. **Endless Road is thin (N3, N5).** Streamed terrain, scatter, and ribbon;
+   no landmarks, climb cues, or horizon/backdrop. `CourseChoice::Endless`
+   still reports theme `alpine`. Mid-ride `Field` slides still run on the
+   ride thread (`EndlessWorld::rebuild_field`).
+4. **Endless and generator theme coverage.** The generator card can pick theme
+   and distance; Endless does not yet honour a non-alpine theme or carry a
+   horizon recipe.
+5. **Jungle kit landed (N6).** Theme, manifests, kits, `jungle_canopy`,
+   tropical audio, and the dock pair are wired. `PENGUIN_PASS_THEME=jungle`
+   verify shots passed. No built-in loop uses `jungle` yet (**N7**).
+6. **Cold upload pacing (W3 landed).** Uncached Catalog glTF loads during world
+   upload are limited to one cold mesh per upload step. Long loops rely on
+   closed streaming rather than a single upfront bake.
+7. **File splits N8–N11 landed.** `heightfield.rs`, `bake.rs`, `game.rs`,
+   and `session.rs` now keep one job each; sibling modules own the rest.
 
 ---
 
@@ -421,7 +440,8 @@ worker. Two workers never edit the same path in the same wave.
 ### 11.1 Extraction — landed
 
 X1–X7 code and docs listed in Section 2 are done. Isolation leftovers
-L1–L9 in Section 11.4 are done. Optional **L10** / **N8** remains.
+L1–L9 in Section 11.4 are done. **L10** / **N8** is now a required
+`heightfield.rs` split.
 
 ### 11.2 Data-driven biomes — mostly landed
 
@@ -430,10 +450,11 @@ the atmosphere, ambience, and crowd-test fallbacks listed in Section 11.4.
 `docs/course-isolation.md` may still describe older fallbacks; see the L9
 note there without editing that file from this closeout.
 
-### 11.3 Generated worlds and kits — open
+### 11.3 Generated worlds and kits
 
-Section 13 decisions are recorded. Implementation uses **N2–N7** in
-Section 11.5 (see slice map). Isolation leftovers no longer block them.
+Section 13 decisions are recorded. **N2** and **N4** are landed (Section 2).
+Remaining implementation is **N3**, **N5–N7** in Section 11.5 and Section 14.
+Isolation leftovers no longer block feature slices.
 
 ### 11.4 Closeout leftovers
 
@@ -451,34 +472,29 @@ world feature work lives in Sections 10 and 11.5.
 | **L7. `pp-course` file split** | `parse.rs`, `course.rs`, `builtin.rs`; route bytes unchanged. Further course isolation is owned by [course-isolation.md](course-isolation.md). | **Done (status note)** |
 | **L8. Kit layout tests** | `pp-place` tests parse shipped kits and lock representative layouts, ops, and aliases. | **Done** |
 | **L9. Course-isolation C6 status** | [course-isolation.md](course-isolation.md) already records C6 closed / kit-only spawn; this closeout does not edit that doc. **Leftover for the course-isolation owner:** stale rows still mention `pp-view/src/theme.rs` re-export, missing-file `look_for` name tables, and deleted `CrowdClimate::for_theme_and_elevation`. | **Done (doc ownership)** |
-| **L10 / N8. `pp-ground` `heightfield.rs` remainder** | Split `heightfield.rs` further only when a feature opens it. Open id **N8**. | **Optional** |
+| **L10 / N8. `pp-ground` `heightfield.rs` remainder** | Split `heightfield.rs` into owner modules. Open id **N8**. | **Done** |
 
 ### 11.5 Feature slices still open
 
-**W3** (upload frame budget) and **N1** (`pp-atmosphere`) landed; see
-Section 2, gap item 6 in Section 10, and Section 13 §5.
+**W3**, **N1**, **N2**, and **N4** landed; see Section 2 and Section 13.
 
 | Slice | Concern | Exclusive files | Worker | Depends on |
 | --- | --- | --- | --- | --- |
-| **N2. Windowed closed streaming** | Every closed course streams through `ChunkPlanner`; backdrop loads once and stays. | `pp-world`, `pp-world-mesh`, Godot `stream.rs` / `loader.rs` / `mod.rs` | Coding | Section 13 §2 |
-| **N3. Background endless Field** | Move endless field slides off the main thread. Endless carries a theme and horizon. | `course_sel.rs`, `pp-ground`, Godot `stream.rs` | Coding | W2 landed |
-| **N4. Generator card** | One generator card (terrain, theme, distance, seed); route packs own authored cards. Keep v1 seeds locked for save/load. | `pp-session/src/course_sel.rs`, `pp-view/src/shell.rs`, Godot screens | Coding; Gemini if picker layout changes | **N2** for long-loop distance |
+| **N3. Background endless Field** | Move endless `Field` rebuild off the ride thread. Endless carries picker theme and a horizon/backdrop. | `course_sel.rs`, `pp-ground`, Godot `stream.rs` | Coding | W2 landed |
 | **N5. Endless landmarks and cues** | Windowed landmarks and climb cues; solitary (no bots or segments). | `pp-place`, Godot `stream.rs`, `pp-session` | Coding | **N3** |
-| **N6. Jungle kit spin-off** | Meshes and JSON per [jungle-kit.md](jungle-kit.md). | `tools/models/`, manifest, `jungle.json`, new kit files | Gemini for meshes; coding for JSON | Section 13 §4 |
+| **N6. Jungle kit spin-off** | Theme, manifests, kits, canopy shader, dock pair, and jungle-theme verify shots. | `tools/models/`, `godot/assets/manifests/`, `jungle.json`, `godot/kits/` | Gemini for meshes; coding for JSON | **Done** |
 | **N7. Next flagship course** | New loop that varies two structural axes. | `courses/<id>/`, `godot/routes/<id>/`, docs | Gemini for layout; coding for wiring | **N6** if jungle |
-| **N8. `heightfield.rs` (optional)** | Split `heightfield.rs` further only when a feature opens it. Was **L10**. | `pp-ground` | Coding | optional |
+| **N9. Split `bake.rs`** | `prepare_*` stays the bake entry; recipes live in sibling modules. | `pp-world-mesh` | Coding | **Done** |
+| **N10. Split `game.rs`** | One `Game` node; jobs live under `crates/pp-godot/src/game/`. | `pp-godot` | Coding | **Done** |
+| **N11. Split `session.rs`** | `Session::tick` stays the frame API; method groups live in sibling modules. | `pp-session` | Coding | **Done** |
 
 ### 11.6 Suggested wave order
 
+See **Section 14** for the current next-steps list. Historical order:
+
 ```text
-Done    L1–L9, W3, N1; N-series ids in slice map
-Next    N2  closed streaming + backdrop
-        N3  endless Field, theme, horizon
-        N4  generator card (after N2 if distance is long)
-        N5  endless landmarks and cues (after N3)
-        N6  jungle spin-off — jungle-kit.md
-        N7  next flagship (after biome kit, e.g. N6)
-Optional N8  heightfield split
+Done    L1–L9, W1–W3, N1, N2, N4, N6, N8–N11
+Next    N3 → N5 → N7
 ```
 
 Do not start **N6** mesh work in the same worker as JSON wiring. Do not
@@ -505,8 +521,9 @@ slices also run `./x shots`; Gemini inspects the PNGs.
 
 ## 13. Owner decisions
 
-Optional **N8** (`L10`) does not wait on these answers. Open feature
-slices **N2–N7** implement the choices below (**N1** landed).
+File splits **N8–N11** do not wait on these answers. Open feature slices
+**N3** and **N5–N7** implement the remaining choices (**N1**, **N2**, and
+**N4** landed).
 Each item below keeps the options that were considered, then records the
 owner’s choice, the reason, and the implement brief.
 
@@ -525,12 +542,14 @@ and a shorter look-behind. Chunks unload after the rider leaves, with a
 margin so a boundary does not flicker. The road ribbon and the local
 `Field` slide forward as the rider moves.
 
-Closed courses do **not** stream today. `prepare_closed_world` bakes every
-corridor chunk, the far mesh, horizon, road, scatter, and landmarks up
-front. The loader uploads that full set into `staging_world`, then swaps.
-Menus stay live during the load, but start still waits on the whole loop.
-A longer generated course makes that wait and the resident mesh set grow
-with lap length.
+Closed courses **stream** today (**N2**). `prepare_closed_world` still
+builds the full closed `Field` off-thread, but Godot install uploads only
+a primed start window and start-window roads, plus backdrop and horizon once.
+`ClosedWorld::tick` uses `ChunkPlanner` (lap wrap on loops) to load bridges,
+landmarks, terrain, and scatter in the rider window. Menus stay live during
+load; smoke may prime the start window without requiring every far chunk.
+`settings.view_distance_m` (512–2560 m in 128 m steps, default 1024) sets
+planner near radius and lookahead for closed and endless rides.
 
 **Backdrops should load.** They are not the playable level. On a closed
 course the backdrop is the coarse far mesh plus the theme horizon: ridge,
@@ -557,13 +576,12 @@ rider. Streaming changes **which meshes exist**, not the height function.
 
 ### 1. Generated picker (N4, was W4)
 
-**Today.** The picker has built-in loops plus a fixed generated set
-(rolling, mountain, desert, flat, trail, and Endless). Generated rows call
-locked v1 `generate`. `generate_organic` already exists and is lint-clean,
-but the picker does not use it. Desert maps to the desert theme; every
-other generated row and Endless map to alpine. Farmland and jungle never
-appear on generated rows. Distance is a preset, not a free `2..=100 km`
-choice. Left/right on a generated row rerolls the seed.
+**Today (N4 landed).** The default catalog is built-in loops, one **New
+route** generator card (`CourseChoice::catalog_generator`), and Endless.
+The generator card picks terrain, theme, distance, and seed. New generator
+rides call `generate_organic`. Saved generated rides and record replay still
+use locked v1 `generate` for seed compatibility. Authored route packs own
+their picker cards. `CourseChoice::Endless` still hardcodes theme `alpine`.
 
 | Option | What the rider sees | Tradeoff |
 | --- | --- | --- |
@@ -582,20 +600,19 @@ without those routes touching engine crates. One-tap generated presets
 were a POC catalog. Route packs already carry name, description, theme,
 and catalog order; that is the card.
 
-**Implement brief (N4).** Drop `preset_choices()` generated rows from the
-default catalog. Keep v1 `generate` able to rebuild a saved generated
-ride so old seeds and records still load. New generator-card rides use
-`generate_organic`. `pp-session` owns the generated choice shape.
-`pp-view` owns generator-card strings. Godot paints. Gemini reviews the
-picker if layout changes. Authored loops keep coming from
-`godot/routes/<id>/` and `user://routes/<id>/` with their own card fields.
-Do not add a Rust enum arm per route.
+**Implement brief (N4).** Landed: default catalog drops hardcoded generated
+preset rows in favour of one generator card; v1 `generate` remains for saved
+seeds; new card rides use `generate_organic`; `pp-session` owns
+`CourseChoice`; `pp-view` owns generator strings; Godot paints the course
+list. Authored loops register from `godot/routes/<id>/` and
+`user://routes/<id>/` via pack metadata. Do not add a Rust enum arm per route.
 
 ### 2. Closed streaming (N2, was W5)
 
-**Today.** Closed install bakes and uploads the whole corridor. Endless
-already streams a window. `ChunkPlanner` can wrap a closed loop; the
-closed Godot path does not use that window after install.
+**Today (N2 landed).** Closed install uses `ClosedWorld` and the same
+`ChunkPlanner` window model as Endless: start window + backdrop on install,
+then tick streaming for the rest of the lap. Endless still lacks horizon and
+non-alpine theme (**N3**).
 
 | Option | What loads | Tradeoff |
 | --- | --- | --- |
@@ -610,22 +627,19 @@ load the backdrop once, then lazy-load the rest of the lap.
 It is time to close that loop. A length cutoff would keep two closed
 loaders.
 
-**Implement brief (N2).**
+**Implement brief (N2).** Landed:
 
-- `pp-world-mesh` prepares the closed `Field` and a start window, not every
-  corridor mesh. Far mesh and horizon stay in the prepared backdrop.
+- `pp-world-mesh` prepares the closed `Field`, start-window meshes, and
+  backdrop (far mesh and horizon).
 - Godot `loader.rs` uploads the start window and backdrop, swaps, then
-  hands the ride to a closed streamer that reuses `ChunkPlanner` wrap.
-- `stream.rs` (or a closed twin) loads/unloads terrain and scatter, slides
-  the road ribbon, and spawns landmarks that enter the window.
-- Reverse, lap wrap, and look-ahead on a descent use the same planner
-  corridor Endless already uses.
-- `Field::height` stays authoritative. Do not invent a second height path.
-- Smoke may still `flush_sync` the start window; it must not require every
-  far-side chunk to exist before `PENGUIN_PASS_SMOKE_OK`.
+  `ClosedWorld::tick` streams terrain, scatter, roads, bridges, and landmarks.
+- `ChunkPlanner` handles lap wrap, look-ahead, and unload margins; planner
+  config comes from `view_distance_m`.
+- `Field::height` stays authoritative.
+- Smoke primes the start window; it does not require every far chunk before
+  `PENGUIN_PASS_SMOKE_OK`.
 
-**N2** lands before any long generated loop. **N4** custom distance is
-unsafe until this window exists.
+Long generator-card loops rely on this window (**N4** landed with it).
 
 ### 3. Endless scope (N3 then N5, was W6 / W7)
 
@@ -657,10 +671,8 @@ Bots and segments can return after the solitary road is over the line.
 ### 4. Next biome (N6–N7, was W8–W9)
 
 **Today.** Alpine, desert, and farmland ship as playable biomes with
-built-in courses. Jungle exists as theme JSON and scatter, but landmarks
-are empty, audio and ground style still follow alpine, dock trees are
-still willow, and there is no jungle horizon kit. No built-in loop uses
-`jungle` yet.
+built-in courses. The jungle kit (**N6**) is wired, and jungle-theme verify
+shots passed. No built-in loop uses `jungle` yet. That course is **N7**.
 
 | Option | What ships next | Tradeoff |
 | --- | --- | --- |
@@ -701,24 +713,79 @@ re-export atmosphere); Godot `world/atmosphere.rs` behaviour unchanged.
 
 ### 6. Slice numbers
 
-**Decision: rename now.** Open world work uses **N1–N8** in the slice map
+**Decision: rename now.** Open world work uses **N1–N11** in the slice map
 at the top of this document. Landed **X**, **L**, and **W** history keeps
-its old labels; use the map to translate **W4–W9** and optional **L10**
+its old labels; use the map to translate **W4–W9** and **L10**
 into **N** ids. Course-isolation **C** numbers stay in
 [course-isolation.md](course-isolation.md) until that owner renames them.
 
 ### Suggested order after these answers
 
 ```text
-Done    N1  atmosphere crate extract
-(slice-number rename — recorded in slice map)
-N2  closed streaming + backdrop stays loaded
-N3  endless Field off-thread, theme, horizon
-N4  generator card; route packs own authored cards
-N5  endless landmarks and cues (solitary)
-N6  jungle kit spin-off (jungle-kit.md)
-N7  next flagship once its biome kit exists
-N8  optional heightfield split (was L10)
+Done    N1, N2, N4, N6, N8–N11 (slice-number rename — recorded in slice map)
+Open    N3 → N5 → N7
 ```
 
-A generator card that can pick a long loop waits on **N2**.
+Detail and isolation leftovers: Section 14.
+
+---
+
+## 14. Next steps
+
+Use this section when briefing workers. Course-pack registration leftovers
+stay in [course-isolation.md](course-isolation.md); this list does not
+duplicate that migration.
+
+### 14.1 Feature slices (in order)
+
+| Priority | Slice | Outcome |
+| --- | --- | --- |
+| 1 | **N3** | Move endless `Field` rebuild off the ride thread (`EndlessWorld::rebuild_field`). Endless honours picker theme instead of hardcoded `alpine`. Add horizon or backdrop that stays put while chunks slide. |
+| 2 | **N5** | Windowed landmarks and climb cues on Endless; solitary (no bots or segments). Same planner keep set as terrain and scatter. |
+| 3 | **N7** | Next flagship loop. Jungle kit (**N6**) is the biome if this course uses jungle. Generator and wiring under `courses/<id>/` and `godot/routes/<id>/`. |
+
+Verify coding slices with `./x typecheck`, `./x lint`, targeted crate tests,
+and `./x smoke`. Visual slices also run `./x shots` and inspect
+`target/shots/verify/`.
+
+### 14.2 Required file splits
+
+These files still collect too many jobs. Split them. Do not leave the
+split until a later feature happens to open the file. One file per
+worker. Behaviour stays the same: no new ride rules, no route-byte
+changes, no `Field::height` rewrite.
+
+| Slice | File | Split toward |
+| --- | --- | --- |
+| **N8** | `crates/pp-ground/src/heightfield.rs` | **Done.** Keep `Field` as the public type. Remaining `Field` jobs live in sibling modules (`hydro`, `gallery`, `village`, `zones`, `field_branch`, `corridor`). `heightfield.rs` keeps construction, `height`, and the road query surface; integration tests sit beside their owners. |
+| **N9** | `crates/pp-world-mesh/src/bake.rs` | **Done.** `prepare_closed_world` / `prepare_endless_world` stay the bake entry. Horizon, rivers, bridges, galleries, furniture, road ribbons, terrain meshes, and guard rails live in sibling modules. `pub use bake::*` API stable. |
+| **N10** | `crates/pp-godot/src/game.rs` | **Done.** One `Game` node under `crates/pp-godot/src/game/`. Course-load, present, shell, pads, ride-together glue, and view adapters live in sibling files. View strings and numbers stay in `pp-view`. |
+| **N11** | `crates/pp-session/src/session.rs` | **Done.** `Session::tick` stays the frame API. Trainer scan/connect helpers live in `link.rs`; course methods in `session_course.rs`; heart in `session_heart.rs`; play/Strava forwarders in `session_play.rs`; dashboard thread state in `dash.rs` with session wiring in `session_dash.rs`; integration tests in `session_tests.rs`. Public `pp_session` API unchanged. |
+
+Each split lands as a mechanical move: same public API, same tests green.
+Verify with `./x typecheck`, `./x lint`, the owning crate's tests, and
+`./x smoke` when `game.rs` or world bake/load paths move.
+
+These splits can run beside **N3–N7** when the exclusive files do not
+overlap. Do not put **N8** and **N3** in the same worker: both open
+`pp-ground`.
+
+### 14.3 World isolation leftovers (no new N ids)
+
+These do not block **N3–N7** but remain fair game for small mechanical slices:
+
+- `pp-world` still re-exports `pp-ground` and `pp-place` at historical
+  `pp_world::*` paths for older callers.
+- Godot `landmarks::prepare` still applies kit pad and snap after
+  `pp-place` placement.
+- `pp-world-mesh` still imports `pp_view::camera::road_bank_rad` for road
+  banking during bake (camera numbers belong in `pp-view`; the dependency
+  direction is the leftover).
+- `crates/pp-godot/src/world/upload.rs` is still a large painter. Split it
+  after **N9**/**N10** if it still holds bake-side policy.
+
+### 14.4 Locked promises (unchanged)
+
+Shipped built-in `route.json` bytes, v1 `generate` fingerprints, and
+`chunk_seed` stay locked unless a dedicated task revises them. `Field::height`
+remains the sole ground authority on every ride mode.

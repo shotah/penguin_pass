@@ -3,18 +3,17 @@
   "clearance_m": 3.8,
   "pad_radius_m": 14.0,
   "props": [
-    { "name": "CragCenter", "id": "pp_rock_crag_basalt", "x": 0.0, "y": 0.0, "z": 6.0, "yaw": 0.2, "scale": 1.05 },
-    { "name": "SlabL", "id": "pp_rock_slab_basalt", "x": -5.5, "y": 0.0, "z": 4.0, "yaw": 0.85, "scale": 0.9 },
-    { "name": "SlabR", "id": "pp_rock_slab_basalt", "x": 5.0, "y": 0.0, "z": 3.5, "yaw": 1.35, "scale": 0.95 },
-    { "name": "ClusterBack", "id": "pp_rock_cluster_basalt", "x": -1.5, "y": 0.0, "z": 14.0, "yaw": 0.45, "scale": 1.0 },
-    { "name": "BlockFlank", "id": "pp_rock_block_b_basalt", "x": 7.5, "y": 0.0, "z": 11.0, "yaw": 1.1, "scale": 1.0 },
-    { "name": "FigCanopy", "id": "pp_jungle_3", "x": -9.0, "y": 0.0, "z": 10.0, "yaw": 0.55, "scale": 1.0 },
-    { "name": "KapokShade", "id": "pp_jungle_1", "x": 10.5, "y": 0.0, "z": 8.5, "yaw": 2.4, "scale": 1.0 },
-    { "name": "PalmFringe", "id": "pp_jungle_2", "x": -11.0, "y": 0.0, "z": 2.0, "yaw": 1.0, "scale": 1.0 },
-    { "name": "Fern0", "id": "pp_fern", "x": 3.5, "y": 0.0, "z": 8.0, "yaw": 0.0, "scale": 1.0 },
-    { "name": "Fern1", "id": "pp_fern", "x": -4.0, "y": 0.0, "z": 9.5, "yaw": 0.6, "scale": 1.0 },
-    { "name": "Fern2", "id": "pp_fern", "x": 1.0, "y": 0.0, "z": 18.0, "yaw": 1.2, "scale": 1.0 },
-    { "name": "PalmettoUnder", "id": "pp_jungle_4", "x": 6.0, "y": 0.0, "z": 16.5, "yaw": 0.35, "scale": 1.0 }
+    { "name": "Temple", "id": "pp_jungle_ruin_temple", "x": 0.0, "y": 0.0, "z": 15.0, "yaw": 0.1, "scale": 1.0 },
+    { "name": "PillarFlank", "id": "pp_jungle_ruin_pillar", "x": -5.0, "y": 0.0, "z": 12.5, "yaw": 0.25, "scale": 1.0 },
+    { "name": "GiantFern", "id": "pp_jungle_fern_giant", "x": -8.5, "y": 0.0, "z": 8.0, "yaw": 0.4, "scale": 1.0 },
+    { "name": "MossyLog", "id": "pp_jungle_log_mossy", "x": 6.5, "y": 0.0, "z": 9.0, "yaw": 1.15, "scale": 1.0 },
+    { "name": "FigCanopy", "id": "pp_jungle_3", "x": -10.5, "y": 0.0, "z": 14.0, "yaw": 0.55, "scale": 1.0 },
+    { "name": "CragCenter", "id": "pp_rock_crag_basalt", "x": 4.5, "y": 0.0, "z": 5.5, "yaw": 0.2, "scale": 1.05 },
+    { "name": "SlabL", "id": "pp_rock_slab_basalt", "x": -6.0, "y": 0.0, "z": 5.0, "yaw": 0.85, "scale": 0.9 },
+    { "name": "BlockFlank", "id": "pp_rock_block_b_basalt", "x": 8.0, "y": 0.0, "z": 12.0, "yaw": 1.1, "scale": 1.0 },
+    { "name": "Fern0", "id": "pp_fern", "x": 3.5, "y": 0.0, "z": 7.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Fern1", "id": "pp_fern", "x": -4.0, "y": 0.0, "z": 10.0, "yaw": 0.6, "scale": 1.0 },
+    { "name": "Fern2", "id": "pp_fern", "x": 1.5, "y": 0.0, "z": 19.0, "yaw": 1.2, "scale": 1.0 }
   ],
   "ops": [
     { "op": "connect_road", "name": "RuinPullout", "cobble": false, "width_m": 3.8, "x": 0.0, "y": 0.0, "z": -2.0 },
@@ -25,20 +24,18 @@
       "jitter_z": false,
       "variants": [
         [
-          { "name": "MonolithA", "id": "pp_stone_wall", "x": -4.0, "y": 0.0, "z": 12.0, "yaw": 0.25, "scale": 1.0 },
-          { "name": "MonolithB", "id": "pp_stone_wall", "x": 4.0, "y": 0.0, "z": 12.0, "yaw": 2.9, "scale": 1.0 }
+          { "name": "PillarR", "id": "pp_jungle_ruin_pillar", "x": 5.0, "y": 0.0, "z": 12.5, "yaw": 2.9, "scale": 1.0 },
+          { "name": "ClusterAccent", "id": "pp_rock_cluster_basalt", "x": -2.0, "y": 0.0, "z": 17.0, "yaw": 0.45, "scale": 1.0 }
         ],
         [
-          { "name": "MonolithA", "id": "pp_stone_wall", "x": -3.0, "y": 0.0, "z": 13.0, "yaw": 0.4, "scale": 1.0 },
-          { "name": "MonolithB", "id": "pp_rock_block_a_basalt", "x": 4.5, "y": 0.0, "z": 11.5, "yaw": 1.5, "scale": 1.0 }
+          { "name": "PillarR", "id": "pp_jungle_ruin_pillar", "x": 4.5, "y": 0.0, "z": 13.0, "yaw": 2.75, "scale": 1.0 },
+          { "name": "ClusterAccent", "id": "pp_rock_block_a_basalt", "x": -3.0, "y": 0.0, "z": 16.5, "yaw": 0.6, "scale": 1.0 }
         ],
         [
-          { "name": "MonolithA", "id": "pp_rock_block_a_basalt", "x": -4.5, "y": 0.0, "z": 11.5, "yaw": 0.6, "scale": 1.0 },
-          { "name": "MonolithB", "id": "pp_stone_wall", "x": 3.5, "y": 0.0, "z": 13.5, "yaw": 2.75, "scale": 1.0 }
+          { "name": "PillarR", "id": "pp_rock_block_a_basalt", "x": 5.5, "y": 0.0, "z": 12.0, "yaw": 1.5, "scale": 1.0 },
+          { "name": "ClusterAccent", "id": "pp_rock_cluster_basalt", "x": -1.0, "y": 0.0, "z": 18.0, "yaw": 0.35, "scale": 1.0 }
         ]
       ]
-    },
-    { "op": "stone_wall_run", "name": "RuinPlinthL", "x": -8.0, "y": 0.0, "z": 16.0, "dir_x": 0.0, "dir_z": 1.0, "count": 2 },
-    { "op": "stone_wall_run", "name": "RuinPlinthR", "x": 5.5, "y": 0.0, "z": 16.0, "dir_x": 0.0, "dir_z": 1.0, "count": 2 }
+    }
   ]
 }

@@ -546,3 +546,6 @@ pub(crate) fn instance_hash_layer(layer: &ScatterLayer, instance: &Instance) -> 
         instance.position[2],
     )
 }
+
+mod guard_rails;
+pub use guard_rails::*;

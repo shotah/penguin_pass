@@ -1,0 +1,31 @@
+{
+  "id": "jungle_shrine",
+  "clearance_m": 3.5,
+  "aliases": [],
+  "props": [
+    { "name": "PillarL", "id": "pp_jungle_ruin_pillar", "x": -4.5, "y": 0.0, "z": 6.5, "yaw": 0.3, "scale": 1.0 },
+    { "name": "Palapa", "id": "pp_jungle_palapa_pavilion", "x": 0.0, "y": 0.0, "z": 9.0, "yaw": 0.05, "scale": 1.0 },
+    { "name": "MossyLog", "id": "pp_jungle_log_mossy", "x": -6.5, "y": 0.0, "z": 2.5, "yaw": 0.95, "scale": 1.0 },
+    { "name": "BloomShrub", "id": "pp_jungle_shrub_bloom", "x": 6.0, "y": 0.0, "z": 4.0, "yaw": 0.65, "scale": 1.0 },
+    { "name": "Bench", "id": "pp_bench_planter", "x": -5.5, "y": 0.0, "z": -4.0, "yaw": 0.25, "scale": 1.0 },
+    { "name": "BasaltCluster", "id": "pp_rock_cluster_basalt", "x": 5.5, "y": 0.0, "z": 8.5, "yaw": 0.4, "scale": 1.0 },
+    { "name": "Fern", "id": "pp_fern", "x": 4.0, "y": 0.0, "z": -3.5, "yaw": 1.0, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "ShrinePullout", "cobble": false, "width_m": 3.6, "x": 0.0, "y": 0.0, "z": -2.5 },
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": 0.0,
+      "curb_relative": false,
+      "jitter_z": false,
+      "variants": [
+        [
+          { "name": "PillarR", "id": "pp_jungle_ruin_pillar", "x": 4.5, "y": 0.0, "z": 6.5, "yaw": 2.85, "scale": 1.0 }
+        ],
+        [
+          { "name": "PillarR", "id": "pp_rock_block_a_basalt", "x": 4.5, "y": 0.0, "z": 7.0, "yaw": 1.4, "scale": 1.0 }
+        ]
+      ]
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 # Jungle biome kit
 
-> **Status:** This spin-off is owned and in progress. Finish the jungle
-> biome kit here before starting another biome ([world-building.md](world-building.md)
-> Section 13 item 4, N6). World-isolation closeout still does not author
-> these meshes.
+> **Status:** **Done (N6).** Theme, manifests, kits, `jungle_canopy`, tropical
+> audio, and the dock pair are wired. `PENGUIN_PASS_THEME=jungle ./x shots`
+> passed visual review (`millbrook-ride`, `gravel-title`, `gravel-ride`,
+> `desert-ride`). The next course that uses this biome is **N7**.
 
 ## Purpose and biome identity
 
@@ -54,15 +54,15 @@ mesh-only waves — coding registers exports after acceptance.
 
 | Adopted id | Script | Status |
 | --- | --- | --- |
-| `pp_jungle_clump_a` | `tools/models/pp_jungle_clumps.py` | **FAIL** — rebuild in place; Wave 2 **may start** (Wave 1 complete) |
-| `pp_jungle_clump_b` | `tools/models/pp_jungle_clump_b.py` (new) | Replaces retired `pp_jungle_clump_canopy_a` / `pp_jungle_clump_palm_b` pair concept |
-| `pp_cliff_moss_a` | `tools/models/pp_cliff_moss.py` | **FAIL** — rebuild in place; first successful export authors `stone_karst_mossy.png` |
-| `pp_cliff_moss_b` | `tools/models/pp_cliff_moss_b.py` (new) | Replaces retired `pp_cliff_jungle_a` / `pp_cliff_jungle_b` pair |
+| `pp_jungle_clump_a` | `tools/models/pp_jungle_clumps.py` | On disk and in `trees.json`; theme scatter past **125 m** |
+| `pp_jungle_clump_b` | `tools/models/pp_jungle_clump_b.py` | On disk and in `trees.json`; paired with clump_a in theme scatter |
+| `pp_cliff_moss_a` | `tools/models/pp_cliff_moss.py` | On disk and in `rocks.json`; theme cliff scatter |
+| `pp_cliff_moss_b` | `tools/models/pp_cliff_moss_b.py` | On disk and in `rocks.json`; paired with clump_a on slopes |
 | `pp_jungle_dock_1` | `tools/models/pp_jungle_dock.py` | **PASS** — keep accepted mesh |
-| `pp_jungle_dock_2` | `tools/models/pp_jungle_dock_2.py` (new) | Pair mate; replaces retired `pp_jungle_mangrove_1` / `pp_jungle_mangrove_2` names |
-| `pp_massif_jungle_ridge` | `tools/models/pp_massif_jungle.py` | **FAIL** — rebuild in place after Wave 1 / `stone_karst_mossy.png` as applicable |
-| `pp_massif_jungle_spire` | `tools/models/pp_massif_jungle_spire.py` (new) | Replaces retired `pp_jungle_massif_ridge` / `pp_jungle_massif_spire` names |
-| `pp_jungle_hero_peak` | `tools/models/pp_jungle_hero_peak.py` | Planned; keep id |
+| `pp_jungle_dock_2` | `tools/models/pp_jungle_dock_2.py` | On disk; `Theme.water.dock_tree_pair_id` |
+| `pp_massif_jungle_ridge` | `tools/models/pp_massif_jungle.py` | On disk; `horizon.massif_ids` |
+| `pp_massif_jungle_spire` | `tools/models/pp_massif_jungle_spire.py` | On disk; `horizon.massif_ids` |
+| `pp_jungle_hero_peak` | `tools/models/pp_jungle_hero_peak.py` | On disk; `horizon.hero_id` |
 
 Jungle trees, canopy clumps, and dock mangroves register in
 `godot/assets/manifests/trees.json`; mossy cliff ribs and horizon massifs
@@ -79,9 +79,9 @@ Jungle trees, canopy clumps, and dock mangroves register in
 | `pp_jungle_3` (strangler fig) | **PASS** / accepted (independent visual review) |
 | `pp_jungle_4` (palmetto) | **PASS** / accepted (independent visual review) |
 | Wave 1 hero trees | **Complete** — `pp_jungle_1`–`pp_jungle_4` accepted; Wave 2 clump rebuilds may start |
-| `pp_jungle_dock_1` | **PASS** — author `pp_jungle_dock_2` for the dock pair |
-| `pp_jungle_clump_a` | **FAIL** — rebuild in place (Wave 2 **may start**) |
-| `pp_cliff_moss_a`, `pp_massif_jungle_ridge` | **FAIL** — rebuild in place after `stone_karst_mossy.png` where applicable |
+| `pp_jungle_dock_1` / `pp_jungle_dock_2` | On disk; theme water table and dock kit use the pair id |
+| `pp_jungle_clump_a` / `pp_jungle_clump_b` | On disk; theme distant clump scatter |
+| `pp_cliff_moss_a` / `pp_cliff_moss_b`, `pp_massif_jungle_*`, `pp_jungle_hero_peak` | On disk; theme scatter and horizon fields wired |
 
 Alpine `pp_hut` and `pp_stone_wall` must **not** ship in jungle landmark kits.
 Current `jungle_stilt_village` and `jungle_ruin` kits are temporary scaffolding
@@ -89,12 +89,11 @@ until real architecture meshes replace placeholder props.
 
 ## What already exists
 
-- `godot/themes/jungle.json` — teal sky stem, scatter tree ids, climate block,
-  water colours, interim `dock_tree_id` `pp_jungle_dock_1`, clump scatter
-  `pp_jungle_clump_a`, cliff scatter `pp_cliff_moss_a`, horizon
-  `massif_ids` including `pp_massif_jungle_ridge`; `ground_style` is still
-  `alpine_meadow`; audio still alpine stems; landmark rows point at
-  `jungle_stilt_village`, `jungle_ruin`, `jungle_dock`.
+- `godot/themes/jungle.json` — full target stem: `climate.base` `hot`,
+  `ground_style` `jungle_canopy`, tropical audio, `valley_cloud_opacity` **0.40**,
+  amphitheatre horizon with `pp_jungle_hero_peak` and jungle massif ids, water
+  dock pair `pp_jungle_dock_1` / `pp_jungle_dock_2`, understory and basalt-only
+  scatter, and landmark rows for every kit under `godot/kits/jungle_*.json`.
 - `pp_jungle_1`–`pp_jungle_4` — kapok, coconut palm, strangler fig, palmetto in
   `trees.json` with `jungle_bark.png` / `jungle_foliage.png`.
 - Draft jungle meshes already registered: `pp_jungle_clump_a`, `pp_cliff_moss_a`,
@@ -264,9 +263,7 @@ Engine horizon kinds today: `amphitheatre`, `mesa_volcano`, `ridge`, `none`.
 with hardcoded catalogue id `pp_mount_penguin`. Jungle needs the horizon
 engine slice before non-empty `hero_id` / `massif_ids` work.
 
-**Interim theme:** `horizon.kind` **`none`** so the snow cone disappears.
-
-**Target after engine slice:**
+**Theme today (`jungle.json`):**
 
 | Field | Value |
 | --- | --- |
@@ -285,10 +282,8 @@ Terrain shader: only `desert_sand` and `farmland_crops` leave the
 `alpine_meadow` branch today. `alpine_meadow` paints dry ochre knolls and
 gold / lavender wildflower washes.
 
-**Interim:** `ground_style` **`alpine_meadow`**, `verge_color` **[0.54, 0.38, 0.27]** (laterite).
-
-**Target after shader slice:** `ground_style` **`jungle_canopy`** with layers
-forest floor `#2F5934`, mossy slope `#24543D`, rock `#546158`.
+`ground_style` **`jungle_canopy`** with laterite `verge_color` **[0.54, 0.38, 0.27]**.
+Ground layer colours follow forest floor `#2F5934`, mossy slope `#24543D`, rock `#546158`.
 
 ### Water and dock
 
@@ -401,10 +396,6 @@ Safe early `jungle.json` edits:
 - Remove or defer granite / `pp_shrub_flowering` scatter entries when
   replacements are in the family manifests
 
-Defer until meshes + slices exist: non-scaffolding landmark props,
-`ground_style` `jungle_canopy`, horizon hero peak, `pp_massif_jungle_spire`,
-`pp_jungle_dock_2`, tropical audio fields, `climate.base` `hot`.
-
 ## Wave plan
 
 One mesh id per agent. Exclusive writable is that id’s script path only.
@@ -493,5 +484,4 @@ PENGUIN_PASS_THEME=jungle ./x shots
 ```
 
 Gemini inspects PNGs under `target/shots/verify/`. Course-shot review
-uses an existing built-in loop with `PENGUIN_PASS_THEME=jungle` until N7.t review
 uses an existing built-in loop with `PENGUIN_PASS_THEME=jungle` until N7.

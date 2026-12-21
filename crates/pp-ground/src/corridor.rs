@@ -238,3 +238,60 @@ fn point_segment_distance_sq(px: f64, pz: f64, ax: f64, az: f64, bx: f64, bz: f6
     let oz = pz - cz;
     ox * ox + oz * oz
 }
+
+const CHUNK_M: f32 = 128.0;
+const NEAR_ROAD_M: f32 = 48.0;
+const FINE_M: f32 = 4.0;
+const COARSE_M: f32 = 8.0;
+/// Matches [`crate::heightfield`] far bake reach for shader haze.
+const FAR_REACH_M: f32 = 5_600.0;
+
+impl crate::Field {
+    /// Visit each corridor chunk coordinate.
+    pub fn each_corridor_chunk(&self, mut visit: impl FnMut(i32, i32)) {
+        for &(cx, cz) in &self.corridor {
+            visit(cx, cz);
+        }
+    }
+
+    /// Corridor chunk coordinates, x then z.
+    #[must_use]
+    pub fn corridor(&self) -> &[(i32, i32)] {
+        &self.corridor
+    }
+
+    /// Cell size of one corridor chunk: 4 m beside the road, 8 m further out.
+    #[must_use]
+    pub fn chunk_cell(&self, cx: i32, cz: i32) -> f32 {
+        let center_x = cx as f32 * CHUNK_M + CHUNK_M * 0.5;
+        let center_z = cz as f32 * CHUNK_M + CHUNK_M * 0.5;
+        if self.road(center_x, center_z).0 < NEAR_ROAD_M {
+            FINE_M
+        } else {
+            COARSE_M
+        }
+    }
+
+    /// Distance from the world origin to the outer corner of the far grid.
+    ///
+    /// The shader hazes the last fifth of this distance so the mesh edge is
+    /// not a hard line.
+    #[must_use]
+    pub fn haze_radius(&self) -> f32 {
+        let reach = FAR_REACH_M;
+        let min_x = self.span_min_x - reach;
+        let max_x = self.span_max_x + reach;
+        let min_z = self.span_min_z - reach;
+        let max_z = self.span_max_z + reach;
+        let corners = [
+            (min_x, min_z),
+            (min_x, max_z),
+            (max_x, min_z),
+            (max_x, max_z),
+        ];
+        corners
+            .into_iter()
+            .map(|(x, z)| x.hypot(z))
+            .fold(1_000.0_f32, f32::max)
+    }
+}

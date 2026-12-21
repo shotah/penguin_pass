@@ -140,7 +140,9 @@ river polyline is within `30 m`. Riverside `watermill` landmarks snap directly t
 marches outward to the exact `water_table_y` lake shoreline, seating `pp_dock_boat`
 right on the water edge with flanking `pp_reeds` and a dry gravel landing spur.
 On desert-themed courses, `river_dock` swaps the alpine `pp_willow_2` dock shade
-tree for `pp_palm_oasis_2`.
+tree for `pp_palm_oasis_2`. The jungle theme (`godot/themes/jungle.json`) sets
+`ground_style` `jungle_canopy` and fills `Theme.water.dock_tree_pair_id` with
+`pp_jungle_dock_2` beside `pp_jungle_dock_1`.
 
 Town blocks (`shop_row`, `town_square`, and `town_church`) pave their street
 frontages and civic courtyards with modular 3D glTF slabs (`pp_sidewalk_slab`

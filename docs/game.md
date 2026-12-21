@@ -2,7 +2,19 @@
 
 The playable scene is a Godot 4.7 project whose only authored scene is
 `godot/main.tscn`: one node, the Rust class `Game`. Everything else is
-created in `Game.ready`.
+created in `Game.ready`. The `Game` implementation lives under
+`crates/pp-godot/src/game/`: `mod.rs` owns the node type; `node.rs` runs the
+frame loop (`ready`, `process`, input); `godot_api.rs` exposes every `#[func]`
+smoke and shot scripts call. Course load and world streaming are in `course.rs`;
+pads and radios in `pads.rs` and `pads_game.rs`; the ride HUD step in
+`present.rs` and session helpers in `session.rs`; title/pause/course chrome in
+`shell.rs`; settings overlay input in `menu_overlay.rs`; toasts and segment
+screenshots in `events.rs`; music in `music.rs`; ambience and effects in
+`sound.rs`; ride-together glue in `together_glue.rs`; HUD/menu view adapters in
+`adapters.rs`; camera chase helpers in `chase.rs`; screenshot encoding in
+`screenshot.rs`. `node.rs` and `godot_api.rs` are `include!`d next to the
+`Game` struct so godot-rust keeps `#[derive(GodotClass)]` and `#[godot_api]` in
+one module.
 
 **Endless Road** keeps the same `World` node but `rebuild_world` calls
 `build_endless` instead of `build_course`: the ride starts at 512 m along
@@ -267,9 +279,10 @@ The skirt starts below the outer terrain so the chunks cover the join. A
 theme can ask for mesas instead of ridges. The section is optional; a file
 without it uses the alpine defaults.
 
-`PENGUIN_PASS_THEME`, when set, replaces the theme file stem for this process
-(`desert` or `alpine`). Unset uses the course's theme. A bad stem, a missing
-file, or a rejected theme falls back to the built-in alpine theme.
+`PENGUIN_PASS_THEME`, when set, replaces the theme file stem for this process.
+Unset uses the course's theme. A bad stem, a missing file, or a rejected
+theme falls back to the built-in alpine theme. `./x shots`, `./x smoke`, and
+`./x course-shots` forward that variable into the Flatpak Godot launch.
 
 Scatter is one `MultiMeshInstance3D` per mesh per chunk. Each chunk is
 generated from its coordinates, the theme seed, and the layer seed, so a

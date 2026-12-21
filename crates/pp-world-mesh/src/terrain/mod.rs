@@ -373,7 +373,7 @@ pub fn closed_course_field(course: &Course, raw: &[[f32; 3]], theme: &Theme) -> 
         .galleries()
         .iter()
         .any(|gallery| gallery.kind == GalleryKind::RockTunnel);
-    let banks = crate::bake::road_bank_rad_per_centerline_sample(course);
+    let banks = crate::road::road_bank_rad_per_centerline_sample(course);
     let (mut field, field_banks) = if has_rock_tunnel {
         let keep_mask = rock_tunnel_roadbed_keep_mask(course, raw.len());
         let filtered_raw: Vec<[f32; 3]> = raw
@@ -657,7 +657,7 @@ mod crossing_tests {
                 .map(|s| [s.position[0], s.position[1], s.position[2]])
                 .collect();
             let keep_mask = rock_tunnel_roadbed_keep_mask(&variant, raw.len());
-            let banks = crate::bake::road_bank_rad_per_centerline_sample(&variant);
+            let banks = crate::road::road_bank_rad_per_centerline_sample(&variant);
             assert_eq!(keep_mask.len(), raw.len());
             assert_eq!(keep_mask.len(), banks.len());
             assert!(
@@ -698,3 +698,6 @@ mod crossing_tests {
         }
     }
 }
+
+mod mesh;
+pub use mesh::*;

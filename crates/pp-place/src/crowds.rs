@@ -1016,7 +1016,7 @@ mod tests {
         let jungle_theme = shipped_theme("jungle");
         assert_eq!(
             CrowdClimate::for_theme(&jungle_theme, 300.0),
-            CrowdClimate::Temperate
+            CrowdClimate::Hot
         );
 
         assert_eq!(

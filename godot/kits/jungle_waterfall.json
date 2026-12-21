@@ -1,0 +1,18 @@
+{
+  "id": "jungle_waterfall",
+  "skip_terrain_pad": true,
+  "clearance_m": 3.8,
+  "aliases": [],
+  "props": [
+    { "name": "CliffMoss", "id": "pp_cliff_moss_a", "x": 0.0, "y": 0.0, "z": -2.0, "yaw": 0.15, "scale": 1.0 },
+    { "name": "GiantFern", "id": "pp_jungle_fern_giant", "x": -5.5, "y": 0.0, "z": 4.0, "yaw": 0.45, "scale": 1.0 },
+    { "name": "BloomShrub", "id": "pp_jungle_shrub_bloom", "x": 5.0, "y": 0.0, "z": 3.5, "yaw": 0.9, "scale": 1.0 },
+    { "name": "Falls", "id": "pp_waterfall", "x": 0.0, "y": 0.0, "z": 1.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Crag", "id": "pp_rock_crag_basalt", "x": -3.5, "y": 0.0, "z": 6.5, "yaw": 0.5, "scale": 1.1 }
+  ],
+  "ops": [
+    { "op": "reeds_cluster", "name": "PoolReedsA", "x": -4.5, "z": 8.5 },
+    { "op": "reeds_cluster", "name": "PoolReedsB", "x": 4.0, "z": 7.5 },
+    { "op": "reeds_cluster", "name": "PoolReedsC", "x": 0.5, "z": 10.0 }
+  ]
+}

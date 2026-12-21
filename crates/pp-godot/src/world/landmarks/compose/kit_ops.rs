@@ -437,6 +437,26 @@ fn execute_gondola_cableway(placer: &mut LandmarkPlacer<'_>) {
     }
 }
 
+fn dock_tree_partner_id(water: &pp_theme::Water) -> &str {
+    if !water.dock_tree_pair_id.is_empty() {
+        return water.dock_tree_pair_id.as_str();
+    }
+    if water.dock_tree_id == "pp_palm_oasis_2" {
+        "pp_palm_oasis_1"
+    } else {
+        "pp_willow_1"
+    }
+}
+
+fn river_edge_tree_uses_dry_bank(placer: &LandmarkPlacer<'_>, id: &str) -> bool {
+    if matches!(id, "pp_willow_1" | "pp_willow_2") {
+        return true;
+    }
+    let water = &placer.theme.water;
+    id == water.dock_tree_id.as_str()
+        || (!water.dock_tree_pair_id.is_empty() && id == water.dock_tree_pair_id.as_str())
+}
+
 fn spawn_river_edge_prop(
     placer: &mut LandmarkPlacer<'_>,
     name: &str,
@@ -449,7 +469,7 @@ fn spawn_river_edge_prop(
     let wx = bank.center_x + bank.to_site_x * from_center_m + bank.flow_x * along_flow_m;
     let wz = bank.center_z + bank.to_site_z * from_center_m + bank.flow_z * along_flow_m;
     let (mut lx, mut lz) = world_to_site_local_xz(placer.site, wx, wz);
-    if matches!(id, "pp_willow_1" | "pp_willow_2") {
+    if river_edge_tree_uses_dry_bank(placer, id) {
         let radius = placer
             .catalog
             .prop(id)
@@ -585,11 +605,7 @@ fn execute_river_dock(placer: &mut LandmarkPlacer<'_>) {
             None,
         );
         let tree_b = placer.theme.water.dock_tree_id.as_str();
-        let tree_a = if tree_b == "pp_palm_oasis_2" {
-            "pp_palm_oasis_1"
-        } else {
-            "pp_willow_1"
-        };
+        let tree_a = dock_tree_partner_id(&placer.theme.water);
         spawn_river_edge_prop(placer, "WillowA", tree_a, &bank, half_w + 2.0, -7.5, 0.35);
         spawn_river_edge_prop(placer, "WillowB", tree_b, &bank, half_w + 2.2, 7.5, 0.9);
         for (i, (off_bank, along)) in [

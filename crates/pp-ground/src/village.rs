@@ -214,3 +214,142 @@ fn village_terrace_lateral_blend(road_dist: f32) -> f32 {
     }
     1.0 - relief::smoothstep(VILLAGE_TERRACE_FULL_M, VILLAGE_TERRACE_OUTER_M, road_dist)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pp_course::{Course, CourseRiver, RiverPoint};
+    use pp_theme::Theme;
+
+    #[test]
+    fn snug_landmark_pad_levels_at_9m_without_touching_roadbed() {
+        let mut samples = Vec::new();
+        let mut z = -100.0_f32;
+        while z <= 500.0 {
+            samples.push([0.0, 70.0, z]);
+            z += 25.0;
+        }
+        let mut baseline = Field::new(&samples, 5);
+        baseline.use_relief_reach(Theme::builtin().relief, 5, 512.0);
+        let mut padded = Field::new(&samples, 5);
+        padded.use_relief_reach(Theme::builtin().relief, 5, 512.0);
+        let z = 200.0_f32;
+        let (_, road_y) = padded.road(9.0, z);
+        padded.set_pads(vec![(9.0, z, 18.0, road_y)]);
+        for step in 0..=8 {
+            let x = step as f32 * 0.5;
+            if x <= 4.0 {
+                assert!(
+                    (baseline.height(x, z) - padded.height(x, z)).abs() < 0.02,
+                    "road corridor at x={x:.1} drifted {:.3}",
+                    (padded.height(x, z) - baseline.height(x, z)).abs()
+                );
+            }
+        }
+        let at_pad = padded.height(9.0, z);
+        assert!(
+            (at_pad - road_y).abs() < 0.15,
+            "pad centre should level to target ({at_pad:.3} vs {road_y:.3})"
+        );
+    }
+
+    #[test]
+    fn village_lane_terrace_levels_building_shelf_and_keeps_river_carve() {
+        use std::str::FromStr;
+
+        let course = Course::from_str(
+            r#"{
+            "name": "Village Terrace",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 500.0}],
+            "grade": [{"type": "hold", "length_m": 500.0, "grade_pct": 0.0}],
+            "zones": [
+                {
+                    "id": "town",
+                    "start_m": 100.0,
+                    "end_m": 400.0,
+                    "enclosure": "village-lane",
+                    "cut_side": "left"
+                }
+            ]
+        }"#,
+        )
+        .expect("village terrace course");
+        let cut_only = Course::from_str(
+            r#"{
+            "name": "Hillside Shelf",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 500.0}],
+            "grade": [{"type": "hold", "length_m": 500.0, "grade_pct": 0.0}],
+            "zones": [
+                {"id": "town", "start_m": 100.0, "end_m": 400.0, "cut_side": "left"}
+            ]
+        }"#,
+        )
+        .expect("hillside shelf course");
+        let mut raw = Vec::new();
+        let mut d = 0.0;
+        while d <= course.length_m() {
+            let p = course.position_at(d);
+            raw.push([p[0], p[1] + 0.08, p[2]]);
+            d += 2.0;
+        }
+        let river = CourseRiver {
+            id: "town_creek".to_owned(),
+            width_m: 28.0,
+            depth_m: 5.0,
+            points: vec![
+                RiverPoint {
+                    x: 180.0,
+                    z: -120.0,
+                    water_y: -2.0,
+                },
+                RiverPoint {
+                    x: 220.0,
+                    z: 120.0,
+                    water_y: -2.0,
+                },
+            ],
+        };
+        let bed_y = -2.0 - 5.0;
+
+        let mut town = Field::new(&raw, 4);
+        town.set_course_zones(&course);
+        town.use_relief_reach(Theme::builtin().relief, 4, 512.0);
+        town.set_rivers(vec![river]);
+
+        let mut hills = Field::new(&raw, 4);
+        hills.set_course_zones(&cut_only);
+        hills.use_relief_reach(Theme::builtin().relief, 4, 512.0);
+
+        let along_m = 300.0_f64;
+        let tangent = course.tangent_at(along_m);
+        let mut right_x = -tangent[2];
+        let mut right_z = tangent[0];
+        let span = right_x.hypot(right_z).max(1.0e-4);
+        right_x /= span;
+        right_z /= span;
+        let pos = course.position_at(along_m);
+        let lot_offset_m = 15.0_f32;
+        let lot_x = pos[0] + right_x * lot_offset_m;
+        let lot_z = pos[2] + right_z * lot_offset_m;
+        let (_, road_y) = town.road(lot_x, lot_z);
+        let hillside_lot = hills.height_exact(lot_x, lot_z);
+        let terraced_lot = town.height_exact(lot_x, lot_z);
+        assert!(
+            (terraced_lot - road_y).abs() < 0.2,
+            "VillageLane terrace should level lot near road ({terraced_lot:.2} vs {road_y:.2})"
+        );
+        assert!(
+            (terraced_lot - road_y).abs() + 0.05 < (hillside_lot - road_y).abs(),
+            "terrace should pull shelf closer to road than cut bias alone (hillside {hillside_lot:.2}, terraced {terraced_lot:.2}, road {road_y:.2})"
+        );
+        let channel = town.height_exact(198.0, -12.0);
+        assert!(
+            channel <= bed_y + 0.15,
+            "river beside town must stay fully carved ({channel:.3} vs bed {bed_y:.2})"
+        );
+    }
+}

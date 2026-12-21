@@ -2,6 +2,9 @@
 
 pub use pp_world_mesh::*;
 
+pub use pp_world_mesh::road::{build_road_ribbon_data, build_trail_ribbon_data};
+pub use pp_world_mesh::terrain::{build_chunk_mesh, build_field_chunk_mesh};
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8};
 

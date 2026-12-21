@@ -1,31 +1,34 @@
 # SPDX-License-Identifier: CC0-1.0
-"""Procedural stylized travel-poster mossy jungle cliff rib (`pp_cliff_moss_a`).
+"""Procedural stylized travel-poster mossy jungle karst cliff rib (`pp_cliff_moss_a`).
 
-Midground jungle counterpart to alpine `pp_cliff_granite_a`:
-- 4 deeply fused, cleaved volcanic rock rib lobes (sculpted via deterministic
-  half-space fracture planes `bmesh.ops.bisect_plane` for a bold asymmetric
-  360-degree stepped ridge silhouette, refined with interior vertices for
-  silky smooth-shaded basalt fluting and subtle weathered relief, and selective
-  hard creases `e.smooth = False` along primary fracture arêtes and the
-  `-5.50 m` bottom cap rim).
-- Single shared material-named texture `../textures/rock_mossline.png` (512x512
-  matte, U encodes continuous volcanic-rock-to-moss coverage just like
-  `rock_snowline.png`, V encodes seamless vertical/diagonal strata) so lush
-  sunlit emerald rainforest moss drapes organically across tilted shelves,
-  crowns, and damp inter-lobe runoff clefts while sheer fracture walls stay
-  exposed cool dark volcanic slate.
+Midground tropical rainforest karst counterpart to alpine `pp_cliff_granite_a/b`
+and desert `pp_cliff_sandstone_a`:
+- Deeply fused, multi-tiered geological karst limestone rib sculpted via
+  deterministic half-space cleavage planes (`bmesh.ops.bisect_plane`) sharing a
+  consistent geological bedding dip, with 9 interlocking stepped karst ledges,
+  asymmetric cleaved karst crown spires, projecting front/rear fracture
+  buttresses, crisp 1-segment chamfer bevels on primary arêtes, default smooth
+  shading (`face.smooth = True`), and selective sharp creases (`EDGE_SPLIT`) on
+  true geological arêtes and stepped ledge drop-offs.
+- Authors shared seamlessly tileable 512x512 matte material texture
+  `../textures/stone_karst_mossy.png` anchored strictly to the jungle biome
+  palette (`#546158` weathered karst limestone with calm painterly mineral
+  planes, subtle vertical rain-dissolution fluting, restrained broken bedding
+  fissures, and organic `#2F5934` / `#24543D` forest-moss patina — zero zebra
+  stripes, zero camo blotches, zero neon lime).
 - Flared solid buried bedrock skirt extending to Blender `Z = -5.50 m`
-  (`glTF Y = -5.50 m`) so the rib seats cleanly on 35+ deg jungle slopes.
+  (`glTF Y = -5.50 m`) so the rib seats cleanly on 35+ deg jungle hillsides.
 
 Outputs:
-- `godot/assets/penguin-pass/textures/rock_mossline.png` (shared material texture)
+- `godot/assets/penguin-pass/textures/stone_karst_mossy.png` (shared material texture)
 - `godot/assets/penguin-pass/models/pp_cliff_moss_a.gltf` (+ `.bin`)
 - `tools/models/previews/pp_cliff_moss_a.png` (4-panel verification sheet)
+- `tools/models/previews/pp_cliff_moss_a_tile.png` (2x2 seamless tile check)
 
 Run:
   flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_cliff_moss.py"
 Pass `--preview-only` to skip writing assets into `godot/assets/penguin-pass/`.
-Pass `--regen-tex` to regenerate `rock_mossline.png`.
+Pass `--regen-tex` to force-regenerate `stone_karst_mossy.png`.
 """
 
 from __future__ import annotations
@@ -47,13 +50,18 @@ PREVIEW_DIR = os.path.join(ROOT, "tools", "models", "previews")
 PREVIEW_TEX_DIR = os.path.join(PREVIEW_DIR, "_cliff_moss_tex")
 
 ASSET_ID = "pp_cliff_moss_a"
-TEX_NAME = "rock_mossline.png"
+TEX_NAME = "stone_karst_mossy.png"
 TEX_SIZE = 512
 
 SKIRT_DEPTH_M = 5.50
-SKIRT_FLARE = 1.11
-TARGET_ABOVE_GROUND_M = 9.20
-SHARP_ANGLE_DEG = 35.0
+SKIRT_FLARE = 1.12
+TARGET_ABOVE_GROUND_M = 9.80
+SHARP_ANGLE_DEG = 38.0
+TRI_BUDGET_MIN = 300
+TRI_BUDGET_MAX = 800
+
+# Shared geological karst limestone bedding dip across all fused tiers (~6.5 deg dip)
+BEDDING_DIP_NORMAL = Vector((-0.095, 0.055, 1.0)).normalized()
 
 
 # ---------------------------------------------------------------------------
@@ -124,24 +132,34 @@ def _fbm_periodic_grid(n: int, fx: int, fy: int, octaves: int, seed: int) -> np.
     return acc / norm
 
 
+def _np_smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
 def clear_scene() -> None:
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
 
 
 # ---------------------------------------------------------------------------
-# Shared Material-Named Texture: `rock_mossline.png`
+# Shared Material-Named Tileable Texture: `stone_karst_mossy.png`
 # ---------------------------------------------------------------------------
 
 
-def ensure_mossline_texture(out_dir: str, force: bool = False) -> str:
-    """Create shared 512x512 matte `rock_mossline.png` (parallel-safe atomic write).
+def ensure_karst_mossy_texture(out_dir: str, force: bool = False) -> str:
+    """Create shared seamlessly tileable 512x512 matte `stone_karst_mossy.png`.
 
-    - U in [0.00..0.46]: cool dark-mid volcanic basalt/andesite with calm painterly
-      mineral grain and restrained bedding (sRGB luma ~0.28..0.48, zero zebra stripes).
-    - U in [0.46..0.56]: feathery organic lichen/moss border warped periodically in V.
-    - U in [0.56..1.00]: rich rainforest moss harmonized directly with `jungle_foliage.png`
-      (deep damp jade margin -> lush emerald -> warm sunlit travel-poster lime-moss).
+    Stylized travel-poster tropical karst limestone (no zebra stripes, no camo):
+    - Calm, broad weathered karst limestone base centered cleanly on `#546158`
+      (0.329, 0.380, 0.345), lifting to pale mineral planes `#6E7B70` and
+      dipping to cool humid karst shade `#3F4D46`.
+    - Gentle anisotropic horizontal limestone bedding & broken hairline joints
+      (never periodic wavy ribbons!) + subtle vertical tropical rain-wash
+      dissolution fluting.
+    - Restrained organic forest-moss patina (`#2F5934` / `#24543D`) tucked into
+      weathered crevices and damp vertical seepage pockets so 3D karst geometry
+      and stepped mossy shelves read with crisp *Firewatch* clarity.
     """
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, TEX_NAME)
@@ -150,64 +168,86 @@ def ensure_mossline_texture(out_dir: str, force: bool = False) -> str:
         return path
 
     n = TEX_SIZE
-    u = np.linspace(0.0, 1.0, n, endpoint=False, dtype=np.float32)[None, :]
-    v = np.linspace(0.0, 1.0, n, endpoint=False, dtype=np.float32)[:, None]
 
-    broad = _fbm_periodic_grid(n, 4, 4, 3, seed=601)
-    med = _fbm_periodic_grid(n, 8, 8, 2, seed=613)
-    fine = _fbm_periodic_grid(n, 24, 24, 2, seed=631)
-    strata_n = _fbm_periodic_grid(n, 3, 6, 3, seed=647)
+    # All strictly periodic on [0, 1)^2 -> guaranteed seamless 2x2 repeat
+    broad = _fbm_periodic_grid(n, 3, 3, 3, seed=907)
+    med = _fbm_periodic_grid(n, 6, 6, 3, seed=919)
+    # Anisotropic horizontal limestone stratification (4:1 horizontal:vertical,
+    # non-periodic waves -> calm natural broken limestone strata, zero zebra stripes)
+    strata_h = _fbm_periodic_grid(n, 2, 7, 3, seed=929)
+    strata_fine = _fbm_periodic_grid(n, 3, 14, 2, seed=947)
+    # Anisotropic vertical karst rain-dissolution fluting (3:1 vertical:horizontal)
+    flute_v = _fbm_periodic_grid(n, 8, 2, 3, seed=941)
+    # Soft organic weathered moss & damp limestone patina fields (no contour-ring loops!)
+    moss_macro = _fbm_periodic_grid(n, 4, 5, 3, seed=977)
+    moss_h = _fbm_periodic_grid(n, 3, 8, 3, seed=983)
+    moss_detail = _fbm_periodic_grid(n, 10, 10, 2, seed=991)
+    grain = _fbm_periodic_grid(n, 28, 28, 2, seed=1009)
 
-    # 1) Cool weathered tropical volcanic basalt/andesite (strong contrast vs sunlit moss!)
-    dark_rock = np.array([0.255, 0.292, 0.322], dtype=np.float32)   # cool volcanic shadow slate
-    mid_rock = np.array([0.345, 0.384, 0.402], dtype=np.float32)    # weathered jungle andesite
-    lit_rock = np.array([0.455, 0.488, 0.485], dtype=np.float32)    # sunlit mineral plane
+    # 1) Calm, broad weathered karst limestone mineral base anchored on #546158
+    dark_karst = np.array([0.274, 0.328, 0.300], dtype=np.float32)   # #46544D cool humid karst recess
+    mid_karst = np.array([0.352, 0.402, 0.366], dtype=np.float32)    # #5A675D anchored on #546158
+    lit_karst = np.array([0.468, 0.512, 0.470], dtype=np.float32)    # #778378 sunlit weathered limestone
 
-    rt = np.clip(0.58 * broad + 0.24 * strata_n + 0.18 * med, 0.0, 1.0)
-    rock = np.where(
-        rt[..., None] < 0.5,
-        dark_rock + (mid_rock - dark_rock) * (rt[..., None] * 2.0),
-        mid_rock + (lit_rock - mid_rock) * ((rt[..., None] - 0.5) * 2.0),
+    # Blend broad stone planes + calm horizontal bedding + gentle vertical karst fluting
+    base_t = np.clip(
+        0.42 * broad + 0.28 * strata_h + 0.16 * flute_v + 0.08 * med + 0.06 * strata_fine,
+        0.0,
+        1.0,
     )
-    # Calm low-frequency bedding & restrained mineral grain (no high-freq grit or zebra lines)
-    bed_wave = 0.5 + 0.5 * np.sin((v * 3.0 + 0.12 * broad) * math.tau)
-    rock *= (0.97 + 0.045 * bed_wave + 0.045 * (fine - 0.5))[..., None]
+    rock = np.where(
+        base_t[..., None] < 0.5,
+        dark_karst + (mid_karst - dark_karst) * (base_t[..., None] * 2.0),
+        mid_karst + (lit_karst - mid_karst) * ((base_t[..., None] - 0.5) * 2.0),
+    )
 
-    # 2) Lush rainforest moss ramp (exact sibling of jungle_foliage.png)
-    deep_moss = np.array([0.220, 0.430, 0.255], dtype=np.float32)   # deep damp jade moss margin
-    mid_moss = np.array([0.355, 0.590, 0.305], dtype=np.float32)    # rich mid emerald moss
-    sun_moss = np.array([0.550, 0.735, 0.355], dtype=np.float32)    # sunlit travel-poster crest moss
+    # Subtle pale vertical travertine/calcite mineral wash on dry karst ribs
+    calcite = _np_smoothstep(0.62, 0.86, 0.58 * flute_v + 0.42 * broad) * 0.24
+    calcite_col = np.array([0.525, 0.562, 0.520], dtype=np.float32)
+    rock = rock * (1.0 - calcite[..., None]) + calcite_col * calcite[..., None]
 
-    mt_base = np.clip((u - 0.52) / 0.46, 0.0, 1.0)
-    mt = np.clip(0.70 * mt_base + 0.22 * broad + 0.12 * (med - 0.5) + 0.05 * (fine - 0.5), 0.0, 1.0)
+    # Gentle horizontal weathered bedding recesses (soft darkened mineral bands, zero squiggles)
+    bed_recess = _np_smoothstep(0.32, 0.14, 0.65 * strata_h + 0.35 * strata_fine) * 0.38
+    recess_col = np.array([0.240, 0.294, 0.270], dtype=np.float32)
+    rock = rock * (1.0 - bed_recess[..., None]) + recess_col * bed_recess[..., None]
+
+    # 2) Restrained, painterly forest moss (#2F5934 / #24543D) nestled softly into
+    # horizontal bedding recesses and damp vertical karst flutes (~14-18% cover, zero camo!)
+    deep_moss = np.array([0.150, 0.312, 0.220], dtype=np.float32)    # #265038 deep crevice moss
+    core_moss = np.array([0.184, 0.349, 0.204], dtype=np.float32)    # #2F5934 exact palette anchor
+    olive_moss = np.array([0.236, 0.392, 0.230], dtype=np.float32)   # #3C643B muted weathered moss
+
+    mt = np.clip(0.55 * broad + 0.30 * moss_detail + 0.15 * flute_v, 0.0, 1.0)
     moss = np.where(
         mt[..., None] < 0.5,
-        deep_moss + (mid_moss - deep_moss) * (mt[..., None] * 2.0),
-        mid_moss + (sun_moss - mid_moss) * ((mt[..., None] - 0.5) * 2.0),
+        deep_moss + (core_moss - deep_moss) * (mt[..., None] * 2.0),
+        core_moss + (olive_moss - core_moss) * ((mt[..., None] - 0.5) * 2.0),
     )
 
-    # 3) Organic feathery lichen/moss boundary around u = 0.50 (seamless in V)
-    edge_warp = (
-        0.054 * (broad - 0.5)
-        + 0.030 * (med - 0.5)
-        + 0.015 * (fine - 0.5)
-        + 0.018 * np.sin(v * math.tau * 3.0 + 0.7)
-    )
-    edge_u = 0.50 + edge_warp
-    blend = np.clip((u - (edge_u - 0.042)) / 0.084, 0.0, 1.0)
-    blend = blend * blend * (3.0 - 2.0 * blend)
+    # Moss prefers horizontal karst bedding niches + damp shaded vertical rain-flutes
+    niche_field = 0.42 * (1.0 - strata_h) + 0.34 * moss_h + 0.24 * moss_detail
+    niche_moss = _np_smoothstep(0.58, 0.78, niche_field) * 0.72
+    seep_field = 0.48 * (1.0 - flute_v) + 0.32 * moss_macro + 0.20 * moss_detail
+    seep_moss = _np_smoothstep(0.62, 0.80, seep_field) * 0.62
+    moss_mask = np.clip(np.maximum(niche_moss, seep_moss), 0.0, 0.80)
 
-    # Subtle damp olive-lichen rim right along the rock/moss border
-    lichen_band = np.exp(-(((u - (edge_u - 0.025)) / 0.045) ** 2))
-    lichen_col = np.array([0.285, 0.405, 0.265], dtype=np.float32)
-    rock_edged = rock * (1.0 - 0.42 * lichen_band[..., None]) + lichen_col * (0.42 * lichen_band[..., None])
+    # Soft muted lichen transition halo so moss blends organically into limestone
+    lichen_w = _np_smoothstep(0.49, 0.63, np.maximum(niche_field, seep_field)) * (1.0 - moss_mask) * 0.26
+    lichen_col = np.array([0.295, 0.385, 0.312], dtype=np.float32)
 
-    rgb = np.clip(rock_edged * (1.0 - blend[..., None]) + moss * blend[..., None], 0.0, 1.0)
+    rgb = rock * (1.0 - lichen_w[..., None]) + lichen_col * lichen_w[..., None]
+    rgb = rgb * (1.0 - moss_mask[..., None]) + moss * moss_mask[..., None]
+
+    # Calm matte mineral grain (zero high-frequency grit at 800p)
+    rgb *= (0.975 + 0.050 * (grain - 0.5))[..., None]
+    rgb = np.clip(rgb, 0.0, 1.0)
 
     luma = 0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]
-    lmin, lmax = float(luma.min()), float(luma.max())
-    if lmin < 0.20 or lmax > 0.85:
-        raise RuntimeError(f"{TEX_NAME}: sRGB luma [{lmin:.3f}..{lmax:.3f}] outside safe matte bounds")
+    lmin, lmean, lmax = float(luma.min()), float(luma.mean()), float(luma.max())
+    if lmin < 0.18 or lmax > 0.88:
+        raise RuntimeError(
+            f"{TEX_NAME}: sRGB luma [{lmin:.3f}..{lmax:.3f}] outside safe matte [0.18..0.88]"
+        )
 
     rgba = np.ones((n, n, 4), dtype=np.float32)
     rgba[..., :3] = rgb
@@ -220,12 +260,35 @@ def ensure_mossline_texture(out_dir: str, force: bool = False) -> str:
     img.save()
     bpy.data.images.remove(img)
     os.replace(tmp_path, path)
-    print(f"wrote {path} ({n}x{n}, sRGB luma [{lmin:.3f}..{lmax:.3f}])")
+    moss_frac = float(np.mean(moss_mask > 0.30)) * 100.0
+    print(
+        f"wrote {path} ({n}x{n}, sRGB luma min={lmin:.3f} mean={lmean:.3f} max={lmax:.3f}, "
+        f"moss_cover={moss_frac:.1f}%)"
+    )
     return path
 
 
+def render_tile_preview(tex_path: str, out_path: str) -> None:
+    """Write a clean 2x2 repeat PNG of `stone_karst_mossy.png` to inspect tile seams."""
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    im = bpy.data.images.load(tex_path, check_existing=False)
+    w, h = im.size[0], im.size[1]
+    pix = np.empty(w * h * 4, dtype=np.float32)
+    im.pixels.foreach_get(pix)
+    bpy.data.images.remove(im)
+    tile = pix.reshape(h, w, 4)
+    tiled = np.tile(tile, (2, 2, 1))
+    out_img = bpy.data.images.new(os.path.basename(out_path), w * 2, h * 2, alpha=False)
+    out_img.pixels.foreach_set(tiled.ravel())
+    out_img.file_format = "PNG"
+    out_img.filepath_raw = out_path
+    out_img.save()
+    bpy.data.images.remove(out_img)
+    print(f"wrote {out_path} ({w * 2}x{h * 2} 2x2 tile check)")
+
+
 # ---------------------------------------------------------------------------
-# Cleaved Volcanic Cliff Rib Builder (Smooth Shading + Selective Creases)
+# Stepped Geological Karst Cliff Rib Builder (Smooth + Selective Sharp Creases)
 # ---------------------------------------------------------------------------
 
 
@@ -250,60 +313,110 @@ def _bisect_solid(bm: bmesh.types.BMesh, plane_co: Vector, plane_no: Vector) -> 
             pass
 
 
-def build_cleaved_rock_lobe(
+def build_karst_lobe(
     seed: int,
     radii: tuple[float, float, float],
     side_cuts: int,
     top_cuts: int,
     chip_cuts: int,
     taper_tilt: tuple[float, float],
-    ridge_planes: list[tuple[Vector, Vector]],
-    offset: tuple[float, float, float],
-    rot_deg: tuple[float, float, float],
+    terrace_top: bool = True,
+    terrace_tilt_jitter: float = 0.06,
+    custom_planes: list[tuple[Vector, Vector]] | None = None,
+    bevel_width: float = 0.14,
+    bevel_min_angle_deg: float = 32.0,
+    offset: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    rot_deg: tuple[float, float, float] = (0.0, 0.0, 0.0),
 ) -> bmesh.types.BMesh:
-    """Carve one bold, angular volcanic cliff rib lobe via deterministic fracture planes."""
+    """Carve one stepped geological karst rock tier via deterministic fracture planes."""
     rx, ry, rz = radii
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=max(rx, ry, rz) * 4.2)
+    bmesh.ops.create_cube(bm, size=max(rx, ry, rz) * 4.4)
     bmesh.ops.translate(bm, verts=bm.verts[:], vec=Vector((0.0, 0.0, rz * 0.45)))
 
     z_floor = -(max(rx, ry) * 0.50 + 0.30)
     _bisect_solid(bm, Vector((0.0, 0.0, z_floor)), Vector((0.0, 0.0, -1.0)))
 
-    # 1. Steep asymmetric volcanic fracture flanks
+    # 1. Steep, uneven vertical karst fracture flanks (slight batter widest at base)
     for i in range(side_cuts):
         base_ang = (i / side_cuts) * math.tau
-        jitter = (hash1(seed * 17.3 + i * 5.1) - 0.5) * (math.tau / side_cuts) * 0.56
+        jitter = (hash1(seed * 17.3 + i * 5.1) - 0.5) * (math.tau / side_cuts) * 0.58
         ang = base_ang + jitter
         tilt = taper_tilt[0] + (taper_tilt[1] - taper_tilt[0]) * hash1(seed * 23.1 + i * 7.7)
-        n = Vector((math.cos(ang) * math.cos(tilt), math.sin(ang) * math.cos(tilt), math.sin(tilt))).normalized()
+        n = Vector(
+            (math.cos(ang) * math.cos(tilt), math.sin(ang) * math.cos(tilt), math.sin(tilt))
+        ).normalized()
         r_dir = 1.0 / math.hypot(math.cos(ang) / rx, math.sin(ang) / ry)
-        d = r_dir * (0.76 + 0.25 * hash1(seed * 31.7 + i * 11.3))
-        _bisect_solid(bm, n * d + Vector((0.0, 0.0, rz * 0.22)), n)
+        d = r_dir * (0.76 + 0.28 * hash1(seed * 31.7 + i * 11.3))
+        _bisect_solid(bm, n * d + Vector((0.0, 0.0, rz * 0.20)), n)
 
-    # 2. Intentional sculpted diagonal ridge & terrace cleavage planes
-    for p_co, p_no in ridge_planes:
-        _bisect_solid(bm, p_co, p_no)
+    # 2. Shared-dip geological karst bedding terrace shelf
+    if terrace_top:
+        jx = (hash1(seed * 41.2) - 0.5) * terrace_tilt_jitter
+        jy = (hash1(seed * 43.8) - 0.5) * terrace_tilt_jitter
+        top_n = (BEDDING_DIP_NORMAL + Vector((jx, jy, 0.0))).normalized()
+        _bisect_solid(bm, Vector((0.0, 0.0, rz)), top_n)
 
-    # 3. Secondary upper shoulder cleavage planes
+    # 3. Explicit sculptural cleavage planes (stepped shoulders, ridges, overhangs)
+    if custom_planes:
+        for p_co, p_no in custom_planes:
+            _bisect_solid(bm, p_co, p_no)
+
+    # 4. Secondary upper shoulder cleavage facets
     for i in range(top_cuts):
         ang = hash1(seed * 53.9 + i * 13.7) * math.tau
-        elev = 0.54 + 0.46 * hash1(seed * 59.1 + i * 17.3)
-        n = Vector((math.cos(ang) * math.cos(elev), math.sin(ang) * math.cos(elev), math.sin(elev))).normalized()
+        elev = 0.50 + 0.48 * hash1(seed * 59.1 + i * 17.3)
+        n = Vector(
+            (math.cos(ang) * math.cos(elev), math.sin(ang) * math.cos(elev), math.sin(elev))
+        ).normalized()
         r_dir = 1.0 / math.hypot(math.cos(ang) / rx, math.sin(ang) / ry)
-        d = (r_dir * math.cos(elev) + rz * math.sin(elev)) * (0.78 + 0.18 * hash1(seed * 67.3 + i * 19.1))
+        d = (r_dir * math.cos(elev) + rz * math.sin(elev)) * (
+            0.75 + 0.19 * hash1(seed * 67.3 + i * 19.1)
+        )
         _bisect_solid(bm, n * d, n)
 
-    # 4. Asymmetric corner fracture chips
+    # 5. Asymmetric corner fracture chips to break symmetry and add secondary ledges
     for i in range(chip_cuts):
         ang = hash1(seed * 83.3 + i * 29.1) * math.tau
-        elev = 0.22 + 0.62 * hash1(seed * 89.7 + i * 31.3)
-        n = Vector((math.cos(ang) * math.cos(elev), math.sin(ang) * math.cos(elev), math.sin(elev))).normalized()
+        elev = 0.18 + 0.64 * hash1(seed * 89.7 + i * 31.3)
+        n = Vector(
+            (math.cos(ang) * math.cos(elev), math.sin(ang) * math.cos(elev), math.sin(elev))
+        ).normalized()
         r_dir = 1.0 / math.hypot(math.cos(ang) / rx, math.sin(ang) / ry)
-        d = (r_dir * math.cos(elev) + rz * math.sin(elev)) * (0.82 + 0.20 * hash1(seed * 97.1 + i * 37.9))
+        d = (r_dir * math.cos(elev) + rz * math.sin(elev)) * (
+            0.78 + 0.22 * hash1(seed * 97.1 + i * 37.9)
+        )
         _bisect_solid(bm, n * d, n)
 
-    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.04)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.045)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+
+    # Crisp 1-segment chamfer bevel on primary exterior geological arêtes so sunlight
+    # catches the ridges cleanly at 1280x800 while keeping total tris inside 300-800.
+    if bevel_width > 0.0:
+        bm.normal_update()
+        min_ang = math.radians(bevel_min_angle_deg)
+        ridge_edges = [
+            e
+            for e in bm.edges
+            if len(e.link_faces) == 2
+            and e.calc_face_angle(0.0) > min_ang
+            and e.calc_length() > bevel_width * 2.1
+            and all(v.co.z > z_floor + 0.25 for v in e.verts)
+        ]
+        if ridge_edges:
+            bmesh.ops.bevel(
+                bm,
+                geom=ridge_edges,
+                offset=bevel_width,
+                offset_type="OFFSET",
+                segments=1,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+            bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.025)
+
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
 
     rot_m = Euler(tuple(math.radians(a) for a in rot_deg), "XYZ").to_matrix().to_4x4()
@@ -346,69 +459,6 @@ def _extrude_buried_skirt(bm: bmesh.types.BMesh, name: str, depth_m: float, flar
         raise RuntimeError(f"{name}: buried skirt produced {non_manifold} non-manifold edges")
 
 
-def _refine_and_sculpt_lobe(bm: bmesh.types.BMesh, seed: float, max_edge_m: float = 2.05) -> None:
-    """Refine broad cleavage faces so vertices sit at ~1.4-2.0 m spacing for silky
-    smooth shading, subtle volcanic basalt fluting, and organic wavy mossline contours,
-    while preserving crisp selective hard creases along primary fracture arêtes.
-    """
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.normal_update()
-
-    # Two controlled passes subdividing only long above-ground edges so big faces gain
-    # smooth interior sculpting vertices without bloating the buried skirt.
-    for thresh in (max_edge_m * 1.35, max_edge_m):
-        long_edges = [
-            e
-            for e in bm.edges
-            if e.calc_length() > thresh
-            and all(v.co.z >= -0.02 for v in e.verts)
-            and not all(abs(v.co.z) < 0.02 for v in e.verts)
-        ]
-        if long_edges:
-            bmesh.ops.subdivide_edges(bm, edges=long_edges, cuts=1, use_grid_fill=False)
-            bmesh.ops.triangulate(bm, faces=bm.faces[:])
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-            bm.normal_update()
-
-    # Record primary fracture arête vertices before sculpting so ridges stay decisive
-    # while interior rock faces take subtle concave basalt fluting & organic weathering!
-    sharp_rad = math.radians(SHARP_ANGLE_DEG)
-    v_disps: list[tuple[bmesh.types.BMVert, Vector]] = []
-    for v in bm.verts:
-        if v.co.z <= 0.15:
-            continue
-        is_ridge = any(e.calc_face_angle(0.0) >= sharp_rad for e in v.link_edges if len(e.link_faces) == 2)
-        amp = 0.055 if is_ridge else 0.165
-        n_val = fbm3_scalar(v.co.x * 0.34, v.co.y * 0.34, v.co.z * 0.24, seed * 7.1) - 0.5
-        # Subtle vertical volcanic fluting along steep rock walls + soft shelf sag on tops
-        wall_w = 1.0 - abs(v.normal.z)
-        flute = math.sin(v.co.x * 1.18 + v.co.y * 0.96 + seed) * 0.075 * wall_w
-        fade = smoothstep(0.15, 1.3, v.co.z)
-        v_disps.append((v, v.normal * ((n_val * amp + flute) * fade)))
-
-    for v, d in v_disps:
-        v.co += d
-
-    # Gentle 1-step interior-only smoothing so broad faces shade like silk while arêtes stay sharp
-    smooth_deltas: list[tuple[bmesh.types.BMVert, Vector]] = []
-    for v in bm.verts:
-        if v.co.z <= 0.20:
-            continue
-        is_ridge = any(e.calc_face_angle(0.0) >= sharp_rad for e in v.link_edges if len(e.link_faces) == 2)
-        if is_ridge:
-            continue
-        nbrs = [e.other_vert(v).co for e in v.link_edges]
-        if nbrs:
-            avg = sum(nbrs, Vector((0.0, 0.0, 0.0))) / len(nbrs)
-            smooth_deltas.append((v, (avg - v.co) * 0.22))
-    for v, d in smooth_deltas:
-        v.co += d
-
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-    bm.normal_update()
-
-
 def _make_rock_material(tex_path: str) -> bpy.types.Material:
     mat = bpy.data.materials.new(name="Rock")
     mat.use_backface_culling = True
@@ -427,9 +477,8 @@ def _make_rock_material(tex_path: str) -> bpy.types.Material:
 
     img = bpy.data.images.load(tex_path, check_existing=True)
     img.colorspace_settings.name = "sRGB"
+    img.reload()
     tex.image = img
-    # REPEAT matches glTF default sampler so unwrapped V tiles seamlessly with zero chevrons;
-    # U is strictly clamped to [0.04..0.96] so it never wraps across rock/moss!
     tex.extension = "REPEAT"
     vc.layer_name = "Col"
 
@@ -446,73 +495,174 @@ def _make_rock_material(tex_path: str) -> bpy.types.Material:
 
 
 def build_cliff_moss_a(tex_path: str) -> bpy.types.Object:
-    """Build `pp_cliff_moss_a`: 4 deeply fused cleaved mossy volcanic rib lobes (~620-780 tris)."""
+    """Build `pp_cliff_moss_a`: dramatic 10-tier stepped mossy karst rib (~700-790 tris)."""
     lobes = [
-        # 1. Primary soaring volcanic cliff prow (~9.2 m) with sweeping diagonal ridge cleavage
-        build_cleaved_rock_lobe(
-            seed=137,
-            radii=(2.95, 2.25, 9.45),
-            side_cuts=7,
+        # 1. Primary soaring karst spire (~9.8 m) with dramatic asymmetric cleaved karst crown
+        build_karst_lobe(
+            seed=401,
+            radii=(2.45, 1.95, 10.20),
+            side_cuts=9,
             top_cuts=3,
             chip_cuts=3,
-            taper_tilt=(0.11, 0.27),
-            ridge_planes=[
-                # Sweeping diagonal upper cleavage plane sloping down toward +X / -Y
-                (Vector((0.20, 0.0, 8.35)), Vector((0.50, -0.24, 0.83))),
-                # Back-ridge counter-cleavage forming an asymmetric volcanic crest
-                (Vector((-0.80, 0.35, 8.20)), Vector((-0.52, 0.38, 0.76))),
-                # Stepped mid-height angled rock shoulder on front face
-                (Vector((0.50, -1.40, 5.20)), Vector((0.18, -0.66, 0.73))),
+            taper_tilt=(0.08, 0.23),
+            terrace_top=False,
+            custom_planes=[
+                # Sweeping asymmetric karst peak bevel sloping toward +X / -Y
+                (Vector((0.25, -0.10, 9.20)), Vector((0.46, -0.22, 0.86))),
+                # Counter-cleavage forming a proud karst knife-crest (never a blunt block!)
+                (Vector((-0.55, 0.30, 9.05)), Vector((-0.54, 0.34, 0.77))),
+                # Upper stepped karst shelf notch cut cleanly into the front-right brow
+                (Vector((0.85, -0.85, 7.65)), Vector((0.28, -0.48, 0.83))),
             ],
-            offset=(-0.25, 0.15, 0.0),
-            rot_deg=(2.5, -5.5, 10.0),
+            bevel_width=0.14,
+            offset=(-0.45, 0.20, 0.0),
+            rot_deg=(1.5, -2.5, 10.0),
         ),
-        # 2. Deeply fused right-front stepped escarpment bastion (~6.4 m) forming dramatic V-cleft
-        build_cleaved_rock_lobe(
-            seed=151,
-            radii=(2.60, 2.05, 6.55),
-            side_cuts=6,
+        # 2. Secondary karst escarpment peak (~7.4 m) — clear height step below main spire
+        build_karst_lobe(
+            seed=419,
+            radii=(2.40, 1.90, 7.65),
+            side_cuts=8,
+            top_cuts=2,
+            chip_cuts=3,
+            taper_tilt=(0.08, 0.22),
+            terrace_top=False,
+            custom_planes=[
+                # Slanted karst cap dipping down-right for strong asymmetric step
+                (Vector((0.30, 0.08, 7.05)), Vector((0.48, -0.20, 0.85))),
+                (Vector((-0.70, 0.32, 6.95)), Vector((-0.44, 0.32, 0.84))),
+            ],
+            bevel_width=0.13,
+            offset=(1.45, 0.40, -0.05),
+            rot_deg=(-1.0, 2.5, -16.0),
+        ),
+        # 3. High left-flank stepped karst shoulder ledge (~6.3 m) with tilted bedding terrace
+        build_karst_lobe(
+            seed=433,
+            radii=(2.55, 2.05, 6.45),
+            side_cuts=8,
+            top_cuts=2,
+            chip_cuts=3,
+            taper_tilt=(0.09, 0.23),
+            terrace_top=True,
+            terrace_tilt_jitter=0.05,
+            custom_planes=[
+                # Diagonal karst shoulder cleave dropping off to the left
+                (Vector((-1.35, -0.45, 5.35)), Vector((-0.55, -0.25, 0.80))),
+            ],
+            bevel_width=0.13,
+            offset=(-1.75, 0.20, -0.06),
+            rot_deg=(1.5, -2.0, 24.0),
+        ),
+        # 4. Mid-front projecting karst escarpment prow (~5.2 m)
+        build_karst_lobe(
+            seed=449,
+            radii=(2.60, 1.95, 5.35),
+            side_cuts=8,
+            top_cuts=2,
+            chip_cuts=3,
+            taper_tilt=(0.09, 0.24),
+            terrace_top=True,
+            terrace_tilt_jitter=0.05,
+            custom_planes=[
+                (Vector((0.40, -1.40, 4.30)), Vector((0.24, -0.54, 0.81))),
+            ],
+            bevel_width=0.12,
+            offset=(0.55, -1.25, -0.08),
+            rot_deg=(-1.5, 1.5, -18.0),
+        ),
+        # 5. Rear stepped karst counter-bastion (~5.8 m) — dramatic 360-deg silhouette
+        build_karst_lobe(
+            seed=463,
+            radii=(2.70, 1.95, 5.95),
+            side_cuts=8,
             top_cuts=2,
             chip_cuts=2,
-            taper_tilt=(0.13, 0.30),
-            ridge_planes=[
-                # Tilted stepped moss-bearing terrace sloping down-right
-                (Vector((0.30, -0.18, 5.65)), Vector((0.40, -0.32, 0.86))),
-                # Crisp inward bevel facing the V-cleft
-                (Vector((-1.00, 0.15, 5.55)), Vector((-0.58, 0.16, 0.80))),
+            taper_tilt=(0.08, 0.22),
+            terrace_top=True,
+            terrace_tilt_jitter=0.05,
+            custom_planes=[
+                (Vector((-0.30, 1.35, 4.85)), Vector((-0.26, 0.56, 0.79))),
             ],
-            offset=(1.55, -0.35, -0.10),
-            rot_deg=(-2.5, 5.5, -20.0),
+            bevel_width=0.12,
+            offset=(-0.35, 1.55, -0.06),
+            rot_deg=(-1.5, -1.5, 158.0),
         ),
-        # 3. Grounded front-left buttress spur & talus prow (~4.4 m) extending diagonal spine
-        build_cleaved_rock_lobe(
-            seed=167,
-            radii=(2.65, 2.05, 4.50),
-            side_cuts=6,
+        # 6. Mid-right stepped limestone terrace spur (~4.3 m)
+        build_karst_lobe(
+            seed=479,
+            radii=(2.45, 1.95, 4.45),
+            side_cuts=7,
             top_cuts=2,
+            chip_cuts=2,
+            taper_tilt=(0.11, 0.27),
+            terrace_top=True,
+            terrace_tilt_jitter=0.05,
+            custom_planes=[
+                (Vector((1.30, -0.50, 3.55)), Vector((0.52, -0.32, 0.79))),
+            ],
+            bevel_width=0.11,
+            offset=(2.20, -0.50, -0.08),
+            rot_deg=(-1.0, 2.0, -32.0),
+        ),
+        # 7. Lower-left stepped bedding terrace bench (~3.3 m)
+        build_karst_lobe(
+            seed=491,
+            radii=(2.60, 2.10, 3.40),
+            side_cuts=7,
+            top_cuts=2,
+            chip_cuts=2,
+            taper_tilt=(0.13, 0.29),
+            terrace_top=True,
+            terrace_tilt_jitter=0.04,
+            custom_planes=[
+                (Vector((-1.35, -0.80, 2.60)), Vector((-0.48, -0.40, 0.78))),
+            ],
+            bevel_width=0.11,
+            offset=(-2.25, -1.00, -0.08),
+            rot_deg=(1.5, -1.5, 36.0),
+        ),
+        # 8. Low front-centre fractured karst footstool / talus ledge (~2.5 m)
+        build_karst_lobe(
+            seed=503,
+            radii=(2.50, 1.95, 2.60),
+            side_cuts=7,
+            top_cuts=1,
+            chip_cuts=2,
+            taper_tilt=(0.15, 0.34),
+            terrace_top=True,
+            terrace_tilt_jitter=0.04,
+            bevel_width=0.10,
+            offset=(-0.40, -1.90, -0.08),
+            rot_deg=(2.0, 1.0, -12.0),
+        ),
+        # 9. Low rear-right stepped karst apron (~3.1 m)
+        build_karst_lobe(
+            seed=521,
+            radii=(2.50, 2.05, 3.20),
+            side_cuts=7,
+            top_cuts=1,
+            chip_cuts=2,
+            taper_tilt=(0.14, 0.30),
+            terrace_top=True,
+            terrace_tilt_jitter=0.04,
+            bevel_width=0.10,
+            offset=(1.45, 1.65, -0.08),
+            rot_deg=(-1.5, 1.5, 128.0),
+        ),
+        # 10. Low front-right stepped bedrock outcrop bench (~2.1 m) anchoring right flank
+        build_karst_lobe(
+            seed=541,
+            radii=(2.35, 1.85, 2.20),
+            side_cuts=6,
+            top_cuts=1,
             chip_cuts=2,
             taper_tilt=(0.16, 0.35),
-            ridge_planes=[
-                # Broad sloping mossy shoulder apron sweeping down-left
-                (Vector((-0.40, -0.30, 3.65)), Vector((-0.46, -0.34, 0.82))),
-            ],
-            offset=(-1.55, -0.65, -0.08),
-            rot_deg=(3.0, -4.0, 32.0),
-        ),
-        # 4. Rear-flank stepped counter-buttress (~5.6 m) so 360-deg random_yaw views read heroically!
-        build_cleaved_rock_lobe(
-            seed=193,
-            radii=(2.45, 2.00, 5.75),
-            side_cuts=6,
-            top_cuts=2,
-            chip_cuts=2,
-            taper_tilt=(0.14, 0.32),
-            ridge_planes=[
-                # Sloping rear mossy terrace facing +Y / -X
-                (Vector((-0.25, 0.35, 4.95)), Vector((-0.34, 0.44, 0.83))),
-            ],
-            offset=(-0.85, 1.35, -0.08),
-            rot_deg=(-3.0, -3.5, 154.0),
+            terrace_top=True,
+            terrace_tilt_jitter=0.04,
+            bevel_width=0.10,
+            offset=(2.35, -1.45, -0.08),
+            rot_deg=(-1.0, 2.0, -42.0),
         ),
     ]
 
@@ -538,24 +688,17 @@ def build_cliff_moss_a(tex_path: str) -> bpy.types.Object:
     for lobe in lobes:
         bmesh.ops.translate(lobe, verts=lobe.verts[:], vec=Vector((-cx, -cy, 0.0)))
 
-    # Extrude buried skirts and refine/sculpt each lobe independently (watertight 2-manifold shells)
+    # Extrude buried skirts and combine watertight 2-manifold karst lobes
     combined = bmesh.new()
-    for idx, lobe in enumerate(lobes):
+    for lobe in lobes:
         _extrude_buried_skirt(lobe, ASSET_ID, SKIRT_DEPTH_M, SKIRT_FLARE)
-        _refine_and_sculpt_lobe(lobe, seed=10.0 + idx * 17.0, max_edge_m=2.05)
+        bmesh.ops.triangulate(lobe, faces=lobe.faces[:])
+        bmesh.ops.recalc_face_normals(lobe, faces=lobe.faces[:])
         tmp = bpy.data.meshes.new("_tmp_lobe")
         lobe.to_mesh(tmp)
         lobe.free()
         combined.from_mesh(tmp)
         bpy.data.meshes.remove(tmp)
-
-    # Re-snap exact above-ground Z max after gentle sculpting so bounds are exact
-    z_max_now = max(v.co.z for v in combined.verts)
-    if z_max_now > 1e-4 and abs(z_max_now - TARGET_ABOVE_GROUND_M) > 0.01:
-        sz = TARGET_ABOVE_GROUND_M / z_max_now
-        for v in combined.verts:
-            if v.co.z > 0.0:
-                v.co.z *= sz
 
     non_manifold = sum(1 for e in combined.edges if len(e.link_faces) != 2)
     if non_manifold != 0:
@@ -563,8 +706,8 @@ def build_cliff_moss_a(tex_path: str) -> bpy.types.Object:
 
     combined.normal_update()
 
-    # Smooth shading by default across the entire cliff rib, with SELECTIVE HARD CREASES
-    # on true geological fracture arêtes (>= SHARP_ANGLE_DEG) and the flat -5.50 m bottom cap!
+    # Default smooth shading on all faces (except flat -5.50 m bottom cap) paired with
+    # selective sharp creases on true geological arêtes (>= SHARP_ANGLE_DEG).
     sharp_rad = math.radians(SHARP_ANGLE_DEG)
     for f in combined.faces:
         is_bot_cap = f.normal.z < -0.92 and all(v.co.z < -SKIRT_DEPTH_M + 0.05 for v in f.verts)
@@ -588,116 +731,138 @@ def build_cliff_moss_a(tex_path: str) -> bpy.types.Object:
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(_make_rock_material(tex_path))
 
-    _paint_mossline_uv_and_vcol(obj)
+    # Paint world-aligned UVs & smooth continuous karst/moss vertex colours BEFORE EdgeSplit
+    _assign_karst_uvs(obj)
+    _paint_karst_vertex_colors(obj)
     obj.data.update()
+
+    # Apply EDGE_SPLIT strictly on our marked selective sharp creases so both Cycles
+    # previews and glTF export preserve crisp geological arêtes & smooth continuous planes.
+    es = obj.modifiers.new(name="EdgeSplit", type="EDGE_SPLIT")
+    es.use_edge_angle = False
+    es.use_edge_sharp = True
 
     tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
     print(f"built {ASSET_ID}: tris={tris}, sharp_creases={sharp_edges}")
     return obj
 
 
-def _paint_mossline_uv_and_vcol(obj: bpy.types.Object) -> None:
-    """Compute continuous unwrapped mossline UVs (`U = moss depth`, `V = rock strata`)
-    and smooth continuous travel-poster AO vertex colours (`COLOR_0`).
-
-    Important: `V` is NEVER modulo-wrapped on vertices (so triangles never interpolate
-    backwards across the texture!). `U` stays strictly within `[0.04..0.96]`.
-    """
+def _assign_karst_uvs(obj: bpy.types.Object) -> None:
+    """World-aligned seamless triplanar UVs keeping karst bedding strata continuous."""
     mesh = obj.data
     if not mesh.uv_layers:
         mesh.uv_layers.new(name="UVMap")
     uv_data = mesh.uv_layers.active.data
 
+    uv_scale = 0.165
+    v_scale = 0.175
+
+    for poly in mesh.polygons:
+        n = poly.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            if az >= 0.72:
+                u = co.x * uv_scale
+                v = co.y * uv_scale
+            else:
+                u = (co.x if ay >= ax else co.y) * uv_scale
+                v = (co.z + 0.095 * co.x - 0.055 * co.y) * v_scale
+            uv_data[li].uv = (u, v)
+
+
+def _paint_karst_vertex_colors(obj: bpy.types.Object) -> None:
+    """Smooth continuous linear COLOR_0 shading (karst limestone + `#2F5934` forest moss).
+
+    Note: Blender `FLOAT_COLOR` stores linear RGB directly into glTF `COLOR_0`.
+    - Exposed steep karst walls stay clean and readable (`0.90..1.00` linear) so
+      `stone_karst_mossy.png` reads crisply at `#546158` weathered karst.
+    - Upward-facing stepped karst ledges & fracture shelves shift smoothly into
+      forest moss `#2F5934` (linear multiplier `(0.38, 0.84, 0.42)`, zero neon!).
+    - Cool humid shadow AO (`#254A54` bias) grounds overhangs, the base collar,
+      and the `-5.50 m` skirt while staying strictly `>= 0.34` linear.
+    """
+    mesh = obj.data
     for layer in list(mesh.color_attributes):
         mesh.color_attributes.remove(layer)
     col_layer = mesh.color_attributes.new(name="Col", type="FLOAT_COLOR", domain="CORNER")
     mesh.color_attributes.active_color_index = 0
     mesh.color_attributes.render_color_index = 0
 
-    n_verts = len(mesh.vertices)
     z_max = max(v.co.z for v in mesh.vertices)
+    above_areas = sorted(p.area for p in mesh.polygons if p.center.z >= -1e-4)
+    bevel_thresh = above_areas[len(above_areas) // 3] if above_areas else 0.0
 
-    u_per_v = np.zeros(n_verts, dtype=np.float64)
-    v_per_v = np.zeros(n_verts, dtype=np.float64)
-    rgb_per_v = np.ones((n_verts, 3), dtype=np.float64)
-
-    for i, vert in enumerate(mesh.vertices):
-        co = vert.co
-        vn = vert.normal
-        h_norm = clamp(co.z / max(z_max, 1e-4), 0.0, 1.0)
-
-        # Continuous UNWRAPPED vertical/diagonal bedding coordinate V (zero chevron seams!)
-        v_per_v[i] = (co.z + 0.24 * co.x + 0.14 * co.y + 8.0) * 0.11
-
-        # Moss naturally colonizes upward-facing tilted shelves, upper ridge crowns,
-        # and damp vertically elongated runoff streaks cascading down clefts & flanks!
-        shelf = smoothstep(0.14, 0.62, vn.z)
-        crown_boost = 0.26 * smoothstep(0.58, 0.94, h_norm) * smoothstep(-0.08, 0.35, vn.z)
-
-        # Vertically elongated damp runoff tongues dripping down steep rock walls
-        streak_n = fbm3_scalar(co.x * 0.48, co.y * 0.48, co.z * 0.12, 317.4)
-        runoff = (
-            smoothstep(0.49, 0.72, streak_n)
-            * smoothstep(0.10, 0.48, h_norm)
-            * (1.0 - smoothstep(0.45, 0.85, -vn.z))
-        )
-
-        # Subtle lower-slope moss creeping up the damp base collar (0.2..1.6 m)
-        damp_foot = (
-            0.22
-            * (1.0 - smoothstep(0.4, 2.1, co.z))
-            * smoothstep(0.0, 0.5, co.z)
-            * smoothstep(0.42, 0.68, fbm3_scalar(co.x * 0.55, co.y * 0.55, co.z * 0.35, 619.2))
-        )
-
-        macro_drift = (fbm3_scalar(co.x * 0.28, co.y * 0.28, co.z * 0.25, 409.1) - 0.5) * 0.30
-
-        moss_cover = 0.78 * shelf + crown_boost + 0.42 * runoff + damp_foot + macro_drift
-        # Keep buried bedrock skirt cleanly exposed dark volcanic rock below Z = 0
-        above_fade = smoothstep(-0.30, 0.75, co.z)
-        moss_cover = clamp(moss_cover * above_fade, 0.0, 1.0)
-
-        u_per_v[i] = clamp(0.06 + 0.88 * moss_cover, 0.04, 0.96)
-
-        # Smooth continuous travel-poster AO & sunlit-crest vs cool-slate-base shift
-        sky_lift = 0.86 + 0.14 * max(0.0, vn.z) - 0.14 * max(0.0, -vn.z)
-        bed_var = (fbm3_scalar(co.x * 0.32, co.y * 0.32, co.z * 0.26, 521.7) - 0.5) * 0.10
-        r = sky_lift + bed_var
-        g = sky_lift + bed_var
-        b = sky_lift + bed_var * 0.8
-
-        if co.z < 0.0:
-            # Cool volcanic slate grounding AO continuously down the -5.50 m buried skirt
-            d = clamp(-co.z / SKIRT_DEPTH_M, 0.0, 1.0)
-            ao = 1.0 - 0.22 * (0.55 + 0.45 * (d ** 0.85))
-            r *= ao * 0.92
-            g *= ao * 0.96
-            b *= ao * 1.04
-        else:
-            base_ao = (1.0 - smoothstep(0.0, 2.0, co.z)) * 0.14
-            r *= 1.0 - base_ao * 1.12
-            g *= 1.0 - base_ao * 0.96
-            b *= 1.0 - base_ao * 0.86
-
-        rgb_per_v[i] = (
-            clamp(r, 0.54, 1.0),
-            clamp(g, 0.58, 1.0),
-            clamp(b, 0.60, 1.0),
-        )
-
-    # Write loop UVs & COLOR_0; gently nudge U by face normal.z on tilted fracture shelves
-    # so crisp rock/moss steps align naturally with hard fracture creases.
     for poly in mesh.polygons:
         fn = poly.normal
-        face_shelf_delta = 0.12 * (smoothstep(0.24, 0.64, fn.z) - smoothstep(0.24, 0.64, 0.28))
+        is_buried = poly.center.z < -1e-4
+        # Crisp sunlit rim highlight on narrow chamfered karst arêtes
+        is_chamfer = (not is_buried) and (poly.area <= bevel_thresh) and (fn.z > -0.10)
+        edge_lift = 0.07 if is_chamfer else 0.0
+
+        # Upward-facing stepped karst shelves collect velvety forest moss (#2F5934)
+        ledge_w = smoothstep(0.52, 0.82, fn.z)
+        under_w = smoothstep(0.08, 0.60, -fn.z)
+
         for li in poly.loop_indices:
-            vi = mesh.loops[li].vertex_index
-            co = mesh.vertices[vi].co
-            above_fade = smoothstep(-0.20, 0.65, co.z)
-            u_final = clamp(u_per_v[vi] + face_shelf_delta * above_fade, 0.04, 0.96)
-            uv_data[li].uv = (u_final, v_per_v[vi])
-            c = rgb_per_v[vi]
-            col_layer.data[li].color = (float(c[0]), float(c[1]), float(c[2]), 1.0)
+            vert = mesh.vertices[mesh.loops[li].vertex_index]
+            co = vert.co
+            h_norm = clamp(co.z / max(z_max, 1e-4), 0.0, 1.0)
+
+            macro = fbm3_scalar(co.x * 0.28, co.y * 0.28, co.z * 0.24, 419.3)
+            runoff_n = fbm3_scalar(co.x * 0.50, co.y * 0.50, co.z * 0.14, 613.7)
+
+            # Exposed karst limestone walls stay crisp & clean (~0.92..1.00 linear)
+            rock_lum = 0.91 + 0.07 * h_norm + 0.05 * (macro - 0.5) + edge_lift
+            r = rock_lum * 0.97
+            g = rock_lum * 1.00
+            b = rock_lum * 0.97
+
+            # Rich forest moss (#2F5934) on stepped horizontal karst ledges & upper shelf lips
+            above_fade = smoothstep(-0.05, 0.70, co.z)
+            wall_seep = (
+                0.22
+                * (1.0 - ledge_w)
+                * smoothstep(0.56, 0.82, runoff_n)
+                * smoothstep(0.20, 0.64, h_norm)
+                * (1.0 - under_w)
+            )
+            moss_w = clamp((0.92 * ledge_w * (0.82 + 0.22 * macro) + wall_seep) * above_fade, 0.0, 0.95)
+
+            # Linear multiplier turning weathered karst cleanly into #2F5934 forest moss
+            moss_r = 0.38 + 0.05 * (macro - 0.5) + 0.03 * h_norm
+            moss_g = 0.84 + 0.07 * (macro - 0.5) + 0.04 * h_norm
+            moss_b = 0.42 + 0.05 * (macro - 0.5)
+
+            r = r * (1.0 - moss_w) + moss_r * moss_w
+            g = g * (1.0 - moss_w) + moss_g * moss_w
+            b = b * (1.0 - moss_w) + moss_b * moss_w
+
+            # Cool humid shadow on overhangs & downward-angled facets
+            if under_w > 0.0:
+                r *= 1.0 - 0.26 * under_w
+                g *= 1.0 - 0.18 * under_w
+                b *= 1.0 - 0.12 * under_w
+
+            # Continuous cool humid grounding AO at base collar & down -5.50 m buried skirt
+            if co.z < 0.0:
+                d = clamp(-co.z / SKIRT_DEPTH_M, 0.0, 1.0)
+                ao = 0.80 - 0.22 * (d ** 0.85)
+                r *= ao * 0.86
+                g *= ao * 0.95
+                b *= ao * 1.02
+            else:
+                base_ao = (1.0 - smoothstep(0.0, 1.8, co.z)) * 0.18
+                r *= 1.0 - base_ao * 1.12
+                g *= 1.0 - base_ao * 0.92
+                b *= 1.0 - base_ao * 0.82
+
+            col_layer.data[li].color = (
+                clamp(r, 0.34, 1.0),
+                clamp(g, 0.44, 1.0),
+                clamp(b, 0.38, 1.0),
+                1.0,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -835,7 +1000,7 @@ def export_gltf(obj: bpy.types.Object) -> str:
 
 
 def inspect_gltf(path: str) -> dict:
-    """Verify glTF contract, bounds, outward normals, closed shells, smooth + creases, and COLOR_0."""
+    """Verify glTF contract, bounds, tri budget, outward normals, closed shells, and COLOR_0."""
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     with open(path[:-5] + ".bin", "rb") as bf:
@@ -875,6 +1040,11 @@ def inspect_gltf(path: str) -> dict:
 
     tris = int(idx.shape[0])
     verts = int(pos.shape[0])
+    if not (TRI_BUDGET_MIN <= tris <= TRI_BUDGET_MAX):
+        raise RuntimeError(
+            f"{path}: triangles={tris} outside [{TRI_BUDGET_MIN}..{TRI_BUDGET_MAX}]"
+        )
+
     c0_min, c0_max = float(col.min()), float(col.max())
     shells, inverted = _check_closed_shells(pos, idx)
 
@@ -892,7 +1062,7 @@ def inspect_gltf(path: str) -> dict:
         raise RuntimeError(f"{path}: {inverted} inverted closed shells!")
     if outward_ok != outward_total:
         raise RuntimeError(f"{path}: outward normals {outward_ok}/{outward_total}")
-    if c0_min < 0.27 or c0_min > 0.90 or (c0_max - c0_min) < 0.08:
+    if c0_min < 0.27 or c0_min > 0.90 or (c0_max - c0_min) < 0.12:
         raise RuntimeError(f"{path}: bad linear COLOR_0 [{c0_min:.3f}..{c0_max:.3f}]")
 
     mins = pos.min(axis=0)
@@ -950,7 +1120,9 @@ def _make_simple_mat(
 
 
 def _add_reference_post(loc: tuple[float, float, float]) -> bpy.types.Object:
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.075, depth=1.8, location=(loc[0], loc[1], loc[2] + 0.9))
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=12, radius=0.075, depth=1.8, location=(loc[0], loc[1], loc[2] + 0.9)
+    )
     post = bpy.context.active_object
     post.name = "ref_post_1_8m"
     post.data.materials.append(_make_simple_mat("RefPost", (0.90, 0.34, 0.08, 1.0)))
@@ -1034,14 +1206,14 @@ def _render_panel(
         world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs[0].default_value = (0.58, 0.74, 0.69, 1.0)
+        bg.inputs[0].default_value = (0.56, 0.72, 0.68, 1.0)
         bg.inputs[1].default_value = 0.85
 
     lights: list[bpy.types.Object] = []
     bpy.ops.object.light_add(type="SUN")
     sun = bpy.context.active_object
-    sun.data.energy = 2.75
-    sun.data.color = (1.0, 0.95, 0.82)
+    sun.data.energy = 2.85
+    sun.data.color = (1.0, 0.96, 0.84)
     sun.rotation_euler = (math.radians(46), 0.0, math.radians(-38))
     lights.append(sun)
 
@@ -1049,7 +1221,7 @@ def _render_panel(
     fill = bpy.context.active_object
     fill.data.energy = 900.0
     fill.data.size = 24.0
-    fill.data.color = (0.80, 0.92, 0.90)
+    fill.data.color = (0.78, 0.91, 0.90)
     fill.rotation_euler = (math.radians(72), 0.0, 0.0)
     lights.append(fill)
 
@@ -1096,7 +1268,6 @@ def render_verification_sheet(base_obj: bpy.types.Object, out_path: str) -> None
     pw, ph = 960, 620
     tmp_paths = [os.path.join(PREVIEW_DIR, f"_tmp_{ASSET_ID}_p{i}.png") for i in range(4)]
 
-    # Place reference post cleanly outside the cliff's bounding radius
     max_r = max(math.hypot(v.co.x, v.co.y) for v in base_obj.data.vertices if v.co.z >= -0.05)
     post_x = -(max_r + 1.45)
 
@@ -1110,16 +1281,28 @@ def render_verification_sheet(base_obj: bpy.types.Object, out_path: str) -> None
         dup.rotation_euler = (0.0, 0.0, math.radians(yaw_deg))
         return dup
 
+    floor_rgba = (0.08, 0.16, 0.09, 1.0)
+
     # Panel 0: Front 3/4 with 1.8 m reference post
-    p0_objs = [make_dup("p0_cliff", (0.0, 0.0, 0.0), -18.0), _add_reference_post((post_x, -1.0, 0.0))]
-    g0 = _add_slope_plane(-32.0, 32.0, 32.0, lambda _x: 0.0, _make_simple_mat("JungleFloor", (0.20, 0.36, 0.20, 1.0)), "Ground0")
+    p0_objs = [
+        make_dup("p0_cliff", (0.0, 0.0, 0.0), -18.0),
+        _add_reference_post((post_x, -1.0, 0.0)),
+    ]
+    g0 = _add_slope_plane(
+        -32.0, 32.0, 32.0, lambda _x: 0.0, _make_simple_mat("JungleFloor", floor_rgba), "Ground0"
+    )
     _render_panel(p0_objs, tmp_paths[0], pw, ph, elev_factor=0.22, clip_below_z0=True)
     for ob in p0_objs + [g0]:
         bpy.data.objects.remove(ob, do_unlink=True)
 
     # Panel 1: Rear/side 3/4 (145 deg yaw)
-    p1_objs = [make_dup("p1_cliff", (0.0, 0.0, 0.0), 145.0), _add_reference_post((post_x, -1.0, 0.0))]
-    g1 = _add_slope_plane(-32.0, 32.0, 32.0, lambda _x: 0.0, _make_simple_mat("JungleFloor1", (0.20, 0.36, 0.20, 1.0)), "Ground1")
+    p1_objs = [
+        make_dup("p1_cliff", (0.0, 0.0, 0.0), 145.0),
+        _add_reference_post((post_x, -1.0, 0.0)),
+    ]
+    g1 = _add_slope_plane(
+        -32.0, 32.0, 32.0, lambda _x: 0.0, _make_simple_mat("JungleFloor1", floor_rgba), "Ground1"
+    )
     _render_panel(p1_objs, tmp_paths[1], pw, ph, elev_factor=0.22, clip_below_z0=True)
     for ob in p1_objs + [g1]:
         bpy.data.objects.remove(ob, do_unlink=True)
@@ -1127,8 +1310,17 @@ def render_verification_sheet(base_obj: bpy.types.Object, out_path: str) -> None
     # Panel 2: Translucent Z=0 datum plane revealing -5.50 m buried bedrock skirt
     p2_cliff = make_dup("p2_cliff", (0.0, 0.0, 0.0), -18.0)
     p2_post = _add_reference_post((post_x, -1.0, 0.0))
-    p2_plane = _add_slope_plane(-8.4, 8.4, 5.4, lambda _x: 0.0, _make_simple_mat("DatumZ0", (0.22, 0.42, 0.24, 1.0), alpha=0.42), "DatumPlane")
-    p2_bar = _add_datum_bar(-8.4, 8.4, -5.35, lambda _x: 0.0, 0.11, _make_simple_mat("DatumWhite", (0.95, 0.98, 1.0, 1.0)), "DatumBar")
+    p2_plane = _add_slope_plane(
+        -9.6,
+        9.6,
+        6.0,
+        lambda _x: 0.0,
+        _make_simple_mat("DatumZ0", (0.12, 0.28, 0.14, 1.0), alpha=0.42),
+        "DatumPlane",
+    )
+    p2_bar = _add_datum_bar(
+        -9.6, 9.6, -5.95, lambda _x: 0.0, 0.12, _make_simple_mat("DatumWhite", (0.95, 0.98, 1.0, 1.0)), "DatumBar"
+    )
     _render_panel([p2_cliff, p2_post, p2_plane], tmp_paths[2], pw, ph, elev_factor=0.14, clip_below_z0=False)
     for ob in (p2_cliff, p2_post, p2_plane, p2_bar):
         bpy.data.objects.remove(ob, do_unlink=True)
@@ -1140,8 +1332,17 @@ def render_verification_sheet(base_obj: bpy.types.Object, out_path: str) -> None
         return -x * tan35
 
     p3_cliff = make_dup("p3_cliff", (0.0, 0.0, 0.0), -22.0)
-    p3_plane = _add_slope_plane(-9.2, 9.2, 5.6, slope_z, _make_simple_mat("Slope35", (0.24, 0.42, 0.22, 1.0), alpha=0.62), "SlopePlane")
-    p3_bar = _add_datum_bar(-9.2, 9.2, -5.55, slope_z, 0.12, _make_simple_mat("SlopeYellow", (0.98, 0.86, 0.34, 1.0)), "SlopeBar")
+    p3_plane = _add_slope_plane(
+        -10.2,
+        10.2,
+        6.0,
+        slope_z,
+        _make_simple_mat("Slope35", (0.14, 0.30, 0.14, 1.0), alpha=0.60),
+        "SlopePlane",
+    )
+    p3_bar = _add_datum_bar(
+        -10.2, 10.2, -5.95, slope_z, 0.13, _make_simple_mat("SlopeYellow", (0.98, 0.86, 0.34, 1.0)), "SlopeBar"
+    )
     _render_panel([p3_cliff, p3_plane], tmp_paths[3], pw, ph, elev_factor=0.14, clip_below_z0=False)
     for ob in (p3_cliff, p3_plane, p3_bar):
         bpy.data.objects.remove(ob, do_unlink=True)
@@ -1180,7 +1381,8 @@ def main() -> int:
     tex_dir = TEX_DIR if do_export else PREVIEW_TEX_DIR
 
     clear_scene()
-    tex_path = ensure_mossline_texture(tex_dir, force=force_tex)
+    tex_path = ensure_karst_mossy_texture(tex_dir, force=force_tex)
+    render_tile_preview(tex_path, os.path.join(PREVIEW_DIR, f"{ASSET_ID}_tile.png"))
     obj = build_cliff_moss_a(tex_path)
 
     if do_export:

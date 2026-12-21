@@ -1,0 +1,15 @@
+{
+  "id": "jungle_arch",
+  "spans_road": true,
+  "snap_to_centerline": true,
+  "min_footprint_m": 10.0,
+  "aliases": [],
+  "props": [
+    { "name": "RuinArch", "id": "pp_jungle_ruin_arch", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "PillarL", "id": "pp_jungle_ruin_pillar", "x": -5.5, "y": 0.0, "z": 4.5, "yaw": 0.35, "scale": 1.0 },
+    { "name": "PillarR", "id": "pp_jungle_ruin_pillar", "x": 5.5, "y": 0.0, "z": 4.0, "yaw": 2.85, "scale": 1.0 },
+    { "name": "GiantFern", "id": "pp_jungle_fern_giant", "x": -7.0, "y": 0.0, "z": -5.0, "yaw": 0.5, "scale": 1.0 },
+    { "name": "BlockFlank", "id": "pp_rock_block_b_basalt", "x": 7.5, "y": 0.0, "z": -4.5, "yaw": 1.2, "scale": 1.0 },
+    { "name": "Fern", "id": "pp_fern", "x": 6.0, "y": 0.0, "z": 5.5, "yaw": 0.8, "scale": 1.0 }
+  ]
+}

@@ -24,6 +24,7 @@
 mod coach;
 mod connection;
 mod course_sel;
+mod dash;
 mod events;
 mod group;
 mod heart;

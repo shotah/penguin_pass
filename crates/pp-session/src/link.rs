@@ -121,3 +121,29 @@ impl TrainerLink for BleTrainer {
         BleTrainer::connect(self, id_or_name)
     }
 }
+
+/// `true` when a spawn or link failure means Bluetooth is unavailable.
+#[must_use]
+pub(crate) fn adapter_failure(reason: &str) -> bool {
+    let reason = reason.to_ascii_lowercase();
+    reason.contains("adapter") || reason.contains("bluetooth") || reason.contains("not available")
+}
+
+#[must_use]
+pub(crate) fn rssi_rank(rssi_dbm: Option<i16>) -> i16 {
+    rssi_dbm.unwrap_or(i16::MIN)
+}
+
+#[must_use]
+pub(crate) fn device_matches(device: &DiscoveredTrainer, id: &str) -> bool {
+    let needle = id.to_ascii_lowercase();
+    device.id.eq_ignore_ascii_case(id) || device.name.to_ascii_lowercase().contains(&needle)
+}
+
+#[must_use]
+pub(crate) fn append_warning(line: String, warning: Option<String>) -> String {
+    match warning {
+        Some(warning) if !warning.is_empty() => format!("{line} ({warning})"),
+        _ => line,
+    }
+}

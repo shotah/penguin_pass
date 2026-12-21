@@ -29,7 +29,7 @@
           "specularFactor": 0.0
         }
       },
-      "name": "Bark_Jungle",
+      "name": "Foliage_Jungle",
       "pbrMetallicRoughness": {
         "baseColorTexture": {
           "index": 0
@@ -52,7 +52,7 @@
           "specularFactor": 0.0
         }
       },
-      "name": "Foliage_Jungle",
+      "name": "Bark_Jungle",
       "pbrMetallicRoughness": {
         "baseColorTexture": {
           "index": 1
@@ -108,157 +108,157 @@
   ],
   "images": [
     {
-      "name": "jungle_bark.png",
-      "uri": "../textures/jungle_bark.png"
-    },
-    {
       "name": "jungle_foliage.png",
       "uri": "../textures/jungle_foliage.png"
+    },
+    {
+      "name": "jungle_bark.png",
+      "uri": "../textures/jungle_bark.png"
     }
   ],
   "accessors": [
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 2422,
+      "count": 5702,
       "max": [
-        8.969595909118652,
-        15.526067733764648,
-        6.291011810302734
+        12.162382125854492,
+        18.638639450073242,
+        11.229107856750488
       ],
       "min": [
-        -9.360119819641113,
-        -6.124619483947754,
-        -7.450636863708496
+        -14.49807357788086,
+        -2.048784017562866,
+        -12.333710670471191
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 2422,
+      "count": 5702,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 2422,
+      "count": 5702,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 2422,
+      "count": 5702,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 6234,
+      "count": 22554,
       "type": "SCALAR"
     },
     {
       "bufferView": 5,
       "componentType": 5126,
-      "count": 4658,
+      "count": 2987,
       "max": [
-        11.658426284790039,
-        17.97393798828125,
-        8.784793853759766
+        9.053632736206055,
+        16.44375991821289,
+        9.374627113342285
       ],
       "min": [
-        -11.669476509094238,
-        0.46490761637687683,
-        -10.42153549194336
+        -9.048609733581543,
+        -7.46840763092041,
+        -10.585579872131348
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 6,
       "componentType": 5126,
-      "count": 4658,
+      "count": 2987,
       "type": "VEC3"
     },
     {
       "bufferView": 7,
       "componentType": 5126,
-      "count": 4658,
+      "count": 2987,
       "type": "VEC2"
     },
     {
       "bufferView": 8,
       "componentType": 5123,
-      "count": 4658,
+      "count": 2987,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 9,
       "componentType": 5123,
-      "count": 16248,
+      "count": 6513,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 29064,
+      "byteLength": 68424,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 29064,
-      "byteOffset": 29064,
+      "byteLength": 68424,
+      "byteOffset": 68424,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 19376,
-      "byteOffset": 58128,
+      "byteLength": 45616,
+      "byteOffset": 136848,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 19376,
-      "byteOffset": 77504,
+      "byteLength": 45616,
+      "byteOffset": 182464,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 12468,
-      "byteOffset": 96880,
+      "byteLength": 45108,
+      "byteOffset": 228080,
       "target": 34963
     },
     {
       "buffer": 0,
-      "byteLength": 55896,
-      "byteOffset": 109348,
+      "byteLength": 35844,
+      "byteOffset": 273188,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 55896,
-      "byteOffset": 165244,
+      "byteLength": 35844,
+      "byteOffset": 309032,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 37264,
-      "byteOffset": 221140,
+      "byteLength": 23896,
+      "byteOffset": 344876,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 37264,
-      "byteOffset": 258404,
+      "byteLength": 23896,
+      "byteOffset": 368772,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 32496,
-      "byteOffset": 295668,
+      "byteLength": 13026,
+      "byteOffset": 392668,
       "target": 34963
     }
   ],
@@ -270,7 +270,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 328164,
+      "byteLength": 405696,
       "uri": "pp_jungle_clump_a.bin"
     }
   ]

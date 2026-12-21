@@ -1,0 +1,436 @@
+{
+  "assets": [
+    {
+      "id": "pp_jungle_stilt_house",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_stilt_house.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6964,
+      "height_m": 9.651,
+      "footprint_radius_m": 4.766,
+      "aabb_min_m": [
+        -4.491,
+        -1.8,
+        -2.535
+      ],
+      "aabb_size_m": [
+        8.982,
+        9.651,
+        5.515
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "Jungle_BambooTimber",
+          "triangles": 1956,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_PalmThatch",
+          "triangles": 568,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_WovenCane",
+          "triangles": 268,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_TimberDark",
+          "triangles": 3668,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_Lashing",
+          "triangles": 504,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Tropical stilt village house with palm-thatch roof and buried pilings to \u22121.8 m. tools/models/pp_jungle_stilt_house.py."
+    },
+    {
+      "id": "pp_jungle_palapa_pavilion",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_palapa_pavilion.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7488,
+      "height_m": 9.58,
+      "footprint_radius_m": 3.92,
+      "aabb_min_m": [
+        -3.622,
+        -2.0,
+        -3.622
+      ],
+      "aabb_size_m": [
+        7.243,
+        9.58,
+        7.243
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "Jungle_BambooTimber",
+          "triangles": 1360,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_PalmThatch",
+          "triangles": 988,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_WovenCane",
+          "triangles": 708,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_TimberDark",
+          "triangles": 3732,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_Lashing",
+          "triangles": 700,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Open tropical market / rest palapa with buried pilings to \u22122.0 m. tools/models/pp_jungle_palapa.py."
+    },
+    {
+      "id": "pp_jungle_canopy_tower",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_canopy_tower.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7536,
+      "height_m": 17.18,
+      "footprint_radius_m": 5.453,
+      "aabb_min_m": [
+        -3.889,
+        -1.8,
+        -3.889
+      ],
+      "aabb_size_m": [
+        7.778,
+        17.18,
+        7.778
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "Jungle_BambooTimber",
+          "triangles": 2824,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_PalmThatch",
+          "triangles": 792,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_WovenCane",
+          "triangles": 212,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_TimberDark",
+          "triangles": 3112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_Lashing",
+          "triangles": 596,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Tropical canopy lookout tower with buried pilings to \u22121.8 m. tools/models/pp_jungle_canopy_tower.py."
+    },
+    {
+      "id": "pp_jungle_ruin_temple",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_ruin_temple.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7148,
+      "height_m": 13.02,
+      "footprint_radius_m": 9.718,
+      "aabb_min_m": [
+        -5.4,
+        -2.0,
+        -9.55
+      ],
+      "aabb_size_m": [
+        10.8,
+        13.02,
+        16.15
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 2484,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 2992,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinSanctum",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 1440,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Stepped jungle ruin temple with buried plinth to \u22122.0 m. tools/models/pp_jungle_ruin_temple.py."
+    },
+    {
+      "id": "pp_jungle_ruin_arch",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_ruin_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7092,
+      "height_m": 14.64,
+      "footprint_radius_m": 7.939,
+      "aabb_min_m": [
+        -6.928,
+        -2.0,
+        -5.4
+      ],
+      "aabb_size_m": [
+        13.768,
+        14.64,
+        8.0
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 1612,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 3964,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 200,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinSanctum",
+          "triangles": 336,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 980,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Road-spanning jungle ruin gateway; plinth to \u22122.0 m. tools/models/pp_jungle_ruin_arch.py."
+    },
+    {
+      "id": "pp_jungle_ruin_pillar",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_ruin_pillar.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3856,
+      "height_m": 6.98,
+      "footprint_radius_m": 1.486,
+      "aabb_min_m": [
+        -1.08,
+        -1.6,
+        -1.08
+      ],
+      "aabb_size_m": [
+        2.16,
+        6.98,
+        2.16
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 1480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 1560,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 136,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinSanctum",
+          "triangles": 200,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular carved jungle ruin pillar; buried skirt to \u22121.6 m. tools/models/pp_jungle_ruin_pillar.py."
+    }
+  ]
+}

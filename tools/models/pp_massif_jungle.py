@@ -1,40 +1,47 @@
 # SPDX-License-Identifier: CC0-1.0
-"""Procedural Jungle Horizon Massif (`pp_massif_jungle_ridge`).
+"""Procedural Jungle Horizon Karst Sierra Massif (`pp_massif_jungle_ridge`).
 
-Authors one monumental, smooth-sculpted tropical jungle skyline massif glTF for
+Authors one monumental, smooth-sculpted tropical karst sierra massif glTF for
 distant jungle horizon rings (`docs/jungle-kit.md`, `docs/art-direction.md`,
 `docs/blender-assets.md`):
 
-- `pp_massif_jungle_ridge` (~880 m span, +345 m main crest, -80 m buried skirt,
-  4,836 tris):
-  Broad, sweeping Stylized Graphic Travel-Poster tropical ridge inspired by
-  fluted volcanic emerald cordilleras (Kauai Na Pali / Serra do Mar / cloud-
-  forest ridges) — a commanding asymmetric west-center canopy-crowned summit
-  dome (+345 m) sweeping gracefully across an undulating high emerald spine
-  into a lower east crest (~268 m) and cascading rainforest shoulders (~224 m /
-  ~176 m) tapering into concave valley tails, bold radiating Na Pali fluted
-  buttresses separated by cool-teal rain-erosion ravines, selective blue-slate
-  volcanic basalt escarpments peeking through steep upper cliff faces, and
-  lush canopy-draped foothills grounded by a -80 m flared buried bedrock skirt.
+- `pp_massif_jungle_ridge` (~790 m span, +416 m main karst crest, -80 m buried
+  bedrock apron, 4,836 tris):
+  Broad, steep, serrated tropical karst limestone ridge matching the monumental
+  scale and crisp graphic silhouette grammar of alpine `pp_massif_ridge` while
+  carrying unmistakable tropical karst geology:
+  - Asymmetric diagonal sawtooth sierra skyline with clear peak hierarchy
+    (+416 m hero central-west fang with +342 m upper cliff bastion, +346 m east
+    karst crest, +292 m mid-saddle gendarme, +264 m west buttress crag, +214 m
+    far-east tail tooth) separated by sweeping carved cols (zero picket-fence
+    repetition, zero melted gumdrops)
+  - Broad, monumental steep karst cliff walls, sweeping knife-edge arêtes, and
+    cleaved limestone joint facets with clean concave valley aprons
+  - Strong matte travel-poster colour separation over shared
+    `../textures/stone_karst_mossy.png` (read-only): sunlit weathered `#546158`
+    mineral karst walls and crisp arête faces vs cool blue-jade `#447574`
+    shaded walls, clefts, and lower aerial flanks, with restrained mossy
+    rainforest patina on flat shelves and foothills (zero horizontal stripes,
+    zero monotone green soup)
+  - Grounded by a flared -80.0 m buried bedrock apron with closed flat bottom
 
 Technical contract:
-- Smooth shading (`f.smooth = True`) across the entire mountain & skirt +
-  gentle volume-preserving Taubin polish + selective 55 deg creases ONLY along
-  genuine cliff lips and the flat -80 m bottom cap.
-- Single opaque, single-sided matte material (`Jungle_Ridge`, roughness 0.96,
-  metallic 0.0, specular 0.0) reusing existing `../textures/jungle_foliage.png`
+- Smooth shading (`f.smooth = True`) by default across continuous slopes with
+  selective sharp creases (~58 deg) ONLY on primary karst arêtes and the flat
+  -80 m bottom cap; seamless smooth shading across the Z = 0 skirt transition.
+- Single opaque, single-sided matte material (`Karst_Ridge`, roughness 0.96,
+  metallic 0.0, specular 0.0) reusing `../textures/stone_karst_mossy.png`
   read-only (never overwrites or duplicates textures).
-- Continuous UVs (seamless world-aligned U, canopy tone clamped in V
-  [0.04..0.96]) + smooth linear `COLOR_0` (>= 0.28 per channel) separating
-  sunlit tropical emerald ridge crests, deep cool blue-teal rainforest ravines,
-  and selective cool slate-basalt cliff walls with zero material seams or
-  triangle stair-stepping.
+- Continuous oblique rock-aligned UVs (zero horizontal banding) + smooth linear
+  `COLOR_0` (>= 0.28 per channel), no `COLOR_1`, effective sRGB luminance
+  strictly within [0.18..0.88].
 - Hero front face points along Blender +Y (glTF -Z), matching `pp_massifs.py`
-  and `plan_alpine_massifs` inward-aiming placement.
+  inward-aiming horizon ring placement.
 
 Run:
   flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_massif_jungle.py"
 Pass `--preview-only` to render the verification sheet without exporting glTF.
+Pass `--draft` for faster Pass-1 draft preview samples.
 """
 
 from __future__ import annotations
@@ -67,17 +74,18 @@ TEX_DIR = os.path.join(ROOT, "godot", "assets", "penguin-pass", "textures")
 PREVIEW_DIR = os.path.join(ROOT, "tools", "models", "previews")
 
 ASSET_ID = "pp_massif_jungle_ridge"
-TEX_NAME = "jungle_foliage.png"
-MAT_NAME = "Jungle_Ridge"
-PEAK_Z_TARGET = 345.0
+TEX_NAME = "stone_karst_mossy.png"
+MAT_NAME = "Karst_Ridge"
+PEAK_Z_TARGET = 416.0
+SHARP_CREASE_DEG = 58.0
 
 
 # ---------------------------------------------------------------------------
-# Tropical Ridge Sculpting Primitives
+# Karst Sierra Sculpting Primitives
 # ---------------------------------------------------------------------------
 
 
-def _jungle_dome_lobe(
+def _karst_peak_lobe(
     px: np.ndarray,
     py: np.ndarray,
     cx: float,
@@ -86,25 +94,28 @@ def _jungle_dome_lobe(
     rx: float,
     ry: float,
     angle: float = 0.0,
-    slope_pow: float = 1.48,
-    crown_round: float = 0.24,
+    slope_pow: float = 1.12,
+    tip_soft: float = 0.068,
+    wall_steepness: float = 1.16,
 ) -> np.ndarray:
-    """Broad, lush canopy-crowned tropical ridge dome / stepped tepui shoulder.
+    """Broad, steep-walled tropical karst sierra summit with crisp crest taper.
 
-    Uses a gentler crown rounding (`crown_round ~ 0.24`) and broader profile so
-    crests read as monumental rainforest-clad ridges instead of sharp alpine teeth.
+    Pairs a sharp karst crest (`tip_soft ~ 0.068`) with bold, steep mid-wall
+    limestone faces that sweep out cleanly into valley talus flanks.
     """
     ca, sa = math.cos(angle), math.sin(angle)
     dx = px - cx
     dy = py - cy
     lx = (dx * ca + dy * sa) / rx
     ly = (-dx * sa + dy * ca) / ry
-    r = np.sqrt(lx * lx + ly * ly + crown_round * crown_round) - crown_round
+    r = np.sqrt(lx * lx + ly * ly + tip_soft * tip_soft) - tip_soft
     r = np.maximum(0.0, r)
-    return height * np.exp(-1.12 * (r ** slope_pow))
+    spire = np.exp(-wall_steepness * (r ** slope_pow))
+    shoulder = np.exp(-1.48 * (r ** 1.58))
+    return height * (0.72 * spire + 0.28 * shoulder)
 
 
-def _jungle_buttress_rib(
+def _karst_arete_rib(
     px: np.ndarray,
     py: np.ndarray,
     ax: float,
@@ -116,13 +127,11 @@ def _jungle_buttress_rib(
     width_a: float,
     width_b: float,
     curve_bow: float = 0.0,
-    crest_soft: float = 8.0,
-    power: float = 1.15,
-    height_exp: float = 1.08,
+    crest_soft: float = 5.8,
+    power: float = 1.08,
+    height_exp: float = 1.14,
 ) -> np.ndarray:
-    """Sweeping Na Pali-style fluted emerald ridge buttress descending cleanly
-    from the volcanic spine into lush valley foothills.
-    """
+    """Sweeping knife-edge karst limestone arête / buttress fin."""
     _, t, signed = dist_to_segment_2d(px, py, ax, ay, bx, by)
     bow_shift = curve_bow * np.sin(t * math.pi)
     eff_perp = np.abs(signed - bow_shift)
@@ -131,13 +140,13 @@ def _jungle_buttress_rib(
     along_raw = ((px - ax) * vx + (py - ay) * vy) / (seg_len * seg_len)
     end_over = np.maximum(0.0, np.maximum(-along_raw, along_raw - 1.0)) * seg_len
     d_eff = np.sqrt(eff_perp * eff_perp + end_over * end_over + crest_soft * crest_soft) - crest_soft
-    w = width_a + (width_b - width_a) * (t ** 0.80)
+    w = width_a + (width_b - width_a) * (t ** 0.85)
     z_crest = zb + (za - zb) * ((1.0 - t) ** height_exp)
     profile = np.exp(-((np.maximum(0.0, d_eff) / w) ** power))
     return z_crest * profile
 
 
-def _carve_ravine(
+def _carve_chute(
     px: np.ndarray,
     py: np.ndarray,
     ax: float,
@@ -148,22 +157,22 @@ def _carve_ravine(
     width_b: float,
     curve_bow: float = 0.0,
 ) -> np.ndarray:
-    """Smooth tropical rain-erosion ravine / waterfall chute mask [0..1]."""
+    """Broad, sweeping karst valley couloir / saddle chute mask [0..1]."""
     _, t, signed = dist_to_segment_2d(px, py, ax, ay, bx, by)
     bow = curve_bow * np.sin(t * math.pi)
     w = width_a + (width_b - width_a) * t
-    along_env = np.sin(np.clip(t, 0.0, 1.0) * math.pi) ** 0.72
+    along_env = np.sin(np.clip(t, 0.0, 1.0) * math.pi) ** 0.70
     return np.exp(-(((signed - bow) / w) ** 2)) * along_env
 
 
 # ---------------------------------------------------------------------------
-# Material (Reuses Existing `jungle_foliage.png` Read-Only)
+# Material (Reuses Existing `stone_karst_mossy.png` Read-Only)
 # ---------------------------------------------------------------------------
 
 
-def build_jungle_ridge_material(tex_path: str) -> bpy.types.Material:
+def build_karst_ridge_material(tex_path: str) -> bpy.types.Material:
     if not os.path.isfile(tex_path):
-        raise FileNotFoundError(f"Expected existing jungle texture at {tex_path}")
+        raise FileNotFoundError(f"Expected shared karst texture at {tex_path}")
     mat = bpy.data.materials.new(name=MAT_NAME)
     mat.use_backface_culling = True
     nodes = mat.node_tree.nodes
@@ -197,30 +206,35 @@ def build_jungle_ridge_material(tex_path: str) -> bpy.types.Material:
 
 
 # ---------------------------------------------------------------------------
-# Continuous UVs & Smooth Linear `COLOR_0` Painting (Vegetated Ridge + Basalt)
+# Continuous UVs & Smooth Linear `COLOR_0` Painting (#546158 / #447574 Split)
 # ---------------------------------------------------------------------------
 
 
-def paint_jungle_massif(
+def paint_karst_massif(
     obj: bpy.types.Object,
     curv: np.ndarray,
-    ravine: np.ndarray,
-    canopy_bias: np.ndarray,
-    cliff_bias: np.ndarray,
+    chute: np.ndarray,
+    wall_bias: np.ndarray,
+    moss_bias: np.ndarray,
     peak_z: float,
-    seed: float = 709.0,
+    seed: float = 811.0,
 ) -> None:
-    """Paint seamless canopy UVs and smooth linear `COLOR_0` vertex colours.
+    """Paint stripe-free karst rock UVs and calibrated linear `COLOR_0`.
 
-    - U tiles seamlessly along the ridge (`jungle_foliage.png` is periodic in U).
-    - V maps lush canopy tone [0.04..0.96] (low V = cool shaded jungle teal /
-      basalt cliff base; high V = warm sunlit tropical canopy crowns).
-    - Linear `COLOR_0` stays strictly >= 0.28 per channel while carving bold
-      travel-poster separation:
-      * Lush sunlit emerald-olive ridge crests and fluted spines
-      * Deep cool blue-teal rainforest ravines and misty valley aprons
-      * Selective cool blue-slate volcanic basalt cliffs on sheer upper scarps
-        (no muddy grey-brown!)
+    `stone_karst_mossy.png` has calm weathered limestone rock through its center
+    band (`v ~ 0.14..0.72`) and richer mossy patches near the top/bottom tile
+    edges (`v ~ 0.80..1.00`). Using an oblique geological UV projection (zero
+    pure-Z tiling!) + gentle V steering eliminates horizontal zebra stripes
+    while letting steep karst walls sample clean mineral limestone and flat
+    shelves/foothills pick up subtle mossy grain.
+
+    Linear `COLOR_0` (>= 0.28 per channel) creates crisp travel-poster contrast:
+    - Exposed sunlit karst walls & primary arêtes -> warm-neutral mineral stone
+      (`#546158` lifted cleanly, suppressing excess green)
+    - Shaded vertical walls, deep couloirs, & lower massif flanks -> unmistakable
+      cool blue-jade distant karst (`#447574` family: high B+G, cool low R)
+    - Flat karst benches, saddle cols, & lower talus aprons -> restrained mossy
+      rainforest ledge accents (`#2F5934` / `#3B7A47`), never blanketing walls
     """
     mesh = obj.data
     coords = np.array([tuple(v.co) for v in mesh.vertices], dtype=np.float64)
@@ -228,44 +242,33 @@ def paint_jungle_massif(
     vx, vy, vz = coords[:, 0], coords[:, 1], coords[:, 2]
     nx, ny, nz = vnorms[:, 0], vnorms[:, 1], vnorms[:, 2]
 
-    # Macro botanical patch variation (broad canopy groves & waterfall moss streaks)
-    grove = fbm3_np(vx * 0.0080, vy * 0.0080, vz * 0.0055, seed + 11.3) - 0.5
-    streaks = fbm3_np(vx * 0.020, vy * 0.020, vz * 0.0040, seed + 43.7) - 0.5
+    # Broad geological patch variation (low-frequency, zero high-frequency grit)
+    macro_patch = fbm3_np(vx * 0.0052, vy * 0.0052, vz * 0.0068, seed + 13.1) - 0.5
+    rain_streaks = fbm3_np(vx * 0.0150, vy * 0.0150, vz * 0.0028, seed + 47.9) - 0.5
 
-    # Altitude, slope, and concavity signals
-    alt_t = sstep_np(0.0, peak_z * 0.92, vz)
-    flatness = sstep_np(0.36, 0.84, nz)
-    # Selective steep escarpments only (so lush emerald vegetation dominates the ridge!)
-    steepness = 1.0 - sstep_np(0.36, 0.62, nz)
-    # Positive curv = concave ravine; negative curv = convex fluted ridge spine
-    ridge_crest = sstep_np(-0.25, -3.0, curv)
-    ravine_hollow = sstep_np(0.35, 3.4, curv)
+    alt_t = sstep_np(0.0, peak_z * 0.90, vz)
+    steep_wall = 1.0 - sstep_np(0.42, 0.76, nz)
+    flat_bench = sstep_np(0.60, 0.88, nz)
 
-    # Selective exposed cool blue-slate volcanic cliff scarps on sheer upper/mid walls
-    cliff_raw = steepness * sstep_np(58.0, 165.0, vz) * (0.72 + 0.56 * cliff_bias + 0.40 * streaks)
-    cliff_raw *= (1.0 - 0.68 * ridge_crest) * (1.0 - 0.35 * canopy_bias)
-    cliff_mask = np.clip(sstep_np(0.30, 0.68, cliff_raw), 0.0, 0.90)
+    # Convex arête ribs vs concave couloir troughs
+    arete_crest = sstep_np(-0.30, -3.4, curv)
+    chute_hollow = sstep_np(0.30, 3.2, curv)
 
-    # Sunlit canopy richness (0 = cool shaded teal ravine/apron, 1 = sunlit emerald crest)
-    sun_face = sstep_np(-0.30, 0.70, 0.55 * nx + 0.45 * ny + 0.70 * nz)
-    canopy_rich = (
-        0.34 * alt_t
-        + 0.24 * flatness
-        + 0.34 * ridge_crest
-        + 0.16 * sun_face
-        + 0.22 * canopy_bias
-        + 0.20 * grove
-        - 0.42 * ravine
-        - 0.26 * ravine_hollow
-    )
-    canopy_rich = np.clip(canopy_rich, 0.0, 1.0) * (1.0 - 0.85 * cliff_mask)
+    # Bold directional travel-poster plane separation across arêtes:
+    # Sunlit east/front karst faces vs cool blue-jade west/rear shaded faces
+    lit_plane = sstep_np(-0.34, 0.58, 0.74 * nx + 0.36 * ny + 0.56 * nz)
 
-    # Continuous UVs: seamless U along ridge & elevation, V clamped [0.04..0.96]
-    u_coord = (vx * 0.76 + vy * 0.48 + vz * 0.26) / 155.0
-    v_coord = np.clip(0.06 + 0.88 * canopy_rich + 0.10 * streaks, 0.04, 0.96)
-    v_coord = v_coord * (1.0 - cliff_mask) + 0.05 * cliff_mask
-    skirt_blend = sstep_np(16.0, -45.0, vz)
-    v_coord = v_coord * (1.0 - skirt_blend) + 0.05 * skirt_blend
+    # Stripe-free continuous UVs:
+    # - U flows seamlessly along oblique karst strike (periodic in U)
+    # - V stays strictly inside the calm limestone rock core [0.16..0.68] on
+    #   steep walls & peaks (zero horizontal moss stripes!) and drifts gently
+    #   into [0.68..0.88] only on flat mossy ledges & low foothills.
+    u_coord = (vx * 0.68 + vy * 0.54 + vz * 0.28) / 210.0 + 0.16 * macro_patch
+    rock_v = 0.42 + 0.22 * np.sin((vx * 0.45 - vy * 0.62 + vz * 0.35) / 145.0) + 0.14 * rain_streaks
+    rock_v = np.clip(rock_v, 0.16, 0.68)
+    moss_v = np.clip(0.76 + 0.12 * macro_patch, 0.68, 0.88)
+    ledge_mix = np.clip(flat_bench * 0.80 + sstep_np(80.0, 5.0, vz) * (1.0 - 0.65 * steep_wall) * 0.55, 0.0, 0.85)
+    v_coord = rock_v * (1.0 - ledge_mix) + moss_v * ledge_mix
 
     loop_vids = np.array([lp.vertex_index for lp in mesh.loops], dtype=np.int32)
     uv = np.column_stack((u_coord, v_coord))
@@ -274,39 +277,66 @@ def paint_jungle_massif(
     uv_layer = mesh.uv_layers.new(name="UVMap")
     uv_layer.data.foreach_set("uv", uv[loop_vids].astype(np.float32).ravel())
 
-    # Smooth linear COLOR_0 palette (strictly >= 0.28 per channel):
-    # 1. Deep atmospheric cool jungle teal-jade (ravines & lower valley foothills)
-    c_shadow = np.array([0.28, 0.42, 0.70], dtype=np.float64)
-    # 2. Mid-slope lush velvet emerald rainforest
-    c_mid = np.array([0.36, 0.60, 0.58], dtype=np.float64)
-    # 3. Sunlit tropical emerald-olive canopy crests & fluted buttress spines
-    c_crest = np.array([0.64, 0.84, 0.48], dtype=np.float64)
-    # 4. Selective cool blue-slate volcanic basalt cliffs (high B vs R keeps
-    #    exposed rock cool blue-slate under warm tropical sun — zero muddy brown!)
-    c_basalt_dark = np.array([0.46, 0.28, 0.82], dtype=np.float64)
-    c_basalt_lit = np.array([0.62, 0.36, 0.96], dtype=np.float64)
+    # Calibrated linear COLOR_0 over `stone_karst_mossy.png` (mean sRGB ~[0.32, 0.38, 0.33]):
+    # 1. Sunlit mineral karst wall & arête highlight (#546158 lifted warm-neutral stone)
+    c_karst_lit = np.array([1.00, 0.90, 0.88], dtype=np.float64)
+    # 2. Mid exposed weathered karst limestone (#546158 core stone)
+    c_karst_mid = np.array([0.84, 0.78, 0.78], dtype=np.float64)
+    # 3. Cool blue-jade karst shadow wall & distant aerial ridge tone (#447574 family)
+    c_jade_wall = np.array([0.40, 0.88, 1.00], dtype=np.float64)
+    # 4. Deep humid blue-teal couloir & lower valley mist shadow
+    c_jade_deep = np.array([0.32, 0.66, 0.84], dtype=np.float64)
+    # 5. Restrained mossy shelf / foothill canopy accent (never on sheer walls!)
+    c_moss_shelf = np.array([0.52, 0.82, 0.44], dtype=np.float64)
 
-    t1 = np.clip(canopy_rich * 2.0, 0.0, 1.0)[:, None]
-    t2 = np.clip((canopy_rich - 0.5) * 2.0, 0.0, 1.0)[:, None]
-    veg_col = c_shadow * (1.0 - t1) + c_mid * t1
-    veg_col = veg_col * (1.0 - t2) + c_crest * t2
+    # Primary mineral karst stone (#546158) on sunlit walls & upper arête facets
+    stone_lit_t = np.clip(
+        0.58 * lit_plane + 0.34 * arete_crest + 0.16 * alt_t + 0.12 * macro_patch - 0.28 * chute_hollow,
+        0.0,
+        1.0,
+    )[:, None]
+    karst_stone = c_karst_mid * (1.0 - stone_lit_t) + c_karst_lit * stone_lit_t
 
-    # Cool blue-jade aerial mist deepening inside ravines and along lower valley base
-    mist_t = np.clip(0.55 * ravine + 0.38 * ravine_hollow + 0.42 * (1.0 - alt_t), 0.0, 1.0)
-    veg_col[:, 0] *= 1.0 - 0.14 * mist_t
-    veg_col[:, 1] *= 1.0 - 0.06 * mist_t
-    veg_col[:, 2] *= 1.0 + 0.18 * mist_t
+    # Crisp blue-jade karst (#447574) separation on shaded cliff faces, couloirs, & lower flanks
+    jade_t = np.clip(
+        0.64 * (1.0 - lit_plane)
+        + 0.46 * chute
+        + 0.34 * chute_hollow
+        + 0.38 * (1.0 - alt_t) * (1.0 - 0.48 * lit_plane)
+        + 0.10 * rain_streaks
+        - 0.42 * arete_crest * lit_plane
+        - 0.24 * wall_bias * lit_plane,
+        0.0,
+        0.94,
+    )
+    deep_t = np.clip(0.50 * chute + 0.44 * chute_hollow + 0.36 * (1.0 - alt_t), 0.0, 1.0)[:, None]
+    jade_col = c_jade_wall * (1.0 - deep_t) + c_jade_deep * deep_t
 
-    basalt_t = np.clip(0.32 + 0.48 * sun_face + 0.28 * alt_t + 0.22 * grove, 0.0, 1.0)[:, None]
-    rock_col = c_basalt_dark * (1.0 - basalt_t) + c_basalt_lit * basalt_t
+    col_lin = karst_stone * (1.0 - jade_t[:, None]) + jade_col * jade_t[:, None]
 
-    col_lin = veg_col * (1.0 - cliff_mask[:, None]) + rock_col * cliff_mask[:, None]
+    # Restrained mossy canopy clinging strictly to flat benches, saddles & lower foothills
+    moss_mask = np.clip(
+        (0.62 * flat_bench + 0.30 * moss_bias * (1.0 - steep_wall))
+        * (1.0 - 0.88 * steep_wall)
+        * (1.0 - 0.65 * arete_crest)
+        * (0.74 + 0.44 * macro_patch),
+        0.0,
+        0.48,
+    )
+    foothill_moss = sstep_np(78.0, 8.0, vz) * (1.0 - 0.65 * steep_wall) * 0.32
+    moss_mask = np.clip(np.maximum(moss_mask, foothill_moss), 0.0, 0.48)
+    col_lin = col_lin * (1.0 - moss_mask[:, None]) + c_moss_shelf * moss_mask[:, None]
 
-    # Gentle ambient occlusion deepening in ravines and buried -80 m skirt
-    ao_mult = 0.88 + 0.16 * nz - 0.14 * ravine - 0.08 * ravine_hollow + 0.10 * grove
-    ao_mult *= 0.80 + 0.20 * sstep_np(SKIRT_Z, 70.0, vz)
-    col_lin = col_lin * np.clip(ao_mult, 0.74, 1.08)[:, None]
-    col_lin = np.clip(col_lin, 0.28, 0.98)
+    # Clean matte ambient occlusion (never crushes couloirs or lower skirts)
+    ao_mult = 0.90 + 0.12 * nz + 0.10 * arete_crest - 0.10 * chute - 0.07 * chute_hollow + 0.07 * macro_patch
+    ao_mult *= 0.84 + 0.16 * sstep_np(SKIRT_Z, 75.0, vz)
+    col_lin = col_lin * np.clip(ao_mult, 0.78, 1.08)[:, None]
+
+    # Keep buried -80 m bedrock apron cleanly anchored in cool blue-jade karst
+    skirt_t = sstep_np(14.0, -45.0, vz)[:, None]
+    col_lin = col_lin * (1.0 - skirt_t) + c_jade_deep * skirt_t
+
+    col_lin = np.clip(col_lin, 0.28, 1.00)
 
     for existing in list(mesh.color_attributes):
         mesh.color_attributes.remove(existing)
@@ -320,166 +350,194 @@ def paint_jungle_massif(
 
 
 # ---------------------------------------------------------------------------
-# Hero Jungle Ridge Massif Builder (`pp_massif_jungle_ridge`)
+# Hero Jungle Karst Sierra Ridge Builder (`pp_massif_jungle_ridge`)
 # ---------------------------------------------------------------------------
 
 
 def build_jungle_ridge_massif(mat: bpy.types.Material) -> bpy.types.Object:
-    """Build `pp_massif_jungle_ridge`: sweeping asymmetric tropical cordillera
-    ridge (~870 m wide x ~550 m deep, +345 m hero emerald summit sweeping down
-    across a cascading fluted ridge spine into concave rainforest foothill
-    tails, -80 m buried bedrock skirt, 4,836 tris).
+    """Build `pp_massif_jungle_ridge`: broad, asymmetric serrated tropical karst
+    sierra massif (~790 m wide x ~490 m deep, +416 m hero karst fang stepping
+    down through +346 m east crest, +292 m saddle gendarme, +264 m west crag,
+    and +214 m far-east tooth, sweeping concave karst walls & knife-edge arêtes,
+    -80 m flared buried bedrock apron, 4,836 tris).
     """
     ux, uy, ur, disk_faces, outer_ids = _build_hex_disk_topology(HEX_RINGS)
     ang = np.arctan2(uy, ux)
 
-    # Wide, sweeping cordillera footprint (~870 m span east-west, ~550 m deep)
-    # with organic foothill lobes so neighbouring horizon instances interlock
-    # into an unbroken tropical range!
+    # Broad elongated sierra ridge footprint (~790 m E-W, ~490 m N-S)
     plan_mod = (
         1.0
-        + 0.07 * np.cos(2.0 * (ang - 0.12))
-        + 0.045 * np.sin(3.0 * ang + 0.45)
-        + 0.025 * np.cos(5.0 * ang - 0.35)
+        + 0.08 * np.cos(2.0 * (ang - 0.14))
+        + 0.045 * np.sin(3.0 * ang + 0.48)
+        + 0.025 * np.cos(5.0 * ang - 0.28)
     )
-    x = ux * 388.0 * plan_mod
-    y = uy * 250.0 * plan_mod
+    x = ux * 354.0 * plan_mod
+    y = uy * 222.0 * plan_mod
 
-    # 1. Sweeping asymmetric main volcanic ridge spine running WSW -> ENE:
-    #    Rises dramatically from a long west foothill tail up to the hero peak
-    #    (-84, +14, 345 m), then cascades gracefully across an undulating ridge
-    #    into a mid-east crest (+96, +24, 268 m) and long sweeping east tail!
-    spine_west = _jungle_buttress_rib(
-        x, y, -388.0, -48.0, 12.0, -84.0, 14.0, 336.0,
-        width_a=132.0, width_b=138.0, curve_bow=22.0, crest_soft=14.0, power=1.18, height_exp=0.88,
-    )
-    spine_mid = _jungle_buttress_rib(
-        x, y, -84.0, 14.0, 330.0, 108.0, 24.0, 264.0,
-        width_a=128.0, width_b=118.0, curve_bow=26.0, crest_soft=12.0, power=1.16, height_exp=1.0,
-    )
-    spine_east = _jungle_buttress_rib(
-        x, y, 108.0, 24.0, 258.0, 388.0, -32.0, 10.0,
-        width_a=118.0, width_b=136.0, curve_bow=-20.0, crest_soft=14.0, power=1.18, height_exp=1.15,
+    # 1. Unified diagonal karst sierra backbone (WSW -> ENE) anchoring the whole range
+    backbone = _karst_arete_rib(
+        x, y, -342.0, -48.0, 22.0, 340.0, 44.0, 18.0,
+        width_a=132.0, width_b=124.0, curve_bow=18.0, crest_soft=18.0, power=1.30, height_exp=0.96,
     )
 
-    # 2. Asymmetric cascading tropical ridge domes (distinct height staircase:
-    #    345 m -> 268 m -> 228 m -> 178 m -> sweeping tails; zero flat loaf!):
-    p_hero = _jungle_dome_lobe(x, y, -84.0, 14.0, 348.0, 178.0, 144.0, angle=0.14, slope_pow=1.28, crown_round=0.19)
-    p_east = _jungle_dome_lobe(x, y, 108.0, 24.0, 268.0, 154.0, 132.0, angle=-0.16, slope_pow=1.32, crown_round=0.22)
-    p_west_sh = _jungle_dome_lobe(x, y, -218.0, -14.0, 224.0, 136.0, 120.0, angle=0.24, slope_pow=1.34, crown_round=0.22)
-    p_far_e = _jungle_dome_lobe(x, y, 238.0, 4.0, 176.0, 128.0, 114.0, angle=-0.18, slope_pow=1.32, crown_round=0.24)
+    # 2. Commanding asymmetric karst sierra peak hierarchy (zero equal picket-fence teeth!):
+    #    - Hero Central-West Karst Fang (-68, +10, +416 m) + steep west shoulder bastion (-126, -6, +340 m)
+    #    - Sharp Mid-Saddle Gendarme (+28, +22, +292 m) connecting the sierra spine
+    #    - East Serrated Karst Crest (+128, +26, +348 m)
+    #    - West Buttress Crag (-222, -26, +264 m)
+    #    - Far-East Sawtooth Spur (+244, +8, +216 m)
+    p_hero = _karst_peak_lobe(
+        x, y, -68.0, 10.0, 416.0, 148.0, 128.0,
+        angle=0.14, slope_pow=1.09, tip_soft=0.064, wall_steepness=1.15,
+    )
+    p_bastion = _karst_peak_lobe(
+        x, y, -134.0, -8.0, 336.0, 120.0, 108.0,
+        angle=0.22, slope_pow=1.14, tip_soft=0.078, wall_steepness=1.18,
+    )
+    p_west_crag = _karst_peak_lobe(
+        x, y, -224.0, -28.0, 266.0, 114.0, 102.0,
+        angle=0.26, slope_pow=1.15, tip_soft=0.074, wall_steepness=1.20,
+    )
+    p_gendarme = _karst_peak_lobe(
+        x, y, 28.0, 22.0, 294.0, 96.0, 92.0,
+        angle=-0.10, slope_pow=1.14, tip_soft=0.068, wall_steepness=1.24,
+    )
+    p_east = _karst_peak_lobe(
+        x, y, 132.0, 26.0, 350.0, 128.0, 114.0,
+        angle=-0.18, slope_pow=1.10, tip_soft=0.066, wall_steepness=1.18,
+    )
+    p_far_e = _karst_peak_lobe(
+        x, y, 246.0, 8.0, 218.0, 104.0, 94.0,
+        angle=-0.14, slope_pow=1.16, tip_soft=0.076, wall_steepness=1.22,
+    )
 
-    # 3. Signature Na Pali-style radiating emerald buttress fins sweeping from the
-    #    high spine all the way down into gentle concave valley aprons!
-    flutes = [
-        # Front-facing (+Y / glTF -Z) heroic fluted cathedral fins
-        _jungle_buttress_rib(x, y, -218.0, -14.0, 218.0, -296.0, 176.0, 0.0, 44.0, 106.0, curve_bow=-18.0, crest_soft=7.5, power=1.12, height_exp=1.25),
-        _jungle_buttress_rib(x, y, -144.0, 6.0, 286.0, -182.0, 228.0, 0.0, 42.0, 98.0, curve_bow=18.0, crest_soft=6.8, power=1.08, height_exp=1.22),
-        _jungle_buttress_rib(x, y, -78.0, 16.0, 338.0, -56.0, 248.0, 0.0, 48.0, 108.0, curve_bow=-22.0, crest_soft=6.5, power=1.08, height_exp=1.22),
-        _jungle_buttress_rib(x, y, 16.0, 28.0, 268.0, 42.0, 244.0, 0.0, 44.0, 100.0, curve_bow=20.0, crest_soft=7.0, power=1.10, height_exp=1.24),
-        _jungle_buttress_rib(x, y, 110.0, 24.0, 262.0, 152.0, 228.0, 0.0, 44.0, 100.0, curve_bow=-18.0, crest_soft=7.0, power=1.10, height_exp=1.24),
-        _jungle_buttress_rib(x, y, 224.0, 4.0, 174.0, 294.0, 174.0, 0.0, 44.0, 102.0, curve_bow=16.0, crest_soft=8.0, power=1.14, height_exp=1.26),
-        # Rear-facing (-Y / glTF +Z) broad vegetated counterweight buttresses (360° skyline)
-        _jungle_buttress_rib(x, y, -206.0, -16.0, 214.0, -264.0, -198.0, 0.0, 50.0, 112.0, curve_bow=18.0, crest_soft=8.5, power=1.14, height_exp=1.24),
-        _jungle_buttress_rib(x, y, -84.0, 14.0, 326.0, -98.0, -244.0, 0.0, 54.0, 116.0, curve_bow=-22.0, crest_soft=7.5, power=1.12, height_exp=1.22),
-        _jungle_buttress_rib(x, y, 36.0, 18.0, 254.0, 52.0, -240.0, 0.0, 50.0, 110.0, curve_bow=18.0, crest_soft=8.0, power=1.14, height_exp=1.24),
-        _jungle_buttress_rib(x, y, 134.0, 18.0, 248.0, 198.0, -206.0, 0.0, 48.0, 108.0, curve_bow=-18.0, crest_soft=8.0, power=1.14, height_exp=1.24),
-        _jungle_buttress_rib(x, y, 244.0, -2.0, 166.0, 316.0, -158.0, 0.0, 46.0, 102.0, curve_bow=14.0, crest_soft=8.5, power=1.16, height_exp=1.26),
+    # Continuous sharp serrated crest arêtes linking the sierra spine
+    crest_wb = _karst_arete_rib(
+        x, y, -224.0, -28.0, 246.0, -68.0, 10.0, 386.0,
+        width_a=48.0, width_b=58.0, curve_bow=-12.0, crest_soft=6.0, power=1.10, height_exp=1.0,
+    )
+    crest_he = _karst_arete_rib(
+        x, y, -68.0, 10.0, 376.0, 132.0, 26.0, 326.0,
+        width_a=56.0, width_b=52.0, curve_bow=14.0, crest_soft=5.8, power=1.10, height_exp=1.0,
+    )
+    crest_ef = _karst_arete_rib(
+        x, y, 132.0, 26.0, 314.0, 246.0, 8.0, 198.0,
+        width_a=46.0, width_b=42.0, curve_bow=-10.0, crest_soft=6.2, power=1.12, height_exp=1.0,
+    )
+
+    # 3. Bold, sweeping radiating karst cliff buttress arêtes descending cleanly to Z = 0
+    aretes = [
+        # Front-facing (+Y / glTF -Z) heroic limestone buttresses
+        _karst_arete_rib(x, y, -224.0, -28.0, 254.0, -296.0, 146.0, 0.0, 44.0, 98.0, curve_bow=-18.0, crest_soft=6.0, power=1.08, height_exp=1.18),
+        _karst_arete_rib(x, y, -134.0, -8.0, 324.0, -172.0, 198.0, 0.0, 44.0, 98.0, curve_bow=16.0, crest_soft=5.8, power=1.08, height_exp=1.16),
+        _karst_arete_rib(x, y, -68.0, 10.0, 404.0, -54.0, 224.0, 0.0, 48.0, 106.0, curve_bow=-22.0, crest_soft=5.4, power=1.06, height_exp=1.15),
+        _karst_arete_rib(x, y, 28.0, 22.0, 282.0, 56.0, 222.0, 0.0, 42.0, 96.0, curve_bow=18.0, crest_soft=5.8, power=1.08, height_exp=1.18),
+        _karst_arete_rib(x, y, 132.0, 26.0, 338.0, 174.0, 206.0, 0.0, 46.0, 102.0, curve_bow=-18.0, crest_soft=5.6, power=1.08, height_exp=1.16),
+        _karst_arete_rib(x, y, 246.0, 8.0, 206.0, 314.0, 136.0, 0.0, 42.0, 92.0, curve_bow=14.0, crest_soft=6.2, power=1.10, height_exp=1.20),
+        # Rear-facing (-Y / glTF +Z) broad karst counterweight buttresses (360 deg read)
+        _karst_arete_rib(x, y, -206.0, -24.0, 250.0, -252.0, -186.0, 0.0, 48.0, 106.0, curve_bow=16.0, crest_soft=6.4, power=1.10, height_exp=1.18),
+        _karst_arete_rib(x, y, -68.0, 10.0, 396.0, -76.0, -226.0, 0.0, 54.0, 114.0, curve_bow=-24.0, crest_soft=5.8, power=1.08, height_exp=1.15),
+        _karst_arete_rib(x, y, 42.0, 18.0, 280.0, 58.0, -222.0, 0.0, 48.0, 104.0, curve_bow=18.0, crest_soft=6.2, power=1.10, height_exp=1.18),
+        _karst_arete_rib(x, y, 136.0, 22.0, 330.0, 190.0, -192.0, 0.0, 48.0, 104.0, curve_bow=-18.0, crest_soft=6.0, power=1.10, height_exp=1.16),
+        _karst_arete_rib(x, y, 246.0, 8.0, 202.0, 316.0, -118.0, 0.0, 44.0, 96.0, curve_bow=12.0, crest_soft=6.6, power=1.12, height_exp=1.20),
     ]
 
-    z = smax_np(spine_west, spine_mid, 28.0)
-    z = smax_np(z, spine_east, 28.0)
-    z = smax_np(z, p_hero, 24.0)
-    z = smax_np(z, p_east, 26.0)
-    z = smax_np(z, p_west_sh, 26.0)
-    z = smax_np(z, p_far_e, 26.0)
-    for rib in flutes:
-        z = smax_np(z, rib, 22.0)
+    z = smax_np(backbone, crest_wb, 22.0)
+    z = smax_np(z, crest_he, 22.0)
+    z = smax_np(z, crest_ef, 22.0)
+    z = smax_np(z, p_hero, 20.0)
+    z = smax_np(z, p_bastion, 22.0)
+    z = smax_np(z, p_west_crag, 20.0)
+    z = smax_np(z, p_gendarme, 20.0)
+    z = smax_np(z, p_east, 20.0)
+    z = smax_np(z, p_far_e, 20.0)
+    for rib in aretes:
+        z = smax_np(z, rib, 18.0)
 
-    # 4. Graceful undulating ridge cols + dramatic rain-erosion tropical ravines
-    col_wh = np.exp(-(((x + 162.0) / 44.0) ** 2 + ((y + 2.0) / 56.0) ** 2))
-    col_he = np.exp(-(((x - 16.0) / 50.0) ** 2 + ((y - 20.0) / 60.0) ** 2))
-    col_ef = np.exp(-(((x - 178.0) / 42.0) ** 2 + ((y - 12.0) / 54.0) ** 2))
-    z = z - 30.0 * col_wh - 38.0 * col_he - 24.0 * col_ef
+    # 4. Crisp V-saddle cols & broad, clean concave karst couloirs (zero narrow black pits!)
+    col_w = np.exp(-(((x + 178.0) / 36.0) ** 2 + ((y + 18.0) / 52.0) ** 2))
+    col_m1 = np.exp(-(((x + 16.0) / 38.0) ** 2 + ((y - 16.0) / 54.0) ** 2))
+    col_m2 = np.exp(-(((x - 78.0) / 38.0) ** 2 + ((y - 24.0) / 54.0) ** 2))
+    col_e = np.exp(-(((x - 190.0) / 34.0) ** 2 + ((y - 18.0) / 50.0) ** 2))
+    z = z - 44.0 * col_w - 52.0 * col_m1 - 56.0 * col_m2 - 42.0 * col_e
 
-    ravines = [
-        _carve_ravine(x, y, -184.0, 0.0, -242.0, 214.0, 22.0, 42.0, curve_bow=-16.0),
-        _carve_ravine(x, y, -112.0, 18.0, -118.0, 242.0, 20.0, 40.0, curve_bow=18.0),
-        _carve_ravine(x, y, -26.0, 26.0, -6.0, 248.0, 24.0, 44.0, curve_bow=-16.0),
-        _carve_ravine(x, y, 68.0, 28.0, 96.0, 240.0, 22.0, 42.0, curve_bow=16.0),
-        _carve_ravine(x, y, 168.0, 16.0, 218.0, 212.0, 22.0, 40.0, curve_bow=-14.0),
-        # Rear ravines
-        _carve_ravine(x, y, -152.0, -14.0, -188.0, -224.0, 24.0, 44.0, curve_bow=14.0),
-        _carve_ravine(x, y, -20.0, -10.0, -24.0, -244.0, 26.0, 46.0, curve_bow=-16.0),
-        _carve_ravine(x, y, 92.0, -8.0, 124.0, -226.0, 24.0, 42.0, curve_bow=14.0),
-        _carve_ravine(x, y, 204.0, -12.0, 256.0, -190.0, 22.0, 38.0, curve_bow=-12.0),
+    chutes = [
+        _carve_chute(x, y, -178.0, -14.0, -234.0, 188.0, 26.0, 48.0, curve_bow=-14.0),
+        _carve_chute(x, y, -104.0, 10.0, -118.0, 218.0, 26.0, 48.0, curve_bow=14.0),
+        _carve_chute(x, y, -12.0, 22.0, 4.0, 226.0, 28.0, 50.0, curve_bow=-16.0),
+        _carve_chute(x, y, 80.0, 28.0, 114.0, 218.0, 28.0, 50.0, curve_bow=16.0),
+        _carve_chute(x, y, 192.0, 20.0, 246.0, 178.0, 26.0, 46.0, curve_bow=-12.0),
+        # Rear couloirs
+        _carve_chute(x, y, -144.0, -18.0, -168.0, -214.0, 28.0, 52.0, curve_bow=14.0),
+        _carve_chute(x, y, -10.0, -4.0, -8.0, -224.0, 30.0, 54.0, curve_bow=-16.0),
+        _carve_chute(x, y, 92.0, 6.0, 124.0, -210.0, 28.0, 50.0, curve_bow=14.0),
+        _carve_chute(x, y, 196.0, 12.0, 256.0, -166.0, 26.0, 46.0, curve_bow=-12.0),
     ]
-    ravine_mask = np.clip(np.maximum.reduce(ravines), 0.0, 1.0)
-    z = z - 32.0 * ravine_mask * sstep_np(22.0, 130.0, z) * (1.0 - sstep_np(275.0, 342.0, z))
+    chute_only = np.maximum.reduce(chutes)
+    chute_mask = np.clip(np.maximum.reduce([chute_only, 0.70 * col_w, 0.75 * col_m1, 0.78 * col_m2, 0.68 * col_e]), 0.0, 1.0)
+    z = z - 24.0 * chute_only * sstep_np(28.0, 140.0, z) * (1.0 - sstep_np(340.0, 412.0, z))
 
-    # 5. Secondary fluted ribs + billowing macro-canopy undulations
-    bearing = np.arctan2(y, x)
-    flank_env = sstep_np(0.08, 0.42, ur) * (1.0 - sstep_np(0.76, 1.0, ur))
-    flank_env *= (1.0 - 0.80 * ravine_mask) * (1.0 - sstep_np(0.78, 0.98, z / PEAK_Z_TARGET))
-    micro_flutes = np.zeros_like(z)
+    # 5. Monumental radial karst buttress spurs + broad cleaved limestone joint planes
+    bearing = np.arctan2(y, x) + 0.14
+    flank_env = sstep_np(0.06, 0.38, ur) * (1.0 - sstep_np(0.69, 1.0, ur))
+    flank_env *= (1.0 - 0.85 * chute_only) * (1.0 - sstep_np(0.68, 0.96, z / PEAK_Z_TARGET))
+
+    karst_ribs = np.zeros_like(z)
     for angle_f, sweep_f, width_f, h_f in (
-        (-2.82, 0.14, 0.22, 24.0), (-2.12, -0.16, 0.25, 30.0),
-        (-1.46, 0.18, 0.22, 26.0), (-0.82, -0.14, 0.24, 28.0),
-        (-0.20, 0.16, 0.23, 24.0), (0.34, -0.16, 0.25, 30.0),
-        (0.92, 0.14, 0.22, 28.0), (1.52, -0.18, 0.24, 34.0),
-        (2.14, 0.16, 0.25, 30.0), (2.76, -0.14, 0.22, 24.0),
+        (-2.88, 0.18, 0.30, 38.0), (-2.16, -0.14, 0.34, 48.0),
+        (-1.42, 0.18, 0.28, 36.0), (-0.70, -0.16, 0.32, 44.0),
+        (0.02, 0.18, 0.34, 46.0), (0.76, -0.14, 0.30, 42.0),
+        (1.48, 0.16, 0.34, 50.0), (2.24, -0.18, 0.32, 44.0),
     ):
-        micro_flutes += h_f * alpine._angular_arete_np(bearing, angle_f + sweep_f * ur, width_f, sharpness=0.065)
+        karst_ribs += h_f * alpine._angular_arete_np(bearing, angle_f + sweep_f * ur, width_f, sharpness=0.050)
 
-    canopy_swells = (fbm3_np(x * 0.0110, y * 0.0110, z * 0.0085, 733.1) - 0.5) * 24.0
-    volcanic_steps = alpine._power_voronoi_planes_np(x, y, z, cell_size=92.0, z_stretch=0.50, salt=719.3)
+    cleavage = alpine._power_voronoi_planes_np(x, y, z, cell_size=88.0, z_stretch=0.42, salt=823.7)
+    relief = flank_env * (karst_ribs - 20.0 + 24.0 * cleavage)
+    z = np.maximum(0.0, z + 1.15 * relief)
+    flare = 1.0 + 0.0014 * relief
+    x, y = x * flare, y * flare
 
-    relief = flank_env * (0.76 * (micro_flutes - 12.0) + 14.0 * volcanic_steps)
-    z = z + relief + canopy_swells * sstep_np(20.0, 110.0, z)
-
-    # Graceful sweeping concave foothill grounding (starts earlier at start_u=0.38
-    # with concave tail so flanks sweep naturally to Z = 0 — ZERO boxy trapezoid!)
-    ground_env = _outer_concave_ground(ur, start_u=0.38, power=1.62)
+    # Concave valley grounding sweeps flanks smoothly into Z = 0 while preserving full sierra crests
+    ground_env = _outer_concave_ground(ur, start_u=0.50, power=1.46)
     z = np.maximum(0.0, z * ground_env)
     z[ur >= 0.999] = 0.0
 
-    # Gentle organic forward crest lean on the hero peak
-    peak_lean = sstep_np(185.0, 342.0, z)
-    x = x - 12.0 * peak_lean
-    y = y + 9.0 * peak_lean
+    # Subtle heroic fang lean on upper summit crest
+    fang_lean = sstep_np(225.0, 412.0, z)
+    x = x - 14.0 * fang_lean
+    y = y + 10.0 * fang_lean
 
     z_max = float(np.max(z))
     if z_max > 1.0:
         z *= PEAK_Z_TARGET / z_max
 
-    # Painting biases: lush emerald crowns across ridge spines & broad shoulders;
-    # selective cool slate-basalt cliff walls on sheer front escarpments
-    canopy_bias = np.clip(
-        0.54 * sstep_np(18.0, 145.0, z) * (1.0 - 0.62 * ravine_mask)
-        + 0.42 * sstep_np(235.0, 338.0, z),
+    # Painting signals: bold bare karst cliffs on front/upper ribs, restrained moss on cols & apron
+    wall_bias = np.clip(
+        0.74 * flank_env * sstep_np(14.0, 40.0, karst_ribs)
+        + 0.68 * sstep_np(-10.0, 110.0, y) * sstep_np(60.0, 250.0, z) * (1.0 - 0.72 * chute_mask),
         0.0,
         1.0,
     )
-    cliff_bias = np.clip(
-        0.64 * flank_env * sstep_np(13.0, 29.0, micro_flutes)
-        + 0.60 * sstep_np(16.0, 122.0, y) * sstep_np(88.0, 238.0, z) * (1.0 - 0.80 * ravine_mask),
+    moss_bias = np.clip(
+        0.52 * np.maximum.reduce([col_w, col_m1, col_m2, col_e])
+        + 0.48 * sstep_np(105.0, 12.0, z) * (1.0 - 0.55 * wall_bias),
         0.0,
         1.0,
     )
 
-    # Assemble 100% closed manifold BMesh with -80 m flared buried bedrock skirt
+    # Assemble 100% closed manifold BMesh with -80 m flared buried bedrock apron
     bm = bmesh.new()
-    v_ravine = bm.verts.layers.float.new("ravine")
-    v_cbias = bm.verts.layers.float.new("cbias")
-    v_rbias = bm.verts.layers.float.new("rbias")
+    v_chute = bm.verts.layers.float.new("chute")
+    v_wbias = bm.verts.layers.float.new("wbias")
+    v_mbias = bm.verts.layers.float.new("mbias")
     v_is_skirt = bm.verts.layers.int.new("is_skirt")
 
     disk_verts = []
     for i in range(len(x)):
         v = bm.verts.new(Vector((float(x[i]), float(y[i]), float(z[i]))))
-        v[v_ravine] = float(ravine_mask[i])
-        v[v_cbias] = float(canopy_bias[i])
-        v[v_rbias] = float(cliff_bias[i])
+        v[v_chute] = float(chute_mask[i])
+        v[v_wbias] = float(wall_bias[i])
+        v[v_mbias] = float(moss_bias[i])
         v[v_is_skirt] = 1 if ur[i] >= 0.999 else 0
         disk_verts.append(v)
 
@@ -504,9 +562,9 @@ def build_jungle_ridge_massif(mat: bpy.types.Material) -> bpy.types.Object:
             dx = pv.co.x - cx
             dy = pv.co.y - cy
             v = bm.verts.new(Vector((cx + dx * scale_xy, cy + dy * scale_xy, sz)))
-            v[v_ravine] = 0.25
-            v[v_cbias] = 0.0
-            v[v_rbias] = 0.10
+            v[v_chute] = 0.25
+            v[v_wbias] = 0.20
+            v[v_mbias] = 0.0
             v[v_is_skirt] = 2
             ring.append(v)
         skirt_rings.append(ring)
@@ -525,60 +583,64 @@ def build_jungle_ridge_massif(mat: bpy.types.Material) -> bpy.types.Object:
     # Flat closed bottom cap at Z = -80.0 m (winding downward -Z, flat-shaded)
     bot_ring = skirt_rings[-1]
     v_bot = bm.verts.new(Vector((cx, cy, SKIRT_Z)))
-    v_bot[v_ravine] = 0.0
-    v_bot[v_cbias] = 0.0
-    v_bot[v_rbias] = 0.0
+    v_bot[v_chute] = 0.0
+    v_bot[v_wbias] = 0.0
+    v_bot[v_mbias] = 0.0
     v_bot[v_is_skirt] = 2
     for k in range(n_p):
         kn = (k + 1) % n_p
         f = bm.faces.new((bot_ring[kn], bot_ring[k], v_bot))
         f.smooth = False
 
-    # Gentle volume-preserving Taubin polish (velvety rainforest slopes while keeping flutes crisp)
+    # Light volume-preserving Taubin polish matching pp_massifs.py
     bm.verts.ensure_lookup_table()
     verts = list(bm.verts)
-    for _ in range(1):
-        for lam in (0.30, -0.32):
-            deltas = []
-            for v in verts:
-                if v[v_is_skirt] > 0 or v.co.z <= 0.5:
-                    deltas.append(None)
-                    continue
-                nbrs = [e.other_vert(v).co for e in v.link_edges]
-                if not nbrs:
-                    deltas.append(None)
-                    continue
-                avg = sum(nbrs, Vector((0.0, 0.0, 0.0))) / len(nbrs)
-                w = 0.36 - 0.14 * clamp((v.co.z - PEAK_Z_TARGET * 0.65) / (PEAK_Z_TARGET * 0.35 + 1.0), 0.0, 1.0)
-                w = clamp(w + 0.16 * max(0.0, v[v_ravine]), 0.16, 0.48)
-                deltas.append((avg - v.co) * (lam * w))
-            for v, d in zip(verts, deltas):
-                if d is not None:
-                    v.co += d
-                    if v.co.z < 0.0:
-                        v.co.z = 0.0
+    for lam in (0.28, -0.30):
+        deltas = []
+        for v in verts:
+            if v[v_is_skirt] > 0 or v.co.z <= 0.5:
+                deltas.append(None)
+                continue
+            nbrs = [e.other_vert(v).co for e in v.link_edges]
+            if not nbrs:
+                deltas.append(None)
+                continue
+            avg = sum(nbrs, Vector((0.0, 0.0, 0.0))) / len(nbrs)
+            w = 0.28 - 0.16 * clamp((v.co.z - PEAK_Z_TARGET * 0.65) / (PEAK_Z_TARGET * 0.35 + 1.0), 0.0, 1.0)
+            w = clamp(w + 0.16 * max(0.0, v[v_chute]), 0.10, 0.42)
+            deltas.append((avg - v.co) * (lam * w))
+        for v, d in zip(verts, deltas):
+            if d is not None:
+                v.co += d
+                if v.co.z < 0.0:
+                    v.co.z = 0.0
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
     bm.normal_update()
 
-    # Discrete vertex concavity (positive = concave ravine, negative = convex ridge crest)
+    # Discrete vertex concavity (positive = concave couloir/col, negative = convex karst arête)
     bm.verts.ensure_lookup_table()
     curv_vals = np.zeros(len(bm.verts), dtype=np.float64)
-    rav_vals = np.zeros(len(bm.verts), dtype=np.float64)
-    cbias_vals = np.zeros(len(bm.verts), dtype=np.float64)
-    rbias_vals = np.zeros(len(bm.verts), dtype=np.float64)
+    chute_vals = np.zeros(len(bm.verts), dtype=np.float64)
+    wbias_vals = np.zeros(len(bm.verts), dtype=np.float64)
+    mbias_vals = np.zeros(len(bm.verts), dtype=np.float64)
     for i, v in enumerate(bm.verts):
-        rav_vals[i] = float(v[v_ravine])
-        cbias_vals[i] = float(v[v_cbias])
-        rbias_vals[i] = float(v[v_rbias])
+        chute_vals[i] = float(v[v_chute])
+        wbias_vals[i] = float(v[v_wbias])
+        mbias_vals[i] = float(v[v_mbias])
         nbrs = [e.other_vert(v).co for e in v.link_edges]
         if nbrs and v[v_is_skirt] == 0:
             avg = sum(nbrs, Vector((0.0, 0.0, 0.0))) / len(nbrs)
             curv_vals[i] = float((avg - v.co).dot(v.normal))
 
-    # Smooth normals across all continuous slopes; sharp crease only at >= 55 deg (e.g. bottom cap)
+    # Default smooth shading with selective sharp creases on primary karst arêtes
+    # and the flat -80 m bottom cap; keep the Z = 0 -> skirt transition smooth.
+    sharp_rad = math.radians(SHARP_CREASE_DEG)
     for e in bm.edges:
-        e.smooth = e.calc_face_angle(0.0) < math.radians(55.0)
+        if any(v[v_is_skirt] == 1 for v in e.verts):
+            e.smooth = True
+        else:
+            e.smooth = e.calc_face_angle(0.0) < sharp_rad
 
     mesh = bpy.data.meshes.new(ASSET_ID)
     bm.to_mesh(mesh)
@@ -589,14 +651,14 @@ def build_jungle_ridge_massif(mat: bpy.types.Material) -> bpy.types.Object:
     obj.data.materials.append(mat)
     bpy.context.collection.objects.link(obj)
 
-    paint_jungle_massif(
+    paint_karst_massif(
         obj,
         curv=curv_vals,
-        ravine=rav_vals,
-        canopy_bias=cbias_vals,
-        cliff_bias=rbias_vals,
+        chute=chute_vals,
+        wall_bias=wbias_vals,
+        moss_bias=mbias_vals,
         peak_z=PEAK_Z_TARGET,
-        seed=709.0,
+        seed=811.0,
     )
     obj.data.update()
     return obj
@@ -835,7 +897,7 @@ def _render_panel(
     rx: int,
     ry: int,
     out_path: str,
-    samples: int = 24,
+    samples: int = 28,
 ) -> None:
     bpy.ops.object.camera_add(location=cam_loc)
     cam = bpy.context.active_object
@@ -856,7 +918,7 @@ def _render_panel(
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.look = "None"
-    scene.view_settings.exposure = -0.10
+    scene.view_settings.exposure = -0.02
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
@@ -866,11 +928,11 @@ def _render_panel(
     bpy.data.objects.remove(cam, do_unlink=True)
 
 
-def render_preview_sheet(massif: bpy.types.Object) -> str:
+def render_preview_sheet(massif: bpy.types.Object, samples: int = 28) -> str:
     """Render 3x2 verification sheet (`tools/models/previews/pp_massif_jungle_ridge.png`):
     Row 1: [Hero Front 3/4 (+Y)]          | [Oblique Side 3/4]
     Row 2: [Rear 3/4 (-Y, raking sun)]    | [Buried -80 m Skirt Check (translucent Z=0)]
-    Row 3: [Distant Horizon Ring Skyline] | [Fluted Buttress & Escarpment Close-up]
+    Row 3: [Distant Horizon Ring Skyline] | [Karst Arête & Cliff Wall Close-up]
     """
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     scene = bpy.context.scene
@@ -883,41 +945,41 @@ def render_preview_sheet(massif: bpy.types.Object) -> str:
     ramp = nodes.new("ShaderNodeValToRGB")
     sep = nodes.new("ShaderNodeSeparateXYZ")
     tc = nodes.new("ShaderNodeTexCoord")
-    # Match `godot/themes/jungle.json` sky gradient (horizon seafoam -> teal zenith)
+    # Match jungle day palette: seafoam horizon (#B4DCCB) -> teal zenith (#2B748C)
     ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (srgb_to_lin_scalar(0.68), srgb_to_lin_scalar(0.85), srgb_to_lin_scalar(0.78), 1.0)
-    ramp.color_ramp.elements[1].position = 0.42
-    ramp.color_ramp.elements[1].color = (srgb_to_lin_scalar(0.12), srgb_to_lin_scalar(0.44), srgb_to_lin_scalar(0.56), 1.0)
+    ramp.color_ramp.elements[0].color = (srgb_to_lin_scalar(0.706), srgb_to_lin_scalar(0.863), srgb_to_lin_scalar(0.796), 1.0)
+    ramp.color_ramp.elements[1].position = 0.44
+    ramp.color_ramp.elements[1].color = (srgb_to_lin_scalar(0.169), srgb_to_lin_scalar(0.455), srgb_to_lin_scalar(0.549), 1.0)
     links.new(tc.outputs["Generated"], sep.inputs["Vector"])
     links.new(sep.outputs["Z"], ramp.inputs["Fac"])
     links.new(ramp.outputs["Color"], bg.inputs["Color"])
-    bg.inputs["Strength"].default_value = 0.92
+    bg.inputs["Strength"].default_value = 0.96
     links.new(bg.outputs["Background"], out.inputs["Surface"])
 
-    # Warm tropical sun matching `jungle.json` (`sun.color = [1.0, 0.95, 0.80]`)
+    # Warm tropical sun raking across karst arêtes
     bpy.ops.object.light_add(type="SUN")
     sun = bpy.context.active_object
     sun.name = "_prev_sun"
-    sun.data.energy = 3.5
-    sun.data.color = (1.0, 0.95, 0.82)
-    sun.data.angle = math.radians(1.4)
-    _aim_sun(sun, Vector((0.68, 0.46, 0.56)))
+    sun.data.energy = 3.9
+    sun.data.color = (1.0, 0.96, 0.86)
+    sun.data.angle = math.radians(1.2)
+    _aim_sun(sun, Vector((0.76, 0.44, 0.48)))
 
     bpy.ops.object.light_add(type="SUN")
     fill = bpy.context.active_object
     fill.name = "_prev_fill"
-    fill.data.energy = 0.95
-    fill.data.color = (0.54, 0.84, 0.82)
-    _aim_sun(fill, Vector((-0.72, -0.35, 0.58)))
+    fill.data.energy = 1.05
+    fill.data.color = (0.48, 0.84, 0.86)
+    _aim_sun(fill, Vector((-0.74, 0.30, 0.56)))
 
     valley_mat = _make_flat_mat(
         "_prev_jungle_valley",
-        (srgb_to_lin_scalar(0.16), srgb_to_lin_scalar(0.35), srgb_to_lin_scalar(0.20), 1.0),
+        (srgb_to_lin_scalar(0.184), srgb_to_lin_scalar(0.349), srgb_to_lin_scalar(0.204), 1.0),
         alpha=1.0,
     )
     datum_mat = _make_flat_mat(
         "_prev_datum_glass",
-        (srgb_to_lin_scalar(0.38), srgb_to_lin_scalar(0.66), srgb_to_lin_scalar(0.58), 1.0),
+        (srgb_to_lin_scalar(0.486), srgb_to_lin_scalar(0.690), srgb_to_lin_scalar(0.635), 1.0),
         alpha=0.35,
     )
 
@@ -929,52 +991,51 @@ def render_preview_sheet(massif: bpy.types.Object) -> str:
     pw, ph = 960, 540
     tmp = [os.path.join(PREVIEW_DIR, f"_tmp_jmf_{i}.png") for i in range(6)]
 
-    # Panel 0: Hero Front 3/4 (+Y / glTF -Z)
+    # Panel 0: Hero Front 3/4 (+Y / glTF -Z) — direct comparison with pp_massifs.png
     _render_panel(
         scene,
-        cam_loc=Vector((210.0, 1280.0, 195.0)),
-        target=Vector((0.0, 0.0, 138.0)),
-        lens=36.0, rx=pw, ry=ph, out_path=tmp[0], samples=24,
+        cam_loc=Vector((210.0, 1260.0, 215.0)),
+        target=Vector((0.0, 0.0, 172.0)),
+        lens=36.0, rx=pw, ry=ph, out_path=tmp[0], samples=samples,
     )
 
     # Panel 1: Oblique Side 3/4
     _render_panel(
         scene,
-        cam_loc=Vector((-920.0, 860.0, 215.0)),
-        target=Vector((0.0, 0.0, 135.0)),
-        lens=36.0, rx=pw, ry=ph, out_path=tmp[1], samples=24,
+        cam_loc=Vector((-900.0, 880.0, 230.0)),
+        target=Vector((0.0, 0.0, 170.0)),
+        lens=36.0, rx=pw, ry=ph, out_path=tmp[1], samples=samples,
     )
 
-    # Panel 2: Rear 3/4 (-Y / glTF +Z) with camera-side raking sun to inspect back sculpting
-    _aim_sun(sun, Vector((-0.64, -0.52, 0.56)))
+    # Panel 2: Rear 3/4 (-Y / glTF +Z) with camera-side raking sun
+    _aim_sun(sun, Vector((-0.72, -0.48, 0.48)))
     _render_panel(
         scene,
-        cam_loc=Vector((-240.0, -1300.0, 210.0)),
-        target=Vector((0.0, 0.0, 135.0)),
-        lens=36.0, rx=pw, ry=ph, out_path=tmp[2], samples=24,
+        cam_loc=Vector((-220.0, -1280.0, 220.0)),
+        target=Vector((0.0, 0.0, 170.0)),
+        lens=36.0, rx=pw, ry=ph, out_path=tmp[2], samples=samples,
     )
-    _aim_sun(sun, Vector((0.68, 0.46, 0.56)))
+    _aim_sun(sun, Vector((0.76, 0.44, 0.48)))
 
     # Panel 3: Translucent Z=0 datum showing the full -80 m buried bedrock apron
     ground.data.materials[0] = datum_mat
     _render_panel(
         scene,
-        cam_loc=Vector((300.0, 1380.0, 105.0)),
-        target=Vector((0.0, 0.0, 92.0)),
-        lens=34.0, rx=pw, ry=ph, out_path=tmp[3], samples=22,
+        cam_loc=Vector((290.0, 1380.0, 118.0)),
+        target=Vector((0.0, 0.0, 115.0)),
+        lens=34.0, rx=pw, ry=ph, out_path=tmp[3], samples=max(12, samples - 4),
     )
     ground.data.materials[0] = valley_mat
 
-    # Panel 4: Distant Horizon Skyline Range (overlapping inner + outer ring silhouettes)
+    # Panel 4: Distant Horizon Skyline Range (overlapping inner + outer karst sierra rings)
     clones = []
     ring_specs = [
-        # (x, y, z, yaw_deg, scale)
-        (-1520.0, -240.0, -10.0, 14.0, 1.50),
-        (-420.0, -80.0, -8.0, -12.0, 1.44),
-        (820.0, -160.0, -10.0, 168.0, 1.58),
-        (-980.0, -960.0, -18.0, 194.0, 2.25),
-        (320.0, -1040.0, -18.0, -16.0, 2.45),
-        (1720.0, -840.0, -16.0, 20.0, 2.15),
+        (-1480.0, -220.0, -10.0, 16.0, 1.48),
+        (-400.0, -70.0, -8.0, -14.0, 1.42),
+        (800.0, -150.0, -10.0, 166.0, 1.54),
+        (-940.0, -960.0, -18.0, 192.0, 2.15),
+        (340.0, -1040.0, -18.0, -18.0, 2.35),
+        (1680.0, -840.0, -16.0, 22.0, 2.08),
     ]
     massif.hide_render = True
     for idx, (rx_p, ry_p, rz_p, yaw_d, sc) in enumerate(ring_specs):
@@ -989,21 +1050,21 @@ def render_preview_sheet(massif: bpy.types.Object) -> str:
 
     _render_panel(
         scene,
-        cam_loc=Vector((80.0, 3450.0, 225.0)),
-        target=Vector((60.0, -320.0, 225.0)),
-        lens=35.0, rx=pw, ry=ph, out_path=tmp[4], samples=22,
+        cam_loc=Vector((80.0, 3500.0, 240.0)),
+        target=Vector((60.0, -320.0, 250.0)),
+        lens=35.0, rx=pw, ry=ph, out_path=tmp[4], samples=max(12, samples - 4),
     )
 
     for c in clones:
         bpy.data.objects.remove(c, do_unlink=True)
     massif.hide_render = False
 
-    # Panel 5: Closer fluted ridge & basalt escarpment detail
+    # Panel 5: Closer karst arête, steep limestone wall & col detail
     _render_panel(
         scene,
-        cam_loc=Vector((110.0, 800.0, 215.0)),
-        target=Vector((-35.0, 18.0, 178.0)),
-        lens=42.0, rx=pw, ry=ph, out_path=tmp[5], samples=24,
+        cam_loc=Vector((120.0, 820.0, 235.0)),
+        target=Vector((-10.0, 18.0, 208.0)),
+        lens=42.0, rx=pw, ry=ph, out_path=tmp[5], samples=samples,
     )
 
     bpy.data.objects.remove(ground, do_unlink=True)
@@ -1015,15 +1076,15 @@ def render_preview_sheet(massif: bpy.types.Object) -> str:
     offsets = [
         (0, ph * 2), (pw, ph * 2),  # Row 1: Hero front 3/4 | Oblique side 3/4
         (0, ph),     (pw, ph),      # Row 2: Rear 3/4       | Buried -80 m skirt check
-        (0, 0),      (pw, 0),       # Row 3: Distant skyline range | Fluted detail close-up
+        (0, 0),      (pw, 0),       # Row 3: Distant skyline range | Karst wall close-up
     ]
     for idx, (p_path, (ox, oy)) in enumerate(zip(tmp, offsets)):
         im = bpy.data.images.load(p_path, check_existing=False)
         arr = np.array(im.pixels[:], dtype=np.float32).reshape(ph, pw, 4)
-        # Subtle atmospheric tropical horizon haze on Panel 4 (distant skyline)
+        # Subtle distant karst haze (#7CB0A2) on Panel 4 (distant skyline)
         if idx == 4:
-            haze_col = np.array([0.54, 0.74, 0.66], dtype=np.float32)
-            arr[:, :, :3] = arr[:, :, :3] * 0.76 + haze_col * 0.24
+            haze_col = np.array([0.486, 0.690, 0.635], dtype=np.float32)
+            arr[:, :, :3] = arr[:, :, :3] * 0.78 + haze_col * 0.22
         out_img[oy : oy + ph, ox : ox + pw] = arr
         bpy.data.images.remove(im)
         os.remove(p_path)
@@ -1050,14 +1111,15 @@ def clear_scene() -> None:
 
 def main() -> int:
     do_export = "--preview-only" not in sys.argv
+    draft_mode = "--draft" in sys.argv
     clear_scene()
 
     tex_path = os.path.join(TEX_DIR, TEX_NAME)
-    mat = build_jungle_ridge_material(tex_path)
+    mat = build_karst_ridge_material(tex_path)
     massif = build_jungle_ridge_massif(mat)
 
     if do_export:
-        print(f"Exporting smooth-sculpted jungle horizon massif ({ASSET_ID})...")
+        print(f"Exporting smooth-sculpted karst sierra massif ({ASSET_ID})...")
         stats = export_and_verify(massif)
         stray_pngs = [f for f in os.listdir(MODELS_DIR) if f.lower().endswith(".png")]
         if stray_pngs:
@@ -1069,7 +1131,7 @@ def main() -> int:
             f.write("\n")
         print(f"wrote {stats_path}")
 
-    render_preview_sheet(massif)
+    render_preview_sheet(massif, samples=12 if draft_mode else 28)
     print("PP_MASSIF_JUNGLE_OK")
     return 0
 

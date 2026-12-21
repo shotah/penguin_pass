@@ -1,0 +1,31 @@
+{
+  "id": "jungle_grove",
+  "aliases": [],
+  "props": [
+    { "name": "GiantFern", "id": "pp_jungle_fern_giant", "x": -4.5, "y": 0.0, "z": 3.0, "yaw": 0.35, "scale": 1.0 },
+    { "name": "MossyLog", "id": "pp_jungle_log_mossy", "x": 5.5, "y": 0.0, "z": 2.0, "yaw": 1.05, "scale": 1.0 },
+    { "name": "BloomShrub", "id": "pp_jungle_shrub_bloom", "x": -6.0, "y": 0.0, "z": -2.5, "yaw": 0.7, "scale": 1.0 },
+    { "name": "Kapok", "id": "pp_jungle_1", "x": -7.5, "y": 0.0, "z": 6.5, "yaw": 0.2, "scale": 1.0 },
+    { "name": "Fig", "id": "pp_jungle_3", "x": 8.0, "y": 0.0, "z": 5.5, "yaw": 2.3, "scale": 1.0 },
+    { "name": "BasaltCluster", "id": "pp_rock_cluster_basalt", "x": 3.0, "y": 0.0, "z": -4.0, "yaw": 0.55, "scale": 1.0 },
+    { "name": "Fern", "id": "pp_fern", "x": 4.5, "y": 0.0, "z": 4.0, "yaw": 0.9, "scale": 1.0 }
+  ],
+  "ops": [
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": 0.0,
+      "curb_relative": false,
+      "jitter_z": false,
+      "variants": [
+        [
+          { "name": "KapokAlt", "id": "pp_jungle_1", "x": 7.0, "y": 0.0, "z": 7.5, "yaw": 2.1, "scale": 1.0 },
+          { "name": "FigAlt", "id": "pp_jungle_3", "x": -8.5, "y": 0.0, "z": 4.5, "yaw": 0.5, "scale": 1.0 }
+        ],
+        [
+          { "name": "KapokAlt", "id": "pp_jungle_2", "x": 7.0, "y": 0.0, "z": 7.5, "yaw": 2.0, "scale": 1.0 },
+          { "name": "FigAlt", "id": "pp_jungle_4", "x": -8.5, "y": 0.0, "z": 4.5, "yaw": 0.45, "scale": 1.0 }
+        ]
+      ]
+    }
+  ]
+}

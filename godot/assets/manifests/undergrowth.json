@@ -751,6 +751,182 @@
         }
       ],
       "notes": "Ripe wheat clump. Farmland scatter uses this instead of a generated mesh."
+    },
+    {
+      "id": "pp_jungle_fern_giant",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_jungle_fern_giant.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1758,
+      "height_m": 2.764,
+      "footprint_radius_m": 1.707,
+      "aabb_min_m": [
+        -1.534,
+        -0.45,
+        -1.539
+      ],
+      "aabb_size_m": [
+        3.169,
+        2.764,
+        3.164
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Jungle_Fern",
+          "triangles": 240,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Jungle_Fern",
+          "triangles": 1518,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Giant rainforest tree-fern understory (crown to 2.314 m, buried root base to -0.45 m). tools/models/pp_jungle_fern_giant.py."
+    },
+    {
+      "id": "pp_jungle_shrub_bloom",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_jungle_shrub_bloom.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1668,
+      "height_m": 1.8,
+      "footprint_radius_m": 0.947,
+      "aabb_min_m": [
+        -0.937,
+        -0.45,
+        -0.757
+      ],
+      "aabb_size_m": [
+        1.871,
+        1.8,
+        1.513
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Jungle",
+          "triangles": 264,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Jungle",
+          "triangles": 1028,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Flower_Jungle_Terracotta",
+          "triangles": 376,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Tropical flowering shrub with terracotta hibiscus and heliconia (crown to 1.35 m, buried root base to -0.45 m). tools/models/pp_jungle_shrub_bloom.py."
+    },
+    {
+      "id": "pp_jungle_log_mossy",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_jungle_log_mossy.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2382,
+      "height_m": 2.949,
+      "footprint_radius_m": 2.775,
+      "aabb_min_m": [
+        -2.773,
+        -1.55,
+        -0.89
+      ],
+      "aabb_size_m": [
+        5.546,
+        2.949,
+        1.745
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Jungle",
+          "triangles": 939,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Heartwood_Jungle",
+          "triangles": 115,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Moss_Foliage",
+          "triangles": 680,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Fern_Foliage",
+          "triangles": 480,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Fungi_Bracket",
+          "triangles": 168,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Mossy fallen nurse log for sparse jungle scatter (crown to 1.399 m, mossy slope skirt to -1.55 m). tools/models/pp_jungle_log_mossy.py."
     }
   ]
 }

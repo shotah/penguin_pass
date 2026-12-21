@@ -72,8 +72,8 @@ impl AmbienceBed {
             },
             Ambience::Tropical => Self {
                 profile: BedProfile::Tropical,
-                wind_loop_id: "alpine-breeze".to_string(),
-                extra_loop_id: "alpine-birds".to_string(),
+                wind_loop_id: "jungle-canopy".to_string(),
+                extra_loop_id: "jungle-wildlife".to_string(),
             },
         }
     }
@@ -1308,6 +1308,11 @@ mod tests {
             BedProfile::Tropical
         );
         assert_eq!(ambience_from_audio("tropical"), Ambience::Tropical);
+
+        let tropical_default = AmbienceBed::from_ambience(Ambience::Tropical);
+        assert_eq!(tropical_default.profile, BedProfile::Tropical);
+        assert_eq!(tropical_default.wind_loop_id, "jungle-canopy");
+        assert_eq!(tropical_default.extra_loop_id, "jungle-wildlife");
     }
 
     #[test]

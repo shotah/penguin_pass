@@ -758,9 +758,9 @@
       "kind": "forest_clump",
       "path": "res://assets/penguin-pass/models/pp_jungle_clump_a.gltf",
       "license": "CC0-1.0",
-      "triangles": 7494,
-      "height_m": 24.099,
-      "footprint_radius_m": 12.742,
+      "triangles": 9689,
+      "height_m": 26.107,
+      "footprint_radius_m": 14.704,
       "origin_at_base": false,
       "lift_m": 0.0,
       "up_axis": "Y",
@@ -771,19 +771,19 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -11.669,
-        -6.125,
-        -10.422
+        -14.498,
+        -7.468,
+        -12.334
       ],
       "aabb_size_m": [
-        23.328,
-        24.099,
-        19.206
+        26.66,
+        26.107,
+        23.563
       ],
       "surfaces": [
         {
           "material": "Bark_Jungle",
-          "triangles": 2078,
+          "triangles": 2171,
           "transparency": "disabled",
           "alpha_scissor_threshold": 0.0,
           "cull_disabled": false,
@@ -791,14 +791,62 @@
         },
         {
           "material": "Foliage_Jungle",
-          "triangles": 5416,
+          "triangles": 7518,
           "transparency": "disabled",
           "alpha_scissor_threshold": 0.0,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Emergent tropical canopy grove composed from hero pp_jungle_1..4 glTFs (+17.974 m crown, -6.125 m buried hillside root skirt, jungle_bark.png + jungle_foliage.png + COLOR_0). tools/models/pp_jungle_clumps.py."
+      "notes": "Emergent tropical canopy grove composed from hero pp_jungle_1..4 glTFs (+18.639 m crown, -7.468 m buried hillside root skirt, jungle_bark.png + jungle_foliage.png + COLOR_0). tools/models/pp_jungle_clumps.py."
+    },
+    {
+      "id": "pp_jungle_clump_b",
+      "pack": "penguin-pass",
+      "kind": "forest_clump",
+      "path": "res://assets/penguin-pass/models/pp_jungle_clump_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 11234,
+      "height_m": 24.355,
+      "footprint_radius_m": 14.282,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -11.63,
+        -5.736,
+        -10.523
+      ],
+      "aabb_size_m": [
+        24.721,
+        24.355,
+        21.121
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Jungle",
+          "triangles": 2730,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Jungle",
+          "triangles": 8504,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Palm, fig & palmetto distant rainforest grove composed from hero pp_jungle_2/3/4 glTFs (no kapok; +18.619 m crown, -5.736 m buried hillside root skirt, jungle_bark.png + jungle_foliage.png + COLOR_0). tools/models/pp_jungle_clump_b.py."
     },
     {
       "id": "pp_jungle_dock_1",
@@ -855,6 +903,62 @@
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "notes": "Heroic tropical riverbank mangrove with stilt-root cage (+10.747 m crown, aerial roots buried to -2.6 m, jungle_bark.png + jungle_foliage.png). tools/models/pp_jungle_dock.py."
+    },
+    {
+      "id": "pp_jungle_dock_2",
+      "pack": "penguin-pass",
+      "kind": "tree_jungle",
+      "path": "res://assets/penguin-pass/models/pp_jungle_dock_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3454,
+      "height_m": 11.722,
+      "footprint_radius_m": 6.575,
+      "aabb_min_m": [
+        -4.854,
+        -2.4,
+        -3.534
+      ],
+      "aabb_size_m": [
+        11.394,
+        11.722,
+        7.173
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bark_Jungle",
+          "triangles": 1806,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Jungle",
+          "triangles": 1408,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Jungle_Deep",
+          "triangles": 240,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Companion sweeping riverbank mangrove pair mate to pp_jungle_dock_1 (+9.322 m crown, aerial roots buried to -2.4 m, jungle_bark.png + jungle_foliage.png). tools/models/pp_jungle_dock_2.py."
     },
     {
       "id": "pp_palm_oasis_1",

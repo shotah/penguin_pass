@@ -86,9 +86,9 @@
       "kind": "rock",
       "path": "res://assets/penguin-pass/models/pp_cliff_moss_a.gltf",
       "license": "CC0-1.0",
-      "triangles": 594,
-      "height_m": 14.7,
-      "footprint_radius_m": 6.59,
+      "triangles": 708,
+      "height_m": 15.3,
+      "footprint_radius_m": 6.541,
       "origin_at_base": false,
       "lift_m": 0.0,
       "up_axis": "Y",
@@ -99,26 +99,66 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": false,
       "aabb_min_m": [
-        -5.583,
+        -5.931,
         -5.5,
-        -4.616
+        -4.671
       ],
       "aabb_size_m": [
-        11.16,
-        14.7,
-        9.169
+        11.921,
+        15.3,
+        9.299
       ],
       "surfaces": [
         {
           "material": "Rock",
-          "triangles": 594,
+          "triangles": 708,
           "transparency": "disabled",
           "alpha_scissor_threshold": null,
           "cull_disabled": false,
           "vertex_color": true
         }
       ],
-      "notes": "Smooth mossy volcanic cliff rib (+9.2 m crest, buried bedrock skirt to -5.5 m, rock_mossline.png). tools/models/pp_cliff_moss.py."
+      "notes": "Smooth mossy karst cliff rib (+9.8 m crest, buried bedrock skirt to -5.5 m, stone_karst_mossy.png). tools/models/pp_cliff_moss.py."
+    },
+    {
+      "id": "pp_cliff_moss_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_moss_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 596,
+      "height_m": 13.6,
+      "footprint_radius_m": 6.942,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -6.725,
+        -5.5,
+        -4.434
+      ],
+      "aabb_size_m": [
+        13.506,
+        13.6,
+        8.826
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 596,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Broad mossy karst cliff shoulder (+8.1 m crest, buried bedrock skirt to -5.5 m, stone_karst_mossy.png). tools/models/pp_cliff_moss_b.py."
     },
     {
       "id": "pp_cliff_sandstone_a",
@@ -287,8 +327,8 @@
       "path": "res://assets/penguin-pass/models/pp_massif_jungle_ridge.gltf",
       "license": "CC0-1.0",
       "triangles": 4836,
-      "height_m": 425.016,
-      "footprint_radius_m": 464.977,
+      "height_m": 496.042,
+      "footprint_radius_m": 428.108,
       "origin_at_base": false,
       "lift_m": 0.0,
       "up_axis": "Y",
@@ -299,18 +339,18 @@
       "vertex_color": true,
       "vertex_color_use_as_albedo": true,
       "aabb_min_m": [
-        -429.679,
+        -393.546,
         -80.0,
-        -242.169
+        -213.227
       ],
       "aabb_size_m": [
-        893.574,
-        425.016,
-        499.611
+        820.748,
+        496.042,
+        439.917
       ],
       "surfaces": [
         {
-          "material": "Jungle_Ridge",
+          "material": "Karst_Ridge",
           "triangles": 4836,
           "transparency": "disabled",
           "alpha_scissor_threshold": 0.0,
@@ -318,7 +358,87 @@
           "vertex_color": true
         }
       ],
-      "notes": "Distant tropical cordillera ridge massif (+345 m crest, -80 m buried skirt, jungle_foliage.png). tools/models/pp_massif_jungle.py."
+      "notes": "Distant tropical karst cordillera ridge massif (+416 m crest, -80 m buried skirt, stone_karst_mossy.png). tools/models/pp_massif_jungle.py."
+    },
+    {
+      "id": "pp_massif_jungle_spire",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_jungle_spire.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 538.004,
+      "footprint_radius_m": 346.994,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -323.811,
+        -80.0,
+        -255.14
+      ],
+      "aabb_size_m": [
+        665.857,
+        538.004,
+        525.187
+      ],
+      "surfaces": [
+        {
+          "material": "Karst_Spire",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Distant tropical karst sugarloaf spire massif (+458 m crest, -80 m buried skirt, stone_karst_mossy.png). tools/models/pp_massif_jungle_spire.py."
+    },
+    {
+      "id": "pp_jungle_hero_peak",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_hero_peak.gltf",
+      "license": "CC0-1.0",
+      "triangles": 13992,
+      "height_m": 398.003,
+      "footprint_radius_m": 381.593,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -350.168,
+        -100.0,
+        -243.28
+      ],
+      "aabb_size_m": [
+        730.313,
+        398.003,
+        504.687
+      ],
+      "surfaces": [
+        {
+          "material": "Karst_Rock",
+          "triangles": 13992,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Jungle horizon amphitheatre twin-fang karst tepui (+298 m crown, -100 m buried apron, stone_karst_mossy.png). tools/models/pp_jungle_hero_peak.py."
     },
     {
       "id": "pp_massif_ridge",

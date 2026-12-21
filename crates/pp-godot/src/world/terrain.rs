@@ -117,6 +117,44 @@ pub(crate) fn field_from_samples_streaming(
     pp_world_mesh::terrain::field_from_samples_streaming(&mesh_samples, theme, reach_m)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct GroundStyleUniforms {
+    accent_color: [f32; 3],
+    farmland: f32,
+    desert_mode: f32,
+    jungle_mode: f32,
+}
+
+fn ground_style_uniforms(ground_style: &str) -> GroundStyleUniforms {
+    match ground_style {
+        "desert_sand" => GroundStyleUniforms {
+            accent_color: [0.83, 0.59, 0.36],
+            farmland: 0.0,
+            desert_mode: 1.0,
+            jungle_mode: 0.0,
+        },
+        "farmland_crops" => GroundStyleUniforms {
+            accent_color: [0.23, 0.38, 0.21],
+            farmland: 1.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+        },
+        "jungle_canopy" => GroundStyleUniforms {
+            // Mid rainforest canopy (#3B7A47) for sunlit canopy dapples and far-ridge crowns.
+            accent_color: [0.231, 0.478, 0.278],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 1.0,
+        },
+        _ => GroundStyleUniforms {
+            accent_color: [0.43, 0.55, 0.28],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+        },
+    }
+}
+
 pub(crate) fn terrain_material_for(catalog: &Catalog, theme: &Theme) -> (Gd<ShaderMaterial>, bool) {
     let mut material = terrain_material();
     material.set_shader_parameter("haze_color", &rgb(theme.fog.color).to_variant());
@@ -130,32 +168,13 @@ pub(crate) fn terrain_material_for(catalog: &Catalog, theme: &Theme) -> (Gd<Shad
             .unwrap_or([0.5, 0.5, 0.5]);
         material.set_shader_parameter(&format!("layer_color{index}"), &rgb(color).to_variant());
     }
-    let accent = match theme.ground_style.as_str() {
-        "desert_sand" => [0.83, 0.59, 0.36],
-        "farmland_crops" => [0.23, 0.38, 0.21],
-        _ => [0.43, 0.55, 0.28],
-    };
-    material.set_shader_parameter("accent_color", &rgb(accent).to_variant());
+    let style = ground_style_uniforms(theme.ground_style.as_str());
+    material.set_shader_parameter("accent_color", &rgb(style.accent_color).to_variant());
     material.set_shader_parameter("verge_color", &rgb(theme.verge_color).to_variant());
     let textured = catalog.bind_ground(&mut material, theme);
-    material.set_shader_parameter(
-        "farmland",
-        &(if theme.ground_style == "farmland_crops" {
-            1.0_f32
-        } else {
-            0.0_f32
-        })
-        .to_variant(),
-    );
-    material.set_shader_parameter(
-        "desert_mode",
-        &(if theme.ground_style == "desert_sand" {
-            1.0_f32
-        } else {
-            0.0_f32
-        })
-        .to_variant(),
-    );
+    material.set_shader_parameter("farmland", &style.farmland.to_variant());
+    material.set_shader_parameter("desert_mode", &style.desert_mode.to_variant());
+    material.set_shader_parameter("jungle_mode", &style.jungle_mode.to_variant());
     (material, textured)
 }
 
@@ -236,6 +255,56 @@ mod terrain_shader_tests {
         assert!(
             SHADER.contains("base = mix(base, alpine_granite, rock_expose);"),
             "exposed granite must override snow albedo on steep alpine cliffs"
+        );
+    }
+
+    #[test]
+    fn jungle_canopy_style_selects_jungle_mode_and_alpine_does_not() {
+        let jungle = super::ground_style_uniforms("jungle_canopy");
+        assert_eq!(jungle.jungle_mode, 1.0);
+        assert_eq!(jungle.desert_mode, 0.0);
+        assert_eq!(jungle.farmland, 0.0);
+
+        let alpine = super::ground_style_uniforms("alpine_meadow");
+        assert_eq!(alpine.jungle_mode, 0.0);
+        assert_eq!(alpine.desert_mode, 0.0);
+        assert_eq!(alpine.farmland, 0.0);
+
+        let desert = super::ground_style_uniforms("desert_sand");
+        assert_eq!(desert.desert_mode, 1.0);
+        assert_eq!(desert.jungle_mode, 0.0);
+        assert_eq!(desert.farmland, 0.0);
+
+        let farmland = super::ground_style_uniforms("farmland_crops");
+        assert_eq!(farmland.farmland, 1.0);
+        assert_eq!(farmland.jungle_mode, 0.0);
+        assert_eq!(farmland.desert_mode, 0.0);
+    }
+
+    #[test]
+    fn terrain_shader_supports_snow_free_jungle_canopy_palette() {
+        assert!(
+            SHADER.contains("uniform float jungle_mode = 0.0;"),
+            "terrain shader must expose the jungle_mode uniform"
+        );
+        assert!(
+            SHADER.contains("else if (jungle_mode > 0.5)"),
+            "jungle_canopy must branch before the alpine meadow and wildflower branch"
+        );
+        assert!(
+            SHADER.contains("vec3(0.184, 0.349, 0.204)")
+                && SHADER.contains("vec3(0.141, 0.329, 0.239)")
+                && SHADER.contains("vec3(0.329, 0.380, 0.345)"),
+            "jungle_canopy must paint #2F5934 forest floor, #24543D mossy slope, and #546158 rock"
+        );
+        assert!(
+            SHADER.contains("* (1.0 - jungle_mode)")
+                && SHADER.contains("desert_mode < 0.5 && jungle_mode < 0.5"),
+            "jungle_canopy must remain snow-free even if snow_cover or a 4th layer is active"
+        );
+        assert!(
+            SHADER.contains("desert_mode < 0.5 && farmland < 0.5 && jungle_mode < 0.5"),
+            "alpine granite cliff layer must not run when jungle_mode is active"
         );
     }
 }

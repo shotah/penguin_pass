@@ -28,7 +28,7 @@
           "specularFactor": 0.0
         }
       },
-      "name": "Jungle_Ridge",
+      "name": "Karst_Ridge",
       "pbrMetallicRoughness": {
         "baseColorTexture": {
           "index": 0
@@ -71,43 +71,43 @@
   ],
   "images": [
     {
-      "name": "jungle_foliage.png",
-      "uri": "../textures/jungle_foliage.png"
+      "name": "stone_karst_mossy.png",
+      "uri": "../textures/stone_karst_mossy.png"
     }
   ],
   "accessors": [
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 2578,
+      "count": 2648,
       "max": [
-        463.8952331542969,
-        345.01611328125,
-        257.4419860839844
+        427.2019958496094,
+        416.0421142578125,
+        226.68951416015625
       ],
       "min": [
-        -429.6786804199219,
+        -393.5462341308594,
         -80,
-        -242.16880798339844
+        -213.2271728515625
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 2578,
+      "count": 2648,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 2578,
+      "count": 2648,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 2578,
+      "count": 2648,
       "normalized": true,
       "type": "VEC4"
     },
@@ -121,32 +121,32 @@
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 30936,
+      "byteLength": 31776,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 30936,
-      "byteOffset": 30936,
+      "byteLength": 31776,
+      "byteOffset": 31776,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 20624,
-      "byteOffset": 61872,
+      "byteLength": 21184,
+      "byteOffset": 63552,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 20624,
-      "byteOffset": 82496,
+      "byteLength": 21184,
+      "byteOffset": 84736,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 29016,
-      "byteOffset": 103120,
+      "byteOffset": 105920,
       "target": 34963
     }
   ],
@@ -158,7 +158,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 132136,
+      "byteLength": 134936,
       "uri": "pp_massif_jungle_ridge.bin"
     }
   ]

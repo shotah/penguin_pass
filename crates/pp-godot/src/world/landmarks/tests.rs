@@ -112,7 +112,7 @@ fn theme_json_landmarks_are_the_only_auto_placement_source() {
     assert!(desert.iter().any(|r| r.id == "ruins"));
 
     let jungle = requests_for_theme(&theme_named("jungle"));
-    assert_eq!(jungle.len(), 3);
+    assert_eq!(jungle.len(), 8);
     let stilt = jungle
         .iter()
         .find(|r| r.id == "jungle_stilt_village")
@@ -121,6 +121,11 @@ fn theme_json_landmarks_are_the_only_auto_placement_source() {
     assert!((stilt.footprint_m - 38.0).abs() < 0.01);
     assert!(jungle.iter().any(|r| r.id == "jungle_ruin"));
     assert!(jungle.iter().any(|r| r.id == "jungle_dock"));
+    assert!(jungle.iter().any(|r| r.id == "jungle_arch" && r.spans_road));
+    assert!(jungle.iter().any(|r| r.id == "jungle_lookout"));
+    assert!(jungle.iter().any(|r| r.id == "jungle_shrine"));
+    assert!(jungle.iter().any(|r| r.id == "jungle_waterfall"));
+    assert!(jungle.iter().any(|r| r.id == "jungle_grove"));
 }
 
 #[test]

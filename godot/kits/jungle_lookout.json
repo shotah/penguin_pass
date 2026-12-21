@@ -1,0 +1,22 @@
+{
+  "id": "jungle_lookout",
+  "aliases": [],
+  "props": [
+    { "name": "CanopyTower", "id": "pp_jungle_canopy_tower", "x": 0.0, "y": 0.0, "z": 1.0, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "GuardPost0", "id": "pp_fence_post", "x": -9.0, "y": 0.0, "z": -5.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "GuardPost1", "id": "pp_fence_post", "x": -6.2, "y": 0.0, "z": -5.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "GuardPost2", "id": "pp_fence_post", "x": -3.4, "y": 0.0, "z": -5.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "GuardPost3", "id": "pp_fence_post", "x": 3.4, "y": 0.0, "z": -5.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "GuardPost4", "id": "pp_fence_post", "x": 6.2, "y": 0.0, "z": -5.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "GuardPost5", "id": "pp_fence_post", "x": 9.0, "y": 0.0, "z": -5.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "GiantFern", "id": "pp_jungle_fern_giant", "x": -7.5, "y": 0.0, "z": 4.5, "yaw": 0.5, "scale": 1.0 },
+    { "name": "BloomShrub", "id": "pp_jungle_shrub_bloom", "x": 6.5, "y": 0.0, "z": 3.5, "yaw": 1.1, "scale": 1.0 },
+    { "name": "CragL", "id": "pp_rock_crag_basalt", "x": 8.0, "y": 0.0, "z": 5.0, "yaw": 0.55, "scale": 0.95 },
+    { "name": "SlabR", "id": "pp_rock_slab_basalt", "x": -8.5, "y": 0.0, "z": 2.5, "yaw": 1.6, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "LookoutPullout", "cobble": false, "width_m": 4.4, "x": 0.0, "y": 0.0, "z": -3.5 },
+    { "op": "fence_run", "name": "RimRailL", "x": -11.5, "y": 0.0, "z": -5.0, "dir_x": 1.0, "dir_z": 0.0, "count": 1 },
+    { "op": "fence_run", "name": "RimRailR", "x": 7.5, "y": 0.0, "z": -5.0, "dir_x": 1.0, "dir_z": 0.0, "count": 1 }
+  ]
+}

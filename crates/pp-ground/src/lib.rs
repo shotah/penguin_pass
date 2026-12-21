@@ -17,6 +17,9 @@ mod roadbed;
 mod village;
 mod zones;
 
+#[cfg(test)]
+mod field_test_support;
+
 pub use branch::{
     BRANCH_SIDE_BLEND_M, BRANCH_TIP_FADE_HALF_M, BranchRoadPolyline, BranchRoadProjection,
     BranchRoadSample, branch_road_polyline, branch_road_polyline_with_ground,

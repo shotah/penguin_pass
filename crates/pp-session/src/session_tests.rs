@@ -2,8 +2,9 @@ use std::str::FromStr;
 
 use super::*;
 use crate::connection::{LinkPhase, ResistanceMode};
+use crate::dash::{DashboardHost, DashboardRun};
 use crate::events::RideEvent;
-use crate::link::TrainerFactory;
+use crate::link::{TrainerFactory, device_matches};
 use crate::settings::LoadedSettings;
 use crate::{CourseChoice, GeneratedGeometry, HeartRateFactory, RidePhase, TerrainPreset};
 use pp_core::{RiderProfile, TrainerCommand, TrainerSample};
