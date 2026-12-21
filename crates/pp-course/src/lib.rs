@@ -23,18 +23,24 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod builtin;
 mod course;
 mod lint;
+mod parse;
 mod path;
 mod physics;
 mod report;
 mod ride;
+#[cfg(any(test, feature = "test-fixture"))]
+#[doc(hidden)]
+pub mod test_fixture;
 
 pub use course::{
-    BranchRoad, Course, CourseError, CourseGallery, CourseKind, CourseMeta, CourseRiver,
-    CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide, GalleryKind, LandmarkSide,
-    NamedSegment, NamedSegmentKind, PinnedLandmark, ProfilePoint, RiverPoint, RiverSample,
-    RoadFurniture, SurfaceSpan, ZoneEnclosure, is_route_id,
+    BranchRoad, CatalogMeta, Course, CourseError, CourseGallery, CourseKind, CourseMeta,
+    CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide, GalleryKind,
+    LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark, ProfilePoint, RiverPoint,
+    RiverSample, RoadFurniture, SurfaceSpan, ZoneEnclosure, badge_id_for, catalog_builtin_for,
+    catalog_order_for, is_route_id, layout_seed_for, records_key_for,
 };
 pub use lint::{CourseLintReport, CourseMetrics, LintFinding, Severity, lint_course};
 pub use path::PathSample;

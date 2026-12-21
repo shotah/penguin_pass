@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use godot::classes::file_access::ModeFlags;
 use godot::classes::image::Format as ImageFormat;
 use godot::classes::input::MouseMode;
 use godot::classes::node::PhysicsInterpolationMode;
@@ -17,14 +18,14 @@ use godot::classes::node::ProcessMode;
 use godot::classes::rendering_device::DataFormat;
 use godot::classes::rendering_device::TextureUsageBits;
 use godot::classes::{
-    INode3D, Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventKey,
-    InputEventMouseButton, InputEventMouseMotion, Node3D, RenderingServer, Time,
+    FileAccess, INode3D, Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion,
+    InputEventKey, InputEventMouseButton, InputEventMouseMotion, Node3D, RenderingServer, Time,
 };
 use godot::global::MouseButton;
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_core::{Telemetry, TrainerSample};
-use pp_course::{Course, CrossingStyle, PathSample};
+use pp_course::{Course, CrossingStyle, PathSample, is_route_id};
 use pp_session::{Session, Settings};
 
 use crate::camera::ChaseDynamics;
@@ -477,6 +478,7 @@ pub struct Game {
     scenic_spots: Vec<ScenicSpot>,
     mouse_look_drag: bool,
     endless_world: Option<world::stream::EndlessWorld>,
+    closed_world: Option<world::stream::ClosedWorld>,
     pending_screenshots: VecDeque<PendingScreenshot>,
     tv_cast: crate::tv_cast::TvCastRig,
     boost_visual: pp_view::arcade::BoostVisualState,
@@ -585,6 +587,7 @@ impl INode3D for Game {
             scenic_spots: Vec::new(),
             mouse_look_drag: false,
             endless_world: None,
+            closed_world: None,
             pending_screenshots: VecDeque::new(),
             tv_cast: crate::tv_cast::TvCastRig::default(),
             boost_visual: pp_view::arcade::BoostVisualState::default(),
@@ -660,19 +663,21 @@ impl INode3D for Game {
         if let Some(course) = course.as_ref() {
             self.reset_lane_for_course(course);
         }
-        let catalog = self.catalog.as_ref().expect("catalog");
+        let catalog = Rc::clone(self.catalog.as_ref().expect("catalog"));
         self.unknown_kind_empty = !catalog.has_models("not-a-real-kind", &[]);
         self.theme_name = theme.name.clone();
         self.theme_fallback = fallback;
-        world::build_environment(&mut world_root, &theme, catalog);
+        world::build_environment(&mut world_root, &theme, catalog.as_ref());
+        let mut closed_prepare = None;
         if let Some(route) = endless_route {
             let lap_m = self.session().telemetry().lap_distance_m;
             self.endless_world = Some(world::build_endless(
                 &mut world_root,
                 route,
                 &theme,
-                catalog,
+                catalog.as_ref(),
                 lap_m,
+                self.session().settings().view_distance_m,
             ));
             self.scatter_count = 0;
             self.scatter_checksum = 0;
@@ -681,29 +686,13 @@ impl INode3D for Game {
         } else {
             self.endless_world = None;
             let course = course.expect("course");
-            let (report, scenic_spots) =
-                world::build_course(&mut world_root, &course, &theme, catalog);
-            self.scatter_count = report.count;
-            self.scatter_checksum = report.checksum;
-            self.scatter_violations = report.violations;
-            self.scenic_spots = scenic_spots;
+            let lap_m = self.session().telemetry().lap_distance_m;
+            let prefix =
+                world::bake::prepare_closed_world_prefix(&course, &theme, catalog.as_ref());
+            let handle = world::bake::spawn_closed_world_prepare_continue(prefix);
+            closed_prepare = Some((handle, lap_m));
             self.scene_course = Arc::new(course);
         }
-        self.atmosphere = world_root.try_get_node_as::<crate::world::Atmosphere>("Atmosphere");
-        let asset_models = catalog.loaded_models();
-        let asset_textures = catalog.loaded_textures();
-        let asset_sky = catalog.loaded_sky();
-        self.base_mut().add_child(&world_root);
-        self.asset_models = asset_models;
-        self.asset_textures = asset_textures;
-        self.asset_sky = asset_sky;
-        godot_print!(
-            "PENGUIN_PASS_ASSETS models={} textures={} sky={}",
-            self.asset_models,
-            self.asset_textures,
-            self.asset_sky
-        );
-        let world_ms = stamp(world_mark);
 
         let hud_mark = Time::singleton().get_ticks_msec();
         let catalog_rc = Rc::clone(self.catalog.as_ref().expect("catalog"));
@@ -760,7 +749,6 @@ impl INode3D for Game {
                 hud.set_profile(&points, 0.0);
             }
             hud.set_status(sim::STATUS);
-            hud.set_dashboard_url("");
         }
 
         if !skip_title {
@@ -806,6 +794,44 @@ impl INode3D for Game {
         self.start_music(skip_title);
         self.start_sound();
         let music_ms = stamp(music_mark);
+
+        if let Some((handle, lap_m)) = closed_prepare {
+            let prepared = handle
+                .join()
+                .expect("prepare thread")
+                .expect("prepare closed world");
+            let course = self.scene_course.clone();
+            let (report, scenic_spots, closed) = world::install_prepared_closed_course(
+                &mut world_root,
+                prepared,
+                course.as_ref(),
+                catalog.as_ref(),
+                &theme,
+                lap_m,
+                self.session().settings().view_distance_m,
+                true,
+            );
+            self.closed_world = Some(closed);
+            self.scatter_count = report.count;
+            self.scatter_checksum = report.checksum;
+            self.scatter_violations = report.violations;
+            self.scenic_spots = scenic_spots;
+        }
+        self.atmosphere = world_root.try_get_node_as::<crate::world::Atmosphere>("Atmosphere");
+        let asset_models = catalog.loaded_models();
+        let asset_textures = catalog.loaded_textures();
+        let asset_sky = catalog.loaded_sky();
+        self.base_mut().add_child(&world_root);
+        self.asset_models = asset_models;
+        self.asset_textures = asset_textures;
+        self.asset_sky = asset_sky;
+        godot_print!(
+            "PENGUIN_PASS_ASSETS models={} textures={} sky={}",
+            self.asset_models,
+            self.asset_textures,
+            self.asset_sky
+        );
+        let world_ms = stamp(world_mark);
 
         let tail_mark = Time::singleton().get_ticks_msec();
         let telemetry = self.session().telemetry();
@@ -1132,12 +1158,6 @@ impl Game {
         self.hud_mut(|hud| hud.status_text())
     }
 
-    /// Companion dashboard slot.
-    #[func]
-    pub fn hud_dashboard_text(&mut self) -> GString {
-        self.hud_mut(|hud| hud.dashboard_text())
-    }
-
     /// Samples loaded into the elevation strip.
     #[func]
     pub fn profile_point_count(&self) -> i32 {
@@ -1229,16 +1249,6 @@ impl Game {
         telemetry.heart_rate_bpm = None;
         let together = self.session().together();
         self.present(&telemetry, 0.0, &together);
-    }
-
-    /// Show the LAN dashboard address. Empty clears it.
-    ///
-    /// Plug-in: `pp-cast` calls this with the URL it is serving.
-    #[func]
-    pub fn set_dashboard_url(&mut self, url: GString) {
-        if let Some(hud) = self.hud.as_mut() {
-            hud.bind_mut().set_dashboard_url(&url.to_string());
-        }
     }
 
     /// Loaded theme name.
@@ -1532,38 +1542,30 @@ impl Game {
     #[func]
     pub fn debug_load_course(&mut self, terrain: GString, distance_km: i64, seed: i64) -> bool {
         let terrain_name = terrain.to_string();
-        if terrain_name == "lonely_road" {
-            return self.load_choice(CourseChoice::LonelyRoad);
+        if is_route_id(&terrain_name) {
+            let choice = CourseChoice::json_route(&terrain_name);
+            let custom = self.session().custom_route_for(&choice);
+            if pp_session::prepare_road(&choice, false, &custom).is_ok() {
+                return self.load_choice(choice);
+            }
         }
-        if terrain_name == "penguin_pass" {
-            return self.load_choice(CourseChoice::PenguinPass);
-        }
-        if terrain_name == "millbrook_crossing" {
-            return self.load_choice(CourseChoice::MillbrookCrossing);
-        }
-        if terrain_name == "redrock_caldera" {
-            return self.load_choice(CourseChoice::RedrockCaldera);
-        }
-        if self
-            .session()
-            .custom_route_ids()
-            .contains(&terrain_name.as_str())
-        {
-            return self.load_choice(CourseChoice::Custom { id: terrain_name });
-        }
-        let Some(preset) = pp_session::TerrainPreset::parse(terrain_name.as_str()) else {
-            return false;
-        };
         let Ok(distance_km) = u16::try_from(distance_km) else {
             return false;
         };
         let Ok(seed) = u64::try_from(seed) else {
             return false;
         };
-        let choice = pp_session::CourseChoice::Generated {
-            terrain: preset,
-            distance_km,
-            seed,
+        let choice = if terrain_name == "gravel" {
+            pp_session::CourseChoice::trail_v1(
+                pp_session::TerrainPreset::Rolling,
+                distance_km,
+                seed,
+            )
+        } else {
+            let Some(preset) = pp_session::TerrainPreset::parse(terrain_name.as_str()) else {
+                return false;
+            };
+            pp_session::CourseChoice::generated_v1(preset, distance_km, seed)
         };
         self.load_choice(choice)
     }
@@ -2094,6 +2096,7 @@ impl Game {
     }
 
     fn tick_endless_world(&mut self, distance: f64) {
+        let view_distance_m = self.session().settings().view_distance_m;
         let Some(mut world_root) = self
             .base()
             .get_node_or_null("World")
@@ -2105,7 +2108,22 @@ impl Game {
             return;
         };
         let catalog = self.catalog.as_ref().expect("catalog");
-        stream.tick(&mut world_root, distance, &self.active_theme, catalog);
+        stream.tick(
+            &mut world_root,
+            distance,
+            view_distance_m,
+            &self.active_theme,
+            catalog,
+        );
+    }
+
+    fn tick_closed_world(&mut self, distance: f64) {
+        let view_distance_m = self.session().settings().view_distance_m;
+        let Some(stream) = self.closed_world.as_mut() else {
+            return;
+        };
+        let catalog = self.catalog.as_ref().expect("catalog");
+        stream.tick(distance, view_distance_m, &self.active_theme, catalog);
     }
 
     fn status_sentence(&self, telemetry: &Telemetry) -> String {
@@ -2118,19 +2136,9 @@ impl Game {
         )
     }
 
-    fn dashboard_sentence(&self) -> String {
-        self.session()
-            .status()
-            .dashboard_urls
-            .first()
-            .cloned()
-            .unwrap_or_default()
-    }
-
     fn present(&mut self, telemetry: &Telemetry, dt: f64, together: &TogetherStatus) {
         self.last = *telemetry;
         let status = self.status_sentence(telemetry);
-        let dashboard = self.dashboard_sentence();
         let hide_hud = self.launch.as_ref().is_some_and(|launch| launch.no_hud) || self.hud_hidden;
         let show = self.shell.shows_hud() && !hide_hud;
         let hud_node = self.hud.clone();
@@ -2139,7 +2147,6 @@ impl Game {
             let mut hud = hud_node.bind_mut();
             hud.apply_telemetry(telemetry);
             hud.set_status(&status);
-            hud.set_dashboard_url(&dashboard);
             hud.present(self.session(), dt);
             if let Some((name, detail)) = self.trainer_preview.clone() {
                 hud.debug_trainer_text(&name, &detail);
@@ -2320,6 +2327,8 @@ impl Game {
         }
         if endless {
             self.tick_endless_world(distance);
+        } else if self.closed_world.is_some() {
+            self.tick_closed_world(distance);
         }
         self.apply_sky(position, tangent, telemetry.elapsed_s as f32, dt as f32);
         let rider_xf = self
@@ -2428,8 +2437,8 @@ impl Game {
             None => (session.effective_time_of_day(), session.effective_weather()),
         };
         let rainbow = matches!(weather_id, "rainbow" | "after-rain");
-        let mut state = pp_world::ride_atmosphere(
-            &self.theme_name,
+        let mut state = pp_atmosphere::ride_atmosphere_theme(
+            &self.active_theme,
             parse_time(time_id),
             parse_weather(if rainbow { "clear" } else { weather_id }),
             ride_s,
@@ -2437,7 +2446,7 @@ impl Game {
         );
         if rainbow {
             state.wetness = 0.42;
-            state.rainbow = 0.92 * pp_world::rainbow_sun_factor(state.sun_elevation_deg);
+            state.rainbow = 0.92 * pp_atmosphere::rainbow_sun_factor(state.sun_elevation_deg);
         }
         atmosphere
             .bind_mut()
@@ -2654,6 +2663,23 @@ impl Game {
             ShellEffect::ToggleCourseDirection => {}
             ShellEffect::Reroll(index) => {
                 self.session_mut().reroll(index);
+            }
+            ShellEffect::OpenGeneratorEditor(index) => {
+                if let Some(choice) = self
+                    .session_mut()
+                    .course_catalog()
+                    .get(index)
+                    .map(|option| option.choice.clone())
+                {
+                    self.shell.open_generator_editor(index, choice);
+                }
+            }
+            ShellEffect::RefreshGenerator(choice) => {
+                self.session_mut().refresh_generator_catalog(choice);
+            }
+            ShellEffect::CommitGenerator { index, choice } => {
+                self.session_mut().refresh_generator_catalog(choice);
+                self.pick_course(index);
             }
             ShellEffect::OpenRides => self.open_rides_folder(),
             ShellEffect::SelectWorkout(id) => {
@@ -3018,6 +3044,7 @@ impl Game {
                     profile,
                     rerollable: option.choice.is_rerollable(),
                     endless: matches!(option.choice, CourseChoice::Endless { .. }),
+                    generator: option.generator_card,
                 }
             })
             .collect()
@@ -3082,19 +3109,23 @@ impl Game {
             textured,
             custom,
             rider_distance_m,
+            self.session().settings().view_distance_m,
         ));
         self.paint_course_loading_banner(CourseLoadStage::Route, 0);
     }
 
     fn theme_stem_for_choice(&self, choice: &CourseChoice) -> String {
-        if let CourseChoice::Custom { id } = choice {
-            return self
-                .session()
-                .custom_route_for(choice)
-                .into_iter()
-                .find(|entry| entry.id == *id)
-                .map(|entry| entry.course.theme().to_owned())
-                .unwrap_or_else(|| choice.theme_name().to_owned());
+        if let Some(id) = choice.route_id() {
+            if self.session().course_choice().route_id() == Some(id) {
+                if let Some(course) = self.session().course() {
+                    return CourseChoice::theme_from_course(course).to_owned();
+                }
+                return self.session().active_theme_name().to_owned();
+            }
+            let custom = self.session().custom_route_for(choice);
+            if let Ok(prepared) = pp_session::prepare_road(choice, false, &custom) {
+                return prepared.theme_name().to_owned();
+            }
         }
         choice.theme_name().to_owned()
     }
@@ -3172,6 +3203,9 @@ impl Game {
     }
 
     fn finish_course_load(&mut self, mut completed: world::loader::CompletedWorld) {
+        if let Some(catalog) = self.catalog.as_ref() {
+            catalog.begin_upload_step_unlimited();
+        }
         if let world::loader::CourseLoadSource::LocalPick { choice, reversed } = &completed.source {
             if let Some(road) = completed.prepared_road.take()
                 && let Err(err) =
@@ -3202,6 +3236,7 @@ impl Game {
             node.queue_free();
         }
         self.endless_world = None;
+        self.closed_world = None;
         self.scene_field = None;
         let mut staging = completed.staging_world;
         staging.set_name("World");
@@ -3214,6 +3249,7 @@ impl Game {
         self.scatter_checksum = completed.scatter_checksum;
         self.scatter_violations = completed.scatter_violations;
         self.endless_world = completed.endless_world;
+        self.closed_world = completed.closed_world;
         self.scenic_spots = completed.scenic_spots;
         self.scene_field = completed.scene_field;
         if let Some(course) = completed.scene_course {
@@ -3281,6 +3317,7 @@ impl Game {
             node.free();
         }
         self.endless_world = None;
+        self.closed_world = None;
         let mut world_root = Node3D::new_alloc();
         world_root.set_name("World");
         let (theme, fallback) = crate::theme::load_named(theme_name);
@@ -3306,6 +3343,7 @@ impl Game {
                 &theme,
                 catalog,
                 lap_m,
+                self.session().settings().view_distance_m,
             ));
             self.scatter_count = 0;
             self.scatter_checksum = 0;
@@ -3317,8 +3355,15 @@ impl Game {
             }
         } else {
             let course = closed_course.expect("course");
-            let (report, scenic_spots) =
-                world::build_course(&mut world_root, &course, &theme, catalog);
+            let (report, scenic_spots, closed) = world::build_course(
+                &mut world_root,
+                &course,
+                &theme,
+                catalog,
+                lap_m,
+                self.session().settings().view_distance_m,
+            );
+            self.closed_world = Some(closed);
             self.scatter_count = report.count;
             self.scatter_checksum = report.checksum;
             self.scatter_violations = report.violations;
@@ -4341,6 +4386,11 @@ impl Game {
                     .scene_field
                     .as_ref()
                     .or_else(|| {
+                        self.closed_world
+                            .as_ref()
+                            .map(world::stream::ClosedWorld::terrain_field)
+                    })
+                    .or_else(|| {
                         self.endless_world
                             .as_ref()
                             .map(world::stream::EndlessWorld::terrain_field)
@@ -4368,11 +4418,9 @@ impl Game {
             heart_bpm: telemetry.heart_rate_bpm,
             grade_pct: telemetry.grade_pct,
             elevation_m: telemetry.elevation_m,
-            theme: if self.theme_name == "desert" {
-                pp_view::sound::Ambience::Desert
-            } else {
-                pp_view::sound::Ambience::Alpine
-            },
+            theme: pp_view::sound::ambience_for_theme(&self.active_theme),
+            wind_loop_id: self.active_theme.audio.wind_loop.clone(),
+            extra_loop_id: self.active_theme.audio.extra_loop.clone(),
             riding: matches!(
                 screen,
                 Screen::Riding | Screen::Pause | Screen::ConfirmEnd | Screen::ConfirmRestart
@@ -4885,6 +4933,7 @@ impl Game {
             fallback,
             textured,
             Arc::new(course),
+            self.session().settings().view_distance_m,
         ));
         self.paint_course_loading_banner(CourseLoadStage::Terrain, 0);
         self.shell
@@ -5144,26 +5193,36 @@ fn workout_detail(
 }
 
 fn theme_display_label(theme: &str) -> String {
-    match theme {
-        "alpine" => "Alpine".to_owned(),
-        "desert" => "Desert".to_owned(),
-        "farmland" => "Farmland".to_owned(),
-        other => other
-            .split('_')
-            .filter(|part| !part.is_empty())
-            .map(|part| {
-                let mut chars = part.chars();
-                match chars.next() {
-                    None => String::new(),
-                    Some(first) => first
-                        .to_uppercase()
-                        .chain(chars.flat_map(char::to_lowercase))
-                        .collect(),
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(" "),
+    if pp_theme::is_theme_name(theme)
+        && let Some(label) = theme_label_from_pack(theme)
+    {
+        return label;
     }
+    capitalize_theme_stem(theme)
+}
+
+fn theme_label_from_pack(name: &str) -> Option<String> {
+    let path = format!("res://themes/{name}.json");
+    let file = FileAccess::open(&path, ModeFlags::READ)?;
+    let text = file.get_as_text().to_string();
+    crate::theme::parse(&text).ok().map(|theme| theme.label)
+}
+
+fn capitalize_theme_stem(stem: &str) -> String {
+    stem.split('_')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                None => String::new(),
+                Some(first) => first
+                    .to_uppercase()
+                    .chain(chars.flat_map(char::to_lowercase))
+                    .collect(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Forward thumbnail, flipped along the lap, matching a reversed course profile.
@@ -5408,26 +5467,26 @@ fn place_ghost(
     }
 }
 
-fn parse_time(id: &str) -> pp_world::TimeOfDay {
+fn parse_time(id: &str) -> pp_atmosphere::TimeOfDay {
     match id {
-        "day" => pp_world::TimeOfDay::Day,
-        "dawn" => pp_world::TimeOfDay::Dawn,
-        "sunset" => pp_world::TimeOfDay::Sunset,
-        "night" => pp_world::TimeOfDay::Night,
-        _ => pp_world::TimeOfDay::Auto,
+        "day" => pp_atmosphere::TimeOfDay::Day,
+        "dawn" => pp_atmosphere::TimeOfDay::Dawn,
+        "sunset" => pp_atmosphere::TimeOfDay::Sunset,
+        "night" => pp_atmosphere::TimeOfDay::Night,
+        _ => pp_atmosphere::TimeOfDay::Auto,
     }
 }
 
-fn parse_weather(id: &str) -> pp_world::Weather {
+fn parse_weather(id: &str) -> pp_atmosphere::Weather {
     match id {
-        "auto" => pp_world::Weather::Auto,
-        "light-clouds" | "light" => pp_world::Weather::LightClouds,
-        "cloudy" | "medium-clouds" | "medium" => pp_world::Weather::Cloudy,
-        "heavy-clouds" | "heavy" | "overcast" => pp_world::Weather::HeavyClouds,
-        "rain" => pp_world::Weather::Rain,
-        "snow" => pp_world::Weather::Snow,
-        "fog" => pp_world::Weather::Fog,
-        _ => pp_world::Weather::Clear,
+        "auto" => pp_atmosphere::Weather::Auto,
+        "light-clouds" | "light" => pp_atmosphere::Weather::LightClouds,
+        "cloudy" | "medium-clouds" | "medium" => pp_atmosphere::Weather::Cloudy,
+        "heavy-clouds" | "heavy" | "overcast" => pp_atmosphere::Weather::HeavyClouds,
+        "rain" => pp_atmosphere::Weather::Rain,
+        "snow" => pp_atmosphere::Weather::Snow,
+        "fog" => pp_atmosphere::Weather::Fog,
+        _ => pp_atmosphere::Weather::Clear,
     }
 }
 

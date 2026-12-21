@@ -1,0 +1,6 @@
+{
+  "id": "bridge",
+  "aliases": [],
+  "props": [],
+  "ops": [{ "op": "noop" }]
+}

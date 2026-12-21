@@ -1,0 +1,404 @@
+{
+  "assets": [
+    {
+      "id": "pp_abandoned_barn",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_barn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6100,
+      "height_m": 12.718,
+      "footprint_radius_m": 7.751,
+      "aabb_min_m": [
+        -5.49,
+        -1.2,
+        -4.287
+      ],
+      "aabb_size_m": [
+        12.35,
+        12.718,
+        11.854
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 236,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "RedSiding",
+          "triangles": 140,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 3594,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 1290,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Trim",
+          "triangles": 840,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Run-down red prairie barn for Lonely Road. Buried fieldstone foundation to Y = -1.20 m. tools/models/pp_abandoned_barn.py."
+    },
+    {
+      "id": "pp_abandoned_fence",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_fence.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1424,
+      "height_m": 1.89,
+      "footprint_radius_m": 2.0,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.217
+      ],
+      "aabb_size_m": [
+        4.0,
+        1.89,
+        0.698
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "AbandonedFenceWood",
+          "triangles": 1424,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 4.00 m weathered split-rail fence with buried roots to -0.80 m, leaning post, snapped rails, rusted iron straps/staples/ring, and grounded fieldstones. tools/models/pp_abandoned_fence.py."
+    },
+    {
+      "id": "pp_abandoned_house",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_house.gltf",
+      "license": "CC0-1.0",
+      "triangles": 5988,
+      "height_m": 10.069,
+      "footprint_radius_m": 6.361,
+      "aabb_min_m": [
+        -4.5,
+        -1.2,
+        -3.88
+      ],
+      "aabb_size_m": [
+        9.388,
+        10.069,
+        9.3
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 510,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 238,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 3358,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 1882,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Boarded-up run-down farmhouse for Lonely Road. Buried fieldstone foundation to Y = -1.20 m. tools/models/pp_abandoned_house.py."
+    },
+    {
+      "id": "pp_abandoned_shed",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_shed.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3548,
+      "height_m": 5.118,
+      "footprint_radius_m": 3.956,
+      "aabb_min_m": [
+        -2.789,
+        -1.2,
+        -2.45
+      ],
+      "aabb_size_m": [
+        5.898,
+        5.118,
+        5.49
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 134,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 1932,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Red",
+          "triangles": 392,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 1090,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Leaning prairie tool shed for Lonely Road. Buried fieldstone foundation to Y = -1.20 m. tools/models/pp_abandoned_shed.py."
+    },
+    {
+      "id": "pp_abandoned_wall",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2978,
+      "height_m": 2.456,
+      "footprint_radius_m": 3.036,
+      "aabb_min_m": [
+        -3.0,
+        -1.2,
+        -1.033
+      ],
+      "aabb_size_m": [
+        6.0,
+        2.456,
+        2.187
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 2978,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 6.00 m crumbling dry-stone wall with buried foundation and talus embankment to -1.20 m, central breach, cracked fallen capstone, rusted gate hinge, and splintered wood rail. tools/models/pp_abandoned_wall.py."
+    },
+    {
+      "id": "pp_abandoned_well",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_well.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4942,
+      "height_m": 4.727,
+      "footprint_radius_m": 1.879,
+      "aabb_min_m": [
+        -1.366,
+        -1.2,
+        -1.287
+      ],
+      "aabb_size_m": [
+        2.911,
+        4.727,
+        2.574
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 1022,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 1876,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 2044,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Abandoned stone and timber wishing well with buried octagonal apron to -1.20 m, crooked boarded mouth, rusted windlass and ratchet gear, frayed rope with S-hook, breached cedar-shake roof, and tipped coopered bucket. tools/models/pp_abandoned_well.py."
+    },
+    {
+      "id": "pp_abandoned_wooden_house",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_wooden_house.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7008,
+      "height_m": 8.548,
+      "footprint_radius_m": 6.238,
+      "aabb_min_m": [
+        -5.783,
+        -1.2,
+        -3.277
+      ],
+      "aabb_size_m": [
+        10.088,
+        8.548,
+        7.617
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 204,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Wood",
+          "triangles": 730,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 762,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Trim",
+          "triangles": 5312,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Weathered wooden homestead cabin for Lonely Road. Buried fieldstone foundation to Y = -1.20 m. tools/models/pp_abandoned_wooden_house.py."
+    }
+  ]
+}

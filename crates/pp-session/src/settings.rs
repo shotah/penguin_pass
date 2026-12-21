@@ -61,6 +61,15 @@ pub const MAX_MUSIC_VOLUME: u8 = 100;
 /// Default music volume, on a scale of 0 to 100.
 pub const DEFAULT_MUSIC_VOLUME: u8 = 60;
 
+/// Lowest terrain view distance around the rider, in metres.
+pub const MIN_VIEW_DISTANCE_M: u16 = 512;
+/// Highest terrain view distance around the rider, in metres.
+pub const MAX_VIEW_DISTANCE_M: u16 = 2560;
+/// Step between stored view-distance values, in metres.
+pub const VIEW_DISTANCE_STEP_M: u16 = 128;
+/// Default terrain view distance around the rider, in metres.
+pub const DEFAULT_VIEW_DISTANCE_M: u16 = 1024;
+
 /// Lowest accepted resting heart rate, in beats per minute.
 pub const MIN_RESTING_HR_BPM: u8 = 30;
 /// Highest accepted resting heart rate, in beats per minute.
@@ -87,6 +96,8 @@ const HEADER: &str = "\
 # terrain is flat, rolling, mountain, or desert. A missing course is Penguin Pass.
 # A saved course that cannot be built falls back to Penguin Pass.
 # course_reversed: when true, that course is ridden backward. Missing loads as false.
+# view_distance_m is how far terrain stays loaded around the rider, from 512
+# to 2560 metres in steps of 128. Missing loads as 1024.
 # music_volume, ambient_volume, and effects_volume are 0 to 100.
 # music_folder is the player's own folder of music files.
 # rider_breathing: when true, a quiet breath follows the effort. Off when missing.
@@ -182,6 +193,16 @@ pub struct Settings {
     /// Godot applies it to the window.
     #[serde(default = "default_true")]
     pub fullscreen: bool,
+    /// How far terrain stays loaded around the rider, in metres.
+    ///
+    /// Valid range [`MIN_VIEW_DISTANCE_M`] to [`MAX_VIEW_DISTANCE_M`], in steps
+    /// of [`VIEW_DISTANCE_STEP_M`]. The default is [`DEFAULT_VIEW_DISTANCE_M`].
+    /// Missing from older files loads the default. The session only stores it.
+    #[serde(
+        default = "default_view_distance_m",
+        deserialize_with = "de_view_distance_m"
+    )]
+    pub view_distance_m: u16,
     /// Whether the game controls the trainer's resistance.
     ///
     /// When `true` (the default), the session asks for the Fitness Machine
@@ -193,10 +214,10 @@ pub struct Settings {
     pub control_trainer: bool,
     /// Course to load on the next launch.
     ///
-    /// Missing from older files, which load as [`CourseChoice::PenguinPass`].
+    /// Missing from older files, which load as the Penguin Pass JSON route.
     /// A value that does not parse also loads as Penguin Pass, and the warning
     /// names it. Building the course happens when the session starts.
-    #[serde(default)]
+    #[serde(default = "default_course")]
     pub course: CourseChoice,
     /// Ride [`Self::course`] backward.
     ///
@@ -364,8 +385,9 @@ impl Default for Settings {
             cast_quality: default_cast_quality(),
             cast_delay_s: 0.0,
             fullscreen: default_true(),
+            view_distance_m: default_view_distance_m(),
             control_trainer: default_true(),
-            course: CourseChoice::PenguinPass,
+            course: default_course(),
             course_reversed: false,
             music_volume: default_music_volume(),
             ambient_volume: default_music_volume(),
@@ -424,8 +446,47 @@ const fn default_true() -> bool {
     true
 }
 
+fn default_course() -> CourseChoice {
+    CourseChoice::json_route("penguin_pass")
+}
+
 const fn default_music_volume() -> u8 {
     DEFAULT_MUSIC_VOLUME
+}
+
+const fn default_view_distance_m() -> u16 {
+    DEFAULT_VIEW_DISTANCE_M
+}
+
+/// Clamp and snap a view distance to [`MIN_VIEW_DISTANCE_M`],
+/// [`MAX_VIEW_DISTANCE_M`], and [`VIEW_DISTANCE_STEP_M`].
+#[must_use]
+pub fn clamp_view_distance_m(value: u16) -> u16 {
+    let clamped = round_u16(
+        f64::from(value),
+        DEFAULT_VIEW_DISTANCE_M,
+        MIN_VIEW_DISTANCE_M,
+        MAX_VIEW_DISTANCE_M,
+    );
+    snap_view_distance_m(clamped)
+}
+
+fn snap_view_distance_m(value: u16) -> u16 {
+    let offset = value.saturating_sub(MIN_VIEW_DISTANCE_M);
+    let remainder = offset % VIEW_DISTANCE_STEP_M;
+    if remainder == 0 {
+        return value;
+    }
+    let lower = value - remainder;
+    let upper = lower.saturating_add(VIEW_DISTANCE_STEP_M);
+    if upper > MAX_VIEW_DISTANCE_M {
+        return lower.max(MIN_VIEW_DISTANCE_M);
+    }
+    if remainder < VIEW_DISTANCE_STEP_M / 2 {
+        lower.max(MIN_VIEW_DISTANCE_M)
+    } else {
+        upper
+    }
 }
 
 fn clamp_volume(volume: u8) -> u8 {
@@ -523,6 +584,7 @@ impl Settings {
         settings.music_volume = clamp_volume(settings.music_volume);
         settings.ambient_volume = clamp_volume(settings.ambient_volume);
         settings.effects_volume = clamp_volume(settings.effects_volume);
+        settings.view_distance_m = clamp_view_distance_m(settings.view_distance_m);
         if settings.music_folder.as_ref().is_some_and(|path| {
             path.as_os_str().is_empty() || path.to_string_lossy().trim().is_empty()
         }) {
@@ -802,6 +864,14 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
             "course" if CourseChoice::from_toml(item).is_none() => {
                 notes.push("course could not be read; using Penguin Pass".to_owned());
             }
+            "view_distance_m" => note_u16(
+                &mut notes,
+                key,
+                item,
+                DEFAULT_VIEW_DISTANCE_M,
+                MIN_VIEW_DISTANCE_M,
+                MAX_VIEW_DISTANCE_M,
+            )?,
             "music_volume" | "ambient_volume" | "effects_volume" => note_u16(
                 &mut notes,
                 key,
@@ -1089,6 +1159,15 @@ fn de_music_volume<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::
     Ok(u8::try_from(volume).unwrap_or(DEFAULT_MUSIC_VOLUME))
 }
 
+fn de_view_distance_m<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16, D::Error> {
+    de_u16(
+        deserializer,
+        DEFAULT_VIEW_DISTANCE_M,
+        MIN_VIEW_DISTANCE_M,
+        MAX_VIEW_DISTANCE_M,
+    )
+}
+
 fn clamp_u8(value: f64, min: u8, max: u8) -> u8 {
     if value.is_nan() {
         return min;
@@ -1314,6 +1393,7 @@ mod tests {
         assert!(settings.fullscreen);
         assert!(settings.control_trainer);
         assert_eq!(settings.music_volume, 60);
+        assert_eq!(settings.view_distance_m, DEFAULT_VIEW_DISTANCE_M);
         assert_eq!(settings.music_folder, None);
         assert_eq!(settings.rider, "nils");
         assert!(!settings.zwift_controllers);
@@ -1357,11 +1437,7 @@ mod tests {
             dashboard_port: 9000,
             fullscreen: false,
             control_trainer: false,
-            course: CourseChoice::Generated {
-                terrain: pp_routegen::TerrainPreset::Desert,
-                distance_km: 10,
-                seed: 7,
-            },
+            course: CourseChoice::generated_v1(pp_routegen::TerrainPreset::Desert, 10, 7),
             course_reversed: true,
             music_volume: 40,
             ambient_volume: 25,
@@ -1390,6 +1466,7 @@ mod tests {
             lthr_bpm: None,
             cast_quality: "720p".to_owned(),
             cast_delay_s: 3.5,
+            view_distance_m: 1280,
         };
 
         settings.save(&path).expect("save");
@@ -1400,6 +1477,7 @@ mod tests {
         assert!(text.contains("terrain"), "{text}");
         assert!(text.contains("penguin_pass"), "{text}");
         assert!(text.contains("music_volume"), "{text}");
+        assert!(text.contains("view_distance_m"), "{text}");
         assert!(text.contains("music_folder"), "{text}");
         assert!(text.contains("sigrid"), "{text}");
         assert!(text.contains("zwift_controllers"), "{text}");
@@ -1541,7 +1619,7 @@ mod tests {
         assert!(loaded.settings.fullscreen);
         assert!(loaded.settings.control_trainer);
         assert_eq!(loaded.settings.last_trainer_id, None);
-        assert_eq!(loaded.settings.course, CourseChoice::PenguinPass);
+        assert_eq!(loaded.settings.course.route_id(), Some("penguin_pass"));
         assert_eq!(loaded.settings.music_volume, DEFAULT_MUSIC_VOLUME);
         assert_eq!(loaded.settings.music_folder, None);
         assert_eq!(loaded.settings.rider, "nils");
@@ -1635,6 +1713,45 @@ mod tests {
     }
 
     #[test]
+    fn view_distance_m_defaults_clamps_snaps_and_round_trips() {
+        let settings = Settings::default();
+        assert_eq!(settings.view_distance_m, DEFAULT_VIEW_DISTANCE_M);
+
+        let mut high = settings.clone();
+        high.view_distance_m = 5000;
+        assert_eq!(high.normalized().view_distance_m, MAX_VIEW_DISTANCE_M);
+
+        let mut low = settings.clone();
+        low.view_distance_m = 100;
+        assert_eq!(low.normalized().view_distance_m, MIN_VIEW_DISTANCE_M);
+
+        let mut off_step = settings.clone();
+        off_step.view_distance_m = 600;
+        assert_eq!(off_step.normalized().view_distance_m, 640);
+
+        let dir = TempDir::new();
+        let older = write(&dir, "older.toml", "music_volume = 10\n");
+        let loaded = Settings::load(&older);
+        assert_eq!(loaded.settings.view_distance_m, DEFAULT_VIEW_DISTANCE_M);
+
+        let path = dir.path().join("view.toml");
+        let saved = Settings {
+            view_distance_m: 1536,
+            ..Settings::default()
+        };
+        saved.save(&path).expect("save");
+        let again = Settings::load(&path);
+        assert_eq!(again.warning, None);
+        assert_eq!(again.settings.view_distance_m, 1536);
+
+        let clamped = write(&dir, "clamp.toml", "view_distance_m = 100\n");
+        let loaded = Settings::load(&clamped);
+        assert_eq!(loaded.settings.view_distance_m, MIN_VIEW_DISTANCE_M);
+        let warning = loaded.warning.expect("view distance was clamped");
+        assert!(warning.contains("view_distance_m"), "{warning}");
+    }
+
+    #[test]
     fn course_reversed_missing_is_false_and_a_bad_value_is_rejected() {
         let dir = TempDir::new();
         let missing = write(&dir, "older.toml", "ftp_w = 210\n");
@@ -1677,7 +1794,7 @@ mod tests {
         let path = write(&dir, "course.toml", "ftp_w = 250\ncourse = 4\n");
         let loaded = Settings::load(&path);
         assert_eq!(loaded.settings.ftp_w, 250);
-        assert_eq!(loaded.settings.course, CourseChoice::PenguinPass);
+        assert_eq!(loaded.settings.course.route_id(), Some("penguin_pass"));
         let warning = loaded.warning.expect("course warning");
         assert!(warning.contains("course"), "{warning}");
     }

@@ -881,8 +881,8 @@ mod tests {
     }
 
     #[test]
-    fn the_built_in_loop_and_a_flat_course_are_deterministic() {
-        let course = pp_course::Course::penguin_pass();
+    fn a_tiny_loop_and_a_flat_course_are_deterministic() {
+        let course = pp_course::test_fixture::tiny_loop();
         let length = course.length_m();
         let once = FishField::generate(length, |d| course.grade_pct_at(d), 1, 5);
         let twice = FishField::generate(length, |d| course.grade_pct_at(d), 1, 5);

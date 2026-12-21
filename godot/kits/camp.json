@@ -1,0 +1,10 @@
+{
+  "id": "camp",
+  "aliases": [],
+  "props": [
+    { "name": "Hut", "id": "pp_hut", "x": -2.0, "y": 0.0, "z": 0.5, "yaw": 0.35, "scale": 1.0 },
+    { "name": "Rocks", "id": "pp_rock_cluster_granite", "x": 3.5, "y": 0.0, "z": -1.0, "yaw": 0.8, "scale": 1.0 },
+    { "name": "PineA", "id": "pp_pine_1", "x": -5.0, "y": 0.0, "z": 4.0, "yaw": 0.2, "scale": 1.0 },
+    { "name": "PineB", "id": "pp_pine_2", "x": 5.5, "y": 0.0, "z": 3.0, "yaw": 1.1, "scale": 1.0 }
+  ]
+}

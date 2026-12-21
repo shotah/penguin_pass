@@ -1,0 +1,12 @@
+{
+  "id": "mill",
+  "aliases": ["winery"],
+  "props": [
+    { "name": "Mill", "id": "pp_winery", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.2, "scale": 1.0 },
+    { "name": "Tree", "id": "pp_broadleaf_1", "x": 8.0, "y": 0.0, "z": 4.0, "yaw": 0.4, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "WineryDriveway", "cobble": false, "width_m": 3.8, "x": 0.0, "y": 0.0, "z": 0.0 },
+    { "op": "stone_wall_run", "name": "Wall", "x": -9.0, "y": 0.0, "z": -6.0, "dir_x": 0.0, "dir_z": 1.0, "count": 4 }
+  ]
+}

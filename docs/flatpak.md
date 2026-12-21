@@ -54,7 +54,7 @@ The workflow file has to be on the commit that runs.
 **Run workflow** on `main`. When the run is green, open the run and
 download the **flatpak-bundle** artifact. GitHub wraps artifacts in a
 zip. Unzip it. Inside is `penguin-pass-<version>-x86_64.flatpak`.
-The version is `version` in `Cargo.toml` (currently `0.1.0`).
+The version is `version` under `[workspace.package]` in the root `Cargo.toml`.
 
 **From a tag.** `./x release patch` (or `minor`, `major`, or an
 `X.Y.Z`) bumps the version and pushes a `v*` tag. That push is what
@@ -69,7 +69,7 @@ includes the SHA-256. A manual run does not create a release.
 From the directory that contains the file:
 
 ```bash
-flatpak install --user ./penguin-pass-0.1.0-x86_64.flatpak
+flatpak install --user ./penguin-pass-<version>-x86_64.flatpak
 flatpak run io.github.shotah.PenguinPass
 ```
 

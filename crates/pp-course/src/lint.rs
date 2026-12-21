@@ -4,9 +4,13 @@
 //! 200 W ride-time pacing, visual stacking / plan clearance, and summit crest
 //! payoffs against the rules in `docs/course-design.md`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::env;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use pp_core::{RiderProfile, TrainerSample};
 use serde::Serialize;
@@ -222,6 +226,7 @@ pub fn lint_course(course: &Course) -> CourseLintReport {
     let (sim_lap_time_s, max_dead_stretch_s) = check_ride_time_pacing(course, &mut findings);
     let min_clearance_m = check_visual_stacking(course, &mut findings);
     check_climb_crest_payoff(course, &mut findings);
+    check_pinned_landmark_ids(course, &mut findings);
 
     CourseLintReport {
         course_name: course.name().to_owned(),
@@ -240,6 +245,82 @@ pub fn lint_course(course: &Course) -> CourseLintReport {
             crossings_count: course.crossings().len(),
         },
         findings,
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct KitIdDoc {
+    id: String,
+    #[serde(default)]
+    aliases: Vec<String>,
+}
+
+fn discover_godot_kits_dir() -> Option<PathBuf> {
+    let mut dir = env::current_dir().ok()?;
+    loop {
+        let candidate = dir.join("godot").join("kits");
+        if candidate.is_dir() {
+            return Some(candidate);
+        }
+        if !dir.pop() {
+            break;
+        }
+    }
+    None
+}
+
+fn landmark_kit_ids() -> &'static HashSet<String> {
+    static KITS: OnceLock<HashSet<String>> = OnceLock::new();
+    KITS.get_or_init(|| {
+        let mut ids = HashSet::new();
+        let Some(kits_dir) = discover_godot_kits_dir() else {
+            return ids;
+        };
+        let entries = match fs::read_dir(&kits_dir) {
+            Ok(entries) => entries,
+            Err(_) => return ids,
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext == "json") {
+                let Ok(text) = fs::read_to_string(&path) else {
+                    continue;
+                };
+                let Ok(doc) = serde_json::from_str::<KitIdDoc>(&text) else {
+                    continue;
+                };
+                if !doc.id.is_empty() {
+                    ids.insert(doc.id);
+                }
+                for alias in doc.aliases {
+                    if !alias.is_empty() {
+                        ids.insert(alias);
+                    }
+                }
+            }
+        }
+        ids
+    })
+}
+
+#[must_use]
+fn is_known_pinned_landmark_id(id: &str) -> bool {
+    landmark_kit_ids().contains(id)
+}
+
+/// Rule (`landmark-id`): pinned `landmarks[].id` must resolve to a composer or kit id.
+fn check_pinned_landmark_ids(course: &Course, findings: &mut Vec<LintFinding>) {
+    for landmark in course.landmarks() {
+        let id = landmark.id.as_str();
+        if is_known_pinned_landmark_id(id) {
+            continue;
+        }
+        findings.push(LintFinding {
+            rule: "landmark-id",
+            severity: Severity::Warning,
+            distance_m: Some(course.landmark_distance(landmark)),
+            message: format!("pinned landmark id '{id}' is not a known kit id (see godot/kits/)"),
+        });
     }
 }
 
@@ -358,12 +439,40 @@ fn check_turn_balance(
     (left_deg, right_deg, minority, min_radius)
 }
 
-fn biome_max_straight_m(theme: &str) -> f64 {
-    match theme {
-        "alpine" => 950.0,
-        "desert" | "farmland" => 2_500.0,
-        _ => 1_500.0,
+/// Straight-cap default when `godot/themes/<stem>.json` is missing or unreadable
+/// (same value as `pp-theme` unknown-name omission defaults).
+const MISSING_THEME_MAX_STRAIGHT_M: f64 = 1_500.0;
+
+/// Walk from the current directory toward the filesystem root and return the
+/// first `godot/themes` directory that exists.
+fn discover_themes_dir() -> Option<PathBuf> {
+    let mut dir = env::current_dir().ok()?;
+    loop {
+        let candidate = dir.join("godot").join("themes");
+        if candidate.is_dir() {
+            return Some(candidate);
+        }
+        if !dir.pop() {
+            break;
+        }
     }
+    None
+}
+
+/// Read `lint.max_straight_m` from `godot/themes/<stem>.json` when the pack is
+/// reachable; otherwise [`MISSING_THEME_MAX_STRAIGHT_M`].
+fn biome_max_straight_m(theme: &str) -> f64 {
+    if pp_theme::is_theme_name(theme)
+        && let Some(themes_dir) = discover_themes_dir()
+    {
+        let path = themes_dir.join(format!("{theme}.json"));
+        if let Ok(text) = fs::read_to_string(&path)
+            && let Ok(parsed) = pp_theme::Theme::parse(&text)
+        {
+            return f64::from(parsed.lint.max_straight_m);
+        }
+    }
+    MISSING_THEME_MAX_STRAIGHT_M
 }
 
 /// Rule 3 (`straight-diversity`): straight-run CV and biome max-straight cap.
@@ -1676,6 +1785,16 @@ mod tests {
     }
 
     #[test]
+    fn shipped_theme_straight_caps_match_theme_pack() {
+        assert_eq!(biome_max_straight_m("alpine"), 950.0);
+        assert_eq!(biome_max_straight_m("desert"), 2_500.0);
+        assert_eq!(biome_max_straight_m("farmland"), 2_500.0);
+        assert_eq!(biome_max_straight_m("jungle"), 1_500.0);
+        assert_eq!(biome_max_straight_m("missing_biome"), 1_500.0);
+        assert_eq!(MISSING_THEME_MAX_STRAIGHT_M, 1_500.0);
+    }
+
+    #[test]
     fn built_in_courses_lint_and_report_expected_metrics() {
         let pass = lint_course(&Course::penguin_pass());
         assert_eq!(pass.course_name, "Penguin Pass");
@@ -1997,5 +2116,42 @@ mod tests {
             "unexpected ride-time-pacing finding: {:?}",
             report.findings
         );
+    }
+
+    #[test]
+    fn unknown_pinned_landmark_id_warns() {
+        let r = 80.0;
+        let len = r * TAU;
+        let doc = json!({
+            "name": "Bad Landmark",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": r, "angle_rad": TAU}],
+            "grade": [{"type": "hold", "length_m": len, "grade_pct": 0.0}],
+            "landmarks": [{
+                "id": "unknown_placeholder_id",
+                "distance_m": 120.0,
+                "side": "right",
+                "road_m": 12.0,
+                "footprint_m": 10.0,
+                "parallel_to_road": false
+            }]
+        });
+        let course = Course::from_str(&doc.to_string()).expect("bad landmark");
+        let report = lint_course(&course);
+        let finding = report
+            .findings
+            .iter()
+            .find(|f| f.rule == "landmark-id")
+            .expect("expected landmark-id finding");
+        assert_eq!(finding.severity, Severity::Warning);
+        assert!(finding.message.contains("unknown_placeholder_id"));
+    }
+
+    #[test]
+    fn known_pinned_landmark_composer_and_kit_ids_pass_landmark_id() {
+        assert!(is_known_pinned_landmark_id("village"));
+        assert!(is_known_pinned_landmark_id("hut"));
+        assert!(is_known_pinned_landmark_id("winery"));
+        assert!(!is_known_pinned_landmark_id("unknown_placeholder_id"));
     }
 }

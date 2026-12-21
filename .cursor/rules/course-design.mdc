@@ -1,12 +1,12 @@
 ---
 description: Mandatory course-building rules, anti-robot shape invariants, cyclist sightline pacing, and ./x course-check gate for Penguin Pass courses.
-globs: godot/routes/**,crates/pp-course/**,crates/pp-routegen/**,crates/pp-world/src/landmarks.rs
+globs: godot/routes/**,courses/**,crates/pp-course/**,crates/pp-routegen/**,crates/pp-world/src/landmarks.rs
 alwaysApply: false
 ---
 
 # Course Design & Review Gate
 
-Before authoring or modifying any route (`godot/routes/**`), course generator (`crates/pp-routegen/**`), or landmark placer, read [`docs/course-design.md`](../../docs/course-design.md).
+Before authoring or modifying any route (`godot/routes/**`), built-in loop generator (`courses/**`), seeded course generator (`crates/pp-routegen/**`), or landmark placer, read [`docs/course-design.md`](../../docs/course-design.md).
 
 ## Non-Negotiable Rules
 

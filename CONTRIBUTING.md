@@ -44,6 +44,10 @@ CI builds and export presets exist, but hardware testing on those desktops is st
 - New roadside props, kits, music, or SFX: must be **CC0 1.0** (or another licence listed as acceptable in [`docs/assets.md`](docs/assets.md)) with `LICENSE.txt` and `SOURCE.md` in the pack directory
 - Do not commit Godot `.import` files or `godot/.godot/` while the project loads assets at runtime (see `docs/assets.md`)
 
+### Courses
+
+A new or revised loop follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). A missing engine primitive needs an engine slice (C1–C8 or world X/W) before course-pack Rust edits. Reviewers ask whether that slice exists; see [C9 in `docs/course-isolation.md`](docs/course-isolation.md).
+
 ## Development setup
 
 ### Requirements
@@ -94,7 +98,10 @@ The file-level map, and the rules for changing the game, are in [`AGENTS.md`](AG
 | --- | --- |
 | `crates/pp-ftms` | BLE GATT codecs (FTMS, FE-C, Wahoo, Zwift, power, HR, CSC)—no I/O |
 | `crates/pp-trainer` | Trainer trait, BlueZ BLE backend, simulated trainer |
-| `crates/pp-course` / `pp-routegen` / `pp-world` | Course data, generated routes, world chunks |
+| `crates/pp-course` | Course centerline, physics, lint, and shipped `godot/routes/` JSON parse |
+| `courses/` (`pp-courses`) | Built-in handcrafted loop generators that write `godot/routes/<id>/route.json` |
+| `crates/pp-routegen` | Seeded and endless procedural generated routes |
+| `crates/pp-world` | World chunks |
 | `crates/pp-session` | Ride loop, settings, workouts, FIT export |
 | `crates/pp-cast` | LAN companion dashboard |
 | `crates/pp-godot` | GDExtension: scene, HUD, input, rendering glue |

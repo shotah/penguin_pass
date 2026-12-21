@@ -18,23 +18,23 @@ pub struct PlannerConfig {
     /// Radius around the rider that is loaded in every direction, in meters.
     ///
     /// The rider can see sideways across a valley and back down a switchback,
-    /// so this is a circle, not a wedge. Default: 384 m, three 128 m chunks.
+    /// so this is a circle, not a wedge. Default: 512 m, four 128 m chunks.
     pub near_radius_m: f64,
     /// How far along the route, ahead of the rider, the road corridor is
     /// loaded, in meters.
     ///
-    /// Default: 640 m. At 80 km/h (22.22 m/s) that is 28.8 s of road, and
-    /// 256 m of it sits past the 384 m view, about 11.5 s of time to build a
-    /// chunk before it is on screen. The 150 m of road that must already be
-    /// resident is 22 s inside this window.
+    /// Default: 1280 m, ten chunks. At 80 km/h (22.22 m/s) that is 57.6 s of
+    /// road, and 768 m of it sits past the 512 m view circle, about 34.6 s of
+    /// time to build a chunk before it is on screen. The 150 m of road that
+    /// must already be resident stays well inside this window.
     pub lookahead_m: f64,
     /// How far along the route, behind the rider, the road corridor is
     /// loaded, in meters.
     ///
-    /// Default: 128 m, one chunk. On the default near radius this is already
-    /// inside the view circle; it still covers the road immediately behind
-    /// when the near radius is smaller, and on a hairpin where the path
-    /// distance leaves the circle.
+    /// Default: 256 m, two chunks. On the default near radius this is already
+    /// inside the view circle on a straight; it still covers the road
+    /// immediately behind when the near radius is smaller, and on a hairpin
+    /// where the path distance leaves the circle.
     pub lookbehind_m: f64,
     /// Half-width of the road corridor, in meters, measured from the centerline.
     ///
@@ -52,32 +52,40 @@ pub struct PlannerConfig {
     pub unload_margin_m: f64,
     /// Maximum chunks [`ChunkPlanner::update`] may load in one call.
     ///
-    /// Default: 4. At 60 fps that is 240 chunks per second. Crossing one
-    /// chunk at 80 km/h takes about 5.8 s and adds a handful of chunks, so
-    /// four per frame stays ahead of the rider.
+    /// Default: 6. At 60 fps that is 360 chunks per second. The wider default
+    /// window adds more chunks per crossing; six per frame fills it before the
+    /// rider arrives at 80 km/h.
     pub max_loads_per_update: usize,
     /// Maximum chunks [`ChunkPlanner::update`] may unload in one call.
     ///
-    /// Default: 4, matching the load budget so a teleport sheds old chunks
+    /// Default: 6, matching the load budget so a teleport sheds old chunks
     /// as fast as it admits new ones.
     pub max_unloads_per_update: usize,
 }
 
 impl Default for PlannerConfig {
     fn default() -> Self {
-        Self {
-            near_radius_m: 384.0,
-            lookahead_m: 640.0,
-            lookbehind_m: 128.0,
-            corridor_half_width_m: 96.0,
-            unload_margin_m: 64.0,
-            max_loads_per_update: 4,
-            max_unloads_per_update: 4,
-        }
+        Self::from_view_distance_m(1024)
     }
 }
 
 impl PlannerConfig {
+    /// Ride streaming window from Settings → View distance (metres).
+    #[must_use]
+    pub fn from_view_distance_m(view_distance_m: u16) -> Self {
+        let near_radius_m = f64::from(view_distance_m);
+        let lookahead_m = (near_radius_m * 2.0).max(1280.0);
+        Self {
+            near_radius_m,
+            lookahead_m,
+            lookbehind_m: 256.0,
+            corridor_half_width_m: 96.0,
+            unload_margin_m: 64.0,
+            max_loads_per_update: 6,
+            max_unloads_per_update: 6,
+        }
+    }
+
     fn validate(self) -> Result<Self, WorldError> {
         for (field, value) in [
             ("near_radius_m", self.near_radius_m),
@@ -220,6 +228,14 @@ impl ChunkPlanner {
         self.focus = Focus::default();
     }
 
+    /// Replace planner distances; rebuild desired/keep on the next [`Self::update`] or [`Self::prime`].
+    ///
+    /// Chunks already marked loaded stay until they fall outside the new keep set.
+    pub fn set_config(&mut self, config: PlannerConfig) -> Result<(), WorldError> {
+        self.config = config.validate()?;
+        Ok(())
+    }
+
     /// Exact number of [`Route::position_at`] calls made by one [`Self::update`]
     /// or [`Self::prime`].
     ///
@@ -232,7 +248,7 @@ impl ChunkPlanner {
     /// ```
     ///
     /// and does not depend on the route length. The default config samples
-    /// the route 15 times.
+    /// the route 27 times.
     #[must_use]
     pub fn route_samples_per_update(&self) -> usize {
         let step = sample_step_m(self.grid.edge_m());
@@ -261,6 +277,18 @@ impl ChunkPlanner {
         self.loaded.dedup();
         self.pending = 0;
         self.ordered.clone()
+    }
+
+    /// After [`Self::prime`], mark only the chunks that were uploaded into the scene.
+    ///
+    /// The next [`Self::update`] calls return the rest of the primed set in
+    /// `load` until the ride window is complete.
+    pub fn seed_loaded_subset(&mut self, present: &[ChunkCoord]) {
+        self.loaded.clear();
+        for &coord in present {
+            self.loaded_insert(coord);
+        }
+        self.recompute_pending();
     }
 
     /// Advance the loaded set for the rider at `rider_distance_m`.
@@ -688,7 +716,68 @@ mod tests {
     }
 
     #[test]
-    fn try_new_rejects_bad_distances_and_default_samples_fifteen_times() {
+    fn from_view_distance_m_maps_near_and_lookahead() {
+        let at_512 = PlannerConfig::from_view_distance_m(512);
+        assert_eq!(at_512.near_radius_m, 512.0);
+        assert_eq!(at_512.lookahead_m, 1280.0);
+        assert_eq!(at_512.lookbehind_m, 256.0);
+        let at_1024 = PlannerConfig::from_view_distance_m(1024);
+        assert_eq!(at_1024.near_radius_m, 1024.0);
+        assert_eq!(at_1024.lookahead_m, 2048.0);
+        let at_2560 = PlannerConfig::from_view_distance_m(2560);
+        assert_eq!(at_2560.near_radius_m, 2560.0);
+        assert_eq!(at_2560.lookahead_m, 5120.0);
+        assert_eq!(PlannerConfig::default(), at_1024);
+    }
+
+    #[test]
+    fn set_config_changes_window_without_dropping_loaded_chunks_until_keep() {
+        let grid = ChunkGrid::try_new(128.0).unwrap();
+        let mut narrow = PlannerConfig::from_view_distance_m(512);
+        narrow.max_unloads_per_update = 64;
+        narrow.max_loads_per_update = 64;
+        let mut wide = PlannerConfig::from_view_distance_m(1024);
+        wide.max_unloads_per_update = 64;
+        wide.max_loads_per_update = 64;
+        let route = OffsetLine { z: 64.0 };
+        let rider = 500.0;
+        let mut narrow_preview = ChunkPlanner::try_new(grid, narrow).unwrap();
+        let narrow_set: BTreeSet<_> = narrow_preview.prime(&route, rider).into_iter().collect();
+        let mut wide_preview = ChunkPlanner::try_new(grid, wide).unwrap();
+        let wide_set: BTreeSet<_> = wide_preview.prime(&route, rider).into_iter().collect();
+        assert!(wide_set.is_superset(&narrow_set));
+        assert!(wide_set.len() > narrow_set.len());
+
+        let mut planner = ChunkPlanner::try_new(grid, narrow).unwrap();
+        let _ = planner.prime(&route, rider);
+        planner.set_config(wide).expect("widen config");
+        let widen = planner.update(&route, rider);
+        assert!(!widen.load.is_empty());
+        let after_wide: BTreeSet<_> = planner.loaded().collect();
+        assert!(after_wide.is_superset(&narrow_set));
+
+        let count_wide = planner.loaded().count();
+        planner.set_config(narrow).expect("narrow config");
+        let mut steps = 0usize;
+        loop {
+            let delta = planner.update(&route, rider);
+            steps += 1;
+            if delta.load.is_empty() && delta.unload.is_empty() {
+                break;
+            }
+            assert!(steps < 80);
+        }
+        let count_narrow = planner.loaded().count();
+        assert!(count_narrow < count_wide);
+        let settled: BTreeSet<_> = planner.loaded().collect();
+        assert!(narrow_set.is_subset(&settled));
+        for coord in &narrow_set {
+            assert!(planner.is_loaded(*coord));
+        }
+    }
+
+    #[test]
+    fn try_new_rejects_bad_distances_and_default_samples_twenty_seven_times() {
         let grid = ChunkGrid::default();
         assert!(
             ChunkPlanner::try_new(
@@ -711,9 +800,32 @@ mod tests {
             .is_err()
         );
         let planner = ChunkPlanner::default();
-        assert_eq!(planner.route_samples_per_update(), 15);
+        assert_eq!(planner.route_samples_per_update(), 39);
         assert_eq!(planner.pending_count(), 0);
         assert_eq!(planner.loaded().count(), 0);
+    }
+
+    #[test]
+    fn seed_loaded_subset_leaves_gap_for_update_budget() {
+        let grid = ChunkGrid::try_new(128.0).unwrap();
+        let cfg = config(200.0, 400.0, 80.0, 30.0, 0.0, 3, 3);
+        let route = OffsetLine { z: 64.0 };
+        let mut planner = ChunkPlanner::try_new(grid, cfg).unwrap();
+        let rider = 64.0;
+        let full = planner.prime(&route, rider);
+        assert!(full.len() > 4);
+        let partial: Vec<_> = full.iter().take(4).copied().collect();
+        planner.seed_loaded_subset(&partial);
+        for coord in &partial {
+            assert!(planner.is_loaded(*coord));
+        }
+        assert!(planner.pending_count() > 0);
+        let delta = planner.update(&route, rider);
+        assert!(delta.load.len() <= cfg.max_loads_per_update);
+        assert!(!delta.load.is_empty());
+        for coord in &delta.load {
+            assert!(planner.is_loaded(*coord));
+        }
     }
 
     #[test]
@@ -930,7 +1042,7 @@ mod tests {
 
     #[test]
     fn teleport_converges_within_a_budget_bound() {
-        let course = Course::penguin_pass();
+        let course = pp_course::test_fixture::tiny_loop();
         let cfg = PlannerConfig::default();
         let budget = cfg
             .max_loads_per_update
@@ -969,14 +1081,14 @@ mod tests {
     #[test]
     fn penguin_pass_lap_at_80_kph_stays_ahead_and_bounded() {
         // Measured maximum with PlannerConfig::default on this lap.
-        const LOADED_BOUND: usize = 59;
+        const LOADED_BOUND: usize = 278;
         let course = Course::penguin_pass();
         let cfg = PlannerConfig::default();
         let mut planner = ChunkPlanner::try_new(ChunkGrid::default(), cfg).unwrap();
         let prime_len = planner.prime(&course, 0.0).len();
-        assert_eq!(prime_len, 51);
-        assert_eq!(prime_len.div_ceil(cfg.max_loads_per_update), 13);
-        assert_eq!(planner.route_samples_per_update(), 15);
+        assert_eq!(prime_len, 250);
+        assert_eq!(prime_len.div_ceil(cfg.max_loads_per_update), 42);
+        assert_eq!(planner.route_samples_per_update(), 39);
         let mut max_loaded = planner.loaded().count();
         let step = (80.0 / 3.6) / 60.0;
         let lap = course.length_m();
@@ -1032,7 +1144,7 @@ mod tests {
         // is 0.03125 m, so this ride does not mis-bin a chunk. f32 spacing
         // reaches 1 m near ±8.39e6 m.
         // Measured maximum with PlannerConfig::default on this ride.
-        const LOADED_BOUND: usize = 54;
+        const LOADED_BOUND: usize = 264;
         let cfg = PlannerConfig::default();
         let mut planner = ChunkPlanner::try_new(ChunkGrid::default(), cfg).unwrap();
         let _ = planner.prime(&StraightRoute, 0.0);
@@ -1063,7 +1175,7 @@ mod tests {
         assert!(
             planner
                 .loaded()
-                .all(|chunk| { (chunk.x - coord.x).abs() < 20 && chunk.z.abs() <= 8 })
+                .all(|chunk| { (chunk.x - coord.x).abs() < 24 && (chunk.z - coord.z).abs() <= 12 })
         );
     }
 

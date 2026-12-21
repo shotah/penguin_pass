@@ -18,8 +18,8 @@ real ride, a second machine, or a live Steam client says so.
   real trainer (see `docs/trainer-trace-plan.md`)
 - [x] M3: ride session, HUD, and the first mountain loop (Penguin Pass
   is now the 16.5 km flagship)
-- [x] M4: companion dashboard (checked in a desktop browser, not yet from a
-  phone or tablet on the LAN)
+- [x] M4: companion dashboard (used from a phone on the LAN, as well as in a
+  desktop browser)
 - [x] M4: settings menu (rider and bike weight, FTP, trainer difficulty,
   trainer pairing, companion dashboard on or off), saved between sessions
 
@@ -27,8 +27,8 @@ real ride, a second machine, or a live Steam client says so.
 
 - [x] M5: Steam export presets, release checklist, Steam store & library
   art kit (`packaging/steam/assets/`, `docs/steam-assets.md`), and
-  Windows/macOS cross-platform CI + SteamPipe depots (`docs/cross-platform.md`,
-  untested on Windows/macOS hardware yet)
+  Windows/macOS cross-platform CI + SteamPipe depots (`docs/cross-platform.md`;
+  Windows run on a physical desktop; macOS on a real Mac still untested)
 - [x] M5: 1920×1080 gameplay trailer (`./x trailer` writes the 1080p60
   Steam master to `target/trailer/trailer.mp4` and the 720p30 web copy
   to `docs/img/trailer.mp4`)
@@ -40,7 +40,7 @@ real ride, a second machine, or a live Steam client says so.
 ## World, courses, and look
 
 - [x] M6: free CC0 art assets, textured terrain and road, a real rider
-- [x] M7: themes as data (alpine, desert, farmland) and a course picker
+- [x] M7: themes as data (JSON under `godot/themes/`) and a course picker
 - [x] M7: natural hillsides beside the road, with the road cut into them,
   and real pine/broadleaf forests out to 400 m
 - [x] M7: horizon mountains (alpine snow horn, desert sandstone mesa and
@@ -75,13 +75,13 @@ real ride, a second machine, or a live Steam client says so.
   prompts)
 - [x] M9: two-pane Course picker, grouped Settings, Metrics, Trends,
   Progress, and the Rider & bike screen (`docs/menu_style_guide.md`)
-- [x] M9: music. Seven bundled CC0 tracks, or the player's own folder
+- [x] M9: music. Bundled CC0 tracks, or the player's own folder
   of mp3, ogg, or wav, and a volume setting
 - [x] M11: rider cast and cosmetic bikes — Nils, Sigrid, Henrik, Maya,
   Tomas, plus unlockable characters and frame variants on Rider & bike
   (`docs/rider-direction.md`)
 - [x] M14: ambient nature, bike coasting, breathing, and UI sound effects
-  (26 CC0 sounds wired with volume sliders; first real listen pending —
+  (CC0 sounds wired with volume sliders; first real listen pending —
   see `docs/trainer-trace-plan.md`)
 
 ## Hardware and second screens
@@ -124,11 +124,11 @@ real ride, a second machine, or a live Steam client says so.
   Course picker, with separate `:rev` personal bests and ghost)
 - [x] M14: companion dashboard upgraded with live workout, timed segment,
   drafting, fish/combo, powerup, and reverse status widgets
-- [x] M14: 15 built-in structured workouts (with TSS, IF, and kJ),
-  Zwift `.zwo` import, and ERG mode (built and tested; first real ERG
-  ride on the Neo 2T pending — see `docs/trainer-trace-plan.md`)
+- [x] M14: built-in structured workouts (with TSS, IF, and kJ),
+  Zwift `.zwo` import, and ERG mode (a real ERG workout ridden on the
+  Neo 2T; optional BLE trace still open — see `docs/trainer-trace-plan.md`)
 - [x] Coaching: peak-power curve, Critical Power and W′, personal heart-
-  rate zones, four 4-week training plans, and the Trends screen
+  rate zones, 4-week training plans, and the Trends screen
   (`docs/coaching.md`)
 - [x] M15: ride together on direct UDP and LAN discovery (headless
   two-copy check on one machine; see `docs/multiplayer.md`)
@@ -168,13 +168,13 @@ Early Access, moving toward **$9.99 USD** at 1.0.
 These features are in the game. They stay listed until someone rides or
 opens them on the real setup named here.
 
-- [ ] Companion dashboard from a phone or tablet on the LAN
+- [x] Companion dashboard from a phone or tablet on the LAN
 - [ ] First real heart-rate strap ride
-- [ ] First real ERG workout on the Neo 2T
+- [x] First real ERG workout on the Neo 2T
 - [ ] First OpenBikeControl hardware ride
 - [ ] First real listen of the ride mix
 - [ ] Ride together between two machines on a real LAN
-- [ ] Windows and macOS builds on physical desktops
+- [ ] macOS build on a physical desktop (Windows has been run on a real desktop)
 
 ## Later
 

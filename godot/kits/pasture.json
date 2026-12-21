@@ -1,0 +1,28 @@
+{
+  "id": "pasture",
+  "aliases": [],
+  "props": [
+    { "name": "Fountain", "id": "pp_fountain", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.1, "scale": 1.0 },
+    { "name": "Flowers", "id": "pp_flowers_alpine_a", "x": -5.0, "y": 0.0, "z": 4.0, "yaw": 0.5, "scale": 1.0 },
+    { "name": "Tree", "id": "pp_broadleaf_2", "x": 7.0, "y": 0.0, "z": -3.0, "yaw": 0.9, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "fence_pen", "name": "Pasture", "cols": 9, "rows": 6, "gate_col": 4 },
+    {
+      "op": "herd",
+      "species_variants": [
+        ["cow_holstein", "cow_holstein", "cow_brown", "sheep", "sheep", "sheep"],
+        ["sheep", "sheep", "sheep", "sheep", "pig", "pig"],
+        ["cow_brown", "cow_holstein", "pig", "pig", "pig", "sheep"]
+      ],
+      "min_x": -16.6,
+      "max_x": 16.6,
+      "min_z": -10.6,
+      "max_z": 10.6,
+      "obstacles": [
+        { "x": 0.0, "z": 0.0, "radius_m": 2.4 },
+        { "x": 7.0, "z": -3.0, "radius_m": 1.8 }
+      ]
+    }
+  ]
+}

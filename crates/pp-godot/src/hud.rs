@@ -32,7 +32,7 @@ use crate::ui_style::{
     surface,
 };
 
-/// Top edge of the trainer, menu, and dashboard chips, in design pixels.
+/// Top edge of the trainer and menu chips, in design pixels.
 /// The climb and sprint panel shares this edge.
 const TOP_ROW_Y: f32 = 32.0;
 /// Height of those top chips, in design pixels.
@@ -182,9 +182,6 @@ pub struct Hud {
     chip: Chip,
     scratch: String,
     status: String,
-    dashboard_label: String,
-    dashboard_address: String,
-    dashboard_visible: bool,
     have_connection: bool,
     dirty: bool,
     profile_dirty: bool,
@@ -228,9 +225,6 @@ impl ICanvasLayer for Hud {
             chip,
             scratch,
             status: String::new(),
-            dashboard_label: "Dashboard —".to_owned(),
-            dashboard_address: String::new(),
-            dashboard_visible: false,
             have_connection: false,
             dirty: true,
             profile_dirty: false,
@@ -347,12 +341,6 @@ impl Hud {
     #[func]
     pub fn status_text(&mut self) -> GString {
         GString::from(self.status.as_str())
-    }
-
-    /// Companion dashboard slot.
-    #[func]
-    pub fn dashboard_text(&mut self) -> GString {
-        GString::from(self.dashboard_label.as_str())
     }
 
     /// How many samples the elevation strip is holding.
@@ -626,26 +614,6 @@ impl Hud {
         self.sync_board();
     }
 
-    /// LAN dashboard address. Empty clears the slot to an em dash and hides the chip.
-    pub fn set_dashboard_url(&mut self, url: &str) {
-        let shown = if url.is_empty() {
-            "Dashboard —".to_owned()
-        } else {
-            format!("Dashboard {url}")
-        };
-        if self.dashboard_label != shown {
-            self.dashboard_label = shown;
-        }
-        let visible = !url.is_empty();
-        if self.dashboard_visible != visible || self.dashboard_address != url {
-            self.dashboard_visible = visible;
-            self.dashboard_address.clear();
-            self.dashboard_address.push_str(url);
-            self.dirty = true;
-            self.sync_board();
-        }
-    }
-
     fn recompute(&mut self) {
         let input = self.last;
         if refresh(&mut self.model, &mut self.scratch, &input, &self.chip) {
@@ -683,8 +651,6 @@ impl Hud {
         }
         let dirty = self.dirty;
         let model = dirty.then(|| self.model.clone());
-        let dashboard_visible = self.dashboard_visible;
-        let dashboard_address = dirty.then(|| self.dashboard_address.clone());
         let spin = self.spin;
         let profile = self
             .profile_dirty
@@ -697,10 +663,6 @@ impl Hud {
         let mut redraw = false;
         if let Some(model) = model {
             board.model = model;
-            board.dashboard_visible = dashboard_visible;
-            if let Some(address) = dashboard_address {
-                board.dashboard_address = address;
-            }
             board.spin = spin;
             redraw = true;
         }
@@ -867,7 +829,6 @@ struct ConsoleBoard {
     geo: u64,
     laid_geo: u64,
     laid_out: bool,
-    dashboard_visible: bool,
     show_hint: bool,
     show_lane: bool,
     show_brake: bool,
@@ -875,7 +836,6 @@ struct ConsoleBoard {
     prompts: pp_view::prompts::RidePrompts,
     chrome: RideChrome,
     pad: PadBadge,
-    dashboard_address: String,
     spin: f32,
     panel: Gd<StyleBoxFlat>,
     chip_style: Gd<StyleBoxFlat>,
@@ -901,7 +861,6 @@ impl IControl for ConsoleBoard {
             geo: 0,
             laid_geo: u64::MAX,
             laid_out: false,
-            dashboard_visible: false,
             show_hint: true,
             show_lane: true,
             show_brake: true,
@@ -913,7 +872,6 @@ impl IControl for ConsoleBoard {
             ),
             chrome: RideChrome::default(),
             pad: PadBadge::Off,
-            dashboard_address: String::new(),
             spin: 0.0,
             panel: surface(Surface::Console),
             chip_style: surface(Surface::Chip),
@@ -1479,7 +1437,7 @@ fn paint_chips(board: &mut ConsoleBoard, frame: DesignFrame) -> (f32, f32) {
     let y = frame.y(TOP_ROW_Y);
     let stack = TOP_ROW_Y + TOP_CHIP_H + ui_style::space::GAP as f32;
     let mut left_y = stack;
-    let mut right_y = stack;
+    let right_y = stack;
     let trainer_w = paint_trainer(board, frame, frame.x(32.0), y, kind, &name, &detail);
     let menu_w = paint_menu(
         board,
@@ -1488,11 +1446,6 @@ fn paint_chips(board: &mut ConsoleBoard, frame: DesignFrame) -> (f32, f32) {
         y,
         kind == ChipKind::Simulated,
     );
-    if board.dashboard_visible && !board.dashboard_address.is_empty() {
-        let address = board.dashboard_address.clone();
-        paint_dashboard(board, frame, frame.x(1248.0), frame.y(right_y), &address);
-        right_y += TOP_CHIP_H + ui_style::space::GAP as f32;
-    }
     let gap = frame.len(ui_style::space::GAP as f32);
     if board.pad != PadBadge::Off {
         let pad_w = pad_width(frame, board.pad);
@@ -1604,35 +1557,6 @@ fn paint_menu(
     let width = paint_prompt(board, frame, x, y, &text);
     board.menu_hit = Rect2::new(Vector2::new(x, y), Vector2::new(width, height));
     width
-}
-
-fn paint_dashboard(
-    board: &mut ConsoleBoard,
-    frame: DesignFrame,
-    right: f32,
-    y: f32,
-    address: &str,
-) {
-    let font = ui_style::font_text(Weight::Medium);
-    let size = frame.px(18.0);
-    let icon = frame.len(20.0);
-    let width =
-        frame.len(14.0) + icon + frame.len(8.0) + measure(&font, address, size) + frame.len(14.0);
-    let x = right - width;
-    paint_pill(board, frame, x, y, width, frame.len(36.0));
-    let mid = Vector2::new(x + frame.len(14.0) + frame.len(10.0), y + frame.len(18.0));
-    paint_dashboard_icon(board, frame, mid);
-    draw_text(
-        board,
-        &font,
-        Vector2::new(
-            x + frame.len(14.0) + icon + frame.len(8.0),
-            mid.y + frame.len(18.0) * 0.35,
-        ),
-        address,
-        size,
-        MIST,
-    );
 }
 
 fn paint_hint(board: &mut ConsoleBoard, frame: DesignFrame, x: f32) -> f32 {
@@ -1930,28 +1854,6 @@ fn paint_keyboard(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2)
             board.base_mut().draw_rect(key, MIST);
         }
     }
-}
-
-fn paint_dashboard_icon(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2) {
-    let rect = Rect2::new(
-        center - Vector2::new(frame.len(5.5), frame.len(8.0)),
-        Vector2::new(frame.len(11.0), frame.len(16.0)),
-    );
-    board
-        .base_mut()
-        .draw_rect_ex(rect, MIST)
-        .filled(false)
-        .width(frame.len(1.5).max(1.0))
-        .done();
-    board
-        .base_mut()
-        .draw_line_ex(
-            center + Vector2::new(-frame.len(2.5), frame.len(5.0)),
-            center + Vector2::new(frame.len(2.5), frame.len(5.0)),
-            MIST,
-        )
-        .width(frame.len(1.5).max(1.0))
-        .done();
 }
 
 fn draw_value_right(

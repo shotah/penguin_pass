@@ -9,6 +9,7 @@ use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_session::Session;
 use pp_view::sound::{Clip, Cue, DEMO_SECS, Demo, Director, Layer, Mix, RideInput, SoundEvent};
+use std::collections::HashMap;
 
 const POOL: usize = 6;
 
@@ -19,6 +20,8 @@ pub struct SoundPlayer {
     base: Base<Node>,
     director: Director,
     streams: Vec<Option<Gd<AudioStream>>>,
+    loop_streams: HashMap<String, Gd<AudioStream>>,
+    layer_loop_id: Vec<Option<String>>,
     layers: Vec<Option<Gd<AudioStreamPlayer>>>,
     pool: Vec<Gd<AudioStreamPlayer>>,
     pool_at: usize,
@@ -50,6 +53,8 @@ impl INode for SoundPlayer {
             base,
             director: Director::new(1),
             streams: Vec::new(),
+            loop_streams: HashMap::new(),
+            layer_loop_id: Vec::new(),
             layers: Vec::new(),
             pool: Vec::new(),
             pool_at: 0,
@@ -238,6 +243,7 @@ impl SoundPlayer {
                 Some(player)
             });
             self.layers.push(player);
+            self.layer_loop_id.push(None);
         }
     }
 
@@ -261,9 +267,21 @@ impl SoundPlayer {
     fn apply(&mut self, mix: &Mix) {
         for (index, layer) in Layer::ALL.iter().enumerate() {
             let out = mix.layer(*layer);
+            let loop_clip = out.loop_clip_id.as_deref().and_then(|id| {
+                if self.layer_loop_id.get(index).and_then(Option::as_deref) == Some(id) {
+                    return None;
+                }
+                self.loop_stream(id).map(|stream| (id.to_owned(), stream))
+            });
             let Some(player) = self.layers.get_mut(index).and_then(Option::as_mut) else {
                 continue;
             };
+            if let Some((id, stream)) = loop_clip {
+                player.set_stream(&stream);
+                if let Some(slot) = self.layer_loop_id.get_mut(index) {
+                    *slot = Some(id);
+                }
+            }
             player.set_volume_db(gain_db(out.level));
             player.set_pitch_scale(out.pitch.max(0.05));
             if out.level < 0.02 {
@@ -308,6 +326,16 @@ impl SoundPlayer {
     fn stream(&self, clip: Clip) -> Option<Gd<AudioStream>> {
         let index = Clip::ALL.iter().position(|item| *item == clip)?;
         self.streams.get(index).and_then(Clone::clone)
+    }
+
+    fn loop_stream(&mut self, id: &str) -> Option<Gd<AudioStream>> {
+        if let Some(stream) = self.loop_streams.get(id) {
+            return Some(stream.clone());
+        }
+        let file = format!("{id}.ogg");
+        let stream = load_ogg(&file, true)?;
+        self.loop_streams.insert(id.to_owned(), stream.clone());
+        Some(stream)
     }
 
     fn log_changes(&mut self, mix: &Mix) {

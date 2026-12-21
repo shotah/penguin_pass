@@ -13,7 +13,7 @@ thiserror = "2"
 toml = "0.8"
 
 [dev-dependencies]
-pp-course = { path = "../pp-course" }
+pp-course = { path = "../pp-course", features = ["test-fixture"] }
 
 [lints]
 workspace = true

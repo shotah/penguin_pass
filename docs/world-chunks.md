@@ -131,7 +131,7 @@ chunks the caller was not told to free.
 
 `update` and `prime` sample the route only inside the lookahead,
 lookbehind, and unload margin. The step is half the chunk edge. The
-default config samples the route 15 times per call:
+default config (1024 m view distance) samples the route 39 times per call:
 
 ```text
 1 + ceil(lookahead / step) + ceil(lookbehind / step) + 2 * ceil(margin / step)
@@ -145,23 +145,27 @@ returns it.
 | Field | Default | Why |
 | --- | --- | --- |
 | Chunk edge | 128 m | A few dozen chunks cover the view. |
-| `near_radius_m` | 384 m | Three chunks. A few hundred meters in every direction. |
-| `lookahead_m` | 640 m | 28.8 s of road at 80 km/h (22.22 m/s). 256 m of that is past the view circle, about 11.5 s to build a chunk before it is on screen. The 150 m of road that must already be loaded is 22 s inside this window. |
-| `lookbehind_m` | 128 m | One chunk of road behind. Inside the default view circle on a straight; still covers the road just behind when the near radius is smaller. |
+| `near_radius_m` | 1024 m | Matches Settings → View distance. Sideways valley views need this circle, not only road lookahead. |
+| `lookahead_m` | 2048 m | `max(1280, 2 × view distance)` so the road stays ahead of the side view. At the 512 m minimum this is still 1280 m. |
+| `lookbehind_m` | 256 m | Two chunks of road behind. Inside the default view circle on a straight; still covers the road just behind when the near radius is smaller. |
 | `corridor_half_width_m` | 96 m | Reaches the neighbouring chunk. A 64 m sample on a 44 m hairpin bows about 11 m off the chord, which this covers. |
 | `unload_margin_m` | 64 m | Half a chunk. A few meters of wobble on a boundary stays inside the keep set. |
-| `max_loads_per_update` | 4 | 240 chunks per second at 60 fps. Crossing one chunk at 80 km/h takes about 5.8 s and adds a handful of chunks. |
-| `max_unloads_per_update` | 4 | Same budget, so a teleport sheds old chunks as fast as it admits new ones. |
+| `max_loads_per_update` | 6 | 360 chunks per second at 60 fps. The wider window adds more chunks per crossing; six per frame fills it before the rider arrives. |
+| `max_unloads_per_update` | 6 | Same budget, so a teleport sheds old chunks as fast as it admits new ones. |
 
-Measured with that config:
+Measured with the previous 512 m / 1280 m pair (the 512 m view-distance minimum still uses that lookahead):
 
 | | |
 | --- | --- |
-| `prime` at the Penguin Pass start line | 47 chunks |
-| Updates to stream that prime under the load budget | 12 |
-| Route samples per `update` or `prime` | 15 |
-| Loaded chunks over a full Penguin Pass lap at 80 km/h and 60 updates per second | at most 59 |
-| Loaded chunks over a 200 km straight endless road | at most 54 |
+| `prime` at the Penguin Pass start line | 85 chunks |
+| Updates to stream that prime under the load budget | 15 |
+| Route samples per `update` or `prime` | 27 |
+| Loaded chunks over a full Penguin Pass lap at 80 km/h and 60 updates per second | at most 98 |
+| Loaded chunks over a 200 km straight endless road | at most 88 |
+
+New installs default to 1024 m view distance; the live planner uses
+[`PlannerConfig::from_view_distance_m`](../../crates/pp-world/src/planner.rs)
+from Settings each ride tick (and at course load / title ready prime).
 
 The lap starts from `prime`. After it, the loaded set is the desired set
 for that position plus chunks still inside the unload margin. The endless
@@ -172,12 +176,34 @@ at chunk index x = 1562 (200 km / 128 m).
 
 Closed courses use the same async loader as Endless install
 ([`CourseLoadJob`](../../crates/pp-godot/src/world/loader.rs)): pure-Rust
-`prepare_closed_world` runs off-thread, then every corridor chunk from
-`pp_world::plan` is uploaded incrementally into a detached `staging_world`
-before the atomic swap (menus and trainer I/O stay live). See
-[game.md](game.md#non-blocking-course-loading). A future windowed closed-loop
-path may drive long generated loops through `ChunkPlanner` instead of baking
-every corridor chunk at install time ([world-building.md](world-building.md) W5).
+`prepare_closed_world` runs off-thread, then [`ClosedWorld`](../../crates/pp-godot/src/world/stream.rs)
+primes the ride window through `closed_course_start_window_coords` and
+`ChunkPlanner::prime` (lap wrap on loops). `Game::ready` runs the landmark/ground prefix on the main thread, finishes the
+mesh bake on a worker while menus and audio wire up, uploads the smaller
+`closed_course_sync_ready_coords` terrain disk, and seeds the planner with that
+subset. Start-window road ribbons upload with that terrain disk; backdrop,
+landmarks, bridges, and other scenery defer to the first `ClosedWorld::tick`
+calls. Remaining corridor chunks stream on later ticks.
+Async course loads upload the full ride window into a detached
+`staging_world`, then upload only
+road, bridges, galleries, landmarks, furniture, and other scenery whose
+course distance falls in the same path keep window before the atomic swap.
+Bridges use the baked crossing travel span; gallery pieces use the authored
+placement distance from prepare (not an X/Z nearest-point snap). Road meshes,
+posts, furniture, and the hut still map to the centerline through the nearest
+sample, including height so a Figure-8 deck does not collide with an overpass.
+A scenery glTF that was not cached during the load screen can cold-load during
+the ride once upload pacing is lifted; streaming retries until the mesh is
+ready instead of treating a miss as permanently loaded. See
+[game.md](game.md#non-blocking-course-loading). During the ride,
+`ClosedWorld::tick` reads `view_distance_m` from settings, updates the planner
+config when it changes, then calls `planner.update` on the live `Course` with
+`lap_distance_m` so reverse and lap crossings keep the sliding window around
+the rider; terrain loads run before unloads each frame, and scenery along the
+course uses the same keep window with a small load/unload budget per frame.
+On-demand chunk meshes use `PreparedClosedWorld::terrain_chunk_at` and
+`scatter_chunks_at` when a coord was not pre-baked in the prepare step.
+Backdrop, horizon peaks, massifs, and volcano stay for the whole lap.
 
 **Endless Road** uses [`EndlessWorld`](../../crates/pp-godot/src/world/stream.rs) in
 `pp-godot`: one `ChunkPlanner`, a sliding `Field` built from
@@ -195,7 +221,7 @@ build. The field sample window tracks rider coverage: it rebuilds when
 lookahead or lookbehind would run past the last baked span (with one chunk of
 slack), not only on a fixed 768 m interval (`FIELD_REFRESH_M`, which remains a
 backstop). `field_from_samples_streaming` builds a local `Field` with
-`use_relief_reach` at about 1 km bake pad (enough for the default near radius,
+`use_relief_reach` at about 1.3 km bake pad (enough for the default near radius,
 corridor, unload margin, and sample pad). Snow line comes from
 `theme.relief.snow_line_m`, not the sliding bake's height span. Terrain haze
 uses fixed camera-distance uniforms (600 m / 2 500 m), not `Field::haze_radius`.

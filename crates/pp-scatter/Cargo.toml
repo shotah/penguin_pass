@@ -1,0 +1,13 @@
+[package]
+name = "pp-scatter"
+description = "Deterministic roadside scatter placement for Penguin Pass"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-theme = { path = "../pp-theme" }
+
+[lints]
+workspace = true

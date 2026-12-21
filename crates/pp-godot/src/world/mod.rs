@@ -32,7 +32,7 @@ use crate::road::{self, CenterSample};
 use crate::theme::Theme;
 use pp_course::Course;
 use pp_view::camera::ScenicSpot;
-use pp_world::{PlacedLandmark, SiteKind, TimeOfDay, Weather, atmosphere_at, hour_at};
+use pp_world::{PlacedLandmark, SiteKind};
 
 pub use atmosphere::Atmosphere;
 pub use scenery::ScatterReport;
@@ -147,11 +147,7 @@ pub fn build_environment(parent: &mut Gd<Node3D>, theme: &Theme, catalog: &Catal
     let mut atmosphere = Atmosphere::new_alloc();
     atmosphere.set_name("Atmosphere");
     parent.add_child(&atmosphere);
-    let state = if theme.name == "alpine" {
-        Atmosphere::default_atmosphere()
-    } else {
-        atmosphere_at(&theme.name, hour_at(TimeOfDay::Day, 0.0), Weather::Clear)
-    };
+    let state = Atmosphere::default_atmosphere(theme);
     atmosphere.bind_mut().apply_atmosphere(
         &state,
         Vector3::ZERO,
@@ -173,29 +169,64 @@ pub fn scatter_checksum(course: &Course, theme: &Theme) -> i64 {
     let mut field = terrain::closed_course_field(course, &raw, theme);
     field.set_branch_roads(course);
     let mut placed = landmarks::prepare(course, &mut field, theme);
-    if let Some(village) = terrain::penguin_pass_km0_village_landmark(course, &field) {
-        placed.push(village);
-    }
-    if let Some(hut) = terrain::penguin_pass_hut_landmark(course, &field) {
-        placed.push(hut);
-    }
     placed.extend(terrain::crossing_water_landmarks(course, &field));
     let pads: Vec<(f32, f32, f32, f32)> = placed.iter().filter_map(|site| site.pad).collect();
     field.set_pads(pads);
-    let cancel = std::sync::atomic::AtomicBool::new(false);
-    match bake::plan_closed_scatter(course, &field, theme, &placed, course.is_trail(), &cancel) {
-        Ok((_, _, report)) => report.checksum,
-        Err(_) => scenery::recompute_checksum(course, &field, theme, &placed, course.is_trail()).1,
-    }
+    scenery::recompute_checksum(course, &field, theme, &placed, course.is_trail()).1
 }
 
-/// Road, terrain, trees, the start arch, and the kilometer posts.
+/// Upload a prepared closed course into `parent`.
+#[allow(clippy::too_many_arguments)]
+pub fn install_prepared_closed_course(
+    parent: &mut Gd<Node3D>,
+    prepared: bake::PreparedClosedWorld,
+    course: &Course,
+    catalog: &Catalog,
+    theme: &Theme,
+    rider_distance_m: f64,
+    view_distance_m: u16,
+    title_ready: bool,
+) -> (ScatterReport, Vec<ScenicSpot>, stream::ClosedWorld) {
+    let started = godot::classes::Time::singleton().get_ticks_msec();
+    let install = upload::install_closed_streaming(
+        parent,
+        prepared,
+        catalog,
+        theme,
+        rider_distance_m,
+        view_distance_m,
+        title_ready,
+    );
+    if let Some(mut atmosphere) = parent.try_get_node_as::<Atmosphere>("Atmosphere") {
+        atmosphere
+            .bind_mut()
+            .configure_valley_clouds_for_course(course);
+    }
+    let elapsed = godot::classes::Time::singleton().get_ticks_msec() - started;
+    let stats = &install.stats;
+    godot_print!(
+        "PENGUIN_PASS_WORLD ms={} chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
+        elapsed,
+        stats.chunks,
+        stats.terrain_tris,
+        stats.fill_tris,
+        stats.backdrop_tris,
+        stats.road_tris,
+        stats.sample_count
+    );
+    let scenic_spots = scenic_spots_from_placed(&install.closed_world.prepared.placed);
+    (install.report, scenic_spots, install.closed_world)
+}
+
+/// Road, start-window terrain/scatter, backdrop, and scenery for a closed loop.
 pub fn build_course(
     parent: &mut Gd<Node3D>,
     course: &Course,
     theme: &Theme,
     catalog: &Catalog,
-) -> (ScatterReport, Vec<ScenicSpot>) {
+    rider_distance_m: f64,
+    view_distance_m: u16,
+) -> (ScatterReport, Vec<ScenicSpot>, stream::ClosedWorld) {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicU8};
 
@@ -210,26 +241,16 @@ pub fn build_course(
         &progress,
     )
     .expect("prepare closed world");
-    let started = godot::classes::Time::singleton().get_ticks_msec();
-    let (report, stats, _samples) = upload::upload_closed_world(parent, &prepared, catalog, theme);
-    if let Some(mut atmosphere) = parent.try_get_node_as::<Atmosphere>("Atmosphere") {
-        atmosphere
-            .bind_mut()
-            .configure_valley_clouds_for_course(course);
-    }
-    let elapsed = godot::classes::Time::singleton().get_ticks_msec() - started;
-    godot_print!(
-        "PENGUIN_PASS_WORLD ms={} chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
-        elapsed,
-        stats.chunks,
-        stats.terrain_tris,
-        stats.fill_tris,
-        stats.backdrop_tris,
-        stats.road_tris,
-        stats.sample_count
-    );
-    let scenic_spots = scenic_spots_from_placed(&prepared.placed);
-    (report, scenic_spots)
+    install_prepared_closed_course(
+        parent,
+        prepared,
+        course,
+        catalog,
+        theme,
+        rider_distance_m,
+        view_distance_m,
+        true,
+    )
 }
 
 /// Sky and environment plus a streaming ground window for endless roads.
@@ -239,8 +260,16 @@ pub(crate) fn build_endless(
     theme: &Theme,
     catalog: &Catalog,
     rider_distance_m: f64,
+    view_distance_m: u16,
 ) -> stream::EndlessWorld {
-    stream::EndlessWorld::install(parent, route, theme, catalog, rider_distance_m)
+    stream::EndlessWorld::install(
+        parent,
+        route,
+        theme,
+        catalog,
+        rider_distance_m,
+        view_distance_m,
+    )
 }
 
 pub(crate) fn add_road(
@@ -249,7 +278,7 @@ pub(crate) fn add_road(
     samples: &[CenterSample],
     catalog: &Catalog,
     crossing_spans: &[(f64, f64)],
-    theme_name: &str,
+    theme: &Theme,
 ) {
     if samples.len() < 2 {
         return;
@@ -260,7 +289,7 @@ pub(crate) fn add_road(
             course.expect("trail branch"),
             samples,
             catalog,
-            theme_name,
+            theme,
         );
         return;
     }
@@ -405,9 +434,9 @@ fn add_trail(
     course: &Course,
     samples: &[CenterSample],
     catalog: &Catalog,
-    theme_name: &str,
+    theme: &Theme,
 ) {
-    let desert = theme_name == "desert";
+    let desert = theme.trail_tint == "desert";
     let gravel = road::trail_gravel_material(catalog, desert);
     let dirt = road::trail_dirt_material(catalog, desert);
     let plank = road::trail_plank_material();
@@ -467,11 +496,7 @@ fn add_trail_run(
     trail.set_mesh(&mesh);
     trail.set_surface_override_material(0, material);
     trail.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-    trail.set_position(Vector3::new(
-        0.0,
-        -pp_view::relief::ROAD_BED_CLEARANCE_M,
-        0.0,
-    ));
+    trail.set_position(Vector3::new(0.0, -pp_ground::ROAD_BED_CLEARANCE_M, 0.0));
     parent.add_child(&trail);
 }
 

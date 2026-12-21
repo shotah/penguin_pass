@@ -10,7 +10,7 @@ Visual north star: [`docs/img/art/concept-valley-village.jpg`](img/art/concept-v
 
 ## Shared Visual Language
 
-All five slices must read as parts of the same alpine valley village—consistent
+All kit slices must read as parts of the same alpine valley village—consistent
 scale (`1 unit = 1 m`), bold chunky timberwork that reads cleanly at 1280×800,
 deep eaves and recessed openings, and matte travel-poster colour harmony:
 

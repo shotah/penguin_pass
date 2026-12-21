@@ -1,0 +1,28 @@
+{
+  "id": "jungle_stilt_village",
+  "clearance_m": 5.5,
+  "pad_radius_m": 22.0,
+  "props": [
+    { "name": "Shelter0_L", "id": "pp_hut", "x": -12.5, "y": 0.0, "z": -21.0, "yaw": 1.5707964, "scale": 1.0 },
+    { "name": "Shelter0_R", "id": "pp_hut", "x": 12.5, "y": 0.0, "z": -21.0, "yaw": -1.5707964, "scale": 1.0 },
+    { "name": "Palm0_L", "id": "pp_jungle_2", "x": -12.5, "y": 0.0, "z": -7.0, "yaw": 1.6107964, "scale": 1.0 },
+    { "name": "Palm0_R", "id": "pp_jungle_2", "x": 12.5, "y": 0.0, "z": -7.0, "yaw": -1.6107964, "scale": 1.0 },
+    { "name": "Kapok1_L", "id": "pp_jungle_1", "x": -12.5, "y": 0.0, "z": 7.0, "yaw": 1.6507964, "scale": 1.0 },
+    { "name": "Kapok1_R", "id": "pp_jungle_1", "x": 12.5, "y": 0.0, "z": 7.0, "yaw": -1.6507964, "scale": 1.0 },
+    { "name": "Fig2_L", "id": "pp_jungle_3", "x": -12.5, "y": 0.0, "z": 21.0, "yaw": 1.6907964, "scale": 1.0 },
+    { "name": "Fig2_R", "id": "pp_jungle_3", "x": 12.5, "y": 0.0, "z": 21.0, "yaw": -1.6907964, "scale": 1.0 },
+    { "name": "Market", "id": "pp_market_stall", "x": 0.0, "y": 0.0, "z": 4.0, "yaw": 0.35, "scale": 1.0 },
+    { "name": "GatherHut", "id": "pp_hut", "x": 0.0, "y": 0.0, "z": 32.0, "yaw": 0.15, "scale": 1.0 },
+    { "name": "Bench", "id": "pp_bench_planter", "x": 4.5, "y": 0.0, "z": 8.0, "yaw": -0.4, "scale": 1.0 },
+    { "name": "PalmettoA", "id": "pp_jungle_4", "x": -14.0, "y": 0.0, "z": -18.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "PalmettoB", "id": "pp_jungle_4", "x": 14.5, "y": 0.0, "z": 16.0, "yaw": 0.5, "scale": 1.0 },
+    { "name": "PalmettoC", "id": "pp_jungle_4", "x": -13.0, "y": 0.0, "z": 12.0, "yaw": 1.0, "scale": 1.0 },
+    { "name": "FernA", "id": "pp_fern", "x": -6.0, "y": 0.0, "z": 18.0, "yaw": 0.3, "scale": 1.0 },
+    { "name": "FernB", "id": "pp_fern", "x": 6.5, "y": 0.0, "z": 15.0, "yaw": 0.9, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "JungleVillageLane", "cobble": false, "width_m": 4.0, "x": 0.0, "y": 0.0, "z": -24.0 },
+    { "op": "connecting_road", "name": "JungleVillageMain", "cobble": false, "width_m": 4.0, "x0": 0.0, "y0": 0.0, "z0": -24.0, "x1": 0.0, "y1": 0.0, "z1": 28.0 },
+    { "op": "crowd", "seed_xor": 2984714401 }
+  ]
+}

@@ -1,0 +1,1323 @@
+//! `route.json` parse and validation for [`Course`](crate::course::Course).
+
+use pp_core::RoadSurface;
+use serde::Deserialize;
+
+use crate::course::{
+    BranchRoad, CatalogMeta, Course, CourseError, CourseGallery, CourseKind, CourseMeta,
+    CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide, GalleryKind,
+    LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark, RiverPoint, RoadFurniture,
+    SurfaceSpan, ZoneEnclosure, angle_diff, is_route_id, sample_arc, sample_line,
+};
+
+fn smoothstep(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+pub(crate) fn smoothstep_integral(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    let t3 = t * t * t;
+    t3 - 0.5 * t3 * t
+}
+
+#[derive(Clone)]
+pub(crate) struct Placed {
+    pub(crate) s0: f64,
+    pub(crate) x: f64,
+    pub(crate) z: f64,
+    pub(crate) heading: f64,
+    pub(crate) kind: SegKind,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum SegKind {
+    Line { length: f64 },
+    Arc { radius: f64, angle: f64 },
+}
+
+#[derive(Clone)]
+pub(crate) enum GradeSpan {
+    Hold {
+        length: f64,
+        grade_pct: f64,
+    },
+    Smooth {
+        length: f64,
+        from_pct: f64,
+        to_pct: f64,
+    },
+    Wave {
+        length: f64,
+        amplitude_pct: f64,
+        cycles: u32,
+    },
+}
+
+impl GradeSpan {
+    pub(crate) fn length(&self) -> f64 {
+        match *self {
+            Self::Hold { length, .. } | Self::Smooth { length, .. } | Self::Wave { length, .. } => {
+                length
+            }
+        }
+    }
+
+    fn start_grade(&self) -> f64 {
+        match *self {
+            Self::Hold { grade_pct, .. } => grade_pct,
+            Self::Smooth { from_pct, .. } => from_pct,
+            Self::Wave { .. } => 0.0,
+        }
+    }
+
+    fn end_grade(&self) -> f64 {
+        match *self {
+            Self::Hold { grade_pct, .. } => grade_pct,
+            Self::Smooth { to_pct, .. } => to_pct,
+            Self::Wave { .. } => 0.0,
+        }
+    }
+
+    pub(crate) fn grade_at(&self, s: f64) -> f64 {
+        match *self {
+            Self::Hold { grade_pct, .. } => grade_pct,
+            Self::Smooth {
+                length,
+                from_pct,
+                to_pct,
+            } => {
+                let t = if length > 0.0 { s / length } else { 0.0 };
+                from_pct + (to_pct - from_pct) * smoothstep(t)
+            }
+            Self::Wave {
+                length,
+                amplitude_pct,
+                cycles,
+            } => {
+                let omega = std::f64::consts::TAU * f64::from(cycles) / length;
+                amplitude_pct * (omega * s).sin()
+            }
+        }
+    }
+
+    pub(crate) fn elev_gain(&self, s: f64) -> f64 {
+        match *self {
+            Self::Hold { grade_pct, .. } => grade_pct / 100.0 * s,
+            Self::Smooth {
+                length,
+                from_pct,
+                to_pct,
+            } => {
+                let t = if length > 0.0 {
+                    (s / length).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                (from_pct / 100.0) * s
+                    + ((to_pct - from_pct) / 100.0) * length * smoothstep_integral(t)
+            }
+            Self::Wave {
+                length,
+                amplitude_pct,
+                cycles,
+            } => {
+                let omega = std::f64::consts::TAU * f64::from(cycles) / length;
+                if omega == 0.0 {
+                    0.0
+                } else {
+                    (amplitude_pct / 100.0) / omega * (1.0 - (omega * s).cos())
+                }
+            }
+        }
+    }
+
+    pub(crate) fn ascent_descent(&self) -> (f64, f64) {
+        match *self {
+            Self::Hold { length, grade_pct } => {
+                let dy = grade_pct / 100.0 * length;
+                if dy >= 0.0 { (dy, 0.0) } else { (0.0, -dy) }
+            }
+            Self::Smooth {
+                length,
+                from_pct,
+                to_pct,
+            } => smooth_ascent_descent(length, from_pct, to_pct),
+            Self::Wave {
+                length,
+                amplitude_pct,
+                ..
+            } => {
+                let ascent = (amplitude_pct / 100.0).abs() * length / std::f64::consts::PI;
+                (ascent, ascent)
+            }
+        }
+    }
+}
+
+fn smooth_ascent_descent(length: f64, from_pct: f64, to_pct: f64) -> (f64, f64) {
+    let span = GradeSpan::Smooth {
+        length,
+        from_pct,
+        to_pct,
+    };
+    let dy_end = span.elev_gain(length);
+    if from_pct * to_pct < 0.0 {
+        let target = -from_pct / (to_pct - from_pct);
+        let mut lo = 0.0;
+        let mut hi = 1.0;
+        for _ in 0..60 {
+            let mid = 0.5 * (lo + hi);
+            if smoothstep(mid) < target {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        let s_root = 0.5 * (lo + hi) * length;
+        let dy_root = span.elev_gain(s_root);
+        if from_pct > 0.0 {
+            (dy_root.max(0.0), (dy_root - dy_end).max(0.0))
+        } else {
+            ((dy_end - dy_root).max(0.0), (-dy_root).max(0.0))
+        }
+    } else if dy_end >= 0.0 {
+        (dy_end, 0.0)
+    } else {
+        (0.0, -dy_end)
+    }
+}
+
+const MAX_ABS_GRADE_PCT: f64 = 100.0;
+const POSITION_TOL_M: f64 = 1.0e-3;
+const HEADING_TOL_RAD: f64 = 1.0e-5;
+const ELEVATION_TOL_M: f64 = 1.0e-3;
+const GRADE_MATCH_TOL: f64 = 1.0e-3;
+const SPAN_SUM_TOL_M: f64 = 1.0e-4;
+const SURFACE_GAP_TOL_M: f64 = 1.0e-3;
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_scatter_density() -> f32 {
+    1.0
+}
+
+fn default_landmark_road_m() -> f32 {
+    24.0
+}
+
+fn default_landmark_footprint_m() -> f32 {
+    14.0
+}
+
+fn default_gallery_open_side() -> LandmarkSide {
+    LandmarkSide::Right
+}
+
+fn default_branch_angle_deg() -> f32 {
+    65.0
+}
+
+fn default_branch_length_m() -> f32 {
+    70.0
+}
+
+fn default_branch_width_m() -> f32 {
+    5.8
+}
+
+fn default_branch_surface() -> RoadSurface {
+    RoadSurface::Smooth
+}
+
+fn optional_pack_key(value: Option<&str>, field: &str) -> Result<Option<String>, CourseError> {
+    match value {
+        None => Ok(None),
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                Err(CourseError::new(format!("{field} must not be empty")))
+            } else {
+                Ok(Some(trimmed.to_owned()))
+            }
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseFile {
+    name: String,
+    #[serde(default = "default_true")]
+    closed: bool,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    theme: Option<String>,
+    #[serde(default)]
+    mood: Option<String>,
+    #[serde(default)]
+    bots: Option<bool>,
+    #[serde(default)]
+    horizon_bearing_rad: Option<f32>,
+    start: StartFile,
+    segments: Vec<SegmentFile>,
+    grade: Vec<GradeFile>,
+    #[serde(default)]
+    crossings: Vec<CrossingFile>,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    surfaces: Vec<SurfaceSpanFile>,
+    #[serde(default)]
+    zones: Vec<CourseZoneFile>,
+    #[serde(default)]
+    landmarks: Vec<PinnedLandmarkFile>,
+    #[serde(default)]
+    named_segments: Vec<NamedSegmentFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    galleries: Vec<CourseGalleryFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    branch_roads: Vec<BranchRoadFile>,
+    #[serde(default)]
+    rivers: Vec<CourseRiverFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    water_table_y: Option<f32>,
+    #[serde(default)]
+    catalog: Option<CatalogFile>,
+    #[serde(default)]
+    records_key: Option<String>,
+    #[serde(default)]
+    badge_id: Option<String>,
+    #[serde(default)]
+    layout_seed: Option<u64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogFile {
+    #[serde(default)]
+    builtin: Option<bool>,
+    #[serde(default)]
+    order: Option<i32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseZoneFile {
+    id: String,
+    start_m: f64,
+    end_m: f64,
+    #[serde(default)]
+    enclosure: ZoneEnclosure,
+    #[serde(default)]
+    cut_side: CutSide,
+    #[serde(default = "default_scatter_density")]
+    scatter_density: f32,
+    #[serde(default)]
+    crowds: CrowdDensity,
+    #[serde(default)]
+    furniture: RoadFurniture,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PinnedLandmarkFile {
+    id: String,
+    distance_m: f64,
+    #[serde(default)]
+    side: LandmarkSide,
+    #[serde(default = "default_landmark_road_m")]
+    road_m: f32,
+    #[serde(default = "default_landmark_footprint_m")]
+    footprint_m: f32,
+    #[serde(default)]
+    parallel_to_road: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NamedSegmentFile {
+    id: String,
+    name: String,
+    kind: NamedSegmentKind,
+    start_m: f64,
+    end_m: f64,
+    #[serde(default)]
+    category: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseGalleryFile {
+    start_m: f64,
+    length_m: f64,
+    kind: GalleryKind,
+    #[serde(default = "default_gallery_open_side")]
+    open_side: LandmarkSide,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BranchRoadFile {
+    at_m: f64,
+    side: LandmarkSide,
+    #[serde(default = "default_branch_angle_deg")]
+    angle_deg: f32,
+    #[serde(default = "default_branch_length_m")]
+    length_m: f32,
+    #[serde(default = "default_branch_width_m")]
+    width_m: f32,
+    #[serde(default = "default_branch_surface")]
+    surface: RoadSurface,
+    #[serde(default)]
+    grade_pct: f32,
+    #[serde(default)]
+    closed_gate: bool,
+    #[serde(default)]
+    label: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SurfaceSpanFile {
+    start_m: f64,
+    length_m: f64,
+    surface: RoadSurface,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CrossingFile {
+    start_m: f64,
+    length_m: f64,
+    drop_m: f64,
+    surface: RoadSurface,
+    #[serde(default)]
+    style: CrossingStyle,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseRiverFile {
+    id: String,
+    width_m: f32,
+    depth_m: f32,
+    points: Vec<RiverPoint>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StartFile {
+    x: f64,
+    z: f64,
+    heading_rad: f64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum SegmentFile {
+    Line { length_m: f64 },
+    Arc { radius_m: f64, angle_rad: f64 },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum GradeFile {
+    Hold {
+        length_m: f64,
+        grade_pct: f64,
+    },
+    Smooth {
+        length_m: f64,
+        to_grade_pct: f64,
+    },
+    Wave {
+        length_m: f64,
+        amplitude_pct: f64,
+        cycles: u32,
+    },
+}
+
+pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
+    let file: CourseFile = serde_json::from_str(data)
+        .map_err(|err| CourseError::new(format!("invalid JSON: {err}")))?;
+    if file.name.trim().is_empty() {
+        return Err(CourseError::new("name must not be empty"));
+    }
+    let theme = file.theme.as_deref().unwrap_or("alpine").trim();
+    if theme.is_empty() || !is_route_id(theme) {
+        return Err(CourseError::new(format!(
+            "theme '{theme}' is not a valid theme name"
+        )));
+    }
+    let mood = file.mood.as_deref().unwrap_or("energetic").trim();
+    if !matches!(mood, "energetic" | "cruising" | "solitary") {
+        return Err(CourseError::new(format!("mood '{mood}' is not valid")));
+    }
+    let description = file.description.as_deref().unwrap_or("").trim().to_owned();
+    let bots = file.bots.unwrap_or(true);
+    if let Some(bearing) = file.horizon_bearing_rad
+        && !bearing.is_finite()
+    {
+        return Err(CourseError::new("horizon_bearing_rad must be finite"));
+    }
+    if let Some(wy) = file.water_table_y
+        && !wy.is_finite()
+    {
+        return Err(CourseError::new("water_table_y must be finite"));
+    }
+    let records_key = optional_pack_key(file.records_key.as_deref(), "records_key")?;
+    let badge_id = optional_pack_key(file.badge_id.as_deref(), "badge_id")?;
+    let catalog = match &file.catalog {
+        Some(catalog) => CatalogMeta {
+            builtin: catalog.builtin,
+            order: catalog.order,
+        },
+        None => CatalogMeta::default(),
+    };
+    let meta = CourseMeta {
+        theme: theme.to_owned(),
+        mood: mood.to_owned(),
+        description,
+        bots,
+        horizon_bearing_rad: file.horizon_bearing_rad,
+        catalog,
+        records_key,
+        badge_id,
+        layout_seed: file.layout_seed,
+    };
+    let kind = parse_kind(file.kind.as_deref())?;
+    if !file.start.x.is_finite() || !file.start.z.is_finite() || !file.start.heading_rad.is_finite()
+    {
+        return Err(CourseError::new("start pose is not finite"));
+    }
+    if file.segments.is_empty() {
+        return Err(CourseError::new("course needs at least one segment"));
+    }
+    if file.grade.is_empty() {
+        return Err(CourseError::new("course needs a grade profile"));
+    }
+
+    let placed = place_segments(&file)?;
+    let horizontal_m = placed
+        .last()
+        .map(|seg| seg.s0 + horizontal_len(&seg.kind))
+        .unwrap_or(0.0);
+    if horizontal_m < 1.0 {
+        return Err(CourseError::new("horizontal length must be at least 1 m"));
+    }
+    let closed = file.closed;
+    if closed {
+        let (end_x, end_z, end_h) = end_pose(&placed);
+        let gap = (end_x - file.start.x).hypot(end_z - file.start.z);
+        if gap > POSITION_TOL_M {
+            return Err(CourseError::new(format!(
+                "path does not close: gap is {gap} m"
+            )));
+        }
+        let heading_gap = angle_diff(end_h, file.start.heading_rad).abs();
+        if heading_gap > HEADING_TOL_RAD {
+            return Err(CourseError::new(format!(
+                "heading does not close: error is {heading_gap} rad"
+            )));
+        }
+    }
+
+    let grade = parse_grade(&file.grade, horizontal_m, closed)?;
+    let mut ascent = 0.0;
+    let mut descent = 0.0;
+    for span in &grade {
+        let (up, down) = span.ascent_descent();
+        ascent += up;
+        descent += down;
+    }
+    if closed {
+        let net = ascent - descent;
+        if net.abs() > ELEVATION_TOL_M {
+            return Err(CourseError::new(format!(
+                "net elevation is {net} m; a closed loop must return to the datum"
+            )));
+        }
+    }
+
+    let draft = Course {
+        name: file.name,
+        meta,
+        closed,
+        reversed: false,
+        length_m: 0.0,
+        horizontal_m,
+        total_ascent_m: ascent as f32,
+        placed,
+        grade,
+        kind,
+        surfaces: Vec::new(),
+        crossings: Vec::new(),
+        zones: Vec::new(),
+        landmarks: Vec::new(),
+        named_segments: Vec::new(),
+        galleries: Vec::new(),
+        branch_roads: Vec::new(),
+        rivers: Vec::new(),
+        water_table_y: file.water_table_y,
+        s_h_at_s3d: Vec::new(),
+    };
+    let (length_m, s_h_at_s3d) = build_arc_table(&draft);
+    let crossings = parse_crossings(&file.crossings, length_m)?;
+    let surfaces = parse_surfaces(&file.surfaces, length_m, kind)?;
+    let zones = parse_zones(&file.zones, length_m)?;
+    let landmarks = parse_landmarks(&file.landmarks, length_m)?;
+    let named_segments = parse_named_segments(&file.named_segments, length_m)?;
+    let galleries = parse_galleries(&file.galleries, length_m)?;
+    let branch_roads = parse_branch_roads(&file.branch_roads, length_m)?;
+    let rivers = parse_rivers(&file.rivers)?;
+    Ok(Course {
+        length_m,
+        s_h_at_s3d,
+        crossings,
+        surfaces,
+        zones,
+        landmarks,
+        named_segments,
+        galleries,
+        branch_roads,
+        rivers,
+        ..draft
+    })
+}
+
+fn parse_zones(file: &[CourseZoneFile], lap_length_m: f64) -> Result<Vec<CourseZone>, CourseError> {
+    let mut zones = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let id = entry.id.trim();
+        if id.is_empty() {
+            return Err(CourseError::new(format!(
+                "zone {index} id must not be empty"
+            )));
+        }
+        if !entry.start_m.is_finite() || !entry.end_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "zone {index} distances must be finite"
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "zone {index} start_m must be non-negative"
+            )));
+        }
+        if entry.end_m <= entry.start_m {
+            return Err(CourseError::new(format!(
+                "zone {index} start_m must be less than end_m"
+            )));
+        }
+        if entry.end_m > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "zone {index} ends at {} m past the {lap_length_m} m lap",
+                entry.end_m
+            )));
+        }
+        if !entry.scatter_density.is_finite() || !(0.0..=3.0).contains(&entry.scatter_density) {
+            return Err(CourseError::new(format!(
+                "zone {index} scatter_density {} must be within 0.0..=3.0",
+                entry.scatter_density
+            )));
+        }
+        zones.push(CourseZone {
+            id: id.to_owned(),
+            start_m: entry.start_m,
+            end_m: entry.end_m,
+            enclosure: entry.enclosure,
+            cut_side: entry.cut_side,
+            scatter_density: entry.scatter_density,
+            crowds: entry.crowds,
+            furniture: entry.furniture,
+        });
+    }
+    let mut order: Vec<usize> = (0..zones.len()).collect();
+    order.sort_by(|&a, &b| zones[a].start_m.total_cmp(&zones[b].start_m));
+    for pair in order.windows(2) {
+        let left = &zones[pair[0]];
+        let right = &zones[pair[1]];
+        if left.end_m > right.start_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "zone {} overlaps zone {}",
+                pair[0], pair[1]
+            )));
+        }
+    }
+    Ok(order.into_iter().map(|i| zones[i].clone()).collect())
+}
+
+fn parse_landmarks(
+    file: &[PinnedLandmarkFile],
+    lap_length_m: f64,
+) -> Result<Vec<PinnedLandmark>, CourseError> {
+    let mut landmarks = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let id = entry.id.trim();
+        if id.is_empty() {
+            return Err(CourseError::new(format!(
+                "landmark {index} id must not be empty"
+            )));
+        }
+        if !entry.distance_m.is_finite()
+            || entry.distance_m < 0.0
+            || entry.distance_m > lap_length_m + 1.0e-9
+        {
+            return Err(CourseError::new(format!(
+                "landmark {index} distance_m {} must be within 0.0..={lap_length_m}",
+                entry.distance_m
+            )));
+        }
+        if !entry.road_m.is_finite() || !(0.0..=150.0).contains(&entry.road_m) {
+            return Err(CourseError::new(format!(
+                "landmark {index} road_m {} must be within 0.0..=150.0",
+                entry.road_m
+            )));
+        }
+        if !entry.footprint_m.is_finite() || !(1.0..=80.0).contains(&entry.footprint_m) {
+            return Err(CourseError::new(format!(
+                "landmark {index} footprint_m {} must be within 1.0..=80.0",
+                entry.footprint_m
+            )));
+        }
+        landmarks.push(PinnedLandmark {
+            id: id.to_owned(),
+            distance_m: entry.distance_m,
+            side: entry.side,
+            road_m: entry.road_m,
+            footprint_m: entry.footprint_m,
+            parallel_to_road: entry.parallel_to_road,
+        });
+    }
+    landmarks.sort_by(|a, b| a.distance_m.total_cmp(&b.distance_m));
+    Ok(landmarks)
+}
+
+fn parse_named_segments(
+    file: &[NamedSegmentFile],
+    lap_length_m: f64,
+) -> Result<Vec<NamedSegment>, CourseError> {
+    let mut segments = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let id = entry.id.trim();
+        if id.is_empty() {
+            return Err(CourseError::new(format!(
+                "named_segment {index} id must not be empty"
+            )));
+        }
+        let name = entry.name.trim();
+        if name.is_empty() {
+            return Err(CourseError::new(format!(
+                "named_segment {index} name must not be empty"
+            )));
+        }
+        if !entry.start_m.is_finite() || !entry.end_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "named_segment {index} distances must be finite"
+            )));
+        }
+        if entry.start_m < 0.0 || entry.start_m > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "named_segment {index} start_m {} must be within 0.0..={lap_length_m}",
+                entry.start_m
+            )));
+        }
+        if entry.end_m < 0.0 || entry.end_m > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "named_segment {index} end_m {} must be within 0.0..={lap_length_m}",
+                entry.end_m
+            )));
+        }
+        if (entry.start_m - entry.end_m).abs() < 1.0e-6 {
+            return Err(CourseError::new(format!(
+                "named_segment {index} start_m and end_m must differ"
+            )));
+        }
+        let category = match entry.category.as_deref() {
+            Some(raw) => {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    return Err(CourseError::new(format!(
+                        "named_segment {index} category must not be empty"
+                    )));
+                }
+                Some(trimmed.to_owned())
+            }
+            None => None,
+        };
+        segments.push(NamedSegment {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            kind: entry.kind,
+            start_m: entry.start_m,
+            end_m: entry.end_m,
+            category,
+        });
+    }
+    Ok(segments)
+}
+
+fn parse_galleries(
+    file: &[CourseGalleryFile],
+    lap_length_m: f64,
+) -> Result<Vec<CourseGallery>, CourseError> {
+    let mut galleries = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.start_m.is_finite() || !entry.length_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "gallery {index} distances must be finite"
+            )));
+        }
+        if entry.length_m < 8.0 {
+            return Err(CourseError::new(format!(
+                "gallery {index} length_m {} must be at least 8.0 m",
+                entry.length_m
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "gallery {index} start_m must be non-negative"
+            )));
+        }
+        let end = entry.start_m + entry.length_m;
+        if end > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "gallery {index} ends at {end} m past the {lap_length_m} m lap"
+            )));
+        }
+        galleries.push(CourseGallery {
+            start_m: entry.start_m,
+            length_m: entry.length_m,
+            kind: entry.kind,
+            open_side: entry.open_side,
+        });
+    }
+    let mut order: Vec<usize> = (0..galleries.len()).collect();
+    order.sort_by(|&a, &b| galleries[a].start_m.total_cmp(&galleries[b].start_m));
+    for pair in order.windows(2) {
+        let left = &galleries[pair[0]];
+        let right = &galleries[pair[1]];
+        if left.start_m + left.length_m > right.start_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "gallery {} overlaps gallery {}",
+                pair[0], pair[1]
+            )));
+        }
+    }
+    Ok(order.into_iter().map(|i| galleries[i].clone()).collect())
+}
+
+fn branch_side_valid(side: LandmarkSide) -> bool {
+    matches!(side, LandmarkSide::Left | LandmarkSide::Right)
+}
+
+fn parse_branch_roads(
+    file: &[BranchRoadFile],
+    lap_length_m: f64,
+) -> Result<Vec<BranchRoad>, CourseError> {
+    let mut branches = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.at_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "branch_road {index} at_m must be finite"
+            )));
+        }
+        if entry.at_m < 0.0 || entry.at_m >= lap_length_m - 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "branch_road {index} at_m {} must be within 0.0..{lap_length_m}",
+                entry.at_m
+            )));
+        }
+        if !branch_side_valid(entry.side) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} side must be left or right"
+            )));
+        }
+        if !entry.angle_deg.is_finite() || !(20.0..=160.0).contains(&entry.angle_deg) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} angle_deg {} must be within 20.0..=160.0",
+                entry.angle_deg
+            )));
+        }
+        if !entry.length_m.is_finite() || !(15.0..=250.0).contains(&entry.length_m) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} length_m {} must be within 15.0..=250.0",
+                entry.length_m
+            )));
+        }
+        if !entry.width_m.is_finite() || !(3.0..=9.0).contains(&entry.width_m) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} width_m {} must be within 3.0..=9.0",
+                entry.width_m
+            )));
+        }
+        if !entry.grade_pct.is_finite() || !(-18.0..=18.0).contains(&entry.grade_pct) {
+            return Err(CourseError::new(format!(
+                "branch_road {index} grade_pct {} must be within -18.0..=18.0",
+                entry.grade_pct
+            )));
+        }
+        let label = match entry.label.as_deref() {
+            Some(raw) => {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    return Err(CourseError::new(format!(
+                        "branch_road {index} label must not be empty"
+                    )));
+                }
+                Some(trimmed.to_owned())
+            }
+            None => None,
+        };
+        branches.push(BranchRoad {
+            at_m: entry.at_m,
+            side: entry.side,
+            angle_deg: entry.angle_deg,
+            length_m: entry.length_m,
+            width_m: entry.width_m,
+            surface: entry.surface,
+            grade_pct: entry.grade_pct,
+            closed_gate: entry.closed_gate,
+            label,
+        });
+    }
+    branches.sort_by(|a, b| a.at_m.total_cmp(&b.at_m));
+    Ok(branches)
+}
+
+fn parse_kind(kind: Option<&str>) -> Result<CourseKind, CourseError> {
+    match kind.map(str::trim).unwrap_or("road") {
+        "road" => Ok(CourseKind::Road),
+        "trail" => Ok(CourseKind::Trail),
+        other => Err(CourseError::new(format!("kind '{other}' is not valid"))),
+    }
+}
+
+fn parse_surfaces(
+    file: &[SurfaceSpanFile],
+    lap_length_m: f64,
+    kind: CourseKind,
+) -> Result<Vec<SurfaceSpan>, CourseError> {
+    let mut surfaces = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.start_m.is_finite() || !entry.length_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "surface span {index} distances must be finite"
+            )));
+        }
+        if entry.length_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "surface span {index} length_m must be positive"
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "surface span {index} start_m must be non-negative"
+            )));
+        }
+        let end = entry.start_m + entry.length_m;
+        if end > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "surface span {index} ends at {end} m past the {lap_length_m} m lap"
+            )));
+        }
+        if matches!(kind, CourseKind::Trail)
+            && !matches!(entry.surface, RoadSurface::Gravel | RoadSurface::OffRoad)
+        {
+            return Err(CourseError::new(format!(
+                "surface span {index} on a trail must be gravel or off-road"
+            )));
+        }
+        surfaces.push(SurfaceSpan {
+            start_m: entry.start_m,
+            length_m: entry.length_m,
+            surface: entry.surface,
+        });
+    }
+    let mut order: Vec<usize> = (0..surfaces.len()).collect();
+    order.sort_by(|&a, &b| {
+        surfaces[a]
+            .start_m
+            .partial_cmp(&surfaces[b].start_m)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    for pair in order.windows(2) {
+        let left = surfaces[pair[0]];
+        let right = surfaces[pair[1]];
+        if left.start_m + left.length_m > right.start_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "surface span {} overlaps surface span {}",
+                pair[0], pair[1]
+            )));
+        }
+    }
+    surfaces = order.into_iter().map(|index| surfaces[index]).collect();
+
+    if matches!(kind, CourseKind::Trail) {
+        if surfaces.is_empty() {
+            return Err(CourseError::new(
+                "trail needs surface spans that cover the lap",
+            ));
+        }
+        let mut cursor = 0.0;
+        for (index, span) in surfaces.iter().enumerate() {
+            if span.start_m > cursor + SURFACE_GAP_TOL_M {
+                return Err(CourseError::new(format!(
+                    "surface span {index} leaves a gap before {} m on a trail",
+                    span.start_m
+                )));
+            }
+            cursor = (span.start_m + span.length_m).max(cursor);
+        }
+        if lap_length_m - cursor > SURFACE_GAP_TOL_M {
+            return Err(CourseError::new(format!(
+                "trail surface spans end at {cursor} m but the lap is {lap_length_m} m"
+            )));
+        }
+    }
+    Ok(surfaces)
+}
+
+fn parse_crossings(file: &[CrossingFile], lap_length_m: f64) -> Result<Vec<Crossing>, CourseError> {
+    let mut crossings = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.start_m.is_finite() || !entry.length_m.is_finite() || !entry.drop_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "crossing {index} distances must be finite"
+            )));
+        }
+        if entry.length_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "crossing {index} length_m must be positive"
+            )));
+        }
+        if entry.drop_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "crossing {index} drop_m must be positive"
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "crossing {index} start_m must be non-negative"
+            )));
+        }
+        let end = entry.start_m + entry.length_m;
+        if end > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "crossing {index} ends at {end} m past the {lap_length_m} m lap"
+            )));
+        }
+        crossings.push(Crossing {
+            start_m: entry.start_m,
+            length_m: entry.length_m,
+            drop_m: entry.drop_m,
+            surface: entry.surface,
+            style: entry.style,
+        });
+    }
+    let mut order: Vec<usize> = (0..crossings.len()).collect();
+    order.sort_by(|&a, &b| {
+        crossings[a]
+            .start_m
+            .partial_cmp(&crossings[b].start_m)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    for pair in order.windows(2) {
+        let left = crossings[pair[0]];
+        let right = crossings[pair[1]];
+        if left.start_m + left.length_m > right.start_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "crossing {} overlaps crossing {}",
+                pair[0], pair[1]
+            )));
+        }
+    }
+    Ok(crossings)
+}
+
+fn parse_rivers(file: &[CourseRiverFile]) -> Result<Vec<CourseRiver>, CourseError> {
+    let mut rivers = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        let id = entry.id.trim();
+        if id.is_empty() {
+            return Err(CourseError::new(format!(
+                "river {index} id must not be empty"
+            )));
+        }
+        if !entry.width_m.is_finite() || entry.width_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "river {index} width_m must be finite and positive"
+            )));
+        }
+        if !entry.depth_m.is_finite() || entry.depth_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "river {index} depth_m must be finite and positive"
+            )));
+        }
+        if entry.points.len() < 2 {
+            return Err(CourseError::new(format!(
+                "river {index} needs at least two points"
+            )));
+        }
+        for (pt_index, point) in entry.points.iter().enumerate() {
+            if !point.x.is_finite() || !point.z.is_finite() || !point.water_y.is_finite() {
+                return Err(CourseError::new(format!(
+                    "river {index} point {pt_index} coordinates must be finite"
+                )));
+            }
+        }
+        rivers.push(CourseRiver {
+            id: id.to_owned(),
+            width_m: entry.width_m,
+            depth_m: entry.depth_m,
+            points: entry.points.clone(),
+        });
+    }
+    Ok(rivers)
+}
+
+pub(crate) fn horizontal_len(kind: &SegKind) -> f64 {
+    match *kind {
+        SegKind::Line { length } => length,
+        SegKind::Arc { radius, angle } => radius * angle.abs(),
+    }
+}
+
+fn place_segments(file: &CourseFile) -> Result<Vec<Placed>, CourseError> {
+    let mut placed = Vec::with_capacity(file.segments.len());
+    let mut x = file.start.x;
+    let mut z = file.start.z;
+    let mut heading = file.start.heading_rad;
+    let mut s = 0.0;
+    for (index, segment) in file.segments.iter().enumerate() {
+        let kind = match *segment {
+            SegmentFile::Line { length_m } => {
+                if !length_m.is_finite() || length_m <= 0.0 {
+                    return Err(CourseError::new(format!(
+                        "segment {index} line length must be finite and positive"
+                    )));
+                }
+                SegKind::Line { length: length_m }
+            }
+            SegmentFile::Arc {
+                radius_m,
+                angle_rad,
+            } => {
+                if !radius_m.is_finite() || radius_m <= 0.1 {
+                    return Err(CourseError::new(format!(
+                        "segment {index} arc radius must be finite and greater than 0.1 m"
+                    )));
+                }
+                if !angle_rad.is_finite()
+                    || angle_rad.abs() < 1.0e-6
+                    || angle_rad.abs() > std::f64::consts::TAU + 1.0e-4
+                {
+                    return Err(CourseError::new(format!(
+                        "segment {index} arc angle must be finite, non-zero, and at most one turn"
+                    )));
+                }
+                SegKind::Arc {
+                    radius: radius_m,
+                    angle: angle_rad,
+                }
+            }
+        };
+        placed.push(Placed {
+            s0: s,
+            x,
+            z,
+            heading,
+            kind,
+        });
+        let len = horizontal_len(&placed[index].kind);
+        let (nx, nz, nh) = match placed[index].kind {
+            SegKind::Line { length } => sample_line(x, z, heading, length),
+            SegKind::Arc { radius, angle } => {
+                sample_arc(x, z, heading, radius, angle, radius * angle.abs())
+            }
+        };
+        x = nx;
+        z = nz;
+        heading = nh;
+        s += len;
+    }
+    Ok(placed)
+}
+
+fn end_pose(placed: &[Placed]) -> (f64, f64, f64) {
+    let Some(last) = placed.last() else {
+        return (0.0, 0.0, 0.0);
+    };
+    match last.kind {
+        SegKind::Line { length } => sample_line(last.x, last.z, last.heading, length),
+        SegKind::Arc { radius, angle } => sample_arc(
+            last.x,
+            last.z,
+            last.heading,
+            radius,
+            angle,
+            radius * angle.abs(),
+        ),
+    }
+}
+
+fn parse_grade(
+    files: &[GradeFile],
+    horizontal_m: f64,
+    closed: bool,
+) -> Result<Vec<GradeSpan>, CourseError> {
+    let mut spans = Vec::with_capacity(files.len());
+    let mut previous: Option<f64> = None;
+    for (index, file) in files.iter().enumerate() {
+        let span = match *file {
+            GradeFile::Hold {
+                length_m,
+                grade_pct,
+            } => {
+                check_span_length(index, length_m)?;
+                check_grade_value(index, grade_pct)?;
+                if closed
+                    && let Some(prev) = previous
+                    && (prev - grade_pct).abs() > GRADE_MATCH_TOL
+                {
+                    return Err(CourseError::new(format!(
+                        "grade jump at span {index}: {prev}% to {grade_pct}%"
+                    )));
+                }
+                previous = Some(grade_pct);
+                GradeSpan::Hold {
+                    length: length_m,
+                    grade_pct,
+                }
+            }
+            GradeFile::Smooth {
+                length_m,
+                to_grade_pct,
+            } => {
+                check_span_length(index, length_m)?;
+                check_grade_value(index, to_grade_pct)?;
+                let from_pct = previous.unwrap_or(0.0);
+                check_grade_value(index, from_pct)?;
+                previous = Some(to_grade_pct);
+                GradeSpan::Smooth {
+                    length: length_m,
+                    from_pct,
+                    to_pct: to_grade_pct,
+                }
+            }
+            GradeFile::Wave {
+                length_m,
+                amplitude_pct,
+                cycles,
+            } => {
+                check_span_length(index, length_m)?;
+                check_grade_value(index, amplitude_pct)?;
+                check_grade_value(index, -amplitude_pct)?;
+                if cycles == 0 || cycles > 64 {
+                    return Err(CourseError::new(format!(
+                        "grade span {index} wave cycles must be from 1 to 64"
+                    )));
+                }
+                let from = previous.unwrap_or(0.0);
+                if from.abs() > GRADE_MATCH_TOL {
+                    return Err(CourseError::new(format!(
+                        "grade span {index} wave must start from 0% grade, not {from}%"
+                    )));
+                }
+                previous = Some(0.0);
+                GradeSpan::Wave {
+                    length: length_m,
+                    amplitude_pct,
+                    cycles,
+                }
+            }
+        };
+        spans.push(span);
+    }
+    let sum: f64 = spans.iter().map(GradeSpan::length).sum();
+    if (sum - horizontal_m).abs() > SPAN_SUM_TOL_M {
+        return Err(CourseError::new(format!(
+            "grade spans cover {sum} m but the horizontal length is {horizontal_m} m"
+        )));
+    }
+    if closed {
+        let start = spans[0].start_grade();
+        let end = spans.last().map(GradeSpan::end_grade).unwrap_or(start);
+        if (start - end).abs() > GRADE_MATCH_TOL {
+            return Err(CourseError::new(format!(
+                "grade does not match across the start line: {end}% into {start}%"
+            )));
+        }
+    }
+    Ok(spans)
+}
+
+fn check_span_length(index: usize, length_m: f64) -> Result<(), CourseError> {
+    if !length_m.is_finite() || length_m <= 0.0 {
+        Err(CourseError::new(format!(
+            "grade span {index} length must be finite and positive"
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+fn check_grade_value(index: usize, grade_pct: f64) -> Result<(), CourseError> {
+    if !grade_pct.is_finite() || grade_pct.abs() > MAX_ABS_GRADE_PCT {
+        Err(CourseError::new(format!(
+            "grade span {index} grade must be finite and within ±{MAX_ABS_GRADE_PCT}%"
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+fn build_arc_table(course: &Course) -> (f64, Vec<f64>) {
+    const DH: f64 = 0.05;
+    let mut samples = Vec::new();
+    let mut s_h = 0.0;
+    let mut s_3d = 0.0;
+    samples.push((0.0, 0.0));
+    while s_h < course.horizontal_m - 1.0e-9 {
+        let dh = DH.min(course.horizontal_m - s_h);
+        let g0 = course.grade_at_h(s_h);
+        let gm = course.grade_at_h(s_h + 0.5 * dh);
+        let g1 = course.grade_at_h(s_h + dh);
+        let factor = |grade: f64| (1.0 + (grade / 100.0).powi(2)).sqrt();
+        let ds = dh / 6.0 * (factor(g0) + 4.0 * factor(gm) + factor(g1));
+        s_h += dh;
+        s_3d += ds;
+        samples.push((s_h, s_3d));
+    }
+    if let Some(last) = samples.last_mut() {
+        last.0 = course.horizontal_m;
+    }
+    let length = s_3d;
+    let n = ((length / 0.25).round() as usize).max(8);
+    let step = length / n as f64;
+    let mut table = vec![0.0; n + 1];
+    let mut j = 0;
+    for (i, slot) in table.iter_mut().enumerate().skip(1).take(n - 1) {
+        let target = i as f64 * step;
+        while j + 1 < samples.len() && samples[j + 1].1 < target {
+            j += 1;
+        }
+        let (h0, z0) = samples[j];
+        let (h1, z1) = samples
+            .get(j + 1)
+            .copied()
+            .unwrap_or((course.horizontal_m, length));
+        let t = if z1 > z0 {
+            ((target - z0) / (z1 - z0)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        *slot = h0 + (h1 - h0) * t;
+    }
+    table[n] = course.horizontal_m;
+    (length, table)
+}

@@ -1,0 +1,14 @@
+{
+  "id": "abandoned_house",
+  "aliases": [],
+  "props": [
+    { "name": "House", "id": "pp_abandoned_house", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 2.8815927, "scale": 1.0 },
+    { "name": "Well", "id": "pp_abandoned_well", "x": -6.8, "y": 0.0, "z": -2.0, "yaw": 3.3615927, "scale": 1.0 },
+    { "name": "DeadTree", "id": "pp_dead_tree_alpine_2", "x": -8.0, "y": 0.0, "z": 2.5, "yaw": 0.2, "scale": 1.0 },
+    { "name": "YardBushA", "id": "pp_dead_bush_desert_1", "x": 5.5, "y": 0.0, "z": 4.5, "yaw": 0.4, "scale": 1.0 },
+    { "name": "YardBushB", "id": "pp_dead_bush_desert_2", "x": -4.5, "y": 0.0, "z": 5.5, "yaw": 0.9, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "tiled_run", "name": "Wall", "tile": "abandoned_wall", "x": 6.8, "y": 0.0, "z": -3.0, "dir_x": 1.0, "dir_z": 0.0, "count": 2 }
+  ]
+}

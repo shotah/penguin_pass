@@ -1,0 +1,14 @@
+{
+  "id": "abandoned_wooden_house",
+  "aliases": [],
+  "props": [
+    { "name": "Cabin", "id": "pp_abandoned_wooden_house", "x": -2.0, "y": 0.0, "z": 0.0, "yaw": 3.3815927, "scale": 1.0 },
+    { "name": "Shed", "id": "pp_abandoned_shed", "x": 7.5, "y": 0.0, "z": 2.5, "yaw": 2.7915927, "scale": 1.0 },
+    { "name": "Well", "id": "pp_abandoned_well", "x": 3.8, "y": 0.0, "z": -2.5, "yaw": 2.9615927, "scale": 1.0 },
+    { "name": "BushA", "id": "pp_dead_bush_desert_2", "x": 4.0, "y": 0.0, "z": 6.0, "yaw": 0.5, "scale": 1.0 },
+    { "name": "BushB", "id": "pp_dead_bush_desert_2", "x": -6.5, "y": 0.0, "z": 5.0, "yaw": 1.1, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "tiled_run", "name": "Fence", "tile": "abandoned_fence", "x": -16.5, "y": 0.0, "z": -2.5, "dir_x": 1.0, "dir_z": 0.0, "count": 3 }
+  ]
+}

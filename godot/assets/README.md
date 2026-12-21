@@ -6,8 +6,9 @@ worker loads them. Nothing in this directory is imported yet, and there is
 no scene.
 
 The credits, the load path, and what was rejected are in `docs/assets.md`.
-`manifest.json` is the index the scatterer should read. Paths in it are
-`res://` paths from the Godot project in `godot/`.
+`manifests/*.json` is the catalog the scatterer should read. Each family file is
+`{ "assets": [ ... ] }`. Paths in a row are `res://` paths from the Godot
+project in `godot/`. See `docs/assets.md` for which file owns which ids.
 
 ## Rules for adding a pack
 
@@ -21,7 +22,8 @@ The credits, the load path, and what was rejected are in `docs/assets.md`.
    game will load.
 3. Prefer one glTF or GLB. Do not also commit the FBX, blend, or OBJ of the
    same mesh. Keep textures at 1K or 2K.
-4. Add one `manifest.json` entry per file the game can scatter or apply.
+4. Add one row to the matching family file under `manifests/` per file the game
+   can scatter or apply.
    Every `path` must exist. Models need a triangle count and a measured
    bounding box from Godot, not a guess.
 5. Stay near the size of the current library. The budget for this directory

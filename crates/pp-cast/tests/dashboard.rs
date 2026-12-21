@@ -185,6 +185,15 @@ async fn dashboard_html_lists_the_tiles() {
     }
     assert!(html.contains("reconnecting"));
     assert!(html.contains("EventSource"));
+    assert!(html.contains("pollFallback"));
+    assert!(html.contains("pollApis"));
+    assert!(html.contains("streamIsLive"));
+    assert!(html.contains("wakePoll"));
+    assert!(html.contains("apiUrl"));
+    assert!(html.contains("pollCarriesLive"));
+    assert!(html.contains("clearTimeout"));
+    assert!(!html.contains("streamNeedsPoll"));
+    assert!(!html.contains("telemetryStaleMs"));
     assert!(!html.contains("https://"));
     assert!(!html.contains("http://"));
     assert!(!html.contains("<script src"));

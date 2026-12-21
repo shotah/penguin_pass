@@ -1,0 +1,265 @@
+{
+  "assets": [
+    {
+      "id": "ground_forest",
+      "pack": "polyhaven",
+      "kind": "ground_texture",
+      "path": "res://assets/third_party/polyhaven/textures/forest_ground_06_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/third_party/polyhaven/textures/forest_ground_06_diff_1k.jpg",
+        "normal": "res://assets/third_party/polyhaven/textures/forest_ground_06_nor_gl_1k.jpg",
+        "roughness": "res://assets/third_party/polyhaven/textures/forest_ground_06_rough_1k.jpg"
+      },
+      "normal_space": "opengl",
+      "tile_m": 4.0,
+      "native_sample_m": 2.11,
+      "notes": "Forest soil. Native sample is 2.11 m; 4 m keeps the twigs small."
+    },
+    {
+      "id": "ground_gravel",
+      "pack": "polyhaven",
+      "kind": "ground_texture",
+      "path": "res://assets/third_party/polyhaven/textures/gravel_ground_01_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/third_party/polyhaven/textures/gravel_ground_01_diff_1k.jpg",
+        "normal": "res://assets/third_party/polyhaven/textures/gravel_ground_01_nor_gl_1k.jpg",
+        "roughness": "res://assets/third_party/polyhaven/textures/gravel_ground_01_rough_1k.jpg"
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.0,
+      "native_sample_m": 3.0,
+      "notes": "Road shoulder. Native sample is 3 m."
+    },
+    {
+      "id": "ground_meadow",
+      "pack": "ambientcg-grass001",
+      "kind": "ground_texture",
+      "path": "res://assets/third_party/ambientcg-grass001/textures/Grass001_1K-JPG_Color.jpg",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/third_party/ambientcg-grass001/textures/Grass001_1K-JPG_Color.jpg",
+        "normal": "res://assets/third_party/ambientcg-grass001/textures/Grass001_1K-JPG_NormalGL.jpg",
+        "roughness": "res://assets/third_party/ambientcg-grass001/textures/Grass001_1K-JPG_Roughness.jpg"
+      },
+      "normal_space": "opengl",
+      "tile_m": 4.0,
+      "native_sample_m": 1.4,
+      "notes": "Photographed lawn, 1.4 m sample. Tile at 4 m so the blades stay soft next to the painted trees."
+    },
+    {
+      "id": "ground_rock",
+      "pack": "polyhaven",
+      "kind": "ground_texture",
+      "path": "res://assets/third_party/polyhaven/textures/rock_ground_02_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/third_party/polyhaven/textures/rock_ground_02_diff_1k.jpg",
+        "normal": "res://assets/third_party/polyhaven/textures/rock_ground_02_nor_gl_1k.jpg",
+        "roughness": "res://assets/third_party/polyhaven/textures/rock_ground_02_rough_1k.jpg"
+      },
+      "normal_space": "opengl",
+      "tile_m": 6.0,
+      "native_sample_m": 3.0,
+      "notes": "Loose scree. Native sample is 3 m."
+    },
+    {
+      "id": "ground_sand",
+      "pack": "polyhaven",
+      "kind": "ground_texture",
+      "path": "res://assets/third_party/polyhaven/textures/sand_01_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/third_party/polyhaven/textures/sand_01_diff_1k.jpg",
+        "normal": "",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 4.0,
+      "native_sample_m": 1.5,
+      "notes": "Dry trampled sand. Albedo only; the terrain shader does not read a normal. Tile at 4 m."
+    },
+    {
+      "id": "ground_snow",
+      "pack": "polyhaven",
+      "kind": "ground_texture",
+      "path": "res://assets/third_party/polyhaven/textures/snow_02_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/third_party/polyhaven/textures/snow_02_diff_1k.jpg",
+        "normal": "res://assets/third_party/polyhaven/textures/snow_02_nor_gl_1k.jpg",
+        "roughness": "res://assets/third_party/polyhaven/textures/snow_02_rough_1k.jpg"
+      },
+      "normal_space": "opengl",
+      "tile_m": 8.0,
+      "native_sample_m": 2.0,
+      "notes": "Soft snow. Native sample is 2 m; tile wider so the footprints do not repeat every stride."
+    },
+    {
+      "id": "road_asphalt",
+      "pack": "polyhaven",
+      "kind": "road_texture",
+      "path": "res://assets/third_party/polyhaven/textures/asphalt_01_diff_1k.jpg",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/third_party/polyhaven/textures/asphalt_01_diff_1k.jpg",
+        "normal": "res://assets/third_party/polyhaven/textures/asphalt_01_nor_gl_1k.jpg",
+        "roughness": "res://assets/third_party/polyhaven/textures/asphalt_01_rough_1k.jpg"
+      },
+      "normal_space": "opengl",
+      "tile_m": 4.0,
+      "native_sample_m": 2.08,
+      "notes": "Plain dark asphalt, no painted lane lines. Native sample is 2.08 m."
+    },
+    {
+      "id": "road_brick",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_brick.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_brick.png",
+        "normal": "res://assets/penguin-pass/textures/road_brick_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.0
+    },
+    {
+      "id": "road_cobble",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_cobble.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_cobble.png",
+        "normal": "res://assets/penguin-pass/textures/road_cobble_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.0
+    },
+    {
+      "id": "road_dirt",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_dirt.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_dirt.png",
+        "normal": "res://assets/penguin-pass/textures/road_dirt_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 4.0
+    },
+    {
+      "id": "road_gravel",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_gravel.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_gravel.png",
+        "normal": "res://assets/penguin-pass/textures/road_gravel_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 3.5
+    },
+    {
+      "id": "sky_morning",
+      "pack": "polyhaven",
+      "kind": "sky",
+      "path": "res://assets/third_party/polyhaven/sky/kloppenheim_06_puresky_2k.hdr",
+      "license": "CC0-1.0",
+      "resolution": [
+        2048,
+        1024
+      ],
+      "format": "hdr",
+      "notes": "Kloppenheim 06 pure sky, 2K equirectangular. Partly cloudy sunrise. No ground in the panorama."
+    },
+    {
+      "id": "trail_dirt",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/trail_dirt.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/trail_dirt.png",
+        "normal": "res://assets/penguin-pass/textures/trail_dirt_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 2.2
+    },
+    {
+      "id": "trail_gravel",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/trail_gravel.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/trail_gravel.png",
+        "normal": "res://assets/penguin-pass/textures/trail_gravel_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 2.0
+    }
+  ]
+}

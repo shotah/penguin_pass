@@ -10,5 +10,8 @@ publish.workspace = true
 pp-core = { path = "../pp-core" }
 pp-course = { path = "../pp-course" }
 
+[dev-dependencies]
+pp-course = { path = "../pp-course", features = ["test-fixture"] }
+
 [lints]
 workspace = true

@@ -591,6 +591,12 @@
   var litZone = -1;
   var previewDown = location.search.indexOf("preview=reconnecting") !== -1;
   var previewFeatures = location.search.indexOf("preview=features") !== -1;
+  var pollIntervalMs = 250;
+  var pollLiveMs = 1500;
+  var lastTelemetryMs = 0;
+  var streamSource = null;
+  var streamBroken = false;
+  var pollTimer = null;
 
   function dash() { return "\u2014"; }
   function missing(value) {
@@ -776,6 +782,11 @@
     }
     el.className = "trainer good";
     el.textContent = s.resistance === "controlled" ? name + " \u00b7 Resistance on" : name;
+  }
+  function noteTelemetry(fromStream) {
+    lastTelemetryMs = Date.now();
+    if (fromStream) streamBroken = false;
+    refreshStreamState();
   }
   function render(t) {
     latest = t;
@@ -1224,9 +1235,12 @@
     ctx.fillText("1 km", w, h - 2);
     ctx.textAlign = "left";
   }
+  function apiUrl(path) {
+    return path + "?_=" + String(Date.now());
+  }
   function loadJson(url, done) {
     var xhr = new XMLHttpRequest();
-    xhr.open("GET", url, true);
+    xhr.open("GET", apiUrl(url), true);
     xhr.onload = function () {
       if (xhr.status !== 200) return;
       var data;
@@ -1234,28 +1248,113 @@
       catch (e) { return; }
       done(data);
     };
+    xhr.onerror = function () {};
+    xhr.ontimeout = function () {};
+    xhr.timeout = 8000;
     xhr.send();
   }
-  function connect() {
+  function pollApis() {
+    loadJson("/api/telemetry", function (data) {
+      render(data);
+      noteTelemetry(false);
+    });
+    loadJson("/api/status", function (data) { renderStatus(data); });
+    loadJson("/api/course", applyCourse);
+  }
+  function pollCarriesLive() {
+    if (!lastTelemetryMs) return false;
+    return Date.now() - lastTelemetryMs < pollLiveMs;
+  }
+  function streamIsLive() {
+    if (pollCarriesLive()) return true;
+    if (!window.EventSource) return false;
+    if (!streamSource || streamBroken) return false;
+    return streamSource.readyState === 1;
+  }
+  function refreshStreamState() {
+    if (previewDown) return;
     if (!window.EventSource) {
-      poll();
+      if (lastTelemetryMs) showStream("live");
       return;
     }
-    var es = new EventSource("/events");
-    es.onopen = function () { showStream("live"); };
-    es.onerror = function () { showStream("reconnecting"); };
-    es.onmessage = function (ev) {
+    if (!streamSource) return;
+    if (streamIsLive()) {
+      showStream("live");
+      return;
+    }
+    if (!streamBroken && streamSource.readyState === 0) {
+      showStream("connecting");
+      return;
+    }
+    showStream("reconnecting");
+  }
+  function schedulePoll() {
+    if (pollTimer !== null) return;
+    pollTimer = setTimeout(function () {
+      pollTimer = null;
+      pollFallback();
+    }, pollIntervalMs);
+  }
+  function pollFallback() {
+    pollApis();
+    refreshStreamState();
+    schedulePoll();
+  }
+  function resetEventSource() {
+    if (!window.EventSource) return;
+    streamBroken = false;
+    if (streamSource) {
+      streamSource.close();
+      streamSource = null;
+    }
+    streamSource = new EventSource("/events");
+    streamSource.onopen = function () {
+      streamBroken = false;
+      refreshStreamState();
+    };
+    streamSource.onerror = function () {
+      streamBroken = true;
+      refreshStreamState();
+    };
+    streamSource.onmessage = function (ev) {
       var data;
       try { data = JSON.parse(ev.data); }
       catch (e) { return; }
       render(data);
+      noteTelemetry(true);
     };
-    es.addEventListener("status", function (ev) {
+    streamSource.addEventListener("status", function (ev) {
       var data;
       try { data = JSON.parse(ev.data); }
       catch (e) { return; }
       renderStatus(data);
     });
+  }
+  function connect() {
+    showStream("connecting");
+    pollFallback();
+    try {
+      resetEventSource();
+    } catch (e) {
+      streamBroken = true;
+      refreshStreamState();
+    }
+  }
+  function wakePoll() {
+    pollApis();
+    if (window.EventSource && streamBroken) {
+      try {
+        resetEventSource();
+      } catch (e) {
+        streamBroken = true;
+      }
+    }
+    refreshStreamState();
+    if (pollTimer !== null) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+    schedulePoll();
   }
   var courseStamp = "";
   function applyCourse(data) {
@@ -1275,12 +1374,6 @@
     document.getElementById("course-name").textContent = label;
     drawCharts();
   }
-  function poll() {
-    loadJson("/api/telemetry", function (data) { render(data); });
-    loadJson("/api/status", function (data) { renderStatus(data); });
-    loadJson("/api/course", applyCourse);
-    setTimeout(poll, 250);
-  }
   function holdWake() {
     if (!navigator.wakeLock || !navigator.wakeLock.request) return;
     navigator.wakeLock.request("screen").then(function () {}, function () {});
@@ -1293,13 +1386,28 @@
   });
   loadJson("/api/course", applyCourse);
   loadJson("/api/status", function (data) { renderStatus(data); });
-  loadJson("/api/telemetry", function (data) { render(data); });
+  loadJson("/api/telemetry", function (data) {
+    render(data);
+    noteTelemetry(false);
+  });
   showStream("connecting");
   if (previewFeatures) renderStatus(null);
   connect();
   holdWake();
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") holdWake();
+    if (document.visibilityState === "visible") {
+      holdWake();
+      wakePoll();
+    }
+  });
+  window.addEventListener("pageshow", function (ev) {
+    if (ev.persisted) wakePoll();
+  });
+  window.addEventListener("focus", function () {
+    wakePoll();
+  });
+  window.addEventListener("online", function () {
+    wakePoll();
   });
   window.onresize = function () { drawCharts(); };
   setTimeout(drawCharts, 60);

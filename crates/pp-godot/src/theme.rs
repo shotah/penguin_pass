@@ -1,13 +1,13 @@
 //! World look loaded from `res://themes/<name>.json`.
 //!
-//! Parsing and the checks live in `pp-view`. This module only reads the file
+//! Parsing and the checks live in `pp-theme`. This module only reads the file
 //! and turns RGB triples into Godot colours.
 
 use godot::classes::FileAccess;
 use godot::classes::file_access::ModeFlags;
 use godot::prelude::*;
 
-pub use pp_view::theme::{ScatterLayer, Theme};
+pub use pp_theme::{ScatterLayer, Theme};
 
 /// Environment variable that replaces the theme name for this process, for
 /// looking at a theme before the course picker can choose it.
@@ -23,7 +23,7 @@ pub fn load_named(name: &str) -> (Theme, bool) {
         .get_environment(THEME_OVERRIDE_ENV)
         .to_string();
     let name = if forced.is_empty() { name } else { &forced };
-    if !pp_view::theme::is_theme_name(name) {
+    if !pp_theme::is_theme_name(name) {
         godot_error!("Penguin Pass: '{name}' is not a theme name, using built-in theme");
         return (Theme::builtin(), true);
     }

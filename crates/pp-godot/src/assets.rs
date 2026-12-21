@@ -1,16 +1,17 @@
-//! Runtime asset library. Reads `res://assets/manifest.json` and loads glTF
-//! and images with `GLTFDocument` and `Image.load`. A missing manifest, a
-//! broken file, or an unknown id falls back to the procedural placeholders.
-//! The game still starts when `godot/assets/` is absent.
+//! Runtime asset library. Reads `res://assets/manifests/*.json` and loads glTF
+//! and images with `GLTFDocument` and `Image.load`. A missing manifests
+//! directory, a broken file, duplicate ids, or an unknown id falls back to the
+//! procedural placeholders. The game still starts when `godot/assets/` is absent.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 
 use godot::classes::base_material_3d::{DiffuseMode, Flags, SpecularMode, Transparency};
+use godot::classes::file_access::ModeFlags;
 use godot::classes::mesh::ArrayType;
 use godot::classes::{
-    GltfDocument, GltfState, Image, ImageTexture, Material, Mesh, MeshInstance3D, Node, Node3D,
-    StandardMaterial3D,
+    DirAccess, FileAccess, GltfDocument, GltfState, Image, ImageTexture, Material, Mesh,
+    MeshInstance3D, Node, Node3D, StandardMaterial3D,
 };
 use godot::global::Error;
 use godot::obj::Gd;
@@ -25,7 +26,7 @@ pub struct ScatterProp {
     pub mesh: Gd<Mesh>,
     /// Metres to raise the instance so its lowest vertex sits on the ground.
     pub lift: f32,
-    /// Horizontal bounding radius in metres from `manifest.json`.
+    /// Horizontal bounding radius in metres from the asset manifests.
     pub footprint_radius_m: f32,
 }
 
@@ -60,6 +61,9 @@ pub struct Catalog {
     models_loaded: Cell<i32>,
     textures_loaded: Cell<i32>,
     sky_loaded: Cell<i32>,
+    /// When `Some`, at most this many uncached glTF mesh loads may run until the
+    /// next `begin_upload_step`. `None` leaves cold loads unlimited (ride streaming).
+    cold_mesh_budget: Cell<Option<u32>>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -104,26 +108,54 @@ impl Catalog {
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
             sky_loaded: Cell::new(0),
+            cold_mesh_budget: Cell::new(None),
         }
     }
 
-    /// Load the manifest. A missing or unreadable file is an empty catalog.
+    /// Load manifest family files. A missing directory or a rejected file is an empty catalog.
     pub fn load() -> Self {
-        let Some(file) = godot::classes::FileAccess::open(
-            "res://assets/manifest.json",
-            godot::classes::file_access::ModeFlags::READ,
-        ) else {
-            godot_error!("Penguin Pass: assets/manifest.json missing, using placeholders");
+        const MANIFESTS_ROOT: &str = "res://assets/manifests";
+        let Some(dir) = DirAccess::open(MANIFESTS_ROOT) else {
+            godot_error!("Penguin Pass: assets/manifests missing, using placeholders");
             return Self::empty();
         };
-        let text = file.get_as_text().to_string();
-        match serde_json::from_str::<ManifestFile>(&text) {
-            Ok(file) => Self::from_entries(file.assets),
-            Err(error) => {
-                godot_error!("Penguin Pass: asset manifest rejected ({error})");
-                Self::empty()
+        let mut names = Vec::new();
+        for index in 0..dir.get_files().len() {
+            let Some(name) = dir.get_files().get(index) else {
+                continue;
+            };
+            let name = name.to_string();
+            if name.ends_with(".json") {
+                names.push(name);
             }
         }
+        names.sort();
+        let mut entries = Vec::new();
+        for name in &names {
+            let path = format!("{MANIFESTS_ROOT}/{name}");
+            let Some(file) = FileAccess::open(&path, ModeFlags::READ) else {
+                godot_error!("Penguin Pass: asset manifest '{path}' missing or unreadable");
+                return Self::empty();
+            };
+            let text = file.get_as_text().to_string();
+            match serde_json::from_str::<ManifestFile>(&text) {
+                Ok(manifest) => entries.extend(manifest.assets),
+                Err(error) => {
+                    godot_error!("Penguin Pass: asset manifest '{path}' rejected ({error})");
+                    return Self::empty();
+                }
+            }
+        }
+        let by_id: HashMap<String, usize> = entries
+            .iter()
+            .enumerate()
+            .map(|(index, entry)| (entry.id.clone(), index))
+            .collect();
+        if by_id.len() != entries.len() {
+            godot_error!("Penguin Pass: duplicate asset ids across manifests, using placeholders");
+            return Self::empty();
+        }
+        Self::from_entries(entries)
     }
 
     fn from_entries(entries: Vec<Entry>) -> Self {
@@ -143,6 +175,45 @@ impl Catalog {
             models_loaded: Cell::new(0),
             textures_loaded: Cell::new(0),
             sky_loaded: Cell::new(0),
+            cold_mesh_budget: Cell::new(None),
+        }
+    }
+
+    /// Pace cold glTF loads during one world-upload `step` (see W3).
+    pub fn begin_upload_step(&self, max_cold_meshes: u32) {
+        self.cold_mesh_budget.set(Some(max_cold_meshes));
+    }
+
+    /// Lift cold-load pacing (`flush_sync` and non-upload callers).
+    pub fn begin_upload_step_unlimited(&self) {
+        self.cold_mesh_budget.set(None);
+    }
+
+    /// Manifest entry exists but the single-mesh cache has no row yet.
+    pub fn mesh_pending(&self, id: &str) -> bool {
+        self.by_id.contains_key(id) && !self.meshes.borrow().contains_key(id)
+    }
+
+    /// Manifest entry exists but the part-mesh cache has no row yet.
+    pub fn part_mesh_pending(&self, id: &str) -> bool {
+        self.by_id.contains_key(id) && !self.part_meshes.borrow().contains_key(id)
+    }
+
+    /// Every scatter id for the layer is cached (success or failure).
+    pub fn scatter_layer_meshes_ready(&self, layer: &ScatterLayer) -> bool {
+        self.matching(&layer.kind, &layer.ids)
+            .iter()
+            .all(|index| self.meshes.borrow().contains_key(&self.entries[*index].id))
+    }
+
+    fn try_cold_mesh_load(&self) -> bool {
+        match self.cold_mesh_budget.get() {
+            None => true,
+            Some(0) => false,
+            Some(n) => {
+                self.cold_mesh_budget.set(Some(n - 1));
+                true
+            }
         }
     }
 
@@ -184,6 +255,9 @@ impl Catalog {
                     });
                 }
                 continue;
+            }
+            if !self.try_cold_mesh_load() {
+                break;
             }
             let loaded = load_gltf(&path).map(|mesh| ScatterProp {
                 mesh,
@@ -231,6 +305,9 @@ impl Catalog {
                 footprint_radius_m: prop.footprint_radius_m,
             });
         }
+        if !self.try_cold_mesh_load() {
+            return None;
+        }
         let loaded = load_gltf(&path).map(|mesh| ScatterProp {
             mesh,
             lift,
@@ -260,6 +337,9 @@ impl Catalog {
         if let Some(cached) = self.part_meshes.borrow().get(id) {
             return cached.clone();
         }
+        if !self.try_cold_mesh_load() {
+            return None;
+        }
         let loaded = load_gltf_parts(&path, true).map(|parts| PartProp {
             parts,
             footprint_radius_m,
@@ -283,6 +363,9 @@ impl Catalog {
         let footprint_radius_m = entry.footprint_radius_m;
         if let Some(cached) = self.rider_part_meshes.borrow().get(id) {
             return cached.clone();
+        }
+        if !self.try_cold_mesh_load() {
+            return None;
         }
         let loaded = load_gltf_parts(&path, false).map(|parts| PartProp {
             parts,

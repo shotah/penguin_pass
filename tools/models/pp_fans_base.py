@@ -37,7 +37,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MODELS_DIR = os.path.join(ROOT, "godot", "assets", "penguin-pass", "models")
 TEX_DIR = os.path.join(ROOT, "godot", "assets", "penguin-pass", "textures")
 PREVIEW_DIR = os.path.join(ROOT, "tools", "models", "previews")
-MANIFEST_PATH = os.path.join(ROOT, "godot", "assets", "manifest.json")
+MANIFEST_PATH = os.path.join(ROOT, "godot", "assets", "manifests", "cast.json")
 
 TEX_NAME = "fan_fabric.png"
 TEX_SIZE = 512

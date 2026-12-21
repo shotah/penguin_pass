@@ -83,7 +83,7 @@ Moonlit night ride on Millbrook Crossing with the cratered Moon, silver halo, st
 
 The title menu is a set of dedicated screens. The Course picker is two
 panes: the route list on one side, a live map and elevation profile on
-the other. Settings is grouped into five sections. Metrics, Trends, and
+the other. Settings is grouped into x count sections. Metrics, Trends, and
 Progress are full-width panels. **Rider & bike** is its own screen, with
 a live 3D preview of your rider, kit, and bike, ready for upcoming bike
 frames and unlockable characters. Layout rules are in
@@ -104,7 +104,7 @@ verified yet.
 
 ### Gravel rides
 
-Leave the tarmac. The two gravel courses follow dirt trails through pine
+Leave the tarmac. Gravel courses follow dirt trails through pine
 forest or open desert, a little steeper than the road version and with
 sharper descents. Course notes and themes are in
 [docs/course.md](docs/course.md).
@@ -125,10 +125,10 @@ Details are in [docs/coaching.md](docs/coaching.md).
 ## What you get
 
 - **Built-in loops** — Penguin Pass (16.5 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), plus rolling and mountain
-  routes, desert and flat roads, two gravel trails, and Endless Road where
+  routes, desert and flat roads, gravel trails, and Endless Road where
   the world streams in and never laps.
-- **Structured training** — Fifteen built-in workouts with ERG mode, Zwift
-  `.zwo` import, four 4-week training plans, personalized sprint and VO₂
+- **Structured training** — Built-in workouts with ERG mode, Zwift
+  `.zwo` import, 4-week training plans, personalized sprint and VO₂
   intervals from your peak curve, and TSS, IF, and kJ on the summary.
 - **Live numbers** — The ride console shows power with its training zone,
   cadence, heart rate, speed, grade, a profile of the next kilometre, and
@@ -144,7 +144,8 @@ Details are in [docs/coaching.md](docs/coaching.md).
 - **Your ride, your data** — Every outing saves as a FIT file; Strava
   upload uses your own API keys.
 - **Companion dashboard** — A web page on your LAN with live power, course
-  position, and more for a phone or tablet.
+  position, and more for a phone or tablet. Scan the QR in the top-right of
+  Settings to open it.
 - **Play on a TV** — Choose **Settings → Cast to TV** to stream the ride,
   HUD and stereo game audio to a Chromecast or Google TV on your LAN.
   [Google Cast](docs/google-cast.md) uses real-time mirroring and requires FFmpeg.
@@ -168,8 +169,8 @@ Details are in [docs/coaching.md](docs/coaching.md).
 - **Cameras and lanes** — Chase, handlebar, drone, and helicopter views, and
   nine positions from the left edge out onto the gravel shoulder.
 - **Fish and powerups** — Collect fish for combos, earn Feather, Aero, and
-  Burst, and unlock badges and three kits.
-- **Music** — Seven bundled CC0 tracks or a folder of your own files, with
+  Burst, and unlock badges and kits.
+- **Music** — Bundled CC0 tracks or a folder of your own files, with
   volume in settings.
 - **OpenBikeControl remotes** — Turn on **Settings → OpenBikeControl** to
   take remotes over Bluetooth and the local network. BikeControl can bridge
@@ -282,8 +283,9 @@ flatpak install --user ./penguin-pass-<version>-x86_64.flatpak
 flatpak run io.github.shotah.PenguinPass
 ```
 
-Windows and macOS zip files are built by CI. We have not run them on real
-Windows or macOS hardware; if you try one, we would love a short report.
+Windows and macOS zip files are built by CI. The Windows zip has been run
+on a real desktop; the macOS zip is still untried on a real Mac. Reports
+are welcome, especially on macOS.
 Steam Early Access ($4.99 USD) is coming soon
 (Steamworks partner review is in progress). The Steam edition adds automatic
 updates, Steam Cloud, and Steam multiplayer lobbies; details are in
@@ -326,15 +328,16 @@ local network.
 
 The game has been ridden for real on a Tacx Neo 2T, with power and hill
 resistance working, and steered with real Zwift controllers. Numbered
-builds are published on GitHub, and the companion dashboard has been
-checked in a desktop browser.
+builds are published on GitHub, and the companion dashboard has been used
+from a phone on the LAN as well as in a desktop browser. A real ERG
+workout has been ridden on the Neo 2T.
 
 A real ride FIT has been uploaded to Strava. Still waiting on
-confirmation: standing-start feel tuned from a traced ride, ERG on the
-Neo 2T, the dashboard from a phone on the LAN, ride together between two
-machines on a real network, Steam lobbies against a live client,
-heart-rate on a real strap, a first OpenBikeControl hardware ride, and
-Windows or macOS on physical desktops.
+confirmation: standing-start feel tuned from a traced ride, ride together
+between two machines on a real network, Steam lobbies against a live
+client, heart-rate on a real strap, a first OpenBikeControl hardware ride,
+and a macOS build on a physical desktop (Windows has been run on a real
+desktop).
 The milestone list is in
 [docs/roadmap.md](docs/roadmap.md).
 

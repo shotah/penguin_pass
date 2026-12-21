@@ -27,7 +27,12 @@ pp-net = { path = "../pp-net" }
 pp-workout = { path = "../pp-workout" }
 pp-controllers = { path = "../pp-controllers" }
 pp-trainer = { path = "../pp-trainer" }
+pp-atmosphere = { path = "../pp-atmosphere" }
 pp-world = { path = "../pp-world" }
+pp-world-mesh = { path = "../pp-world-mesh" }
+pp-ground = { path = "../pp-ground" }
+pp-scatter = { path = "../pp-scatter" }
+pp-theme = { path = "../pp-theme" }
 pp-steam = { path = "../pp-steam", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

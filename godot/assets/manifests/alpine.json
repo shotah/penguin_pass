@@ -1,0 +1,1540 @@
+{
+  "assets": [
+    {
+      "id": "pp_alpine_chapel",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_alpine_chapel.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4200,
+      "height_m": 13.82,
+      "footprint_radius_m": 5.256,
+      "aabb_min_m": [
+        -3.52,
+        -2.5,
+        -4.96
+      ],
+      "aabb_size_m": [
+        7.04,
+        16.32,
+        9.7
+      ],
+      "material_count": 9,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Chapel_Wood",
+          "triangles": 1855,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Chapel_Stone",
+          "triangles": 1320,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Chapel_Snow",
+          "triangles": 308,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Chapel_Iron",
+          "triangles": 288,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Chapel_Copper",
+          "triangles": 168,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Chapel_Bronze",
+          "triangles": 108,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Chapel_Glass",
+          "triangles": 54,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Chapel_Roof",
+          "triangles": 51,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Chapel_Plaster",
+          "triangles": 48,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "High-mountain whitewashed alpine chapel with steep pitched roof, copper-capped bellcote spire, and arched timber porch; plinth to \u22122.5 m. tools/models/pp_alpine_chapel.py."
+    },
+    {
+      "id": "pp_alpine_lodge",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_alpine_lodge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 5788,
+      "height_m": 13.96,
+      "footprint_radius_m": 8.596,
+      "aabb_min_m": [
+        -7.08,
+        -3.8,
+        -5.45
+      ],
+      "aabb_size_m": [
+        14.16,
+        17.76,
+        10.55
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "AlpineWood",
+          "triangles": 3812,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpinePlaster",
+          "triangles": 724,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineStone",
+          "triangles": 660,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineWindowGlass",
+          "triangles": 396,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineRoofSlate",
+          "triangles": 196,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Grand 3-story alpine resort hotel/lodge with stone ground arcade, wraparound carved timber balconies, flower boxes, steep snow-dusted eaves, and glowing windows; battered granite plinth to \u22123.8 m. tools/models/pp_alpine_lodge.py."
+    },
+    {
+      "id": "pp_church",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_church.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1948,
+      "height_m": 22.95,
+      "footprint_radius_m": 8.021,
+      "aabb_min_m": [
+        -4.46,
+        -1.2,
+        -7.413
+      ],
+      "aabb_size_m": [
+        10.15,
+        22.95,
+        15.283
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 1056,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 404,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 447,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 41,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine village church. tools/models/pp_church.py."
+    },
+    {
+      "id": "pp_farmhouse",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_farmhouse.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1576,
+      "height_m": 10.004,
+      "footprint_radius_m": 7.522,
+      "aabb_min_m": [
+        -6.1,
+        -1.2,
+        -4.99
+      ],
+      "aabb_size_m": [
+        12.74,
+        10.004,
+        9.99
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 120,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 367,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 1075,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 14,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine farmhouse. tools/models/pp_farmhouse.py."
+    },
+    {
+      "id": "pp_fence",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_fence.gltf",
+      "license": "CC0-1.0",
+      "triangles": 402,
+      "height_m": 1.92,
+      "footprint_radius_m": 2.001,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.098
+      ],
+      "aabb_size_m": [
+        4.0,
+        1.92,
+        0.196
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Timber",
+          "triangles": 402,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 4.00 m alpine post-and-rail timber pasture fence along glTF X (-2.00..+2.00 m, +1.12 m above ground) with buried post roots to -0.80 m. tools/models/pp_fence.py."
+    },
+    {
+      "id": "pp_fence_gate",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_fence_gate.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1032,
+      "height_m": 2.2,
+      "footprint_radius_m": 2.001,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.111
+      ],
+      "aabb_size_m": [
+        4.0,
+        2.2,
+        0.222
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Timber",
+          "triangles": 476,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 556,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 4.00 m twin-leaf cross-braced alpine timber pasture gate matching pp_fence (-2.00..+2.00 m, +1.40 m gate posts, buried roots to -0.80 m) with forged-iron strap hinges and drop-latch. tools/models/pp_fence_gate.py."
+    },
+    {
+      "id": "pp_fence_post",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_fence_post.gltf",
+      "license": "CC0-1.0",
+      "triangles": 78,
+      "height_m": 2.02,
+      "footprint_radius_m": 0.134,
+      "aabb_min_m": [
+        -0.106,
+        -0.8,
+        -0.106
+      ],
+      "aabb_size_m": [
+        0.212,
+        2.02,
+        0.212
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Timber",
+          "triangles": 78,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Standalone chunky alpine pasture corner and gateway anchor post (+1.22 m cap, -0.80 m buried root). tools/models/pp_fence.py."
+    },
+    {
+      "id": "pp_fountain",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_fountain.gltf",
+      "license": "CC0-1.0",
+      "triangles": 522,
+      "height_m": 2.75,
+      "footprint_radius_m": 1.592,
+      "aabb_min_m": [
+        -1.44,
+        -0.8,
+        -0.82
+      ],
+      "aabb_size_m": [
+        2.88,
+        2.75,
+        1.64
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 272,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Accent",
+          "triangles": 250,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Village plaza fountain. tools/models/pp_village_props.py."
+    },
+    {
+      "id": "pp_gondola_pylon",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_gondola_pylon.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3172,
+      "height_m": 18.5,
+      "footprint_radius_m": 4.468,
+      "aabb_min_m": [
+        -3.84,
+        -2.51,
+        -2.311
+      ],
+      "aabb_size_m": [
+        8.25,
+        21.01,
+        4.621
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "ForgedIron",
+          "triangles": 1564,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GalvanizedSteel",
+          "triangles": 1220,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GondolaYellow",
+          "triangles": 160,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GondolaRed",
+          "triangles": 112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineStone",
+          "triangles": 104,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CabinGlass",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Tapered steel-lattice ski-lift tower with dual cross-arm sheave batteries, stone footing, and suspended passing gondola cabin; footing to \u22122.51 m. tools/models/pp_gondola_pylon.py."
+    },
+    {
+      "id": "pp_gondola_station",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_gondola_station.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4668,
+      "height_m": 11.261,
+      "footprint_radius_m": 7.548,
+      "aabb_min_m": [
+        -4.71,
+        -3.3,
+        -7.361
+      ],
+      "aabb_size_m": [
+        9.35,
+        14.561,
+        13.071
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "ForgedIron",
+          "triangles": 1436,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineTimberDark",
+          "triangles": 984,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineStone",
+          "triangles": 576,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CabinTrimGold",
+          "triangles": 388,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineTimber",
+          "triangles": 368,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CabinTrimCream",
+          "triangles": 328,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CabinRed",
+          "triangles": 284,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineSnow",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "StationGlass",
+          "triangles": 112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineRoofSlate",
+          "triangles": 48,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Timber-and-stone alpine cable-car terminal with cantilevered boarding gantry, exposed bullwheel truss, and hanging matte-red/sun-yellow gondola cabin; plinth to \u22123.3 m. tools/models/pp_gondola_station.py."
+    },
+    {
+      "id": "pp_hay_barn",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_hay_barn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3372,
+      "height_m": 7.414,
+      "footprint_radius_m": 5.02,
+      "aabb_min_m": [
+        -4.18,
+        -2.5,
+        -3.46
+      ],
+      "aabb_size_m": [
+        8.36,
+        9.914,
+        6.38
+      ],
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Barn_Larch",
+          "triangles": 1148,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Barn_TimberTrim",
+          "triangles": 928,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Barn_Stone",
+          "triangles": 684,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Barn_Iron",
+          "triangles": 356,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Barn_CutWood",
+          "triangles": 152,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Barn_Hay",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Barn_Roof",
+          "triangles": 20,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Traditional weathered dark-larch alpine meadow stadel hay barn on stone staddle piers with timber ramp and split-shingle roof; piers to \u22122.5 m. tools/models/pp_hay_barn.py."
+    },
+    {
+      "id": "pp_house_1",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_house_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1230,
+      "height_m": 8.82,
+      "footprint_radius_m": 5.328,
+      "aabb_min_m": [
+        -4.06,
+        -1.2,
+        -3.39
+      ],
+      "aabb_size_m": [
+        8.12,
+        8.82,
+        6.98
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 90,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 266,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 864,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 10,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine chalet. tools/models/pp_houses.py."
+    },
+    {
+      "id": "pp_house_2",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_house_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1259,
+      "height_m": 10.44,
+      "footprint_radius_m": 5.21,
+      "aabb_min_m": [
+        -3.24,
+        -1.2,
+        -4.22
+      ],
+      "aabb_size_m": [
+        6.48,
+        10.44,
+        8.7
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 90,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 249,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 906,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 14,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine townhouse. tools/models/pp_houses.py."
+    },
+    {
+      "id": "pp_hut",
+      "pack": "penguin-pass",
+      "kind": "hut",
+      "path": "res://assets/penguin-pass/models/pp_hut.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1222,
+      "height_m": 4.73,
+      "footprint_radius_m": 2.62,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.62,
+        0.0,
+        -2.09
+      ],
+      "aabb_size_m": [
+        5.24,
+        4.73,
+        4.11
+      ],
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 364,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        },
+        {
+          "material": "Roof",
+          "triangles": 4,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        },
+        {
+          "material": "Timber",
+          "triangles": 794,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        },
+        {
+          "material": "Window",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Small alpine refuge hut. Stepped stone plinth, stone walls and gables, open overhanging shingle roof with exposed purlins, recessed timber door on glTF -Z (Blender +Y), mullioned shuttered windows, and corbelled chimney. Placed on Penguin Pass at 170 m."
+    },
+    {
+      "id": "pp_pass_monument",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_pass_monument.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2970,
+      "height_m": 6.82,
+      "footprint_radius_m": 3.044,
+      "aabb_min_m": [
+        -2.66,
+        -1.95,
+        -2.36
+      ],
+      "aabb_size_m": [
+        5.32,
+        8.77,
+        4.72
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "MonumentIron",
+          "triangles": 1220,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MonumentFlagstone",
+          "triangles": 556,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MonumentStone",
+          "triangles": 436,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MonumentSnow",
+          "triangles": 434,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MonumentWood",
+          "triangles": 184,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MonumentBronze",
+          "triangles": 140,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Col du Pingouin summit obelisk on stepped stone terrace with carved crest medallion, bronze elevation plaque, and timber pass boards; plinth to \u22121.95 m. tools/models/pp_pass_monument.py."
+    },
+    {
+      "id": "pp_road_barrier_gate",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_road_barrier_gate.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1280,
+      "height_m": 2.15,
+      "footprint_radius_m": 3.882,
+      "aabb_min_m": [
+        -3.88,
+        -1.2,
+        -0.44
+      ],
+      "aabb_size_m": [
+        7.68,
+        3.35,
+        0.88
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "GateIron",
+          "triangles": 732,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GateCream",
+          "triangles": 168,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GateRed",
+          "triangles": 140,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GateWood",
+          "triangles": 128,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GateStone",
+          "triangles": 112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Striped red-and-cream alpine pass-closure boom spanning ~7.6 m with stone/timber pivot piers and warning diamond plate; piers to \u22121.2 m. tools/models/pp_road_barrier_gate.py."
+    },
+    {
+      "id": "pp_road_junction_sign",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_road_junction_sign.gltf",
+      "license": "CC0-1.0",
+      "triangles": 992,
+      "height_m": 3.82,
+      "footprint_radius_m": 1.151,
+      "aabb_min_m": [
+        -1.093,
+        -0.9,
+        -0.47
+      ],
+      "aabb_size_m": [
+        2.226,
+        4.72,
+        0.94
+      ],
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "SignIron",
+          "triangles": 532,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignWood",
+          "triangles": 216,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignStone",
+          "triangles": 100,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignPaintCream",
+          "triangles": 52,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignSnow",
+          "triangles": 36,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignPaintSun",
+          "triangles": 28,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignPaintEmber",
+          "triangles": 28,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine timber/iron junction post with three angled directional arrow blades and iron finial cap on stone cairn base; footing to \u22120.9 m. tools/models/pp_road_junction_sign.py."
+    },
+    {
+      "id": "pp_ski_rack_bench",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_ski_rack_bench.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1892,
+      "height_m": 2.539,
+      "footprint_radius_m": 2.367,
+      "aabb_min_m": [
+        -2.18,
+        -0.8,
+        -0.8
+      ],
+      "aabb_size_m": [
+        4.482,
+        3.339,
+        1.68
+      ],
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "AlpineWood",
+          "triangles": 716,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TrailMapPaint",
+          "triangles": 580,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RetroRed",
+          "triangles": 200,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineStone",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SkiSunYellow",
+          "triangles": 96,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SkiGlacierBlue",
+          "triangles": 88,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SkiSpruceGreen",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "KioskRoofSlate",
+          "triangles": 20,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Summit refuge terrace set with heavy larch bench, timber ski rack holding retro alpine skis, and roofed trail-map board; footings to \u22120.8 m. tools/models/pp_ski_rack_bench.py."
+    },
+    {
+      "id": "pp_snow_fence",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_snow_fence.gltf",
+      "license": "CC0-1.0",
+      "triangles": 948,
+      "height_m": 2.299,
+      "footprint_radius_m": 3.065,
+      "aabb_min_m": [
+        -0.817,
+        -0.9,
+        -3.0
+      ],
+      "aabb_size_m": [
+        1.702,
+        3.199,
+        6.0
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "ForgedIron",
+          "triangles": 480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineLarch",
+          "triangles": 348,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineSnow",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 6.0 m alpine slatted-timber avalanche snow fence with rear A-frame braces and iron bolts; struts buried to \u22120.9 m. tools/models/pp_snow_fence.py."
+    },
+    {
+      "id": "pp_snow_pole_marker",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_snow_pole_marker.gltf",
+      "license": "CC0-1.0",
+      "triangles": 448,
+      "height_m": 3.2,
+      "footprint_radius_m": 0.171,
+      "aabb_min_m": [
+        -0.14,
+        -0.8,
+        -0.14
+      ],
+      "aabb_size_m": [
+        0.28,
+        4.0,
+        0.28
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "DepthSlate",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 128,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SignalOrange",
+          "triangles": 114,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineTimber",
+          "triangles": 38,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ReflectorCream",
+          "triangles": 24,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Orange-and-black banded alpine winter snow-depth road marker pole with angled reflector cap; buried to \u22120.8 m. tools/models/pp_snow_pole_marker.py."
+    },
+    {
+      "id": "pp_stone_wall",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_stone_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 372,
+      "height_m": 2.5,
+      "footprint_radius_m": 3.029,
+      "aabb_min_m": [
+        -3.0,
+        -1.2,
+        -0.52
+      ],
+      "aabb_size_m": [
+        6.0,
+        2.5,
+        1.04
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 372,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "6 m tileable stone wall module. tools/models/pp_village_props.py."
+    },
+    {
+      "id": "pp_winery",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_winery.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1587,
+      "height_m": 9.06,
+      "footprint_radius_m": 6.928,
+      "aabb_min_m": [
+        -5.44,
+        -1.2,
+        -4.29
+      ],
+      "aabb_size_m": [
+        11.133,
+        9.06,
+        8.448
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 308,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Plaster",
+          "triangles": 8,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 845,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 12,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Accent",
+          "triangles": 302,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "VineFoliage",
+          "triangles": 112,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine winery. tools/models/pp_winery.py."
+    }
+  ]
+}

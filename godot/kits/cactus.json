@@ -1,0 +1,11 @@
+{
+  "id": "cactus",
+  "aliases": ["cactus_b"],
+  "props": [
+    { "name": "SaguaroA", "id": "pp_saguaro_1", "x": -3.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "SaguaroB", "id": "pp_saguaro_2", "x": 1.5, "y": 0.0, "z": 2.0, "yaw": 0.4, "scale": 1.0 },
+    { "name": "SaguaroC", "id": "pp_saguaro_1", "x": 4.0, "y": 0.0, "z": -1.0, "yaw": 0.9, "scale": 1.0 },
+    { "name": "Sage", "id": "pp_desert_sage", "x": -1.0, "y": 0.0, "z": 4.0, "yaw": 0.2, "scale": 1.0 },
+    { "name": "Rock", "id": "pp_rock_block_a_sandstone", "x": 3.0, "y": 0.0, "z": 5.0, "yaw": 1.4, "scale": 1.0 }
+  ]
+}

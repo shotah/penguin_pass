@@ -43,7 +43,7 @@ Trailer: https://youtu.be/rLCZ-VO9ut0
 
 What you can do today:
 
-- Ride built-in roads, including a 16.5 km alpine pass, a 6 km village loop, a desert circuit, gravel, and an endless road
+- Ride built-in roads, including the alpine flagship, village loop, desert circuit, gravel, and endless road
 - Structured workouts, including `.zwo` import
 - Cast the ride to a Chromecast or Google TV
 - Save every ride as a FIT file
@@ -67,10 +67,10 @@ Latest release has:
 
 - Windows: `penguin-pass-windows-x86_64.zip`
 - macOS: `penguin-pass-macos-universal.zip`
-- Linux: `penguin-pass-0.1.21-x86_64.flatpak`
+- Linux: `penguin-pass-<version>-x86_64.flatpak`
 
 ```
-flatpak install --user ./penguin-pass-0.1.21-x86_64.flatpak
+flatpak install --user ./penguin-pass-<version>-x86_64.flatpak
 flatpak run io.github.shotah.PenguinPass
 ```
 
@@ -92,4 +92,4 @@ Contributors welcome: https://github.com/shotah/penguin_pass
 | `docs/img/logos/godot/logo_large_color_light.png` | Official Godot logo, unmodified |
 | `docs/img/logos/rust/rust-logo.png` | Official Rust logo, unmodified |
 | `docs/img/shots/showcase/millbrook-ride.png` | Optional still with Mount Penguin |
-| `docs/img/shots/showcase/penguin-pass-ride.png` | Optional still of the 16.5 km pass |
+| `docs/img/shots/showcase/penguin-pass-ride.png` | Optional still of the alpine flagship |

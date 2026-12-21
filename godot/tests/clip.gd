@@ -110,8 +110,11 @@ func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
 func _start_course_load() -> void:
 	if _course == "gravel":
 		_game.debug_show_title()
-		# Catalog index 5 is Rolling gravel 10 km.
-		_game.debug_pick_course_async(5)
+		if not _game.debug_load_course("gravel", 10, 7):
+			push_error("failed to load gravel 10 km generated course")
+			_release()
+			quit(1)
+			return
 		_load_started_ms = Time.get_ticks_msec()
 		_phase = "loading"
 		return

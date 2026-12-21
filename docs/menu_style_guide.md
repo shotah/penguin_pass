@@ -84,7 +84,10 @@ Badge, wordmark, course card, and version keep the coordinates in
 
 The [ui.md](ui.md) menu panel: x 220, y 92, 840×624. Rows inset 12
 (x 232, width 816). This is the panel for Pause, Settings, and every
-hardware or ride-together subpage.
+hardware or ride-together subpage. When the companion dashboard is
+running, Settings also shows a square QR of the dashboard URL in the
+top-right of the page, on a snow card with 16 px rounded corners, 24 px
+from the panel and from the screen edge.
 
 Height is 624 (bottom y 716). A list that needs one more section may
 grow to 660 (bottom y 752). It does not grow past 660, and it does
@@ -167,7 +170,7 @@ Settings holds preferences and device configuration only. It does
 not hold session lifecycle actions. `Quit`, `Restart ride`, and
 `End ride` live on Title, Pause, and the confirm dialog.
 
-`MainRow::ALL` is 30 rows today, with `RestartRide` and `Quit`
+`MainRow::ALL` is x count rows, with `RestartRide` and `Quit`
 before later preference rows (`OpenRidesFolder`, audio, world,
 Strava, heart-rate zones, Cast to TV). That list is over the limit
 below, and the exit rows are in the wrong place.
@@ -182,8 +185,8 @@ and heart-rate zones. `Rider`, `Kit`, and `Bike` belong to the
 
 A flat list of focusable rows stops at about 12–15. Past that, add
 tabs or non-focusable section headers. Metrics, Trends, and
-Settings all need sections. A 30-row settings page with no headers
-fails this rule.
+Settings all need sections. A flat settings page with x count rows and
+no headers fails this rule.
 
 ### Contextual visibility
 
@@ -332,7 +335,7 @@ pools are fixed and drop the rest:
 | Summary figures | `screens.rs` figure labels | 14 |
 | Progress badges | `screens.rs` badge blocks | 24 |
 
-Settings paints `0..MAIN_ROW_COUNT` (30 `MainRow` values today).
+Settings paints `0..MAIN_ROW_COUNT` (x count `MainRow` values).
 If the view grows and the pool does not, that is the same bug.
 
 Grow the pool with the view, or page in sections the rider can

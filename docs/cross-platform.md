@@ -108,7 +108,8 @@ Windows launch option: executable `penguin-pass.exe`, arguments
 - `crates/` has one Unix-only filesystem call, in `pp-strava`. It is
   behind `#[cfg(unix)]`. `pp-godot`, `pp-view`, and `pp-session` do
   not import `std::os::unix`.
-- Windows build and run validated (native library and player export).
+- Windows build and run validated (native library and player export), including
+  the CI player zip on a physical desktop.
 - macOS Rust tests, clippy, and universal `lipo` on `macos-latest` in CI.
 - Linux, Windows, and macOS exports via `tools/export-player.sh` on Linux
   (including `pck_list.py` checks, macOS ad-hoc codesign, and macOS zip
@@ -120,7 +121,6 @@ Windows launch option: executable `penguin-pass.exe`, arguments
 
 - Running the exported `.app` on a real Mac (Bluetooth, gamepad,
   Gatekeeper, and ad-hoc launch).
-- Bluetooth, gamepads, and the window have not been tried on Windows or
-  macOS hardware.
+- Bluetooth and gamepads on Windows hardware have not been verified yet.
 - Steam Cloud roots for WinAppData and MacAppSupport were not checked
   against a Steam install on those systems.

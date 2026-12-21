@@ -1,0 +1,820 @@
+{
+  "assets": [
+    {
+      "id": "pp_adobe_cantina",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_adobe_cantina.gltf",
+      "license": "CC0-1.0",
+      "triangles": 5672,
+      "height_m": 10.0,
+      "footprint_radius_m": 5.841,
+      "aabb_min_m": [
+        -4.6,
+        -1.6,
+        -3.64
+      ],
+      "aabb_size_m": [
+        9.2,
+        10.0,
+        7.38
+      ],
+      "material_count": 13,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "CedarWood",
+          "triangles": 1962,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeTerracotta",
+          "triangles": 700,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WroughtIron",
+          "triangles": 696,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TurquoisePaint",
+          "triangles": 620,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionTile",
+          "triangles": 500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CedarDark",
+          "triangles": 372,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "DesertSage",
+          "triangles": 224,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AmberLantern",
+          "triangles": 180,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeSand",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Sandstone",
+          "triangles": 108,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeDeep",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionBronze",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AwningTurquoiseSand",
+          "triangles": 10,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Corner cantina with portal arcade, festive signage, and canvas awning; buried sandstone footing skirt. tools/models/pp_adobe_cantina.py."
+    },
+    {
+      "id": "pp_adobe_house_1",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_adobe_house_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3996,
+      "height_m": 8.82,
+      "footprint_radius_m": 5.067,
+      "aabb_min_m": [
+        -3.9,
+        -1.6,
+        -3.14
+      ],
+      "aabb_size_m": [
+        7.8,
+        8.82,
+        6.86
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "CedarWood",
+          "triangles": 2304,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ShutterTurquoise",
+          "triangles": 648,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobePlaster",
+          "triangles": 424,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeTerracottaWash",
+          "triangles": 256,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WindowIndigo",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TerracottaClay",
+          "triangles": 100,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SandstonePlinth",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WroughtIron",
+          "triangles": 36,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AwningStriped",
+          "triangles": 24,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CedarDoorDark",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Arroyo adobe storefront with cedar vigas, turquoise shutters, and striped shade awning; sandstone plinth buried to Y = \u22121.6 m. tools/models/pp_adobe_house_1.py."
+    },
+    {
+      "id": "pp_adobe_house_2",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_adobe_house_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4936,
+      "height_m": 10.2,
+      "footprint_radius_m": 5.391,
+      "aabb_min_m": [
+        -4.1,
+        -1.6,
+        -3.5
+      ],
+      "aabb_size_m": [
+        8.2,
+        10.2,
+        7.0
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "CedarTimber",
+          "triangles": 1656,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TerracottaClay",
+          "triangles": 1044,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TurquoiseTrim",
+          "triangles": 716,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CedarDark",
+          "triangles": 572,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeStuccoSun",
+          "triangles": 316,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OasisAgave",
+          "triangles": 252,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WindowSlate",
+          "triangles": 188,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SlateShadow",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AdobeStucco",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SandstonePlinth",
+          "triangles": 48,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Stepped two-story pueblo terrace with timber balustrade, exterior ladder, and clay pots; battered plinth below grade. tools/models/pp_adobe_house_2.py."
+    },
+    {
+      "id": "pp_desert_watertower",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_desert_watertower.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3884,
+      "height_m": 14.3,
+      "footprint_radius_m": 4.362,
+      "aabb_min_m": [
+        -2.92,
+        -1.8,
+        -2.92
+      ],
+      "aabb_size_m": [
+        5.84,
+        14.3,
+        7.282
+      ],
+      "material_count": 9,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "TrestleTimber",
+          "triangles": 1716,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 1488,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Sandstone",
+          "triangles": 204,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TimberDark",
+          "triangles": 146,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GalvanizedSpout",
+          "triangles": 132,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CedarShingle",
+          "triangles": 98,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RedwoodTank",
+          "triangles": 76,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GaugeCream",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GaugeEmber",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Cross-braced timber trestle water tower with banded redwood tank, conical shake roof, and steel spout; footings below grade. tools/models/pp_desert_watertower.py."
+    },
+    {
+      "id": "pp_lookout_tower",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_lookout_tower.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4948,
+      "height_m": 16.14,
+      "footprint_radius_m": 4.347,
+      "aabb_min_m": [
+        -3.127,
+        -2.2,
+        -3.127
+      ],
+      "aabb_size_m": [
+        6.253,
+        16.14,
+        6.267
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "TimberCedar",
+          "triangles": 2136,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TrimOlive",
+          "triangles": 952,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "TimberDark",
+          "triangles": 884,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WeatheredIron",
+          "triangles": 404,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SkyGlass",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Sandstone",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RoofShakes",
+          "triangles": 116,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ShutterTerra",
+          "triangles": 96,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WarmBrass",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CabSiding",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Firewatch-inspired timber lookout with switchback stairs, wraparound catwalk, glazed cab, and pyramidal roof; pier footings below grade. tools/models/pp_lookout_tower.py."
+    },
+    {
+      "id": "pp_mission_belltower",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_mission_belltower.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2282,
+      "height_m": 18.5,
+      "footprint_radius_m": 7.317,
+      "aabb_min_m": [
+        -5.525,
+        -2.0,
+        -4.85
+      ],
+      "aabb_size_m": [
+        11.175,
+        18.5,
+        10.65
+      ],
+      "material_count": 9,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "MissionTerracotta",
+          "triangles": 714,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionSandstone",
+          "triangles": 440,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionCedar",
+          "triangles": 292,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionAdobeCream",
+          "triangles": 244,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionBronze",
+          "triangles": 232,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionIron",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionGlass",
+          "triangles": 108,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionTurquoise",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "MissionAdobeWarm",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Mission church bell tower with curved gable, open twin-arch belfry, and bronze bells; hero spire to ~18.5 m with plinth below Y = 0. tools/models/pp_mission_belltower.py."
+    },
+    {
+      "id": "pp_sandstone_arch",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_sandstone_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4210,
+      "height_m": 20.044,
+      "footprint_radius_m": 15.441,
+      "aabb_min_m": [
+        -15.36,
+        -3.8,
+        -5.436
+      ],
+      "aabb_size_m": [
+        30.432,
+        20.044,
+        11.602
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "SandstoneStrata",
+          "triangles": 2710,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SandstoneTalus",
+          "triangles": 1500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Road-spanning stratified red sandstone arch landmark (~18 m outer width, buried pier footings); ride-under framing for Redrock Caldera. tools/models/pp_sandstone_arch.py."
+    },
+    {
+      "id": "pp_windmill_pump",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_windmill_pump.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2708,
+      "height_m": 13.09,
+      "footprint_radius_m": 2.42,
+      "aabb_min_m": [
+        -1.99,
+        -1.6,
+        -2.358
+      ],
+      "aabb_size_m": [
+        3.91,
+        13.09,
+        3.788
+      ],
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "RanchCedar",
+          "triangles": 864,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CastIron",
+          "triangles": 500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GalvanizedBlade",
+          "triangles": 480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RanchCedarDark",
+          "triangles": 432,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "DesertSandstone",
+          "triangles": 264,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RedOchre",
+          "triangles": 92,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OasisWater",
+          "triangles": 76,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Timber lattice windmill pump with 12-blade turbine, tail vane, and stone trough; footings below Y = 0. tools/models/pp_windmill_pump.py."
+    }
+  ]
+}

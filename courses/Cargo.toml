@@ -1,0 +1,31 @@
+[package]
+name = "pp-courses"
+description = "Built-in course generators for Penguin Pass"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../crates/pp-core" }
+pp-course = { path = "../crates/pp-course" }
+serde_json = "1"
+
+[[bin]]
+name = "generate_penguin_pass"
+path = "penguin_pass/generate.rs"
+
+[[bin]]
+name = "generate_millbrook_crossing"
+path = "millbrook_crossing/generate.rs"
+
+[[bin]]
+name = "generate_redrock_caldera"
+path = "redrock_caldera/generate.rs"
+
+[[bin]]
+name = "generate_lonely_road"
+path = "lonely_road/generate.rs"
+
+[lints]
+workspace = true

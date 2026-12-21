@@ -1,7 +1,8 @@
 # Cleanup todo
 
-Re-validated 1 Dec 2026 (original inspection 28 Nov 2026). Line counts
-are `wc -l`. Dead code is resolved. This is a backlog for splits and
+Re-validated 1 Dec 2026 (original inspection 28 Nov 2026). File lengths
+in the tables below are `x length` so this doc does not stale when files
+grow. Dead code is resolved. This is a backlog for splits and
 deduplication.
 
 Rust has no base classes. The shared-code items below mean one type,
@@ -48,7 +49,7 @@ All items below were removed 1 Dec 2026.
 
 ### `crates/pp-godot/src/world/landmarks.rs`
 
-Removed `#![allow(dead_code)]`, `slope_at`, all 15 unused box-mesh
+Removed `#![allow(dead_code)]`, `slope_at`, all x count unused box-mesh
 builders (`build_waterfall`, `build_village`, `build_cross`,
 `build_turbines`, `build_lake`, `build_pylons`, `build_herd`,
 `build_arch`, `build_temple`, `build_oasis`, `build_dish`, `build_wreck`,
@@ -57,7 +58,7 @@ builders (`build_waterfall`, `build_village`, `build_cross`,
 `horizon_anchor` import that became visible once `#![allow(dead_code)]`
 was dropped. Kept `water_material`, `smoke_material`, `blade_mesh`,
 `sail_mesh`, `quad`, `push_tri`, and the four shader strings. File
-dropped from 1976 to 1439 lines.
+dropped to x length.
 
 ### `crates/pp-world/src/heightfield.rs`
 
@@ -91,7 +92,7 @@ Do not delete these. They are live multiplayer code.
 | `pp-net` | `crates/pp-net/` | `DirectLobby` (`direct.rs`), LAN discovery (`lan.rs`). Session and tests. Godot opens a room through the session. |
 | `pp-steam` | `crates/pp-steam/` | `SteamLobby` behind `STEAM=1 ./x build`. Not yet run against a live Steam client. |
 | Session room | `crates/pp-session/src/room.rs` | `MemoryLobby`, `Session::host_room`, `join_room`, `tick`. Godot and tests. |
-| `Together` | `crates/pp-view/src/together.rs` | Godot (`Screens::show_together`, group HUD, peer tags). Wired before splitting; file grew to 3134 lines. |
+| `Together` | `crates/pp-view/src/together.rs` | Godot (`Screens::show_together`, group HUD, peer tags). Wired before splitting; file grew to x length. |
 
 `AGENTS.md` lists `pp-net`, `pp-session/src/room.rs`, and
 `together.rs`. `docs/multiplayer.md` has design and status.
@@ -108,13 +109,13 @@ and `pp-strava` already do.
 
 ### Bad
 
-| File | Lines | Production | Tests start | What to split |
+| File | Length | Production | Tests start | What to split |
 | --- | --- | --- | --- | --- |
-| `crates/pp-session/src/session.rs` | 8615 | `impl Session` at 350 | 4568 (~4047 lines) | See the method groups below. |
-| `crates/pp-godot/src/game.rs` | 4140 | `INode3D` 142, `impl Game` 551 and 1453 | none | Free view adapters from `menu_snapshot` at 3663. |
-| `crates/pp-view/src/together.rs` | 3134 | live in Godot; types, state machine, rows | 1994 (~1140 lines) | Directory `together/`. |
-| `crates/pp-godot/src/hud.rs` | 2349 | HUD, console board, elevation strip, ride chrome | none | One file per painted surface. |
-| `crates/pp-godot/src/world/landmarks.rs` | 1439 | model spawn plus four GLSL shaders | none | Move shaders out. |
+| `crates/pp-session/src/session.rs` | x length | `impl Session` at 350 | x length | See the method groups below. |
+| `crates/pp-godot/src/game.rs` | x length | `INode3D` 142, `impl Game` 551 and 1453 | none | Free view adapters from `menu_snapshot` at 3663. |
+| `crates/pp-view/src/together.rs` | x length | live in Godot; types, state machine, rows | x length | Directory `together/`. |
+| `crates/pp-godot/src/hud.rs` | x length | HUD, console board, elevation strip, ride chrome | none | One file per painted surface. |
+| `crates/pp-godot/src/world/landmarks.rs` | x length | model spawn plus four GLSL shaders | none | Move shaders out. |
 
 `session.rs` methods, grouped by the job they already do. The private
 half from `apply_sim_power` through `reap_drops` is link observation,
@@ -130,7 +131,7 @@ the physics step, the dashboard thread, and deferred drops.
 | Arcade, workouts, Strava | `play`, `profile`, `set_lane_position`, `activate_powerup`, `workouts`, `select_workout`, `set_workout_bias`, `skip_workout_step`, `accept_ramp_ftp`, `begin_strava_connect`, `upload_last_ride_to_strava`, and the other Strava methods | `play.rs` and `group.rs` already own the state. `Session` should keep a thin forwarder. |
 | Dashboard | `push_dashboard_course` and the thread helpers from `lock_dash` | A `dash.rs` next to the cast types. The frame still must not wait on the thread. |
 | Summary and files | `summary`, `end_ride`, `ride_ended`, `rides_dir`, `last_saved_ride`, `save_settings` | `stats.rs` and `settings.rs`. |
-| Tests | the module at 4568 | `session/tests.rs` or `crates/pp-session/tests/`. |
+| Tests | the module at x length | `session/tests.rs` or `crates/pp-session/tests/`. |
 
 `together.rs` methods — split into `together/` when opened:
 
@@ -141,7 +142,7 @@ the physics step, the dashboard thread, and deferred drops.
 | ride chrome | `nearby`, `riders_chip`, `toast`, `result_line`, `dropout_line`, `result_clock`, `align_distance` | `together/ride_chrome.rs` |
 | rows | `hub_rows`, `lobby_rows`, `lobby_row`, `names_to_rows`, `ride_rows`, `move_selection` | `together/rows.rs` |
 | address | `valid_address`, `valid_port`, `valid_ipv4`, `valid_octet`, `cycle_symbol`, `pop_char`, `replace_char` | `together/address.rs` |
-| tests | from 1994 | `together/tests.rs` |
+| tests | from x length | `together/tests.rs` |
 
 `game.rs` free functions that build view data, from `menu_snapshot` at
 3663:
@@ -162,27 +163,27 @@ view function has a unit test to host.
 These are one job each, and they are large. Split when the next change
 opens them. Do not start a drive-by rewrite.
 
-| File | Lines | Note |
+| File | Length | Note |
 | --- | --- | --- |
-| `crates/pp-trainer/src/session.rs` | 3203 | FTMS session state machine. Different type from `pp_session::Session`. The shared name is the layout bug. |
-| `crates/pp-course/src/course.rs` | 2607 | Parse, builtins, and `include_str!` of route JSON. |
-| `crates/pp-view/src/shell.rs` | 1942 | Title, pause, summary, course list. |
-| `crates/pp-net/src/room.rs` | 1648 | `HostRoom` and `ClientRoom` together. Tests in `tests.rs`. `pp-session` calls this. |
-| `crates/pp-session/src/settings.rs` | 1591 | Schema plus load and save. |
-| `crates/pp-session/src/play.rs` | 1509 | Segments, ghost, fish, badges. Documented owner. |
-| `crates/pp-arcade/src/profile.rs` | 1442 | Badge profile and TOML. |
-| `crates/pp-godot/src/screens.rs` | 1395 | Shell overlay plus `RouteMap`. Draws `Together`. |
-| `crates/pp-trainer/src/ble.rs` | 1224 | BlueZ trainer session. Expected size. Share helpers with `heart_ble.rs` (below). |
-| `crates/pp-arcade/src/fish.rs` | 1197 | Fish field. |
-| `crates/pp-view/src/sound.rs` | 1123 | Mix, cue, director, and demo in one file. |
-| `crates/pp-world/src/planner.rs` | 1114 | Chunk planner. One job. |
-| `crates/pp-view/src/music.rs` | 1087 | Director, folder scan, and manifest JSON. |
-| `crates/pp-record/src/fit.rs` | 1077 | FIT encoder and the file write. |
-| `crates/pp-view/src/menu.rs` | 1068 | Settings state machine and row text. `pairing_command` and `heart_command` are the same list walk. |
-| `crates/pp-strava/src/lib.rs` | 1047 | Link, OAuth poll, background thread. |
-| `crates/pp-ftms/src/fec.rs` | 1024 | One protocol. Fine until a second feature lands in the same file. |
-| `crates/pp-segments/src/segment.rs` | 1013 | Detection plus a long inline test module. |
-| `crates/pp-record/src/recorder.rs` | 1011 | Sample timing and the summary. |
+| `crates/pp-trainer/src/session.rs` | x length | FTMS session state machine. Different type from `pp_session::Session`. The shared name is the layout bug. |
+| `crates/pp-course/src/course.rs` | x length | Parse, builtins, and `include_str!` of route JSON. |
+| `crates/pp-view/src/shell.rs` | x length | Title, pause, summary, course list. |
+| `crates/pp-net/src/room.rs` | x length | `HostRoom` and `ClientRoom` together. Tests in `tests.rs`. `pp-session` calls this. |
+| `crates/pp-session/src/settings.rs` | x length | Schema plus load and save. |
+| `crates/pp-session/src/play.rs` | x length | Segments, ghost, fish, badges. Documented owner. |
+| `crates/pp-arcade/src/profile.rs` | x length | Badge profile and TOML. |
+| `crates/pp-godot/src/screens.rs` | x length | Shell overlay plus `RouteMap`. Draws `Together`. |
+| `crates/pp-trainer/src/ble.rs` | x length | BlueZ trainer session. Expected size. Share helpers with `heart_ble.rs` (below). |
+| `crates/pp-arcade/src/fish.rs` | x length | Fish field. |
+| `crates/pp-view/src/sound.rs` | x length | Mix, cue, director, and demo in one file. |
+| `crates/pp-world/src/planner.rs` | x length | Chunk planner. One job. |
+| `crates/pp-view/src/music.rs` | x length | Director, folder scan, and manifest JSON. |
+| `crates/pp-record/src/fit.rs` | x length | FIT encoder and the file write. |
+| `crates/pp-view/src/menu.rs` | x length | Settings state machine and row text. `pairing_command` and `heart_command` are the same list walk. |
+| `crates/pp-strava/src/lib.rs` | x length | Link, OAuth poll, background thread. |
+| `crates/pp-ftms/src/fec.rs` | x length | One protocol. Fine until a second feature lands in the same file. |
+| `crates/pp-segments/src/segment.rs` | x length | Detection plus a long inline test module. |
+| `crates/pp-record/src/recorder.rs` | x length | Sample timing and the summary. |
 
 `pp-view` `shell.rs`, `menu.rs`, `music.rs`, and `sound.rs` should follow
 the `together/` split if they are opened for a feature: state machine,
@@ -194,8 +195,8 @@ row text, and `tests.rs`.
 | --- | --- | --- |
 | `crates/pp-godot/src/world/landmarks.rs` | `WATER_SHADER`, `BLADE_SHADER`, `SMOKE_SHADER`, `SAIL_SHADER` | `godot/assets` shader files, loaded the way models already are, or `include_str!` of a `.gdshader` next to the module. |
 | `crates/pp-godot/src/world/terrain.rs`, `scenery.rs`, `atmosphere.rs`, `road.rs` | GLSL in `r#"..."#` | Same treatment, one shader per file, when that module is next edited. |
-| `crates/pp-strava/src/pages.rs` | Six HTML documents as Rust strings (156 lines) | `pages/*.html` plus `include_str!`, matching `pp-cast`. |
-| `crates/pp-cast/src/dashboard.html` | 1309 lines of HTML and JavaScript | Already the right shape. `http.rs` includes it. Leave it. |
+| `crates/pp-strava/src/pages.rs` | x count HTML documents as Rust strings (x length) | `pages/*.html` plus `include_str!`, matching `pp-cast`. |
+| `crates/pp-cast/src/dashboard.html` | x length of HTML and JavaScript | Already the right shape. `http.rs` includes it. Leave it. |
 | `crates/pp-workout/src/zwo.rs` tests | Workout XML fixtures | Fine inside tests. Production `.zwo` files already live on disk. |
 
 `together.rs` is not on this list.
@@ -206,10 +207,10 @@ Leave these alone.
 
 `pp-core`, `pp-controllers`, `pp-cast`, `pp-routegen`, `pp-world`,
 `pp-bots`, `pp-rider` (production is split;
-`tests.rs` is 1599 lines and that is the right place for it).
+`tests.rs` is x length and that is the right place for it).
 
-`pp-view/src/lib.rs` is a flat module list. `hud.rs` (143), `arcade.rs`
-(110), `hold.rs` (53), `format.rs`, `prompts.rs`, `extras.rs`,
+`pp-view/src/lib.rs` is a flat module list. `hud.rs` (x length), `arcade.rs`
+(x length), `hold.rs` (x length), `format.rs`, `prompts.rs`, `extras.rs`,
 `controllers.rs`, `power.rs`, and `scatter.rs` are one job each.
 
 Small `pp-session` files are already the right cut: `link.rs`,

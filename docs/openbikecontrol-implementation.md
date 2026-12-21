@@ -371,7 +371,7 @@ Send immediately after BLE subscribe or TCP connect.
 | --- | --- |
 | Version | `0x01` |
 | App ID | `penguin-pass` |
-| App version | workspace version, currently `0.1.21`, truncated to 32 bytes |
+| App version | workspace `version` in the root `Cargo.toml`, truncated to 32 bytes |
 | Button count | length of the supported list below, never `0` |
 
 Supported IDs for the first playable slice:

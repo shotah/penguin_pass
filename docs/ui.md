@@ -309,9 +309,8 @@ is this same y 32.
 | Chip | Position | Content |
 | --- | --- | --- |
 | Trainer | left edge x 32 | Mark, name (20 px SemiBold), state (18 px `mist`) |
-| Dashboard | right edge x 1248, y 76 (8 px below the menu chip; clears the centred climb/sprint panel and long left-side chips) | Screen icon, address (18 px `mist`). Absent when the dashboard is off |
 | Menu | right edge x 1248 | Menu glyph (or the keycap from the last device), prompt text from `ride_prompts`: keyboard `[Esc · Deck Start · Zwift On/Off] Menu`, Steam Deck `[Start] Menu`, Zwift `[On/Off] Menu`, OpenBikeControl `[Menu] Menu` |
-| Riders | right edge x 1248, stacked below Menu, Dashboard, and Ghost | `Solo` or `Riders` plus count in a pill; when a nearby rider is ahead or behind, one 12 px corner card lists each name on the left and a tabular signed gap on the right |
+| Riders | right edge x 1248, stacked below Menu and Ghost | `Solo` or `Riders` plus count in a pill; when a nearby rider is ahead or behind, one 12 px corner card lists each name on the left and a tabular signed gap on the right |
 
 After an OpenBikeControl press the chips switch to that remote:
 `[Shift] Gear`, `[Steer] Lane`, `[Select] Powerup`, `[Menu] Menu`, and
@@ -345,7 +344,7 @@ closes.
 
 ![Steady](img/ui/hud-steady.png)
 
-Steady: tempo on the first ramp, switchback ahead, trainer controlled, companion dashboard on.
+Steady: tempo on the first ramp, switchback ahead, trainer controlled.
 
 ![Climb](img/ui/hud-climb.png)
 
@@ -353,7 +352,7 @@ Hard effort: Z6 on the +10.0 % pitch. Red ladder position, red grade, red road i
 
 ![Summit](img/ui/hud-summit.png)
 
-Summit, the brightest frame: no heart-rate strap (em dash), a trainer that only reports power, dashboard off.
+Summit, the brightest frame: no heart-rate strap (em dash), a trainer that only reports power.
 
 ![Descent](img/ui/hud-descent.png)
 
@@ -386,9 +385,8 @@ A 100 km route: the skyline holds the whole route and the last row reads `LEFT`.
 ### Coverage
 
 Measured on the mockups: console 14.7 %, skyline 2.0 % (its filled
-area), chips 1.9 %. Total **18.6 %** in the full state, 17.9 % with the
-Dashboard chip absent, 18.5 % with the power hint. Counting the skyline as its
-whole 30 px box gives 20.2 %.
+area). Total **18.1 %** in the full state, 18.6 % with the power hint.
+Counting the skyline as its whole 30 px box gives 20.2 %.
 
 ### Half-size check
 
@@ -531,7 +529,7 @@ to settings. The chase camera moves to a front-right showcase
 (`MenuFrame::RiderShowcase`): drive-side bike and rider on the right half
 of the 1280×800 frame, clear of the left menu panel. Choices write
 `rider`, `kit`, and `bike` in `settings.toml` and rebuild the parked
-preview rider immediately. Detail under **Bike** names the five cosmetic
+preview rider immediately. Detail under **Bike** names the x count cosmetic
 frames (All-Rounder, Aero, Gravel, Classic Steel, TT) and states that
 speed and power are unchanged.
 
@@ -544,7 +542,7 @@ speed and power are unchanged.
 | Trainer | Trainer pairing in settings |
 | Heart rate | Heart-rate pairing in settings |
 | Settings | Settings |
-| Workout | Workout picker (free ride, four **Plan · …** rows, optional **Leave training plan**, then library workouts with sparklines) |
+| Workout | Workout picker (free ride, x count **Plan · …** rows, optional **Leave training plan**, then library workouts with sparklines) |
 | Quit | Quit confirm |
 | Progress | Progress screen |
 | Metrics | Metrics screen |
@@ -600,11 +598,13 @@ Rows, top to bottom. First row at y 108.
 | Rider weight | value | 30.0 to 200.0 kg, step 0.5, default 75.0 kg | Your weight in riding kit. Heavier riders climb slower at the same power. |
 | Bike weight | value | 4.0 to 30.0 kg, step 0.5, default 9.0 kg | Bike plus bottles. Added to rider weight to work out your speed. |
 | FTP | value | 50 to 600 W, step 5, default 200 W | The power you can hold for an hour. It sets the power zones on the ride screen. |
-| Bot riders | toggle | `Classic` (default) or `All` | `Classic`: computer riders use the five grounded human presets. `All`: the peloton mixes in Penguin, Goblin, Orc, Yeti, and Cyber-Rider. Your own rider choice in **Rider & bike** is separate. |
-| Companion dashboard | toggle | default on; address or error beside it | Ride numbers on a phone or tablet on the same Wi-Fi. Open the address in its browser. |
+| Bot riders | toggle | `Classic` (default) or `All` | `Classic`: computer riders use the x count grounded human presets. `All`: the peloton mixes in Penguin, Goblin, Orc, Yeti, and Cyber-Rider. Your own rider choice in **Rider & bike** is separate. |
+| Companion dashboard | toggle | default on; address or error beside it | Ride numbers on a phone or tablet on the same Wi-Fi. When the dashboard is running, a square QR of that address sits in the top-right of Settings on a snow card with 16 px rounded corners, a 10 px inset, and 24 px spacing. Scan it with a phone camera. |
 | Cast to TV | nav | off, connection state or TV name | The detail identifies real-time mirroring or buffered HLS. Open to choose a TV, change quality or stop. |
 | Cast delay | value | Off to 12 s, step 0.5 s, default Off | Leave Off for real-time mirroring. Increase only if hills feel early. |
 | Full screen | toggle | | Fill the whole display. Off puts the game in a window. |
+| View distance | value | 512 to 2560 m, step 128, default 1024 m | How far terrain stays loaded around the rider. Higher fills sweeping valley views and costs more GPU. |
+| Music volume | value | 0 to 100 %, step 5, default 60 % | How loud the music is. Left and right change it immediately. |
 | Restart ride | action | opens the confirm dialog | Go back to the start line. Time and distance return to zero. |
 | Quit | action | opens the confirm dialog | End this ride and see the summary. |
 

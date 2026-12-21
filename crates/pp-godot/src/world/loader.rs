@@ -13,16 +13,16 @@ use pp_course::Course;
 use pp_session::{CourseChoice, PreparedRoad, RouteEntry, prepare_road};
 use pp_view::camera::ScenicSpot;
 use pp_view::shell::CourseLoadStage;
-use pp_world::ChunkPlanner;
+use pp_world::{ChunkPlanner, PlannerConfig};
 
 use crate::assets::Catalog;
 use crate::theme::Theme;
 
 use super::bake::{
     LoadError, LoadStage, PreparedClosedWorld, PreparedEndlessWorld, PreparedWorld,
-    prepare_closed_world, prepare_endless_world,
+    closed_course_start_window_coords, prepare_closed_world, prepare_endless_world,
 };
-use super::landmarks;
+use super::landmarks::stream::LandmarkStream;
 use super::scenery::ScatterMeshCache;
 use super::stream::EndlessWorld;
 use super::upload::{self, TerrainUploadStats};
@@ -52,6 +52,7 @@ pub struct CompletedWorld {
     pub scatter_checksum: i64,
     pub scatter_violations: i32,
     pub endless_world: Option<EndlessWorld>,
+    pub closed_world: Option<stream::ClosedWorld>,
     pub scene_course: Option<Arc<Course>>,
     pub scenic_spots: Vec<ScenicSpot>,
     /// Heightfield kept for ride-time queries (river proximity, and similar).
@@ -88,6 +89,7 @@ pub struct CourseLoadJob {
     upload_started_ms: u64,
     pending_road: Option<PreparedRoad>,
     rider_distance_m: f64,
+    view_distance_m: u16,
     phase: JobPhase,
 }
 
@@ -132,6 +134,7 @@ impl CourseLoadJob {
         textured: bool,
         custom: Vec<RouteEntry>,
         rider_distance_m: f64,
+        view_distance_m: u16,
     ) -> Self {
         let cancel = Arc::new(AtomicBool::new(false));
         let stage = Arc::new(AtomicU8::new(LoadStage::Route as u8));
@@ -150,6 +153,7 @@ impl CourseLoadJob {
                     theme_worker,
                     textured,
                     rider_distance_m,
+                    view_distance_m,
                     &cancel_worker,
                     &stage_worker,
                 );
@@ -171,10 +175,12 @@ impl CourseLoadJob {
             upload_started_ms: 0,
             pending_road: None,
             rider_distance_m,
+            view_distance_m,
             phase: JobPhase::Computing { rx },
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn start_room(
         generation: u64,
         label: String,
@@ -183,6 +189,7 @@ impl CourseLoadJob {
         theme_fallback: bool,
         textured: bool,
         course: Arc<Course>,
+        view_distance_m: u16,
     ) -> Self {
         let cancel = Arc::new(AtomicBool::new(false));
         let stage = Arc::new(AtomicU8::new(LoadStage::Terrain as u8));
@@ -218,6 +225,7 @@ impl CourseLoadJob {
             upload_started_ms: 0,
             pending_road: None,
             rider_distance_m: 0.0,
+            view_distance_m,
             phase: JobPhase::Computing { rx },
         }
     }
@@ -235,8 +243,13 @@ impl CourseLoadJob {
                     self.pending_road = road;
                     self.stage.store(STAGE_UPLOADING, Ordering::Relaxed);
                     self.upload_started_ms = Time::singleton().get_ticks_msec();
-                    let mut uploader =
-                        WorldUploader::new(prepared, &self.theme, catalog, self.rider_distance_m);
+                    let mut uploader = WorldUploader::new(
+                        prepared,
+                        &self.theme,
+                        catalog,
+                        self.rider_distance_m,
+                        self.view_distance_m,
+                    );
                     uploader.prepared_road = self.pending_road.clone();
                     self.phase = JobPhase::Uploading(Box::new(uploader));
                     self.upload_frames += 1;
@@ -313,6 +326,7 @@ impl CourseLoadJob {
                                 &self.theme,
                                 catalog,
                                 self.rider_distance_m,
+                                self.view_distance_m,
                             );
                             uploader.prepared_road = self.pending_road.clone();
                             self.phase = JobPhase::Uploading(Box::new(uploader));
@@ -379,6 +393,7 @@ fn worker_local(
     theme: Theme,
     textured: bool,
     rider_distance_m: f64,
+    view_distance_m: u16,
     cancel: &AtomicBool,
     progress: &AtomicU8,
 ) -> Result<(Option<PreparedRoad>, PreparedWorld), LoadError> {
@@ -389,8 +404,15 @@ fn worker_local(
     }
     progress.store(LoadStage::Terrain as u8, Ordering::Relaxed);
     let world = if let Some(route) = road.endless_route() {
-        let prepared =
-            prepare_endless_world(route, theme, textured, rider_distance_m, cancel, progress)?;
+        let prepared = prepare_endless_world(
+            route,
+            theme,
+            textured,
+            rider_distance_m,
+            view_distance_m,
+            cancel,
+            progress,
+        )?;
         PreparedWorld::Endless(Box::new(prepared))
     } else {
         let course = Arc::new(road.course().expect("closed course").clone());
@@ -413,18 +435,11 @@ fn worker_room(
 }
 
 enum ClosedStep {
-    TerrainChunk,
+    PrimedCoord,
     Backdrop,
-    Road,
-    Bridges,
-    Galleries,
-    Hut,
-    GuardRails,
-    Arch,
-    Posts,
-    Furniture,
-    Scatter,
-    Landmark,
+    SceneryTask,
+    LandmarkTask,
+    Finish,
 }
 
 enum EndlessStep {
@@ -437,35 +452,38 @@ struct WorldUploader {
     staging_world: Gd<Node3D>,
     theme: Theme,
     terrain_group: Gd<Node3D>,
-    landmarks_group: Option<Gd<Node3D>>,
+    landmark_stream: Option<LandmarkStream>,
     terrain_material: Gd<godot::classes::ShaderMaterial>,
     horizon_material: Gd<godot::classes::ShaderMaterial>,
     scatter_cache: ScatterMeshCache,
     closed: Option<ClosedUpload>,
     endless_upload: Option<EndlessUpload>,
     finished_endless: Option<EndlessWorld>,
+    finished_closed: Option<stream::ClosedWorld>,
     total_steps: u32,
     done_steps: u32,
     stats: TerrainUploadStats,
     prepared_road: Option<PreparedRoad>,
     rider_distance_m: f64,
+    view_distance_m: u16,
 }
 
 struct ClosedUpload {
     prepared: Box<PreparedClosedWorld>,
-    terrain_i: usize,
-    road_i: usize,
-    scatter_i: usize,
-    landmark_i: usize,
+    primed_coords: Vec<pp_world::ChunkCoord>,
+    coord_i: usize,
+    chunks: std::collections::HashMap<(i32, i32), Gd<Node3D>>,
+    planner: ChunkPlanner,
     step: ClosedStep,
-    bridges_done: bool,
-    rivers_done: bool,
-    galleries_done: bool,
-    hut_done: bool,
-    guard_done: bool,
-    arch_done: bool,
-    posts_done: bool,
-    furniture_done: bool,
+    backdrop_static_done: bool,
+    backdrop_mount_uploaded: bool,
+    scenery_meta: upload::ClosedSceneryMeta,
+    scenery_loaded: upload::ClosedSceneryLoaded,
+    scenery_tasks: Vec<upload::ClosedSceneryTask>,
+    scenery_task_i: usize,
+    landmark_meta: super::landmarks::stream::LandmarkStreamMeta,
+    landmark_tasks: Vec<usize>,
+    landmark_task_i: usize,
     steps_done: u32,
 }
 
@@ -487,6 +505,7 @@ impl WorldUploader {
         theme: &Theme,
         catalog: &Catalog,
         rider_distance_m: f64,
+        view_distance_m: u16,
     ) -> Self {
         let mut staging_world = Node3D::new_alloc();
         staging_world.set_name("WorldStaging");
@@ -511,48 +530,67 @@ impl WorldUploader {
                 let mut terrain_group = Node3D::new_alloc();
                 terrain_group.set_name("Terrain");
                 staging_world.add_child(&terrain_group);
-                let mut landmarks_group = Node3D::new_alloc();
-                landmarks_group.set_name("Landmarks");
-                staging_world.add_child(&landmarks_group);
+                let landmark_stream = LandmarkStream::new(&mut staging_world);
 
-                let mut extra = 7u32; // bridges, galleries, hut, guard, arch, posts, furniture
-                if closed.trail {
-                    extra = 0;
-                }
-                let total_steps = closed.chunks.len() as u32
+                let prime_at = rider_distance_m.max(0.0);
+                let ride_cfg = PlannerConfig::from_view_distance_m(view_distance_m);
+                let primed_coords = closed_course_start_window_coords(
+                    closed.course.as_ref(),
+                    prime_at,
+                    view_distance_m,
+                );
+                let mut planner = ChunkPlanner::try_new(pp_world::ChunkGrid::default(), ride_cfg)
+                    .expect("ride planner config");
+                let _ = planner.prime(closed.course.as_ref(), prime_at);
+                let landmark_meta = LandmarkStream::build_meta(&closed);
+                let landmark_tasks = LandmarkStream::indices_for_window(
+                    &closed,
+                    &landmark_meta,
+                    prime_at,
+                    &ride_cfg,
+                );
+                let scenery_meta = upload::build_closed_scenery_meta(&closed);
+                let scenery_tasks = upload::closed_scenery_tasks_for_window(
+                    &closed,
+                    &scenery_meta,
+                    prime_at,
+                    &ride_cfg,
+                );
+                let total_steps = primed_coords.len() as u32
                     + 1
-                    + closed.road_runs.len() as u32
-                    + extra
-                    + closed.scatter_chunks.len() as u32
-                    + closed.placed.len() as u32;
+                    + scenery_tasks.len() as u32
+                    + landmark_tasks.len() as u32
+                    + 1;
                 let sample_count = closed.samples.len();
                 Self {
                     staging_world,
                     theme: theme.clone(),
                     terrain_group,
-                    landmarks_group: Some(landmarks_group),
+                    landmark_stream: Some(landmark_stream),
                     terrain_material,
                     horizon_material,
                     scatter_cache: ScatterMeshCache::new(),
                     closed: Some(ClosedUpload {
                         prepared: closed,
-                        terrain_i: 0,
-                        road_i: 0,
-                        scatter_i: 0,
-                        landmark_i: 0,
-                        step: ClosedStep::TerrainChunk,
-                        bridges_done: false,
-                        rivers_done: false,
-                        galleries_done: false,
-                        hut_done: false,
-                        guard_done: false,
-                        arch_done: false,
-                        posts_done: false,
-                        furniture_done: false,
+                        primed_coords,
+                        coord_i: 0,
+                        chunks: std::collections::HashMap::new(),
+                        planner,
+                        step: ClosedStep::PrimedCoord,
+                        backdrop_static_done: false,
+                        backdrop_mount_uploaded: false,
+                        scenery_meta,
+                        scenery_loaded: upload::ClosedSceneryLoaded::default(),
+                        scenery_tasks,
+                        scenery_task_i: 0,
+                        landmark_meta,
+                        landmark_tasks,
+                        landmark_task_i: 0,
                         steps_done: 0,
                     }),
                     endless_upload: None,
                     finished_endless: None,
+                    finished_closed: None,
                     total_steps: total_steps.max(1),
                     done_steps: 0,
                     stats: TerrainUploadStats {
@@ -561,6 +599,7 @@ impl WorldUploader {
                     },
                     prepared_road: None,
                     rider_distance_m,
+                    view_distance_m,
                 }
             }
             PreparedWorld::Endless(endless) => {
@@ -576,7 +615,9 @@ impl WorldUploader {
                 let mut chunk_root = Node3D::new_alloc();
                 chunk_root.set_name("Terrain");
                 staging_world.add_child(&chunk_root);
-                let mut planner = ChunkPlanner::default();
+                let ride_cfg = PlannerConfig::from_view_distance_m(view_distance_m);
+                let mut planner = ChunkPlanner::try_new(pp_world::ChunkGrid::default(), ride_cfg)
+                    .expect("ride planner config");
                 let prime_at = rider_distance_m.max(0.0);
                 let _ = planner.prime(endless.route.as_ref(), prime_at);
                 let total_steps =
@@ -586,7 +627,7 @@ impl WorldUploader {
                     staging_world,
                     theme: theme.clone(),
                     terrain_group: chunk_root.clone(),
-                    landmarks_group: None,
+                    landmark_stream: None,
                     terrain_material: material.clone(),
                     horizon_material: material.clone(),
                     scatter_cache: ScatterMeshCache::new(),
@@ -603,11 +644,13 @@ impl WorldUploader {
                         steps_done: 0,
                     }),
                     finished_endless: None,
+                    finished_closed: None,
                     total_steps: total_steps.max(1),
                     done_steps: 0,
                     stats: TerrainUploadStats::default(),
                     prepared_road: None,
                     rider_distance_m,
+                    view_distance_m,
                 }
             }
         }
@@ -629,6 +672,11 @@ impl WorldUploader {
     }
 
     fn step(&mut self, catalog: &Catalog, budget_us: u64) -> bool {
+        if budget_us == u64::MAX {
+            catalog.begin_upload_step_unlimited();
+        } else {
+            catalog.begin_upload_step(1);
+        }
         let start = Time::singleton().get_ticks_usec();
         loop {
             let more = if self.closed.is_some() {
@@ -652,216 +700,172 @@ impl WorldUploader {
         };
         let prepared = &state.prepared;
         match state.step {
-            ClosedStep::TerrainChunk => {
-                if state.terrain_i < prepared.chunks.len() {
-                    let chunk = &prepared.chunks[state.terrain_i];
-                    self.stats.terrain_tris += upload::upload_terrain_chunk(
+            ClosedStep::PrimedCoord => {
+                if state.coord_i < state.primed_coords.len() {
+                    let coord = state.primed_coords[state.coord_i];
+                    let scatter_for_coord: Vec<_> = prepared
+                        .scatter_chunks
+                        .iter()
+                        .filter(|c| c.cx == coord.x && c.cz == coord.z)
+                        .collect();
+                    for sc in &scatter_for_coord {
+                        if let Some(layer) = prepared.scatter_layers.get(sc.layer_index)
+                            && !catalog.scatter_layer_meshes_ready(layer)
+                        {
+                            let _ = catalog.props_for(layer);
+                            return true;
+                        }
+                    }
+                    let (group, tris) = upload::upload_closed_coord(
                         &mut self.terrain_group,
-                        chunk,
+                        prepared,
+                        coord,
                         &self.terrain_material,
+                        &self.theme,
+                        catalog,
+                        &mut self.scatter_cache,
                     );
+                    self.stats.terrain_tris += tris;
                     self.stats.chunks += 1;
-                    state.terrain_i += 1;
+                    state.chunks.insert((coord.x, coord.z), group);
+                    state.coord_i += 1;
                     state.steps_done += 1;
                     return true;
                 }
                 state.step = ClosedStep::Backdrop;
             }
             ClosedStep::Backdrop => {
-                if let Some((ref far_mesh, tris)) = prepared.far {
-                    self.stats.backdrop_tris = upload::upload_far_mesh(
-                        &mut self.terrain_group,
-                        far_mesh,
-                        tris,
-                        &self.terrain_material,
-                    );
-                }
-                if self.theme.name != "farmland" {
-                    if let Some(ref horizon) = prepared.horizon {
-                        upload::upload_horizon_peak(
+                if !state.backdrop_static_done {
+                    if let Some((ref far_mesh, tris)) = prepared.far {
+                        self.stats.backdrop_tris = upload::upload_far_mesh(
                             &mut self.terrain_group,
-                            horizon,
-                            &self.horizon_material,
+                            far_mesh,
+                            tris,
+                            &self.terrain_material,
                         );
                     }
-                    if let Some(ref mount) = prepared.mount_penguin {
-                        upload::upload_mount_penguin(&mut self.terrain_group, mount, catalog);
+                    if self.theme.ground_style != "farmland_crops" {
+                        if let Some(ref horizon) = prepared.horizon {
+                            upload::upload_horizon_peak(
+                                &mut self.terrain_group,
+                                horizon,
+                                &self.horizon_material,
+                            );
+                        }
+                        if let Some(ref volcano) = prepared.volcano_mesh {
+                            upload::upload_volcano(
+                                &mut self.terrain_group,
+                                volcano,
+                                &self.horizon_material,
+                            );
+                        }
+                        if let Some((ref plume, origin)) = prepared.volcano_plume {
+                            upload::upload_volcano_plume(&mut self.terrain_group, plume, origin);
+                        }
                     }
-                    if let Some(ref volcano) = prepared.volcano_mesh {
-                        upload::upload_volcano(
-                            &mut self.terrain_group,
-                            volcano,
-                            &self.horizon_material,
-                        );
-                    }
-                    if let Some((ref plume, origin)) = prepared.volcano_plume {
-                        upload::upload_volcano_plume(&mut self.terrain_group, plume, origin);
-                    }
+                    state.backdrop_static_done = true;
+                    return true;
                 }
-                state.step = ClosedStep::Road;
+                if self.theme.ground_style != "farmland_crops"
+                    && let Some(ref mount) = prepared.mount_penguin
+                    && !state.backdrop_mount_uploaded
+                {
+                    if !mount.hero_id.is_empty() && catalog.mesh_pending(&mount.hero_id) {
+                        let _ = catalog.prop(&mount.hero_id);
+                        return true;
+                    }
+                    for massif in &mount.massifs {
+                        if catalog.mesh_pending(&massif.prop_id) {
+                            let _ = catalog.prop(&massif.prop_id);
+                            return true;
+                        }
+                    }
+                    upload::upload_mount_penguin(&mut self.terrain_group, mount, catalog);
+                    state.backdrop_mount_uploaded = true;
+                    return true;
+                }
+                state.step = ClosedStep::SceneryTask;
                 state.steps_done += 1;
                 return true;
             }
-            ClosedStep::Road => {
-                if state.road_i < prepared.road_runs.len() {
-                    let run = &prepared.road_runs[state.road_i];
-                    upload::upload_road_run(
-                        &mut self.staging_world,
-                        run,
+            ClosedStep::SceneryTask => {
+                if state.scenery_task_i < state.scenery_tasks.len() {
+                    let task = state.scenery_tasks[state.scenery_task_i].clone();
+                    if !upload::closed_scenery_task_ready(catalog, prepared, &task) {
+                        upload::touch_closed_scenery_task(catalog, prepared, &task);
+                        return true;
+                    }
+                    let mut scenery_upload = upload::ClosedSceneryUpload {
+                        scenery_parent: &mut self.staging_world,
+                        terrain_group: &mut self.terrain_group,
+                        prepared,
+                        loaded: &mut state.scenery_loaded,
+                        theme: &self.theme,
                         catalog,
-                        &self.theme.name,
-                        prepared.trail,
-                    );
-                    state.road_i += 1;
-                    state.steps_done += 1;
+                    };
+                    if scenery_upload.run_task(&task) {
+                        state.scenery_task_i += 1;
+                        state.steps_done += 1;
+                    } else if upload::closed_scenery_task_ready(catalog, prepared, &task) {
+                        // Meshes settled (loaded or cached failure) but spawn failed — do not spin.
+                        state.scenery_task_i += 1;
+                        state.steps_done += 1;
+                    } else {
+                        upload::touch_closed_scenery_task(catalog, prepared, &task);
+                    }
                     return true;
                 }
-                state.step = ClosedStep::Bridges;
-            }
-            ClosedStep::Bridges => {
-                if !state.rivers_done {
-                    upload::upload_rivers(&mut self.terrain_group, &prepared.rivers);
-                    state.rivers_done = true;
-                }
-                if !state.bridges_done {
-                    for bridge in &prepared.bridges {
-                        upload::upload_bridge(&mut self.staging_world, bridge, catalog);
-                    }
-                    state.bridges_done = true;
-                    if !prepared.trail {
-                        state.steps_done += 1;
-                    }
-                }
-                state.step = ClosedStep::Galleries;
+                state.step = ClosedStep::LandmarkTask;
                 return true;
             }
-            ClosedStep::Galleries => {
-                if !state.galleries_done {
-                    upload::upload_galleries(&mut self.staging_world, &prepared.galleries, catalog);
-                    state.galleries_done = true;
-                    if !prepared.trail {
-                        state.steps_done += 1;
-                    }
-                }
-                state.step = ClosedStep::Hut;
-                return true;
-            }
-            ClosedStep::Hut => {
-                if !state.hut_done {
-                    if let Some(ref hut) = prepared.hut {
-                        upload::upload_hut(&mut self.staging_world, hut, catalog);
-                    }
-                    state.hut_done = true;
-                    if !prepared.trail {
-                        state.steps_done += 1;
-                    }
-                }
-                state.step = ClosedStep::GuardRails;
-                return true;
-            }
-            ClosedStep::GuardRails => {
-                if !state.guard_done {
-                    if let Some(ref rails) = prepared.guard_rails {
-                        upload::upload_guard_rails(&mut self.staging_world, rails);
-                    }
-                    state.guard_done = true;
-                    if !prepared.trail {
-                        state.steps_done += 1;
-                    }
-                }
-                state.step = ClosedStep::Arch;
-                return true;
-            }
-            ClosedStep::Arch => {
-                if !state.arch_done {
-                    if let Some(ref arch) = prepared.arch {
-                        upload::upload_start_arch(&mut self.staging_world, arch, catalog);
-                    }
-                    super::crowds::spawn_course_crowds(
-                        &mut self.staging_world,
-                        &prepared.course,
-                        &prepared.field,
-                        &self.theme,
-                        catalog,
-                    );
-                    state.arch_done = true;
-                    if !prepared.trail {
-                        state.steps_done += 1;
-                    }
-                }
-                state.step = ClosedStep::Posts;
-                return true;
-            }
-            ClosedStep::Posts => {
-                if !state.posts_done {
-                    if !prepared.trail {
-                        upload::upload_posts(&mut self.staging_world, &prepared.posts, catalog);
-                        state.steps_done += 1;
-                    }
-                    state.posts_done = true;
-                }
-                state.step = ClosedStep::Furniture;
-                return true;
-            }
-            ClosedStep::Furniture => {
-                if !state.furniture_done {
-                    if !prepared.trail {
-                        upload::upload_zone_furniture(
-                            &mut self.staging_world,
-                            &prepared.furniture,
-                            catalog,
-                        );
-                        state.steps_done += 1;
-                    }
-                    state.furniture_done = true;
-                }
-                state.step = ClosedStep::Scatter;
-                return true;
-            }
-            ClosedStep::Scatter => {
-                if state.scatter_i < prepared.scatter_chunks.len() {
-                    let chunk = &prepared.scatter_chunks[state.scatter_i];
-                    if let Some(layer) = prepared.scatter_layers.get(chunk.layer_index) {
-                        upload::upload_scatter_chunk(
-                            &mut self.terrain_group,
-                            &prepared.field,
-                            &self.theme,
-                            catalog,
-                            layer,
-                            chunk,
-                            &self.scatter_cache,
-                        );
-                    }
-                    state.scatter_i += 1;
-                    state.steps_done += 1;
-                    return true;
-                }
-                state.step = ClosedStep::Landmark;
-            }
-            ClosedStep::Landmark => {
-                if state.landmark_i < prepared.placed.len() {
-                    let site = &prepared.placed[state.landmark_i];
-                    if let Some(group) = self.landmarks_group.as_mut() {
-                        landmarks::spawn_site(
-                            group,
-                            &prepared.course,
-                            site,
-                            state.landmark_i,
-                            &prepared.field,
-                            &self.theme,
-                            catalog,
-                        );
-                    }
-                    state.landmark_i += 1;
+            ClosedStep::LandmarkTask => {
+                if state.landmark_task_i < state.landmark_tasks.len() {
+                    let index = state.landmark_tasks[state.landmark_task_i];
+                    let landmark_stream = self.landmark_stream.as_mut().expect("landmark stream");
+                    landmark_stream.spawn_index(prepared, index, &self.theme, catalog);
+                    state.landmark_task_i += 1;
                     state.steps_done += 1;
                     return true;
                 }
                 self.stats.road_tris = prepared.samples.len().saturating_sub(1) as i32 * 2;
+                state.step = ClosedStep::Finish;
                 godot_print!(
                     "PENGUIN_PASS_SCATTER count={} trees={}",
                     prepared.scatter_report.count,
                     count_trees(&prepared.scatter_layers, &prepared.scatter_chunks)
                 );
+                return true;
+            }
+            ClosedStep::Finish => {
+                catalog.begin_upload_step_unlimited();
+                let Some(closed) = self.closed.take() else {
+                    return false;
+                };
+                let prepared = *closed.prepared;
+                let course = prepared.course.clone();
+                let scatter = std::mem::replace(&mut self.scatter_cache, ScatterMeshCache::new());
+                let material = self.terrain_material.clone();
+                let chunk_root = self.terrain_group.clone();
+                let landmark_stream = self.landmark_stream.take().expect("landmark stream");
+                let landmark_meta = closed.landmark_meta;
+                let scenery_meta = closed.scenery_meta;
+                let scenery_loaded = closed.scenery_loaded;
+                self.done_steps = closed.steps_done.saturating_add(1).min(self.total_steps);
+                self.finished_closed = Some(stream::ClosedWorld::from_staged(
+                    self.staging_world.clone(),
+                    landmark_stream,
+                    landmark_meta,
+                    course,
+                    prepared,
+                    chunk_root,
+                    closed.chunks,
+                    closed.planner,
+                    material,
+                    scatter,
+                    scenery_meta,
+                    scenery_loaded,
+                    false,
+                ));
                 return false;
             }
         }
@@ -887,12 +891,21 @@ impl WorldUploader {
                     {
                         upload::upload_terrain_chunk(&mut group, chunk, &state.material);
                     }
-                    for sc in state
+                    let scatter_for_coord: Vec<_> = state
                         .prepared
                         .scatter_chunks
                         .iter()
                         .filter(|c| c.cx == coord.x && c.cz == coord.z)
-                    {
+                        .collect();
+                    for sc in &scatter_for_coord {
+                        if let Some(layer) = state.prepared.scatter_layers.get(sc.layer_index)
+                            && !catalog.scatter_layer_meshes_ready(layer)
+                        {
+                            let _ = catalog.props_for(layer);
+                            return true;
+                        }
+                    }
+                    for sc in scatter_for_coord {
                         if let Some(layer) = state.prepared.scatter_layers.get(sc.layer_index) {
                             upload::upload_scatter_chunk(
                                 &mut group,
@@ -919,7 +932,7 @@ impl WorldUploader {
                         &mut self.staging_world,
                         run,
                         catalog,
-                        &self.theme.name,
+                        &self.theme,
                         false,
                     );
                     state.road_i += 1;
@@ -929,6 +942,7 @@ impl WorldUploader {
                 state.step = EndlessStep::Finish;
             }
             EndlessStep::Finish => {
+                catalog.begin_upload_step_unlimited();
                 let road = self.staging_world.try_get_node_as::<MeshInstance3D>("Road");
                 let Some(upload) = self.endless_upload.take() else {
                     return false;
@@ -950,6 +964,7 @@ impl WorldUploader {
                     textured,
                     scatter,
                     self.rider_distance_m,
+                    self.view_distance_m,
                 ));
                 self.done_steps = self.total_steps;
                 return false;
@@ -982,8 +997,9 @@ impl WorldUploader {
             endless_world,
             scenic_spots,
             scene_field,
-        ) = if let Some(closed) = self.closed.take() {
-            let prepared = closed.prepared;
+            closed_world,
+        ) = if let Some(cw) = self.finished_closed.take() {
+            let prepared = &cw.prepared;
             godot_print!(
                 "PENGUIN_PASS_WORLD chunks={} terrain_tris={} fill_tris={} backdrop_tris={} road_tris={} samples={}",
                 self.stats.chunks,
@@ -998,14 +1014,15 @@ impl WorldUploader {
                 prepared.scatter_report.count,
                 prepared.scatter_report.checksum,
                 prepared.scatter_report.violations,
-                Some(prepared.course),
+                Some(prepared.course.clone()),
                 None,
                 scenic_spots,
-                Some(prepared.field),
+                None,
+                Some(cw),
             )
         } else {
             let ew = self.finished_endless.take().expect("endless world");
-            (0, 0, 0, None, Some(ew), Vec::new(), None)
+            (0, 0, 0, None, Some(ew), Vec::new(), None, None)
         };
 
         CompletedWorld {
@@ -1019,6 +1036,7 @@ impl WorldUploader {
             scatter_checksum,
             scatter_violations,
             endless_world,
+            closed_world,
             scene_course,
             scenic_spots,
             scene_field,

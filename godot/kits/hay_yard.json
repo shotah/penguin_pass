@@ -1,0 +1,23 @@
+{
+  "id": "hay_yard",
+  "aliases": [],
+  "props": [
+    { "name": "Shed", "id": "pp_farmhouse", "x": -5.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 0.9 }
+  ],
+  "ops": [
+    { "op": "wheat_cluster", "name": "Hay", "x": 1.0, "z": 0.0, "yaw": 0.2 },
+    { "op": "fence_run", "name": "Fence", "x": 5.0, "y": 0.0, "z": -4.0, "dir_x": 0.0, "dir_z": 1.0, "count": 5 },
+    {
+      "op": "herd",
+      "species": ["pig", "pig", "sheep"],
+      "min_x": -2.0,
+      "max_x": 4.0,
+      "min_z": -5.0,
+      "max_z": 7.0,
+      "obstacles": [
+        { "x": -5.0, "z": 0.0, "radius_m": 5.2 },
+        { "x": 1.0, "z": 0.0, "radius_m": 2.4 }
+      ]
+    }
+  ]
+}

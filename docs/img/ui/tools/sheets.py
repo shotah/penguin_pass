@@ -71,9 +71,6 @@ def components():
         out += part
         x += w + 16
     x = 40
-    part, w = H.tv_chip(x, 160, "192.168.1.20:7878", "start", track=False)
-    out += part
-    x += w + 16
     part, w = H.menu_hint(x, 160, False, "start", track=False)
     out += part
     x += w + 16

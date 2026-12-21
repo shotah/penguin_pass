@@ -1,0 +1,19 @@
+{
+  "id": "town_church",
+  "clearance_m": 3.8,
+  "props": [
+    { "name": "Church", "id": "pp_church", "x": 0.0, "y": 0.12, "z": 3.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "Fountain", "id": "pp_fountain", "x": -5.8, "y": 0.12, "z": -2.5, "yaw": 0.4, "scale": 1.0 },
+    { "name": "TreeA", "id": "pp_broadleaf_1", "x": 9.5, "y": 0.0, "z": 6.0, "yaw": 0.5, "scale": 1.0 },
+    { "name": "TreeB", "id": "pp_broadleaf_2", "x": -9.5, "y": 0.0, "z": 6.5, "yaw": 1.2, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "ChurchEntryRoad", "cobble": true, "width_m": 4.0, "x": 0.0, "y": 0.0, "z": 3.0, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "sidewalk_strip", "xs": [-9.5, 0.0, 9.5], "yaw": 3.1415927 },
+    { "op": "plaza_pad", "name": "Churchyard", "rows": [[9.5, -0.02], [21.0, -0.025]], "cols": [-6.0, 6.0], "yaw": 3.1415927 },
+    { "op": "stone_wall_run", "name": "CourtL", "x": -10.5, "y": 0.0, "z": -3.0, "dir_x": 0.0, "dir_z": 1.0, "count": 3 },
+    { "op": "stone_wall_run", "name": "CourtR", "x": 10.5, "y": 0.0, "z": -3.0, "dir_x": 0.0, "dir_z": 1.0, "count": 3 },
+    { "op": "curb_prop", "name": "Lamp0", "id": "pp_street_lamp", "x": -4.5, "y": 0.16, "dz": 1.2, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Lamp1", "id": "pp_street_lamp", "x": 4.5, "y": 0.16, "dz": 1.2, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 }
+  ]
+}

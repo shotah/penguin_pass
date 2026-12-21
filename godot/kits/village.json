@@ -1,0 +1,25 @@
+{
+  "id": "village",
+  "props": [
+    { "name": "House0_L", "id": "pp_house_1", "x": -12.5, "y": 0.0, "z": -21.0, "yaw": 1.5707964, "scale": 1.0 },
+    { "name": "House0_R", "id": "pp_house_2", "x": 12.5, "y": 0.0, "z": -21.0, "yaw": -1.5707964, "scale": 1.0 },
+    { "name": "House1_L", "id": "pp_farmhouse", "x": -12.5, "y": 0.0, "z": -7.0, "yaw": 1.6107964, "scale": 1.0 },
+    { "name": "House1_R", "id": "pp_winery", "x": 12.5, "y": 0.0, "z": -7.0, "yaw": -1.6107964, "scale": 1.0 },
+    { "name": "House2_L", "id": "pp_house_1", "x": -12.5, "y": 0.0, "z": 7.0, "yaw": 1.6507964, "scale": 1.0 },
+    { "name": "House2_R", "id": "pp_house_2", "x": 12.5, "y": 0.0, "z": 7.0, "yaw": -1.6507964, "scale": 1.0 },
+    { "name": "House3_L", "id": "pp_farmhouse", "x": -12.5, "y": 0.0, "z": 21.0, "yaw": 1.6907964, "scale": 1.0 },
+    { "name": "House3_R", "id": "pp_winery", "x": 12.5, "y": 0.0, "z": 21.0, "yaw": -1.6907964, "scale": 1.0 },
+    { "name": "Church", "id": "pp_church", "x": 0.0, "y": 0.0, "z": 32.0, "yaw": 0.15, "scale": 1.0 },
+    { "name": "Fountain", "id": "pp_fountain", "x": 0.0, "y": 0.0, "z": 4.0, "yaw": 0.35, "scale": 1.0 },
+    { "name": "Tree0", "id": "pp_broadleaf_1", "x": -14.0, "y": 0.0, "z": -18.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Tree1", "id": "pp_broadleaf_2", "x": 14.5, "y": 0.0, "z": 16.0, "yaw": 0.5, "scale": 1.0 },
+    { "name": "Tree2", "id": "pp_broadleaf_1", "x": -13.0, "y": 0.0, "z": 12.0, "yaw": 1.0, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "VillageAccessLane", "cobble": false, "width_m": 4.0, "x": 0.0, "y": 0.0, "z": -24.0 },
+    { "op": "connecting_road", "name": "VillageMainLane", "cobble": false, "width_m": 4.0, "x0": 0.0, "y0": 0.0, "z0": -24.0, "x1": 0.0, "y1": 0.0, "z1": 28.0 },
+    { "op": "village_wall_run", "name": "WallL", "x": -5.5, "z_start": -24.0, "z_end": 24.0 },
+    { "op": "village_wall_run", "name": "WallR", "x": 5.5, "z_start": -24.0, "z_end": 24.0 },
+    { "op": "crowd", "seed_xor": 1447644236 }
+  ]
+}

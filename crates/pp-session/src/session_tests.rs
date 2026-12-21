@@ -5,7 +5,7 @@ use crate::connection::{LinkPhase, ResistanceMode};
 use crate::events::RideEvent;
 use crate::link::TrainerFactory;
 use crate::settings::LoadedSettings;
-use crate::{CourseChoice, HeartRateFactory, RidePhase, TerrainPreset};
+use crate::{CourseChoice, GeneratedGeometry, HeartRateFactory, RidePhase, TerrainPreset};
 use pp_core::{RiderProfile, TrainerCommand, TrainerSample};
 use pp_course::Ride;
 use pp_trainer::{
@@ -458,7 +458,10 @@ fn braking_slows_a_moving_session_and_restart_clears_it() {
 #[test]
 fn tick_matches_a_hand_stepped_ride_and_zero_dt_is_a_noop() {
     let mut session = Session::new(offline());
-    let mut ride = Ride::new(Course::penguin_pass(), RiderProfile::default());
+    let mut ride = Ride::new(
+        pp_course::test_fixture::tiny_loop(),
+        RiderProfile::default(),
+    );
     let sample = TrainerSample {
         power_w: Some(200),
         cadence_rpm: Some(SIM_PEDAL_CADENCE_RPM),
@@ -1722,17 +1725,9 @@ fn install_prepared_road_matches_set_course() {
     let mut via_set = session_with(offline(), &handle);
     via_set.hold_at_start();
     let choices = [
-        CourseChoice::PenguinPass,
-        CourseChoice::Generated {
-            terrain: TerrainPreset::Rolling,
-            distance_km: 5,
-            seed: 11,
-        },
-        CourseChoice::Trail {
-            terrain: TerrainPreset::Rolling,
-            distance_km: 5,
-            seed: 13,
-        },
+        CourseChoice::json_route("penguin_pass"),
+        CourseChoice::generated_v1(TerrainPreset::Rolling, 5, 11),
+        CourseChoice::trail_v1(TerrainPreset::Rolling, 5, 13),
         CourseChoice::Endless { seed: 42 },
     ];
     for choice in &choices {
@@ -1755,12 +1750,15 @@ fn install_prepared_road_matches_set_course() {
     }
     let mut forward = session_with(offline(), &handle);
     forward.hold_at_start();
-    forward.set_course(CourseChoice::PenguinPass).expect("pass");
-    let road = course_sel::prepare_road(&CourseChoice::PenguinPass, true, &[]).expect("rev");
+    forward
+        .set_course(CourseChoice::json_route("penguin_pass"))
+        .expect("pass");
+    let road = course_sel::prepare_road(&CourseChoice::json_route("penguin_pass"), true, &[])
+        .expect("rev");
     let mut reversed = session_with(offline(), &handle);
     reversed.hold_at_start();
     reversed
-        .install_prepared_road(CourseChoice::PenguinPass, true, road)
+        .install_prepared_road(CourseChoice::json_route("penguin_pass"), true, road)
         .expect("install reverse");
     reversed.set_course_reversed(true).expect("set reverse");
     assert!(reversed.course_reversed());
@@ -1781,11 +1779,7 @@ fn set_course_resets_the_ride_and_keeps_phase_and_the_trainer() {
     session.hold_at_start();
     let before = session.course_facts();
     let _ = session.drain_events();
-    let choice = CourseChoice::Generated {
-        terrain: TerrainPreset::Rolling,
-        distance_km: 5,
-        seed: 3,
-    };
+    let choice = CourseChoice::generated_v1(TerrainPreset::Rolling, 5, 3);
     session.set_course(choice.clone()).expect("rolling 5 km");
     assert_eq!(session.phase(), RidePhase::Ready);
     assert_eq!(session.course_choice(), &choice);
@@ -1810,11 +1804,7 @@ fn set_course_resets_the_ride_and_keeps_phase_and_the_trainer() {
     }));
 
     let err = session
-        .set_course(CourseChoice::Generated {
-            terrain: TerrainPreset::Desert,
-            distance_km: 1,
-            seed: 7,
-        })
+        .set_course(CourseChoice::generated_v1(TerrainPreset::Desert, 1, 7))
         .expect_err("shorter than the generator allows");
     assert!(err.contains("could not build"), "{err}");
     assert_eq!(session.course_choice(), &choice);
@@ -1837,10 +1827,10 @@ fn saved_course_missing_or_unbuildable_falls_back_to_penguin_pass() {
     std::fs::write(&path, "ftp_w = 210\ndashboard_enabled = false\n").expect("write");
     let loaded = crate::Settings::load(&path);
     assert!(loaded.warning.is_none(), "{:?}", loaded.warning);
-    assert_eq!(loaded.settings.course, CourseChoice::PenguinPass);
+    assert_eq!(loaded.settings.course.route_id(), Some("penguin_pass"));
     assert_eq!(loaded.settings.ftp_w, 210);
     let mut session = Session::new(loaded.settings);
-    assert_eq!(session.course_choice(), &CourseChoice::PenguinPass);
+    assert_eq!(session.course_choice().route_id(), Some("penguin_pass"));
     assert_eq!(session.course_facts().name, "Penguin Pass");
     assert!(
         !session
@@ -1851,13 +1841,9 @@ fn saved_course_missing_or_unbuildable_falls_back_to_penguin_pass() {
 
     let mut settings = offline();
     settings.ftp_w = 240;
-    settings.course = CourseChoice::Generated {
-        terrain: TerrainPreset::Desert,
-        distance_km: 1,
-        seed: 7,
-    };
+    settings.course = CourseChoice::generated_v1(TerrainPreset::Desert, 1, 7);
     let mut session = Session::new(settings);
-    assert_eq!(session.course_choice(), &CourseChoice::PenguinPass);
+    assert_eq!(session.course_choice().route_id(), Some("penguin_pass"));
     assert_eq!(session.settings().ftp_w, 240);
     assert_eq!(session.course_facts().name, "Penguin Pass");
     assert!(session.drain_events().iter().any(|event| {
@@ -1867,49 +1853,34 @@ fn saved_course_missing_or_unbuildable_falls_back_to_penguin_pass() {
 }
 
 #[test]
+fn tiny_loop_test_fixture_is_not_in_course_catalog() {
+    let mut session = Session::new(offline());
+    let catalog = session.course_catalog();
+    assert!(
+        catalog
+            .iter()
+            .all(|row| row.choice.route_id() != Some(pp_course::test_fixture::TINY_LOOP_ROUTE_ID)),
+        "tiny_loop must not appear in the player course catalog"
+    );
+}
+
+#[test]
 fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
     let mut session = Session::new(offline());
     let started = Instant::now();
     let catalog = session.course_catalog();
     eprintln!("course_catalog first call {:?}", started.elapsed());
-    assert_eq!(catalog.len(), 14);
+    assert_eq!(catalog.len(), 6);
     assert_eq!(catalog[0].name, "Penguin Pass");
     assert_eq!(catalog[0].theme, "alpine");
-    assert!(matches!(catalog[0].choice, CourseChoice::PenguinPass));
+    assert_eq!(catalog[0].choice.route_id(), Some("penguin_pass"));
     assert_eq!(catalog[1].name, "Millbrook Crossing");
     assert_eq!(catalog[2].name, "Redrock Caldera");
     assert_eq!(catalog[2].theme, "desert");
-    assert_eq!(catalog[3].name, "Rolling 5 km");
-    assert_eq!(catalog[4].name, "Rolling 10 km");
-    assert_eq!(catalog[5].name, "Rolling gravel 10 km");
-    assert_eq!(catalog[5].theme, "alpine");
-    assert!(!catalog[5].bots);
-    assert_eq!(catalog[6].name, "Mountain 10 km");
-    assert_eq!(catalog[6].theme, "alpine");
-    assert_eq!(catalog[7].name, "Desert 10 km");
-    assert_eq!(catalog[7].theme, "desert");
-    assert_eq!(catalog[8].name, "Desert gravel 10 km");
-    assert_eq!(catalog[8].theme, "desert");
-    assert!(!catalog[8].bots);
-    assert_eq!(catalog[9].name, "Flat 10 km");
-    assert_eq!(catalog[9].theme, "alpine");
-    assert_eq!(catalog[10].name, "Rolling 20 km");
-    assert_eq!(catalog[11].name, "Desert 20 km");
-    assert_eq!(catalog[11].theme, "desert");
-    assert_eq!(catalog[12].name, "Endless Road");
-    assert_eq!(catalog[13].name, "Lonely Road");
-    assert!((catalog[3].length_m - 5_000.0).abs() < 200.0);
-    assert!((catalog[9].length_m - 10_000.0).abs() < 200.0);
-    assert!(
-        (catalog[10].length_m - 20_000.0).abs() < 1_000.0,
-        "{}",
-        catalog[10].length_m
-    );
-    assert!(
-        (catalog[11].length_m - 20_000.0).abs() < 1_000.0,
-        "{}",
-        catalog[11].length_m
-    );
+    assert_eq!(catalog[3].name, "New route");
+    assert!(catalog[3].generator_card);
+    assert_eq!(catalog[4].name, "Endless Road");
+    assert_eq!(catalog[5].name, "Lonely Road");
     for option in catalog {
         assert!(option.profile.len() <= 64, "{}", option.profile.len());
         assert!(option.profile.len() >= 2, "{}", option.name);
@@ -1919,37 +1890,33 @@ fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
     let cached = cached_at.elapsed();
     eprintln!("course_catalog cached call {cached:?}");
     assert!(cached < Duration::from_millis(50), "{cached:?}");
-    assert_eq!(again[5].name, "Rolling gravel 10 km");
+    assert_eq!(again[3].name, "New route");
 
     assert!(session.reroll(0).is_none());
-    assert!(session.reroll(13).is_none());
-    let endless_roll = session.reroll(12).expect("endless reroll");
+    assert!(session.reroll(5).is_none());
+    let endless_roll = session.reroll(4).expect("endless reroll");
     assert!(matches!(
         endless_roll.choice,
         CourseChoice::Endless { seed: 2 }
     ));
-    let rolled = session.reroll(9).expect("new flat route");
+    let rolled = session.reroll(3).expect("generator reroll");
     match &rolled.choice {
         CourseChoice::Generated {
             terrain,
             distance_km,
             seed,
+            geometry,
+            ..
         } => {
-            assert_eq!(*terrain, TerrainPreset::Flat);
+            assert_eq!(*terrain, TerrainPreset::Rolling);
             assert_eq!(*distance_km, 10);
             assert_eq!(*seed, 2);
+            assert_eq!(*geometry, GeneratedGeometry::Organic);
         }
-        CourseChoice::PenguinPass => panic!("flat row should stay generated"),
-        CourseChoice::LonelyRoad => panic!("flat row should stay generated"),
-        CourseChoice::MillbrookCrossing => panic!("flat row should stay generated"),
-        CourseChoice::RedrockCaldera => panic!("flat row should stay generated"),
-        CourseChoice::Custom { .. } => panic!("flat row should stay generated"),
-        CourseChoice::Endless { .. } | CourseChoice::Trail { .. } => {
-            panic!("flat row should stay generated")
-        }
+        _ => panic!("generator row should stay generated"),
     }
-    assert_eq!(session.course_catalog()[9].name, "Flat 10 km");
-    assert_eq!(session.course_choice(), &CourseChoice::PenguinPass);
+    assert_eq!(session.course_catalog()[3].name, "New route");
+    assert_eq!(session.course_choice().route_id(), Some("penguin_pass"));
 }
 
 fn custom_test_loop() -> Course {
@@ -1976,7 +1943,7 @@ fn custom_routes_register_catalog_select_and_reverse() {
         session.course_choice(),
         CourseChoice::Custom { .. }
     ));
-    assert_eq!(session.course_catalog().len(), 14);
+    assert_eq!(session.course_catalog().len(), 6);
 
     session.register_routes(vec![RouteEntry {
         id: CUSTOM_ID.to_owned(),
@@ -1985,7 +1952,7 @@ fn custom_routes_register_catalog_select_and_reverse() {
         user_route: true,
     }]);
     let catalog = session.course_catalog();
-    assert_eq!(catalog.len(), 15);
+    assert_eq!(catalog.len(), 7);
     let row = catalog.last().expect("custom row");
     assert_eq!(row.theme, "desert");
     assert_eq!(row.mood, "solitary");
@@ -2008,6 +1975,110 @@ fn custom_routes_register_catalog_select_and_reverse() {
     assert_eq!(session.active_mood_name(), "solitary");
     assert!(session.active_is_solitary());
     assert!(session.ride.course().expect("course").is_reversed());
+}
+
+fn shipped_scan_entry(id: &str, course: Course) -> RouteEntry {
+    RouteEntry {
+        id: id.to_owned(),
+        course,
+        route_json: None,
+        user_route: false,
+    }
+}
+
+fn catalog_id_count(catalog: &[CourseOption], id: &str) -> usize {
+    catalog
+        .iter()
+        .filter(|row| row.choice.route_id() == Some(id))
+        .count()
+}
+
+fn course_with_catalog(course: Course, builtin: bool, order: Option<i32>) -> Course {
+    let mut meta = course.meta().clone();
+    meta.catalog.builtin = Some(builtin);
+    meta.catalog.order = order;
+    course.with_meta(meta)
+}
+
+#[test]
+fn shipped_scan_ids_appear_once_after_register_routes() {
+    let mut session = Session::new(offline());
+    session.register_routes(vec![
+        shipped_scan_entry("penguin_pass", Course::penguin_pass()),
+        shipped_scan_entry("millbrook_crossing", Course::millbrook_crossing()),
+        shipped_scan_entry("redrock_caldera", Course::redrock_caldera()),
+        shipped_scan_entry("lonely_road", Course::lonely_road()),
+    ]);
+    let catalog = session.course_catalog();
+    assert_eq!(catalog.len(), 6);
+    assert_eq!(catalog_id_count(catalog, "penguin_pass"), 1);
+    assert_eq!(catalog_id_count(catalog, "millbrook_crossing"), 1);
+    assert_eq!(catalog_id_count(catalog, "redrock_caldera"), 1);
+    assert_eq!(catalog_id_count(catalog, "lonely_road"), 1);
+    assert_eq!(catalog[0].choice.route_id(), Some("penguin_pass"));
+    assert_eq!(catalog[1].choice.route_id(), Some("millbrook_crossing"));
+    assert_eq!(catalog[2].choice.route_id(), Some("redrock_caldera"));
+    assert_eq!(catalog[5].choice.route_id(), Some("lonely_road"));
+    assert!(session.custom_route_ids().is_empty());
+}
+
+#[test]
+fn scanned_builtin_inserts_by_catalog_order_and_user_route_appends() {
+    const BUILTIN_ID: &str = "dummy_fifth";
+    const USER_ID: &str = "desert_test";
+    let mut session = Session::new(offline());
+    session.register_routes(vec![
+        shipped_scan_entry("penguin_pass", Course::penguin_pass()),
+        shipped_scan_entry("lonely_road", Course::lonely_road()),
+        RouteEntry {
+            id: BUILTIN_ID.to_owned(),
+            course: course_with_catalog(custom_test_loop(), true, Some(3)),
+            route_json: None,
+            user_route: false,
+        },
+        RouteEntry {
+            id: USER_ID.to_owned(),
+            course: custom_test_loop(),
+            route_json: None,
+            user_route: true,
+        },
+    ]);
+    let catalog = session.course_catalog();
+    assert_eq!(catalog.len(), 8);
+    assert_eq!(catalog_id_count(catalog, "penguin_pass"), 1);
+    assert_eq!(catalog_id_count(catalog, "lonely_road"), 1);
+    assert_eq!(catalog_id_count(catalog, BUILTIN_ID), 1);
+    assert_eq!(catalog_id_count(catalog, USER_ID), 1);
+    assert_eq!(catalog[0].choice.route_id(), Some("penguin_pass"));
+    let dummy_row = catalog
+        .iter()
+        .find(|row| row.choice.route_id() == Some(BUILTIN_ID))
+        .expect("builtin scan row");
+    assert_eq!(dummy_row.name, "Desert Test");
+    let dummy_index = catalog
+        .iter()
+        .position(|row| row.choice.route_id() == Some(BUILTIN_ID))
+        .expect("builtin index");
+    let generator_index = catalog
+        .iter()
+        .position(|row| row.generator_card)
+        .expect("generator row");
+    assert!(
+        dummy_index < generator_index,
+        "builtin order should sit before the generator card"
+    );
+    assert_eq!(
+        catalog
+            .iter()
+            .find(|row| row.choice.route_id() == Some("lonely_road"))
+            .expect("lonely")
+            .choice
+            .route_id(),
+        Some("lonely_road")
+    );
+    let user = catalog.last().expect("user row");
+    assert_eq!(user.choice.route_id(), Some(USER_ID));
+    assert_eq!(session.custom_route_ids(), vec![USER_ID, BUILTIN_ID]);
 }
 
 #[test]
@@ -2048,11 +2119,7 @@ fn set_course_updates_the_dashboard_profile() {
     });
     assert_eq!(status.dashboard, DashboardRun::Running);
     let urls = status.dashboard_urls;
-    let choice = CourseChoice::Generated {
-        terrain: TerrainPreset::Rolling,
-        distance_km: 5,
-        seed: 3,
-    };
+    let choice = CourseChoice::generated_v1(TerrainPreset::Rolling, 5, 3);
     session.set_course(choice).expect("rolling 5 km");
     session.tick(0.0);
     let profile = fetch_course(&urls[0]);
@@ -2068,11 +2135,7 @@ fn a_reversed_setting_opens_backward_and_set_course_keeps_it() {
     assert!(session.course_reversed());
     assert!(session.course().expect("course").is_reversed());
     session
-        .set_course(CourseChoice::Generated {
-            terrain: TerrainPreset::Rolling,
-            distance_km: 5,
-            seed: 3,
-        })
+        .set_course(CourseChoice::generated_v1(TerrainPreset::Rolling, 5, 3))
         .expect("rolling 5 km");
     assert!(session.course().expect("course").is_reversed());
     assert!(session.course_reversed());
@@ -2136,9 +2199,12 @@ fn set_course_reversed_mirrors_the_profile_and_splits_records() {
     assert_eq!(loaded.warning, None, "{:?}", loaded.warning);
     assert!(loaded.settings.course_reversed);
     let records = std::fs::read_to_string(&records_path).expect("forward records");
-    assert!(records.contains("key = \"penguin_pass\""), "{records}");
     assert!(
-        !records.contains("penguin_pass:rev"),
+        records.contains("key = \"route:penguin_pass\""),
+        "{records}"
+    );
+    assert!(
+        !records.contains("route:penguin_pass:rev"),
         "reverse efforts stay out of the forward file: {records}"
     );
     assert!(
@@ -2162,8 +2228,14 @@ fn set_course_reversed_mirrors_the_profile_and_splits_records() {
     let _backward = finish_any_segment(&mut session, 900.0);
     session.end_ride();
     let records = std::fs::read_to_string(&records_path).expect("both records");
-    assert!(records.contains("key = \"penguin_pass\""), "{records}");
-    assert!(records.contains("key = \"penguin_pass:rev\""), "{records}");
+    assert!(
+        records.contains("key = \"route:penguin_pass\""),
+        "{records}"
+    );
+    assert!(
+        records.contains("key = \"route:penguin_pass:rev\""),
+        "{records}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -2241,11 +2313,7 @@ fn cast_status_fills_the_dashboard_fields_and_streams() {
     assert!(streamed.segment.is_some());
 
     session
-        .set_course(CourseChoice::Generated {
-            terrain: TerrainPreset::Flat,
-            distance_km: 2,
-            seed: 2,
-        })
+        .set_course(CourseChoice::generated_v1(TerrainPreset::Flat, 2, 2))
         .expect("flat");
     assert!(session.course().expect("course").is_reversed());
     collect_one_fish(&mut session);
@@ -3280,7 +3348,7 @@ fn course_mismatch_refuses() {
     })
     .expect("custom course");
     let mut guest = named_session("Bea");
-    assert!(matches!(guest.course_choice(), CourseChoice::PenguinPass));
+    assert_eq!(guest.course_choice().route_id(), Some("penguin_pass"));
     let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
     host.host_room(net.host_io());
     guest.join_room(net.open_client().1, None);
@@ -3299,7 +3367,7 @@ fn course_mismatch_refuses() {
         }
     }
     assert!(refused, "guest was not refused");
-    assert!(matches!(guest.course_choice(), CourseChoice::PenguinPass));
+    assert_eq!(guest.course_choice().route_id(), Some("penguin_pass"));
     assert_eq!(guest.course().expect("course").name(), "Penguin Pass");
     assert!(guest.room_peers().is_empty());
 }
@@ -3415,11 +3483,7 @@ fn host_fake_riders_show_three_kits_after_start() {
 
 #[test]
 fn hosting_a_generated_course_does_not_generate_it_again_each_tick() {
-    let choice = CourseChoice::Generated {
-        terrain: TerrainPreset::Desert,
-        distance_km: 10,
-        seed: 7,
-    };
+    let choice = CourseChoice::generated_v1(TerrainPreset::Desert, 10, 7);
     let mut host = named_session("Ada");
     host.set_course(choice.clone()).expect("desert 10 km");
     host.set_lobby(Some(Box::new(crate::room::MemoryLobby::new())));
@@ -3512,7 +3576,7 @@ fn guest_settings_restore_after_leave() {
     let mut guest = named_session("Bea");
     guest.settings.time_of_day = "noon".to_owned();
     guest.settings.weather = "clear".to_owned();
-    guest.settings.course = CourseChoice::LonelyRoad;
+    guest.settings.course = CourseChoice::json_route("lonely_road");
     let path = std::env::temp_dir().join(format!("pp-session-guest-prefs-{}", std::process::id()));
     guest.set_settings_path(path.clone());
     let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
@@ -3524,7 +3588,7 @@ fn guest_settings_restore_after_leave() {
     }
     guest.leave_room();
     assert_eq!(guest.settings().time_of_day, "noon");
-    assert_eq!(guest.settings().course, CourseChoice::LonelyRoad);
+    assert_eq!(guest.settings().course.route_id(), Some("lonely_road"));
     guest.save_settings(&path).expect("save");
     let disk = std::fs::read_to_string(path).expect("read");
     assert!(disk.contains("noon"));
@@ -3924,7 +3988,7 @@ fn end_ride_and_set_course_in_a_room() {
     guest4.join_room(net4.open_client().1, None);
     until_they_see_each_other(&mut host4, &mut guest4, "Ada", "Bea");
     host4
-        .set_course(CourseChoice::LonelyRoad)
+        .set_course(CourseChoice::json_route("lonely_road"))
         .expect("host course");
     for _ in 0..40 {
         host4.tick(0.05);
@@ -3939,21 +4003,25 @@ fn end_ride_and_set_course_in_a_room() {
     );
     assert!(
         guest4
-            .set_course(CourseChoice::PenguinPass)
+            .set_course(CourseChoice::json_route("penguin_pass"))
             .is_err_and(|err| err.contains("Only the host"))
     );
     release_together(&mut host4, &mut guest4);
-    assert!(host4.set_course(CourseChoice::PenguinPass).is_err());
+    assert!(
+        host4
+            .set_course(CourseChoice::json_route("penguin_pass"))
+            .is_err()
+    );
 }
 
 #[test]
 fn guest_joins_host_generated_and_custom_course() {
     let mut host = named_session("Ada");
-    host.set_course(CourseChoice::Generated {
-        terrain: pp_routegen::TerrainPreset::Rolling,
-        distance_km: 5,
-        seed: 42,
-    })
+    host.set_course(CourseChoice::generated_v1(
+        pp_routegen::TerrainPreset::Rolling,
+        5,
+        42,
+    ))
     .expect("generated");
     let host_len = host.course().expect("course").length_m();
     let mut guest = named_session("Bea");
@@ -3987,7 +4055,7 @@ fn guest_joins_host_generated_and_custom_course() {
 fn welcome_installs_course_event() {
     let mut host = named_session("Ada");
     let mut guest = named_session("Bea");
-    guest.settings.course = CourseChoice::LonelyRoad;
+    guest.settings.course = CourseChoice::json_route("lonely_road");
     let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
     host.host_room(net.host_io());
     guest.join_room(net.open_client().1, None);

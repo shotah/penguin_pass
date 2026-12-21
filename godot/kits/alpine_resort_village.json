@@ -1,0 +1,27 @@
+{
+  "id": "alpine_resort_village",
+  "clearance_m": 5.5,
+  "pad_radius_m": 22.0,
+  "props": [
+    { "name": "AlpineLodge", "id": "pp_alpine_lodge", "x": 0.0, "y": 0.12, "z": 6.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BikeShop", "id": "pp_shop_bike", "x": -13.2, "y": 0.12, "z": 3.0, "yaw": 3.3015927, "scale": 1.0 },
+    { "name": "Bakery", "id": "pp_shop_bakery", "x": 13.2, "y": 0.12, "z": 3.0, "yaw": 2.9815927, "scale": 1.0 },
+    { "name": "Fountain", "id": "pp_fountain", "x": 0.0, "y": 0.12, "z": -3.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "SkiBench0", "id": "pp_ski_rack_bench", "x": -6.2, "y": 0.12, "z": -3.0, "yaw": 0.18, "scale": 1.0 },
+    { "name": "SkiBench1", "id": "pp_ski_rack_bench", "x": 6.2, "y": 0.12, "z": -3.0, "yaw": -0.18, "scale": 1.0 },
+    { "name": "ResortBunting0", "id": "pp_bunting_span", "x": -7.5, "y": 0.0, "z": 1.5, "yaw": 0.12, "scale": 1.0 },
+    { "name": "ResortBunting1", "id": "pp_bunting_span", "x": 7.5, "y": 0.0, "z": 1.5, "yaw": -0.12, "scale": 1.0 },
+    { "name": "ResortPineL", "id": "pp_pine_1", "x": -18.5, "y": 0.0, "z": 9.0, "yaw": 0.35, "scale": 1.0 },
+    { "name": "ResortPineR", "id": "pp_pine_2", "x": 18.5, "y": 0.0, "z": 9.5, "yaw": 1.45, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "ResortEntryRoad", "cobble": true, "width_m": 4.4, "x": 0.0, "y": 0.0, "z": -3.5, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "sidewalk_strip", "xs": [-14.0, -4.5, 5.0, 14.5], "yaw": 3.1415927 },
+    { "op": "plaza_pad", "name": "ResortPlaza", "rows": [[9.5, -0.02], [21.0, -0.025]], "cols": [-12.0, 0.0, 12.0], "yaw": 3.1415927 },
+    { "op": "curb_prop", "name": "ResortLamp0", "id": "pp_street_lamp", "x": -12.0, "y": 0.16, "dz": 2.6, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "ResortLamp1", "id": "pp_street_lamp", "x": -4.5, "y": 0.16, "dz": 2.6, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "ResortLamp2", "id": "pp_street_lamp", "x": 4.5, "y": 0.16, "dz": 2.6, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "ResortLamp3", "id": "pp_street_lamp", "x": 12.0, "y": 0.16, "dz": 2.6, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "crowd", "seed_xor": 1095520342 }
+  ]
+}

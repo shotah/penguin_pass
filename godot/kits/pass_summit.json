@@ -1,0 +1,18 @@
+{
+  "id": "pass_summit",
+  "pad_radius_m": 14.0,
+  "aliases": [],
+  "props": [
+    { "name": "PassMonument", "id": "pp_pass_monument", "x": 0.0, "y": 0.12, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "SummitBench0", "id": "pp_ski_rack_bench", "x": -6.4, "y": 0.12, "z": -1.2, "yaw": 0.22, "scale": 1.0 },
+    { "name": "SummitBench1", "id": "pp_ski_rack_bench", "x": 6.4, "y": 0.12, "z": -1.2, "yaw": -0.22, "scale": 1.0 },
+    { "name": "SummitSnowFence0", "id": "pp_snow_fence", "x": -6.0, "y": 0.0, "z": 6.8, "yaw": -1.5707964, "scale": 1.0 },
+    { "name": "SummitSnowFence1", "id": "pp_snow_fence", "x": 0.0, "y": 0.0, "z": 6.8, "yaw": -1.5707964, "scale": 1.0 },
+    { "name": "SummitSnowFence2", "id": "pp_snow_fence", "x": 6.0, "y": 0.0, "z": 6.8, "yaw": -1.5707964, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "SummitPullout", "cobble": true, "width_m": 4.2, "x": 0.0, "y": 0.0, "z": -4.0, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "paving_prop", "name": "SummitPlaza0", "id": "pp_plaza_slab", "x": -6.0, "y": -0.02, "z": 0.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "paving_prop", "name": "SummitPlaza1", "id": "pp_plaza_slab", "x": 6.0, "y": -0.02, "z": 0.5, "yaw": 3.1415927, "scale": 1.0 }
+  ]
+}

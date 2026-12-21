@@ -1,7 +1,7 @@
 # Rider and bike direction
 
 Follow-up visual and content plan for `crates/pp-rider`, scheduled **after**
-the shipped [16.5 km Penguin Pass](course.md) alpine flagship and its visual
+the shipped [Penguin Pass](course.md) alpine flagship and its visual
 overhaul landed. Technical mesh, IK, and animation contracts stay in
 [rider.md](rider.md); world colour and silhouette rules stay in
 [art-direction.md](art-direction.md).
@@ -20,7 +20,7 @@ parts cleanly:
   layer 2 of [art-direction.md](art-direction.md)'s visual hierarchy.
 
 Variance comes from **Blender-authored multi-part `.glb` presets** registered in
-`godot/assets/manifest.json` (`pp_bike_*`, `pp_rider_*` under
+`godot/assets/manifests/cast.json` (`pp_bike_*`, `pp_rider_*` under
 `godot/assets/penguin-pass/models/`), with `pp-rider`'s parameterized builders
 and `Kit` / `KitPattern` overrides kept as the fallback when an asset is missing.
 The pose solver, `saddle` / `cockpit` ergonomic fit offsets, and 22-part IK
@@ -50,7 +50,7 @@ drift:
 
 | Rider | Silhouette & personality | Suggested unlock |
 | --- | --- | --- |
-| **Emperor Penguin** | Chunky, determined stylized penguin in cycling bibs and tiny cap/goggles, flippers on the hoods, webbed feet clipped into the pedals | Summit the 16.5 km Penguin Pass flagship |
+| **Emperor Penguin** | Chunky, determined stylized penguin in cycling bibs and tiny cap/goggles, flippers on the hoods, webbed feet clipped into the pedals | Summit the Penguin Pass flagship |
 | **Goblin** | Compact hunched aero build, pointed ears poking beneath a tilted helmet, cheeky brow under shades | Sprint or climb-record badge |
 | **Orc** | Broad-shouldered powerhouse sprinter, prominent jaw/tusks below sunglasses, heavy cadence silhouette | Peak-power / KOM-effort badge |
 | **Alpine Yeti** | Broad snow-furred mountain climber in a bright orange beanie and scarf | Winter / snow-weather elevation badge |
@@ -100,6 +100,6 @@ Status against the plan above. Technical detail lives in [rider.md](rider.md).
 | **R2** | Expanded human cast and graphic kit patterns | **Done.** Five Tier-1 humans (`nils`, `sigrid`, `henrik`, `maya`, `tomas`) with six [`HelmetStyle`](../crates/pp-rider/src/build.rs) and six [`HairStyle`](../crates/pp-rider/src/build.rs) variants, plus five geometric [`KitPattern`](../crates/pp-rider/src/style.rs) panels on the jersey. |
 | **R3** | Emperor Penguin and `Bot riders: Classic / All` | **Done.** Tier-2 **Emperor Penguin** (`penguin`) in the player cast; Settings row **Bot riders** (`bot_riders`, default `classic`) keeps bots on Tier-1 humans unless set to `all`. |
 | **R4** | Character pack, TT bike, Outrun Light-Cycle | **Partly done.** **Goblin**, **Orc**, **Alpine Yeti**, **Cyber-Rider**, and the **TT / Triathlon** frame (`tt`) ship in [`RiderPreset::all()`](../crates/pp-rider/src/build.rs). **Outrun Light-Cycle** for the hidden Synthwave course remains **planned** (no `BikeKind` yet). |
-| **R5** | Blender bike and rider `.glb` library | **Done (assets).** Five `pp_bike_*` and ten `pp_rider_*` CC0 meshes are exported under `godot/assets/penguin-pass/models/` and indexed in `manifest.json`; Godot loads them through `rider.rs` with procedural fallback intact. |
+| **R5** | Blender bike and rider `.glb` library | **Done (assets).** `pp_bike_*` and `pp_rider_*` CC0 meshes are exported under `godot/assets/penguin-pass/models/` and indexed in `godot/assets/manifests/cast.json`; Godot loads them through `rider.rs` with procedural fallback intact. |
 
 Unlock badges tied to summit, sprint, and course milestones are still a product follow-up; every rider and frame in the table above is selectable in **Rider & bike** today. The honesty rule and art-direction guardrails above are unchanged: bikes and riders stay cosmetic.

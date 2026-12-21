@@ -1,7 +1,7 @@
 # Menu cleanup todo
 
 Audited 3 Dec 2026 from the menu state machines and from the menu
-captures `./godot/tests/menu_shot.sh` writes at 1280×800 (27 frames after
+captures `./godot/tests/menu_shot.sh` writes at 1280×800 (x count frames after
 Phases 1–3).
 
 **Status (Dec 2026):** The proposed menu architecture shipped in Phases
@@ -12,7 +12,7 @@ longer a gate before reorder work.
 
 Target ruleset: [`docs/menu_style_guide.md`](menu_style_guide.md).
 
-**Still open (summary):** optional **Rider stats** hub instead of three title
+**Still open (summary):** optional **Rider stats** hub instead of x count title
 rows; solo-script gaps for **Friends**, **Find**, and in-ride **Riders**
 (`Screen::NetRiders`) captures; **Outrun Light-Cycle** on **Rider & bike**
 ([`rider-direction.md`](rider-direction.md) R4 remainder); re-run **`./x smoke`**
@@ -23,7 +23,7 @@ The reproducible inventory is
 [`godot/tests/menu_shot.sh`](../godot/tests/menu_shot.sh), which runs
 [`godot/tests/menu_shot.gd`](../godot/tests/menu_shot.gd) with
 `--fake-trainer` and `--no-bluetooth`. The script prints one
-`MENU_SHOT` line per frame and writes 25 PNGs to `target/shots/menus/`.
+`MENU_SHOT` line per frame and writes x count PNGs to `target/shots/menus/`.
 Viewport is 1280×800 (`menu_shot.gd` lines 10–11 and 29). The shot
 script never opens Steam, so Friends, Find, the in-ride rider list,
 and the settings quit confirm are code-only.
@@ -49,8 +49,8 @@ in `menu_shot.gd` `_commands` (lines 60–158).
 | `03-course-top.png` | `Screen::Course`, focus row 0 | `Penguin Pass` focused. The selected row expands an inline map (`RouteMap` 168×102, `screens.rs` 1173–1174). List is a top-left card, not a centered picker. |
 | `04-course-bottom.png` | `Screen::Course`, 12× Down | Hidden scrollbar (`SHOW_NEVER`, `screens.rs` 733–734) clips `Endless Road` and `Penguin Pass`. List height jumps when the map preview opens and when `Direction` appears or disappears. |
 | `05-workout-top.png` | `Screen::Workout`, focus row 0 | `Free ride` focused. Wide top-left card. Zone bars sit in the row. Footer says Accept starts the ride; Accept only returns to the title. |
-| `06-workout-bottom.png` | `Screen::Workout`, 10× Down | Focus near `VO2` / `Pyramid`. Yellow `SUN` bars on the yellow focus fill (`Over-unders`). Scrollbar hidden, so the tail (about eight workouts) is clipped and the row under `Pyramid` is cut in half. Bars are 38 px inside a 32 px slot. |
-| `07-progress.png` | `Screen::Progress` | Hardcoded 480 px column. About six of twenty badges visible, scrollbar hidden. No focus panel. Totals clock prints `3107:00`. Badge sentences stay on one line. |
+| `06-workout-bottom.png` | `Screen::Workout`, 10× Down | Focus near `VO2` / `Pyramid`. Yellow `SUN` bars on the yellow focus fill (`Over-unders`). Scrollbar hidden, so the tail (about x count workouts) is clipped and the row under `Pyramid` is cut in half. Bars are 38 px inside a 32 px slot. |
+| `07-progress.png` | `Screen::Progress` | Hardcoded 480 px column. About x count badges visible, scrollbar hidden. No focus panel. Totals clock prints `3107:00`. Badge sentences stay on one line. |
 | `08-metrics-top.png` | `Screen::Metrics`, focus row 0 | 480 px column. Focus is the `TOTALS` header. Right-aligned values sit against the scrollbar. `Heart zones` detail `LTHR (z1/z2/z3/z4)` is clipped. |
 | `09-metrics-bottom.png` | `Screen::Metrics`, 20× Down | Lower metrics rows. Same 480 px column and the same value/scrollbar collision. |
 | `10-trends.png` | `Screen::Trends` | Chart is 480×156. A watt label such as `236` sits on the `FTP 250` dashed line and the EF sparkline. Focus starts on `TREND SUMMARY`. The first Recent ride row is sliced at the bottom of the list. Ride details are truncated twice. |
@@ -68,7 +68,7 @@ in `menu_shot.gd` `_commands` (lines 60–158).
 | `22-pause-bottom.png` | `Screen::Pause`, 8× Down | Free-ride pause still shows `Intensity −5%`, `Intensity +5%`, and `Skip interval`. |
 | `23-confirm-end.png` | `Screen::ConfirmEnd` | Narrow card. `Keep riding` then `End ride`. Safe action is first. |
 | `24-confirm-restart.png` | Settings `Page::ConfirmRestart` | Full-screen panel. `Yes` then `No`. Destructive action is first, and the panel is mostly empty. |
-| `25-summary.png` | `Screen::Summary` | Three actions, then the figure block drawn under the row scroller. The short fake-trainer ride still builds a card that is not clipped to 800 px. A ride with segments or a workout adds figures past the 14-label pool and those lines are dropped. |
+| `25-summary.png` | `Screen::Summary` | Summary action rows, then the figure block drawn under the row scroller. The short fake-trainer ride still builds a card that is not clipped to 800 px. A ride with segments or a workout adds figures past the 14-label pool and those lines are dropped. |
 
 ### States the solo script does not capture
 
@@ -84,11 +84,11 @@ visual pass can call them done.
 
 ## Current menu inventory and row order
 
-Indices are the focus index the state machine uses today.
+Indices below are from the pre-ship audit; use `pp-view` enums and tests for live order.
 
 ### Title — `Screen::Title`
 
-Eleven rows. `TitleRow::ALL` is `shell.rs` 1161–1173. Labels are
+x count rows. `TitleRow::ALL` is `shell.rs` 1161–1173. Labels are
 `title_rows` at 1176–1192. Focus does not wrap on a key repeat
 (`move_focus`, 1971–1989).
 
@@ -116,7 +116,7 @@ page. Quit opens `Screen::ConfirmQuit` with focus on `Keep playing`.
 
 `pause_row_kinds` (`shell.rs` 1211–1232) always appends the three
 workout rows. Group rows are inserted before `End ride`. A solo pause
-is 9 rows. A group without Steam invites is 11. A Steam group is 12.
+is x count rows. A group without Steam invites is x count rows. A Steam group is x count rows.
 
 | Order | Label | When | Detail |
 | --- | --- | --- | --- |
@@ -142,8 +142,8 @@ so focus returns to Resume.
 
 ### Settings — `Page::Main`
 
-Thirty rows, indices 0–29. `MainRow::ALL` is `menu.rs` 81–112.
-`MAIN_ROW_COUNT` is 131. Painted strings are `main_view` 696–748.
+x count rows. `MainRow::ALL` is `menu.rs` 81–112.
+`MAIN_ROW_COUNT` is x count. Painted strings are `main_view` 696–748.
 There is no Heart-rate strap row. Resting, max, and threshold HR are
 number steppers only.
 
@@ -202,7 +202,7 @@ the flat main list at row 0.
 
 Built-in catalog is `default_choices` in
 [`crates/pp-session/src/course_sel.rs`](../crates/pp-session/src/course_sel.rs)
-lines 635–686. Twelve courses. User routes with the same id replace a
+lines 635–686. x count courses. User routes with the same id replace a
 built-in; extra folders append. Facts come from `course_card_facts`
 (`shell.rs` 321–334).
 
@@ -255,7 +255,7 @@ picker uses (`shell.rs` 767 and 1035).
 
 The shell list is one blank row per badge (`game.rs` 2160–2167). The
 painted page is `progress_page` (`game.rs` 4296–4333): one totals
-block, then the twenty badges in
+block, then the x count badges in
 [`crates/pp-arcade/src/profile.rs`](../crates/pp-arcade/src/profile.rs)
 `CATALOG` (lines 186–327).
 
@@ -366,9 +366,9 @@ the full settings panel.
 
 | Bug | Evidence |
 | --- | --- |
-| `Quit` is in the middle of the title | `TitleRow::Quit` is index 7 of 11 (`shell.rs` 1168). `02-title-bottom.png` focuses Trends underneath it. |
+| `Quit` is in the middle of the title | `TitleRow::Quit` sits mid-list (`shell.rs` 1168). `02-title-bottom.png` focuses Trends underneath it. |
 | `Quit` and `Restart ride` are in the middle of Settings | `MainRow` 16 and 17 (`menu.rs` 97–99). Both show on `15-settings-mid.png`. Restart is reachable from the title because Title → Settings calls `open_main` (`shell.rs` 810–813). |
-| Settings is one flat list of 30 rows | `MainRow::ALL` (`menu.rs` 81–112). No group headers. |
+| Settings is one flat list of x count rows | `MainRow::ALL` (`menu.rs` 81–112). No group headers. |
 | Pause shows workout controls on a free ride | `pause_row_kinds` always extends Intensity −5%, Intensity +5%, and Skip interval (`shell.rs` 1225–1231). `22-pause-bottom.png` is that free-ride pause. Accept still sends `WorkoutBias` / `SkipWorkout` (`shell.rs` 903–905). |
 | `End ride` sits above Progress and the workout rows | Same function: End ride, then Progress, then the intensity rows (`shell.rs` 1226–1230). `21-pause-top.png`. |
 | Trainer and Heart rate Back open Settings at row 0 | Pairing Back (`menu.rs` 498–501) and Heart Back (526–528) set `Page::Main` and `index = 0`. They do not close the menu and they do not restore the title or pause row that opened them. Cast Back is the exception: it returns to index 29. |
@@ -446,7 +446,7 @@ is `SHOW_NEVER` (line 92). Vertical scroll is left at the Godot default.
   `06-workout-bottom.png`.
 - `fit_scrolls` forces `SHOW_NEVER` (733–734) and sizes the scroller to
   `min(content, budget)`. The tail is clipped with no bar. From Free
-  ride plus four plans plus the fifteen built-ins, about eight rows
+  ride plus x count plans plus the x count built-ins, about x count rows
   sit past the fold, and the row under `Pyramid` is sliced.
 - The card stays top-left and grows to the row width, so the workout
   name, the detail, and the bars do not share a column.
@@ -464,7 +464,7 @@ is `SHOW_NEVER` (line 92). Vertical scroll is left at the Godot default.
 - Width 480 (`screens.rs` 247 and 773–774).
 - Constructed with `SHOW_NEVER` (250–252). `fit_progress` (756–781)
   stops adding badges once the next badge would pass the budget, so
-  the capture shows about six of the twenty badges and never enables
+  the capture shows about x count badges and never enables
   a scrollbar.
 - `paint_progress` (968–1000) recolors the title (`SUN` when selected,
   `GOOD` when earned) and does not set `focus_style`. On
@@ -500,8 +500,8 @@ is `SHOW_NEVER` (line 92). Vertical scroll is left at the Godot default.
 | Cap | Where | Effect |
 | --- | --- | --- |
 | `ROW_POOL = 32` | `screens.rs` 21, loop 164 | Title, pause, course, workout, summary actions, and together rows past 32 are not drawn. |
-| `MAIN_ROW_COUNT` (30) | `menu.rs` 131, pool in `pp-godot` `menu.rs` 99–102 | A pairing list longer than 30 devices is cut. The disconnect row shares that pool. |
-| 24 badge blocks | `screens.rs` 261 | Badge 25 and later are not drawn. The catalog has 20 today. |
+| `MAIN_ROW_COUNT` | `menu.rs` 131, pool in `pp-godot` `menu.rs` 99–102 | A pairing list longer than x count devices is cut. The disconnect row shares that pool. |
+| 24 badge blocks | `screens.rs` 261 | Badge 25 and later are not drawn. The badge catalog is x count. |
 | 14 summary figures | `screens.rs` 302 | Extra segment and workout lines are dropped. |
 | `METRICS_ROW_CAP` 48 | `shell.rs` 153 and 1637–1641 | Metrics and trends append `More` and drop the rest. |
 | Recent rides 12, chart 10 | `shell.rs` 1873 and 1775 | Older rides never appear. |
@@ -534,10 +534,10 @@ Quit is last. Ride setup is together. Stats are together.
 
 Stats choice, pick one before coding:
 
-- Keep three rows, in this order: Progress, Metrics, Trends. Same
-  screens as today, reached from the title and from pause.
-- Or fold rows 8–10 into one `Rider stats` row that opens a hub with
-  three tabs: Progress, Metrics, Trends. Pause then has one stats row too.
+- Keep Progress, Metrics, and Trends as separate rows, in that order.
+  Same screens as today, reached from the title and from pause.
+- Or fold them into one `Rider stats` row that opens a hub with
+  Progress, Metrics, and Trends tabs. Pause then has one stats row too.
 
 ### Rider & bike
 
@@ -586,7 +586,7 @@ End ride is last. Rows that do not apply are absent, not disabled.
 
 ### Settings
 
-Grouped categories replace the flat 30. `Quit` and `Restart ride` are
+Grouped categories replace the flat x count-row list. `Quit` and `Restart ride` are
 not in Settings. Heart rate (the strap list) is. Back from a subpage
 returns to the row that opened it, and Back from a page opened by the
 title or pause returns to that screen.
@@ -684,7 +684,7 @@ the tree and the captures have been re-shot.
 - [x] Stop cutting ride details at 28 characters (`shell.rs` 1754–1756) once the column is wide enough to show them. One truncation path only.
 - [x] Workout: wide layout with the name, the detail, and the bars in stable columns. Vertical scrollbar visible. Bar height fits the 32 px slot (`screens.rs` 181 and 1096–1100). Re-shot `05` and `06`.
 - [x] Course: fixed preview pane, so selecting a row does not change list height (`paint_course_overviews`, `screens.rs` 1059–1077). Vertical scrollbar visible. `Direction` stays put instead of being inserted and removed (`shell.rs` 337–341). Re-shot `03` and `04`.
-- [x] Progress: wide column, visible scrollbar, focus panel on the selected badge (`paint_progress`, `screens.rs` 968–1000), wrapping descriptions (`BadgeBlock` 1701–1702). All 20 badges reachable. Re-shot `07`.
+- [x] Progress: wide column, visible scrollbar, focus panel on the selected badge (`paint_progress`, `screens.rs` 968–1000), wrapping descriptions (`BadgeBlock` 1701–1702). All x count badges reachable. Re-shot `07`.
 - [x] Summary figures scroll with the actions, or in their own scroller. Remove the 14-label cap (`screens.rs` 302–308 and `paint_figures` 1117–1126). The card stays inside 1280×800. Re-shot `25`, plus a multi-segment fixture if the short ride cannot fill the list.
 - [x] Replace the fixed pools (`ROW_POOL` 32, settings row pool of `MAIN_ROW_COUNT`, 24 badges) with lists that grow with the data, or document a single cap that shows a `More` row the way metrics already does.
 
@@ -693,13 +693,13 @@ the tree and the captures have been re-shot.
 - [x] Reorder the title to the accepted list (`Start ride`, `Course`, `Workout`, `Rider & bike`, `Ride together`, `Trainer`, `Heart rate`, `Progress`, `Metrics`, `Trends`, `Settings`, `Quit`). Quit last. Update `TitleRow::ALL` (`shell.rs` 1161–1173) and `title_rows`.
 - [x] Add the `Rider & bike` screen. Detail `{rider} · {kit}`. Rows: `Rider`, `Kit`, `Bike`. R1–R3 and most of R4 from [rider-direction.md](rider-direction.md) are in the tree; **Outrun Light-Cycle** is still outstanding. Left panel x 40, y 92, width 460, light or zero scrim.
 - [x] Reorder pause. Workout rows only while a workout is active. Group rows only in a group. Restart ride on the solo pause, not in Settings. End ride last. Update `pause_row_kinds` (`shell.rs` 1211–1232).
-- [x] Split Settings into the five groups. Remove `MainRow::Quit` and `MainRow::RestartRide`. Remove `Rider` and `Kit` (they live on `Rider & bike`). Add a Heart rate row that opens `Page::Heart`. Rider and zones keeps weight, FTP, and heart-rate zones.
+- [x] Split Settings into x count groups. Remove `MainRow::Quit` and `MainRow::RestartRide`. Remove `Rider` and `Kit` (they live on `Rider & bike`). Add a Heart rate row that opens `Page::Heart`. Rider and zones keeps weight, FTP, and heart-rate zones.
 - [x] Give every subpage a `return_to` (screen plus row). Trainer, Heart rate, and Cast Back return there. Title → Rider & bike → Back returns to the title `Rider & bike` row. Title → Trainer → Back returns to the title Trainer row. Pause → Settings → Back returns to the pause Settings row.
 - [x] Draw shell screens and settings in one centered panel. `Rider & bike` uses the left 460 px panel. Retire the split between the 24,24 card and the 1208×744 box.
 - [x] Delete the hardcoded walks: `confirm_menu_quit`'s 17 Down presses (`game.rs` 1915–1917) and the index asserts at `menu.rs` 1471, 1480, and 1578–1581. Navigate by `MainRow::Quit` / `MainRow::from_index`, or drop the path if Quit no longer lives in Settings.
 - [x] Give Workout its own focus index. Stop sharing `course_index` with the course picker (`shell.rs` 767 and 1035).
 - [x] Make the workout footer match Accept (`shell.rs` 768 and 1043–1056).
-- [ ] If the stats hub was chosen over three title rows, add that hub in `pp-view` first and paint it from the existing progress, metrics, and trends paths.
+- [ ] If the stats hub was chosen over separate Progress / Metrics / Trends title rows, add that hub in `pp-view` first and paint it from the existing progress, metrics, and trends paths.
 
 ### Phase 4: Test and visual verification
 
@@ -707,17 +707,17 @@ the tree and the captures have been re-shot.
 - [x] Update `godot/tests/smoke.gd`, `godot/tests/shot.gd`, and `godot/tests/menu_shot.gd` so scripted Down counts follow the new indexes. Add a `menu_shot.gd` capture for `Rider & bike`: left panel, live rider on the right, focus cycling `Rider`, `Kit`, and `Bike`.
 - [x] Run `./x typecheck`, `CRATE=pp-view ./x lint`, `rustfmt --check` on touched files, and `pp-view` menu/shell tests (all pass; unrelated pre-existing working-tree issues remain in `pp-view::relief` tests, `pp-godot::mesh_util` dead code, and `pp-godot::world/landmarks.rs` formatting).
 - [ ] Run `./x smoke` when validating load budgets. The prior debug-build blocker (`ready=12754 ms` on a **25 km** flagship Penguin Pass) is **obsolete**—the course is **16.5 km** now. This doc does not record a current `ready_ms`; run smoke and read the log locally.
-- [x] Run `./godot/tests/menu_shot.sh` and visually inspect all 27 PNGs in `target/shots/menus/` against [`docs/menu_style_guide.md`](menu_style_guide.md) (all 27 verified at 1280×800; exit 0).
+- [x] Run `./godot/tests/menu_shot.sh` and visually inspect all x count PNGs in `target/shots/menus/` against [`docs/menu_style_guide.md`](menu_style_guide.md) (all x count verified at 1280×800; exit 0).
 
 ## Verification
 
-`menu_shot.gd` `_commands` saves 27 frames at 1280×800. `menu_shot.sh` verifies all 27 exact `MENU_SHOT` log lines and PNGs (`exit 0`). New frames are `06b-rider-bike` (`screen=rider-bike menu=Settings`) and `26-pause-workout` (`screen=pause menu=Settings`). `24-confirm-restart` is `screen=confirm-restart menu=Settings`.
+`menu_shot.gd` `_commands` saves x count frames at 1280×800. `menu_shot.sh` verifies all x count exact `MENU_SHOT` log lines and PNGs (`exit 0`). New frames are `06b-rider-bike` (`screen=rider-bike menu=Settings`) and `26-pause-workout` (`screen=pause menu=Settings`). `24-confirm-restart` is `screen=confirm-restart menu=Settings`.
 
-Phases 1–3 are implemented and visually verified across all 27 screenshots: title order with Quit last and no stray scrollbar, the Rider & bike left 460 px panel over the live 3D rider, two-pane Course picker (`1100 × 668`) with full course names and fixed preview, Workout dark-pill zone bars and matching footer, full-width Metrics and Trends (`960 px`) with non-focusable section headers and full-width `TrendChart`, Progress clock `51:47:00` with focus highlight, contextual Pause rows (free ride vs. workout), five grouped Settings sections with scroll reset to 0, direct Back from Title/Pause into Trainer and Heart rate, centered Trainers / Heart rate / Cast to TV panels, safe-first 560 px confirms, growing row pools, and scrollable Summary figures. The 17-Down quit walk and `set_save_error` are gone.
+Phases 1–3 are implemented and visually verified across all x count screenshots: title order with Quit last and no stray scrollbar, the Rider & bike left 460 px panel over the live 3D rider, two-pane Course picker (`1100 × 668`) with full course names and fixed preview, Workout dark-pill zone bars and matching footer, full-width Metrics and Trends (`960 px`) with non-focusable section headers and full-width `TrendChart`, Progress clock `51:47:00` with focus highlight, contextual Pause rows (free ride vs. workout), x count grouped Settings sections with scroll reset to 0, direct Back from Title/Pause into Trainer and Heart rate, centered Trainers / Heart rate / Cast to TV panels, safe-first 560 px confirms, growing row pools, and scrollable Summary figures. The 17-Down quit walk and `set_save_error` are gone.
 
 Still open:
 
-- **Optional stats hub** — Phase 3 left three title rows (Progress, Metrics, Trends); folding them into one **Rider stats** hub was not chosen.
+- **Optional stats hub** — Phase 3 left separate Progress, Metrics, and Trends title rows; folding them into one **Rider stats** hub was not chosen.
 - **Multiplayer menu shots** — `menu_shot.sh` still skips Friends, Find, and `Screen::NetRiders`; capture with Steam or an in-group ride before calling those states visually signed off.
 - **Outrun Light-Cycle** — R4 bike variant for the hidden Synthwave course ([`rider-direction.md`](rider-direction.md)); **Rider & bike** already exposes the shipped cast and frames.
 - **`./x smoke`** — unchecked in Phase 4; old 25 km timing must not be treated as current (see Phase 4 item).

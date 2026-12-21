@@ -1,0 +1,92 @@
+{
+  "id": "adobe_row",
+  "clearance_m": 3.8,
+  "props": [],
+  "ops": [
+    {
+      "op": "road_edge_road",
+      "name": "AdobeSideAlley",
+      "cobble": false,
+      "width_m": 4.0,
+      "from_x": 23.5,
+      "from_y": 0.0,
+      "from_z": 0.0,
+      "to_x": 23.5,
+      "to_y": 0.0,
+      "to_z": 18.0,
+      "dir_x": 0.0,
+      "dir_z": -1.0
+    },
+    { "op": "sidewalk_strip", "xs": [-19.0, -9.5, 0.0, 9.5, 19.0], "yaw": 3.1415927 },
+    { "op": "plaza_pad", "name": "Courtyard", "rows": [[10.5, -0.02]], "cols": [-12.0, 0.0, 12.0], "yaw": 3.1415927 },
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": -6.95,
+      "curb_relative": true,
+      "jitter_z": true,
+      "variants": [
+        [
+          { "name": "AdobeA", "id": "pp_adobe_house_1", "x": -19.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "PuebloA", "id": "pp_adobe_house_2", "x": -9.5, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Cantina", "id": "pp_adobe_cantina", "x": 0.0, "y": 0.0, "dz": 7.4, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "AdobeB", "id": "pp_adobe_house_1", "x": 9.5, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "PuebloB", "id": "pp_adobe_house_2", "x": 19.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 }
+        ],
+        [
+          { "name": "PuebloA", "id": "pp_adobe_house_2", "x": -19.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "AdobeA", "id": "pp_adobe_house_1", "x": -9.5, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "PuebloB", "id": "pp_adobe_house_2", "x": 0.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Cantina", "id": "pp_adobe_cantina", "x": 9.5, "y": 0.0, "dz": 7.4, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "AdobeB", "id": "pp_adobe_house_1", "x": 19.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 }
+        ],
+        [
+          { "name": "Cantina", "id": "pp_adobe_cantina", "x": -19.0, "y": 0.0, "dz": 7.4, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "AdobeA", "id": "pp_adobe_house_1", "x": -9.5, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "PuebloA", "id": "pp_adobe_house_2", "x": 0.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "AdobeB", "id": "pp_adobe_house_1", "x": 9.5, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "PuebloB", "id": "pp_adobe_house_2", "x": 19.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 }
+        ],
+        [
+          { "name": "AdobeA", "id": "pp_adobe_house_1", "x": -19.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Cantina", "id": "pp_adobe_cantina", "x": -9.5, "y": 0.0, "dz": 7.4, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "AdobeB", "id": "pp_adobe_house_1", "x": 0.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "PuebloA", "id": "pp_adobe_house_2", "x": 9.5, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "AdobeC", "id": "pp_adobe_house_1", "x": 19.0, "y": 0.0, "dz": 6.7, "yaw": 3.1415927, "scale": 1.0 }
+        ]
+      ]
+    },
+    { "op": "curb_prop", "name": "Bench0", "id": "pp_bench_planter", "x": -14.2, "y": 0.16, "dz": 2.35, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Bench1", "id": "pp_bench_planter", "x": 4.8, "y": 0.16, "dz": 2.35, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Lamp0", "id": "pp_street_lamp", "x": -21.5, "y": 0.16, "dz": 1.05, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Lamp1", "id": "pp_street_lamp", "x": -4.8, "y": 0.16, "dz": 1.05, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Lamp2", "id": "pp_street_lamp", "x": 14.2, "y": 0.16, "dz": 1.05, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": 0.0,
+      "curb_relative": false,
+      "jitter_z": false,
+      "variants": [
+        [
+          { "name": "BackAdobeA", "id": "pp_adobe_house_2", "x": -12.0, "y": 0.0, "z": 12.0, "yaw": 3.2015927, "scale": 1.0 },
+          { "name": "BackAdobeB", "id": "pp_adobe_house_1", "x": 10.0, "y": 0.0, "z": 12.0, "yaw": 3.0815927, "scale": 1.0 }
+        ],
+        [
+          { "name": "BackAdobeA", "id": "pp_adobe_house_1", "x": -12.0, "y": 0.0, "z": 12.0, "yaw": 3.2015927, "scale": 1.0 },
+          { "name": "BackAdobeB", "id": "pp_adobe_house_2", "x": 10.0, "y": 0.0, "z": 12.0, "yaw": 3.0815927, "scale": 1.0 }
+        ]
+      ]
+    },
+    {
+      "op": "dry_palm_variants",
+      "variants": [
+        [{ "name": "CourtPalmA", "id": "pp_palm_oasis_1", "x": -1.5, "z": 11.5, "yaw": 0.4 }],
+        [{ "name": "CourtPalmB", "id": "pp_palm_oasis_2", "x": 17.5, "z": 12.5, "yaw": 1.1 }],
+        [
+          { "name": "CourtPalmA", "id": "pp_palm_oasis_1", "x": -1.5, "z": 11.5, "yaw": 0.6 },
+          { "name": "CourtPalmB", "id": "pp_palm_oasis_2", "x": 17.5, "z": 12.5, "yaw": 1.4 }
+        ]
+      ]
+    },
+    { "op": "crowd", "seed_xor": 1094995778 }
+  ]
+}

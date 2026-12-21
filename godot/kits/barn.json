@@ -1,0 +1,19 @@
+{
+  "id": "barn",
+  "aliases": [],
+  "props": [
+    { "name": "Barn", "id": "pp_farmhouse", "x": -2.0, "y": 0.0, "z": 0.0, "yaw": 0.1, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "fence_run", "name": "Fence", "x": -10.0, "y": 0.0, "z": -7.0, "dir_x": 0.0, "dir_z": 1.0, "count": 6 },
+    {
+      "op": "herd",
+      "species": ["pig", "pig", "pig"],
+      "min_x": 4.5,
+      "max_x": 11.5,
+      "min_z": -5.5,
+      "max_z": 5.5,
+      "obstacles": [{ "x": -2.0, "z": 0.0, "radius_m": 5.5 }]
+    }
+  ]
+}

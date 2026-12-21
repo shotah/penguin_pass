@@ -50,7 +50,7 @@ watts  = mass_kg * flat_wkg * (1 + climb_bias * uphill) * wave
 
 The number on the name tag is `flat_wkg`. Instantaneous `power_w` moves with grade and the wave. Full tables and personalities live in [bot-cast.md](bot-cast.md).
 
-Rider `i` of `n` starts at `(i + 0.5) / n` of the lap, plus seed jitter. On a 5 km lap the default eight land near 300 m, 900 m, and so on. Nobody starts on the player's wheel.
+Rider `i` of `n` starts at `(i + 0.5) / n` of the lap, plus seed jitter. With even spacing, the default eight land near 300 m, 900 m, and so on around the lap. Nobody starts on the player's wheel.
 
 ## Draft
 

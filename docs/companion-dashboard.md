@@ -7,19 +7,39 @@ It is not the game picture.
 
 ## Open it on a phone or tablet
 
-1. Start a ride, or start the demo below. The game prints one or more
-   `http://` addresses.
+1. Start a ride, or start the demo below. The companion dashboard listens
+   on the home network.
 2. Put the phone or tablet on the same Wi-Fi as the computer running the
    game.
-3. Open a browser on that device and type one of those addresses. The
-   default port is 7878, so a typical address looks like
-   `http://192.168.1.20:7878/`.
+3. Open Settings and scan the QR code in the top-right corner. A phone
+   camera opens the companion page. The default port is 7878.
 
-The numbers update about four times a second. If the browser loses the
-stream, the page says `Reconnecting`, dims the numbers, and tries again
-on its own. That is separate from the trainer losing its link: the game
-can report the trainer as reconnecting while the page itself stays live.
+The numbers update about four times a second. The page always polls
+`GET /api/telemetry`, `GET /api/status`, and `GET /api/course` every
+250 ms so a phone keeps moving even when `EventSource` connects but never
+delivers telemetry. API polls append a cache-busting query so a phone
+browser does not reuse a stale empty response from before the ride
+started. When the browser supports it, the page also listens on
+`EventSource` and paints snapshots as soon as they arrive; a new stream
+gets the latest status and one telemetry snapshot immediately, then
+coalesced updates. `Live` means the stream is open and has not errored,
+or a telemetry poll loaded within the last 1.5 s (including when polling
+alone). Unchanged ride numbers on the start line, pause, or after a
+finish do not flip the page to `Reconnecting`. `Reconnecting` is only for
+a missing, errored, or closed stream with no fresh poll (or the
+`?preview=reconnecting` mock); the page dims the numbers but keeps
+polling. When the tab returns to the foreground, the phone comes back
+online, or the page is restored from the back-forward cache, the page
+polls at once, restarts the poll timer, and rebuilds `EventSource` if
+the stream had errored. That
+is separate from the trainer losing its link: the game can report the
+trainer as reconnecting while the page itself stays live.
 A missing sensor is an em dash, not a zero.
+
+When the companion dashboard is running, Settings shows a square QR code of
+the first `http://` address in the top-right corner, on a snow card with
+rounded corners and 24 px spacing on each side. Scan it with a phone camera
+to open the page.
 
 ## What the page shows
 

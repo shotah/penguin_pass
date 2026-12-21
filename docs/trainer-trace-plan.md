@@ -4,6 +4,9 @@ This is the checklist for capturing real data on your Garmin Tacx Neo 2T
 (and optional heart-rate strap) so we can fix standing-start acceleration
 and verify ERG workouts from real numbers rather than guesses.
 
+A real ERG workout on the Neo 2T has been ridden; standing-start and
+optional trace capture are still open below.
+
 No agent connects to real Bluetooth devices. Every step below is run by
 hand when you are on the bike.
 

@@ -11,10 +11,12 @@ pp-routegen = { path = "../pp-routegen" }
 
 [dependencies]
 pp-core = { path = "../pp-core" }
+pp-theme = { path = "../pp-theme" }
 pp-session = { path = "../pp-session" }
 pp-controllers = { path = "../pp-controllers" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true

@@ -6,9 +6,11 @@ use std::sync::Arc;
 use godot::classes::{MeshInstance3D, Node3D};
 use godot::obj::Gd;
 use godot::prelude::*;
-use pp_course::PathSample;
+use pp_course::{Course, PathSample};
 use pp_session::EndlessRoute;
 use pp_world::{ChunkCoord, ChunkDelta, ChunkPlanner, GroundPlan, PlannerConfig, plan};
+
+use super::bake::PreparedClosedWorld;
 
 use crate::assets::Catalog;
 use crate::theme::Theme;
@@ -32,9 +34,6 @@ const FIELD_COVERAGE_SAFETY_M: f64 = 128.0;
 /// Mid-ride field slides mark loaded chunks dirty; remesh a few per frame.
 const REMESH_BUDGET: usize = 2;
 const REMESH_BUDGET_WITH_LOADS: usize = 1;
-/// Bake pad around the sampled centerline span: near radius, corridor,
-/// unload margin, field pad, and one chunk of slack (~1 km total).
-const STREAM_BAKE_REACH_M: f32 = 1_024.0;
 pub(crate) const ENDLESS_HAZE_START: f32 = 600.0;
 pub(crate) const ENDLESS_HAZE_END: f32 = 2_500.0;
 const ENDLESS_PROFILE_M: f64 = 10_000.0;
@@ -70,6 +69,7 @@ impl EndlessWorld {
         theme: &Theme,
         catalog: &Catalog,
         rider_distance_m: f64,
+        view_distance_m: u16,
     ) -> Self {
         use std::sync::atomic::{AtomicBool, AtomicU8};
 
@@ -81,11 +81,19 @@ impl EndlessWorld {
             theme.clone(),
             textured,
             rider_distance_m,
+            view_distance_m,
             &cancel,
             &progress,
         )
         .expect("prepare endless world");
-        Self::from_prepared(parent, prepared, catalog, theme, rider_distance_m)
+        Self::from_prepared(
+            parent,
+            prepared,
+            catalog,
+            theme,
+            rider_distance_m,
+            view_distance_m,
+        )
     }
 
     pub(crate) fn from_prepared(
@@ -94,12 +102,13 @@ impl EndlessWorld {
         catalog: &Catalog,
         theme: &Theme,
         rider_distance_m: f64,
+        view_distance_m: u16,
     ) -> Self {
         let mut chunk_root = Node3D::new_alloc();
         chunk_root.set_name("Terrain");
         parent.add_child(&chunk_root);
 
-        let cfg = PlannerConfig::default();
+        let cfg = PlannerConfig::from_view_distance_m(view_distance_m);
         let dist = rider_distance_m.max(0.0);
         let from_m = (dist - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
         let to_m = dist + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
@@ -120,7 +129,8 @@ impl EndlessWorld {
             &(if prepared.textured { 1.0_f32 } else { 0.0_f32 }).to_variant(),
         );
 
-        let mut planner = ChunkPlanner::default();
+        let mut planner = ChunkPlanner::try_new(pp_world::ChunkGrid::default(), cfg)
+            .expect("endless ride planner config");
         let _ = planner.prime(prepared.route.as_ref(), dist);
         let _profile = prepared.profile_points.as_slice();
         let road = parent.try_get_node_as::<MeshInstance3D>("Road");
@@ -159,8 +169,9 @@ impl EndlessWorld {
         textured: bool,
         scatter_meshes: ScatterMeshCache,
         rider_distance_m: f64,
+        view_distance_m: u16,
     ) -> Self {
-        let cfg = PlannerConfig::default();
+        let cfg = PlannerConfig::from_view_distance_m(view_distance_m);
         let dist = rider_distance_m.max(0.0);
         let from_m = (dist - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
         let to_m = dist + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
@@ -194,17 +205,24 @@ impl EndlessWorld {
         &mut self,
         parent: &mut Gd<Node3D>,
         dist_m: f64,
+        view_distance_m: u16,
         theme: &Theme,
         catalog: &Catalog,
     ) {
+        catalog.begin_upload_step_unlimited();
+        let _ = self
+            .planner
+            .set_config(PlannerConfig::from_view_distance_m(view_distance_m));
+        let cfg = *self.planner.config();
         let dist = dist_m.max(0.0);
         if field_window_stale(
             dist,
             self.field_from_m,
             self.field_to_m,
             self.field_anchor_m,
+            &cfg,
         ) {
-            self.rebuild_field(dist, theme, catalog, false);
+            self.rebuild_field(dist, theme, catalog, false, &cfg);
             return;
         }
         if let Some(mut old) = self.pending_road_free.take() {
@@ -220,16 +238,23 @@ impl EndlessWorld {
         };
         self.drain_pending_remesh(remesh_cap, theme, catalog);
         if (dist - self.last_road_at_m).abs() > ROAD_REFRESH_M {
-            self.refresh_road(parent, dist, catalog);
+            self.refresh_road(parent, dist, catalog, theme, &cfg);
         }
     }
 
-    fn rebuild_field(&mut self, dist_m: f64, theme: &Theme, catalog: &Catalog, prime: bool) {
-        let cfg = PlannerConfig::default();
+    fn rebuild_field(
+        &mut self,
+        dist_m: f64,
+        theme: &Theme,
+        catalog: &Catalog,
+        prime: bool,
+        cfg: &PlannerConfig,
+    ) {
         let from_m = (dist_m - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
         let to_m = dist_m + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
         let samples = sample_path_window(self.route.as_ref(), from_m, to_m);
-        self.field = field_from_samples_streaming(&samples, theme, STREAM_BAKE_REACH_M);
+        let stream_bake_reach_m = cfg.lookahead_m as f32;
+        self.field = field_from_samples_streaming(&samples, theme, stream_bake_reach_m);
         self.material
             .set_shader_parameter("haze_start", &ENDLESS_HAZE_START.to_variant());
         self.material
@@ -285,7 +310,7 @@ impl EndlessWorld {
     /// Chunk streaming prefers loads: new terrain spawns this frame, unloads queue for later.
     /// With nothing to load, pending and fresh unloads share one `max_unloads_per_update` budget.
     fn apply_stream_delta(&mut self, delta: &ChunkDelta, theme: &Theme, catalog: &Catalog) {
-        let cap = PlannerConfig::default().max_unloads_per_update;
+        let cap = self.planner.config().max_unloads_per_update;
         if !delta.load.is_empty() {
             for coord in &delta.unload {
                 self.push_pending_unload(*coord);
@@ -389,14 +414,20 @@ impl EndlessWorld {
         self.chunks.insert((coord.x, coord.z), group);
     }
 
-    fn refresh_road(&mut self, parent: &mut Gd<Node3D>, dist_m: f64, catalog: &Catalog) {
+    fn refresh_road(
+        &mut self,
+        parent: &mut Gd<Node3D>,
+        dist_m: f64,
+        catalog: &Catalog,
+        theme: &Theme,
+        cfg: &PlannerConfig,
+    ) {
         let old = self.road.take();
-        let cfg = PlannerConfig::default();
         let from_m = (dist_m - cfg.lookbehind_m - FIELD_PAD_M).max(0.0);
         let to_m = dist_m + cfg.lookahead_m + FIELD_PAD_M;
         let samples = sample_path_window(self.route.as_ref(), from_m, to_m);
         let mut road_parent = parent.clone();
-        add_road(&mut road_parent, None, &samples, catalog, &[], "");
+        add_road(&mut road_parent, None, &samples, catalog, &[], theme);
         self.road = parent.try_get_node_as::<MeshInstance3D>("Road");
         self.pending_road_free = old;
         self.last_road_at_m = dist_m;
@@ -420,6 +451,7 @@ fn field_window_stale(
     field_from_m: f64,
     field_to_m: f64,
     field_anchor_m: f64,
+    cfg: &PlannerConfig,
 ) -> bool {
     if field_from_m.is_nan() || field_to_m.is_nan() {
         return true;
@@ -427,12 +459,209 @@ fn field_window_stale(
     if (dist_m - field_anchor_m).abs() > FIELD_REFRESH_M {
         return true;
     }
-    let cfg = PlannerConfig::default();
-    let (need_from, need_to) = field_coverage_window(dist_m, &cfg);
+    let (need_from, need_to) = field_coverage_window(dist_m, cfg);
     if need_to > field_to_m - FIELD_COVERAGE_SAFETY_M {
         return true;
     }
     need_from < field_from_m && field_from_m > 0.0
+}
+
+const CLOSED_SCENERY_LOAD_BUDGET: usize = 2;
+const CLOSED_SCENERY_UNLOAD_BUDGET: usize = 2;
+
+/// Streaming terrain and scatter for a closed loop course.
+pub(crate) struct ClosedWorld {
+    scenery_parent: Gd<Node3D>,
+    landmark_stream: super::landmarks::stream::LandmarkStream,
+    landmark_meta: super::landmarks::stream::LandmarkStreamMeta,
+    course: Arc<Course>,
+    pub(crate) prepared: PreparedClosedWorld,
+    planner: ChunkPlanner,
+    chunk_root: Gd<Node3D>,
+    chunks: HashMap<(i32, i32), Gd<Node3D>>,
+    material: Gd<godot::classes::ShaderMaterial>,
+    scatter_meshes: ScatterMeshCache,
+    scenery_meta: upload::ClosedSceneryMeta,
+    scenery_loaded: upload::ClosedSceneryLoaded,
+    pending_unload: Vec<ChunkCoord>,
+    backdrop_pending: bool,
+}
+
+impl ClosedWorld {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_staged(
+        scenery_parent: Gd<Node3D>,
+        landmark_stream: super::landmarks::stream::LandmarkStream,
+        landmark_meta: super::landmarks::stream::LandmarkStreamMeta,
+        course: Arc<Course>,
+        prepared: PreparedClosedWorld,
+        chunk_root: Gd<Node3D>,
+        chunks: HashMap<(i32, i32), Gd<Node3D>>,
+        planner: ChunkPlanner,
+        material: Gd<godot::classes::ShaderMaterial>,
+        scatter_meshes: ScatterMeshCache,
+        scenery_meta: upload::ClosedSceneryMeta,
+        scenery_loaded: upload::ClosedSceneryLoaded,
+        backdrop_pending: bool,
+    ) -> Self {
+        Self {
+            scenery_parent,
+            landmark_stream,
+            landmark_meta,
+            course,
+            prepared,
+            planner,
+            chunk_root,
+            chunks,
+            material,
+            scatter_meshes,
+            scenery_meta,
+            scenery_loaded,
+            pending_unload: Vec::new(),
+            backdrop_pending,
+        }
+    }
+
+    #[must_use]
+    pub(crate) fn terrain_field(&self) -> &pp_world::Field {
+        &self.prepared.field
+    }
+
+    pub(crate) fn tick(
+        &mut self,
+        dist_m: f64,
+        view_distance_m: u16,
+        theme: &Theme,
+        catalog: &Catalog,
+    ) {
+        catalog.begin_upload_step_unlimited();
+        let _ = self
+            .planner
+            .set_config(PlannerConfig::from_view_distance_m(view_distance_m));
+        let cfg = *self.planner.config();
+        if self.backdrop_pending {
+            let mut stats = upload::TerrainUploadStats::default();
+            upload::upload_closed_backdrop(
+                &mut self.chunk_root,
+                &self.prepared,
+                catalog,
+                theme,
+                &self.material,
+                &mut stats,
+            );
+            self.backdrop_pending = false;
+        }
+        let dist = dist_m.max(0.0);
+        let delta = self.planner.update(self.course.as_ref(), dist);
+        let load_this_frame = !delta.load.is_empty();
+        self.apply_stream_delta(&delta, theme, catalog);
+        let load_cap = if load_this_frame {
+            1
+        } else {
+            CLOSED_SCENERY_LOAD_BUDGET
+        };
+        let mut scenery_parent = self.scenery_parent.clone();
+        upload::sync_closed_scenery_window(
+            &mut scenery_parent,
+            &mut self.chunk_root,
+            &self.prepared,
+            &self.scenery_meta,
+            &mut self.scenery_loaded,
+            dist,
+            theme,
+            catalog,
+            load_cap,
+            CLOSED_SCENERY_UNLOAD_BUDGET,
+            &cfg,
+        );
+        self.scenery_parent = scenery_parent;
+        self.landmark_stream.sync_window(
+            &self.prepared,
+            &self.landmark_meta,
+            dist,
+            theme,
+            catalog,
+            load_cap,
+            CLOSED_SCENERY_UNLOAD_BUDGET,
+            &cfg,
+        );
+    }
+
+    fn apply_stream_delta(&mut self, delta: &ChunkDelta, theme: &Theme, catalog: &Catalog) {
+        let cap = self.planner.config().max_unloads_per_update;
+        if !delta.load.is_empty() {
+            for coord in &delta.unload {
+                self.push_pending_unload(*coord);
+            }
+            for coord in &delta.load {
+                self.drop_pending_unload(coord.x, coord.z);
+                if self.chunks.contains_key(&(coord.x, coord.z)) {
+                    continue;
+                }
+                self.spawn_chunk(*coord, theme, catalog);
+            }
+            return;
+        }
+        let mut budget = cap;
+        let pending = std::mem::take(&mut self.pending_unload);
+        for coord in pending {
+            if budget == 0 {
+                self.push_pending_unload(coord);
+                continue;
+            }
+            if self.free_chunk(coord) {
+                budget -= 1;
+            }
+        }
+        for coord in &delta.unload {
+            if budget == 0 {
+                self.push_pending_unload(*coord);
+                continue;
+            }
+            if self.free_chunk(*coord) {
+                budget -= 1;
+            }
+        }
+    }
+
+    fn push_pending_unload(&mut self, coord: ChunkCoord) {
+        if !self.chunks.contains_key(&(coord.x, coord.z)) {
+            return;
+        }
+        if self
+            .pending_unload
+            .iter()
+            .any(|c| c.x == coord.x && c.z == coord.z)
+        {
+            return;
+        }
+        self.pending_unload.push(coord);
+    }
+
+    fn drop_pending_unload(&mut self, x: i32, z: i32) {
+        self.pending_unload.retain(|c| c.x != x || c.z != z);
+    }
+
+    fn free_chunk(&mut self, coord: ChunkCoord) -> bool {
+        if let Some(mut node) = self.chunks.remove(&(coord.x, coord.z)) {
+            node.queue_free();
+            return true;
+        }
+        false
+    }
+
+    fn spawn_chunk(&mut self, coord: ChunkCoord, theme: &Theme, catalog: &Catalog) {
+        let (group, _) = upload::upload_closed_coord(
+            &mut self.chunk_root,
+            &self.prepared,
+            coord,
+            &self.material,
+            theme,
+            catalog,
+            &mut self.scatter_meshes,
+        );
+        self.chunks.insert((coord.x, coord.z), group);
+    }
 }
 
 /// Elevation-strip points for the HUD on endless roads.

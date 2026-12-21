@@ -1,0 +1,15 @@
+{
+  "id": "desert_windmill",
+  "aliases": [],
+  "props": [
+    { "name": "WindmillPump", "id": "pp_windmill_pump", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 3.3915927, "scale": 1.0 },
+    { "name": "RockA", "id": "pp_rock_block_b_sandstone", "x": -4.8, "y": 0.0, "z": 2.5, "yaw": 0.8, "scale": 0.9 },
+    { "name": "Sage", "id": "pp_desert_sage", "x": 4.2, "y": 0.0, "z": -2.5, "yaw": 0.3, "scale": 0.8 },
+    { "name": "Bush", "id": "pp_dead_bush_desert_1", "x": -3.5, "y": 0.0, "z": -3.5, "yaw": 1.4, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "fence_run", "name": "FenceW", "x": -6.5, "y": 0.0, "z": -4.0, "dir_x": 0.0, "dir_z": 1.0, "count": 3 },
+    { "op": "fence_run", "name": "FenceBack", "x": -6.5, "y": 0.0, "z": 8.0, "dir_x": 1.0, "dir_z": 0.0, "count": 3 },
+    { "op": "fence_run", "name": "FenceE", "x": 5.5, "y": 0.0, "z": -4.0, "dir_x": 0.0, "dir_z": 1.0, "count": 3 }
+  ]
+}

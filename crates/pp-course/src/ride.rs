@@ -344,6 +344,7 @@ mod tests {
 
     use super::*;
     use crate::physics::{LOW_SPEED_FLOOR_MPS, acceleration_mps2};
+    use crate::test_fixture::tiny_loop;
     use pp_core::RiderProfile;
 
     fn flat_circle(radius: f64) -> Course {
@@ -530,8 +531,8 @@ mod tests {
     }
 
     #[test]
-    fn penguin_pass_laps_wrap_and_distance_stays_monotonic() {
-        let course = Course::penguin_pass();
+    fn closed_loop_laps_wrap_and_distance_stays_monotonic() {
+        let course = tiny_loop();
         let length = course.length_m();
         let mut ride = Ride::new(course, RiderProfile::default());
         let sample = sample(2_000);
@@ -654,8 +655,9 @@ mod tests {
             (10.0, 250),
             (0.0, 400),
         ];
-        let mut a = Ride::new(Course::penguin_pass(), RiderProfile::default());
-        let mut b = Ride::new(Course::penguin_pass(), RiderProfile::default());
+        let loop_course = tiny_loop();
+        let mut a = Ride::new(loop_course.clone(), RiderProfile::default());
+        let mut b = Ride::new(loop_course, RiderProfile::default());
         for (dt, power) in seq {
             let frame_a = a.step(dt, &sample(power));
             let frame_b = b.step(dt, &sample(power));
@@ -665,7 +667,7 @@ mod tests {
 
     #[test]
     fn a_huge_timestep_stays_finite() {
-        let mut ride = Ride::new(Course::penguin_pass(), RiderProfile::default());
+        let mut ride = Ride::new(tiny_loop(), RiderProfile::default());
         let frame = ride.step(1.0e9, &sample(250));
         assert!(frame.speed_mps.is_finite());
         assert!(frame.distance_m.is_finite());
@@ -686,7 +688,7 @@ mod tests {
 
     #[test]
     fn set_rider_keeps_state_and_a_heavier_rider_accelerates_less() {
-        let course = Course::penguin_pass();
+        let course = tiny_loop();
         let sample = sample(200);
         let mut light = Ride::new(course.clone(), mass(60.0));
         let mut heavy = Ride::new(course, mass(60.0));
@@ -739,7 +741,7 @@ mod tests {
                 ..RiderProfile::default()
             },
         ] {
-            let mut ride = Ride::new(Course::penguin_pass(), mass(75.0));
+            let mut ride = Ride::new(tiny_loop(), mass(75.0));
             ride.step(1.0, &sample);
             let speed = ride.telemetry().speed_mps;
             assert!(speed > 0.0);

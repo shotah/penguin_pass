@@ -1,0 +1,26 @@
+[package]
+name = "pp-world-mesh"
+description = "Godot-free world mesh planning for Penguin Pass"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-core = { path = "../pp-core" }
+pp-course = { path = "../pp-course" }
+pp-ground = { path = "../pp-ground" }
+pp-routegen = { path = "../pp-routegen" }
+pp-scatter = { path = "../pp-scatter" }
+pp-theme = { path = "../pp-theme" }
+pp-view = { path = "../pp-view" }
+pp-world = { path = "../pp-world" }
+rayon = "1"
+
+[dev-dependencies]
+pp-course = { path = "../pp-course" }
+pp-theme = { path = "../pp-theme" }
+serde_json = "1"
+
+[lints]
+workspace = true

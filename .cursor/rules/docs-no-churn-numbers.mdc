@@ -1,0 +1,31 @@
+---
+description: Do not put high-churn counts or lengths in documentation
+alwaysApply: true
+---
+
+# No high-churn numbers in docs
+
+Do not write counts, lengths, or other inventory numbers in documentation
+when the number will change often and adds little or no value. Use a
+placeholder such as `x count` or `x length` instead.
+
+That includes how many routes, crates, files, menu rows, tests, or
+folders exist; file or function line counts; catalog sizes; and
+ordinals such as "fifth folder" or "four built-ins" when the set is
+still growing.
+
+Keep a number when the number *is* the spec: a layout size the UI
+already owns, a protocol width, a physics or design limit, a version
+the doc is about, or a unit the field name already carries.
+
+```text
+# ❌ BAD — churns every time a course or file is added
+A fifth folder under godot/routes/ still does not register as a built-in.
+course.rs is 4582 lines and include_str!s the four built-in routes.
+Hardcoded 14 rows; four built-ins interleaved with generated presets.
+
+# ✅ GOOD — the behaviour stays; the inventory does not
+A folder under godot/routes/ with a new id registers as a Custom picker row.
+course.rs is x length and include_str!s the built-in routes.
+The default catalog is x count rows, with built-ins interleaved with generated presets.
+```

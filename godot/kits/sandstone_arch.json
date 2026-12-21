@@ -1,0 +1,10 @@
+{
+  "id": "sandstone_arch",
+  "spans_road": true,
+  "snap_to_centerline": true,
+  "min_footprint_m": 18.0,
+  "aliases": [],
+  "props": [
+    { "name": "SandstoneArch", "id": "pp_sandstone_arch", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 }
+  ]
+}

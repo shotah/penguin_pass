@@ -174,8 +174,8 @@ impl Banners {
         }
 
         if chequer {
-            let climate =
-                pp_world::CrowdClimate::for_theme_and_elevation(course.theme(), position[1]);
+            let (theme, _) = crate::theme::load_named(course.theme());
+            let climate = pp_world::CrowdClimate::for_theme(&theme, position[1]);
             let seed = distance_m.to_bits().wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4152_4348;
             crate::world::crowds::spawn_finish_arch_crowd(&mut node, &self.fans, climate, seed);
         }

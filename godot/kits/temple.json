@@ -1,0 +1,19 @@
+{
+  "id": "temple",
+  "aliases": ["ruins"],
+  "props": [
+    { "name": "Rock00", "id": "pp_rock_crag_sandstone", "x": -9.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Rock01", "id": "pp_rock_slab_sandstone", "x": -3.0, "y": 0.0, "z": 0.0, "yaw": 0.15, "scale": 1.0 },
+    { "name": "Rock02", "id": "pp_rock_crag_sandstone", "x": 3.0, "y": 0.0, "z": 0.0, "yaw": 0.3, "scale": 1.0 },
+    { "name": "Rock03", "id": "pp_rock_slab_sandstone", "x": 9.0, "y": 0.0, "z": 0.0, "yaw": 0.45, "scale": 1.0 },
+    { "name": "Rock10", "id": "pp_rock_crag_sandstone", "x": -9.0, "y": 0.0, "z": 7.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Rock11", "id": "pp_rock_slab_sandstone", "x": -3.0, "y": 0.0, "z": 7.0, "yaw": 0.15, "scale": 1.0 },
+    { "name": "Rock12", "id": "pp_rock_crag_sandstone", "x": 3.0, "y": 0.0, "z": 7.0, "yaw": 0.3, "scale": 1.0 },
+    { "name": "Rock13", "id": "pp_rock_slab_sandstone", "x": 9.0, "y": 0.0, "z": 7.0, "yaw": 0.45, "scale": 1.0 },
+    { "name": "Arch", "id": "pp_desert_arch", "x": 0.0, "y": 0.0, "z": -4.0, "yaw": 0.0, "scale": 0.85 }
+  ],
+  "ops": [
+    { "op": "stone_wall_run", "name": "WallL", "x": -10.0, "y": 0.0, "z": 10.0, "dir_x": 0.0, "dir_z": 1.0, "count": 4 },
+    { "op": "stone_wall_run", "name": "WallR", "x": 4.0, "y": 0.0, "z": 10.0, "dir_x": 0.0, "dir_z": 1.0, "count": 4 }
+  ]
+}

@@ -11,8 +11,8 @@ use godot::builtin::Side;
 use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::text_server::{AutowrapMode, OverrunBehavior};
 use godot::classes::{
-    CanvasLayer, ColorRect, HBoxContainer, Label, Node3D, PanelContainer, ScrollContainer,
-    StyleBoxEmpty, StyleBoxFlat, VBoxContainer,
+    CanvasLayer, ColorRect, HBoxContainer, Image, ImageTexture, Label, Node3D, PanelContainer,
+    ScrollContainer, StyleBoxEmpty, StyleBoxFlat, TextureRect, VBoxContainer,
 };
 use godot::global::HorizontalAlignment;
 
@@ -27,6 +27,9 @@ const VALUE_SPLIT: &str = "    ";
 
 /// Vertical slack kept between a focused row and the scroll edge.
 const SCROLL_CLEARANCE: f32 = 12.0;
+
+/// Inner pad between the rounded QR card and the module grid.
+const QR_CARD_PAD: f32 = 10.0;
 
 /// What the player just pressed.
 pub use pp_view::menu::Command;
@@ -64,6 +67,13 @@ pub struct RideMenu {
     scroll: Gd<ScrollContainer>,
     detail: Gd<Label>,
     footer: Gd<Label>,
+    /// Rounded card around the companion dashboard QR.
+    qr_card: Gd<PanelContainer>,
+    /// Companion dashboard QR. Hidden unless Settings is on the main page
+    /// and the dashboard is running.
+    qr: Gd<TextureRect>,
+    qr_grid: Option<pp_view::qr::QrModuleGrid>,
+    qr_scale: i32,
     selected: usize,
     state: MenuState,
     last_cast: CastSnapshot,
@@ -167,6 +177,23 @@ impl RideMenu {
         panel.add_child(&box_);
         layer.add_child(&shadow);
         layer.add_child(&panel);
+
+        let mut qr_card = PanelContainer::new_alloc();
+        qr_card.set_name("DashboardQrCard");
+        qr_card.set_mouse_filter(MouseFilter::IGNORE);
+        qr_card.set_visible(false);
+        qr_card.add_theme_stylebox_override("panel", &qr_card_style());
+
+        let mut qr = TextureRect::new_alloc();
+        qr.set_name("DashboardQr");
+        qr.set_mouse_filter(MouseFilter::IGNORE);
+        qr.set_expand_mode(godot::classes::texture_rect::ExpandMode::IGNORE_SIZE);
+        qr.set_stretch_mode(godot::classes::texture_rect::StretchMode::SCALE);
+        qr.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        qr.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        qr_card.add_child(&qr);
+        layer.add_child(&qr_card);
+
         parent.add_child(&layer);
 
         Self {
@@ -183,6 +210,10 @@ impl RideMenu {
             scroll,
             detail,
             footer,
+            qr_card,
+            qr,
+            qr_grid: None,
+            qr_scale: 0,
             selected: 0,
             state: MenuState::default(),
             last_cast: CastSnapshot::default(),
@@ -496,6 +527,7 @@ impl RideMenu {
         // from Settings (640) otherwise keeps Pairing and Cast that tall
         // while their top moves to the short-page centre.
         self.place_panel(view);
+        self.paint_qr(view);
         self.reveal_focus(view.selected);
     }
 
@@ -560,6 +592,53 @@ impl RideMenu {
             );
             self.panel.add_theme_stylebox_override("panel", &style);
         }
+    }
+
+    /// Show the companion QR in the top-right of Settings, with a panel gap
+    /// on every side. Hidden on every other page.
+    fn paint_qr(&mut self, view: &MenuView) {
+        let on_settings = self.state.page() == Page::Main;
+        let Some(grid) = view.dashboard_qr.as_ref().filter(|_| on_settings) else {
+            self.qr_card.set_visible(false);
+            self.qr_grid = None;
+            self.qr_scale = 0;
+            return;
+        };
+        let vp = viewport_size(&self.layer);
+        let panel_pos = self.panel.get_position();
+        let panel_size = self.panel.get_size();
+        let gap = ui_style::space::PANEL as f32;
+        let pad = QR_CARD_PAD;
+        let right_room = (vp.x - (panel_pos.x + panel_size.x) - gap * 2.0).max(0.0);
+        let modules = grid.modules_per_side.max(1) as f32;
+        let qr_room = (right_room - pad * 2.0).max(0.0);
+        let scale = if qr_room >= modules * 3.0 {
+            ((qr_room / modules).floor() as i32).clamp(3, 6)
+        } else {
+            4
+        };
+        if self.qr_grid.as_ref() != Some(grid) || self.qr_scale != scale {
+            let Some(texture) = qr_texture(grid, scale) else {
+                self.qr_card.set_visible(false);
+                return;
+            };
+            self.qr.set_texture(&texture);
+            self.qr_grid = Some(grid.clone());
+            self.qr_scale = scale;
+        }
+        let side = (grid.modules_per_side as i32 * scale) as f32;
+        let card = side + pad * 2.0;
+        let (x, y) = if right_room >= card {
+            (panel_pos.x + panel_size.x + gap, panel_pos.y)
+        } else {
+            (panel_pos.x + panel_size.x - gap - card, panel_pos.y + gap)
+        };
+        self.qr.set_custom_minimum_size(Vector2::new(side, side));
+        self.qr_card
+            .set_custom_minimum_size(Vector2::new(card, card));
+        self.qr_card.set_position(Vector2::new(x, y));
+        self.qr_card.set_size(Vector2::new(card, card));
+        self.qr_card.set_visible(true);
     }
 
     /// Keep the focused row on screen without jumping on an unlaid-out frame.
@@ -754,6 +833,17 @@ fn paint_bars(group: &mut [Gd<ColorRect>; 4], level: Option<u8>, focused: bool) 
     }
 }
 
+fn qr_card_style() -> Gd<StyleBoxFlat> {
+    let mut style = StyleBoxFlat::new_gd();
+    style.set_bg_color(ui_style::SNOW);
+    style.set_border_width_all(1);
+    style.set_border_color(ui_style::with_alpha(ui_style::INK, 0.16));
+    style.set_corner_radius_all(16);
+    style.set_anti_aliased(true);
+    ui_style::pad_box(&mut style, QR_CARD_PAD, QR_CARD_PAD);
+    style
+}
+
 fn dialog_shadow() -> Gd<StyleBoxFlat> {
     let mut style = StyleBoxFlat::new_gd();
     style.set_bg_color(Color::from_rgba(0.0, 0.0, 0.0, 0.35));
@@ -761,6 +851,28 @@ fn dialog_shadow() -> Gd<StyleBoxFlat> {
     style.set_anti_aliased(true);
     style.set_content_margin_all(0.0);
     style
+}
+
+fn qr_texture(grid: &pp_view::qr::QrModuleGrid, scale: i32) -> Option<Gd<ImageTexture>> {
+    let side = i32::try_from(grid.modules_per_side).ok()?;
+    let scale = scale.max(1);
+    if side <= 0 || grid.modules.len() != (side * side) as usize {
+        return None;
+    }
+    let px = side.saturating_mul(scale);
+    let mut image = Image::create_empty(px, px, false, godot::classes::image::Format::RGB8)?;
+    for y in 0..side {
+        for x in 0..side {
+            let dark = grid.modules[(y * side + x) as usize];
+            let color = if dark { ui_style::INK } else { ui_style::SNOW };
+            for dy in 0..scale {
+                for dx in 0..scale {
+                    image.set_pixel(x * scale + dx, y * scale + dy, color);
+                }
+            }
+        }
+    }
+    ImageTexture::create_from_image(&image)
 }
 
 fn place_rect(control: &mut Gd<PanelContainer>, x: f32, y: f32, width: f32, height: f32) {

@@ -82,11 +82,6 @@ def trainer_chip(x, y, state, name="Tacx Neo 2T", anchor="start", track=True):
     return chip(x, y, parts, anchor, 36, track)
 
 
-def tv_chip(x, y, address, anchor="end", track=True):
-    parts = [("icon", lambda cx, cy: u.icon_tv(cx, cy - 10, 20, MIST), 20), ("text", address, 18, 500, MIST)]
-    return chip(x, y, parts, anchor, 36, track)
-
-
 def menu_hint(x, y, keyboard=False, anchor="end", track=True):
     if keyboard:
         icon = ("icon", lambda cx, cy: u.keycap(cx, cy, "Esc", 26, MIST, 18)[0], u.keycap(0, 0, "Esc", 26, MIST, 18)[1])
@@ -241,11 +236,8 @@ def hud(s, course, hint=None):
     out = ""
     part, _ = trainer_chip(M, M, s.get("trainer", "controlled"), s.get("trainer_name", "Tacx Neo 2T"))
     out += part
-    part, width = menu_hint(1280 - M, M, s.get("keyboard", False))
+    part, _ = menu_hint(1280 - M, M, s.get("keyboard", False))
     out += part
-    if s.get("tv"):
-        part, _ = tv_chip(1280 - M - width - 8, M, s["tv"])
-        out += part
     out += console(s, course)
     return out
 

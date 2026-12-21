@@ -57,7 +57,7 @@ A climb is at least 400 m with a mean grade of at least 3%. The body is where th
 
 The sprint is the window of 200 to 300 m, outside every climb, with the lowest mean absolute grade. Ties go to the longer window, then the one that starts earlier. A flat course, whose grade never holds 3% for 400 m, is a sprint and the lap.
 
-On the shipped **16.5 km** Penguin Pass loop, timed segments come from authored
+On the shipped Penguin Pass loop, timed segments come from authored
 `named_segments` in [course.md](course.md) (`Village Creek Sprint`,
 `Forest Gorge Climb`, `Col du Pingouin`). Auto-detect still finds a flat
 **Village Creek Sprint** window at the start line when `named_segments` are absent.

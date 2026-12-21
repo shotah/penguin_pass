@@ -65,7 +65,7 @@ text.
 | Turntable and contact-sheet PNGs | `tools/models/previews/` |
 | glTF, external textures | `godot/assets/penguin-pass/models/`, `godot/assets/penguin-pass/textures/` |
 | Licence and provenance | `LICENSE.txt` and `SOURCE.md` in the pack directory |
-| Library index | one object per file in `godot/assets/manifest.json` |
+| Library index | one row in the matching family file under `godot/assets/manifests/` |
 | Credits | a row in [assets.md](assets.md) |
 
 Do not add the id to a theme until the pictures look right. Do not write
@@ -93,7 +93,7 @@ not `objects`.
   fences, arches, and roadside posts) MUST extend a solid buried root, bedrock
   skirt, or masonry foundation below Blender `Z = 0.0` (`glTF Y = 0.0`) so it
   never floats on 30–35° alpine slopes. Record `origin_at_base: false` and
-  `lift_m: 0.0` in `godot/assets/manifest.json` (never set `lift_m` to shift
+  `lift_m: 0.0` in the matching `godot/assets/manifests/<family>.json` row (never set `lift_m` to shift
   the buried root up!). Measure the glTF bounds from the file; do not guess
   them.
 - One mesh (or one clean material per surface like `Bark_Pine` + `Leaves_Pine`),
@@ -151,8 +151,8 @@ masonry drop. For all **new** buildings and doorways:
 **Preview gate:** Keep the turntable studio floor at `Z = 0.0` so flat-ground
 seating reads clearly, AND verify buried roots, foundations, and doorway
 sub-stairs on a **35° test slope** (oriented so the main door faces downhill, or
-translucent `Z = 0` datum render, like `pp_pines_roots.png`) before exporting to
-`manifest.json`.
+translucent `Z = 0` datum render, like `pp_pines_roots.png`) before pasting the
+row into the matching family file under `godot/assets/manifests/`.
 
 ## Polygon detail floors & budgets
 
@@ -168,7 +168,7 @@ these triangle ranges on first authoring:
 | Asset category | Target triangles | Craftsmanship & geometry standard |
 | --- | --- | --- |
 | Broadleaf / foliage trees (`pp_broadleaf_*`) | **2,200 – 3,800** | 11–16 overlapping multi-scale `subdivisions=2` sculpted faceted leaf cushions (never 4–5 coarse `subdivisions=1` blobs), 10–12-sided fluted trunk, 5–6 root buttresses, visible primary + secondary branches, deep buried roots (`-2.0`..`-2.4 m`). |
-| Alpine conifers (`pp_pine_*`) | **600 – 1,200** | Solid opaque flat-shaded scalloped tiered skirts with concave drape, secondary bough sub-lobes, closed undersides & spire cap (zero alpha-cutout cards), fluted trunk + lower deadwood stubs + deep buried roots (`-1.8`..`-2.6 m`). Eight variants (`pp_pine_1`–`pp_pine_8`). |
+| Alpine conifers (`pp_pine_*`) | **600 – 1,200** | Solid opaque flat-shaded scalloped tiered skirts with concave drape, secondary bough sub-lobes, closed undersides & spire cap (zero alpha-cutout cards), fluted trunk + lower deadwood stubs + deep buried roots (`-1.8`..`-2.6 m`). Stylized variants (`pp_pine_1`–`pp_pine_8`). |
 | Giant redwoods (`pp_redwood_*`) | **1,800 – 3,600** | Towering **26–44 m** above-ground height; deeply fluted sweeping buttress trunks; bare cathedral lower trunks (**10–18 m**) rising into dramatic layered high-canopy bough shelves/tufts (zero alpha-cutout cards); deep buried roots (`-3.2`..`-4.2 m`). |
 | Jungle trees (`pp_jungle_*`) | **2,300 – 3,600** | Buttressed trunks, aerial prop roots, or thick opaque 3D palm/frond geometry; umbrella or wind-split canopy cushions; buried bases (`-1.8`..`-2.8 m`). |
 | Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`) | **900 – 1,800** | 12–18 overlapping `subdivisions=2` sculpted faceted foliage puffs/sprigs (never coarse `subdivisions=1` green rocks), visible woody base stems/twigs, multi-petal sculpted blooms on flowering bushes, `-0.45 m` buried base. |
@@ -188,7 +188,7 @@ script per type or a shared module with typed presets). Export:
 | Albedo | `godot/assets/penguin-pass/textures/road_<type>.png` |
 | Normal | `godot/assets/penguin-pass/textures/road_<type>_normal.png` (OpenGL tangent-space) |
 
-Register each pair in `godot/assets/manifest.json` with `kind: "road_texture"`.
+Register each pair in `godot/assets/manifests/ground.json` with `kind: "road_texture"`.
 Follow matte travel-poster contrast from [art-direction.md](art-direction.md):
 low-frequency courses and aggregate shapes, clear mortar/rut separation, no photo
 scan grit, albedo luminance `0.18..0.88`, normals broad enough to read at ride
@@ -344,7 +344,7 @@ What held up:
 
 ## Conifers (`pp_pines`)
 
-`pp_pine_1`–`pp_pine_8` are eight stylized solid-mesh alpine conifers from
+`pp_pine_1`–`pp_pine_8` are stylized solid-mesh alpine conifers from
 [`tools/models/pp_pines.py`](../tools/models/pp_pines.py) (`7.1–14.4 m` above
 ground, `396–1,156` triangles each, buried root buttresses down to
 `-1.8 m`..`-2.6 m`, `origin_at_base: false`, `lift_m: 0.0`), sharing
@@ -354,7 +354,7 @@ twin-trunk mountain fir (`pp_pine_8`).
 
 ## Giant redwoods (`pp_redwoods`)
 
-`pp_redwood_1`–`pp_redwood_8` are eight stylized solid-mesh coastal giant
+`pp_redwood_1`–`pp_redwood_8` are stylized solid-mesh coastal giant
 redwoods from [`tools/models/pp_redwoods.py`](../tools/models/pp_redwoods.py)
 (Blender 5.3, 2026-12-13): `29.0`–`43.0 m` above ground, `1,971`–`3,488`
 triangles each, fluted buttress roots buried to `-3.4`..`-4.0 m`,
@@ -384,17 +384,19 @@ and `foliage_autumn.png` (maple cushions on `pp_broadleaf_4`).
 ## Jungle trees (`pp_jungle`)
 
 `pp_jungle_1`–`pp_jungle_4` are tropical hero trees from
-[`tools/models/pp_jungle.py`](../tools/models/pp_jungle.py) (`2,332–3,570`
-triangles, `kind: tree_jungle`, buried bases `-1.8`..`-2.8 m`), sharing
+[`tools/models/pp_jungle.py`](../tools/models/pp_jungle.py) (`2,332–3,516`
+triangles, `kind: tree_jungle`, buried bases `-1.8`..`-2.8 m`; emergent
+kapok `pp_jungle_1` revised 2026-12-20 to **20.981 m** crown peak, **−2.80 m**
+buried buttresses, **10.651 m** footprint radius, **3,508** triangles), sharing
 `jungle_bark.png` and `jungle_foliage.png`.
 
 ## Deadwood (`pp_deadwood`)
 
 [`tools/models/pp_deadwood.py`](../tools/models/pp_deadwood.py) (Blender 5.3,
-2026-12-04) exports seven CC0 dead scatter props: four standing snags
+2026-12-04) exports CC0 dead scatter props: standing snags
 (`pp_dead_tree_alpine_1`, `pp_dead_tree_alpine_2`, `pp_dead_tree_desert_1`,
 `pp_dead_tree_desert_2`, `kind: tree_dead`, `1,270`–`1,804` tris, solid fluted
-trunks and buried root buttresses `-1.80`..`-2.40 m`) and three dead woody
+trunks and buried root buttresses `-1.80`..`-2.40 m`) and dead woody
 shrubs (`pp_dead_bush_desert_1`, `pp_dead_bush_desert_2`, `pp_dead_bush_alpine`,
 `kind: bush`, `1,138`–`1,748` tris, pure three-generation branching skeletons,
 buried rootstocks `-0.45 m`, zero alpha cards). All use `origin_at_base: false`,
@@ -411,8 +413,8 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_dead
 
 ## Multi-part rigid animated glTFs (`pp_animals`, `pp_fans`)
 
-[`tools/models/pp_animals.py`](../tools/models/pp_animals.py) exports four
-pasture quadrupeds (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) as
+[`tools/models/pp_animals.py`](../tools/models/pp_animals.py) exports pasture
+quadrupeds (`pp_cow_holstein`, `pp_cow_brown`, `pp_sheep`, `pp_pig`) as
 multi-part rigid glTFs rather than single merged meshes. Each file contains 7
 named mesh nodes (`Body`, `Head`, `Tail`, `LegFL`, `LegFR`, `LegBL`, `LegBR`)
 facing glTF `-Z` with hooves at `Y = 0.0` and each part's local origin at its
@@ -424,7 +426,7 @@ animate each joint directly from `pp_world::Herd`.
 
 [`tools/models/pp_fans_base.py`](../tools/models/pp_fans_base.py) and
 [`tools/models/pp_fans.py`](../tools/models/pp_fans.py) use the same multi-part
-rigid pipeline to export ten cheering roadside spectators (`pp_fan_alpine`,
+rigid pipeline to export cheering roadside spectators (`pp_fan_alpine`,
 `pp_fan_jersey`, `pp_fan_hiker`, `pp_fan_winter`, `pp_fan_casual`,
 `pp_fan_photographer`, `pp_fan_villager`, `pp_fan_kid`,
 `pp_fan_cyclist_offbike`, `pp_fan_tourist`), each with 5
@@ -700,7 +702,7 @@ VRAM, and causes visual drift between neighbouring structures.
    `mat_desert_sandstone.png`, `mat_palm_bark.png`, `mat_granite_flagstone.png`.
    glTF `images[].uri` paths use `../textures/mat_*.png`; only
    `godot/assets/penguin-pass/models/*.gltf` reference these prop textures (not
-   `manifest.json`, which indexes road decks and pack entries separately).
+   `godot/assets/manifests/*.json`, which indexes road decks and pack entries separately).
 
 ### Procedural stone and texture crafting notes
 

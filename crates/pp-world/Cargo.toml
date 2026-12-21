@@ -8,8 +8,12 @@ publish.workspace = true
 
 [dependencies]
 pp-course = { path = "../pp-course" }
+pp-ground = { path = "../pp-ground" }
 pp-routegen = { path = "../pp-routegen" }
-pp-view = { path = "../pp-view" }
+pp-place = { path = "../pp-place" }
+
+[dev-dependencies]
+pp-course = { path = "../pp-course", features = ["test-fixture"] }
 
 [lints]
 workspace = true

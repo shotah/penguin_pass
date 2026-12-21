@@ -114,9 +114,10 @@ inputs fall back to simulated power.
   bytes are pycycling `set_neo_modes`. This bike has not confirmed the
   shake yet. Penguin Pass names one course surface: wooden boards from
   80 m to 91.6 m, through `Course::surface_at` and `surface_under`. The
-  shoulder rule is unchanged off that span. See [roadmap.md](roadmap.md) and
-  [trainer-trace-plan.md](trainer-trace-plan.md) for what is still open on that bike
-  (standing-start feel, a traced ERG workout).
+  shoulder rule is unchanged off that span. A real ERG workout has been
+  ridden on this bike. See [roadmap.md](roadmap.md) and
+  [trainer-trace-plan.md](trainer-trace-plan.md) for what is still open on it
+  (standing-start feel).
 - **Zwift controllers** (Play, Click, Ride). Buttons and steering, not
   trainer resistance. See `docs/controllers.md`. A controller that only
   advertises `0xFC82` is not listed by the trainer scan.

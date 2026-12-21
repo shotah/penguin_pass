@@ -14,7 +14,7 @@ use pp_arcade::{
     PowerupSlot, Profile, RideOutcome,
 };
 use pp_core::Telemetry;
-use pp_course::Course;
+use pp_course::{Course, CourseMeta};
 use pp_segments::{
     GhostRecorder, GhostTrace, Records, Segment, SegmentEvent, SegmentKind, SegmentTimer, detect,
 };
@@ -371,7 +371,8 @@ impl Play {
         self.closed = false;
         self.assisted = false;
         let length_m = course.length_m();
-        let key = records_key(choice, reversed);
+        let meta = course.meta();
+        let key = records_key(choice, meta, reversed);
         let segments = detect(course);
         let efforts = self.records.efforts(&key, length_m);
         let stored = self.records.ghost(&key, length_m);
@@ -379,7 +380,7 @@ impl Play {
         let mut ghost = GhostRecorder::new(length_m, stored.clone());
         let opening = timer.tick(0.0, 0.0);
         let _ = ghost.tick(0.0, 0.0);
-        let seed = layout_seed(choice);
+        let seed = layout_seed(choice, meta);
         let slots = if !arcade {
             0
         } else if course.is_trail() {
@@ -395,9 +396,9 @@ impl Play {
         );
         self.run = Some(CourseRun {
             key,
-            badge_id: badge_course(choice),
+            badge_id: badge_course(choice, meta),
             length_m,
-            penguin: matches!(choice, CourseChoice::PenguinPass),
+            penguin: choice.route_id() == Some("penguin_pass"),
             segments,
             timer,
             ghost,
@@ -908,61 +909,51 @@ fn segment_kind(run: &CourseRun, id: &str) -> Option<SegmentKind> {
         .map(|segment| segment.kind)
 }
 
-fn records_key(choice: &CourseChoice, reversed: bool) -> String {
+fn records_key(choice: &CourseChoice, meta: &CourseMeta, reversed: bool) -> String {
+    if let Some(key) = choice.records_key_for(meta, reversed) {
+        return key;
+    }
     let key = match choice {
-        CourseChoice::PenguinPass => "penguin_pass".to_owned(),
-        CourseChoice::LonelyRoad => "lonely_road".to_owned(),
-        CourseChoice::MillbrookCrossing => "millbrook_crossing".to_owned(),
-        CourseChoice::RedrockCaldera => "redrock_caldera".to_owned(),
-        CourseChoice::Custom { id } => format!("route:{id}"),
         CourseChoice::Generated {
             terrain,
             distance_km,
             seed,
+            ..
         } => format!("{}-{distance_km}-{seed}", terrain.as_str()),
         CourseChoice::Trail {
             terrain,
             distance_km,
             seed,
+            ..
         } => format!("{}-gravel-{distance_km}-{seed}", terrain.as_str()),
         CourseChoice::Endless { seed } => format!("endless-{seed}"),
+        _ => String::new(),
     };
     if reversed { format!("{key}:rev") } else { key }
 }
 
-fn badge_course(choice: &CourseChoice) -> String {
+fn badge_course(choice: &CourseChoice, meta: &CourseMeta) -> String {
+    if let Some(id) = choice.badge_id_for(meta) {
+        return id;
+    }
     match choice {
-        CourseChoice::PenguinPass => "penguin_pass".to_owned(),
-        CourseChoice::LonelyRoad => "farmland".to_owned(),
-        CourseChoice::MillbrookCrossing => "millbrook_crossing".to_owned(),
-        CourseChoice::RedrockCaldera => "redrock_caldera".to_owned(),
-        CourseChoice::Custom { id } => id.clone(),
         CourseChoice::Generated { terrain, .. } => terrain.as_str().to_owned(),
         CourseChoice::Trail { terrain, .. } => format!("{}-gravel", terrain.as_str()),
         CourseChoice::Endless { .. } => "endless".to_owned(),
+        _ => String::new(),
     }
 }
 
-fn layout_seed(choice: &CourseChoice) -> u64 {
+fn layout_seed(choice: &CourseChoice, meta: &CourseMeta) -> u64 {
+    if let Some(seed) = choice.layout_seed_for(meta) {
+        return seed;
+    }
     match choice {
-        CourseChoice::PenguinPass => 1,
-        CourseChoice::LonelyRoad => 2,
-        CourseChoice::MillbrookCrossing => 3,
-        CourseChoice::RedrockCaldera => 4,
-        CourseChoice::Custom { id } => fnv1a(id),
-        CourseChoice::Generated { seed, .. } => *seed,
-        CourseChoice::Trail { seed, .. } => *seed,
-        CourseChoice::Endless { seed } => *seed,
+        CourseChoice::Generated { seed, .. }
+        | CourseChoice::Trail { seed, .. }
+        | CourseChoice::Endless { seed } => *seed,
+        _ => 0,
     }
-}
-
-fn fnv1a(text: &str) -> u64 {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in text.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
 }
 
 /// Local calendar day as `YYYY-MM-DD`, using the same clock as badge streaks.
@@ -1007,7 +998,7 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use pp_course::Course;
+    use pp_course::{Course, CourseMeta};
     use pp_routegen::TerrainPreset;
 
     use super::*;
@@ -1048,19 +1039,11 @@ mod tests {
     }
 
     fn flat(seed: u64) -> CourseChoice {
-        CourseChoice::Generated {
-            terrain: TerrainPreset::Flat,
-            distance_km: 2,
-            seed,
-        }
+        CourseChoice::generated_v1(TerrainPreset::Flat, 2, seed)
     }
 
     fn mountain(seed: u64) -> CourseChoice {
-        CourseChoice::Generated {
-            terrain: TerrainPreset::Mountain,
-            distance_km: 5,
-            seed,
-        }
+        CourseChoice::generated_v1(TerrainPreset::Mountain, 5, seed)
     }
 
     #[test]
@@ -1078,7 +1061,7 @@ mod tests {
         let path = dir.path().join("records.toml");
         assert!(path.is_file(), "records.toml missing after drop flush");
         let length_m = Course::penguin_pass().length_m();
-        let efforts = Records::load(&path).efforts("penguin_pass", length_m);
+        let efforts = Records::load(&path).efforts("route:penguin_pass", length_m);
         assert!(
             efforts
                 .iter()
@@ -1089,21 +1072,15 @@ mod tests {
 
     #[test]
     fn records_key_keeps_a_reversed_course_separate() {
-        assert_eq!(
-            records_key(&CourseChoice::PenguinPass, false),
-            "penguin_pass"
-        );
-        assert_eq!(
-            records_key(&CourseChoice::PenguinPass, true),
-            "penguin_pass:rev"
-        );
-        let desert = CourseChoice::Generated {
-            terrain: TerrainPreset::Desert,
-            distance_km: 20,
-            seed: 7,
-        };
-        assert_eq!(records_key(&desert, false), "desert-20-7");
-        assert_eq!(records_key(&desert, true), "desert-20-7:rev");
+        let pass = CourseChoice::json_route("penguin_pass");
+        let course = Course::penguin_pass();
+        let meta = course.meta();
+        assert_eq!(records_key(&pass, meta, false), "route:penguin_pass");
+        assert_eq!(records_key(&pass, meta, true), "route:penguin_pass:rev");
+        let desert = CourseChoice::generated_v1(TerrainPreset::Desert, 20, 7);
+        let generated = CourseMeta::default();
+        assert_eq!(records_key(&desert, &generated, false), "desert-20-7");
+        assert_eq!(records_key(&desert, &generated, true), "desert-20-7:rev");
     }
 
     #[test]

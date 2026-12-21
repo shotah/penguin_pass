@@ -1,0 +1,13 @@
+{
+  "id": "hay_barn",
+  "pad_radius_m": 10.0,
+  "aliases": [],
+  "props": [
+    { "name": "HayBarn", "id": "pp_hay_barn", "x": 0.0, "y": 0.0, "z": 0.5, "yaw": 0.12, "scale": 1.0 },
+    { "name": "BarnPine", "id": "pp_pine_3", "x": -7.5, "y": 0.0, "z": 4.5, "yaw": 0.8, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "fence_run", "name": "PastureFenceF", "x": -9.0, "y": 0.0, "z": -4.5, "dir_x": 1.0, "dir_z": 0.0, "count": 2 },
+    { "op": "fence_run", "name": "PastureFenceR", "x": 6.5, "y": 0.0, "z": -4.0, "dir_x": 0.0, "dir_z": 1.0, "count": 3 }
+  ]
+}

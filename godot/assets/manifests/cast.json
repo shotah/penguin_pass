@@ -1,0 +1,1404 @@
+{
+  "assets": [
+    {
+      "id": "pp_bike_aero",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_aero.glb",
+      "license": "CC0-1.0",
+      "triangles": 7672,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 7672,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Aero Race road bike (deep 60 mm rims, dropped seatstays, aero rear-wheel cutout, flat-top aero cockpit). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_bike_all_rounder",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_all_rounder.glb",
+      "license": "CC0-1.0",
+      "triangles": 7636,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 7636,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "All-Rounder road bike (classic climbing frame, mid-depth rims, drop bars). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_bike_classic_steel",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_classic_steel.glb",
+      "license": "CC0-1.0",
+      "triangles": 7904,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 7904,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Classic Steel road bike (slender chrome-lugged tubes, polished box rims, cognac leather saddle). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_bike_gravel",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_gravel.glb",
+      "license": "CC0-1.0",
+      "triangles": 9564,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 9564,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Gravel / Adventure bike (42 mm tan-wall knobby tyres, flared drops, sculpted frame bag & saddle pack). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_bike_tt",
+      "pack": "penguin-pass",
+      "kind": "bike",
+      "path": "res://assets/penguin-pass/models/pp_bike_tt.glb",
+      "license": "CC0-1.0",
+      "triangles": 7240,
+      "height_m": 1.02,
+      "footprint_radius_m": 0.9,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 9 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 9,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.45,
+        0.0,
+        -0.9
+      ],
+      "aabb_size_m": [
+        0.9,
+        1.02,
+        1.8
+      ],
+      "surfaces": [
+        {
+          "material": "Bike",
+          "triangles": 7240,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "TT / Triathlon bike (lenticular rear disc wheel, deep front wheel, bullhorn basebar, ski-bend aero extensions & elbow pads). tools/models/pp_bikes.py."
+    },
+    {
+      "id": "pp_cow_brown",
+      "pack": "penguin-pass",
+      "kind": "animal",
+      "path": "res://assets/penguin-pass/models/pp_cow_brown.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1324,
+      "height_m": 1.5,
+      "footprint_radius_m": 1.32,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.345,
+        -0.0,
+        -1.32
+      ],
+      "aabb_size_m": [
+        0.69,
+        1.5,
+        2.24
+      ],
+      "surfaces": [
+        {
+          "material": "AnimalCoat",
+          "triangles": 1324,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 7-part rigid Alpine Swiss Brown / Simmental mountain cow (~2.15 m long, facing glTF -Z, standing hooves at Y = 0.0). Warm chestnut/caramel hide, creamy white facial blaze, belly, lower stockings, and tail tuft, brass alpine cowbell. Preserves joint pivot translations on Body, Head, Tail, LegFL, LegFR, LegBL, LegBR. tools/models/pp_animals.py."
+    },
+    {
+      "id": "pp_cow_holstein",
+      "pack": "penguin-pass",
+      "kind": "animal",
+      "path": "res://assets/penguin-pass/models/pp_cow_holstein.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1324,
+      "height_m": 1.5,
+      "footprint_radius_m": 1.32,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.345,
+        -0.0,
+        -1.32
+      ],
+      "aabb_size_m": [
+        0.69,
+        1.5,
+        2.24
+      ],
+      "surfaces": [
+        {
+          "material": "AnimalCoat",
+          "triangles": 1324,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 7-part rigid Holstein dairy cow (~2.15 m long, facing glTF -Z, standing hooves at Y = 0.0). Asymmetric charcoal-slate patches on warm dairy cream, rosy-tan muzzle, ivory-tan horns, cupped ears, udder with 4 teats, alpine leather collar & brass cowbell. Preserves joint pivot translations on Body, Head, Tail, LegFL, LegFR, LegBL, LegBR. tools/models/pp_animals.py."
+    },
+    {
+      "id": "pp_fan_alpine",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_alpine.gltf",
+      "license": "CC0-1.0",
+      "triangles": 8700,
+      "height_m": 1.794,
+      "footprint_radius_m": 0.346,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.287,
+        -0.0,
+        -0.158
+      ],
+      "aabb_size_m": [
+        0.615,
+        1.794,
+        0.302
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 8700,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering alpine fan (~1.74 m, facing glTF -Z, soles at Y = 0.0). Forest-pine quilted puffer vest over cream knit sweater, cream & red alpine scarf, trimmed beard, sun-gold knit beanie, charcoal trousers, tan boots, and brass Swiss cowbell in right hand. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_casual",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_casual.gltf",
+      "license": "CC0-1.0",
+      "triangles": 8256,
+      "height_m": 1.709,
+      "footprint_radius_m": 0.257,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.257,
+        -0.0,
+        -0.218
+      ],
+      "aabb_size_m": [
+        0.514,
+        1.709,
+        0.465
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 8256,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering valley spectator (~1.67 m, facing glTF -Z, soles at Y = 0.0). Ochre-mustard cardigan with cream collar & V-neck, slate-denim jeans, dark curved bob, and gracefully waving wide-brim woven sun hat with navy ribbon & bow. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_cyclist_offbike",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_cyclist_offbike.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6912,
+      "height_m": 1.713,
+      "footprint_radius_m": 0.272,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.258,
+        0.0,
+        -0.154
+      ],
+      "aabb_size_m": [
+        0.522,
+        1.713,
+        0.403
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 6912,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering off-bike club cyclist (~1.69 m, facing glTF -Z, soles at Y = 0.0). Alpine-mint club gilet over white jersey, dark cycling tights, road helmet with mint crown stripe, blonde ponytail, and team cycling bidon held in right hand. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_desert_local",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_desert_local.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7932,
+      "height_m": 1.809,
+      "footprint_radius_m": 0.345,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.285,
+        -0.0,
+        -0.216
+      ],
+      "aabb_size_m": [
+        0.611,
+        1.809,
+        0.451
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7932,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated desert local fan (~1.78 m, facing glTF -Z, soles at Y = 0.0). Rolled-sleeve cream linen camp shirt, terracotta bandana kerchief, leather belt, faded jeans, wide-brim woven straw canyon hat, and brass cowbell. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_hiker",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_hiker.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7168,
+      "height_m": 1.629,
+      "footprint_radius_m": 0.259,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.247,
+        0.0,
+        -0.151
+      ],
+      "aabb_size_m": [
+        0.494,
+        1.629,
+        0.404
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7168,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering alpine hiker spectator (~1.65 m, facing glTF -Z, soles at Y = 0.0). Slender glacier-teal windbreaker with high storm collar, contoured warm-ochre daypack with curved straps, olive trekking pants, hiking boots, and silky flowing ponytail. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_jersey",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_jersey.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6624,
+      "height_m": 1.783,
+      "footprint_radius_m": 0.658,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.28,
+        0.0,
+        -0.167
+      ],
+      "aabb_size_m": [
+        0.933,
+        1.783,
+        0.295
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 6624,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering cycling super-fan (~1.77 m, facing glTF -Z, soles at Y = 0.0). Athletic V-taper ember-orange cycling jersey with cream chest stripe, navy shorts, panoramic sunglasses, curved-brim navy & ember cycling cap, and waving sun-gold/ember pennant flag. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_kid",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_kid.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6168,
+      "height_m": 1.481,
+      "footprint_radius_m": 0.274,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.228,
+        -0.0,
+        -0.163
+      ],
+      "aabb_size_m": [
+        0.493,
+        1.481,
+        0.273
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 6168,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated cheering youth fan (~1.44 m, facing glTF -Z, soles at Y = 0.0). Sky-blue graphic short-sleeve tee, red & navy baseball cap, mustard shorts, bright coral sneakers, and oversized sun-gold #1 foam cheer hand. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_nordic",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_nordic.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7500,
+      "height_m": 1.84,
+      "footprint_radius_m": 0.311,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.284,
+        0.0,
+        -0.16
+      ],
+      "aabb_size_m": [
+        0.586,
+        1.84,
+        0.301
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated cold-weather Nordic alpine fan (~1.76 m, facing glTF -Z, soles at Y = 0.0). Navy & cream wool sweater with rust Nordic chest band, caramel corduroys, earflap pom-pom beanie, and enameled camp mug. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_photographer",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_photographer.gltf",
+      "license": "CC0-1.0",
+      "triangles": 8984,
+      "height_m": 1.726,
+      "footprint_radius_m": 0.305,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.27,
+        -0.0,
+        -0.305
+      ],
+      "aabb_size_m": [
+        0.539,
+        1.726,
+        0.424
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 8984,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering roadside race photographer (~1.75 m, facing glTF -Z, soles at Y = 0.0). Olive-sage utility vest over rolled slate Henley sleeves, khaki chinos, auburn swept fringe, round spectacles, and telephoto DSLR camera slung across chest. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_summer_dress",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_summer_dress.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7776,
+      "height_m": 1.693,
+      "footprint_radius_m": 0.252,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.252,
+        -0.0,
+        -0.178
+      ],
+      "aabb_size_m": [
+        0.504,
+        1.693,
+        0.391
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7776,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated warm-weather sundress spectator (~1.66 m, facing glTF -Z, soles at Y = 0.0). Sleeveless turquoise sundress with saffron waist sash, leather sandals, dark wavy bob, and wide woven straw sun hat with coral ribbon. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_summer_runner",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_summer_runner.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7012,
+      "height_m": 1.715,
+      "footprint_radius_m": 0.287,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.274,
+        -0.0,
+        -0.181
+      ],
+      "aabb_size_m": [
+        0.553,
+        1.715,
+        0.438
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7012,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 7-part articulated warm-weather athletic spectator (~1.74 m, facing glTF -Z, soles at Y = 0.0). Sleeveless coral racing tank, charcoal shorts, white sport sun visor, cycling sunglasses, ponytail, turquoise sneakers, and sport water bottle. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_tourist",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_tourist.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7464,
+      "height_m": 1.744,
+      "footprint_radius_m": 0.44,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.282,
+        -0.0,
+        -0.157
+      ],
+      "aabb_size_m": [
+        0.716,
+        1.744,
+        0.342
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7464,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering roadside tourist fan (~1.73 m, facing glTF -Z, soles at Y = 0.0). Terracotta summer shirt, sand shorts, leather crossbody sling bag, sun-gold & navy bucket hat, and wooden alpine ratchet noisemaker in right hand. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_villager",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_villager.gltf",
+      "license": "CC0-1.0",
+      "triangles": 8140,
+      "height_m": 1.585,
+      "footprint_radius_m": 0.252,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.251,
+        -0.0,
+        -0.154
+      ],
+      "aabb_size_m": [
+        0.502,
+        1.585,
+        0.318
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 8140,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering alpine villager (~1.60 m, facing glTF -Z, soles at Y = 0.0). Burgundy knit cardigan with draped cream & rust alpine wool shawl, navy midi skirt with dark tights, silver-grey hair in a cozy bun, and round wire-rim spectacles. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fan_winter",
+      "pack": "penguin-pass",
+      "kind": "crowd",
+      "path": "res://assets/penguin-pass/models/pp_fan_winter.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7296,
+      "height_m": 1.913,
+      "footprint_radius_m": 0.481,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 articulated rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.29,
+        -0.0,
+        -0.163
+      ],
+      "aabb_size_m": [
+        0.765,
+        1.913,
+        0.314
+      ],
+      "surfaces": [
+        {
+          "material": "FanFabric",
+          "triangles": 7296,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Naturally proportioned 5-part rigid cheering mountain-pass winter fan (~1.79 m, facing glTF -Z, soles at Y = 0.0). Crimson-berry mid-hip winter parka with plush cream shearling collar, alpine-stripe navy bobble hat, and crisp cardboard cheer sign with gold chevron. tools/models/pp_fans.py."
+    },
+    {
+      "id": "pp_fish",
+      "pack": "penguin-pass",
+      "kind": "collectible",
+      "path": "res://assets/penguin-pass/models/pp_fish.gltf",
+      "license": "CC0-1.0",
+      "triangles": 162,
+      "height_m": 0.181,
+      "footprint_radius_m": 0.23,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.23,
+        -0.091,
+        -0.058
+      ],
+      "aabb_size_m": [
+        0.46,
+        0.181,
+        0.116
+      ],
+      "surfaces": [
+        {
+          "material": "Fish",
+          "triangles": 162,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 3D faceted origami collectible fish (glacier-silver body, sun-gold beveled fins, centered at origin) from tools/models/pp_fish.py."
+    },
+    {
+      "id": "pp_fish_gold",
+      "pack": "penguin-pass",
+      "kind": "collectible",
+      "path": "res://assets/penguin-pass/models/pp_fish_gold.gltf",
+      "license": "CC0-1.0",
+      "triangles": 226,
+      "height_m": 0.309,
+      "footprint_radius_m": 0.31,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.31,
+        -0.154,
+        -0.157
+      ],
+      "aabb_size_m": [
+        0.62,
+        0.309,
+        0.313
+      ],
+      "surfaces": [
+        {
+          "material": "Fish",
+          "triangles": 226,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 3D faceted origami golden boost fish (0.62 x 0.244 x 0.156 m fish body in sun gold + ivory belly + ember fins, with tilted diamond-pointed octagonal sun-gold waist halo, centered at origin) from tools/models/pp_fish.py."
+    },
+    {
+      "id": "pp_pig",
+      "pack": "penguin-pass",
+      "kind": "animal",
+      "path": "res://assets/penguin-pass/models/pp_pig.gltf",
+      "license": "CC0-1.0",
+      "triangles": 846,
+      "height_m": 0.686,
+      "footprint_radius_m": 0.64,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.25,
+        -0.0,
+        -0.64
+      ],
+      "aabb_size_m": [
+        0.5,
+        0.686,
+        1.202
+      ],
+      "surfaces": [
+        {
+          "material": "AnimalCoat",
+          "triangles": 846,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 7-part rigid stocky farm pig (~1.15 m long, facing glTF -Z, standing hooves at Y = 0.0). Plump faceted barrel torso, warm dusty terracotta-pink hide, upturned snout disc with recessed nostrils, forward-folding floppy ears, dark split-hoof trotters, and 3D corkscrew curly tail. Preserves joint pivot translations on Body, Head, Tail, LegFL, LegFR, LegBL, LegBR. tools/models/pp_animals.py."
+    },
+    {
+      "id": "pp_rider_cyber",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_cyber.glb",
+      "license": "CC0-1.0",
+      "triangles": 14616,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 14616,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Cyber-Rider (Tier-2 character, enclosed teardrop aero helmet, cyan wraparound visor, full skinsuit). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_goblin",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_goblin.glb",
+      "license": "CC0-1.0",
+      "triangles": 18334,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18334,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Goblin (Tier-2 character, swept pointed ears, tilted helmet). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_henrik",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_henrik.glb",
+      "license": "CC0-1.0",
+      "triangles": 19642,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 19642,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Henrik (Tier-1 human, cycling casquette, short beard). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_maya",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_maya.glb",
+      "license": "CC0-1.0",
+      "triangles": 17988,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 17988,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Maya (Tier-1 human, aero shell helmet, high bun). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_nils",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_nils.glb",
+      "license": "CC0-1.0",
+      "triangles": 18762,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18762,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Nils (Tier-1 human, vented road helmet). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_orc",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_orc.glb",
+      "license": "CC0-1.0",
+      "triangles": 18494,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18494,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Orc (Tier-2 character, heavy jaw, twin ivory lower tusks). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_penguin",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_penguin.glb",
+      "license": "CC0-1.0",
+      "triangles": 17776,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 17776,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Emperor Penguin (Tier-2 mascot, beak, golden cheek patches, ski goggles, tiny cap, webbed orange feet). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_sigrid",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_sigrid.glb",
+      "license": "CC0-1.0",
+      "triangles": 20716,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 20716,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Sigrid (Tier-1 human, vented road helmet, braided hair). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_tomas",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_tomas.glb",
+      "license": "CC0-1.0",
+      "triangles": 18762,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18762,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Tomas (Tier-1 human, vented road helmet, puncheur build). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_rider_yeti",
+      "pack": "penguin-pass",
+      "kind": "rider",
+      "path": "res://assets/penguin-pass/models/pp_rider_yeti.glb",
+      "license": "CC0-1.0",
+      "triangles": 18374,
+      "height_m": 1.65,
+      "footprint_radius_m": 0.4,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 15 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 15,
+      "alpha_cutout": false,
+      "vertex_color": false,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.2,
+        -0.2,
+        -0.25
+      ],
+      "aabb_size_m": [
+        0.4,
+        1.65,
+        0.5
+      ],
+      "surfaces": [
+        {
+          "material": "Rider",
+          "triangles": 18374,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Alpine Yeti (Tier-2 character, snow fur, orange knit pom-pom beanie, fluttering orange scarf). tools/models/pp_riders.py."
+    },
+    {
+      "id": "pp_sheep",
+      "pack": "penguin-pass",
+      "kind": "animal",
+      "path": "res://assets/penguin-pass/models/pp_sheep.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1440,
+      "height_m": 0.808,
+      "footprint_radius_m": 0.66,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. 7 rigid part nodes preserve joint pivot translations in glTF Y-up space.",
+      "material_count": 1,
+      "mesh_count": 7,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.295,
+        -0.0,
+        -0.66
+      ],
+      "aabb_size_m": [
+        0.595,
+        0.808,
+        1.18
+      ],
+      "surfaces": [
+        {
+          "material": "AnimalCoat",
+          "triangles": 1440,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted 7-part rigid chunky woolly alpine sheep (~1.18 m long, facing glTF -Z, standing hooves at Y = 0.0). Layered overlapping subdivisions=2 faceted ivory-cream wool cushions, dark charcoal-brown face, drooping ears, forehead wool cap, slender legs, and stubby woolly tail. Preserves joint pivot translations on Body, Head, Tail, LegFL, LegFR, LegBL, LegBR. tools/models/pp_animals.py."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "watermill",
+  "clearance_m": 3.8,
+  "aliases": [],
+  "props": [],
+  "ops": [{ "op": "river_watermill" }]
+}

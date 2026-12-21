@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use pp_bots::{BotConfig, Peloton, PlayerInput};
-use pp_course::Course;
+use pp_course::{Course, CourseMeta};
 use pp_strava::{Endpoints, StravaEvent, StravaLink, StravaState, UploadMeta};
 use pp_workout::{
     ErgGuide, Library, Workout, WorkoutEvent, WorkoutResult, WorkoutRun, WorkoutView,
@@ -102,7 +102,7 @@ impl Group {
         } else {
             bots.count.min(24)
         };
-        let seed = seed_of(choice);
+        let seed = seed_of(choice, course.meta());
         let len = course.length_m();
         if self.peloton_count == count
             && self.peloton_all_riders == bots.all_riders
@@ -489,26 +489,16 @@ fn rounded_ftp(watts: Option<f32>) -> Option<u16> {
     }
 }
 
-fn seed_of(choice: &CourseChoice) -> u64 {
+fn seed_of(choice: &CourseChoice, meta: &CourseMeta) -> u64 {
+    if let Some(seed) = choice.layout_seed_for(meta) {
+        return seed;
+    }
     match choice {
-        CourseChoice::PenguinPass => 1,
-        CourseChoice::LonelyRoad => 2,
-        CourseChoice::MillbrookCrossing => 3,
-        CourseChoice::RedrockCaldera => 4,
-        CourseChoice::Custom { id } => fnv1a(id),
-        CourseChoice::Generated { seed, .. } => *seed,
-        CourseChoice::Trail { seed, .. } => *seed,
-        CourseChoice::Endless { seed } => *seed,
+        CourseChoice::Generated { seed, .. }
+        | CourseChoice::Trail { seed, .. }
+        | CourseChoice::Endless { seed } => *seed,
+        _ => 0,
     }
-}
-
-fn fnv1a(text: &str) -> u64 {
-    let mut hash = 0xcbf29ce484222325_u64;
-    for byte in text.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x100000001b3);
-    }
-    hash
 }
 
 #[cfg(test)]
@@ -531,11 +521,7 @@ mod tests {
     }
 
     fn flat() -> CourseChoice {
-        CourseChoice::Generated {
-            terrain: TerrainPreset::Flat,
-            distance_km: 5,
-            seed: 1,
-        }
+        CourseChoice::generated_v1(TerrainPreset::Flat, 5, 1)
     }
 
     struct Temp(PathBuf);
@@ -839,7 +825,7 @@ athlete = \"Ada Lovelace\"
             ..Settings::default()
         });
         session
-            .set_course(CourseChoice::PenguinPass)
+            .set_course(CourseChoice::json_route("penguin_pass"))
             .expect("penguin pass");
         session.set_sim_power(200);
         session.tick(1.0);
@@ -861,7 +847,7 @@ athlete = \"Ada Lovelace\"
             ..Settings::default()
         });
         lonely
-            .set_course(CourseChoice::LonelyRoad)
+            .set_course(CourseChoice::json_route("lonely_road"))
             .expect("lonely road");
         lonely.set_sim_power(200);
         lonely.tick(1.0);
@@ -872,7 +858,7 @@ athlete = \"Ada Lovelace\"
             dashboard_enabled: false,
             ..Settings::default()
         });
-        pass.set_course(CourseChoice::PenguinPass)
+        pass.set_course(CourseChoice::json_route("penguin_pass"))
             .expect("penguin pass");
         pass.set_sim_power(200);
         pass.tick(1.0);

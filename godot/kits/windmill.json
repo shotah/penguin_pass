@@ -1,0 +1,11 @@
+{
+  "id": "windmill",
+  "aliases": [],
+  "props": [
+    { "name": "Shed", "id": "pp_hut", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.15, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "wheat_cluster", "name": "Crop", "x": 5.0, "z": 2.0, "yaw": 0.6 },
+    { "op": "stone_wall_run", "name": "Wall", "x": 4.0, "y": 0.0, "z": -4.0, "dir_x": 0.0, "dir_z": 1.0, "count": 4 }
+  ]
+}

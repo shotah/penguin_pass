@@ -148,28 +148,29 @@ copies to `licenses/assets.md`.
 | postcard | 1.2.0 | MIT OR Apache-2.0 | https://github.com/jamesmunns/postcard |
 | potential_utf | 0.1.6 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 | https://github.com/jhpratt/powerfmt |
-| pp-arcade | 0.1.19 | MIT |  |
-| pp-bots | 0.1.19 | MIT |  |
-| pp-cast | 0.1.19 | MIT |  |
-| pp-controllers | 0.1.19 | MIT |  |
-| pp-core | 0.1.19 | MIT |  |
-| pp-course | 0.1.19 | MIT |  |
-| pp-ftms | 0.1.19 | MIT |  |
-| pp-net | 0.1.19 | MIT |  |
-| pp-record | 0.1.19 | MIT |  |
-| pp-rider | 0.1.19 | MIT |  |
-| pp-routegen | 0.1.19 | MIT |  |
-| pp-segments | 0.1.19 | MIT |  |
-| pp-session | 0.1.19 | MIT |  |
-| pp-strava | 0.1.19 | MIT |  |
-| pp-trainer | 0.1.19 | MIT |  |
-| pp-view | 0.1.19 | MIT |  |
-| pp-workout | 0.1.19 | MIT |  |
-| pp-world | 0.1.19 | MIT |  |
+| pp-arcade | 0.1.22 | MIT |  |
+| pp-bots | 0.1.22 | MIT |  |
+| pp-cast | 0.1.22 | MIT |  |
+| pp-controllers | 0.1.22 | MIT |  |
+| pp-core | 0.1.22 | MIT |  |
+| pp-course | 0.1.22 | MIT |  |
+| pp-ftms | 0.1.22 | MIT |  |
+| pp-net | 0.1.22 | MIT |  |
+| pp-record | 0.1.22 | MIT |  |
+| pp-rider | 0.1.22 | MIT |  |
+| pp-routegen | 0.1.22 | MIT |  |
+| pp-segments | 0.1.22 | MIT |  |
+| pp-session | 0.1.22 | MIT |  |
+| pp-strava | 0.1.22 | MIT |  |
+| pp-trainer | 0.1.22 | MIT |  |
+| pp-view | 0.1.22 | MIT |  |
+| pp-workout | 0.1.22 | MIT |  |
+| pp-world | 0.1.22 | MIT |  |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | https://github.com/cryptocorrosion/cryptocorrosion |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
 | protobuf | 3.7.2 | MIT | https://github.com/stepancheg/rust-protobuf/ |
 | protobuf-support | 3.7.2 | MIT | https://github.com/stepancheg/rust-protobuf/ |
+| qrcode | 0.15.0 | MIT OR Apache-2.0 | https://github.com/kennytm/qrcode-rust |
 | quote | 1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
 | rand | 0.10.4 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
 | rand | 0.8.8 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |

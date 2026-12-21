@@ -410,7 +410,7 @@ pub(crate) fn spawn_course_crowds(
                 if let Some(p) = try_roadside_fan(
                     course,
                     field,
-                    &theme.name,
+                    theme,
                     start_origin,
                     dist,
                     side,
@@ -436,7 +436,7 @@ pub(crate) fn spawn_course_crowds(
                 if let Some(p) = try_roadside_fan(
                     course,
                     field,
-                    &theme.name,
+                    theme,
                     start_origin,
                     dist,
                     side,
@@ -495,7 +495,7 @@ pub(crate) fn spawn_course_crowds(
                 &mut root,
                 course,
                 field,
-                &theme.name,
+                theme,
                 &crossings,
                 &meshes,
                 candidate_dist,
@@ -530,7 +530,7 @@ pub(crate) fn spawn_course_crowds(
                 &mut root,
                 course,
                 field,
-                &theme.name,
+                theme,
                 &crossings,
                 &meshes,
                 center_dist,
@@ -559,7 +559,7 @@ fn spawn_roadside_pocket(
     root: &mut Gd<Node3D>,
     course: &Course,
     field: &Field,
-    theme_name: &str,
+    theme: &Theme,
     crossings: &[(f64, f64)],
     meshes: &FanMeshSet,
     center_dist: f64,
@@ -621,7 +621,7 @@ fn spawn_roadside_pocket(
         let fan = try_roadside_fan(
             course,
             field,
-            theme_name,
+            theme,
             origin,
             dist,
             side,
@@ -634,7 +634,7 @@ fn spawn_roadside_pocket(
             try_roadside_fan(
                 course,
                 field,
-                theme_name,
+                theme,
                 origin,
                 dist,
                 -side,
@@ -758,7 +758,7 @@ pub(crate) fn spawn_finish_arch_crowd(
 fn try_roadside_fan(
     course: &Course,
     field: &Field,
-    theme_name: &str,
+    theme: &Theme,
     origin: Vector3,
     dist: f64,
     side: f32,
@@ -802,7 +802,7 @@ fn try_roadside_fan(
     }
 
     let wy = field.height(wx, wz) - 0.03;
-    let climate = CrowdClimate::for_theme_and_elevation(theme_name, wy);
+    let climate = CrowdClimate::for_theme(theme, wy);
     let dx = pos[0] - wx;
     let dz = pos[2] - wz;
     let base_yaw_rad = (-dx).atan2(-dz) + rng.range_f32(-0.22, 0.22);

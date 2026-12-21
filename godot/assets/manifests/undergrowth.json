@@ -1,0 +1,756 @@
+{
+  "assets": [
+    {
+      "id": "pp_bush_desert",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_bush_desert.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3564,
+      "height_m": 1.55,
+      "footprint_radius_m": 0.727,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": true,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.645,
+        0.0,
+        -0.726
+      ],
+      "aabb_size_m": [
+        1.29,
+        1.55,
+        1.453
+      ],
+      "surfaces": [
+        {
+          "material": "Stem",
+          "triangles": 1314,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaf",
+          "triangles": 2250,
+          "transparency": "alpha_scissor",
+          "alpha_scissor_threshold": 0.5,
+          "cull_disabled": true,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Sage shrub, pale gray-green. Same mesh as pp_bush_forest. Not scattered."
+    },
+    {
+      "id": "pp_bush_forest",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_bush_forest.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3564,
+      "height_m": 1.55,
+      "footprint_radius_m": 0.727,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": true,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.645,
+        0.0,
+        -0.726
+      ],
+      "aabb_size_m": [
+        1.29,
+        1.55,
+        1.453
+      ],
+      "surfaces": [
+        {
+          "material": "Stem",
+          "triangles": 1314,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaf",
+          "triangles": 2250,
+          "transparency": "alpha_scissor",
+          "alpha_scissor_threshold": 0.5,
+          "cull_disabled": true,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Sage shrub, forest green. Same mesh as pp_bush_desert. Woody forks thin into leaf tufts. Not scattered."
+    },
+    {
+      "id": "pp_dead_bush_alpine",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_dead_bush_alpine.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1160,
+      "height_m": 1.438,
+      "footprint_radius_m": 1.606,
+      "aabb_min_m": [
+        -0.352,
+        -0.45,
+        -0.679
+      ],
+      "aabb_size_m": [
+        1.939,
+        1.438,
+        1.489
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Wood_Dead_Alpine",
+          "triangles": 1160,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Wind-blasted mountain-top krummholz dead shrub (0.99 m above ground, buried rootstock to -0.45 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_dead_bush_desert_1",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_dead_bush_desert_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1748,
+      "height_m": 1.552,
+      "footprint_radius_m": 1.009,
+      "aabb_min_m": [
+        -0.851,
+        -0.45,
+        -0.922
+      ],
+      "aabb_size_m": [
+        1.802,
+        1.552,
+        1.91
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Wood_Dead_Desert",
+          "triangles": 1748,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Arid desert tumbleweed / dry bramble tangle (1.1 m above ground, buried rootstock to -0.45 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_dead_bush_desert_2",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_dead_bush_desert_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1138,
+      "height_m": 1.427,
+      "footprint_radius_m": 1.11,
+      "aabb_min_m": [
+        -0.892,
+        -0.45,
+        -0.989
+      ],
+      "aabb_size_m": [
+        1.893,
+        1.427,
+        2.01
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Wood_Dead_Desert",
+          "triangles": 1138,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Sprawling sun-bleached desert creosote / dry sage skeleton (0.98 m above ground, buried rootstock to -0.45 m). tools/models/pp_deadwood.py."
+    },
+    {
+      "id": "pp_desert_sage",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_desert_sage.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1392,
+      "height_m": 1.274,
+      "footprint_radius_m": 0.715,
+      "aabb_min_m": [
+        -0.67,
+        -0.45,
+        -0.617
+      ],
+      "aabb_size_m": [
+        1.374,
+        1.274,
+        1.233
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bush_Desert_Sage",
+          "triangles": 1392,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Desert sage scrub (gnarled branching rootstock, 14 sculpted sage tufts, buried base to -0.45 m). tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_fern",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_fern.gltf",
+      "license": "CC0-1.0",
+      "triangles": 216,
+      "height_m": 0.635,
+      "footprint_radius_m": 0.6,
+      "aabb_min_m": [
+        -0.548,
+        0.0,
+        -0.557
+      ],
+      "aabb_size_m": [
+        1.125,
+        0.635,
+        1.059
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Fern_Alpine",
+          "triangles": 216,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine fern clump. tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_flowers_alpine_a",
+      "pack": "penguin-pass",
+      "kind": "flower",
+      "path": "res://assets/penguin-pass/models/pp_flowers_alpine_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 257,
+      "height_m": 0.453,
+      "footprint_radius_m": 0.461,
+      "aabb_min_m": [
+        -0.416,
+        0.0,
+        -0.392
+      ],
+      "aabb_size_m": [
+        0.863,
+        0.453,
+        0.808
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Flower_Alpine_Warm",
+          "triangles": 257,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine wildflower patch A. tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_flowers_alpine_b",
+      "pack": "penguin-pass",
+      "kind": "flower",
+      "path": "res://assets/penguin-pass/models/pp_flowers_alpine_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 272,
+      "height_m": 0.421,
+      "footprint_radius_m": 0.479,
+      "aabb_min_m": [
+        -0.441,
+        0.0,
+        -0.449
+      ],
+      "aabb_size_m": [
+        0.869,
+        0.421,
+        0.891
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Flower_Alpine_Gentian",
+          "triangles": 272,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine wildflower patch B. tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_grass_1",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_grass_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 54,
+      "height_m": 0.54,
+      "footprint_radius_m": 0.4,
+      "aabb_min_m": [
+        -0.36,
+        0.0,
+        -0.358
+      ],
+      "aabb_size_m": [
+        0.659,
+        0.54,
+        0.638
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Grass",
+          "triangles": 54,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Low alpine meadow grass tuft. tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_grass_2",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_grass_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 72,
+      "height_m": 0.72,
+      "footprint_radius_m": 0.54,
+      "aabb_min_m": [
+        -0.493,
+        0.0,
+        -0.416
+      ],
+      "aabb_size_m": [
+        0.963,
+        0.72,
+        0.898
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Grass",
+          "triangles": 72,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Taller alpine meadow grass tuft. tools/models/pp_foliage.py."
+    },
+    {
+      "id": "pp_reeds",
+      "pack": "penguin-pass",
+      "kind": "foliage",
+      "path": "res://assets/penguin-pass/models/pp_reeds.gltf",
+      "license": "CC0-1.0",
+      "triangles": 766,
+      "height_m": 2.179,
+      "footprint_radius_m": 1.155,
+      "aabb_min_m": [
+        -0.869,
+        -0.45,
+        -0.76
+      ],
+      "aabb_size_m": [
+        1.697,
+        2.179,
+        1.514
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "ReedsFoliage",
+          "triangles": 502,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ReedsCattail",
+          "triangles": 264,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Riverbank reed and cattail clump. tools/models/pp_reeds.py."
+    },
+    {
+      "id": "pp_saguaro_1",
+      "pack": "penguin-pass",
+      "kind": "cactus",
+      "path": "res://assets/penguin-pass/models/pp_saguaro_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 384,
+      "height_m": 4.8,
+      "footprint_radius_m": 1.433,
+      "aabb_min_m": [
+        -1.432,
+        0.0,
+        -0.455
+      ],
+      "aabb_size_m": [
+        2.724,
+        4.8,
+        0.843
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Cactus_Desert",
+          "triangles": 384,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Classic 2-arm faceted saguaro cactus with vertical ribs. tools/models/pp_desert_flora.py."
+    },
+    {
+      "id": "pp_saguaro_2",
+      "pack": "penguin-pass",
+      "kind": "cactus",
+      "path": "res://assets/penguin-pass/models/pp_saguaro_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 384,
+      "height_m": 3.401,
+      "footprint_radius_m": 1.337,
+      "aabb_min_m": [
+        -1.331,
+        0.0,
+        -0.467
+      ],
+      "aabb_size_m": [
+        2.516,
+        3.401,
+        1.221
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Cactus_Desert",
+          "triangles": 384,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Asymmetric 1-arm saguaro with barrel and prickly-pear companion cluster. tools/models/pp_desert_flora.py."
+    },
+    {
+      "id": "pp_shrub_alpine_a",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_shrub_alpine_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1308,
+      "height_m": 1.508,
+      "footprint_radius_m": 0.836,
+      "aabb_min_m": [
+        -0.792,
+        -0.45,
+        -0.651
+      ],
+      "aabb_size_m": [
+        1.574,
+        1.508,
+        1.398
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bush_Alpine",
+          "triangles": 1308,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine shrub variant A (14 sculpted foliage puffs, woody stems, buried base to -0.45 m). tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_shrub_alpine_b",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_shrub_alpine_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1316,
+      "height_m": 1.192,
+      "footprint_radius_m": 0.906,
+      "aabb_min_m": [
+        -0.883,
+        -0.45,
+        -0.715
+      ],
+      "aabb_size_m": [
+        1.777,
+        1.192,
+        1.393
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bush_Alpine_Juniper",
+          "triangles": 1316,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Alpine shrub variant B (14 layered juniper pads, creeping woody stems, buried base to -0.45 m). tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_shrub_flowering",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_shrub_flowering.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1492,
+      "height_m": 1.509,
+      "footprint_radius_m": 0.807,
+      "aabb_min_m": [
+        -0.778,
+        -0.45,
+        -0.63
+      ],
+      "aabb_size_m": [
+        1.57,
+        1.509,
+        1.277
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Bush_Flowering",
+          "triangles": 1492,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Flowering alpine shrub (12 sculpted puffs, 19 5-petal blossoms, buried base to -0.45 m). tools/models/pp_undergrowth.py."
+    },
+    {
+      "id": "pp_wheat",
+      "pack": "penguin-pass",
+      "kind": "wheat",
+      "path": "res://assets/penguin-pass/models/pp_wheat.gltf",
+      "license": "CC0-1.0",
+      "triangles": 264,
+      "height_m": 1.0,
+      "footprint_radius_m": 0.317,
+      "origin_at_base": true,
+      "lift_m": 0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": true,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.317,
+        0.0,
+        -0.251
+      ],
+      "aabb_size_m": [
+        0.633,
+        1.0,
+        0.503
+      ],
+      "surfaces": [
+        {
+          "material": "Stem",
+          "triangles": 240,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": true,
+          "vertex_color": true
+        },
+        {
+          "material": "Ear",
+          "triangles": 24,
+          "transparency": "alpha_scissor",
+          "alpha_scissor_threshold": 0.5,
+          "cull_disabled": true,
+          "vertex_color": false
+        }
+      ],
+      "notes": "Ripe wheat clump. Farmland scatter uses this instead of a generated mesh."
+    }
+  ]
+}

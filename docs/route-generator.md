@@ -109,13 +109,11 @@ own numbers.
 | Footprint | Longest side at most 46% of the distance and at least 3% of it, and no more than 5.5 times the shorter side. A circle is about 32% of its circumference across. The 3% floor is low on purpose: a switchback pass packs a lot of road into a valley, and a 1 km knot of a 100 km route is still rejected. |
 | Determinism | Two calls with the same spec return identical JSON. |
 
-Tests cover 200 seeds of each preset, 120 at 5 km and 80 at 10 km, plus
-2 km (two seeds) and 100 km (one seed) for every preset. Clearance on
-that suite is brute force. A few routes in each batch are also sampled
-every 4 m. The whole `pp-routegen` test run is about 212 seconds in
-debug.
+Tests cover a large per-preset seed matrix at typical distances, plus
+2 km and 100 km edge lengths. Clearance on that suite is brute force.
+A few routes in each batch are also sampled every 4 m.
 
-Fingerprints of four published routes, FNV-1a 64 of the JSON:
+Fingerprints of the canonical published distance-preset routes, FNV-1a 64 of the JSON:
 
 | Route | Fingerprint |
 | --- | --- |
@@ -124,7 +122,7 @@ Fingerprints of four published routes, FNV-1a 64 of the JSON:
 | Rolling 5 km, seed 3 | `d13e48e55dbce8f1` |
 | Flat 2 km, seed 1 | `1e4c6612ac421ba8` |
 
-Those four road fingerprints are unchanged by the trail ride kind.
+Those road fingerprints are unchanged by the trail ride kind.
 
 ## Trail ride kind
 
@@ -306,8 +304,11 @@ against [course-design.md](course-design.md):
   `~3.0 pp`, and pre-ease tight descents (`R < 55 m`) above `-7.0%` starting
   `>= 60 m` before entry.
 - **Organic route generator (`generate_organic`)** — [`generate_organic`](../../crates/pp-routegen/src/organic.rs)
-  accepts the same [`RouteSpec`] (all four presets, `Terrain::Custom`, and
-  `CourseKind::Trail`) and produces deterministic, non-convex closed routes:
+  accepts the same [`RouteSpec`] (all distance presets, `Terrain::Custom`, and
+  `CourseKind::Trail`) and produces deterministic, non-convex closed routes.
+  The course picker **New route** card builds with `generate_organic` and stores
+  `geometry = "organic"` plus the chosen theme in settings. Saved rides without
+  those keys still rebuild with locked v1 [`generate`].
   - *Flat / Rolling / Desert:* mixes left and right turns
     (`minority_turn_fraction >= 0.25`) by carving exact collinear macro
     S-meanders and varied straight lengths into a closed skeleton, then

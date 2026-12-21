@@ -1,0 +1,876 @@
+{
+  "assets": [
+    {
+      "id": "pp_avalanche_gallery_bay",
+      "pack": "penguin-pass",
+      "kind": "gallery",
+      "path": "res://assets/penguin-pass/models/pp_avalanche_gallery_bay.gltf",
+      "license": "CC0-1.0",
+      "triangles": 960,
+      "height_m": 10.597,
+      "footprint_radius_m": 10.044,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Road deck at Y = 0.0; -3.0 m buried foundation skirt; 8.0 m modular bay along Z; -X cliff wall, +X open valley colonnade.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -9.2,
+        -3.0,
+        -4.03
+      ],
+      "aabb_size_m": [
+        14.92,
+        13.597,
+        8.06
+      ],
+      "surfaces": [
+        {
+          "material": "Gallery_Stone",
+          "triangles": 532,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Gallery_Rock",
+          "triangles": 332,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Gallery_Timber",
+          "triangles": 96,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "8.0 m modular Swiss alpine avalanche snow-shed bay: solid stone cliff retaining wall (-X), heavy sloped timber-rafter roof with sculpted snow-dusted granite talus cap, and open chamfered colonnade + low parapet wall (+X). Rotatable 180 deg around Y for left-open valley cliffside. tools/models/pp_gallery.py."
+    },
+    {
+      "id": "pp_bridge",
+      "pack": "penguin-pass",
+      "kind": "bridge",
+      "path": "res://assets/penguin-pass/models/pp_bridge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1228,
+      "height_m": 3.49,
+      "footprint_radius_m": 6.998,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.84,
+        0.0,
+        -5.85
+      ],
+      "aabb_size_m": [
+        7.68,
+        3.49,
+        11.7
+      ],
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 684,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Plank",
+          "triangles": 544,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Ridable alpine stone-arch bridge on Penguin Pass at 80 m (11.6 m span along glTF Z, 6.4 m clear roadway, flush timber plank deck at 2.15 m over solid sub-deck with wheel-guard curbs, radial arch voussoirs + keystone, corner entrance piers, and chamfered stone coping)."
+    },
+    {
+      "id": "pp_bridge_covered",
+      "pack": "penguin-pass",
+      "kind": "bridge",
+      "path": "res://assets/penguin-pass/models/pp_bridge_covered.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3082,
+      "height_m": 15.13,
+      "footprint_radius_m": 10.817,
+      "aabb_min_m": [
+        -4.704,
+        -3.5,
+        -9.74
+      ],
+      "aabb_size_m": [
+        9.409,
+        15.13,
+        19.48
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "TimberOak",
+          "triangles": 2298,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlankDeck",
+          "triangles": 432,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GraniteStone",
+          "triangles": 156,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "BarnRed",
+          "triangles": 98,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SlateRoof",
+          "triangles": 74,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "LanternAmber",
+          "triangles": 24,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Covered timber bridge for Millbrook Crossing (Bridge #2). tools/models/pp_bridge_covered.py."
+    },
+    {
+      "id": "pp_bridge_truss",
+      "pack": "penguin-pass",
+      "kind": "bridge",
+      "path": "res://assets/penguin-pass/models/pp_bridge_truss.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4468,
+      "height_m": 16.074,
+      "footprint_radius_m": 16.781,
+      "aabb_min_m": [
+        -5.06,
+        -4.5,
+        -16
+      ],
+      "aabb_size_m": [
+        10.12,
+        16.074,
+        32
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Steel_Trim",
+          "triangles": 2532,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_Slate",
+          "triangles": 1512,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Granite_Abutment",
+          "triangles": 364,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Warm_Curb",
+          "triangles": 48,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Road_Deck",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Riverside truss bridge for Millbrook Crossing. tools/models/pp_bridge_truss.py."
+    },
+    {
+      "id": "pp_creek",
+      "pack": "penguin-pass",
+      "kind": "water",
+      "path": "res://assets/penguin-pass/models/pp_creek.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2690,
+      "height_m": 0.747,
+      "footprint_radius_m": 5.282,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.568,
+        0.0,
+        -4.0
+      ],
+      "aabb_size_m": [
+        7.113,
+        0.747,
+        8.0
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 2546,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Water",
+          "triangles": 144,
+          "transparency": "alpha",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Modular 8.0 m straight alpine creek segment (ports at Blender Y = -4.0 m and +4.0 m, Z = 0.0 m; 6.9 m bank width, < 0.75 m crest) sized to chain seamlessly and pass cleanly beneath pp_bridge's arch. Built by tools/models/pp_water.py."
+    },
+    {
+      "id": "pp_creek_tunnel",
+      "pack": "penguin-pass",
+      "kind": "water",
+      "path": "res://assets/penguin-pass/models/pp_creek_tunnel.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3147,
+      "height_m": 2.2,
+      "footprint_radius_m": 5.316,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.849,
+        0.0,
+        -4.0
+      ],
+      "aabb_size_m": [
+        9.659,
+        2.2,
+        8.35
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 2387,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Water",
+          "triangles": 120,
+          "transparency": "alpha",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Stone",
+          "triangles": 640,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Modular alpine stone-arch culvert tunnel with a single creek port at Blender Y = +4.0 m (glTF Z = -4.0 m, exact PORT_BED / PORT_WATER_XS match). Place at 180 deg yaw to send a creek into a dark vaulted culvert under a granite embankment without carving a pond basin; 0 deg yaw lets a creek emerge from a hillside. Built by tools/models/pp_water.py."
+    },
+    {
+      "id": "pp_delineator",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_delineator.gltf",
+      "license": "CC0-1.0",
+      "triangles": 92,
+      "height_m": 1.4,
+      "footprint_radius_m": 0.067,
+      "aabb_min_m": [
+        -0.064,
+        -0.5,
+        -0.048
+      ],
+      "aabb_size_m": [
+        0.128,
+        1.4,
+        0.096
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Paint",
+          "triangles": 92,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Road-edge delineator post with buried footing. tools/models/pp_road_props.py."
+    },
+    {
+      "id": "pp_finish_arch",
+      "pack": "penguin-pass",
+      "kind": "arch",
+      "path": "res://assets/penguin-pass/models/pp_finish_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 972,
+      "height_m": 8.35,
+      "footprint_radius_m": 4.472,
+      "aabb_min_m": [
+        -4.45,
+        -2.4,
+        -0.52
+      ],
+      "aabb_size_m": [
+        8.9,
+        8.35,
+        1.04
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 216,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 228,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Paint",
+          "triangles": 528,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Segment finish arch with buried stone footings. tools/models/pp_road_props.py."
+    },
+    {
+      "id": "pp_milestone",
+      "pack": "penguin-pass",
+      "kind": "road_prop",
+      "path": "res://assets/penguin-pass/models/pp_milestone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 188,
+      "height_m": 1.73,
+      "footprint_radius_m": 0.195,
+      "aabb_min_m": [
+        -0.165,
+        -0.55,
+        -0.135
+      ],
+      "aabb_size_m": [
+        0.33,
+        1.73,
+        0.27
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 118,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Paint",
+          "triangles": 70,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Kilometre milestone marker with buried footing. tools/models/pp_road_props.py."
+    },
+    {
+      "id": "pp_pond",
+      "pack": "penguin-pass",
+      "kind": "water",
+      "path": "res://assets/penguin-pass/models/pp_pond.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2658,
+      "height_m": 1.333,
+      "footprint_radius_m": 6.075,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.382,
+        0.0,
+        -5.0
+      ],
+      "aabb_size_m": [
+        10.764,
+        1.333,
+        10.338
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 2550,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Water",
+          "triangles": 108,
+          "transparency": "alpha",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Modular alpine mountain tarn with faceted granite rim boulders and one symmetric creek port at Blender +Y (glTF -Z) = 5.0 m, Z = 0.0 m. Place at yaw 0\u00b0 to start a creek or 180\u00b0 to end one. Built by tools/models/pp_water.py."
+    },
+    {
+      "id": "pp_rock_tunnel_bay",
+      "pack": "penguin-pass",
+      "kind": "gallery",
+      "path": "res://assets/penguin-pass/models/pp_rock_tunnel_bay.gltf",
+      "license": "CC0-1.0",
+      "triangles": 984,
+      "height_m": 10.15,
+      "footprint_radius_m": 6.5,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Road deck at Y = 0.0; -3.0 m buried foundation skirt; 8.0 m modular barrel-vault tunnel bay along Z; 6.30 m crown headroom; compact 0.85 m outer ashlar stone masonry casing underneath real terrain.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.1,
+        -3.0,
+        -4.03
+      ],
+      "aabb_size_m": [
+        10.2,
+        10.15,
+        8.06
+      ],
+      "surfaces": [
+        {
+          "material": "Gallery_Stone",
+          "triangles": 896,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Tunnel_Lantern",
+          "triangles": 88,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "8.0 m modular barrel-vaulted alpine stone rock-tunnel bay with projecting interior stone rib arches, raised drainage curbs, warm glowing amber wall sconces, and compact 0.85 m solid outer ashlar masonry casing tucked cleanly underneath the real alpine mountain terrain. tools/models/pp_gallery.py."
+    },
+    {
+      "id": "pp_rock_tunnel_portal",
+      "pack": "penguin-pass",
+      "kind": "gallery",
+      "path": "res://assets/penguin-pass/models/pp_rock_tunnel_portal.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1604,
+      "height_m": 11.8,
+      "footprint_radius_m": 8.647,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. Road deck at Y = 0.0; -3.0 m buried foundation skirt; 4.0 m cut-stone portal collar with carved facade facing glTF -Z (+Y Blender), Z = +8.80 m headwall crest, and +/-8.2 m stepped wing-walls burying back to Y = -2.0 m.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -8.219,
+        -3.0,
+        -2.738
+      ],
+      "aabb_size_m": [
+        16.437,
+        11.8,
+        4.778
+      ],
+      "surfaces": [
+        {
+          "material": "Gallery_Stone",
+          "triangles": 1516,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Tunnel_Lantern",
+          "triangles": 88,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "4.0 m monumental cut-stone alpine tunnel portal collar with projecting radial voussoirs, keystone crest plaque (Z = +8.80 m), heavy stone cornice and parapet headwall burying back to Y = -2.0 m, battered retaining cheeks, +/-8.2 m stepped ashlar wing-walls, and warm entrance sconces sealing the cut terrain doorway hole. Rotatable 180 deg around Y for exit portal. tools/models/pp_gallery.py."
+    },
+    {
+      "id": "pp_segment_arch",
+      "pack": "penguin-pass",
+      "kind": "arch",
+      "path": "res://assets/penguin-pass/models/pp_segment_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 686,
+      "height_m": 8.317,
+      "footprint_radius_m": 4.472,
+      "aabb_min_m": [
+        -4.45,
+        -2.4,
+        -0.52
+      ],
+      "aabb_size_m": [
+        8.9,
+        8.317,
+        1.04
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 216,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 270,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Paint",
+          "triangles": 200,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Climb/sprint segment start arch with buried stone footings. tools/models/pp_road_props.py."
+    },
+    {
+      "id": "pp_start_arch",
+      "pack": "penguin-pass",
+      "kind": "arch",
+      "path": "res://assets/penguin-pass/models/pp_start_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1540,
+      "height_m": 10.944,
+      "footprint_radius_m": 5.254,
+      "aabb_min_m": [
+        -5.18,
+        -2.4,
+        -1.8
+      ],
+      "aabb_size_m": [
+        10.36,
+        10.944,
+        3.6
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 216,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Timber",
+          "triangles": 852,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Roof",
+          "triangles": 24,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Paint",
+          "triangles": 448,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Course start arch with buried stone footings. tools/models/pp_start_arch.py."
+    },
+    {
+      "id": "pp_viaduct",
+      "pack": "penguin-pass",
+      "kind": "bridge",
+      "path": "res://assets/penguin-pass/models/pp_viaduct.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2414,
+      "height_m": 27.12,
+      "footprint_radius_m": 22.474,
+      "aabb_min_m": [
+        -4.59,
+        0.0,
+        -22.0
+      ],
+      "aabb_size_m": [
+        9.18,
+        27.12,
+        44.0
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 2390,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Deck",
+          "triangles": 24,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Stone viaduct segment. tools/models/pp_viaduct.py."
+    },
+    {
+      "id": "pp_waterfall",
+      "pack": "penguin-pass",
+      "kind": "water",
+      "path": "res://assets/penguin-pass/models/pp_waterfall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3487,
+      "height_m": 4.67,
+      "footprint_radius_m": 7.017,
+      "origin_at_base": true,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -6.187,
+        0.0,
+        -5.0
+      ],
+      "aabb_size_m": [
+        12.374,
+        4.67,
+        10.0
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 3027,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Water",
+          "triangles": 108,
+          "transparency": "alpha",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Waterfall",
+          "triangles": 352,
+          "transparency": "alpha",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Modular 10.0 m alpine waterfall dropping exactly 4.0 m from upper creek inlet port (Blender Y = -5.0 m, Z = +4.0 m) through faceted granite cliff crags and foaming plunge pool to lower creek outlet port (Blender Y = +5.0 m, Z = 0.0 m). Built by tools/models/pp_water.py."
+    }
+  ]
+}

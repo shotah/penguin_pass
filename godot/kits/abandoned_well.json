@@ -1,0 +1,10 @@
+{
+  "id": "abandoned_well",
+  "aliases": [],
+  "props": [
+    { "name": "Well", "id": "pp_abandoned_well", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 3.3615927, "scale": 1.0 },
+    { "name": "Rock", "id": "pp_rock_block_a_sandstone", "x": -3.8, "y": 0.0, "z": 2.0, "yaw": 0.5, "scale": 0.9 },
+    { "name": "WellBushA", "id": "pp_dead_bush_desert_1", "x": 5.5, "y": 0.0, "z": 4.5, "yaw": 0.4, "scale": 1.0 },
+    { "name": "WellBushB", "id": "pp_dead_bush_desert_2", "x": -4.5, "y": 0.0, "z": 5.5, "yaw": 0.9, "scale": 1.0 }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "wreck",
+  "aliases": [],
+  "props": [
+    { "name": "RockA", "id": "pp_rock_block_b_sandstone", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.6, "scale": 1.1 },
+    { "name": "RockB", "id": "pp_rock_cluster_sandstone", "x": 2.5, "y": 0.0, "z": 1.2, "yaw": 1.2, "scale": 0.95 }
+  ]
+}

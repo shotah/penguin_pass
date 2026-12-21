@@ -81,19 +81,68 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_foli
 ## Jungle trees (`pp_jungle_1` .. `pp_jungle_4`)
 
 `tools/models/pp_jungle.py` (Blender 5.3) authors four tropical hero trees for
-future jungle or warm-coast themes (`kind: tree_jungle` in `manifest.json`):
-`pp_jungle_1` buttressed kapok (3,570 triangles, roots −2.8 m),
-`pp_jungle_2` curved coconut palm (2,796 triangles, −2.2 m root bulb),
-`pp_jungle_3` strangler fig / banyan (3,374 triangles, aerial props −2.5 m),
-`pp_jungle_4` banana-palmetto understory (2,332 triangles, −1.8 m);
+jungle or warm-coast themes (`kind: tree_jungle` in `godot/assets/manifests/trees.json`):
+`pp_jungle_1` emergent buttressed kapok (polished 2026-12-20: smooth-shaded with
+selective sharp plank-buttress spines, 3,508 triangles, 20.981 m above ground,
+buried roots −2.80 m, footprint radius 10.651 m, unified multi-tier sculpted
+18–26-seg rainforest umbrella canopy masses, bold tapering 0.16–0.24 m
+tangential trunk-wrapping woody lianas, all branch tips tucked inside foliage),
+`pp_jungle_2` curved coconut palm (revised 2026-12-20: smooth-shaded with
+selective outer-margin leaf creases, 3,508 triangles, 10.856 m above ground,
+buried swollen root bulb −2.20 m, total AABB height 13.056 m, footprint radius
+6.144 m, 14 sculpted horizontal leaf-scar rings along S-curved trunk, 6 smooth
+ovoid coconuts, 15 gracefully arched V-folded fronds calibrated to `#6BA346`
+sunlit emerald),
+`pp_jungle_3` strangler fig / banyan (revised 2026-12-20: smooth-shaded with
+selective buried bottom-cap creases, 3,472 triangles, 10.621 m above ground,
+buried central strangler lattice and 8 descending aerial prop roots to −2.80 m
+with smooth inward taper below Z = 0, total AABB height 13.421 m, footprint
+radius 6.631 m, 5 gnarled Catmull-Rom primary boughs and 7 visible secondary
+limbs beneath 10 varied multi-scale smooth organic canopy masses),
+`pp_jungle_4` banana-palmetto understory (revised 2026-12-20: smooth-shaded
+with selective sharp central midrib, underside keel, outer leaf-margin, and
+buried bottom-cap creases, 3,552 triangles, 5.729 m above ground, buried roots
+−1.80 m, total AABB height 7.529 m, footprint radius 4.079 m, 4 splayed
+herbaceous pseudostems including an offset low basal sucker stem with clasping
+green leaf-sheath crown collars, 2 furled central cigar shoots, and 20 broad
+arching emerald banana-palmetto blades calibrated to the kapok/palm/fig
+palette);
 all `origin_at_base: false`, `lift_m: 0.0`.
 
-- `textures/jungle_bark.png` (512×512 fibrous tropical bark).
-- `textures/jungle_foliage.png` (512×512 opaque jungle canopy cushions).
+- `textures/jungle_bark.png` (512×512 matte mossy warm grey-brown tropical bark).
+- `textures/jungle_foliage.png` (512×512 matte sunlit tropical emerald `#6BA346` / jade canopy foliage).
 
 ```text
 flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle.py"
 ```
+
+Previews: `tools/models/previews/pp_jungle_lineup.png`,
+`tools/models/previews/pp_jungle_detail.png`,
+`tools/models/previews/pp_jungle_roots.png`,
+`tools/models/previews/pp_jungle_1_turntable.png`,
+`tools/models/previews/pp_jungle_1_closeup.png`,
+`tools/models/previews/pp_jungle_2_turntable.png`,
+`tools/models/previews/pp_jungle_2_closeup.png`,
+`tools/models/previews/pp_jungle_3_turntable.png`,
+`tools/models/previews/pp_jungle_3_closeup.png`,
+`tools/models/previews/pp_jungle_4_turntable.png`, and
+`tools/models/previews/pp_jungle_4_closeup.png`.
+
+## Jungle dock tree (`pp_jungle_dock_1`)
+
+`tools/models/pp_jungle_dock.py` (Blender 5.3, 2026-12-20, CC0 1.0) authors one
+smooth-shaded tropical riverbank mangrove (`pp_jungle_dock_1`: 3,510 triangles,
+10.747 m above ground, arching stilt-root cage, forked knee-braces, central
+taproot core, and outer aerial drop-roots buried to −2.60 m, `origin_at_base:
+false`, `lift_m: 0.0`, AABB `10.501 × 13.347 × 7.582 m`, footprint radius
+`5.629 m`), reusing `textures/jungle_bark.png` and `textures/jungle_foliage.png`
+read-only.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle_dock.py"
+```
+
+Preview: `tools/models/previews/pp_jungle_dock_1.png`.
 
 ## Giant redwoods (pp_redwood_1 .. pp_redwood_8)
 
@@ -218,7 +267,7 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_dese
 
 `tools/models/pp_viaduct.py` — tall stone viaduct landmark segment (~2,414
 triangles, 27 m tall). Authored for future course placement; registered in
-`manifest.json` as `kind: bridge`.
+`godot/assets/manifests/road.json` as `kind: bridge`.
 
 ## `pp_mount_penguin`
 
@@ -459,7 +508,7 @@ courtyards:
 `tools/models/pp_road_cobble.py`, `pp_road_brick.py`, `pp_road_gravel.py`, and
 `pp_road_dirt.py` (Blender 5.3) each export a 1024×1024 seamless albedo +
 OpenGL normal pair for the 9 m road ribbon shader (`tile_m` 3.0 for cobble and
-brick, 3.5 for gravel, 4.0 for dirt). Registered in `manifest.json` as
+brick, 3.5 for gravel, 4.0 for dirt). Registered in `godot/assets/manifests/ground.json` as
 `road_texture` entries. Previews live under `tools/models/previews/pp_road_*.png`.
 
 ```text
@@ -477,7 +526,7 @@ Previews: `tools/models/previews/pp_road_*.png`.
 screening for 1.65 m trails) and `tools/models/pp_trail_dirt.py` (`tile_m` 2.2,
 woodland hero-dirt loam, subtle dirt-dusted roots, and pine needles for 1.65 m
 trails) (Blender 5.3) each export a 1024×1024 seamless albedo + OpenGL normal pair
-for the narrow singletrack ribbon shader. Registered in `manifest.json` as
+for the narrow singletrack ribbon shader. Registered in `godot/assets/manifests/ground.json` as
 `road_texture` entries. Previews live under `tools/models/previews/pp_trail_*.png`.
 
 ```text
@@ -607,7 +656,7 @@ Previews: `tools/models/previews/pp_fans_heads_a.png`, `pp_fans_heads_b.png`,
 ## Cosmetic road bikes (`pp_bike_*`, 5 variants)
 
 `tools/models/pp_bikes.py` (Blender 5.3, CC0-1.0) authors five multi-part rigid
-glTF bike presets (`kind: bike` in `manifest.json`), each nine named meshes
+glTF bike presets (`kind: bike` in `godot/assets/manifests/cast.json`), each nine named meshes
 with joint pivots preserved in glTF Y-up space (`mesh_count: 9`,
 `origin_at_base: true`, `lift_m: 0.0`, hooves/wheels at ground contact):
 
@@ -624,7 +673,7 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_bike
 ## Cosmetic riders (`pp_rider_*`, 10 presets)
 
 `tools/models/pp_riders.py` (Blender 5.3, CC0-1.0) authors ten multi-part rigid
-glTF rider presets (`kind: rider` in `manifest.json`), each fifteen named meshes
+glTF rider presets (`kind: rider` in `godot/assets/manifests/cast.json`), each fifteen named meshes
 with joint pivots preserved in glTF Y-up space (`mesh_count: 15`,
 `origin_at_base: false`, `lift_m: 0.0`):
 
@@ -664,6 +713,28 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_fore
 ```
 
 Preview: `tools/models/previews/pp_forest_clumps.png`.
+
+## Distant jungle canopy clump (`pp_jungle_clump_a`)
+
+`tools/models/pp_jungle_clumps.py` (Blender 5.3, 2026-12-20, CC0 1.0) composes
+one smooth-shaded distant tropical canopy grove (`kind: forest_clump`,
+`origin_at_base: false`, `lift_m: 0.0`) directly from the exported jungle hero
+glTFs (`pp_jungle_1`–`pp_jungle_4`: emergent kapok, interlocking strangler figs,
+outward-sweeping coconut palms, and banana-palmetto understory) for midground
+and distant jungle slopes (300 m+):
+
+- `pp_jungle_clump_a` — 7,494 triangles (`23.328 × 24.099 × 19.206 m`, `+17.974 m`
+  emergent crown, buried hillside root skirt to `−6.125 m`, footprint radius
+  `12.742 m`), deduplicated opaque single-sided `Bark_Jungle` and
+  `Foliage_Jungle` surfaces reusing `textures/jungle_bark.png` and
+  `textures/jungle_foliage.png` with smooth continuous `COLOR_0`.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle_clumps.py" -- --export
+```
+
+Previews: `tools/models/previews/pp_jungle_clumps.png` and
+`tools/models/previews/pp_jungle_clump_distant.png`.
 
 ## Hero alpine mountain massifs (`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, `pp_massif_cirque`)
 
@@ -779,3 +850,38 @@ Previews: `tools/models/previews/pp_adobe_house_1.png`, `pp_adobe_house_2.png`,
 `pp_adobe_cantina.png`, `pp_mission_belltower.png`, `pp_palm_oasis_1.png`,
 `pp_palm_oasis_2.png`, `pp_sandstone_arch.png`, `pp_desert_watertower.png`,
 `pp_windmill_pump.png`, `pp_lookout_tower.png`.
+
+## Jungle horizon massif (`pp_massif_jungle_ridge`)
+
+`tools/models/pp_massif_jungle.py` (Blender 5.3, authored 2026-12-20, CC0 1.0)
+exports one smooth-sculpted distant tropical horizon ridge massif
+(`pp_massif_jungle_ridge`: 4,836 triangles, `893.574 × 425.016 × 499.611 m`,
+above-ground crest `+345.0 m`, flared buried bedrock skirt to `Y = −80.0 m`,
+`origin_at_base: false`, `lift_m: 0.0`). Reuses existing CC0 matte texture
+`textures/jungle_foliage.png` with continuous UVs and smooth linear `COLOR_0`
+separating sunlit emerald ridge crests, cool teal ravines, and selective
+blue-slate volcanic escarpments.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_massif_jungle.py"
+```
+
+Preview: `tools/models/previews/pp_massif_jungle_ridge.png`.
+
+## Jungle mossy cliff rib (`pp_cliff_moss_a`)
+
+`tools/models/pp_cliff_moss.py` (Blender 5.3, authored 2026-12-20, CC0 1.0)
+exports one smooth-shaded, selectively fracture-creased mossy volcanic cliff rib
+for midground jungle slopes (`pp_cliff_moss_a`: 594 triangles,
+`11.16 × 14.7 × 9.169 m`, above-ground crest `+9.20 m`, flared buried bedrock
+skirt to `Y = −5.50 m`, footprint radius `6.59 m`, `origin_at_base: false`,
+`lift_m: 0.0`). Generates shared material-named 512×512 matte texture
+`textures/rock_mossline.png` (U encodes continuous volcanic-basalt-to-moss
+coverage; V encodes seamless rock strata) with smooth linear `COLOR_0`
+grounding AO.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_cliff_moss.py"
+```
+
+Preview: `tools/models/previews/pp_cliff_moss_a.png`.

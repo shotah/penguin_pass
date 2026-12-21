@@ -1,0 +1,14 @@
+//! Landmark, crowd, animal, and climb-cue placement.
+//!
+//! Godot-free and session-free. The world crate re-exports these modules at
+//! the old paths for existing callers.
+
+#![warn(missing_docs)]
+#![forbid(unsafe_code)]
+
+pub mod animals;
+pub mod climb_cues;
+pub mod crowds;
+pub mod kits;
+pub mod landmark_layout;
+pub mod landmarks;

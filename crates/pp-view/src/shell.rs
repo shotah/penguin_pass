@@ -4,9 +4,9 @@
 //! screen is up and what a press does. Godot only draws [`ShellView`].
 
 use pp_session::{
-    CoachSnapshot, CriticalPower, HeartProfile, HeartZoneMethod, PeakPowerCurve, PlanProgress,
-    RideLogEntry, RideSummary, TrendDirection, builtin_plans, find_plan, heart_zone_bounds,
-    power_zone,
+    CoachSnapshot, CourseChoice, CriticalPower, GeneratorField, HeartProfile, HeartZoneMethod,
+    PeakPowerCurve, PlanProgress, RideLogEntry, RideSummary, TerrainPreset, TrendDirection,
+    builtin_plans, find_plan, generator_theme_label, heart_zone_bounds, power_zone,
 };
 
 use crate::format::{format_clock, format_distance_km, format_elapsed, format_summary_laps};
@@ -119,6 +119,17 @@ pub enum ShellEffect {
     AcceptFtp(u16),
     /// Make a new generated route for this row.
     Reroll(usize),
+    /// Open the generator-card stepper for this catalog row.
+    OpenGeneratorEditor(usize),
+    /// Refresh the generator-card preview while editing.
+    RefreshGenerator(CourseChoice),
+    /// Install the draft and load this catalog row.
+    CommitGenerator {
+        /// Catalog row for the generator card.
+        index: usize,
+        /// Terrain, theme, distance, and seed to build.
+        choice: CourseChoice,
+    },
     /// Open the rides folder. The summary row asked.
     OpenRides,
     /// Open ride together from the title screen.
@@ -326,6 +337,61 @@ pub struct CourseCard {
     pub rerollable: bool,
     /// Open road with no lap length; the list line shows [`course_card_facts`].
     pub endless: bool,
+    /// Generator-card row; accept opens the terrain/theme steppers.
+    pub generator: bool,
+}
+
+const GENERATOR_FIELDS: [GeneratorField; 4] = [
+    GeneratorField::Terrain,
+    GeneratorField::Theme,
+    GeneratorField::DistanceKm,
+    GeneratorField::Seed,
+];
+
+/// One generator stepper line for the course picker.
+#[must_use]
+pub fn generator_field_row(field: GeneratorField, draft: &CourseChoice) -> ShellRow {
+    row(
+        generator_field_label(field),
+        &generator_field_detail(field, draft),
+    )
+}
+
+fn generator_field_label(field: GeneratorField) -> &'static str {
+    match field {
+        GeneratorField::Terrain => "Terrain",
+        GeneratorField::Theme => "Theme",
+        GeneratorField::DistanceKm => "Distance",
+        GeneratorField::Seed => "Seed",
+    }
+}
+
+fn generator_field_detail(field: GeneratorField, draft: &CourseChoice) -> String {
+    let CourseChoice::Generated {
+        terrain,
+        distance_km,
+        seed,
+        theme,
+        ..
+    } = draft
+    else {
+        return String::new();
+    };
+    match field {
+        GeneratorField::Terrain => format!("◀ {} ▶", terrain_preset_label(*terrain)),
+        GeneratorField::Theme => format!("◀ {} ▶", generator_theme_label(theme)),
+        GeneratorField::DistanceKm => format!("◀ {distance_km} km ▶"),
+        GeneratorField::Seed => format!("◀ {seed} ▶"),
+    }
+}
+
+fn terrain_preset_label(terrain: TerrainPreset) -> &'static str {
+    match terrain {
+        TerrainPreset::Flat => "Flat",
+        TerrainPreset::Rolling => "Rolling",
+        TerrainPreset::Mountain => "Mountain",
+        TerrainPreset::Desert => "Desert",
+    }
 }
 
 /// Subtitle under a course name on the picker list and title card line.
@@ -346,8 +412,12 @@ pub fn course_card_facts(card: &CourseCard) -> String {
     }
 }
 
-fn course_picker_row_count(courses: &[CourseCard]) -> usize {
-    courses.len() + 1
+fn course_picker_row_count(courses: &[CourseCard], generator_editing: bool) -> usize {
+    if generator_editing {
+        GENERATOR_FIELDS.len() + 1
+    } else {
+        courses.len() + 1
+    }
 }
 
 /// The screen stack.
@@ -360,6 +430,10 @@ pub struct Shell {
     course_index: usize,
     /// The loaded course is ridden backward. The direction row shows it.
     course_reversed: bool,
+    /// Generator-card steppers replace the catalog list.
+    course_generator_editing: bool,
+    generator_draft: Option<CourseChoice>,
+    generator_catalog_index: usize,
     confirm_index: usize,
     progress_index: usize,
     progress_rows: Vec<ShellRow>,
@@ -402,6 +476,9 @@ impl Default for Shell {
             summary_index: 0,
             course_index: 0,
             course_reversed: false,
+            course_generator_editing: false,
+            generator_draft: None,
+            generator_catalog_index: 0,
             confirm_index: 0,
             progress_index: 0,
             progress_rows: Vec::new(),
@@ -529,6 +606,23 @@ impl Shell {
     pub fn open_course_picker(&mut self, index: usize, reversed: bool) {
         self.course_index = index;
         self.course_reversed = reversed;
+        self.course_generator_editing = false;
+        self.generator_draft = None;
+        self.generator_catalog_index = 0;
+    }
+
+    /// Start editing the generator card with the catalog choice.
+    pub fn open_generator_editor(&mut self, catalog_index: usize, choice: CourseChoice) {
+        self.course_generator_editing = true;
+        self.generator_catalog_index = catalog_index;
+        self.generator_draft = Some(choice);
+        self.course_index = 0;
+    }
+
+    pub(crate) fn close_generator_editor(&mut self) {
+        self.course_generator_editing = false;
+        self.generator_draft = None;
+        self.generator_catalog_index = 0;
     }
 
     /// Name shown on the title's Workout row, and the picker list.
@@ -812,37 +906,64 @@ impl Shell {
                 )
             }
             Screen::Course => {
-                let mut rows: Vec<ShellRow> = courses
-                    .iter()
-                    .map(|card| row(&card.name, &course_card_facts(card)))
-                    .collect();
-                let direction_at = rows.len();
-                rows.push(row(
-                    "Direction",
-                    if self.course_reversed {
-                        "Reverse"
+                if self.course_generator_editing {
+                    let draft = self.generator_draft.as_ref().expect("generator draft");
+                    let mut rows: Vec<ShellRow> = GENERATOR_FIELDS
+                        .iter()
+                        .map(|field| generator_field_row(*field, draft))
+                        .collect();
+                    let start_at = rows.len();
+                    rows.push(row("Start route", ""));
+                    let detail = if self.course_index >= start_at {
+                        "Accept builds this closed loop and returns to the title.".to_owned()
                     } else {
-                        "Forward"
-                    },
-                ));
-                let detail = if courses.is_empty() {
-                    "Building course…".to_owned()
-                } else if self.course_index >= direction_at {
-                    "Left, right, or accept flips direction for your next pick.".to_owned()
-                } else if courses
-                    .get(self.course_index)
-                    .is_some_and(|card| card.endless)
-                {
-                    "Left or right makes a new route. Open road rides forward only. Accept starts it.".to_owned()
-                } else if courses
-                    .get(self.course_index)
-                    .is_some_and(|card| card.rerollable)
-                {
-                    "Left or right makes a new route. Accept starts it.".to_owned()
+                        "Left and right adjust the row. Back returns to the course list.".to_owned()
+                    };
+                    list_view(
+                        Screen::Course,
+                        "New route",
+                        &rows,
+                        self.course_index.min(rows.len().saturating_sub(1)),
+                        &detail,
+                    )
                 } else {
-                    "Accept starts the course.".to_owned()
-                };
-                list_view(Screen::Course, "Course", &rows, self.course_index, &detail)
+                    let mut rows: Vec<ShellRow> = courses
+                        .iter()
+                        .map(|card| row(&card.name, &course_card_facts(card)))
+                        .collect();
+                    let direction_at = rows.len();
+                    rows.push(row(
+                        "Direction",
+                        if self.course_reversed {
+                            "Reverse"
+                        } else {
+                            "Forward"
+                        },
+                    ));
+                    let detail = if courses.is_empty() {
+                        "Building course…".to_owned()
+                    } else if self.course_index >= direction_at {
+                        "Left, right, or accept flips direction for your next pick.".to_owned()
+                    } else if courses
+                        .get(self.course_index)
+                        .is_some_and(|card| card.generator)
+                    {
+                        "Accept opens terrain, theme, distance, and seed. Open road and built-in loops start directly.".to_owned()
+                    } else if courses
+                        .get(self.course_index)
+                        .is_some_and(|card| card.endless)
+                    {
+                        "Left or right makes a new route. Open road rides forward only. Accept starts it.".to_owned()
+                    } else if courses
+                        .get(self.course_index)
+                        .is_some_and(|card| card.rerollable)
+                    {
+                        "Left or right makes a new route. Accept starts it.".to_owned()
+                    } else {
+                        "Accept starts the course.".to_owned()
+                    };
+                    list_view(Screen::Course, "Course", &rows, self.course_index, &detail)
+                }
             }
             Screen::Progress => {
                 let count = self.progress_rows.len().max(1);
@@ -1289,9 +1410,12 @@ impl Shell {
         fresh: bool,
         courses: &[CourseCard],
     ) -> ShellEffect {
+        if self.course_generator_editing {
+            return self.generator_command(command, fresh);
+        }
         // `courses` is the catalog. Direction is always the last row.
         let count = courses.len();
-        let total = course_picker_row_count(courses);
+        let total = course_picker_row_count(courses, false);
         if self.course_index >= total {
             self.course_index = total.saturating_sub(1);
         }
@@ -1307,6 +1431,9 @@ impl Shell {
                     self.course_reversed = !self.course_reversed;
                     return ShellEffect::None;
                 }
+                if courses.get(index).is_some_and(|card| card.generator) {
+                    return ShellEffect::OpenGeneratorEditor(index);
+                }
                 self.screen = Screen::Title;
                 return ShellEffect::PickCourse(index);
             }
@@ -1320,6 +1447,41 @@ impl Shell {
                 }
                 if courses.get(index).is_some_and(|card| card.rerollable) {
                     return ShellEffect::Reroll(index);
+                }
+            }
+        }
+        ShellEffect::None
+    }
+
+    fn generator_command(&mut self, command: Command, fresh: bool) -> ShellEffect {
+        let total = course_picker_row_count(&[], true);
+        let start_at = GENERATOR_FIELDS.len();
+        if self.course_index >= total {
+            self.course_index = total.saturating_sub(1);
+        }
+        match command {
+            Command::Up => move_focus(&mut self.course_index, total, false, fresh),
+            Command::Down => move_focus(&mut self.course_index, total, true, fresh),
+            Command::Back => {
+                self.close_generator_editor();
+            }
+            Command::Accept => {
+                if self.course_index >= start_at {
+                    let index = self.generator_catalog_index;
+                    let choice = self.generator_draft.clone().expect("generator draft");
+                    self.screen = Screen::Title;
+                    self.close_generator_editor();
+                    return ShellEffect::CommitGenerator { index, choice };
+                }
+            }
+            Command::Left | Command::Right => {
+                if self.course_index < start_at && fresh {
+                    let field = GENERATOR_FIELDS[self.course_index];
+                    let increase = command == Command::Right;
+                    if let Some(draft) = self.generator_draft.as_mut() {
+                        draft.step_generator_field(field, increase);
+                        return ShellEffect::RefreshGenerator(draft.clone());
+                    }
                 }
             }
         }
@@ -1603,18 +1765,44 @@ fn capitalize_words(text: &str) -> String {
         .join(" ")
 }
 
+/// Walk from the current directory toward the filesystem root and return the
+/// first `godot/themes` directory that exists.
+fn discover_themes_dir() -> Option<std::path::PathBuf> {
+    let mut dir = std::env::current_dir().ok()?;
+    loop {
+        let candidate = dir.join("godot").join("themes");
+        if candidate.is_dir() {
+            return Some(candidate);
+        }
+        if !dir.pop() {
+            return None;
+        }
+    }
+}
+
+/// Display name for a biome stem. Prefer [`pp_theme::Theme::label`] when
+/// `godot/themes/<stem>.json` is reachable; otherwise capitalise the stem.
+fn biome_display_label(stem: &str) -> String {
+    if pp_theme::is_theme_name(stem)
+        && let Some(themes_dir) = discover_themes_dir()
+    {
+        let path = themes_dir.join(format!("{stem}.json"));
+        if let Ok(text) = std::fs::read_to_string(&path)
+            && let Ok(theme) = pp_theme::Theme::parse(&text)
+        {
+            return theme.label;
+        }
+    }
+    capitalize_words(stem)
+}
+
 fn metrics_route_label(route_id: &str) -> String {
     match route_id {
-        "penguin_pass" => "Penguin Pass".to_owned(),
-        "lonely_road" => "Lonely Road".to_owned(),
-        "millbrook_crossing" => "Millbrook Crossing".to_owned(),
-        "redrock_caldera" => "Redrock Caldera".to_owned(),
-        "farmland" => "Farmland".to_owned(),
         "flat" => "Flat".to_owned(),
         "rolling" => "Rolling".to_owned(),
         "mountain" => "Mountain".to_owned(),
-        "desert" => "Desert".to_owned(),
         "endless" => "Endless Road".to_owned(),
+        stem if pp_theme::is_theme_name(stem) => biome_display_label(stem),
         other => capitalize_words(other),
     }
 }
@@ -1635,28 +1823,21 @@ fn metrics_record_label(key: &str) -> String {
 
 fn metrics_record_base_name(base: &str) -> String {
     match base {
-        "penguin_pass" => "Penguin Pass".to_owned(),
-        "lonely_road" => "Lonely Road".to_owned(),
-        "millbrook_crossing" => "Millbrook Crossing".to_owned(),
-        "redrock_caldera" => "Redrock Caldera".to_owned(),
         _ if base.starts_with("endless-") => "Endless Road".to_owned(),
-        _ if let Some(id) = base.strip_prefix("route:") => id.to_owned(),
+        _ if let Some(id) = base.strip_prefix("route:") => capitalize_words(id),
         _ => {
             let parts: Vec<&str> = base.split('-').collect();
             if parts.len() >= 2 {
                 let terrain = parts[0];
-                if matches!(
-                    terrain,
-                    "desert" | "flat" | "rolling" | "mountain" | "farmland" | "alpine"
-                ) {
+                if matches!(terrain, "flat" | "rolling" | "mountain")
+                    || pp_theme::is_theme_name(terrain)
+                {
                     let terrain_name = match terrain {
-                        "desert" => "Desert",
-                        "flat" => "Flat",
-                        "rolling" => "Rolling",
-                        "mountain" => "Mountain",
-                        "farmland" => "Farmland",
-                        "alpine" => "Alpine",
-                        _ => terrain,
+                        "flat" => "Flat".to_owned(),
+                        "rolling" => "Rolling".to_owned(),
+                        "mountain" => "Mountain".to_owned(),
+                        stem if pp_theme::is_theme_name(stem) => biome_display_label(stem),
+                        _ => terrain.to_owned(),
                     };
                     return format!("{terrain_name} {} km", parts[1]);
                 }
@@ -2765,8 +2946,17 @@ mod tests {
                 profile: vec![(0.0, 0.0), (5_000.0, 40.0)],
                 rerollable: index > 0,
                 endless: false,
+                generator: false,
             })
             .collect()
+    }
+
+    #[test]
+    fn generator_steppers_use_value_gap_rows() {
+        let draft = pp_session::CourseChoice::catalog_generator();
+        let row = generator_field_row(GeneratorField::Theme, &draft);
+        assert_eq!(row.label, "Theme");
+        assert_eq!(row.detail, "◀ Alpine ▶");
     }
 
     #[test]
@@ -2779,6 +2969,7 @@ mod tests {
             profile: vec![],
             rerollable: true,
             endless: true,
+            generator: false,
         };
         assert_eq!(course_card_facts(&card), "Endless · 420 m up · 6%");
         let mut shell = Shell::new(false);
@@ -2801,6 +2992,7 @@ mod tests {
             profile: vec![],
             rerollable: true,
             endless: true,
+            generator: false,
         });
         let mut shell = Shell::new(false);
         shell.screen = Screen::Course;
@@ -3081,6 +3273,35 @@ mod tests {
         assert_eq!(rows[records + 4].detail, "1:30 · Jan 2");
         assert_eq!(rows[records + 5].label, "Standing start");
         assert_eq!(rows[records + 5].detail, "0:45 · Jan 3");
+    }
+
+    #[test]
+    fn metrics_route_label_uses_theme_pack_for_biomes() {
+        assert_eq!(metrics_route_label("alpine"), "Alpine");
+        assert_eq!(metrics_route_label("desert"), "Desert");
+        assert_eq!(metrics_route_label("farmland"), "Farmland");
+        assert_eq!(metrics_route_label("jungle"), "Jungle");
+        assert_eq!(metrics_route_label("flat"), "Flat");
+        assert_eq!(metrics_route_label("rolling"), "Rolling");
+        assert_eq!(metrics_route_label("mountain"), "Mountain");
+        assert_eq!(metrics_route_label("endless"), "Endless Road");
+        assert_eq!(metrics_route_label("penguin_pass"), "Penguin Pass");
+    }
+
+    #[test]
+    fn metrics_record_base_name_keeps_generated_terrain_and_biomes() {
+        assert_eq!(metrics_record_base_name("flat-10-1"), "Flat 10 km");
+        assert_eq!(metrics_record_base_name("rolling-20-1"), "Rolling 20 km");
+        assert_eq!(metrics_record_base_name("mountain-30-1"), "Mountain 30 km");
+        assert_eq!(metrics_record_base_name("desert-20-7"), "Desert 20 km");
+        assert_eq!(metrics_record_base_name("farmland-20-1"), "Farmland 20 km");
+        assert_eq!(metrics_record_base_name("alpine-20-1"), "Alpine 20 km");
+        assert_eq!(metrics_record_base_name("jungle-20-1"), "Jungle 20 km");
+        assert_eq!(metrics_record_base_name("endless-1"), "Endless Road");
+        assert_eq!(
+            metrics_record_base_name("route:penguin_pass"),
+            "Penguin Pass"
+        );
     }
 
     #[test]

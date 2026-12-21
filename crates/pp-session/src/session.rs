@@ -312,15 +312,87 @@ pub struct Session {
 /// High bit set on a human rider drawn through [`pp_bots::BotState`].
 const REMOTE_HUMAN_ID: u32 = 0x8000_0000;
 
-fn builtin_course(offer: &pp_net::CourseOffer) -> Option<(&'static str, CourseChoice)> {
+fn builtin_course(offer: &pp_net::CourseOffer) -> Option<CourseChoice> {
     match offer {
-        pp_net::CourseOffer::PenguinPass => {
-            Some((crate::room::PENGUIN_PASS_JSON, CourseChoice::PenguinPass))
-        }
-        pp_net::CourseOffer::LonelyRoad => {
-            Some((crate::room::LONELY_ROAD_JSON, CourseChoice::LonelyRoad))
-        }
+        pp_net::CourseOffer::PenguinPass => Some(CourseChoice::json_route("penguin_pass")),
+        pp_net::CourseOffer::LonelyRoad => Some(CourseChoice::json_route("lonely_road")),
         pp_net::CourseOffer::Custom { .. } | pp_net::CourseOffer::Generated { .. } => None,
+    }
+}
+
+/// Walk from the current directory toward the filesystem root and return the
+/// first `godot/routes` directory that exists.
+fn discover_repo_routes_dir() -> Option<PathBuf> {
+    if let Ok(mut dir) = std::env::current_dir() {
+        loop {
+            let candidate = dir.join("godot").join("routes");
+            if candidate.is_dir() {
+                return Some(candidate);
+            }
+            if !dir.pop() {
+                break;
+            }
+        }
+    }
+    let from_manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../godot/routes");
+    from_manifest.is_dir().then_some(from_manifest)
+}
+
+/// Compile-time pack bytes for a route that was already embedded before a
+/// generic folder scan. Used only when the session has no loaded JSON and no
+/// repo `godot/routes/<id>/route.json`.
+fn pack_route_json(id: &str) -> Option<&'static str> {
+    match id {
+        "penguin_pass" => Some(include_str!(
+            "../../../godot/routes/penguin_pass/route.json"
+        )),
+        "lonely_road" => Some(include_str!("../../../godot/routes/lonely_road/route.json")),
+        "millbrook_crossing" => Some(include_str!(
+            "../../../godot/routes/millbrook_crossing/route.json"
+        )),
+        "redrock_caldera" => Some(include_str!(
+            "../../../godot/routes/redrock_caldera/route.json"
+        )),
+        _ => None,
+    }
+}
+
+/// Route JSON for a ride-together payload.
+///
+/// Prefers the scanned pack on this session, then `godot/routes/<id>/route.json`
+/// from a discovered repo routes directory, then compile-time pack bytes.
+fn route_json_for_id(id: &str, custom_routes: &[RouteEntry]) -> Option<String> {
+    if !pp_course::is_route_id(id) {
+        return None;
+    }
+    if let Some(json) = custom_routes
+        .iter()
+        .find(|entry| entry.id == id)
+        .and_then(|entry| entry.route_json.as_deref())
+        .filter(|json| !json.is_empty())
+    {
+        return Some(json.to_owned());
+    }
+    if let Some(dir) = discover_repo_routes_dir() {
+        let path = dir.join(id).join("route.json");
+        if let Ok(json) = std::fs::read_to_string(path)
+            && !json.is_empty()
+        {
+            return Some(json);
+        }
+    }
+    pack_route_json(id).map(str::to_owned)
+}
+
+/// Wire offer for a JSON route. Penguin Pass and Lonely Road keep their
+/// dedicated [`pp_net::CourseOffer`] discriminants; other ids travel as Custom.
+fn offer_for_route_id(id: &str) -> pp_net::CourseOffer {
+    match id {
+        "penguin_pass" => pp_net::CourseOffer::PenguinPass,
+        "lonely_road" => pp_net::CourseOffer::LonelyRoad,
+        other => pp_net::CourseOffer::Custom {
+            id: other.to_owned(),
+        },
     }
 }
 
@@ -1275,10 +1347,9 @@ impl Session {
     ///
     /// The name is [`Settings::display_name`] when that is not blank, and
     /// `Rider` when it is. The preset and kit come from settings. A simulated
-    /// rider is not marked as a real trainer. Penguin Pass and Lonely Road
-    /// send the embedded route JSON and its fingerprint. A custom or generated
-    /// course sends the offer and the label with empty JSON, so a guest can
-    /// stay only when that course is already on their machine.
+    /// rider is not marked as a real trainer. A JSON route sends the loaded
+    /// course JSON and its fingerprint. A generated course sends the offer,
+    /// the generated JSON, and the fingerprint.
     ///
     /// Rules are a group ride with no lap limit, [`Settings::bots_count`] bots,
     /// fish and powerups from [`Settings::arcade`], and the stored time of day
@@ -1533,10 +1604,7 @@ impl Session {
             .room
             .as_ref()
             .map(crate::room::Seat::course_label)
-            .unwrap_or_else(|| {
-                self.choice
-                    .label_with_direction(self.settings.course_reversed)
-            });
+            .unwrap_or_else(|| self.active_course_label_with_direction());
         let local_id = self.room_rider_id();
         let host_id = self
             .room
@@ -1681,16 +1749,47 @@ impl Session {
     ///
     /// Computed once per process and cached on this session. The first call
     /// waits if the background build started in [`Self::new`] is still running.
+    /// Headless rows come from the default catalog. Scanned extras with
+    /// `catalog.builtin` insert by `catalog.order`; other scanned routes append.
     #[must_use]
     pub fn course_catalog(&mut self) -> &[CourseOption] {
         if self.catalog.is_none() {
             let mut catalog = course_sel::shared_catalog();
+            let mut builtins = Vec::new();
+            let mut extras = Vec::new();
             for entry in &self.custom_routes {
-                catalog.push(course_sel::option_from_course(
-                    CourseChoice::Custom {
-                        id: entry.id.clone(),
-                    },
+                if pp_course::catalog_builtin_for(&entry.id, entry.course.meta()) {
+                    builtins.push(entry);
+                } else {
+                    extras.push(entry);
+                }
+            }
+            builtins.sort_by(|left, right| {
+                let left_order = pp_course::catalog_order_for(&left.id, left.course.meta());
+                let right_order = pp_course::catalog_order_for(&right.id, right.course.meta());
+                left_order
+                    .cmp(&right_order)
+                    .then_with(|| left.id.cmp(&right.id))
+            });
+            for entry in builtins {
+                let option = course_sel::option_from_course(
+                    CourseChoice::json_route(entry.id.clone()),
                     &entry.course,
+                    false,
+                );
+                match pp_course::catalog_order_for(&entry.id, entry.course.meta()) {
+                    Some(order) if order >= 0 => {
+                        let index = (order as usize).min(catalog.len());
+                        catalog.insert(index, option);
+                    }
+                    _ => catalog.push(option),
+                }
+            }
+            for entry in extras {
+                catalog.push(course_sel::option_from_course(
+                    CourseChoice::json_route(entry.id.clone()),
+                    &entry.course,
+                    false,
                 ));
             }
             self.catalog = Some(catalog);
@@ -1700,21 +1799,19 @@ impl Session {
 
     /// Register JSON routes from Godot (`res://routes/` and `user://routes/`).
     ///
-    /// Built-in ids `penguin_pass`, `millbrook_crossing`, `redrock_caldera`, and `lonely_road` are ignored. Duplicate ids
-    /// keep the first entry. The course catalog is rebuilt. When the saved
-    /// course is a custom route that was not loaded yet, it is activated here.
+    /// Ids already placed by the default catalog are ignored, including the
+    /// shipped loops already on that catalog. Duplicate ids keep the first
+    /// entry. The course catalog is rebuilt. When the saved course is a custom
+    /// route that was not loaded yet, it is activated here.
     pub fn register_routes(&mut self, routes: Vec<RouteEntry>) {
+        let default_ids = course_sel::default_catalog_route_ids();
         let mut seen = std::collections::HashSet::new();
         self.custom_routes.clear();
         for route in routes {
             if !pp_course::is_route_id(&route.id) {
                 continue;
             }
-            if route.id == "penguin_pass"
-                || route.id == "millbrook_crossing"
-                || route.id == "redrock_caldera"
-                || route.id == "lonely_road"
-            {
+            if default_ids.contains(&route.id) {
                 continue;
             }
             if !seen.insert(route.id.clone()) {
@@ -1725,8 +1822,8 @@ impl Session {
         self.custom_routes
             .sort_by(|left, right| left.id.cmp(&right.id));
         self.catalog = None;
-        if let CourseChoice::Custom { id } = &self.settings.course
-            && self.custom_routes.iter().any(|entry| entry.id == *id)
+        if let Some(id) = self.settings.course.route_id()
+            && self.custom_routes.iter().any(|entry| entry.id == id)
         {
             let _ = self.set_course(self.settings.course.clone());
         }
@@ -1785,24 +1882,33 @@ impl Session {
         if self.catalog.is_none() {
             self.catalog = Some(course_sel::shared_catalog());
         }
+        let generator_card = self.catalog.as_ref()?.get(index)?.generator_card;
         let bumped = match self.catalog.as_ref()?.get(index)?.choice.clone() {
             CourseChoice::Generated {
                 terrain,
                 distance_km,
                 seed,
+                theme,
+                geometry,
             } => CourseChoice::Generated {
                 terrain,
                 distance_km,
                 seed: seed.wrapping_add(1),
+                theme,
+                geometry,
             },
             CourseChoice::Trail {
                 terrain,
                 distance_km,
                 seed,
+                theme,
+                geometry,
             } => CourseChoice::Trail {
                 terrain,
                 distance_km,
                 seed: seed.wrapping_add(1),
+                theme,
+                geometry,
             },
             CourseChoice::Endless { seed } => CourseChoice::Endless {
                 seed: seed.wrapping_add(1),
@@ -1810,7 +1916,28 @@ impl Session {
             _ => return None,
         };
         let choice = bumped;
-        let option = course_sel::course_option(&choice, &self.custom_routes).ok()?;
+        let option =
+            course_sel::course_option(&choice, &self.custom_routes, generator_card).ok()?;
+        self.catalog.as_mut()?[index] = option;
+        self.catalog.as_ref()?.get(index)
+    }
+
+    /// Index of the generator-card row in [`Self::course_catalog`].
+    #[must_use]
+    pub fn generator_catalog_index(&self) -> Option<usize> {
+        self.catalog
+            .as_ref()?
+            .iter()
+            .position(|row| row.generator_card)
+    }
+
+    /// Replace the generator-card preview after a picker edit.
+    pub fn refresh_generator_catalog(&mut self, choice: CourseChoice) -> Option<&CourseOption> {
+        if self.catalog.is_none() {
+            self.catalog = Some(course_sel::shared_catalog());
+        }
+        let index = self.generator_catalog_index()?;
+        let option = course_sel::refresh_generator_option(choice, &self.custom_routes).ok()?;
         self.catalog.as_mut()?[index] = option;
         self.catalog.as_ref()?.get(index)
     }
@@ -1912,7 +2039,7 @@ impl Session {
     /// the start line, segment records use a `:rev` key when `reversed` is
     /// true, the dashboard course profile is refreshed, and settings are saved when
     /// a settings path is known. [`RideEvent::CourseSelected`] carries
-    /// [`CourseChoice::label_with_direction`], so the toast ends with
+    /// [`Self::active_course_label_with_direction`], so the toast ends with
     /// ` (Reverse)` when `reversed` is true.
     ///
     /// # Errors
@@ -1976,9 +2103,7 @@ impl Session {
             if matches!(self.settings.course, CourseChoice::Endless { .. }) {
                 self.settings.course_reversed = false;
             }
-            let name = self
-                .choice
-                .label_with_direction(self.settings.course_reversed);
+            let name = self.active_course_label_with_direction();
             self.events.push(RideEvent::CourseSelected { name });
         }
         self.push_dashboard_course();
@@ -3353,7 +3478,7 @@ impl Session {
             build: env!("CARGO_PKG_VERSION").to_owned(),
             mode: mode.to_owned(),
             state: state_word.to_owned(),
-            course: self.choice.label(),
+            course: self.active_course_label(),
             km: (facts.length_m / 1_000.0).round() as u16,
             ascent: facts.total_ascent_m.round() as u16,
             // The room already holds the payload. Building it again here would
@@ -3586,11 +3711,7 @@ impl Session {
         } = &payload.offer
         {
             let terrain = pp_routegen::TerrainPreset::parse(terrain)?;
-            let choice = CourseChoice::Generated {
-                terrain,
-                distance_km: *distance_km,
-                seed: *seed,
-            };
+            let choice = CourseChoice::generated_v1(terrain, *distance_km, *seed);
             if let Ok((_, fp)) = self.generated_wire(&choice)
                 && fp == payload.fingerprint
             {
@@ -3602,9 +3723,13 @@ impl Session {
                 .ok();
             }
         }
-        if let Some((json, choice)) = builtin_course(&payload.offer) {
-            let local = pp_routegen::fingerprint(json);
-            if local == payload.fingerprint {
+        if let Some(choice) = builtin_course(&payload.offer) {
+            let json = choice
+                .route_id()
+                .and_then(|id| route_json_for_id(id, &self.custom_routes))
+                .unwrap_or_default();
+            let local = pp_routegen::fingerprint(&json);
+            if !json.is_empty() && local == payload.fingerprint {
                 return course_sel::build_course_dir(
                     &choice,
                     payload.reversed,
@@ -3618,15 +3743,10 @@ impl Session {
             );
         }
         if let pp_net::CourseOffer::Custom { id } = &payload.offer {
-            let json = self
-                .custom_routes
-                .iter()
-                .find(|entry| entry.id == *id)
-                .and_then(|entry| entry.route_json.as_deref())
-                .unwrap_or("");
-            if !json.is_empty() && pp_routegen::fingerprint(json) == payload.fingerprint {
+            let json = route_json_for_id(id, &self.custom_routes).unwrap_or_default();
+            if !json.is_empty() && pp_routegen::fingerprint(&json) == payload.fingerprint {
                 return course_sel::build_course_dir(
-                    &CourseChoice::Custom { id: id.clone() },
+                    &CourseChoice::json_route(id.clone()),
                     payload.reversed,
                     &self.custom_routes,
                 )
@@ -3646,9 +3766,9 @@ impl Session {
 
     fn choice_from_offer(&self, offer: &pp_net::CourseOffer, _course: &Course) -> CourseChoice {
         match offer {
-            pp_net::CourseOffer::PenguinPass => CourseChoice::PenguinPass,
-            pp_net::CourseOffer::LonelyRoad => CourseChoice::LonelyRoad,
-            pp_net::CourseOffer::Custom { id } => CourseChoice::Custom { id: id.clone() },
+            pp_net::CourseOffer::PenguinPass => CourseChoice::json_route("penguin_pass"),
+            pp_net::CourseOffer::LonelyRoad => CourseChoice::json_route("lonely_road"),
+            pp_net::CourseOffer::Custom { id } => CourseChoice::json_route(id.clone()),
             pp_net::CourseOffer::Generated {
                 terrain,
                 distance_km,
@@ -3656,17 +3776,17 @@ impl Session {
             } => {
                 let terrain = pp_routegen::TerrainPreset::parse(terrain)
                     .unwrap_or(pp_routegen::TerrainPreset::Rolling);
-                CourseChoice::Generated {
-                    terrain,
-                    distance_km: *distance_km,
-                    seed: *seed,
-                }
+                CourseChoice::generated_v1(terrain, *distance_km, *seed)
             }
         }
     }
 
     fn apply_host_course(&mut self, choice: CourseChoice, reversed: bool, course: Course) {
-        let name = choice.label_with_direction(reversed);
+        let name = if reversed {
+            format!("{} (Reverse)", course.name())
+        } else {
+            course.name().to_owned()
+        };
         if self.guest_prefs.is_some() {
             self.install_guest_course(course);
             self.choice = choice;
@@ -3787,7 +3907,17 @@ impl Session {
 
     fn course_payload(&self) -> pp_net::CoursePayload {
         let reversed = self.ride.course().is_some_and(Course::is_reversed);
-        let label = self.choice.label();
+        let label = self.active_course_label();
+        if let Some(id) = self.choice.route_id() {
+            let json = route_json_for_id(id, &self.custom_routes).unwrap_or_default();
+            return pp_net::CoursePayload {
+                offer: offer_for_route_id(id),
+                reversed,
+                fingerprint: pp_routegen::fingerprint(&json),
+                route_json: json,
+                label,
+            };
+        }
         match &self.choice {
             CourseChoice::Endless { .. } => pp_net::CoursePayload {
                 offer: pp_net::CourseOffer::Custom {
@@ -3798,62 +3928,17 @@ impl Session {
                 fingerprint: 0,
                 label,
             },
-            CourseChoice::PenguinPass => pp_net::CoursePayload {
-                offer: pp_net::CourseOffer::PenguinPass,
-                reversed,
-                route_json: crate::room::PENGUIN_PASS_JSON.to_owned(),
-                fingerprint: pp_routegen::fingerprint(crate::room::PENGUIN_PASS_JSON),
-                label,
-            },
-            CourseChoice::LonelyRoad => pp_net::CoursePayload {
-                offer: pp_net::CourseOffer::LonelyRoad,
-                reversed,
-                route_json: crate::room::LONELY_ROAD_JSON.to_owned(),
-                fingerprint: pp_routegen::fingerprint(crate::room::LONELY_ROAD_JSON),
-                label,
-            },
-            CourseChoice::MillbrookCrossing => pp_net::CoursePayload {
-                offer: pp_net::CourseOffer::Custom {
-                    id: "millbrook_crossing".to_owned(),
-                },
-                reversed,
-                route_json: crate::room::MILLBROOK_CROSSING_JSON.to_owned(),
-                fingerprint: pp_routegen::fingerprint(crate::room::MILLBROOK_CROSSING_JSON),
-                label,
-            },
-            CourseChoice::RedrockCaldera => pp_net::CoursePayload {
-                offer: pp_net::CourseOffer::Custom {
-                    id: "redrock_caldera".to_owned(),
-                },
-                reversed,
-                route_json: crate::room::REDROCK_CALDERA_JSON.to_owned(),
-                fingerprint: pp_routegen::fingerprint(crate::room::REDROCK_CALDERA_JSON),
-                label,
-            },
-            CourseChoice::Custom { id } => {
-                let json = self
-                    .custom_routes
-                    .iter()
-                    .find(|entry| entry.id == *id)
-                    .and_then(|entry| entry.route_json.clone())
-                    .unwrap_or_default();
-                pp_net::CoursePayload {
-                    offer: pp_net::CourseOffer::Custom { id: id.clone() },
-                    reversed,
-                    fingerprint: pp_routegen::fingerprint(&json),
-                    route_json: json,
-                    label,
-                }
-            }
             CourseChoice::Generated {
                 terrain,
                 distance_km,
                 seed,
+                ..
             }
             | CourseChoice::Trail {
                 terrain,
                 distance_km,
                 seed,
+                ..
             } => {
                 let (json, fingerprint) = self
                     .generated_wire(&self.choice)
@@ -3870,6 +3955,13 @@ impl Session {
                     label,
                 }
             }
+            _ => pp_net::CoursePayload {
+                offer: pp_net::CourseOffer::Custom { id: String::new() },
+                reversed,
+                route_json: String::new(),
+                fingerprint: 0,
+                label,
+            },
         }
     }
 

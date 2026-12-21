@@ -111,11 +111,11 @@ add new findings at the end of every course build.
 ## 4. Course-Generator Architecture
 
 - **Split handcrafted course generators into modular per-zone files:** Avoid
-  monolithic 1,500-line `examples/generate_*.rs` scripts. Keep a thin geometry
-  and analytical-closure driver (`examples/generate_<id>.rs`) calling focused
+  monolithic 1,500-line `courses/<id>/generate.rs` scripts. Keep a thin geometry
+  and analytical-closure driver (`courses/<id>/generate.rs`) calling focused
   per-biome or per-act modules (e.g. Millbrook `lake.rs` / `mountain.rs` /
   `countryside.rs` / `cityscape.rs`; Penguin Pass
-  `penguin_pass/{elevation,zones,features,landmarks,branches}.rs`).
+  `{elevation,zones,features,landmarks,branches}.rs`).
 - **Solve closure analytically before populating landmarks:** Lock closed-loop
   or 2-lobe Figure-8 closure (`0.00 m` gap, exact crossing offset `< 0.1 m`,
   `>= 25%` minority turn share, grade/corner rules) and pass
@@ -381,6 +381,9 @@ that made those rules necessary.
   `70 km/h` descent. `place_landmarks` uses `MIN_BEAT_GAP_S = 55 s` and
   `MIN_SPATIAL_GAP_M = 160 m` (see [world.md](world.md) and
   [course-design.md](course-design.md) *Ride-time beat cadence*).
+- **Registration still lives in Rust for the shipped built-in loops:** See
+  [course-isolation.md](course-isolation.md) for the ordered slices that move
+  catalog, records, and multiplayer wiring onto `route.json` packs.
 
 ---
 
@@ -430,7 +433,7 @@ exposed them:
 
 ---
 
-## 18. Two-Pass Models, Sequential Manifest, Opaque Foliage
+## 18. Two-Pass Models, Family Manifests, Opaque Foliage
 
 Binding mesh, texture, winding, and sub-stair rules live in
 [blender-assets.md](blender-assets.md) and [art-direction.md](art-direction.md).
@@ -442,9 +445,11 @@ The course builds taught these process failures:
   and a per-shell signed-volume winding audit (`0` inverted closed
   shells). Bundling several models into one worker mixed unfinished
   drafts with finished exports.
-- **Register `manifest.json` in one sequential slice:** Parallel workers
-  writing `godot/assets/manifest.json` collide. Finish Pass 2 first, then
-  update the manifest, `SOURCE.md`, and [assets.md](assets.md) once.
+- **Register family manifests after Pass 2:** Parallel workers may edit
+  different files under `godot/assets/manifests/`; two workers still must not
+  edit the same family file (the game used to collide on one
+  `godot/assets/manifest.json`). Finish Pass 2 first, then update the matching
+  `*.json` row, `SOURCE.md`, and [assets.md](assets.md) once.
 - **Retire Pass 1 per-asset PNGs:** Redrock Caldera drafts minted
   per-model textures and grew the pack from a shared set to `187` PNGs.
   Pass 2 pointed glTFs at shared material-named files and cut the

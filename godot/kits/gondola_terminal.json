@@ -1,0 +1,20 @@
+{
+  "id": "gondola_terminal",
+  "pad_radius_m": 12.0,
+  "aliases": [],
+  "props": [],
+  "ops": [
+    {
+      "op": "connect_road",
+      "name": "GondolaAccess",
+      "cobble": false,
+      "width_m": 4.2,
+      "x": 0.0,
+      "y": 0.0,
+      "z": -4.5,
+      "dir_x": 0.0,
+      "dir_z": -1.0
+    },
+    { "op": "gondola_cableway" }
+  ]
+}

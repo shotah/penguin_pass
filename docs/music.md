@@ -4,9 +4,9 @@ Penguin Pass plays one bundled title track on the menu, and a shuffled
 rotation of ride tracks during the ride. A folder of the rider's own files
 can replace the ride rotation. The title track stays the bundled one.
 
-Nobody on the machine that added the starter set has listened to it. The
-lengths below are what Godot 4.7.2 reports from the files. Judge the tracks
-by ear before shipping.
+The bundled ride songs have been listened to on the machine that added the
+starter set. Overall the mix is not bad; one unnamed track is not a
+favourite. The lengths below are what Godot 4.7.2 reports from the files.
 
 ## What plays
 

@@ -1,0 +1,26 @@
+{
+  "id": "farmstead",
+  "aliases": ["farmhouse"],
+  "props": [
+    { "name": "Farm", "id": "pp_farmhouse", "x": -5.0, "y": 0.0, "z": 3.0, "yaw": 0.25, "scale": 1.0 },
+    { "name": "House", "id": "pp_house_1", "x": 6.0, "y": 0.0, "z": 2.0, "yaw": -0.35, "scale": 1.0 },
+    { "name": "Fountain", "id": "pp_fountain", "x": 1.0, "y": 0.0, "z": -1.0, "yaw": 0.4, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "FarmDriveway", "cobble": false, "width_m": 4.0, "x": 0.5, "y": 0.0, "z": 1.0 },
+    { "op": "stone_wall_run", "name": "Wall", "x": -8.0, "y": 0.0, "z": -6.0, "dir_x": 1.0, "dir_z": 0.0, "count": 5 },
+    {
+      "op": "herd",
+      "species": ["cow_holstein", "sheep", "sheep", "pig"],
+      "min_x": -7.5,
+      "max_x": 8.5,
+      "min_z": -4.5,
+      "max_z": 9.5,
+      "obstacles": [
+        { "x": -5.0, "z": 3.0, "radius_m": 5.5 },
+        { "x": 6.0, "z": 2.0, "radius_m": 5.5 },
+        { "x": 1.0, "z": -1.0, "radius_m": 2.4 }
+      ]
+    }
+  ]
+}

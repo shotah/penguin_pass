@@ -73,9 +73,9 @@ fn check_draft_matches(peloton: &Peloton, player: &PlayerInput) {
 
 #[test]
 fn cast_rides_twenty_minutes_without_overlap_or_replacement() {
-    let penguin = Course::penguin_pass();
+    let tiny = pp_course::test_fixture::tiny_loop();
     let flat = flat_loop(5_000.0);
-    let courses: &[(&Course, &str)] = &[(&penguin, "penguin"), (&flat, "flat")];
+    let courses: &[(&Course, &str)] = &[(&tiny, "tiny"), (&flat, "flat")];
     let seconds = 20.0 * 60.0;
     let dt = 1.0 / 30.0;
     let steps = (seconds / dt) as i32;

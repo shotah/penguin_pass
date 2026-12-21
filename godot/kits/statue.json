@@ -1,0 +1,11 @@
+{
+  "id": "statue",
+  "aliases": [],
+  "props": [
+    { "name": "Crag", "id": "pp_rock_crag_granite", "x": 0.0, "y": 0.0, "z": 1.0, "yaw": 0.1, "scale": 1.15 },
+    { "name": "Cliff", "id": "pp_cliff_granite_a", "x": -6.0, "y": 0.0, "z": -2.0, "yaw": 0.5, "scale": 0.9 }
+  ],
+  "ops": [
+    { "op": "stone_wall_run", "name": "Plinth", "x": -3.0, "y": 0.0, "z": 5.0, "dir_x": 1.0, "dir_z": 0.0, "count": 3 }
+  ]
+}

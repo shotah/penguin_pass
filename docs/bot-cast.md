@@ -22,7 +22,7 @@ Riders keep their watts for the ride. Nobody is removed, and nobody
 new is introduced. The player meets them because they are spread
 around the lap and they ride at their own speed.
 
-Penguin Pass is 5 km. Eight riders start about 600 m apart, twelve
+On Penguin Pass, eight riders start about 600 m apart, twelve
 about 400 m apart. At a steady 35 km/h the first meeting is half a
 minute up the road, and the opening is quieter than today's company
 pack. Riders of similar speed then stay together. Riders of different
@@ -113,7 +113,7 @@ Count 12 fills the lap.
 | Hanna | Smooth tempo. No wave. | maya, lime, all-rounder, 73 kg, 3.1 W/kg, bias +0.04, surge 0, slot 6 | 226 W, 36.0 km/h | 235 W, 12.2 km/h | patient |
 | Leif | Moves across early and sits in the slot next to the player. | tomas, cobalt, gravel, 77 kg, 2.9 W/kg, bias −0.08, surge 0.06, slot 1 | 223 W, 35.5 km/h | 205 W, 10.2 km/h | cutting |
 
-Five Tier-1 builds, twelve kits, and varied cosmetic frames give every
+Five Tier-1 builds, kits from the catalog, and varied cosmetic frames give every
 rider a distinct look. Signe keeps kom-dots on classic steel; Ingrid
 wears fuchsia on an all-rounder. Freya keeps sunrise on an aero bike;
 Hanna wears lime. Hugo rides a TT frame; Jonas wears plum on aero. Otto
@@ -146,7 +146,7 @@ usual way.
 ## Placement
 
 Rider `i` of `n` starts at `(i + 0.5) / n` of the lap, plus the seed
-jitter. On a 5 km lap the default eight land near 300 m, 900 m, and so
+jitter. With even spacing, the default eight land near 300 m, 900 m, and so
 on, with the last one a few hundred metres behind the line. Nobody
 starts on the player's wheel. A course shorter than a kilometre still
 spreads them. The old rule that shoved every pace rider 250 m off the

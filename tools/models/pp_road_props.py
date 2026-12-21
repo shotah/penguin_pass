@@ -16,8 +16,9 @@ glTFs from Catalog instead of primitive box builders:
    staggered chequered banner and celebratory triangular race pennants.
 
 All four props intentionally extend below Blender Z = 0 (glTF Y = 0) so they
-never float on sloped road shoulders or hillside switchbacks. In manifest.json
-they therefore record `origin_at_base: false` and `lift_m: 0.0`.
+never float on sloped road shoulders or hillside switchbacks. Rows in
+`godot/assets/manifests/road.json` therefore record `origin_at_base: false` and
+`lift_m: 0.0`.
 
 Run:
   flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_road_props.py"

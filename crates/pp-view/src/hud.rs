@@ -37,8 +37,6 @@ pub struct HudText {
     pub elevation: String,
     /// Bottom status line.
     pub status: String,
-    /// Companion dashboard slot. Empty means the HUD prints a dash.
-    pub dashboard: String,
 }
 
 /// Build the HUD strings for one snapshot.
@@ -47,7 +45,6 @@ pub fn hud_text(
     status_line: &str,
     warning: &str,
     never_paired: bool,
-    dashboard_url: &str,
 ) -> HudText {
     HudText {
         power: format_power_w(telemetry.power_w),
@@ -61,7 +58,6 @@ pub fn hud_text(
         elapsed: format_elapsed(telemetry.elapsed_s),
         elevation: format_elevation_m(telemetry.elevation_m),
         status: status_sentence(telemetry.elapsed_s, status_line, warning, never_paired),
-        dashboard: dashboard_url.to_owned(),
     }
 }
 
@@ -125,19 +121,12 @@ mod tests {
             lap: 1,
             ..Telemetry::default()
         };
-        let text = hud_text(
-            &telemetry,
-            "Simulated rider",
-            "",
-            false,
-            "http://127.0.0.1:9/",
-        );
+        let text = hud_text(&telemetry, "Simulated rider", "", false);
         assert_eq!(text.power, "210");
         assert_eq!(text.cadence, "88");
         assert_eq!(text.heart, "142");
         assert_eq!(text.distance, "0.25");
         assert_eq!(text.elapsed, "0:01:05");
-        assert_eq!(text.dashboard, "http://127.0.0.1:9/");
         assert_eq!(text.status, SIM_STATUS);
     }
 }

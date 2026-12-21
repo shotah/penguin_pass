@@ -1,5 +1,10 @@
 {
+  "badge_id": "lonely_road",
   "bots": false,
+  "catalog": {
+    "builtin": true,
+    "order": 13
+  },
   "description": "An 18 km solitary highway wandering across open wheatfields, abandoned red barns, boarded-up farmhouses, run-down wooden homesteads, creek windbreaks, and vast golden horizons — no bots, just you and the road.",
   "grade": [
     {
@@ -375,6 +380,7 @@
       "side": "right"
     }
   ],
+  "layout_seed": 2,
   "mood": "solitary",
   "name": "Lonely Road",
   "named_segments": [
@@ -394,6 +400,7 @@
       "start_m": 5301.0
     }
   ],
+  "records_key": "route:lonely_road",
   "segments": [
     {
       "length_m": 540.0,
@@ -537,8 +544,8 @@
       "crowds": "none",
       "cut_side": "none",
       "enclosure": "open",
-      "end_m": 960.0,
-      "furniture": "wood-fence",
+      "end_m": 540.0,
+      "furniture": "none",
       "id": "homestead-launch",
       "scatter_density": 0.85,
       "start_m": 0.0
@@ -546,29 +553,49 @@
     {
       "crowds": "none",
       "cut_side": "none",
+      "enclosure": "open-left",
+      "end_m": 740.0,
+      "furniture": "wood-fence",
+      "id": "homestead-pasture-fence",
+      "scatter_density": 0.85,
+      "start_m": 540.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
       "enclosure": "open",
       "end_m": 2886.0,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "golden-wheat-flats",
       "scatter_density": 1.0,
-      "start_m": 960.0
+      "start_m": 740.0
     },
     {
       "crowds": "none",
       "cut_side": "none",
       "enclosure": "open-right",
-      "end_m": 3679.8,
+      "end_m": 3086.0,
       "furniture": "wood-fence",
-      "id": "east-pasture-bend",
+      "id": "east-pasture-fence",
       "scatter_density": 0.8,
       "start_m": 2886.0
     },
     {
       "crowds": "none",
       "cut_side": "none",
+      "enclosure": "open-right",
+      "end_m": 3679.8,
+      "furniture": "none",
+      "id": "east-pasture-bend",
+      "scatter_density": 0.8,
+      "start_m": 3086.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
       "enclosure": "forest-tunnel",
       "end_m": 4796.2,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "creek-windbreak",
       "scatter_density": 1.6,
       "start_m": 3679.8
@@ -588,7 +615,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 5809.0,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "wheatfield-rise",
       "scatter_density": 0.75,
       "start_m": 5300.6
@@ -598,7 +625,7 @@
       "cut_side": "left",
       "enclosure": "open-right",
       "end_m": 7200.9,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "north-ridge-overlook",
       "scatter_density": 0.7,
       "start_m": 5809.0
@@ -617,18 +644,38 @@
       "crowds": "none",
       "cut_side": "none",
       "enclosure": "open",
-      "end_m": 10142.6,
-      "furniture": "wood-fence",
-      "id": "back-forty-silos",
+      "end_m": 8960.0,
+      "furniture": "none",
+      "id": "back-forty-approach",
       "scatter_density": 0.9,
       "start_m": 8592.8
     },
     {
       "crowds": "none",
       "cut_side": "none",
+      "enclosure": "open-right",
+      "end_m": 9160.0,
+      "furniture": "wood-fence",
+      "id": "back-forty-pasture-fence",
+      "scatter_density": 0.9,
+      "start_m": 8960.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 10142.6,
+      "furniture": "none",
+      "id": "back-forty-silos",
+      "scatter_density": 0.9,
+      "start_m": 9160.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
       "enclosure": "forest-tunnel",
       "end_m": 11499.1,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "west-shelterbelt",
       "scatter_density": 1.5,
       "start_m": 10142.6
@@ -647,18 +694,28 @@
       "crowds": "none",
       "cut_side": "right",
       "enclosure": "open-left",
-      "end_m": 14443.9,
+      "end_m": 13148.5,
       "furniture": "wood-fence",
-      "id": "south-creek-bends",
+      "id": "south-creek-pasture-fence",
       "scatter_density": 0.85,
       "start_m": 12968.5
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 14443.9,
+      "furniture": "none",
+      "id": "south-creek-bends",
+      "scatter_density": 0.85,
+      "start_m": 13148.5
     },
     {
       "crowds": "none",
       "cut_side": "none",
       "enclosure": "open",
       "end_m": 15919.2,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "sunset-grain-straight",
       "scatter_density": 1.0,
       "start_m": 14443.9
@@ -668,7 +725,7 @@
       "cut_side": "left",
       "enclosure": "open-right",
       "end_m": 17519.2,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "old-orchard-curve",
       "scatter_density": 0.9,
       "start_m": 15919.2
@@ -678,7 +735,7 @@
       "cut_side": "none",
       "enclosure": "open",
       "end_m": 17999.17,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "homestead-finish",
       "scatter_density": 0.85,
       "start_m": 17519.2

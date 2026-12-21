@@ -45,7 +45,9 @@ pub use coach::{
 };
 pub use connection::{ConnectionStatus, LinkPhase, ResistanceMode, plain_failure};
 pub use course_sel::{
-    CourseChoice, CourseOption, ENDLESS_START_M, PreparedRoad, RidePhase, RouteEntry, prepare_road,
+    CourseChoice, CourseOption, ENDLESS_START_M, GeneratedGeometry, GeneratorField, PreparedRoad,
+    RidePhase, RouteEntry, default_generator_catalog_index, generator_theme_label,
+    generator_themes, prepare_road, refresh_generator_option,
 };
 pub use events::{EVENT_QUEUE_CAP, RideEvent};
 pub use heart::{BleHeartRateFactory, HeartRateFactory, SensorEntry};
@@ -82,12 +84,13 @@ pub use session::{
 };
 pub use settings::{
     DEFAULT_BIKE_MASS_KG, DEFAULT_DASHBOARD_PORT, DEFAULT_FTP_W, DEFAULT_MUSIC_VOLUME,
-    DEFAULT_RIDER_MASS_KG, DEFAULT_TRAINER_DIFFICULTY, LoadedSettings, MAX_BIKE_MASS_KG,
-    MAX_CAST_DELAY_S, MAX_DASHBOARD_PORT, MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM,
-    MAX_MUSIC_VOLUME, MAX_RESTING_HR_BPM, MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY,
-    MIN_BIKE_MASS_KG, MIN_DASHBOARD_PORT, MIN_FTP_W, MIN_LTHR_BPM, MIN_MAX_HR_BPM,
-    MIN_MUSIC_VOLUME, MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
-    SettingsError,
+    DEFAULT_RIDER_MASS_KG, DEFAULT_TRAINER_DIFFICULTY, DEFAULT_VIEW_DISTANCE_M, LoadedSettings,
+    MAX_BIKE_MASS_KG, MAX_CAST_DELAY_S, MAX_DASHBOARD_PORT, MAX_FTP_W, MAX_LTHR_BPM,
+    MAX_MAX_HR_BPM, MAX_MUSIC_VOLUME, MAX_RESTING_HR_BPM, MAX_RIDER_MASS_KG,
+    MAX_TRAINER_DIFFICULTY, MAX_VIEW_DISTANCE_M, MIN_BIKE_MASS_KG, MIN_DASHBOARD_PORT, MIN_FTP_W,
+    MIN_LTHR_BPM, MIN_MAX_HR_BPM, MIN_MUSIC_VOLUME, MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG,
+    MIN_TRAINER_DIFFICULTY, MIN_VIEW_DISTANCE_M, Settings, SettingsError, VIEW_DISTANCE_STEP_M,
+    clamp_view_distance_m,
 };
 pub use signal::{
     SIGNAL_FAIR_DBM, SIGNAL_GOOD_DBM, SIGNAL_STRONG_DBM, SIGNAL_WEAK_DBM, signal_bars, signal_word,

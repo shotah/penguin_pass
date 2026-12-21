@@ -22,16 +22,7 @@ pub fn load_all() -> Vec<RouteEntry> {
     merge_root(RES_ROOT, false, &mut by_id);
     merge_root(USER_ROOT, true, &mut by_id);
     let entries: Vec<_> = by_id.into_values().collect();
-    let custom = entries
-        .iter()
-        .filter(|entry| {
-            entry.id != "penguin_pass"
-                && entry.id != "lonely_road"
-                && entry.id != "millbrook_crossing"
-                && entry.id != "redrock_caldera"
-        })
-        .count();
-    if custom > 0 {
+    if !entries.is_empty() {
         godot_print!("PENGUIN_PASS_ROUTES loaded={}", entries.len());
     }
     entries

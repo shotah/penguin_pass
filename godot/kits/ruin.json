@@ -1,0 +1,10 @@
+{
+  "id": "ruin",
+  "aliases": [],
+  "props": [
+    { "name": "Ruin0", "id": "pp_rock_crag_sandstone", "x": -6.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Ruin1", "id": "pp_cliff_sandstone_a", "x": -2.0, "y": 0.0, "z": 2.0, "yaw": 0.9, "scale": 0.75 },
+    { "name": "Ruin2", "id": "pp_rock_slab_sandstone", "x": 3.0, "y": 0.0, "z": -1.0, "yaw": 0.2, "scale": 1.05 },
+    { "name": "Ruin3", "id": "pp_stone_wall", "x": 6.5, "y": 0.0, "z": 2.5, "yaw": 1.4, "scale": 1.0 }
+  ]
+}

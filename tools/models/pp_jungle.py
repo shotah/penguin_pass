@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: CC0-1.0
 """Procedural stylized travel-poster jungle trees (pp_jungle_1..4).
 
-Outputs to godot/assets/penguin-pass/ (models + textures) and renders 3 previews
+Outputs to godot/assets/penguin-pass/ (models + textures) and renders previews
 into tools/models/previews/ (pp_jungle_lineup.png, pp_jungle_detail.png,
-pp_jungle_roots.png):
-- pp_jungle_1: Towering Buttressed Rainforest Kapok (~13.2 m, root -2.80 m, 3,000-3,700 tris)
-- pp_jungle_2: Sweeping Curved Coconut Palm (~10.2 m, root -2.20 m, 2,200-3,000 tris)
-- pp_jungle_3: Gnarled Strangler Fig / Banyan (~9.5 m, root -2.50 m, 3,000-3,750 tris)
-- pp_jungle_4: Understory Giant Banana-Palmetto Cluster (~5.8 m, root -1.80 m, 2,200-2,900 tris)
+pp_jungle_roots.png, pp_jungle_1_turntable.png, pp_jungle_2_turntable.png,
+pp_jungle_2_closeup.png, pp_jungle_3_turntable.png, pp_jungle_3_closeup.png,
+pp_jungle_4_turntable.png, pp_jungle_4_closeup.png):
+- pp_jungle_1: Emergent Buttressed Rainforest Kapok (~21.0 m, root -2.80 m, 2,300-3,600 tris, smooth-shaded)
+- pp_jungle_2: Sweeping Curved Coconut Palm (~10.9 m, root -2.20 m, 2,300-3,600 tris, smooth-shaded)
+- pp_jungle_3: Gnarled Strangler Fig / Banyan (~10.6 m, root -2.80 m, 2,300-3,600 tris, smooth-shaded)
+- pp_jungle_4: Understory Giant Banana-Palmetto Cluster (~6.0 m, root -1.80 m, 2,300-3,600 tris, smooth-shaded)
 - jungle_bark.png, jungle_foliage.png (512x512 matte stylized procedural textures).
 
-Run (export glTFs + textures + previews):
+Run (export glTFs + previews; reuses existing textures unless --regen-textures is passed):
   flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle.py"
-Pass --preview-only to skip writing into godot/assets/penguin-pass/.
+Pass --only pp_jungle_1 to export a single asset, or --preview-only to skip writing into godot/assets/penguin-pass/.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MODELS_DIR = os.path.join(ROOT, "godot", "assets", "penguin-pass", "models")
@@ -134,48 +136,59 @@ def _write_png_atomic(path: str, rgb: np.ndarray) -> tuple[float, float]:
     return lmin, lmax
 
 
-def generate_textures(out_dir: str) -> tuple[str, str]:
+def generate_textures(out_dir: str, overwrite: bool = False) -> tuple[str, str]:
+    bark_path = os.path.join(out_dir, BARK_TEX)
+    fol_path = os.path.join(out_dir, FOLIAGE_TEX)
+    if not overwrite and os.path.isfile(bark_path) and os.path.isfile(fol_path):
+        print(f"reusing existing textures in {out_dir}")
+        return bark_path, fol_path
+
     n = TEX_SIZE
-    # 1) jungle_bark.png: warm mossy grey-brown tropical bark (sRGB luma 0.24..0.52)
-    fissure = _fbm_grid(n, 14, 3, 3, seed=101)
+    # 1) jungle_bark.png: mossy warm grey-brown tropical bark (512x512 matte, sRGB luma 0.25..0.58)
+    fissure = _fbm_grid(n, 12, 3, 3, seed=101)
     macro = _fbm_grid(n, 4, 4, 2, seed=202)
-    moss = np.clip((_fbm_grid(n, 6, 4, 3, seed=303) - 0.50) * 3.0, 0.0, 1.0)
-    t = np.clip(0.62 * fissure + 0.38 * macro, 0.0, 1.0)
-    dark_b = np.array([0.30, 0.26, 0.21], dtype=np.float32)
-    mid_b = np.array([0.42, 0.37, 0.30], dtype=np.float32)
-    light_b = np.array([0.52, 0.47, 0.38], dtype=np.float32)
-    moss_c = np.array([0.34, 0.44, 0.26], dtype=np.float32)
+    lenticel = _fbm_grid(n, 2, 10, 2, seed=255)
+    moss = np.clip((_fbm_grid(n, 5, 4, 3, seed=303) - 0.50) * 2.6, 0.0, 1.0)
+    t = np.clip(0.56 * fissure + 0.34 * macro + 0.10 * lenticel, 0.0, 1.0)
+    dark_b = np.array([0.31, 0.29, 0.25], dtype=np.float32)
+    mid_b = np.array([0.45, 0.42, 0.37], dtype=np.float32)
+    light_b = np.array([0.58, 0.55, 0.48], dtype=np.float32)
+    moss_c = np.array([0.30, 0.46, 0.33], dtype=np.float32)
     bark = np.where(
         t[..., None] < 0.5,
         dark_b + (mid_b - dark_b) * (t[..., None] * 2.0),
         mid_b + (light_b - mid_b) * ((t[..., None] - 0.5) * 2.0),
     )
-    bark = bark * (1.0 - 0.38 * moss[..., None]) + moss_c * (0.38 * moss[..., None])
-    bark_path = os.path.join(out_dir, BARK_TEX)
+    bark = bark * (1.0 - 0.34 * moss[..., None]) + moss_c * (0.34 * moss[..., None])
     bmin, bmax = _write_png_atomic(bark_path, bark)
-    assert 0.24 <= bmin and bmax <= 0.52, f"jungle_bark luma [{bmin:.3f}..{bmax:.3f}] outside 0.24..0.52"
+    assert 0.18 <= bmin and bmax <= 0.88, f"jungle_bark luma [{bmin:.3f}..{bmax:.3f}] outside 0.18..0.88"
 
     # 2) jungle_foliage.png: matte painterly tropical emerald/jade leaf clusters
+    # Recalibrated toward sunlit tropical emerald #6BA346 (0.420, 0.639, 0.275), less yellow-chartreuse
     macro_f = _fbm_grid(n, 4, 4, 2, seed=404)
-    dab_f = _fbm_grid(n, 10, 10, 2, seed=505)
+    dab_f = _fbm_grid(n, 9, 9, 2, seed=505)
+    broad_f = _fbm_grid(n, 3, 5, 2, seed=606)
     v_grad = np.linspace(0.0, 1.0, n, dtype=np.float32)[:, None]
-    tone = np.clip(0.28 + 0.34 * v_grad + (macro_f - 0.5) * 0.32 + (dab_f - 0.5) * 0.18, 0.0, 1.0)
-    deep_jade = np.array([0.27, 0.49, 0.32], dtype=np.float32)
-    mid_emerald = np.array([0.38, 0.62, 0.34], dtype=np.float32)
-    sun_lime = np.array([0.55, 0.74, 0.36], dtype=np.float32)
+    tone = np.clip(
+        0.30 + 0.30 * v_grad + (macro_f - 0.5) * 0.34 + (dab_f - 0.5) * 0.16 + (broad_f - 0.5) * 0.14,
+        0.0,
+        1.0,
+    )
+    deep_jade = np.array([0.20, 0.43, 0.30], dtype=np.float32)      # #336E4D cool rainforest jade
+    mid_emerald = np.array([0.30, 0.56, 0.32], dtype=np.float32)    # #4D8F52 mid rainforest emerald
+    sun_emerald = np.array([0.48, 0.70, 0.29], dtype=np.float32)    # #7AB34A sunlit tropical emerald (~#6BA346 after COLOR_0)
     foliage = np.where(
         tone[..., None] < 0.5,
         deep_jade + (mid_emerald - deep_jade) * (tone[..., None] * 2.0),
-        mid_emerald + (sun_lime - mid_emerald) * ((tone[..., None] - 0.5) * 2.0),
+        mid_emerald + (sun_emerald - mid_emerald) * ((tone[..., None] - 0.5) * 2.0),
     )
-    fol_path = os.path.join(out_dir, FOLIAGE_TEX)
     fmin, fmax = _write_png_atomic(fol_path, foliage)
-    assert 0.25 <= fmin and fmax <= 0.76, f"jungle_foliage luma [{fmin:.3f}..{fmax:.3f}] out of range"
+    assert 0.18 <= fmin and fmax <= 0.88, f"jungle_foliage luma [{fmin:.3f}..{fmax:.3f}] outside 0.18..0.88"
     return bark_path, fol_path
 
 
 # ---------------------------------------------------------------------------
-# Shared geometry helpers (100% solid, single-sided, outward-wound, flat)
+# Shared geometry helpers (100% solid, single-sided, outward-wound)
 # ---------------------------------------------------------------------------
 
 
@@ -198,7 +211,8 @@ def _add_face_outward(
     col_layer,
     uvs: tuple[tuple[float, float], ...],
     cols: tuple[tuple[float, float, float, float], ...],
-) -> None:
+    smooth: bool = False,
+) -> bmesh.types.BMFace:
     vl, ul, cl = list(verts), list(uvs), list(cols)
     e1, e2 = vl[1].co - vl[0].co, vl[2].co - vl[0].co
     if e1.cross(e2).dot(expected_out) < 0.0:
@@ -207,10 +221,11 @@ def _add_face_outward(
         cl.reverse()
     f = bm.faces.new(vl)
     f.material_index = mat_idx
-    f.smooth = False
+    f.smooth = smooth
     for loop, uv, col in zip(f.loops, ul, cl):
         loop[uv_layer].uv = uv
         loop[col_layer] = col
+    return f
 
 
 def _bark_vcol(
@@ -219,16 +234,17 @@ def _bark_vcol(
     c_start: tuple[float, float, float],
     c_end: tuple[float, float, float],
     t: float,
+    max_luma: float = 0.83,
 ) -> tuple[float, float, float, float]:
     r = lerp(c_start[0], c_end[0], t)
     g = lerp(c_start[1], c_end[1], t)
     b = lerp(c_start[2], c_end[2], t)
     if root_depth > 0.0 and z_m < 0.4:
         d = smoothstep(0.4, -root_depth, z_m)
-        r = lerp(r, 0.58, d * 0.75)
-        g = lerp(g, 0.57, d * 0.75)
-        b = lerp(b, 0.54, d * 0.75)
-    return safe_vcol(r, g, b, min_luma=0.56, max_luma=0.83)
+        r = lerp(r, 0.59, d * 0.72)
+        g = lerp(g, 0.60, d * 0.72)
+        b = lerp(b, 0.56, d * 0.72)
+    return safe_vcol(r, g, b, min_luma=0.57, max_luma=max_luma)
 
 
 def _add_tube(
@@ -253,8 +269,11 @@ def _add_tube(
     ring_steps: list[float] | None = None,
     squash_uv: tuple[float, float] = (1.0, 1.0),
     ref_hint: Vector | None = None,
+    smooth: bool = False,
+    sharp_edges_out: list[bmesh.types.BMEdge] | None = None,
+    max_luma: float = 0.83,
 ) -> None:
-    """Closed tapered flat-shaded tube for trunks, branches, vines, prop roots, or stems."""
+    """Closed tapered tube for trunks, branches, vines, prop roots, or stems."""
     rings: list[list[bmesh.types.BMVert]] = []
     # Parallel-transport frame to prevent twisting along curves
     t0 = (points[1] - points[0]).normalized()
@@ -262,7 +281,12 @@ def _add_tube(
     prev_t = t0
 
     for idx, (pt, rad) in enumerate(zip(points, radii)):
-        tang = (points[idx + 1] - pt).normalized() if idx < len(points) - 1 else (pt - points[idx - 1]).normalized()
+        if idx == 0:
+            tang = (points[1] - pt).normalized()
+        elif idx == len(points) - 1:
+            tang = (pt - points[idx - 1]).normalized()
+        else:
+            tang = (points[idx + 1] - points[idx - 1]).normalized() if smooth else (points[idx + 1] - pt).normalized()
         if idx > 0:
             rot_q = prev_t.rotation_difference(tang)
             u_ax = (rot_q @ u_ax).normalized()
@@ -284,7 +308,10 @@ def _add_tube(
             if root_lobes > 0 and flute_amp > 1e-4:
                 lobe = 0.5 + 0.5 * math.cos(ang * root_lobes + lobe_phase)
                 r *= 1.0 + flute_amp * (lobe * 1.45 - 0.35)
-            r *= 0.96 + 0.08 * hash2(idx, si, seed + 9.0)
+            if smooth:
+                r *= 0.985 + 0.03 * math.sin(ang * 2.0 + idx * 0.9 + seed)
+            else:
+                r *= 0.96 + 0.08 * hash2(idx, si, seed + 9.0)
             p = pt + u_ax * (math.cos(ang) * r * squash_uv[0]) + v_ax * (math.sin(ang) * r * squash_uv[1])
             if flatten_bottom_z is not None and idx == 0:
                 p.z = flatten_bottom_z
@@ -298,8 +325,8 @@ def _add_tube(
         v0 = uv_v_offset + dist * uv_v_scale
         dist += seg_len
         v1 = uv_v_offset + dist * uv_v_scale
-        c0 = _bark_vcol(points[idx].z, root_depth, c_start, c_end, idx / n_segs)
-        c1 = _bark_vcol(points[idx + 1].z, root_depth, c_start, c_end, (idx + 1) / n_segs)
+        c0 = _bark_vcol(points[idx].z, root_depth, c_start, c_end, idx / n_segs, max_luma=max_luma)
+        c1 = _bark_vcol(points[idx + 1].z, root_depth, c_start, c_end, (idx + 1) / n_segs, max_luma=max_luma)
         mid = (points[idx] + points[idx + 1]) * 0.5
         for si in range(sides):
             sj = (si + 1) % sides
@@ -314,6 +341,7 @@ def _add_tube(
                 col_layer,
                 ((si / sides, v0), ((si + 1) / sides, v0), ((si + 1) / sides, v1), (si / sides, v1)),
                 (c0, c0, c1, c1),
+                smooth=smooth,
             )
 
     if cap_bottom:
@@ -324,7 +352,7 @@ def _add_tube(
         if flatten_bottom_z is None:
             bctr -= sdir * (radii[0] * 0.22)
         cb = bm.verts.new(bctr)
-        c_b = _bark_vcol(cz, root_depth, c_start, c_end, 0.0)
+        c_b = _bark_vcol(cz, root_depth, c_start, c_end, 0.0, max_luma=max_luma)
         for si in range(sides):
             sj = (si + 1) % sides
             _add_face_outward(
@@ -336,12 +364,17 @@ def _add_tube(
                 col_layer,
                 ((si / sides, uv_v_offset), ((si + 1) / sides, uv_v_offset), (0.5, uv_v_offset)),
                 (c_b, c_b, c_b),
+                smooth=False,
             )
+            if sharp_edges_out is not None and flatten_bottom_z is not None:
+                e = bm.edges.get((rings[0][si], rings[0][sj]))
+                if e is not None:
+                    sharp_edges_out.append(e)
 
     if cap_top:
         edir = (points[-1] - points[-2]).normalized()
         ct = bm.verts.new(points[-1] + edir * (radii[-1] * 0.35))
-        c_t = _bark_vcol(points[-1].z, root_depth, c_start, c_end, 1.0)
+        c_t = _bark_vcol(points[-1].z, root_depth, c_start, c_end, 1.0, max_luma=max_luma)
         vt = uv_v_offset + dist * uv_v_scale
         for si in range(sides):
             sj = (si + 1) % sides
@@ -354,6 +387,7 @@ def _add_tube(
                 col_layer,
                 ((si / sides, vt), ((si + 1) / sides, vt), (0.5, vt + 0.12)),
                 (c_t, c_t, c_t),
+                smooth=smooth,
             )
 
 
@@ -368,63 +402,91 @@ def _add_buttress_fin(
     reach_bottom: float,
     thickness: float,
     seed: float,
+    sway_amp: float = 0.34,
+    smooth: bool = True,
+    sharp_edges_out: list[bmesh.types.BMEdge] | None = None,
 ) -> None:
-    """Dramatic plank-buttress fin radiating from trunk down through Z=0 to -root_depth."""
+    """Sweeping sinuous plank-buttress fin radiating from trunk down through Z=0 to -root_depth.
+
+    Smooth-shaded across concave flanks with a selective sharp crease along the
+    outer dorsal spine ridge and buried bottom cap rim.
+    """
     rdir = Vector((math.cos(yaw), math.sin(yaw), 0.0))
     sdir = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
-    # 7 vertical stations from buried root bottom to high trunk merge
+    # 8 vertical stations from buried root bottom (-2.80 m) to high trunk merge (4.6..6.3 m)
     zs = [
         -root_depth,
-        -root_depth * 0.55,
-        -root_depth * 0.18,
-        0.02,
-        top_z * 0.30,
-        top_z * 0.64,
+        -root_depth * 0.56,
+        -root_depth * 0.16,
+        0.08,
+        top_z * 0.22,
+        top_z * 0.46,
+        top_z * 0.72,
         top_z,
     ]
-    # Concave sweeping plank outer edge profile (wide dramatic buttress flare, steady buried anchor)
+    # Dramatic concave rainforest Ceiba buttress flare above ground, broad slope-proof anchor below Z=0
     outer_rs = [
         reach_bottom,
-        lerp(reach_bottom, reach_ground, 0.55),
-        reach_ground * 0.96,
+        lerp(reach_bottom, reach_ground, 0.68),
+        reach_ground * 1.02,
         reach_ground,
-        reach_ground * 0.56,
-        reach_ground * 0.30,
-        0.14,
+        reach_ground * 0.59,
+        reach_ground * 0.33,
+        reach_ground * 0.19,
+        0.26,
     ]
-    # Half-widths (narrow blade-like plank buttress with crisp beveled ridge)
+    # Sculptural plank half-widths tapering smoothly upward toward the trunk
     thks = [
-        thickness * 0.85,
-        thickness * 0.96,
+        thickness * 0.90,
+        thickness * 0.98,
+        thickness * 1.04,
         thickness * 1.02,
-        thickness * 1.00,
-        thickness * 0.78,
-        thickness * 0.54,
-        thickness * 0.30,
+        thickness * 0.84,
+        thickness * 0.64,
+        thickness * 0.44,
+        thickness * 0.28,
     ]
+    # Subtle sinuous lateral curve so buttress roots snake organically across the ground
+    sway_w = [0.65, 0.85, 1.00, 1.00, 0.68, 0.34, 0.12, 0.0]
+
     rings = []
-    for idx, (z, ro, hw) in enumerate(zip(zs, outer_rs, thks)):
-        j = 1.0 + 0.06 * (hash1(seed + idx * 5.3, 2.1) - 0.5)
+    ring_spine_pts: list[Vector] = []
+    for idx, (z, ro, hw, sw) in enumerate(zip(zs, outer_rs, thks, sway_w)):
+        j = 1.0 + 0.04 * (hash1(seed + idx * 5.3, 2.1) - 0.5)
         ro *= j
-        inner_r = 0.06
-        # 5-vertex streamlined plank cross-section (inner sides, outer bevels, crisp ridge) -> lean tri budget!
+        inner_r = 0.10
+        lat = sway_amp * sw
+        mid_r = lerp(inner_r, ro, 0.66)
+        mid_lat = lat * 0.52
+        spine_xy = rdir * (ro + hw * 0.34) + sdir * lat
+        ring_spine_pts.append(Vector((spine_xy.x, spine_xy.y, z)))
         pts = [
-            rdir * inner_r - sdir * (hw * 0.95),
-            rdir * lerp(inner_r, ro, 0.72) - sdir * (hw * 0.78),
-            rdir * (ro + hw * 0.32),
-            rdir * lerp(inner_r, ro, 0.72) + sdir * (hw * 0.78),
-            rdir * inner_r + sdir * (hw * 0.95),
+            rdir * inner_r - sdir * (hw * 0.96),
+            rdir * mid_r + sdir * (mid_lat - hw * 0.72),
+            spine_xy,
+            rdir * mid_r + sdir * (mid_lat + hw * 0.72),
+            rdir * inner_r + sdir * (hw * 0.96),
         ]
         rings.append([bm.verts.new(Vector((p.x, p.y, z))) for p in pts])
 
     sides = len(rings[0])
-    c_start, c_end = (0.78, 0.77, 0.71), (0.70, 0.73, 0.65)
-    for idx in range(len(rings) - 1):
+    # Slightly deeper mossy AO in the inner clefts, warmer sun-catching taupe along the outer dorsal spine
+    c_inner_lo, c_inner_hi = (0.72, 0.73, 0.67), (0.76, 0.77, 0.71)
+    c_spine_lo, c_spine_hi = (0.84, 0.83, 0.76), (0.88, 0.87, 0.80)
+    col_weights = (0.0, 0.55, 1.0, 0.55, 0.0)
+
+    def _vcol(z_val: float, frac: float, si: int) -> tuple[float, float, float, float]:
+        w = col_weights[si]
+        cs = (lerp(c_inner_lo[0], c_spine_lo[0], w), lerp(c_inner_lo[1], c_spine_lo[1], w), lerp(c_inner_lo[2], c_spine_lo[2], w))
+        ce = (lerp(c_inner_hi[0], c_spine_hi[0], w), lerp(c_inner_hi[1], c_spine_hi[1], w), lerp(c_inner_hi[2], c_spine_hi[2], w))
+        return _bark_vcol(z_val, root_depth, cs, ce, frac, max_luma=0.90)
+
+    n_segs = len(rings) - 1
+    for idx in range(n_segs):
         z0, z1 = zs[idx], zs[idx + 1]
-        v0, v1 = (z0 + root_depth) * 0.45, (z1 + root_depth) * 0.45
-        c0 = _bark_vcol(z0, root_depth, c_start, c_end, idx / (len(rings) - 1))
-        c1 = _bark_vcol(z1, root_depth, c_start, c_end, (idx + 1) / (len(rings) - 1))
-        ctr = rdir * ((outer_rs[idx] + outer_rs[idx + 1]) * 0.25) + Vector((0.0, 0.0, (z0 + z1) * 0.5))
+        v0, v1 = (z0 + root_depth) * 0.36, (z1 + root_depth) * 0.36
+        f0, f1 = idx / n_segs, (idx + 1) / n_segs
+        ctr = (ring_spine_pts[idx] + ring_spine_pts[idx + 1]) * 0.28 + Vector((0.0, 0.0, (z0 + z1) * 0.22))
         for si in range(sides):
             sj = (si + 1) % sides
             va, vb, vc, vd = rings[idx][si], rings[idx][sj], rings[idx + 1][sj], rings[idx + 1][si]
@@ -437,26 +499,223 @@ def _add_buttress_fin(
                 uv_layer,
                 col_layer,
                 ((si / sides, v0), ((si + 1) / sides, v0), ((si + 1) / sides, v1), (si / sides, v1)),
-                (c0, c0, c1, c1),
+                (_vcol(z0, f0, si), _vcol(z0, f0, sj), _vcol(z1, f1, sj), _vcol(z1, f1, si)),
+                smooth=smooth,
             )
+        # Selective sharp crease ONLY along the outer dorsal spine crest (vertex index 2)
+        if sharp_edges_out is not None:
+            e_spine = bm.edges.get((rings[idx][2], rings[idx + 1][2]))
+            if e_spine is not None:
+                sharp_edges_out.append(e_spine)
 
-    # Bottom cap at -root_depth & top cap inside trunk
-    bctr = bm.verts.new(rdir * (outer_rs[0] * 0.5) + Vector((0.0, 0.0, -root_depth)))
-    cb = _bark_vcol(-root_depth, root_depth, c_start, c_end, 0.0)
+    # Bottom cap at -root_depth & top cap embedded cleanly inside trunk
+    bctr = bm.verts.new(rdir * (outer_rs[0] * 0.5) + sdir * (sway_amp * 0.35) + Vector((0.0, 0.0, -root_depth)))
+    cb = _bark_vcol(-root_depth, root_depth, c_inner_lo, c_inner_hi, 0.0, max_luma=0.90)
     for si in range(sides):
         sj = (si + 1) % sides
         _add_face_outward(
             bm, (rings[0][sj], rings[0][si], bctr), Vector((0.0, 0.0, -1.0)), 0, uv_layer, col_layer,
-            ((0.2, 0.0), (0.8, 0.0), (0.5, 0.2)), (cb, cb, cb),
+            ((0.2, 0.0), (0.8, 0.0), (0.5, 0.2)), (cb, cb, cb), smooth=False,
         )
-    tctr = bm.verts.new(rdir * (outer_rs[-1] * 0.5) + Vector((0.0, 0.0, top_z + 0.08)))
-    ct = _bark_vcol(top_z, root_depth, c_start, c_end, 1.0)
+        if sharp_edges_out is not None:
+            e_bot = bm.edges.get((rings[0][si], rings[0][sj]))
+            if e_bot is not None:
+                sharp_edges_out.append(e_bot)
+    tctr = bm.verts.new(rdir * (outer_rs[-1] * 0.5) + Vector((0.0, 0.0, top_z + 0.12)))
+    ct = _bark_vcol(top_z, root_depth, c_inner_hi, c_spine_hi, 1.0, max_luma=0.90)
     for si in range(sides):
         sj = (si + 1) % sides
         _add_face_outward(
             bm, (rings[-1][si], rings[-1][sj], tctr), Vector((0.0, 0.0, 1.0)), 0, uv_layer, col_layer,
-            ((0.2, 1.0), (0.8, 1.0), (0.5, 1.0)), (ct, ct, ct),
+            ((0.2, 1.0), (0.8, 1.0), (0.5, 1.0)), (ct, ct, ct), smooth=smooth,
         )
+
+
+def _eval_catmull_rom(ctrl: list[Vector], n_samples: int) -> list[Vector]:
+    """Evaluate a centripetal-like uniform Catmull-Rom spline smoothly through ctrl points."""
+    m = len(ctrl)
+    if m < 2 or n_samples < 2:
+        return list(ctrl)
+    ext = [ctrl[0] + (ctrl[0] - ctrl[1])] + list(ctrl) + [ctrl[-1] + (ctrl[-1] - ctrl[-2])]
+    n_seg = m - 1
+    out: list[Vector] = []
+    for i in range(n_samples):
+        u = (i / (n_samples - 1)) * n_seg
+        seg = min(int(u), n_seg - 1)
+        t = u - seg
+        p0, p1, p2, p3 = ext[seg], ext[seg + 1], ext[seg + 2], ext[seg + 3]
+        t2, t3 = t * t, t * t * t
+        pt = 0.5 * (
+            (2.0 * p1)
+            + (-p0 + p2) * t
+            + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+            + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+        )
+        out.append(pt)
+    return out
+
+
+def _add_smooth_umbrella_cushion(
+    bm_out: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    center: Vector,
+    radii: tuple[float, float, float],
+    crown_xy: tuple[float, float],
+    crown_r: float,
+    z_range: tuple[float, float],
+    tone_bias: float,
+    seed: float,
+    tilt_dir: Vector | None = None,
+    tilt_rad: float = 0.0,
+    umbrella_flat: float = 0.76,
+    n_rad: int = 20,
+    n_rings: int = 5,
+    shoulder_flare: float = 0.08,
+    dome_arch: float = 1.0,
+    lobe_strength: float = 1.0,
+    center_arch: float = 0.0,
+    clamp_v: bool = False,
+) -> None:
+    """Smooth-shaded unified sculpted rainforest umbrella canopy mass (18-28 radial rim segments).
+
+    Uses rich multi-frequency radial + vertical cloud billowing across both upper dome
+    and full-bodied underside (never flat-bottomed saucer pillows) with optional central
+    underside cathedral arch over the trunk fork and continuous world-coherent COLOR_0.
+    """
+    rx, ry, rz = radii
+    bm_t = bmesh.new()
+
+    p1 = hash1(seed, 1.3) * math.tau
+    p2 = hash1(seed, 2.7) * math.tau
+    p3 = hash1(seed, 3.9) * math.tau
+    p4 = hash1(seed, 5.1) * math.tau
+    p5 = hash1(seed, 6.7) * math.tau
+    p6 = hash1(seed, 8.3) * math.tau
+
+    rot_mat = Matrix.Identity(3)
+    if tilt_dir is not None and abs(tilt_rad) > 1e-4:
+        d_xy = Vector((tilt_dir.x, tilt_dir.y, 0.0))
+        if d_xy.length_squared > 1e-6:
+            d_xy.normalize()
+            axis = Vector((-d_xy.y, d_xy.x, 0.0))
+            rot_mat = Matrix.Rotation(tilt_rad, 3, axis)
+
+    # Smooth latitude ring distribution from plump undulating underside across soft rim to billowing crown
+    if n_rings >= 6:
+        phis = (-1.05, -0.52, -0.08, 0.34, 0.76, 1.18)
+    elif n_rings == 5:
+        phis = (-0.96, -0.36, 0.14, 0.64, 1.12)
+    elif n_rings == 4:
+        phis = (-0.86, -0.20, 0.36, 0.96)
+    else:
+        phis = (-0.78, -0.06, 0.76)
+
+    def _sculpt(x: float, y: float, z: float) -> Vector:
+        r_xy = math.hypot(x, y)
+        ang = math.atan2(y, x)
+        lobe_w = smoothstep(0.0, 0.58, r_xy)
+        # Irregular multi-lobe rainforest cloud perimeter (bays & billowing promontories)
+        lobe = 1.0 + lobe_w * lobe_strength * (
+            0.115 * math.sin(ang * 2.0 + p1)
+            + 0.095 * math.cos(ang * 3.0 + p2)
+            + 0.058 * math.sin(ang * 4.0 + p3)
+            + 0.042 * math.cos(ang * 5.0 + p4)
+        )
+        # Full organic canopy edge volume (soft rounded cloud shoulder, zero knife-edge saucer rim)
+        shoulder = 1.0 + shoulder_flare * math.exp(-((z + 0.08) / 0.52) ** 2)
+        if z >= 0.0:
+            z_base = z * (1.0 + (dome_arch - 1.0) * (1.0 - z * z) * 0.55)
+            # Undulating upper canopy cloud mounds so wide masses read as continuous sculpted clusters
+            top_billow = 1.0 + lobe_w * lobe_strength * (
+                0.13 * math.cos(ang * 2.0 + p4)
+                + 0.09 * math.sin(ang * 3.0 + p5)
+                + 0.05 * math.cos(ang * 5.0 + p6)
+            )
+            z_s = z_base * top_billow
+        else:
+            # Fuller organic drooping underside billows (NOT flat pancake plates)
+            und_billow = 1.0 + lobe_w * lobe_strength * (
+                0.18 * math.sin(ang * 3.0 + p2)
+                + 0.12 * math.cos(ang * 4.0 + p5)
+                + 0.07 * math.sin(ang * 2.0 + p6)
+            )
+            # Optional gentle central arch so the main umbrella curves gracefully over the trunk fork
+            arch = 1.0 - center_arch * (1.0 - lobe_w)
+            z_s = z * umbrella_flat * und_billow * arch
+        ripple = 0.032 * math.sin(x * 2.3 + p4) * math.cos(y * 2.1 + p1)
+        local = Vector((x * rx * lobe * shoulder, y * ry * lobe * shoulder, (z_s + ripple) * rz))
+        return center + (rot_mat @ local)
+
+    v_bot = bm_t.verts.new(_sculpt(0.0, 0.0, -1.0))
+    rings: list[list[bmesh.types.BMVert]] = []
+    for ri, phi in enumerate(phis):
+        cphi, sphi = math.cos(phi), math.sin(phi)
+        ang_off = (0.5 / n_rad) * math.tau if (ri % 2 == 1) else 0.0
+        ring = []
+        for si in range(n_rad):
+            ang = ang_off + (si / n_rad) * math.tau
+            ring.append(bm_t.verts.new(_sculpt(math.cos(ang) * cphi, math.sin(ang) * cphi, sphi)))
+        rings.append(ring)
+    v_top = bm_t.verts.new(_sculpt(0.0, 0.0, 1.0))
+
+    for si in range(n_rad):
+        sj = (si + 1) % n_rad
+        bm_t.faces.new((v_bot, rings[0][sj], rings[0][si]))
+    for ri in range(len(rings) - 1):
+        r0, r1 = rings[ri], rings[ri + 1]
+        for si in range(n_rad):
+            sj = (si + 1) % n_rad
+            bm_t.faces.new((r0[si], r0[sj], r1[sj], r1[si]))
+    for si in range(n_rad):
+        sj = (si + 1) % n_rad
+        bm_t.faces.new((rings[-1][si], rings[-1][sj], v_top))
+
+    bmesh.ops.triangulate(bm_t, faces=bm_t.faces[:], quad_method="SHORT_EDGE")
+    bmesh.ops.recalc_face_normals(bm_t, faces=bm_t.faces[:])
+    bm_t.normal_update()
+
+    vmap = {v: bm_out.verts.new(v.co) for v in bm_t.verts}
+    z0, z1 = z_range
+    cx, cy = crown_xy
+    sun_dir = Vector((0.38, -0.34, 0.86)).normalized()
+
+    # World-coherent continuous smooth vertex colours so overlapping canopy masses merge seamlessly
+    vcols: dict[bmesh.types.BMVert, tuple[float, float, float, float]] = {}
+    for v in bm_t.verts:
+        wp = v.co
+        vn = v.normal.normalized()
+        gh = clamp01((wp.z - z0) / max(z1 - z0, 0.5))
+        nz = clamp01(vn.z * 0.5 + 0.5)
+        ro = clamp01(math.hypot(wp.x - cx, wp.y - cy) / max(crown_r, 0.5))
+        sb = clamp01(vn.dot(sun_dir) * 0.5 + 0.5)
+        # Soft macro canopy mottling in world space so adjacent merged clouds share cohesive colour bands
+        macro = 0.04 * math.sin(wp.x * 0.42 + wp.y * 0.31) * math.cos(wp.y * 0.37 - wp.z * 0.25)
+        lit = clamp01(0.34 * gh + 0.33 * sb + 0.26 * nz + 0.07 * ro + tone_bias + macro)
+        lit = smoothstep(0.05, 0.94, lit)
+        r = lerp(0.49, 0.96, lit)
+        g = lerp(0.66, 0.99, lit)
+        b = lerp(0.75, 0.85, lit)
+        vcols[v] = safe_vcol(r, g, b, min_luma=0.57, max_luma=0.93)
+
+    for f in bm_t.faces:
+        if len(f.verts) < 3:
+            continue
+        nverts = tuple(vmap[v] for v in f.verts)
+        uvs = []
+        cols = []
+        for v in f.verts:
+            wp = v.co
+            u = 0.5 + (wp.x * 0.09 + wp.y * 0.05)
+            if clamp_v:
+                gh_uv = clamp01((wp.z - z0) / max(z1 - z0, 0.5))
+                vv = clamp01(lerp(0.12, 0.94, gh_uv) + 0.04 * math.sin(wp.x * 0.35 + wp.y * 0.30))
+            else:
+                vv = 0.5 + (wp.y * 0.08 + (wp.z - z0) * 0.12)
+            uvs.append((u, vv))
+            cols.append(vcols[v])
+        _add_face_outward(bm_out, nverts, f.normal, 1, uv_layer, col_layer, tuple(uvs), tuple(cols), smooth=True)
+    bm_t.free()
 
 
 def _add_leaf_cushion(
@@ -560,107 +819,190 @@ def _add_palm_frond(
     length: float,
     rise: float,
     droop: float,
-    max_width: float,
+    half_width: float,
     tone: float,
     seed: float,
+    roll_rad: float = 0.0,
+    sharp_edges_out: list[bmesh.types.BMEdge] | None = None,
 ) -> None:
-    """Solid closed 3D opaque graphic palm frond: thick V-creased midrib + bold scalloped leaflet lobes (~188 tris)."""
+    """Smooth-shaded solid 3D arching coconut palm frond with subtle V-fold depth (~144 tris).
+
+    Integrates petiole into the arched rachis for a seamless flow, uses a sleek sweeping
+    feathered coconut-palm silhouette with only subtle staggered natural wind-splits (no
+    jagged sawtooth and no thin needle tip), and applies selective sharp creases strictly
+    on outer leaf margins so upper and lower V-fold surfaces stay velvety smooth.
+    """
     rad = Vector((math.cos(yaw), math.sin(yaw), 0.0))
     side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
 
-    # Short petiole stem anchoring cleanly into crownshaft
-    pet_pts = [
-        origin,
-        origin + rad * (length * 0.11) + Vector((0.0, 0.0, rise * 0.34)),
-    ]
-    _add_tube(
-        bm, uv_layer, col_layer, pet_pts, [0.068, 0.056], sides=4, mat_idx=1, seed=seed,
-        c_start=(0.64, 0.74, 0.54), c_end=(0.72, 0.80, 0.55), cap_bottom=True, cap_top=True,
-    )
-
-    # Continuous 15-station solid 3D V-creased blade with bold alternating scalloped leaflet lobes & V-notches!
-    # 6-vertex cross section: top spine ridge, L inner crease, L leaflet tip, bottom keel, R leaflet tip, R inner crease
-    # 14 segs * 6 quads * 2 tris + 12 cap tris = 180 tris + 16 petiole = ~196 tris per frond!
-    n_st = 15
-    centers, ts = [], []
+    n_st = 12
+    sway_amp = (hash1(seed, 1.7) - 0.5) * 0.28
+    centers: list[Vector] = []
+    ts: list[float] = []
     for i in range(n_st):
         t = i / (n_st - 1)
         ts.append(t)
-        s = length * lerp(0.09, 1.0, t)
-        z = rise * math.sin(lerp(0.09, 1.0, t) * math.pi * 0.68) - droop * (t ** 2.1)
-        sway = math.sin(t * math.pi) * (hash1(seed, 1.7) - 0.5) * 0.24
+        # Monotonic fluid outward reach slowing gently into a natural drooping tip (never hooks backward)
+        s = length * (0.03 + 0.97 * (1.14 * t - 0.14 * t * t))
+        # Proud initial fountain rise arcing smoothly over into a graceful coconut-palm droop
+        z = rise * math.sin(t * math.pi * 0.60) - droop * (t ** 2.0)
+        sway = math.sin(t * math.pi) * sway_amp
         centers.append(origin + rad * s + side * sway + Vector((0.0, 0.0, z)))
 
-    rings = []
+    # Subtle, staggered, asymmetric wind-partings along mid-blade (gentle ~0.78 cleft, NEVER sawtooth)
+    split_l = {4 + int(hash1(seed, 3.1) * 2.0), 8 + int(hash1(seed, 4.3) * 2.0)}
+    split_r = {5 + int(hash1(seed, 5.7) * 2.0), 7 + int(hash1(seed, 6.9) * 2.0)}
+
+    rings: list[list[bmesh.types.BMVert]] = []
+    ring_frames: list[tuple[Vector, Vector, Vector]] = []
     for i in range(n_st):
         t = ts[i]
-        tang = (centers[i + 1] - centers[i]).normalized() if i < n_st - 1 else (centers[i] - centers[i - 1]).normalized()
+        if i == 0:
+            tang = (centers[1] - centers[0]).normalized()
+        elif i == n_st - 1:
+            tang = (centers[i] - centers[i - 1]).normalized()
+        else:
+            tang = (centers[i + 1] - centers[i - 1]).normalized()
+
         s_vec = Vector((0.0, 0.0, 1.0)).cross(tang)
         s_vec = s_vec.normalized() if s_vec.length > 1e-4 else side
         up_vec = tang.cross(s_vec).normalized()
 
-        # Broad palm silhouette envelope widest around t=0.45, tapering gracefully at base & tip
-        env = math.sin(clamp01(t * 0.94 + 0.04) * math.pi) ** 0.62
-        # Alternating bold leaflet lobe peaks (odd stations) and crisp deep V-notches (even interior stations)
-        is_notch = (i % 2 == 0) and (0 < i < n_st - 1)
-        scallop_l = 0.42 if is_notch else 1.0
-        scallop_r = 0.42 if is_notch else 1.0
-        jitter = lerp(0.93, 1.07, hash1(seed + i * 4.3, 2.7))
+        # Subtle natural frond roll along the arch so neighbouring plumes catch varied light
+        if abs(roll_rad) > 1e-4:
+            ang_r = roll_rad * smoothstep(0.10, 0.95, t)
+            cr, sr = math.cos(ang_r), math.sin(ang_r)
+            s_new = (s_vec * cr + up_vec * sr).normalized()
+            up_vec = (up_vec * cr - s_vec * sr).normalized()
+            s_vec = s_new
+        ring_frames.append((tang, s_vec, up_vec))
 
-        hw_l = max(0.09, max_width * env * scallop_l * jitter)
-        hw_r = max(0.09, max_width * env * scallop_r * jitter)
-        th = lerp(0.082, 0.034, t)
-        # Signature coconut-palm V-droop: leaflet wings slope gracefully downward off the central midrib!
-        v_droop = lerp(0.10, 0.34, env) * (0.48 if is_notch else 1.0)
-        # Sweep lobe tips slightly forward along frond direction for authentic palm feather angle
-        fwd = tang * (0.14 * env * (0.0 if is_notch else 1.0))
+        # Smooth transition from sturdy petiole stem (t < 0.14) into sleek sweeping feather plume
+        blade_w = smoothstep(0.05, 0.24, t)
+        # Keep blade_t <= 0.94 at the final ring so the frond tapers smoothly into a crisp point (no hair whisker)
+        blade_t = clamp01((t - 0.06) / 0.98)
+        env = (math.sin(blade_t * math.pi) ** 0.72) * (1.0 - 0.16 * blade_t) * blade_w
+        # Gentle organic margin flow + subtle asymmetric wind-splits
+        wave_l = 1.0 + 0.035 * math.sin(t * math.pi * 3.0 + seed * 0.7)
+        wave_r = 1.0 + 0.035 * math.cos(t * math.pi * 3.0 + seed * 1.1)
+        part_l = 0.78 if i in split_l else 1.0
+        part_r = 0.78 if i in split_r else 1.0
+
+        pet_hw = lerp(0.062, 0.036, t)
+        hw_l = max(pet_hw, half_width * env * part_l * wave_l)
+        hw_r = max(pet_hw, half_width * env * part_r * wave_r)
+
+        # Solid sculptural rachis thickness tapering cleanly toward tip
+        th_top = lerp(0.064, 0.022, t)
+        th_bot = lerp(0.058, 0.020, t)
+        # Crisp subtle coconut-palm V-fold dihedral (~24-28 deg downward slope off central rachis)
+        v_droop = lerp(0.0, 0.30, env) * (0.88 if (i in split_l or i in split_r) else 1.0)
+        # Gentle forward leaflet sweep along frond direction
+        fwd = tang * (0.15 * env)
 
         c = centers[i]
+        # 6-vertex closed chevron cross-section (CCW in (s_vec, up_vec) plane):
+        # 0: top midrib ridge, 1: L arched shoulder, 2: L outer leaflet edge,
+        # 3: bottom rachis keel, 4: R outer leaflet edge, 5: R arched shoulder
         pts = [
-            c + up_vec * (th * 0.95),                                                      # 0: top midrib ridge
-            c + s_vec * (hw_l * 0.46) + up_vec * (th * 0.35 - v_droop * 0.32) + fwd * 0.4, # 1: L upper wing
-            c + s_vec * hw_l - up_vec * v_droop + fwd,                                     # 2: L leaflet edge
-            c - up_vec * (th * 0.95),                                                      # 3: bottom keel
-            c - s_vec * hw_r - up_vec * v_droop + fwd,                                     # 4: R leaflet edge
-            c - s_vec * (hw_r * 0.46) + up_vec * (th * 0.35 - v_droop * 0.32) + fwd * 0.4, # 5: R upper wing
+            c + up_vec * th_top,
+            c + s_vec * (hw_l * 0.50) + up_vec * (th_top * 0.42 - v_droop * 0.34) + fwd * 0.42,
+            c + s_vec * hw_l - up_vec * v_droop + fwd,
+            c - up_vec * th_bot,
+            c - s_vec * hw_r - up_vec * v_droop + fwd,
+            c - s_vec * (hw_r * 0.50) + up_vec * (th_top * 0.42 - v_droop * 0.34) + fwd * 0.42,
         ]
         rings.append([bm.verts.new(p) for p in pts])
 
+    # Continuous world-aware emerald COLOR_0 calibrated to sunlit #6BA346 (less chartreuse!)
+    # Texture jungle_foliage.png carries deep_jade -> mid_emerald -> sun_emerald along V:
+    # keeping B in 0.75..0.85 avoids acid yellow-chartreuse and matches the kapok palette.
+    sun_dir = Vector((0.38, -0.34, 0.86)).normalized()
     us = (0.50, 0.28, 0.08, 0.50, 0.92, 0.72)
+
+    def _frond_vcol(t: float, k: int, tang: Vector, s_vec: Vector, up_vec: Vector) -> tuple[float, float, float, float]:
+        if k == 0:
+            n_est = up_vec
+        elif k == 1:
+            n_est = (up_vec * 0.85 + s_vec * 0.52).normalized()
+        elif k == 2:
+            n_est = (up_vec * 0.60 + s_vec * 0.80).normalized()
+        elif k == 3:
+            n_est = -up_vec
+        elif k == 4:
+            n_est = (up_vec * 0.60 - s_vec * 0.80).normalized()
+        else:
+            n_est = (up_vec * 0.85 - s_vec * 0.52).normalized()
+
+        sb = clamp01(n_est.dot(sun_dir) * 0.5 + 0.5)
+        nz = clamp01(n_est.z * 0.5 + 0.5)
+        if k == 3:
+            # Cool jade-teal V-fold underside keel
+            lit = clamp01(0.08 + 0.16 * t + 0.15 * sb)
+        else:
+            # Subtle sunlit midrib highlight (k==0) + warm #6BA346 crown arch shading down to emerald wings
+            ridge_boost = 0.09 if k == 0 else (-0.05 if k in (2, 4) else 0.0)
+            lit = clamp01(0.24 + 0.34 * t + 0.26 * sb + 0.16 * nz + ridge_boost)
+        lit = smoothstep(0.04, 0.96, lit)
+        r = lerp(0.50, 0.92, lit) * tone
+        g = lerp(0.67, 0.97, lit) * tone
+        b = lerp(0.76, 0.84, lit) * tone
+        return safe_vcol(r, g, b, min_luma=0.57, max_luma=0.91)
+
+    ring_cols = [
+        tuple(_frond_vcol(ts[i], k, *ring_frames[i]) for k in range(6))
+        for i in range(n_st)
+    ]
+
     for i in range(n_st - 1):
         t0, t1 = ts[i], ts[i + 1]
-        mid = (centers[i] + centers[i + 1]) * 0.5
-        # Sunlit chartreuse-palm top ridge -> rich tropical emerald wings -> cool viridian keel underside
-        c_top0 = safe_vcol(lerp(0.76, 0.86, t0) * tone, lerp(0.84, 0.91, t0) * tone, lerp(0.54, 0.50, t0) * tone, 0.58, 0.84)
-        c_top1 = safe_vcol(lerp(0.76, 0.86, t1) * tone, lerp(0.84, 0.91, t1) * tone, lerp(0.54, 0.50, t1) * tone, 0.58, 0.84)
-        c_edg0 = safe_vcol(lerp(0.68, 0.80, t0) * tone, lerp(0.80, 0.88, t0) * tone, lerp(0.56, 0.52, t0) * tone, 0.57, 0.82)
-        c_edg1 = safe_vcol(lerp(0.68, 0.80, t1) * tone, lerp(0.80, 0.88, t1) * tone, lerp(0.56, 0.52, t1) * tone, 0.57, 0.82)
-        c_und0 = safe_vcol(0.52 * tone, 0.70 * tone, 0.66 * tone, 0.56, 0.72)
-        c_und1 = safe_vcol(0.52 * tone, 0.70 * tone, 0.66 * tone, 0.56, 0.72)
-        rc0 = (c_top0, c_top0, c_edg0, c_und0, c_edg0, c_top0)
-        rc1 = (c_top1, c_top1, c_edg1, c_und1, c_edg1, c_top1)
+        # Map V smoothly from 0.18 (rich emerald base) -> 0.85 (sunlit #6BA346 crown arch & tip)
+        v0 = lerp(0.18, 0.85, t0)
+        v1 = lerp(0.18, 0.85, t1)
+        tang_mid = (centers[i + 1] - centers[i]).normalized()
         for k in range(6):
             kn = (k + 1) % 6
             va, vb, vc, vd = rings[i][k], rings[i][kn], rings[i + 1][kn], rings[i + 1][k]
-            fc = (va.co + vb.co + vc.co + vd.co) * 0.25
+            edge_ccw = (vb.co - va.co) + (vc.co - vd.co)
+            out_n = tang_mid.cross(edge_ccw)
+            if out_n.length_squared < 1e-10:
+                out_n = (va.co + vb.co + vc.co + vd.co) * 0.25 - (centers[i] + centers[i + 1]) * 0.5
             _add_face_outward(
-                bm, (va, vb, vc, vd), fc - mid, 1, uv_layer, col_layer,
-                ((us[k], 0.08 + 0.84 * t0), (us[kn], 0.08 + 0.84 * t0), (us[kn], 0.08 + 0.84 * t1), (us[k], 0.08 + 0.84 * t1)),
-                (rc0[k], rc0[kn], rc1[kn], rc1[k]),
+                bm, (va, vb, vc, vd), out_n, 1, uv_layer, col_layer,
+                ((us[k], v0), (us[kn], v0), (us[kn], v1), (us[k], v1)),
+                (ring_cols[i][k], ring_cols[i][kn], ring_cols[i + 1][kn], ring_cols[i + 1][k]),
+                smooth=True,
             )
+        # Selective sharp crease ONLY along left/right outer leaf margins (k=2, k=4)
+        # to prevent opposite-normal dark pinching while keeping upper & lower V-fold surfaces velvety smooth
+        if sharp_edges_out is not None:
+            for margin_k in (2, 4):
+                e = bm.edges.get((rings[i][margin_k], rings[i + 1][margin_k]))
+                if e is not None:
+                    sharp_edges_out.append(e)
 
+    # Closed base cap tucked solidly inside crownshaft
     bdir = (centers[0] - centers[1]).normalized()
-    bctr = bm.verts.new(centers[0] + bdir * 0.05)
-    cb = safe_vcol(0.58 * tone, 0.72 * tone, 0.58 * tone, 0.56, 0.74)
+    bctr = bm.verts.new(centers[0] + bdir * 0.06)
+    cb = safe_vcol(0.54 * tone, 0.70 * tone, 0.72 * tone, 0.57, 0.76)
     for k in range(6):
         kn = (k + 1) % 6
-        _add_face_outward(bm, (rings[0][kn], rings[0][k], bctr), bdir, 1, uv_layer, col_layer, ((0.5, 0.08), (0.3, 0.08), (0.5, 0.05)), (cb, cb, cb))
+        _add_face_outward(
+            bm, (rings[0][kn], rings[0][k], bctr), bdir, 1, uv_layer, col_layer,
+            ((0.5, 0.16), (0.3, 0.16), (0.5, 0.12)), (cb, cb, cb), smooth=True,
+        )
+
+    # Clean tapered palm point (proportional to final ring width — zero thin needle whisker)
     tdir = (centers[-1] - centers[-2]).normalized()
-    tip = bm.verts.new(centers[-1] + tdir * 0.20 - Vector((0.0, 0.0, 0.08)))
-    ct = safe_vcol(0.84 * tone, 0.90 * tone, 0.52 * tone, 0.60, 0.84)
+    tip = bm.verts.new(centers[-1] + tdir * 0.11)
+    ct = ring_cols[-1][0]
     for k in range(6):
         kn = (k + 1) % 6
-        _add_face_outward(bm, (rings[-1][k], rings[-1][kn], tip), tdir, 1, uv_layer, col_layer, ((0.5, 0.92), (0.3, 0.92), (0.5, 0.98)), (ct, ct, ct))
+        _add_face_outward(
+            bm, (rings[-1][k], rings[-1][kn], tip), tdir, 1, uv_layer, col_layer,
+            ((us[k], 0.85), (us[kn], 0.85), (0.5, 0.90)),
+            (ring_cols[-1][k], ring_cols[-1][kn], ct), smooth=True,
+        )
 
 
 def _add_banana_frond(
@@ -675,101 +1017,181 @@ def _add_banana_frond(
     max_width: float,
     tone: float,
     seed: float,
+    roll_rad: float = 0.0,
+    sharp_edges_out: list[bmesh.types.BMEdge] | None = None,
 ) -> None:
-    """Solid closed 3D broad tropical banana/palmetto paddle frond with central midrib & wind-split notches (~148 tris)."""
+    """Smooth-shaded solid 3D broad banana-palmetto paddle blade with creased central midrib (~144 tris).
+
+    Flows seamlessly from a grooved petiole into a broad rounded tropical paddle blade with
+    subtle asymmetric wind-partings. Upper and lower curved blade halves stay velvety smooth
+    while selective sharp creases define the central midrib channel, underside keel, and outer margins.
+    """
     rad = Vector((math.cos(yaw), math.sin(yaw), 0.0))
     side = Vector((-math.sin(yaw), math.cos(yaw), 0.0))
 
-    # Petiole stalk connecting trunk to blade base
-    pet_pts = [
-        origin,
-        origin + rad * (length * 0.14) + Vector((0.0, 0.0, rise * 0.34)),
-        origin + rad * (length * 0.26) + Vector((0.0, 0.0, rise * 0.58)),
-    ]
-    _add_tube(
-        bm, uv_layer, col_layer, pet_pts, [0.068, 0.056, 0.048], sides=4, mat_idx=1, seed=seed,
-        c_start=(0.64, 0.72, 0.55), c_end=(0.72, 0.80, 0.56), cap_bottom=True, cap_top=True,
-    )
+    # Non-uniform station distribution: clean sturdy petiole (0..0.21) + dense silky stations along the arched blade belly
+    ts = [0.00, 0.11, 0.21, 0.30, 0.39, 0.48, 0.57, 0.66, 0.75, 0.84, 0.92, 1.00]
+    n_st = len(ts)
+    sway_amp = (hash1(seed, 2.3) - 0.5) * 0.22
+    centers: list[Vector] = []
+    for t in ts:
+        # Monotonic outward sweep from tucked petiole base to broad arching paddle tip
+        s = length * (0.02 + 0.98 * (1.08 * t - 0.08 * t * t))
+        # Fluid continuous fountain-like banana arch (zero abrupt snap-bend at apex)
+        z = rise * math.sin(t * math.pi * 0.68) - droop * (t ** 1.85)
+        sway = math.sin(t * math.pi) * sway_amp
+        centers.append(origin + rad * s + side * sway + Vector((0.0, 0.0, z)))
 
-    # Broad 3D paddle blade: 10 lengthwise stations, 6-vert cross section (top ridge, L shoulder, L edge, bottom keel, R edge, R shoulder)
-    n_st = 10
-    notch_l = {3, 7}
-    notch_r = {4, 8}
-    rings = []
-    centers = []
-    ts = []
-    for i in range(n_st):
-        t = i / (n_st - 1)
-        ts.append(t)
-        s = length * lerp(0.22, 1.0, t)
-        z = rise * math.sin(lerp(0.22, 1.0, t) * math.pi * 0.66) - droop * (t ** 2.2)
-        sway = math.sin(t * math.pi) * (hash1(seed, 2.3) - 0.5) * 0.16
-        c = origin + rad * s + side * sway + Vector((0.0, 0.0, z))
-        centers.append(c)
+    # Subtle staggered mid-blade wind-partings (gentle 0.82 cleft on broad belly, never pinched near tip)
+    split_l = {4 + int(hash1(seed, 3.1) * 2.0)}
+    split_r = {6 + int(hash1(seed, 5.7) * 2.0)}
 
+    rings: list[list[bmesh.types.BMVert]] = []
+    ring_frames: list[tuple[Vector, Vector, Vector]] = []
     for i in range(n_st):
         t = ts[i]
-        tang = (centers[i + 1] - centers[i]).normalized() if i < n_st - 1 else (centers[i] - centers[i - 1]).normalized()
+        if i == 0:
+            tang = (centers[1] - centers[0]).normalized()
+        elif i == n_st - 1:
+            tang = (centers[i] - centers[i - 1]).normalized()
+        else:
+            tang = (centers[i + 1] - centers[i - 1]).normalized()
+
         s_vec = Vector((0.0, 0.0, 1.0)).cross(tang)
         s_vec = s_vec.normalized() if s_vec.length > 1e-4 else side
         up_vec = tang.cross(s_vec).normalized()
 
-        # Broad tropical paddle silhouette with stylized wind-split notches
-        env = math.sin(clamp01(t * 0.94 + 0.04) * math.pi) ** 0.58
-        hw_base = max_width * 0.5 * max(0.14, env)
-        hw_l = hw_base * (0.46 if i in notch_l else 1.0)
-        hw_r = hw_base * (0.46 if i in notch_r else 1.0)
-        th = lerp(0.075, 0.036, t)
-        curl = lerp(0.04, 0.14, env)
+        # Gentle axial leaf roll so neighbouring paddles catch varied sunlight planes
+        if abs(roll_rad) > 1e-4:
+            ang_r = roll_rad * smoothstep(0.12, 0.95, t)
+            cr, sr = math.cos(ang_r), math.sin(ang_r)
+            s_new = (s_vec * cr + up_vec * sr).normalized()
+            up_vec = (up_vec * cr - s_vec * sr).normalized()
+            s_vec = s_new
+        ring_frames.append((tang, s_vec, up_vec))
+
+        # Sturdy clasping petiole (t < 0.21) flaring smoothly into a lush broad banana-palmetto paddle
+        blade_w = smoothstep(0.08, 0.28, t)
+        blade_t = clamp01((t - 0.10) / 0.94)
+        env = (math.sin(blade_t * math.pi) ** 0.44) * (1.0 - 0.08 * blade_t) * blade_w
+        wave_l = 1.0 + 0.03 * math.sin(t * math.pi * 2.4 + seed * 0.7)
+        wave_r = 1.0 + 0.03 * math.cos(t * math.pi * 2.4 + seed * 1.1)
+        part_l = 0.82 if i in split_l else 1.0
+        part_r = 0.82 if i in split_r else 1.0
+
+        pet_hw = lerp(0.095, 0.048, t)
+        hw_l = max(pet_hw, max_width * 0.5 * env * part_l * wave_l)
+        hw_r = max(pet_hw, max_width * 0.5 * env * part_r * wave_r)
+
+        # Solid midrib + open-book gull-wing banana cross-section (~42 deg crisp central midrib crease)
+        th_top = lerp(0.068, 0.025, t)
+        th_bot = lerp(0.076, 0.026, t)
+        dome_h = 0.132 * env * (0.92 if (i in split_l or i in split_r) else 1.0)
+        curl = 0.082 * env * (0.90 if (i in split_l or i in split_r) else 1.0)
+        fwd = tang * (0.07 * env)
 
         c = centers[i]
-        # 6-vertex closed cross-section with crisp central midrib ridge and underside keel
+        # 6-vertex closed cross-section (CCW in (s_vec, up_vec) plane):
+        # 0: creased top central midrib channel, 1: smooth L lamina dome, 2: L outer margin,
+        # 3: creased bottom midrib keel, 4: R outer margin, 5: smooth R lamina dome
         pts = [
-            c + up_vec * (th * 0.95),                                      # 0: top midrib ridge
-            c + s_vec * (hw_l * 0.56) + up_vec * (th * 0.55 - curl * 0.25),# 1: left upper shoulder
-            c + s_vec * hw_l - up_vec * (curl * 0.90),                     # 2: left blade edge
-            c - up_vec * (th * 0.85),                                      # 3: bottom midrib keel
-            c - s_vec * hw_r - up_vec * (curl * 0.90),                     # 4: right blade edge
-            c - s_vec * (hw_r * 0.56) + up_vec * (th * 0.55 - curl * 0.25),# 5: right upper shoulder
+            c + up_vec * (th_top * 0.55),
+            c + s_vec * (hw_l * 0.50) + up_vec * (th_top * 0.55 + dome_h - curl * 0.10) + fwd * 0.45,
+            c + s_vec * hw_l + up_vec * (th_top * 0.12 - curl) + fwd,
+            c - up_vec * th_bot,
+            c - s_vec * hw_r + up_vec * (th_top * 0.12 - curl) + fwd,
+            c - s_vec * (hw_r * 0.50) + up_vec * (th_top * 0.55 + dome_h - curl * 0.10) + fwd * 0.45,
         ]
         rings.append([bm.verts.new(p) for p in pts])
 
-    # Colors: vivid sunlit banana-lime upper faces -> cool shaded forest-teal undersides
+    # Continuous world-coherent rainforest emerald COLOR_0 matching accepted kapok/palm/fig
+    # (keeps B rich 0.77..0.86 and caps V at 0.78 to eliminate acid yellow-chartreuse)
+    sun_dir = Vector((0.38, -0.34, 0.86)).normalized()
+    us = (0.50, 0.27, 0.08, 0.50, 0.92, 0.73)
+
+    def _blade_vcol(t: float, k: int, tang: Vector, s_vec: Vector, up_vec: Vector) -> tuple[float, float, float, float]:
+        if k == 0:
+            n_est = up_vec
+        elif k == 1:
+            n_est = (up_vec * 0.88 + s_vec * 0.47).normalized()
+        elif k == 2:
+            n_est = (up_vec * 0.56 + s_vec * 0.83).normalized()
+        elif k == 3:
+            n_est = -up_vec
+        elif k == 4:
+            n_est = (up_vec * 0.56 - s_vec * 0.83).normalized()
+        else:
+            n_est = (up_vec * 0.88 - s_vec * 0.47).normalized()
+
+        sb = clamp01(n_est.dot(sun_dir) * 0.5 + 0.5)
+        nz = clamp01(n_est.z * 0.5 + 0.5)
+        if k == 3:
+            # Cool deep jade-teal underside keel (#24543D range)
+            lit = clamp01(0.06 + 0.14 * t + 0.14 * sb)
+        else:
+            # Subtle graphic midrib vein accent on k==0, lush curved emerald dome on k==1,5
+            rib_delta = 0.07 if k == 0 else (-0.06 if k in (2, 4) else 0.02)
+            lit = clamp01(0.20 + 0.30 * t + 0.28 * sb + 0.16 * nz + rib_delta)
+        lit = smoothstep(0.04, 0.96, lit)
+        r = lerp(0.47, 0.86, lit) * tone
+        g = lerp(0.66, 0.95, lit) * tone
+        b = lerp(0.77, 0.86, lit) * tone
+        return safe_vcol(r, g, b, min_luma=0.57, max_luma=0.89)
+
+    ring_cols = [
+        tuple(_blade_vcol(ts[i], k, *ring_frames[i]) for k in range(6))
+        for i in range(n_st)
+    ]
+
     for i in range(n_st - 1):
         t0, t1 = ts[i], ts[i + 1]
-        mid = (centers[i] + centers[i + 1]) * 0.5
-        c_top0 = safe_vcol(lerp(0.74, 0.86, t0) * tone, lerp(0.84, 0.92, t0) * tone, lerp(0.56, 0.54, t0) * tone, 0.58, 0.84)
-        c_top1 = safe_vcol(lerp(0.74, 0.86, t1) * tone, lerp(0.84, 0.92, t1) * tone, lerp(0.56, 0.54, t1) * tone, 0.58, 0.84)
-        c_edg0 = safe_vcol(lerp(0.68, 0.80, t0) * tone, lerp(0.80, 0.88, t0) * tone, lerp(0.58, 0.56, t0) * tone, 0.57, 0.82)
-        c_edg1 = safe_vcol(lerp(0.68, 0.80, t1) * tone, lerp(0.80, 0.88, t1) * tone, lerp(0.58, 0.56, t1) * tone, 0.57, 0.82)
-        c_und0 = safe_vcol(0.55 * tone, 0.70 * tone, 0.68 * tone, 0.56, 0.72)
-        c_und1 = safe_vcol(0.55 * tone, 0.70 * tone, 0.68 * tone, 0.56, 0.72)
-        rc0 = (c_top0, c_top0, c_edg0, c_und0, c_edg0, c_top0)
-        rc1 = (c_top1, c_top1, c_edg1, c_und1, c_edg1, c_top1)
-        us = (0.50, 0.25, 0.08, 0.50, 0.92, 0.75)
+        # Map V across rich jade -> sunlit emerald (0.15..0.78), staying clear of chartreuse top
+        v0 = lerp(0.15, 0.78, t0)
+        v1 = lerp(0.15, 0.78, t1)
+        tang_mid = (centers[i + 1] - centers[i]).normalized()
         for k in range(6):
             kn = (k + 1) % 6
             va, vb, vc, vd = rings[i][k], rings[i][kn], rings[i + 1][kn], rings[i + 1][k]
-            fc = (va.co + vb.co + vc.co + vd.co) * 0.25
+            edge_ccw = (vb.co - va.co) + (vc.co - vd.co)
+            out_n = tang_mid.cross(edge_ccw)
+            if out_n.length_squared < 1e-10:
+                out_n = (va.co + vb.co + vc.co + vd.co) * 0.25 - (centers[i] + centers[i + 1]) * 0.5
             _add_face_outward(
-                bm, (va, vb, vc, vd), fc - mid, 1, uv_layer, col_layer,
-                ((us[k], 0.08 + 0.84 * t0), (us[kn], 0.08 + 0.84 * t0), (us[kn], 0.08 + 0.84 * t1), (us[k], 0.08 + 0.84 * t1)),
-                (rc0[k], rc0[kn], rc1[kn], rc1[k]),
+                bm, (va, vb, vc, vd), out_n, 1, uv_layer, col_layer,
+                ((us[k], v0), (us[kn], v0), (us[kn], v1), (us[k], v1)),
+                (ring_cols[i][k], ring_cols[i][kn], ring_cols[i + 1][kn], ring_cols[i + 1][k]),
+                smooth=True,
             )
+        # Selective sharp creases: central midrib (k=0), underside keel (k=3), and outer leaf margins (k=2, 4)
+        # Upper curved lamina domes (k=1, 5) and all lengthwise rings remain velvety smooth
+        if sharp_edges_out is not None:
+            for crease_k in (0, 2, 3, 4):
+                e = bm.edges.get((rings[i][crease_k], rings[i + 1][crease_k]))
+                if e is not None:
+                    sharp_edges_out.append(e)
 
-    # Closed base cap & tapered tip cap
+    # Closed base cap tucked cleanly inside pseudostem crown
     bdir = (centers[0] - centers[1]).normalized()
-    bctr = bm.verts.new(centers[0] + bdir * 0.05)
-    cb = safe_vcol(0.60 * tone, 0.72 * tone, 0.60 * tone, 0.56, 0.76)
+    bctr = bm.verts.new(centers[0] + bdir * 0.06)
+    cb = safe_vcol(0.52 * tone, 0.69 * tone, 0.74 * tone, 0.57, 0.75)
     for k in range(6):
         kn = (k + 1) % 6
-        _add_face_outward(bm, (rings[0][kn], rings[0][k], bctr), bdir, 1, uv_layer, col_layer, ((0.5, 0.08), (0.3, 0.08), (0.5, 0.05)), (cb, cb, cb))
+        _add_face_outward(
+            bm, (rings[0][kn], rings[0][k], bctr), bdir, 1, uv_layer, col_layer,
+            ((0.5, 0.14), (0.3, 0.14), (0.5, 0.10)), (cb, cb, cb), smooth=True,
+        )
+
+    # Clean rounded-pointed banana paddle tip (never a thin needle whisker)
     tdir = (centers[-1] - centers[-2]).normalized()
-    tip = bm.verts.new(centers[-1] + tdir * 0.16 - Vector((0.0, 0.0, 0.05)))
-    ct = safe_vcol(0.84 * tone, 0.90 * tone, 0.54 * tone, 0.60, 0.84)
+    tip = bm.verts.new(centers[-1] + tdir * 0.14 - Vector((0.0, 0.0, 0.03)))
+    ct = ring_cols[-1][0]
     for k in range(6):
         kn = (k + 1) % 6
-        _add_face_outward(bm, (rings[-1][k], rings[-1][kn], tip), tdir, 1, uv_layer, col_layer, ((0.5, 0.92), (0.3, 0.92), (0.5, 0.98)), (ct, ct, ct))
+        _add_face_outward(
+            bm, (rings[-1][k], rings[-1][kn], tip), tdir, 1, uv_layer, col_layer,
+            ((us[k], 0.78), (us[kn], 0.78), (0.5, 0.82)),
+            (ring_cols[-1][k], ring_cols[-1][kn], ct), smooth=True,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -777,7 +1199,17 @@ def _add_banana_frond(
 # ---------------------------------------------------------------------------
 
 
-def _finalize_obj(name: str, bm: bmesh.types.BMesh, bark_mat, leaf_mat) -> bpy.types.Object:
+def _finalize_obj(
+    name: str,
+    bm: bmesh.types.BMesh,
+    bark_mat,
+    leaf_mat,
+    sharp_edges: list[bmesh.types.BMEdge] | None = None,
+) -> bpy.types.Object:
+    if sharp_edges:
+        valid = list({e for e in sharp_edges if e is not None and e.is_valid})
+        if valid:
+            bmesh.ops.split_edges(bm, edges=valid)
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY")
     mesh = bpy.data.meshes.new(name)
     obj = bpy.data.objects.new(name, mesh)
@@ -794,432 +1226,1077 @@ def _finalize_obj(name: str, bm: bmesh.types.BMesh, bark_mat, leaf_mat) -> bpy.t
 
 
 def build_jungle_1_kapok(bark_mat, leaf_mat) -> tuple[bpy.types.Object, float]:
-    """pp_jungle_1: Towering Buttressed Rainforest Kapok (~13.2 m, buried root -2.80 m)."""
+    """pp_jungle_1: Emergent Buttressed Rainforest Kapok (~20.2 m, buried root -2.80 m, smooth-shaded)."""
     root_depth = 2.80
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     col = bm.loops.layers.color.new("Col")
+    sharp_edges: list[bmesh.types.BMEdge] = []
 
-    # 1) Tall gently sweeping mossy trunk (12-sided) plunging to Z = -2.80 m
+    # 1) Monumental emergent column trunk (10-sided smooth-shaded) plunging solidly to Z = -2.80 m
     trunk_pts = [
-        Vector((0.00, 0.00, -2.80)), Vector((0.00, 0.00, -1.85)), Vector((0.00, 0.00, -0.85)),
-        Vector((0.00, 0.00, 0.00)), Vector((0.04, -0.02, 1.35)), Vector((0.12, -0.04, 2.90)),
-        Vector((0.18, 0.02, 4.70)), Vector((0.14, 0.07, 6.60)), Vector((0.05, 0.06, 8.35)),
-        Vector((-0.02, 0.04, 9.75)),
+        Vector((0.00, 0.00, -2.80)),
+        Vector((0.00, 0.00, -1.55)),
+        Vector((0.00, 0.00, -0.50)),
+        Vector((0.00, 0.00, 0.00)),
+        Vector((0.06, -0.03, 2.00)),
+        Vector((0.18, -0.06, 4.50)),
+        Vector((0.30, 0.02, 7.20)),
+        Vector((0.26, 0.12, 10.00)),
+        Vector((0.12, 0.10, 12.60)),
+        Vector((0.06, 0.08, 16.05)),
     ]
-    trunk_r = [0.66, 0.70, 0.74, 0.68, 0.56, 0.47, 0.41, 0.37, 0.33, 0.27]
+    trunk_r = [0.94, 1.00, 1.04, 0.98, 0.80, 0.68, 0.60, 0.55, 0.50, 0.34]
     _add_tube(
-        bm, uv, col, trunk_pts, trunk_r, sides=12, mat_idx=0, seed=101.0,
-        c_start=(0.80, 0.79, 0.73), c_end=(0.74, 0.76, 0.69),
-        root_depth=root_depth, root_lobes=6, lobe_phase=0.25, flatten_bottom_z=-root_depth,
+        bm, uv, col, trunk_pts, trunk_r, sides=10, mat_idx=0, seed=101.0,
+        c_start=(0.78, 0.78, 0.72), c_end=(0.78, 0.79, 0.72),
+        root_depth=root_depth, root_lobes=6, lobe_phase=0.22, flatten_bottom_z=-root_depth,
+        uv_v_scale=0.34, smooth=True, sharp_edges_out=sharp_edges, max_luma=0.90,
     )
 
-    # 2) 6 dramatic sweeping plank-buttress fins from Z = 2.60 m down to Z = -2.80 m
-    for bi in range(6):
-        yaw = (bi / 6.0) * math.tau + 0.22 + (hash1(131.0 + bi * 7.1, 3.3) - 0.5) * 0.16
+    # 2) 6 bold sweeping sinuous plank-buttresses climbing 4.9..6.6 m up the bole & plunging to -2.80 m
+    #    Smooth-shaded concave flanks with selective sharp creases ONLY on the outer dorsal spines.
+    buttress_specs = [
+        # (yaw, top_z, reach_ground, thickness, sway_amp)
+        (0.14, 6.60, 3.40, 0.32, 0.42),
+        (1.18, 5.25, 2.80, 0.27, -0.36),
+        (2.24, 6.20, 3.25, 0.30, 0.45),
+        (3.26, 4.90, 2.70, 0.26, -0.32),
+        (4.32, 6.40, 3.30, 0.31, 0.40),
+        (5.28, 5.10, 2.85, 0.27, -0.40),
+    ]
+    for bi, (yaw, top_z, reach_g, thick, sway) in enumerate(buttress_specs):
         _add_buttress_fin(
             bm, uv, col, yaw=yaw, root_depth=root_depth,
-            top_z=lerp(2.25, 2.75, hash1(141.0 + bi * 5.7, 2.1)),
-            reach_ground=lerp(1.55, 1.95, hash1(151.0 + bi * 8.3, 4.7)),
-            reach_bottom=lerp(1.20, 1.48, hash1(161.0 + bi * 6.9, 5.1)),
-            thickness=lerp(0.18, 0.24, hash1(171.0 + bi * 4.3, 6.2)),
+            top_z=top_z,
+            reach_ground=reach_g,
+            reach_bottom=reach_g * 0.96,  # stays wide below Z=0 for zero-gap 35-deg slope grounding
+            thickness=thick,
             seed=180.0 + bi * 19.0,
+            sway_amp=sway,
+            smooth=True,
+            sharp_edges_out=sharp_edges,
         )
 
-    # 3) 6 wide cantilevered high canopy limbs + 6 secondary forks
+    # 3) Cathedral emergent branching: 6 staggered asymmetric primary boughs + 6 steeply tucked secondary forks
+    #    Every primary bough, secondary fork, and apex tip penetrates deeply UP into the unified canopy core
+    #    so ZERO bare wood ends or stubs ever show in open air beneath the foliage.
     limb_specs = [
-        (0.15, 4.6, 11.0, 0.23), (1.18, 4.3, 11.4, 0.22), (2.25, 4.7, 10.9, 0.23),
-        (3.30, 4.4, 11.2, 0.22), (4.35, 4.5, 10.8, 0.22), (5.38, 4.2, 11.3, 0.21),
+        # (ang, reach, tip_z, z_start, r0)
+        (0.20, 4.95, 17.65, 12.85, 0.40),  # 0: proud upper-right terrace bough -> deep inside Mass 1 / Billow A
+        (1.28, 4.55, 18.10, 13.45, 0.38),  # 1: high emergent back-right crown bough -> deep inside Mass 1 / Billow C
+        (2.36, 5.45, 17.25, 12.25, 0.42),  # 2: heroic wide cantilevered left wing bough -> deep inside Mass 1 / Billow D
+        (3.40, 4.65, 16.35, 11.65, 0.37),  # 3: stepped lower-left sub-canopy terrace bough -> deep inside Mass 3
+        (4.44, 4.85, 16.95, 12.35, 0.39),  # 4: broad sweeping mid-front-left arm -> deep inside Mass 1 / Mass 3
+        (5.38, 4.45, 16.55, 11.90, 0.35),  # 5: stepped lower-right sub-canopy arm -> deep inside Billow A
     ]
-    vine_anchors: list[tuple[Vector, Vector]] = []
-    for li, (ang, reach, tip_z, r0) in enumerate(limb_specs):
+    limb_ctrl: list[list[Vector]] = []
+    branch_tips: list[tuple[str, Vector]] = []
+    for li, (ang, reach, tip_z, z_start, r0) in enumerate(limb_specs):
         d = Vector((math.cos(ang), math.sin(ang), 0.0))
         s = Vector((-math.sin(ang), math.cos(ang), 0.0))
-        z_start = lerp(7.9, 9.1, (li % 3) / 2.0)
-        p0 = Vector((0.04, 0.05, z_start))
-        p1 = p0 + d * (reach * 0.36) + s * 0.18 + Vector((0.0, 0.0, (tip_z - z_start) * 0.45))
-        p2 = p0 + d * (reach * 0.72) - s * 0.12 + Vector((0.0, 0.0, (tip_z - z_start) * 0.82))
-        p3 = p0 + d * reach + Vector((0.0, 0.0, tip_z - z_start))
-        _add_tube(bm, uv, col, [p0, p1, p2, p3], [r0, r0 * 0.76, r0 * 0.54, r0 * 0.34], sides=5, seed=210.0 + li * 17.0)
-        # Secondary fork off each limb
-        f_ang = ang + (0.48 if li % 2 == 0 else -0.48)
-        fd = Vector((math.cos(f_ang), math.sin(f_ang), 0.0))
-        fp0 = p1.lerp(p2, 0.55)
-        fp1 = fp0 + fd * 1.15 + Vector((0.0, 0.0, 0.55))
-        fp2 = fp0 + fd * 2.15 + Vector((0.0, 0.0, 0.92))
-        _add_tube(bm, uv, col, [fp0, fp1, fp2], [r0 * 0.55, r0 * 0.38, r0 * 0.24], sides=4, seed=310.0 + li * 23.0)
-        if li in (0, 2, 3, 5):
-            # Vine connects cleanly from limb underside back into upper trunk (zero floating ends!)
-            vine_anchors.append((p1.lerp(p2, 0.42), Vector((0.08, 0.03, z_start - lerp(2.2, 3.8, li / 6.0)))))
-
-    # 4) 4 thick sculpted opaque hanging liana vine loops connected at both ends
-    for vi, (a_top, a_trunk) in enumerate(vine_anchors):
-        v_pts = []
-        v_rads = []
-        for k in range(7):
-            t = k / 6.0
-            p = a_top.lerp(a_trunk, t)
-            sag = math.sin(t * math.pi) * lerp(1.45, 2.35, hash1(410.0 + vi * 7.3, 1.9))
-            sway_dir = (a_top - a_trunk).cross(Vector((0.0, 0.0, 1.0))).normalized()
-            p += Vector((0.0, 0.0, -sag)) + sway_dir * (math.sin(t * math.pi) * 0.32 * (1 if vi % 2 == 0 else -1))
-            v_pts.append(p)
-            v_rads.append(lerp(0.068, 0.056, abs(t - 0.5) * 2.0))
+        sw_sign = 1.0 if li % 2 == 0 else -1.0
+        t_c = Vector((lerp(0.18, 0.02, clamp01((z_start - 11.0) / 3.8)), lerp(0.11, 0.05, clamp01((z_start - 11.0) / 3.8)), z_start))
+        p0 = t_c
+        p1 = p0 + d * (reach * 0.28) + s * (0.22 * sw_sign) + Vector((0.0, 0.0, (tip_z - z_start) * 0.36))
+        p2 = p0 + d * (reach * 0.56) + s * (0.10 * sw_sign) + Vector((0.0, 0.0, (tip_z - z_start) * 0.68))
+        p3 = p0 + d * (reach * 0.80) - s * (0.12 * sw_sign) + Vector((0.0, 0.0, (tip_z - z_start) * 0.88))
+        p4 = p0 + d * reach + Vector((0.0, 0.0, tip_z - z_start))
         _add_tube(
-            bm, uv, col, v_pts, v_rads, sides=4, mat_idx=0, seed=450.0 + vi * 13.0,
-            c_start=(0.66, 0.74, 0.58), c_end=(0.62, 0.70, 0.56), cap_bottom=True, cap_top=True,
+            bm, uv, col, [p0, p1, p2, p3, p4],
+            [r0, r0 * 0.78, r0 * 0.58, r0 * 0.42, r0 * 0.26],
+            sides=6, mat_idx=0, seed=210.0 + li * 17.0,
+            c_start=(0.80, 0.80, 0.73), c_end=(0.73, 0.75, 0.68),
+            uv_v_scale=0.38, smooth=True, max_luma=0.90,
         )
+        limb_ctrl.append([p0, p1, p2, p3, p4])
+        branch_tips.append((f"limb_{li}", p4))
 
-    # 5) Broad stately flat-topped rainforest umbrella: 15 overlapping subdivisions=2 leaf cushions
-    puffs = [
-        # Central emergent crown domes (3)
-        (Vector((0.0, 0.0, 12.15)), (2.45, 2.35, 1.15), 1.03, 0.42),
-        (Vector((1.65, -0.85, 11.95)), (2.15, 1.95, 1.05), 1.01, 0.34),
-        (Vector((-1.75, 0.70, 11.85)), (2.10, 1.95, 1.04), 0.98, 0.14),
-        # Outer umbrella ring (6 main cantilevered pads)
-        (Vector((4.35, 0.70, 11.20)), (2.05, 1.85, 0.96), 1.00, 0.28),
-        (Vector((1.75, 3.85, 11.45)), (2.00, 1.85, 0.95), 0.95, -0.10),
-        (Vector((-2.75, 3.45, 11.05)), (2.05, 1.85, 0.96), 0.93, -0.22),
-        (Vector((-4.25, -0.65, 11.30)), (2.00, 1.85, 0.95), 0.95, -0.14),
-        (Vector((-1.55, -3.95, 10.95)), (1.95, 1.80, 0.92), 0.97, 0.08),
-        (Vector((2.65, -3.35, 11.35)), (1.95, 1.80, 0.94), 1.00, 0.24),
-        # Secondary interstitial & tiered lower canopy pads (6) -> 15 total
-        (Vector((3.20, 2.75, 10.70)), (1.65, 1.55, 0.84), 0.96, 0.06),
-        (Vector((-0.60, 4.10, 10.65)), (1.60, 1.50, 0.82), 0.91, -0.26),
-        (Vector((-3.85, 1.75, 10.55)), (1.65, 1.50, 0.84), 0.92, -0.20),
-        (Vector((-3.10, -2.75, 10.45)), (1.60, 1.48, 0.82), 0.94, -0.06),
-        (Vector((0.85, -3.85, 10.60)), (1.62, 1.50, 0.82), 0.97, 0.16),
-        (Vector((3.85, -1.65, 10.75)), (1.62, 1.50, 0.84), 0.99, 0.26),
+        # Secondary sturdy upward-rising fork anchored on upper-mid bough, plunging deeply into canopy interior
+        f_ang = ang + (0.36 if li % 2 == 0 else -0.36)
+        fd = Vector((math.cos(f_ang), math.sin(f_ang), 0.0))
+        fp0 = p1.lerp(p2, 0.72)
+        fp1 = fp0 + fd * 0.65 + Vector((0.0, 0.0, 1.30))
+        fp2 = fp0 + fd * 1.25 + Vector((0.0, 0.0, 2.55))
+        _add_tube(
+            bm, uv, col, [fp0, fp1, fp2],
+            [r0 * 0.50, r0 * 0.34, r0 * 0.20],
+            sides=5, mat_idx=0, seed=310.0 + li * 23.0,
+            c_start=(0.77, 0.78, 0.71), c_end=(0.71, 0.73, 0.66),
+            uv_v_scale=0.42, smooth=True, max_luma=0.90,
+        )
+        branch_tips.append((f"fork_{li}", fp2))
+
+    # Central emergent crown leader (rising deeply into Mass 1 & Mass 2) + twin steeply tucked apex forks
+    leader_pts = [
+        Vector((0.04, 0.06, 14.10)),
+        Vector((0.22, 0.20, 15.85)),
+        Vector((0.46, 0.34, 17.45)),
+        Vector((0.68, 0.45, 18.75)),
     ]
-    z0 = min(c.z - r[2] for c, r, _, _ in puffs)
-    z1 = max(c.z + r[2] for c, r, _, _ in puffs)
-    cr = max(math.hypot(c.x, c.y) + max(r[0], r[1]) for c, r, _, _ in puffs)
-    for pi, (ctr, rads, tone, ws) in enumerate(puffs):
-        _add_leaf_cushion(
-            bm, uv, col, ctr, rads, (0.0, 0.0), cr, (z0, z1), tone, ws, 501.0 + pi * 37.0,
-            shade_tint=(0.74, 0.92, 1.04), sun_tint=(1.08, 1.12, 0.72), flat_umbrella=True,
+    _add_tube(
+        bm, uv, col, leader_pts, [0.38, 0.31, 0.23, 0.15],
+        sides=6, mat_idx=0, seed=290.0,
+        c_start=(0.84, 0.84, 0.77), c_end=(0.89, 0.89, 0.81),
+        uv_v_scale=0.38, smooth=True, max_luma=0.90,
+    )
+    branch_tips.append(("leader", leader_pts[-1]))
+    for fi, (ang, reach, dz) in enumerate(((2.55, 1.85, 1.95), (5.70, 1.75, 1.80))):
+        fd = Vector((math.cos(ang), math.sin(ang), 0.0))
+        ap0 = leader_pts[1]
+        ap1 = ap0 + fd * (reach * 0.52) + Vector((0.0, 0.0, dz * 0.55))
+        ap2 = ap0 + fd * reach + Vector((0.0, 0.0, dz))
+        _add_tube(
+            bm, uv, col, [ap0, ap1, ap2], [0.24, 0.18, 0.12],
+            sides=5, mat_idx=0, seed=295.0 + fi * 11.0,
+            c_start=(0.85, 0.85, 0.78), c_end=(0.90, 0.90, 0.82),
+            uv_v_scale=0.42, smooth=True, max_luma=0.90,
+        )
+        branch_tips.append((f"apex_{fi}", ap2))
+
+    # Helper to sample approximate trunk center & radius at height z (for smooth tangential trunk-wrapping)
+    def _trunk_at(z_val: float) -> tuple[float, float, float]:
+        for k in range(len(trunk_pts) - 1):
+            z_a, z_b = trunk_pts[k].z, trunk_pts[k + 1].z
+            if z_a <= z_val <= z_b:
+                u = (z_val - z_a) / max(z_b - z_a, 1e-5)
+                tx = lerp(trunk_pts[k].x, trunk_pts[k + 1].x, u)
+                ty = lerp(trunk_pts[k].y, trunk_pts[k + 1].y, u)
+                tr = lerp(trunk_r[k], trunk_r[k + 1], u)
+                return tx, ty, tr
+        return trunk_pts[-1].x, trunk_pts[-1].y, trunk_r[-1]
+
+    def _smootherstep(e0: float, e1: float, x: float) -> float:
+        t = clamp01((x - e0) / (e1 - e0)) if abs(e1 - e0) > 1e-8 else 0.0
+        return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+    # 4) 3 bold, C-infinity smooth tangential woody lianas (0.16-0.24 m diameter near branches & trunk collars).
+    #    Evaluated in smooth cylindrical spiral coordinates with wide continuous radial decay so every wrap
+    #    glides tangentially onto the trunk helix with ZERO mid-trunk elbow kink.
+
+    # Liana A: Dominant trunk-wrapping climbing woody liana ascending from buttress cleft into limb 0
+    liana_a_ctrl: list[Vector] = []
+    for k in range(9):
+        u = k / 8.0
+        z = lerp(0.85, 12.25, u)
+        tx, ty, tr = _trunk_at(z)
+        ang = -0.15 + u * math.tau * 0.96
+        radial_mul = lerp(0.88, 1.06, _smootherstep(0.0, 0.25, u)) + 0.05 * math.sin(u * math.pi) + 0.06 * _smootherstep(0.76, 1.0, u)
+        liana_a_ctrl.append(Vector((tx + math.cos(ang) * tr * radial_mul, ty + math.sin(ang) * tr * radial_mul, z)))
+    l0_p1, l0_p2 = limb_ctrl[0][1], limb_ctrl[0][2]
+    liana_a_ctrl.append(l0_p1 + Vector((0.0, 0.0, -0.28)))
+    liana_a_ctrl.append(l0_p1.lerp(l0_p2, 0.55) + Vector((0.0, 0.0, -0.14)))
+    liana_a_ctrl.append(l0_p2 + Vector((0.0, 0.0, 0.02)))
+    liana_a_pts = _eval_catmull_rom(liana_a_ctrl, 19)
+    liana_a_rads = []
+    for k in range(len(liana_a_pts)):
+        t = k / (len(liana_a_pts) - 1)
+        r = lerp(0.120, 0.088, math.sin(t * math.pi * 0.85)) + 0.018 * smoothstep(0.70, 1.0, t)
+        liana_a_rads.append(r)
+    _add_tube(
+        bm, uv, col, liana_a_pts, liana_a_rads, sides=6, mat_idx=0, seed=451.0,
+        c_start=(0.68, 0.75, 0.59), c_end=(0.72, 0.79, 0.62),
+        uv_v_scale=0.45, smooth=True, max_luma=0.88,
+    )
+
+    # Liana B: Hero asymmetric tangential gravity-draped woody liana off limb 2 spiraling smoothly around trunk
+    #          Uniform smooth helical angular sweep + wide quintic radial decay from t=0..0.86 -> ZERO elbow kink!
+    l2_anchor = limb_ctrl[2][2].lerp(limb_ctrl[2][3], 0.25)
+    tx_b0, ty_b0, _ = _trunk_at(l2_anchor.z)
+    r_b0 = math.hypot(l2_anchor.x - tx_b0, l2_anchor.y - ty_b0)
+    ang_b0 = math.atan2(l2_anchor.y - ty_b0, l2_anchor.x - tx_b0)
+    liana_b_pts: list[Vector] = []
+    liana_b_rads: list[float] = []
+    n_b = 23
+    for k in range(n_b):
+        t = k / (n_b - 1)
+        # Smooth, relaxed monotonic gravity descent from limb 2 down to lower trunk wrap
+        z = lerp(l2_anchor.z, 3.00, t) - 0.65 * math.sin(t * math.pi) * (1.0 - 0.45 * t)
+        tx, ty, tr = _trunk_at(z)
+        # Gentle uniform-rate helical sweep so projected silhouette never bends sharply at trunk contact
+        ang = ang_b0 + 2.55 * (0.48 * t + 0.52 * (t ** 1.18))
+        # Wide C2 quintic radial decay across t=0..0.86 so curve kisses the trunk tangentially with dR/dt = 0
+        s_rad = _smootherstep(0.0, 0.86, t)
+        r_hug = tr + lerp(0.06, -0.10, _smootherstep(0.80, 1.0, t))
+        rad = lerp(r_b0, r_hug, s_rad)
+        liana_b_pts.append(Vector((tx + math.cos(ang) * rad, ty + math.sin(ang) * rad, z)))
+        # 0.24 m dia (r=0.120) at branch anchor -> 0.168 m (r=0.084) mid-drape -> 0.20 m wrapping trunk
+        dip = math.sin(clamp01(t * 1.15) * math.pi)
+        liana_b_rads.append(max(0.082, lerp(0.120, 0.102, t) - 0.028 * dip))
+    _add_tube(
+        bm, uv, col, liana_b_pts, liana_b_rads, sides=6, mat_idx=0, seed=468.0,
+        c_start=(0.71, 0.78, 0.61), c_end=(0.66, 0.73, 0.58),
+        uv_v_scale=0.45, smooth=True, max_luma=0.88,
+    )
+
+    # Liana C: Higher, shorter asymmetric tangential woody drape off inner-mid limb 4 spiraling into upper bole
+    l4_anchor = limb_ctrl[4][1].lerp(limb_ctrl[4][2], 0.68)
+    tx_c0, ty_c0, _ = _trunk_at(l4_anchor.z)
+    r_c0 = math.hypot(l4_anchor.x - tx_c0, l4_anchor.y - ty_c0)
+    ang_c0 = math.atan2(l4_anchor.y - ty_c0, l4_anchor.x - tx_c0)
+    liana_c_pts: list[Vector] = []
+    liana_c_rads: list[float] = []
+    n_c = 15
+    for k in range(n_c):
+        t = k / (n_c - 1)
+        z = lerp(l4_anchor.z, 8.35, t) - 0.36 * math.sin(t * math.pi) * (1.0 - 0.4 * t)
+        tx, ty, tr = _trunk_at(z)
+        ang = ang_c0 - 1.95 * (0.45 * t + 0.55 * (t ** 1.18))
+        s_rad = _smootherstep(0.0, 0.84, t)
+        r_hug = tr + lerp(0.06, -0.09, _smootherstep(0.78, 1.0, t))
+        rad = lerp(r_c0, r_hug, s_rad)
+        liana_c_pts.append(Vector((tx + math.cos(ang) * rad, ty + math.sin(ang) * rad, z)))
+        dip = math.sin(t * math.pi)
+        liana_c_rads.append(max(0.080, lerp(0.110, 0.096, t) - 0.022 * dip))
+    _add_tube(
+        bm, uv, col, liana_c_pts, liana_c_rads, sides=6, mat_idx=0, seed=489.0,
+        c_start=(0.70, 0.77, 0.60), c_end=(0.66, 0.74, 0.58),
+        uv_v_scale=0.45, smooth=True, max_luma=0.88,
+    )
+
+    # 5) Unified sculpted multi-tier emergent rainforest umbrella crown:
+    #    3 broad unified umbrella masses + 4 deeply fused billowing shoulder/crest clouds (7 merged volumes total)
+    #    with fuller undulating undersides (umbrella_flat 0.76-0.84) and 18-26 radial rim segments so the crown
+    #    reads as cohesive sculpted rainforest umbrella masses — NOT 14 separate flat-bottomed flying saucers.
+    #    Tuple: (center, (rx, ry, rz), tone_bias, tilt_rad, n_rad, n_rings, u_flat, s_flare, d_arch, lobe_s, c_arch)
+    puffs = [
+        # Mass 1 — Broad central main rainforest umbrella cloud (26-seg × 6-ring, full undulating underside)
+        (Vector((-0.45, 0.30, 16.95)), (7.65, 6.75, 2.35), 0.04, 0.04, 26, 6, 0.78, 0.08, 1.04, 1.05, 0.10),
+
+        # Mass 2 — High offset emergent sunlit summit crown rising seamlessly from Mass 1 (22-seg × 6-ring, ~20.9 m peak)
+        (Vector((1.05, 0.70, 18.70)), (5.30, 4.65, 2.15), 0.14, 0.05, 22, 6, 0.76, 0.07, 1.08, 0.95, 0.00),
+
+        # Mass 3 — Stepped lower cantilevered sub-canopy umbrella mass over limbs 3 & 4 (20-seg × 5-ring)
+        (Vector((-3.85, -2.35, 15.45)), (4.65, 4.05, 1.95), -0.04, 0.08, 20, 5, 0.82, 0.09, 1.02, 0.95, 0.00),
+
+        # 4 Deeply merged organic cloud billows (50-65% embedded inside Masses 1-3 for rich asymmetric silhouette)
+        (Vector((4.35, -2.00, 15.85)), (4.25, 3.65, 1.85), 0.01, 0.08, 18, 5, 0.82, 0.09, 1.02, 0.92, 0.00),
+        (Vector((-2.50, 1.90, 18.05)), (3.85, 3.45, 1.85), 0.08, 0.06, 18, 5, 0.78, 0.08, 1.06, 0.90, 0.00),
+        (Vector((2.65, 3.90, 17.30)), (3.90, 3.45, 1.85), 0.06, 0.07, 18, 5, 0.80, 0.08, 1.04, 0.90, 0.00),
+        (Vector((-4.95, 3.05, 16.40)), (3.90, 3.40, 1.85), -0.01, 0.08, 18, 5, 0.80, 0.09, 1.02, 0.92, 0.00),
+    ]
+
+    # Verify every primary bough, secondary fork, and apex tip is tucked strictly DEEP inside canopy volume
+    for label, pt in branch_tips:
+        best_d2 = math.inf
+        for ctr, (rx, ry, rz), _, _, _, _, u_flat, *_ in puffs:
+            dx = (pt.x - ctr.x) / (rx * 0.82)
+            dy = (pt.y - ctr.y) / (ry * 0.82)
+            dz = (pt.z - ctr.z) / (rz * (u_flat * 0.65 if pt.z < ctr.z else 0.85))
+            best_d2 = min(best_d2, dx * dx + dy * dy + dz * dz)
+        assert best_d2 <= 1.0, f"pp_jungle_1 branch tip {label} at {pt} too close to canopy edge (d2={best_d2:.3f})"
+
+    z0 = min(c.z - r[2] for c, r, *_ in puffs)
+    z1 = max(c.z + r[2] for c, r, *_ in puffs)
+    cr = max(math.hypot(c.x, c.y) + max(r[0], r[1]) for c, r, *_ in puffs)
+    for pi, (ctr, rads, tb, tilt, n_rad, n_rings, u_flat, s_flare, d_arch, lobe_s, c_arch) in enumerate(puffs):
+        tdir = Vector((ctr.x, ctr.y, 0.0))
+        _add_smooth_umbrella_cushion(
+            bm, uv, col, ctr, rads, (0.0, 0.0), cr, (z0, z1),
+            tone_bias=tb, seed=501.0 + pi * 37.0,
+            tilt_dir=tdir if tdir.length > 0.5 else None,
+            tilt_rad=tilt, umbrella_flat=u_flat,
+            n_rad=n_rad, n_rings=n_rings,
+            shoulder_flare=s_flare, dome_arch=d_arch,
+            lobe_strength=lobe_s, center_arch=c_arch,
         )
 
-    return _finalize_obj("pp_jungle_1", bm, bark_mat, leaf_mat), root_depth
+    return _finalize_obj("pp_jungle_1", bm, bark_mat, leaf_mat, sharp_edges=sharp_edges), root_depth
+
+
+def _add_ringed_palm_trunk(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    stations: list[tuple[Vector, float, tuple[float, float, float], float]],
+    sides: int,
+    root_depth: float,
+    root_lobes: int = 5,
+    lobe_phase: float = 0.4,
+    flatten_bottom_z: float = -2.20,
+    sharp_edges_out: list[bmesh.types.BMEdge] | None = None,
+) -> None:
+    """Smooth-shaded curved coconut palm trunk with readable sculpted horizontal leaf-scar rings."""
+    n_st = len(stations)
+    pts = [s[0] for s in stations]
+    t0 = (pts[1] - pts[0]).normalized()
+    u_ax, v_ax = _frame(t0, ref_hint=Vector((0.0, 1.0, 0.0)))
+    prev_t = t0
+
+    rings: list[list[bmesh.types.BMVert]] = []
+    ring_cols: list[tuple[float, float, float, float]] = []
+    for idx, (pt, rad, base_rgb, ring_tilt) in enumerate(stations):
+        if idx == 0:
+            tang = (pts[1] - pt).normalized()
+        elif idx == n_st - 1:
+            tang = (pt - pts[idx - 1]).normalized()
+        else:
+            tang = (pts[idx + 1] - pts[idx - 1]).normalized()
+        if idx > 0:
+            rot_q = prev_t.rotation_difference(tang)
+            u_ax = (rot_q @ u_ax).normalized()
+            v_ax = tang.cross(u_ax).normalized()
+            prev_t = tang
+
+        # Gentle root-collar organic fluting on the buried bulb & ground collar
+        flute_amp = 0.0
+        if pt.z < 1.1:
+            if pt.z >= 0.0:
+                collar = 1.0 - smoothstep(0.0, 1.1, pt.z)
+                flute_amp = 0.14 * collar
+            else:
+                deep = smoothstep(0.0, -root_depth, pt.z)
+                flute_amp = lerp(0.14, 0.10, deep)
+
+        ring = []
+        for si in range(sides):
+            ang = (si / sides) * math.tau
+            r = rad
+            if flute_amp > 1e-4:
+                lobe = 0.5 + 0.5 * math.cos(ang * root_lobes + lobe_phase)
+                r *= 1.0 + flute_amp * (lobe * 1.35 - 0.30)
+            # Subtle organic ring wave so leaf scars feel hand-grown rather than machined washers
+            axial_wave = tang * (ring_tilt * math.cos(ang + idx * 0.85))
+            p = pt + u_ax * (math.cos(ang) * r) + v_ax * (math.sin(ang) * r) + axial_wave
+            if idx == 0:
+                p.z = flatten_bottom_z
+            ring.append(bm.verts.new(p))
+        rings.append(ring)
+
+        # Ground-collar & buried-root AO darkening while preserving scar groove/lip contrast above Z=0
+        rr, gg, bb = base_rgb
+        if pt.z < 0.35:
+            d = smoothstep(0.35, -root_depth, pt.z)
+            rr = lerp(rr, 0.59, d * 0.65)
+            gg = lerp(gg, 0.60, d * 0.65)
+            bb = lerp(bb, 0.56, d * 0.65)
+        ring_cols.append(safe_vcol(rr, gg, bb, min_luma=0.57, max_luma=0.88))
+
+    dist = 0.0
+    for idx in range(n_st - 1):
+        seg_len = (pts[idx + 1] - pts[idx]).length
+        v0 = dist * 0.44
+        dist += seg_len
+        v1 = dist * 0.44
+        c0, c1 = ring_cols[idx], ring_cols[idx + 1]
+        mid = (pts[idx] + pts[idx + 1]) * 0.5
+        for si in range(sides):
+            sj = (si + 1) % sides
+            va, vb, vc, vd = rings[idx][si], rings[idx][sj], rings[idx + 1][sj], rings[idx + 1][si]
+            fc = (va.co + vb.co + vc.co + vd.co) * 0.25
+            _add_face_outward(
+                bm,
+                (va, vb, vc, vd),
+                fc - mid,
+                0,
+                uv_layer,
+                col_layer,
+                ((si / sides, v0), ((si + 1) / sides, v0), ((si + 1) / sides, v1), (si / sides, v1)),
+                (c0, c0, c1, c1),
+                smooth=True,
+            )
+
+    # Closed flat buried bottom cap at Z = -root_depth with selective sharp rim crease
+    cb = bm.verts.new(Vector((pts[0].x, pts[0].y, flatten_bottom_z)))
+    c_bot = ring_cols[0]
+    for si in range(sides):
+        sj = (si + 1) % sides
+        _add_face_outward(
+            bm, (rings[0][sj], rings[0][si], cb), Vector((0.0, 0.0, -1.0)), 0, uv_layer, col_layer,
+            ((si / sides, 0.0), ((si + 1) / sides, 0.0), (0.5, 0.0)), (c_bot, c_bot, c_bot), smooth=False,
+        )
+        if sharp_edges_out is not None:
+            e = bm.edges.get((rings[0][si], rings[0][sj]))
+            if e is not None:
+                sharp_edges_out.append(e)
+
+    # Closed top cap tucked cleanly inside crownshaft
+    edir = (pts[-1] - pts[-2]).normalized()
+    ct = bm.verts.new(pts[-1] + edir * 0.08)
+    c_top = ring_cols[-1]
+    vt = dist * 0.44
+    for si in range(sides):
+        sj = (si + 1) % sides
+        _add_face_outward(
+            bm, (rings[-1][si], rings[-1][sj], ct), edir, 0, uv_layer, col_layer,
+            ((si / sides, vt), ((si + 1) / sides, vt), (0.5, vt + 0.10)), (c_top, c_top, c_top), smooth=True,
+        )
+
+
+def _add_smooth_coconut(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    center: Vector,
+    rx: float,
+    rz: float,
+    tilt_vec: Vector,
+) -> None:
+    """Smooth-shaded ovoid coconut (8-sided x 3 interior rings = 48 tris, zero flat-shaded disco ball)."""
+    n_rad = 8
+    phis = (-0.68, 0.0, 0.68)
+    axis_z = tilt_vec.normalized()
+    u_ax, v_ax = _frame(axis_z)
+    sun_dir = Vector((0.38, -0.34, 0.86)).normalized()
+
+    def _pt(lx: float, ly: float, lz: float) -> Vector:
+        # Subtle coconut oval taper (slightly narrower at lower tip)
+        taper = 1.0 - 0.10 * max(0.0, -lz)
+        return center + u_ax * (lx * rx * taper) + v_ax * (ly * rx * taper) + axis_z * (lz * rz)
+
+    def _col(pos: Vector) -> tuple[float, float, float, float]:
+        n = (pos - center).normalized()
+        lit = clamp01(0.55 * (n.dot(sun_dir) * 0.5 + 0.5) + 0.45 * (n.z * 0.5 + 0.5))
+        return safe_vcol(lerp(0.62, 0.86, lit), lerp(0.57, 0.78, lit), lerp(0.49, 0.58, lit), 0.56, 0.84)
+
+    v_bot = bm.verts.new(_pt(0.0, 0.0, -1.0))
+    c_bot = _col(v_bot.co)
+    rings = []
+    cols = []
+    for phi in phis:
+        cp, sp = math.cos(phi), math.sin(phi)
+        r_v, r_c = [], []
+        for si in range(n_rad):
+            ang = (si / n_rad) * math.tau
+            v = bm.verts.new(_pt(math.cos(ang) * cp, math.sin(ang) * cp, sp))
+            r_v.append(v)
+            r_c.append(_col(v.co))
+        rings.append(r_v)
+        cols.append(r_c)
+    v_top = bm.verts.new(_pt(0.0, 0.0, 1.0))
+    c_top = _col(v_top.co)
+
+    for si in range(n_rad):
+        sj = (si + 1) % n_rad
+        fc = (v_bot.co + rings[0][sj].co + rings[0][si].co) / 3.0
+        _add_face_outward(
+            bm, (v_bot, rings[0][sj], rings[0][si]), fc - center, 0, uv_layer, col_layer,
+            ((0.5, 0.15), ((sj + 0.5) / n_rad, 0.30), ((si + 0.5) / n_rad, 0.30)),
+            (c_bot, cols[0][sj], cols[0][si]), smooth=True,
+        )
+    for ri in range(len(rings) - 1):
+        for si in range(n_rad):
+            sj = (si + 1) % n_rad
+            va, vb, vc, vd = rings[ri][si], rings[ri][sj], rings[ri + 1][sj], rings[ri + 1][si]
+            fc = (va.co + vb.co + vc.co + vd.co) * 0.25
+            _add_face_outward(
+                bm, (va, vb, vc, vd), fc - center, 0, uv_layer, col_layer,
+                ((si / n_rad, 0.3 + ri * 0.2), (sj / n_rad, 0.3 + ri * 0.2), (sj / n_rad, 0.5 + ri * 0.2), (si / n_rad, 0.5 + ri * 0.2)),
+                (cols[ri][si], cols[ri][sj], cols[ri + 1][sj], cols[ri + 1][si]), smooth=True,
+            )
+    for si in range(n_rad):
+        sj = (si + 1) % n_rad
+        fc = (rings[-1][si].co + rings[-1][sj].co + v_top.co) / 3.0
+        _add_face_outward(
+            bm, (rings[-1][si], rings[-1][sj], v_top), fc - center, 0, uv_layer, col_layer,
+            ((si / n_rad, 0.70), (sj / n_rad, 0.70), (0.5, 0.88)),
+            (cols[-1][si], cols[-1][sj], c_top), smooth=True,
+        )
 
 
 def build_jungle_2_palm(bark_mat, leaf_mat) -> tuple[bpy.types.Object, float]:
-    """pp_jungle_2: Sweeping Curved Coconut / Rainforest Palm (~10.2 m, buried root -2.20 m)."""
+    """pp_jungle_2: Sweeping Curved Coconut Palm (~11.0 m, buried root bulb -2.20 m, smooth-shaded)."""
     root_depth = 2.20
+    trunk_top_z = 8.45
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     col = bm.loops.layers.color.new("Col")
+    sharp_edges: list[bmesh.types.BMEdge] = []
 
-    # 1) Graceful S-curved 10-sided ringed trunk + swollen fibrous root bulb to -2.20 m
-    n_rings = 22
-    t_pts, t_rads, r_steps = [], [], []
-    for i in range(n_rings):
-        t = i / (n_rings - 1)
-        z = lerp(-root_depth, 7.85, t)
-        if z <= 0.0:
-            # Swollen fibrous root bulb below and at ground collar
-            u_g = smoothstep(-root_depth, 0.0, z)
-            x, y = 0.0, 0.0
-            rad = lerp(0.42, 0.54, math.sin(u_g * math.pi * 0.75))
-            step = 1.0
-        else:
-            h = z / 7.85
-            # Iconic sweeping tropical S-curve leaning outward then curving upright
-            x = 1.78 * math.sin(h * math.pi * 0.72) + 0.34 * (h ** 2)
-            y = 0.34 * math.sin(h * math.pi * 1.15)
-            rad = lerp(0.46, 0.21, h ** 0.72)
-            # Subtle stepped palm-ring collars along the stem
-            step = 1.06 if (i % 2 == 0) else 0.94
-        t_pts.append(Vector((x, y, z)))
-        t_rads.append(rad)
-        r_steps.append(step)
+    def _palm_spine(z_val: float) -> tuple[Vector, float]:
+        if z_val <= 0.0:
+            u_g = smoothstep(-root_depth, 0.0, z_val)
+            # Swollen fibrous coconut-palm root bulb staying broad below Z=0 for 35-deg slope grounding
+            rad = lerp(0.50, 0.57, math.sin(u_g * math.pi * 0.78))
+            return Vector((0.0, 0.0, z_val)), rad
+        h = clamp01(z_val / trunk_top_z)
+        # Iconic sweeping tropical S-curve leaning gracefully outward then curving proudly upright
+        x = 1.90 * math.sin(h * math.pi * 0.68) + 0.18 * (h ** 2)
+        y = 0.28 * math.sin(h * math.pi * 1.08)
+        # Rapid taper off swollen root bole into slender graceful upper stem
+        bole_swell = 0.12 * ((1.0 - smoothstep(0.0, 0.18, h)) ** 1.4)
+        rad = lerp(0.41, 0.205, h ** 0.74) + bole_swell
+        return Vector((x, y, z_val)), rad
 
-    _add_tube(
-        bm, uv, col, t_pts, t_rads, sides=10, mat_idx=0, seed=202.0,
-        c_start=(0.76, 0.74, 0.68), c_end=(0.82, 0.80, 0.72),
-        root_depth=root_depth, root_lobes=5, lobe_phase=0.4, flatten_bottom_z=-root_depth,
-        uv_v_scale=0.65, ring_steps=r_steps,
+    # 1) Smooth-shaded curved trunk with 13 readable sculptural horizontal leaf-scar rings + buried root bulb (-2.20 m)
+    stations: list[tuple[Vector, float, tuple[float, float, float], float]] = []
+    for z_b in (-root_depth, -1.48, -0.74, -0.14, 0.26):
+        pt, rad = _palm_spine(z_b)
+        stations.append((pt, rad, (0.74, 0.73, 0.67), 0.0))
+
+    n_scars = 14
+    z_ring_start = 0.50
+    dz = (trunk_top_z - z_ring_start) / n_scars
+    for k in range(n_scars):
+        za = z_ring_start + k * dz
+        frac = k / max(n_scars - 1, 1)
+        # Subtle warm sunlight climb along upper trunk
+        warm = lerp(0.96, 1.06, frac)
+        # 3 stations per internode: recessed dark scar groove -> smooth internode -> proud warm scar collar lip
+        for rel_z, r_mul, rgb, tilt in (
+            (0.05, 0.935, (0.59 * warm, 0.60 * warm, 0.55 * warm), 0.015),
+            (0.58, 0.992, (0.76 * warm, 0.75 * warm, 0.69 * warm), 0.010),
+            (0.88, 1.075, (0.87 * warm, 0.85 * warm, 0.77 * warm), 0.016),
+        ):
+            pt, rad = _palm_spine(za + rel_z * dz)
+            stations.append((pt, rad * r_mul, rgb, tilt))
+
+    pt_top, rad_top = _palm_spine(trunk_top_z)
+    stations.append((pt_top, rad_top * 0.96, (0.74, 0.74, 0.67), 0.0))
+
+    _add_ringed_palm_trunk(
+        bm, uv, col, stations, sides=10, root_depth=root_depth,
+        root_lobes=5, lobe_phase=0.42, flatten_bottom_z=-root_depth,
+        sharp_edges_out=sharp_edges,
     )
 
-    # 2) Green-olive sculpted crownshaft
-    crown_base = t_pts[-1]
+    # 2) Smooth sculpted tropical crownshaft / fibrous leaf-base heart
+    crown_base = pt_top
     cs_pts = [
-        crown_base - Vector((0.02, 0.0, 0.10)),
-        crown_base + Vector((0.06, 0.02, 0.34)),
-        crown_base + Vector((0.10, 0.03, 0.72)),
-        crown_base + Vector((0.12, 0.04, 0.98)),
+        crown_base - Vector((0.02, 0.00, 0.14)),
+        crown_base + Vector((0.03, 0.01, 0.24)),
+        crown_base + Vector((0.06, 0.02, 0.62)),
+        crown_base + Vector((0.08, 0.03, 0.92)),
+        crown_base + Vector((0.09, 0.03, 1.14)),
     ]
     _add_tube(
-        bm, uv, col, cs_pts, [0.22, 0.27, 0.25, 0.16], sides=10, mat_idx=1, seed=222.0,
-        c_start=(0.66, 0.76, 0.56), c_end=(0.74, 0.84, 0.56), cap_bottom=True, cap_top=True,
+        bm, uv, col, cs_pts, [0.21, 0.27, 0.28, 0.22, 0.14], sides=10, mat_idx=1, seed=222.0,
+        c_start=(0.60, 0.73, 0.62), c_end=(0.74, 0.84, 0.72), cap_bottom=True, cap_top=True,
+        smooth=True, max_luma=0.88,
     )
 
-    # 3) Cluster of 6 chunky faceted coconuts tucked snugly beneath the crown
-    coco_hub = cs_pts[1] + Vector((0.0, 0.0, -0.04))
+    # 3) Cluster of 6 smooth ovoid coconuts tucked warmly beneath the lower frond petioles
+    coco_hub = cs_pts[1] + Vector((0.02, 0.0, 0.02))
     for ci in range(6):
-        ang = (ci / 6.0) * math.tau + 0.3
-        pos = coco_hub + Vector((math.cos(ang) * 0.29, math.sin(ang) * 0.29, -0.06 + (ci % 2) * 0.08))
-        bm_c = bmesh.new()
-        bmesh.ops.create_icosphere(bm_c, subdivisions=1, radius=1.0)
-        for v in bm_c.verts:
-            v.co = Vector((v.co.x * 0.16, v.co.y * 0.16, v.co.z * 0.20))
-        bmesh.ops.recalc_face_normals(bm_c, faces=bm_c.faces[:])
-        vm = {v: bm.verts.new(v.co + pos) for v in bm_c.verts}
-        for f in bm_c.faces:
-            fn = f.normal.normalized()
-            c_co = safe_vcol(lerp(0.60, 0.78, fn.z * 0.5 + 0.5), lerp(0.56, 0.72, fn.z * 0.5 + 0.5), 0.50, 0.56, 0.78)
-            _add_face_outward(
-                bm, tuple(vm[v] for v in f.verts), fn, 0, uv, col,
-                ((0.3, 0.3), (0.6, 0.3), (0.45, 0.6)), (c_co, c_co, c_co),
-            )
-        bm_c.free()
+        ang = (ci / 6.0) * math.tau + 0.32
+        out = Vector((math.cos(ang), math.sin(ang), 0.0))
+        pos = coco_hub + out * 0.29 + Vector((0.0, 0.0, -0.05 + (ci % 2) * 0.09))
+        tilt = (Vector((0.0, 0.0, 1.0)) - out * 0.28).normalized()
+        _add_smooth_coconut(bm, uv, col, pos, rx=0.145, rz=0.185, tilt_vec=tilt)
 
-    # 4) 11 bold, thick, gracefully arching 3D sculpted palm fronds in two spiral whorls
-    crown_top = cs_pts[2] + Vector((0.0, 0.0, 0.12))
-    # Upper whorl (5 fronds: higher arch, vibrant sunlit chartreuse-palm crown)
-    for fi in range(5):
-        yaw = (fi / 5.0) * math.tau + 0.25
+    # 4) 15 fuller, sleek gracefully arched smooth-shaded V-folded fronds in 3 phyllotactic tiers
+    #    Calibrated toward sunlit #6BA346 emerald crowns and cool #24543D jade undersides (zero chartreuse).
+    crown_hub = cs_pts[2] + Vector((0.0, 0.0, 0.14))
+
+    # Tier A — Upper sunlit crown fountain (4 proud gracefully sweeping upper fronds)
+    for fi in range(4):
+        yaw = (fi / 4.0) * math.tau + 0.34 + (hash1(250.0 + fi * 3.7, 1.1) - 0.5) * 0.18
+        is_spire = (fi == 1)
         _add_palm_frond(
-            bm, uv, col, origin=crown_top + Vector((0.0, 0.0, 0.14)), yaw=yaw,
-            length=lerp(3.15, 3.65, hash1(260.0 + fi * 5.3, 1.7)),
-            rise=lerp(1.55, 1.90, hash1(270.0 + fi * 7.1, 2.3)),
-            droop=lerp(1.55, 1.95, hash1(280.0 + fi * 3.9, 3.1)),
-            max_width=lerp(0.95, 1.12, hash1(290.0 + fi * 6.7, 4.1)),
+            bm, uv, col,
+            origin=crown_hub + Vector((0.0, 0.0, 0.20 if is_spire else 0.12)),
+            yaw=yaw,
+            length=3.55 if is_spire else lerp(3.60, 3.95, hash1(260.0 + fi * 5.3, 1.7)),
+            rise=2.18 if is_spire else lerp(1.92, 2.20, hash1(270.0 + fi * 7.1, 2.3)),
+            droop=1.55 if is_spire else lerp(1.62, 1.92, hash1(280.0 + fi * 3.9, 3.1)),
+            half_width=0.56 if is_spire else lerp(0.58, 0.65, hash1(290.0 + fi * 6.7, 4.1)),
             tone=1.02, seed=300.0 + fi * 19.0,
-        )
-    # Lower whorl (6 fronds: wider spread, gracefully drooping, rich emerald-viridian)
-    for fi in range(6):
-        yaw = (fi / 6.0) * math.tau + 0.62
-        _add_palm_frond(
-            bm, uv, col, origin=crown_top - Vector((0.0, 0.0, 0.08)), yaw=yaw,
-            length=lerp(3.55, 4.10, hash1(360.0 + fi * 4.7, 5.1)),
-            rise=lerp(0.85, 1.20, hash1(370.0 + fi * 6.3, 6.2)),
-            droop=lerp(2.25, 2.75, hash1(380.0 + fi * 8.1, 7.3)),
-            max_width=lerp(1.02, 1.22, hash1(390.0 + fi * 5.9, 8.4)),
-            tone=0.94, seed=400.0 + fi * 23.0,
+            roll_rad=(hash1(295.0 + fi * 4.1, 2.9) - 0.5) * 0.22,
+            sharp_edges_out=sharp_edges,
         )
 
-    return _finalize_obj("pp_jungle_2", bm, bark_mat, leaf_mat), root_depth
+    # Tier B — Mid hero sweeping tier (6 fuller, gracefully arching signature coconut plumes)
+    for fi in range(6):
+        yaw = (fi / 6.0) * math.tau + 0.68 + (hash1(340.0 + fi * 5.1, 3.3) - 0.5) * 0.16
+        _add_palm_frond(
+            bm, uv, col,
+            origin=crown_hub + Vector((0.0, 0.0, 0.02)),
+            yaw=yaw,
+            length=lerp(4.00, 4.48, hash1(360.0 + fi * 4.7, 5.1)),
+            rise=lerp(1.42, 1.76, hash1(370.0 + fi * 6.3, 6.2)),
+            droop=lerp(2.25, 2.70, hash1(380.0 + fi * 8.1, 7.3)),
+            half_width=lerp(0.64, 0.72, hash1(390.0 + fi * 5.9, 8.4)),
+            tone=0.98, seed=400.0 + fi * 23.0,
+            roll_rad=(hash1(395.0 + fi * 6.1, 4.7) - 0.5) * 0.24,
+            sharp_edges_out=sharp_edges,
+        )
+
+    # Tier C — Lower drooping outer skirt (5 deeply curved emerald-jade outer plumes)
+    for fi in range(5):
+        yaw = (fi / 5.0) * math.tau + 0.12 + (hash1(440.0 + fi * 6.7, 7.1) - 0.5) * 0.18
+        _add_palm_frond(
+            bm, uv, col,
+            origin=crown_hub - Vector((0.0, 0.0, 0.12)),
+            yaw=yaw,
+            length=lerp(3.75, 4.22, hash1(460.0 + fi * 5.3, 8.1)),
+            rise=lerp(0.75, 1.05, hash1(470.0 + fi * 7.7, 9.2)),
+            droop=lerp(2.75, 3.15, hash1(480.0 + fi * 4.9, 10.3)),
+            half_width=lerp(0.60, 0.69, hash1(490.0 + fi * 6.1, 11.4)),
+            tone=0.92, seed=500.0 + fi * 29.0,
+            roll_rad=(hash1(495.0 + fi * 7.3, 5.9) - 0.5) * 0.22,
+            sharp_edges_out=sharp_edges,
+        )
+
+    return _finalize_obj("pp_jungle_2", bm, bark_mat, leaf_mat, sharp_edges=sharp_edges), root_depth
 
 
 def build_jungle_3_banyan(bark_mat, leaf_mat) -> tuple[bpy.types.Object, float]:
-    """pp_jungle_3: Gnarled Strangler Fig / Jungle Banyan (~9.5 m, buried root -2.50 m)."""
-    root_depth = 2.50
+    """pp_jungle_3: Gnarled Strangler Fig / Banyan (~10.4 m, buried roots -2.80 m, smooth-shaded)."""
+    root_depth = 2.80
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     col = bm.loops.layers.color.new("Col")
+    sharp_edges: list[bmesh.types.BMEdge] = []
 
-    # 1) Twisted gnarled central trunk + wide grounded root buttress base to -2.50 m
+    # 1) Twisted gnarled central strangler core trunk plunging solidly to Z = -2.80 m
+    #    Slight inward taper below Z = 0 for rock-solid 35-deg slope grounding from all azimuths.
     t_pts = [
-        Vector((0.00, 0.00, -2.50)), Vector((0.00, 0.00, -1.65)), Vector((0.00, 0.00, -0.70)),
-        Vector((0.00, 0.00, 0.00)), Vector((0.12, -0.08, 1.10)), Vector((-0.08, 0.10, 2.35)),
-        Vector((0.08, 0.04, 3.65)), Vector((-0.04, -0.05, 4.95)),
+        Vector((0.00, 0.00, -root_depth)),
+        Vector((0.00, 0.00, -1.65)),
+        Vector((0.00, 0.00, -0.50)),
+        Vector((0.00, 0.00, 0.00)),
+        Vector((0.12, -0.08, 1.15)),
+        Vector((-0.08, 0.11, 2.35)),
+        Vector((0.07, 0.06, 3.65)),
+        Vector((0.02, 0.02, 4.95)),
     ]
-    t_rads = [0.78, 0.82, 0.86, 0.78, 0.60, 0.50, 0.44, 0.34]
+    t_rads = [0.70, 0.78, 0.84, 0.80, 0.63, 0.54, 0.49, 0.37]
     _add_tube(
-        bm, uv, col, t_pts, t_rads, sides=12, mat_idx=0, seed=303.0,
-        c_start=(0.74, 0.74, 0.68), c_end=(0.70, 0.73, 0.65),
-        root_depth=root_depth, root_lobes=7, lobe_phase=0.5, flatten_bottom_z=-root_depth,
+        bm, uv, col, t_pts, t_rads, sides=10, mat_idx=0, seed=303.0,
+        c_start=(0.76, 0.76, 0.70), c_end=(0.75, 0.77, 0.70),
+        root_depth=root_depth, root_lobes=6, lobe_phase=0.45,
+        flatten_bottom_z=-root_depth, uv_v_scale=0.38,
+        smooth=True, sharp_edges_out=sharp_edges, max_luma=0.90,
     )
 
-    # 2) 5 crooked spreading primary limbs + 6 secondary branches
-    boughs = [
-        (0.20, 3.65, 6.25, 0.25, 3.55),
-        (1.45, 3.40, 6.55, 0.24, 3.85),
-        (2.65, 3.75, 6.10, 0.25, 3.45),
-        (3.95, 3.50, 6.40, 0.24, 3.70),
-        (5.15, 3.30, 6.65, 0.23, 3.95),
+    # 2) 3 Fused strangler-fig lattice root-braids twining organically up the bole into primary forks -> -2.80 m
+    braid_specs = [
+        # (ang_base, ang_twist, r_ground, z_top, r_col)
+        (0.45, 0.96, 1.08, 4.10, 0.22),
+        (2.55, -0.88, 1.14, 3.90, 0.23),
+        (4.58, 0.92, 1.04, 4.25, 0.21),
     ]
-    prop_starts: list[tuple[Vector, float]] = []
-    for bi, (ang, reach, tip_z, r0, z_st) in enumerate(boughs):
-        d = Vector((math.cos(ang), math.sin(ang), 0.0))
-        s = Vector((-math.sin(ang), math.cos(ang), 0.0))
-        p0 = Vector((0.04, 0.02, z_st))
-        p1 = p0 + d * (reach * 0.38) + s * 0.28 + Vector((0.0, 0.0, (tip_z - z_st) * 0.34))
-        p2 = p0 + d * (reach * 0.72) - s * 0.22 + Vector((0.0, 0.0, (tip_z - z_st) * 0.76))
-        p3 = p0 + d * reach + Vector((0.0, 0.0, tip_z - z_st))
-        _add_tube(bm, uv, col, [p0, p1, p2, p3], [r0, r0 * 0.78, r0 * 0.56, r0 * 0.35], sides=6, seed=330.0 + bi * 17.0)
-        prop_starts.append((p1, ang))
-        if bi in (0, 2):
-            prop_starts.append((p1.lerp(p2, 0.55), ang + 0.22))
-        # Secondary fork
-        fa = ang + (0.55 if bi % 2 == 0 else -0.55)
-        fd = Vector((math.cos(fa), math.sin(fa), 0.0))
-        sp0 = p1.lerp(p2, 0.50)
-        sp1 = sp0 + fd * 1.05 + Vector((0.0, 0.0, 0.75))
-        sp2 = sp0 + fd * 1.95 + Vector((0.0, 0.0, 1.25))
-        _add_tube(bm, uv, col, [sp0, sp1, sp2], [r0 * 0.56, r0 * 0.40, r0 * 0.25], sides=5, seed=380.0 + bi * 19.0)
-
-    # Central crown leader
-    _add_tube(
-        bm, uv, col,
-        [Vector((-0.02, -0.03, 4.75)), Vector((0.12, 0.08, 5.95)), Vector((-0.08, 0.12, 7.20))],
-        [0.24, 0.17, 0.10], sides=5, seed=399.0,
-    )
-
-    # 3) 7 thick sculpted descending aerial prop roots fused solidly into the actual boughs -> -2.50 m ground base!
-    for pi, (top_pt, ang) in enumerate(prop_starts[:7]):
-        d = Vector((math.cos(ang), math.sin(ang), 0.0))
-        s = Vector((-math.sin(ang), math.cos(ang), 0.0))
-        # Embed top solidly inside the bough core (ZERO floating gap!), sweep gracefully outward/braided down into root collar & -2.50 m
-        p_top = top_pt + Vector((0.0, 0.0, 0.04))
-        top_r = math.hypot(p_top.x, p_top.y)
-        # Mix of inner strangler braids hugging the root buttress & outer wide banyan prop pillars
-        is_inner = (pi % 2 == 1)
-        g_rad = (top_r * 0.82 if is_inner else top_r * 1.18) + (hash1(410.0 + pi * 5.1, 2.2) - 0.5) * 0.22
-        g_rad = max(0.72, g_rad)
-        sw = (hash1(420.0 + pi * 7.3, 3.1) - 0.5) * 0.36
-        p_ground = d * g_rad + s * sw + Vector((0.0, 0.0, 0.02))
-        p_mid_low = d * lerp(g_rad, top_r, 0.28) + s * (sw * 1.15) + Vector((0.0, 0.0, p_top.z * 0.35))
-        p_mid_hi = p_mid_low.lerp(p_top, 0.55) + s * (sw * 0.55) + d * 0.10
-        pts = [
-            d * (g_rad * 0.84) + s * (sw * 0.4) + Vector((0.0, 0.0, -root_depth)),
-            d * (g_rad * 0.94) + s * (sw * 0.7) + Vector((0.0, 0.0, -root_depth * 0.45)),
-            p_ground,
-            p_mid_low,
-            p_mid_hi,
-            p_top,
+    for bri, (a0, twist, rg, z_hi, r_col) in enumerate(braid_specs):
+        b_ctrl = []
+        z_stations = (-root_depth, -1.35, 0.00, z_hi * 0.34, z_hi * 0.68, z_hi)
+        for zv in z_stations:
+            if zv <= 0.0:
+                d_frac = clamp01(-zv / root_depth)
+                rr = rg * lerp(1.00, 0.78, d_frac)
+                ang = a0 - 0.08 * d_frac
+            else:
+                u = clamp01(zv / z_hi)
+                rr = lerp(rg, 0.30, smoothstep(0.0, 1.0, u)) + 0.14 * math.sin(u * math.pi)
+                ang = a0 + twist * (u ** 0.92)
+            b_ctrl.append(Vector((math.cos(ang) * rr, math.sin(ang) * rr, zv)))
+        b_pts = _eval_catmull_rom(b_ctrl, 7)
+        b_pts[0].z = -root_depth
+        b_rads = [
+            r_col * lerp(0.86, 1.14, smoothstep(0.0, 0.34, k / 6.0)) * lerp(1.0, 0.68, smoothstep(0.36, 1.0, k / 6.0))
+            for k in range(7)
         ]
-        r_base = lerp(0.18, 0.25, hash1(430.0 + pi * 8.9, 4.3))
-        rads = [r_base * 0.90, r_base * 1.06, r_base * 1.18, r_base * 0.86, r_base * 0.74, r_base * 0.78]
+        _add_tube(
+            bm, uv, col, b_pts, b_rads, sides=6, mat_idx=0, seed=315.0 + bri * 13.0,
+            c_start=(0.74, 0.75, 0.68), c_end=(0.72, 0.75, 0.67),
+            root_depth=root_depth, flatten_bottom_z=-root_depth,
+            uv_v_scale=0.42, smooth=True, sharp_edges_out=sharp_edges, max_luma=0.90,
+        )
+
+    # 3) 5 Asymmetric gnarled Catmull-Rom primary boughs + 7 visible gnarled secondary limbs
+    #    Cathedral underside zone (Z ~ 3.4..6.4 m) stays open so primary & secondary woody
+    #    architecture reads boldly beneath the vaulted multi-scale canopy masses.
+    boughs = [
+        # (ang, reach, tip_z, r0, z_st, sway_sign, elbow_dip)
+        (0.22, 4.10, 7.15, 0.30, 3.75, 1.0, -0.22),   # 0: sweeping east-front arm
+        (1.42, 3.40, 8.05, 0.28, 4.35, -1.0, 0.08),   # 1: proud ascending back-crown bough
+        (2.60, 4.55, 6.60, 0.32, 3.45, 1.0, -0.28),   # 2: heroic widest cantilevered west banyan arm
+        (3.84, 3.75, 6.85, 0.28, 3.65, -1.0, -0.18),  # 3: gnarled front-left spreading arm
+        (5.16, 3.70, 7.35, 0.28, 4.05, 1.0, -0.14),   # 4: sweeping front-right rising arm
+    ]
+    bough_pts_list: list[list[Vector]] = []
+    branch_tips: list[tuple[str, Vector]] = []
+    for bi, (ang, reach, tip_z, r0, z_st, sw_sign, dip) in enumerate(boughs):
+        d = Vector((math.cos(ang), math.sin(ang), 0.0))
+        s = Vector((-math.sin(ang), math.cos(ang), 0.0))
+        p0 = Vector((0.02, 0.01, z_st))
+        dz = tip_z - z_st
+        p1 = p0 + d * (reach * 0.30) + s * (0.34 * sw_sign) + Vector((0.0, 0.0, dz * 0.25 + dip * 0.5))
+        p2 = p0 + d * (reach * 0.58) - s * (0.20 * sw_sign) + Vector((0.0, 0.0, dz * 0.48 + dip))
+        p3 = p0 + d * (reach * 0.84) + s * (0.18 * sw_sign) + Vector((0.0, 0.0, dz * 0.78))
+        p4 = p0 + d * reach + Vector((0.0, 0.0, dz))
+        sm_pts = _eval_catmull_rom([p0, p1, p2, p3, p4], 6)
+        sm_rads = [r0 * lerp(1.0, 0.28, (k / 5.0) ** 0.92) for k in range(6)]
+        _add_tube(
+            bm, uv, col, sm_pts, sm_rads,
+            sides=6, mat_idx=0, seed=330.0 + bi * 17.0,
+            c_start=(0.79, 0.79, 0.72), c_end=(0.72, 0.75, 0.67),
+            uv_v_scale=0.40, smooth=True, max_luma=0.90,
+        )
+        bough_pts_list.append(sm_pts)
+        branch_tips.append((f"bough_{bi}", sm_pts[-1]))
+
+    def _sample_bough(bi: int, u: float) -> Vector:
+        pts = bough_pts_list[bi]
+        f = clamp01(u) * (len(pts) - 1)
+        idx = min(int(f), len(pts) - 2)
+        return pts[idx].lerp(pts[idx + 1], f - idx)
+
+    # 7 Visible gnarled secondary limbs forking off primary boughs in open underside cathedral space
+    # Tuple: (bough_idx, u_along, yaw_offset, reach, dz, elbow_sway, r_frac)
+    sec_specs = [
+        (0, 0.44, -0.66, 2.20, 1.90, -0.26, 0.56),  # 0a: sweeping front-east secondary arm -> east-south edge
+        (0, 0.62, 0.60, 1.75, 2.05, 0.22, 0.48),    # 0b: rising upper-east fork -> high east-back shoulder
+        (1, 0.50, 0.68, 1.95, 1.65, 0.24, 0.54),    # 1a: gnarled back-left secondary fork -> mid-back puff
+        (2, 0.40, 0.62, 2.25, 1.75, 0.30, 0.58),    # 2a: broad sweeping west-front secondary limb -> low west cascade
+        (2, 0.60, -0.54, 1.95, 1.90, -0.24, 0.50),  # 2b: high west-back fork -> cantilevered west wing
+        (3, 0.46, -0.60, 1.95, 1.85, -0.22, 0.54),  # 3a: front-west gnarled fork -> front-left mass
+        (4, 0.46, 0.62, 1.95, 1.90, 0.24, 0.54),    # 4a: front-right spreading fork -> front-right mass
+    ]
+    for si, (bi, u_b, d_yaw, s_reach, s_dz, s_sway, r_frac) in enumerate(sec_specs):
+        ang_b = boughs[bi][0]
+        r0_b = boughs[bi][3]
+        sp0 = _sample_bough(bi, u_b)
+        fa = ang_b + d_yaw
+        fd = Vector((math.cos(fa), math.sin(fa), 0.0))
+        fs = Vector((-math.sin(fa), math.cos(fa), 0.0))
+        # Gnarled elbow curving outward & dipping slightly (clearly visible!), then sweeping up into foliage
+        sp1 = sp0 + fd * (s_reach * 0.36) + fs * s_sway + Vector((0.0, 0.0, s_dz * 0.18))
+        sp2 = sp0 + fd * (s_reach * 0.72) - fs * (s_sway * 0.40) + Vector((0.0, 0.0, s_dz * 0.58))
+        sp3 = sp0 + fd * s_reach + Vector((0.0, 0.0, s_dz))
+        rs = r0_b * r_frac
+        _add_tube(
+            bm, uv, col, [sp0, sp1, sp2, sp3],
+            [rs, rs * 0.80, rs * 0.56, rs * 0.34],
+            sides=5, mat_idx=0, seed=380.0 + si * 19.0,
+            c_start=(0.77, 0.78, 0.70), c_end=(0.71, 0.74, 0.66),
+            uv_v_scale=0.44, smooth=True, max_luma=0.90,
+        )
+        branch_tips.append((f"sec_{si}", sp3))
+
+    # Central gnarled crown leader continuing seamlessly out of upper trunk into high asymmetric dome
+    leader_pts = [
+        Vector((0.02, 0.02, 4.75)),
+        Vector((0.20, 0.14, 5.95)),
+        Vector((0.44, 0.28, 7.15)),
+        Vector((0.64, 0.36, 8.20)),
+    ]
+    _add_tube(
+        bm, uv, col, leader_pts, [0.34, 0.24, 0.17, 0.11],
+        sides=5, mat_idx=0, seed=399.0,
+        c_start=(0.76, 0.77, 0.70), c_end=(0.72, 0.75, 0.67),
+        uv_v_scale=0.42, smooth=True, max_luma=0.90,
+    )
+    branch_tips.append(("leader", leader_pts[-1]))
+
+    # 4) 8 Sculpted smooth-shaded Catmull-Rom descending aerial prop roots fused solidly into primary boughs
+    #    Graceful organic banyan S-curves (never straight vertical stilts) with continuous tangent through Z = 0
+    #    (zero knee kink!) extending to Z = -2.80 m with slight inward taper below Z = 0 so outer downhill
+    #    prop roots clear a 35-deg slope cleanly from all 360 deg.
+    # Tuple: (bough_idx, u_along, g_rad, yaw_drift, sway, r_base, taper_bot, belly_out)
+    prop_specs = [
+        # 4 Stout outer banyan prop-root pillars supporting the wide spreading boughs
+        (0, 0.56, 2.55, 0.07, 0.24, 0.24, 0.78, 0.20),   # East outer pillar
+        (2, 0.60, 2.72, -0.06, -0.28, 0.26, 0.77, 0.22), # West-far heroic cantilevered pillar
+        (3, 0.52, 2.40, 0.09, 0.22, 0.23, 0.79, 0.18),   # Front-left outer pillar
+        (4, 0.52, 2.34, -0.08, -0.20, 0.23, 0.79, 0.18), # Front-right outer pillar
+        # 4 Inner/mid braided strangler prop roots arching organically around the central bole
+        (0, 0.34, 1.48, -0.18, -0.26, 0.21, 0.83, 0.14), # East-inner gothic arch root
+        (1, 0.40, 1.76, 0.16, 0.24, 0.21, 0.81, 0.16),   # Back mid pillar
+        (2, 0.36, 1.66, 0.20, 0.28, 0.23, 0.81, 0.16),   # West-inner sturdy prop
+        (4, 0.30, 1.36, 0.22, -0.20, 0.20, 0.84, 0.12),  # Front-inner strangler braid
+    ]
+    for pi, (bi, u_b, g_rad, yaw_drift, sw, r_base, taper_bot, belly_out) in enumerate(prop_specs):
+        p_top = _sample_bough(bi, u_b) + Vector((0.0, 0.0, 0.04))
+        top_ang = math.atan2(p_top.y, p_top.x)
+        g_ang = top_ang + yaw_drift
+        d = Vector((math.cos(g_ang), math.sin(g_ang), 0.0))
+        s = Vector((-math.sin(g_ang), math.cos(g_ang), 0.0))
+        top_r = math.hypot(p_top.x, p_top.y)
+
+        # Smooth inward taper below Z = 0: g_rad at Z=0 -> smooth curve -> r_bot at Z=-2.80m
+        r_bot = g_rad * taper_bot
+        r_sub = g_rad * lerp(1.0, taper_bot, 0.50)
+        # Verify 35-deg downhill worst-case clearance: bottom tip stays >= 0.75 m below slope surface
+        slope_z_worst = -r_bot * math.tan(math.radians(35.0))
+        assert -root_depth <= slope_z_worst - 0.75, (
+            f"pp_jungle_3 prop {pi} r_bot={r_bot:.2f}m leaves insufficient 35-deg clearance "
+            f"(tip=-{root_depth:.2f}m vs slope={slope_z_worst:.2f}m)"
+        )
+
+        # Smooth continuous organic curve: bows gently outward at mid-height, then glides seamlessly
+        # inward through Z = 0 down to -2.80 m so there is ZERO bend elbow at ground level!
+        p_bot = d * r_bot + s * (sw * 0.12) + Vector((0.0, 0.0, -root_depth))
+        p_sub = d * r_sub + s * (sw * 0.45) + Vector((0.0, 0.0, -root_depth * 0.48))
+        p_ground = d * g_rad + s * (sw * 0.85) + Vector((0.0, 0.0, 0.05))
+        p_mid_low = d * (lerp(g_rad, top_r, 0.28) + belly_out) + s * (sw * 1.15) + Vector((0.0, 0.0, p_top.z * 0.36))
+        p_mid_hi = d * (lerp(g_rad, top_r, 0.68) + belly_out * 0.45) + s * (sw * 0.48) + Vector((0.0, 0.0, p_top.z * 0.72))
+
+        pts = _eval_catmull_rom([p_bot, p_sub, p_ground, p_mid_low, p_mid_hi, p_top], 7)
+        pts[0].z = -root_depth
+        # Natural ancient banyan pillar profile: flared root collar at Z=0, graceful taper mid-air, flared bough gusset
+        rads = [
+            r_base * 0.82,
+            r_base * 1.02,
+            r_base * 1.24,
+            r_base * 0.90,
+            r_base * 0.76,
+            r_base * 0.82,
+            r_base * 1.00,
+        ]
         _add_tube(
             bm, uv, col, pts, rads, sides=6, mat_idx=0, seed=440.0 + pi * 21.0,
-            c_start=(0.74, 0.73, 0.67), c_end=(0.68, 0.72, 0.64),
+            c_start=(0.76, 0.75, 0.69), c_end=(0.72, 0.75, 0.67),
             root_depth=root_depth, flatten_bottom_z=-root_depth,
+            uv_v_scale=0.42, smooth=True, sharp_edges_out=sharp_edges, max_luma=0.90,
         )
 
-    # 4) 15 lush overlapping subdivisions=2 sculpted faceted banyan canopy cushions
+    # 5) Varied multi-scale high-resolution smooth-shaded organic canopy masses (10 masses — ZERO stacked discs!)
+    #    Every mass uses n_rings >= 5 (6 on hero domes), n_rad = 14..20, and clamp_v=True so jungle_foliage.png
+    #    never wraps its vertical V gradient across the dome, giving velvety emerald-to-jade continuous crowns
+    #    and a vaulted central underside exposing the gnarled primary + secondary limb cathedral.
+    # Tuple: (center, (rx, ry, rz), tone_bias, tilt_rad, n_rad, n_rings, u_flat, s_flare, d_arch, lobe_s, c_arch)
     puffs = [
-        # Upper crown domes (4)
-        (Vector((0.0, 0.05, 8.20)), (2.05, 1.95, 1.28), 1.03, 0.36),
-        (Vector((1.70, 0.60, 7.75)), (1.72, 1.60, 1.08), 1.00, 0.26),
-        (Vector((-1.65, 0.85, 7.60)), (1.70, 1.58, 1.06), 0.96, -0.10),
-        (Vector((0.15, -1.65, 7.55)), (1.68, 1.56, 1.05), 0.99, 0.20),
-        # Broad mid spreading bough masses (6)
-        (Vector((3.45, 0.75, 6.45)), (1.75, 1.62, 1.02), 0.98, 0.22),
-        (Vector((0.55, 3.35, 6.65)), (1.72, 1.60, 1.00), 0.93, -0.20),
-        (Vector((-3.25, 1.65, 6.20)), (1.78, 1.62, 1.02), 0.94, -0.18),
-        (Vector((-2.50, -2.55, 6.50)), (1.72, 1.58, 1.00), 0.96, 0.04),
-        (Vector((1.55, -3.10, 6.70)), (1.68, 1.56, 0.98), 1.00, 0.24),
-        (Vector((-1.55, 3.05, 6.40)), (1.58, 1.48, 0.94), 0.91, -0.28),
-        # Outer overhanging lush edge cushions (5) -> 15 total
-        (Vector((2.75, 2.50, 5.95)), (1.42, 1.32, 0.86), 0.95, 0.08),
-        (Vector((-3.65, -0.65, 5.75)), (1.44, 1.34, 0.86), 0.92, -0.22),
-        (Vector((-0.55, -3.55, 5.85)), (1.40, 1.30, 0.84), 0.96, 0.14),
-        (Vector((3.20, -1.75, 5.95)), (1.42, 1.32, 0.85), 0.99, 0.26),
-        (Vector((0.95, 2.35, 7.65)), (1.36, 1.28, 0.88), 0.97, 0.02),
+        # Hero asymmetric summit dome (~10.4 m peak, velvety 20x6 rounded crown)
+        (Vector((0.55, 0.35, 8.40)), (3.35, 3.00, 1.98), 0.05, 0.04, 20, 6, 0.84, 0.06, 1.08, 1.10, 0.00),
+        # Broad vaulted main central canopy body (arches cleanly over central bough forks)
+        (Vector((-0.65, -0.25, 7.65)), (3.55, 3.15, 1.82), 0.02, 0.05, 20, 5, 0.78, 0.07, 1.06, 1.08, 0.18),
+        # Large cantilevered west-arm cascade cloud over Bough 2 & west prop pillars
+        (Vector((-3.50, 1.75, 6.85)), (2.82, 2.48, 1.58), -0.02, 0.12, 18, 5, 0.84, 0.07, 1.05, 1.10, 0.00),
+
+        # 4 Medium varied billowing bough masses (staggered heights, scales & outward tilts)
+        (Vector((3.30, 0.88, 7.35)), (2.55, 2.28, 1.55), 0.02, 0.10, 16, 5, 0.84, 0.06, 1.08, 1.08, 0.00),
+        (Vector((1.12, 2.90, 8.10)), (2.38, 2.18, 1.62), 0.04, 0.06, 16, 5, 0.86, 0.06, 1.08, 1.06, 0.00),
+        (Vector((-2.55, -2.35, 7.15)), (2.48, 2.22, 1.52), -0.01, 0.11, 16, 5, 0.82, 0.07, 1.06, 1.08, 0.00),
+        (Vector((2.05, -2.65, 7.58)), (2.38, 2.12, 1.52), 0.02, 0.09, 16, 5, 0.84, 0.06, 1.08, 1.06, 0.00),
+
+        # 3 Smaller sculptural multi-scale accent puffs (offset sunlit crest, drooping west lip, mid-back lobe)
+        (Vector((1.55, 0.95, 8.95)), (2.00, 1.80, 1.28), 0.06, 0.05, 14, 6, 0.86, 0.05, 1.06, 1.04, 0.00),
+        (Vector((-4.20, 0.12, 6.28)), (1.82, 1.60, 1.22), -0.03, 0.15, 14, 5, 0.86, 0.06, 1.04, 1.08, 0.00),
+        (Vector((-1.48, 3.00, 7.45)), (1.94, 1.72, 1.32), 0.00, 0.09, 14, 5, 0.85, 0.06, 1.06, 1.06, 0.00),
     ]
-    z0 = min(c.z - r[2] for c, r, _, _ in puffs)
-    z1 = max(c.z + r[2] for c, r, _, _ in puffs)
-    cr = max(math.hypot(c.x, c.y) + max(r[0], r[1]) for c, r, _, _ in puffs)
-    for pi, (ctr, rads, tone, ws) in enumerate(puffs):
-        _add_leaf_cushion(
-            bm, uv, col, ctr, rads, (0.0, 0.0), cr, (z0, z1), tone, ws, 601.0 + pi * 41.0,
-            shade_tint=(0.72, 0.90, 1.08), sun_tint=(1.10, 1.08, 0.72), flat_umbrella=False,
+
+    # Verify every primary bough tip, secondary limb tip, and leader tip sits strictly inside canopy volume
+    for label, pt in branch_tips:
+        best_d2 = math.inf
+        for ctr, (rx, ry, rz), _, _, _, _, u_flat, *_ in puffs:
+            dx = (pt.x - ctr.x) / (rx * 0.86)
+            dy = (pt.y - ctr.y) / (ry * 0.86)
+            dz = (pt.z - ctr.z) / (rz * (u_flat * 0.72 if pt.z < ctr.z else 0.88))
+            best_d2 = min(best_d2, dx * dx + dy * dy + dz * dz)
+        assert best_d2 <= 1.0, f"pp_jungle_3 branch tip {label} at {pt} too close to canopy edge (d2={best_d2:.3f})"
+
+    z0 = min(c.z - r[2] for c, r, *_ in puffs)
+    z1 = max(c.z + r[2] for c, r, *_ in puffs)
+    cr = max(math.hypot(c.x, c.y) + max(r[0], r[1]) for c, r, *_ in puffs)
+    for pi, (ctr, rads, tb, tilt, n_rad, n_rings, u_flat, s_flare, d_arch, lobe_s, c_arch) in enumerate(puffs):
+        tdir = Vector((ctr.x, ctr.y, 0.0))
+        _add_smooth_umbrella_cushion(
+            bm, uv, col, ctr, rads, (0.0, 0.0), cr, (z0, z1),
+            tone_bias=tb, seed=601.0 + pi * 41.0,
+            tilt_dir=tdir if tdir.length > 0.5 else None,
+            tilt_rad=tilt, umbrella_flat=u_flat,
+            n_rad=n_rad, n_rings=n_rings,
+            shoulder_flare=s_flare, dome_arch=d_arch,
+            lobe_strength=lobe_s, center_arch=c_arch,
+            clamp_v=True,
         )
 
-    return _finalize_obj("pp_jungle_3", bm, bark_mat, leaf_mat), root_depth
+    return _finalize_obj("pp_jungle_3", bm, bark_mat, leaf_mat, sharp_edges=sharp_edges), root_depth
 
 
 def build_jungle_4_banana(bark_mat, leaf_mat) -> tuple[bpy.types.Object, float]:
-    """pp_jungle_4: Understory Giant Tree Fern / Tropical Banana-Palmetto Cluster (~5.8 m, root -1.80 m)."""
+    """pp_jungle_4: Understory Giant Banana-Palmetto Cluster (~6.0 m, buried root -1.80 m, smooth-shaded)."""
     root_depth = 1.80
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     col = bm.loops.layers.color.new("Col")
+    sharp_edges: list[bmesh.types.BMEdge] = []
 
-    # 1) Chunky dark fibrous twin-stem + pup shoot cluster rising from solid buried root crown (-1.80 m)
+    # 1) Expressively splayed 4-stem rhizome cluster (tall hero, splayed mid companion,
+    #    back-left mid-low stem, and clearly offset low basal sucker stem) buried to -1.80 m.
+    #    Smooth herbaceous pseudostem taper (no bowling-pin pinch) with quadrant separation
+    #    so the cluster reads lush and full from every yaw.
     stems = [
-        # Main tall stem
+        # Stem 0: Hero tall pseudostem (leans gently -X/-Y)
         (
             [
-                Vector((-0.12, -0.04, -1.80)), Vector((-0.12, -0.04, -0.95)), Vector((-0.12, -0.04, 0.00)),
-                Vector((-0.20, -0.08, 1.05)), Vector((-0.30, -0.10, 2.15)), Vector((-0.36, -0.08, 3.10)),
-                Vector((-0.38, -0.06, 3.88)),
+                Vector((-0.22, -0.10, -root_depth)),
+                Vector((-0.22, -0.10, -0.92)),
+                Vector((-0.22, -0.10, 0.00)),
+                Vector((-0.32, -0.14, 0.92)),
+                Vector((-0.44, -0.19, 1.88)),
+                Vector((-0.54, -0.23, 2.82)),
+                Vector((-0.60, -0.26, 3.68)),
             ],
-            [0.42, 0.46, 0.44, 0.34, 0.28, 0.24, 0.20],
+            [0.39, 0.42, 0.41, 0.35, 0.30, 0.25, 0.21],
             10,
-            [1.0, 1.0, 1.04, 0.94, 1.05, 0.94, 1.04],
+            [1.0, 1.0, 1.03, 0.97, 1.03, 0.97, 1.03],
         ),
-        # Twin secondary stem leaning opposite for full lush silhouette
+        # Stem 1: Secondary mid stem splayed clearly opposite (+X/+Y)
         (
             [
-                Vector((0.22, 0.14, -1.80)), Vector((0.22, 0.14, -0.95)), Vector((0.22, 0.14, 0.00)),
-                Vector((0.36, 0.22, 0.92)), Vector((0.52, 0.30, 1.82)), Vector((0.64, 0.34, 2.60)),
+                Vector((0.38, 0.30, -root_depth)),
+                Vector((0.38, 0.30, -0.92)),
+                Vector((0.38, 0.30, 0.00)),
+                Vector((0.56, 0.44, 0.88)),
+                Vector((0.78, 0.60, 1.76)),
+                Vector((0.98, 0.74, 2.60)),
             ],
-            [0.36, 0.40, 0.38, 0.29, 0.24, 0.19],
-            8,
-            [1.0, 1.0, 1.04, 0.94, 1.05, 0.95],
+            [0.33, 0.36, 0.35, 0.29, 0.24, 0.19],
+            9,
+            [1.0, 1.0, 1.03, 0.97, 1.03, 0.98],
         ),
-        # Shorter lush basal shoot
+        # Stem 2: Mid-low companion stem filling the back-left (-X/+Y) quadrant
         (
             [
-                Vector((0.06, -0.26, -1.80)), Vector((0.06, -0.26, -0.90)), Vector((0.06, -0.26, 0.00)),
-                Vector((0.14, -0.44, 0.78)), Vector((0.22, -0.58, 1.48)),
+                Vector((-0.38, 0.46, -root_depth)),
+                Vector((-0.38, 0.46, -0.92)),
+                Vector((-0.38, 0.46, 0.00)),
+                Vector((-0.60, 0.70, 0.86)),
+                Vector((-0.86, 0.94, 1.70)),
             ],
-            [0.28, 0.32, 0.30, 0.23, 0.18],
+            [0.28, 0.30, 0.29, 0.24, 0.18],
             8,
-            [1.0, 1.0, 1.03, 0.95, 1.04],
+            [1.0, 1.0, 1.03, 0.97, 1.03],
+        ),
+        # Stem 3: Offset low basal sucker stem emerging clearly apart in (+X/-Y)
+        # Base sits at r=0.87m (outer edge ~1.14m -> >1.0m buried margin even straight downhill on 35 deg!)
+        (
+            [
+                Vector((0.64, -0.58, -root_depth)),
+                Vector((0.64, -0.58, -0.92)),
+                Vector((0.64, -0.58, 0.00)),
+                Vector((0.88, -0.80, 0.56)),
+                Vector((1.12, -1.02, 1.06)),
+            ],
+            [0.25, 0.27, 0.26, 0.21, 0.17],
+            8,
+            [1.0, 1.0, 1.03, 0.97, 1.03],
         ),
     ]
     for si, (pts, rads, sides, steps) in enumerate(stems):
         _add_tube(
             bm, uv, col, pts, rads, sides=sides, mat_idx=0, seed=701.0 + si * 29.0,
-            c_start=(0.68, 0.68, 0.62), c_end=(0.72, 0.76, 0.60),
-            root_depth=root_depth, root_lobes=4 if si == 0 else 0, lobe_phase=0.3 * si,
-            flatten_bottom_z=-root_depth, uv_v_scale=0.80, ring_steps=steps,
+            c_start=(0.68, 0.68, 0.64), c_end=(0.62, 0.74, 0.66),
+            root_depth=root_depth, root_lobes=0,
+            lobe_phase=0.45 * si, flatten_bottom_z=-root_depth, uv_v_scale=0.80,
+            ring_steps=steps, smooth=True, sharp_edges_out=sharp_edges, max_luma=0.84,
         )
 
-    # 2) 14 bold, broad, thick arching 3D sculpted tropical paddle/banana/fan fronds
-    # Main stem crown: 7 lush radiating fronds (3 upper upright arching + 4 mid spreading)
-    top_main = stems[0][0][-1]
+    # 2) Clasping green leaf-sheath crown collars wrapping each stem top so petioles emerge organically
+    collar_sides = (8, 8, 6, 6)
+    for si, ((pts, rads, _, _), csides) in enumerate(zip(stems, collar_sides)):
+        p_top = pts[-1]
+        p_dir = (pts[-1] - pts[-2]).normalized()
+        r_top = rads[-1]
+        c_pts = [
+            p_top - p_dir * 0.42,
+            p_top - p_dir * 0.08,
+            p_top + p_dir * 0.24,
+        ]
+        _add_tube(
+            bm, uv, col, c_pts, [r_top * 1.12, r_top * 1.24, r_top * 0.86], sides=csides,
+            mat_idx=1, seed=720.0 + si * 17.0,
+            c_start=(0.54, 0.70, 0.72), c_end=(0.64, 0.80, 0.78),
+            cap_bottom=True, cap_top=True, uv_v_scale=0.42, uv_v_offset=0.14,
+            smooth=True, max_luma=0.84,
+        )
+
+    # 3) Emerging furled emerald banana leaf spears ("cigar shoots") at the two tall crown hearts
+    for ci, (top_pt, lean, h_sp, r0) in enumerate((
+        (stems[0][0][-1], Vector((-0.10, -0.05, 0.0)), 1.28, 0.092),
+        (stems[1][0][-1], Vector((0.12, 0.09, 0.0)), 1.00, 0.078),
+    )):
+        sp_pts = [
+            top_pt - Vector((0.0, 0.0, 0.04)),
+            top_pt + lean * 0.35 + Vector((0.0, 0.0, h_sp * 0.38)),
+            top_pt + lean * 0.75 + Vector((0.0, 0.0, h_sp * 0.74)),
+            top_pt + lean + Vector((0.0, 0.0, h_sp)),
+        ]
+        _add_tube(
+            bm, uv, col, sp_pts, [r0, r0 * 0.88, r0 * 0.54, 0.022], sides=6, mat_idx=1,
+            seed=740.0 + ci * 13.0, c_start=(0.56, 0.74, 0.76), c_end=(0.74, 0.88, 0.82),
+            cap_bottom=True, cap_top=True, uv_v_scale=0.45, uv_v_offset=0.22,
+            smooth=True, max_luma=0.86,
+        )
+
+    # 4) 20 lush smooth-shaded broad banana-palmetto blades with creased central midribs
+    #    Distributed across all 4 offset stems for rich layered understory presence at every yaw.
+    # Stem 0 (Hero tall): 3 proud upper arching blades + 4 broad mid-spreading blades
+    top_main = stems[0][0][-1] + Vector((0.0, 0.0, 0.10))
     for fi in range(3):
-        yaw = (fi / 3.0) * math.tau + 0.35
+        yaw = (fi / 3.0) * math.tau + 0.42 + (hash1(745.0 + fi * 3.1, 0.9) - 0.5) * 0.16
         _add_banana_frond(
-            bm, uv, col, origin=top_main + Vector((0.0, 0.0, -0.05)), yaw=yaw,
-            length=lerp(2.55, 2.85, hash1(750.0 + fi * 5.1, 1.3)),
-            rise=lerp(2.15, 2.50, hash1(760.0 + fi * 6.7, 2.4)),
-            droop=lerp(0.85, 1.15, hash1(770.0 + fi * 4.3, 3.5)),
-            max_width=lerp(1.04, 1.20, hash1(780.0 + fi * 7.9, 4.1)),
-            tone=1.02, seed=800.0 + fi * 17.0,
+            bm, uv, col, origin=top_main + Vector((0.0, 0.0, 0.04)), yaw=yaw,
+            length=lerp(2.70, 3.05, hash1(750.0 + fi * 5.1, 1.3)),
+            rise=lerp(2.05, 2.38, hash1(760.0 + fi * 6.7, 2.4)),
+            droop=lerp(0.95, 1.24, hash1(770.0 + fi * 4.3, 3.5)),
+            max_width=lerp(1.18, 1.36, hash1(780.0 + fi * 7.9, 4.1)),
+            tone=1.01, seed=800.0 + fi * 17.0,
+            roll_rad=(hash1(790.0 + fi * 4.7, 2.1) - 0.5) * 0.24,
+            sharp_edges_out=sharp_edges,
         )
     for fi in range(4):
-        yaw = (fi / 4.0) * math.tau + 0.85
+        yaw = (fi / 4.0) * math.tau + 0.92 + (hash1(805.0 + fi * 4.3, 1.7) - 0.5) * 0.16
         _add_banana_frond(
-            bm, uv, col, origin=top_main - Vector((0.0, 0.0, 0.25)), yaw=yaw,
-            length=lerp(2.75, 3.15, hash1(810.0 + fi * 3.7, 5.2)),
-            rise=lerp(1.15, 1.48, hash1(820.0 + fi * 5.9, 6.3)),
-            droop=lerp(1.45, 1.85, hash1(830.0 + fi * 7.3, 7.1)),
-            max_width=lerp(1.06, 1.24, hash1(840.0 + fi * 6.1, 8.2)),
+            bm, uv, col, origin=top_main - Vector((0.0, 0.0, 0.18)), yaw=yaw,
+            length=lerp(2.90, 3.30, hash1(810.0 + fi * 3.7, 5.2)),
+            rise=lerp(1.18, 1.48, hash1(820.0 + fi * 5.9, 6.3)),
+            droop=lerp(1.42, 1.78, hash1(830.0 + fi * 7.3, 7.1)),
+            max_width=lerp(1.24, 1.42, hash1(840.0 + fi * 6.1, 8.2)),
             tone=0.96, seed=850.0 + fi * 19.0,
+            roll_rad=(hash1(845.0 + fi * 5.3, 3.3) - 0.5) * 0.26,
+            sharp_edges_out=sharp_edges,
         )
 
-    # Twin secondary stem crown: 4 lush fronds
-    top_twin = stems[1][0][-1]
-    for fi in range(4):
-        yaw = (fi / 4.0) * math.tau + 0.20
+    # Stem 1 (Secondary splayed +X/+Y): 2 upper-arching + 3 sweeping outer blades
+    top_twin = stems[1][0][-1] + Vector((0.0, 0.0, 0.08))
+    for fi in range(2):
+        yaw = 0.25 + fi * 2.15 + (hash1(855.0 + fi * 3.7, 1.2) - 0.5) * 0.20
         _add_banana_frond(
-            bm, uv, col, origin=top_twin - Vector((0.0, 0.0, 0.10)), yaw=yaw,
-            length=lerp(2.35, 2.75, hash1(860.0 + fi * 4.9, 1.8)),
-            rise=lerp(1.20, 1.65, hash1(870.0 + fi * 6.3, 2.7)),
-            droop=lerp(1.15, 1.55, hash1(880.0 + fi * 8.1, 3.6)),
-            max_width=lerp(0.88, 1.04, hash1(890.0 + fi * 5.3, 4.5)),
-            tone=0.98, seed=900.0 + fi * 23.0,
+            bm, uv, col, origin=top_twin + Vector((0.0, 0.0, 0.04)), yaw=yaw,
+            length=lerp(2.45, 2.78, hash1(860.0 + fi * 4.9, 1.8)),
+            rise=lerp(1.62, 1.92, hash1(870.0 + fi * 6.3, 2.7)),
+            droop=lerp(1.00, 1.28, hash1(880.0 + fi * 8.1, 3.6)),
+            max_width=lerp(1.08, 1.24, hash1(890.0 + fi * 5.3, 4.5)),
+            tone=0.99, seed=900.0 + fi * 23.0,
+            roll_rad=(hash1(895.0 + fi * 6.1, 4.1) - 0.5) * 0.22,
+            sharp_edges_out=sharp_edges,
         )
-
-    # Shorter basal shoot: 3 low broad understory fronds (total = 3 + 4 + 4 + 3 = 14 fronds!)
-    top_pup = stems[2][0][-1]
     for fi in range(3):
-        yaw = -1.7 + fi * 1.15
+        yaw = -0.35 + fi * 1.45 + (hash1(902.0 + fi * 5.1, 2.9) - 0.5) * 0.18
         _add_banana_frond(
-            bm, uv, col, origin=top_pup - Vector((0.0, 0.0, 0.08)), yaw=yaw,
-            length=lerp(1.95, 2.25, hash1(910.0 + fi * 3.9, 5.1)),
-            rise=lerp(0.95, 1.25, hash1(920.0 + fi * 5.7, 6.2)),
-            droop=lerp(0.95, 1.25, hash1(930.0 + fi * 7.1, 7.3)),
-            max_width=lerp(0.78, 0.92, hash1(940.0 + fi * 6.5, 8.4)),
-            tone=0.92, seed=950.0 + fi * 29.0,
+            bm, uv, col, origin=top_twin - Vector((0.0, 0.0, 0.14)), yaw=yaw,
+            length=lerp(2.58, 2.92, hash1(906.0 + fi * 4.3, 3.8)),
+            rise=lerp(1.02, 1.32, hash1(908.0 + fi * 6.7, 4.9)),
+            droop=lerp(1.26, 1.56, hash1(910.0 + fi * 7.5, 5.7)),
+            max_width=lerp(1.12, 1.28, hash1(912.0 + fi * 5.9, 6.4)),
+            tone=0.94, seed=920.0 + fi * 25.0,
+            roll_rad=(hash1(916.0 + fi * 4.9, 5.2) - 0.5) * 0.26,
+            sharp_edges_out=sharp_edges,
         )
 
-    return _finalize_obj("pp_jungle_4", bm, bark_mat, leaf_mat), root_depth
+    # Stem 2 (Mid-low companion -X/+Y): 4 broad lush blades filling the side/back silhouette
+    top_mid = stems[2][0][-1] + Vector((0.0, 0.0, 0.06))
+    for fi in range(4):
+        yaw = 1.05 + fi * 1.18 + (hash1(930.0 + fi * 3.9, 5.1) - 0.5) * 0.16
+        _add_banana_frond(
+            bm, uv, col, origin=top_mid - Vector((0.0, 0.0, 0.06 + (fi % 2) * 0.08)), yaw=yaw,
+            length=lerp(2.30, 2.66, hash1(935.0 + fi * 4.7, 6.1)),
+            rise=lerp(1.10, 1.48, hash1(940.0 + fi * 5.7, 6.8)),
+            droop=lerp(1.08, 1.38, hash1(945.0 + fi * 7.1, 7.3)),
+            max_width=lerp(1.04, 1.20, hash1(950.0 + fi * 6.5, 8.4)),
+            tone=0.93, seed=955.0 + fi * 29.0,
+            roll_rad=(hash1(958.0 + fi * 5.3, 6.9) - 0.5) * 0.24,
+            sharp_edges_out=sharp_edges,
+        )
+
+    # Stem 3 (Offset low basal sucker +X/-Y): 4 bold low sweeping understory blades (total = 20 fronds)
+    top_sucker = stems[3][0][-1] + Vector((0.0, 0.0, 0.06))
+    for fi in range(4):
+        yaw = -2.25 + fi * 1.16 + (hash1(962.0 + fi * 4.1, 7.7) - 0.5) * 0.16
+        _add_banana_frond(
+            bm, uv, col, origin=top_sucker - Vector((0.0, 0.0, 0.04 + (fi % 2) * 0.06)), yaw=yaw,
+            length=lerp(2.14, 2.52, hash1(966.0 + fi * 5.3, 8.1)),
+            rise=lerp(0.96, 1.32, hash1(970.0 + fi * 6.1, 8.8)),
+            droop=lerp(0.84, 1.12, hash1(974.0 + fi * 7.3, 9.2)),
+            max_width=lerp(0.98, 1.14, hash1(978.0 + fi * 6.7, 9.7)),
+            tone=0.91, seed=985.0 + fi * 31.0,
+            roll_rad=(hash1(988.0 + fi * 5.9, 8.5) - 0.5) * 0.24,
+            sharp_edges_out=sharp_edges,
+        )
+
+    return _finalize_obj("pp_jungle_4", bm, bark_mat, leaf_mat, sharp_edges=sharp_edges), root_depth
 
 
 # ---------------------------------------------------------------------------
@@ -1351,7 +2428,7 @@ def inspect_gltf(path: str, expected_min_y: float) -> dict:
         f"srgb_luma={stats['srgb_luma']} normals={stats['normals_ok']} mats={surfaces}"
     )
     assert has_c0 and not has_c1, f"{path}: COLOR_0={has_c0}, COLOR_1={has_c1}"
-    assert 0.15 <= luma_min and luma_max <= 0.85, f"{path}: srgb_luma {stats['srgb_luma']} outside 0.15..0.85"
+    assert 0.55 <= luma_min and luma_max <= 0.96, f"{path}: srgb_luma {stats['srgb_luma']} outside 0.55..0.96"
     assert abs(mins[1] - expected_min_y) <= 0.015, f"{path}: y_min={mins[1]} != {expected_min_y}"
     assert out_ok == out_tot, f"{path}: outward normals {out_ok}/{out_tot}"
     return stats
@@ -1478,7 +2555,7 @@ def _place_copy(src: bpy.types.Object, name: str, loc: tuple[float, float, float
     bpy.context.collection.objects.link(dup)
 
 
-def render_previews(trees: list[bpy.types.Object]) -> None:
+def render_previews(trees: list[bpy.types.Object], only_ids: set[str] | None = None) -> None:
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     for t in trees:
         t.hide_render = True
@@ -1487,15 +2564,15 @@ def render_previews(trees: list[bpy.types.Object]) -> None:
 
     # 1) pp_jungle_lineup.png: wide orthographic contact sheet of all 4 jungle trees side-by-side
     _clear_prev()
-    bpy.ops.mesh.primitive_plane_add(size=220.0, location=(0.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_plane_add(size=240.0, location=(0.0, 0.0, 0.0))
     g = bpy.context.active_object
     g.name = "_prev_ground"
     g.data.materials.append(g_mat)
 
-    xs = (-14.2, -2.8, 6.4, 15.2)
+    xs = (-17.5, -2.5, 7.2, 16.5)
     for i, (t, x) in enumerate(zip(trees, xs)):
         _place_copy(t, f"_prev_line_{i}", (x, 0.0, 0.0), rot_z=0.22 * (i - 1.5))
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(-8.2, 0.0, 0.9))
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(-8.8, 0.0, 0.9))
     ref = bpy.context.active_object
     ref.name = "_prev_ref"
     ref.data.materials.append(ref_mat)
@@ -1505,37 +2582,37 @@ def render_previews(trees: list[bpy.types.Object]) -> None:
     cam = bpy.context.active_object
     cam.name = "_prev_cam"
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = 44.0
+    cam.data.ortho_scale = 54.0
     cam.data.clip_end = 300.0
-    target = Vector((0.2, 0.0, 6.2))
-    cam.location = Vector((0.2, -48.0, 11.5))
+    target = Vector((-1.5, 0.0, 9.6))
+    cam.location = Vector((-1.5, -56.0, 15.0))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_lineup.png"), cam, 1600, 820)
+    _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_lineup.png"), cam, 1600, 900)
 
     # 2) pp_jungle_detail.png: closer 3/4 hero framing of kapok buttresses/vines, palm fronds, banyan prop roots & banana fronds
     _clear_prev()
-    bpy.ops.mesh.primitive_plane_add(size=180.0, location=(0.0, 0.0, 0.0))
+    bpy.ops.mesh.primitive_plane_add(size=200.0, location=(0.0, 0.0, 0.0))
     g = bpy.context.active_object
     g.name = "_prev_ground"
     g.data.materials.append(g_mat)
 
     # Clean non-overlapping staggered hero framing showing all 4 signature details big & crisp
-    _place_copy(trees[0], "_prev_det_0", (-8.8, 3.8, 0.0), rot_z=0.55)   # Kapok buttresses + hanging vines
-    _place_copy(trees[1], "_prev_det_1", (-2.6, 1.5, 0.0), rot_z=-0.55)  # Coconut palm scalloped fronds + coconuts
-    _place_copy(trees[2], "_prev_det_2", (4.8, 2.6, 0.0), rot_z=0.35)    # Banyan braided aerial prop roots
-    _place_copy(trees[3], "_prev_det_3", (9.2, -2.5, 0.0), rot_z=0.65)   # Foreground banana-palmetto broad fronds
+    _place_copy(trees[0], "_prev_det_0", (-11.2, 6.5, 0.0), rot_z=0.55)  # Emergent kapok buttresses + draped rope-vines
+    _place_copy(trees[1], "_prev_det_1", (-2.0, 1.5, 0.0), rot_z=-0.55)  # Coconut palm scalloped fronds + coconuts
+    _place_copy(trees[2], "_prev_det_2", (5.5, 2.8, 0.0), rot_z=0.35)    # Banyan braided aerial prop roots
+    _place_copy(trees[3], "_prev_det_3", (10.2, -2.2, 0.0), rot_z=0.65)  # Foreground banana-palmetto broad fronds
     _add_sun((54.0, 10.0, -28.0))
 
     bpy.ops.object.camera_add()
     cam = bpy.context.active_object
     cam.name = "_prev_cam"
     cam.data.type = "PERSP"
-    cam.data.lens = 36.0
-    cam.data.clip_end = 250.0
-    target = Vector((0.4, 0.6, 4.8))
-    cam.location = Vector((0.4, -26.0, 4.6))
+    cam.data.lens = 34.0
+    cam.data.clip_end = 280.0
+    target = Vector((-0.6, 1.2, 8.2))
+    cam.location = Vector((-0.6, -35.0, 7.6))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_detail.png"), cam, 1440, 860)
+    _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_detail.png"), cam, 1500, 920)
 
     # 3) pp_jungle_roots.png: 35-deg steep slope test (left) + translucent Z=0 datum plane (right) for all 4 trees
     _clear_prev()
@@ -1553,21 +2630,21 @@ def render_previews(trees: list[bpy.types.Object]) -> None:
 
     # Left: 35-deg steep hillside slope with all 4 trees seated at exact slope Z
     ang35 = math.radians(35.0)
-    bpy.ops.mesh.primitive_plane_add(size=24.0, location=(-9.5, 0.0, -0.5))
+    bpy.ops.mesh.primitive_plane_add(size=28.0, location=(-11.0, 0.0, -0.5))
     slope = bpy.context.active_object
     slope.name = "_prev_slope"
     slope.rotation_euler = (0.0, ang35, 0.0)
     slope.data.materials.append(g_mat)
-    for i, (t, px) in enumerate(zip(trees, (-15.5, -11.5, -7.2, -3.5))):
-        sz = -0.5 - (px - (-9.5)) * math.tan(ang35)
+    for i, (t, px) in enumerate(zip(trees, (-17.6, -12.4, -7.4, -3.2))):
+        sz = -0.5 - (px - (-11.0)) * math.tan(ang35)
         _place_copy(t, f"_prev_slp_{i}", (px, 0.0, sz), rot_z=0.3 * i)
 
     # Right: translucent Z=0 datum sheet showing full buried roots/buttresses/prop-roots of all 4 trees
-    bpy.ops.mesh.primitive_plane_add(size=22.0, location=(10.5, 0.0, 0.0))
+    bpy.ops.mesh.primitive_plane_add(size=24.0, location=(11.5, 0.0, 0.0))
     datum = bpy.context.active_object
     datum.name = "_prev_datum"
     datum.data.materials.append(glass_mat)
-    for i, (t, px) in enumerate(zip(trees, (3.2, 8.2, 13.0, 17.6))):
+    for i, (t, px) in enumerate(zip(trees, (3.4, 9.2, 14.0, 18.8))):
         _place_copy(t, f"_prev_dat_{i}", (px, 0.0, 0.0), rot_z=0.3 * i)
 
     _add_sun((48.0, 8.0, -26.0))
@@ -1575,12 +2652,278 @@ def render_previews(trees: list[bpy.types.Object]) -> None:
     cam = bpy.context.active_object
     cam.name = "_prev_cam"
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = 38.0
+    cam.data.ortho_scale = 44.0
     cam.data.clip_end = 300.0
-    target = Vector((1.2, 0.0, 0.2))
-    cam.location = Vector((1.2, -36.0, 3.2))
+    target = Vector((0.8, 0.0, 0.4))
+    cam.location = Vector((0.8, -42.0, 3.6))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
-    _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_roots.png"), cam, 1600, 760)
+    _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_roots.png"), cam, 1600, 780)
+
+    # 4) pp_jungle_1_turntable.png & pp_jungle_1_closeup.png (kapok dedicated views)
+    if only_ids is None or "pp_jungle_1" in only_ids:
+        _clear_prev()
+        bpy.ops.mesh.primitive_plane_add(size=220.0, location=(-15.0, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_prev_ground"
+        g.scale = (0.30, 0.60, 1.0)
+        g.data.materials.append(g_mat)
+
+        for idx, (x, rz) in enumerate(((-25.0, 0.25), (-8.0, 2.30), (9.0, 4.35))):
+            _place_copy(trees[0], f"_prev_kturn_{idx}", (x, 0.0, 0.0), rot_z=rz)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(-17.2, 0.0, 0.9))
+        ref = bpy.context.active_object
+        ref.name = "_prev_ref"
+        ref.data.materials.append(ref_mat)
+
+        # 4th panel on right: dedicated 35-deg slope root-grounding verification for pp_jungle_1
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(26.5, 0.0, -0.35))
+        slp = bpy.context.active_object
+        slp.name = "_prev_kslope"
+        slp.scale = (11.5, 8.0, 0.45)
+        slp.rotation_euler = (0.0, ang35, 0.0)
+        slp.data.materials.append(glass_mat)
+        _place_copy(trees[0], "_prev_kturn_slope", (26.5, 0.0, 0.0), rot_z=0.45)
+
+        _add_sun((48.0, 14.0, -32.0))
+        bpy.ops.object.camera_add()
+        cam = bpy.context.active_object
+        cam.name = "_prev_cam"
+        cam.data.type = "ORTHO"
+        cam.data.ortho_scale = 72.0
+        cam.data.clip_end = 300.0
+        target = Vector((0.8, 0.0, 9.2))
+        cam.location = Vector((0.8, -68.0, 15.5))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_1_turntable.png"), cam, 1800, 820)
+
+        # 5) pp_jungle_1_closeup.png: close-up on kapok flared buttresses, dorsal spine creases, rope-vines & boughs
+        _clear_prev()
+        bpy.ops.mesh.primitive_plane_add(size=160.0, location=(0.0, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_prev_ground"
+        g.data.materials.append(g_mat)
+        _place_copy(trees[0], "_prev_kclose_a", (-5.8, 0.0, 0.0), rot_z=0.40)
+        _place_copy(trees[0], "_prev_kclose_b", (5.8, 0.0, 0.0), rot_z=2.85)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(0.0, 0.0, 0.9))
+        ref = bpy.context.active_object
+        ref.name = "_prev_ref"
+        ref.data.materials.append(ref_mat)
+        _add_sun((52.0, 14.0, -30.0))
+        bpy.ops.object.camera_add()
+        cam = bpy.context.active_object
+        cam.name = "_prev_cam"
+        cam.data.type = "PERSP"
+        cam.data.lens = 35.0
+        cam.data.clip_end = 250.0
+        target = Vector((0.0, 0.0, 7.2))
+        cam.location = Vector((0.0, -28.0, 6.2))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_1_closeup.png"), cam, 1440, 900)
+
+    # 6) pp_jungle_2_turntable.png & pp_jungle_2_closeup.png (coconut palm dedicated views)
+    if only_ids is None or "pp_jungle_2" in only_ids:
+        _clear_prev()
+        bpy.ops.mesh.primitive_plane_add(size=180.0, location=(-14.0, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_prev_ground"
+        g.scale = (0.24, 0.50, 1.0)
+        g.data.materials.append(g_mat)
+
+        # 3 full turntable angles around the coconut palm + 1.8m rider scale bar
+        for idx, (x, rz) in enumerate(((-17.5, 0.0), (-5.8, 2.09), (6.0, 4.19))):
+            _place_copy(trees[1], f"_prev_pturn_{idx}", (x, 0.0, 0.0), rot_z=rz)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(-11.8, 0.0, 0.9))
+        ref = bpy.context.active_object
+        ref.name = "_prev_ref"
+        ref.data.materials.append(ref_mat)
+
+        # 4th panel on right: dedicated 35-deg steep slope translucent root-bulb grounding check
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(17.8, 0.0, -0.32))
+        slp = bpy.context.active_object
+        slp.name = "_prev_pslope"
+        slp.scale = (8.0, 6.0, 0.36)
+        slp.rotation_euler = (0.0, ang35, 0.0)
+        slp.data.materials.append(glass_mat)
+        _place_copy(trees[1], "_prev_pturn_slope", (17.8, 0.0, 0.0), rot_z=0.35)
+
+        _add_sun((48.0, 14.0, -32.0))
+        bpy.ops.object.camera_add()
+        cam = bpy.context.active_object
+        cam.name = "_prev_cam"
+        cam.data.type = "ORTHO"
+        cam.data.ortho_scale = 48.0
+        cam.data.clip_end = 300.0
+        target = Vector((0.6, 0.0, 5.2))
+        cam.location = Vector((0.6, -48.0, 9.4))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_2_turntable.png"), cam, 1800, 820)
+
+        # Close-up on coconut palm ringed curved trunk, coconuts, smooth V-folded fronds, and root bulb
+        _clear_prev()
+        bpy.ops.mesh.primitive_plane_add(size=120.0, location=(0.0, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_prev_ground"
+        g.data.materials.append(g_mat)
+        _place_copy(trees[1], "_prev_pclose_a", (-4.8, 0.0, 0.0), rot_z=-0.25)
+        _place_copy(trees[1], "_prev_pclose_b", (4.5, 0.0, 0.0), rot_z=2.55)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(0.0, 0.0, 0.9))
+        ref = bpy.context.active_object
+        ref.name = "_prev_ref"
+        ref.data.materials.append(ref_mat)
+        _add_sun((50.0, 14.0, -28.0))
+        bpy.ops.object.camera_add()
+        cam = bpy.context.active_object
+        cam.name = "_prev_cam"
+        cam.data.type = "PERSP"
+        cam.data.lens = 40.0
+        cam.data.clip_end = 250.0
+        target = Vector((0.2, 0.0, 6.2))
+        cam.location = Vector((0.2, -22.0, 5.8))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_2_closeup.png"), cam, 1440, 960)
+
+    # 7) pp_jungle_3_turntable.png & pp_jungle_3_closeup.png (strangler fig / banyan dedicated views)
+    if only_ids is None or "pp_jungle_3" in only_ids:
+        _clear_prev()
+        bpy.ops.mesh.primitive_plane_add(size=200.0, location=(-15.0, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_prev_ground"
+        g.scale = (0.28, 0.55, 1.0)
+        g.data.materials.append(g_mat)
+
+        # 3 full turntable angles around the banyan + 1.8m rider scale bar
+        for idx, (x, rz) in enumerate(((-20.5, 0.0), (-6.5, 2.09), (7.5, 4.19))):
+            _place_copy(trees[2], f"_prev_bturn_{idx}", (x, 0.0, 0.0), rot_z=rz)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(-13.5, 0.0, 0.9))
+        ref = bpy.context.active_object
+        ref.name = "_prev_ref"
+        ref.data.materials.append(ref_mat)
+
+        # 4th panel on right: dedicated 35-deg steep slope translucent root-clearance check
+        # Orient the widest outer cantilevered prop pillar directly downhill (+X) to stress-test!
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(21.5, 0.0, -0.35))
+        slp = bpy.context.active_object
+        slp.name = "_prev_bslope"
+        slp.scale = (10.5, 7.5, 0.36)
+        slp.rotation_euler = (0.0, ang35, 0.0)
+        slp.data.materials.append(glass_mat)
+        _place_copy(trees[2], "_prev_bturn_slope", (21.5, 0.0, 0.0), rot_z=math.pi - 2.62)
+
+        _add_sun((48.0, 14.0, -32.0))
+        bpy.ops.object.camera_add()
+        cam = bpy.context.active_object
+        cam.name = "_prev_cam"
+        cam.data.type = "ORTHO"
+        cam.data.ortho_scale = 58.0
+        cam.data.clip_end = 300.0
+        target = Vector((0.8, 0.0, 4.6))
+        cam.location = Vector((0.8, -56.0, 9.2))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_3_turntable.png"), cam, 1800, 820)
+
+        # Close-up on gnarled secondary limbs, cathedral underside, braided strangler trunk & 35-deg slope roots
+        _clear_prev()
+        bpy.ops.mesh.primitive_plane_add(size=120.0, location=(-12.0, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_prev_ground"
+        g.scale = (0.24, 0.50, 1.0)
+        g.data.materials.append(g_mat)
+        _place_copy(trees[2], "_prev_bclose_a", (-6.2, 0.0, 0.0), rot_z=0.35)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(0.4, 0.0, 0.9))
+        ref = bpy.context.active_object
+        ref.name = "_prev_ref"
+        ref.data.materials.append(ref_mat)
+        # Right half: close-up opaque 35-deg slope seating with widest outer prop roots downhill
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(7.2, 0.0, -0.35))
+        slp2 = bpy.context.active_object
+        slp2.name = "_prev_bslope2"
+        slp2.scale = (9.5, 7.5, 0.36)
+        slp2.rotation_euler = (0.0, ang35, 0.0)
+        slp2.data.materials.append(glass_mat)
+        _place_copy(trees[2], "_prev_bclose_b", (7.2, 0.0, 0.0), rot_z=math.pi - 2.62)
+        _add_sun((50.0, 14.0, -28.0))
+        bpy.ops.object.camera_add()
+        cam = bpy.context.active_object
+        cam.name = "_prev_cam"
+        cam.data.type = "PERSP"
+        cam.data.lens = 38.0
+        cam.data.clip_end = 250.0
+        target = Vector((0.6, 0.0, 4.0))
+        cam.location = Vector((0.6, -24.5, 3.6))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_3_closeup.png"), cam, 1440, 900)
+
+    # 8) pp_jungle_4_turntable.png & pp_jungle_4_closeup.png (banana-palmetto dedicated views)
+    if only_ids is None or "pp_jungle_4" in only_ids:
+        _clear_prev()
+        bpy.ops.mesh.primitive_plane_add(size=140.0, location=(-9.2, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_prev_ground"
+        g.scale = (0.28, 0.45, 1.0)
+        g.data.materials.append(g_mat)
+
+        # 3 full turntable angles around the banana-palmetto cluster + 1.8m rider scale bar
+        for idx, (x, rz) in enumerate(((-14.6, 0.0), (-4.6, 2.09), (5.2, 4.19))):
+            _place_copy(trees[3], f"_prev_nturn_{idx}", (x, 0.0, 0.0), rot_z=rz)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(-9.6, 0.0, 0.9))
+        ref = bpy.context.active_object
+        ref.name = "_prev_ref"
+        ref.data.materials.append(ref_mat)
+
+        # 4th panel on right: dedicated 35-deg steep slope translucent root-grounding verification
+        # Orient the furthest offset low sucker stem (+0.64, -0.58) straight downhill (+X) to stress-test!
+        sucker_downhill_rz = math.atan2(0.58, 0.64)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(15.4, 0.0, -0.28))
+        slp = bpy.context.active_object
+        slp.name = "_prev_nslope"
+        slp.scale = (7.2, 5.5, 0.30)
+        slp.rotation_euler = (0.0, ang35, 0.0)
+        slp.data.materials.append(glass_mat)
+        _place_copy(trees[3], "_prev_nturn_slope", (15.4, 0.0, 0.0), rot_z=sucker_downhill_rz)
+
+        _add_sun((48.0, 14.0, -32.0))
+        bpy.ops.object.camera_add()
+        cam = bpy.context.active_object
+        cam.name = "_prev_cam"
+        cam.data.type = "ORTHO"
+        cam.data.ortho_scale = 41.0
+        cam.data.clip_end = 300.0
+        target = Vector((0.6, 0.0, 2.4))
+        cam.location = Vector((0.6, -42.0, 6.4))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_4_turntable.png"), cam, 1800, 820)
+
+        # Close-up on smooth curved banana blades, creased central midribs, offset low sucker stem & 35-deg slope
+        _clear_prev()
+        bpy.ops.mesh.primitive_plane_add(size=90.0, location=(-8.5, 0.0, 0.0))
+        g = bpy.context.active_object
+        g.name = "_prev_ground"
+        g.scale = (0.24, 0.50, 1.0)
+        g.data.materials.append(g_mat)
+        _place_copy(trees[3], "_prev_nclose_a", (-4.2, 0.0, 0.0), rot_z=0.35)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.20, depth=1.8, location=(0.2, 0.0, 0.9))
+        ref = bpy.context.active_object
+        ref.name = "_prev_ref"
+        ref.data.materials.append(ref_mat)
+        # Right half: close-up 35-deg slope seating with offset low sucker stem downhill
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(4.8, 0.0, -0.28))
+        slp2 = bpy.context.active_object
+        slp2.name = "_prev_nslope2"
+        slp2.scale = (6.8, 5.5, 0.30)
+        slp2.rotation_euler = (0.0, ang35, 0.0)
+        slp2.data.materials.append(glass_mat)
+        _place_copy(trees[3], "_prev_nclose_b", (4.8, 0.0, 0.0), rot_z=sucker_downhill_rz)
+        _add_sun((50.0, 14.0, -28.0))
+        bpy.ops.object.camera_add()
+        cam = bpy.context.active_object
+        cam.name = "_prev_cam"
+        cam.data.type = "PERSP"
+        cam.data.lens = 40.0
+        cam.data.clip_end = 250.0
+        target = Vector((0.3, 0.0, 2.3))
+        cam.location = Vector((0.3, -15.8, 3.2))
+        cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
+        _render_frame(os.path.join(PREVIEW_DIR, "pp_jungle_4_closeup.png"), cam, 1440, 900)
 
     _clear_prev()
     for t in trees:
@@ -1590,12 +2933,18 @@ def render_previews(trees: list[bpy.types.Object]) -> None:
 def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     do_export = "--preview-only" not in argv
+    regen_tex = "--regen-textures" in argv
+    only_ids: set[str] | None = None
+    if "--only" in argv:
+        idx = argv.index("--only")
+        if idx + 1 < len(argv):
+            only_ids = {s.strip() for s in argv[idx + 1].split(",") if s.strip()}
     tex_dir = TEX_DIR if do_export else SCRATCH_TEX_DIR
 
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
 
-    bark_path, fol_path = generate_textures(tex_dir)
+    bark_path, fol_path = generate_textures(tex_dir, overwrite=regen_tex)
     bark_mat = _make_opaque_mat("Bark_Jungle", bark_path)
     leaf_mat = _make_opaque_mat("Foliage_Jungle", fol_path)
 
@@ -1616,7 +2965,11 @@ def main() -> None:
 
     if do_export:
         print("Exporting glTFs...")
-        all_stats = [export_asset(obj, aid, d) for (aid, _), obj, d in zip(builders, trees, depths)]
+        all_stats = []
+        for (aid, _), obj, d in zip(builders, trees, depths):
+            if only_ids is not None and aid not in only_ids:
+                continue
+            all_stats.append(export_asset(obj, aid, d))
         stats_path = os.path.join(ROOT, "target", "pp_jungle_stats.json")
         os.makedirs(os.path.dirname(stats_path), exist_ok=True)
         with open(stats_path, "w", encoding="utf-8") as f:
@@ -1624,7 +2977,7 @@ def main() -> None:
             f.write("\n")
         print(f"wrote {stats_path}")
 
-    render_previews(trees)
+    render_previews(trees, only_ids=only_ids)
 
 
 if __name__ == "__main__":

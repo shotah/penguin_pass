@@ -1,0 +1,1100 @@
+{
+  "assets": [
+    {
+      "id": "pp_bench_planter",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_bench_planter.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2672,
+      "height_m": 1.654,
+      "footprint_radius_m": 1.692,
+      "aabb_min_m": [
+        -1.6,
+        -0.6,
+        -0.55
+      ],
+      "aabb_size_m": [
+        3.2,
+        1.654,
+        1.1
+      ],
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "ForgedIron",
+          "triangles": 904,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "FoliageAlpine",
+          "triangles": 400,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GraniteStone",
+          "triangles": 352,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OakWood",
+          "triangles": 264,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "BloomEmber",
+          "triangles": 250,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "BloomGold",
+          "triangles": 250,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "FoliageBright",
+          "triangles": 240,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlanterSoil",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Stone planter with bench and flowers. tools/models/pp_bench_planter.py."
+    },
+    {
+      "id": "pp_bunting_span",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_bunting_span.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2808,
+      "height_m": 9.4,
+      "footprint_radius_m": 5.971,
+      "aabb_min_m": [
+        -5.96,
+        -1.2,
+        -0.36
+      ],
+      "aabb_size_m": [
+        11.921,
+        9.4,
+        0.721
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "ForgedIron",
+          "triangles": 924,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "HempRope",
+          "triangles": 496,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GraniteStone",
+          "triangles": 256,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "BrassFinial",
+          "triangles": 220,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PennantAlpine",
+          "triangles": 176,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PennantSlate",
+          "triangles": 156,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PennantSun",
+          "triangles": 156,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PennantEmber",
+          "triangles": 152,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OakTimber",
+          "triangles": 140,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PennantCream",
+          "triangles": 132,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Decorative festival bunting span (~12 m along glTF X). tools/models/pp_bunting_span.py."
+    },
+    {
+      "id": "pp_dock_boat",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_dock_boat.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3968,
+      "height_m": 3.85,
+      "footprint_radius_m": 5.773,
+      "aabb_min_m": [
+        -2.014,
+        -2.5,
+        -5.41
+      ],
+      "aabb_size_m": [
+        3.917,
+        3.85,
+        6.189
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Dock_Wood",
+          "triangles": 2046,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Boat_Hull",
+          "triangles": 1746,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Dock_Stone",
+          "triangles": 176,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Wooden dock with moored rowboat. tools/models/pp_dock_boat.py."
+    },
+    {
+      "id": "pp_market_stall",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_market_stall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3416,
+      "height_m": 4.15,
+      "footprint_radius_m": 2.163,
+      "aabb_min_m": [
+        -1.8,
+        -1.2,
+        -1.2
+      ],
+      "aabb_size_m": [
+        3.6,
+        4.15,
+        2.4
+      ],
+      "material_count": 12,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "OakDark",
+          "triangles": 556,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AwningCanvas",
+          "triangles": 536,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CrateWood",
+          "triangles": 432,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AppleRed",
+          "triangles": 400,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OakTimber",
+          "triangles": 276,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "BakeryGold",
+          "triangles": 264,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "LeafyBright",
+          "triangles": 260,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "OakPlank",
+          "triangles": 252,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "CrustWarm",
+          "triangles": 184,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "LeafyGreen",
+          "triangles": 160,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ChalkCream",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ChalkSlate",
+          "triangles": 24,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Farmers-market stall with produce. tools/models/pp_market_stall.py."
+    },
+    {
+      "id": "pp_plaza_slab",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_plaza_slab.gltf",
+      "license": "CC0-1.0",
+      "triangles": 728,
+      "height_m": 1.945,
+      "footprint_radius_m": 8.683,
+      "aabb_min_m": [
+        -6.14,
+        -1.8,
+        -6.14
+      ],
+      "aabb_size_m": [
+        12.28,
+        1.945,
+        12.28
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "PlazaGranite",
+          "triangles": 450,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlazaSlate",
+          "triangles": 168,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlazaFlagstone",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlazaKeystone",
+          "triangles": 50,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular 12 m alpine town square and courtyard plaza slab for Millbrook civic spaces. tools/models/pp_plaza_slab.py."
+    },
+    {
+      "id": "pp_quay_wall",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_quay_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1394,
+      "height_m": 4.15,
+      "footprint_radius_m": 4.133,
+      "aabb_min_m": [
+        -4,
+        -3,
+        -1.04
+      ],
+      "aabb_size_m": [
+        8,
+        4.15,
+        1.74
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "QuayIron",
+          "triangles": 1024,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "QuayStone",
+          "triangles": 370,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "8 m tileable stone quay wall segment along glTF X. tools/models/pp_quay_wall.py."
+    },
+    {
+      "id": "pp_shop_bakery",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_shop_bakery.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3894,
+      "height_m": 10.4,
+      "footprint_radius_m": 5.371,
+      "aabb_min_m": [
+        -3.94,
+        -2,
+        -3.239
+      ],
+      "aabb_size_m": [
+        7.88,
+        10.4,
+        6.889
+      ],
+      "material_count": 13,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Wood",
+          "triangles": 1708,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ShutterGreen",
+          "triangles": 744,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PastryGold",
+          "triangles": 480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "FlowerEmber",
+          "triangles": 264,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "FlowerSun",
+          "triangles": 216,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GlassWarm",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Stone",
+          "triangles": 78,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RoofTile",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WoodDark",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlasterCream",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlasterOchre",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AwningCanvas",
+          "triangles": 8,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Riverside bakery shop with striped awning. tools/models/pp_shop_bakery.py."
+    },
+    {
+      "id": "pp_shop_bike",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_shop_bike.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3746,
+      "height_m": 10.35,
+      "footprint_radius_m": 5.293,
+      "aabb_min_m": [
+        -3.7,
+        -2,
+        -3.02
+      ],
+      "aabb_size_m": [
+        7.4,
+        10.35,
+        6.805
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Timber",
+          "triangles": 2192,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron",
+          "triangles": 548,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SunGlass",
+          "triangles": 508,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ShopGreen",
+          "triangles": 214,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Granite",
+          "triangles": 108,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "EmberAccent",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SlateRoof",
+          "triangles": 32,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlasterCream",
+          "triangles": 26,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage",
+          "triangles": 24,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlasterOchre",
+          "triangles": 10,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Town bike shop with display window. tools/models/pp_shop_bike.py."
+    },
+    {
+      "id": "pp_sidewalk_slab",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_sidewalk_slab.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1067,
+      "height_m": 2.52,
+      "footprint_radius_m": 5.731,
+      "aabb_min_m": [
+        -5,
+        -1.8,
+        -2.8
+      ],
+      "aabb_size_m": [
+        10,
+        2.52,
+        5.6
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "SidewalkGranite",
+          "triangles": 429,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SidewalkIron",
+          "triangles": 404,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SidewalkFlagstone",
+          "triangles": 190,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SidewalkCobble",
+          "triangles": 44,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Modular overlapping town sidewalk block for Millbrook street frontage (9.50 m pitch along glTF X). tools/models/pp_sidewalk_slab.py."
+    },
+    {
+      "id": "pp_street_lamp",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_street_lamp.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1452,
+      "height_m": 5.0,
+      "footprint_radius_m": 0.444,
+      "aabb_min_m": [
+        -0.297,
+        -0.8,
+        -0.33
+      ],
+      "aabb_size_m": [
+        0.594,
+        5.0,
+        0.659
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "StreetLampIron",
+          "triangles": 1122,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "StreetLampBrass",
+          "triangles": 166,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "StreetLampStone",
+          "triangles": 128,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "StreetLampGlass",
+          "triangles": 36,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Cast-iron riverside street lamp. tools/models/pp_street_lamp.py."
+    },
+    {
+      "id": "pp_town_hall",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_town_hall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6408,
+      "height_m": 18.7,
+      "footprint_radius_m": 7.564,
+      "aabb_min_m": [
+        -5.75,
+        -2.2,
+        -4.75
+      ],
+      "aabb_size_m": [
+        11.5,
+        18.7,
+        9.665
+      ],
+      "material_count": 9,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 2574,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "DarkTrim",
+          "triangles": 2267,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Wood",
+          "triangles": 760,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ClockBrass",
+          "triangles": 402,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GlassWarm",
+          "triangles": 252,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Plaster",
+          "triangles": 70,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RoofSlate",
+          "triangles": 44,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AccentEmber",
+          "triangles": 27,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "SpireCopper",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Clock-tower town hall centrepiece. tools/models/pp_town_hall.py."
+    },
+    {
+      "id": "pp_watermill",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_watermill.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4894,
+      "height_m": 11.88,
+      "footprint_radius_m": 7.156,
+      "aabb_min_m": [
+        -5.596,
+        -2.5,
+        -4.13
+      ],
+      "aabb_size_m": [
+        10.646,
+        11.88,
+        8.59
+      ],
+      "material_count": 10,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "TimberOak",
+          "triangles": 2904,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "IronForged",
+          "triangles": 616,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "StoneGranite",
+          "triangles": 574,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "FlourSack",
+          "triangles": 192,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RoofTerracotta",
+          "triangles": 192,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ShutterGreen",
+          "triangles": 168,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "GlassWarm",
+          "triangles": 132,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RiverWater",
+          "triangles": 62,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "WaterFoam",
+          "triangles": 44,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "PlasterCream",
+          "triangles": 10,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Working riverside watermill with wheel and race. tools/models/pp_watermill.py."
+    }
+  ]
+}

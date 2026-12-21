@@ -15,7 +15,7 @@ proportioned roadside spectator glTF assets in
   9. `pp_fan_cyclist_offbike` (~1.69 m) mint club gilet, road helmet, blonde ponytail, team bidon bottle
  10. `pp_fan_tourist`         (~1.73 m) terracotta summer shirt, crossbody bag, bucket hat, wooden rattle clapper
 
-Also updates `godot/assets/manifest.json` (`kind: "crowd"`, 5 rigid parts) and
+Also updates `godot/assets/manifests/cast.json` (`kind: "crowd"`, 5 rigid parts) and
 renders studio verification sheets under `tools/models/previews/`.
 
 Run via:

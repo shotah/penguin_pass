@@ -1,0 +1,25 @@
+{
+  "id": "abandoned_farmstead",
+  "props": [
+    { "name": "Barn", "id": "pp_abandoned_barn", "x": -7.5, "y": 0.0, "z": 2.0, "yaw": 3.4415927, "scale": 1.0 },
+    { "name": "Shed", "id": "pp_abandoned_shed", "x": 0.5, "y": 0.0, "z": 9.5, "yaw": 3.3915927, "scale": 1.0 },
+    { "name": "Well", "id": "pp_abandoned_well", "x": 0.2, "y": 0.0, "z": 0.5, "yaw": 3.3215927, "scale": 1.0 },
+    { "name": "DeadTree", "id": "pp_dead_tree_desert_2", "x": 11.0, "y": 0.0, "z": -4.0, "yaw": 0.45, "scale": 1.0 },
+    { "name": "HomesteadBushA", "id": "pp_dead_bush_desert_1", "x": 5.5, "y": 0.0, "z": 4.5, "yaw": 0.4, "scale": 1.0 },
+    { "name": "HomesteadBushB", "id": "pp_dead_bush_desert_2", "x": -4.5, "y": 0.0, "z": 5.5, "yaw": 0.9, "scale": 1.0 }
+  ],
+  "ops": [
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": 0.0,
+      "curb_relative": false,
+      "jitter_z": false,
+      "variants": [
+        [{ "name": "House", "id": "pp_abandoned_house", "x": 7.5, "y": 0.0, "z": 1.5, "yaw": 2.8415927, "scale": 1.0 }],
+        [{ "name": "Cabin", "id": "pp_abandoned_wooden_house", "x": 7.5, "y": 0.0, "z": 1.5, "yaw": 2.8415927, "scale": 1.0 }]
+      ]
+    },
+    { "op": "tiled_run", "name": "Wall", "tile": "abandoned_wall", "x": -19.5, "y": 0.0, "z": -2.5, "dir_x": 1.0, "dir_z": 0.0, "count": 2 },
+    { "op": "tiled_run", "name": "Fence", "tile": "abandoned_fence", "x": 12.5, "y": 0.0, "z": -2.0, "dir_x": 1.0, "dir_z": 0.0, "count": 2 }
+  ]
+}

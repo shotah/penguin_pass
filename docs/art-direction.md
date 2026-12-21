@@ -38,6 +38,18 @@ muted sage mid-values, road and rider contrast against warm ground.
 Twilight sky bands (indigo → violet → coral horizon), rim-lit cliffs, deep
 plum-indigo shadows, rider legibility on the satin dark road.
 
+![Jungle day](img/art/concept-jungle-day.jpg)
+
+Teal-to-seafoam sky, stepped jade-mist karst spires and twin-fang peak,
+buttress-rooted kapok canopy, carved ruin stone, laterite verges with restrained
+terracotta blooms, jade river, rider clear on the quiet dark road.
+
+![Jungle golden hour](img/art/concept-jungle-golden.jpg)
+
+Cerulean zenith into mango-amber horizon mist, backlit karst silhouettes,
+sun-grazed olive crowns and palm-thatch stilt houses over turquoise shallows,
+cool slate-indigo road shadows keeping the cyclist legible.
+
 ## Principles
 
 1. **Matte colour blocks over photoreal grit.** Surface character comes from
@@ -156,6 +168,40 @@ intent.
 | Hedgerow green | `#3B6136` | Lines, windbreaks |
 | Barn red | `#9E3E34` | Farm buildings |
 | Weathered timber | `#8C6A4A` | Fences, sheds |
+
+### Jungle (`jungle.json`) — day
+
+| Role | Hex | Use |
+| --- | --- | --- |
+| Sky zenith | `#2B748C` | Upper tropical sky gradient |
+| Sky horizon | `#B4DCCB` | Luminous seafoam mist at horizon |
+| Distant karst haze | `#7CB0A2` | Mid- and far-distance jade-teal valley veil |
+| Distant karst ridge | `#447574` | Layered misty blue-jade horizon massifs |
+| Sunlit canopy crown | `#6BA346` | Warm sunlit upper kapok, fig, and frond caps |
+| Mid rainforest canopy | `#3B7A47` | Dominant emerald-jade foliage mass |
+| Deep understory shade | `#24543D` | Cool teal-emerald undersides and dense hollows |
+| Forest floor loam | `#2F5934` | Mossy shaded ground layer |
+| Laterite earth & verge | `#8A6044` | Warm tropical red-brown clay road shoulders and cutbanks |
+| Mossy karst / basalt rock | `#546158` | Cliffs, crags, mossy valley outcrops |
+| Warm carved ruin stone | `#8C856F` | Weathered limestone ashlar on temples, arches, and monoliths |
+| Bamboo & tropical timber | `#9E7648` | Stilt pilings, palapa posts, lookout framing |
+| Palm thatch roof | `#B8985C` | Flared golden-straw village and tower roofs |
+| Tropical blossom accent | `#D96B43` | Restrained hibiscus / heliconia blooms on roadside shrubs |
+| Jungle river jade | `#2A827E` | Deep river channel and lagoon water |
+| Jungle shallow bank | `#4DA696` | Luminous turquoise-jade river shallows |
+| Cool shadow tint | `#254A54` | Humid blue-teal ambient shadow fill |
+
+### Jungle — golden hour shift
+
+| Role | Hex | Use |
+| --- | --- | --- |
+| Sky zenith | `#385E7A` | Deep tropical dusk cerulean |
+| Sky horizon | `#F0C684` | Warm mango-amber humid horizon glow |
+| Distant karst haze | `#B89C8C` | Warm peach-violet mist veil |
+| Midground karst silhouette | `#375B61` | Backlit blue-teal ridges |
+| Sunlit rim canopy | `#B5983E` | Golden-olive sun-grazed leaf crowns |
+| Backlit jungle mass | `#1E4D42` | Deep jade-teal forest silhouette |
+| Cool humid shadow | `#233A4D` | Slate-indigo shaded floor and cliffs |
 
 ### Hidden unlockable course: Outrun / Synthwave (planned)
 
@@ -302,17 +348,18 @@ bike frame classes) is scoped in [rider-direction.md](rider-direction.md).
 | Rider (`pp-rider`) | Matches silhouette and flat-colour style | Keep kit accents in hierarchy band 2 |
 | Original Blender props (`pp_rocks`, `pp_hut`, `pp_bridge`, `pp_water`) | Mostly aligned | Tune textures toward restrained matte bands |
 | Conifers (`pp_pines`) | Aligned — solid matte scalloped tiers (`pp_pine_1`–`pp_pine_8`, `alpha_cutout: false`, buried roots) plus distant `pp_forest_clump_pine_*` layers | None for bough-card removal; tune crown contrast against terrain as biomes evolve |
-| Sky | Aligned — all built-in themes (`alpine`, `desert`, `farmland`, `jungle`) set `"panorama": "none"`, using the procedural gradient sky plus the volumetric `Clouds` dome and `CloudWisps` valley mist (`kloppenheim_06_puresky_2k.hdr` remains in `manifest.json` unused) | Tune sky and cloud palette curves per time-of-day stage; retire the unused `sky_morning` HDR in a future asset cleanup |
+| Sky | Aligned — all built-in themes (`alpine`, `desert`, `farmland`, `jungle`) set `"panorama": "none"`, using the procedural gradient sky plus the volumetric `Clouds` dome and `CloudWisps` valley mist (`kloppenheim_06_puresky_2k.hdr` remains catalogued in `godot/assets/manifests/ground.json` unused) | Tune sky and cloud palette curves per time-of-day stage; retire the unused `sky_morning` HDR in a future asset cleanup |
 | Terrain (`TERRAIN_SHADER`) | Aligned — procedural matte colour-graded shader (`diffuse_burley, specular_disabled`) with biome macro variation, triplanar cliffs, sastrugi snow, furrowed farmland, drifting cloud shadows, and two-stage ridge/valley haze (no tiled photo ground textures sampled) | Tune per-biome palette and haze balance in `./x shots`; retire unused legacy ground photo maps from `third_party/` in a future asset cleanup |
 | Scatter flora (`pp_*`, formerly Quaternius / Kenney) | Aligned — all third-party 3D scatter packs are removed; `alpine`, `desert`, `farmland`, and `jungle` scatter only original CC0 `pp_*` trees, tufts, shrubs, flowers, rocks, wheat, cacti, and distant forest clumps | None for pack replacement; keep new biome scatter kits on the same matte, buried-root `pp_*` contract |
 | Deadwood scatter | Stylized `pp_dead_tree_*` and `pp_dead_bush_*` (`pp_deadwood.py`) ship on `alpine.json`, `desert.json`, and `farmland.json` | Tune desert/alpine deadwood density and palette against terrain matte bands |
-| Horizon silhouettes (alpine massifs & Mount Penguin; desert mesa & volcano) | Alpine aligned — annular ridged base range (`128 × 24`), two depth rings of 19 sculpted `pp_massif_*` peaks, and rebuilt `pp_mount_penguin` ship; desert still uses procedural banded mesa and smoking volcano cone (farmland stays open sky) | Optionally replace procedural desert mesa/volcano with layered Blender silhouettes matching the alpine massif grammar |
+| Horizon silhouettes (alpine massifs & Mount Penguin; desert mesa & volcano) | Alpine aligned — annular ridged base range (`128 × 24`), two depth rings of sculpted `pp_massif_*` peaks, and rebuilt `pp_mount_penguin` ship; desert still uses procedural banded mesa and smoking volcano cone (farmland stays open sky) | Optionally replace procedural desert mesa/volcano with layered Blender silhouettes matching the alpine massif grammar |
+| Jungle biome kit ([jungle-kit.md](jungle-kit.md)) | In progress — sky gradient and initial `pp_jungle_*` trees ship; ground shader (`alpine_meadow`), horizon (`ridge`), and landmarks are not yet jungle-specific | Complete the kit per [jungle-kit.md](jungle-kit.md) (revised trees, canopy clumps, karst cliffs and massifs, understory, mangrove dock pair, stilt and ruin landmarks, `jungle_canopy` ground shader, and snow-free karst horizon) |
 | Arcade props (`pp_fish`, `pp_segment_arch`, `pp_finish_arch`) | Aligned — faceted origami `pp_fish` / `pp_fish_gold` use the translucent Fresnel glass shader (`FISH_SHADER`) in glacier / `sun` / `ember`; Blender gantries use `ink` / `snow` / `sun` / `ember` | Optional biome-specific segment arch variants beyond the alpine stone/timber gantry |
 
 ## Asset and scene review checklist
 
-Apply to every Blender preview and `./x shots` frame before adding an id to
-`godot/assets/manifest.json` or a theme JSON.
+Apply to every Blender preview and `./x shots` frame before adding a row to the
+matching family file under `godot/assets/manifests/` or a theme JSON.
 
 1. **Silhouette:** reads clearly at thumbnail size and at 1280×800 in motion; no
    hair-thin spokes or single-pixel edges.

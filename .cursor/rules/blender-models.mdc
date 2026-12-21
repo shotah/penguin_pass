@@ -1,6 +1,6 @@
 ---
 description: Mandatory 3D model authoring, Blender-to-Godot pipeline, and Stylized Graphic Travel-Poster art direction rules for Penguin Pass assets.
-globs: tools/models/**,godot/assets/penguin-pass/**,godot/assets/manifest.json,godot/themes/**
+globs: tools/models/**,godot/assets/penguin-pass/**,godot/assets/manifests/**,godot/themes/**
 alwaysApply: false
 ---
 
@@ -13,12 +13,12 @@ Before authoring or editing any 3D prop, mesh, texture, or theme palette, read:
 ## Non-Negotiable Rules
 
 1. **Model selection**: Only `gemini-4-neon-high` may author or revise 3D models, Blender (`tools/models/*.py`), meshes, or textures. Grok, Composer (`composer-2.5` / `composer-2.5-fast`), and every other model hand that work off.
-2. **Blender owns rigid props**: Author rigid static props in Blender (`tools/models/<name>.py`) and load glTFs at runtime via `godot/assets/manifest.json`. Keep `.import` files and `godot/.godot/` untracked.
+2. **Blender owns rigid props**: Author rigid static props in Blender (`tools/models/<name>.py`) and load glTFs at runtime via `godot/assets/manifests/*.json`. Keep `.import` files and `godot/.godot/` untracked.
 3. **Smoothing by default (less obvious polygons)**: Apply smooth shading (`face.smooth = True`) by default with clean topology, bevels, and selective sharp crease edges (`edge.smooth = False` / `EDGE_SPLIT` at ~40°–55° only on intentional hard corners or primary rock arêtes). Avoid raw flat-shaded polygon grids and per-face random colour jitter on curved, organic, or heroic surfaces.
 4. **Heroic exaggeration & matte readability**: Push silhouettes boldly (+15–30% hero vertical proportions, flared roots/eaves, crisp wide bevels that read at 1280×800), keep linear `COLOR_0 >= 0.27` (sRGB `>= 0.55`) and albedo luminance `0.18..0.88`, zero photoreal grit or alpha-scissor shimmer.
 5. **Grounded geometry**: Extend buried skirts below `glTF Y = 0.0 m` on hillside props (rocks, cliffs, buildings, walls) so edges never float on steep terrain.
 6. **Shared material-named textures (no per-asset duplicates)**: Name every tileable texture in `godot/assets/penguin-pass/textures/` after the surface material (`<material>_<variant>.png`, e.g. `stone_sandstone_coursed.png`, `wood_weathered_cedar.png`, `plaster_warm_cream.png`, `bark_palm_date.png`), **never** after the model or variant (`<asset>_stone.png`, `<asset>_1_bark.png`). Check `godot/assets/penguin-pass/textures/` first and reuse existing material PNGs (loading them read-only rather than overwriting) with `COLOR_0` tint/AO variation instead of duplicating textures per asset.
-7. **Licensing & provenance**: Original meshes are CC0; update `LICENSE.txt`, `SOURCE.md`, `godot/assets/manifest.json`, and [`docs/assets.md`](../../docs/assets.md).
+7. **Licensing & provenance**: Original meshes are CC0; update `LICENSE.txt`, `SOURCE.md`, the matching family file under `godot/assets/manifests/`, and [`docs/assets.md`](../../docs/assets.md).
 
 ## Mandatory Review Gate
 

@@ -1,0 +1,10 @@
+{
+  "id": "waterfall",
+  "skip_terrain_pad": true,
+  "aliases": [],
+  "props": [
+    { "name": "Falls", "id": "pp_waterfall", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Pool", "id": "pp_pond", "x": 0.0, "y": 0.0, "z": 6.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Crag", "id": "pp_rock_crag_granite", "x": -3.5, "y": 0.0, "z": 1.0, "yaw": 0.5, "scale": 1.1 }
+  ]
+}

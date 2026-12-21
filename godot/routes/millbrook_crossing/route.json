@@ -1,5 +1,10 @@
 {
+  "badge_id": "millbrook_crossing",
   "bots": true,
+  "catalog": {
+    "builtin": true,
+    "order": 1
+  },
   "crossings": [
     {
       "drop_m": 2.2,
@@ -489,6 +494,7 @@
       "side": "span"
     }
   ],
+  "layout_seed": 3,
   "mood": "energetic",
   "name": "Millbrook Crossing",
   "named_segments": [
@@ -515,6 +521,7 @@
       "start_m": 616.8
     }
   ],
+  "records_key": "route:millbrook_crossing",
   "rivers": [
     {
       "depth_m": 3.4,
@@ -1070,7 +1077,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 1300.0,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "towpath-gravel",
       "scatter_density": 0.85,
       "start_m": 696.8
@@ -1080,7 +1087,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 2054.0,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "willow-bank",
       "scatter_density": 0.85,
       "start_m": 1300.0
@@ -1090,7 +1097,7 @@
       "cut_side": "both",
       "enclosure": "forest-tunnel",
       "end_m": 2247.7871386391867,
-      "furniture": "stone-wall",
+      "furniture": "none",
       "id": "tunnel-approach",
       "start_m": 2054.0
     },
@@ -1099,7 +1106,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 3221.574803505424,
-      "furniture": "stone-wall",
+      "furniture": "none",
       "id": "koppenberg-cobbles",
       "start_m": 2247.7871386391867
     },
@@ -1108,7 +1115,7 @@
       "cut_side": "none",
       "enclosure": "open",
       "end_m": 3536.574803505424,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "upper-ridge",
       "start_m": 3221.574803505424
     },
@@ -1117,7 +1124,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 4291.40682484751,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "open-valley-descent",
       "scatter_density": 0.85,
       "start_m": 3536.574803505424
@@ -1126,10 +1133,28 @@
       "crowds": "low",
       "cut_side": "right",
       "enclosure": "open-left",
-      "end_m": 5160.2,
-      "furniture": "stone-wall",
-      "id": "over-tunnel-ridge",
+      "end_m": 4421.40682484751,
+      "furniture": "none",
+      "id": "over-tunnel-approach",
       "start_m": 4291.40682484751
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 4601.40682484751,
+      "furniture": "stone-wall",
+      "id": "over-tunnel-overpass",
+      "start_m": 4421.40682484751
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 5160.2,
+      "furniture": "none",
+      "id": "over-tunnel-ridge",
+      "start_m": 4601.40682484751
     },
     {
       "crowds": "high",

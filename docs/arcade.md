@@ -168,11 +168,11 @@ seconds.
 | `streak-3` | Three days | Ten minutes on 3 days in a row | |
 | `streak-7` | One week | Ten minutes on 7 days in a row | |
 | `streak-30` | A month | Ten minutes on 30 days in a row | |
-| `every-course` | Every road | Penguin Pass, flat, rolling, mountain, and desert | |
+| `every-course` | Every road | Every shipped built-in loop and generated terrain | |
 | `segment-record` | Segment record | A segment record | |
 | `hour-ride` | One hour | A ride of at least an hour | |
 
-Kit colours live in `pp-rider`. Sunrise, Glacier, and eight more kits are on
+Kit colours live in `pp-rider`. Sunrise, Glacier, and x count more kits are on
 the settings list from the start. Above Everest still unlocks `kit-kom-dots`.
 A kit paints either body.
 
@@ -183,10 +183,12 @@ does not move the streak either. The next local day continues the streak.
 A gap starts it again at one. A ride dated before the last streak day
 leaves the streak where it is. Each badge is earned once.
 
-Course ids for the every-course badge are `penguin_pass`, `flat`,
-`rolling`, `mountain`, and `desert`. `penguin_pass` matches the settings
-file. Generated routes use the terrain name. Any other id is remembered
-and does not count.
+Course ids for the every-course badge are `penguin_pass`,
+`millbrook_crossing`, `redrock_caldera`, `lonely_road`, `flat`, `rolling`,
+`mountain`, and `desert`. Built-in loops use the route id. Generated routes
+use the terrain name. Any other id is remembered and does not count. A
+profile that already earned the badge under the old five-id list must ride
+the new built-in loops before progress reads complete again.
 
 ## Profile file
 

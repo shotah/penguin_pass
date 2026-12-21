@@ -1,0 +1,13 @@
+{
+  "id": "tower",
+  "aliases": [],
+  "props": [
+    { "name": "Keep", "id": "pp_cliff_granite_b", "x": 0.0, "y": 0.0, "z": 2.0, "yaw": 0.2, "scale": 1.0 },
+    { "name": "FlankL", "id": "pp_cliff_granite_a", "x": -8.0, "y": 0.0, "z": -2.0, "yaw": 0.4, "scale": 0.95 },
+    { "name": "FlankR", "id": "pp_cliff_sandstone_a", "x": 7.0, "y": 0.0, "z": -1.0, "yaw": 1.1, "scale": 0.9 },
+    { "name": "Rubble", "id": "pp_rock_crag_granite", "x": 5.0, "y": 0.0, "z": 3.0, "yaw": 0.8, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "stone_wall_run", "name": "Wall", "x": -6.0, "y": 0.0, "z": -5.0, "dir_x": 1.0, "dir_z": 0.0, "count": 4 }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "animals",
+  "aliases": ["meadow"],
+  "props": [
+    { "name": "Fountain", "id": "pp_fountain", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.2, "scale": 1.0 },
+    { "name": "FlowersA", "id": "pp_flowers_alpine_a", "x": -4.0, "y": 0.0, "z": 3.0, "yaw": 0.3, "scale": 1.0 },
+    { "name": "FlowersB", "id": "pp_flowers_alpine_b", "x": 3.5, "y": 0.0, "z": -2.5, "yaw": 0.8, "scale": 1.0 },
+    { "name": "Tree", "id": "pp_broadleaf_2", "x": 6.0, "y": 0.0, "z": 5.0, "yaw": 0.5, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "fence_pen", "name": "Pen", "cols": 7, "rows": 5, "gate_col": 3 },
+    {
+      "op": "herd",
+      "species": ["sheep", "sheep", "sheep", "sheep", "cow_brown", "cow_brown"],
+      "min_x": -12.6,
+      "max_x": 12.6,
+      "min_z": -8.6,
+      "max_z": 8.6,
+      "obstacles": [
+        { "x": 0.0, "z": 0.0, "radius_m": 2.4 },
+        { "x": 6.0, "z": 5.0, "radius_m": 1.8 }
+      ],
+      "skip_below_water": true
+    }
+  ]
+}

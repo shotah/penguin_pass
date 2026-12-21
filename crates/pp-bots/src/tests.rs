@@ -332,7 +332,7 @@ fn scripted(course: &Course, seed: u64, dt: f32, seconds: f32) -> Vec<crate::Bot
 
 #[test]
 fn zero_count_is_an_empty_road() {
-    let course = Course::penguin_pass();
+    let course = pp_course::test_fixture::tiny_loop();
     let mut peloton = Peloton::new(
         &course,
         1,

@@ -532,8 +532,11 @@ func _on_set_frame(dt_ms: float) -> void:
 		var kind := str(view[5]) if view.size() > 5 else "ride"
 		if kind == "async-gravel-title":
 			_game.debug_show_title()
-			# Catalog index 5 is Rolling gravel 10 km.
-			_game.debug_pick_course_async(5)
+			if not _game.debug_load_course("gravel", 10, 7):
+				push_error("failed to load gravel 10 km generated course")
+				_release()
+				quit(1)
+				return
 			_wait_load_kind = kind
 			_load_started_ms = Time.get_ticks_msec()
 			_settle = 1

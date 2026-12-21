@@ -8,9 +8,33 @@ from the files. Judge them by ear before shipping.
 
 ## What plays
 
-Alpine rides get birds and a light breeze. The breeze gets louder with
+The ride bed comes from each theme pack's `audio` block in
+`godot/themes/<name>.json`. `pp-view` (`sound` module, `bed_for_theme`) turns
+that into mix levels and stem ids; Godot's `SoundPlayer` loads each bed loop
+from `res://assets/sfx/<id>.ogg` (the id has no `.ogg` suffix in JSON).
+
+`audio.ambience` picks the mix profile. `desert` uses the dry-wind and
+insect layout. `tropical` uses the same two-loop birds-and-breeze layout as
+`alpine`, but does not schedule the cowbell one-shot. Any other id
+(including `alpine`) uses the alpine profile with cowbell. `wind_loop` and
+`extra_loop` pick the two looping stems. On alpine and tropical profiles,
+`wind_loop` drives the open breeze layer and `extra_loop` drives the birds
+(or wildlife) layer. On a desert profile, `wind_loop` is the dry wind bed
+and `extra_loop` is the insects bed. A later biome can keep an alpine-style
+or tropical profile and point at new clip ids in JSON without more Rust
+changes.
+
+Shipped `alpine.json` and `desert.json` still use the same stem ids as
+before (`alpine-breeze` with `alpine-birds`, and `desert-wind` with
+`desert-insects`). `farmland.json` and `jungle.json` still use the alpine
+profile and those alpine stems until jungle ambience clips and theme wiring
+land (`tropical` with `jungle-canopy` and `jungle-wildlife` per the jungle
+kit plan).
+
+Alpine-profile rides get birds and a light breeze. The breeze gets louder with
 height and with a steeper grade. Every so often a cowbell is scheduled as a
-one-shot. A running-water loop (`stream.ogg`) plays on every theme near water:
+one-shot; tropical-profile rides omit it. A running-water loop (`stream.ogg`)
+plays on every theme near water:
 the game takes the minimum horizontal distance from the rider to either the
 nearest crossing midpoint or the nearest authored river edge
 (`Field::river_edge_distance_m`), then fades the layer in within 55 m (loudest
@@ -25,8 +49,12 @@ riding triggers alternating cheer and applause one-shots (`crowd-cheer.ogg`,
 `crowd-applause.ogg`) on a 12-second cooldown, and finishing a segment or lap
 adds a celebratory cheer alongside the stinger.
 
-Desert rides get a drier wind loop and a bed of cicadas with crickets under
-them. A hawk is scheduled the same way. No CC0 hawk call was found. The
+Tropical-profile rides mix the same breeze and bed loops as alpine, with
+theme-chosen stems (for example humid canopy air plus wildlife). No cowbell
+is scheduled.
+
+Desert-profile rides get a drier wind loop and a bed of cicadas with crickets
+under them. A hawk is scheduled the same way. No CC0 hawk call was found. The
 calls on Wikimedia Commons were CC-BY-SA, so they were not taken.
 
 The tyre hum and the drivetrain whirr are computed (pitch and level follow
@@ -91,8 +119,9 @@ noise.
 
 Listen for these, in order:
 
-1. On the title, birds and a soft breeze, or wind and insects on a desert
-   course. No bike yet.
+1. On the title, the theme's bed: birds and a soft breeze on alpine or
+   tropical profiles, or wind and insects when `audio.ambience` is `desert`. No
+   bike yet.
 2. As you start, a short open cue, then a road layer that is still missing,
    so the first thing under the music is the breeze plus, once you are
    turning the pedals, nothing from the chain. That gap is the missing

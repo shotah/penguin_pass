@@ -163,7 +163,7 @@ Each finished ride appends one entry to `recent_rides` in `coach.toml`. The vect
 
 ## Multi-week training plans and live coaching cues
 
-Plans sit on top of `pp-workout`: the 15 built-in workouts plus `.zwo` files from the `workouts/` folder (`docs/workouts.md`). A plan is a sequence of scheduled sessions, not a new workout format.
+Plans sit on top of `pp-workout`: built-in workouts plus `.zwo` files from the `workouts/` folder (`docs/workouts.md`). A plan is a sequence of scheduled sessions, not a new workout format.
 
 ### Initial 4-week plans
 
@@ -190,7 +190,7 @@ Corrupt or missing `coach.toml` loads an empty profile; peaks and plans rebuild 
 
 ### In-game Training Plans picker
 
-The title **Workout** row opens the same list from the pause menu. Order: **Free ride**, the four built-in **Plan · …** rows (`base-builder`, `alpine-climber`, `ftp-booster`, `sprint-punch`), **Leave training plan** when a plan is active, then every built-in and imported workout.
+The title **Workout** row opens the same list from the pause menu. Order: **Free ride**, built-in **Plan · …** rows (for example `base-builder`, `alpine-climber`, `ftp-booster`, `sprint-punch`), **Leave training plan** when a plan is active, then every built-in and imported workout.
 
 | Row detail (inactive plan) | `4 wk · {n} rides` |
 | Row detail (active plan) | `Active · Wk {w} ({done}/{total}) · {focus}` or `Active · Complete ({total}/{total})` |
@@ -215,7 +215,7 @@ Cues are suggestions only. They never change ERG target watts except through the
 | Phase | Scope | Code home |
 | --- | --- | --- |
 | **1 — Physiology and zones** *(implemented)* | HR zone fields on `Settings`; `heart_zone` beside `power_zone`; peak curve + CP/W′ in `coach.toml`; live HR zone colour on the console; Metrics profile summary (phenotype, CP, W′, peaks) | `pp-workout/src/plan.rs`; `pp-session/src/{settings,zones,coach,group,session}.rs`; `pp-view/src/{console,shell,menu}.rs`; `pp-godot/src/{hud,menu,game}.rs` |
-| **2 — Training plans and live cues** | `TrainingPlan` and the four built-in calendars; title row **Today's workout**; interval countdown cues; opt-in FTP breakthrough on summary | `pp-workout/src/plan.rs`, `pp-session` plan runner hook in `group.rs`, `pp-view/src/shell.rs`, `pp-view/src/extras.rs`, Godot title and summary |
+| **2 — Training plans and live cues** | `TrainingPlan` and built-in calendars; title row **Today's workout**; interval countdown cues; opt-in FTP breakthrough on summary | `pp-workout/src/plan.rs`, `pp-session` plan runner hook in `group.rs`, `pp-view/src/shell.rs`, `pp-view/src/extras.rs`, Godot title and summary |
 | **3 — Live pacing and adaptive workouts** | W′ balance gauge on climbs and sprints; sprint and anaerobic step scaling from the peak curve; weekly TSS and time-in-zone trends on Metrics | `pp-session/src/coach.rs`, `pp-view/src/hud.rs` and `console.rs`, `pp-workout` intensity helpers |
 
 `pp-workout` stays free of Godot and Bluetooth. `pp-session` does not depend on `pp-godot`. Coaching state loads and saves on the same background pattern as `settings.toml` and `records.toml`: the frame loop only reads atomics and snapshots filled on tick.

@@ -1,0 +1,94 @@
+{
+  "id": "shop_row",
+  "clearance_m": 3.8,
+  "props": [
+    { "name": "GardenTreeA", "id": "pp_broadleaf_1", "x": -1.5, "y": 0.0, "z": 10.5, "yaw": 0.4, "scale": 1.0 },
+    { "name": "GardenTreeB", "id": "pp_broadleaf_2", "x": 17.5, "y": 0.0, "z": 12.0, "yaw": 1.1, "scale": 1.0 }
+  ],
+  "ops": [
+    {
+      "op": "road_edge_road",
+      "name": "SideAlley",
+      "cobble": true,
+      "width_m": 4.0,
+      "from_x": 23.5,
+      "from_y": 0.0,
+      "from_z": 0.0,
+      "to_x": 23.5,
+      "to_y": 0.0,
+      "to_z": 18.0,
+      "dir_x": 0.0,
+      "dir_z": -1.0
+    },
+    { "op": "sidewalk_strip", "xs": [-19.0, -9.5, 0.0, 9.5, 19.0], "yaw": 3.1415927 },
+    { "op": "plaza_pad", "name": "Courtyard", "rows": [[10.5, -0.02]], "cols": [-12.0, 0.0, 12.0], "yaw": 3.1415927 },
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": -6.95,
+      "curb_relative": true,
+      "jitter_z": true,
+      "variants": [
+        [
+          { "name": "Bakery", "id": "pp_shop_bakery", "x": -19.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House1", "id": "pp_house_1", "x": -9.5, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Bike", "id": "pp_shop_bike", "x": 0.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House2", "id": "pp_house_2", "x": 9.5, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Farmhouse", "id": "pp_farmhouse", "x": 19.0, "y": 0.0, "dz": 8.8, "yaw": 3.1415927, "scale": 1.0 }
+        ],
+        [
+          { "name": "House2", "id": "pp_house_2", "x": -19.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Bike", "id": "pp_shop_bike", "x": -9.5, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House1", "id": "pp_house_1", "x": 0.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Bakery", "id": "pp_shop_bakery", "x": 9.5, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House2B", "id": "pp_house_2", "x": 19.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 }
+        ],
+        [
+          { "name": "Farmhouse", "id": "pp_farmhouse", "x": -19.0, "y": 0.0, "dz": 8.8, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House1", "id": "pp_house_1", "x": -9.5, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Bakery", "id": "pp_shop_bakery", "x": 0.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House2", "id": "pp_house_2", "x": 9.5, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Bike", "id": "pp_shop_bike", "x": 19.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 }
+        ],
+        [
+          { "name": "Bike", "id": "pp_shop_bike", "x": -19.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House2", "id": "pp_house_2", "x": -9.5, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House1", "id": "pp_house_1", "x": 0.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "Bakery", "id": "pp_shop_bakery", "x": 9.5, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 },
+          { "name": "House1B", "id": "pp_house_1", "x": 19.0, "y": 0.0, "dz": 6.6, "yaw": 3.1415927, "scale": 1.0 }
+        ]
+      ]
+    },
+    { "op": "curb_prop", "name": "Bench0", "id": "pp_bench_planter", "x": -14.2, "y": 0.16, "dz": 2.35, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Bench1", "id": "pp_bench_planter", "x": 4.8, "y": 0.16, "dz": 2.35, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Lamp0", "id": "pp_street_lamp", "x": -21.5, "y": 0.16, "dz": 1.05, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Lamp1", "id": "pp_street_lamp", "x": -4.8, "y": 0.16, "dz": 1.05, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "Lamp2", "id": "pp_street_lamp", "x": 14.2, "y": 0.16, "dz": 1.05, "fallback_curb_z": -6.95, "yaw": 3.1415927, "scale": 1.0 },
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": -6.95,
+      "curb_relative": true,
+      "jitter_z": false,
+      "variants": [
+        [{ "name": "SidewalkStall", "id": "pp_market_stall", "x": -4.8, "y": 0.16, "dz": 2.95, "yaw": 3.1415927, "scale": 1.0 }],
+        [{ "name": "SidewalkStall", "id": "pp_market_stall", "x": 14.2, "y": 0.16, "dz": 2.95, "yaw": 3.1415927, "scale": 1.0 }]
+      ]
+    },
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": 0.0,
+      "curb_relative": false,
+      "jitter_z": false,
+      "variants": [
+        [
+          { "name": "BackHouseA", "id": "pp_house_2", "x": -12.0, "y": 0.0, "z": 11.5, "yaw": 3.2015927, "scale": 1.0 },
+          { "name": "BackHouseB", "id": "pp_house_1", "x": 10.0, "y": 0.0, "z": 11.5, "yaw": 3.0815927, "scale": 1.0 }
+        ],
+        [
+          { "name": "BackHouseA", "id": "pp_house_1", "x": -12.0, "y": 0.0, "z": 11.5, "yaw": 3.2015927, "scale": 1.0 },
+          { "name": "BackHouseB", "id": "pp_house_2", "x": 10.0, "y": 0.0, "z": 11.5, "yaw": 3.0815927, "scale": 1.0 }
+        ]
+      ]
+    },
+    { "op": "crowd", "seed_xor": 1397247824 }
+  ]
+}

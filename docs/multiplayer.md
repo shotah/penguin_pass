@@ -114,7 +114,7 @@ simulation. This game hardly has a shared simulation.
 | The only way one rider changes another is the draft. `pp_bots::draft(gap_m, slot_offset)` is a pure, public function. | Each game works out its own draft from where it sees the others. |
 | `pp-session` does not link Godot. `Session::tick` is the whole ride loop. | Two sessions can be run in one test process and wired together. |
 | `PlayView.bots` is a `Vec<BotState>`. `BotField::sync` in `crates/pp-godot/src/bots.rs` draws whatever is in it, keyed by id, with a name tag. | `BotState` already has every field a remote human needs: id, name, preset, kit, distance, speed, power, cadence, slot. The front end can draw humans before it is touched. |
-| A course is a few kilobytes of JSON. Penguin Pass is 5.7 kB. The published 10 km routes are 3.7 kB and 5.2 kB. | The host can send the road itself instead of hoping every machine generates the same one. |
+| A course is a few kilobytes of JSON. | The host can send the road itself instead of hoping every machine generates the same one. |
 | The ride does not pause while the menu is open (`docs/game.md`). | There is no pause to synchronise. |
 | In `Ready`, `tick` still runs the trainer and the dashboard while the bike is held at the start line. | That phase is already a lobby: riders can spin on the line while others arrive. |
 

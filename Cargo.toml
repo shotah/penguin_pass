@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
 # Glob on purpose: crates added under crates/ join the workspace without an edit here.
-members = ["crates/*"]
+members = ["crates/*", "courses"]
 
 [workspace.package]
 edition = "2024"
@@ -15,7 +15,22 @@ publish = false
 [profile.dev.package.pp-view]
 opt-level = 3
 
+[profile.dev.package.pp-ground]
+opt-level = 3
+
 [profile.dev.package.pp-world]
+opt-level = 3
+
+[profile.dev.package.pp-atmosphere]
+opt-level = 3
+
+[profile.dev.package.pp-scatter]
+opt-level = 3
+
+[profile.dev.package.pp-place]
+opt-level = 3
+
+[profile.dev.package.pp-world-mesh]
 opt-level = 3
 
 [workspace.lints.rust]

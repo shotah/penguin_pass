@@ -9,6 +9,12 @@ style, biome palettes, and road-corridor clearance. This guide owns how a road
 should feel to ride and look from the saddle—and the automated quality gate
 every course must pass before shipping.
 
+Built-in handcrafted loops are authored in [`courses/<id>/generate.rs`](../courses/penguin_pass/generate.rs)
+(with helpers under `courses/<id>/`), checked in as
+[`godot/routes/<id>/route.json`](../godot/routes/penguin_pass/route.json).
+Edit the generator, regenerate the JSON, then run the review gate below. Generators
+do not live under `crates/pp-course`.
+
 ## Core principles
 
 1. **Cyclist-first scale.** Design in **simulated 200 W ride-time**, not raw
@@ -175,6 +181,15 @@ subsequent laps.
 - **Linter gate (`start-flat`):** `< 150 m` flat straddling `0 m` on a closed
   loop is an **Error**.
 
+### 6. Pinned landmark ids (`landmark-id`)
+
+Pinned `landmarks[].id` values must match a landmark composer id in the Godot
+`LandmarkKind::from_id` table or a kit id under `godot/kits/` (including kit
+`aliases`).
+
+- **Linter gate (`landmark-id`):** an unknown pinned id is a **Warning**;
+  `./x course-check --strict` treats warnings as failures.
+
 ## Course logic and narrative acts
 
 Every course `>= 5 km` must be planned as a **3-to-6 act journey** rather than
@@ -278,7 +293,7 @@ directly beside the road without continuous barriers.
 
 ## Mandatory review gate
 
-No new or edited route is complete until every step below passes.
+No new or edited route is complete until every step below passes. A missing engine primitive needs an engine slice (C1–C8 or world X/W) before course-pack Rust edits. Reviewers ask whether that slice exists; see [course-isolation.md](course-isolation.md) C9.
 
 | Step | Command | Gate |
 | --- | --- | --- |

@@ -1,6 +1,40 @@
 {
   "name": "farmland",
   "seed": 19,
+  "label": "Farmland",
+  "climate": {"base": "temperate", "snow_becomes_dust": false},
+  "ground_style": "farmland_crops",
+  "verge_color": [0.55, 0.47, 0.35],
+  "trail_tint": "default",
+  "horizon": {
+    "kind": "none",
+    "hero_id": "",
+    "hero_scale": 0.0,
+    "massif_ids": [],
+    "inner_ring": 0,
+    "outer_ring": 0,
+    "has_volcano": false,
+    "bearing_rad": 1.2
+  },
+  "water": {
+    "deep_color": [0.192, 0.463, 0.533],
+    "bank_color": [0.282, 0.557, 0.588],
+    "dock_tree_id": "pp_willow_2",
+    "shore_reed_id": "pp_reeds"
+  },
+  "audio": {"ambience": "alpine", "wind_loop": "alpine-breeze", "extra_loop": "alpine-birds"},
+  "lint": {"max_straight_m": 2500},
+  "atmosphere": {
+    "ambient_color": [0.24, 0.34, 0.44],
+    "ambient": 0.90,
+    "cloud_lit": [0.96, 0.96, 0.94],
+    "cloud_shadow": [0.74, 0.80, 0.86],
+    "cloud_opacity": 0.84,
+    "valley_cloud_opacity": 0.0,
+    "cloud_coverage": 0.18,
+    "cloud_density": 0.36,
+    "cloud_wind_mps": [16.0, -5.0]
+  },
   "time_of_day": "day",
   "weather": "clear",
   "sky": {

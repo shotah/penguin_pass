@@ -1,5 +1,10 @@
 {
+  "badge_id": "redrock_caldera",
   "bots": true,
+  "catalog": {
+    "builtin": true,
+    "order": 2
+  },
   "crossings": [
     {
       "drop_m": 2.6,
@@ -613,6 +618,7 @@
       "side": "right"
     }
   ],
+  "layout_seed": 4,
   "mood": "energetic",
   "name": "Redrock Caldera",
   "named_segments": [
@@ -639,6 +645,7 @@
       "start_m": 4515.575066543795
     }
   ],
+  "records_key": "route:redrock_caldera",
   "rivers": [
     {
       "depth_m": 3.4,
@@ -1264,7 +1271,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 1771.8598756218319,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "oasis-shore-gravel",
       "scatter_density": 0.75,
       "start_m": 1048.5
@@ -1284,7 +1291,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 3960.3,
-      "furniture": "wood-fence",
+      "furniture": "none",
       "id": "badlands-mining-sector",
       "scatter_density": 0.85,
       "start_m": 2211.985080261101
@@ -1294,7 +1301,7 @@
       "cut_side": "both",
       "enclosure": "canyon-cut",
       "end_m": 4515.575066543795,
-      "furniture": "stone-wall",
+      "furniture": "none",
       "id": "canyon-tunnel-approach",
       "scatter_density": 0.75,
       "start_m": 3960.3
@@ -1304,7 +1311,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 5286.573858718721,
-      "furniture": "stone-wall",
+      "furniture": "none",
       "id": "el-mirador-lower",
       "scatter_density": 0.8,
       "start_m": 4515.575066543795
@@ -1314,7 +1321,7 @@
       "cut_side": "right",
       "enclosure": "open-left",
       "end_m": 5896.075534040986,
-      "furniture": "parapet",
+      "furniture": "none",
       "id": "el-mirador-upper",
       "scatter_density": 0.75,
       "start_m": 5286.573858718721
@@ -1324,7 +1331,7 @@
       "cut_side": "none",
       "enclosure": "open",
       "end_m": 6183.575534040986,
-      "furniture": "parapet",
+      "furniture": "none",
       "id": "caldera-summit-crest",
       "scatter_density": 0.65,
       "start_m": 5896.075534040986
@@ -1333,8 +1340,8 @@
       "crowds": "none",
       "cut_side": "right",
       "enclosure": "open-left",
-      "end_m": 7483.818657203639,
-      "furniture": "parapet",
+      "end_m": 7623.818657203639,
+      "furniture": "none",
       "id": "mesa-canyon-descent",
       "scatter_density": 0.8,
       "start_m": 6183.575534040986
@@ -1343,11 +1350,21 @@
       "crowds": "low",
       "cut_side": "right",
       "enclosure": "open-left",
-      "end_m": 8491.2,
-      "furniture": "stone-wall",
+      "end_m": 7823.818657203639,
+      "furniture": "parapet",
       "id": "mesa-overpass-ridge",
       "scatter_density": 0.75,
-      "start_m": 7483.818657203639
+      "start_m": 7623.818657203639
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 8491.2,
+      "furniture": "none",
+      "id": "mesa-valley-descent",
+      "scatter_density": 0.75,
+      "start_m": 7823.818657203639
     },
     {
       "crowds": "high",

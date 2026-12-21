@@ -23,11 +23,19 @@ pub const HOUR_RIDE_S: f64 = 3_600.0;
 
 /// Course ids that count toward the every-course badge, in a stable order.
 ///
-/// [`RideOutcome::course_id`] should be one of these. Penguin Pass is
-/// `penguin_pass`, matching the settings file. A generated route uses the
-/// terrain name: `flat`, `rolling`, `mountain`, or `desert`. Any other id is
-/// remembered and does not count toward the badge.
-pub const COURSES: &[&str] = &["penguin_pass", "flat", "rolling", "mountain", "desert"];
+/// [`RideOutcome::course_id`] should be one of these: each shipped built-in
+/// loop and each generated terrain name. Any other id is remembered and does
+/// not count toward the badge.
+pub const COURSES: &[&str] = &[
+    "penguin_pass",
+    "millbrook_crossing",
+    "redrock_caldera",
+    "lonely_road",
+    "flat",
+    "rolling",
+    "mountain",
+    "desert",
+];
 
 /// Kit unlocked by 8,849 m of climbing.
 pub const KIT_KOM_DOTS: &str = "kit-kom-dots";
@@ -163,7 +171,7 @@ impl Goal {
             | Self::Streak(n)
             | Self::Fish(n) => f64::from(n),
             Self::DistanceM(meters) | Self::AscentM(meters) | Self::Hour(meters) => meters,
-            Self::EveryCourse => 5.0,
+            Self::EveryCourse => f64::from(u32::try_from(COURSES.len()).unwrap_or(0)),
             Self::Segment => 1.0,
         }
     }
@@ -306,7 +314,7 @@ const CATALOG: &[Badge] = &[
     Badge {
         id: "every-course",
         name: "Every road",
-        description: "Ride Penguin Pass, flat, rolling, mountain, and desert.",
+        description: "Ride Penguin Pass, Millbrook Crossing, Redrock Caldera, Lonely Road, flat, rolling, mountain, and desert.",
         kit: None,
         goal: Goal::EveryCourse,
     },
@@ -1006,8 +1014,8 @@ mod tests {
                 assert_eq!(kit, KIT_KOM_DOTS);
             }
         }
-        assert_eq!(COURSES.len(), 5);
-        assert_eq!(badge("every-course").target(), 5.0);
+        assert_eq!(COURSES.len(), 8);
+        assert_eq!(badge("every-course").target(), 8.0);
         assert_eq!(badge("hour-ride").target(), HOUR_RIDE_S);
         assert_eq!(badge("climb-8849").target(), 8_849.0);
         assert_eq!(badge("first-ride").kit, None);
@@ -1115,7 +1123,7 @@ mod tests {
     }
 
     #[test]
-    fn every_course_needs_the_five_known_roads() {
+    fn every_course_needs_every_shipped_road() {
         let mut profile = Profile::default();
         for (index, course) in COURSES.iter().enumerate() {
             let earned = profile.apply_ride(
@@ -1134,7 +1142,7 @@ mod tests {
                 assert!(earned.is_empty(), "{earned:?}");
             }
         }
-        assert_eq!(profile.progress(badge("every-course")), (5.0, 5.0));
+        assert_eq!(profile.progress(badge("every-course")), (8.0, 8.0));
         let mut other = Profile::default();
         for course in ["penguin_pass", "flat", "rolling", "mountain", "volcano"] {
             let _ = other.apply_ride(
@@ -1147,7 +1155,7 @@ mod tests {
             );
         }
         assert!(!other.has_badge("every-course"));
-        assert_eq!(other.progress(badge("every-course")), (4.0, 5.0));
+        assert_eq!(other.progress(badge("every-course")), (4.0, 8.0));
     }
 
     #[test]

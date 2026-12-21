@@ -1,0 +1,12 @@
+{
+  "id": "silo_row",
+  "aliases": [],
+  "props": [
+    { "name": "SiloL", "id": "pp_farmhouse", "x": -6.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 0.95 },
+    { "name": "SiloR", "id": "pp_hut", "x": 6.0, "y": 0.0, "z": 0.0, "yaw": 0.2, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "wheat_cluster", "name": "Hay", "x": 0.0, "z": -4.0, "yaw": 0.1 },
+    { "op": "stone_wall_run", "name": "Wall", "x": -9.0, "y": 0.0, "z": 5.0, "dir_x": 1.0, "dir_z": 0.0, "count": 4 }
+  ]
+}

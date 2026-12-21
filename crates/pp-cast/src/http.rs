@@ -233,8 +233,24 @@ fn live_stream(
     let mut ticker = tokio::time::interval(PUSH_INTERVAL);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     stream::unfold(
-        (telemetry, status, shutdown, ticker, None::<Telemetry>, true),
-        |(telemetry, mut status, mut shutdown, mut ticker, mut last, mut send_status)| async move {
+        (
+            telemetry,
+            status,
+            shutdown,
+            ticker,
+            None::<Telemetry>,
+            true,
+            true,
+        ),
+        |(
+            telemetry,
+            mut status,
+            mut shutdown,
+            mut ticker,
+            mut last,
+            mut send_status,
+            mut send_telemetry,
+        )| async move {
             loop {
                 if send_status {
                     send_status = false;
@@ -242,7 +258,34 @@ fn live_stream(
                     if let Ok(event) = Event::default().event("status").json_data(&snapshot) {
                         return Some((
                             Ok(event),
-                            (telemetry, status, shutdown, ticker, last, send_status),
+                            (
+                                telemetry,
+                                status,
+                                shutdown,
+                                ticker,
+                                last,
+                                send_status,
+                                send_telemetry,
+                            ),
+                        ));
+                    }
+                }
+                if send_telemetry {
+                    send_telemetry = false;
+                    let current = *telemetry.borrow();
+                    last = Some(current);
+                    if let Ok(event) = Event::default().json_data(current) {
+                        return Some((
+                            Ok(event),
+                            (
+                                telemetry,
+                                status,
+                                shutdown,
+                                ticker,
+                                last,
+                                send_status,
+                                send_telemetry,
+                            ),
                         ));
                     }
                 }
@@ -268,7 +311,7 @@ fn live_stream(
                         };
                         return Some((
                             Ok(event),
-                            (telemetry, status, shutdown, ticker, last, send_status),
+                            (telemetry, status, shutdown, ticker, last, send_status, send_telemetry),
                         ));
                     }
                 }

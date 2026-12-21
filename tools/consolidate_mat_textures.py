@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TEX_DIR = ROOT / "godot/assets/penguin-pass/textures"
 MODELS_DIR = ROOT / "godot/assets/penguin-pass/models"
-MANIFEST = ROOT / "godot/assets/manifest.json"
+MANIFESTS_DIR = ROOT / "godot/assets/manifests"
 
 CONSOLIDATION: list[tuple[str, list[str]]] = [
     (
@@ -200,10 +200,16 @@ for target, sources in CONSOLIDATION:
 ALL_SOURCES = set(SOURCE_TO_TARGET)
 
 
-def manifest_references(names: set[str]) -> list[str]:
-    text = MANIFEST.read_text(encoding="utf-8")
-    hits = sorted(n for n in names if n in text)
-    return hits
+def manifest_references(names: set[str]) -> list[tuple[str, str]]:
+    """Return (texture_name, family_manifest_path) for names still in any family JSON."""
+    hits: list[tuple[str, str]] = []
+    for manifest_path in sorted(MANIFESTS_DIR.glob("*.json")):
+        text = manifest_path.read_text(encoding="utf-8")
+        rel = str(manifest_path.relative_to(ROOT))
+        for n in names:
+            if n in text:
+                hits.append((n, rel))
+    return sorted(hits, key=lambda x: (x[1], x[0]))
 
 
 def create_canonical_copies() -> None:
@@ -268,9 +274,10 @@ def reference_scan(roots: list[Path], names: set[str]) -> dict[str, list[str]]:
 
 def gltf_or_manifest_refs(name: str) -> list[str]:
     hits: list[str] = []
-    manifest_text = MANIFEST.read_text(encoding="utf-8")
-    if f"/textures/{name}" in manifest_text or f"textures/{name}" in manifest_text:
-        hits.append("godot/assets/manifest.json")
+    for manifest_path in sorted(MANIFESTS_DIR.glob("*.json")):
+        text = manifest_path.read_text(encoding="utf-8")
+        if f"/textures/{name}" in text or f"textures/{name}" in text:
+            hits.append(str(manifest_path.relative_to(ROOT)))
     uri_suffix = f"../textures/{name}"
     for path in MODELS_DIR.glob("*.gltf"):
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -315,7 +322,7 @@ def audit_gltf_uris() -> tuple[int, list[str]]:
 def main() -> None:
     hits = manifest_references(ALL_SOURCES)
     if hits:
-        raise SystemExit(f"manifest.json references sources; abort: {hits}")
+        raise SystemExit(f"family manifest under godot/assets/manifests/ references sources; abort: {hits}")
 
     before_count = len(list(TEX_DIR.glob("*.png")))
     before_bytes = sum(p.stat().st_size for p in TEX_DIR.glob("*.png"))

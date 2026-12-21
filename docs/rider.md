@@ -8,7 +8,7 @@ rigid named `ArrayMesh` geometry. `RiderModel::pose` gives every part a transfor
 for a crank angle, with the feet locked to the pedals and the hands to the bars.
 
 It is in the game. `crates/pp-godot/src/rider.rs` prefers the Blender-authored
-multi-part `.glb` meshes registered in `manifest.json` under
+multi-part `.glb` meshes registered in `godot/assets/manifests/cast.json` under
 `godot/assets/penguin-pass/models/` (`pp_bike_*`, `pp_rider_*`) when a preset
 and frame match. Those imports use the same named-part contract as the procedural
 builder, including `saddle` and `cockpit` ergonomic fit offsets and dynamic
@@ -270,7 +270,7 @@ geometry patterns: `ClassicBand`, `Chevron`, `DiagonalSash`, `Hoops`,
 
 ### `BikeKind`
 
-Five cosmetic frames share wheelbase, tyre radius, saddle height, and bar
+Cosmetic frames share wheelbase, tyre radius, saddle height, and bar
 clamp so IK and physics stay identical ([honesty rule](rider-direction.md)):
 
 | Name | Id |
@@ -384,7 +384,7 @@ pub struct RiderPreset {
     pub style: RiderStyle,
 }
 impl BikeKind {
-    pub fn all() -> &'static [BikeKind]; // menu order, five variants
+    pub fn all() -> &'static [BikeKind]; // menu order
     pub fn id(self) -> &'static str;
     pub fn name(self) -> &'static str;
     pub fn get(id: &str) -> BikeKind; // unknown id -> All-Rounder
@@ -629,7 +629,7 @@ body's own colours.
 | `kit-rose` | Rose | Pink rose |
 | `kit-olive` | Olive | Muddy yellow-green |
 
-Sunrise, Glacier, and the eight new kits are on the settings list from the
+Sunrise, Glacier, and x count more kits are on the settings list from the
 start. `kit-kom-dots` stays off that list until the Above Everest badge.
 There is still no cloth texture. KOM dots is white with a red collar, cuffs,
 and pocket band.
@@ -755,9 +755,9 @@ model. The rest of the game uses what it used before: the `Rider` class,
 ### Blender `.glb` meshes vs procedural fallback
 
 At `ready`, `rider.rs` loads the matching `pp_rider_<preset>` and
-`pp_bike_<frame>` entries from `godot/assets/manifest.json` via the asset
+`pp_bike_<frame>` entries from `godot/assets/manifests/cast.json` via the asset
 catalog (`res://assets/penguin-pass/models/*.glb`). Each file is a multi-part
-rigid glTF: nine bike meshes and fifteen rider meshes with pivot translations
+rigid glTF: x count bike meshes and x count rider meshes with pivot translations
 preserved in glTF Y-up space, the same part names the procedural builder uses.
 `set_preset`, `set_bike`, and `set_kit` rebuild instances when the player
 changes cosmetics; kit colours still flow through `Kit` and `KitPattern`

@@ -1,9 +1,10 @@
 //! Godot-free view logic for Penguin Pass.
 //!
 //! Number formatting, the settings menu, the ride-together screens, the HUD
-//! strings, theme checks, scatter placement, and the mountain relief live
-//! here so they can be tested without the engine. `pp-godot` draws the
-//! results and owns every `Gd` handle.
+//! strings, camera numbers, and sound mix live here so they can be tested
+//! without the engine. Theme JSON parsing lives in [`pp_theme`]; ground relief,
+//! roadbed queries, and scatter placement live in [`pp_ground`] and
+//! [`pp_scatter`]. `pp-godot` draws the results and owns every `Gd` handle.
 
 pub mod arcade;
 pub mod camera;
@@ -21,11 +22,8 @@ pub mod music;
 pub mod power;
 pub mod profile;
 pub mod prompts;
-pub mod relief;
+pub mod qr;
 pub mod rides;
-pub mod roadbed;
-pub mod scatter;
 pub mod shell;
 pub mod sound;
-pub mod theme;
 pub mod together;

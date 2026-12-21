@@ -111,8 +111,8 @@
           <span class="section-label">Library</span>
           <h2 class="section-title" id="library-title">What is in the library</h2>
           <p class="section-lead">
-            <code>godot/assets/manifest.json</code> indexes 56 assets. Thirty-two were built
-            for this game; the rest come from CC0 packs listed in the credits.
+            <code>godot/assets/manifests/</code> family JSON files index the runtime
+            library; see <code>docs/assets.md</code> for credits and pack provenance.
           </p>
           <div class="features-grid toolkit-library-grid">
             <article class="feature-card feature-card--media">
@@ -267,9 +267,9 @@
               </p>
             </article>
             <article class="download-card">
-              <h3>One manifest</h3>
+              <h3>Family manifests</h3>
               <p>
-                The game loads glTF at runtime from the manifest. Each entry records id,
+                The game loads glTF at runtime from `godot/assets/manifests/`. Each row records id,
                 kind, file path, triangle count, height, footprint, bounds, and licence.
               </p>
             </article>
@@ -311,7 +311,7 @@
             </li>
             <li>Export glTF and textures under <code>godot/assets/penguin-pass/</code>.</li>
             <li>Place <code>LICENSE.txt</code> and <code>SOURCE.md</code> in the pack directory.</li>
-            <li>Add one entry to <code>godot/assets/manifest.json</code>.</li>
+            <li>Add one row to the matching family file under <code>godot/assets/manifests/</code>.</li>
             <li>Add a credits row to <code>docs/assets.md</code>.</li>
             <li>Update theme scatter rules when the prop should appear on a course.</li>
           </ol>

@@ -1,4 +1,5 @@
 {
+  "badge_id": "penguin_pass",
   "branch_roads": [
     {
       "angle_deg": 74.0,
@@ -78,6 +79,10 @@
       "width_m": 5.6
     }
   ],
+  "catalog": {
+    "builtin": true,
+    "order": 0
+  },
   "crossings": [
     {
       "drop_m": 2.15,
@@ -502,6 +507,7 @@
       "side": "right"
     }
   ],
+  "layout_seed": 1,
   "name": "Penguin Pass",
   "named_segments": [
     {
@@ -528,6 +534,7 @@
       "start_m": 3959.0
     }
   ],
+  "records_key": "route:penguin_pass",
   "rivers": [
     {
       "depth_m": 2.25,

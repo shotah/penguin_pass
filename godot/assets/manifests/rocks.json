@@ -1,0 +1,1164 @@
+{
+  "assets": [
+    {
+      "id": "pp_cliff_granite_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_granite_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 464,
+      "height_m": 13.7,
+      "footprint_radius_m": 4.617,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.107,
+        -5.5,
+        -3.208
+      ],
+      "aabb_size_m": [
+        8.224,
+        13.7,
+        6.369
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 464,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Large granite cliff buttress. Buried bedrock skirt to -5.5 m. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_cliff_granite_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_granite_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 596,
+      "height_m": 16.7,
+      "footprint_radius_m": 6.518,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -6.479,
+        -5.5,
+        -4.393
+      ],
+      "aabb_size_m": [
+        12.948,
+        16.7,
+        8.695
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 596,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Large granite cliff buttress. Buried bedrock skirt to -5.5 m. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_cliff_moss_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_moss_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 594,
+      "height_m": 14.7,
+      "footprint_radius_m": 6.59,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.583,
+        -5.5,
+        -4.616
+      ],
+      "aabb_size_m": [
+        11.16,
+        14.7,
+        9.169
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 594,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Smooth mossy volcanic cliff rib (+9.2 m crest, buried bedrock skirt to -5.5 m, rock_mossline.png). tools/models/pp_cliff_moss.py."
+    },
+    {
+      "id": "pp_cliff_sandstone_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_sandstone_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 632,
+      "height_m": 14.7,
+      "footprint_radius_m": 5.402,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.229,
+        -5.5,
+        -3.851
+      ],
+      "aabb_size_m": [
+        10.593,
+        14.7,
+        7.787
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 632,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Large sandstone cliff buttress. Buried bedrock skirt to -5.5 m. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_desert_arch",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_desert_arch.gltf",
+      "license": "CC0-1.0",
+      "triangles": 486,
+      "height_m": 11.0,
+      "footprint_radius_m": 7.195,
+      "aabb_min_m": [
+        -7.0,
+        -1.5,
+        -2.842
+      ],
+      "aabb_size_m": [
+        14.0,
+        11.0,
+        5.684
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Rock_Sandstone_Arch",
+          "triangles": 486,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Natural red-rock stratified sandstone desert arch with buried rock feet (-1.5 m). tools/models/pp_desert_flora.py."
+    },
+    {
+      "id": "pp_massif_cirque",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_cirque.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 496.051,
+      "footprint_radius_m": 355.743,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -355.485,
+        -80.0,
+        -273.541
+      ],
+      "aabb_size_m": [
+        710.97,
+        496.051,
+        525.616
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Glacial cirque with a smooth snow bowl between twin horns (+416 m peak, -80 m skirt, rock_snowline.png). tools/models/pp_massifs.py."
+    },
+    {
+      "id": "pp_massif_horn",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_horn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 536.029,
+      "footprint_radius_m": 333.96,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -332.63,
+        -80.0,
+        -295.965
+      ],
+      "aabb_size_m": [
+        617.186,
+        536.029,
+        587.307
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Pyramidal horn with sweeping granite ribs and sheltered snow gullies (+456 m peak, -80 m skirt, rock_snowline.png). tools/models/pp_massifs.py."
+    },
+    {
+      "id": "pp_massif_jungle_ridge",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_jungle_ridge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 425.016,
+      "footprint_radius_m": 464.977,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -429.679,
+        -80.0,
+        -242.169
+      ],
+      "aabb_size_m": [
+        893.574,
+        425.016,
+        499.611
+      ],
+      "surfaces": [
+        {
+          "material": "Jungle_Ridge",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Distant tropical cordillera ridge massif (+345 m crest, -80 m buried skirt, jungle_foliage.png). tools/models/pp_massif_jungle.py."
+    },
+    {
+      "id": "pp_massif_ridge",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_ridge.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 518.04,
+      "footprint_radius_m": 338.596,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -320.853,
+        -80.0,
+        -227.325
+      ],
+      "aabb_size_m": [
+        657.673,
+        518.04,
+        472.561
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Asymmetric ridge with three stepped needles and snow-filled cols (+438 m peak, -80 m skirt, rock_snowline.png). tools/models/pp_massifs.py."
+    },
+    {
+      "id": "pp_massif_wall",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 504.018,
+      "footprint_radius_m": 330.832,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -328.81,
+        -80.0,
+        -240.233
+      ],
+      "aabb_size_m": [
+        644.95,
+        504.018,
+        499.397
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 4836,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Broad cliff wall with a diagonal cornice and perched glacial chute (+424 m peak, -80 m skirt, rock_snowline.png). tools/models/pp_massifs.py."
+    },
+    {
+      "id": "pp_mount_penguin",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_mount_penguin.gltf",
+      "license": "CC0-1.0",
+      "triangles": 19740,
+      "height_m": 226.0,
+      "footprint_radius_m": 364.473,
+      "aabb_min_m": [
+        -326.802,
+        -100.0,
+        -240.15
+      ],
+      "aabb_size_m": [
+        683.419,
+        326.0,
+        546.856
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 19740,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Smooth alpine granite massif (+226 m crown, -100 m buried apron). A shaded notch, snow chute and overhanging ledge form a penguin profile from the valley. tools/models/pp_mount_penguin.py."
+    },
+    {
+      "id": "pp_rock_block_a_basalt",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_block_a_basalt.gltf",
+      "license": "CC0-1.0",
+      "triangles": 298,
+      "height_m": 3.05,
+      "footprint_radius_m": 1.166,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.13,
+        -1.6,
+        -0.867
+      ],
+      "aabb_size_m": [
+        2.222,
+        3.05,
+        1.742
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 298,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (block_a, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_block_a_granite",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_block_a_granite.gltf",
+      "license": "CC0-1.0",
+      "triangles": 298,
+      "height_m": 3.05,
+      "footprint_radius_m": 1.166,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.13,
+        -1.6,
+        -0.867
+      ],
+      "aabb_size_m": [
+        2.222,
+        3.05,
+        1.742
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 298,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (block_a, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_block_a_sandstone",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_block_a_sandstone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 298,
+      "height_m": 3.05,
+      "footprint_radius_m": 1.166,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.13,
+        -1.6,
+        -0.867
+      ],
+      "aabb_size_m": [
+        2.222,
+        3.05,
+        1.742
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 298,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (block_a, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_block_b_basalt",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_block_b_basalt.gltf",
+      "license": "CC0-1.0",
+      "triangles": 342,
+      "height_m": 2.88,
+      "footprint_radius_m": 1.492,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.401,
+        -1.6,
+        -1.083
+      ],
+      "aabb_size_m": [
+        2.82,
+        2.88,
+        2.161
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 342,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (block_b, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_block_b_granite",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_block_b_granite.gltf",
+      "license": "CC0-1.0",
+      "triangles": 342,
+      "height_m": 2.88,
+      "footprint_radius_m": 1.492,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.401,
+        -1.6,
+        -1.083
+      ],
+      "aabb_size_m": [
+        2.82,
+        2.88,
+        2.161
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 342,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (block_b, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_block_b_sandstone",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_block_b_sandstone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 342,
+      "height_m": 2.88,
+      "footprint_radius_m": 1.492,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.401,
+        -1.6,
+        -1.083
+      ],
+      "aabb_size_m": [
+        2.82,
+        2.88,
+        2.161
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 342,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (block_b, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_cluster_basalt",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_cluster_basalt.gltf",
+      "license": "CC0-1.0",
+      "triangles": 450,
+      "height_m": 2.72,
+      "footprint_radius_m": 1.221,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.17,
+        -1.6,
+        -0.973
+      ],
+      "aabb_size_m": [
+        2.31,
+        2.72,
+        1.928
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 450,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (cluster, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_cluster_granite",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_cluster_granite.gltf",
+      "license": "CC0-1.0",
+      "triangles": 450,
+      "height_m": 2.72,
+      "footprint_radius_m": 1.221,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.17,
+        -1.6,
+        -0.973
+      ],
+      "aabb_size_m": [
+        2.31,
+        2.72,
+        1.928
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 450,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (cluster, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_cluster_sandstone",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_cluster_sandstone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 450,
+      "height_m": 2.72,
+      "footprint_radius_m": 1.221,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.17,
+        -1.6,
+        -0.973
+      ],
+      "aabb_size_m": [
+        2.31,
+        2.72,
+        1.928
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 450,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (cluster, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_cobble_basalt",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_cobble_basalt.gltf",
+      "license": "CC0-1.0",
+      "triangles": 258,
+      "height_m": 0.92,
+      "footprint_radius_m": 0.491,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.46,
+        -0.5,
+        -0.365
+      ],
+      "aabb_size_m": [
+        0.912,
+        0.92,
+        0.733
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 258,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (cobble, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_cobble_granite",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_cobble_granite.gltf",
+      "license": "CC0-1.0",
+      "triangles": 258,
+      "height_m": 0.92,
+      "footprint_radius_m": 0.491,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.46,
+        -0.5,
+        -0.365
+      ],
+      "aabb_size_m": [
+        0.912,
+        0.92,
+        0.733
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 258,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (cobble, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_cobble_sandstone",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_cobble_sandstone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 258,
+      "height_m": 0.92,
+      "footprint_radius_m": 0.491,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -0.46,
+        -0.5,
+        -0.365
+      ],
+      "aabb_size_m": [
+        0.912,
+        0.92,
+        0.733
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 258,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (cobble, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_crag_basalt",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_crag_basalt.gltf",
+      "license": "CC0-1.0",
+      "triangles": 262,
+      "height_m": 4.1,
+      "footprint_radius_m": 1.553,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.447,
+        -1.6,
+        -1.253
+      ],
+      "aabb_size_m": [
+        2.873,
+        4.1,
+        2.488
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 262,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (crag, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_crag_granite",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_crag_granite.gltf",
+      "license": "CC0-1.0",
+      "triangles": 262,
+      "height_m": 4.1,
+      "footprint_radius_m": 1.553,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.447,
+        -1.6,
+        -1.253
+      ],
+      "aabb_size_m": [
+        2.873,
+        4.1,
+        2.488
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 262,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (crag, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_crag_sandstone",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_crag_sandstone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 262,
+      "height_m": 4.1,
+      "footprint_radius_m": 1.553,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.447,
+        -1.6,
+        -1.253
+      ],
+      "aabb_size_m": [
+        2.873,
+        4.1,
+        2.488
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 262,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (crag, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_slab_basalt",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_slab_basalt.gltf",
+      "license": "CC0-1.0",
+      "triangles": 386,
+      "height_m": 2.78,
+      "footprint_radius_m": 1.828,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.641,
+        -1.6,
+        -1.327
+      ],
+      "aabb_size_m": [
+        3.304,
+        2.78,
+        2.649
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 386,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (slab, basalt) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_slab_granite",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_slab_granite.gltf",
+      "license": "CC0-1.0",
+      "triangles": 386,
+      "height_m": 2.78,
+      "footprint_radius_m": 1.828,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.641,
+        -1.6,
+        -1.327
+      ],
+      "aabb_size_m": [
+        3.304,
+        2.78,
+        2.649
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 386,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (slab, granite) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_rock_slab_sandstone",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_rock_slab_sandstone.gltf",
+      "license": "CC0-1.0",
+      "triangles": 386,
+      "height_m": 2.78,
+      "footprint_radius_m": 1.828,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.641,
+        -1.6,
+        -1.327
+      ],
+      "aabb_size_m": [
+        3.304,
+        2.78,
+        2.649
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 386,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular rock (slab, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
+    }
+  ]
+}

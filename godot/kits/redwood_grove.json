@@ -1,0 +1,13 @@
+{
+  "id": "redwood_grove",
+  "aliases": [],
+  "props": [
+    { "name": "Redwood0", "id": "pp_redwood_1", "x": -6.0, "y": 0.0, "z": -4.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Redwood1", "id": "pp_redwood_2", "x": 5.0, "y": 0.0, "z": -2.0, "yaw": 0.4, "scale": 1.0 },
+    { "name": "Redwood2", "id": "pp_redwood_3", "x": -2.0, "y": 0.0, "z": 6.0, "yaw": 0.8, "scale": 1.0 },
+    { "name": "Redwood3", "id": "pp_redwood_4", "x": 8.0, "y": 0.0, "z": 5.0, "yaw": 1.2, "scale": 1.0 },
+    { "name": "Fern0", "id": "pp_fern", "x": 4.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Fern1", "id": "pp_fern", "x": -4.5, "y": 0.0, "z": 3.0, "yaw": 0.5, "scale": 1.0 },
+    { "name": "Fern2", "id": "pp_fern", "x": 1.0, "y": 0.0, "z": -6.0, "yaw": 1.0, "scale": 1.0 }
+  ]
+}

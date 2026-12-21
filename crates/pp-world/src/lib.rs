@@ -1,9 +1,13 @@
 //! Chunk streaming for the Penguin Pass world.
 //!
-//! [`ChunkPlanner`] decides which square chunks of the ground plane should
-//! exist around the rider. It does not build meshes, sample noise, or depend
-//! on Godot. The Godot side turns a [`ChunkCoord`] plus [`chunk_seed`] into
-//! terrain and scatters, and frees a chunk when the planner unloads it.
+//! This crate owns [`ChunkPlanner`] (which square chunks load around the rider)
+//! and [`chunk_seed`] (stable per-chunk seed derivation). It has no Godot types
+//! and does not build meshes. Time of day and weather live in [`pp_atmosphere`].
+//!
+//! [`Field`], relief, and ground mesh planning live in [`pp_ground`]. Landmark,
+//! crowd, animal, and kit placement live in [`pp_place`]. Those APIs are
+//! re-exported here at the historical `pp_world::*` paths so existing callers
+//! keep compiling; prefer the owning crate for new code.
 //!
 //! Distances are meters. The ground plane is X east and Z north, matching
 //! [`pp_course::Course`]. See `docs/world-chunks.md`.
@@ -27,15 +31,13 @@
 #![forbid(unsafe_code)]
 
 mod animals;
-mod atmosphere;
-mod branch;
 mod climb_cues;
 mod crowds;
 mod error;
 mod grid;
-mod ground;
-mod heightfield;
+mod kits;
 mod landmarks;
+mod path_keep;
 mod planner;
 mod route;
 mod seed;
@@ -43,26 +45,24 @@ mod seed;
 pub use animals::{
     AnimalActivity, AnimalPose, AnimalSpecies, HeightPatch, Herd, ObstacleDisc, PastureBounds,
 };
-pub use atmosphere::{
-    AUTO_DAY_SECONDS, AUTO_START_HOUR, AtmosphereState, DAY_HOUR, DEFAULT_MOON_PHASE,
-    LUNAR_SYNODIC_DAYS, PrecipKind, TimeOfDay, Weather, WeatherMix, atmosphere_at,
-    atmosphere_at_lunar, hour_at, mix_atmosphere, rainbow_sun_factor, resolve_weather,
-    ride_atmosphere,
-};
-pub use branch::{
-    BRANCH_SIDE_BLEND_M, BRANCH_TIP_FADE_HALF_M, BranchRoadPolyline, BranchRoadProjection,
-    BranchRoadSample, branch_road_polyline, branch_road_polyline_with_ground,
-};
 pub use climb_cues::{ClimbCue, ClimbCueKind, plan_climb_cues, sustained_climb_spans};
 pub use crowds::{CheerStyle, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant};
 pub use error::WorldError;
 pub use grid::{ChunkBounds, ChunkCoord, ChunkGrid};
-pub use ground::{GroundPlan, GroundVertex, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan};
-pub use heightfield::{Field, GalleryMound, GroundNotch};
+pub use kits::{
+    DryPalmItem, KitLibrary, KitOp, KitProp, KitTile, LandmarkKit, PreparedProp, PropVariantItem,
+};
 pub use landmarks::{
     GroundQuery, LandmarkRequest, PlacedLandmark, ScatterSite, SiteKind, horizon_anchor,
     horizon_bearing, horizon_in_view, keeps_scatter, place_landmarks,
 };
+pub use path_keep::span_overlaps_path_keep_window;
 pub use planner::{ChunkDelta, ChunkPlanner, PlannerConfig};
+pub use pp_ground::{
+    BRANCH_SIDE_BLEND_M, BRANCH_TIP_FADE_HALF_M, BranchRoadPolyline, BranchRoadProjection,
+    BranchRoadSample, Field, GalleryMound, GroundNotch, GroundPlan, GroundVertex, PlannedChunk,
+    PlannedFar, SKIRT_M, Skirt, branch_road_polyline, branch_road_polyline_with_ground, plan,
+};
+pub use pp_place::landmark_layout;
 pub use route::{Route, StraightRoute};
 pub use seed::chunk_seed;

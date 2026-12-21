@@ -1,0 +1,22 @@
+[package]
+name = "pp-place"
+description = "Landmarks, crowds, pasture animals, and climb cues for Penguin Pass"
+version.workspace = true
+license.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+pp-course = { path = "../pp-course" }
+pp-ground = { path = "../pp-ground" }
+pp-theme = { path = "../pp-theme" }
+pp-scatter = { path = "../pp-scatter" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+pp-course = { path = "../pp-course", features = ["test-fixture"] }
+pp-routegen = { path = "../pp-routegen" }
+
+[lints]
+workspace = true

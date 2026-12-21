@@ -7,8 +7,8 @@ build the mesh and calls `Ride::step` each frame.
 ## Penguin Pass
 
 Flagship 16.5 km high-density alpine grand tour loop ([course-design.md](course-design.md)),
-generated reproducibly by `crates/pp-course/examples/generate_penguin_pass.rs`
-(with modular helpers under `crates/pp-course/examples/penguin_pass/{elevation,zones,features,landmarks,branches}.rs`).
+generated reproducibly by `courses/penguin_pass/generate.rs`
+(with modular helpers under `courses/penguin_pass/{elevation,zones,features,landmarks,branches}.rs`).
 The start line sits in the bilateral Swiss alpine resort village on a crisp flat
 sprint straight (`370 m` wrapped start/finish), heading west toward Mount Penguin
 across the wooden creek bridge over a real alpine creek (`village_creek`).
@@ -113,8 +113,8 @@ is percent, positive uphill.
 
 Built-in 6.0 km grade-separated alpine Figure-8 town and lake circuit
 (`theme: "alpine"`, `mood: "energetic"`, `bots: true`), generated reproducibly by
-`crates/pp-course/examples/generate_millbrook_crossing.rs` (with modular zone
-builders under `crates/pp-course/examples/millbrook_crossing/{lake,mountain,countryside,cityscape}.rs`).
+`courses/millbrook_crossing/generate.rs` (with modular zone
+builders under `courses/millbrook_crossing/{lake,mountain,countryside,cityscape}.rs`).
 The two-lobe Figure-8 closure (`6 001.4 m`, `71.0 m` ascent, exact `50.0%` L/R turn
 balance `443° L / 443° R`) features a `72 m` cut-stone `rock-tunnel` underpass at
 `y = +1.50 m` crossed at `85°` directly overhead by the descending upper ridge road
@@ -125,15 +125,19 @@ valley lake (`water_table_y: -2.40`) fed by three short perpendicular bridge
 inlet/outlet `rivers` (`mill_outlet`, `north_inlet`, `west_outlet`), three styled
 `crossings` (`stone-arch`, `covered-wood`, `iron-truss`), bilateral Old Town and
 lakeside `landmarks`, and three `named_segments` (Towpath Gravel Sector sprint,
-Millbrook Koppenberg Cat 4 climb, Waterfront Sprint). Passes
+Millbrook Koppenberg Cat 4 climb, Waterfront Sprint). Roadside walls and
+fences are brief single-sided accents at the watermill crossing and the
+over-tunnel overpass; `town-lamps` and `quay-wall` serve the town and
+waterfront, and most open and forest zones keep `furniture: none`, matching
+[course-design.md](course-design.md) *Roadside furniture restraint*. Passes
 `./x course-check --strict` with zero errors and zero warnings.
 
 ## Redrock Caldera
 
 Built-in 9.50 km grade-separated desert Figure-8 oasis circuit
 (`theme: "desert"`, `mood: "energetic"`, `bots: true`), generated reproducibly by
-`crates/pp-course/examples/generate_redrock_caldera.rs` (with modular zone builders
-under `crates/pp-course/examples/redrock_caldera/{oasis,town,badlands,canyon}.rs`).
+`courses/redrock_caldera/generate.rs` (with modular zone builders
+under `courses/redrock_caldera/{oasis,town,badlands,canyon}.rs`).
 The two-lobe Figure-8 closure (`9.50 km`, `183 m` ascent, exact `50.0%` L/R turn
 balance, `23:00` at 200 W) features a turquoise oasis lagoon on a flat desert
 water table, **Arroyo Oasis** adobe town (`adobe_row`, `adobe_square`,
@@ -143,13 +147,17 @@ badlands mining sector, a `76 m` cut-stone `rock-tunnel` underpass crossed at
 climb to a *Firewatch*-style **`lookout_tower`** crest, three styled bridge
 crossings over short perpendicular oasis rivers, and three `named_segments`
 (Badlands Gravel Sector sprint, El Mirador Cat 3 climb, Oasis Promenade Sprint).
-Passes `./x course-check --strict` with zero errors and zero warnings.
+Oasis `town-lamps` and `quay-wall` remain; brief single-sided `stone-wall` and
+`parapet` accents mark the oasis-east crossing and mesa overpass, while the
+summit crest, canyon, badlands, climb, and descent zones keep `furniture: none`,
+matching [course-design.md](course-design.md) *Roadside furniture restraint*. Passes
+`./x course-check --strict` with zero errors and zero warnings.
 
 ## Lonely Road
 
 Built-in 18 km solitary farmland loop (`theme: "farmland"`, `mood: "solitary"`,
 `bots: false`, zero crossings), generated reproducibly by
-`crates/pp-course/examples/generate_lonely_road.rs`. Broad left and right
+`courses/lonely_road/generate.rs`. Broad left and right
 sweeping rural S-bends (`R = 340–520 m`, `30.0%` minority turn share), varied
 highway straights (`max 1 654.9 m`, `CV 0.53`), and lyrical prairie swells
 (`−2.2%` to `+3.2%`, `125.8 m` total ascent) replace the earlier symmetrical
@@ -158,7 +166,10 @@ mixing open wheatfields, sheltered creek windbreaks, and ridge overlooks),
 pinned desolate `landmarks` (`abandoned_farmstead`, `abandoned_barn`,
 `abandoned_house`, `abandoned_wooden_house`, `abandoned_shed` — each composed from
 `pp_abandoned_*` buildings plus weathered fence, wall, and well props), `horizon_bearing_rad`, and two `named_segments`
-(`Prairie Flats Sprint` and `Wheatfield Rise`, Cat 4) pass
+(`Prairie Flats Sprint` and `Wheatfield Rise`, Cat 4). Wheatfields, meadows,
+windbreaks, and overlooks stay `furniture: none`; brief single-sided `wood-fence`
+accents sit only beside abandoned farmsteads and homesteads, matching
+[course-design.md](course-design.md) *Roadside furniture restraint*. Passes
 `./x course-check --strict` with zero errors and zero warnings.
 
 ## Coordinates
@@ -187,13 +198,26 @@ with the trait in scope). Invalid data is a `CourseError`, not a panic.
 
 Built-in handcrafted routes ship as one subfolder per id under
 `godot/routes/<id>/route.json` (for example `penguin_pass`,
-`millbrook_crossing`, `redrock_caldera`, and `lonely_road`). At runtime the Godot extension also scans
+`millbrook_crossing`, `redrock_caldera`, and `lonely_road`). The checked-in
+JSON for each built-in id is produced by `courses/<id>/generate.rs` (and
+helpers under `courses/<id>/`). At runtime the Godot extension also scans
 `res://routes/` and `user://routes/` for more closed loops.
 
 Custom routes can use either layout:
 
 - Subfolder: `user://routes/<id>/route.json`
 - Flat file: `user://routes/<id>.json`
+
+Shipped built-in loops and other JSON routes share `CourseChoice::Custom`
+(`json_route(id)`). Settings strings stay the folder ids (`penguin_pass`,
+`lonely_road`, `millbrook_crossing`, `redrock_caldera`). A folder under
+`godot/routes/<id>/` with a **new** id registers from the Godot scan:
+`catalog.builtin` inserts the row by `catalog.order`; other ids append after
+the default catalog. `register_routes` skips ids already in that catalog.
+Shipped `route.json` files carry the C1 pack fields (`catalog`,
+`records_key`, `badge_id`, `layout_seed`). Resolvers use those values, or
+generic defaults when a field is omitted. See [course-isolation.md](course-isolation.md)
+for remaining world isolation (C4–C8).
 
 The route id must be a lowercase slug (`[a-z][a-z0-9_-]*`). On Linux,
 Godot maps `user://` to
@@ -213,6 +237,10 @@ Each JSON file may include optional metadata fields on the root object
 | `bots` | `true` | `true` or `false` — when `false`, the route rides without pacing bots |
 | `horizon_bearing_rad` | omitted | Optional finite angle in radians from +X toward +Z for the distant horizon peak |
 | `water_table_y` | omitted | Optional finite valley water-table elevation (metres); renders one flat subdivided water plane at `y` instead of sloped river ribbons |
+| `catalog` | omitted | Optional object with `builtin` (`true`/`false`) and `order` (integer). When omitted, `builtin` is false and `order` is omitted so the picker appends the row. A built-in sets `builtin` true and `order` so the picker inserts the row. Shipped packs already set these fields. |
+| `records_key` | omitted | Optional records key string. When omitted, the key is `route:{id}`. Reverse appends `:rev`. Shipped packs set `route:{id}` explicitly. |
+| `badge_id` | omitted | Optional arcade badge course id. When omitted, the badge id is the folder id. Shipped packs set the folder id unless a course needs a distinct badge scope. |
+| `layout_seed` | omitted | Optional unsigned integer seed for fish and power-up layout. When omitted, the seed is FNV-1a of the folder id. Shipped packs set their own seeds. |
 
 Invalid JSON, or a **closed** course whose geometry does not close, is
 rejected at parse time. The picker skips ids that fail slug validation.
@@ -382,11 +410,11 @@ also count as visual beats in `./x course-check` (`ride-time-pacing`).
 ```
 
 The checked-in loop is generated by
-`crates/pp-course/examples/generate_penguin_pass.rs`: straights and arcs
+`courses/penguin_pass/generate.rs`: straights and arcs
 with known radii, scaled to 25 000 m and about 800 m of ascent, viaduct
-breathers on straight segments, and a balanced descent. The example writes
-a scratch file under `/tmp`, checks the spec, and replaces the embedded
-JSON with one rename.
+breathers on straight segments, and a balanced descent. The
+`generate_penguin_pass` bin writes
+`godot/routes/penguin_pass/route.json` (validated before replace).
 
 ## Bike model
 

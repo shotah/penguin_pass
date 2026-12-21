@@ -29,6 +29,123 @@ pub enum Ambience {
     Alpine,
     /// Dry wind, insects, and a hawk when a recording is loaded.
     Desert,
+    /// Humid canopy and wildlife loops; same bed layout as alpine, no cowbell.
+    Tropical,
+}
+
+/// Mix curve for the two bed loops. New beds add clip ids, not enum arms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BedProfile {
+    /// `extra_loop` is treated as birds; `wind_loop` as open breeze.
+    Alpine,
+    /// `wind_loop` as desert wind; `extra_loop` as insects.
+    Desert,
+    /// Same two-loop layout as alpine; scheduled cowbell is off.
+    Tropical,
+}
+
+/// Loop stems from [`Theme::audio`](pp_theme::Theme::audio) (`wind_loop`, `extra_loop`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AmbienceBed {
+    /// Level layout and scheduled one-shots (alpine cowbell, desert hawk).
+    pub profile: BedProfile,
+    /// Clip id for the wind / breeze layer, without `.ogg`.
+    pub wind_loop_id: String,
+    /// Clip id for the birds / insects layer, without `.ogg`.
+    pub extra_loop_id: String,
+}
+
+impl AmbienceBed {
+    /// Built-in stems for [`Ambience`]. Used when loop overrides on [`RideInput`] are empty.
+    #[must_use]
+    pub fn from_ambience(theme: Ambience) -> Self {
+        match theme {
+            Ambience::Alpine => Self {
+                profile: BedProfile::Alpine,
+                wind_loop_id: "alpine-breeze".to_string(),
+                extra_loop_id: "alpine-birds".to_string(),
+            },
+            Ambience::Desert => Self {
+                profile: BedProfile::Desert,
+                wind_loop_id: "desert-wind".to_string(),
+                extra_loop_id: "desert-insects".to_string(),
+            },
+            Ambience::Tropical => Self {
+                profile: BedProfile::Tropical,
+                wind_loop_id: "alpine-breeze".to_string(),
+                extra_loop_id: "alpine-birds".to_string(),
+            },
+        }
+    }
+}
+
+/// Mix bed from [`pp_theme::Theme::audio`].
+///
+/// Reads `audio.ambience`: `"desert"`, `"tropical"`, and `"alpine"` pick the
+/// matching bed. An empty or unknown id defaults to [`Ambience::Alpine`].
+#[must_use]
+pub fn ambience_for_theme(theme: &pp_theme::Theme) -> Ambience {
+    ambience_from_audio(&theme.audio.ambience)
+}
+
+/// Loop ids and mix profile from `Theme.audio`.
+#[must_use]
+pub fn bed_for_theme(theme: &pp_theme::Theme) -> AmbienceBed {
+    let profile = bed_profile_from_ambience_id(&theme.audio.ambience);
+    let fallback = AmbienceBed::from_ambience(ambience_from_audio(&theme.audio.ambience));
+    AmbienceBed {
+        profile,
+        wind_loop_id: non_empty_clip_id(&theme.audio.wind_loop, &fallback.wind_loop_id),
+        extra_loop_id: non_empty_clip_id(&theme.audio.extra_loop, &fallback.extra_loop_id),
+    }
+}
+
+/// Map a theme-pack `audio.ambience` id onto [`Ambience`].
+#[must_use]
+pub fn ambience_from_audio(ambience: &str) -> Ambience {
+    match ambience {
+        "desert" => Ambience::Desert,
+        "tropical" => Ambience::Tropical,
+        _ => Ambience::Alpine,
+    }
+}
+
+/// Mix layout from `audio.ambience`. Unknown ids use the alpine curve.
+#[must_use]
+pub fn bed_profile_from_ambience_id(ambience: &str) -> BedProfile {
+    match ambience {
+        "desert" => BedProfile::Desert,
+        "tropical" => BedProfile::Tropical,
+        _ => BedProfile::Alpine,
+    }
+}
+
+/// Apply `Theme.audio` loop overrides onto a [`RideInput`].
+pub fn apply_theme_audio(input: &mut RideInput, theme: &pp_theme::Theme) {
+    let bed = bed_for_theme(theme);
+    input.theme = ambience_from_audio(&theme.audio.ambience);
+    input.wind_loop_id = bed.wind_loop_id;
+    input.extra_loop_id = bed.extra_loop_id;
+}
+
+fn effective_bed(input: &RideInput) -> AmbienceBed {
+    let mut bed = AmbienceBed::from_ambience(input.theme);
+    if !input.wind_loop_id.is_empty() {
+        bed.wind_loop_id = input.wind_loop_id.clone();
+    }
+    if !input.extra_loop_id.is_empty() {
+        bed.extra_loop_id = input.extra_loop_id.clone();
+    }
+    bed
+}
+
+fn non_empty_clip_id(id: &str, fallback: &str) -> String {
+    let trimmed = id.trim();
+    if trimmed.is_empty() {
+        fallback.to_string()
+    } else {
+        trimmed.to_string()
+    }
 }
 
 /// What the player can start.
@@ -342,7 +459,7 @@ pub enum SoundEvent {
 }
 
 /// One frame of the ride, already gathered by the game.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct RideInput {
     /// Game speed, in meters per second.
     pub speed_mps: f32,
@@ -358,8 +475,15 @@ pub struct RideInput {
     pub grade_pct: f32,
     /// Elevation above the course datum, in meters.
     pub elevation_m: f32,
-    /// Theme name, reduced to the two ambiences.
+    /// Mix bed profile. [`ambience_for_theme`] fills this from `Theme.audio`.
+    ///
+    /// Loop stems come from [`AmbienceBed::from_ambience`] until the Godot caller
+    /// passes overrides via [`Self::wind_loop_id`] and [`Self::extra_loop_id`].
     pub theme: Ambience,
+    /// Theme `audio.wind_loop` stem. Empty keeps the [`Self::theme`] default.
+    pub wind_loop_id: String,
+    /// Theme `audio.extra_loop` stem. Empty keeps the [`Self::theme`] default.
+    pub extra_loop_id: String,
     /// On the road, including the pause menu over a ride.
     pub riding: bool,
     /// Pause, the end-ride confirm, or the settings page.
@@ -373,7 +497,7 @@ pub struct RideInput {
 }
 
 /// Target the player should be at, after smoothing.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LayerOut {
     /// Which layer.
     pub layer: Layer,
@@ -381,6 +505,8 @@ pub struct LayerOut {
     pub level: f32,
     /// Playback rate.
     pub pitch: f32,
+    /// Theme `wind_loop` / `extra_loop` stem for this bed layer, without `.ogg`.
+    pub loop_clip_id: Option<String>,
 }
 
 /// One sound to start this frame.
@@ -395,7 +521,7 @@ pub struct Cue {
 }
 
 /// The frame's mix. Cues are the ones that should start now.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Mix {
     layers: [LayerOut; LAYER_COUNT],
     cues: [Option<Cue>; 4],
@@ -409,7 +535,7 @@ impl Mix {
     /// One layer.
     #[must_use]
     pub fn layer(&self, layer: Layer) -> LayerOut {
-        self.layers[layer.index()]
+        self.layers[layer.index()].clone()
     }
 
     /// One-shots and stingers for this frame.
@@ -494,20 +620,22 @@ impl Director {
         self.edges(input);
         self.schedule(input, dt);
         let targets = targets(input, self.coasting);
-        for (index, (level, pitch)) in targets.iter().enumerate() {
-            self.levels[index] = slew(self.levels[index], *level, dt, FADE_SECS);
-            self.pitches[index] = slew(self.pitches[index], *pitch, dt, FADE_SECS);
+        for (index, target) in targets.iter().enumerate() {
+            self.levels[index] = slew(self.levels[index], target.level, dt, FADE_SECS);
+            self.pitches[index] = slew(self.pitches[index], target.pitch, dt, FADE_SECS);
         }
-        let mut layers = [LayerOut {
-            layer: Layer::Birds,
+        let mut layers = std::array::from_fn(|index| LayerOut {
+            layer: Layer::ALL[index],
             level: 0.0,
             pitch: 1.0,
-        }; LAYER_COUNT];
+            loop_clip_id: None,
+        });
         for (index, layer) in Layer::ALL.iter().enumerate() {
             layers[index] = LayerOut {
                 layer: *layer,
                 level: self.levels[index],
                 pitch: self.pitches[index],
+                loop_clip_id: targets[index].loop_clip_id.clone(),
             };
         }
         let mut cues = [None; 4];
@@ -575,11 +703,12 @@ impl Director {
     }
 
     fn schedule(&mut self, input: &RideInput, dt: f32) {
-        let slots: [(Clip, Ambience); 2] = [
-            (Clip::Cowbell, Ambience::Alpine),
-            (Clip::Hawk, Ambience::Desert),
+        let bed = effective_bed(input);
+        let slots: [(Clip, BedProfile); 2] = [
+            (Clip::Cowbell, BedProfile::Alpine),
+            (Clip::Hawk, BedProfile::Desert),
         ];
-        for (index, (clip, theme)) in slots.iter().enumerate() {
+        for (index, (clip, profile)) in slots.iter().enumerate() {
             self.wait[index] -= dt;
             if self.wait[index] > 0.0 {
                 continue;
@@ -589,7 +718,7 @@ impl Director {
                 _ => (24.0, 34.0),
             };
             self.wait[index] = interval(&mut self.rng, min, span);
-            if input.theme == *theme {
+            if bed.profile == *profile {
                 self.enqueue(Cue {
                     clip: *clip,
                     gain: 0.45,
@@ -865,6 +994,8 @@ fn ride(
         grade_pct,
         elevation_m,
         theme: Ambience::Alpine,
+        wind_loop_id: String::new(),
+        extra_loop_id: String::new(),
         riding: true,
         paused,
         breathing: true,
@@ -873,7 +1004,14 @@ fn ride(
     }
 }
 
-fn targets(input: &RideInput, coasting: bool) -> [(f32, f32); LAYER_COUNT] {
+#[derive(Clone, Debug, PartialEq)]
+struct LayerTarget {
+    level: f32,
+    pitch: f32,
+    loop_clip_id: Option<String>,
+}
+
+fn targets(input: &RideInput, coasting: bool) -> [LayerTarget; LAYER_COUNT] {
     let speed = finite(input.speed_mps).max(0.0);
     let power = finite(input.power_w).max(0.0);
     let cadence = input
@@ -892,40 +1030,86 @@ fn targets(input: &RideInput, coasting: bool) -> [(f32, f32); LAYER_COUNT] {
     let on_bike = input.riding && !input.paused;
     let water = finite(input.water_proximity).clamp(0.0, 1.0);
     let crowd = finite(input.crowd_proximity).clamp(0.0, 1.0);
-    let mut out = [(0.0, 1.0); LAYER_COUNT];
-    if input.theme == Ambience::Alpine {
-        out[Layer::Birds.index()] = ((0.58 * (1.0 - 0.22 * open) * place), 1.0);
-        out[Layer::Breeze.index()] = ((0.2 + 0.5 * open) * place, 0.96 + 0.08 * open);
-    } else {
-        out[Layer::DesertWind.index()] = ((0.28 + 0.55 * open) * place, 0.94 + 0.1 * open);
-        out[Layer::Insects.index()] = (0.46 * place, 1.0);
+    let bed = effective_bed(input);
+    let mut out = std::array::from_fn(|_| LayerTarget {
+        level: 0.0,
+        pitch: 1.0,
+        loop_clip_id: None,
+    });
+    match bed.profile {
+        BedProfile::Alpine | BedProfile::Tropical => {
+            out[Layer::Birds.index()] = LayerTarget {
+                level: 0.58 * (1.0 - 0.22 * open) * place,
+                pitch: 1.0,
+                loop_clip_id: Some(bed.extra_loop_id.clone()),
+            };
+            out[Layer::Breeze.index()] = LayerTarget {
+                level: (0.2 + 0.5 * open) * place,
+                pitch: 0.96 + 0.08 * open,
+                loop_clip_id: Some(bed.wind_loop_id.clone()),
+            };
+        }
+        BedProfile::Desert => {
+            out[Layer::DesertWind.index()] = LayerTarget {
+                level: (0.28 + 0.55 * open) * place,
+                pitch: 0.94 + 0.1 * open,
+                loop_clip_id: Some(bed.wind_loop_id.clone()),
+            };
+            out[Layer::Insects.index()] = LayerTarget {
+                level: 0.46 * place,
+                pitch: 1.0,
+                loop_clip_id: Some(bed.extra_loop_id.clone()),
+            };
+        }
     }
     if on_bike {
         let tyre = ((speed - 1.2) / 10.0).clamp(0.0, 1.0);
-        out[Layer::Tyre.index()] = (tyre * 0.7, (0.8 + speed * 0.035).clamp(0.75, 1.7));
+        out[Layer::Tyre.index()] = LayerTarget {
+            level: tyre * 0.7,
+            pitch: (0.8 + speed * 0.035).clamp(0.75, 1.7),
+            loop_clip_id: None,
+        };
         if !coasting && cadence > 20.0 && power > 15.0 {
             let cad = (cadence / 95.0).clamp(0.0, 1.3);
             let effort = (power / 280.0).clamp(0.0, 1.0);
-            out[Layer::Drivetrain.index()] = (
-                cad * 0.5 * (0.35 + 0.65 * effort),
-                (0.75 + cadence / 150.0).clamp(0.7, 1.45),
-            );
+            out[Layer::Drivetrain.index()] = LayerTarget {
+                level: cad * 0.5 * (0.35 + 0.65 * effort),
+                pitch: (0.75 + cadence / 150.0).clamp(0.7, 1.45),
+                loop_clip_id: None,
+            };
         }
         if coasting {
-            out[Layer::Ratchet.index()] = (0.62, (0.55 + speed * 0.07).clamp(0.5, 2.0));
+            out[Layer::Ratchet.index()] = LayerTarget {
+                level: 0.62,
+                pitch: (0.55 + speed * 0.07).clamp(0.5, 2.0),
+                loop_clip_id: None,
+            };
         }
         let rush = wind_rush(speed, input.grade_pct);
-        out[Layer::WindRush.index()] = (
-            rush,
-            (0.9 + (speed - WIND_RUSH_MPS).max(0.0) * 0.04).clamp(0.85, 1.6),
-        );
+        out[Layer::WindRush.index()] = LayerTarget {
+            level: rush,
+            pitch: (0.9 + (speed - WIND_RUSH_MPS).max(0.0) * 0.04).clamp(0.85, 1.6),
+            loop_clip_id: None,
+        };
         if input.breathing {
             let effort = breath_effort(input.zone, input.heart_bpm);
-            out[Layer::Breath.index()] = (effort * 0.42, 0.92 + effort * 0.2);
+            out[Layer::Breath.index()] = LayerTarget {
+                level: effort * 0.42,
+                pitch: 0.92 + effort * 0.2,
+                loop_clip_id: None,
+            };
         }
     }
-    out[Layer::Stream.index()] = (water * 0.72 * place, 1.0);
-    out[Layer::Crowd.index()] = (crowd * 0.62 * place, 1.0);
+    out[Layer::Stream.index()] = LayerTarget {
+        level: water * 0.72 * place,
+        pitch: 1.0,
+        loop_clip_id: None,
+    };
+    out[Layer::Crowd.index()] = LayerTarget {
+        level: crowd * 0.62 * place,
+        pitch: 1.0,
+        loop_clip_id: None,
+    };
     out
 }
 
@@ -1069,6 +1253,79 @@ mod tests {
             false,
         );
         assert!(mix.layer(Layer::WindRush).level > flat.layer(Layer::WindRush).level);
+    }
+
+    #[test]
+    fn ambience_follows_theme_audio() {
+        let mut theme = pp_theme::Theme::builtin();
+        assert_eq!(ambience_for_theme(&theme), Ambience::Alpine);
+
+        theme.audio.ambience = "desert".to_string();
+        assert_eq!(ambience_for_theme(&theme), Ambience::Desert);
+
+        theme.name = "farmland".to_string();
+        theme.audio.ambience = "alpine".to_string();
+        assert_eq!(ambience_for_theme(&theme), Ambience::Alpine);
+
+        theme.name = "desert".to_string();
+        theme.audio.ambience.clear();
+        assert_eq!(ambience_for_theme(&theme), Ambience::Alpine);
+
+        theme.name = "jungle".to_string();
+        theme.audio.ambience = "canopy".to_string();
+        assert_eq!(ambience_for_theme(&theme), Ambience::Alpine);
+
+        assert_eq!(ambience_from_audio("desert"), Ambience::Desert);
+        assert_eq!(ambience_from_audio("alpine"), Ambience::Alpine);
+        assert_eq!(ambience_from_audio(""), Ambience::Alpine);
+
+        theme.audio.ambience = "desert".to_string();
+        theme.audio.wind_loop = "desert-wind".to_string();
+        theme.audio.extra_loop = "desert-insects".to_string();
+        let desert_bed = bed_for_theme(&theme);
+        assert_eq!(desert_bed.profile, BedProfile::Desert);
+        assert_eq!(desert_bed.wind_loop_id, "desert-wind");
+        assert_eq!(desert_bed.extra_loop_id, "desert-insects");
+
+        theme.audio.ambience = "canopy".to_string();
+        theme.audio.wind_loop = "jungle-hum".to_string();
+        theme.audio.extra_loop = "jungle-birds".to_string();
+        let canopy_bed = bed_for_theme(&theme);
+        assert_eq!(canopy_bed.profile, BedProfile::Alpine);
+        assert_eq!(canopy_bed.wind_loop_id, "jungle-hum");
+        assert_eq!(canopy_bed.extra_loop_id, "jungle-birds");
+
+        theme.audio.ambience = "tropical".to_string();
+        theme.audio.wind_loop = "jungle-canopy".to_string();
+        theme.audio.extra_loop = "jungle-wildlife".to_string();
+        let tropical_bed = bed_for_theme(&theme);
+        assert_eq!(tropical_bed.profile, BedProfile::Tropical);
+        assert_eq!(ambience_for_theme(&theme), Ambience::Tropical);
+        assert_eq!(tropical_bed.wind_loop_id, "jungle-canopy");
+        assert_eq!(tropical_bed.extra_loop_id, "jungle-wildlife");
+        assert_eq!(
+            bed_profile_from_ambience_id("tropical"),
+            BedProfile::Tropical
+        );
+        assert_eq!(ambience_from_audio("tropical"), Ambience::Tropical);
+    }
+
+    #[test]
+    fn bed_loop_ids_reach_layer_out() {
+        let mut theme = pp_theme::Theme::builtin();
+        theme.audio.wind_loop = "alpine-breeze".to_string();
+        theme.audio.extra_loop = "alpine-birds".to_string();
+        let mut input = alpine();
+        apply_theme_audio(&mut input, &theme);
+        let mix = settled(&input, false);
+        assert_eq!(
+            mix.layer(Layer::Breeze).loop_clip_id.as_deref(),
+            Some("alpine-breeze")
+        );
+        assert_eq!(
+            mix.layer(Layer::Birds).loop_clip_id.as_deref(),
+            Some("alpine-birds")
+        );
     }
 
     #[test]
@@ -1362,6 +1619,9 @@ mod tests {
         assert!(desert.contains(&Clip::Hawk));
         assert!(!desert.contains(&Clip::Cowbell));
         assert!(!desert.contains(&Clip::Stream));
+        let tropical = run(9, Ambience::Tropical);
+        assert!(!tropical.contains(&Clip::Cowbell));
+        assert!(!tropical.contains(&Clip::Hawk));
     }
 
     #[test]

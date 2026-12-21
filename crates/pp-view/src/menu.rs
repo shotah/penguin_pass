@@ -7,8 +7,9 @@
 use pp_session::{
     CastDeviceInfo, CastPhase, CastQuality, CastSnapshot, DashboardRun, MAX_BIKE_MASS_KG,
     MAX_CAST_DELAY_S, MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM, MAX_RESTING_HR_BPM,
-    MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY, MIN_BIKE_MASS_KG, MIN_FTP_W, MIN_LTHR_BPM,
-    MIN_MAX_HR_BPM, MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, Settings,
+    MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY, MAX_VIEW_DISTANCE_M, MIN_BIKE_MASS_KG, MIN_FTP_W,
+    MIN_LTHR_BPM, MIN_MAX_HR_BPM, MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY,
+    MIN_VIEW_DISTANCE_M, Settings, VIEW_DISTANCE_STEP_M, clamp_view_distance_m,
 };
 
 /// One row on the main settings page, in focus order.
@@ -54,6 +55,8 @@ pub enum MainRow {
     Ghost,
     /// Full screen toggle.
     Fullscreen,
+    /// Terrain view distance around the rider.
+    ViewDistance,
     /// Music volume.
     MusicVolume,
     /// Ambient sound volume.
@@ -100,6 +103,7 @@ impl MainRow {
         MainRow::Arcade,
         MainRow::Ghost,
         MainRow::Fullscreen,
+        MainRow::ViewDistance,
         MainRow::MusicVolume,
         MainRow::AmbientVolume,
         MainRow::EffectsVolume,
@@ -171,6 +175,7 @@ const SECTIONS: &[(&str, &[MainRow])] = &[
         "Audio & display",
         &[
             MainRow::Fullscreen,
+            MainRow::ViewDistance,
             MainRow::MusicVolume,
             MainRow::AmbientVolume,
             MainRow::EffectsVolume,
@@ -412,6 +417,8 @@ pub struct MenuView {
     pub bars: Vec<Option<u8>>,
     /// The detail line is a failure, drawn in the warning colour.
     pub warn: bool,
+    /// Companion dashboard URL as a QR module grid when the server is running.
+    pub dashboard_qr: Option<crate::qr::QrModuleGrid>,
 }
 
 /// The overlay's memory.
@@ -600,6 +607,7 @@ impl MenuState {
                     | MainRow::RiderWeight
                     | MainRow::BikeWeight
                     | MainRow::Ftp
+                    | MainRow::ViewDistance
                     | MainRow::MusicVolume
                     | MainRow::AmbientVolume
                     | MainRow::EffectsVolume
@@ -772,6 +780,7 @@ impl MenuState {
             selected: index,
             bars: Vec::new(),
             warn,
+            dashboard_qr: None,
         }
     }
 
@@ -795,6 +804,7 @@ impl MenuState {
             selected: index,
             bars,
             warn: snap.heart_line.to_ascii_lowercase().contains("fail"),
+            dashboard_qr: None,
         }
     }
 
@@ -875,6 +885,7 @@ impl MenuState {
                 Some(MainRow::OpenBikeControl) => "Look for OpenBikeControl remotes over Bluetooth and the local network. BikeControl can bridge Di2, AXS, and Zwift controllers.".to_owned(),
                 Some(MainRow::Dashboard) => dashboard_detail(snap),
                 Some(MainRow::Trainer) => "Open this to scan and connect. The ride keeps going.".to_owned(),
+                Some(MainRow::ViewDistance) => "How far terrain stays loaded around the rider. Higher fills sweeping valley views and costs more GPU.".to_owned(),
                 Some(MainRow::MusicVolume) => "How loud the music is. Left and right change it immediately.".to_owned(),
                 Some(MainRow::AmbientVolume) => "Birds, wind, and the odd bell or stream. Left and right change it immediately.".to_owned(),
                 Some(MainRow::EffectsVolume) => "The bike, the rush of air, and the ride's cues.".to_owned(),
@@ -910,6 +921,7 @@ impl MenuState {
             selected,
             bars: Vec::new(),
             warn,
+            dashboard_qr: dashboard_qr(snap),
         }
     }
 
@@ -986,6 +998,7 @@ impl MenuState {
             selected: index,
             bars,
             warn: failed,
+            dashboard_qr: None,
         }
     }
 }
@@ -1074,6 +1087,9 @@ fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
         MainRow::Arcade => format!("Fish and powerups    {}", on_off(settings.arcade)),
         MainRow::Ghost => format!("Ghost    {}", on_off(settings.ghost)),
         MainRow::Fullscreen => format!("Full screen    {}", on_off(settings.fullscreen)),
+        MainRow::ViewDistance => {
+            format!("View distance    ◀ {} m ▶", settings.view_distance_m)
+        }
         MainRow::MusicVolume => format!("Music volume    ◀ {}% ▶", settings.music_volume),
         MainRow::AmbientVolume => format!("Ambient sound    ◀ {}% ▶", settings.ambient_volume),
         MainRow::EffectsVolume => format!("Sound effects    ◀ {}% ▶", settings.effects_volume),
@@ -1175,6 +1191,10 @@ fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> Option<Setti
         }
         MainRow::BotRiders => {
             settings.bot_riders = crate::extras::toggle_bot_riders(&settings.bot_riders);
+            Some(settings)
+        }
+        MainRow::ViewDistance => {
+            settings.view_distance_m = step_view_distance(settings.view_distance_m, increase);
             Some(settings)
         }
         MainRow::MusicVolume => {
@@ -1320,6 +1340,17 @@ fn cast_page_status_detail(snap: &Snapshot) -> (String, bool) {
 fn step_volume(value: u8, increase: bool) -> u8 {
     let next = i32::from(value) + if increase { 5 } else { -5 };
     u8::try_from(next.clamp(0, 100)).unwrap_or(0)
+}
+
+fn step_view_distance(value: u16, increase: bool) -> u16 {
+    let delta = i32::from(VIEW_DISTANCE_STEP_M) * if increase { 1 } else { -1 };
+    let next = i32::from(value) + delta;
+    let clamped = u16::try_from(next.clamp(
+        i32::from(MIN_VIEW_DISTANCE_M),
+        i32::from(MAX_VIEW_DISTANCE_M),
+    ))
+    .unwrap_or(MIN_VIEW_DISTANCE_M);
+    clamp_view_distance_m(clamped)
 }
 
 fn step_f32(value: f32, step: f32, increase: bool, min: f32, max: f32) -> f32 {
@@ -1473,6 +1504,18 @@ fn confirm_view(
         selected: index.min(1),
         bars: Vec::new(),
         warn: false,
+        dashboard_qr: None,
+    }
+}
+
+/// QR for the first dashboard URL when the companion server is listening.
+fn dashboard_qr(snap: &Snapshot) -> Option<crate::qr::QrModuleGrid> {
+    match snap.dashboard {
+        DashboardRun::Running => snap
+            .dashboard_urls
+            .first()
+            .and_then(|url| crate::qr::encode_url(url)),
+        DashboardRun::Off | DashboardRun::Starting | DashboardRun::Failed => None,
     }
 }
 
@@ -1926,6 +1969,10 @@ mod tests {
             format!("FTP    ◀ {} W ▶", settings.ftp_w)
         );
         assert_eq!(
+            view.lines[display_index(MainRow::ViewDistance)],
+            format!("View distance    ◀ {} m ▶", settings.view_distance_m)
+        );
+        assert_eq!(
             view.lines[display_index(MainRow::MusicVolume)],
             format!("Music volume    ◀ {}% ▶", settings.music_volume)
         );
@@ -2163,5 +2210,84 @@ mod tests {
         ));
         assert_eq!(menu.page(), Page::Main);
         assert_eq!(menu.index, MainRow::CastTv.index());
+    }
+
+    #[test]
+    fn running_dashboard_url_exposes_menu_qr() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        let mut sample = snap();
+        sample.dashboard = DashboardRun::Running;
+        sample.dashboard_urls = vec!["http://192.168.1.20:7878/".to_owned()];
+        let view = menu.view(&sample);
+        let grid = view.dashboard_qr.expect("dashboard QR");
+        assert!(grid.modules_per_side > 21);
+        assert!(crate::qr::symbol_has_finder_corners(&grid));
+    }
+
+    #[test]
+    fn dashboard_menu_qr_only_when_running_with_url() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        let url = "http://192.168.1.20:7878/".to_owned();
+
+        let mut off = snap();
+        off.dashboard_urls = vec![url.clone()];
+        off.dashboard = DashboardRun::Off;
+        assert!(menu.view(&off).dashboard_qr.is_none());
+
+        let mut starting = snap();
+        starting.dashboard = DashboardRun::Starting;
+        starting.dashboard_urls = vec![url.clone()];
+        assert!(menu.view(&starting).dashboard_qr.is_none());
+
+        let mut failed = snap();
+        failed.dashboard = DashboardRun::Failed;
+        failed.dashboard_urls = vec![url.clone()];
+        assert!(menu.view(&failed).dashboard_qr.is_none());
+
+        let mut running_empty = snap();
+        running_empty.dashboard = DashboardRun::Running;
+        assert!(menu.view(&running_empty).dashboard_qr.is_none());
+
+        let mut running = snap();
+        running.dashboard = DashboardRun::Running;
+        running.dashboard_urls = vec![url];
+        assert!(menu.view(&running).dashboard_qr.is_some());
+    }
+
+    #[test]
+    fn view_distance_steps_by_128_and_clamps() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        menu.hover(display_index(MainRow::ViewDistance));
+
+        let mut sample = snap();
+        sample.settings.view_distance_m = 1024;
+        assert_eq!(
+            menu.view(&sample).lines[display_index(MainRow::ViewDistance)],
+            "View distance    ◀ 1024 m ▶"
+        );
+
+        let right = menu.handle(Command::Right, &sample);
+        let settings = match right {
+            Action::Apply(settings) => settings,
+            other => panic!("expected apply, got {other:?}"),
+        };
+        assert_eq!(settings.view_distance_m, 1152);
+
+        sample.settings.view_distance_m = MIN_VIEW_DISTANCE_M;
+        let left = menu.handle(Command::Left, &sample);
+        let settings = match left {
+            Action::Apply(settings) => settings,
+            other => panic!("expected apply, got {other:?}"),
+        };
+        assert_eq!(settings.view_distance_m, MIN_VIEW_DISTANCE_M);
+
+        sample.settings.view_distance_m = MAX_VIEW_DISTANCE_M;
+        let right = menu.handle(Command::Right, &sample);
+        assert!(
+            matches!(right, Action::Apply(settings) if settings.view_distance_m == MAX_VIEW_DISTANCE_M)
+        );
     }
 }

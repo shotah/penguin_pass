@@ -9,7 +9,11 @@ created in `Game.ready`.
 the path while the odometer reads 0; `ChunkPlanner` loads 128 m
 terrain pieces around `lap_distance_m`, and the road ribbon is refreshed
 as the rider moves. Rider pose uses `Session::path()`, not `Course`.
-Closed routes use the same `World` shell; loading them is async (see below).
+Closed routes use the same `World` shell and async loading (see below). After
+swap, `ClosedWorld` streams 128 m terrain and scatter chunks around
+`lap_distance_m` with lap wrap; backdrop and distant meshes stay loaded while
+road, bridges, galleries, landmarks, and furniture stream in the same keep
+window as terrain.
 
 ## Non-blocking course loading
 
@@ -30,8 +34,16 @@ A new pick increments `course_load_gen`, sets `cancel` on the old worker, and
 `free()`s any detached staging node on cancel, re-pick, or quit. **Start ride**
 while loading sets `start_when_ready` and enters riding when the swap finishes.
 Headless `smoke.gd` / `shot.gd` call `flush_course_load_sync()` for
-same-call loads; `Game::ready` still loads the default course synchronously so
-frame-1 smoke checks stay stable.
+same-call loads (closed install finishes after the start window, backdrop,
+and windowed road/scenery for the start keep set, not every far-side terrain
+chunk).
+`Game::ready` finishes the default closed course before it returns: landmarks and
+the ground plan run on the main thread, the mesh/scatter bake continues on a
+worker while menus and audio come up, then the main thread uploads the
+`closed_course_sync_ready_coords` terrain disk and defers backdrop plus
+start-window scenery to the first `ClosedWorld::tick` calls (title and ride).
+Frame-1 smoke still sees a built world and the full scatter report before ride
+checks.
 
 Never build Godot nodes on a worker thread. Stack diagram and open follow-ups
 (upload frame-budget tightening) live in [world-building.md](world-building.md);
@@ -60,7 +72,7 @@ Game (Node3D)
             ├── Spacer
             └── Bottom (PanelContainer)
                 ├── Elevation
-                └── StatusRow          trainer status, dashboard URL
+                └── StatusRow          trainer status
 ```
 
 `Hud` and `ElevationStrip` are Rust `Control` classes. The strip draws the
@@ -128,7 +140,7 @@ The title **Ride together** row opens the ride-together flow from
 `pp-view`; Godot paints it with the same screen row list and hands menu
 input to `Together::handle` until the hub closes or the shared ride starts.
 The title and pause menus cache the workout library and asset catalog
-instead of re-scanning `workouts/` or `res://assets/manifest.json` every
+instead of re-scanning `workouts/` or `res://assets/manifests/` every
 frame. With ride-together open, `refresh_screens` paints only that overlay
 until lobby input or session roster changes (or a 2 Hz timer for drift).
 A course switch runs a two-phase load: a background `pp-world-load` thread
@@ -142,8 +154,8 @@ Settings also has `Time of day`, `Weather`, `Other riders`, and `Strava`.
 The bottom line is the session status: the simulated rider and the Up/Down
 hint, or the trainer's name and whether resistance follows the road. Until a
 trainer has been paired, the first few seconds say how to open the menu.
-Heart rate appears when the trainer sends it. The dashboard slot shows the
-dashboard address when that page is running.
+Heart rate appears when the trainer sends it. The companion dashboard
+address is not shown on the ride HUD.
 
 ## Session
 
@@ -272,8 +284,8 @@ The look lives in `godot/themes/alpine.json`. A bad or missing file is logged
 and the built-in copy of that same file is used. `Game` always loads alpine
 for now.
 
-When `res://assets/manifest.json` is present, scatter ids and ground texture
-ids resolve through it. Models load with `GLTFDocument` and images with
+When `res://assets/manifests/` is present, scatter ids and ground texture ids
+resolve through the merged family catalog. Models load with `GLTFDocument` and images with
 `Image.load`, which is the method in `docs/assets.md`. The imported scene
 graph is freed after the mesh is taken, so those nodes are not still alive
 at shutdown. A missing library, a broken file, or an unknown id is logged

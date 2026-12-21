@@ -1,0 +1,1 @@
+//! Built-in course generators.

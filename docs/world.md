@@ -3,6 +3,18 @@
 Biome palettes, sky and haze rules, and the transition off photoreal textures
 are in [art-direction.md](art-direction.md).
 
+Godot-free owners: [`pp-theme`](../crates/pp-theme) (theme JSON),
+[`pp-ground`](../crates/pp-ground) (`Field`, relief, road index),
+[`pp-scatter`](../crates/pp-scatter), [`pp-place`](../crates/pp-place)
+(placement and kit parse), [`pp-world-mesh`](../crates/pp-world-mesh) (bake
+and road planning), [`pp-world`](../crates/pp-world) (chunk planner), and
+[`pp-atmosphere`](../crates/pp-atmosphere) (time of day and weather).
+Landmark layouts live in [`godot/kits/`](../godot/kits/); Godot
+[`world/landmarks/`](../crates/pp-godot/src/world/landmarks) loads kits and
+runs `ops`. [`pp-view`](../crates/pp-view) (HUD, menus, camera numbers, and
+sound mix) depends on [`pp-theme`](../crates/pp-theme) for theme JSON on
+screens. Crate map: [AGENTS.md](../AGENTS.md).
+
 The ride stands on one height function, `Field::height`. Within 96 m of the
 centreline that is the exact relief formula, so the road bed and its banks are
 not a coarse grid. On a trail course, chunk quads near the centreline split to
@@ -138,7 +150,8 @@ courtyards, the `3×2` town square, and the `2×2` churchyard), seating street
 lamps, benches, stalls, and civic props directly atop the raised stonework while
 keeping `manifest_paving_prop` clear of the `±3.5 m` carriageway and authored
 rivers. Town side-streets, civic entries, and rural driveways continue to use real
-[`road::build_ribbon`] connectors (`build_connecting_road` in `landmarks.rs`)
+[`road::build_ribbon`] connectors (`connecting_road` in
+`world/landmarks/placer.rs` and kit `connect_road` ops)
 instead of flat procedural aprons. Each connector starts flush at the main road
 edge (`road_dist ≈ 2.2 m`, tucked cleanly under the paved carriageway), hugs
 `Field::height(wx, wz) + 0.08 m`, and stops cleanly before any authored river:
@@ -172,7 +185,7 @@ exclusions keep trees and rocks out of both culvert mouths when those kits spawn
 
 Trees are the real models all the way out to the theme's visibility distance,
 about 400 m, and they fade into the fog. In `alpine.json`, vegetation follows
-four altitude zones: valley broadleafs (`pp_broadleaf_1..5`), flowering shrubs,
+altitude zones: valley broadleafs (`pp_broadleaf_1..5`), flowering shrubs,
 ferns, and wildflowers from `-40` to `290 m`; an intermixed broadleaf + pine
 transition (`110–290 m`); pure conifers (`pp_pine_1..8`) and alpine shrubs up
 to the treeline (`560 m` / `710 m` subalpine krummholz); and treeless granite
@@ -188,7 +201,7 @@ fade margin) to punctuate steep alpine slopes, and `farmland.json` scatters
 sparse distant broadleaf woodlots (`pp_forest_clump_broadleaf_a`) out to
 `520 m`. Scatter props do not cast shadows: shadowing the near trees tripled
 the frame time on the start straight. For `tree` layers whose road-distance span
-exceeds `30 m`, `pp_view::scatter::plan_chunk` applies a deterministic
+exceeds `30 m`, `pp_scatter::plan_chunk` applies a deterministic
 noise-warped organic outer taper over the outer 35% of the span (shifting the
 effective edge by `±18%` with ~90 m world-space grove noise) so forest tongues
 and meadow clearings replace hard parallel tree cutoffs while `min_road_m`
@@ -198,7 +211,7 @@ filling the view with trunks; distant clump layers (`min_road_m >= 80 m`) keep
 their calibrated density cleanly across the transition. Landmark footprints and
 the sight corridor still clear trees.
 
-Automatic outside-of-bend vista clearing (`pp_view::scatter::VistaWindow` and
+Automatic outside-of-bend vista clearing (`pp_scatter::VistaWindow` and
 `keeps_vista_open`) clears ~85% of `tree` instances on the outside hemisphere
 (`95 m` radius) of elevated mountain bends (`elev >= 140 m`, heading change
 `>= 32°` over `100 m`) while preserving low grass, wildflowers, bushes, rocks,
@@ -206,7 +219,7 @@ and inside-of-bend forest. `Field` also derives automatic bend-driven sidehill
 enclosure from smoothed centerline curvature (~160 m Hann window, capped at
 `±0.65` bias) so roads naturally wrap around inside mountain spurs with open
 outside valley views, paired with gentle low-frequency valley-bowl framing in
-`pp_view::relief::compose_directed` (`45–260 m`) so undirected roads do not
+`pp_ground::compose_directed` (`45–260 m`) so undirected roads do not
 drop off on both shoulders like a raised causeway. Authored `CourseZone` spans
 (`course.zones()`) drive both terrain and scatter: `Field::set_course_zones(course)`
 gives explicit `cut_side` (`left`, `right`, `both`) overrides full priority
@@ -239,7 +252,8 @@ built-in theme defaults when a theme file has no enabled entries), and `seed`
 deterministically varies candidate choice and rolls `rarity`. When a course
 pins `"village"` or `"hut"`, the legacy Penguin Pass fallback hooks step aside
 so the authored site is never duplicated. Every non-spanning landmark child prop
-enforces a hard world-space road-corridor clearance rule in `landmarks.rs`:
+enforces a hard world-space road-corridor clearance rule in
+`world/landmarks/placer.rs`:
 `road_segment_distance(wx, wz) >= clearance_m + footprint_radius_m * scale`
 (`ROAD_CORRIDOR_CLEARANCE_M = 7.5 m` for rural sites,
 `URBAN_CORRIDOR_CLEARANCE_M = 3.8 m` for snug ride-through town kits such as
@@ -276,28 +290,35 @@ on the centreline, past the first 700 m, so the rider goes through it. Trees,
 rocks, and tall grass stay out of each footprint plus an 8 m margin, and trees
 are thinned along the sight line from the reveal point.
 
-Alpine courses ring the route with a strictly exterior annular base horizon
-range (`128 × 24` ridged multi-frequency arêtes with slope-aware slate granite
-and high-elevation snow vertex colours across `r = bound_r + 520 m .. bound_r +
-2,250 m`, zero vertices inside the course bounding radius), crowned by **two
-overlapping depth rings of sculpted Blender hero alpine massifs**
-(`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`, and `pp_massif_cirque`,
-19 massifs total): an inner foothill/wall ring (`r ≈ bound_r + 680 .. 1,150 m`,
-heights `~600–950 m`) and a towering outer alpine spire ring (`r ≈ bound_r +
-1,450 .. 2,350 m`, heights `~1,000–1,650 m`) that naturally step back into cool
-slate atmospheric fog. `pp_mount_penguin` sits on the rim facing back toward
-the valley start (aligned with `course.horizon_bearing_rad()` when authored, or
-the start sightline otherwise; `horizon_anchor` also honours
-`horizon_bearing_rad()` on non-alpine themes), with a clear `±0.24 rad` angular
+The skyline recipe is `Theme.horizon`: `kind`, `hero_id`, `hero_scale`,
+`massif_ids`, `inner_ring`, `outer_ring`, and `has_volcano`. `kind` `none`
+draws no horizon. A non-empty `hero_id` plans that hero peak. `has_volcano`
+adds the desert cone and plume. Mesh planning cycles `massif_ids` as owned
+strings from the loaded theme.
+
+Alpine courses (`kind` `amphitheatre`) ring the route with a strictly exterior
+annular base horizon range (`128 × 24` ridged multi-frequency arêtes with
+slope-aware slate granite and high-elevation snow vertex colours across
+`r = bound_r + 520 m .. bound_r + 2,250 m`, zero vertices inside the course
+bounding radius), crowned by **two overlapping depth rings of sculpted Blender
+hero alpine massifs** (`pp_massif_horn`, `pp_massif_ridge`, `pp_massif_wall`,
+and `pp_massif_cirque`): an inner foothill/wall ring (`r ≈ bound_r + 680 ..
+1,150 m`, heights `~600–950 m`) and a towering outer alpine spire ring
+(`r ≈ bound_r + 1,450 .. 2,350 m`, heights `~1,000–1,650 m`) that naturally
+step back into cool slate atmospheric fog. `pp_mount_penguin` sits on the rim
+facing back toward the valley start (aligned with `course.horizon_bearing_rad()`
+when authored, or the start sightline otherwise; mesa horizons fall back to the
+theme JSON `horizon.bearing_rad` when the course omits a bearing), with a clear
+`±0.24 rad` angular
 corridor kept open on both massif rings while flanking horns and ridges frame
 its silhouette. Long or tall bridge crossings spawn `pp_viaduct` pitched to
 match the crossing's start-to-end road grade with a deep gorge notch and open
 `pp_creek` chain below; short valley spans keep `pp_bridge` with stone culverts.
-The desert horizon keeps the sandstone mesa and adds a dark cone
-with a crater, a leaning smoke column, and a warm rim. Neither has to be in
-view from the summit.
+The desert horizon (`kind` `mesa_volcano`) keeps the sandstone mesa and adds a
+dark cone with a crater, a leaning smoke column, and a warm rim. Neither has
+to be in view from the summit.
 
-Time of day and weather live in `pp_world`. `hour_at(time, ride_seconds)`
+Time of day and weather live in `pp_atmosphere`. `hour_at(time, ride_seconds)`
 maps [`TimeOfDay::Auto`] (the default) onto a full 24-hour solar day every
 30 minutes of ride time, starting at 08:00, and maps Dawn, Day, Sunset, and
 Night onto fixed hours. During `Auto`, the Moon advances on its own inclined
@@ -346,10 +367,10 @@ manually out of rain during daylight) sits beside road wetness and snow
 shoulders, a headlight, and the precipitation quads. `Atmosphere::default_atmosphere()` is clear alpine
 noon, and the world build applies clear noon for whichever theme is loaded.
 
-[`TimeOfDay::Auto`]: ../crates/pp-world/src/atmosphere.rs
-[`Weather::Auto`]: ../crates/pp-world/src/atmosphere.rs
-[`cloud_coverage`]: ../crates/pp-world/src/atmosphere.rs
-[`cloud_density`]: ../crates/pp-world/src/atmosphere.rs
-[`cloud_wind_mps`]: ../crates/pp-world/src/atmosphere.rs
-[`valley_cloud_opacity`]: ../crates/pp-world/src/atmosphere.rs
+[`TimeOfDay::Auto`]: ../crates/pp-atmosphere/src/lib.rs
+[`Weather::Auto`]: ../crates/pp-atmosphere/src/lib.rs
+[`cloud_coverage`]: ../crates/pp-atmosphere/src/lib.rs
+[`cloud_density`]: ../crates/pp-atmosphere/src/lib.rs
+[`cloud_wind_mps`]: ../crates/pp-atmosphere/src/lib.rs
+[`valley_cloud_opacity`]: ../crates/pp-atmosphere/src/lib.rs
 [`cloud_seed`]: ../crates/pp-godot/src/world/atmosphere.rs
