@@ -31,7 +31,8 @@ pub enum Severity {
 }
 
 impl Severity {
-    fn tag(self) -> &'static str {
+    /// Short label for CLI output (`ERROR`, `WARN`, `INFO`).
+    pub fn tag(self) -> &'static str {
         match self {
             Self::Error => "ERROR",
             Self::Warning => "WARN",

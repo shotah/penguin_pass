@@ -96,8 +96,11 @@ not `objects`.
   `lift_m: 0.0` in the matching `godot/assets/manifests/<family>.json` row (never set `lift_m` to shift
   the buried root up!). Measure the glTF bounds from the file; do not guess
   them.
-- One mesh (or one clean material per surface like `Bark_Pine` + `Leaves_Pine`),
-  metallic 0, roughness about 0.9.
+- One mesh (or one clean material per surface like `Bark_Pine` + `Leaves_Pine`,
+  `Iron_Bracket`, `Glass_Pane`), with authored stylized PBR roughness and
+  metallic values (plus optional normal/roughness maps) matching the material
+  table in [art-direction.md](art-direction.md) rather than forcing blanket
+  `roughness = 0.96, specular = 0` on every surface.
 - Textures stay external and shared by material name. From `models/` textures
   are `../textures/<material>_<variant>.png` (never per-asset prefixes like
   `<asset>_stone.png`, and never an embedded copy of an atlas in every file).
@@ -158,17 +161,19 @@ row into the matching family file under `godot/assets/manifests/`.
 
 Aim **a clear step above generic low-poly / "vibe-coded" primitive art**. We
 have generous frame-time headroom on Steam Deck and desktop GPUs at 1280×800,
-so invest polygons and **default smooth shading (`face.smooth = True`)** into
-sculpted silhouettes, beveled profiles, secondary sub-forms, branching, and
-trim—using selective sharp crease edges only where intentional hard edges
-belong (never raw flat-shaded triangle grids across curved/organic forms, never
-bare un-beveled boxes, cones, or 4–5 `subdivisions=1` icosphere blobs). Target
-these triangle ranges on first authoring:
+so invest polygons, **default smooth shading (`face.smooth = True`)**, and
+authored surface detail into sculpted silhouettes, beveled profiles, secondary
+sub-forms, branching, weathering, and trim—using selective sharp crease edges
+only where intentional hard edges belong (never raw flat-shaded triangle grids
+across curved/organic forms, never bare un-beveled boxes, cones, or coarse
+`subdivisions=1` icosphere blobs). Treat these triangle ranges as **craft
+floors** on first authoring (go higher for showcase landmarks or finer secondary
+trim when it earns its keep on Mobile frame time):
 
 | Asset category | Target triangles | Craftsmanship & geometry standard |
 | --- | --- | --- |
-| Broadleaf / foliage trees (`pp_broadleaf_*`) | **2,200 – 3,800** | 11–16 overlapping multi-scale `subdivisions=2` sculpted faceted leaf cushions (never 4–5 coarse `subdivisions=1` blobs), 10–12-sided fluted trunk, 5–6 root buttresses, visible primary + secondary branches, deep buried roots (`-2.0`..`-2.4 m`). |
-| Alpine conifers (`pp_pine_*`) | **600 – 1,200** | Solid opaque flat-shaded scalloped tiered skirts with concave drape, secondary bough sub-lobes, closed undersides & spire cap (zero alpha-cutout cards), fluted trunk + lower deadwood stubs + deep buried roots (`-1.8`..`-2.6 m`). Stylized variants (`pp_pine_1`–`pp_pine_8`). |
+| Broadleaf / foliage trees (`pp_broadleaf_*`) | **2,200 – 3,800** | 11–16 overlapping multi-scale `subdivisions=2` sculpted leaf cushions (never 4–5 coarse `subdivisions=1` blobs), 10–12-sided fluted trunk, 5–6 root buttresses, visible primary + secondary branches, deep buried roots (`-2.0`..`-2.4 m`). |
+| Alpine conifers (`pp_pine_*`) | **600 – 1,200** | Solid opaque scalloped tiered skirts with concave drape, secondary bough sub-lobes, closed undersides & spire cap (zero alpha-cutout cards), fluted trunk + lower deadwood stubs + deep buried roots (`-1.8`..`-2.6 m`). Stylized variants (`pp_pine_1`–`pp_pine_8`). |
 | Giant redwoods (`pp_redwood_*`) | **1,800 – 3,600** | Towering **26–44 m** above-ground height; deeply fluted sweeping buttress trunks; bare cathedral lower trunks (**10–18 m**) rising into dramatic layered high-canopy bough shelves/tufts (zero alpha-cutout cards); deep buried roots (`-3.2`..`-4.2 m`). |
 | Jungle trees (`pp_jungle_*`) | **2,300 – 3,600** | Buttressed trunks, aerial prop roots, or thick opaque 3D palm/frond geometry; umbrella or wind-split canopy cushions; buried bases (`-1.8`..`-2.8 m`). |
 | Bushes & shrubs (`pp_shrub_*`, `pp_desert_sage`) | **900 – 1,800** | 12–18 overlapping `subdivisions=2` sculpted faceted foliage puffs/sprigs (never coarse `subdivisions=1` green rocks), visible woody base stems/twigs, multi-petal sculpted blooms on flowering bushes, `-0.45 m` buried base. |
@@ -189,13 +194,15 @@ script per type or a shared module with typed presets). Export:
 | Normal | `godot/assets/penguin-pass/textures/road_<type>_normal.png` (OpenGL tangent-space) |
 
 Register each pair in `godot/assets/manifests/ground.json` with `kind: "road_texture"`.
-Follow matte travel-poster contrast from [art-direction.md](art-direction.md):
-low-frequency courses and aggregate shapes, clear mortar/rut separation, no photo
-scan grit, albedo luminance `0.18..0.88`, normals broad enough to read at ride
-speed without shimmer.
+Follow the stylized material contract in [art-direction.md](art-direction.md):
+readable stone, brick, or aggregate courses with clear mortar/rut separation,
+authored normal and optional roughness variation (e.g. slightly smoother worn
+wheel tracks vs rougher verges), no noisy high-frequency photo-scan shimmer,
+albedo luminance `0.18..0.88`, and relief broad enough to stay calm at ride
+speed on 800p.
 
 **Preview gate:** one PNG showing a **2×2 tile repeat** check (no seams or
-swimming) and a **rider's-eye ~9 m road deck** strip under matte alpine daylight
+swimming) and a **rider's-eye ~9 m road deck** strip under neutral alpine daylight
 (same lighting discipline as prop turntables). Pass the art-direction checklist
 before the id ships.
 
@@ -234,7 +241,7 @@ From a window that is already open: File → Import → glTF 2.0.
 
 ## Look at the picture before calling it done
 
-Render a PNG and read it. Run the eight-point review checklist in
+Render a PNG and read it. Run the asset and scene review checklist in
 [art-direction.md](art-direction.md) against the Blender frame and a matching
 `./x shots` frame. The script's own "success" line has been wrong
 while the picture was a cone, a stack of boxes, or a crop through one rock.
@@ -620,13 +627,16 @@ What held up:
   shingle tiles (no dark `u = 0` border). Orient timber UVs along each beam's
   longest dimension so grain runs lengthwise on lintels, sills, and purlins and
   vertically on doors and shutters.
-- **Design for matte Godot shading.** Because `tune_prop_materials` turns off
-  specular on every prop, carry readability in mid-tone albedo contrast
-  (roof shingles vs warmer oak trim vs cool granite) and real geometric relief:
-  stepped plinth, doorstep, recessed door with jambs/lintel/battens, 2×2
+- **Design for readable shading (current baseline + authored PBR).** Because
+  `tune_prop_materials` currently clamps loaded glTF props matte until the
+  engine material slice relaxes it, carry primary readability in mid-tone albedo
+  contrast (roof shingles vs warmer oak trim vs cool granite) and real geometric
+  relief: stepped plinth, doorstep, recessed door with jambs/lintel/battens, 2×2
   mullioned windows with projecting sills, headers, shutters, and painted sky
   reflection + warm interior tone, plus a corbelled chimney with a recessed
-  flue throat.
+  flue throat. At the same time, author honest per-surface roughness, metallic,
+  and optional normal maps per [art-direction.md](art-direction.md) so stone,
+  timber, iron, and glass differentiate naturally as the engine lifts the clamp.
 - **Verify exported glTF axes and rider's-eye lighting.** Check outward normals
   in exported glTF space (`Blender +Y → glTF -Z`, `Blender +X → glTF +X`,
   `Blender +Z → glTF +Y`) across every major wall, roof slope, and door plane.

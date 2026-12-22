@@ -97,10 +97,29 @@ pub struct PreparedBridge {
     pub travel_end_m: f64,
 }
 
-#[derive(Clone, Debug)]
+/// Plain-data water surface description passed from the worker to Godot.
+///
+/// Godot builds the visible water `ArrayMesh` and shades it with `river_water.gdshader`
+/// on the budgeted main-thread upload; `pp-world-mesh` bakes no water triangles.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PreparedWaterKind {
+    /// Flat valley water-table plane spanning `[min_x, max_x, min_z, max_z]` at `water_y`.
+    WaterTable {
+        water_y: f32,
+        bounds_xz: [f32; 4],
+        flow_dir: [f32; 2],
+    },
+    /// Ground-resolved continuous river ribbon with water surface width and `[x, water_y, z]` points.
+    Ribbon {
+        width_m: f32,
+        centerline: Vec<[f32; 3]>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct PreparedRiver {
     pub id: String,
-    pub mesh: MeshData,
+    pub kind: PreparedWaterKind,
 }
 
 #[derive(Clone, Debug)]

@@ -144,11 +144,7 @@ impl Field {
             if target_y > height {
                 let road_dist =
                     *cached_road_dist.get_or_insert_with(|| self.road_segment_distance(x, z));
-                let away_from_main = relief::smoothstep(
-                    BRANCH_MAIN_ROAD_PROTECT_START_M,
-                    BRANCH_MAIN_ROAD_PROTECT_END_M,
-                    road_dist,
-                );
+                let away_from_main = crate::protect::branch_main_road_protect(road_dist);
                 w *= away_from_main;
                 if w <= 0.0 {
                     continue;
@@ -169,7 +165,7 @@ impl Field {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pp_course::{Course, LandmarkSide};
+    use pp_course::{Course, CourseRiver, LandmarkSide, RiverPoint};
     use pp_theme::Theme;
 
     use crate::field_test_support::branch_test_field;
@@ -563,6 +559,106 @@ mod tests {
             end.position[1] > nominal_end_y + 1.0,
             "expected tail elevation ({:.2}) to rise toward right hillside above nominal ({nominal_end_y:.2})",
             end.position[1]
+        );
+    }
+
+    #[test]
+    fn branch_road_across_a_river_bank_protects_the_main_road_and_grades_the_carve() {
+        use std::str::FromStr;
+
+        let doc = r#"{
+            "name": "Branch River Bank",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "line", "length_m": 500.0}],
+            "grade": [{"type": "hold", "length_m": 500.0, "grade_pct": 0.0}],
+            "branch_roads": [
+                {
+                    "at_m": 250.0,
+                    "side": "right",
+                    "angle_deg": 90.0,
+                    "length_m": 70.0,
+                    "width_m": 5.8,
+                    "grade_pct": 0.0
+                }
+            ]
+        }"#;
+        let course = Course::from_str(doc).expect("branch river course");
+        let mut carved = branch_test_field(&course);
+        let bank_nat = carved.height(250.0, 42.0);
+        let river = CourseRiver {
+            id: "bank".to_owned(),
+            width_m: 16.0,
+            depth_m: 3.0,
+            points: vec![
+                RiverPoint {
+                    x: 80.0,
+                    z: 42.0,
+                    water_y: bank_nat - 0.8,
+                },
+                RiverPoint {
+                    x: 420.0,
+                    z: 42.0,
+                    water_y: bank_nat - 0.8,
+                },
+            ],
+        };
+        carved.set_rivers(vec![river]);
+
+        let main_before_branch = carved.height(250.0, 0.0);
+        let channel_off_branch = carved.height(180.0, 42.0);
+        let bank_carved = carved.height_before_branch_roads(250.0, 42.0);
+        assert!(
+            channel_off_branch < bank_nat - 1.5,
+            "river must carve the bank away from the branch ({channel_off_branch:.3} vs natural {bank_nat:.3})"
+        );
+        assert!(
+            bank_carved < bank_nat - 0.8,
+            "branch centreline must meet carved ground before grading ({bank_carved:.3} vs natural {bank_nat:.3})"
+        );
+
+        carved.set_branch_roads(&course);
+        assert_eq!(carved.branch_roads().len(), 1);
+        let spur = &carved.branch_roads()[0];
+        let main_after = carved.height(250.0, 0.0);
+        assert!(
+            (main_after - main_before_branch).abs() < 0.05,
+            "main road must stay protected ({main_after:.3} vs {main_before_branch:.3})"
+        );
+        let p0 = course.position_at(250.0);
+        let main_asphalt_y = p0[1] + 0.08;
+        assert!(
+            main_after <= main_asphalt_y - 0.05,
+            "main asphalt must stay above the bed ({main_after:.3} vs asphalt {main_asphalt_y:.3})"
+        );
+
+        let half_w = spur.branch.width_m * 0.5;
+        let bank_sample = spur.sample_at(42.0);
+        let expect_bed = bank_sample.position[1] - relief::ROAD_BED_CLEARANCE_M;
+        for &lat in &[-half_w * 0.85, 0.0, half_w * 0.85] {
+            let x = bank_sample.position[0] + bank_sample.right_xz[0] * lat;
+            let z = bank_sample.position[2] + bank_sample.right_xz[1] * lat;
+            let h = carved.height(x, z);
+            assert!(
+                (h - expect_bed).abs() < 0.08,
+                "branch bed across the carved bank at lat={lat:.2} should grade to {expect_bed:.3}, got {h:.3}"
+            );
+        }
+        assert!(
+            expect_bed > bank_carved + 0.4,
+            "graded branch bed must sit above the carved bank ({expect_bed:.3} vs {bank_carved:.3})"
+        );
+
+        let tail = spur.sample_at(spur.branch.length_m);
+        let tail_ground = carved.height_before_branch_roads(tail.position[0], tail.position[2]);
+        assert!(
+            (tail.position[1] - (tail_ground + relief::ROAD_BED_CLEARANCE_M)).abs() < 1.2,
+            "branch tail must blend into carved ground ({:.3} vs ground {tail_ground:.3})",
+            tail.position[1]
+        );
+        assert!(
+            carved.height(180.0, 42.0) < bank_nat - 1.5,
+            "open river channel must stay carved after branch grading"
         );
     }
 }

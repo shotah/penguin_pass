@@ -35,6 +35,10 @@ Related specs that remain authoritative:
   chunk planner, scatter, and atmosphere behaviour
 - [game.md](game.md#non-blocking-course-loading) — two-phase non-blocking
   course loading
+- [godot-adoption.md](godot-adoption.md) — plan to take on more Godot 4.7
+  features without blocking course load
+- [earth-shaping.md](earth-shaping.md) — plan for one Field height stack,
+  cuts, fills, holes, and protected corridors
 - [course-isolation.md](course-isolation.md) — course-pack registration
   (C1–C10)
 - [assets.md](assets.md) — packs, licences, kit JSON note
@@ -343,10 +347,11 @@ These lessons from [course-lessons.md](course-lessons.md) and
 
 | Topic | Binding rule | Owner |
 | --- | --- | --- |
-| **Water tables vs rivers** | One flat `water_table_y` for basins. Authored rivers are short inlet/outlet channels. Down-carve only. Keep terrestrial scatter and props above `water_table_y + 0.45 m`. | `route.json`, `pp-ground` `hydro.rs`, `pp-scatter`, `pp-place`, `pp-world-mesh` |
+| **Water tables vs rivers** | One flat `water_table_y` for basins. Rivers are world-length watercourses, not short bridge stubs. Down-carve only. Water does not flow uphill: `water_y` must never increase downstream; inlets meet the lake at or above it, outlets leave at or below it; cut hills to pass water at or below the upstream surface (culverts only when exit ≤ entry); after bank clamp, the resolved ribbon must stay monotonically non-increasing downstream. Keep terrestrial scatter and props above `water_table_y + 0.45 m`. | `route.json`, `pp-ground` `hydro.rs`, `pp-scatter`, `pp-place`, `pp-world-mesh` |
+| **Crevasses and gorges** | A crevasse or gorge runs its full open and closed length through the landscape. A bridge notch seats the deck; it does not invent a pit that ends in sight of the road. | `route.json`, `pp-ground` `hydro.rs`, `pp-world-mesh` |
 | **Rock tunnels and Figure-8** | Grade-separated crossings need `|Δy| >= 10 m`. Exclude interior tunnel samples from roadbed pull. Cut portal holes only in the compact portal ring. | `pp-course`, `pp-ground` `gallery.rs`, `pp-world-mesh` |
 | **Avalanche galleries** | Place above `snow_full_m` in continuous cliff zones. Feather the cliff shoulder. | `route.json`, `pp-ground` `gallery.rs` |
-| **Viaduct gorges** | Deep crossings use down-carve ravines, not 90° cutoffs. | `pp-ground` `hydro.rs` |
+| **Viaduct gorges** | Deep crossings use down-carve ravines, not 90° cutoffs. The ravine continues past the deck as a landscape crevasse. | `pp-ground` `hydro.rs` |
 | **Branch roads** | No spur triangles inside the main carriageway. Sample height across the spur. | `pp-ground` `branch.rs`, `pp-world-mesh` |
 | **Furniture restraint** | Most zones use `"furniture": "none"`. Snow furniture stays above `snow_full_m`. | `route.json`, `pp-world-mesh` |
 | **Climate and clearance** | Crowds, weather, and audio follow theme climate. Covered spans keep camera headroom. | theme JSON, `pp-place`, lint, `pp-view` camera |

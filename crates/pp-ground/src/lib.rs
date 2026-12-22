@@ -6,12 +6,14 @@
 #![forbid(unsafe_code)]
 
 mod branch;
+mod cliff;
 mod corridor;
 mod field_branch;
 mod gallery;
 mod ground;
 mod heightfield;
 mod hydro;
+mod protect;
 mod relief;
 mod roadbed;
 mod village;
@@ -24,10 +26,11 @@ pub use branch::{
     BRANCH_SIDE_BLEND_M, BRANCH_TIP_FADE_HALF_M, BranchRoadPolyline, BranchRoadProjection,
     BranchRoadSample, branch_road_polyline, branch_road_polyline_with_ground,
 };
+pub use cliff::CLIFF_SLOPE_LIMIT;
 pub use ground::{
     Border, GroundPlan, GroundVertex, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan,
 };
-pub use heightfield::{Field, GalleryMound, GroundNotch};
+pub use heightfield::{Cliff, Field, GalleryMound, GroundNotch};
 pub use relief::{
     BANK_TAN, FLAT_M, ROAD_BED_CLEARANCE_M, Relief, compose, compose_directed, directed_sidehill_m,
     land_height, smoothstep, snapped_edge_height, trail_contact_lift_m, trail_ground_sink_m,

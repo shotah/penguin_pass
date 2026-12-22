@@ -26,7 +26,7 @@ viaduct, and sweeping valley meadows back to the bilateral resort finish
 straight. The route authors dense 6-act compression → release `zones`, 15
 pinned alpine `landmarks` (keeping `village` and `hut` pinned alongside the
 showcase resort, chapel, gondola, hay barn, and summit obelisk beats), 7 fake
-connecting `branch_roads`, 1 alpine creek `rivers` channel, 2 overhead
+connecting `branch_roads`, 1 world-length alpine creek `rivers` channel, 2 overhead
 `galleries`, and 3 `named_segments` (`Village Creek Sprint`, `Forest Gorge
 Climb`, and `Col du Pingouin`), passing `./x course-check --strict` with zero
 errors and zero warnings.
@@ -121,8 +121,10 @@ balance `443° L / 443° R`) features a `72 m` cut-stone `rock-tunnel` underpass
 at `y = +16.00 m` (`Δy = 14.50 m`) on real terrain. Includes village `zones`
 (`village-lane`, `quay-wall`, `town-lamps`), six road `surfaces` (smooth asphalt,
 hard/soft cobbles, red brick, gravel, packed dirt, concrete plates), a flat alpine
-valley lake (`water_table_y: -2.40`) fed by three short perpendicular bridge
-inlet/outlet `rivers` (`mill_outlet`, `north_inlet`, `west_outlet`), three styled
+valley lake (`water_table_y: -2.40`) fed by three world-length inlet/outlet
+`rivers` (`mill_outlet`, `north_inlet`, `west_outlet`) that cross the
+bridges and continue until they leave rider sight, join the lake, or reach
+the world edge, three styled
 `crossings` (`stone-arch`, `covered-wood`, `iron-truss`), bilateral Old Town and
 lakeside `landmarks`, and three `named_segments` (Towpath Gravel Sector sprint,
 Millbrook Koppenberg Cat 4 climb, Waterfront Sprint). Roadside walls and
@@ -145,7 +147,7 @@ water table, **Arroyo Oasis** adobe town (`adobe_row`, `adobe_square`,
 badlands mining sector, a `76 m` cut-stone `rock-tunnel` underpass crossed at
 `85.0°` directly overhead by the mesa road (`Δy = 20.5 m`), the **El Mirador** Cat 3
 climb to a *Firewatch*-style **`lookout_tower`** crest, three styled bridge
-crossings over short perpendicular oasis rivers, and three `named_segments`
+crossings over world-length oasis rivers and a canyon wash, and three `named_segments`
 (Badlands Gravel Sector sprint, El Mirador Cat 3 climb, Oasis Promenade Sprint).
 Oasis `town-lamps` and `quay-wall` remain; brief single-sided `stone-wall` and
 `parapet` accents mark the oasis-east crossing and mesa overpass, while the
@@ -287,15 +289,47 @@ Omitted or empty `crossings` is valid. Entries without `style` deserialize as
 `stone-arch`.
 
 `rivers` is an optional array of continuous river centerlines for terrain
-carving and water meshes. Each river has a non-empty `id`, positive `width_m`
-and `depth_m`, and at least two waypoints with finite `x`, `z`, and `water_y`
-(metres). [`CourseRiver::closest_sample`] projects a horizontal query onto the
-polyline and returns lateral distance, signed offset, interpolated `water_y`,
-and a unit flow tangent. [`Course::rivers`] and the polylines themselves are
-unchanged by [`Course::reversed`]. Omitted or empty `rivers` is valid. When
-optional `water_table_y` is also set (`Course::water_table_y()`, preserved across
-[`Course::reversed`]), the valley shares a single flat water surface at that
-elevation while `rivers` still carve the channel bed and banks beneath it.
+carving and Godot water surfaces. Each river has a non-empty `id`, positive
+`width_m` and `depth_m`, and at least two waypoints with finite `x`, `z`, and
+`water_y` (metres). [`CourseRiver::closest_sample`] projects a horizontal query
+onto the polyline and returns lateral distance, signed offset, interpolated
+`water_y`, and a unit flow tangent. [`Course::rivers`] and the polylines
+themselves are unchanged by [`Course::reversed`]. Omitted or empty `rivers` is
+valid. For sloped rivers, `Field` clamps the resolved `water_y` at least
+`0.40 m` below adjacent uncut ground so channels stay the lowest point in their
+corridor without floating. When optional `water_table_y` is also set
+(`Course::water_table_y()`, preserved across [`Course::reversed`]), the valley
+shares a single flat water surface at that elevation while `rivers` still carve
+the channel bed and banks beneath it (any river sitting above
+`water_table_y + 2.0 m` keeps its own sloped ribbon).
+
+**Downhill rule.** Water does not flow uphill. Each river has a high end
+(source or lake inlet) and flows only downward; along the polyline, waypoint
+and resolved `water_y` must never increase from upstream to downstream. A
+`water_table_y` lake is one flat surface: inlet rivers arrive at or above it
+and join the lake, outlet rivers leave at or below it and continue down without
+climbing the basin. When a watercourse must cross a hill, cut the hill so the
+channel stays at or below the upstream water surface; do not let the ribbon
+walk up the slope. A culvert or tunnel through the hill is allowed only when
+the water exits at or below its entry height. Per-point bank clamping is
+necessary but not sufficient: after `Field` pulls each sample under adjacent
+ground, the resolved ribbon must still be monotonically non-increasing
+downstream.
+
+A river is a **course and world feature**, not a bridge prop. The polyline
+must run the natural length of that watercourse through the playable world:
+upstream source or lake inlet, the road crossing, and downstream continuation
+until the channel leaves the rider's sight or joins a lake, gorge, or world
+edge. A stub that starts and ends beside the deck, still visible from the
+road, breaks the landscape. A `Crossing` spans a river; it does not create
+one. See [course-design.md](course-design.md) and
+[course-lessons.md](course-lessons.md).
+
+Crevasses and gorges follow the same rule. A viaduct or high bridge may sit
+over a crevasse, but the cut is a landscape feature with its own open and
+closed length: it opens where the land splits, runs through the crossing, and
+closes or leaves sight on its own course. A notch chopped only under the deck
+reads as a pit dug for the bridge.
 
 `surfaces` is an optional array of gravel and dirt spans along the 3D centreline
 (the same measure as `crossings`). Each entry has `start_m`, `length_m`, and a

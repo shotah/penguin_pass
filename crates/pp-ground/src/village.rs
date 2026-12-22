@@ -100,6 +100,7 @@ impl Field {
     /// full beyond 6.2 m so snug town plazas can sit on level ground.
     pub fn set_pads(&mut self, pads: Vec<(f32, f32, f32, f32)>) {
         self.pads = pads;
+        self.rebuild_river_state();
         self.refresh_branch_road_elevations();
     }
     pub(crate) fn with_village_terrace(
@@ -167,11 +168,7 @@ impl Field {
         if !hit {
             return height;
         }
-        let road_keep = relief::smoothstep(
-            PAD_ROAD_KEEP_START_M,
-            PAD_ROAD_KEEP_END_M,
-            self.road_segment_distance(x, z),
-        );
+        let road_keep = crate::protect::pad_road_keep(self.road_segment_distance(x, z));
         if road_keep <= 0.0 {
             return height;
         }

@@ -2,8 +2,8 @@
 
 Specification for Penguin Pass's handcrafted valley-village buildings, landmarks,
 and start/finish gantry. Every prop in this kit belongs to the `penguin-pass`
-pack (`godot/assets/penguin-pass/models/`), follows the Stylized Graphic
-Travel-Poster aesthetic in [`art-direction.md`](art-direction.md), and satisfies
+pack (`godot/assets/penguin-pass/models/`), follows the handcrafted stylized
+art direction in [`art-direction.md`](art-direction.md), and satisfies
 the Blender-to-Godot contract in [`blender-assets.md`](blender-assets.md).
 
 Visual north star: [`docs/img/art/concept-valley-village.jpg`](img/art/concept-valley-village.jpg).
@@ -12,7 +12,7 @@ Visual north star: [`docs/img/art/concept-valley-village.jpg`](img/art/concept-v
 
 All kit slices must read as parts of the same alpine valley village—consistent
 scale (`1 unit = 1 m`), bold chunky timberwork that reads cleanly at 1280×800,
-deep eaves and recessed openings, and matte travel-poster colour harmony:
+deep eaves and recessed openings, and cohesive alpine colour harmony:
 
 | Material / surface | sRGB palette | Notes |
 | --- | --- | --- |
@@ -34,10 +34,12 @@ deep eaves and recessed openings, and matte travel-poster colour harmony:
    `godot/assets/penguin-pass/textures/` per [`blender-assets.md`](blender-assets.md#textures)
    (do not mint per-building duplicate textures on new or revised passes; the
    per-slice prefixes in the table below reflect the original initial export).
-2. **Opaque matte PBR:** `alphaMode: "OPAQUE"`, `doubleSided: false`,
-   `metallicFactor: 0.0`, `roughnessFactor: 0.96`,
-   `KHR_materials_specular.specularFactor: 0.0`, texture sRGB luminance kept
-   within `0.18..0.88`.
+2. **Opaque stylized PBR:** `alphaMode: "OPAQUE"`, `doubleSided: false`,
+   authored per-surface roughness and metallic values (plus optional
+   normal/roughness maps) matching the material table in
+   [`art-direction.md`](art-direction.md) (chalky plaster and dry stone matte,
+   weathered timber satin-matte, iron/brass metallic, glass low-roughness), with
+   texture sRGB luminance kept within `0.18..0.88`.
 3. **Vertex colour AO (`COLOR_0`):** linear `COLOR_0` baked for ground contact,
    under-eave shade, and recessed windows; never export `COLOR_1`.
 4. **Grounding on sloped meadows & roadsides:** every structure's ground contact

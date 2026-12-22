@@ -307,6 +307,12 @@ cmd_course_check() {
         fi
     done
     run_cargo run -p pp-course --bin pp-course-check -- ${args[@]+"${args[@]}"}
+    local geom_code=$?
+    run_cargo run -p pp-world-mesh --bin pp-world-check -- ${args[@]+"${args[@]}"}
+    local world_code=$?
+    if [[ $geom_code -ne 0 || $world_code -ne 0 ]]; then
+        return 1
+    fi
 }
 
 # Generates the Course Review Sheet (map SVG, profile SVG, metrics JSON, stops)

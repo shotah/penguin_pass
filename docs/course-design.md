@@ -169,6 +169,19 @@ twisted ramps.
   and `>= 40 m` straight margin to adjacent arcs where possible.
 - **Linter gate (`crossing-deck`):** any crossing with `|grade| > 3.5%` or
   sitting on a curve with `R < 200 m` is an **Error**.
+- **Landscape under the deck:** the river, creek, or crevasse the bridge
+  crosses is authored as a world feature first. Continue the watercourse or
+  gorge upstream and downstream until it leaves the chase-camera sight of the
+  road, joins a lake, or reaches the world edge. Do not start and stop the
+  channel at the abutments. A crevasse keeps its full open mouth, run, and
+  close; the deck only spans it. Water does not flow uphill: pick a high
+  inlet or source and author `water_y` so it never increases downstream. A
+  `water_table_y` lake is one flat surface—inlets join at or above it,
+  outlets leave at or below it. Cross hills by cutting the channel to stay at
+  or below the upstream water surface, not by climbing the ribbon; culverts
+  and tunnels are allowed only when the water exits no higher than it
+  entered. Bank clamp per point is not enough unless the resolved ribbon
+  stays monotonically non-increasing downstream.
 
 ### 5. Start and finish straight (`start-flat`)
 
@@ -189,6 +202,27 @@ Pinned `landmarks[].id` values must match a landmark composer id in the Godot
 
 - **Linter gate (`landmark-id`):** an unknown pinned id is a **Warning**;
   `./x course-check --strict` treats warnings as failures.
+
+### 7. Road occupancy (`road-earth`, `road-model`)
+
+After centreline geometry lint, `./x course-check` bakes the closed-course
+terrain field and planned scatter, landmarks, and horizon massifs. Each
+finding names the nearest centreline metre (`distance_m`) so a follow-up
+edit can target that stretch.
+
+- **Linter gate (`road-earth`):** **Error** when `Field::height` at the
+  carriageway centre or either paved edge (`±2.4 m`) rises more than about
+  `0.15 m` above the banked riding surface. Tunnel gallery interiors and
+  portal holes (`Field::in_terrain_hole`) are skipped so roofs and mouths do
+  not false-fail; ground below a bridge deck is allowed, earth above the deck
+  is not.
+- **Linter gate (`road-model`):** **Error** when a placed model (landmark kit
+  prop, scatter instance, or horizon hero core) overlaps the paved carriageway
+  (`±2.4 m`). Landmark keep-out disks and scatter footprints beside the road
+  do not fail by themselves; the linter walks kit props and ops in world space.
+  Spanning props the rider passes through (start/finish arch, sandstone arch,
+  bridges, galleries) stay allowed. Distant horizon massifs use a conservative
+  rocky core, not the full manifest skirt.
 
 ## Course logic and narrative acts
 
@@ -302,7 +336,7 @@ No new or edited route is complete until every step below passes. A missing engi
 | Built-in check | `./x course-check --built-in` | Confirms built-in routes still report expected metrics (add `--report-dir target/course-review` to emit sheets for all built-ins) |
 | Strict CI check (new routes) | `./x course-check --strict <route.json>` | Clean zero-error, zero-warning pass for new flagship routes |
 | Crate checks | `CRATE=pp-course ./x typecheck && CRATE=pp-course ./x lint && CRATE=pp-course ./x test` | Clean |
-| Course tour shots | `./x course-shots <course> [dir]` | Emits the full Review Sheet plus 6 deterministic 1280×800 PNGs (`01-start` through `06-aerial-overview`) into `target/shots/course-tour/<slug>/` (or `[dir]`). Accepts `penguin_pass`, `lonely_road`, any route id under `godot/routes/`, or an external `path/to/route.json` (temporarily staged for Godot and cleaned up on exit). Still captures shots when the linter reports findings so issues can be inspected visually. |
+| Course tour shots | `./x course-shots <course> [dir]` | Emits the full Review Sheet plus 6 deterministic 1280×800 PNGs (`01-start` through `06-aerial-overview`) into `target/shots/course-tour/<slug>/` (or `[dir]`). Accepts `penguin_pass`, `lonely_road`, any route id under `godot/routes/`, or an external `path/to/route.json` (temporarily staged for Godot and cleaned up on exit). Still captures shots when the linter reports findings so issues can be inspected visually. The six tour stops alone do **not** gate river length—also capture dedicated helicopter frames looking **left and right** of every bridge (and a village/bridge aerial where a creek meets town). Write PNGs under repo `target/shots/` (Flatpak Godot cannot write `/tmp`). Rebuild the GDExtension after regenerating built-in `route.json` (`include_str!`). |
 | Smoke visual suite | `./x shots` | Verifies general alpine, gravel, and desert scenes in `target/shots/verify/` |
 
 ### Pre-merge checklist

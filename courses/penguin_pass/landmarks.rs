@@ -72,9 +72,9 @@ pub fn build_landmarks(
         // Keep "village" pinned at 45 m left (42 m offset) so legacy fallback auto-suppresses
         // and village children stay well clear of the road corridor.
         landmark("village", 45.0, "left", 42.0, 42.0, true),
-        landmark("alpine_resort_village", 45.0, "right", 16.0, 18.0, true),
-        landmark("alpine_resort_village", 190.0, "left", 16.0, 18.0, true),
-        landmark("alpine_resort_village", 190.0, "right", 16.0, 18.0, true),
+        landmark("alpine_resort_village", 45.0, "right", 16.0, 18.0, false),
+        landmark("alpine_resort_village", 190.0, "left", 16.0, 18.0, false),
+        landmark("alpine_resort_village", 190.0, "right", 16.0, 18.0, false),
         landmark("hay_barn", barn1_m, "right", 20.0, 12.0, false),
         // Act 2: Pine Forest Gorge & Viaduct 1 Balcony
         landmark("meadow", meadow_m, "right", 22.0, 15.0, false),
@@ -94,7 +94,7 @@ pub fn build_landmarks(
             "left",
             16.0,
             18.0,
-            true,
+            false,
         ),
         landmark(
             "alpine_resort_village",
@@ -102,7 +102,7 @@ pub fn build_landmarks(
             "right",
             16.0,
             18.0,
-            true,
+            false,
         ),
     ])
 }

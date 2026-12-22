@@ -13,8 +13,14 @@ pub(crate) const RIVER_ROAD_PROTECT_M: f32 = 4.5;
 pub(crate) const RIVER_ROAD_CARVE_START_M: f32 = 4.6;
 /// Full river carve strength beyond this road distance, metres.
 pub(crate) const RIVER_ROAD_CARVE_END_M: f32 = 7.5;
-/// Muddy bank rise above the water surface at the channel lip, metres.
-pub(crate) const RIVER_BANK_LIP_ABOVE_WATER_M: f32 = 0.35;
+/// Minimum earth bank lip height above a ground-resolved river water surface, metres.
+pub const RIVER_BANK_LIP_ABOVE_WATER_M: f32 = 0.40;
+/// Maximum segment length when subdividing a sloped river to clamp water_y below terrain, metres.
+const RIVER_RESOLVE_STEP_M: f32 = 6.0;
+/// Lateral probe distance beyond `half_width` when checking uncut bank ground, metres.
+const RIVER_BANK_LIP_PROBE_M: f32 = 1.5;
+/// Authored rivers whose points all sit above `water_table_y + margin` stay sloped mountain ribbons.
+const WATER_TABLE_ELEVATED_MARGIN_M: f32 = 2.0;
 /// Length over which non-water-table river channels taper cleanly to natural terrain at both ends, metres.
 pub(crate) const RIVER_END_TAPER_M: f32 = 10.0;
 /// Extra reach beyond `half_width` for the valley water-table basin blend, metres.
@@ -116,19 +122,103 @@ impl Field {
     /// Authored river centerlines for terrain carving.
     pub fn set_rivers(&mut self, rivers: Vec<CourseRiver>) {
         self.rivers = rivers;
-        self.rebuild_river_bounds();
+        self.rebuild_river_state();
         self.refresh_branch_road_elevations();
     }
 
-    fn rebuild_river_bounds(&mut self) {
-        let has_water_table = self.water_table_y.is_some();
-        self.river_bounds = self
+    pub(crate) fn rebuild_river_state(&mut self) {
+        let water_table_y = self.water_table_y;
+        self.resolved_rivers = self
             .rivers
+            .iter()
+            .map(|river| self.resolve_river(river, water_table_y))
+            .collect();
+        self.rebuild_river_bounds();
+    }
+
+    fn resolve_river(&self, river: &CourseRiver, water_table_y: Option<f32>) -> CourseRiver {
+        if river.points.len() < 2 {
+            return river.clone();
+        }
+        if let Some(wy) = water_table_y
+            && river_uses_water_table_at(river, wy)
+        {
+            let points = river
+                .points
+                .iter()
+                .map(|pt| pp_course::RiverPoint {
+                    x: pt.x,
+                    z: pt.z,
+                    water_y: wy,
+                })
+                .collect();
+            return CourseRiver {
+                id: river.id.clone(),
+                width_m: river.width_m,
+                depth_m: river.depth_m,
+                points,
+            };
+        }
+        let subdivided = subdivide_river_points(&river.points, RIVER_RESOLVE_STEP_M);
+        let half_w = river.width_m * 0.5;
+        let outer_probe = half_w + RIVER_BANK_LIP_PROBE_M;
+        let mut caps = Vec::with_capacity(subdivided.len());
+        let mut ys = Vec::with_capacity(subdivided.len());
+        for (i, pt) in subdivided.iter().enumerate() {
+            let (left_x, left_z) = river_point_left_normal(&subdivided, i);
+            let mut min_ground = f32::INFINITY;
+            for offset in [-outer_probe, -half_w, 0.0, half_w, outer_probe] {
+                let sx = pt.x + left_x * offset;
+                let sz = pt.z + left_z * offset;
+                let g = self
+                    .pre_river_height(sx, sz)
+                    .min(self.relief_height(sx, sz));
+                min_ground = min_ground.min(g);
+            }
+            let cap = min_ground - RIVER_BANK_LIP_ABOVE_WATER_M;
+            let clamped = pt.water_y.min(cap);
+            caps.push(cap);
+            ys.push(clamped);
+        }
+        // Smooth water surface along the centerline while strictly respecting the
+        // uncut-bank ceiling so water never floats above adjacent ground.
+        for _ in 0..2 {
+            let prev = ys.clone();
+            for i in 1..ys.len().saturating_sub(1) {
+                let smoothed = 0.25 * prev[i - 1] + 0.5 * prev[i] + 0.25 * prev[i + 1];
+                ys[i] = smoothed.min(caps[i]).min(subdivided[i].water_y);
+            }
+        }
+        for i in 1..ys.len() {
+            ys[i] = ys[i].min(ys[i - 1]);
+        }
+        let points = subdivided
+            .into_iter()
+            .zip(ys)
+            .map(|(pt, water_y)| pp_course::RiverPoint {
+                x: pt.x,
+                z: pt.z,
+                water_y,
+            })
+            .collect();
+        CourseRiver {
+            id: river.id.clone(),
+            width_m: river.width_m,
+            depth_m: river.depth_m,
+            points,
+        }
+    }
+
+    fn rebuild_river_bounds(&mut self) {
+        let water_table_y = self.water_table_y;
+        self.river_bounds = self
+            .resolved_rivers
             .iter()
             .map(|river| {
                 let half_w = river.width_m * 0.5;
-                let bank_reach = half_w + (half_w * 0.85).clamp(4.0, 12.0);
-                let reach = if has_water_table {
+                let bank_reach = half_w + river_bank_blend_m(half_w);
+                let uses_wt = water_table_y.is_some_and(|wy| river_uses_water_table_at(river, wy));
+                let reach = if uses_wt {
                     bank_reach.max(half_w + WATER_TABLE_OUTER_BASIN_EXTRA_M)
                 } else {
                     bank_reach
@@ -149,10 +239,29 @@ impl Field {
             .collect();
     }
 
-    /// River paths currently driving [`Self::height`] carving.
+    /// Authored river paths registered on this field.
     #[must_use]
     pub fn rivers(&self) -> &[CourseRiver] {
         &self.rivers
+    }
+
+    /// Ground-resolved river paths actually driving [`Self::height`] carving and water drawing.
+    ///
+    /// On valley water-table courses, valley rivers resolve to `water_table_y`.
+    /// On sloped rivers, every point's `water_y` is clamped at least
+    /// [`RIVER_BANK_LIP_ABOVE_WATER_M`] below adjacent uncut bank terrain so no
+    /// water ribbon can float above the earth, then forced non-increasing from
+    /// upstream to downstream so the ribbon never climbs uphill.
+    #[must_use]
+    pub fn resolved_rivers(&self) -> &[CourseRiver] {
+        &self.resolved_rivers
+    }
+
+    /// Whether `river` belongs to the flat valley water table rather than a sloped ribbon.
+    #[must_use]
+    pub fn river_uses_water_table(&self, river: &CourseRiver) -> bool {
+        self.water_table_y
+            .is_some_and(|wy| river_uses_water_table_at(river, wy))
     }
 
     /// Set an optional constant valley water-table elevation, in metres.
@@ -162,7 +271,7 @@ impl Field {
     /// carved riverbeds and naturally low valley basins fill cleanly at `wy`.
     pub fn set_water_table_y(&mut self, water_table_y: Option<f32>) {
         self.water_table_y = water_table_y.filter(|y| y.is_finite());
-        self.rebuild_river_bounds();
+        self.rebuild_river_state();
         self.refresh_branch_road_elevations();
     }
 
@@ -194,7 +303,12 @@ impl Field {
 
     fn closest_river_query(&self, x: f32, z: f32) -> Option<(RiverSample, &CourseRiver)> {
         let mut best: Option<(RiverSample, usize)> = None;
-        for (index, river) in self.rivers.iter().enumerate() {
+        let rivers = if self.resolved_rivers.is_empty() {
+            &self.rivers
+        } else {
+            &self.resolved_rivers
+        };
+        for (index, river) in rivers.iter().enumerate() {
             let Some(sample) = river.closest_sample(x, z) else {
                 continue;
             };
@@ -202,17 +316,16 @@ impl Field {
                 best = Some((sample, index));
             }
         }
-        best.map(|(sample, index)| (sample, &self.rivers[index]))
+        best.map(|(sample, index)| (sample, &rivers[index]))
     }
 
     pub(crate) fn with_rivers(&self, x: f32, z: f32, height: f32) -> f32 {
-        if self.rivers.is_empty() {
+        if self.resolved_rivers.is_empty() {
             return height;
         }
-        let down_carve_only = self.water_table_y.is_some();
         let mut carved: Option<f32> = None;
         let mut cached_road_dist: Option<f32> = None;
-        for (index, river) in self.rivers.iter().enumerate() {
+        for (index, river) in self.resolved_rivers.iter().enumerate() {
             if let Some(&[min_x, max_x, min_z, max_z]) = self.river_bounds.get(index)
                 && (x < min_x || x > max_x || z < min_z || z > max_z)
             {
@@ -222,9 +335,12 @@ impl Field {
                 continue;
             };
             let half_width = river.width_m * 0.5;
-            let bank_blend_m = (half_width * 0.85).clamp(4.0, 12.0);
+            let bank_blend_m = river_bank_blend_m(half_width);
             let outer_basin_m = half_width + WATER_TABLE_OUTER_BASIN_EXTRA_M;
-            let reach_m = if down_carve_only {
+            let uses_wt = self
+                .water_table_y
+                .is_some_and(|wy| river_uses_water_table_at(river, wy));
+            let reach_m = if uses_wt {
                 outer_basin_m.max(half_width + bank_blend_m)
             } else {
                 half_width + bank_blend_m
@@ -232,9 +348,9 @@ impl Field {
             if sample.lateral_distance_m > reach_m {
                 continue;
             }
-            let water_y = self.water_table_y.unwrap_or(sample.water_y);
-            // Strictly down-carve: never lift natural valley ground into a raised
-            // aqueduct berm above natural relief.
+            let water_y = sample.water_y;
+            // Strictly down-carve: expose the full water channel below `water_y`
+            // and cut banks smoothly down from natural ground with zero raised berm.
             let raw = if sample.lateral_distance_m <= half_width {
                 river_channel_height(
                     sample.lateral_distance_m,
@@ -244,18 +360,17 @@ impl Field {
                     height,
                 )
             } else if sample.lateral_distance_m < half_width + bank_blend_m {
-                let lip_y =
-                    river_channel_height(half_width, half_width, water_y, river.depth_m, height);
-                let bank_t = relief::smoothstep(
-                    half_width,
-                    half_width + bank_blend_m,
+                river_bank_height(
                     sample.lateral_distance_m,
-                );
-                lip_y * (1.0 - bank_t) + height * bank_t
+                    half_width,
+                    bank_blend_m,
+                    water_y,
+                    height,
+                )
             } else {
                 height
             };
-            let target = if let Some(wy) = self.water_table_y {
+            let target = if uses_wt && let Some(wy) = self.water_table_y {
                 // Smoothly submerge low valley strips between the river channel
                 // and the natural lake while keeping road shoulders and hills dry.
                 let basin_y = wy - WATER_TABLE_BASIN_DEPTH_M;
@@ -267,11 +382,7 @@ impl Field {
                     );
                 let road_dist =
                     *cached_road_dist.get_or_insert_with(|| self.road_segment_distance(x, z));
-                let away_from_road = relief::smoothstep(
-                    WATER_TABLE_ROAD_KEEP_START_M,
-                    WATER_TABLE_ROAD_KEEP_END_M,
-                    road_dist,
-                );
+                let away_from_road = crate::protect::water_table_road_keep(road_dist);
                 let outer_fade = 1.0
                     - relief::smoothstep(
                         half_width + WATER_TABLE_OUTER_FADE_START_M,
@@ -300,7 +411,8 @@ impl Field {
         };
         let carved = height.min(carved);
         let road_dist = cached_road_dist.unwrap_or_else(|| self.road_segment_distance(x, z));
-        let carve_weight = river_carve_weight(road_dist, self.in_bridge_notch_span(x, z));
+        let carve_weight =
+            crate::protect::river_road_carve_weight(road_dist, self.in_bridge_notch_span(x, z));
         height + (carved - height) * carve_weight
     }
 
@@ -413,11 +525,7 @@ impl Field {
         // Protect any nearby switchback leg of the course road once clear of the viaduct deck.
         let road_guard = if across > VIADUCT_ROAD_GUARD_ACROSS_START_M {
             let road_dist = self.road_segment_distance(pos[0], pos[1]);
-            let protect = relief::smoothstep(
-                VIADUCT_ROAD_KEEP_START_M,
-                VIADUCT_ROAD_KEEP_END_M,
-                road_dist,
-            );
+            let protect = crate::protect::viaduct_road_keep(road_dist);
             let guard_mix = relief::smoothstep(
                 VIADUCT_ROAD_GUARD_ACROSS_START_M,
                 VIADUCT_ROAD_GUARD_ACROSS_END_M,
@@ -438,19 +546,6 @@ impl Field {
         let local_floor_y = notch.floor_y + ((height - meta.drop_m) - notch.floor_y) * rel_t;
         let w = along_w * across_w * road_guard;
         Some(height + (local_floor_y - height) * w)
-    }
-}
-
-fn river_carve_weight(road_dist: f32, in_bridge_span: bool) -> f32 {
-    if in_bridge_span {
-        return 1.0;
-    }
-    if road_dist <= RIVER_ROAD_PROTECT_M {
-        0.0
-    } else if road_dist >= RIVER_ROAD_CARVE_END_M {
-        1.0
-    } else {
-        relief::smoothstep(RIVER_ROAD_CARVE_START_M, RIVER_ROAD_CARVE_END_M, road_dist)
     }
 }
 
@@ -494,8 +589,66 @@ fn narrow_notch_target(
     Some(height + (notch.floor_y - height) * w)
 }
 
-/// Curved U-trough elevation inside the water channel (0 at centreline, `half_width` at lip),
-/// clamped below `natural_height` so rivers never raise artificial levee berms on low ground.
+fn river_bank_blend_m(half_width: f32) -> f32 {
+    (half_width * 0.85).clamp(5.0, 14.0)
+}
+
+fn river_uses_water_table_at(river: &CourseRiver, water_table_y: f32) -> bool {
+    !river.points.is_empty()
+        && river
+            .points
+            .iter()
+            .all(|pt| pt.water_y <= water_table_y + WATER_TABLE_ELEVATED_MARGIN_M)
+}
+
+fn subdivide_river_points(
+    points: &[pp_course::RiverPoint],
+    max_step_m: f32,
+) -> Vec<pp_course::RiverPoint> {
+    if points.len() < 2 {
+        return points.to_vec();
+    }
+    let mut out = Vec::with_capacity(points.len());
+    for (seg, window) in points.windows(2).enumerate() {
+        let p0 = window[0];
+        let p1 = window[1];
+        let seg_len = (p1.x - p0.x).hypot(p1.z - p0.z);
+        let steps = ((seg_len / max_step_m).ceil() as usize).max(1);
+        let last_seg = seg + 2 == points.len();
+        let end = if last_seg { steps } else { steps - 1 };
+        for step in 0..=end {
+            let t = step as f32 / steps as f32;
+            out.push(pp_course::RiverPoint {
+                x: p0.x + (p1.x - p0.x) * t,
+                z: p0.z + (p1.z - p0.z) * t,
+                water_y: p0.water_y + (p1.water_y - p0.water_y) * t,
+            });
+        }
+    }
+    out
+}
+
+fn river_point_left_normal(points: &[pp_course::RiverPoint], index: usize) -> (f32, f32) {
+    let (dx, dz) = if index == 0 {
+        (points[1].x - points[0].x, points[1].z - points[0].z)
+    } else if index + 1 >= points.len() {
+        let last = points.len() - 1;
+        (
+            points[last].x - points[last - 1].x,
+            points[last].z - points[last - 1].z,
+        )
+    } else {
+        (
+            points[index + 1].x - points[index - 1].x,
+            points[index + 1].z - points[index - 1].z,
+        )
+    };
+    let len = dx.hypot(dz).max(1.0e-6);
+    (-dz / len, dx / len)
+}
+
+/// Curved U-trough elevation inside the water channel (`0` at centreline, `half_width` at waterline),
+/// exposing the full authored `width_m` below `water_y` while staying strictly `<= natural_height`.
 fn river_channel_height(
     lateral: f32,
     half_width: f32,
@@ -503,14 +656,33 @@ fn river_channel_height(
     depth_m: f32,
     natural_height: f32,
 ) -> f32 {
-    let lip_y = (water_y + RIVER_BANK_LIP_ABOVE_WATER_M).min(natural_height);
-    let bed_y = (water_y - depth_m).min(lip_y);
+    let edge_y = water_y.min(natural_height);
+    let bed_y = (water_y - depth_m).min(edge_y);
     if half_width <= 1.0e-3 {
         return bed_y;
     }
     let t = (lateral / half_width).clamp(0.0, 1.0);
-    let bowl = t * t * (3.0 - 2.0 * t);
-    bed_y + (lip_y - bed_y) * bowl
+    bed_y + (edge_y - bed_y) * (t * t)
+}
+
+/// Smooth cut-bank slope outside the waterline (`half_width .. half_width + bank_blend_m`),
+/// rising cleanly above `water_y` to overlap tucked ribbon edges and joining `natural_height`
+/// with zero artificial berm.
+fn river_bank_height(
+    lateral: f32,
+    half_width: f32,
+    bank_blend_m: f32,
+    water_y: f32,
+    natural_height: f32,
+) -> f32 {
+    let edge_y = water_y.min(natural_height);
+    if bank_blend_m <= 1.0e-3 {
+        return natural_height;
+    }
+    let u = ((lateral - half_width) / bank_blend_m).clamp(0.0, 1.0);
+    let inv = 1.0 - u;
+    let bank_curve = 1.0 - inv * inv * inv;
+    edge_y + (natural_height - edge_y) * bank_curve
 }
 
 /// Smooth `[0, 1]` taper fading river channel carving cleanly to natural terrain
@@ -816,6 +988,68 @@ mod tests {
     }
 
     #[test]
+    fn sloped_river_resolved_water_y_never_rises_downstream() {
+        let samples = vec![[0.0_f32, 80.0, -200.0], [0.0, 80.0, 600.0]];
+        let mut field = Field::new(&samples, 9);
+        field.use_relief_reach(Theme::builtin().relief, 9, 640.0);
+
+        // Raise uncut bank ground on the downstream half so per-point caps climb along +Z
+        // while the authored surface stays high and flat.
+        let river_x = 220.0_f32;
+        field.set_pads(vec![(river_x, 72.0, 42.0, 118.0)]);
+
+        let mut points = Vec::new();
+        for step in 0..=36 {
+            let z = -72.0 + step as f32 * 4.0;
+            points.push(RiverPoint {
+                x: river_x,
+                z,
+                water_y: 120.0,
+            });
+        }
+        let river = CourseRiver {
+            id: "uphill_cap".to_owned(),
+            width_m: 18.0,
+            depth_m: 3.0,
+            points,
+        };
+        field.set_rivers(vec![river]);
+        let resolved = &field.resolved_rivers()[0].points;
+        assert!(
+            resolved.len() >= 3,
+            "subdivided resolve should yield multiple points"
+        );
+
+        let upstream_y = resolved[0].water_y;
+        let last = resolved.last().expect("resolved points");
+        let bank_down = field
+            .pre_river_height(last.x, last.z)
+            .min(field.relief_height(last.x, last.z));
+        let cap_down = bank_down - RIVER_BANK_LIP_ABOVE_WATER_M;
+        assert!(
+            cap_down > upstream_y + 0.25,
+            "downstream bank cap ({cap_down:.2}) should sit above upstream water ({upstream_y:.2})"
+        );
+        assert!(
+            last.water_y < cap_down - 1.0e-3,
+            "monotonic ribbon must stay below the rising downstream bank cap ({cap_down:.2}), got {:.3}",
+            last.water_y
+        );
+
+        let mut prev_y = upstream_y;
+        for pt in resolved.iter().skip(1) {
+            assert!(
+                pt.water_y <= prev_y + 1.0e-5,
+                "downstream water_y ({:.3}) must not exceed upstream ({:.3}) at z={:.1}",
+                pt.water_y,
+                prev_y,
+                pt.z
+            );
+            prev_y = pt.water_y;
+        }
+    }
+
+    #[test]
     fn river_channel_carves_u_trough_and_blends_to_terrain() {
         let river = CourseRiver {
             id: "test".to_owned(),
@@ -957,6 +1191,16 @@ mod tests {
             natural_at_lip < high_water_y - 1.0,
             "test setup: natural terrain ({natural_at_lip:.2}) must sit below water_y ({high_water_y:.2})"
         );
+        // Resolved water surface must clamp strictly below the lowest adjacent bank ground
+        // so the river never floats as a raised aqueduct/viaduct.
+        let high_resolved = high_field.resolved_rivers()[0]
+            .closest_sample(180.0, 0.0)
+            .expect("resolved elevated river")
+            .water_y;
+        assert!(
+            high_resolved <= natural_at_lip - RIVER_BANK_LIP_ABOVE_WATER_M + 1.0e-3,
+            "resolved water_y ({high_resolved:.3}) must sit at least {RIVER_BANK_LIP_ABOVE_WATER_M} m below bank ({natural_at_lip:.3})"
+        );
         for x in [160.0_f32, 168.0, 174.0, 180.0, 186.0, 192.0, 197.0, 205.0] {
             let nat = without.height_exact(x, 0.0);
             let h = high_field.height_exact(x, 0.0);
@@ -965,10 +1209,14 @@ mod tests {
                 "non-water-table river raised terrain into a berm at x={x}: {h:.3} > natural {nat:.3}"
             );
         }
+        assert!(
+            high_field.height_exact(180.0, 0.0) < high_resolved - depth_m + 0.08,
+            "even when authored high, river centre must carve below resolved water_y as the low point"
+        );
 
-        // Case 2: bed_y sits below natural terrain while water_y + lip sits above natural terrain.
-        // The channel centre carves down to bed_y while bank lips stay clamped at natural relief
-        // (zero raised berm and zero seam at the lip).
+        // Case 2: authored water_y sits slightly above natural terrain.
+        // The resolved water surface drops under the surrounding earth, the bed carves to the
+        // lowest point, and the cut bank rises above the water surface without raising any berm.
         let natural_center = without.height_exact(180.0, 0.0);
         let mid_water_y = natural_center.max(natural_at_lip) + 1.0;
         let shallow_bank = CourseRiver {
@@ -989,11 +1237,15 @@ mod tests {
             ],
         };
         let low_bank_field = river_field(vec![shallow_bank]);
-        let expected_bed = mid_water_y - 4.0;
+        let resolved_mid_y = low_bank_field.resolved_rivers()[0]
+            .closest_sample(180.0, 0.0)
+            .expect("resolved low-bank river")
+            .water_y;
         assert!(
-            expected_bed < natural_center - 1.0,
-            "test setup expects riverbed below natural centre"
+            resolved_mid_y <= natural_at_lip - RIVER_BANK_LIP_ABOVE_WATER_M + 1.0e-3,
+            "resolved water_y ({resolved_mid_y:.3}) must sit below natural bank ({natural_at_lip:.3})"
         );
+        let expected_bed = resolved_mid_y - 4.0;
         let center_y = low_bank_field.height_exact(180.0, 0.0);
         assert!(
             (center_y - expected_bed).abs() < 0.08,
@@ -1008,9 +1260,77 @@ mod tests {
             );
         }
         assert!(
-            (low_bank_field.height_exact(192.0, 0.0) - natural_at_lip).abs() < 1.0e-3,
-            "bank lip below water_y + lip must clamp cleanly to natural terrain"
+            low_bank_field.height_exact(193.5, 0.0) > resolved_mid_y,
+            "cut bank outside half_width must sit above resolved water_y to overlap ribbon edge"
         );
+    }
+
+    #[test]
+    fn authored_river_is_lowest_point_with_water_under_bank_lip() {
+        let samples = vec![[0.0_f32, 80.0, -200.0], [0.0, 80.0, 600.0]];
+        let mut baseline = Field::new(&samples, 9);
+        baseline.use_relief_reach(Theme::builtin().relief, 9, 640.0);
+
+        let river = CourseRiver {
+            id: "cut_channel".to_owned(),
+            width_m: 20.0,
+            depth_m: 3.2,
+            points: vec![
+                RiverPoint {
+                    x: 160.0,
+                    z: -100.0,
+                    water_y: 62.0,
+                },
+                RiverPoint {
+                    x: 160.0,
+                    z: 100.0,
+                    water_y: 62.0,
+                },
+            ],
+        };
+        let field = river_field(vec![river]);
+        let water_y = field.resolved_rivers()[0]
+            .closest_sample(160.0, 0.0)
+            .expect("resolved")
+            .water_y;
+        let center_y = field.height(160.0, 0.0);
+
+        // Centre is strictly the lowest point across the entire corridor transect.
+        for dx in -24..=24 {
+            let x = 160.0 + dx as f32;
+            let h = field.height(x, 0.0);
+            let nat = baseline.height(x, 0.0);
+            assert!(
+                h >= center_y - 1.0e-3,
+                "river centre ({center_y:.3}) must be the lowest point in its corridor, got {h:.3} at dx={dx}"
+            );
+            assert!(
+                h <= nat + 1.0e-4,
+                "river must never raise terrain above natural at dx={dx}: {h:.3} > {nat:.3}"
+            );
+        }
+
+        // Full authored width_m (|dx| < 10 m) sits strictly below water_y so the earth
+        // cut exposes the full blue ribbon.
+        for dx in -9..=9 {
+            let x = 160.0 + dx as f32;
+            let h = field.height(x, 0.0);
+            assert!(
+                h < water_y,
+                "inside river width at dx={dx}, bed ({h:.3}) must sit below water_y ({water_y:.3})"
+            );
+        }
+
+        // Outside half_width (|dx| >= 11 m), the carved earth rises strictly above water_y
+        // so the water ribbon sits tucked slightly under the surrounding earth.
+        for dx in [-12_i32, -11, 11, 12] {
+            let x = 160.0 + dx as f32;
+            let h = field.height(x, 0.0);
+            assert!(
+                h > water_y,
+                "cut bank at dx={dx} ({h:.3}) must sit above water_y ({water_y:.3})"
+            );
+        }
     }
 
     #[test]
@@ -1301,5 +1621,79 @@ mod tests {
                 "road/shoulder at ({x}, {z}) must stay dry ({h:.3} vs {nat:.3})"
             );
         }
+    }
+
+    #[test]
+    fn height_exact_matches_height_on_a_carved_river_near_the_road() {
+        let river = CourseRiver {
+            id: "stack".to_owned(),
+            width_m: 16.0,
+            depth_m: 2.5,
+            points: vec![
+                RiverPoint {
+                    x: 40.0,
+                    z: -80.0,
+                    water_y: 70.0,
+                },
+                RiverPoint {
+                    x: 40.0,
+                    z: 80.0,
+                    water_y: 70.0,
+                },
+            ],
+        };
+        let mut field = river_field(vec![river]);
+        field.set_pads(vec![(48.0, 0.0, 10.0, 78.0)]);
+        for &(x, z) in &[(40.0_f32, 0.0), (48.0, 0.0), (0.0, 0.0)] {
+            let height = field.height(x, z);
+            let exact = field.height_exact(x, z);
+            assert!(
+                (height - exact).abs() < 0.05,
+                "height ({height:.3}) and height_exact ({exact:.3}) must agree at ({x}, {z})"
+            );
+        }
+    }
+
+    #[test]
+    fn bridge_notch_still_carves_a_river_under_the_deck() {
+        let river = CourseRiver {
+            id: "under_bridge".to_owned(),
+            width_m: 12.0,
+            depth_m: 2.0,
+            points: vec![
+                RiverPoint {
+                    x: -40.0,
+                    z: 0.0,
+                    water_y: 76.0,
+                },
+                RiverPoint {
+                    x: 40.0,
+                    z: 0.0,
+                    water_y: 76.0,
+                },
+            ],
+        };
+        let mut field = river_field(vec![river]);
+        let road_y = field.height(0.0, 0.0);
+        field.set_notches(vec![GroundNotch {
+            x: 0.0,
+            z: 0.0,
+            dir_x: 0.0,
+            dir_z: 1.0,
+            half_length_m: 8.0,
+            half_width_m: 10.0,
+            floor_y: road_y - 3.0,
+            side_blend_m: 3.0,
+        }]);
+        let under = field.height(0.0, 0.0);
+        assert!(
+            under < road_y - 0.4,
+            "bridge notch must still cut the river corridor under the deck ({under:.3} vs road {road_y:.3})"
+        );
+        let bank = field.height(0.0, 18.0);
+        assert!(
+            bank > under,
+            "cut bank away from the deck must sit above the carved floor ({bank:.3} vs {under:.3})"
+        );
     }
 }

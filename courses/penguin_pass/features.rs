@@ -10,7 +10,7 @@ use crate::elevation::{Span, h_to_3d};
 pub const VALLEY_BRIDGE_START_M: f64 = 120.0;
 pub const VALLEY_BRIDGE_LEN_M: f64 = 11.6;
 pub const VALLEY_BRIDGE_DROP_M: f64 = 2.15;
-pub const WATER_TABLE_Y: f64 = -1.55;
+pub const BRIDGE_WATER_Y: f64 = -7.5;
 pub const VIADUCT_LENGTH_M: f64 = 44.0;
 pub const VIADUCT_DROP_M: f64 = 26.0;
 pub const AVALANCHE_GALLERY_LENGTH_M: f64 = 72.0;
@@ -175,8 +175,121 @@ pub fn build_crossings(
     ])
 }
 
-/// Build the clean perpendicular alpine creek channel spanning underneath the Wooden Creek Bridge
-/// (`u = -70..+70 m`) into the valley water table (`WATER_TABLE_Y = -1.55 m`).
+const CREEK_SAMPLE_STEP_M: f64 = 18.0;
+
+/// Authored world-length alpine watercourse plan for `village_creek` in the
+/// Wooden Creek Bridge frame: `(along_m, across_m, water_y_ceiling_m)` where
+/// `(0, 0)` is the bridge deck centre, `+along_m` points forward along the
+/// road (West, `-X`), `-across_m` points upstream into the central alpine
+/// interior valley (`+Z`, rider-left), and `+across_m` points downstream
+/// across the southern alpine valley (`-Z`, rider-right).
+///
+/// The corridor stays out of the deepest `-16 m` north pit (`x ≈ -1200`) and
+/// `-24 m` south pit (`x ≈ -1480`), skirting their shallower shoulders so the
+/// monotonic downhill water surface (`pp-ground` `resolve_river`) stays as
+/// shallow as the uncut alpine relief allows without any uphill rise.
+/// Both upstream and downstream ends continue well past `1024 m` rider sight.
+const VILLAGE_CREEK_WAYPOINTS: &[(f64, f64, f64)] = &[
+    // Upstream: central alpine interior valley (+Z, > 1024 m from all road legs)
+    (-1020.0, -1500.0, 110.0),
+    (-760.0, -1340.0, 90.0),
+    (-560.0, -1140.0, 72.0),
+    (-320.0, -940.0, 55.0),
+    (-160.0, -740.0, 38.0),
+    (-225.0, -550.0, 22.0),
+    (-105.0, -370.0, 10.0),
+    (15.0, -220.0, 2.5),
+    (88.0, -120.0, -0.5),
+    (74.0, -54.0, -5.0),
+    (6.0, -16.0, -7.2),
+    // Exact Wooden Creek Bridge midpoint
+    (0.0, 0.0, BRIDGE_WATER_Y),
+    // Downstream: skirt the shallower east shoulder of the south basin, then follow
+    // the lowest natural southern valley saddle past 1024 m rider sight (-Z).
+    (-6.0, 16.0, -7.8),
+    (-78.0, 82.0, -9.0),
+    (-125.0, 185.0, -11.5),
+    (-45.0, 295.0, -12.0),
+    (115.0, 440.0, -12.5),
+    (225.0, 610.0, -12.8),
+    (255.0, 795.0, -13.0),
+    (145.0, 985.0, -13.2),
+    (285.0, 1165.0, -13.5),
+    (220.0, 1310.0, -13.8),
+];
+
+fn push_creek_point(points: &mut Vec<Value>, x: f64, z: f64, water_y: f64) {
+    points.push(json!({
+        "x": (x * 100.0).round() / 100.0,
+        "z": (z * 100.0).round() / 100.0,
+        "water_y": (water_y * 100.0).round() / 100.0,
+    }));
+}
+
+fn lerp_2d(a: (f64, f64), b: (f64, f64), t: f64, ta: f64, tb: f64) -> (f64, f64) {
+    let w = (t - ta) / (tb - ta);
+    (a.0 + (b.0 - a.0) * w, a.1 + (b.1 - a.1) * w)
+}
+
+/// Evaluate a centripetal Catmull-Rom spline in horizontal `(along, across)`
+/// with linear `water_y` interpolation so vertical ceilings never overshoot.
+fn sample_centripetal_spline(ctrl: &[(f64, f64, f64)], step_m: f64) -> Vec<(f64, f64, f64)> {
+    if ctrl.len() < 2 {
+        return ctrl.to_vec();
+    }
+    let first = ctrl[0];
+    let second = ctrl[1];
+    let penult = ctrl[ctrl.len() - 2];
+    let last = ctrl[ctrl.len() - 1];
+
+    let mut ext = Vec::with_capacity(ctrl.len() + 2);
+    ext.push((
+        2.0 * first.0 - second.0,
+        2.0 * first.1 - second.1,
+        2.0 * first.2 - second.2,
+    ));
+    ext.extend_from_slice(ctrl);
+    ext.push((
+        2.0 * last.0 - penult.0,
+        2.0 * last.1 - penult.1,
+        2.0 * last.2 - penult.2,
+    ));
+
+    let mut out = vec![first];
+    for i in 0..(ctrl.len() - 1) {
+        let p0 = (ext[i].0, ext[i].1);
+        let p1 = (ext[i + 1].0, ext[i + 1].1);
+        let p2 = (ext[i + 2].0, ext[i + 2].1);
+        let p3 = (ext[i + 3].0, ext[i + 3].1);
+        let y1 = ext[i + 1].2;
+        let y2 = ext[i + 2].2;
+        let dt = |a: (f64, f64), b: (f64, f64)| -> f64 {
+            (b.0 - a.0).hypot(b.1 - a.1).max(1.0e-3).sqrt()
+        };
+        let t0 = 0.0;
+        let t1 = t0 + dt(p0, p1);
+        let t2 = t1 + dt(p1, p2);
+        let t3 = t2 + dt(p2, p3);
+        let chord = (p2.0 - p1.0).hypot(p2.1 - p1.1);
+        let samples = ((chord / step_m).round() as usize).max(1);
+        for k in 1..=samples {
+            let frac = k as f64 / samples as f64;
+            let t = t1 + (t2 - t1) * frac;
+            let a1 = lerp_2d(p0, p1, t, t0, t1);
+            let a2 = lerp_2d(p1, p2, t, t1, t2);
+            let a3 = lerp_2d(p2, p3, t, t2, t3);
+            let b1 = lerp_2d(a1, a2, t, t0, t2);
+            let b2 = lerp_2d(a2, a3, t, t1, t3);
+            let xy = lerp_2d(b1, b2, t, t1, t2);
+            out.push((xy.0, xy.1, y1 + (y2 - y1) * frac));
+        }
+    }
+    out
+}
+
+/// Build the alpine creek under the Wooden Creek Bridge as a natural,
+/// meandering world-length watercourse. Both the upstream (North) and
+/// downstream (South) arms continue well past rider sight (`> 1024 m`).
 /// Points are shifted by `(offset_x, offset_z)` to match the centered course start coordinates.
 pub fn build_rivers(course: &Course, offset_x: f64, offset_z: f64) -> Vec<Value> {
     let mid_m = VALLEY_BRIDGE_START_M + VALLEY_BRIDGE_LEN_M * 0.5;
@@ -185,30 +298,24 @@ pub fn build_rivers(course: &Course, offset_x: f64, offset_z: f64) -> Vec<Value>
     let len = f64::hypot(f64::from(t[0]), f64::from(t[2])).max(1.0e-6);
     let tx = f64::from(t[0]) / len;
     let tz = f64::from(t[2]) / len;
-    // Perpendicular to the bridge deck: right = (-tz, tx).
+    // Perpendicular to the bridge deck: right = (-tz, tx). Heading west, right is south (-Z).
     let rx = -tz;
     let rz = tx;
     let cx = f64::from(p[0]) + offset_x;
     let cz = f64::from(p[2]) + offset_z;
 
-    let mut points = Vec::new();
-    // Run cleanly perpendicular from -70 m through bridge center to +70 m into the valley water table.
-    let samples = 14_i32;
-    for i in 0..=samples {
-        let u = -70.0 + 140.0 * f64::from(i) / f64::from(samples);
-        let x = cx + rx * u;
-        let z = cz + rz * u;
-        points.push(json!({
-            "x": (x * 100.0).round() / 100.0,
-            "z": (z * 100.0).round() / 100.0,
-            "water_y": WATER_TABLE_Y,
-        }));
+    let local_pts = sample_centripetal_spline(VILLAGE_CREEK_WAYPOINTS, CREEK_SAMPLE_STEP_M);
+    let mut points = Vec::with_capacity(local_pts.len());
+    for (along, across, water_y) in local_pts {
+        let x = cx + along * tx + across * rx;
+        let z = cz + along * tz + across * rz;
+        push_creek_point(&mut points, x, z, water_y);
     }
 
     vec![json!({
         "id": "village_creek",
-        "width_m": 10.5,
-        "depth_m": 2.25,
+        "width_m": 11.4,
+        "depth_m": 3.2,
         "points": points,
     })]
 }
@@ -396,5 +503,116 @@ pub fn report_galleries(course: &Course, galleries: &[Value]) {
             "  {start:>9.1}..{end:>9.1} m  {kind:<17} open={open:<5} grade {grade:>6.2}%  min_radius {radius_label}",
             end = start + len,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn min_road_distance(course: &Course, x: f64, z: f64) -> f64 {
+        let mut best = f64::INFINITY;
+        let mut s = 0.0;
+        let lap = course.length_m();
+        while s < lap {
+            let p = course.position_at(s);
+            let d = (x - f64::from(p[0])).hypot(z - f64::from(p[2]));
+            best = best.min(d);
+            s += 10.0;
+        }
+        best
+    }
+
+    #[test]
+    fn village_creek_meanders_across_bridge_and_past_sight() {
+        let course = Course::penguin_pass();
+        let rivers = build_rivers(&course, 0.0, 0.0);
+        assert_eq!(rivers.len(), 1);
+        let river = &rivers[0];
+        assert_eq!(river["id"], "village_creek");
+        let pts = river["points"].as_array().expect("points array");
+        assert!(
+            pts.len() >= 80,
+            "expected smooth polyline, got {}",
+            pts.len()
+        );
+
+        let coords: Vec<(f64, f64, f64)> = pts
+            .iter()
+            .map(|pt| {
+                (
+                    pt["x"].as_f64().unwrap(),
+                    pt["z"].as_f64().unwrap(),
+                    pt["water_y"].as_f64().unwrap(),
+                )
+            })
+            .collect();
+
+        // Passes right through the Wooden Creek Bridge centre at BRIDGE_WATER_Y.
+        let bridge_mid = course.position_at(VALLEY_BRIDGE_START_M + VALLEY_BRIDGE_LEN_M * 0.5);
+        let bx = f64::from(bridge_mid[0]);
+        let bz = f64::from(bridge_mid[2]);
+        let (bridge_err, bridge_wy) = coords
+            .iter()
+            .map(|&(x, z, wy)| ((x - bx).hypot(z - bz), wy))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .unwrap();
+        assert!(
+            bridge_err < 0.05,
+            "creek should cross bridge centre, got err {bridge_err:.3} m"
+        );
+        assert!(
+            (bridge_wy - BRIDGE_WATER_Y).abs() < 1.0e-3,
+            "bridge water_y should be {BRIDGE_WATER_Y}, got {bridge_wy}"
+        );
+
+        // Monotonic non-increasing water_y ceiling from upstream source to downstream outlet.
+        for w in coords.windows(2) {
+            assert!(
+                w[1].2 <= w[0].2 + 1.0e-3,
+                "water_y should flow downhill: {} -> {}",
+                w[0].2,
+                w[1].2
+            );
+        }
+
+        // Natural alpine meanders: wide heading spread, no ruler-straight canal.
+        let mut min_h = f64::INFINITY;
+        let mut max_h = f64::NEG_INFINITY;
+        for w in coords.windows(2) {
+            let h = (w[1].1 - w[0].1).atan2(w[1].0 - w[0].0).to_degrees();
+            min_h = min_h.min(h);
+            max_h = max_h.max(h);
+        }
+        assert!(
+            max_h - min_h >= 45.0,
+            "expected natural meandering heading spread, got {:.1} deg",
+            max_h - min_h
+        );
+
+        // Both upstream and downstream ends leave rider sight (>= 1024 m from the road).
+        let (start_x, start_z, _) = coords[0];
+        let start_road_d = min_road_distance(&course, start_x, start_z);
+        assert!(
+            start_road_d >= 1024.0,
+            "upstream end must leave sight (>= 1024 m), got {start_road_d:.1} m"
+        );
+        let (end_x, end_z, _) = *coords.last().unwrap();
+        let end_road_d = min_road_distance(&course, end_x, end_z);
+        assert!(
+            end_road_d >= 1024.0,
+            "downstream end must leave sight (>= 1024 m), got {end_road_d:.1} m"
+        );
+
+        // Outside the bridge corridor, never encroaches on the road.
+        for &(x, z, _) in &coords {
+            if (x - bx).hypot(z - bz) > 30.0 {
+                let d = min_road_distance(&course, x, z);
+                assert!(
+                    d >= 20.0,
+                    "creek encroached on road at ({x:.1}, {z:.1}): dist {d:.1} m"
+                );
+            }
+        }
     }
 }

@@ -26,6 +26,7 @@ pub(crate) mod scenery;
 pub(crate) mod stream;
 pub(crate) mod terrain;
 pub(crate) mod upload;
+pub(crate) mod water;
 
 use crate::assets::Catalog;
 use crate::road::{self, CenterSample};

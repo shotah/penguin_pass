@@ -351,7 +351,7 @@ pub fn prepare_closed_world_continue(
         Some(&course),
         next_road_index,
     ));
-    let rivers = plan_rivers(&course);
+    let rivers = plan_rivers(&course, &field);
     let bridges = plan_bridges(&course, &field);
     let galleries = plan_gallery_placements(&course);
     // Huts (both authored pinned huts and the Penguin Pass fallback) now spawn via `landmarks::spawn`.

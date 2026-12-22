@@ -938,11 +938,18 @@ fn course_json(
     extras: &CourseExtras<'_>,
 ) -> Value {
     let mut obj = json!({
+        "badge_id": "redrock_caldera",
+        "bots": true,
+        "catalog": {
+            "builtin": true,
+            "order": 2,
+        },
         "name": "Redrock Caldera",
         "description": "A 9.5 km desert Figure-8 circuit: Arroyo Oasis Town, a natural sandstone arch framing the horizon volcano, red-dirt badlands, a rock tunnel under a mesa overpass, the El Mirador canyon climb, and an oasis promenade sprint.",
+        "layout_seed": 4,
+        "records_key": "route:redrock_caldera",
         "theme": "desert",
         "mood": "energetic",
-        "bots": true,
         "horizon_bearing_rad": (ARCH_HEADING_DEG.to_radians() * 10000.0).round() / 10000.0,
         "water_table_y": WATER_TABLE_Y,
         "start": {"x": start_x, "z": start_z, "heading_rad": 0.0},

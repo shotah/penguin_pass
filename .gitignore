@@ -1,4 +1,4 @@
-# Cargo build tree
+# Cargo build tree. Review shots stay visible; everything else under target stays out.
 /target/
 
 # Godot editor cache

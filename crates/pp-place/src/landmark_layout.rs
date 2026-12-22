@@ -348,3 +348,155 @@ pub fn oasis_shoreline_reed_locals(
     }
     out
 }
+
+/// Distance from main road centreline where connecting side-streets tuck under the edge, metres.
+pub const CONNECTING_ROAD_EDGE_DIST_M: f32 = 2.2;
+const CONNECTING_ROAD_RIVER_MARGIN_M: f32 = 0.8;
+const CONNECTING_ROAD_BRANCH_MARGIN_M: f32 = 3.5;
+const CONNECTING_ROAD_MAX_REACH_M: f32 = 85.0;
+/// Road-centreline distance where `pp_sidewalk_slab` curb meets the outer shoulder, metres.
+pub const SIDEWALK_CURB_ROAD_DIST_M: f32 = 3.55;
+
+/// Site-local point for road-edge probing (Y ignored).
+#[derive(Debug, Clone, Copy)]
+pub struct LocalPoint {
+    /// East offset in landmark space.
+    pub x: f32,
+    /// North offset in landmark space.
+    pub z: f32,
+}
+
+/// Site-local `z` for the street-facing curb (`road_dist ≈ 3.55 m`), same rule as
+/// `pp-godot` landmark sidewalk placement.
+#[must_use]
+pub fn sidewalk_curb_local_z(field: &Field, site: &PlacedLandmark) -> Option<f32> {
+    road_edge_local_at_dist(
+        field,
+        site,
+        LocalPoint { x: 0.0, z: 0.0 },
+        Some((0.0, -1.0)),
+        SIDEWALK_CURB_ROAD_DIST_M,
+    )
+    .map(|pt| pt.z)
+}
+
+/// Site-local point on the main road shoulder (`road_dist ≈ 2.2 m`) from `from`.
+#[must_use]
+pub fn road_edge_local_from(
+    field: &Field,
+    site: &PlacedLandmark,
+    from: LocalPoint,
+    dir_local: Option<(f32, f32)>,
+) -> Option<LocalPoint> {
+    road_edge_local_at_dist(field, site, from, dir_local, CONNECTING_ROAD_EDGE_DIST_M)
+}
+
+fn road_edge_local_at_dist(
+    field: &Field,
+    site: &PlacedLandmark,
+    from: LocalPoint,
+    dir_local: Option<(f32, f32)>,
+    target_dist_m: f32,
+) -> Option<LocalPoint> {
+    let (start_wx, start_wz) = child_world_xz(site, from.x, from.z);
+    if field.branch_road_distance(start_wx, start_wz) < CONNECTING_ROAD_BRANCH_MARGIN_M {
+        return None;
+    }
+    let d0 = field.road_segment_distance(start_wx, start_wz);
+    if !d0.is_finite() || d0 > CONNECTING_ROAD_MAX_REACH_M {
+        return None;
+    }
+    if d0 <= target_dist_m {
+        return Some(from);
+    }
+
+    let grad_step = if d0 > 22.0 { 8.0_f32 } else { 1.0_f32 };
+    let (dx, dz) = match dir_local {
+        Some((lx, lz)) => {
+            let len = lx.hypot(lz);
+            if len <= 1.0e-4 {
+                return None;
+            }
+            (lx / len, lz / len)
+        }
+        None => {
+            let gx = field.road_segment_distance(start_wx + grad_step, start_wz)
+                - field.road_segment_distance(start_wx - grad_step, start_wz);
+            let gz = field.road_segment_distance(start_wx, start_wz + grad_step)
+                - field.road_segment_distance(start_wx, start_wz - grad_step);
+            let glen = gx.hypot(gz);
+            if glen <= 1.0e-4 {
+                return None;
+            }
+            let (wx1, wz1) = (start_wx - gx / glen, start_wz - gz / glen);
+            let (lx1, lz1) = world_to_site_local_xz(site, wx1, wz1);
+            let lx = lx1 - from.x;
+            let lz = lz1 - from.z;
+            let len = lx.hypot(lz);
+            if len <= 1.0e-4 {
+                return None;
+            }
+            (lx / len, lz / len)
+        }
+    };
+
+    let road_dist_at = |s: f32| -> f32 {
+        let (wx, wz) = child_world_xz(site, from.x + dx * s, from.z + dz * s);
+        field.road_segment_distance(wx, wz)
+    };
+
+    if road_dist_at(grad_step) >= d0 - 0.05 {
+        return None;
+    }
+
+    let mut prev_s = 0.0_f32;
+    let mut s = 1.0_f32;
+    while s <= CONNECTING_ROAD_MAX_REACH_M + 0.01 {
+        let probe = s.min(CONNECTING_ROAD_MAX_REACH_M);
+        let (wx, wz) = child_world_xz(site, from.x + dx * probe, from.z + dz * probe);
+        if field.is_in_river(wx, wz, CONNECTING_ROAD_RIVER_MARGIN_M)
+            || field.branch_road_distance(wx, wz) < CONNECTING_ROAD_BRANCH_MARGIN_M
+        {
+            return None;
+        }
+        if field.road_segment_distance(wx, wz) <= target_dist_m {
+            let mut lo = prev_s;
+            let mut hi = probe;
+            for _ in 0..12 {
+                let mid = 0.5 * (lo + hi);
+                if road_dist_at(mid) <= target_dist_m {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            return Some(LocalPoint {
+                x: from.x + dx * hi,
+                z: from.z + dz * hi,
+            });
+        }
+        if probe >= CONNECTING_ROAD_MAX_REACH_M {
+            break;
+        }
+        prev_s = probe;
+        s += 1.0;
+    }
+    None
+}
+
+/// FNV-style site seed (matches Godot landmark spawn).
+#[must_use]
+pub fn site_seed(site: &PlacedLandmark) -> u64 {
+    let mut hash: u64 = 0x517C_C1B7_2722_0A95;
+    for value in [
+        u64::from(site.x.to_bits()),
+        u64::from(site.z.to_bits()),
+        site.distance_m.to_bits(),
+    ] {
+        hash = hash.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ value;
+    }
+    for byte in site.id.as_bytes() {
+        hash = hash.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ u64::from(*byte);
+    }
+    hash
+}

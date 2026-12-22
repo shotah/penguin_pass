@@ -15,8 +15,13 @@ runs `ops`. [`pp-view`](../crates/pp-view) (HUD, menus, camera numbers, and
 sound mix) depends on [`pp-theme`](../crates/pp-theme) for theme JSON on
 screens. Crate map: [AGENTS.md](../AGENTS.md).
 
-The ride stands on one height function, `Field::height`. Within 96 m of the
-centreline that is the exact relief formula, so the road bed and its banks are
+The ride stands on one height function, `Field::height`. The shaping
+contract for cuts, fills, tunnels, cliffs, holes, and protected
+corridors is [earth-shaping.md](earth-shaping.md). `bake_surface` stores pre-feature
+relief. `height_exact` applies pads, rivers, notches, gallery mounds, cliff
+faces, and branch roads on the exact relief. `height` fades that relief to the coarse
+bake, then applies the same operators. Within 96 m of the
+centreline the relief base is the exact formula, so the road bed and its banks are
 not a coarse grid. On a trail course, chunk quads near the centreline split to
 1 m and drop just under the ribbon; the trail ribbon uses a gently crowned flat
 tread whose outer skirt tucks into the sunk grass bed without a deep trench.
@@ -81,54 +86,79 @@ share the same bank height (`road_bank_tyre_dy`). Speed-coupled corner lean uses
 camera rolls via `chase_corner_roll_rad` and clamps height to 3.85 m under gallery
 roofs. Authored `galleries` tile CC0 `pp_avalanche_gallery_bay` modules (open-side
 yaw for valley colonnades) or `pp_rock_tunnel_portal` / `pp_rock_tunnel_bay` chains;
-scatter, guardrails, and kilometre posts skip the covered corridor. For
-`RockTunnel` (`cliff_side == 0`) mounds, `Field::with_gallery_mounds` arches real
-alpine terrain continuously over the tunnel roof (`road_y + 11.5..13.5 m`, tapering
-off across `14..46 m` laterally and keeping the open approach road in front of the
-stone portal clear), while `Field::in_tunnel_portal_hole` marks the entrance and
-exit doorway openings (`|across| <= 4.65 m`, `|along| ∈ [half_length_m − 6.5,
-half_length_m + 6.5]`) so `bake::build_chunk_mesh` skips the terrain quads crossing
-the stone portal mouth with zero stray dirt triangles and zero sky gaps past the
-`±8.2 m` stone wing-walls.
+scatter, guardrails, and kilometre posts skip the covered corridor. A rock tunnel
+is a continuous tube: roof, walls, and floor. The tube interior is that authored
+`pp_rock_tunnel_*` mesh. `Field::height` is a heightfield, one Y per XZ, so it
+cannot hold a roof and a floor at the same XZ. For `RockTunnel` (`cliff_side == 0`),
+`Field::with_gallery_mounds` fills real alpine terrain continuously over the
+tunnel roof (`road_y + 11.5..13.5 m`, tapering off across `14..46 m` laterally)
+and keeps the open approach road in front of the stone portal clear. Terrain stays
+continuous around the portal masonry and must meet the `±8.2 m` stone wing-walls.
+Hole (`Field::in_tunnel_portal_hole` / `Field::in_terrain_hole`) is leftover for
+the doorway the heightfield cannot close. The leftover hole is the doorway only.
+The tunnel is the continuous tube around that masonry. `bake::build_chunk_mesh`
+skips those doorway quads so stray dirt triangles do not cross the stone mouth.
 `CourseKind::Trail` routes use dedicated CC0 singletrack textures
 (`godot/assets/penguin-pass/textures/trail_gravel.png` and `trail_dirt.png`,
 `tile_m` 2.0 m and 2.2 m) with single-line centre wear and noise-feathered verge
 edges, distinct from the 7.2 m `road_gravel` and `road_dirt` road textures.
 
+**Penguin Pass** (`penguin_pass`) omits `water_table_y`. The bilateral resort
+`village-lane` terrace sits over deep natural hollows north and south of the
+wooden creek bridge; a flat valley lake at village height would flood the
+chalets and hard canal banks. The world-length sloped `village_creek` ribbon
+skirts the shallower shoulders, stays monotonically downhill through resolve,
+and crosses under the existing deck as a dry-bank channel—not a subdivided lake
+plane.
+
 **Millbrook Crossing** (`millbrook_crossing`) ships a valley alpine lake on a flat
-water table (`water_table_y: -2.40 m`) paired with three short perpendicular bridge
-inlet/outlet `rivers` (`mill_outlet`, `north_inlet`, `west_outlet`) under three
-styled bridge crossings, plus a grade-separated Figure-8 crossing where the upper
+water table (`water_table_y: -2.40 m`) paired with three world-length
+inlet/outlet `rivers` (`mill_outlet`, `north_inlet`, `west_outlet`) that
+cross the styled bridges and continue until they leave rider sight, join the
+lake, or reach the world edge, plus a grade-separated Figure-8 crossing where the upper
 ridge road passes `14.5 m` above the `72 m` `RockTunnel` (`closed_course_field`
 omits interior rock-tunnel samples from the roadbed heightfield so the upper road
 owns the hillside above the barrel vault, while `build_chunk_mesh` subdivides
-portal zones into `1.0 m` fine sub-quads for razor-clean doorway cuts).
+portal zones into `1.0 m` fine sub-quads so leftover doorway holes stay tight
+to the stone mouth).
 
 **Redrock Caldera** (`redrock_caldera`) reuses the same flat `water_table_y`
-oasis layout on `godot/themes/desert.json`: three short perpendicular bridge
-inlet/outlet `rivers` under three distinct crossings, Arroyo ride-through adobe
+oasis layout on `godot/themes/desert.json`: world-length oasis rivers and a
+canyon wash under three distinct crossings, Arroyo ride-through adobe
 town blocks, palm-lined lagoon shores, and a grade-separated Figure-8 where the
 upper mesa road passes **`20.5 m`** above the **`76 m` `RockTunnel`** at
 **`85.0°`**.
 
 Authored `rivers` on a course shape a grounded U-shaped channel into
-[`pp_world::Field::height`] via [`Field::set_rivers`]: the bed sits cleanly at
-`water_y − depth_m`, banks smoothstep-blend back to natural relief over roughly
-4–12 m, and parallel road shoulders stay protected within 4.5 m of the centreline
-except under bridge [`GroundNotch`] spans. When a course declares `water_table_y`,
-[`Field::set_water_table_y`] switches river carving to strictly **down-carve only**
-(and smoothly submerges low levee strips into the water table so floating berms
-cannot form inside the lake), `plan_bridges` omits legacy creek water pieces, and
-`plan_rivers` emits one flat `~24 m`-subdivided matte water-table plane at exact
-`water_table_y` spanning the union of the course and river bounding boxes padded
-by `180 m` so both carved riverbeds and naturally low valley basins fill
-seamlessly with water. When `water_table_y` is omitted, sloped river ribbons still
-raise bank lips to `water_y + 0.35 m` (so floating water edges cannot open over
-low ground) and `plan_rivers` resamples each directed river every ~3 m with
-Catmull–Rom smoothing at `width_m / 2 + 1.5 m` half-width. Both modes upload with
-the shared matte travel-poster water shader (`diffuse_burley`, glacier-teal
-`#317688`, bank `#488E96`, downstream flow bands, soft bank foam, light sky
-fresnel). Scatter, landmarks, and audio query [`Field::river_edge_distance_m`],
+[`pp_world::Field::height`] via [`Field::set_rivers`]. `Field` resolves each
+river so `water_y` sits at least `0.40 m` under adjacent uncut ground, carves
+the full `width_m` bed to `water_y − depth_m` as the lowest point in its
+corridor, and cuts banks smoothly down from natural relief without raising
+levees. Water does not flow uphill: each river is walked from its high inlet
+or source downstream, and resolved `water_y` stays monotonically
+non-increasing along the ribbon. A `water_table_y` lake is one flat surface;
+inlet rivers meet it at or above that elevation, outlet rivers leave at or
+below it and keep falling. When a watercourse must cross a hill, the hill is
+cut so the channel stays at or below the upstream water surface—a culvert or
+tunnel through the hill is valid only when the outlet is no higher than the
+inlet. Per-point bank clamping alone can still leave a ribbon that climbs a
+hillside; after clamp, the downstream profile must not rise. Parallel road
+shoulders stay protected near the centreline except
+under bridge [`GroundNotch`] spans. The river itself is world-owned: the
+authored polyline runs the natural watercourse through the landscape, not a
+short stub that starts and ends beside the deck. From the chase camera the
+channel should still read upstream and downstream after the bridge leaves
+the frame. When a course declares `water_table_y`,
+[`Field::set_water_table_y`] keeps valley rivers on that table and still
+down-carves, including low levee strips inside the lake. `plan_rivers` emits
+plain descriptors: a water-table bounds record, plus sloped ribbons for
+rivers that sit above the table. Godot (`pp-godot/src/world/water.rs`) builds
+the pure-water `ArrayMesh` (with a small `0.85 m` hidden tuck under the cut
+earth and zero land attached) on the budgeted main-thread upload and shades it
+with `river_water.gdshader` driven by `Theme.water.deep_color` and
+`Theme.water.bank_color` (`diffuse_burley`, `specular_disabled`, Mobile
+`DEPTH` shoreline bands and foam, downstream flow bands, soft edge feather,
+light sky fresnel). Scatter, landmarks, and audio query [`Field::river_edge_distance_m`],
 [`Field::is_in_river`], and [`Field::water_table_y`]. Closed courses call
 `set_rivers` and `set_water_table_y` from `closed_course_field` after bridge
 notches. Terrestrial scatter (trees, bushes, grass, flowers, rocks, posts) and
@@ -166,6 +196,9 @@ the main road with `3.8–4.0 m` gravel lanes (`road_gravel_material`).
 A course crossing cuts the ground under its span down to the deck drop. The
 notch sits centred under the bridge along terrain-driven flow (42 m samples on
 each side of the road pick the downhill direction, outside the crossing cut).
+That notch is the bridge seat only. The crevasse or gorge it sits in is a
+world cut with its own open and closed length; it must not begin and end at
+the abutments while still in view of the road.
 Its longitudinal `half_length_m` is inset cleanly inside the solid masonry
 abutments / viaduct end piers (keeping the full barrel arches open while
 preventing the 4 m terrain grid from sloping into a pit outside the bridge

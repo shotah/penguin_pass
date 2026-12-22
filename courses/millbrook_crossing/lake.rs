@@ -1,180 +1,251 @@
-use std::f64::consts::FRAC_PI_2;
-
 use serde_json::{Value, json};
 
 use crate::{BridgeSlot, CourseLayout, ZoneContribution};
 
 const RIVER_DEPTH_M: f64 = 3.4;
-const RIVER_SAMPLE_STEP_M: f64 = 14.0;
-const BRIDGE_PERP_GUARD_M: f64 = 32.0;
-const ROAD_SAMPLE_STEP_M: f64 = 10.0;
-const MIN_ROAD_CLEARANCE_M: f64 = 16.0;
-const TARGET_ROAD_CLEARANCE_M: f64 = 20.0;
-const MAX_BEND_NUDGE_M: f64 = 12.0;
+const RIVER_SAMPLE_STEP_M: f64 = 20.0;
+const BRIDGE_INNER_APPROACH_M: f64 = 35.0;
+const BRIDGE_OUTER_APPROACH_M: f64 = 90.0;
 
-struct ChannelSpec<'a> {
-    id: &'a str,
-    slot: BridgeSlot,
-    width_m: f64,
-    /// `true` flows rider-left -> rider-right (`right = (-tz, tx)`),
-    /// `false` flows rider-right -> rider-left (`left = (tz, -tx)`).
-    flow_left_to_right: bool,
-    upstream_m: f64,
-    downstream_m: f64,
-    meander_m: f64,
-}
+/// Valley confluence in eastern Lobe 1 where the southern mountain inlet meets
+/// the eastern mill stream in natural low ground east of the central highland.
+const CONFLUENCE_XZ: (f64, f64) = (175.0, -540.0);
 
 fn round3(v: f64) -> f64 {
     (v * 1000.0).round() / 1000.0
 }
 
-fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
-    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+/// Unit horizontal vectors perpendicular to a bridge deck:
+/// `(into_lobe_right, lakeward_left)` in right-handed Y-up coordinates
+/// (`right = (-tz, tx)`, `left = (tz, -tx)`).
+fn bridge_normals(slot: BridgeSlot) -> ((f64, f64), (f64, f64)) {
+    let right = (-slot.tz, slot.tx);
+    let left = (slot.tz, -slot.tx);
+    (right, left)
 }
 
-fn sample_road_xz(layout: &CourseLayout) -> Vec<(f64, f64)> {
-    let mut pts = Vec::new();
-    let mut s = 0.0;
-    while s < layout.lap_m {
-        let p = layout.course.position_at(s);
-        pts.push((f64::from(p[0]), f64::from(p[2])));
-        s += ROAD_SAMPLE_STEP_M;
+fn offset_from_bridge(slot: BridgeSlot, dir: (f64, f64), dist_m: f64) -> (f64, f64) {
+    (slot.cx + dir.0 * dist_m, slot.cz + dir.1 * dist_m)
+}
+
+fn lerp2(a: (f64, f64), b: (f64, f64), t: f64) -> (f64, f64) {
+    (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t)
+}
+
+/// Resample authored valley control waypoints along a centripetal Catmull-Rom
+/// spline (`alpha = 0.5`) so every bend is smooth and free of cusps or overshoot.
+fn sample_valley_spline(ctrl: &[(f64, f64)], step_m: f64) -> Vec<(f64, f64)> {
+    let n = ctrl.len();
+    if n < 2 {
+        return ctrl.to_vec();
     }
-    pts
-}
+    let mut ext = Vec::with_capacity(n + 2);
+    ext.push((2.0 * ctrl[0].0 - ctrl[1].0, 2.0 * ctrl[0].1 - ctrl[1].1));
+    ext.extend_from_slice(ctrl);
+    ext.push((
+        2.0 * ctrl[n - 1].0 - ctrl[n - 2].0,
+        2.0 * ctrl[n - 1].1 - ctrl[n - 2].1,
+    ));
 
-fn closest_road_point(road_pts: &[(f64, f64)], x: f64, z: f64) -> (f64, f64, f64) {
-    let mut best_d2 = f64::INFINITY;
-    let mut best_rx = 0.0;
-    let mut best_rz = 0.0;
-    for &(rx, rz) in road_pts {
-        let dx = x - rx;
-        let dz = z - rz;
-        let d2 = dx * dx + dz * dz;
-        if d2 < best_d2 {
-            best_d2 = d2;
-            best_rx = rx;
-            best_rz = rz;
+    let knot = |ti: f64, a: (f64, f64), b: (f64, f64)| -> f64 {
+        ti + (b.0 - a.0).hypot(b.1 - a.1).max(1.0e-4).sqrt()
+    };
+
+    let mut out = Vec::new();
+    for i in 0..(n - 1) {
+        let (p0, p1, p2, p3) = (ext[i], ext[i + 1], ext[i + 2], ext[i + 3]);
+        let t0 = 0.0;
+        let t1 = knot(t0, p0, p1);
+        let t2 = knot(t1, p1, p2);
+        let t3 = knot(t2, p2, p3);
+        let seg_len = (p2.0 - p1.0).hypot(p2.1 - p1.1);
+        let steps = ((seg_len / step_m).round() as usize).max(1);
+        let last = if i + 2 == n { steps } else { steps - 1 };
+        for k in 0..=last {
+            let t = t1 + (t2 - t1) * (k as f64 / steps as f64);
+            let a1 = lerp2(p0, p1, (t - t0) / (t1 - t0));
+            let a2 = lerp2(p1, p2, (t - t1) / (t2 - t1));
+            let a3 = lerp2(p2, p3, (t - t2) / (t3 - t2));
+            let b1 = lerp2(a1, a2, (t - t0) / (t2 - t0));
+            let b2 = lerp2(a2, a3, (t - t1) / (t3 - t1));
+            out.push(lerp2(b1, b2, (t - t1) / (t2 - t1)));
         }
     }
-    (best_d2.sqrt(), best_rx, best_rz)
-}
-
-fn trace_branch(
-    spec: &ChannelSpec<'_>,
-    flow_x: f64,
-    flow_z: f64,
-    reach_m: f64,
-    sign: f64,
-    road_pts: &[(f64, f64)],
-) -> Vec<(f64, f64)> {
-    let steps = (reach_m / RIVER_SAMPLE_STEP_M).round().max(1.0) as usize;
-    let step_m = reach_m / steps as f64;
-    let mut out = Vec::with_capacity(steps);
-    let mut prev = (spec.slot.cx, spec.slot.cz);
-
-    for i in 1..=steps {
-        let u = sign * step_m * i as f64;
-        let abs_u = u.abs();
-        let bend_w = smoothstep(BRIDGE_PERP_GUARD_M, BRIDGE_PERP_GUARD_M + 40.0, abs_u);
-        let along = spec.meander_m * bend_w * ((u / 80.0) * FRAC_PI_2).sin();
-        let mut x = spec.slot.cx + flow_x * u + spec.slot.tx * along;
-        let mut z = spec.slot.cz + flow_z * u + spec.slot.tz * along;
-
-        if abs_u > BRIDGE_PERP_GUARD_M {
-            let (dist, rx, rz) = closest_road_point(road_pts, x, z);
-            if dist < TARGET_ROAD_CLEARANCE_M && dist > 1.0e-6 {
-                let push = (TARGET_ROAD_CLEARANCE_M - dist).min(MAX_BEND_NUDGE_M);
-                x += (x - rx) / dist * push;
-                z += (z - rz) / dist * push;
-            }
-            let (final_dist, _, _) = closest_road_point(road_pts, x, z);
-            let (mid_dist, _, _) =
-                closest_road_point(road_pts, 0.5 * (prev.0 + x), 0.5 * (prev.1 + z));
-            if final_dist < MIN_ROAD_CLEARANCE_M || mid_dist < MIN_ROAD_CLEARANCE_M {
-                break;
-            }
-        }
-
-        out.push((x, z));
-        prev = (x, z);
-    }
-
     out
 }
 
-fn build_channel(spec: &ChannelSpec<'_>, water_y: f64, road_pts: &[(f64, f64)]) -> Value {
-    // Right-handed Y-up frame: right = (-tz, tx), left = (tz, -tx).
-    let (flow_x, flow_z) = if spec.flow_left_to_right {
-        (-spec.slot.tz, spec.slot.tx)
-    } else {
-        (spec.slot.tz, -spec.slot.tx)
+fn sample_sloped_valley_spline(ctrl: &[(f64, f64, f64)], step_m: f64) -> Vec<(f64, f64, f64)> {
+    let n = ctrl.len();
+    if n < 2 {
+        return ctrl.to_vec();
+    }
+    let mut ext = Vec::with_capacity(n + 2);
+    ext.push((
+        2.0 * ctrl[0].0 - ctrl[1].0,
+        2.0 * ctrl[0].1 - ctrl[1].1,
+        2.0 * ctrl[0].2 - ctrl[1].2,
+    ));
+    ext.extend_from_slice(ctrl);
+    ext.push((
+        2.0 * ctrl[n - 1].0 - ctrl[n - 2].0,
+        2.0 * ctrl[n - 1].1 - ctrl[n - 2].1,
+        2.0 * ctrl[n - 1].2 - ctrl[n - 2].2,
+    ));
+
+    let knot = |ti: f64, a: (f64, f64), b: (f64, f64)| -> f64 {
+        ti + (b.0 - a.0).hypot(b.1 - a.1).max(1.0e-4).sqrt()
     };
 
-    let mut upstream = trace_branch(spec, flow_x, flow_z, spec.upstream_m, -1.0, road_pts);
-    upstream.reverse();
-    let downstream = trace_branch(spec, flow_x, flow_z, spec.downstream_m, 1.0, road_pts);
-
-    let mut points = Vec::with_capacity(upstream.len() + 1 + downstream.len());
-    for (x, z) in upstream
-        .into_iter()
-        .chain(std::iter::once((spec.slot.cx, spec.slot.cz)))
-        .chain(downstream)
-    {
-        points.push(json!({
-            "x": round3(x),
-            "z": round3(z),
-            "water_y": water_y,
-        }));
+    let mut out = Vec::new();
+    for i in 0..(n - 1) {
+        let p0 = (ext[i].0, ext[i].1);
+        let p1 = (ext[i + 1].0, ext[i + 1].1);
+        let p2 = (ext[i + 2].0, ext[i + 2].1);
+        let p3 = (ext[i + 3].0, ext[i + 3].1);
+        let y1 = ext[i + 1].2;
+        let y2 = ext[i + 2].2;
+        let t0 = 0.0;
+        let t1 = knot(t0, p0, p1);
+        let t2 = knot(t1, p1, p2);
+        let t3 = knot(t2, p2, p3);
+        let seg_len = (p2.0 - p1.0).hypot(p2.1 - p1.1);
+        let steps = ((seg_len / step_m).round() as usize).max(1);
+        let last = if i + 2 == n { steps } else { steps - 1 };
+        for k in 0..=last {
+            let frac = k as f64 / steps as f64;
+            let t = t1 + (t2 - t1) * frac;
+            let a1 = lerp2(p0, p1, (t - t0) / (t1 - t0));
+            let a2 = lerp2(p1, p2, (t - t1) / (t2 - t1));
+            let a3 = lerp2(p2, p3, (t - t2) / (t3 - t2));
+            let b1 = lerp2(a1, a2, (t - t0) / (t2 - t0));
+            let b2 = lerp2(a2, a3, (t - t1) / (t3 - t1));
+            let (x, z) = lerp2(b1, b2, (t - t1) / (t2 - t1));
+            let wy = y1 + (y2 - y1) * frac;
+            out.push((x, z, wy));
+        }
     }
+    out
+}
+
+fn river_json(id: &str, width_m: f64, water_y: f64, ctrl: &[(f64, f64)]) -> Value {
+    let points: Vec<Value> = sample_valley_spline(ctrl, RIVER_SAMPLE_STEP_M)
+        .into_iter()
+        .map(|(x, z)| {
+            json!({
+                "x": round3(x),
+                "z": round3(z),
+                "water_y": water_y,
+            })
+        })
+        .collect();
 
     json!({
-        "id": spec.id,
-        "width_m": spec.width_m,
+        "id": id,
+        "width_m": width_m,
+        "depth_m": RIVER_DEPTH_M,
+        "points": points,
+    })
+}
+
+fn sloped_river_json(id: &str, width_m: f64, ctrl: &[(f64, f64, f64)]) -> Value {
+    let points: Vec<Value> = sample_sloped_valley_spline(ctrl, RIVER_SAMPLE_STEP_M)
+        .into_iter()
+        .map(|(x, z, wy)| {
+            json!({
+                "x": round3(x),
+                "z": round3(z),
+                "water_y": round3(wy),
+            })
+        })
+        .collect();
+
+    json!({
+        "id": id,
+        "width_m": width_m,
         "depth_m": RIVER_DEPTH_M,
         "points": points,
     })
 }
 
 pub fn build(layout: &CourseLayout) -> ZoneContribution {
-    let road_pts = sample_road_xz(layout);
     let water_y = layout.water_table_y;
 
-    let channels = [
-        ChannelSpec {
-            id: "mill_outlet",
-            slot: layout.b1,
-            width_m: 18.0,
-            flow_left_to_right: false,
-            upstream_m: 70.0,
-            downstream_m: 110.0,
-            meander_m: 6.0,
-        },
-        ChannelSpec {
-            id: "north_inlet",
-            slot: layout.b2,
-            width_m: 20.0,
-            flow_left_to_right: false,
-            upstream_m: 80.0,
-            downstream_m: 100.0,
-            meander_m: -6.0,
-        },
-        ChannelSpec {
-            id: "west_outlet",
-            slot: layout.b3,
-            width_m: 28.0,
-            flow_left_to_right: true,
-            upstream_m: 110.0,
-            downstream_m: 90.0,
-            meander_m: 7.0,
-        },
+    let (b1_in, b1_lake) = bridge_normals(layout.b1);
+    let (b2_in, b2_lake) = bridge_normals(layout.b2);
+    let (b3_in, b3_lake) = bridge_normals(layout.b3);
+
+    // 1. mill_outlet (18 m): flows from the eastern Lobe 1 valley confluence
+    //    past the watermill, straight under Stone Arch Bridge #1, out across
+    //    the northeast alpine lake bay, and into the far NE valley beyond the
+    //    world edge.
+    let mill_outlet_ctrl = [
+        CONFLUENCE_XZ,
+        (235.0, -575.0),
+        offset_from_bridge(layout.b1, b1_in, BRIDGE_OUTER_APPROACH_M),
+        offset_from_bridge(layout.b1, b1_in, BRIDGE_INNER_APPROACH_M),
+        (layout.b1.cx, layout.b1.cz),
+        offset_from_bridge(layout.b1, b1_lake, BRIDGE_INNER_APPROACH_M),
+        offset_from_bridge(layout.b1, b1_lake, BRIDGE_OUTER_APPROACH_M),
+        (515.0, -895.0),
+        (735.0, -1085.0),
+        (1015.0, -1255.0),
+        (1335.0, -1470.0),
+        (1680.0, -1665.0),
+        (2040.0, -1890.0),
     ];
 
-    let rivers = channels
-        .iter()
-        .map(|spec| build_channel(spec, water_y, &road_pts))
-        .collect();
+    // 2. north_inlet (20 m): enters from the far southeastern mountain valley
+    //    beyond the world edge, meanders down the broad basin east of
+    //    Koppenberg into the southern lake bay, crosses squarely under
+    //    Covered Wood Bridge #2, and curves along the eastern valley floor to
+    //    join mill_outlet at the confluence.
+    let north_inlet_ctrl = [
+        (960.0, 2420.0),
+        (730.0, 1980.0),
+        (590.0, 1520.0),
+        (415.0, 1080.0),
+        (295.0, 660.0),
+        (120.0, 315.0),
+        offset_from_bridge(layout.b2, b2_lake, BRIDGE_OUTER_APPROACH_M),
+        offset_from_bridge(layout.b2, b2_lake, BRIDGE_INNER_APPROACH_M),
+        (layout.b2.cx, layout.b2.cz),
+        offset_from_bridge(layout.b2, b2_in, BRIDGE_INNER_APPROACH_M),
+        offset_from_bridge(layout.b2, b2_in, BRIDGE_OUTER_APPROACH_M),
+        (-35.0, -205.0),
+        (55.0, -330.0),
+        (125.0, -445.0),
+        CONFLUENCE_XZ,
+    ];
+
+    // 3. west_outlet (24 m): sloped alpine valley river rising in the deepest
+    //    central Lobe 1 highland bowl (~407 m from every road, fully screened
+    //    behind the +35..+51 m encircling ridge ring), flowing straight inland-
+    //    to-lake away from the carriageway, easing monotonically downhill to
+    //    lake elevation (-2.40 m) under Iron Truss Bridge #3, and opening
+    //    seamlessly into the deep western alpine lake bay.
+    let b3_in_45 = offset_from_bridge(layout.b3, b3_in, 45.0);
+    let b3_in_18 = offset_from_bridge(layout.b3, b3_in, 18.0);
+    let b3_lake_25 = offset_from_bridge(layout.b3, b3_lake, 25.0);
+    let b3_lake_58 = offset_from_bridge(layout.b3, b3_lake, 58.0);
+    let west_outlet_ctrl = [
+        (-10.0, -468.0, 30.0),
+        (-95.0, -482.0, 27.0),
+        (-185.0, -510.0, 24.0),
+        (-270.0, -552.0, 21.5),
+        (-345.0, -598.0, 17.0),
+        (-405.0, -624.0, 8.5),
+        (b3_in_45.0, b3_in_45.1, 2.0),
+        (b3_in_18.0, b3_in_18.1, -1.6),
+        (layout.b3.cx, layout.b3.cz, water_y),
+        (b3_lake_25.0, b3_lake_25.1, water_y),
+        (b3_lake_58.0, b3_lake_58.1, water_y),
+    ];
+
+    let rivers = vec![
+        river_json("mill_outlet", 18.0, water_y, &mill_outlet_ctrl),
+        river_json("north_inlet", 20.0, water_y, &north_inlet_ctrl),
+        sloped_river_json("west_outlet", 24.0, &west_outlet_ctrl),
+    ];
 
     let zones = vec![
         json!({

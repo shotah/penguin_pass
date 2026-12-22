@@ -42,7 +42,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Road geometry and bike physics | [course.md](docs/course.md) | [`pp-course/src/course.rs`](crates/pp-course/src/course.rs), [`physics.rs`](crates/pp-course/src/physics.rs), [`ride.rs`](crates/pp-course/src/ride.rs) |
 | Built-in course generators | [course.md](docs/course.md), [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md), [course-isolation.md](docs/course-isolation.md) | [`courses/<id>/generate.rs`](courses/penguin_pass/generate.rs), [`courses/<id>/*.rs`](courses/penguin_pass/zones.rs) |
 | Authored route JSON | [course.md](docs/course.md), [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md), [course-isolation.md](docs/course-isolation.md) | [`courses/<id>/`](courses/penguin_pass/) then regenerate [`godot/routes/<id>/route.json`](godot/routes/penguin_pass/route.json); furniture and zone edits start in the generator, not only in the checked-in JSON |
-| Course design rules, sightlines, linter | [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md) | [`pp-course/src/lint.rs`](crates/pp-course/src/lint.rs), [`pp-course/src/bin/pp-course-check.rs`](crates/pp-course/src/bin/pp-course-check.rs) |
+| Course design rules, sightlines, linter | [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md) | [`pp-course/src/lint.rs`](crates/pp-course/src/lint.rs), [`pp-course/src/bin/pp-course-check.rs`](crates/pp-course/src/bin/pp-course-check.rs), [`pp-world-mesh/src/occupancy.rs`](crates/pp-world-mesh/src/occupancy.rs), [`pp-world-mesh/src/bin/pp-world-check.rs`](crates/pp-world-mesh/src/bin/pp-world-check.rs) |
 | Seeded route generator | [route-generator.md](docs/route-generator.md), [course-design.md](docs/course-design.md) | [`pp-routegen/src/`](crates/pp-routegen/src) |
 | Which world chunks exist | [world-chunks.md](docs/world-chunks.md) | [`pp-world/src/`](crates/pp-world/src) |
 | Terrain draw, sky, scenery | [world.md](docs/world.md), [world-chunks.md](docs/world-chunks.md) | [`pp-godot/src/world/`](crates/pp-godot/src/world) |
@@ -274,6 +274,8 @@ The ride:
 - [world.md](docs/world.md) — ground, themes, kits, time of day, weather
 - [world-chunks.md](docs/world-chunks.md) — which chunks load around the rider
 - [world-building.md](docs/world-building.md) — world stack, biome kit proposal, generated-world gaps, and migration slices
+- [godot-adoption.md](docs/godot-adoption.md) — plan to take on more Godot 4.7 features without blocking course load
+- [earth-shaping.md](docs/earth-shaping.md) — plan for one Field height stack, cuts, fills, holes, and protected corridors
 - [rider.md](docs/rider.md) — procedural bike and rider
 - [rider-direction.md](docs/rider-direction.md) — future rider cast, unlockable characters, and bike frame variants
 - [bots.md](docs/bots.md) — pace riders and the draft
@@ -327,7 +329,7 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 | One crate | `CRATE=pp-view ./x test` |
 | Format and clippy | `./x lint` |
 | Typecheck | `./x typecheck` |
-| Course quality linter & review sheet | `./x course-check [--report-dir <dir>] <route.json>` or `./x course-check --built-in` |
+| Course quality linter & review sheet | `./x course-check [--report-dir <dir>] <route.json>` or `./x course-check --built-in` (geometry in `pp-course-check`, then road occupancy in `pp-world-check`) |
 | Multi-act course tour shots | `./x course-shots <course> [dir]` — review sheet SVGs/JSON + 6 tour PNGs in `target/shots/course-tour/<slug>/` |
 | The game loads | `./x smoke` |
 | Visual verification PNGs | `./x shots` — after visual, world, terrain, shader, or UI changes; inspect `target/shots/verify/` |

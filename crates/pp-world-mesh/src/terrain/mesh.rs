@@ -69,7 +69,7 @@ pub fn build_chunk_mesh(
         }
     }
     let chunk_span = chunk.steps as f32 * chunk.cell;
-    let check_tunnel_holes = field.box_intersects_tunnel_portal_hole(
+    let check_tunnel_holes = field.box_intersects_terrain_hole(
         origin_x,
         origin_x + chunk_span,
         origin_z,
@@ -110,7 +110,7 @@ pub fn build_chunk_mesh(
             if check_tunnel_holes && chunk.cell <= 1.25 {
                 let qx = x0 + chunk.cell * 0.5;
                 let qz = z0 + chunk.cell * 0.5;
-                if field.in_tunnel_portal_hole(qx, qz) {
+                if field.in_terrain_hole(qx, qz) {
                     continue;
                 }
             }
@@ -206,11 +206,11 @@ pub fn build_chunk_mesh(
 fn quad_in_portal_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {
     let qx = x0 + cell * 0.5;
     let qz = z0 + cell * 0.5;
-    field.in_tunnel_portal_subdivide_zone(qx, qz)
-        || field.in_tunnel_portal_subdivide_zone(x0, z0)
-        || field.in_tunnel_portal_subdivide_zone(x0 + cell, z0)
-        || field.in_tunnel_portal_subdivide_zone(x0, z0 + cell)
-        || field.in_tunnel_portal_subdivide_zone(x0 + cell, z0 + cell)
+    field.in_terrain_hole_subdivide_zone(qx, qz)
+        || field.in_terrain_hole_subdivide_zone(x0, z0)
+        || field.in_terrain_hole_subdivide_zone(x0 + cell, z0)
+        || field.in_terrain_hole_subdivide_zone(x0, z0 + cell)
+        || field.in_terrain_hole_subdivide_zone(x0 + cell, z0 + cell)
 }
 
 struct TrailFineSnap {
@@ -255,7 +255,7 @@ fn push_trail_fine_quad(
             for fx in 0..div {
                 let sub_qx = x0 + (fx as f32 + 0.5) * fine_cell;
                 let sub_qz = z0 + (fz as f32 + 0.5) * fine_cell;
-                if !field.in_tunnel_portal_hole(sub_qx, sub_qz) {
+                if !field.in_terrain_hole(sub_qx, sub_qz) {
                     any_visible = true;
                     break;
                 }
@@ -368,7 +368,7 @@ fn push_trail_fine_quad(
             if snap.skip_tunnel_holes {
                 let sub_qx = x0 + (fx as f32 + 0.5) * fine_cell;
                 let sub_qz = z0 + (fz as f32 + 0.5) * fine_cell;
-                if field.in_tunnel_portal_hole(sub_qx, sub_qz) {
+                if field.in_terrain_hole(sub_qx, sub_qz) {
                     continue;
                 }
             }
@@ -685,8 +685,8 @@ mod portal_hole_tests {
         );
         assert_eq!(tris as usize * 3, mesh.indices.len());
         assert!(
-            field.in_tunnel_portal_hole(31.5, 1.5),
-            "expected west tunnel doorway to lie inside portal hole"
+            field.in_terrain_hole(31.5, 1.5),
+            "expected west tunnel doorway to lie inside the terrain hole"
         );
 
         // No emitted triangle centroid should land inside a tunnel portal hole,
@@ -706,8 +706,8 @@ mod portal_hole_tests {
             let cy = (p0[1] + p1[1] + p2[1]) / 3.0;
             let cz = (p0[2] + p1[2] + p2[2]) / 3.0;
             assert!(
-                !field.in_tunnel_portal_hole(cx, cz),
-                "triangle centroid ({cx:.1}, {cz:.1}) emitted inside portal hole"
+                !field.in_terrain_hole(cx, cz),
+                "triangle centroid ({cx:.1}, {cz:.1}) emitted inside terrain hole"
             );
             let abs_along = (cx - 64.0).abs();
             if (abs_along - half_length_m).abs() <= 2.5

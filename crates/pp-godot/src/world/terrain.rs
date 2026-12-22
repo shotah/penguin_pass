@@ -59,17 +59,6 @@ pub(crate) fn terrain_material() -> Gd<ShaderMaterial> {
     material
 }
 
-/// Matte travel-poster water for authored river ribbons (`#317688` → `#488E96`).
-pub(crate) const RIVER_WATER_SHADER: &str = include_str!("shaders/river_water.gdshader");
-
-pub(crate) fn river_water_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(RIVER_WATER_SHADER);
-    let mut material = ShaderMaterial::new_gd();
-    material.set_shader(&shader);
-    material
-}
-
 #[allow(unused_imports)]
 pub use pp_world_mesh::terrain::{
     closed_course_field, crossing_travel_spans, crossing_water_landmarks, find_planned_chunk,

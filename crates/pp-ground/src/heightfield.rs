@@ -84,6 +84,43 @@ pub struct GalleryMound {
     pub peak_height_m: f32,
 }
 
+/// Designed heightfield cliff face.
+///
+/// A cliff is a steep slope on [`Field::height`], not a vertical mesh. The
+/// face runs from [`Self::toe_m`] to [`Self::crest_m`] and never exceeds
+/// [`Self::slope_limit`].
+#[derive(Clone, Copy, Debug)]
+pub struct Cliff {
+    /// Centre of the face on the horizontal plane.
+    pub x: f32,
+    /// Centre north coordinate.
+    pub z: f32,
+    /// Unit road forward X.
+    pub dir_x: f32,
+    /// Unit road forward Z.
+    pub dir_z: f32,
+    /// Road elevation at centre, metres.
+    pub base_y: f32,
+    /// Road grade (`dy / d_along`) so the face follows road pitch.
+    pub slope_y: f32,
+    /// Half length along the road.
+    pub half_length_m: f32,
+    /// `0` = both sides,
+    /// `-1` = left cliff only,
+    /// `+1` = right cliff only.
+    pub cliff_side: i8,
+    /// Lateral distance where the face starts rising, metres.
+    pub toe_m: f32,
+    /// Lateral distance of the crest, metres.
+    pub crest_m: f32,
+    /// Crest height above [`Self::base_y`] at full envelope strength, metres.
+    pub crest_height_m: f32,
+    /// Maximum face slope as rise/run.
+    pub slope_limit: f32,
+    /// Lateral fade past the crest back to natural ground, metres.
+    pub fade_m: f32,
+}
+
 /// Course samples arranged so a chunk can ask "how far is the road?" on its own.
 pub struct Field {
     pub(crate) origin_x: f32,
@@ -121,9 +158,11 @@ pub struct Field {
     pub(crate) notches: Vec<GroundNotch>,
     pub(crate) notch_meta: Vec<NotchMeta>,
     pub(crate) rivers: Vec<CourseRiver>,
+    pub(crate) resolved_rivers: Vec<CourseRiver>,
     pub(crate) river_bounds: Vec<[f32; 4]>,
     pub(crate) water_table_y: Option<f32>,
     pub(crate) gallery_mounds: Vec<GalleryMound>,
+    pub(crate) cliffs: Vec<Cliff>,
     pub(crate) branch_roads: Vec<BranchRoadPolyline>,
     pub(crate) bias_nx: i32,
     pub(crate) bias_nz: i32,
@@ -243,9 +282,11 @@ impl Field {
             notches: Vec::new(),
             notch_meta: Vec::new(),
             rivers: Vec::new(),
+            resolved_rivers: Vec::new(),
             river_bounds: Vec::new(),
             water_table_y: None,
             gallery_mounds: Vec::new(),
+            cliffs: Vec::new(),
             branch_roads: Vec::new(),
             bias_nx: 0,
             bias_nz: 0,
@@ -279,6 +320,7 @@ impl Field {
         self.relief_seed = seed;
         self.baked_reach_m = Some(reach_m);
         self.bake_surface(reach_m);
+        self.rebuild_river_state();
         self.refresh_branch_road_elevations();
     }
 
@@ -305,7 +347,7 @@ impl Field {
             for ix in 0..nx {
                 let x = origin_x + ix as f32 * cell;
                 let z = origin_z + iz as f32 * cell;
-                let h = self.height_exact(x, z);
+                let h = self.relief_height(x, z);
                 surface[(iz * nx + ix) as usize] = h;
                 elev_min = elev_min.min(h);
                 elev_max = elev_max.max(h);
@@ -321,13 +363,19 @@ impl Field {
         self.surface = surface;
     }
 
-    /// The exact relief formula, before the far bake is blended in.
+    /// Exact ground formula with every earth operator, before the far bake fade.
+    ///
+    /// Near the road this matches [`Self::height`]. Farther out [`Self::height`]
+    /// fades the relief base to the coarse bake, then applies the same operators.
     #[must_use]
     pub fn height_exact(&self, x: f32, z: f32) -> f32 {
-        self.with_rivers(x, z, self.relief_height(x, z))
+        let carved = self.with_rivers(x, z, self.with_pads(x, z, self.relief_height(x, z)));
+        let stacked = self.with_gallery_mounds(x, z, self.with_notches(x, z, carved));
+        let stacked = self.with_cliffs(x, z, stacked);
+        self.with_branch_roads(x, z, stacked)
     }
 
-    fn relief_height(&self, x: f32, z: f32) -> f32 {
+    pub(crate) fn relief_height(&self, x: f32, z: f32) -> f32 {
         let (dist, road_y, field_y) = self.road_inputs(x, z);
         let cut_bias = self.cut_bias_at(x, z, dist);
         let height = relief::compose_directed(
@@ -344,6 +392,17 @@ impl Field {
     }
 
     pub(crate) fn road_inputs(&self, x: f32, z: f32) -> (f32, f32, f32) {
+        // On the paved ribbon, nearest-segment height must drive relief. A
+        // Gaussian blend can leap a rock-tunnel interior roadbed gap and raise
+        // the open portal approach above the riding surface.
+        let (near_dist, near_y) = self.road(x, z);
+        if near_dist <= relief::FLAT_M {
+            let mut road_y = near_y;
+            if near_dist <= 18.0 {
+                road_y += self.roads.bank_height_offset(x, z);
+            }
+            return (near_dist, road_y, road_y);
+        }
         let Some((dist, tight, wide)) = self.roads.blend_heights(x, z) else {
             return (3_000.0, self.datum_y, self.datum_y);
         };
@@ -403,8 +462,10 @@ impl Field {
         None
     }
 
-    pub(crate) fn height_before_branch_roads(&self, x: f32, z: f32) -> f32 {
-        let base = if self.road(x, z).0 > EXACT_FAR_M + 16.0 {
+    pub(crate) fn pre_river_height(&self, x: f32, z: f32) -> f32 {
+        let base = if self.baked_reach_m.is_none() {
+            self.relief_height(x, z)
+        } else if self.road(x, z).0 > EXACT_FAR_M + 16.0 {
             self.sample_surface(x, z)
         } else {
             let (dist, _, _) = self.road_inputs(x, z);
@@ -416,8 +477,13 @@ impl Field {
                 exact + (self.sample_surface(x, z) - exact) * fade
             }
         };
-        let carved = self.with_rivers(x, z, self.with_pads(x, z, base));
-        self.with_gallery_mounds(x, z, self.with_notches(x, z, carved))
+        self.with_pads(x, z, base)
+    }
+
+    pub(crate) fn height_before_branch_roads(&self, x: f32, z: f32) -> f32 {
+        let carved = self.with_rivers(x, z, self.pre_river_height(x, z));
+        let stacked = self.with_gallery_mounds(x, z, self.with_notches(x, z, carved));
+        self.with_cliffs(x, z, stacked)
     }
 
     /// Terrain height at a world position.
@@ -596,6 +662,84 @@ mod tests {
         field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
         field.set_snow_line(150.0);
         assert_eq!(field.snow_line(), 150.0);
+    }
+
+    fn rock_tunnel_interior_distance(course: &Course, distance_m: f64) -> bool {
+        const PORTAL_MARGIN_M: f64 = 3.0;
+        course.galleries().iter().any(|gallery| {
+            if gallery.kind != pp_course::GalleryKind::RockTunnel {
+                return false;
+            }
+            let interior_start = gallery.start_m + PORTAL_MARGIN_M;
+            let interior_end = gallery.start_m + gallery.length_m - PORTAL_MARGIN_M;
+            distance_m > interior_start && distance_m < interior_end
+        })
+    }
+
+    fn filtered_rock_tunnel_roadbed_samples(course: &Course, step_m: f64) -> Vec<[f32; 3]> {
+        let mut raw = Vec::new();
+        let mut d = 0.0;
+        while d < course.length_m() {
+            if !rock_tunnel_interior_distance(course, d) {
+                let pos = course.position_at(d);
+                raw.push([pos[0], pos[1], pos[2]]);
+            }
+            d += step_m;
+        }
+        raw
+    }
+
+    #[test]
+    fn rock_tunnel_filtered_roadbed_keeps_portal_approach_at_carriageway_height() {
+        const TOL_M: f32 = 0.15;
+        const CARRIAGEWAY_HALF_M: f32 = 2.4;
+        let course = Course::penguin_pass();
+        let raw = filtered_rock_tunnel_roadbed_samples(&course, 4.0);
+        let mut field = Field::new(&raw, 7);
+        field.set_course_zones(&course);
+        field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+        field.set_gallery_mounds({
+            let mid_m = 11075.0 + 64.0 * 0.5;
+            let at = course.position_at(mid_m);
+            let tangent = course.tangent_at(mid_m);
+            let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+                .sqrt()
+                .max(1.0e-6);
+            vec![GalleryMound {
+                x: at[0],
+                z: at[2],
+                dir_x: tangent[0] / horiz,
+                dir_z: tangent[2] / horiz,
+                base_y: at[1] - relief::ROAD_BED_CLEARANCE_M,
+                slope_y: tangent[1] / horiz,
+                half_length_m: (64.0_f32 * 0.5 - 3.5).max(8.0),
+                cliff_side: 0,
+                peak_height_m: 13.5,
+            }]
+        });
+        let tunnel_start = 11075.0;
+        let mut distance = tunnel_start - 16.0;
+        while distance < tunnel_start + 1.0 {
+            let pos = course.position_at(distance);
+            let tangent = course.tangent_at(distance);
+            let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+                .sqrt()
+                .max(1.0e-6);
+            let right_x = -tangent[2] / horiz;
+            let right_z = tangent[0] / horiz;
+            for lat in [0.0_f32, -CARRIAGEWAY_HALF_M, CARRIAGEWAY_HALF_M] {
+                let wx = pos[0] + right_x * lat;
+                let wz = pos[2] + right_z * lat;
+                let ground = field.height(wx, wz);
+                let (_, road_y) = field.road(wx, wz);
+                assert!(
+                    ground <= road_y + TOL_M,
+                    "open portal approach at {distance:.0} m, lateral {lat:.1} m: terrain {:.3} m above road ({ground:.3} vs {road_y:.3})",
+                    ground - road_y
+                );
+            }
+            distance += 4.0;
+        }
     }
 
     #[test]

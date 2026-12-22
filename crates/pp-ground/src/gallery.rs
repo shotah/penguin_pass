@@ -1,4 +1,18 @@
 //! Gallery cliffs, rock-tunnel mounds, and portal holes on [`Field`](crate::Field).
+//!
+//! A rock tunnel is a continuous tube: roof, walls, and floor. [`Field::height`]
+//! is a heightfield, one Y per XZ, so it cannot hold a roof and a floor at the
+//! same XZ. The tube interior stays the authored `pp_rock_tunnel_*` mesh.
+//!
+//! Tunnel contract:
+//! - **Fill** the roof: raise the mountain over the road and meet the portal
+//!   wing-walls.
+//! - **Protect** the approach: the open road in front of the portal stays at
+//!   road level.
+//! - Keep **interior samples out of the roadbed** so a higher crossing road
+//!   owns the hillside.
+//! - **Hole** is leftover for the doorway the heightfield cannot close.
+//!   Terrain beside the wing-walls stays continuous.
 
 use crate::Field;
 use crate::heightfield::GalleryMound;
@@ -43,12 +57,63 @@ pub(crate) const AVALANCHE_ROAD_KEEP_END_M: f32 = 14.0;
 pub(crate) const AVALANCHE_OUTSIDE_ROAD_KEEP_START_M: f32 = 5.2;
 pub(crate) const AVALANCHE_OUTSIDE_ROAD_KEEP_END_M: f32 = 9.5;
 
+/// Rock tunnel: leftover doorway hole, metres inside `half_length_m`.
+///
+/// Covers the portal back (`0.5 m` inside the mound end) plus half of the
+/// `1 m` subdivider cell. The old `2.2 m` bite punched the barrel roof.
+pub(crate) const ROCK_TUNNEL_PORTAL_HOLE_INNER_M: f32 = 1.0;
+/// Rock tunnel: leftover doorway hole, metres outside `half_length_m`.
+///
+/// Covers the portal mouth while fill is still above the riding surface.
+/// The old `3.2 m` bite ran onto the approach after fill had cleared.
+pub(crate) const ROCK_TUNNEL_PORTAL_HOLE_OUTER_M: f32 = 2.5;
+/// Rock tunnel: leftover doorway hole half-width, metres.
+///
+/// Matches the stone opening. `|across| >= 4.25 m` stays solid so terrain
+/// beside the wing-walls is continuous.
+pub(crate) const ROCK_TUNNEL_PORTAL_HOLE_HALF_WIDTH_M: f32 = 4.15;
+/// Rock tunnel: `1 m` subdivider ring inside `half_length_m`, metres.
+pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_INNER_M: f32 = 6.0;
+/// Rock tunnel: `1 m` subdivider ring outside `half_length_m`, metres.
+pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_OUTER_M: f32 = 6.0;
+/// Rock tunnel: `1 m` subdivider ring half-width, metres.
+pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_HALF_WIDTH_M: f32 = 6.5;
+/// Rock tunnel: portal wing-wall outer face, metres from the centreline.
+pub(crate) const ROCK_TUNNEL_WING_WALL_M: f32 = 8.2;
+/// Rock tunnel: approach half-width kept clear of roof fill, metres.
+pub(crate) const ROCK_TUNNEL_APPROACH_CLEAR_HALF_M: f32 = 4.5;
+/// Rock tunnel: fill returns to the approach road this far past `half_length_m`, metres.
+pub(crate) const ROCK_TUNNEL_APPROACH_CLEAR_ALONG_M: f32 = 3.0;
+
 impl Field {
     /// Mountainside spurs for galleries and rock tunnels. Applied after bridge notches.
     pub fn set_gallery_mounds(&mut self, mounds: Vec<GalleryMound>) {
         self.gallery_mounds = mounds;
         self.refresh_branch_road_elevations();
     }
+
+    /// Earth **Fill**: raise gallery cliffs and rock-tunnel roofs.
+    ///
+    /// Same operator as [`Self::with_gallery_mounds`]. Raises ground and never
+    /// drops a protected road.
+    #[must_use]
+    pub fn fill(&self, x: f32, z: f32, height: f32) -> f32 {
+        self.with_gallery_mounds(x, z, height)
+    }
+
+    /// Fast chunk-level AABB test for whether any terrain hole can intersect
+    /// `[min_x, max_x] × [min_z, max_z]`. Today that is a rock-tunnel portal.
+    #[must_use]
+    pub fn box_intersects_terrain_hole(
+        &self,
+        min_x: f32,
+        max_x: f32,
+        min_z: f32,
+        max_z: f32,
+    ) -> bool {
+        self.box_intersects_tunnel_portal_hole(min_x, max_x, min_z, max_z)
+    }
+
     /// Fast chunk-level AABB test for whether any `RockTunnel` portal doorway
     /// can intersect `[min_x, max_x] × [min_z, max_z]`.
     #[must_use]
@@ -104,23 +169,57 @@ impl Field {
         false
     }
 
-    /// Returns `true` strictly inside the entrance and exit doorway openings of
-    /// any `RockTunnel` (`cliff_side == 0`) mound so terrain chunk meshing cuts
-    /// cleanly through the rising earth curtain without exposing sky past the
-    /// `±8.2 m` stone wing-walls or above the `+8.80 m` stone portal cornice.
+    /// Leftover hole for the rock-tunnel doorway the heightfield cannot close.
+    ///
+    /// `Field::height` fills the mountain and meets the `±8.2 m` wing-walls.
+    /// This query marks only the stone mouth (`±4.15 m`) so mesh skip can keep
+    /// that doorway open. Terrain beside the wing-walls stays continuous.
     #[must_use]
     pub fn in_tunnel_portal_hole(&self, x: f32, z: f32) -> bool {
-        self.in_tunnel_portal_box(x, z, 2.2, 3.2, 4.15)
+        self.in_tunnel_portal_box(
+            x,
+            z,
+            ROCK_TUNNEL_PORTAL_HOLE_INNER_M,
+            ROCK_TUNNEL_PORTAL_HOLE_OUTER_M,
+            ROCK_TUNNEL_PORTAL_HOLE_HALF_WIDTH_M,
+        )
+    }
+
+    /// Earth **Hole**: terrain triangles the chunk mesh must omit.
+    ///
+    /// Today that is the leftover rock-tunnel doorway
+    /// ([`Self::in_tunnel_portal_hole`]). Later holes, such as a river channel,
+    /// join this query.
+    #[must_use]
+    pub fn in_terrain_hole(&self, x: f32, z: f32) -> bool {
+        self.in_tunnel_portal_hole(x, z)
+    }
+
+    /// Compact ring where coarse quads that touch a terrain hole subdivide
+    /// first. Today that is the rock-tunnel portal ring.
+    #[must_use]
+    pub fn in_terrain_hole_subdivide_zone(&self, x: f32, z: f32) -> bool {
+        self.in_tunnel_portal_subdivide_zone(x, z)
     }
 
     /// Returns `true` in a compact ring around the entrance and exit doorways
     /// of any `RockTunnel` (`cliff_side == 0`) mound so chunk meshing can
     /// subdivide only those portal quads into `1 m` sub-quads for a razor-clean
-    /// `±4.15 m` doorway cutout at any tunnel angle.
+    /// doorway cutout at any tunnel angle. The leftover hole stays inside this
+    /// ring.
     #[must_use]
     pub fn in_tunnel_portal_subdivide_zone(&self, x: f32, z: f32) -> bool {
-        self.in_tunnel_portal_box(x, z, 6.0, 6.0, 6.5)
+        self.in_tunnel_portal_box(
+            x,
+            z,
+            ROCK_TUNNEL_PORTAL_SUBDIVIDE_INNER_M,
+            ROCK_TUNNEL_PORTAL_SUBDIVIDE_OUTER_M,
+            ROCK_TUNNEL_PORTAL_SUBDIVIDE_HALF_WIDTH_M,
+        )
     }
+
+    /// Earth **Fill** operator for gallery cliffs and rock-tunnel roofs.
+    /// [`Self::fill`] is the named earth-action entry.
     pub(crate) fn with_gallery_mounds(&self, x: f32, z: f32, height: f32) -> f32 {
         if self.gallery_mounds.is_empty() {
             return height;
@@ -154,7 +253,7 @@ impl Field {
             let portal_roof_m = 8.15_f32.min(peak);
             let peak_start = (mound.half_length_m - 14.0).max(0.0);
             let portal_back = (mound.half_length_m - 2.2).max(0.0);
-            let road_clear = mound.half_length_m + 3.0;
+            let road_clear = mound.half_length_m + ROCK_TUNNEL_APPROACH_CLEAR_ALONG_M;
             let roof_m = if abs_along <= peak_start {
                 peak
             } else if abs_along <= portal_back {
@@ -178,7 +277,11 @@ impl Field {
                 1.0 - relief::smoothstep(flank_peak, flank_end, abs_along)
             };
             let flank_m = peak * flank_env;
-            let flank_blend = relief::smoothstep(4.5, 8.2, d);
+            let flank_blend = relief::smoothstep(
+                ROCK_TUNNEL_APPROACH_CLEAR_HALF_M,
+                ROCK_TUNNEL_WING_WALL_M,
+                d,
+            );
             let rise_m = (roof_m * (1.0 - flank_blend) + flank_m * flank_blend) * env_across;
             if rise_m <= 0.0 {
                 continue;
@@ -294,19 +397,11 @@ impl Field {
         if outer_guard_mix > 0.0 || outside_guard_mix > 0.0 {
             let road_dist = self.road_segment_distance(x, z);
             if outer_guard_mix > 0.0 {
-                let protect = relief::smoothstep(
-                    AVALANCHE_ROAD_KEEP_START_M,
-                    AVALANCHE_ROAD_KEEP_END_M,
-                    road_dist,
-                );
+                let protect = crate::protect::avalanche_road_keep(road_dist);
                 road_guard = road_guard.min(1.0 - outer_guard_mix * (1.0 - protect));
             }
             if outside_guard_mix > 0.0 {
-                let protect = relief::smoothstep(
-                    AVALANCHE_OUTSIDE_ROAD_KEEP_START_M,
-                    AVALANCHE_OUTSIDE_ROAD_KEEP_END_M,
-                    road_dist,
-                );
+                let protect = crate::protect::avalanche_outside_road_keep(road_dist);
                 road_guard = road_guard.min(1.0 - outside_guard_mix * (1.0 - protect));
             }
         }
@@ -425,6 +520,125 @@ mod tests {
             (approach_h - natural_approach).abs() < 0.05,
             "open approach road should stay at road level ({approach_h:.2} vs {natural_approach:.2})"
         );
+        // Named earth actions reuse the same fill and hole queries.
+        let filled_roof = field.fill(0.0, centre_z, road_y);
+        assert!(
+            filled_roof >= road_y + 12.0,
+            "fill should raise the tunnel roof >= 12 m above road ({filled_roof:.2} vs {road_y:.2})"
+        );
+        assert_eq!(
+            filled_roof,
+            field.with_gallery_mounds(0.0, centre_z, road_y),
+            "fill is the gallery mound operator"
+        );
+        assert_eq!(
+            field.fill(0.0, approach_z, natural_approach),
+            natural_approach,
+            "fill must not bury the protected approach road"
+        );
+        for doorway_z in [centre_z - half_len, centre_z + half_len] {
+            assert_eq!(
+                field.in_terrain_hole(0.0, doorway_z),
+                field.in_tunnel_portal_hole(0.0, doorway_z),
+                "in_terrain_hole is the mesh skip query"
+            );
+            assert!(field.in_terrain_hole(0.0, doorway_z));
+            assert_eq!(
+                field.in_terrain_hole_subdivide_zone(0.0, doorway_z),
+                field.in_tunnel_portal_subdivide_zone(0.0, doorway_z)
+            );
+        }
+        assert!(!field.in_terrain_hole(0.0, centre_z));
+        assert!(field.box_intersects_terrain_hole(-8.0, 8.0, centre_z - 8.0, centre_z + 8.0));
+        assert_eq!(
+            field.box_intersects_terrain_hole(-8.0, 8.0, centre_z - 8.0, centre_z + 8.0),
+            field.box_intersects_tunnel_portal_hole(-8.0, 8.0, centre_z - 8.0, centre_z + 8.0)
+        );
+    }
+
+    #[test]
+    fn rock_tunnel_terrain_beside_wing_walls_stays_continuous() {
+        // Fill meets the wing-walls. The leftover hole is the doorway only.
+        let samples: Vec<[f32; 3]> = (-100..=500)
+            .step_by(4)
+            .map(|z| [0.0_f32, 50.0, z as f32])
+            .collect();
+        let mut field = Field::new(&samples, 7);
+        field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+        let centre_z = 200.0_f32;
+        let half_len = 40.0_f32;
+        let peak_h = 13.5_f32;
+        let base_y = samples[1][1] - relief::ROAD_BED_CLEARANCE_M;
+        field.set_gallery_mounds(vec![GalleryMound {
+            x: 0.0,
+            z: centre_z,
+            dir_x: 0.0,
+            dir_z: 1.0,
+            base_y,
+            slope_y: 0.0,
+            half_length_m: half_len,
+            cliff_side: 0,
+            peak_height_m: peak_h,
+        }]);
+        let (_, road_y) = field.road(0.0, centre_z);
+
+        for doorway_z in [centre_z - half_len, centre_z + half_len] {
+            assert!(
+                field.in_tunnel_portal_hole(0.0, doorway_z),
+                "doorway at z={doorway_z} must stay open"
+            );
+            assert!(
+                field.in_tunnel_portal_subdivide_zone(0.0, doorway_z),
+                "doorway at z={doorway_z} must stay inside the 1 m subdivider zone"
+            );
+            for across in [
+                ROCK_TUNNEL_APPROACH_CLEAR_HALF_M,
+                6.0,
+                ROCK_TUNNEL_WING_WALL_M,
+            ] {
+                for side in [-across, across] {
+                    assert!(
+                        !field.in_tunnel_portal_hole(side, doorway_z),
+                        "terrain beside the wing-wall at across={side}, z={doorway_z} must not be holed"
+                    );
+                    assert!(
+                        !field.in_terrain_hole(side, doorway_z),
+                        "mesh skip beside the wing-wall at across={side}, z={doorway_z} must stay continuous"
+                    );
+                    let wall_h = field.height(side, doorway_z);
+                    assert!(
+                        wall_h > road_y + 4.0,
+                        "fill must meet the wing-wall at across={side}, z={doorway_z} ({wall_h:.2} vs road {road_y:.2})"
+                    );
+                }
+            }
+        }
+
+        // Old coarse bite: 2.2 m into the barrel and 3.2 m onto the approach.
+        let old_inner_z = centre_z + half_len - 2.0;
+        let old_outer_z = centre_z + half_len + 3.0;
+        assert!(
+            !field.in_tunnel_portal_hole(0.0, old_inner_z),
+            "barrel roof 2.0 m inside half_length must stay filled, not holed"
+        );
+        assert!(
+            !field.in_tunnel_portal_hole(0.0, old_outer_z),
+            "approach 3.0 m past half_length must stay clear, not holed"
+        );
+        let barrel_h = field.height(0.0, old_inner_z);
+        assert!(
+            barrel_h > road_y + 7.0,
+            "barrel roof behind the doorway must stay filled ({barrel_h:.2} vs road {road_y:.2})"
+        );
+
+        let hole_inner_z = centre_z + half_len - ROCK_TUNNEL_PORTAL_HOLE_INNER_M;
+        let hole_outer_z = centre_z + half_len + ROCK_TUNNEL_PORTAL_HOLE_OUTER_M;
+        assert!(field.in_tunnel_portal_hole(0.0, hole_inner_z));
+        assert!(field.in_tunnel_portal_hole(0.0, hole_outer_z));
+        assert!(
+            field.in_tunnel_portal_hole(ROCK_TUNNEL_PORTAL_HOLE_HALF_WIDTH_M, centre_z + half_len)
+        );
+        assert!(!field.in_tunnel_portal_hole(4.25, centre_z + half_len));
     }
 
     #[test]
@@ -566,6 +780,109 @@ mod tests {
         assert!(
             (guarded_switchback - nat_switchback).abs() < 1.0e-4,
             "outer mountainside lift must never bury a nearby switchback road leg ({guarded_switchback:.3} vs {nat_switchback:.3})"
+        );
+    }
+
+    #[test]
+    fn rock_tunnel_under_an_upper_road_keeps_interior_samples_out_of_the_roadbed() {
+        // Lower tunnel road along +Z, upper ridge road along +X, crossing at (0, 200).
+        // Interior tunnel samples stay out of the roadbed so the upper road owns the
+        // hillside; the mound still fills a roof over the barrel beside that crossing.
+        let lower_y = 2.08_f32;
+        let upper_y = 16.08_f32;
+        let centre_z = 200.0_f32;
+        let half_len = 36.0_f32;
+        let interior_margin_m = 3.0_f32;
+        let peak_h = 13.5_f32;
+
+        let mut lower_all = Vec::new();
+        let mut lower_kept = Vec::new();
+        for z in (-80..=480).step_by(4) {
+            let sample = [0.0_f32, lower_y, z as f32];
+            lower_all.push(sample);
+            if (z as f32 - centre_z).abs() >= half_len - interior_margin_m {
+                lower_kept.push(sample);
+            }
+        }
+        let mut upper = Vec::new();
+        for x in (-80..=80).step_by(4) {
+            upper.push([x as f32, upper_y, centre_z]);
+        }
+
+        let mut kept_samples = lower_kept;
+        kept_samples.extend(upper.iter().copied());
+        let mut pulled_samples = lower_all;
+        pulled_samples.extend(upper.iter().copied());
+
+        let mound = GalleryMound {
+            x: 0.0,
+            z: centre_z,
+            dir_x: 0.0,
+            dir_z: 1.0,
+            base_y: lower_y - relief::ROAD_BED_CLEARANCE_M,
+            slope_y: 0.0,
+            half_length_m: half_len,
+            cliff_side: 0,
+            peak_height_m: peak_h,
+        };
+
+        let mut kept = Field::new(&kept_samples, 7);
+        kept.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+        let kept_crossing_before_fill = kept.height(0.0, centre_z);
+        kept.set_gallery_mounds(vec![mound]);
+
+        let mut pulled = Field::new(&pulled_samples, 7);
+        pulled.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+        let pulled_crossing_before_fill = pulled.height(0.0, centre_z);
+        pulled.set_gallery_mounds(vec![mound]);
+
+        let (kept_dist, kept_road_y) = kept.road(0.0, centre_z);
+        assert!(
+            kept_dist < 1.5,
+            "kept roadbed at the crossing should sit on the upper road, dist={kept_dist:.3}"
+        );
+        assert!(
+            (kept_road_y - (upper_y - relief::ROAD_BED_CLEARANCE_M)).abs() < 0.2,
+            "kept roadbed Y at the crossing should match the upper road ({kept_road_y:.3})"
+        );
+        let kept_crossing = kept.height(0.0, centre_z);
+        assert!(
+            (kept_crossing - kept_crossing_before_fill).abs() < 0.15,
+            "upper road must stay clear of tunnel fill ({kept_crossing:.3} vs {kept_crossing_before_fill:.3})"
+        );
+        assert!(
+            kept_crossing > lower_y + 10.0,
+            "upper road must stay well above the lower tunnel ({kept_crossing:.3} vs lower {lower_y:.2})"
+        );
+
+        assert!(
+            pulled_crossing_before_fill < kept_crossing_before_fill - 3.0,
+            "interior tunnel samples must pull the crossing roadbed down ({pulled_crossing_before_fill:.3} vs kept {kept_crossing_before_fill:.3})"
+        );
+
+        for x in [-40.0_f32, 40.0] {
+            let upper_h = kept.height(x, centre_z);
+            assert!(
+                (upper_h - kept_crossing).abs() < 0.35,
+                "upper road at x={x} must stay clear ({upper_h:.3} vs crossing {kept_crossing:.3})"
+            );
+        }
+
+        let roof_z = centre_z + 20.0;
+        let roof_h = kept.height(0.0, roof_z);
+        let (_, lower_road_y) = kept.road(0.0, centre_z - half_len - 12.0);
+        assert!(
+            roof_h >= lower_road_y + 12.0,
+            "tunnel roof beside the crossing must still fill ({roof_h:.2} vs lower road {lower_road_y:.2})"
+        );
+        let approach_h = kept.height(0.0, centre_z + half_len + 12.0);
+        assert!(
+            (approach_h - lower_road_y).abs() < 0.35,
+            "lower approach past the portal must stay at the lower road ({approach_h:.3} vs {lower_road_y:.3})"
+        );
+        assert!(
+            !kept.in_terrain_hole(0.0, centre_z),
+            "crossing over the barrel must keep a solid roof, not a portal hole"
         );
     }
 }

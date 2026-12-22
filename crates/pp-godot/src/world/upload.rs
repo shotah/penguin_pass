@@ -22,8 +22,8 @@ use crate::theme::Theme;
 use super::bake::{
     CenterPoint, PreparedBridge, PreparedChunkMesh, PreparedClosedWorld, PreparedEndlessWorld,
     PreparedFurniture, PreparedGalleryPiece, PreparedHut, PreparedMassif, PreparedMountPenguin,
-    PreparedPost, PreparedRiver, PreparedRoadRun, PreparedScatterChunk, RoadRunKind,
-    ScatterInstance, closed_course_sync_ready_coords,
+    PreparedPost, PreparedRiver, PreparedRoadRun, PreparedScatterChunk, PreparedWaterKind,
+    RoadRunKind, ScatterInstance, closed_course_sync_ready_coords,
 };
 use super::landmarks::stream::LandmarkStream;
 use super::scenery::{self, ScatterMeshCache, ScatterReport};
@@ -536,8 +536,7 @@ impl ClosedSceneryUpload<'_> {
             }
             ClosedSceneryTask::River(index) => {
                 if let Some(river) = self.prepared.rivers.get(*index) {
-                    ensure_rivers_group(self.terrain_group);
-                    upload_one_river(self.terrain_group, river);
+                    super::water::upload_water_surface(self.terrain_group, river, self.theme);
                     self.loaded.rivers.insert(*index);
                     return true;
                 }
@@ -705,7 +704,7 @@ pub(crate) fn build_closed_scenery_meta(prepared: &PreparedClosedWorld) -> Close
         rivers: prepared
             .rivers
             .iter()
-            .map(|river| mesh_path_span(samples, &river.mesh))
+            .map(|river| river_path_span(samples, prepared.course.length_m(), river))
             .collect(),
         arch_m: 0.0,
     }
@@ -1030,34 +1029,6 @@ fn free_child(parent: &mut Gd<Node3D>, name: &str) {
     }
 }
 
-fn ensure_rivers_group(terrain_group: &mut Gd<Node3D>) {
-    if terrain_group
-        .get_node_or_null(&NodePath::from("Rivers"))
-        .is_none()
-    {
-        let mut group = Node3D::new_alloc();
-        group.set_name("Rivers");
-        terrain_group.add_child(&group);
-    }
-}
-
-fn upload_one_river(terrain_group: &mut Gd<Node3D>, river: &PreparedRiver) {
-    if river.mesh.positions.len() < 2 {
-        return;
-    }
-    ensure_rivers_group(terrain_group);
-    let material = super::terrain::river_water_material();
-    let mesh = mesh_util::upload_mesh(&river.mesh);
-    let mut node = MeshInstance3D::new_alloc();
-    node.set_name(&format!("River_{}", river.id));
-    node.set_mesh(&mesh);
-    node.set_surface_override_material(0, &material);
-    node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-    if let Some(mut group) = terrain_group.try_get_node_as::<Node3D>("Rivers") {
-        group.add_child(&node);
-    }
-}
-
 fn ensure_galleries_group(scenery_parent: &mut Gd<Node3D>) {
     if scenery_parent
         .get_node_or_null(&NodePath::from("Galleries"))
@@ -1259,14 +1230,42 @@ fn nearest_center_distance(samples: &[CenterPoint], x: f32, y: f32, z: f32) -> f
 }
 
 #[must_use]
+fn river_path_span(
+    samples: &[CenterPoint],
+    course_length_m: f64,
+    river: &PreparedRiver,
+) -> (f64, f64) {
+    match &river.kind {
+        PreparedWaterKind::WaterTable { .. } => (0.0, course_length_m),
+        PreparedWaterKind::Ribbon { centerline, .. } => {
+            if centerline.is_empty() {
+                return (0.0, 0.0);
+            }
+            let mut lo = f64::MAX;
+            let mut hi = f64::MIN;
+            for pos in centerline {
+                let d = nearest_center_distance(samples, pos[0], pos[1], pos[2]);
+                lo = lo.min(d);
+                hi = hi.max(d);
+            }
+            if lo > hi { (0.0, 0.0) } else { (lo, hi) }
+        }
+    }
+}
+
+#[must_use]
 fn mesh_path_span(samples: &[CenterPoint], mesh: &super::bake::MeshData) -> (f64, f64) {
-    if mesh.positions.is_empty() {
+    points_path_span(samples, &mesh.positions)
+}
+
+fn points_path_span(samples: &[CenterPoint], points: &[[f32; 3]]) -> (f64, f64) {
+    if points.is_empty() {
         return (0.0, 0.0);
     }
     let mut lo = f64::MAX;
     let mut hi = f64::MIN;
-    for (index, pos) in mesh.positions.iter().enumerate() {
-        if index.is_multiple_of(4) || index + 1 == mesh.positions.len() {
+    for (index, pos) in points.iter().enumerate() {
+        if index.is_multiple_of(4) || index + 1 == points.len() {
             let d = nearest_center_distance(samples, pos[0], pos[1], pos[2]);
             lo = lo.min(d);
             hi = hi.max(d);

@@ -8,6 +8,8 @@ pub mod furniture;
 pub mod gallery;
 pub(crate) mod geom;
 pub mod horizon;
+mod kit_occupancy;
+pub mod occupancy;
 pub mod rivers;
 pub mod road;
 pub mod scenery;
@@ -15,3 +17,4 @@ pub mod terrain;
 pub mod types;
 
 pub use bake::*;
+pub use occupancy::lint_road_occupancy;

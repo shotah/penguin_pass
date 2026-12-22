@@ -35,8 +35,8 @@ use serde_json::{Value, json};
 
 use crate::elevation::{Span, balance, print_spans};
 use crate::features::{
-    WATER_TABLE_Y, build_crossings, build_galleries, build_named_segments, build_rivers,
-    report_crossings, report_galleries,
+    build_crossings, build_galleries, build_named_segments, build_rivers, report_crossings,
+    report_galleries,
 };
 
 const MIN_PLAN_CLEARANCE_220_M: f64 = 115.0;
@@ -455,10 +455,16 @@ fn course_json(
     extras: &CourseExtras<'_>,
 ) -> Value {
     let mut obj = json!({
+        "badge_id": "penguin_pass",
+        "catalog": {
+            "builtin": true,
+            "order": 0,
+        },
         "name": "Penguin Pass",
         "description": "16.5 km flagship alpine grand tour: bilateral Swiss resort village, creek bridge, winding pine gorge, stone viaducts, compound pass hairpins, snowline avalanche gallery, snowy Col du Pingouin summit ridge, rock tunnel, and a fast carving canyon descent back to the finish arch.",
+        "layout_seed": 1,
+        "records_key": "route:penguin_pass",
         "start": {"x": start_x, "z": start_z, "heading_rad": PI},
-        "water_table_y": WATER_TABLE_Y,
         "segments": built.segments,
         "grade": spans.iter().map(Span::json).collect::<Vec<_>>(),
         "crossings": extras.crossings,

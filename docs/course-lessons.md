@@ -14,18 +14,41 @@ add new findings at the end of every course build.
 - **Never run a long narrow `river` channel parallel to a road inside a
   `water_table_y` basin.** Raising river bank lips inside a flat valley lake
   creates floating green aqueduct levees in the middle of the water.
-- **Do instead:** Use a single flat `water_table_y` for the valley lake, and
-  keep authored `rivers` as **short, perpendicular inlet/outlet channels
-  strictly spanning each bridge** (e.g., `mill_outlet`, `north_inlet`,
-  `west_outlet` on Millbrook Crossing).
-- **Down-carve only on water-table courses (and no levee berms on non-water-table rivers):**
+- **Do instead for a valley lake:** Use a single flat `water_table_y` for the
+  basin. Inlet and outlet rivers still belong to the world: they enter the
+  lake, pass the bridge, and continue until they leave sight or meet the
+  water table. Do **not** author them as short stubs that start and end beside
+  the deck. Joining that flat basin counts as a valid river end—the far end
+  does not have to run past the road if it opens into the lake. Millbrook
+  Crossing and Redrock Caldera keep a flat `water_table_y` with world-length
+  inlet/outlet rivers that meet the table. Penguin Pass omits `water_table_y`
+  so `village_creek` is a sloped dry-bank ribbon through the resort, not a
+  flooded valley lake.
+- **Rivers and crevasses are course/world owned.** A watercourse or crevasse
+  runs its natural length through the landscape. The road may cross it. The
+  feature must still read upstream and downstream after the rider leaves the
+  bridge. If the channel or gorge ends while still in view of the road, the
+  land looks chopped for the crossing.
+- **Down-carve only, and keep water under the earth:**
   When `water_table_y` is `Some(wy)`, `Field::with_rivers` must strictly
   down-carve (`height.min(target)`) and smoothly submerge low valley levee
   strips (`height < wy + 3 m`, away from dry road shoulders) into the water
   table so no dry ribbon floats between the road and the lake. Even when
   `water_table_y` is `None`, never raise artificial floating levee berms above
-  natural ground (`lip_y <= natural_height`), and smoothly taper river ends
-  (`river_end_taper`, `~10 m`) so creek cuts blend cleanly into hillsides.
+  natural ground, clamp resolved `water_y` under the adjacent bank, and
+  smoothly taper river ends (`river_end_taper`) so creek cuts blend cleanly
+  into hillsides. The visible water ribbon is built in Godot from the
+  resolved centreline; it carries no land.
+- **Water flows downhill only:** Pick a top (source or high lake inlet) for
+  each river and author downstream. Along the centreline, `water_y` must never
+  increase. A `water_table_y` basin is one flat lake: inlets arrive at or
+  above it, outlets leave at or below it and continue down—the lake itself
+  does not climb. If the channel must cross a hill, cut the hill so the water
+  stays at or below the upstream surface; do not let the ribbon climb the
+  slope. A water tunnel or culvert through the hill is fine only when exit
+  height is at or below entry height. Per-point bank clamping is not enough:
+  after clamp, the resolved ribbon must still be monotonically
+  non-increasing downstream.
 - **Keep elevated viaduct streams on valley water-table courses:**
   `plan_bridges` omits legacy cul-de-sac creek props only when the bridge's
   gorge floor sits near or below `water_table_y + 2.0 m` (valley lake bridges).
@@ -67,6 +90,13 @@ add new findings at the end of every course build.
   `road_bank_rad_per_centerline_sample`). If you leave the lower tunnel samples
   in `RoadBed`, the lower road pulls the terrain heightfield down right through
   the upper Figure-8 road!
+- **A tunnel is a continuous tube:** Roof, walls, and
+  floor. The tube interior is the authored `pp_rock_tunnel_*` mesh.
+  `Field::height` is a heightfield, one Y per XZ, so it cannot hold a roof
+  and a floor at the same XZ. Fill raises the mountain over the road.
+  Terrain stays continuous around the portal masonry and meets the
+  wing-walls. See [earth-shaping.md](earth-shaping.md) and
+  [world.md](world.md).
 - **Never bake fake turf domes onto tunnel portal meshes:** Keep
   `pp_rock_tunnel_portal` pure cut-stone masonry (`±8.2 m` stepped wing-walls,
   `+8.80 m` headwall parapet, `-3.0 m` foundation skirt) and let **real
@@ -75,9 +105,12 @@ add new findings at the end of every course build.
 - **Subdivide portal doorways to `1.0 m` — never skip coarse `4 m` quads:**
   Skipping coarse `4 m` terrain quads around a tunnel entrance leaves jagged
   holes and sky gaps above the portal headwall. Instead, `bake.rs::build_chunk_mesh`
-  subdivides only the compact portal ring (`in_tunnel_portal_subdivide_zone`,
-  `±6.5 m × ±6.0 m`) into `4×4` fine `1.0 m` sub-quads (with crack-free border
-  snapping) and cuts strictly inside `in_tunnel_portal_hole` (`±4.15 m`).
+  subdivides only the compact portal ring (`in_tunnel_portal_subdivide_zone`)
+  into fine `1.0 m` sub-quads (with crack-free border snapping) and cuts
+  strictly inside `in_tunnel_portal_hole`. The leftover hole is the doorway
+  only, where the heightfield cannot close the opening. The along-road span
+  of that leftover hole was tightened. The tunnel is the continuous tube
+  around that masonry.
 
 ---
 
@@ -124,6 +157,20 @@ add new findings at the end of every course build.
 
 ---
 
+## 4b. Road occupancy in `./x course-check`
+
+- **Earth or a model on the asphalt fails the world lint:** `./x course-check`
+  runs geometry lint first, then a Godot-free world bake (`pp-world-check`)
+  that samples `Field::height` on the carriageway and checks scatter instances,
+  landmark kit model positions, and horizon hero cores against the paved
+  strip—not landmark keep-out disks.
+- **Read the metre on every finding:** `road-earth` and `road-model` are
+  **Errors** with `distance_m` set to the nearest centreline metre (plus
+  world `x`/`z` and prop id in the message). Fix the course at that distance;
+  do not silence the check.
+
+---
+
 ## 5. Startup & Heightfield Performance Budget (`./x smoke`)
 
 - **`Field::height` is the hottest loop at startup:** On the shipped
@@ -159,7 +206,17 @@ add new findings at the end of every course build.
      and any Figure-8 overpass from chase and helicopter views.
 - **Pass an absolute `--dir` path to `res://tests/shot.gd`:** Godot resolves
   relative `--dir` paths against `--path godot` (which otherwise writes into
-  `godot/target/...`).
+  `godot/target/...`). On Flatpak Godot, `/tmp` is not writable—always write
+  review PNGs under the repo `target/` tree (for example `target/shots/`) so
+  captures stay in the workspace and can be un-ignored.
+- **A chase frame cannot prove a world-length river.** River and bridge
+  review needs helicopter shots looking **left and right** of every crossing,
+  plus a village/bridge aerial where the creek meets the resort. The default
+  `./x course-shots` six-stop tour often misses bridges; capture dedicated
+  bridge aerials. Recapture after any hydrology rewrite—old
+  `target/shots/water-verify/` frames go stale. Rebuild the GDExtension after
+  regenerating `godot/routes/<id>/route.json` because built-in routes are
+  `include_str!` into the library.
 - **One focused slice per subagent:** Never bundle multiple unrelated fixes
   (e.g., water-table carving + tunnel portals + sidewalk placement) or multiple
   3D models into one worker prompt. Only `gemini-4-neon-high` may take UI
@@ -250,6 +307,12 @@ warmth or weathering differs.
   Always guard the wide flank with `road_segment_distance` so it never buries
   a nearby switchback leg, and keep the clear roadway (`|d| <= 4.35 m`) and
   open valley side (`d < 0`) strictly untouched (`0.0` lift).
+- **A cliff is a named `pp-ground` face:** slope limit, toe, and crest.
+  A heightfield cliff is a steep slope. Sharp `pp_cliff_*` meshes stay the
+  authored crease. `Field::cliff` and `set_cliffs` exist and sit on the
+  height stack after gallery mound fill. Authored courses do not yet call
+  `set_cliffs`. Avalanche gallery fill through `Field::fill` still raises
+  the uphill cliff beside the snowshed.
 
 ---
 
@@ -548,3 +611,96 @@ The course builds taught these process failures:
   road-spanning arch (`pp_sandstone_arch`, start/finish gantry) belongs
   on the centreline so the rider goes through it, with the camera
   headroom in section 9.
+- **Pin streetfront plaza kits with `parallel_to_road: false`:** Kits whose
+  front facade, `connect_road` (`dir_z: -1.0`), `sidewalk_strip`, and
+  `plaza_pad` open along local `-Z` (such as `alpine_resort_village` and
+  `shop_row`) must be pinned with `parallel_to_road: false` so local `+Z`
+  recedes away from the road. Setting `parallel_to_road: true` rotates local
+  `±X` across the carriageway, throwing wide flanking shops and trees onto
+  the asphalt while breaking curb and driveway probes; reserve
+  `parallel_to_road: true` for deep side-street layouts (such as `village`)
+  set well back from the road.
+
+## 22. Rivers and crevasses must outrun the road view
+
+- **Do not author a river as a bridge accessory.** A polyline that starts
+  and stops beside the deck still reads as a prop set from the chase camera,
+  even when the centreline is long enough to lint. The bridge crosses an
+  already-planned watercourse; do not retune the road to fit the water.
+- **Run the watercourse through the world.** Continue upstream and
+  downstream until the channel leaves sight, joins a `water_table_y`
+  lake or oasis basin, or reaches the world edge. Opening into that flat
+  table counts as a valid end—you do not need to march past the road if the
+  ribbon already meets the basin. A stub that merely stops beside the deck
+  still fails.
+- **Give crevasses and gorges their full length.** A viaduct notch that
+  opens and closes around the abutments looks chopped. Author the
+  crevasse as a landform: open mouth, run, and close or fade beyond the
+  road view.
+- **Keep the lake rule.** A `water_table_y` basin still uses one flat
+  water surface. Inlet and outlet rivers feed that lake; they do not
+  replace a world-length channel with a stub.
+- **Water flows downhill only:** From upstream to downstream, `water_y`
+  must never increase. Inlets meet the lake at or above `water_table_y`;
+  outlets leave at or below it and keep falling. Cut hills so the channel
+  stays at or below the upstream water surface (culverts only when exit
+  height ≤ entry). Per-point bank clamp must not be the only guard against
+  a ribbon that climbs a hillside—the resolved profile must stay
+  monotonically non-increasing downstream. Check both authored JSON and
+  `Field::resolved_rivers()`; `Field::resolve_river` caps each point to the
+  previous resolved height after bank clamp.
+- **Crevasses and gorges:** Viaduct notches that open and close only around
+  the abutments are still open work—full world-length crevasse runs remain
+  on the earth-shaping backlog ([earth-shaping.md](earth-shaping.md) E8
+  remainder).
+
+---
+
+## 23. Spatial river authoring and village hydrology (Penguin Pass rewrite)
+
+Retrospective from re-authoring `village_creek` and the Millbrook / Redrock
+inlet–outlet planforms. Spatial layout, sightlines, and river planforms are
+`gemini-4-neon-high` work—coding agents stay off spatial course edits.
+
+- **Author rivers on the valley floor, not with a tracer.** A
+  heading-search, compass-ray, degree-flip, or ruler-straight walk is not a
+  river. Lengthening a bridge stub by marching until `1024 m` from the road
+  produced a north–south canal on Penguin Pass, folded scribbles on Redrock,
+  and panic turns over `100°`. Place waypoints on the valley floor and
+  interpolate a smooth spline. Cross the existing bridge; do not retune the
+  road to fit the water.
+- **Water does not flow uphill.** The first polyline point is the top.
+  Authored and resolved `water_y` must be monotonically non-increasing
+  downstream. `Field::resolve_river` caps each point to the previous resolved
+  height after bank clamp. Verify authored JSON and `Field::resolved_rivers()`.
+- **Per-point bank clamp is not enough.** If the path drops into a hollow and
+  climbs the far rim, clamp-to-local-ground makes the ribbon climb. Skirt the
+  hollow on a shoulder that keeps falling, or cut the rim so the channel stays
+  at or below the upstream surface. A culvert is allowed only when exit height
+  is `<=` entry height. Culverts are documented; no new water-tunnel system
+  shipped.
+- **Penguin Pass village hydrology:** The `village-lane` terrace sits over deep
+  natural hollows north and south of the wooden bridge. A flat `water_table_y`
+  at village height floods the resort into islands with hard canal banks.
+  Walking `village_creek` through those pit centres makes resolve dip, then
+  climb back to the bridge. The creek must skirt the shallower shoulders, stay
+  downhill, and keep the chalets dry. After the rewrite Penguin Pass omits
+  `water_table_y` so the creek is a sloped dry-bank ribbon. Millbrook and
+  Redrock still use a flat lake/oasis `water_table_y`; inlets and outlets join
+  that table.
+- **Joining a `water_table_y` lake or oasis is a valid river end.** The far
+  end does not have to run `1024 m` past the road when it opens into the
+  basin. A stub beside the deck still fails.
+- **Keep the lake rule** from section 1: do not run a long narrow channel
+  parallel to the road inside a water-table basin. Lakes stay one flat surface.
+- **Still open** (record as open, not done):
+  - World-length **crevasse/gorge** carving (E8 remainder).
+  - Optional **river mesh hole** (E6) if dirt still covers water after the cut.
+  - **Tunnel continuity** (E9): fill plus continuous terrain around the
+    authored tube, meeting the wing-walls. Hole stays leftover for the
+    doorway.
+  - **Course-authored cliff faces** (E10 remainder): `Field::cliff` and
+    `set_cliffs` exist; authored courses do not yet call `set_cliffs`.
+  - **Grass/terrain shader seams** visible as long lines in aerial grass shots.
+  - A possible small **water-table pocket** near the Millbrook watermill from
+    the outer basin (investigate; do not claim fixed until shots prove it).

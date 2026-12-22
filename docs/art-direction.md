@@ -1,13 +1,20 @@
 # Art direction
 
-The visual north star is **Stylized Graphic Travel-Poster**: matte colour bands,
-crisp simplified silhouettes, layered atmospheric depth, cool shadows, and zero
-photorealistic texture noise. The look sits in the family of *Firewatch* and
-*Art of Rally*.
+The visual north star is **Handcrafted Stylized Scenic World**: bold, readable
+silhouettes paired with rich secondary form, tactile authored materials,
+directional lighting that turns shape, and layered atmospheric depth. It aims
+well above flat low-poly or generic "vibe-coded" emptiness, while stopping
+cleanly short of photorealistic uncanny valley.
 
-Indoor rides last 30–90 minutes on a Steam Deck (1280×800) or a 1080p TV. The
-game runs Godot 4.7's mobile renderer. Calm readability, eye comfort, and strong
-silhouette separation beat high-frequency detail or semi-realism.
+The look draws from stylized worlds with strong craft identity—*The Legend of
+Zelda: Breath of the Wild* / *Tears of the Kingdom*, *Lonely Mountains:
+Downhill*, *Firewatch*, and *Art of Rally*. *Firewatch*'s atmospheric colour
+layering remains an influence, not a mandate to flatten every surface into
+unlit matte poster ink.
+
+Indoor rides last 30–90 minutes on a Steam Deck (1280×800) or a 1080p TV,
+running Godot 4.7's Mobile renderer at 20–75 km/h. Calm motion readability,
+long-session eye comfort, and clear rider/road hierarchy remain non-negotiable.
 
 [ui.md](ui.md) owns the 2D interface system. [blender-assets.md](blender-assets.md)
 owns the Blender-to-Godot mesh pipeline. This document owns how the 3D world
@@ -15,13 +22,15 @@ looks.
 
 ## Visual targets
 
-These files are **2D visual targets, not screenshots of the current game** (same
-convention as [ui.md](ui.md)).
+These files are **2D mood, palette, and atmospheric composition targets, not
+screenshots of the current game** (same convention as [ui.md](ui.md)). Use them
+for biome colour harmony, lighting temperature, and horizon layering—not as a
+ceiling on geometric craft or material richness.
 
 ![Alpine morning day](img/art/concept-alpine-day.jpg)
 
-Matte colour bands on meadow and rock, cool gradient sky, stepped ridge haze,
-cool slate shadows, quiet dark road, rider as the brightest accent.
+Fresh alpine meadow and sculpted granite, cool gradient sky, stepped ridge haze,
+cool slate shadows, calm charcoal road, rider as the brightest accent.
 
 ![Alpine golden hour](img/art/concept-alpine-golden.jpg)
 
@@ -30,19 +39,20 @@ silhouette, layered aerial perspective, road still low-contrast charcoal.
 
 ![Desert day](img/art/concept-desert-day.jpg)
 
-Pale sky and desert haze, terraced mesa facets, sunlit sandstone vs canyon shadow,
-muted sage mid-values, road and rider contrast against warm ground.
+Pale sky and desert haze, stratified mesa shelves, sunlit sandstone vs canyon
+shadow, muted sage mid-values, clear road and rider contrast against warm
+ground.
 
 ![Desert sunset](img/art/concept-desert-sunset.jpg)
 
 Twilight sky bands (indigo → violet → coral horizon), rim-lit cliffs, deep
-plum-indigo shadows, rider legibility on the satin dark road.
+plum-indigo shadows, rider legibility on the dark road.
 
 ![Jungle day](img/art/concept-jungle-day.jpg)
 
 Teal-to-seafoam sky, stepped jade-mist karst spires and twin-fang peak,
-buttress-rooted kapok canopy, carved ruin stone, laterite verges with restrained
-terracotta blooms, jade river, rider clear on the quiet dark road.
+buttress-rooted kapok canopy, weathered ruin stone, laterite verges with
+restrained terracotta blooms, jade river, rider clear on the quiet dark road.
 
 ![Jungle golden hour](img/art/concept-jungle-golden.jpg)
 
@@ -52,50 +62,66 @@ cool slate-indigo road shadows keeping the cyclist legible.
 
 ## Principles
 
-1. **Matte colour blocks over photoreal grit.** Surface character comes from
-   broad facets, soft gradients, and restrained stylized textures—not photographic
-   scans.
-2. **Atmospheric depth in clean bands.** Distant ridges and mesas step back
-   smoothly into the horizon mist colour; shadows carry cool sky or twilight tint,
-   never dead grey-black.
-3. **Rider and road read first.** The road is a calm matte charcoal stage; the
-   cyclist carries the highest local contrast and accent saturation so they stay
-   legible for an hour straight and clear of the bottom HUD console.
-4. **One silhouette family.** Terrain, rocks, trees, architecture, rider, and
-   arcade props share crisp, intentional geometry—no mixing photo ground with
-   cartoon props or noisy third-party packs.
-5. **Built for 800p and motion.** Bold forms and generous minimum feature thickness
-   prevent shimmering or aliasing at Steam Deck resolution while moving at
-   20–75 km/h.
+1. **Handcrafted stylization — richer than low-poly, short of uncanny.**
+   Surfaces should feel *made*, not untextured and not photo-scanned. Give each
+   material honest tactile identity (cleaved granite, furrowed bark, lime
+   plaster, weathered oak, forged iron, damp moss, moving water) through
+   authored colour breakup, normal relief, and differentiated roughness—without
+   chasing hyper-real pore/grit detail that clashes with stylized riders or
+   turns muddy in motion.
+2. **Lighting that shows form.** Directional sunlight, cool sky or twilight
+   shadow fill, grazing rim light, and restrained roughness-driven highlights
+   let geometry turn naturally in 3D space. Water should read as wet, metal
+   should catch a controlled glint, and architecture should hold crisp shade
+   under deep eaves rather than flattening into uniform chalk.
+3. **Rider and road read first.** The road stays a calm charcoal or natural
+   surface stage; the cyclist holds the highest local contrast and accent
+   saturation so they stay effortless to track for an hour straight and clear
+   of the bottom HUD console.
+4. **One cohesive world family.** Terrain, water, rocks, foliage, architecture,
+   rider, and arcade props share one intentional `pp_*` silhouette and material
+   grammar—never uncurated mixed third-party asset packs.
+5. **Built for 800p and motion.** Invest detail in bold silhouettes, readable
+   secondary form, and low-to-mid-frequency surface texture that stays clean at
+   20–75 km/h on Steam Deck—never hair-thin cards or noisy micro-grit that
+   shimmer and alias.
+6. **Atmospheric depth in clean layers.** Distant ridges, valleys, and horizons
+   step smoothly back into tinted mist; shadows always carry cool sky or
+   twilight colour, never dead black.
 
-### Not this
+### Not slop, not uncanny
 
-| Avoid | Why | Do instead |
+Guard against both failure modes: flat, under-crafted emptiness on one side,
+and noisy or uncanny photorealism on the other.
+
+| Failure mode | What it looks like | Do instead |
 | --- | --- | --- |
-| Photorealistic tiled ground, grass, gravel textures | High-frequency noise clashes with matte props; tiles pop under motion | Matte colour-graded ground shader, soft macro variation, aerial depth bands |
-| Photoreal cloud HDR panoramas (`kloppenheim_06_puresky`) | Soft photographic clouds fight graphic silhouettes | Procedural gradient sky; optional stylized graphic clouds |
-| Glossy or specular plastic prop surfaces | Breaks the matte travel-poster contract | Full matte: `roughness >= 0.96`, specular off (see Material contract) |
-| High-frequency thin foliage cards, hair-thin stalks | Shimmer and alias at 800p at ride speed | Bold tiered clumps; minimum readable thickness on fronds and sage |
-| Crushed near-black wood or stone, blown-out snow | Loses form in shade; hurts long-session comfort | Keep albedo luminance in `0.18..0.88`; cool-tinted shadows |
-| Uncurated mixed third-party asset packs | Mixed saturation and silhouette grammar | Replace gradually with `pp_*` meshes that match this guide |
+| **Vibe-coded flat slop** | Bare boxes, cones, `subdivisions=1` blobs; flat unvaried colour blocks; blanket `roughness = 1.0` chalk on water, iron, glass, and damp rock | Sculpt secondary form (chamfers, joinery, branching, overhangs, strata); author tactile surface breakup and per-material roughness/normal response |
+| **Uncanny photoreal** | Hyper-real human anatomy/skin shaders beside stylized bikes; noisy megascan ground clutter; raw photographic HDR sky panoramas fighting the stylized sun | Keep characters, foliage, and terrain in one handcrafted stylized family; use authored stylized grain, painterly/procedural breakup, and the procedural sky + volumetric clouds |
+| **800p motion shimmer** | Hair-thin alpha foliage cards, single-pixel spokes, high-frequency photo-scan gravel/grass that boils at ride speed | Opaque sculpted foliage clusters with generous feature thickness; broad normal relief and distance-faded detail that stays calm at 20–75 km/h |
+| **Crushed contrast or eye fatigue** | Near-black wood/stone (`< 0.18` sRGB), blown-out whites, pure neon-on-black wireframe voids | Keep albedo luminance in `0.18..0.88` (up to `0.90` for snow/plaster), `COLOR_0 >= 0.55` sRGB, cool-tinted shadows, and harmonious biome palettes |
+| **Mixed asset packs** | Uncurated third-party packs with clashing scale, saturation, and silhouette grammar | Author and refine unified CC0 `pp_*` meshes and shared material libraries |
+| **Floating props on slopes** | Trees, rocks, or buildings cut flat at `Z = 0` hovering over 30–35° switchbacks | Buried roots, bedrock skirts, masonry foundations, and descending doorway sub-stairs below `Z = 0` (`origin_at_base: false`, `lift_m: 0.0`) |
 
-## Visual hierarchy (value and saturation)
+## Visual hierarchy (value, saturation, and light response)
 
-Front to back. Higher layers may use more local contrast and accent saturation.
+Front to back. Higher layers may carry stronger local contrast, accent
+saturation, and crisp specular accents; background layers stay progressively
+calmer and softer.
 
 | Layer | Role |
 | --- | --- |
 | 1. HUD and menus | [ui.md](ui.md): `ink` `#0B1220`, `snow` `#F4F8FF`, `sun` `#FFD166`, seven-step effort ramp |
-| 2. Rider and bike | `pp-rider`: highest local contrast; dark navy, white, orange kit; glacier-blue frame; satin bike highlights allowed |
-| 3. Road and verge | Matte charcoal `#343A42`–`#404752`, low saturation, crisp off-white markings `#E8ECF2`, soft blended shoulder |
-| 4. Foreground props and landmarks | Mid-value, medium saturation, crisp faceted planes: `pp_rocks`, `pp_hut`, `pp_bridge`, `pp_pines`, stylized grass and sage |
-| 5. Midground terrain | Lower saturation and frequency than foreground props; broad colour-graded slopes by altitude and slope |
-| 6. Horizon peaks, haze, and sky | Lowest contrast; stepped atmospheric depth bands melting into the horizon gradient |
+| 2. Rider and bike | `pp-rider`: highest local contrast; dark navy, white, orange kit; glacier-blue frame; satin frame and component highlights |
+| 3. Road and verge | Calm charcoal asphalt `#343A42`–`#404752` or stylized cobble/brick/gravel/dirt, crisp off-white markings `#E8ECF2`, soft blended verge, restrained wear and wet-weather sheen |
+| 4. Foreground props, landmarks, and water | Mid-value, medium saturation, rich secondary geometry and differentiated materials (stone, weathered wood, plaster, iron, glass, living water) |
+| 5. Midground terrain | Lower contrast and frequency than foreground props; ecological colour breakup, broad slope/strata relief, subtle roughness contrast (turf vs damp rock vs snow) |
+| 6. Horizon peaks, haze, and sky | Lowest local contrast; stepped atmospheric depth bands melting into the sky gradient and volumetric clouds |
 
 ## Biome palettes
 
-sRGB hex targets for `godot/themes/*.json`, `crates/pp-world/src/atmosphere.rs`, and
-Blender prop textures. Tune in engine and `./x shots`; tables are the design
+sRGB hex targets for `godot/themes/*.json`, `crates/pp-atmosphere/src/lib.rs`,
+and Blender prop textures. Tune in engine and `./x shots`; tables are the design
 intent.
 
 ### Alpine (`alpine.json`) — morning day
@@ -205,7 +231,7 @@ intent.
 
 ### Hidden unlockable course: Outrun / Synthwave (planned)
 
-Design intent: same silhouette and geometry grammar (faceted mountains, clean
+Design intent: same silhouette and geometry grammar (sculpted mountains, clean
 road, `pp-rider`), unlocked later via progression or badges, paired with the
 bundled synth tracks.
 
@@ -220,183 +246,241 @@ bundled synth tracks.
 Constraint: avoid pure neon-on-black wireframe voids. They cause eye fatigue on
 30–60 minute rides and flatten elevation and grade cues.
 
-## Shape, silhouette, and detail rules
+## Shape, silhouette, and secondary-form rules
 
 **Smoothing by default (less obvious polygons):** Apply **smooth shading
 (`face.smooth = True`) by default** on authored 3D models. Unsmoothed flat
 shading exposes raw triangle grids and makes curved, organic, and heroic
 surfaces (riders, fans, animals, foliage, snowdrifts, mountain slopes, and
-showcase landmarks) look overly polygonal and dated. Stylized graphic
-travel-poster art gets its crisp look from **bold silhouettes, clean matte
-colour bands, beveled edges, and selective sharp crease edges** (auto-smooth /
-split normals only on intentional hard corners, architectural mouldings, or
-major rock fracture arêtes)—not blanket flat-shaded triangles everywhere.
-Paint continuous smooth vertex colours across curved surfaces instead of
-per-face random colour jitter that reveals individual triangles.
+showcase landmarks) look overly polygonal and dated. Crisp stylized craft comes
+from **bold silhouettes, beveled edges, rich surface breakup, and selective
+sharp crease edges** (auto-smooth / split normals only on intentional hard
+corners, architectural mouldings, or major rock fracture arêtes)—not blanket
+flat-shaded triangles everywhere. Paint continuous smooth vertex colours across
+curved surfaces instead of per-face random colour jitter that reveals individual
+triangles.
 
-**Craftsmanship bar (a step above generic low-poly):** Stylized graphic art does
-not mean bare primitive shapes or visible raw polygons. Generic "vibe-coded"
-games stop at stacked boxes, smooth cones, and 4–5 coarse `subdivisions=1`
-icospheres; Penguin Pass aims a clear tier higher—closer to *Firewatch* or
-*Art of Rally* hero assets. We have substantial GPU headroom at 1280×800, so
-invest polygons and smooth shading into **sculptural readability**: smooth
-curved silhouettes with subtle chamfered edges and beveled stone/timber
-profiles, multi-tiered asymmetric foliage clusters with visible primary +
-secondary branching, layered architectural trim (quoins, brackets, rafters,
-recessed lintels, mullions), and organic variation. Keep forms crisp and graphic
-without falling back to toy primitives or distracting flat-shaded polygon grids.
+**Craftsmanship bar (leave generic low-poly slop behind):** Stylized art does
+not mean bare primitive shapes, untextured walls, or visible raw polygons.
+Generic "vibe-coded" worlds stop at stacked boxes, smooth cones, and coarse
+`subdivisions=1` icospheres. Penguin Pass has real GPU headroom at 1280×800 and
+targets **handcrafted secondary form** that rewards both a 300 m vista glance
+and a close-up pass from the saddle:
+- Beveled stone/timber profiles, stepped plinths, quoins, brackets, exposed
+  rafters, recessed lintels, mullions, shutters, roof ridge caps, and grounded
+  lived-in details (lanterns, flower boxes, railings, signage, stacked timber)
+  on hero architecture.
+- Multi-tiered asymmetric foliage clusters with fluted trunks, root buttresses,
+  and visible primary + secondary branching—never lollipop blobs.
+- Weathering, moss/damp base darkening, mortar relief, bark furrows, and
+  natural colour variation so no large wall, cliff, or slope reads as empty
+  uniform plastic or chalk.
 See the smoothing rule and polygon detail floors in
 [blender-assets.md](blender-assets.md).
 
 **Heroic exaggeration — video game, not real life:** Penguin Pass is a ride
-game, not a CAD site survey. Existing `pp_*` props are clean and grounded, but
-authors should push **slightly past literal real-world scale** so silhouettes
-read heroically from the saddle and from 300 m+ away—without cartoon wobble,
-plastic sheen, crushed black crevices, or clashing neon. Three levers, always
-paired with the matte travel-poster guardrails (`0.18..0.88` sRGB albedo
-luminance, `COLOR_0 >= 0.55` sRGB AO, full matte `roughness >= 0.96`):
+game, not a CAD site survey. Push **slightly past literal real-world scale** so
+silhouettes read heroically from the saddle and from 300 m+ away—without
+cartoon wobble, greasy plastic sheen, crushed black crevices, or clashing neon.
+Pair these three levers with the albedo (`0.18..0.88` sRGB) and `COLOR_0`
+(`>= 0.55` sRGB) guardrails:
 
 | Lever | Intent | Examples |
 | --- | --- | --- |
 | **Flare** | Expressive silhouettes and readable edge grammar | Swooping steeper roof pitches and deeper eave overhangs with exposed brackets; sweeping fluted buttress roots on hero trees; bolder kerbs, chamfers, quoins, and boulder shoulders; characterful asymmetry; wind-sculpted trunk leans and dramatic branching instead of shy, boxy, literal proportions |
 | **Height** | Grander vertical reach that dwarfs the cyclist | Towering hero trees (e.g. giant 26–44 m redwoods); soaring bell spires and prouder gable peaks; dramatic cliff crags, mesa tiers, and arch undersides that stack above the road ribbon |
-| **Contrast** | Stronger separation while staying in-band matte | Sunlit upper crowns, roof caps, and ridge snow vs cool-shaded undersides; bolder bark-vs-foliage, masonry-vs-mortar, brick-vs-grout, and timber-vs-plaster steps; warmer lit faces vs cooler shadow temperature—never near-black voids or saturated acid accents |
+| **Contrast** | Stronger form separation while keeping eye comfort | Sunlit upper crowns, roof caps, and ridge snow vs cool-shaded undersides; bolder bark-vs-foliage, masonry-vs-mortar, brick-vs-grout, and timber-vs-plaster steps; warmer lit faces vs cooler shadow temperature—never near-black voids or saturated acid accents |
 
 If a mesh reads like cautious real-life CAD at thumbnail size, exaggerate flare,
 height, or contrast one more pass before export.
 
 **Road surfaces** (`asphalt`, stone **cobble**, **brick**, **gravel**, **dirt**):
-stylized road textures are part of the world, not a photographic overlay. They
-carry **readable** stone, brick, or aggregate shapes with clear mortar, rut, or
-packing contrast at matte mid-values—still visual hierarchy layer 3 (road and
-verge; the rider stays layer 2). Use restrained normal-map relief (broad facets
-and courses, not micro-grit) so the deck stays calm at 20–75 km/h on 800p without
-high-frequency noise shimmer. Asphalt stays low-saturation charcoal like today's
-ribbon; alternate surfaces swap albedo/normal pairs while keeping the same matte
-contract as props.
+stylized road textures are tactile world surfaces, not raw photographic overlays
+and not flat grey ribbons. They carry **readable** stone, brick, or aggregate
+shapes with clear mortar, rut, or packing contrast, broad normal-map relief, and
+subtle roughness variation (slightly smoother worn wheel tracks vs rougher
+shoulders, plus wet sheen in rain)—still visual hierarchy layer 3 so the rider
+stays unmistakable. Keep relief broad enough to stay calm at 20–75 km/h on 800p
+without high-frequency noise shimmer.
 
-**Rocks, cliffs, and peaks:** broad cleaved geological planes and sweeping
-arêtes with beveled ridges, smooth shading across continuous faces/snowfields,
-and selective sharp creases on true fracture edges (`~40°–55°` split angle) so
-rock reads monumental rather than noisy with raw triangle grids. No blobby
-unstructured spheres or micro-displacement.
+**Water (rivers, creeks, lakes, and shorelines):** water must read as **wet,
+depth-rich water**, not flat matte paint. Build on Mobile `DEPTH`-driven
+shoreline colour bands (translucent turquoise/jade shallows deepening to rich
+channel colour), organic shoreline foam hugging cut banks and bridge piers,
+subtle animated downstream flow and ripple relief, grazing sky fresnel, and
+controlled sun glints (distance-faded so distant lakes do not sparkle-boil at
+800p). Ground water edges with damp darkened banks, submerged cobbles, reeds,
+and bank boulders.
+
+**Rocks, cliffs, and peaks:** broad cleaved geological planes, stratified
+ledges, and sweeping arêtes with beveled ridges, smooth shading across
+continuous faces/snowfields, selective sharp creases on true fracture edges
+(`~40°–55°` split angle), and subtle weathered/mossy colour and roughness
+breakup so rock reads monumental and tactile rather than blobby or flat.
 
 **Trees and foliage:** readable multi-tiered silhouettes from 10 m to 350 m.
 Sculpted `subdivisions=2` multi-cluster broadleaf crowns with visible branching,
-dense scalloped solid-mesh conifer tiers, and lush multi-lobe bushes with woody
-base stems—never coarse 4-blob puffs or hair-thin alpha cards that shimmer at
-800p.
+dense scalloped solid-mesh conifer tiers with sunlit/shaded depth, and lush
+multi-lobe bushes with woody base stems—never coarse 4-blob puffs or hair-thin
+alpha cards that shimmer at 800p.
 
-**Architecture and crossings:** grounded buried plinths, deep roof overhangs
-with real slab thickness and exposed framing/brackets, recessed openings with
-mullions and shutters, chamfered stonework, and legible mid-tone contrast. Use
-`pp_hut`, `pp_start_arch`, and `pp_bridge` as reference.
+**Architecture and crossings:** grounded buried plinths and descending doorway
+sub-stairs, deep roof overhangs with real slab thickness and exposed
+framing/brackets, recessed openings with mullions and shutters, chamfered
+stonework, differentiated trim/metal/glass materials, and legible mid-tone
+weathering.
 
 **Terrain and horizon:** smooth, predictable roadbed within the riding corridor.
-Crisper faceted or terraced slopes and stepped horizon peaks beyond it.
+Rich ecological colour and normal breakup across meadows, farmland plots, scree,
+snow sastrugi, and damp hollows—with restrained roughness contrast where it
+helps light read terrain slope—stepping back cleanly into layered haze and
+sculpted horizon massifs.
 
-**Rider and arcade elements:** `pp-rider` keeps crisp flat-colour panels with
-subtle sheen on bibs and frame. Arcade fish collectibles (`pp_fish` and
-`pp_fish_gold`) use sculpted faceted origami meshes shaded with a translucent,
-Fresnel-lit glowing glass override in `crates/pp-godot/src/fish.rs` (backed by
-HDR-only bloom above `1.25` in `WorldEnvironment`) so pickups feel light and
-ethereal against matte world scenery. Segment arches stay graphic and
-palette-matched rather than clashing neon cartoons.
+**Rider and arcade elements:** `pp-rider` keeps crisp kit panels and satin
+frame/component PBR highlights so the rider anchors layer 2. Arcade fish
+collectibles (`pp_fish` and `pp_fish_gold`) use sculpted faceted origami meshes
+shaded with a translucent, Fresnel-lit glowing glass override in
+`crates/pp-godot/src/fish.rs` (backed by HDR-only bloom above `1.25` in
+`WorldEnvironment`) so pickups feel light and ethereal against grounded world
+scenery. Segment arches stay graphic, architectural, and palette-matched rather
+than clashing neon cartoons.
 
 ## Material and lighting contract (Blender ↔ Godot)
 
-Current engine behaviour (do not contradict in authored assets):
+### Current engine baseline vs. target contract
 
-- `crates/pp-godot/src/assets.rs` (`tune_prop_materials`) sets
-  `SpecularMode::DISABLED`, `metallic = 0.0`, `specular = 0.0`,
-  `roughness >= 0.96` on all loaded glTF props.
-- `crates/pp-godot/src/world/terrain.rs` (`TERRAIN_SHADER`) uses
-  `render_mode diffuse_burley, specular_disabled`.
-- `crates/pp-world/src/atmosphere.rs` drives sun, procedural sky, fog, and aerial
-  perspective.
+Be aware of what the engine currently enforces versus what new visual slices are
+authorized to unlock:
 
-**Albedo bounds:** keep prop texture sRGB luminance roughly `0.18..0.88`. Dark
-wood and basalt stay `>= 0.18` so matte lighting never crushes them to a black
-hole. Snow and pale plaster stay `<= 0.90` so highlights hold form.
+- **Current baseline:**
+  - `crates/pp-godot/src/assets.rs` (`tune_prop_materials`) currently forces
+    `SpecularMode::DISABLED`, `metallic = 0.0`, `specular = 0.0`, and
+    `roughness >= 0.96` on loaded static and multi-part props (`load_gltf` /
+    `part_prop`). Hero bike/rider loads (`rider_part_prop`) already preserve
+    Blender PBR roughness and metallic.
+  - `crates/pp-godot/src/world/terrain.rs` (`TERRAIN_SHADER`) and
+    `crates/pp-godot/src/world/shaders/river_water.gdshader` currently declare
+    `specular_disabled` (`river_water.gdshader` already samples Mobile `DEPTH`
+    for shoreline bands, foam, flow bands, and sky fresnel).
+  - `crates/pp-atmosphere/src/lib.rs` drives directional sun/moon lighting,
+    procedural gradient sky, volumetric clouds, fog, and aerial perspective.
+- **Target contract (what assets and upcoming visual slices build toward):**
+  - **Drop the universal full-matte clamp.** Author honest stylized PBR
+    materials in Blender glTFs (per-surface roughness, metallic, and optional
+    normal/roughness maps) rather than forcing `roughness = 0.96, specular = 0`
+    across every noun.
+  - Upcoming engine/shader slices are explicitly authorized to relax
+    `tune_prop_materials` so props honour authored roughness, metallic, and
+    normal maps (with sane anti-plastic guardrails rather than disabling
+    specular outright), and to add controlled specular/roughness response to
+    water, roads, and terrain where it reveals form without 800p shimmer.
+  - Until the `tune_prop_materials` slice lands, continue ensuring primary
+    readability holds in albedo contrast and geometric relief so props look good
+    both today and once specular/roughness unlocks.
 
-**Vertex colour AO (`COLOR_0`):** glTF exports linear `COLOR_0`. Keep painted sRGB
-AO at `>= 0.55–0.66` (~`0.17+` linear) so shaded bases and inner crowns stay rich
-rather than turning black.
+### Stylized PBR roughness and metallic bands
 
-**Texture rule:** subtle low-frequency stylized grain, stone courses, strata
-bands, or soft colour gradients at 512×512 (or 1K max for hero architecture). No
-raw photoreal photographs. Name tileable textures in
-`godot/assets/penguin-pass/textures/` after the **surface material**
-(`<material>_<variant>.png`), never after the individual building or prop, and
-reuse existing material PNGs before creating new ones (see
-[blender-assets.md](blender-assets.md#textures)).
+Use material contrast deliberately so wood, stone, plaster, iron, glass, and
+water feel distinct in sunlight without slipping into wet plastic:
 
-**Preview rule:** inspect every Blender prop under neutral matte daylight, then
-in-game with `./x shots` (see [blender-assets.md](blender-assets.md)).
+| Surface family | Target roughness | Metallic | Notes |
+| --- | --- | --- | --- |
+| Lime plaster, adobe, dry thatch, foliage crowns, dry soil | `0.80 – 0.94` | `0.0` | Soft matte-diffuse; foliage may use `LAMBERT_WRAP` for lush sunlit penetration |
+| Dry granite, sandstone, ashlar masonry, tree bark, raw weathered timber | `0.72 – 0.88` | `0.0` | Broad normal relief and subtle crevice darkening; catches soft directional turn |
+| Satin painted wood, glazed roof tiles, damp/mossy rock, worn cobble/asphalt tracks, snow crust | `0.45 – 0.70` | `0.0` | Subtle grazing sheen that reveals curvature and weather without looking greasy |
+| Forged iron, weathered copper, brass finials, steel bridge trusses | `0.38 – 0.65` | `0.60 – 0.90` | Restrained metallic highlight; avoid noisy mirror chrome at 800p |
+| Architectural window glass | `0.18 – 0.35` | `0.0` | Warm painted interior tone + subtle sky reflection, never an empty black square |
+| Water (rivers, lakes, ponds) | `0.12 – 0.30` | `0.0` | Depth bands, shoreline foam, animated ripple normals, sky fresnel, distance-faded sun glints |
+| Rider & bike (`pp-rider` / `rider_part_prop`) | `0.25 – 0.85` | Frame/parts as authored | Satin painted frame, metallic drivetrain, crisp matte/satin kit fabrics |
+
+### Albedo, vertex AO, and textures
+
+- **Albedo bounds:** keep prop texture sRGB luminance roughly `0.18..0.88`. Dark
+  wood, iron, and basalt stay `>= 0.18` so shadows never crush them to a black
+  hole. Snow and pale plaster stay `<= 0.90` so sunlit highlights hold form.
+- **Vertex colour AO (`COLOR_0`):** glTF exports linear `COLOR_0`. Keep painted
+  sRGB AO at `>= 0.55–0.66` (`>= 0.27` linear) so shaded bases, eaves, and
+  inner crowns stay rich and colour-tinted rather than turning black.
+- **Textures & detail maps:** author stylized painterly or procedural surface
+  textures—stone courses, mortar joints, weathered timber grain, plaster troweling,
+  bark fissures, strata bands, moss/age breakup—paired with optional broad
+  **normal maps** and **roughness maps** when they improve form readability.
+  Standard tileable maps stay `512×512` (up to `1024×1024` for hero architecture
+  and road decks). Raw unedited high-frequency photographic scans that repeat
+  visibly or shimmer at `1280×800` remain out. Name tileable textures in
+  `godot/assets/penguin-pass/textures/` after the **surface material**
+  (`<material>_<variant>.png` or canonical `mat_*.png`), never after an
+  individual building or prop, and reuse existing material PNGs before creating
+  new ones (see [blender-assets.md](blender-assets.md#textures)).
+- **Preview rule:** inspect every Blender prop under neutral daylight, then
+  in-game with `./x shots` (see [blender-assets.md](blender-assets.md)).
 
 ## Current state vs. target (migration map)
 
-The shipped flagship is the 16.5 km Penguin Pass overhaul ([course.md](course.md));
+The shipped flagship is the Penguin Pass overhaul ([course.md](course.md));
 world-building retrospectives and architecture live in
 [course-lessons.md](course-lessons.md) and [world-building.md](world-building.md).
 Future rider and bike variety (human builds, unlockable character riders, and
 bike frame classes) is scoped in [rider-direction.md](rider-direction.md).
 
-| Area | Current status | Next step to match target |
+| Area | Current status | Next step to reach craft target |
 | --- | --- | --- |
-| UI ([ui.md](ui.md)) | Matches (`ink` / `snow` / `sun` palette) | None for 3D polish |
-| Rider (`pp-rider`) | Matches silhouette and flat-colour style | Keep kit accents in hierarchy band 2 |
-| Original Blender props (`pp_rocks`, `pp_hut`, `pp_bridge`, `pp_water`) | Mostly aligned | Tune textures toward restrained matte bands |
-| Conifers (`pp_pines`) | Aligned — solid matte scalloped tiers (`pp_pine_1`–`pp_pine_8`, `alpha_cutout: false`, buried roots) plus distant `pp_forest_clump_pine_*` layers | None for bough-card removal; tune crown contrast against terrain as biomes evolve |
-| Sky | Aligned — all built-in themes (`alpine`, `desert`, `farmland`, `jungle`) set `"panorama": "none"`, using the procedural gradient sky plus the volumetric `Clouds` dome and `CloudWisps` valley mist (`kloppenheim_06_puresky_2k.hdr` remains catalogued in `godot/assets/manifests/ground.json` unused) | Tune sky and cloud palette curves per time-of-day stage; retire the unused `sky_morning` HDR in a future asset cleanup |
-| Terrain (`TERRAIN_SHADER`) | Aligned — procedural matte colour-graded shader (`diffuse_burley, specular_disabled`) with biome macro variation, triplanar cliffs, sastrugi snow, furrowed farmland, drifting cloud shadows, and two-stage ridge/valley haze (no tiled photo ground textures sampled) | Tune per-biome palette and haze balance in `./x shots`; retire unused legacy ground photo maps from `third_party/` in a future asset cleanup |
-| Scatter flora (`pp_*`, formerly Quaternius / Kenney) | Aligned — all third-party 3D scatter packs are removed; `alpine`, `desert`, `farmland`, and `jungle` scatter only original CC0 `pp_*` trees, tufts, shrubs, flowers, rocks, wheat, cacti, and distant forest clumps | None for pack replacement; keep new biome scatter kits on the same matte, buried-root `pp_*` contract |
-| Deadwood scatter | Stylized `pp_dead_tree_*` and `pp_dead_bush_*` (`pp_deadwood.py`) ship on `alpine.json`, `desert.json`, and `farmland.json` | Tune desert/alpine deadwood density and palette against terrain matte bands |
-| Horizon silhouettes (alpine massifs & Mount Penguin; desert mesa & volcano) | Alpine aligned — annular ridged base range (`128 × 24`), two depth rings of sculpted `pp_massif_*` peaks, and rebuilt `pp_mount_penguin` ship; desert still uses procedural banded mesa and smoking volcano cone (farmland stays open sky) | Optionally replace procedural desert mesa/volcano with layered Blender silhouettes matching the alpine massif grammar |
-| Jungle biome kit ([jungle-kit.md](jungle-kit.md)) | Aligned — `jungle_canopy`, tropical audio, hot climate, snow-free karst amphitheatre, dock pair, basalt and understory scatter, and the landmark kits. `PENGUIN_PASS_THEME=jungle` verify shots passed | N7 flagship course per [jungle-kit.md](jungle-kit.md) |
-| Arcade props (`pp_fish`, `pp_segment_arch`, `pp_finish_arch`) | Aligned — faceted origami `pp_fish` / `pp_fish_gold` use the translucent Fresnel glass shader (`FISH_SHADER`) in glacier / `sun` / `ember`; Blender gantries use `ink` / `snow` / `sun` / `ember` | Optional biome-specific segment arch variants beyond the alpine stone/timber gantry |
+| UI ([ui.md](ui.md)) | Aligned (`ink` / `snow` / `sun` palette) | None for 3D world polish |
+| Rider (`pp-rider`) | Aligned silhouette and PBR highlights (`rider_part_prop` preserves roughness/metallic) | Expand builds, character riders, and frame variants per [rider-direction.md](rider-direction.md) |
+| Prop material pipeline (`assets.rs` `tune_prop_materials`) | Currently clamps all non-rider props to `SpecularMode::DISABLED`, `metallic = 0`, `roughness >= 0.96` | Lift blanket matte clamp to honour authored glTF roughness, metallic, and normal maps with anti-plastic floors |
+| Architecture & landmarks (`pp_hut`, `pp_bridge`, village/arroyo/jungle kits) | Grounded silhouettes and buried plinths; authored under the old full-matte lock | Upgrade material differentiation (iron, glass, timber, roof tile, damp stone), normal relief, and lived-in secondary trim on revision passes |
+| Foliage & trees (`pp_pines`, `pp_redwoods`, `pp_foliage`, `pp_jungle`, shrubs) | Solid opaque buried-root silhouettes with zero alpha-card shimmer | Enrich secondary branching, bark/crown surface breakup, and sunlit/shaded canopy depth |
+| Water (`river_water.gdshader`) | Mobile `DEPTH` shoreline bands, foam, downstream flow streaks, and soft sky fresnel restored (`specular_disabled` today) | Add animated ripple normals, controlled distance-faded sun glints, and darkened wet-bank transitions |
+| Terrain (`TERRAIN_SHADER`) | Procedural colour-graded shader (`diffuse_burley, specular_disabled`) with biome macro variation, triplanar cliffs, sastrugi snow, furrowed farmland, cloud shadows, and two-stage haze | Deepen ecological breakup, rock/turf transitions, and restrained roughness/light response (snow crust, damp rock, scree) without 800p shimmer |
+| Road surfaces (`road_*`, `trail_*`) | Stylized albedo + normal decks for cobble, brick, gravel, dirt, and trails | Add subtle roughness/wear variation (wheel tracks, mortar, rain wetness) while keeping layer 3 calm |
+| Sky & atmosphere (`pp-atmosphere`) | Procedural gradient sky, volumetric `Clouds` dome, `CloudWisps` valley mist, celestial sun/moon/stars | Tune per-time-of-day light temperature, fill contrast, and haze balance so form reads crisply across all weather stages |
+| Scatter flora (`pp_*`) | All third-party scatter packs removed; unified CC0 `pp_*` flora with buried roots | Keep new biome scatter on the unified `pp_*` contract while raising secondary form and material richness |
+| Horizon silhouettes | Sculpted Blender alpine massifs + `pp_mount_penguin`; procedural desert mesa/volcano | Optionally upgrade desert mesa/volcano to layered Blender silhouettes with stratified detail |
+| Arcade props (`pp_fish`, `pp_segment_arch`, `pp_finish_arch`) | Translucent Fresnel glass `pp_fish`; architectural stone/timber gantries | Optional biome-specific segment arch variants with differentiated wood/stone/metal materials |
 
 ## Asset and scene review checklist
 
 Apply to every Blender preview and `./x shots` frame before adding a row to the
 matching family file under `godot/assets/manifests/` or a theme JSON.
 
-1. **Silhouette:** reads clearly at thumbnail size and at 1280×800 in motion; no
-   hair-thin spokes or single-pixel edges.
-2. **Matte:** no visible specular hit or plastic sheen on rock, wood, or ground
-   (bike frame sheen on the rider is allowed).
-3. **Albedo range:** darkest painted surface not below ~`0.18` sRGB luminance;
-   brightest not above ~`0.90` except deliberate snow or markings.
-4. **Vertex AO:** `COLOR_0` darks not below ~`0.55` sRGB where the mesh should
-   still read as coloured, not void.
-5. **Palette:** hues sit in the active biome table (or Outrun table when that
-   course ships); no off-theme neon or grey mud.
-6. **Hierarchy:** rider and road win over props; props win over midground terrain;
-   sky and haze stay lowest contrast.
-7. **Atmosphere:** distant objects take haze and cool (or twilight) shadow tint;
-   no dead `#000000` fill in crevices.
-8. **Consistency & smoothing:** smooth shading applied by default with less
-   obvious polygons—selective sharp creases only on intentional hard edges
-   (architectural corners, primary rock arêtes, beak/trim seams), no raw
-   triangle-grid faceting or per-face random colour jitter on curved or heroic
-   surfaces, and no photoreal photo texture on the same scatter tile as a
-   graphic prop.
-9. **Road-corridor clearance:** non-spanning landmarks and scatter must never
-   encroach within `7.5 m + footprint_radius_m * scale` of the road centreline
-   (`4.5 m` ribbon half-width + `3.0 m` verge margin); distant backdrop meshes
-   (like the alpine horizon amphitheatre) must stay strictly outside the course
-   bounding radius; sloped bridges/viaducts must align their pitch flush with
-   the road surface.
-10. **Slope grounding & detail floor:** every hillside prop (trees, bushes,
-    rocks, cliffs, buildings, walls, fences, arches, markers) must carry buried
-    roots, bedrock skirts, or masonry footings below `Z = 0` per the table in
-    [blender-assets.md](blender-assets.md) (`origin_at_base: false`,
-    `lift_m: 0.0`) with zero floating edges on 35° slopes, and every asset must
-    meet the raised polygon & craftsmanship floors in
-    [blender-assets.md](blender-assets.md) (sculpted multi-cluster foliage,
-    chamfered profiles, layered trim/branching—never bare primitive or
-    `subdivisions=1` toy blobs).
-11. **Heroic flare, height, and contrast:** silhouette reads boldly at thumbnail
-    and at 300 m—not timid real-world CAD. Steeper roofs, deeper overhangs, taller
-    hero verticals, and stronger sunlit-vs-shade value separation within matte
-    albedo and `COLOR_0` bounds.
+1. **Silhouette & secondary form:** reads boldly at thumbnail size and at
+   1280×800 in motion, and holds up close to the rider with genuine secondary
+   craft (bevels, trim, branching, overhangs, strata)—never bare primitives,
+   coarse blobs, or hair-thin single-pixel shimmer.
+2. **Material identity & light response:** distinct surfaces read differently in
+   sunlight (chalky plaster vs weathered wood vs cleaved stone vs forged iron vs
+   glass vs wet water)—neither flat uniform chalk everywhere nor greasy plastic
+   sheen.
+3. **Tactile surface breakup without shimmer:** authored grain, weathering,
+   mortar/bark detail, or normal relief breaks up flat planes while staying calm
+   at 20–75 km/h on 800p (no noisy raw photo-scan boil or obvious tile seams).
+4. **Stylized, not uncanny:** stays cohesive with `pp-rider` and the `pp_*`
+   world family; no hyper-real uncanny clashes and no uncurated mixed
+   third-party pack styles.
+5. **Albedo range & vertex AO:** darkest painted surface `>= ~0.18` sRGB
+   luminance, brightest `<= ~0.90` outside deliberate snow or markings; `COLOR_0`
+   darks `>= ~0.55` sRGB (`>= 0.27` linear) so shaded crevices stay rich, never
+   crushed black.
+6. **Palette & atmosphere:** hues sit in the active biome table (or Outrun table
+   when that course ships); no off-theme acid neon or muddy grey; distant layers
+   take aerial haze and cool (or twilight) shadow tint.
+7. **Hierarchy:** HUD and rider/bike win over road; road reads cleanly over
+   foreground props; foreground props win over midground terrain; sky and haze
+   stay lowest local contrast.
+8. **Consistency & smoothing:** smooth shading applied by default with selective
+   sharp creases only on intentional hard edges (architectural corners, primary
+   rock arêtes, trim seams), outward normals (`0` inverted closed shells), and
+   no raw triangle-grid confetti or per-face random colour jitter on curved
+   surfaces.
+9. **Road-corridor clearance:** non-spanning landmarks and scatter stay clear of
+   the road centreline (`7.5 m + footprint_radius_m * scale` rural; `3.8 m` for
+   snug urban town kits); horizon meshes stay strictly outside the course
+   bounding radius; sloped bridges/viaducts align flush with the road surface.
+10. **Slope grounding & detail floor:** every hillside prop carries buried
+    roots, bedrock skirts, masonry footings, and descending doorway sub-stairs
+    below `Z = 0` per [blender-assets.md](blender-assets.md)
+    (`origin_at_base: false`, `lift_m: 0.0`) with zero floating on 35° slopes,
+    and meets or exceeds the polygon & craftsmanship floors in
+    [blender-assets.md](blender-assets.md).
+11. **Heroic flare, height, and contrast:** expressive, confident proportions
+    that read from the saddle and from 300 m+ away—not timid real-world CAD.
