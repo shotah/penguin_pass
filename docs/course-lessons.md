@@ -627,6 +627,11 @@ The course builds taught these process failures:
   and stops beside the deck still reads as a prop set from the chase camera,
   even when the centreline is long enough to lint. The bridge crosses an
   already-planned watercourse; do not retune the road to fit the water.
+- **Place bridge crossings on the baked ride centreline.** Built-in
+  generators that still author `segments` and `grade` bake a `[x, y, z]`
+  centreline before ship. River splines must take deck centres and road
+  tangents from `position_at` / `tangent_at` on that baked course at the
+  crossing `start_m` + `length_m` / 2—not on the pre-bake skeleton curve.
 - **Run the watercourse through the world.** Continue upstream and
   downstream until the channel leaves sight, joins a `water_table_y`
   lake or oasis basin, or reaches the world edge. Opening into that flat

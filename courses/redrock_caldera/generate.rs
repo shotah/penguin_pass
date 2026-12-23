@@ -1264,13 +1264,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     let skel_course = Course::from_str(&skel_val.to_string())?;
 
-    let b1 = bridge_slot(&skel_course, b1_start_m, BRIDGE1_LEN_M);
-    let b2 = bridge_slot(&skel_course, b2_start_m, BRIDGE2_LEN_M);
-    let b3 = bridge_slot(&skel_course, b3_start_m, BRIDGE3_LEN_M);
+    // Rivers must pass under the ridden centreline, not the pre-bake skeleton curve.
+    let mut skel_baked = skel_val.clone();
+    bake_centerline_into_route(&skel_course, &mut skel_baked)?;
+    let ride_course = Course::from_str(&serde_json::to_string(&skel_baked)?)?;
+
+    let b1 = bridge_slot(&ride_course, b1_start_m, BRIDGE1_LEN_M);
+    let b2 = bridge_slot(&ride_course, b2_start_m, BRIDGE2_LEN_M);
+    let b3 = bridge_slot(&ride_course, b3_start_m, BRIDGE3_LEN_M);
     let summit_m = h_to_3d(&grade_summary.spans, lap_m, grade_summary.summit_mid_h);
 
     let layout = CourseLayout {
-        course: skel_course,
+        course: ride_course,
         lap_m,
         water_table_y: WATER_TABLE_Y,
         b1,

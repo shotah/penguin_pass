@@ -31,7 +31,7 @@ Written in Rust. Built with Godot Engine. Compiled for Windows, macOS, and Linux
 [![CI](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml/badge.svg)](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<img src="docs/img/shots/showcase/ride-together.png" alt="Chase view riding together through Millbrook Market Square with Alex 8 metres ahead, the Riders chip listing five riders, Town Hall, church spire, and Mount Penguin behind." width="800">
+<img src="docs/img/shots/showcase/ride-together.png" alt="Chase view riding together through Millbrook Market Square with Drew, Casey, Blake, and Alex ahead, the Riders card, the corner minimap, Town Hall, church spire, and Mount Penguin behind." width="800">
 
 ## Gameplay trailer
 
@@ -40,6 +40,20 @@ Written in Rust. Built with Godot Engine. Compiled for Windows, macOS, and Linux
 ▶ [Watch the 44-second gameplay trailer on the website](https://shotah.github.io/penguin_pass/#trailer) (or open [docs/img/trailer.mp4](docs/img/trailer.mp4) directly). Regenerated with `./x trailer`.
 
 ## What's new
+
+### Ride minimap, riders list & coach announcer
+
+The ride HUD has a corner plan-view minimap, on by default. It shows where
+you are on the loop, paints the road ahead by grade, and marks other riders
+as dots. The map faces your direction; click **D** or **N** in the corner to
+toggle north-up for the session. Turn the map off with **Settings →
+Minimap**. Below the map, a **Riders** chip lists nearby pace bots on solo
+rides and neighbours in ride-together, with signed gaps; your row shows
+local watts, and computer riders also show watts. A coach announcer speaks
+sparse ride cues — not voice chat. Pick **Settings → Announcer**: Off, Male,
+Male reduced, Female, or Female reduced (default Male). Workout steps can
+get spoken prompts; workout text still appears on the console. Details are
+in [docs/minimap.md](docs/minimap.md) and [docs/voice.md](docs/voice.md).
 
 ### Live day & night, Sun, Moon, volumetric clouds & weather
 
@@ -96,8 +110,9 @@ frame plan is in [docs/rider-direction.md](docs/rider-direction.md).
 
 Host a ride on your home network, join by address, or pick a session that
 appears on the LAN. Group ride and race modes welcome up to sixteen riders,
-and their wheels give you a draft — with no servers and no account.
-Details are in [docs/multiplayer.md](docs/multiplayer.md). So far this has
+and their wheels give you a draft — with no servers and no account. The
+**Riders** chip under the minimap lists neighbours with signed gaps. Details
+are in [docs/multiplayer.md](docs/multiplayer.md). So far this has
 been checked between two copies of the game on one machine; riding
 together across two different machines on a real network has not been
 verified yet.
@@ -109,7 +124,7 @@ forest or open desert, a little steeper than the road version and with
 sharper descents. Course notes and themes are in
 [docs/course.md](docs/course.md).
 
-<img src="docs/img/shots/showcase/gravel-ride.png" alt="Rider on a gravel trail through alpine meadows and forest, heading under the Climb 2 timber arch." width="400">
+<img src="docs/img/shots/showcase/gravel-ride.png" alt="Rider on a gravel trail through alpine meadows, climbing toward Climb 2 with the corner minimap." width="400">
 
 ### Personal physiology, HR zones & trends
 
@@ -133,7 +148,12 @@ Details are in [docs/coaching.md](docs/coaching.md).
 - **Live numbers** — The ride console shows power with its training zone,
   cadence, heart rate, speed, grade, a profile of the next kilometre, and
   time, distance, elevation, and lap; a corner plan-view map shows where you
-  are on the course (Settings → Minimap to hide it); the end-of-ride summary lists time,
+  are on the course, paints the road ahead by grade, and marks other riders
+  as dots (**Settings → Minimap** to hide it); a **Riders** listing under
+  the map shows nearby pace bots or ride-together neighbours with signed
+  gaps and watts on your row (computer rows show watts too); a coach
+  announcer speaks sparse cues (**Settings → Announcer**, default Male —
+  see [docs/voice.md](docs/voice.md)); the end-of-ride summary lists time,
   distance, climbing, average power, best power, average speed, and laps.
 - **Metrics & Trends** — From the title menu, view lifetime totals, your
   Physiology block (peak curve, Critical Power, W′, personal HR zone
@@ -154,7 +174,8 @@ Details are in [docs/coaching.md](docs/coaching.md).
   to match trainer resistance to hills on the TV.
   [Steam Link and Remote Play](docs/play.md) are also available.
 - **Ride together** — Host or join on your LAN, group or race, draft from
-  other riders, no account required.
+  other riders, and see neighbours on the **Riders** listing, no account
+  required.
 - **Pace riders and draft** — Computer riders on the road whose slipstream
   you can use, like a small peloton.
 - **Segments and ghosts** — Timed climbs, sprints, and laps with a personal-
@@ -182,32 +203,32 @@ Details are in [docs/coaching.md](docs/coaching.md).
 <table>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/millbrook-ride.png" alt="Millbrook Crossing Market Square with brick plaza, Town Hall clock tower, market stalls, church spire, and Mount Penguin ahead." width="400"><br>
-Millbrook Crossing rolling through Market Square past Town Hall, cheering fans, and Mount Penguin.
+<img src="docs/img/shots/showcase/millbrook-ride.png" alt="Millbrook Crossing Market Square with brick plaza, Town Hall clock tower, market stalls, church spire, Mount Penguin ahead, the corner minimap, and the Riders card." width="400"><br>
+Millbrook Crossing rolling through Market Square past Town Hall and Mount Penguin, with the corner minimap and Riders card.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/desert-ride.png" alt="Redrock Caldera approaching the Natural Sandstone Arch with redrock mesas, saguaros, and the caldera dome behind." width="400"><br>
-Redrock Caldera approaching the Natural Sandstone Arch with stratified mesas and the caldera dome behind.
-</td>
-</tr>
-<tr>
-<td width="400" valign="top">
-<img src="docs/img/shots/showcase/penguin-pass-ride.png" alt="Penguin Pass 16.5 km flagship climbing Col du Pingouin at 10.9% through snowfields toward the stone Avalanche Gallery." width="400"><br>
-Penguin Pass (16.5 km) climbing Col du Pingouin through alpine snowfields toward the Avalanche Gallery.
-</td>
-<td width="400" valign="top">
-<img src="docs/img/shots/showcase/lonely-road-ride.png" alt="Lonely Road riding between golden wheatfields and wooden fences past a weathered abandoned barn." width="400"><br>
-Lonely Road across open golden wheatfields past a weathered abandoned barn.
+<img src="docs/img/shots/showcase/desert-ride.png" alt="Redrock Caldera approaching the Natural Sandstone Arch with redrock mesas, saguaros, the caldera dome behind, the corner minimap, and the Riders card." width="400"><br>
+Redrock Caldera approaching the Natural Sandstone Arch with stratified mesas, the caldera dome, the corner minimap, and the Riders card.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/steam/desert-volcano-1080.png" alt="Arroyo Oasis Town on Redrock Caldera with adobe cantinas, oasis palms, bunting, Mission belltower, and caldera volcano." width="400"><br>
-Arroyo Oasis Town on Redrock Caldera — adobe cantinas, oasis palms, Mission belltower, and caldera volcano.
+<img src="docs/img/shots/showcase/penguin-pass-ride.png" alt="Penguin Pass 16.5 km flagship climbing Col du Pingouin at 10.9% through snowfields toward the stone Avalanche Gallery, with the corner minimap and Riders card." width="400"><br>
+Penguin Pass (16.5 km) climbing Col du Pingouin through alpine snowfields toward the Avalanche Gallery, with the corner minimap and Riders card.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/steam/workout-1080.png" alt="Structured ERG Sweet Spot workout holding 182 W on target while climbing the cobbled Millbrook Koppenberg at 6.7%." width="400"><br>
-Structured ERG Sweet Spot workout (182 W on target) climbing the cobbled Millbrook Koppenberg.
+<img src="docs/img/shots/showcase/lonely-road-ride.png" alt="Lonely Road riding between golden wheatfields past a weathered abandoned barn, with the corner minimap." width="400"><br>
+Lonely Road across open golden wheatfields past a weathered abandoned barn, with the corner minimap.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/steam/desert-volcano-1080.png" alt="Arroyo Oasis Town on Redrock Caldera with adobe cantinas, oasis palms, bunting, the caldera volcano, the corner minimap, and the Riders card." width="400"><br>
+Arroyo Oasis Town on Redrock Caldera — adobe cantinas, oasis palms, caldera volcano, the corner minimap, and the Riders card.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/steam/workout-1080.png" alt="Structured ERG Sweet Spot workout holding 182 W on target while climbing the cobbled Millbrook Koppenberg at 6.7%, with the corner minimap and Riders card." width="400"><br>
+Structured ERG Sweet Spot workout (182 W on target) climbing the cobbled Millbrook Koppenberg, with the corner minimap.
 </td>
 </tr>
 <tr>
@@ -242,8 +263,8 @@ The companion dashboard in a browser with live power, grade, heart rate, and cou
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/coaching-hr-zone.png" alt="Climbing Millbrook Koppenberg with Fake Neo 2T connected, showing 142 bpm · Z2 heart rate and climb progress." width="400"><br>
-Climbing Millbrook Koppenberg with live heart rate coloured by your personal zone and segment progress.
+<img src="docs/img/shots/showcase/coaching-hr-zone.png" alt="Climbing Millbrook Koppenberg with Fake Neo 2T connected, showing 142 bpm · Z2 heart rate, climb progress, the corner minimap, and the Riders card." width="400"><br>
+Climbing Millbrook Koppenberg with live heart rate coloured by your personal zone, segment progress, the corner minimap, and the Riders card.
 </td>
 <td width="400" valign="top">
 <img src="docs/img/shots/showcase/coaching-metrics.png" alt="Metrics screen listing Critical Power, peak watts, and LTHR heart-rate zone boundaries." width="400"><br>
@@ -266,8 +287,8 @@ Workout picker with 4-week training plans and colour-coded zone profiles.
 Progress screen tracking lifetime totals, badges, and unlock milestones.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/settings.png" alt="Settings menu open on the trainer row, with rider weight, bike weight, and FTP below." width="400"><br>
-Settings open on the trainer and the rider zones.
+<img src="docs/img/shots/showcase/settings.png" alt="Settings menu showing Minimap On, audio and display rows, and Announcer set to Male." width="400"><br>
+Settings with the Minimap toggle and the Announcer voice.
 </td>
 </tr>
 </table>
@@ -347,6 +368,9 @@ The milestone list is in
 | Topic | Doc |
 | --- | --- |
 | Play, launch flags | [docs/play.md](docs/play.md) |
+| Ride HUD, minimap | [docs/ui.md](docs/ui.md), [docs/minimap.md](docs/minimap.md) |
+| Coach announcer | [docs/voice.md](docs/voice.md) |
+| Coaching, physiology, trends | [docs/coaching.md](docs/coaching.md) |
 | Courses, world, routes | [docs/course.md](docs/course.md), [docs/world.md](docs/world.md) |
 | Workouts | [docs/workouts.md](docs/workouts.md) |
 | Trainers, Bluetooth, controllers | [docs/trainers.md](docs/trainers.md), [docs/bluetooth.md](docs/bluetooth.md), [docs/controllers.md](docs/controllers.md) |
