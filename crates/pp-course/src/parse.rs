@@ -10,6 +10,14 @@ use crate::course::{
     SurfaceSpan, ZoneEnclosure, angle_diff, is_route_id, sample_arc, sample_line,
 };
 
+fn clamp_lap_end(value: f64, lap_length_m: f64) -> f64 {
+    if value > lap_length_m && value - lap_length_m <= 1.0 {
+        lap_length_m
+    } else {
+        value
+    }
+}
+
 fn smoothstep(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -264,7 +272,10 @@ struct CourseFile {
     horizon_bearing_rad: Option<f32>,
     start: StartFile,
     segments: Vec<SegmentFile>,
+    #[serde(default)]
     grade: Vec<GradeFile>,
+    #[serde(default)]
+    centerline: Vec<[f64; 3]>,
     #[serde(default)]
     crossings: Vec<CrossingFile>,
     #[serde(default)]
@@ -497,9 +508,6 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
     if file.segments.is_empty() {
         return Err(CourseError::new("course needs at least one segment"));
     }
-    if file.grade.is_empty() {
-        return Err(CourseError::new("course needs a grade profile"));
-    }
 
     let placed = place_segments(&file)?;
     let horizontal_m = placed
@@ -526,22 +534,48 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         }
     }
 
-    let grade = parse_grade(&file.grade, horizontal_m, closed)?;
+    let centerline = if file.centerline.is_empty() {
+        None
+    } else {
+        Some(std::sync::Arc::new(crate::centerline::Centerline::parse(
+            &file.centerline,
+            closed,
+        )?))
+    };
+    let grade = if centerline.is_some() {
+        Vec::new()
+    } else if file.grade.is_empty() {
+        vec![GradeSpan::Hold {
+            length: horizontal_m,
+            grade_pct: 0.0,
+        }]
+    } else {
+        parse_grade(&file.grade, horizontal_m, closed)?
+    };
     let mut ascent = 0.0;
     let mut descent = 0.0;
-    for span in &grade {
-        let (up, down) = span.ascent_descent();
-        ascent += up;
-        descent += down;
-    }
-    if closed {
-        let net = ascent - descent;
-        if net.abs() > ELEVATION_TOL_M {
-            return Err(CourseError::new(format!(
-                "net elevation is {net} m; a closed loop must return to the datum"
-            )));
+    if let Some(line) = &centerline {
+        ascent = line.total_ascent_m();
+    } else {
+        for span in &grade {
+            let (up, down) = span.ascent_descent();
+            ascent += up;
+            descent += down;
+        }
+        if closed {
+            let net = ascent - descent;
+            if net.abs() > ELEVATION_TOL_M {
+                return Err(CourseError::new(format!(
+                    "net elevation is {net} m; a closed loop must return to the datum"
+                )));
+            }
         }
     }
+
+    let horizontal_m = centerline
+        .as_ref()
+        .map(|line| line.horizontal_m())
+        .unwrap_or(horizontal_m);
 
     let draft = Course {
         name: file.name,
@@ -553,6 +587,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         total_ascent_m: ascent as f32,
         placed,
         grade,
+        centerline,
         kind,
         surfaces: Vec::new(),
         crossings: Vec::new(),
@@ -565,7 +600,11 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         water_table_y: file.water_table_y,
         s_h_at_s3d: Vec::new(),
     };
-    let (length_m, s_h_at_s3d) = build_arc_table(&draft);
+    let (length_m, s_h_at_s3d) = if let Some(line) = &draft.centerline {
+        (line.length_m(), line.arc_table())
+    } else {
+        build_arc_table(&draft)
+    };
     let crossings = parse_crossings(&file.crossings, length_m)?;
     let surfaces = parse_surfaces(&file.surfaces, length_m, kind)?;
     let zones = parse_zones(&file.zones, length_m)?;
@@ -613,7 +652,8 @@ fn parse_zones(file: &[CourseZoneFile], lap_length_m: f64) -> Result<Vec<CourseZ
                 "zone {index} start_m must be less than end_m"
             )));
         }
-        if entry.end_m > lap_length_m + 1.0e-9 {
+        let end_m = clamp_lap_end(entry.end_m, lap_length_m);
+        if end_m > lap_length_m + 1.0e-9 {
             return Err(CourseError::new(format!(
                 "zone {index} ends at {} m past the {lap_length_m} m lap",
                 entry.end_m
@@ -628,7 +668,7 @@ fn parse_zones(file: &[CourseZoneFile], lap_length_m: f64) -> Result<Vec<CourseZ
         zones.push(CourseZone {
             id: id.to_owned(),
             start_m: entry.start_m,
-            end_m: entry.end_m,
+            end_m,
             enclosure: entry.enclosure,
             cut_side: entry.cut_side,
             scatter_density: entry.scatter_density,
@@ -663,10 +703,8 @@ fn parse_landmarks(
                 "landmark {index} id must not be empty"
             )));
         }
-        if !entry.distance_m.is_finite()
-            || entry.distance_m < 0.0
-            || entry.distance_m > lap_length_m + 1.0e-9
-        {
+        let distance_m = clamp_lap_end(entry.distance_m, lap_length_m);
+        if !distance_m.is_finite() || distance_m < 0.0 || distance_m > lap_length_m + 1.0e-9 {
             return Err(CourseError::new(format!(
                 "landmark {index} distance_m {} must be within 0.0..={lap_length_m}",
                 entry.distance_m
@@ -686,7 +724,7 @@ fn parse_landmarks(
         }
         landmarks.push(PinnedLandmark {
             id: id.to_owned(),
-            distance_m: entry.distance_m,
+            distance_m,
             side: entry.side,
             road_m: entry.road_m,
             footprint_m: entry.footprint_m,
@@ -726,7 +764,8 @@ fn parse_named_segments(
                 entry.start_m
             )));
         }
-        if entry.end_m < 0.0 || entry.end_m > lap_length_m + 1.0e-9 {
+        let end_m = clamp_lap_end(entry.end_m, lap_length_m);
+        if end_m < 0.0 || end_m > lap_length_m + 1.0e-9 {
             return Err(CourseError::new(format!(
                 "named_segment {index} end_m {} must be within 0.0..={lap_length_m}",
                 entry.end_m
@@ -754,7 +793,7 @@ fn parse_named_segments(
             name: name.to_owned(),
             kind: entry.kind,
             start_m: entry.start_m,
-            end_m: entry.end_m,
+            end_m,
             category,
         });
     }
@@ -783,7 +822,7 @@ fn parse_galleries(
                 "gallery {index} start_m must be non-negative"
             )));
         }
-        let end = entry.start_m + entry.length_m;
+        let end = clamp_lap_end(entry.start_m + entry.length_m, lap_length_m);
         if end > lap_length_m + 1.0e-9 {
             return Err(CourseError::new(format!(
                 "gallery {index} ends at {end} m past the {lap_length_m} m lap"
@@ -919,7 +958,7 @@ fn parse_surfaces(
                 "surface span {index} start_m must be non-negative"
             )));
         }
-        let end = entry.start_m + entry.length_m;
+        let end = clamp_lap_end(entry.start_m + entry.length_m, lap_length_m);
         if end > lap_length_m + 1.0e-9 {
             return Err(CourseError::new(format!(
                 "surface span {index} ends at {end} m past the {lap_length_m} m lap"
@@ -1005,7 +1044,7 @@ fn parse_crossings(file: &[CrossingFile], lap_length_m: f64) -> Result<Vec<Cross
                 "crossing {index} start_m must be non-negative"
             )));
         }
-        let end = entry.start_m + entry.length_m;
+        let end = clamp_lap_end(entry.start_m + entry.length_m, lap_length_m);
         if end > lap_length_m + 1.0e-9 {
             return Err(CourseError::new(format!(
                 "crossing {index} ends at {end} m past the {lap_length_m} m lap"
@@ -1320,4 +1359,85 @@ fn build_arc_table(course: &Course) -> (f64, Vec<f64>) {
     }
     table[n] = course.horizontal_m;
     (length, table)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use super::parse_course;
+    use crate::course::Course;
+
+    fn closed_circle_json(grade: Option<&str>) -> String {
+        let angle = std::f64::consts::TAU;
+        let radius = 40.0;
+        let grade_field = match grade {
+            Some(inner) => format!(",\"grade\":{inner}"),
+            None => String::new(),
+        };
+        format!(
+            r#"{{"name":"No grade","closed":true,"start":{{"x":0.0,"z":0.0,"heading_rad":0.0}},"segments":[{{"type":"arc","radius_m":{radius},"angle_rad":{angle}}}]{grade_field}}}"#
+        )
+    }
+
+    #[test]
+    fn omitted_grade_is_flat_placeholder() {
+        let data = closed_circle_json(None);
+        let course = parse_course(&data).expect("parse without grade key");
+        assert!(course.grade_pct_at(10.0).abs() < 1.0e-6);
+        assert!(course.grade_pct_at(course.horizontal_m * 0.5).abs() < 1.0e-6);
+        let length = course.length_m();
+        assert!(
+            course.elevation_at(length - 1.0).abs() < 1.0e-4,
+            "closed loop elevation should return to datum"
+        );
+    }
+
+    #[test]
+    fn empty_grade_array_is_flat_placeholder() {
+        let data = closed_circle_json(Some("[]"));
+        let course = parse_course(&data).expect("parse with empty grade");
+        assert!(course.grade_pct_at(0.0).abs() < 1.0e-6);
+        assert_eq!(course.grade.len(), 1);
+        assert!((course.grade[0].length() - course.horizontal_m).abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn shipped_grade_profile_still_parses() {
+        let course = Course::penguin_pass();
+        assert!(course.total_ascent_m > 0.0);
+        let err = parse_course(
+            &serde_json::json!({
+                "name": "Bad",
+                "closed": false,
+                "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+                "segments": [{"type": "line", "length_m": 100.0}],
+                "grade": [
+                    {"type": "hold", "length_m": 50.0, "grade_pct": 0.0},
+                    {"type": "hold", "length_m": 60.0, "grade_pct": 0.0}
+                ]
+            })
+            .to_string(),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("grade spans cover"), "{err}");
+    }
+
+    #[test]
+    fn invalid_present_grade_still_errors() {
+        let angle = std::f64::consts::TAU;
+        let radius = 40.0;
+        let length = radius * angle;
+        let jumped = serde_json::json!({
+            "name": "Jump",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius, "angle_rad": angle}],
+            "grade": [
+                {"type": "hold", "length_m": length / 2.0, "grade_pct": 0.0},
+                {"type": "hold", "length_m": length / 2.0, "grade_pct": 5.0}
+            ]
+        });
+        let err = Course::from_str(&jumped.to_string()).unwrap_err();
+        assert!(err.to_string().contains("grade jump"), "{err}");
+    }
 }

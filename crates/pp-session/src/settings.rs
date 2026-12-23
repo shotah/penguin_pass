@@ -60,6 +60,10 @@ pub const MIN_MUSIC_VOLUME: u8 = 0;
 pub const MAX_MUSIC_VOLUME: u8 = 100;
 /// Default music volume, on a scale of 0 to 100.
 pub const DEFAULT_MUSIC_VOLUME: u8 = 60;
+/// Default coach announcer volume, on a scale of 0 to 100.
+///
+/// Louder than the music and effects defaults so spoken lines stay clear.
+pub const DEFAULT_ANNOUNCER_VOLUME: u8 = 95;
 
 /// Lowest terrain view distance around the rider, in metres.
 pub const MIN_VIEW_DISTANCE_M: u16 = 512;
@@ -98,9 +102,11 @@ const HEADER: &str = "\
 # course_reversed: when true, that course is ridden backward. Missing loads as false.
 # view_distance_m is how far terrain stays loaded around the rider, from 512
 # to 2560 metres in steps of 128. Missing loads as 1024.
-# music_volume, ambient_volume, and effects_volume are 0 to 100.
+# music_volume, ambient_volume, effects_volume, and announcer_volume are 0 to 100.
 # music_folder is the player's own folder of music files.
 # rider_breathing: when true, a quiet breath follows the effort. Off when missing.
+# announcer is off, male, male_reduced, female, or female_reduced. Male when missing.
+# announcer_volume is the coach voice level. Missing loads as 95.
 # Delete music_folder to choose no folder. A folder that is not on disk is kept.
 # rider is the on-screen rider name, such as nils or sigrid. Unknown names are kept.
 # zwift_controllers: when true, the game looks for Zwift controllers.
@@ -110,6 +116,7 @@ const HEADER: &str = "\
 # next to the settings file.
 # arcade: when true (the default), the ride has fish and powerups.
 # ghost: when true (the default), the ride shows the stored ghost. Recording continues either way.
+# minimap: when true (the default), the ride HUD shows the corner course map. Off hides only the map.
 # kit is default, or a kit id such as kit-sunrise. Missing or blank loads as default.
 # time_of_day is auto, day, dawn, sunset, or night. Missing loads as auto.
 # weather is clear, auto, light-clouds, cloudy, heavy-clouds, rain, snow, or fog. Missing loads as clear.
@@ -241,11 +248,26 @@ pub struct Settings {
     /// Missing from older files, which load as [`DEFAULT_MUSIC_VOLUME`].
     #[serde(default = "default_music_volume", deserialize_with = "de_music_volume")]
     pub effects_volume: u8,
+    /// Coach announcer volume, from 0 to 100. Same curve as [`Self::music_volume`].
+    ///
+    /// Missing from older files, which load as [`DEFAULT_ANNOUNCER_VOLUME`].
+    #[serde(
+        default = "default_announcer_volume",
+        deserialize_with = "de_music_volume"
+    )]
+    pub announcer_volume: u8,
     /// Quiet breathing that follows effort. Off unless the rider turns it on.
     ///
     /// Missing from older files, which load as `false`.
     #[serde(default)]
     pub rider_breathing: bool,
+    /// Spoken ride cues. `off`, `male`, `male_reduced`, `female`, or `female_reduced`.
+    ///
+    /// Male is Puck. Female is Zephyr. Reduced keeps the same voice and speaks
+    /// less often. Missing from older files, which load as `male`. Blank or
+    /// unknown values load as `male`.
+    #[serde(default = "default_announcer")]
+    pub announcer: String,
     /// Folder of music files the rider picked.
     ///
     /// `None` when no folder has been chosen. A path that is not on disk is
@@ -296,6 +318,12 @@ pub struct Settings {
     /// and still records one.
     #[serde(default = "default_true")]
     pub ghost: bool,
+    /// Corner course plan on the ride HUD.
+    ///
+    /// Missing from older files, which load as `true`. `false` hides the map
+    /// and leaves the skyline and next-kilometre chart.
+    #[serde(default = "default_true")]
+    pub minimap: bool,
     /// Kit laid over the chosen rider. `default` keeps that rider's colours.
     ///
     /// Missing from older files, which load as `default`.
@@ -392,7 +420,9 @@ impl Default for Settings {
             music_volume: default_music_volume(),
             ambient_volume: default_music_volume(),
             effects_volume: default_music_volume(),
+            announcer_volume: default_announcer_volume(),
             rider_breathing: false,
+            announcer: default_announcer(),
             music_folder: None,
             rider: default_rider_name(),
             zwift_controllers: false,
@@ -402,6 +432,7 @@ impl Default for Settings {
             rides_folder: None,
             arcade: default_true(),
             ghost: default_true(),
+            minimap: default_true(),
             kit: default_kit(),
             time_of_day: default_time_of_day(),
             weather: default_weather(),
@@ -452,6 +483,10 @@ fn default_course() -> CourseChoice {
 
 const fn default_music_volume() -> u8 {
     DEFAULT_MUSIC_VOLUME
+}
+
+const fn default_announcer_volume() -> u8 {
+    DEFAULT_ANNOUNCER_VOLUME
 }
 
 const fn default_view_distance_m() -> u16 {
@@ -519,6 +554,45 @@ fn default_bot_riders() -> String {
     "classic".to_owned()
 }
 
+fn default_announcer() -> String {
+    "male".to_owned()
+}
+
+fn normalize_announcer(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.eq_ignore_ascii_case("off") {
+        "off".to_owned()
+    } else if trimmed.eq_ignore_ascii_case("male") {
+        "male".to_owned()
+    } else if trimmed.eq_ignore_ascii_case("male_reduced") {
+        "male_reduced".to_owned()
+    } else if trimmed.eq_ignore_ascii_case("female") {
+        "female".to_owned()
+    } else if trimmed.eq_ignore_ascii_case("female_reduced") {
+        "female_reduced".to_owned()
+    } else {
+        default_announcer()
+    }
+}
+
+fn announcer_note(key: &str, value: &toml::Value) -> Option<String> {
+    let text = value.as_str()?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Some(format!("{key} was blank; using male"));
+    }
+    if trimmed.eq_ignore_ascii_case("off")
+        || trimmed.eq_ignore_ascii_case("male")
+        || trimmed.eq_ignore_ascii_case("male_reduced")
+        || trimmed.eq_ignore_ascii_case("female")
+        || trimmed.eq_ignore_ascii_case("female_reduced")
+    {
+        None
+    } else {
+        Some(format!("{key} was not recognized; using male"))
+    }
+}
+
 fn default_bike() -> String {
     "all-rounder".to_owned()
 }
@@ -584,6 +658,7 @@ impl Settings {
         settings.music_volume = clamp_volume(settings.music_volume);
         settings.ambient_volume = clamp_volume(settings.ambient_volume);
         settings.effects_volume = clamp_volume(settings.effects_volume);
+        settings.announcer_volume = clamp_volume(settings.announcer_volume);
         settings.view_distance_m = clamp_view_distance_m(settings.view_distance_m);
         if settings.music_folder.as_ref().is_some_and(|path| {
             path.as_os_str().is_empty() || path.to_string_lossy().trim().is_empty()
@@ -617,6 +692,7 @@ impl Settings {
         } else {
             "classic".to_owned()
         };
+        settings.announcer = normalize_announcer(&settings.announcer);
         if settings.display_name.trim().is_empty() {
             settings.display_name.clear();
         }
@@ -854,6 +930,7 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
             | "control_trainer"
             | "arcade"
             | "ghost"
+            | "minimap"
             | "rider_breathing"
             | "strava_auto_upload"
             | "course_reversed"
@@ -880,9 +957,23 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
                 u16::from(MIN_MUSIC_VOLUME),
                 u16::from(MAX_MUSIC_VOLUME),
             )?,
+            "announcer_volume" => note_u16(
+                &mut notes,
+                key,
+                item,
+                u16::from(DEFAULT_ANNOUNCER_VOLUME),
+                u16::from(MIN_MUSIC_VOLUME),
+                u16::from(MAX_MUSIC_VOLUME),
+            )?,
             "music_folder" => expect_string(key, item)?,
             "cast_quality" => expect_string(key, item)?,
             "cast_delay_s" => note_f32(&mut notes, key, item, 0.0, 0.0, MAX_CAST_DELAY_S)?,
+            "announcer" => {
+                expect_string(key, item)?;
+                if let Some(note) = announcer_note(key, item) {
+                    notes.push(note);
+                }
+            }
             "rider" | "heart_rate_id" | "heart_rate_name" | "rides_folder" | "time_of_day"
             | "weather" | "display_name" | "bike" | "bot_riders" => {
                 expect_string(key, item)?;
@@ -1403,6 +1494,7 @@ mod tests {
         assert_eq!(settings.rides_folder, None);
         assert!(settings.arcade);
         assert!(settings.ghost);
+        assert!(settings.minimap);
         assert_eq!(settings.time_of_day, "auto");
         assert_eq!(settings.weather, "clear");
         assert_eq!(settings.bots_count, 8);
@@ -1413,6 +1505,8 @@ mod tests {
         assert_eq!(settings.display_name, "");
         assert!(!settings.share_heart);
         assert_eq!(settings.cast_quality, "1080p");
+        assert_eq!(settings.announcer, "male");
+        assert_eq!(settings.announcer_volume, DEFAULT_ANNOUNCER_VOLUME);
 
         let profile = settings.rider_profile();
         let defaults = RiderProfile::default();
@@ -1442,7 +1536,9 @@ mod tests {
             music_volume: 40,
             ambient_volume: 25,
             effects_volume: 80,
+            announcer_volume: 90,
             rider_breathing: true,
+            announcer: "female".to_owned(),
             music_folder: Some(PathBuf::from("/music/rides")),
             rider: "sigrid".to_owned(),
             zwift_controllers: true,
@@ -1452,6 +1548,7 @@ mod tests {
             rides_folder: Some(PathBuf::from("/tmp/penguin-rides")),
             arcade: false,
             ghost: false,
+            minimap: false,
             kit: "kit-sunrise".to_owned(),
             time_of_day: "sunset".to_owned(),
             weather: "rain".to_owned(),
@@ -1485,6 +1582,7 @@ mod tests {
         assert!(text.contains("heart_rate_id"), "{text}");
         assert!(text.contains("arcade"), "{text}");
         assert!(text.contains("ghost"), "{text}");
+        assert!(text.contains("minimap"), "{text}");
         assert!(text.contains("kit-sunrise"), "{text}");
         assert!(text.contains("sunset"), "{text}");
         assert!(text.contains("rain"), "{text}");
@@ -1533,6 +1631,27 @@ mod tests {
         assert_eq!(again.warning, None);
         assert_eq!(again.settings.display_name, "Ada");
         assert!(again.settings.share_heart);
+    }
+
+    #[test]
+    fn minimap_defaults_on_and_explicit_off_round_trips() {
+        let dir = TempDir::new();
+        let older = write(&dir, "older.toml", "rider = \"nils\"\n");
+        let loaded = Settings::load(&older);
+        assert!(loaded.settings.minimap);
+
+        let off = write(&dir, "off.toml", "minimap = false\n");
+        let loaded = Settings::load(&off);
+        assert!(!loaded.settings.minimap);
+
+        let settings = Settings {
+            minimap: false,
+            ..Settings::default()
+        };
+        let path = dir.path().join("minimap.toml");
+        settings.save(&path).expect("save");
+        let again = Settings::load(&path);
+        assert!(!again.settings.minimap);
     }
 
     #[test]
@@ -1630,6 +1749,7 @@ mod tests {
         assert_eq!(loaded.settings.rides_folder, None);
         assert!(loaded.settings.arcade);
         assert!(loaded.settings.ghost);
+        assert!(loaded.settings.minimap);
         assert_eq!(loaded.settings.time_of_day, "auto");
         assert_eq!(loaded.settings.weather, "clear");
         assert_eq!(loaded.settings.bots_count, 8);
@@ -1868,7 +1988,9 @@ fullscreen = false
         let settings = Settings {
             ambient_volume: 25,
             effects_volume: 80,
+            announcer_volume: 85,
             rider_breathing: true,
+            announcer: "male".to_owned(),
             ..Settings::default()
         };
         settings.save(&path).expect("save");
@@ -1876,26 +1998,47 @@ fullscreen = false
         assert_eq!(loaded.warning, None);
         assert_eq!(loaded.settings.ambient_volume, 25);
         assert_eq!(loaded.settings.effects_volume, 80);
+        assert_eq!(loaded.settings.announcer_volume, 85);
         assert!(loaded.settings.rider_breathing);
+        assert_eq!(loaded.settings.announcer, "male");
 
         let older = write(&dir, "older-audio.toml", "music_volume = 10\n");
         let loaded = Settings::load(&older);
         assert_eq!(loaded.settings.music_volume, 10);
         assert_eq!(loaded.settings.ambient_volume, DEFAULT_MUSIC_VOLUME);
         assert_eq!(loaded.settings.effects_volume, DEFAULT_MUSIC_VOLUME);
+        assert_eq!(loaded.settings.announcer_volume, DEFAULT_ANNOUNCER_VOLUME);
         assert!(!loaded.settings.rider_breathing);
+        assert_eq!(loaded.settings.announcer, "male");
+
+        let reduced = write(
+            &dir,
+            "reduced-announcer.toml",
+            "announcer = \"female_reduced\"\n",
+        );
+        let loaded = Settings::load(&reduced);
+        assert_eq!(loaded.warning, None);
+        assert_eq!(loaded.settings.announcer, "female_reduced");
+
+        let junk = write(&dir, "junk-announcer.toml", "announcer = \"puck\"\n");
+        let loaded = Settings::load(&junk);
+        assert_eq!(loaded.settings.announcer, "male");
+        let warning = loaded.warning.expect("unknown announcer");
+        assert!(warning.contains("announcer"), "{warning}");
 
         let hot = write(
             &dir,
             "hot-audio.toml",
-            "ambient_volume = 250\neffects_volume = 250\n",
+            "ambient_volume = 250\neffects_volume = 250\nannouncer_volume = 250\n",
         );
         let loaded = Settings::load(&hot);
         assert_eq!(loaded.settings.ambient_volume, 100);
         assert_eq!(loaded.settings.effects_volume, 100);
+        assert_eq!(loaded.settings.announcer_volume, 100);
         let warning = loaded.warning.expect("out of range");
         assert!(warning.contains("ambient_volume"), "{warning}");
         assert!(warning.contains("effects_volume"), "{warning}");
+        assert!(warning.contains("announcer_volume"), "{warning}");
     }
 
     #[test]

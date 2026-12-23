@@ -70,7 +70,7 @@ impl super::Game {
             }
         }
         if let Some(music) = &mut self.music {
-            music.bind_mut().set_ducked(duck);
+            music.bind_mut().set_pause_ducked(duck);
         }
         self.sync_music_mood();
     }

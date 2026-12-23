@@ -12,6 +12,7 @@ const WEATHERS: [&str; 8] = [
     "fog",
 ];
 const BOT_COUNTS: [u8; 4] = [0, 4, 8, 12];
+const ANNOUNCERS: [&str; 5] = ["off", "male", "male_reduced", "female", "female_reduced"];
 
 /// Label for a time-of-day id. Unknown ids read as Auto.
 #[must_use]
@@ -66,6 +67,29 @@ pub fn bots_label(count: u8) -> String {
 #[must_use]
 pub fn bot_riders_label(mode: &str) -> &'static str {
     if mode == "all" { "All" } else { "Classic" }
+}
+
+/// Label for the Announcer settings row.
+#[must_use]
+pub fn announcer_label(mode: &str) -> &'static str {
+    match mode {
+        "male" => "Male",
+        "male_reduced" => "Male reduced",
+        "female" => "Female",
+        "female_reduced" => "Female reduced",
+        "off" => "Off",
+        _ => "Male",
+    }
+}
+
+/// Step through Off, Male, Male reduced, Female, and Female reduced.
+#[must_use]
+pub fn cycle_announcer(mode: &str, next: bool) -> String {
+    let canonical = match mode {
+        "off" | "male" | "male_reduced" | "female" | "female_reduced" => mode,
+        _ => "male",
+    };
+    step(&ANNOUNCERS[..], canonical, next, "male").to_owned()
 }
 
 /// Flip between classic and all computer-rider casts.
@@ -306,6 +330,22 @@ mod tests {
         assert_eq!(bot_riders_label("all"), "All");
         assert_eq!(toggle_bot_riders("classic"), "all");
         assert_eq!(toggle_bot_riders("all"), "classic");
+    }
+
+    #[test]
+    fn announcer_labels_and_cycle_wrap() {
+        assert_eq!(announcer_label("off"), "Off");
+        assert_eq!(announcer_label("male"), "Male");
+        assert_eq!(announcer_label("male_reduced"), "Male reduced");
+        assert_eq!(announcer_label("female"), "Female");
+        assert_eq!(announcer_label("female_reduced"), "Female reduced");
+        assert_eq!(announcer_label("puck"), "Male");
+        assert_eq!(cycle_announcer("off", true), "male");
+        assert_eq!(cycle_announcer("male", true), "male_reduced");
+        assert_eq!(cycle_announcer("male_reduced", true), "female");
+        assert_eq!(cycle_announcer("female", true), "female_reduced");
+        assert_eq!(cycle_announcer("female_reduced", true), "off");
+        assert_eq!(cycle_announcer("off", false), "female_reduced");
     }
 
     #[test]

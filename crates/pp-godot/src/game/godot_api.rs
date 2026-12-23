@@ -636,6 +636,20 @@ impl Game {
         self.on_menu_key();
     }
 
+    /// Left click on the minimap `D`/`N` orientation letter.
+    #[func]
+    fn on_minimap_orient_toggle(&mut self) {
+        if self.shell.screen() != Screen::Riding {
+            return;
+        }
+        if let Some(hud) = self.hud.as_mut() {
+            hud.bind_mut().flip_minimap_orientation();
+        }
+        let together = self.session().together();
+        let telemetry = self.last;
+        self.present(&telemetry, 0.0, &together);
+    }
+
     /// The pointer moved onto a title, pause, course, or summary row.
     #[func]
     fn on_screen_hover(&mut self, index: i64) {

@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use pp_core::{RiderProfile, TrainerSample};
-use pp_course::{Course, Ride, lint_course};
+use pp_course::{Course, Ride, bake_centerline_into_route, lint_course, route_json_text};
 use serde_json::{Value, json};
 
 const TARGET_LENGTH_M: f64 = 18_000.0;
@@ -794,6 +794,10 @@ fn course_json(
         "theme": "farmland",
         "mood": "solitary",
         "bots": false,
+        "badge_id": "lonely_road",
+        "records_key": "route:lonely_road",
+        "layout_seed": 2,
+        "catalog": {"builtin": true, "order": 13},
         "horizon_bearing_rad": 0.85,
         "start": {"x": start_x, "z": start_z, "heading_rad": 0.0},
         "segments": built.segments,
@@ -1009,10 +1013,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     lap_report(&course);
 
+    let mut baked = value;
+    bake_centerline_into_route(&course, &mut baked)?;
+    let baked_text = route_json_text(&baked)?;
     let dest =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../godot/routes/lonely_road/route.json");
     let staging = dest.with_extension("json.staging");
-    fs::write(&staging, &text)?;
+    fs::write(&staging, &baked_text)?;
     fs::rename(&staging, &dest)?;
     println!("replaced {}", dest.display());
     Ok(())

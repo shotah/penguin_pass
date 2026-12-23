@@ -1,7 +1,7 @@
 # Sound
 
-Ambience and effects sit on two buses, `Ambient` and `Effects`, beside the
-existing `Music` bus. The levels are decided in `pp-view` (`sound` module)
+Ambience, effects, and coach voice sit on three buses, `Ambient`, `Effects`,
+and `Voice`, beside the existing `Music` bus. The levels are decided in `pp-view` (`sound` module)
 and played by `SoundPlayer` in `pp-godot`. Nobody on the machine that added
 these files has heard them. Lengths, peaks, and seam gaps below are measured
 from the files. Judge them by ear before shipping.
@@ -78,13 +78,19 @@ Short cues (fish, powerups, segments, the lap bell, menus) are on the
 effects bus. The fish pitch rises with the combo. The old generated fish
 blip is gone.
 
+**Coach voice.** Sparse spoken encouragement uses baked one-shots on a dedicated Voice bus through a dedicated player (not the six-slot stinger pool), with director cooldowns and light music ducking while a line plays. `announcer_volume` sets that bus. Word list in [`godot/assets/sfx/voice/voice-cues.json`](../godot/assets/sfx/voice/voice-cues.json); triggers, director, announcer choice, bake workflow, and licensing are in [voice.md](voice.md).
+
 ## Settings and silence
 
-`ambient_volume` and `effects_volume` are 0–100, stored like `music_volume`.
+`ambient_volume`, `effects_volume`, and `announcer_volume` are 0–100, stored
+like `music_volume`. `announcer_volume` defaults to 95 so the coach stays
+clear of music and effects. `announcer` is `off`, `male`, `male_reduced`,
+`female`, or `female_reduced` and defaults to male. Reduced keeps the same
+voice and speaks less often. The menu cycles the choice. See [voice.md](voice.md).
 `rider_breathing` is a bool and defaults to off. Older settings files pick
 up the defaults.
 
-`--no-sound` starts both buses silent. `--sound` keeps them on. Smoke, the
+`--no-sound` starts the Ambient, Effects, and Voice buses silent. `--sound` keeps them on. Smoke, the
 picture and bench scripts, `--headless`, and `--quit-after` are silent
 unless `--sound` or `--sound-capture` is on the command line.
 `--sound-capture <file.wav>` records about nine seconds of a scripted ride

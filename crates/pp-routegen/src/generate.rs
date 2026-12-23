@@ -3,7 +3,7 @@
 use std::f64::consts::TAU;
 use std::str::FromStr;
 
-use pp_course::{Course, CourseKind};
+use pp_course::{Course, CourseKind, bake_centerline_into_route_with, route_json_text};
 use serde_json::{Value, json};
 
 use crate::error::RouteGenError;
@@ -13,6 +13,18 @@ use crate::plan::{self, Style};
 use crate::rng::{self, Stream};
 use crate::spec::{self, RouteSpec, TerrainParams, ascent_tolerance_m, trail_grade_params};
 use crate::weave::{self, TRAIL_RADIUS_FLOOR_M};
+
+/// Sample spacing for a generated `[x, y, z]` centreline, in metres.
+///
+/// Denser than the built-in 10 m bake so Catmull-Rom keeps generated bends
+/// inside the ridden radius floors.
+const GENERATED_CENTERLINE_SAMPLE_STEP_M: f64 = 5.0;
+
+/// Douglas-Peucker tolerance for a generated centreline, in metres.
+const GENERATED_CENTERLINE_SIMPLIFY_M: f64 = 0.02;
+
+/// Coordinate rounding for a generated centreline, in metres.
+const GENERATED_CENTERLINE_ROUND_M: f64 = 0.001;
 
 /// A course produced by [`generate`].
 #[derive(Clone)]
@@ -149,19 +161,14 @@ fn try_once(
                     "trail weave broke closure (gap {gap:.6} m, heading {herr:.3e} rad)"
                 ));
             }
-            weave::radii_ok_trail(&plan.segs)?;
+            weave::radii_ok_trail_floor(&plan.segs, TRAIL_RADIUS_FLOOR_M)?;
             if weave::longest_non_flat_line(&plan.segs) > weave::MAX_TRAIL_STRAIGHT_M + 1.0e-3 {
                 return Err(format!(
                     "a {:.0} m straight exceeds trail weave cap",
                     weave::longest_non_flat_line(&plan.segs)
                 ));
             }
-            match plan::check_shape(
-                &plan.segs,
-                plan.h0,
-                spec.distance_m,
-                weave::TRAIL_RADIUS_FLOOR_M,
-            ) {
+            match plan::check_shape(&plan.segs, plan.h0, spec.distance_m, TRAIL_RADIUS_FLOOR_M) {
                 Ok(()) => {
                     trail_woven = true;
                     break;
@@ -189,7 +196,7 @@ fn try_once(
         params.switchback_radius_m.min(params.min_radius_m)
     };
     if spec.kind == CourseKind::Trail && trail_woven {
-        weave::radii_ok_trail(&plan.segs)?;
+        weave::radii_ok_trail_floor(&plan.segs, TRAIL_RADIUS_FLOOR_M)?;
     } else {
         plan::radii_ok(&plan.segs, params)?;
     }
@@ -203,7 +210,7 @@ fn try_once(
         grade::scale_lengths(&mut spans, k);
         grade::sync_length(&mut spans, geom::horiz(&plan.segs))?;
         if spec.kind == CourseKind::Trail && trail_woven {
-            weave::radii_ok_trail(&plan.segs)?;
+            weave::radii_ok_trail_floor(&plan.segs, TRAIL_RADIUS_FLOOR_M)?;
         } else {
             plan::radii_ok(&plan.segs, params)?;
         }
@@ -213,7 +220,25 @@ fn try_once(
     if (placed.course.length_m() - spec.distance_m).abs() > 1.0 {
         return Err(format!("length is {:.3} m", placed.course.length_m()));
     }
-    let placed = finish_json(spec, placed)?;
+    let mut placed = finish_json(spec, placed)?;
+    if (placed.course.length_m() - spec.distance_m).abs() > 0.4 {
+        let k = spec.distance_m / placed.course.length_m();
+        geom::scale(&mut plan.segs, k);
+        grade::scale_lengths(&mut spans, k);
+        grade::sync_length(&mut spans, geom::horiz(&plan.segs))?;
+        if spec.kind == CourseKind::Trail && trail_woven {
+            weave::radii_ok_trail_floor(&plan.segs, TRAIL_RADIUS_FLOOR_M)?;
+        } else {
+            plan::radii_ok(&plan.segs, params)?;
+        }
+        plan::check_shape(&plan.segs, plan.h0, spec.distance_m, radius_floor)?;
+        placed = place_json(spec, &plan.segs, &spans, plan.h0, turn)?;
+        placed = finish_json(spec, placed)?;
+    }
+    if (placed.course.length_m() - spec.distance_m).abs() > 1.0 {
+        return Err(format!("length is {:.3} m", placed.course.length_m()));
+    }
+    ridden_radius_ok(spec, &placed.course, params)?;
     let ascent = f64::from(placed.course.total_ascent_m());
     let tol = ascent_tolerance_m(target);
     if target > 1.0 && (ascent - target).abs() > tol {
@@ -270,16 +295,65 @@ fn surface_rng_seed(spec: &RouteSpec) -> u64 {
 }
 
 pub(crate) fn finish_json(spec: &RouteSpec, placed: Placed) -> Result<Placed, String> {
+    let mut value: Value = serde_json::from_str(&placed.json).map_err(|err| err.to_string())?;
+    bake_centerline_into_route_with(
+        &placed.course,
+        &mut value,
+        GENERATED_CENTERLINE_SAMPLE_STEP_M,
+        GENERATED_CENTERLINE_SIMPLIFY_M,
+        GENERATED_CENTERLINE_ROUND_M,
+    )?;
+    let json = route_json_text(&value)?;
+    let course = Course::from_str(&json).map_err(|err| err.to_string())?;
     if spec.kind != CourseKind::Trail {
-        return Ok(placed);
+        return Ok(Placed { json, course });
     }
-    let spans = build_trail_surfaces(placed.course.length_m(), surface_rng_seed(spec))?;
-    let json = inject_trail(&placed.json, &spans)?;
+    let spans = build_trail_surfaces(course.length_m(), surface_rng_seed(spec))?;
+    let json = inject_trail(&json, &spans)?;
     let course = Course::from_str(&json).map_err(|err| err.to_string())?;
     if !course.is_trail() {
         return Err("generated course is not a trail".to_string());
     }
     Ok(Placed { json, course })
+}
+
+fn ridden_radius_floor_m(spec: &RouteSpec, params: &TerrainParams) -> f64 {
+    if spec.kind == CourseKind::Trail {
+        TRAIL_RADIUS_FLOOR_M
+    } else {
+        params.switchback_radius_m.min(params.min_radius_m)
+    }
+}
+
+pub(crate) fn ridden_radius_ok(
+    spec: &RouteSpec,
+    course: &Course,
+    params: &TerrainParams,
+) -> Result<(), String> {
+    let floor_m = ridden_radius_floor_m(spec, params);
+    let length = course.length_m();
+    let step = 2.0;
+    let mut d = 0.0;
+    while d + step < length {
+        let p0 = course.position_at(d);
+        let p1 = course.position_at(d + step);
+        let horiz = f64::from(p1[0] - p0[0]).hypot(f64::from(p1[2] - p0[2]));
+        let t0 = course.tangent_at(d);
+        let t1 = course.tangent_at(d + step);
+        let h0 = f64::from(t0[2]).atan2(f64::from(t0[0]));
+        let h1 = f64::from(t1[2]).atan2(f64::from(t1[0]));
+        let dh = geom::angle_diff(h1, h0).abs();
+        if dh > 1.0e-3 && horiz > 0.2 {
+            let radius = horiz / dh;
+            if radius + 0.8 < floor_m {
+                return Err(format!(
+                    "ridden radius {radius:.1} m under {floor_m:.1} at {d:.0} m"
+                ));
+            }
+        }
+        d += step;
+    }
+    Ok(())
 }
 
 struct SurfacePiece {
@@ -380,9 +454,7 @@ fn inject_trail(json: &str, pieces: &[SurfacePiece]) -> Result<String, String> {
         })
         .collect();
     map.insert("surfaces".to_owned(), Value::Array(surfaces));
-    let mut text = serde_json::to_string_pretty(&value).map_err(|err| err.to_string())?;
-    text.push('\n');
-    Ok(text)
+    route_json_text(&value)
 }
 
 fn course_json(

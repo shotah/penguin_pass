@@ -15,6 +15,8 @@ pub const TRACK_CROSSFADE_SECS: f32 = 0.5;
 pub const DEFAULT_VOLUME_PERCENT: u8 = 60;
 /// How far the pause menu pulls the music back, in decibels.
 pub const DUCK_DB: f32 = -12.0;
+/// Lighter duck while the coach speaks. Pause duck wins when both apply.
+pub const VOICE_DUCK_DB: f32 = -6.0;
 
 /// Ride music flavor. Filters bundled tracks when the rider has no custom folder.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -272,11 +274,18 @@ pub fn volume_db(percent: u8) -> Option<f32> {
     Some(20.0 * amplitude.log10())
 }
 
-/// Bus gain with the pause-menu duck applied. Silence stays silence.
+/// Bus gain with pause and/or coach-voice duck applied. Silence stays silence.
 #[must_use]
-pub fn bus_db(percent: u8, ducked: bool) -> Option<f32> {
+pub fn bus_db(percent: u8, pause_ducked: bool, voice_ducked: bool) -> Option<f32> {
     let db = volume_db(percent)?;
-    Some(if ducked { db + DUCK_DB } else { db })
+    let duck = if pause_ducked {
+        DUCK_DB
+    } else if voice_ducked {
+        VOICE_DUCK_DB
+    } else {
+        0.0
+    };
+    Some(db + duck)
 }
 
 /// Seeded ride order. The same seed and the same calls produce the same tracks.
@@ -379,7 +388,8 @@ impl Rng {
 pub struct Director {
     scene: MusicScene,
     mood: CourseMood,
-    ducked: bool,
+    pause_ducked: bool,
+    voice_ducked: bool,
     volume: u8,
     bundled: Library,
     user: Vec<TrackInfo>,
@@ -397,7 +407,8 @@ impl Director {
         Self {
             scene: MusicScene::Title,
             mood: CourseMood::default(),
-            ducked: false,
+            pause_ducked: false,
+            voice_ducked: false,
             volume: DEFAULT_VOLUME_PERCENT,
             bundled,
             user: Vec::new(),
@@ -462,8 +473,13 @@ impl Director {
     }
 
     /// Pause menu. Does not change the track.
-    pub fn set_ducked(&mut self, ducked: bool) {
-        self.ducked = ducked;
+    pub fn set_pause_ducked(&mut self, ducked: bool) {
+        self.pause_ducked = ducked;
+    }
+
+    /// Coach speech. Lighter than pause; pause still wins on the bus.
+    pub fn set_voice_ducked(&mut self, ducked: bool) {
+        self.voice_ducked = ducked;
     }
 
     /// `percent` is clamped to 0–100.
@@ -551,7 +567,7 @@ impl Director {
     /// Bus decibels, or silence when the slider is at 0.
     #[must_use]
     pub fn bus_db(&self) -> Option<f32> {
-        bus_db(self.volume, self.ducked)
+        bus_db(self.volume, self.pause_ducked, self.voice_ducked)
     }
 
     /// Current slider position.
@@ -855,8 +871,11 @@ mod tests {
             assert!(db > previous);
             previous = db;
         }
-        assert!((bus_db(60, true).unwrap() - (at_60 + DUCK_DB)).abs() < 0.001);
-        assert_eq!(bus_db(0, true), None);
+        assert!((bus_db(60, true, false).unwrap() - (at_60 + DUCK_DB)).abs() < 0.001);
+        assert!((bus_db(60, false, true).unwrap() - (at_60 + VOICE_DUCK_DB)).abs() < 0.001);
+        let pause_and_voice = bus_db(60, true, true).unwrap();
+        assert!((pause_and_voice - (at_60 + DUCK_DB)).abs() < 0.001);
+        assert_eq!(bus_db(0, true, false), None);
         assert_eq!(volume_db(200), Some(0.0));
     }
 
@@ -972,7 +991,7 @@ mod tests {
         assert_eq!(silent.set_scene(MusicScene::Title), Decision::Stop);
         assert_eq!(silent.set_scene(MusicScene::Ride), Decision::Stop);
         silent.set_volume(0);
-        silent.set_ducked(true);
+        silent.set_pause_ducked(true);
         assert!(!silent.audible());
         assert_eq!(silent.bus_db(), None);
         assert_eq!(silent.now_playing(), None);

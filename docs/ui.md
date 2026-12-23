@@ -300,6 +300,38 @@ radius 6, both cased in `ink`.
 **Ride list, last row.** `LAP` and the lap number on a loop. `LEFT` and
 the distance to the finish on a route that ends.
 
+**Minimap (draft).** Grok draft for the corner plan. Gemini may restyle
+later. The well shows a zoomed local window with the rider centred on
+the road, uniform scale, and strokes clipped to the square. The skyline stays.
+
+| Part | Geometry |
+| --- | --- |
+| Panel | x 1104 to 1248, y 80 to 224, 144 × 144, HUD console surface, radius 12 |
+| Well | inset 4: x 1108 to 1244, y 84 to 220, `night`, radius 10. Uniform scale; strokes clip to the well. No axis stretch |
+| Orientation | 26 px `ink` disc with a 1.5 px `snow` ring, nudged 5 px down and left from the panel’s upper-right corner so the button sits on that corner. `D` or `N` 18 px SemiBold `snow` centred in the disc. Click toggles; session-only |
+| Route casing | 5 px `ink` |
+| Road ahead | 2.5 px grade-coloured runs on the gradient scale (`ramp-1`..`ramp-7` via `grade_ramp` / `grade_color`) |
+| Ridden | 2.5 px `ridden` |
+| Rider | `snow` triangle pointing in the travel direction: tip 8 px ahead of centre, base 5 px behind, 10 px wide, 1.5 px `ink` outline |
+| Start | `good` disc radius 3.5 with a 1.5 px `snow` ring |
+| Finish | 6 px `snow` square, open routes only |
+| Other riders | `mist` disc radius 3.5 |
+| Climb / sprint ticks | 4 px marks on the route, climb `ramp-6`, sprint `sun` |
+
+The panel sits under the menu chip and inside the 32 px safe margin.
+The menu chip ends at y 68. The orientation disc reaches 8 px above
+the panel, so the panel top is y 80. During a climb or sprint the
+ghost chip sits under the climb panel, centred, so it stays clear of
+the map. The riders card sits 8 px below the map. The map ignores
+the pointer except the orientation letter: a left click on `D` or
+`N` toggles directional vs north-up without opening the menu or
+adding a settings row. The ride menu chip still opens the pause
+menu. Default is directional (forward up, rider centred, rider's right on the right). Settings →
+Minimap off hides the panel and leaves the skyline. `--no-hud`, pause,
+and the settings overlay hide it with the rest of the HUD. Closed loops,
+open routes, and Endless Road all use the same centred sliding window in
+the well. Coverage of the 144 px panel is 2.0 % of the 1280 × 800 frame.
+
 ### Chips
 
 All chips: height 36, radius 18, 14 px side padding, 8 px between parts,
@@ -310,7 +342,7 @@ is this same y 32.
 | --- | --- | --- |
 | Trainer | left edge x 32 | Mark, name (20 px SemiBold), state (18 px `mist`) |
 | Menu | right edge x 1248 | Menu glyph (or the keycap from the last device), prompt text from `ride_prompts`: keyboard `[Esc · Deck Start · Zwift On/Off] Menu`, Steam Deck `[Start] Menu`, Zwift `[On/Off] Menu`, OpenBikeControl `[Menu] Menu` |
-| Riders | right edge x 1248, stacked below Menu and Ghost | `Solo` or `Riders` plus count in a pill; when a nearby rider is ahead or behind, one 12 px corner card lists each name on the left and a tabular signed gap on the right |
+| Riders | right edge x 1248, 8 px below the minimap when the map is on; otherwise stacked below Menu and Ghost | Hidden when no ride-together room is open and no other riders are on the road. With a room open and nobody else yet, `Solo`. Otherwise `Riders` plus the count of other riders in a pill. When at least one other rider's lap-wrapped gap is within 1.5 km ahead or behind, the chip opens a 12 px corner card: those riders, at most 8 others, furthest ahead at the top and furthest behind at the bottom, with a **You** row in the middle showing the local rider's current watts on the right (for example `180 W`). If more than 8 others are inside 1.5 km, the 8 nearest stay. Each other row lists the name on the left and a tabular signed gap on the right; computer riders on that row also show current watts after the gap (for example `+12 m  186 W`). Human rows stay gap-only. If nobody is inside 1.5 km, the chip stays a pill and the card rows hide. Card height grows with the row count. The same listing appears on a solo ride with pace bots. |
 
 After an OpenBikeControl press the chips switch to that remote:
 `[Shift] Gear`, `[Steer] Lane`, `[Select] Powerup`, `[Menu] Menu`, and
@@ -567,6 +599,8 @@ Up and down move. Back returns to the title. The list budget leaves room for
 the chart so the title card fits the 1280×800 frame without clipping.
 
 ### Settings (pause menu)
+
+An **Announcer** row sits in Settings under Audio & display: Off, Male, Male reduced, Female, Female reduced. Default Male. **Announcer volume** is the coach level, default 95. See [voice.md](voice.md).
 
 ![Settings](img/ui/settings-default.png)
 
@@ -838,19 +872,33 @@ Results are one string per rider, not a screen: `1  Ada  20:03  186 W`.
 Under an hour the clock is `m:ss`. From an hour up it is `h:mm:ss`. A
 dropout is `—  Ada  —`. Missing power is left off the line.
 
-During a shared ride the HUD draws a right-aligned riders pill—or a
-single compact 12 px card when nearby riders are present—below the menu
-chip at x 1248. Inside the card the nearest rider ahead and/or behind
-each get one row: name on the left, tabular signed gap on the right
-(`+12 m`, `−8 m`, kilometres from 1000 m, or an em dash when not
-finite), dimmed when the network sample is stale. Gap text uses a real
-minus sign. Human name tags show the name and a `keyboard` marker when
-power is not from a trainer. The header reads `Solo` when the other count
-is zero, and `Riders` plus that count otherwise. The pause menu gains
+During a shared ride, or on a solo ride with pace bots, the HUD draws a
+right-aligned riders pill—or a compact 12 px card when at least one
+other rider is inside 1.5 km—below the minimap at x 1248 when the map is on,
+or below the menu chip when the map is off, unless the road is
+empty and no room is open (then the chip stays hidden). Inside the card
+other riders whose lap-wrapped gap is within 1.5 km ahead or behind get
+a row, at most 8 others (the 8 nearest stay when more are inside the
+window), sorted furthest ahead at the top and furthest behind at the
+bottom, with a **You** row in the middle showing the local rider's
+current watts on the right (`180 W`). You is shown only when at least
+one other rider is inside the window. If nobody is inside 1.5 km, the
+chip stays a pill (`Riders` plus the total other-rider count) and the
+card rows hide. Card height grows with the row count. Each other row:
+name on the left, tabular signed gap on the right (`+12 m`, `−8 m`,
+kilometres from 1000 m, or an em dash when not finite), dimmed when the
+sample is stale.
+Computer neighbour rows append current watts after the gap when power is
+known; human rows stay gap-only. Gap text uses a real minus sign.
+Floating name tags are unchanged: human tags show the name and a
+`keyboard` marker when power is not from a trainer; bot tags still show
+`W/kg`. With a room open and nobody else yet the header reads `Solo`;
+otherwise it reads `Riders` plus the count of other riders on the road.
+The pause menu gains
 **Riders**, **Invite** (Steam builds
-only), and **Leave group** while the rider is in a group. **Riders**
-lists everyone sorted furthest ahead to furthest behind with a signed
-gap and `weak` when the sample is stale. The detail line then reads
+only), and **Leave group** while the rider is in a group. Pause **Riders**
+is still the ride-together human roster: everyone sorted furthest ahead to
+furthest behind with a signed gap and `weak` when the sample is stale. The detail line then reads
 `The ride keeps going. Other riders do not pause.` Toasts are single
 sentences: a rider joined, left, lost connection, or finished; `Joined
 the ride`; `The host lost connection`; someone is the host;

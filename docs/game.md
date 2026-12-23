@@ -9,8 +9,9 @@ smoke and shot scripts call. Course load and world streaming are in `course.rs`;
 pads and radios in `pads.rs` and `pads_game.rs`; the ride HUD step in
 `present.rs` and session helpers in `session.rs`; title/pause/course chrome in
 `shell.rs`; settings overlay input in `menu_overlay.rs`; toasts and segment
-screenshots in `events.rs`; music in `music.rs`; ambience and effects in
-`sound.rs`; ride-together glue in `together_glue.rs`; HUD/menu view adapters in
+screenshots in `events.rs`; music in `music.rs`; ambience, effects, and coach
+voice in `sound.rs` (`sync_sound` ticks the voice director each ride frame);
+ride-together glue in `together_glue.rs`; HUD/menu view adapters in
 `adapters.rs`; camera chase helpers in `chase.rs`; screenshot encoding in
 `screenshot.rs`. `node.rs` and `godot_api.rs` are `include!`d next to the
 `Game` struct so godot-rust keeps `#[derive(GodotClass)]` and `#[godot_api]` in
@@ -87,8 +88,11 @@ Game (Node3D)
                 └── StatusRow          trainer status
 ```
 
-`Hud` and `ElevationStrip` are Rust `Control` classes. The strip draws the
-lap profile from `course.profile`. The top band is about 15 % of a 1280x800
+`Hud` and `ElevationStrip` are Rust `Control` classes. The ride screen also
+has a corner plan-view minimap on its own `MinimapBoard` control
+(`hud_minimap.rs`), drawn above `ConsoleBoard`; Settings → `Minimap` off hides
+only that board. The strip draws the lap profile from
+`course.profile`. The top band is about 15 % of a 1280x800
 frame and the elevation strip about 10 %, both semi-transparent. Power stays
 the largest number. The `hud_*_text` accessors are unchanged.
 
@@ -147,6 +151,7 @@ sit in the five lane slots.
 Steer into one to collect it. The counter is beside the lane hint, and a
 collect plays a short blip at the music volume. Settings has `Fish and
 powerups`. Off hides the fish and ignores the powerup button. `Ghost` draws a pale rider from your best first lap.
+`Minimap` hides the corner course plan on the ride HUD; off leaves the skyline and next-kilometre chart.
 `Progress` on the title and pause menus lists lifetime totals and badges.
 The title **Ride together** row opens the ride-together flow from
 `pp-view`; Godot paints it with the same screen row list and hands menu
@@ -356,8 +361,13 @@ Placement is deterministic for a given course, theme, and seed.
    it does not rebuild the full title shell each frame.
 5. The rider node is placed at `position_at(lap_distance)` along `tangent_at`.
    The active `Course` is borrowed for placement; it is not cloned each frame.
-   When a room is open, `group_ride_hud` fills the riders chip and the two
-   neighbour lines on the HUD.
+   `group_ride_hud` fills the riders chip and neighbour lines from
+   `play.bots` (pace bots and ride-together riders). Other riders whose
+   lap-wrapped gap is within 1.5 km ahead or behind appear on the card,
+   at most 8 others, furthest ahead at the top and furthest behind at
+   the bottom, with a You row in the middle. If nobody is inside 1.5 km,
+   the chip stays a pill and the card rows hide. The chip stays hidden
+   when the road is empty and no room is open.
 
 Lap 0 means the bike has not moved yet. The first movement starts lap 1. Settings are saved when a menu value changes and when the menu closes. On this machine, with the Flatpak Godot, that file is
 `/home/deck/.var/app/org.godotengine.Godot/data/godot/app_userdata/Penguin Pass/settings.toml`.

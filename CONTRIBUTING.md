@@ -2,7 +2,7 @@
 
 Thanks for looking at Penguin Pass. It is a **free, MIT-licensed** native indoor-cycling game built in **Rust** and **Godot 4.7.2**, aimed first at Linux and SteamOS but open to Windows and macOS ports.
 
-We welcome help with code, smart-trainer testing, desktop packaging on other OSes, courses and workouts, and **CC0** (or cleanly MIT/BSD-compatible) art and audio. See [`docs/assets.md`](docs/assets.md) for how assets are licensed and credited.
+We welcome help with code, smart-trainer testing, desktop packaging on other OSes, courses and workouts, and **CC0** (or cleanly MIT/BSD-compatible) art and audio. See [`docs/assets.md`](docs/assets.md) for how assets are licensed and credited. Coach-voice baking uses Gemini TTS on a developer machine only; see [`docs/voice.md`](docs/voice.md). CC0 remains the rule for ordinary shipped art and audio unless `docs/assets.md` already allows another class.
 
 ## Help needed most
 

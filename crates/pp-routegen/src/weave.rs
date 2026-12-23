@@ -462,15 +462,15 @@ fn corridor_weave(
     Ok(segs)
 }
 
-/// Every arc at least [`TRAIL_RADIUS_FLOOR_M`], including hairpins.
-pub fn radii_ok_trail(segs: &[Seg]) -> Result<(), String> {
+/// Every arc at least `floor_m`, including hairpins.
+pub fn radii_ok_trail_floor(segs: &[Seg], floor_m: f64) -> Result<(), String> {
     for seg in segs {
         let (Some(radius), Some(_angle)) = (seg.radius(), seg.angle()) else {
             continue;
         };
-        if radius + 1.0e-4 < TRAIL_RADIUS_FLOOR_M {
+        if radius + 1.0e-4 < floor_m {
             return Err(format!(
-                "arc radius {radius:.2} m is under the trail floor {TRAIL_RADIUS_FLOOR_M:.2} m"
+                "arc radius {radius:.2} m is under the trail floor {floor_m:.2} m"
             ));
         }
     }

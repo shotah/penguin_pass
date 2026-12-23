@@ -55,8 +55,9 @@ run_cargo() {
 }
 
 usage() {
-    echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|shots|course-shots|trailer|run|scan|controllers|course-check|fetch|play|export|package|licenses|release}" >&2
+    echo "usage: ./x {toolbox|build|test|test-unit|test-integration|fmt|clippy|lint|typecheck|smoke|shots|course-shots|trailer|run|scan|controllers|course-check|route-centerline|fetch|play|export|package|licenses|release}" >&2
     echo "course-check: ./x course-check [--built-in] [--strict] [--json] [--report-dir DIR] [<route.json>...]" >&2
+    echo "route-centerline: ./x route-centerline [--write] [--built-in] [<route.json|id>...]" >&2
     echo "course-shots: ./x course-shots <penguin_pass|lonely_road|route_id|path/to/route.json> [DIR]" >&2
     echo "shots: ./x shots [DIR]  (default: target/shots/verify)" >&2
     echo "trailer: ./x trailer [scenes...]  (writes target/trailer/trailer.mp4 and docs/img/trailer.mp4)" >&2
@@ -313,6 +314,18 @@ cmd_course_check() {
     if [[ $geom_code -ne 0 || $world_code -ne 0 ]]; then
         return 1
     fi
+}
+
+cmd_route_centerline() {
+    local args=()
+    for arg in "$@"; do
+        if [[ "${PP_NATIVE:-}" != 1 && "$arg" == "$ROOT/"* ]]; then
+            args+=("${arg#"$ROOT/"}")
+        else
+            args+=("$arg")
+        fi
+    done
+    run_cargo run -p pp-course --bin pp-route-centerline -- ${args[@]+"${args[@]}"}
 }
 
 # Generates the Course Review Sheet (map SVG, profile SVG, metrics JSON, stops)
@@ -1052,6 +1065,12 @@ fi
 if [[ "${1:-}" == "course-check" ]]; then
     shift
     cmd_course_check "$@"
+    exit $?
+fi
+
+if [[ "${1:-}" == "route-centerline" ]]; then
+    shift
+    cmd_route_centerline "$@"
     exit $?
 fi
 

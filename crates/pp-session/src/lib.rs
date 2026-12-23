@@ -65,6 +65,7 @@ pub use pp_cast::{
 };
 pub use pp_core::{RiderProfile, Telemetry};
 pub use pp_course::Course;
+pub use pp_course::PathSample;
 pub use pp_net::{
     Friend, JoinTarget, Lobby, LobbyCaps, LobbyListing, PeerId, RideMode, RideState, Rules,
     Visibility,

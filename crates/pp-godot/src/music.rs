@@ -166,8 +166,16 @@ impl MusicPlayer {
     }
 
     /// Pull the bus down while the pause menu is open. The stream keeps going.
-    pub fn set_ducked(&mut self, ducked: bool) {
-        self.director.set_ducked(ducked);
+    pub fn set_pause_ducked(&mut self, ducked: bool) {
+        self.director.set_pause_ducked(ducked);
+        if self.started {
+            self.apply_bus();
+        }
+    }
+
+    /// Lighter duck while the coach speaks.
+    pub fn set_voice_ducked(&mut self, voice_ducked: bool) {
+        self.director.set_voice_ducked(voice_ducked);
         if self.started {
             self.apply_bus();
         }
@@ -582,7 +590,7 @@ impl MusicPlayer {
     /// Pause-menu duck.
     #[func(rename = set_ducked)]
     fn gd_set_ducked(&mut self, ducked: bool) {
-        self.set_ducked(ducked);
+        self.set_pause_ducked(ducked);
     }
 
     /// Slider, 0 to 100.

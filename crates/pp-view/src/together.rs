@@ -27,7 +27,7 @@
 //! the last character and then sits on the new last character, so a held key
 //! does not clear the line.
 
-use crate::format::MISSING;
+use crate::format::{MISSING, format_power_w};
 use crate::menu::{Command, RiderOption};
 use pp_session::{
     RideState, Rules, TogetherResult, TogetherStatus, Visibility as SessionVisibility,
@@ -296,9 +296,11 @@ pub struct RaceResultEntry {
     pub local: bool,
 }
 
-/// One HUD line for a rider just ahead or just behind.
+/// One HUD line for another rider inside the nearby window.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NearbyLine {
+    /// Index into the rider slice [`nearby`] picked this line from.
+    pub peer_index: usize,
     /// Remote rider's name.
     pub name: String,
     /// The adjusted distance is greater than the local rider's.
@@ -921,49 +923,58 @@ impl Together {
     }
 }
 
-/// At most the closest rider ahead and the closest behind.
+/// Wrapped gap, in metres, that still counts as nearby on the HUD card.
+pub const NEARBY_WINDOW_M: f64 = 1_500.0;
+/// Most other riders the HUD card keeps after the nearby window.
+pub const NEARBY_CAP: usize = 8;
+
+/// Other riders within [`NEARBY_WINDOW_M`], capped at [`NEARBY_CAP`].
 ///
 /// Each remote distance shifts by whole laps until it is as close as it can
 /// be to `own_distance_m`. A lap that is not finite, or not positive, skips
 /// that shift. Ahead means the adjusted distance is greater. A rider who
-/// lands on the same metre is left out. Ties keep the earlier input. Stale
-/// riders stay in the list. The ahead line is first.
+/// lands on the same metre is left out. A wrapped absolute gap greater than
+/// [`NEARBY_WINDOW_M`] is left out. Stale riders stay in the list. When more
+/// than [`NEARBY_CAP`] riders are inside the window, the ones with the
+/// smallest absolute gap stay. Ties keep the earlier input. The kept riders
+/// sort by signed gap descending, so the furthest ahead is first and the
+/// furthest behind is last.
 #[must_use]
 pub fn nearby(own_distance_m: f64, lap_m: f64, riders: &[NearbyInput]) -> Vec<NearbyLine> {
-    let mut ahead: Option<(usize, f64)> = None;
-    let mut behind: Option<(usize, f64)> = None;
+    let mut kept: Vec<(usize, f64)> = Vec::new();
     for (index, rider) in riders.iter().enumerate() {
         let Some(distance) = align_distance(own_distance_m, rider.distance_m, lap_m) else {
             continue;
         };
         let delta = distance - own_distance_m;
-        if delta > 0.0 {
-            let replace = match ahead {
-                None => true,
-                Some((_, best)) => delta < best,
-            };
-            if replace {
-                ahead = Some((index, delta));
-            }
-        } else if delta < 0.0 {
-            let gap = -delta;
-            let replace = match behind {
-                None => true,
-                Some((_, best)) => gap < best,
-            };
-            if replace {
-                behind = Some((index, gap));
-            }
+        if delta == 0.0 {
+            continue;
         }
+        if delta.abs() > NEARBY_WINDOW_M {
+            continue;
+        }
+        kept.push((index, delta));
     }
-    let mut lines = Vec::new();
-    if let Some((index, gap_m)) = ahead {
-        lines.push(nearby_line(&riders[index], true, gap_m));
+    if kept.len() > NEARBY_CAP {
+        kept.sort_by(|left, right| {
+            left.1
+                .abs()
+                .partial_cmp(&right.1.abs())
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| left.0.cmp(&right.0))
+        });
+        kept.truncate(NEARBY_CAP);
     }
-    if let Some((index, gap_m)) = behind {
-        lines.push(nearby_line(&riders[index], false, gap_m));
-    }
-    lines
+    kept.sort_by(|left, right| {
+        right
+            .1
+            .partial_cmp(&left.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| left.0.cmp(&right.0))
+    });
+    kept.into_iter()
+        .map(|(index, delta)| nearby_line(index, &riders[index], delta > 0.0, delta.abs()))
+        .collect()
 }
 
 /// Right-aligned riders pill/card on the 1280×800 HUD (design frame).
@@ -1054,7 +1065,7 @@ pub const GROUP_RIDE_HUD_LAYOUT: GroupRideHudLayout = GroupRideHudLayout {
     font_size: 18.0,
 };
 
-/// One remote human for HUD gap math.
+/// One remote rider for HUD gap math (human or bot).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PeerSample {
     /// Display name.
@@ -1063,6 +1074,10 @@ pub struct PeerSample {
     pub distance_m: f64,
     /// The network sample is old.
     pub stale: bool,
+    /// Current watts when known.
+    pub power_w: Option<f32>,
+    /// Computer rider rather than a networked human.
+    pub bot: bool,
 }
 
 /// One formatted neighbour row for the multiplayer HUD card.
@@ -1070,7 +1085,8 @@ pub struct PeerSample {
 pub struct GroupNeighbour {
     /// Rider display name.
     pub name: String,
-    /// Formatted signed gap (`+12 m`, `−8 m`, `+1.2 km`, or `—`).
+    /// Formatted signed gap (`+12 m`, `−8 m`, `+1.2 km`, or `—`). Bot rows may
+    /// append `  {watts} W`. The You row stores current watts here.
     pub gap: String,
     /// The network sample is old; paint dimmed.
     pub stale: bool,
@@ -1083,7 +1099,7 @@ pub struct GroupRideHud {
     pub chip_label: String,
     /// Chip detail, usually a count.
     pub chip_detail: String,
-    /// At most two neighbour rows for drawing.
+    /// Neighbour rows for drawing, including You when the card is open.
     pub neighbours: Vec<GroupNeighbour>,
 }
 
@@ -1120,7 +1136,13 @@ pub fn roster_gap_lines(
         .collect()
 }
 
-/// Riders chip and neighbour lines while a room is open.
+/// Riders chip and nearby neighbour rows, with You in the middle.
+///
+/// The chip is hidden only when the room is closed and there are no peers.
+/// With bots but no room, the chip shows [`riders_chip`] with `riding_solo`
+/// treated as false so the count is visible. `other_humans` is the number of
+/// other riders on the listing (peer count) for the chip detail.
+/// `own_power_w` is the local rider's current watts for the You row.
 #[must_use]
 pub fn group_ride_hud(
     room_open: bool,
@@ -1128,26 +1150,69 @@ pub fn group_ride_hud(
     other_humans: usize,
     own_distance_m: f64,
     lap_m: f64,
+    own_power_w: f32,
     peers: &[PeerSample],
 ) -> GroupRideHud {
-    if !room_open {
+    if !room_open && peers.is_empty() {
         return GroupRideHud::default();
     }
     let inputs = peer_nearby_inputs(peers);
-    let (chip_label, chip_detail) = riders_chip(other_humans, riding_solo);
-    let neighbours = nearby(own_distance_m, lap_m, &inputs)
-        .iter()
-        .map(|line| GroupNeighbour {
-            name: line.name.clone(),
-            gap: format_gap_m(line.gap_m, line.ahead),
-            stale: line.stale,
-        })
-        .collect();
+    let (chip_label, chip_detail) = if room_open {
+        riders_chip(other_humans, riding_solo)
+    } else {
+        riders_chip(other_humans, false)
+    };
+    let lines = nearby(own_distance_m, lap_m, &inputs);
+    let mut neighbours = Vec::new();
+    if !lines.is_empty() {
+        let mut you_inserted = false;
+        for line in &lines {
+            if !you_inserted && !line.ahead {
+                neighbours.push(you_neighbour(own_power_w));
+                you_inserted = true;
+            }
+            let peer = peers.get(line.peer_index);
+            neighbours.push(GroupNeighbour {
+                name: line.name.clone(),
+                gap: neighbour_row_gap(line, peer),
+                stale: line.stale,
+            });
+        }
+        if !you_inserted {
+            neighbours.push(you_neighbour(own_power_w));
+        }
+    }
     GroupRideHud {
         chip_label,
         chip_detail,
         neighbours,
     }
+}
+
+fn you_neighbour(own_power_w: f32) -> GroupNeighbour {
+    GroupNeighbour {
+        name: "You".to_owned(),
+        gap: if own_power_w.is_finite() {
+            format!("{} W", format_power_w(own_power_w))
+        } else {
+            MISSING.to_owned()
+        },
+        stale: false,
+    }
+}
+
+fn neighbour_row_gap(line: &NearbyLine, peer: Option<&PeerSample>) -> String {
+    let gap = format_gap_m(line.gap_m, line.ahead);
+    let Some(peer) = peer else {
+        return gap;
+    };
+    if !peer.bot {
+        return gap;
+    }
+    let Some(watts) = peer.power_w.filter(|w| w.is_finite()) else {
+        return gap;
+    };
+    format!("{gap}  {} W", format_power_w(watts))
 }
 
 /// Toast when this rider finishes a race.
@@ -1448,8 +1513,9 @@ fn align_distance(own: f64, remote: f64, lap: f64) -> Option<f64> {
     adjusted.is_finite().then_some(adjusted)
 }
 
-fn nearby_line(rider: &NearbyInput, ahead: bool, gap_m: f64) -> NearbyLine {
+fn nearby_line(peer_index: usize, rider: &NearbyInput, ahead: bool, gap_m: f64) -> NearbyLine {
     NearbyLine {
+        peer_index,
         name: rider.name.clone(),
         ahead,
         gap_m,
@@ -2920,7 +2986,7 @@ mod tests {
                 },
             ],
         );
-        assert_eq!(lines.len(), 2);
+        assert_eq!(lines.len(), 3);
         assert_eq!(lines[0].name, "Lap");
         assert!(lines[0].ahead);
         assert_eq!(lines[0].gap_m, 2.0);
@@ -2928,6 +2994,9 @@ mod tests {
         assert_eq!(lines[1].name, "Near");
         assert!(!lines[1].ahead);
         assert_eq!(lines[1].gap_m, 8.0);
+        assert_eq!(lines[2].name, "Far");
+        assert!(!lines[2].ahead);
+        assert_eq!(lines[2].gap_m, 40.0);
     }
 
     #[test]
@@ -2949,13 +3018,16 @@ mod tests {
                 },
             ],
         );
-        assert_eq!(tied.len(), 1);
+        assert_eq!(tied.len(), 2);
         assert_eq!(tied[0].name, "First");
         assert!(tied[0].ahead);
         assert_eq!(tied[0].gap_m, 5.0);
+        assert_eq!(tied[1].name, "Second");
+        assert!(tied[1].ahead);
+        assert_eq!(tied[1].gap_m, 5.0);
 
         let own = 1_000.0;
-        let remote = own + 5_000.0 + 2.0;
+        let remote = own + 400.0;
         for lap in [0.0, -10.0, f64::NAN, f64::INFINITY] {
             let lines = nearby(
                 own,
@@ -2967,7 +3039,7 @@ mod tests {
                 }],
             );
             assert_eq!(lines.len(), 1, "lap {lap}");
-            assert_eq!(lines[0].gap_m, 5_002.0);
+            assert_eq!(lines[0].gap_m, 400.0);
         }
 
         let same = nearby(
@@ -3007,6 +3079,63 @@ mod tests {
         );
         assert_eq!(skipped.len(), 1);
         assert_eq!(skipped[0].name, "Ok");
+    }
+
+    fn nearby_input(name: &str, distance_m: f64) -> NearbyInput {
+        NearbyInput {
+            name: name.to_owned(),
+            distance_m,
+            stale: false,
+        }
+    }
+
+    #[test]
+    fn nearby_keeps_three_ahead_furthest_first() {
+        let lines = nearby(
+            1_000.0,
+            5_000.0,
+            &[
+                nearby_input("Close", 1_100.0),
+                nearby_input("Mid", 1_200.0),
+                nearby_input("Far", 1_400.0),
+            ],
+        );
+        assert_eq!(
+            lines
+                .iter()
+                .map(|line| line.name.as_str())
+                .collect::<Vec<_>>(),
+            ["Far", "Mid", "Close"]
+        );
+        assert!(lines.iter().all(|line| line.ahead));
+    }
+
+    #[test]
+    fn nearby_includes_1500_m_and_drops_1501_m() {
+        let inside = nearby(0.0, 10_000.0, &[nearby_input("Edge", 1_500.0)]);
+        assert_eq!(inside.len(), 1);
+        assert_eq!(inside[0].name, "Edge");
+        assert_eq!(inside[0].gap_m, 1_500.0);
+
+        let outside = nearby(0.0, 10_000.0, &[nearby_input("Past", 1_501.0)]);
+        assert!(outside.is_empty());
+    }
+
+    #[test]
+    fn nearby_caps_at_eight_nearest() {
+        let riders: Vec<NearbyInput> = (1..=9)
+            .map(|n| nearby_input(&format!("R{n}"), f64::from(n) * 100.0))
+            .collect();
+        let lines = nearby(0.0, 10_000.0, &riders);
+        assert_eq!(lines.len(), 8);
+        assert_eq!(
+            lines
+                .iter()
+                .map(|line| line.name.as_str())
+                .collect::<Vec<_>>(),
+            ["R8", "R7", "R6", "R5", "R4", "R3", "R2", "R1"]
+        );
+        assert!(lines.iter().all(|line| line.name != "R9"));
     }
 
     #[test]
@@ -3051,6 +3180,7 @@ mod tests {
         assert_eq!(format_gap_m(f64::NAN, true), MISSING);
         assert_eq!(format_signed_gap_m(-8.0), "−8 m");
         let line = NearbyLine {
+            peer_index: 0,
             name: "Bea".to_owned(),
             ahead: true,
             gap_m: 12.0,
@@ -3080,7 +3210,7 @@ mod tests {
 
     #[test]
     fn group_hud_hides_when_the_room_is_closed() {
-        let hud = group_ride_hud(false, false, 2, 100.0, 1_000.0, &[]);
+        let hud = group_ride_hud(false, false, 2, 100.0, 1_000.0, 180.0, &[]);
         assert!(hud.chip_label.is_empty());
         assert!(hud.neighbours.is_empty());
     }
@@ -3093,37 +3223,271 @@ mod tests {
             2,
             1_000.0,
             5_000.0,
+            180.0,
             &[
                 PeerSample {
                     name: "Ahead".to_owned(),
                     distance_m: 1_012.0,
                     stale: false,
+                    power_w: None,
+                    bot: false,
                 },
                 PeerSample {
                     name: "Behind".to_owned(),
                     distance_m: 992.0,
                     stale: true,
+                    power_w: None,
+                    bot: false,
                 },
             ],
         );
         assert_eq!(hud.chip_label, "Riders");
         assert_eq!(hud.chip_detail, "2");
-        assert_eq!(hud.neighbours.len(), 2);
+        assert_eq!(hud.neighbours.len(), 3);
         assert_eq!(hud.neighbours[0].name, "Ahead");
         assert_eq!(hud.neighbours[0].gap, "+12 m");
         assert!(!hud.neighbours[0].stale);
-        assert_eq!(hud.neighbours[1].name, "Behind");
-        assert_eq!(hud.neighbours[1].gap, "−8 m");
-        assert!(hud.neighbours[1].stale);
+        assert_eq!(hud.neighbours[1].name, "You");
+        assert_eq!(hud.neighbours[1].gap, "180 W");
+        assert!(!hud.neighbours[1].stale);
+        assert_eq!(hud.neighbours[2].name, "Behind");
+        assert_eq!(hud.neighbours[2].gap, "−8 m");
+        assert!(hud.neighbours[2].stale);
 
-        let no_peers = group_ride_hud(true, false, 0, 100.0, 1_000.0, &[]);
+        let no_peers = group_ride_hud(true, false, 0, 100.0, 1_000.0, 180.0, &[]);
         assert!(no_peers.neighbours.is_empty());
 
-        let solo = group_ride_hud(true, true, 0, 100.0, 1_000.0, &[]);
+        let solo = group_ride_hud(true, true, 0, 100.0, 1_000.0, 180.0, &[]);
         assert!(solo.neighbours.is_empty());
 
-        let closed = group_ride_hud(false, false, 2, 100.0, 1_000.0, &[]);
+        let closed = group_ride_hud(false, false, 2, 100.0, 1_000.0, 180.0, &[]);
         assert!(closed.neighbours.is_empty());
+    }
+
+    #[test]
+    fn group_ride_hud_solo_bots_show_chip_and_bot_watts() {
+        let hud = group_ride_hud(
+            false,
+            true,
+            2,
+            1_000.0,
+            5_000.0,
+            175.0,
+            &[
+                PeerSample {
+                    name: "BotAhead".to_owned(),
+                    distance_m: 1_012.0,
+                    stale: false,
+                    power_w: Some(186.4),
+                    bot: true,
+                },
+                PeerSample {
+                    name: "BotBehind".to_owned(),
+                    distance_m: 992.0,
+                    stale: false,
+                    power_w: Some(210.0),
+                    bot: true,
+                },
+            ],
+        );
+        assert_eq!(hud.chip_label, "Riders");
+        assert_eq!(hud.chip_detail, "2");
+        let ahead = hud
+            .neighbours
+            .iter()
+            .find(|row| row.name == "BotAhead")
+            .expect("BotAhead");
+        let behind = hud
+            .neighbours
+            .iter()
+            .find(|row| row.name == "BotBehind")
+            .expect("BotBehind");
+        assert_eq!(ahead.gap, "+12 m  186 W");
+        assert_eq!(behind.gap, "−8 m  210 W");
+        let you = hud
+            .neighbours
+            .iter()
+            .find(|row| row.name == "You")
+            .expect("You");
+        assert_eq!(you.gap, "175 W");
+    }
+
+    #[test]
+    fn group_ride_hud_human_neighbour_gap_only() {
+        let hud = group_ride_hud(
+            true,
+            false,
+            1,
+            1_000.0,
+            5_000.0,
+            180.0,
+            &[PeerSample {
+                name: "Human".to_owned(),
+                distance_m: 1_012.0,
+                stale: false,
+                power_w: Some(200.0),
+                bot: false,
+            }],
+        );
+        let human = hud
+            .neighbours
+            .iter()
+            .find(|row| row.name == "Human")
+            .expect("Human");
+        assert_eq!(human.gap, "+12 m");
+    }
+
+    #[test]
+    fn group_ride_hud_duplicate_name_bot_watts_not_human() {
+        let hud = group_ride_hud(
+            false,
+            false,
+            2,
+            1_000.0,
+            5_000.0,
+            180.0,
+            &[
+                PeerSample {
+                    name: "Signe".to_owned(),
+                    distance_m: 1_012.0,
+                    stale: false,
+                    power_w: Some(186.0),
+                    bot: true,
+                },
+                PeerSample {
+                    name: "Signe".to_owned(),
+                    distance_m: 992.0,
+                    stale: false,
+                    power_w: Some(200.0),
+                    bot: false,
+                },
+            ],
+        );
+        assert_eq!(hud.neighbours[0].name, "Signe");
+        assert_eq!(hud.neighbours[0].gap, "+12 m  186 W");
+        assert_eq!(hud.neighbours[1].name, "You");
+        assert_eq!(hud.neighbours[2].name, "Signe");
+        assert_eq!(hud.neighbours[2].gap, "−8 m");
+    }
+
+    #[test]
+    fn group_ride_hud_mixed_nearest_bot_watts_human_gap_only() {
+        let hud = group_ride_hud(
+            false,
+            false,
+            2,
+            1_000.0,
+            5_000.0,
+            180.0,
+            &[
+                PeerSample {
+                    name: "Bot".to_owned(),
+                    distance_m: 1_012.0,
+                    stale: false,
+                    power_w: Some(150.0),
+                    bot: true,
+                },
+                PeerSample {
+                    name: "Human".to_owned(),
+                    distance_m: 992.0,
+                    stale: false,
+                    power_w: Some(220.0),
+                    bot: false,
+                },
+            ],
+        );
+        let bot = hud
+            .neighbours
+            .iter()
+            .find(|row| row.name == "Bot")
+            .expect("Bot");
+        let human = hud
+            .neighbours
+            .iter()
+            .find(|row| row.name == "Human")
+            .expect("Human");
+        assert_eq!(bot.gap, "+12 m  150 W");
+        assert_eq!(human.gap, "−8 m");
+    }
+
+    #[test]
+    fn group_ride_hud_bot_missing_power_keeps_gap_only() {
+        let hud = group_ride_hud(
+            false,
+            false,
+            1,
+            1_000.0,
+            5_000.0,
+            180.0,
+            &[PeerSample {
+                name: "Bot".to_owned(),
+                distance_m: 1_012.0,
+                stale: false,
+                power_w: None,
+                bot: true,
+            }],
+        );
+        let bot = hud
+            .neighbours
+            .iter()
+            .find(|row| row.name == "Bot")
+            .expect("Bot");
+        assert_eq!(bot.gap, "+12 m");
+    }
+
+    #[test]
+    fn group_ride_hud_room_open_no_peers_still_solo() {
+        let hud = group_ride_hud(true, false, 0, 100.0, 1_000.0, 180.0, &[]);
+        assert_eq!(hud.chip_label, "Solo");
+        assert!(hud.chip_detail.is_empty());
+    }
+
+    fn peer_sample(name: &str, distance_m: f64) -> PeerSample {
+        PeerSample {
+            name: name.to_owned(),
+            distance_m,
+            stale: false,
+            power_w: None,
+            bot: false,
+        }
+    }
+
+    #[test]
+    fn group_ride_hud_you_sits_between_ahead_and_behind() {
+        let hud = group_ride_hud(
+            true,
+            false,
+            2,
+            1_000.0,
+            5_000.0,
+            186.4,
+            &[peer_sample("Ahead", 1_040.0), peer_sample("Behind", 980.0)],
+        );
+        assert_eq!(
+            hud.neighbours
+                .iter()
+                .map(|row| row.name.as_str())
+                .collect::<Vec<_>>(),
+            ["Ahead", "You", "Behind"]
+        );
+        assert_eq!(hud.neighbours[1].gap, "186 W");
+        assert!(!hud.neighbours[1].stale);
+    }
+
+    #[test]
+    fn group_ride_hud_nobody_inside_window_keeps_the_pill() {
+        let hud = group_ride_hud(
+            true,
+            false,
+            1,
+            1_000.0,
+            10_000.0,
+            180.0,
+            &[peer_sample("Far", 2_600.0)],
+        );
+        assert_eq!(hud.chip_label, "Riders");
+        assert_eq!(hud.chip_detail, "1");
+        assert!(hud.neighbours.is_empty());
     }
 
     #[test]
@@ -3135,7 +3499,7 @@ mod tests {
         assert_eq!(layout.height(0), layout.pill_h);
 
         let top_y = layout.min_y;
-        for count in [1_usize, 2] {
+        for count in [1_usize, 2, 9] {
             let height = layout.height(count);
             let divider = layout.divider_y(top_y);
             let first_cap_top = layout.row_baseline_y(top_y, 0) - 0.70 * layout.font_size;

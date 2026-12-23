@@ -1,8 +1,10 @@
 //! Road centerline for closed loops and finite open courses.
 //!
-//! A course is a horizontal path of straight segments and circular arcs, plus
-//! a grade profile along horizontal distance. Sampling takes 3D arc length.
-//! Built-in loops are embedded from `godot/routes/<id>/route.json`.
+//! A course is a horizontal path of straight segments and circular arcs.
+//! When the route stores a `[x, y, z]` centreline, elevation and grade are
+//! read from those points. Legacy files may still carry a grade profile.
+//! Sampling takes 3D arc length. Built-in loops are embedded from
+//! `godot/routes/<id>/route.json`.
 
 use std::fmt;
 
@@ -620,6 +622,8 @@ pub struct Course {
     pub(crate) total_ascent_m: f32,
     pub(crate) placed: Vec<Placed>,
     pub(crate) grade: Vec<GradeSpan>,
+    /// Authoritative `[x, y, z]` samples. Empty means elevation comes from `grade`.
+    pub(crate) centerline: Option<std::sync::Arc<crate::centerline::Centerline>>,
     pub(crate) kind: CourseKind,
     pub(crate) surfaces: Vec<SurfaceSpan>,
     pub(crate) crossings: Vec<Crossing>,
@@ -777,12 +781,60 @@ impl Course {
         self.length_m
     }
 
+    /// Planform arc length in XZ along the stored forward path, in meters.
+    ///
+    /// Legacy JSON `grade` spans are measured along this distance.
+    #[must_use]
+    pub fn horizontal_length_m(&self) -> f64 {
+        self.horizontal_m
+    }
+
+    /// East (`x`) and north (`z`) at horizontal distance `s_h` on the stored forward path.
+    ///
+    /// Non-finite `s_h` samples the start line. Closed courses wrap; open courses
+    /// clamp into `[0, horizontal_length_m()]`.
+    #[must_use]
+    pub fn planform_xz_at_h(&self, s_h: f64) -> [f32; 2] {
+        let s = if s_h.is_finite() {
+            if self.closed {
+                s_h.rem_euclid(self.horizontal_m)
+            } else {
+                s_h.clamp(0.0, self.horizontal_m)
+            }
+        } else {
+            0.0
+        };
+        let (x, z, _) = self.pose_at(s);
+        [x as f32, z as f32]
+    }
+
+    /// Horizontal planform distance corresponding to 3D travel distance `distance_m`.
+    ///
+    /// Uses the 3D↔horizontal table built from the stored centreline or legacy grade.
+    #[must_use]
+    pub fn horizontal_at_travel_distance_m(&self, distance_m: f64) -> f64 {
+        self.s_h_at(self.forward_distance(distance_m))
+    }
+
+    /// 3D centerline travel distance at horizontal planform distance `horizontal_m`.
+    ///
+    /// Inverse of [`Course::horizontal_at_travel_distance_m`] along the stored
+    /// grade-integrated arc-length table.
+    #[must_use]
+    pub fn travel_distance_at_horizontal_m(&self, horizontal_m: f64) -> f64 {
+        self.s_3d_at_h(horizontal_m)
+    }
+
     /// Centerline position at `distance_m`, in meters, as `[x, y, z]`.
     ///
     /// `y` is elevation. Non-finite distances sample the start line. On a
     /// reversed course this is the stored position at the mirrored distance.
     #[must_use]
     pub fn position_at(&self, distance_m: f64) -> [f32; 3] {
+        if let Some(centerline) = &self.centerline {
+            let p = centerline.position_at(self.stored_centerline_distance(distance_m));
+            return [p[0] as f32, p[1] as f32, p[2] as f32];
+        }
         let s_h = self.s_h_at(self.forward_distance(distance_m));
         let (x, z, _) = self.pose_at(s_h);
         let y = self.elevation_at_h(s_h);
@@ -796,9 +848,33 @@ impl Course {
     /// stays unit length and points backward along the loop.
     #[must_use]
     pub fn tangent_at(&self, distance_m: f64) -> [f32; 3] {
-        let s_h = self.s_h_at(self.forward_distance(distance_m));
-        let (_, _, heading) = self.pose_at(s_h);
-        let grade = self.grade_at_h(s_h) / 100.0;
+        let heading = if let Some(centerline) = &self.centerline {
+            let d = self.stored_centerline_distance(distance_m);
+            let eps = 0.5_f64.min(self.length_m * 0.25).max(0.05);
+            let d0 = if self.closed {
+                (d - eps).rem_euclid(self.length_m)
+            } else {
+                (d - eps).max(0.0)
+            };
+            let d1 = if self.closed {
+                (d + eps).rem_euclid(self.length_m)
+            } else {
+                (d + eps).min(self.length_m)
+            };
+            let p0 = centerline.position_at(d0);
+            let p1 = centerline.position_at(d1);
+            (p1[2] - p0[2]).atan2(p1[0] - p0[0])
+        } else {
+            let s_h = self.s_h_at(self.forward_distance(distance_m));
+            self.pose_at(s_h).2
+        };
+        let grade = if let Some(centerline) = &self.centerline {
+            centerline.grade_pct_at(self.stored_centerline_distance(distance_m), self.closed)
+                / 100.0
+        } else {
+            let s_h = self.s_h_at(self.forward_distance(distance_m));
+            self.grade_at_h(s_h) / 100.0
+        };
         let cos_theta = 1.0 / (1.0 + grade * grade).sqrt();
         let tangent = unit_f32(DVec3::new(
             heading.cos() * cos_theta,
@@ -852,6 +928,9 @@ impl Course {
     /// lap length are both 0 m.
     #[must_use]
     pub fn elevation_at(&self, distance_m: f64) -> f32 {
+        if let Some(centerline) = &self.centerline {
+            return centerline.elevation_at(self.stored_centerline_distance(distance_m)) as f32;
+        }
         self.elevation_at_h(self.s_h_at(self.forward_distance(distance_m))) as f32
     }
 
@@ -865,8 +944,37 @@ impl Course {
     /// increasing distance, including when a sample lands on a boundary.
     #[must_use]
     pub fn grade_pct_at(&self, distance_m: f64) -> f32 {
+        if let Some(centerline) = &self.centerline {
+            let grade = centerline
+                .grade_pct_at(self.stored_centerline_distance(distance_m), self.closed)
+                as f32;
+            return if self.reversed { -grade } else { grade };
+        }
         let grade = self.grade_at_h(self.s_h_at(self.forward_distance(distance_m))) as f32;
         if self.reversed { -grade } else { grade }
+    }
+
+    /// Sample the current 3D road into `[x, y, z]` points for route JSON.
+    #[must_use]
+    pub fn sample_centerline_xyz(&self, step_m: f64) -> Vec<[f64; 3]> {
+        let step = if step_m.is_finite() && step_m > 0.1 {
+            step_m
+        } else {
+            crate::centerline::CENTERLINE_SAMPLE_STEP_M
+        };
+        let length = self.length_m();
+        let mut points = Vec::new();
+        let mut d = 0.0;
+        while d < length - 1.0e-6 {
+            let p = self.position_at(d);
+            points.push([f64::from(p[0]), f64::from(p[1]), f64::from(p[2])]);
+            d += step;
+        }
+        let end = self.position_at(if self.closed { 0.0 } else { length });
+        if !self.closed {
+            points.push([f64::from(end[0]), f64::from(end[1]), f64::from(end[2])]);
+        }
+        points
     }
 
     /// Bridge crossings on the stored forward centerline.
@@ -1264,6 +1372,18 @@ impl Course {
     // course maps `d` through `wrap(d) = d.rem_euclid(length)` to
     // `(length - wrap(d)).rem_euclid(length)`. Distance 0 stays on the start
     // line, and increasing distance walks backward along the loop.
+    fn stored_centerline_distance(&self, distance_m: f64) -> f64 {
+        let d = self.forward_distance(distance_m);
+        if !d.is_finite() || self.length_m <= 0.0 {
+            return 0.0;
+        }
+        if self.closed {
+            d.rem_euclid(self.length_m)
+        } else {
+            d.clamp(0.0, self.length_m)
+        }
+    }
+
     fn forward_distance(&self, distance_m: f64) -> f64 {
         if !self.reversed || !distance_m.is_finite() || self.length_m <= 0.0 {
             return distance_m;
@@ -1341,6 +1461,10 @@ impl Course {
     }
 
     pub(crate) fn grade_at_h(&self, s_h: f64) -> f64 {
+        if let Some(centerline) = &self.centerline {
+            let d = centerline.distance_at_horizontal(s_h);
+            return centerline.grade_pct_at(d, self.closed);
+        }
         let s = s_h.clamp(0.0, self.horizontal_m);
         let mut cursor = 0.0;
         for (index, span) in self.grade.iter().enumerate() {
@@ -1356,6 +1480,10 @@ impl Course {
     }
 
     fn elevation_at_h(&self, s_h: f64) -> f64 {
+        if let Some(centerline) = &self.centerline {
+            let d = centerline.distance_at_horizontal(s_h);
+            return centerline.elevation_at(d);
+        }
         let s = s_h.clamp(0.0, self.horizontal_m);
         let mut cursor = 0.0;
         let mut elevation = 0.0;
@@ -1850,21 +1978,20 @@ mod tests {
             let dot = t[0] * dx + t[1] * dy + t[2] * dz;
             assert!(step > 0.5 && dot / step > 0.99, "tangent diverges at {d}");
 
-            // Centered difference over 1 m of 3D distance. Grade changes
-            // slowly, so this agrees with the analytic rise/run to well
-            // under a tenth of a percent.
-            let eps = 0.5;
-            let y0 = course.elevation_at(d - eps);
-            let y1 = course.elevation_at(d + eps);
-            let p0 = course.position_at(d - eps);
-            let p1 = course.position_at(d + eps);
+            // Derived grade uses a sliding window, so compare against the
+            // same windowed rise over run.
+            let half = crate::centerline::GRADE_WINDOW_M * 0.5;
+            let y0 = course.elevation_at(d - half);
+            let y1 = course.elevation_at(d + half);
+            let p0 = course.position_at(d - half);
+            let p1 = course.position_at(d + half);
             let horiz = f64::hypot(f64::from(p1[0] - p0[0]), f64::from(p1[2] - p0[2]));
             assert!(horiz > 0.2, "horizontal step collapsed at {d}");
             let finite = 100.0 * f64::from(y1 - y0) / horiz;
             let grade = f64::from(course.grade_pct_at(d));
             assert!(
-                (grade - finite).abs() < 0.05,
-                "grade {grade}% vs finite difference {finite}% at {d} m"
+                (grade - finite).abs() < 0.35,
+                "grade {grade}% vs windowed rise/run {finite}% at {d} m"
             );
 
             d += 100.0;
@@ -2254,18 +2381,17 @@ mod tests {
             let stored = -forward.grade_pct_at(d_fwd);
             assert_eq!(course.grade_pct_at(d), stored, "grade sign at {d}");
 
-            let y0 = course.elevation_at(d - 1.0);
-            let y1 = course.elevation_at(d + 1.0);
-            let p0 = course.position_at(d - 1.0);
-            let p1 = course.position_at(d + 1.0);
+            let half = crate::centerline::GRADE_WINDOW_M * 0.5;
+            let y0 = course.elevation_at(d - half);
+            let y1 = course.elevation_at(d + half);
+            let p0 = course.position_at(d - half);
+            let p1 = course.position_at(d + half);
             let horiz = f64::hypot(f64::from(p1[0] - p0[0]), f64::from(p1[2] - p0[2]));
             assert!(horiz > 0.4, "horizontal step collapsed at {d}");
-            // Half the horizontal chord, so `2 * horizontal_step` is the run.
-            let horizontal_step = horiz / 2.0;
-            let slope = f64::from(y1 - y0) / (2.0 * horizontal_step);
+            let slope = f64::from(y1 - y0) / horiz;
             let grade = f64::from(course.grade_pct_at(d)) / 100.0;
             assert!(
-                (grade - slope).abs() < 5.0e-4,
+                (grade - slope).abs() < 4.0e-3,
                 "grade {grade} vs slope {slope} at {d} m"
             );
         }
@@ -2747,8 +2873,8 @@ mod tests {
             .iter()
             .find(|crossing| crossing.length_m < 20.0)
             .expect("valley creek bridge");
-        assert!((valley.start_m - 120.0).abs() < 1.0e-9);
-        assert!((valley.length_m - 11.6).abs() < 1.0e-9);
+        assert!((valley.start_m - 120.0).abs() < 1.0e-6);
+        assert!((valley.length_m - 11.6).abs() < 1.0e-6);
         assert!((valley.drop_m - 2.15).abs() < 1.0e-9);
         assert_eq!(valley.surface, RoadSurface::WoodenBoards);
         assert_eq!(

@@ -25,6 +25,7 @@ exposes that water stays here.
 Related specs:
 
 - [world.md](world.md) — `Field::height`, rivers, galleries, chunks
+- [course-height.md](course-height.md) — stored `[x, y, z]` centreline and derived ride grade
 - [course-lessons.md](course-lessons.md) — water tables, tunnels, notches
 - [godot-adoption.md](godot-adoption.md) — what Godot can own
 - [game.md](game.md#non-blocking-course-loading) — two-phase load
@@ -56,6 +57,13 @@ relief + road bed + directed cut_bias + village terrace
   -> cliff faces
   -> branch roads
 ```
+
+**Pre-road base map (M2).** [`relief::base_map_height`](../crates/pp-ground/src/relief.rs)
+and [`Field::base_map_height`](../crates/pp-ground/src/heightfield.rs) use the same
+sidehill, bowl, ridged far relief, terrace, and detail stack as road relief, anchored at
+[`relief::BASE_MAP_DATUM_M`](../crates/pp-ground/src/relief.rs) instead of centreline Y.
+Earth operators above stay on live `Field::height`. Ride elevation and grade
+come from the stored centreline ([course-height.md](course-height.md)).
 
 `bake_surface` now stores pre-feature relief only. `height_exact`
 applies pads, rivers, notches, gallery mounds, cliff faces, and branch

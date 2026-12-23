@@ -28,7 +28,7 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use pp_core::{RiderProfile, TrainerSample};
-use pp_course::{Course, Ride, Severity, lint_course};
+use pp_course::{Course, Ride, Severity, bake_centerline_into_route, lint_course, route_json_text};
 use serde_json::{Value, json};
 
 const TARGET_LENGTH_M: f64 = 9_500.0;
@@ -1476,12 +1476,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     lap_report(&course);
 
+    let mut baked = value;
+    bake_centerline_into_route(&course, &mut baked)?;
+    let baked_text = route_json_text(&baked)?;
     let dest_dir =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../godot/routes/redrock_caldera");
     fs::create_dir_all(&dest_dir)?;
     let dest = dest_dir.join("route.json");
     let staging = dest.with_extension("json.staging");
-    fs::write(&staging, &text)?;
+    fs::write(&staging, &baked_text)?;
     fs::rename(&staging, &dest)?;
     println!("wrote {}", dest.display());
     Ok(())

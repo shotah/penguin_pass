@@ -6,6 +6,7 @@ impl super::Game {
         let events = self.session_mut().drain_events();
         for event in events {
             self.note_sound_event(&event);
+            self.note_voice_event(&event);
             let (text, seconds) = match event {
                 pp_session::RideEvent::SettingsSaved => ("Settings saved".to_owned(), 3.0),
                 pp_session::RideEvent::SettingsFileDamaged { .. } => (

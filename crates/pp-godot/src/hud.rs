@@ -19,7 +19,12 @@ use pp_view::arcade::{BoostVisual, powerup_accent_rgb};
 use pp_view::console::{
     Chip, ChipKind, ConsoleInput, ConsoleModel, refresh, write_connection, write_status_line,
 };
+use pp_view::minimap::{MapMark, MapSegmentSpan, MiniMap, MinimapFrame};
 use pp_view::profile::{Chart, Column, Plot, fill_next_km, fill_skyline, fill_window};
+
+use crate::hud_minimap::{
+    self, HudMinimapDraw, MAP_WELL, MinimapBoard, PANEL_SIZE, PANEL_Y, fill_minimap_control,
+};
 
 // Keep `format`'s re-exports referenced. Callers outside this file still use those names.
 #[allow(unused_imports)]
@@ -211,7 +216,18 @@ pub struct Hud {
     boost_overlay: Option<Gd<ColorRect>>,
     boost_mat: Option<Gd<ShaderMaterial>>,
     board: Option<Gd<ConsoleBoard>>,
+    minimap_board: Option<Gd<MinimapBoard>>,
     strip: Option<Gd<ElevationStrip>>,
+    minimap: MiniMap,
+    minimap_draw: HudMinimapDraw,
+    /// Session-only directional map; restart returns to heading-up.
+    minimap_heading_up: bool,
+    /// Last north-up rider mark from [`MiniMap::project`] (refresh gate only).
+    minimap_sync_mark: Option<MapMark>,
+    minimap_sync_lap_m: f64,
+    minimap_sync_heading_up: bool,
+    /// Set by [`Self::flip_minimap_orientation`]; forces the next sync.
+    minimap_orient_dirty: bool,
 }
 
 #[godot_api]
@@ -256,7 +272,15 @@ impl ICanvasLayer for Hud {
             boost_overlay: None,
             boost_mat: None,
             board: None,
+            minimap_board: None,
             strip: None,
+            minimap: MiniMap::default(),
+            minimap_draw: HudMinimapDraw::default(),
+            minimap_heading_up: true,
+            minimap_sync_mark: None,
+            minimap_sync_lap_m: 0.0,
+            minimap_sync_heading_up: true,
+            minimap_orient_dirty: false,
         }
     }
 
@@ -361,6 +385,16 @@ impl Hud {
         };
         let click = Callable::from_object_method(game, "on_menu_chip");
         let _ = board.connect(&StringName::from("menu_pressed"), &click);
+        if let Some(minimap) = self.minimap_board.as_mut() {
+            let orient = Callable::from_object_method(game, "on_minimap_orient_toggle");
+            let _ = minimap.connect(&StringName::from("minimap_orient_toggle"), &orient);
+        }
+    }
+
+    /// Click on the map `D`/`N` letter toggles heading-up vs north-up for this ride.
+    pub fn flip_minimap_orientation(&mut self) {
+        self.minimap_heading_up = !self.minimap_heading_up;
+        self.minimap_orient_dirty = true;
     }
 
     /// Refresh every readout from one telemetry snapshot.
@@ -408,6 +442,7 @@ impl Hud {
             self.sync_board();
         }
         self.note_course(session);
+        self.sync_minimap(session);
         let readout = session.readout();
         let telemetry = session.telemetry();
         let cadence = merge_missing(
@@ -629,6 +664,9 @@ impl Hud {
         if !changed && !self.points.is_empty() {
             return;
         }
+        self.minimap = MiniMap::default();
+        self.minimap_sync_mark = None;
+        self.minimap_sync_lap_m = 0.0;
         self.is_loop = facts.is_loop;
         self.last.is_loop = facts.is_loop;
         self.course_name.clear();
@@ -643,6 +681,104 @@ impl Hud {
             crate::world::stream::endless_profile_points(session.path())
         };
         self.set_profile(&points, length);
+    }
+
+    fn sync_minimap(&mut self, session: &Session) {
+        let path = session.path();
+        let lap_distance_m = session.telemetry().lap_distance_m;
+        let heading_up = self.minimap_heading_up;
+        if !session.settings().minimap {
+            if self.minimap_draw.visible {
+                self.minimap = MiniMap::default();
+                self.minimap_draw = HudMinimapDraw::default();
+                self.minimap_sync_mark = None;
+                self.push_minimap_board();
+            }
+            return;
+        }
+        let rebuild = self.minimap.line.len() < 2 || self.minimap.needs_rebuild(lap_distance_m);
+        if rebuild {
+            self.minimap = MiniMap::build(path, MAP_WELL, lap_distance_m);
+        }
+        let orient_changed =
+            self.minimap_orient_dirty || self.minimap_sync_heading_up != heading_up;
+        let visibility_changed = !self.minimap_draw.visible;
+        let rider_changed = hud_minimap::rider_map_needs_refresh(
+            self.minimap_sync_mark,
+            path,
+            &self.minimap,
+            lap_distance_m,
+        );
+        if !rebuild && !orient_changed && !visibility_changed && !rider_changed {
+            return;
+        }
+        let spans: Vec<MapSegmentSpan> = session
+            .play()
+            .segments
+            .iter()
+            .map(|segment| MapSegmentSpan {
+                id: Some(segment.id.clone()),
+                kind: segment.kind,
+                start_m: segment.start_m,
+                end_m: segment.end_m,
+            })
+            .collect();
+        let bot_distances: Vec<f64> = session
+            .play()
+            .bots
+            .iter()
+            .map(|bot| bot.total_distance_m)
+            .collect();
+        let mut frame = MinimapFrame {
+            line: self.minimap.line.clone(),
+            split: self.minimap.split_ridden_ahead(path, lap_distance_m),
+            rider: self.minimap.project(path, lap_distance_m),
+            start: self.minimap.start_mark(path),
+            finish: self.minimap.finish_mark(path),
+            segment_ticks: self.minimap.segment_ticks(&spans, false),
+            rider_dots: self.minimap.rider_dots(path, &bot_distances),
+        };
+        let rider_north_up = frame.rider;
+        if heading_up && let Some(mark) = rider_north_up {
+            frame.orient_heading_up(MAP_WELL, mark.heading_x, mark.heading_y);
+        }
+        let next = HudMinimapDraw {
+            visible: true,
+            heading_up,
+            line: frame.line,
+            split: frame.split,
+            rider: frame.rider,
+            start: frame.start,
+            finish: frame.finish,
+            segment_ticks: frame.segment_ticks,
+            rider_dots: frame.rider_dots,
+        };
+        self.minimap_orient_dirty = false;
+        self.minimap_sync_mark = rider_north_up;
+        self.minimap_sync_lap_m = lap_distance_m;
+        self.minimap_sync_heading_up = heading_up;
+        if self.minimap_draw != next {
+            self.minimap_draw = next;
+            self.push_minimap_board();
+        }
+    }
+
+    fn push_minimap_board(&mut self) {
+        let Some(board) = self.minimap_board.as_mut() else {
+            return;
+        };
+        let mut board = board.bind_mut();
+        let show = self.minimap_draw.visible;
+        if board.base().is_visible() != show {
+            board.base_mut().set_visible(show);
+        }
+        if !show {
+            board.set_draw(HudMinimapDraw::default());
+            board.base_mut().queue_redraw();
+            return;
+        }
+        board.set_draw(self.minimap_draw.clone());
+        board.base_mut().queue_redraw();
     }
 
     fn sync_board(&mut self) {
@@ -709,6 +845,10 @@ impl Hud {
             board.pad = self.pad;
             redraw = true;
         }
+        if board.minimap_visible != self.minimap_draw.visible {
+            board.minimap_visible = self.minimap_draw.visible;
+            redraw = true;
+        }
         if board.spin != spin {
             board.spin = spin;
             if board.model.chip.kind.spins() {
@@ -748,6 +888,12 @@ impl Hud {
         fill_control(&mut board);
         self.base_mut().add_child(&board);
         self.board = Some(board);
+
+        let mut minimap_board = MinimapBoard::new_alloc();
+        minimap_board.set_name("Minimap");
+        fill_minimap_control(&mut minimap_board);
+        self.base_mut().add_child(&minimap_board);
+        self.minimap_board = Some(minimap_board);
 
         let mut strip = ElevationStrip::new_alloc();
         strip.set_name("Elevation");
@@ -814,7 +960,7 @@ fn fill_control(control: &mut Gd<ConsoleBoard>) {
 /// Full-viewport console. The layer positions it; this node draws.
 #[derive(GodotClass)]
 #[class(base = Control)]
-struct ConsoleBoard {
+pub(crate) struct ConsoleBoard {
     base: Base<Control>,
     model: ConsoleModel,
     points: Vec<(f64, f32)>,
@@ -837,9 +983,11 @@ struct ConsoleBoard {
     chrome: RideChrome,
     pad: PadBadge,
     spin: f32,
-    panel: Gd<StyleBoxFlat>,
+    /// Settings → Minimap. When on, the riders card sits below the map.
+    minimap_visible: bool,
+    pub(crate) panel: Gd<StyleBoxFlat>,
     chip_style: Gd<StyleBoxFlat>,
-    seg_style: Gd<StyleBoxFlat>,
+    pub(crate) seg_style: Gd<StyleBoxFlat>,
     menu_hit: Rect2,
 }
 
@@ -873,6 +1021,7 @@ impl IControl for ConsoleBoard {
             chrome: RideChrome::default(),
             pad: PadBadge::Off,
             spin: 0.0,
+            minimap_visible: false,
             panel: surface(Surface::Console),
             chip_style: surface(Surface::Chip),
             seg_style: surface(Surface::Well),
@@ -895,8 +1044,11 @@ impl IControl for ConsoleBoard {
         if !button.is_pressed() || button.get_button_index() != MouseButton::LEFT {
             return;
         }
-        self.base_mut().accept_event();
-        self.signals().menu_pressed().emit();
+        let pos = button.get_position();
+        if self.menu_hit.contains_point(pos) {
+            self.base_mut().accept_event();
+            self.signals().menu_pressed().emit();
+        }
     }
 
     fn draw(&mut self) {
@@ -2219,10 +2371,19 @@ fn paint_ghost_chip(
     let height = frame.len(TOP_CHIP_H);
     let text_y = |y: f32| y + frame.len(18.0) + frame.len(16.0) * 0.35;
     let (x, y) = if segment_open {
-        let y = frame.y(*right_y);
-        let x = frame.x(1248.0) - width;
-        *right_y += TOP_CHIP_H + ui_style::space::GAP as f32;
-        (x, y)
+        if board.minimap_visible {
+            // The raised map occupies the top-right, so the ghost sits
+            // under the climb/sprint panel instead of stacking there.
+            (
+                (board.base().get_size().x - width) * 0.5,
+                frame.y(TOP_ROW_Y + SEGMENT_H + ui_style::space::GAP as f32),
+            )
+        } else {
+            let y = frame.y(*right_y);
+            let x = frame.x(1248.0) - width;
+            *right_y += TOP_CHIP_H + ui_style::space::GAP as f32;
+            (x, y)
+        }
     } else {
         (
             (board.base().get_size().x - width) * 0.5,
@@ -2408,7 +2569,11 @@ fn paint_group_ride(board: &mut ConsoleBoard, frame: DesignFrame, right_y: &mut 
     let label = board.chrome.group_chip_label.clone();
     let detail = board.chrome.group_chip_detail.clone();
     let neighbours = board.chrome.group_neighbours.clone();
-    let top_y = layout.min_y.max(*right_y);
+    let top_y = if board.minimap_visible {
+        PANEL_Y + PANEL_SIZE + ui_style::space::GAP as f32
+    } else {
+        layout.min_y.max(*right_y)
+    };
     let right = frame.x(layout.right_x);
     let pad_x = frame.len(layout.pad_x);
     let font_size = frame.px(layout.font_size);

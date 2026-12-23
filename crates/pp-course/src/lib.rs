@@ -24,6 +24,7 @@
 #![forbid(unsafe_code)]
 
 mod builtin;
+mod centerline;
 mod course;
 mod lint;
 mod parse;
@@ -31,10 +32,15 @@ mod path;
 mod physics;
 mod report;
 mod ride;
+mod route_bake;
 #[cfg(any(test, feature = "test-fixture"))]
 #[doc(hidden)]
 pub mod test_fixture;
 
+pub use centerline::{
+    CENTERLINE_SAMPLE_STEP_M, CENTERLINE_SIMPLIFY_M, CENTERLINE_SMOOTH_STEP_M, Centerline,
+    GRADE_WINDOW_M, simplify_centerline,
+};
 pub use course::{
     BranchRoad, CatalogMeta, Course, CourseError, CourseGallery, CourseKind, CourseMeta,
     CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide, GalleryKind,
@@ -53,3 +59,6 @@ pub use report::{
     write_review_sheet,
 };
 pub use ride::{MAX_DT_S, MAX_SPEED_MPS, MAX_STEP_S, Ride};
+pub use route_bake::{
+    bake_centerline_into_route, bake_centerline_into_route_with, route_json_text,
+};

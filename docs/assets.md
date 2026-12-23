@@ -101,6 +101,7 @@ credits and the Steam page.
 | Bathing in the sun electronic, Pro Sensory, Rocking the Synth Machine, Forever, Intense Fight | Pro Sensory, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/bathing-in-the-sun-electronic | Ride music |
 | Godot Engine logo (`docs/img/logos/godot/`) | Andrea Calabró / Godot Engine | CC BY 4.0 | https://godotengine.org/press/ | README and launch posts. Official files, unmodified. Credit: Godot Engine logo by Andrea Calabró, CC BY 4.0. Does not imply endorsement. |
 | Rust logo (`docs/img/logos/rust/`) | The Rust Project Developers | CC BY 4.0 | https://github.com/rust-lang/rust-artwork/tree/main/logo | README and launch posts. Official files, unmodified. Credit: Rust logo by The Rust Project Developers, CC BY 4.0. Does not imply endorsement. |
+| Penguin Pass coach voice (`godot/assets/sfx/voice/`) | Google Gemini TTS, prompts by Penguin Pass | Gemini API generated audio; not CC0 | https://ai.google.dev/gemini-api/terms | Male Puck and female Zephyr ride announcer clips. Credit Gemini TTS as the source. Does not imply endorsement. |
 
 Per-track pages, download links, and checksums for the music are in
 `godot/assets/music/CREDITS.md`.
@@ -111,7 +112,8 @@ Universal License."
 
 ## Licence obligations
 
-Every file under `godot/assets/`, except the interface font, is CC0 1.0 Universal
+Every file under `godot/assets/`, except the interface font and the coach-voice
+clips in `godot/assets/sfx/voice/`, is CC0 1.0 Universal
 (https://creativecommons.org/publicdomain/zero/1.0/). They may be copied,
 modified, and shipped inside a commercial Steam build. Attribution is not
 required. There is no share-alike duty and no non-commercial limit. Each
@@ -121,8 +123,13 @@ those next to the files is good practice, not a CC0 requirement.
 The one exception is the interface font in
 `godot/assets/fonts/barlow-semi-condensed/`, which is SIL Open Font License
 1.1. It may ship inside a commercial build; `OFL.txt` must ship with it, and
-the font files may not be sold on their own. No other licence is in the
-library.
+the font files may not be sold on their own.
+
+Coach announcer clips in `godot/assets/sfx/voice/` are Gemini TTS generated
+audio, not CC0. They may ship inside Penguin Pass, including a paid build.
+They may not be sold on their own as a voice pack. `LICENSE.txt` and
+`SOURCE.md` in that directory name the model, voices, bake date, and terms
+URLs, per [voice.md](voice.md). The shipped game must not call the Gemini API.
 
 The Godot Engine and Rust logos under `docs/img/logos/` are documentation
 and launch art, not game assets. They are CC BY 4.0. Keep the official
@@ -536,7 +543,8 @@ Do not commit either while loading stays on `GLTFDocument` and `Image.load`.
 
 ## Sound
 
-CC0 or public domain, confirmed on each file's own page on 2026-11-21.
+Shipped ride sfx today are CC0 or public domain, confirmed on each file's own page on 2026-11-21, except the coach-voice clips in `godot/assets/sfx/voice/`, which are Gemini TTS generated audio documented in [voice.md](voice.md).
+
 Everything below was trimmed or retimed, faded a few tens of milliseconds at
 the ends so a loop meets itself near zero, and peak-normalised to about 0.4
 before Ogg Vorbis at quality 3. The shipped folder is about 1.95 MB.

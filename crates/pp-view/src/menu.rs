@@ -53,6 +53,8 @@ pub enum MainRow {
     Arcade,
     /// Best-lap ghost.
     Ghost,
+    /// Corner course plan on the ride HUD.
+    Minimap,
     /// Full screen toggle.
     Fullscreen,
     /// Terrain view distance around the rider.
@@ -65,6 +67,10 @@ pub enum MainRow {
     EffectsVolume,
     /// Rider breathing sound.
     RiderBreathing,
+    /// Spoken ride cues (coach announcer).
+    Announcer,
+    /// Coach announcer volume.
+    AnnouncerVolume,
     /// Custom music folder.
     MusicFolder,
     /// Companion dashboard.
@@ -102,12 +108,15 @@ impl MainRow {
         MainRow::BotRiders,
         MainRow::Arcade,
         MainRow::Ghost,
+        MainRow::Minimap,
         MainRow::Fullscreen,
         MainRow::ViewDistance,
         MainRow::MusicVolume,
         MainRow::AmbientVolume,
         MainRow::EffectsVolume,
         MainRow::RiderBreathing,
+        MainRow::Announcer,
+        MainRow::AnnouncerVolume,
         MainRow::MusicFolder,
         MainRow::Dashboard,
         MainRow::CastTv,
@@ -169,6 +178,7 @@ const SECTIONS: &[(&str, &[MainRow])] = &[
             MainRow::BotRiders,
             MainRow::Arcade,
             MainRow::Ghost,
+            MainRow::Minimap,
         ],
     ),
     (
@@ -180,6 +190,8 @@ const SECTIONS: &[(&str, &[MainRow])] = &[
             MainRow::AmbientVolume,
             MainRow::EffectsVolume,
             MainRow::RiderBreathing,
+            MainRow::Announcer,
+            MainRow::AnnouncerVolume,
             MainRow::MusicFolder,
         ],
     ),
@@ -586,6 +598,7 @@ impl MenuState {
                     }
                     MainRow::Arcade
                     | MainRow::Ghost
+                    | MainRow::Minimap
                     | MainRow::StravaAutoUpload
                     | MainRow::ControlTrainer
                     | MainRow::ZwiftControllers
@@ -602,6 +615,12 @@ impl MenuState {
                             crate::extras::toggle_bot_riders(&settings.bot_riders);
                         return Action::Apply(settings);
                     }
+                    MainRow::Announcer => {
+                        let mut settings = snap.settings.clone();
+                        settings.announcer =
+                            crate::extras::cycle_announcer(&settings.announcer, true);
+                        return Action::Apply(settings);
+                    }
                     MainRow::TrainerDifficulty
                     | MainRow::CastDelay
                     | MainRow::RiderWeight
@@ -611,6 +630,7 @@ impl MenuState {
                     | MainRow::MusicVolume
                     | MainRow::AmbientVolume
                     | MainRow::EffectsVolume
+                    | MainRow::AnnouncerVolume
                     | MainRow::TimeOfDay
                     | MainRow::Weather
                     | MainRow::BotsCount
@@ -890,10 +910,19 @@ impl MenuState {
                 Some(MainRow::AmbientVolume) => "Birds, wind, and the odd bell or stream. Left and right change it immediately.".to_owned(),
                 Some(MainRow::EffectsVolume) => "The bike, the rush of air, and the ride's cues.".to_owned(),
                 Some(MainRow::RiderBreathing) => "A quiet breath that follows how hard you are working.".to_owned(),
+                Some(MainRow::Announcer) => {
+                    "Spoken ride cues. Off is silent. Male is Puck. Female is Zephyr. Reduced speaks less often.".to_owned()
+                }
+                Some(MainRow::AnnouncerVolume) => {
+                    "How loud the coach is. Left and right change it immediately.".to_owned()
+                }
                 Some(MainRow::MusicFolder) => music_folder_detail(snap),
                 Some(MainRow::OpenRidesFolder) => "Show the folder of saved rides in the file manager.".to_owned(),
                 Some(MainRow::Arcade) => "Fish to steer for, and the powerups they award.".to_owned(),
                 Some(MainRow::Ghost) => "A pale rider on your best first lap.".to_owned(),
+                Some(MainRow::Minimap) => {
+                    "A small plan of the course and where you are on it.".to_owned()
+                }
                 Some(MainRow::TimeOfDay) => "A live day and night cycle, or hold at day, dawn, sunset, or night.".to_owned(),
                 Some(MainRow::Weather) => {
                     "Sunny, drifting weather, light to heavy clouds, rain, snow, or fog.".to_owned()
@@ -1023,6 +1052,7 @@ fn toggled(mut settings: Settings, row: MainRow) -> Settings {
         MainRow::RiderBreathing => settings.rider_breathing = !settings.rider_breathing,
         MainRow::Arcade => settings.arcade = !settings.arcade,
         MainRow::Ghost => settings.ghost = !settings.ghost,
+        MainRow::Minimap => settings.minimap = !settings.minimap,
         MainRow::StravaAutoUpload => settings.strava_auto_upload = !settings.strava_auto_upload,
         MainRow::ZwiftControllers => settings.zwift_controllers = !settings.zwift_controllers,
         MainRow::OpenBikeControl => settings.openbikecontrol = !settings.openbikecontrol,
@@ -1086,6 +1116,7 @@ fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
         ),
         MainRow::Arcade => format!("Fish and powerups    {}", on_off(settings.arcade)),
         MainRow::Ghost => format!("Ghost    {}", on_off(settings.ghost)),
+        MainRow::Minimap => format!("Minimap    {}", on_off(settings.minimap)),
         MainRow::Fullscreen => format!("Full screen    {}", on_off(settings.fullscreen)),
         MainRow::ViewDistance => {
             format!("View distance    ◀ {} m ▶", settings.view_distance_m)
@@ -1095,6 +1126,13 @@ fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
         MainRow::EffectsVolume => format!("Sound effects    ◀ {}% ▶", settings.effects_volume),
         MainRow::RiderBreathing => {
             format!("Rider breathing    {}", on_off(settings.rider_breathing))
+        }
+        MainRow::Announcer => format!(
+            "Announcer    ◀ {} ▶",
+            crate::extras::announcer_label(&settings.announcer)
+        ),
+        MainRow::AnnouncerVolume => {
+            format!("Announcer volume    ◀ {}% ▶", settings.announcer_volume)
         }
         MainRow::MusicFolder => format!("Music folder    {}", music_folder_line(snap)),
         MainRow::Dashboard => format!("Companion dashboard    {}", dashboard_value(snap)),
@@ -1134,6 +1172,7 @@ fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> Option<Setti
         | MainRow::RiderBreathing
         | MainRow::Arcade
         | MainRow::Ghost
+        | MainRow::Minimap
         | MainRow::StravaAutoUpload => Some(toggled(settings, row)),
         MainRow::CastDelay => {
             settings.cast_delay_s =
@@ -1193,6 +1232,10 @@ fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> Option<Setti
             settings.bot_riders = crate::extras::toggle_bot_riders(&settings.bot_riders);
             Some(settings)
         }
+        MainRow::Announcer => {
+            settings.announcer = crate::extras::cycle_announcer(&settings.announcer, increase);
+            Some(settings)
+        }
         MainRow::ViewDistance => {
             settings.view_distance_m = step_view_distance(settings.view_distance_m, increase);
             Some(settings)
@@ -1207,6 +1250,10 @@ fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> Option<Setti
         }
         MainRow::EffectsVolume => {
             settings.effects_volume = step_volume(settings.effects_volume, increase);
+            Some(settings)
+        }
+        MainRow::AnnouncerVolume => {
+            settings.announcer_volume = step_volume(settings.announcer_volume, increase);
             Some(settings)
         }
         MainRow::MusicFolder => {
@@ -1636,6 +1683,37 @@ mod tests {
     }
 
     #[test]
+    fn minimap_row_toggles_with_accept_and_arrows() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        menu.index = MainRow::Minimap.index();
+        let view = menu.view(&snap());
+        assert_eq!(view.lines[display_index(MainRow::Minimap)], "Minimap    On");
+        assert_eq!(
+            view.detail,
+            "A small plan of the course and where you are on it."
+        );
+
+        let Action::Apply(settings) = menu.handle(Command::Accept, &snap()) else {
+            panic!("accept should toggle Minimap");
+        };
+        assert!(!settings.minimap);
+
+        let mut off = snap();
+        off.settings.minimap = false;
+        let view = menu.view(&off);
+        assert_eq!(
+            view.lines[display_index(MainRow::Minimap)],
+            "Minimap    Off"
+        );
+
+        let Action::Apply(settings) = menu.handle(Command::Right, &off) else {
+            panic!("right should toggle Minimap");
+        };
+        assert!(settings.minimap);
+    }
+
+    #[test]
     fn openbikecontrol_row_toggles_with_accept_and_arrows() {
         let mut menu = MenuState::default();
         menu.open_main();
@@ -1985,6 +2063,10 @@ mod tests {
             format!("Sound effects    ◀ {}% ▶", settings.effects_volume)
         );
         assert_eq!(
+            view.lines[display_index(MainRow::AnnouncerVolume)],
+            format!("Announcer volume    ◀ {}% ▶", settings.announcer_volume)
+        );
+        assert_eq!(
             view.lines[display_index(MainRow::TimeOfDay)],
             format!(
                 "Time of day    ◀ {} ▶",
@@ -2084,6 +2166,61 @@ mod tests {
             assert_eq!(settings.bot_riders, "classic");
         } else {
             panic!("right should toggle bot riders");
+        }
+    }
+
+    #[test]
+    fn announcer_row_cycles_with_accept_and_arrows() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        menu.index = MainRow::Announcer.index();
+        let view = menu.view(&snap());
+        assert_eq!(
+            view.lines[display_index(MainRow::Announcer)],
+            "Announcer    ◀ Male ▶"
+        );
+        assert!(view.detail.contains("Puck"));
+        assert!(view.detail.contains("Zephyr"));
+        assert!(view.detail.contains("Reduced"));
+
+        if let Action::Apply(settings) = menu.handle(Command::Accept, &snap()) {
+            assert_eq!(settings.announcer, "male_reduced");
+        } else {
+            panic!("accept should step announcer to male reduced");
+        }
+
+        let mut snap_male = snap();
+        snap_male.settings.announcer = "male".to_owned();
+        if let Action::Apply(settings) = menu.handle(Command::Right, &snap_male) {
+            assert_eq!(settings.announcer, "male_reduced");
+        } else {
+            panic!("right should step announcer to male reduced");
+        }
+
+        let mut snap_female = snap();
+        snap_female.settings.announcer = "female_reduced".to_owned();
+        menu.index = MainRow::Announcer.index();
+        if let Action::Apply(settings) = menu.handle(Command::Left, &snap_female) {
+            assert_eq!(settings.announcer, "female");
+        } else {
+            panic!("left should step announcer back to female");
+        }
+    }
+
+    #[test]
+    fn announcer_volume_steps_and_defaults_loud() {
+        let mut menu = MenuState::default();
+        menu.open_main();
+        menu.index = MainRow::AnnouncerVolume.index();
+        let view = menu.view(&snap());
+        assert_eq!(
+            view.lines[display_index(MainRow::AnnouncerVolume)],
+            "Announcer volume    ◀ 95% ▶"
+        );
+        if let Action::Apply(settings) = menu.handle(Command::Left, &snap()) {
+            assert_eq!(settings.announcer_volume, 90);
+        } else {
+            panic!("left should lower announcer volume");
         }
     }
 

@@ -30,7 +30,10 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use pp_core::{RiderProfile, TrainerSample};
-use pp_course::{Course, MAX_SPEED_MPS, Ride, acceleration_mps2, lint_course};
+use pp_course::{
+    Course, MAX_SPEED_MPS, Ride, acceleration_mps2, bake_centerline_into_route, lint_course,
+    route_json_text,
+};
 use serde_json::{Value, json};
 
 use crate::elevation::{Span, balance, print_spans};
@@ -874,10 +877,13 @@ fn publish(text: &str, crossings: &[Value]) -> Result<(), Box<dyn std::error::Er
         climb_start, climb_end, descent_start, descent_end
     );
     lap_report(&course, climb_start, climb_end);
+    let mut baked: Value = serde_json::from_str(text)?;
+    bake_centerline_into_route(&course, &mut baked)?;
+    let baked_text = route_json_text(&baked)?;
     let dest =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../godot/routes/penguin_pass/route.json");
     let staging = dest.with_extension("json.staging");
-    fs::write(&staging, text)?;
+    fs::write(&staging, baked_text)?;
     fs::rename(&staging, &dest)?;
     println!("replaced {}", dest.display());
     Ok(())

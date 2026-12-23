@@ -62,10 +62,9 @@ meadow sweep into the bilateral village finish straight (~15.3–16.5 km). A
 default rider at a steady 200 W takes about 56.4 minutes for the lap (about 46.4
 minutes climbing), with a longest dead stretch of 86.3 s.
 
-Distance below is meters along the 3D centerline. The grade spans in
-the file are measured along horizontal distance, which is a few tenths
-of a percent shorter. Elevation is meters above the start line. Grade
-is percent, positive uphill.
+Distance below is meters along the 3D centerline. Ride elevation and
+grade come from that stored centreline. Elevation is meters above the
+start line. Grade is percent, positive uphill.
 
 ```text
 3D m   grade
@@ -226,7 +225,7 @@ Godot maps `user://` to
 `~/.local/share/godot/app_userdata/Penguin Pass/routes/`.
 
 Each JSON file may include optional metadata fields on the root object
-(alongside `name`, `start`, `segments`, `grade`, `crossings`, `surfaces`,
+(alongside `name`, `start`, `segments`, `centerline`, `crossings`, `surfaces`,
 `rivers`, `zones`, `landmarks`, `named_segments`, and `galleries`):
 
 | Field | Default | Valid values |
@@ -247,12 +246,32 @@ Each JSON file may include optional metadata fields on the root object
 Invalid JSON, or a **closed** course whose geometry does not close, is
 rejected at parse time. The picker skips ids that fail slug validation.
 
-The file is a horizontal path plus a grade profile along horizontal
-distance. Segment lengths and arc radii are meters. Arc angles are
-radians, positive left. Grade spans must sum to the horizontal length,
-meet at the same grade on closed loops (no steps), stay within ±100%,
-and bring the elevation back to the datum on closed loops. Open courses
-may step grade between spans. Penguin Pass itself stays within ±12%.
+The file is a horizontal path plus a stored 3D centreline. Segment lengths
+and arc radii are meters. Arc angles are radians, positive left. When
+`centerline` is present, each entry is `[x, y, z]` in metres. The bake
+samples the smoothed road every `10 m` and keeps a point only when
+dropping the span would move the road more than `1.0 m` in 3D, so a flat
+or steady straight can be two points far apart.
+The ride follows a centripetal Catmull-Rom curve through those points, so
+polygon corners round off. Ride elevation is the curve `y`. Ride grade is
+derived from that curve over a sliding 20 m horizontal window, so the
+number changes as the next points enter the window. Parse stores that
+windowed grade on each tessellated vertex, and a ride query interpolates
+the neighbouring cached samples. Do not store `grade` on a
+route that has a centreline; a stored grade profile drifts away from the
+road.
+
+Legacy files without `centerline` still accept `grade`. Omitted or empty
+`grade` becomes one flat `hold` at `0.0%` over the horizontal length.
+When `grade` is present, spans must sum to the horizontal length, meet at
+the same grade on closed loops (no steps), stay within ±100%, and bring
+the elevation back to the datum on closed loops. Open courses may step
+grade between spans. Penguin Pass itself stays within ±12%.
+
+Built-in generators and the seeded route generator write the stored
+`centerline` and omit `grade`.
+`./x route-centerline --write <route.json>` (or `--built-in`) can rebake
+a centreline from the current 3D road and drop any leftover `grade`.
 
 ```json
 {
@@ -262,18 +281,17 @@ may step grade between spans. Penguin Pass itself stays within ±12%.
     { "type": "line", "length_m": 246.046 },
     { "type": "arc", "radius_m": 44.288, "angle_rad": -3.141592653589793 }
   ],
-  "grade": [
-    { "type": "hold", "length_m": 246.046, "grade_pct": 0.0 },
-    { "type": "smooth", "length_m": 268.016, "to_grade_pct": 8.516 },
-    { "type": "wave", "length_m": 529.0, "amplitude_pct": 7.0, "cycles": 2 }
+  "centerline": [
+    [0.0, 0.0, 0.0],
+    [-2.0, 0.01, 0.0]
   ]
 }
 ```
 
-`smooth` eases from the previous grade to `to_grade_pct` with a
+Legacy `smooth` eases from the previous grade to `to_grade_pct` with a
 smoothstep, so the grade and its slope match the spans on either side.
-`wave` is `amplitude_pct * sin(2π * cycles * s / length)` and must start
-from 0%.
+Legacy `wave` is `amplitude_pct * sin(2π * cycles * s / length)` and must
+start from 0%.
 
 `crossings` is an optional array of deck openings (bridges and similar).
 Each entry has `start_m`, `length_m`, and `drop_m` in 3D centreline metres

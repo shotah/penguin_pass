@@ -133,6 +133,9 @@ pub struct Game {
     /// real time, not a handful of uncapped frames, to drop playbacks.
     quit_at_ms: u64,
     sound: Option<Gd<crate::sound::SoundPlayer>>,
+    /// Announcer locked for the active ride (`male` / `female` variants).
+    voice_ride_announcer: Option<String>,
+    voice_hairpin_distances_m: Vec<f64>,
     course_load: Option<world::loader::CourseLoadJob>,
     course_load_gen: u64,
     start_when_ready: bool,

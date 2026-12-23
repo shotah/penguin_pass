@@ -21,6 +21,41 @@ const TRAIL_SINK_CLEARANCE_M: f32 = 0.12;
 /// Steepest bank, about 32 degrees. `tan` of the angle.
 pub const BANK_TAN: f32 = 0.62;
 
+/// Vertical zero for the procedural **base map** (`base_map_height`).
+///
+/// Live [`crate::heightfield::Field::height`] still beds the road from centreline
+/// sample Y until M5. The base map does not read JSON `grade` or [`Field`]'s
+/// per-course `datum_y` (mid-sample ribbon height).
+pub const BASE_MAP_DATUM_M: f32 = 0.0;
+
+/// Distance used only to evaluate bowl and far-mix ramps for a pure `(x, z)` base
+/// map, independent of any road index.
+const BASE_MAP_REFERENCE_DIST_M: f32 = 2_000.0;
+
+/// Procedural land height at `(x, z)` from theme relief and seed only.
+///
+/// No road index, no course grade, no earth operators (rivers, pads, notches).
+/// Live [`crate::heightfield::Field::height`] keeps the road-carved stack.
+#[must_use]
+pub fn base_map_height(x: f32, z: f32, relief: &Relief, seed: u32) -> f32 {
+    base_map_height_directed(x, z, relief, seed, 0.0)
+}
+
+/// Like [`base_map_height`], with local directed [`directed_sidehill_m`] bias.
+#[must_use]
+pub fn base_map_height_directed(x: f32, z: f32, relief: &Relief, seed: u32, cut_bias: f32) -> f32 {
+    relief_natural_y(
+        x,
+        z,
+        BASE_MAP_REFERENCE_DIST_M,
+        BASE_MAP_DATUM_M,
+        relief,
+        seed,
+        cut_bias,
+        true,
+    )
+}
+
 /// Ground height at `(x, z)`.
 ///
 /// Inside [`FLAT_M`] of a road this is that road's height. Further out it is
@@ -82,6 +117,29 @@ pub fn compose_directed(
     if dist <= FLAT_M {
         return road_y;
     }
+    let natural = relief_natural_y(x, z, dist, field_y, relief, seed, cut_bias, true);
+    let delta = natural - road_y;
+    let run = FLAT_M + 48.0 + delta.abs() / BANK_TAN;
+    let t = smoothstep(FLAT_M, run, dist);
+    road_y + delta * t
+}
+
+/// Theme sidehill, bowl, ridged far relief, terrace, and detail at `anchor_y`.
+///
+/// Shared by [`compose_directed`] (road-distance-dependent ramps) and
+/// [`base_map_height_directed`] (fixed reference distance).
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn relief_natural_y(
+    x: f32,
+    z: f32,
+    dist: f32,
+    anchor_y: f32,
+    relief: &Relief,
+    seed: u32,
+    cut_bias: f32,
+    include_detail: bool,
+) -> f32 {
     let (wx, wz) = warp(x, z, seed);
     let bias = if cut_bias.is_finite() {
         cut_bias.clamp(-1.0, 1.0)
@@ -114,18 +172,17 @@ pub fn compose_directed(
         * relief.amplitude_m
         * far_mix;
     if relief.terraced {
-        let stepped = terrace(field_y + side + bowl + far, relief.terrace_m.max(8.0));
+        let stepped = terrace(anchor_y + side + bowl + far, relief.terrace_m.max(8.0));
         let mesa = smoothstep(80.0, 240.0, dist);
-        far = (field_y + side + bowl + far) * (1.0 - mesa) + stepped * mesa - field_y - side - bowl;
+        far =
+            (anchor_y + side + bowl + far) * (1.0 - mesa) + stepped * mesa - anchor_y - side - bowl;
     }
-    let detail = value_noise(x / 55.0, z / 55.0, seed.wrapping_add(41)) * 2.2;
-    // One smooth surface. The run of the bank grows with the height
-    // difference, so the slope stays under the cap and never steps.
-    let natural = field_y + side + bowl + far + detail;
-    let delta = natural - road_y;
-    let run = FLAT_M + 48.0 + delta.abs() / BANK_TAN;
-    let t = smoothstep(FLAT_M, run, dist);
-    road_y + delta * t
+    let detail = if include_detail {
+        value_noise(x / 55.0, z / 55.0, seed.wrapping_add(41)) * 2.2
+    } else {
+        0.0
+    };
+    anchor_y + side + bowl + far + detail
 }
 
 /// Extra vertical offset on a paved pose so tyres meet the concave trail tread.

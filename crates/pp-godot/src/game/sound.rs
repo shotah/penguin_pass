@@ -16,6 +16,7 @@ impl super::Game {
             player.set_volumes(
                 if mute { 0 } else { settings.ambient_volume },
                 if mute { 0 } else { settings.effects_volume },
+                if mute { 0 } else { settings.announcer_volume },
             );
             if let Some(path) = capture.as_ref() {
                 player.arm_capture(&path.to_string_lossy());
@@ -34,9 +35,11 @@ impl super::Game {
         }
         let settings = self.session().settings().clone();
         if let Some(sound) = self.sound.as_mut() {
-            sound
-                .bind_mut()
-                .set_volumes(settings.ambient_volume, settings.effects_volume);
+            sound.bind_mut().set_volumes(
+                settings.ambient_volume,
+                settings.effects_volume,
+                settings.announcer_volume,
+            );
         }
     }
 
@@ -47,6 +50,17 @@ impl super::Game {
             .sound
             .as_mut()
             .is_some_and(|sound| sound.bind_mut().sync(input, dt as f32, cast));
+        let voice_duck = if self.launch.as_ref().is_some_and(|launch| launch.no_sound) {
+            false
+        } else {
+            let voice_input = self.ride_voice_input();
+            self.sound
+                .as_mut()
+                .is_some_and(|sound| sound.bind_mut().sync_voice(voice_input, dt as f32))
+        };
+        if let Some(music) = &mut self.music {
+            music.bind_mut().set_voice_ducked(voice_duck);
+        }
         if let Some(watts) = self
             .sound
             .as_ref()
@@ -58,6 +72,89 @@ impl super::Game {
         }
         if quit {
             self.request_quit();
+        }
+    }
+
+    pub(crate) fn note_voice_event(&mut self, event: &pp_session::RideEvent) {
+        if self.launch.as_ref().is_some_and(|launch| launch.no_sound) {
+            return;
+        }
+        if let Some(sound) = self.sound.as_mut() {
+            sound.bind_mut().note_voice_event(event);
+        }
+    }
+
+    pub(crate) fn hairpin_distances_for_voice(
+        course: &pp_course::Course,
+        segments: &[pp_session::SegmentInfo],
+    ) -> Vec<f64> {
+        use pp_session::SegmentKind;
+        use pp_world::{ClimbCueKind, plan_climb_cues};
+        let climb_spans: Vec<(f64, f64)> = segments
+            .iter()
+            .filter(|segment| matches!(segment.kind, SegmentKind::Climb))
+            .map(|segment| (segment.start_m, segment.end_m))
+            .collect();
+        plan_climb_cues(course, &climb_spans)
+            .into_iter()
+            .filter_map(|cue| match cue.kind {
+                ClimbCueKind::Hairpin { .. } => Some(cue.distance_m),
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub(crate) fn ride_voice_input(&mut self) -> pp_view::voice::VoiceTickInput {
+        use pp_view::voice::VoiceTickInput;
+        let telemetry = self.session().telemetry();
+        let settings_announcer = self.session().settings().announcer.clone();
+        let screen = self.shell.screen();
+        let play = self.session().play();
+        let riding = matches!(
+            screen,
+            Screen::Riding | Screen::Pause | Screen::ConfirmEnd | Screen::ConfirmRestart
+        );
+        let paused = matches!(
+            screen,
+            Screen::Pause | Screen::ConfirmEnd | Screen::ConfirmRestart | Screen::Settings
+        );
+        if !riding {
+            self.voice_ride_announcer = None;
+        }
+        let announcer = if settings_announcer == "off" {
+            "off".to_owned()
+        } else if riding && !paused {
+            if self.voice_ride_announcer.is_none() {
+                self.voice_ride_announcer = Some(settings_announcer.clone());
+            }
+            self.voice_ride_announcer
+                .clone()
+                .unwrap_or(settings_announcer)
+        } else {
+            settings_announcer
+        };
+        let session = self.session();
+        let endless = session.endless_route().is_some()
+            || matches!(
+                session.course_choice(),
+                pp_session::CourseChoice::Endless { .. }
+            );
+        let lap_length_m = session.path().length_m().unwrap_or(0.0);
+        VoiceTickInput {
+            riding,
+            paused,
+            announcer,
+            lap_distance_m: telemetry.lap_distance_m,
+            lap_length_m,
+            endless,
+            grade_pct: telemetry.grade_pct,
+            speed_mps: telemetry.speed_mps,
+            cadence_rpm: telemetry.cadence_rpm,
+            power_w: Some(telemetry.power_w),
+            segments: play.segments,
+            active_segment: play.active_segment,
+            workout: play.workout,
+            hairpin_distances_m: self.voice_hairpin_distances_m.clone(),
         }
     }
 

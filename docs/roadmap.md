@@ -83,6 +83,8 @@ real ride, a second machine, or a live Steam client says so.
 - [x] M14: ambient nature, bike coasting, breathing, and UI sound effects
   (CC0 sounds wired with volume sliders; first real listen pending —
   see `docs/trainer-trace-plan.md`)
+- [ ] Coach voice: baked announcer one-shots, Off / Male / Male reduced / Female / Female reduced setting
+  (`docs/voice.md`)
 
 ## Hardware and second screens
 
@@ -132,6 +134,7 @@ real ride, a second machine, or a live Steam client says so.
   (`docs/coaching.md`)
 - [x] M15: ride together on direct UDP and LAN discovery (headless
   two-copy check on one machine; see `docs/multiplayer.md`)
+- [x] Ride minimap: corner plan-view progress map (`docs/minimap.md`)
 
 ## Steam launch (still open)
 

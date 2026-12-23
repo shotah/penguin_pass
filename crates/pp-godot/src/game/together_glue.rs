@@ -380,6 +380,8 @@ impl super::Game {
                 name: peer.name.clone(),
                 distance_m: peer.distance_m,
                 stale: peer.stale,
+                power_w: None,
+                bot: false,
             })
             .collect();
         let gaps = together::roster_gap_lines(telemetry.distance_m, lap_m, &peers);

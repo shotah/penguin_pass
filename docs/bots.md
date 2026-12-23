@@ -105,6 +105,17 @@ For each entry in `riders()`:
 - Drive the legs from `cadence_rpm`, the speed, and `standing`.
 - `name` and `pace_wkg` feed the floating tag.
 
+The HUD riders chip and neighbour card use the same listing as
+ride-together: pace bots (and remote humans when a room is open) feed
+`group_ride_hud` through `play.bots`. Other riders whose lap-wrapped
+gap is within 1.5 km ahead or behind appear on the card, at most 8
+others, furthest ahead at the top and furthest behind at the bottom,
+with a You row in the middle showing the local rider's current watts.
+If nobody is inside 1.5 km, the chip stays a pill and the card rows
+hide. Bot rows still append current watts after the signed gap; human
+rows stay gap-only. When the minimap is on, that chip sits below the
+map.
+
 Draw every rider in the slice, including ones hundreds of metres away.
 
 ## Config

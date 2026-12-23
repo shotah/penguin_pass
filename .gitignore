@@ -27,3 +27,10 @@ __pycache__/
 
 # Static site build output (./site/build.sh)
 /site/_dist/
+
+# Local secrets (see .env.example)
+/.env
+/.env.*
+!/.env.example
+/*.credentials.json
+/secrets/

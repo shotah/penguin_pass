@@ -76,6 +76,8 @@ impl INode3D for Game {
             ready_ms: 0,
             quit_at_ms: 0,
             sound: None,
+            voice_ride_announcer: None,
+            voice_hairpin_distances_m: Vec::new(),
             course_load: None,
             course_load_gen: 0,
             start_when_ready: false,

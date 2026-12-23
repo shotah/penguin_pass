@@ -4,6 +4,7 @@
 
 pub mod bake;
 pub mod bridges;
+mod course_theme;
 pub mod furniture;
 pub mod gallery;
 pub(crate) mod geom;

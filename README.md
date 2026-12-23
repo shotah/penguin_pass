@@ -132,7 +132,8 @@ Details are in [docs/coaching.md](docs/coaching.md).
   intervals from your peak curve, and TSS, IF, and kJ on the summary.
 - **Live numbers** — The ride console shows power with its training zone,
   cadence, heart rate, speed, grade, a profile of the next kilometre, and
-  time, distance, elevation, and lap; the end-of-ride summary lists time,
+  time, distance, elevation, and lap; a corner plan-view map shows where you
+  are on the course (Settings → Minimap to hide it); the end-of-ride summary lists time,
   distance, climbing, average power, best power, average speed, and laps.
 - **Metrics & Trends** — From the title menu, view lifetime totals, your
   Physiology block (peak curve, Critical Power, W′, personal HR zone

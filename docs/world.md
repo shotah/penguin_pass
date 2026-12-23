@@ -28,6 +28,15 @@ tread whose outer skirt tucks into the sunk grass bed without a deep trench.
 `Field::height` itself stays the bank-top bed. Road courses are unchanged. Past 192 m it is a baked sample of the same formula. The
 fade between them depends only on position.
 
+**Base map.** [`Field::base_map_height`](../crates/pp-ground/src/heightfield.rs) and
+[`relief::base_map_height`](../crates/pp-ground/src/relief.rs) answer land height at `(x, z)`
+from theme [`Relief`](../crates/pp-theme), field seed, and zone `cut_bias` only. Vertical
+zero is [`relief::BASE_MAP_DATUM_M`](../crates/pp-ground/src/relief.rs) (`0.0` m), not
+centreline sample Y. Rivers, pads, notches, galleries, cliffs, branch roads,
+village terrace, and the road bed live on [`Field::height`](../crates/pp-ground/src/heightfield.rs).
+Ride height and grade come from the stored `[x, y, z]` centreline; see
+[course-height.md](course-height.md).
+
 Corridor chunks cover the road. Outside them there is one far mesh: a 64 m
 grid out to about 1.2 km past the course, then a 256 m grid out to about 5.6
 km. Cells that sit wholly inside a corridor chunk are left out. Where a finer

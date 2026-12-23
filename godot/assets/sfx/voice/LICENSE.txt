@@ -1,0 +1,21 @@
+Penguin Pass coach-voice clips
+Gemini TTS generated audio
+
+These files were baked with Google Gemini TTS (`gemini-3.8-flash-lite-tts`)
+from original Penguin Pass prompt text. They are not CC0.
+
+Google's Gemini API Additional Terms of Service say Google will not claim
+ownership of generated content, and that the developer is responsible for
+how that content is used:
+
+https://ai.google.dev/gemini-api/terms
+
+The Google APIs Terms of Service also apply:
+
+https://developers.google.com/terms
+
+The clips may ship inside Penguin Pass, including a paid build. They may
+not be sold on their own as a voice pack. Google may generate the same or
+similar audio for others. Do not imply endorsement by Google.
+
+See SOURCE.md for the model, voices, bake date, and terms URLs.

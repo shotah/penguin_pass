@@ -143,6 +143,8 @@ music_folder = "/home/rider/Music/rides"
 | `resting_hr_bpm` | absent | 30 to 110; optional heart-zone anchor |
 | `max_hr_bpm` | absent | 120 to 230; optional heart-zone anchor |
 | `lthr_bpm` | absent | 100 to 215; optional lactate-threshold HR for Z4/Z5 splits |
+| `announcer` | `male` | `off`, `male`, `male_reduced`, `female`, or `female_reduced`. Male is Puck. Female is Zephyr. Reduced keeps that voice and speaks less often. Blank or unknown loads as `male`. |
+| `announcer_volume` | 95 | 0 to 100. Coach voice level. Missing loads as 95. |
 
 Older settings files may still use `tv_dashboard_enabled` or
 `tv_dashboard_port`; those legacy keys are accepted on load.
@@ -242,7 +244,7 @@ The HUD refreshes numbers a few times a second. `tick` still runs every frame. T
 
 `play` is the per-frame snapshot: one lap of segments, the open segment, the ghost, fish within about 150 m, the combo, and the powerup slot. `set_lane_position` takes a slot from 0.0 to 4.0 and is what collects a fish. The game calls it every frame. `activate_powerup` starts the held powerup. `profile` is the lifetime screen. `stored_records` returns every course in `records.toml`, and `profile` also reports golden fish, best combo, record-ride count, and remembered course ids.
 
-`settings.arcade` (default true) turns fish and powerups on. `settings.ghost` (default true) shows the stored ghost. With ghost display off, the ghost is still recorded. Both keys are missing from older settings files, which load as true.
+`settings.arcade` (default true) turns fish and powerups on. `settings.ghost` (default true) shows the stored ghost. With ghost display off, the ghost is still recorded. `settings.minimap` (default true) shows or hides the ride HUD corner course map; older files without the key load as true. When the map is on, the HUD builds a rider-centred local window from `Session::path()` and `telemetry.lap_distance_m`, resampling when the rider moves about 8 m from the last window centre. All three keys are missing from older settings files, which load as true.
 
 `records.toml`, `arcade.toml`, and `coach.toml` sit next to the settings file. They are read and written only when a settings path, a rides directory, or `rides_folder` was given, so a test that sets none of those never touches a folder. A file that does not parse does not stop the ride. A failed save is one warning line. `coach.toml` holds the rolling peak-power curve, fitted CP and W′, phenotype, and aerobic-decoupling rollups; see [`coaching.md`](coaching.md). Optional `resting_hr_bpm`, `max_hr_bpm`, and `lthr_bpm` in `settings.toml` personalize heart-rate zones when a strap is connected.
 

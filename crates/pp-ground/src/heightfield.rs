@@ -391,6 +391,19 @@ impl Field {
         self.with_village_terrace(x, z, dist, road_y, height)
     }
 
+    /// Pre-road procedural height at `(x, z)`.
+    ///
+    /// Theme [`Relief`], [`Self::relief_seed`], and zone [`cut_bias`](crate::zones) only.
+    /// Vertical zero is [`relief::BASE_MAP_DATUM_M`], not centreline sample Y or
+    /// [`Self::datum_y`]. Rivers, pads, notches, gallery mounds, cliffs, branch
+    /// roads, village terrace, and the road bed stay on live [`Self::height`].
+    #[must_use]
+    pub fn base_map_height(&self, x: f32, z: f32) -> f32 {
+        let dist = self.road(x, z).0;
+        let cut_bias = self.cut_bias_at(x, z, dist);
+        relief::base_map_height_directed(x, z, &self.relief, self.relief_seed, cut_bias)
+    }
+
     pub(crate) fn road_inputs(&self, x: f32, z: f32) -> (f32, f32, f32) {
         // On the paved ribbon, nearest-segment height must drive relief. A
         // Gaussian blend can leap a rock-tunnel interior roadbed gap and raise
@@ -640,6 +653,42 @@ mod tests {
     use std::time::Instant;
 
     use crate::field_test_support::assert_bed;
+
+    fn polyline_field(y: f32) -> Field {
+        let samples = vec![[0.0_f32, y, 0.0], [800.0, y, 0.0], [1_600.0, y, 400.0]];
+        let mut field = Field::new(&samples, 5);
+        field.use_relief(Theme::builtin().relief, 11);
+        field
+    }
+
+    #[test]
+    fn base_map_height_is_deterministic_and_finite() {
+        let field = polyline_field(120.0);
+        for (x, z) in [(120.0, 45.0), (800.0, 220.0), (-50.0, 300.0)] {
+            let once = field.base_map_height(x, z);
+            let again = field.base_map_height(x, z);
+            assert_eq!(once.to_bits(), again.to_bits(), "({x}, {z})");
+            assert!(once.is_finite(), "({x}, {z})");
+        }
+    }
+
+    #[test]
+    fn base_map_height_ignores_centreline_sample_y() {
+        let low = polyline_field(40.0);
+        let high = polyline_field(880.0);
+        for (x, z) in [(200.0, -80.0), (400.0, 40.0), (1_200.0, 200.0)] {
+            assert_eq!(
+                low.base_map_height(x, z).to_bits(),
+                high.base_map_height(x, z).to_bits(),
+                "base map at ({x}, {z})"
+            );
+            let live_delta = (low.height(x, z) - high.height(x, z)).abs();
+            assert!(
+                live_delta > 0.5,
+                "live height should differ at ({x}, {z}), delta {live_delta}"
+            );
+        }
+    }
 
     #[test]
     fn streaming_reach_bakes_a_smaller_surface() {

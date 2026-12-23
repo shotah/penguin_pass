@@ -522,6 +522,9 @@ text to put on the store page. `./x export` copies `docs/assets.md` to
 `licenses/assets.md` and copies each pack's `LICENSE.txt` and `SOURCE.md`
 to `licenses/assets/...`.
 
+When coach announcer clips ship (`docs/voice.md`), complete Steam's content
+survey pre-generated AI disclosure for that synthetic voice before release.
+
 **Godot.** Godot is MIT. The engine's [licence compliance page](https://docs.godotengine.org/en/stable/about/complying_with_licenses.html)
 says the MIT notice has to ship with the game, and that third-party code
 inside Godot is listed in `COPYRIGHT.txt`, which should be included and

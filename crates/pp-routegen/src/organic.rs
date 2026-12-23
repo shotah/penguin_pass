@@ -166,7 +166,7 @@ fn try_organic_once(
                     "trail weave broke closure (gap {gap:.6} m, heading {herr:.3e} rad)"
                 ));
             }
-            weave::radii_ok_trail(&plan.segs)?;
+            weave::radii_ok_trail_floor(&plan.segs, TRAIL_RADIUS_FLOOR_M)?;
             match check_organic_shape(&plan.segs, h0, spec.distance_m, TRAIL_RADIUS_FLOOR_M) {
                 Ok(()) => {
                     segs = plan.segs;
@@ -245,7 +245,21 @@ fn try_organic_once(
         return Err(format!("length is {:.3} m", course.length_m()));
     }
 
-    let placed = finish_json(spec, Placed { json, course })?;
+    let mut placed = finish_json(spec, Placed { json, course })?;
+    if (placed.course.length_m() - spec.distance_m).abs() > 0.4 {
+        let k = spec.distance_m / placed.course.length_m();
+        geom::scale(&mut segs, k);
+        grade::scale_lengths(&mut spans, k);
+        grade::sync_length(&mut spans, horiz(&segs))?;
+        check_organic_shape(&segs, h0, spec.distance_m, check_floor)?;
+        json = emit_course_json(spec.course_name(), &segs, &spans, h0, turn, &meta);
+        course = Course::from_str(&json).map_err(|err| err.to_string())?;
+        placed = finish_json(spec, Placed { json, course })?;
+    }
+    if (placed.course.length_m() - spec.distance_m).abs() > 1.0 {
+        return Err(format!("length is {:.3} m", placed.course.length_m()));
+    }
+    crate::generate::ridden_radius_ok(spec, &placed.course, params)?;
 
     // Check ascent tolerance.
     let ascent = f64::from(placed.course.total_ascent_m());

@@ -4,7 +4,9 @@ Binding geometry, physics-coupling, narrative, and pacing rules for every
 handcrafted and generated route in Penguin Pass.
 
 [course.md](course.md) owns the JSON schema, coordinate system, and bike
-physics equations. [art-direction.md](art-direction.md) owns the 3D visual
+physics equations. [course-height.md](course-height.md) records the stored
+`[x, y, z]` centreline: ride elevation is the interpolated `y`, and ride
+grade is derived from those points. [art-direction.md](art-direction.md) owns the 3D visual
 style, biome palettes, and road-corridor clearance. This guide owns how a road
 should feel to ride and look from the saddle—and the automated quality gate
 every course must pass before shipping.

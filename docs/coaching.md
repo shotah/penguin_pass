@@ -210,6 +210,8 @@ While a structured workout runs (`WorkoutRun` in the session, same ERG path as t
 
 Cues are suggestions only. They never change ERG target watts except through the workout plan the rider already selected.
 
+Spoken encouragement (coach announcer, baked clips, Off / Male / Male reduced / Female / Female reduced) is separate from console and HUD copy; see [voice.md](voice.md). Workout steps can speak a short hard, easy, or finish line from [`godot/assets/sfx/voice/voice-cues.json`](../godot/assets/sfx/voice/voice-cues.json). Workout `textevent` strings stay on the console.
+
 ## Crate ownership and phased rollout
 
 | Phase | Scope | Code home |

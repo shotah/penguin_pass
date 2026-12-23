@@ -72,20 +72,31 @@ scale. The scale is chosen so the 3D centerline, not the horizontal
 length, matches the requested distance. `pp-course` is what finally
 measures that length.
 
-The grade profile is hold, smooth, and wave spans, the same three shapes
-`pp-course` integrates. Smoothsteps ease between pitches, so the grade
-matches at every join and the slope is zero at the ends of a transition.
-Transition length is at least `1.5 * |change| / max rate`, which keeps
-the steepest slope of the smoothstep inside the preset rate. A climb is
-not one constant grade: a body pitch, a breather, a steeper kick, and
-another body, then back to 0%. Desert climbs keep most of their length
-at a shallow drag and put a short ramp near the cap. A descent is the
-same shape below zero, scaled so its drop cancels the climb. Waves, when
-a crest is long enough, start and end at 0% and add a little extra
-ascent without changing the net. Several hills split a long route so no
-peak has to carry the whole ascent. Elevation therefore starts at 0 m,
-stays non-negative, returns to 0 m, and stays under 2000 m. Total ascent
-is within 12% of the target, and at least within 3 m.
+The generator still designs a grade profile of hold, smooth, and wave
+spans. Smoothsteps ease between pitches, so the grade matches at every
+join and the slope is zero at the ends of a transition. Transition
+length is at least `1.5 * |change| / max rate`, which keeps the steepest
+slope of the smoothstep inside the preset rate. A climb is not one
+constant grade: a body pitch, a breather, a steeper kick, and another
+body, then back to 0%. Desert climbs keep most of their length at a
+shallow drag and put a short ramp near the cap. A descent is the same
+shape below zero, scaled so its drop cancels the climb. Waves, when a
+crest is long enough, start and end at 0% and add a little extra ascent
+without changing the net. Several hills split a long route so no peak
+has to carry the whole ascent. Elevation therefore starts at 0 m, stays
+non-negative, returns to 0 m, and stays under 2000 m. Total ascent is
+within 12% of the target, and at least within 3 m.
+
+Published JSON stores a sampled `[x, y, z]` `centerline` and omits
+`grade`. Generated loops use the parameterized `pp-course` bake: sample
+every `5 m`, thin at `0.02 m`, round coordinates to millimetres, then
+pretty-print with `centerline`, `segments`, and `surfaces` on one line
+each. That denser sample keeps the ridden Catmull-Rom path inside the
+radius floors. Built-in generators still sample every `10 m` and thin at
+`1.0 m`. Ride elevation and grade come from the stored centreline.
+Planform `segments` stay in the file. After the bake, the generator
+rejects a candidate whose ridden radius, sampled every `2 m`, sits more
+than `0.8 m` under the floor.
 
 If a candidate fails closure, radius, the 150 m flat, clearance,
 footprint, grade limits, or ascent, the next attempt uses the derived
@@ -117,10 +128,10 @@ Fingerprints of the canonical published distance-preset routes, FNV-1a 64 of the
 
 | Route | Fingerprint |
 | --- | --- |
-| Desert 10 km, seed 7 | `ccb3998fbd118f27` |
-| Mountain 10 km, seed 11 | `d6f21ae4986f71a3` |
-| Rolling 5 km, seed 3 | `d13e48e55dbce8f1` |
-| Flat 2 km, seed 1 | `1e4c6612ac421ba8` |
+| Desert 10 km, seed 7 | `213641d90dd1175b` |
+| Mountain 10 km, seed 11 | `d8c53841c01f4e0a` |
+| Rolling 5 km, seed 3 | `f38bd5f1df36593e` |
+| Flat 2 km, seed 1 | `99aebb57f1f03f2b` |
 
 Those road fingerprints are unchanged by the trail ride kind.
 
@@ -151,8 +162,8 @@ Published gravel rides (FNV-1a 64 of the JSON):
 
 | Route | Fingerprint |
 | --- | --- |
-| Rolling gravel 10 km, seed 13 | `225a2ac9137059fa` |
-| Desert gravel 10 km, seed 17 | `6b177ad711854304` |
+| Rolling gravel 10 km, seed 13 | `fafff8adb46c4381` |
+| Desert gravel 10 km, seed 17 | `fe1f4cb0566fb7ef` |
 
 ## Pictures
 

@@ -32,7 +32,8 @@ pub use ground::{
 };
 pub use heightfield::{Cliff, Field, GalleryMound, GroundNotch};
 pub use relief::{
-    BANK_TAN, FLAT_M, ROAD_BED_CLEARANCE_M, Relief, compose, compose_directed, directed_sidehill_m,
-    land_height, smoothstep, snapped_edge_height, trail_contact_lift_m, trail_ground_sink_m,
+    BANK_TAN, BASE_MAP_DATUM_M, FLAT_M, ROAD_BED_CLEARANCE_M, Relief, base_map_height,
+    base_map_height_directed, compose, compose_directed, directed_sidehill_m, land_height,
+    smoothstep, snapped_edge_height, trail_contact_lift_m, trail_ground_sink_m,
 };
 pub use roadbed::{RoadIndex, conform_height, leg_cap};

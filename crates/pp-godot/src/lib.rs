@@ -13,6 +13,7 @@ mod fish;
 mod format;
 mod game;
 mod hud;
+mod hud_minimap;
 mod input_map;
 mod launch;
 mod menu;

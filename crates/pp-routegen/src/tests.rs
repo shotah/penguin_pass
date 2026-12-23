@@ -9,7 +9,7 @@ use crate::geom::angle_diff;
 use crate::spec::{
     MAX_ELEVATION_M, RouteSpec, Terrain, TerrainParams, TerrainPreset, ascent_tolerance_m,
 };
-use crate::{fingerprint, generate};
+use crate::{fingerprint, generate, generate_organic};
 
 fn spec(name: &str, seed: u64, distance_m: f64, preset: TerrainPreset) -> RouteSpec {
     RouteSpec::new(name, seed, distance_m, Terrain::Preset(preset))
@@ -106,28 +106,28 @@ fn stability_fingerprints() {
             7_u64,
             10_000.0,
             "Desert 10 km",
-            0x8ad6_bf25_f272_a0b5,
+            0x2136_41d9_0dd1_175b_u64,
         ),
         (
             TerrainPreset::Mountain,
             11,
             10_000.0,
             "Mountain 10 km",
-            0xd6f2_1ae4_986f_71a3,
+            0xd8c5_3841_c01f_4e0a,
         ),
         (
             TerrainPreset::Rolling,
             3,
             5_000.0,
             "Rolling 5 km",
-            0x3b7f_3f2a_a958_6c66,
+            0xf38b_d5f1_df36_593e,
         ),
         (
             TerrainPreset::Flat,
             1,
             2_000.0,
             "Flat 2 km",
-            0xb977_9c73_3e2d_b013,
+            0x99ae_bb57_f1f0_3f2b,
         ),
     ];
     for (preset, seed, distance, name, expected) in cases {
@@ -147,14 +147,14 @@ fn trail_fingerprints() {
             13_u64,
             10_000.0,
             TerrainPreset::Rolling,
-            0x225a_2ac9_1370_59fa_u64,
+            0xfaff_f8ad_b46c_4381_u64,
         ),
         (
             "Desert gravel 10 km",
             17,
             10_000.0,
             TerrainPreset::Desert,
-            0x6b17_7ad7_1185_4304,
+            0xfe1f_4cb0_566f_b7ef,
         ),
     ];
     for (name, seed, distance, preset, expected) in cases {
@@ -193,6 +193,49 @@ fn stability_same_host_and_geometry() {
             "{name} ascent {ascent} vs {target}"
         );
         grade_ok(&course, &params);
+    }
+}
+
+#[test]
+fn published_json_stores_centerline_and_omits_grade() {
+    let road = spec("Desert 10 km", 7, 10_000.0, TerrainPreset::Desert);
+    let trail = spec("Rolling gravel 10 km", 13, 10_000.0, TerrainPreset::Rolling).trail();
+    let organic = spec(
+        "Organic Mountain 10 km",
+        11,
+        10_000.0,
+        TerrainPreset::Mountain,
+    );
+    for (name, route) in [
+        ("generate road", generate(&road).expect("generate road")),
+        ("generate trail", generate(&trail).expect("generate trail")),
+        (
+            "generate_organic",
+            generate_organic(&organic).expect("generate_organic"),
+        ),
+    ] {
+        let json = route.json();
+        let value: serde_json::Value = serde_json::from_str(json).expect(name);
+        let obj = value.as_object().expect(name);
+        assert!(
+            obj.get("centerline")
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|points| !points.is_empty()),
+            "{name} JSON missing centerline"
+        );
+        assert!(!obj.contains_key("grade"), "{name} JSON still stores grade");
+        let parsed = Course::from_str(json).expect(name);
+        assert!(
+            (parsed.length_m() - route.course().length_m()).abs() < 1.0e-6,
+            "{name} json length {} vs course {}",
+            parsed.length_m(),
+            route.course().length_m()
+        );
+        assert!(
+            json.len() <= 512 * 1024,
+            "{name} JSON is {} bytes",
+            json.len()
+        );
     }
 }
 

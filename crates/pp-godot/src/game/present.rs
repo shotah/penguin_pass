@@ -88,6 +88,8 @@ impl super::Game {
             }
             if let Some(banners) = self.banners.as_mut() {
                 banners.sync(&play.segments, course);
+                self.voice_hairpin_distances_m =
+                    Self::hairpin_distances_for_voice(course, &play.segments);
             }
             place_ghost(
                 &mut self.ghost_rider,
@@ -113,30 +115,46 @@ impl super::Game {
             dt,
         );
         if let Some(mut hud) = self.hud.clone() {
-            if together.room_open {
-                let peers: Vec<together::PeerSample> = self
-                    .session()
-                    .room_peers()
-                    .iter()
-                    .map(|peer| together::PeerSample {
-                        name: peer.name.clone(),
-                        distance_m: peer.distance_m,
-                        stale: peer.stale,
-                    })
-                    .collect();
-                let lap_m = lap_length_m;
-                let group = together::group_ride_hud(
-                    true,
-                    false,
-                    peers.len(),
-                    telemetry.distance_m,
-                    lap_m,
-                    &peers,
-                );
-                chrome.group_chip_label = group.chip_label;
-                chrome.group_chip_detail = group.chip_detail;
-                chrome.group_neighbours = group.neighbours;
-            }
+            const HUMAN_BOT: u32 = 0x8000_0000;
+            const MAX_RIDERS: u32 = 16;
+            let room_peers = self.session().room_peers();
+            let peers: Vec<together::PeerSample> = play
+                .bots
+                .iter()
+                .map(|bot| {
+                    let is_computer = (bot.id & HUMAN_BOT) == 0;
+                    let stale = room_peers
+                        .iter()
+                        .find_map(|peer| {
+                            let remote_human = bot.id == HUMAN_BOT | u32::from(peer.rider_id);
+                            let remote_bot = together.room_open
+                                && is_computer
+                                && bot.id > MAX_RIDERS
+                                && bot.id == u32::from(peer.rider_id);
+                            (remote_human || remote_bot).then_some(peer.stale)
+                        })
+                        .unwrap_or(false);
+                    together::PeerSample {
+                        name: bot.name.clone(),
+                        distance_m: bot.total_distance_m,
+                        stale,
+                        power_w: if is_computer { Some(bot.power_w) } else { None },
+                        bot: is_computer,
+                    }
+                })
+                .collect();
+            let group = together::group_ride_hud(
+                together.room_open,
+                false,
+                peers.len(),
+                telemetry.distance_m,
+                lap_length_m,
+                telemetry.power_w,
+                &peers,
+            );
+            chrome.group_chip_label = group.chip_label;
+            chrome.group_chip_detail = group.chip_detail;
+            chrome.group_neighbours = group.neighbours;
             let mut hud = hud.bind_mut();
             hud.set_chrome(chrome);
             hud.set_boost_visual(boost_visual);

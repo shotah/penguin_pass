@@ -114,7 +114,7 @@ simulation. This game hardly has a shared simulation.
 | The only way one rider changes another is the draft. `pp_bots::draft(gap_m, slot_offset)` is a pure, public function. | Each game works out its own draft from where it sees the others. |
 | `pp-session` does not link Godot. `Session::tick` is the whole ride loop. | Two sessions can be run in one test process and wired together. |
 | `PlayView.bots` is a `Vec<BotState>`. `BotField::sync` in `crates/pp-godot/src/bots.rs` draws whatever is in it, keyed by id, with a name tag. | `BotState` already has every field a remote human needs: id, name, preset, kit, distance, speed, power, cadence, slot. The front end can draw humans before it is touched. |
-| A course is a few kilobytes of JSON. | The host can send the road itself instead of hoping every machine generates the same one. |
+| A course JSON carries the `[x, y, z]` centreline. | The host can send the road itself instead of hoping every machine generates the same one. |
 | The ride does not pause while the menu is open (`docs/game.md`). | There is no pause to synchronise. |
 | In `Ready`, `tick` still runs the trainer and the dashboard while the bike is held at the start line. | That phase is already a lobby: riders can spin on the line while others arrive. |
 
@@ -311,7 +311,7 @@ and values up to 8192 bytes. Only the owner can set it.
 | `state` | `gathering`, `riding`, `finished` | Ride list. A started race is also set not joinable. |
 | `course` | `Desert 10 km` | Ride list |
 | `km`, `ascent` | `10`, `110` | Ride list and sort |
-| `fp` | `ccb3998fbd118f27` | Course fingerprint |
+| `fp` | `213641d90dd1175b` | Course fingerprint |
 | `pace` | `2.5` | The host's stated pace in W/kg, so a searcher can sort by nearness |
 
 The course itself is not put in metadata. It goes over the connection
@@ -423,8 +423,8 @@ workflows run those fingerprint tests (`cargo test --workspace`), and
 the same road on every platform is likely. The design still does not
 rely on it. The generator calls `sin` and `cos` from each platform's
 maths library, two riders may be on different game versions, and a
-custom route exists on one machine only. Sending the road costs a few
-kilobytes and covers all three.
+custom route exists on one machine only. Sending the road, including the
+stored centreline, covers all three.
 
 `Welcome` carries the `CourseChoice`, the direction, the route JSON,
 and its FNV-1a fingerprint (the same hash the generator tests use).
@@ -710,7 +710,7 @@ unchanged.
 | Title | A "Ride together" row. It opens: Host a ride, Friends riding (join), Find a ride, Ride now, and on non-Steam builds Join an address. |
 | Lobby (the start line) | Rider list, course, mode, visibility, Invite, Start (host only) |
 | Pause | "Riders" (names, gap, connection), "Invite", "Leave group" |
-| HUD | A right-aligned riders chip or 12 px card below the menu chip at x 1248: header `Solo` or `Riders` plus count, then the nearest riders ahead and behind with signed gaps (name left, tabular gap right; stale rows dimmed). Name tags as bots have now. The draft chip is unchanged. |
+| HUD | A right-aligned riders chip or 12 px card at x 1248, 8 px below the minimap when the map is on, or below the menu chip when the map is off: header `Solo` or `Riders` plus count. When at least one other rider's lap-wrapped gap is within 1.5 km ahead or behind, the card lists those riders, at most 8 others, furthest ahead at the top and furthest behind at the bottom, with a You row in the middle showing the local rider's current watts; each other row is name left, tabular signed gap right, stale rows dimmed. If more than 8 others are inside 1.5 km, the 8 nearest stay. If nobody is inside 1.5 km, the chip stays a pill and the card rows hide. Card height grows with the row count. Pace bots use the same neighbour listing on solo rides and in a room; a bot row also shows current watts after the gap. Human rows stay gap-only. Floating name tags stay as bots have now. The chip hides when no room is open and no other riders are on the road. The draft chip is unchanged. With Settings → Minimap on, `play().bots` distances (pace riders and ride-together neighbours) paint as mist dots via `MiniMap::rider_dots` in `hud_minimap.rs`. |
 | Toasts | Joined, left, lost connection, new host, countdown, finished |
 | Summary | The results table |
 

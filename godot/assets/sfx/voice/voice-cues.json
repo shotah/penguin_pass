@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "voices": {
+    "male": "Puck",
+    "female": "Zephyr"
+  },
+  "cues": {
+    "course_start": {
+      "when": "Once when the ride begins.",
+      "priority": 50,
+      "lines": [
+        { "id": "course-start-1", "text": "Let's RIDE! Settle in and find your rhythm!" },
+        { "id": "course-start-2", "text": "Here we GO! Easy spin to start!" },
+        { "id": "course-start-3", "text": "Roll OUT! You've got this!" }
+      ]
+    },
+    "course_end": {
+      "when": "Once when the lap or finite course finishes (not endless road).",
+      "priority": 90,
+      "lines": [
+        { "id": "course-end-1", "text": "That's the FINISH! What a ride!" },
+        { "id": "course-end-2", "text": "You brought it HOME! Way to go!" },
+        { "id": "course-end-3", "text": "Ride COMPLETE! Nice work out there!" }
+      ]
+    },
+    "climb_start": {
+      "when": "Rider crosses a timed climb start line.",
+      "priority": 46,
+      "lines": [
+        { "id": "climb-start-1", "text": "CLIMB starts now! Settle in!" },
+        { "id": "climb-start-2", "text": "Here comes the HILL! Find a rhythm!" },
+        { "id": "climb-start-3", "text": "Climb ON! Spin early!" }
+      ]
+    },
+    "climb_end": {
+      "when": "Timed climb finished without a new personal record.",
+      "priority": 70,
+      "lines": [
+        { "id": "climb-end-1", "text": "SUMMIT! Nice climbing!" },
+        { "id": "climb-end-2", "text": "TOP of the climb! Well done!" },
+        { "id": "climb-end-3", "text": "You CRESTED it! Easy spin now!" }
+      ]
+    },
+    "sprint_start": {
+      "when": "Rider crosses a timed sprint start line.",
+      "priority": 46,
+      "lines": [
+        { "id": "sprint-start-1", "text": "SPRINT! Wind it up!" },
+        { "id": "sprint-start-2", "text": "Sprint's ON! GO!" },
+        { "id": "sprint-start-3", "text": "NOW! Empty the tank!" }
+      ]
+    },
+    "sprint_end": {
+      "when": "Timed sprint finished without a new personal record.",
+      "priority": 70,
+      "lines": [
+        { "id": "sprint-end-1", "text": "Sprint DONE! Ease off!" },
+        { "id": "sprint-end-2", "text": "That's the sprint! Recover!" },
+        { "id": "sprint-end-3", "text": "Good BURST! Spin it out!" }
+      ]
+    },
+    "personal_record": {
+      "when": "Segment finished with a new personal record (replaces the matching end cue).",
+      "priority": 100,
+      "lines": [
+        { "id": "personal-record-1", "text": "New personal BEST! YES!" },
+        { "id": "personal-record-2", "text": "That's a new RECORD! Incredible!" },
+        { "id": "personal-record-3", "text": "You just beat your BEST! Unreal!" },
+        { "id": "personal-record-4", "text": "FASTEST yet! You crushed it!" },
+        { "id": "personal-record-5", "text": "PR! What a RIDE!" }
+      ]
+    },
+    "personal_record_missed": {
+      "when": "Segment finished slower than a stored best (replaces the matching end cue).",
+      "priority": 88,
+      "lines": [
+        { "id": "personal-record-missed-1", "text": "CLOSE one! Keep training, you'll beat it!" },
+        { "id": "personal-record-missed-2", "text": "Not this time. Better luck on the NEXT effort!" },
+        { "id": "personal-record-missed-3", "text": "Strong ride! The record can wait for another day!" },
+        { "id": "personal-record-missed-4", "text": "You'll GET it! Keep building!" }
+      ]
+    },
+    "ghost_beaten": {
+      "when": "First lap beat the stored ghost.",
+      "priority": 92,
+      "lines": [
+        { "id": "ghost-beaten-1", "text": "You beat the GHOST! What a lap!" },
+        { "id": "ghost-beaten-2", "text": "Ghost DOWN! That's a faster lap!" },
+        { "id": "ghost-beaten-3", "text": "You CAUGHT it! New best lap!" }
+      ]
+    },
+    "keep_going": {
+      "when": "Idle encouragement when no scripted cue is due and cooldown has elapsed.",
+      "priority": 10,
+      "lines": [
+        { "id": "keep-going-1", "text": "You GOT this! Keep pedalling!" },
+        { "id": "keep-going-2", "text": "Stay SMOOTH! You're riding well!" },
+        { "id": "keep-going-3", "text": "Nice CADENCE! Keep it turning!" },
+        { "id": "keep-going-4", "text": "Settle in and keep the PRESSURE on!" },
+        { "id": "keep-going-5", "text": "Strong LEGS! Stay with it!" }
+      ]
+    },
+    "cadence_drop": {
+      "when": "Reported cadence stays low while the rider is still pedalling under load.",
+      "priority": 20,
+      "lines": [
+        { "id": "cadence-drop-1", "text": "Cadence's dropped! SPIN it up!" },
+        { "id": "cadence-drop-2", "text": "QUICKER circles! Lighten the gear and spin!" },
+        { "id": "cadence-drop-3", "text": "Don't GRIND! Bring the cadence back up!" },
+        { "id": "cadence-drop-4", "text": "FASTER spin! Smooth and quick!" }
+      ]
+    },
+    "climb": {
+      "when": "Grade stays at or above 5% and below 10% for a brief hold.",
+      "priority": 25,
+      "lines": [
+        { "id": "climb-1", "text": "Keep CLIMBING! Spin, don't grind!" },
+        { "id": "climb-2", "text": "STEADY on the hill! You've got this!" },
+        { "id": "climb-3", "text": "Easy gear, SMOOTH circles!" }
+      ]
+    },
+    "climb_steep": {
+      "when": "Grade stays at or above 10% for a brief hold.",
+      "priority": 30,
+      "lines": [
+        { "id": "climb-steep-1", "text": "It's STEEP! Keep going!" },
+        { "id": "climb-steep-2", "text": "CLIMB, baby, CLIMB!" },
+        { "id": "climb-steep-3", "text": "Stay with it! The TOP is coming!" }
+      ]
+    },
+    "descent": {
+      "when": "Grade stays at or below -3% for a brief hold, and the rider is still rolling.",
+      "priority": 15,
+      "lines": [
+        { "id": "descent-1", "text": "Easy spin! Let the legs recover!" },
+        { "id": "descent-2", "text": "Soft pedal! Breathe and recover!" },
+        { "id": "descent-3", "text": "Descent! Stay smooth and recover!" }
+      ]
+    },
+    "hairpin": {
+      "when": "Approaching a planned climb hairpin cue.",
+      "priority": 35,
+      "lines": [
+        { "id": "hairpin-1", "text": "HAIRPIN ahead! Stay smooth!" },
+        { "id": "hairpin-2", "text": "Bend coming! Hold your line!" },
+        { "id": "hairpin-3", "text": "Hairpin! Easy in, drive OUT!" }
+      ]
+    },
+    "workout_hard": {
+      "when": "A hard or targeted workout step starts.",
+      "priority": 65,
+      "lines": [
+        { "id": "workout-hard-1", "text": "HARD step! Hold the target!" },
+        { "id": "workout-hard-2", "text": "Interval ON! Stay on the watts!" },
+        { "id": "workout-hard-3", "text": "Work starts NOW! Smooth and strong!" }
+      ]
+    },
+    "workout_easy": {
+      "when": "A recovery or easy workout step starts.",
+      "priority": 64,
+      "lines": [
+        { "id": "workout-easy-1", "text": "Easy spin! Recover!" },
+        { "id": "workout-easy-2", "text": "Recovery! Soft pedal and breathe!" },
+        { "id": "workout-easy-3", "text": "Ease off! Get ready for the next one!" }
+      ]
+    },
+    "workout_soon": {
+      "when": "Current workout step has a few seconds left.",
+      "priority": 66,
+      "lines": [
+        { "id": "workout-soon-1", "text": "Last SECONDS! Hold on!" },
+        { "id": "workout-soon-2", "text": "Almost THROUGH this step!" }
+      ]
+    },
+    "workout_end": {
+      "when": "The workout plan finishes.",
+      "priority": 87,
+      "lines": [
+        { "id": "workout-end-1", "text": "Workout COMPLETE! Nice session!" },
+        { "id": "workout-end-2", "text": "That's the workout! Well done!" },
+        { "id": "workout-end-3", "text": "Plan finished! Easy spin home!" }
+      ]
+    },
+    "remain_2km": {
+      "when": "Once per effort when 2000 m remain to the current finish target.",
+      "priority": 55,
+      "lines": [
+        { "id": "remain-2km-1", "text": "TWO kilometres to go! Stay steady!" },
+        { "id": "remain-2km-2", "text": "Two kilometres LEFT! Keep turning!" }
+      ]
+    },
+    "remain_1km": {
+      "when": "Once per effort when 1000 m remain to the current finish target.",
+      "priority": 60,
+      "lines": [
+        { "id": "remain-1km-1", "text": "ONE kilometre to go! Bring it home!" },
+        { "id": "remain-1km-2", "text": "One kilometre LEFT! Keep turning!" }
+      ]
+    },
+    "remain_500m": {
+      "when": "Once per effort when 500 m remain to the current finish target.",
+      "priority": 62,
+      "lines": [
+        { "id": "remain-500m-1", "text": "FIVE hundred metres! Bring it home!" },
+        { "id": "remain-500m-2", "text": "Five hundred to GO! Stay on it!" }
+      ]
+    },
+    "remain_50m": {
+      "when": "Once per effort when 50 m remain to the current finish target.",
+      "priority": 75,
+      "lines": [
+        { "id": "remain-50m-1", "text": "FIFTY metres! Push to the line!" },
+        { "id": "remain-50m-2", "text": "Almost THERE! Fifty metres!" }
+      ]
+    }
+  }
+}

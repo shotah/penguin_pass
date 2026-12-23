@@ -7,11 +7,14 @@ use godot::classes::{
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
-use pp_session::Session;
+use pp_session::{RideEvent, Session};
 use pp_view::sound::{Clip, Cue, DEMO_SECS, Demo, Director, Layer, Mix, RideInput, SoundEvent};
+use pp_view::voice::{Director as VoiceDirector, Speak, VoiceTickInput};
 use std::collections::HashMap;
 
 const POOL: usize = 6;
+/// Extra gain on the coach player. Baked clips peak near 0.40.
+const VOICE_MAKEUP_DB: f32 = 6.0;
 
 /// Looping layers and a small pool of one-shots.
 #[derive(GodotClass)]
@@ -19,6 +22,11 @@ const POOL: usize = 6;
 pub struct SoundPlayer {
     base: Base<Node>,
     director: Director,
+    voice_director: VoiceDirector,
+    voice_streams: HashMap<String, Gd<AudioStream>>,
+    voice_player: Option<Gd<AudioStreamPlayer>>,
+    voice_files_ok: i32,
+    voice_files_missing: i32,
     streams: Vec<Option<Gd<AudioStream>>>,
     loop_streams: HashMap<String, Gd<AudioStream>>,
     layer_loop_id: Vec<Option<String>>,
@@ -27,12 +35,16 @@ pub struct SoundPlayer {
     pool_at: usize,
     ambient_bus: StringName,
     effects_bus: StringName,
+    voice_bus: StringName,
     ambient_index: i32,
     effects_index: i32,
+    voice_index: i32,
     ambient_created: bool,
     effects_created: bool,
+    voice_created: bool,
     ambient_percent: u8,
     effects_percent: u8,
+    announcer_percent: u8,
     files_ok: i32,
     files_missing: i32,
     logged: [f32; Layer::ALL.len()],
@@ -52,6 +64,11 @@ impl INode for SoundPlayer {
         Self {
             base,
             director: Director::new(1),
+            voice_director: VoiceDirector::new(1),
+            voice_streams: HashMap::new(),
+            voice_player: None,
+            voice_files_ok: 0,
+            voice_files_missing: 0,
             streams: Vec::new(),
             loop_streams: HashMap::new(),
             layer_loop_id: Vec::new(),
@@ -60,12 +77,16 @@ impl INode for SoundPlayer {
             pool_at: 0,
             ambient_bus: StringName::from("Ambient"),
             effects_bus: StringName::from("Effects"),
+            voice_bus: StringName::from("Voice"),
             ambient_index: -1,
             effects_index: -1,
+            voice_index: -1,
             ambient_created: false,
             effects_created: false,
+            voice_created: false,
             ambient_percent: 0,
             effects_percent: 0,
+            announcer_percent: 0,
             files_ok: 0,
             files_missing: 0,
             logged: [0.0; Layer::ALL.len()],
@@ -86,11 +107,17 @@ impl INode for SoundPlayer {
         }
         self.ensure_buses();
         self.load_clips();
+        self.load_voice_clips();
         self.make_layers();
         self.make_pool();
+        self.make_voice_player();
         self.started = true;
         let line = self.report_line();
         eprintln!("{line}");
+        eprintln!(
+            "PENGUIN_PASS_VOICE files={} missing={}",
+            self.voice_files_ok, self.voice_files_missing
+        );
     }
 
     fn exit_tree(&mut self) {
@@ -103,15 +130,17 @@ impl INode for SoundPlayer {
         for player in pool {
             free_player(Some(player));
         }
+        free_player(self.voice_player.take());
         self.remove_buses();
     }
 }
 
 impl SoundPlayer {
     /// Slider positions, 0 to 100. Zero pauses that bus's streams.
-    pub fn set_volumes(&mut self, ambient: u8, effects: u8) {
+    pub fn set_volumes(&mut self, ambient: u8, effects: u8, announcer: u8) {
         self.ambient_percent = ambient.min(100);
         self.effects_percent = effects.min(100);
+        self.announcer_percent = announcer.min(100);
         if self.started {
             self.apply_buses();
         }
@@ -121,7 +150,7 @@ impl SoundPlayer {
     pub fn arm_capture(&mut self, path: &str) {
         self.capture_path = Some(path.to_owned());
         self.demo = Some(Demo::new());
-        self.set_volumes(80, 80);
+        self.set_volumes(80, 80, 80);
         if self.started {
             self.start_record();
         }
@@ -133,6 +162,41 @@ impl SoundPlayer {
             return;
         }
         self.director.push(event);
+    }
+
+    /// Queue coach cues from a ride event. Ignored during capture demo playback.
+    pub fn note_voice_event(&mut self, event: &RideEvent) {
+        if self.demo.is_some() {
+            return;
+        }
+        self.voice_director.note_event(event);
+    }
+
+    /// Advance the coach director and play the next line. Returns whether speech is active.
+    pub fn sync_voice(&mut self, input: VoiceTickInput, dt: f32) -> bool {
+        if !self.started {
+            return false;
+        }
+        if self.demo.is_some() {
+            self.stop_voice();
+            return false;
+        }
+        if self.voice_director.speaking() {
+            let playing = self
+                .voice_player
+                .as_ref()
+                .is_some_and(|player| player.is_playing());
+            if !playing {
+                self.voice_director.note_finished();
+            }
+        }
+        if !input.riding || input.paused || input.announcer == "off" {
+            self.stop_voice();
+        }
+        if let Some(speak) = self.voice_director.tick(&input, dt) {
+            self.play_speak(speak);
+        }
+        self.voice_director.speaking() && self.announcer_percent > 0
     }
 
     /// One frame. `true` when a capture has been written and the game should quit.
@@ -253,6 +317,66 @@ impl SoundPlayer {
             let bus = self.effects_bus.clone();
             let player = self.spawn(&name, &bus);
             self.pool.push(player);
+        }
+    }
+
+    fn make_voice_player(&mut self) {
+        let bus = self.voice_bus.clone();
+        let mut player = self.spawn("Voice", &bus);
+        player.set_volume_db(VOICE_MAKEUP_DB);
+        self.voice_player = Some(player);
+    }
+
+    fn load_voice_clips(&mut self) {
+        self.voice_streams.clear();
+        self.voice_files_ok = 0;
+        self.voice_files_missing = 0;
+        for folder in ["puck", "zephyr"] {
+            for line_id in voice_line_ids() {
+                let file = format!("voice/{folder}/{line_id}.ogg");
+                let key = format!("{folder}/{line_id}");
+                match load_ogg(&file, false) {
+                    Some(stream) => {
+                        self.voice_streams.insert(key, stream);
+                        self.voice_files_ok += 1;
+                    }
+                    None => {
+                        self.voice_files_missing += 1;
+                        eprintln!("PENGUIN_PASS_VOICE optional-missing {file}");
+                    }
+                }
+            }
+        }
+    }
+
+    fn play_speak(&mut self, speak: Speak) {
+        if self.announcer_percent == 0 {
+            self.voice_director.note_finished();
+            return;
+        }
+        let key = format!("{}/{}", speak.folder, speak.line_id);
+        let Some(stream) = self.voice_streams.get(&key).cloned() else {
+            eprintln!("PENGUIN_PASS_VOICE missing {}", speak.line_id);
+            self.voice_director.note_finished();
+            return;
+        };
+        let Some(mut player) = self.voice_player.clone() else {
+            self.voice_director.note_finished();
+            return;
+        };
+        player.set_stream(&stream);
+        player.set_stream_paused(false);
+        player.play();
+    }
+
+    fn stop_voice(&mut self) {
+        if let Some(mut player) = self.voice_player.clone()
+            && player.is_playing()
+        {
+            player.stop();
+        }
+        if self.voice_director.speaking() {
+            self.voice_director.note_finished();
         }
     }
 
@@ -448,19 +572,23 @@ impl SoundPlayer {
     fn ensure_buses(&mut self) {
         self.ambient_index = ensure_bus("Ambient", &mut self.ambient_created);
         self.effects_index = ensure_bus("Effects", &mut self.effects_created);
+        self.voice_index = ensure_bus("Voice", &mut self.voice_created);
         self.apply_buses();
     }
 
     fn apply_buses(&mut self) {
         apply_bus(self.ambient_index, self.ambient_percent);
         apply_bus(self.effects_index, self.effects_percent);
+        apply_bus(self.voice_index, self.announcer_percent);
     }
 
     fn remove_buses(&mut self) {
+        remove_bus(self.voice_index, self.voice_created);
         remove_bus(self.effects_index, self.effects_created);
         remove_bus(self.ambient_index, self.ambient_created);
         self.ambient_created = false;
         self.effects_created = false;
+        self.voice_created = false;
     }
 }
 
@@ -501,7 +629,7 @@ fn remove_bus(index: i32, created: bool) {
     let mut server = AudioServer::singleton();
     if index < server.get_bus_count() {
         let name = server.get_bus_name(index);
-        if name == "Ambient" || name == "Effects" {
+        if name == "Ambient" || name == "Effects" || name == "Voice" {
             server.remove_bus(index);
         }
     }
@@ -570,6 +698,31 @@ fn write_wav(path: &str, rate: f32, interleaved: &[f32]) -> Result<f32, String> 
     file.extend_from_slice(&body);
     std::fs::write(path, file).map_err(|err| err.to_string())?;
     Ok(peak)
+}
+
+fn voice_line_ids() -> Vec<String> {
+    let json: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../godot/assets/sfx/voice/voice-cues.json"
+    ))
+    .unwrap_or_default();
+    let mut ids = Vec::new();
+    let Some(cues) = json.get("cues").and_then(|value| value.as_object()) else {
+        return ids;
+    };
+    for entry in cues.values() {
+        let Some(lines) = entry.get("lines").and_then(|value| value.as_array()) else {
+            continue;
+        };
+        for line in lines {
+            if let Some(id) = line.get("id").and_then(|value| value.as_str())
+                && !ids.iter().any(|existing| existing == id)
+            {
+                ids.push(id.to_owned());
+            }
+        }
+    }
+    ids.sort();
+    ids
 }
 
 fn gain_db(amplitude: f32) -> f32 {
