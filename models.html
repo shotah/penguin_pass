@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penguin Pass — Contribute models, kits, and scenes</title>
+    <meta
+      name="description"
+      content="Blender Python generators, glTF export, manifest rows, landmark kits, themes, CC0 licence, AI pairing, and PR checklist for model contributors."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://shotah.github.io/penguin_pass/models.html" />
+    <meta property="og:title" content="Penguin Pass — Contribute models and scenes" />
+    <meta
+      property="og:description"
+      content="Author props beside the road: one mesh per PR, previews, ./x shots at 1280×800, and optional kit composition."
+    />
+    <meta
+      property="og:image"
+      content="https://shotah.github.io/penguin_pass/assets/pp_hut.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image"
+      content="https://shotah.github.io/penguin_pass/assets/pp_hut.png"
+    />
+    <link rel="icon" href="assets/shortcut-icon-256x256.png" type="image/png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="nav-inner">
+        <a class="brand" href="index.html">
+          <img src="assets/shortcut-icon-256x256.png" width="36" height="36" alt="" />
+          <span class="brand-wordmark"><span class="brand-penguin">Penguin</span> <span class="brand-pass">Pass</span></span>
+        </a>
+        <ul class="nav-links" aria-label="Primary">
+          <li><a href="index.html#whats-new">What&apos;s new</a></li>
+          <li><a href="index.html#gallery">Gallery</a></li>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#trainers">Trainers</a></li>
+          <li><a href="index.html#download">Download</a></li>
+          <li><a href="contribute.html">Contribute</a></li>
+        </ul>
+        <div class="nav-actions">
+          <a class="btn btn-github" href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+          <button type="button" class="menu-toggle" aria-label="Open menu" aria-expanded="false" data-menu-toggle>
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="nav-mobile" id="nav-mobile" aria-label="Mobile" hidden>
+      <ul>
+        <li><a href="index.html#whats-new">What&apos;s new</a></li>
+        <li><a href="index.html#gallery">Gallery</a></li>
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#trainers">Trainers</a></li>
+        <li><a href="index.html#download">Download</a></li>
+        <li><a href="contribute.html">Contribute</a></li>
+        <li>
+          <a href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+        </li>
+      </ul>
+    </nav>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <span class="section-label">Model contributors</span>
+            <h1>Contribute models, kits, and scenes</h1>
+            <p class="hero-sub">
+              Thanks for shaping what riders see beside the road. Penguin Pass loads
+              <strong>one</strong> authored Godot scene (<code>godot/main.tscn</code>); everything else
+              is data: procedural Blender meshes, glTF in the asset pack, manifest rows, landmark kits
+              under <code>godot/kits/</code>, and theme JSON under <code>godot/themes/</code>. A
+              <strong>scene</strong> for contributors is that stack applied on a course: theme palette,
+              scatter rules, kit layouts, and the 3D models kits reference.
+            </p>
+            <div class="hero-ctas">
+              <a class="btn btn-primary" href="toolkit.html">Asset toolkit</a>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/shotah/penguin_pass/blob/main/docs/contribute-models.md"
+                rel="noopener"
+                >Repo copy (markdown)</a
+              >
+            </div>
+            <div class="pill-row" role="list">
+              <span class="pill" role="listitem">Blender scripts</span>
+              <span class="pill" role="listitem">CC0 meshes</span>
+              <span class="pill" role="listitem">1280×800 review</span>
+            </div>
+          </div>
+          <figure class="hero-frame" data-zoom>
+            <img
+              src="assets/pp_hut.png"
+              width="1800"
+              height="620"
+              alt="Alpine stone refuge hut with gable roof, shown from four angles."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" id="stack" aria-labelledby="stack-title">
+        <div class="section-inner">
+          <span class="section-label">Stack</span>
+          <h2 class="section-title" id="stack-title">Models, kits, and themes</h2>
+          <div class="trainers-wrap">
+            <table class="trainers">
+              <thead>
+                <tr>
+                  <th scope="col">Piece</th>
+                  <th scope="col">Path</th>
+                  <th scope="col">Role</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Mesh</strong></td>
+                  <td><code>tools/models/&lt;name&gt;.py</code> → glTF under <code>godot/assets/penguin-pass/</code></td>
+                  <td>Rigid props trees, buildings, bridges, clutter</td>
+                </tr>
+                <tr>
+                  <td><strong>Manifest row</strong></td>
+                  <td><code>godot/assets/manifests/&lt;family&gt;.json</code></td>
+                  <td>Registers <code>id</code>, <code>kind</code>, <code>path</code>, <code>lift_m</code>, maps</td>
+                </tr>
+                <tr>
+                  <td><strong>Landmark kit</strong></td>
+                  <td><code>godot/kits/&lt;id&gt;.json</code></td>
+                  <td>Composes manifest ids into a placeable landmark (<code>props</code>, optional <code>ops</code>)</td>
+                </tr>
+                <tr>
+                  <td><strong>Theme</strong></td>
+                  <td><code>godot/themes/&lt;stem&gt;.json</code></td>
+                  <td>Biome palette, scatter, horizon, audio, lint caps</td>
+                </tr>
+                <tr>
+                  <td><strong>Course pin</strong></td>
+                  <td><code>route.json</code> <code>landmarks[].id</code></td>
+                  <td>Chooses which kit spawns along a loop</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="section-lead">
+            Courses pin <strong>kit ids</strong>, not raw mesh ids. Kits reference mesh ids from the manifest.
+            Themes tie courses to ground style, scatter, and atmosphere.
+          </p>
+          <p class="section-lead">
+            Keep changes focused: <strong>one model or one kit per PR</strong>. Do not bundle a full course rewrite with a mesh rewrite in the same change.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="licence" aria-labelledby="licence-title">
+        <div class="section-inner">
+          <span class="section-label">Licence</span>
+          <h2 class="section-title" id="licence-title">Licence and credits</h2>
+          <p class="section-lead">
+            Original meshes made for this game are <strong>CC0 1.0</strong>, consistent with
+            <a href="https://github.com/shotah/penguin_pass/blob/main/CONTRIBUTING.md" rel="noopener">CONTRIBUTING.md</a> and
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/assets.md" rel="noopener">assets.md</a>.
+          </p>
+          <p class="section-lead">For each new pack directory under <code>godot/assets/penguin-pass/</code>:</p>
+          <ul class="toolkit-steps">
+            <li>Add <code>LICENSE.txt</code> and <code>SOURCE.md</code> (script name, Blender version, date).</li>
+            <li>Add a <strong>credits row</strong> in <code>docs/assets.md</code>.</li>
+            <li>Add a manifest row in the matching family file under <code>godot/assets/manifests/</code>.</li>
+          </ul>
+          <p class="section-lead">
+            Do not commit Godot <code>.import</code> files or anything under <code>godot/.godot/</code>. The game loads assets at runtime from the manifest catalog.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="pipeline" aria-labelledby="pipeline-title">
+        <div class="section-inner">
+          <span class="section-label">Pipeline</span>
+          <h2 class="section-title" id="pipeline-title">From script to scene</h2>
+          <div class="trainers-wrap">
+            <table class="trainers">
+              <thead>
+                <tr>
+                  <th scope="col">Stage</th>
+                  <th scope="col">Location</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Source of truth</td>
+                  <td><code>tools/models/&lt;name&gt;.py</code></td>
+                </tr>
+                <tr>
+                  <td>Preview turntables</td>
+                  <td><code>tools/models/previews/</code></td>
+                </tr>
+                <tr>
+                  <td>Exported glTF and textures</td>
+                  <td><code>godot/assets/penguin-pass/models/</code>, <code>godot/assets/penguin-pass/textures/</code></td>
+                </tr>
+                <tr>
+                  <td>Licence and provenance</td>
+                  <td><code>LICENSE.txt</code>, <code>SOURCE.md</code> in the pack directory</td>
+                </tr>
+                <tr>
+                  <td>Library index</td>
+                  <td>Row in <code>godot/assets/manifests/&lt;family&gt;.json</code> (<code>assets</code> array)</td>
+                </tr>
+                <tr>
+                  <td>Landmark composition</td>
+                  <td>Optional new or extended <code>godot/kits/&lt;id&gt;.json</code></td>
+                </tr>
+                <tr>
+                  <td>Theme hook-up</td>
+                  <td>Optional edits to <code>godot/themes/&lt;stem&gt;.json</code> after pictures look right</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="section-lead">
+            Read
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/art-direction.md" rel="noopener">art-direction.md</a>
+            for silhouettes, palettes, and heroic exaggeration. Read
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/blender-assets.md" rel="noopener">blender-assets.md</a>
+            for the technical contract before writing geometry.
+          </p>
+          <p class="section-lead"><strong>Blender defaults from those docs:</strong></p>
+          <ul class="toolkit-steps">
+            <li><strong>Smooth shading</strong> on meshes by default; sharp edges only where creases must read.</li>
+            <li><strong>Shared material textures</strong> named by material (<code>stone_granite_ashlar.png</code>), never by asset id.</li>
+            <li><strong><code>Z = 0</code> is the ground line</strong>, with buried roots, skirts, or foundations below so props sit on 25–35° slopes.</li>
+            <li>Blender <strong>Z-up</strong>, <strong>1 unit = 1 metre</strong>, transforms applied before export.</li>
+            <li>Export glTF separate or GLB; keep textures external per material rules.</li>
+          </ul>
+
+          <h3 class="section-title">Run Blender</h3>
+          <p class="section-lead">From the repo root:</p>
+          <pre class="code-block" id="models-blender-run"><button type="button" class="copy-btn" data-copy-target="models-blender-run" aria-label="Copy">Copy</button>flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_rocks.py"</pre>
+          <p class="section-lead">
+            Replace <code>pp_rocks.py</code> with your generator. Flatpak Blender is <code>org.blender.Blender</code>.
+            Use an absolute path for <code>--python "$PWD/..."</code> when you run from the repo root.
+            Some scripts accept an export flag; read the script header and pass <code>-- --export</code> when supported:
+          </p>
+          <pre class="code-block" id="models-blender-export"><button type="button" class="copy-btn" data-copy-target="models-blender-export" aria-label="Copy">Copy</button>flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_redwoods.py" -- --export</pre>
+          <p class="section-lead">Open an existing export for inspection:</p>
+          <pre class="code-block" id="models-open-gltf"><button type="button" class="copy-btn" data-copy-target="models-open-gltf" aria-label="Copy">Copy</button>flatpak run org.blender.Blender --python tools/models/open_gltf.py -- path/to/model.gltf</pre>
+          <p class="section-lead">
+            Worked script examples: <code>tools/models/pp_hut.py</code>, <code>pp_pines.py</code>, <code>pp_rocks.py</code>.
+          </p>
+
+          <div class="features-grid">
+            <article class="feature-card feature-card--media">
+              <div data-zoom>
+                <img
+                  class="feature-card-img"
+                  src="assets/pp_pines_lineup.png"
+                  width="1600"
+                  height="760"
+                  loading="lazy"
+                  alt="Five alpine conifer models in a row."
+                />
+              </div>
+              <div class="feature-card-body">
+                <h3>Conifers</h3>
+                <p>Reference <code>pp_pines.py</code> for scatter-tree families.</p>
+              </div>
+            </article>
+            <article class="feature-card feature-card--media">
+              <div data-zoom>
+                <img
+                  class="feature-card-img"
+                  src="assets/pp_bridge.png"
+                  width="1280"
+                  height="760"
+                  loading="lazy"
+                  alt="Stone arch bridge with timber deck."
+                />
+              </div>
+              <div class="feature-card-body">
+                <h3>Engineering props</h3>
+                <p>Bridges and road pieces follow art-direction clearance rules.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="ai-pairing" aria-labelledby="ai-pairing-title">
+        <div class="section-inner">
+          <span class="section-label">AI pairing</span>
+          <h2 class="section-title" id="ai-pairing-title">Pairing with an AI assistant</h2>
+
+          <h3 class="section-title">What you decide first</h3>
+          <ul class="toolkit-steps">
+            <li>Biome and theme stem (<code>alpine</code>, <code>desert</code>, <code>farmland</code>, <code>jungle</code>, or extend via an engine slice).</li>
+            <li>Whether the prop is <strong>scatter</strong> (trees, rocks), <strong>landmark kit</strong> (village, ruin, barn cluster), or <strong>road/engineering</strong> (bridge piece, gallery shell).</li>
+            <li>Silhouette at riding distance: readable at 1280×800, consistent with art-direction.</li>
+            <li>Manifest <code>kind</code> and family file (<code>trees.json</code>, <code>alpine.json</code>, <code>jungle.json</code>, <code>lonely_road.json</code>, <code>redrock.json</code>, <code>road.json</code>, and others — see <code>docs/assets.md</code> <em>Family manifest files</em>).</li>
+          </ul>
+
+          <h3 class="section-title">What to paste into the assistant</h3>
+          <ol class="toolkit-steps">
+            <li><code>docs/art-direction.md</code> (intro and visual targets).</li>
+            <li><code>docs/blender-assets.md</code> (<em>Where a new prop goes</em>, <em>The file the game accepts</em>, slope-grounding, textures).</li>
+            <li><code>docs/assets.md</code> (licence and manifest rules).</li>
+            <li>One existing generator close to your asset, for example <code>tools/models/pp_hut.py</code> or <code>pp_pines.py</code>.</li>
+            <li>If you are extending a kit, the target <code>godot/kits/&lt;id&gt;.json</code> and the manifest ids it already references.</li>
+          </ol>
+          <p class="section-lead">
+            Ask for <strong>one mesh id per slice</strong> when using generative models for 3D; do not request two unrelated buildings in one prompt.
+          </p>
+
+          <h3 class="section-title">Suggested workflow</h3>
+          <div class="trainers-wrap">
+            <table class="trainers">
+              <thead>
+                <tr>
+                  <th scope="col">Step</th>
+                  <th scope="col">You or the AI</th>
+                  <th scope="col">You verify</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1. Script</td>
+                  <td>Generate or edit <code>tools/models/&lt;id&gt;.py</code></td>
+                  <td>Syntax matches neighbouring scripts</td>
+                </tr>
+                <tr>
+                  <td>2. Export</td>
+                  <td>Run Blender background export</td>
+                  <td>glTF loads; bounds and <code>Z=0</code> grounding</td>
+                </tr>
+                <tr>
+                  <td>3. Previews</td>
+                  <td>PNGs under <code>tools/models/previews/</code></td>
+                  <td>Silhouette, colour, no obvious faceting</td>
+                </tr>
+                <tr>
+                  <td>4. Manifest</td>
+                  <td>Paste JSON row into the family manifest</td>
+                  <td><code>id</code> unique; <code>path</code> relative; <code>lift_m</code> per doc</td>
+                </tr>
+                <tr>
+                  <td>5. Licence docs</td>
+                  <td><code>LICENSE.txt</code>, <code>SOURCE.md</code>, <code>docs/assets.md</code> row</td>
+                  <td>CC0 stated</td>
+                </tr>
+                <tr>
+                  <td>6. Kit (optional)</td>
+                  <td><code>godot/kits/&lt;id&gt;.json</code> props/ops</td>
+                  <td>Kit id matches what courses will pin</td>
+                </tr>
+                <tr>
+                  <td>7. In-game</td>
+                  <td><code>./x build</code> then <code>./x shots</code> or ride a course that pins the kit</td>
+                  <td>1280×800 chase and helicopter frames</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="section-title">In-repo agents versus outside contributors</h3>
+          <p class="section-lead">
+            Inside this repository, <code>docs/blender-assets.md</code> and
+            <code>.cursor/rules/visual-gemini-only.mdc</code> require <strong>only <code>gemini-4-neon-high</code></strong> to author or revise 3D models
+            (<code>tools/models/*.py</code>), textures for those meshes, and visual judgement of
+            <code>./x shots</code> / <code>./x course-shots</code> for model work.
+          </p>
+          <p class="section-lead">
+            <strong>Outside contributors may use any assistant</strong> to draft Blender Python. PRs are still reviewed against
+            <code>docs/art-direction.md</code> and <code>docs/blender-assets.md</code>. Maintainers look at preview PNGs and verify shots the same way.
+          </p>
+          <p class="section-lead">
+            Mechanical manifest JSON, kit wiring without aesthetic changes, and licence file templates can be handled by a general coding assistant; mesh proportions, material read, and silhouette calls should pass human eyes on previews and shots.
+          </p>
+
+          <h3 class="section-title">Sample starter prompts</h3>
+          <p class="section-lead"><strong>New roadside tree family member</strong></p>
+          <pre class="code-block" id="models-prompt-tree"><button type="button" class="copy-btn" data-copy-target="models-prompt-tree" aria-label="Copy">Copy</button>Read the pasted blender-assets.md and art-direction.md.
+Use tools/models/pp_pines.py as the only style reference.
+Author tools/models/pp_cedar_hero.py exporting pp_cedar_hero.gltf with smooth shading,
+buried buttress roots to Z=-2.0 m, shared pine_bark.png and pine_foliage.png if suitable.
+Also print a draft manifest JSON row for trees.json I can paste after export.
+I will run Blender, inspect tools/models/previews/, then add the manifest row myself.</pre>
+
+          <p class="section-lead"><strong>Landmark kit extension</strong></p>
+          <pre class="code-block" id="models-prompt-kit"><button type="button" class="copy-btn" data-copy-target="models-prompt-kit" aria-label="Copy">Copy</button>Read godot/kits/abandoned_barn.json and godot/kits/abandoned_farmstead.json.
+The mesh pp_abandoned_well is already registered in godot/assets/manifests/lonely_road.json
+and appears on abandoned_farmstead; add it once to abandoned_barn as a yard prop
+(offset from the existing pp_abandoned_barn), matching the prop field shape
+(name, id, x, y, z, yaw, scale) used in those kits.
+Output only the JSON diff for godot/kits/abandoned_barn.json.</pre>
+
+          <p class="section-lead"><strong>Fix floating on slope</strong></p>
+          <pre class="code-block" id="models-prompt-slope"><button type="button" class="copy-btn" data-copy-target="models-prompt-slope" aria-label="Copy">Copy</button>Preview PNG tools/models/previews/pp_shed_a.png shows a gap on the downhill side.
+Per blender-assets.md slope-grounding, extend the masonry skirt 1.5 m below Z=0 without changing the roof silhouette above 4 m height.
+Patch only tools/models/pp_shed_a.py.</pre>
+        </div>
+      </section>
+
+      <section class="section" id="review" aria-labelledby="review-title">
+        <div class="section-inner">
+          <span class="section-label">Review</span>
+          <h2 class="section-title" id="review-title">Previews and shots</h2>
+          <ol class="toolkit-steps">
+            <li>Inspect turntable PNGs in <code>tools/models/previews/</code>.</li>
+            <li>Build and capture general verification scenes:</li>
+          </ol>
+          <pre class="code-block" id="models-shots"><button type="button" class="copy-btn" data-copy-target="models-shots" aria-label="Copy">Copy</button>./x build
+./x shots</pre>
+          <p class="section-lead">Review PNGs under <code>target/shots/verify/</code>.</p>
+          <ol class="toolkit-steps" start="3">
+            <li>
+              When the prop appears in a landmark kit, pin the kit on a test course or use an existing loop that already references that kit id, then ride or run <code>./x course-shots</code> on that course (see <a href="courses.html">course author guide</a>).
+            </li>
+          </ol>
+          <p class="section-lead">
+            On Flatpak Godot, write shot output under the repo <code>target/</code> tree, not <code>/tmp</code>.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="pr-checklist" aria-labelledby="pr-checklist-title">
+        <div class="section-inner">
+          <span class="section-label">Pull request</span>
+          <h2 class="section-title" id="pr-checklist-title">PR checklist</h2>
+          <ol class="toolkit-steps">
+            <li><strong>Scope</strong> — One new mesh id or one kit change; no unrelated course edits.</li>
+            <li><strong>Licence</strong> — <code>LICENSE.txt</code>, <code>SOURCE.md</code>, <code>docs/assets.md</code> credits row.</li>
+            <li><strong>Manifest</strong> — Row in the correct family file; duplicate ids break catalog load.</li>
+            <li><strong>Grounding</strong> — Buried roots/skirts; <code>origin_at_base</code> / <code>lift_m</code> match measured glTF bounds.</li>
+            <li><strong>Textures</strong> — Material-named PNGs under <code>godot/assets/penguin-pass/textures/</code>; reuse before inventing.</li>
+            <li><strong>Git hygiene</strong> — No <code>.import</code> or <code>godot/.godot/</code> commits.</li>
+            <li><strong>Theme</strong> — Do not add ids to theme landmark lists until previews and shots look right.</li>
+            <li><strong>Checks</strong> — <code>./x typecheck</code>, <code>./x lint</code>, <code>./x test</code> when you touched Rust; <code>./x smoke</code> when load paths change.</li>
+            <li><strong>Visual</strong> — <code>./x shots</code> (and course shots if the kit is on a route).</li>
+          </ol>
+          <div class="contribute-links">
+            <a class="btn btn-secondary" href="https://github.com/shotah/penguin_pass/blob/main/docs/contribute-models.md" rel="noopener">Full guide on GitHub</a>
+            <a class="btn btn-ghost" href="toolkit.html">Asset toolkit gallery</a>
+            <a class="btn btn-ghost" href="courses.html">Pin kits on routes</a>
+            <a class="btn btn-ghost" href="contribute.html">Contribute hub</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        <strong>Penguin Pass</strong> — MIT License · Built with Rust &amp; Godot 4
+      </p>
+      <p>
+        <a href="index.html">Ride page</a>
+        ·
+        <a href="contribute.html">Contribute</a>
+        ·
+        <a href="courses.html">Courses</a>
+        ·
+        <a href="toolkit.html">Asset toolkit</a>
+        ·
+        <a href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+      </p>
+    </footer>
+
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged screenshot" hidden>
+      <button type="button" class="lightbox-close" aria-label="Close" data-lightbox-close>&times;</button>
+      <img src="" alt="" data-lightbox-img />
+      <p class="lightbox-caption" data-lightbox-cap></p>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>

@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penguin Pass — Contribute a course</title>
+    <meta
+      name="description"
+      content="Author a custom route or propose a built-in loop. Design rules, route.json ownership, AI pairing slices, review commands, and local install paths."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://shotah.github.io/penguin_pass/courses.html" />
+    <meta property="og:title" content="Penguin Pass — Contribute a course" />
+    <meta
+      property="og:description"
+      content="Pair with any coding assistant to add a ride. Two doors: user:// routes or a built-in PR after the review gate."
+    />
+    <meta
+      property="og:image"
+      content="https://shotah.github.io/penguin_pass/assets/lonely-road-ride.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image"
+      content="https://shotah.github.io/penguin_pass/assets/lonely-road-ride.png"
+    />
+    <link rel="icon" href="assets/shortcut-icon-256x256.png" type="image/png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="nav-inner">
+        <a class="brand" href="index.html">
+          <img src="assets/shortcut-icon-256x256.png" width="36" height="36" alt="" />
+          <span class="brand-wordmark"><span class="brand-penguin">Penguin</span> <span class="brand-pass">Pass</span></span>
+        </a>
+        <ul class="nav-links" aria-label="Primary">
+          <li><a href="index.html#whats-new">What&apos;s new</a></li>
+          <li><a href="index.html#gallery">Gallery</a></li>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#trainers">Trainers</a></li>
+          <li><a href="index.html#download">Download</a></li>
+          <li><a href="contribute.html">Contribute</a></li>
+        </ul>
+        <div class="nav-actions">
+          <a class="btn btn-github" href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+          <button type="button" class="menu-toggle" aria-label="Open menu" aria-expanded="false" data-menu-toggle>
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="nav-mobile" id="nav-mobile" aria-label="Mobile" hidden>
+      <ul>
+        <li><a href="index.html#whats-new">What&apos;s new</a></li>
+        <li><a href="index.html#gallery">Gallery</a></li>
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#trainers">Trainers</a></li>
+        <li><a href="index.html#download">Download</a></li>
+        <li><a href="contribute.html">Contribute</a></li>
+        <li>
+          <a href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+        </li>
+      </ul>
+    </nav>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <span class="section-label">Course authors</span>
+            <h1>Contribute a course</h1>
+            <p class="hero-sub">
+              A <strong>course</strong> here is the world the rider pedals through: horizontal
+              path, stored 3D centreline, crossings, rivers, zones, pinned landmarks, and the
+              theme plus kits that dress the corridor. The game has one authored Godot scene
+              (<code>godot/main.tscn</code>); Rust and Godot build the rest at runtime from
+              <code>route.json</code>, theme JSON, kits, and meshes.
+            </p>
+            <div class="hero-ctas">
+              <a class="btn btn-primary" href="contribute.html">Contribute hub</a>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/shotah/penguin_pass/blob/main/docs/contribute-courses.md"
+                rel="noopener"
+                >Repo copy (markdown)</a
+              >
+            </div>
+            <div class="pill-row" role="list">
+              <span class="pill" role="listitem">Local custom route</span>
+              <span class="pill" role="listitem">Built-in PR</span>
+              <span class="pill" role="listitem">AI pairing</span>
+            </div>
+          </div>
+          <figure class="hero-frame" data-zoom>
+            <img
+              src="assets/millbrook-ride.png"
+              width="1280"
+              height="800"
+              alt="Chase view on a built-in town loop with landmarks beside the road."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" id="two-doors" aria-labelledby="two-doors-title">
+        <div class="section-inner">
+          <span class="section-label">Two doors</span>
+          <h2 class="section-title" id="two-doors-title">How you can ship a ride</h2>
+          <div class="download-grid">
+            <article class="download-card">
+              <h3>Ride it yourself</h3>
+              <p>
+                Drop a custom <code>route.json</code> under <code>user://routes/</code> and
+                restart the game. No pull request required.
+              </p>
+            </article>
+            <article class="download-card">
+              <h3>Propose a built-in loop</h3>
+              <p>
+                Add <code>courses/&lt;id&gt;/generate.rs</code> (optional helpers), check in
+                <code>godot/routes/&lt;id&gt;/route.json</code>, update
+                <code>docs/course.md</code>, and open a PR after the review gate in
+                <code>docs/course-design.md</code>.
+              </p>
+            </article>
+          </div>
+          <p class="section-lead">
+            Deeper specs live in
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course.md" rel="noopener">course.md</a>,
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course-design.md" rel="noopener">course-design.md</a>,
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course-lessons.md" rel="noopener">course-lessons.md</a>, and
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course-isolation.md" rel="noopener">course-isolation.md</a>.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="route-json" aria-labelledby="route-json-title">
+        <div class="section-inner">
+          <span class="section-label">Data</span>
+          <h2 class="section-title" id="route-json-title">What <code>route.json</code> owns</h2>
+          <p class="section-lead">
+            <code>route.json</code> is the pack. Full field tables and defaults are in
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course.md" rel="noopener">course.md</a>
+            (<em>Modular and custom routes</em>) and
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course-isolation.md" rel="noopener">course-isolation.md</a>
+            (<em>What route.json already owns</em>).
+          </p>
+          <div class="trainers-wrap">
+            <table class="trainers">
+              <thead>
+                <tr>
+                  <th scope="col">Area</th>
+                  <th scope="col">Examples</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Identity and copy</td>
+                  <td><code>name</code>, <code>description</code>, <code>closed</code>, <code>kind</code> (<code>road</code> or <code>trail</code>)</td>
+                </tr>
+                <tr>
+                  <td>World selectors</td>
+                  <td><code>theme</code>, <code>mood</code>, <code>bots</code>, <code>horizon_bearing_rad</code>, <code>water_table_y</code></td>
+                </tr>
+                <tr>
+                  <td>Horizontal path</td>
+                  <td><code>start</code>, <code>segments</code> (lines and arcs; angles positive left)</td>
+                </tr>
+                <tr>
+                  <td>Elevation</td>
+                  <td><code>centerline</code> as <code>[x, y, z]</code> metres; ride grade is <strong>derived</strong> from those points</td>
+                </tr>
+                <tr>
+                  <td>Engineering</td>
+                  <td><code>crossings</code>, <code>surfaces</code>, <code>rivers</code>, <code>galleries</code>, <code>branch_roads</code></td>
+                </tr>
+                <tr>
+                  <td>Pacing and scenery</td>
+                  <td><code>zones</code>, <code>landmarks</code>, <code>named_segments</code></td>
+                </tr>
+                <tr>
+                  <td>Built-in pack metadata</td>
+                  <td><code>catalog</code>, <code>records_key</code>, <code>badge_id</code>, <code>layout_seed</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="section-lead">
+            Coordinates are metres, right-handed, <strong>Y up</strong>, <strong>X east</strong>,
+            <strong>Z north</strong>. Heading zero points toward +X. The bike mesh faces −Z in Godot;
+            course travel direction comes from the centreline tangent, not Godot&apos;s forward axis.
+          </p>
+          <p class="section-lead">
+            When <code>centerline</code> is present, <strong>do not store <code>grade</code></strong> on the same file.
+            Bake or refresh the centreline with:
+          </p>
+          <pre class="code-block" id="course-route-centerline"><button type="button" class="copy-btn" data-copy-target="course-route-centerline" aria-label="Copy">Copy</button>./x route-centerline --write godot/routes/&lt;id&gt;/route.json</pre>
+          <p class="section-lead">
+            See
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course-height.md" rel="noopener">course-height.md</a>
+            for how ride elevation and grade are computed from the stored points.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="theme-kits" aria-labelledby="theme-kits-title">
+        <div class="section-inner">
+          <span class="section-label">Scenery</span>
+          <h2 class="section-title" id="theme-kits-title">Pick a theme and existing kits</h2>
+          <p class="section-lead">
+            Theme files use stems such as <code>alpine</code>, <code>desert</code>,
+            <code>farmland</code>, and <code>jungle</code> under <code>godot/themes/</code>:
+          </p>
+          <div class="trainers-wrap">
+            <table class="trainers">
+              <thead>
+                <tr>
+                  <th scope="col">Stem</th>
+                  <th scope="col">Typical use</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>alpine</code></td>
+                  <td>Default when <code>theme</code> is omitted on a route (for example shipped Penguin Pass)</td>
+                </tr>
+                <tr>
+                  <td><code>desert</code></td>
+                  <td>Redrock-style arid circuits</td>
+                </tr>
+                <tr>
+                  <td><code>farmland</code></td>
+                  <td>Open prairie and highway mood</td>
+                </tr>
+                <tr>
+                  <td><code>jungle</code></td>
+                  <td>Tropical karst and river valley; kit and theme exist, and a first built-in jungle loop is welcome</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="section-lead">
+            Set <code>"theme": "&lt;stem&gt;"</code> on the route root. Choose <code>mood</code>
+            (<code>energetic</code>, <code>cruising</code>, <code>solitary</code>) and
+            <code>bots</code> (<code>true</code> or <code>false</code>) for music and pacing bots.
+          </p>
+          <p class="section-lead">
+            <strong>Landmarks</strong> pin kit ids. Each <code>landmarks[].id</code> must match a kit id or
+            alias in <code>godot/kits/</code> (for example <code>village</code>, <code>hut</code>,
+            <code>abandoned_barn</code>, <code>lookout_tower</code>). List the kit JSON filenames you plan
+            to pin and paste that list into your AI brief so pins stay valid under
+            <code>./x course-check --strict</code>.
+          </p>
+          <p class="section-lead">
+            A <strong>new crossing style, gallery kind, <code>KitOp</code>, or theme block</strong> needs an
+            engine slice first (C1–C8 or world work). Reviewers use
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course-isolation.md" rel="noopener">course-isolation.md</a>
+            <strong>C9</strong> before approving course-pack Rust that only needed JSON.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="design-rules" aria-labelledby="design-rules-title">
+        <div class="section-inner">
+          <span class="section-label">Design</span>
+          <h2 class="section-title" id="design-rules-title">Design rules (contributor language)</h2>
+          <p class="section-lead">
+            The binding spec is
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course-design.md" rel="noopener">course-design.md</a>.
+            These ideas matter most when briefing an assistant:
+          </p>
+          <ul class="toolkit-steps">
+            <li><strong>Design in 200 W ride-time</strong>, not raw distance. The default rider profile in the design guide ties grade to minutes per kilometre.</li>
+            <li><strong>Mix left and right turns</strong> and vary straight lengths; ease tight arcs with compound entry and exit curves.</li>
+            <li><strong>Compression then release</strong>: enclosed corridors, then openings (viaducts, balconies, meadows, saddles).</li>
+            <li><strong>Hero landmarks</strong> in the forward cone minutes before arrival; pace visual beats about <strong>45–90 s</strong> apart at simulated 200 W.</li>
+            <li><strong>Roster identity</strong>: a new built-in should differ from shipped loops on at least two structural axes (planform, elevation signature, act order).</li>
+            <li><strong>Roadside furniture</strong>: default zones to <code>"furniture": "none"</code>; keep walls and fences brief and single-sided.</li>
+            <li><strong>Rivers</strong> are world-length watercourses: downhill only, no stub that starts and ends beside a bridge while still visible from the road. A <code>crossing</code> spans water; it does not replace a full channel.</li>
+          </ul>
+          <p class="section-lead">
+            Seeded <strong>pp-routegen v1</strong> output is a byte-for-byte promise; do not change existing v1
+            generator fingerprints (<a href="https://github.com/shotah/penguin_pass/blob/main/docs/route-generator.md" rel="noopener">route-generator.md</a>,
+            <a href="https://github.com/shotah/penguin_pass/blob/main/docs/course-isolation.md" rel="noopener">course-isolation.md</a>).
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="ai-pairing" aria-labelledby="ai-pairing-title">
+        <div class="section-inner">
+          <span class="section-label">AI pairing</span>
+          <h2 class="section-title" id="ai-pairing-title">Pairing with an AI assistant</h2>
+
+          <h3 class="section-title">What you decide before prompting</h3>
+          <p class="section-lead">
+            Spend a few minutes on paper (or in the chat title) so the assistant does not reuse another loop by accident:
+          </p>
+          <ul class="toolkit-steps">
+            <li>Biome and theme stem (<code>alpine</code>, <code>desert</code>, <code>farmland</code>, <code>jungle</code>, or another existing stem after an engine slice).</li>
+            <li>Closed loop versus open road (<code>closed</code>: <code>true</code> or <code>false</code>).</li>
+            <li><code>kind</code>: paved <code>road</code> or gravel/dirt <code>trail</code>.</li>
+            <li>Mood and whether pacing bots ride (<code>bots</code>).</li>
+            <li>A one-paragraph <strong>ride story</strong> (what the rider feels act by act).</li>
+            <li>How this loop differs from <strong>shipped</strong> loops on planform, elevation, and act order.</li>
+          </ul>
+
+          <h3 class="section-title">Setup</h3>
+          <p class="section-lead">Follow <a href="https://github.com/shotah/penguin_pass/blob/main/CONTRIBUTING.md" rel="noopener">CONTRIBUTING.md</a>:</p>
+          <pre class="code-block" id="course-setup"><button type="button" class="copy-btn" data-copy-target="course-setup" aria-label="Copy">Copy</button>git clone https://github.com/shotah/penguin_pass.git
+cd penguin_pass
+./x fetch
+./x toolbox    # once, for Podman-based Cargo</pre>
+          <p class="section-lead">
+            Day to day, <code>./x build</code> and <code>./x play</code> wrap Cargo in the toolbox image. On a
+            machine with a host linker (CI-style), <code>PP_NATIVE=1</code> runs Cargo directly.
+          </p>
+
+          <h3 class="section-title">What to paste into the assistant</h3>
+          <p class="section-lead">Attach or paste, in one message if possible:</p>
+          <ol class="toolkit-steps">
+            <li><code>AGENTS.md</code> (rules 8–12 and the course table rows).</li>
+            <li><code>docs/contribute-courses.md</code> (this guide).</li>
+            <li><code>docs/course.md</code>, <code>docs/course-design.md</code>, <code>docs/course-lessons.md</code>, and the Authoring checklist (after C3) in <code>docs/course-isolation.md</code>.</li>
+            <li>One existing pair: <code>courses/&lt;id&gt;/generate.rs</code> and matching <code>godot/routes/&lt;id&gt;/route.json</code> close to your target biome.</li>
+            <li>The list of <strong>kit ids</strong> you will pin (stems of <code>godot/kits/*.json</code> you intend to use).</li>
+            <li>The <strong>theme</strong> stem JSON (<code>godot/themes/&lt;stem&gt;.json</code>).</li>
+          </ol>
+          <p class="section-lead">Ask the model to work in <strong>small slices</strong> and stop after each slice for your review.</p>
+
+          <div class="trainers-wrap">
+            <table class="trainers">
+              <thead>
+                <tr>
+                  <th scope="col">Slice</th>
+                  <th scope="col">Output</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>1. Story and silhouette</td>
+                  <td>One-paragraph pitch, act list, top-down sketch in words (turn mix, footprint idea)</td>
+                </tr>
+                <tr>
+                  <td>2. Horizontal segments</td>
+                  <td><code>start</code>, <code>segments</code>, closure check for loops</td>
+                </tr>
+                <tr>
+                  <td>3. Elevation / centreline</td>
+                  <td><code>centerline</code> <code>[x,y,z]</code>, no stored <code>grade</code>; run <code>./x route-centerline --write</code> when baking</td>
+                </tr>
+                <tr>
+                  <td>4. Zones and furniture</td>
+                  <td><code>zones</code> with restraint defaults</td>
+                </tr>
+                <tr>
+                  <td>5. Landmarks and named segments</td>
+                  <td>Pins only to known kit ids; <code>named_segments</code> for climbs and sprints</td>
+                </tr>
+                <tr>
+                  <td>6. Rivers, crossings, galleries</td>
+                  <td>World-length hydrology; bridge decks on mild grade</td>
+                </tr>
+                <tr>
+                  <td>7. Pack metadata</td>
+                  <td>For built-ins: <code>catalog</code>, <code>records_key</code>, <code>badge_id</code>, <code>layout_seed</code></td>
+                </tr>
+                <tr>
+                  <td>8. Docs</td>
+                  <td>Row in <code>docs/course.md</code>; lesson in <code>docs/course-lessons.md</code> if you learned something new</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="section-title">Human checks after each slice</h3>
+          <ol class="toolkit-steps">
+            <li>Parse: invalid JSON or a non-closing loop fails at load time (<code>docs/course.md</code>).</li>
+            <li>Linter and review sheet:</li>
+          </ol>
+          <pre class="code-block" id="course-check-slice"><button type="button" class="copy-btn" data-copy-target="course-check-slice" aria-label="Copy">Copy</button>./x course-check --report-dir target/course-review godot/routes/&lt;id&gt;/route.json</pre>
+          <p class="section-lead">
+            Open <code>&lt;slug&gt;-map.svg</code> and <code>&lt;slug&gt;-profile.svg</code> in <code>target/course-review/</code>.
+            Target <strong>zero errors</strong>; justify or fix warnings.
+          </p>
+          <ol class="toolkit-steps" start="3">
+            <li>Tour and targeted shots:</li>
+          </ol>
+          <pre class="code-block" id="course-shots-slice"><button type="button" class="copy-btn" data-copy-target="course-shots-slice" aria-label="Copy">Copy</button>./x course-shots &lt;id&gt;</pre>
+          <p class="section-lead">
+            Inspect <code>target/shots/course-tour/&lt;slug&gt;/</code>. For rivers and bridges, also capture helicopter frames left and right of every crossing.
+          </p>
+          <ol class="toolkit-steps" start="4">
+            <li>Ride it: <code>./x play --</code> with your usual flags; use <code>--fake-trainer</code> when you have no hardware.</li>
+          </ol>
+
+          <h3 class="section-title">How to prompt for fixes</h3>
+          <p class="section-lead">Paste <strong>one invariant at a time</strong>:</p>
+          <ul class="toolkit-steps">
+            <li>The exact linter line or <code>./x course-check --json</code> finding.</li>
+            <li>A cropped metric from <code>&lt;slug&gt;-metrics.json</code> or the profile SVG (dead stretch, turn balance, max straight).</li>
+            <li>A PNG and what looks wrong in the saddle (floating prop, pinched leg, stub river).</li>
+          </ul>
+          <p class="section-lead">
+            Ask for a minimal diff to <code>generate.rs</code> / <code>route.json</code>, then re-run
+            <code>./x course-check</code> and rebuild if the route is a built-in (<code>include_str!</code>).
+          </p>
+
+          <h3 class="section-title">In-repo agents versus outside contributors</h3>
+          <p class="section-lead">
+            Maintainers who use Cursor agents inside this repo follow <code>AGENTS.md</code> and
+            <code>.cursor/rules/visual-gemini-only.mdc</code>: <strong>only <code>gemini-4-neon-high</code></strong>
+            may author or judge course-layout sightlines, 3D, and visual work (including inspecting
+            <code>./x course-shots</code> and <code>./x shots</code> for layout decisions).
+          </p>
+          <p class="section-lead">
+            <strong>Outside contributors may use any assistant.</strong> A PR is still reviewed against
+            <code>docs/course-design.md</code>, <code>docs/course-lessons.md</code>, and
+            <code>docs/art-direction.md</code>. Maintainers apply the same visual discipline when judging screenshots.
+          </p>
+          <p class="section-lead">
+            Mechanical JSON edits, generator arithmetic, and linter fixes can stay on a general coding model;
+            sightline, landmark staging, and “does this read from the saddle?” judgements should involve a human who studied the shot PNGs.
+          </p>
+
+          <h3 class="section-title">What AI often gets wrong here</h3>
+          <div class="trainers-wrap">
+            <table class="trainers">
+              <thead>
+                <tr>
+                  <th scope="col">Pitfall</th>
+                  <th scope="col">Do instead</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Single-sign ovals or symmetric rectangles</td>
+                  <td>Mix L/R turns; vary straight lengths</td>
+                </tr>
+                <tr>
+                  <td>Parallel switchback combs</td>
+                  <td>At most a few varied hairpins, then a traverse or balcony</td>
+                </tr>
+                <tr>
+                  <td>Abrupt straight-to-tight-arc snaps</td>
+                  <td>Compound easements on tight bends</td>
+                </tr>
+                <tr>
+                  <td>Storing <code>grade</code> beside <code>centerline</code></td>
+                  <td>Centreline only; <code>./x route-centerline --write</code></td>
+                </tr>
+                <tr>
+                  <td>Short river stubs beside bridges</td>
+                  <td>World-length downhill channels</td>
+                </tr>
+                <tr>
+                  <td>Continuous <code>stone-wall</code> / <code>wood-fence</code> on open road</td>
+                  <td>Brief single-sided accents; default <code>furniture: "none"</code></td>
+                </tr>
+                <tr>
+                  <td>Props or fences in the road corridor</td>
+                  <td>Clearance rules in art-direction.md</td>
+                </tr>
+                <tr>
+                  <td>Editing <code>crates/pp-course</code> for data-only course</td>
+                  <td>Stay in <code>courses/</code> and <code>godot/routes/</code> unless C9 engine slice exists</td>
+                </tr>
+                <tr>
+                  <td>Changing pp-routegen v1 fingerprints</td>
+                  <td>New seeds or blueprint API only</td>
+                </tr>
+                <tr>
+                  <td>Editing only checked-in <code>route.json</code> for a built-in</td>
+                  <td>Change <code>courses/&lt;id&gt;/generate.rs</code>, regenerate JSON</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3 class="section-title">Sample starter prompts</h3>
+          <p class="section-lead"><strong>Story and silhouette</strong></p>
+          <pre class="code-block" id="prompt-story"><button type="button" class="copy-btn" data-copy-target="prompt-story" aria-label="Copy">Copy</button>You are helping author a new Penguin Pass built-in loop. Read the pasted course-design.md and course.md.
+Theme stem: farmland. Kits I will pin: abandoned_barn, abandoned_farmstead, windmill, pasture.
+Target: a solitary 200 W highway loop unlike lonely_road on planform (more coastal arc, fewer right-angle legs).
+Output only: ride story (one paragraph), act list with approximate 200 W minutes, and design targets for turn balance and max straight.
+Do not write JSON yet.</pre>
+
+          <p class="section-lead"><strong>Horizontal path slice</strong></p>
+          <pre class="code-block" id="prompt-horizontal"><button type="button" class="copy-btn" data-copy-target="prompt-horizontal" aria-label="Copy">Copy</button>Using the agreed story, add start + segments for id `prairie_coast` in courses/prairie_coast/generate.rs (new file).
+Match patterns from courses/lonely_road/generate.rs for closure and JSON export.
+Closed loop, kind road, theme farmland, mood solitary, bots false.
+Output the Rust diff only. No centreline yet.</pre>
+
+          <p class="section-lead"><strong>Fix one linter warning</strong></p>
+          <pre class="code-block" id="prompt-fix"><button type="button" class="copy-btn" data-copy-target="prompt-fix" aria-label="Copy">Copy</button>./x course-check reported turn-balance warning: minority turn share 18%.
+Here is the map SVG excerpt and metrics JSON: [paste]
+Change only the horizontal segments between 4000 m and 7000 m to add one right-hand sweeping curve without shrinking plan clearance below 25 m.</pre>
+        </div>
+      </section>
+
+      <section class="section" id="local-route" aria-labelledby="local-route-title">
+        <div class="section-inner">
+          <span class="section-label">Local</span>
+          <h2 class="section-title" id="local-route-title">Ride a custom route locally</h2>
+          <figure class="hero-frame" data-zoom>
+            <img
+              src="assets/lonely-road-ride.png"
+              width="1280"
+              height="800"
+              loading="lazy"
+              alt="Chase view on an open farmland highway loop."
+            />
+          </figure>
+          <p class="section-lead">Custom layouts (<code>docs/course.md</code>):</p>
+          <ul class="toolkit-steps">
+            <li><code>user://routes/&lt;id&gt;/route.json</code></li>
+            <li><code>user://routes/&lt;id&gt;.json</code></li>
+          </ul>
+          <p class="section-lead">
+            The route <strong>id</strong> is a lowercase slug: <code>[a-z][a-z0-9_-]*</code>.
+          </p>
+          <p class="section-lead">
+            On Linux with <code>./x play</code>, Godot maps <code>user://</code> to:
+          </p>
+          <p class="section-lead">
+            <code>~/.local/share/godot/app_userdata/Penguin Pass/routes/</code>
+          </p>
+          <pre class="code-block" id="course-local-copy"><button type="button" class="copy-btn" data-copy-target="course-local-copy" aria-label="Copy">Copy</button>mkdir -p ~/.local/share/godot/app_userdata/Penguin\ Pass/routes/my_valley/
+cp my_valley/route.json ~/.local/share/godot/app_userdata/Penguin\ Pass/routes/my_valley/route.json
+./x play</pre>
+          <p class="section-lead">
+            Flatpak installs use a separate data root (<code>docs/flatpak.md</code>):
+          </p>
+          <p class="section-lead">
+            <code>~/.var/app/io.github.shotah.PenguinPass/data/godot/app_userdata/Penguin Pass/</code>
+          </p>
+          <p class="section-lead">
+            Place custom routes under <code>routes/</code> in that folder (same
+            <code>user://routes/&lt;id&gt;/</code> layout).
+          </p>
+          <p class="section-lead">
+            A user route that <strong>omits</strong> catalog fields appends after the default catalog in the picker and uses records key <code>route:{id}</code>.
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="builtin-pr" aria-labelledby="builtin-pr-title">
+        <div class="section-inner">
+          <span class="section-label">Built-in</span>
+          <h2 class="section-title" id="builtin-pr-title">Propose a built-in loop (PR path)</h2>
+
+          <h3 class="section-title">Registration</h3>
+          <p class="section-lead">
+            A new folder <code>godot/routes/&lt;id&gt;/route.json</code> with a <strong>new</strong> id is picked up by the Godot scan.
+            Set pack metadata so the row inserts among shipped loops. <strong>Do not</strong> add a <code>CourseChoice</code> enum arm or a <code>register_routes</code> ignore id.
+          </p>
+          <p class="section-lead">Shipped pack metadata shape (example from <code>lonely_road</code>):</p>
+          <pre class="code-block" id="course-catalog-example"><button type="button" class="copy-btn" data-copy-target="course-catalog-example" aria-label="Copy">Copy</button>"catalog": { "builtin": true, "order": 13 },
+"records_key": "route:lonely_road",
+"badge_id": "lonely_road",
+"layout_seed": 2,
+"theme": "farmland"</pre>
+          <p class="section-lead">
+            Every new built-in must set <code>catalog.builtin</code>, <code>catalog.order</code>,
+            <code>records_key</code> (as <code>route:{id}</code> unless documented otherwise), <code>badge_id</code>,
+            and <code>layout_seed</code> explicitly. For a new loop, pick an unused <code>catalog.order</code> after reading the shipped packs in <code>godot/routes/</code>; do not copy <code>13</code> from the example unless that slot is free. Set <code>records_key</code> to <code>route:{id}</code> for your new id.
+          </p>
+
+          <h3 class="section-title">Generator and regeneration</h3>
+          <p class="section-lead">
+            Handcrafted built-ins live under <code>courses/&lt;id&gt;/</code>. Cargo bins are declared in <code>courses/Cargo.toml</code> as <code>generate_&lt;id&gt;</code>.
+          </p>
+          <p class="section-lead">
+            Regenerate JSON after editing <code>generate.rs</code>. Replace <code>generate_lonely_road</code> with the matching bin from <code>courses/Cargo.toml</code> for the course you are authoring. The bin writes <code>godot/routes/&lt;id&gt;/route.json</code>.
+          </p>
+          <p class="section-lead">Default workflow (Podman toolbox, same invocation <code>./x</code> uses):</p>
+          <pre class="code-block" id="course-podman-gen"><button type="button" class="copy-btn" data-copy-target="course-podman-gen" aria-label="Copy">Copy</button>./x toolbox   # once
+podman run --rm \
+  -v "$PWD:/src" \
+  -v penguin-pass-cargo:/usr/local/cargo/registry \
+  -w /src \
+  -e CARGO_HOME=/usr/local/cargo \
+  penguin-pass-toolbox \
+  cargo run -p pp-courses --bin generate_lonely_road</pre>
+          <p class="section-lead">On a host that can link Rust (CI-style), use the same bin with <code>PP_NATIVE=1</code>:</p>
+          <pre class="code-block" id="course-native-gen"><button type="button" class="copy-btn" data-copy-target="course-native-gen" aria-label="Copy">Copy</button>PP_NATIVE=1 cargo run -p pp-courses --bin generate_&lt;id&gt;</pre>
+          <p class="section-lead">
+            Furniture and zone changes for shipped loops should start in the <strong>generator</strong>, then regenerate JSON, not only hand-edit the checked-in file.
+          </p>
+          <p class="section-lead">
+            Rebuild the GDExtension after regenerating a built-in route, because shipped JSON is <code>include_str!</code> into the library:
+          </p>
+          <pre class="code-block" id="course-build"><button type="button" class="copy-btn" data-copy-target="course-build" aria-label="Copy">Copy</button>./x build</pre>
+
+          <h3 class="section-title">Built-in PR checklist</h3>
+          <ol class="toolkit-steps">
+            <li>Confirm roster identity per <code>docs/course-design.md</code> <em>Distinct Roster Identity</em>.</li>
+            <li>Author <code>godot/routes/&lt;id&gt;/route.json</code>; set <code>theme</code>, <code>mood</code>, <code>bots</code>, zones, pins.</li>
+            <li>Set C1 pack metadata on that file.</li>
+            <li>Run <code>./x course-check --strict godot/routes/&lt;id&gt;/route.json</code> and <code>./x course-shots &lt;id&gt;</code> when visuals matter.</li>
+            <li>Update <code>docs/course.md</code>; add a lesson to <code>docs/course-lessons.md</code> when the build surfaced a new invariant.</li>
+            <li>Confirm the picker picks up the folder without new Rust registration lists.</li>
+          </ol>
+          <p class="section-lead">Before opening the PR, run CONTRIBUTING checks:</p>
+          <pre class="code-block" id="course-pr-checks"><button type="button" class="copy-btn" data-copy-target="course-pr-checks" aria-label="Copy">Copy</button>./x typecheck
+./x lint
+./x test
+./x smoke</pre>
+        </div>
+      </section>
+
+      <section class="section" id="review" aria-labelledby="review-title">
+        <div class="section-inner">
+          <span class="section-label">Review</span>
+          <h2 class="section-title" id="review-title">Review commands</h2>
+          <div class="trainers-wrap">
+            <table class="trainers">
+              <thead>
+                <tr>
+                  <th scope="col">Step</th>
+                  <th scope="col">Command</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Linter</td>
+                  <td><code>./x course-check &lt;route.json&gt;</code> — zero errors; justify warnings</td>
+                </tr>
+                <tr>
+                  <td>Review sheet</td>
+                  <td><code>./x course-check --report-dir &lt;dir&gt; &lt;route.json&gt;</code> — map SVG, profile SVG, metrics, stops</td>
+                </tr>
+                <tr>
+                  <td>All built-ins</td>
+                  <td><code>./x course-check --built-in</code> (optional <code>--report-dir</code>)</td>
+                </tr>
+                <tr>
+                  <td>Strict flagship bar</td>
+                  <td><code>./x course-check --strict &lt;route.json&gt;</code> — zero warnings for new flagship routes</td>
+                </tr>
+                <tr>
+                  <td>Centreline bake</td>
+                  <td><code>./x route-centerline --write &lt;route.json&gt;</code></td>
+                </tr>
+                <tr>
+                  <td>Course tour PNGs</td>
+                  <td><code>./x course-shots &lt;id&gt;</code> or path to JSON</td>
+                </tr>
+                <tr>
+                  <td>General visuals</td>
+                  <td><code>./x shots</code> — <code>target/shots/verify/</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="section-lead">
+            Flagship routes aim for a clean <code>--strict</code> pass
+            (<code>docs/course-design.md</code> <em>Mandatory review gate</em>).
+          </p>
+          <div class="contribute-links">
+            <a class="btn btn-secondary" href="https://github.com/shotah/penguin_pass/blob/main/docs/contribute-courses.md" rel="noopener">Full guide on GitHub</a>
+            <a class="btn btn-ghost" href="models.html">Pin kits (models guide)</a>
+            <a class="btn btn-ghost" href="contribute.html">Contribute hub</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        <strong>Penguin Pass</strong> — MIT License · Built with Rust &amp; Godot 4
+      </p>
+      <p>
+        <a href="index.html">Ride page</a>
+        ·
+        <a href="contribute.html">Contribute</a>
+        ·
+        <a href="models.html">Models</a>
+        ·
+        <a href="toolkit.html">Asset toolkit</a>
+        ·
+        <a href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+      </p>
+    </footer>
+
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged screenshot" hidden>
+      <button type="button" class="lightbox-close" aria-label="Close" data-lightbox-close>&times;</button>
+      <img src="" alt="" data-lightbox-img />
+      <p class="lightbox-caption" data-lightbox-cap></p>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
