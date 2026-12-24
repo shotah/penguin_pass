@@ -9,7 +9,7 @@ ASSETS="${DIST}/assets"
 rm -rf "${DIST}"
 mkdir -p "${ASSETS}"
 
-cp "${SCRIPT_DIR}/index.html" "${SCRIPT_DIR}/toolkit.html" "${SCRIPT_DIR}/style.css" "${SCRIPT_DIR}/script.js" "${DIST}/"
+cp "${SCRIPT_DIR}/index.html" "${SCRIPT_DIR}/toolkit.html" "${SCRIPT_DIR}/contribute.html" "${SCRIPT_DIR}/courses.html" "${SCRIPT_DIR}/models.html" "${SCRIPT_DIR}/style.css" "${SCRIPT_DIR}/script.js" "${DIST}/"
 touch "${DIST}/.nojekyll"
 
 copy_asset() {
@@ -66,7 +66,7 @@ copy_asset "packaging/steam/assets/main-capsule-1232x706.png" "og-card.png"
 copy_asset "docs/img/trailer.mp4" "trailer.mp4"
 copy_asset "docs/img/trailer-poster.jpg" "trailer-poster.jpg"
 
-echo "build: verifying asset references in index.html, toolkit.html, and script.js"
+echo "build: verifying asset references in HTML pages and script.js"
 missing=0
 while IFS= read -r ref; do
   [[ -z "${ref}" ]] && continue
@@ -77,8 +77,8 @@ while IFS= read -r ref; do
   fi
 done < <(
   {
-    grep -ohE 'src="assets/[a-zA-Z0-9_.-]+"' "${DIST}/index.html" "${DIST}/toolkit.html" | sed 's/^src="//;s/"$//'
-    grep -ohE 'poster="assets/[a-zA-Z0-9_.-]+"' "${DIST}/index.html" "${DIST}/toolkit.html" | sed 's/^poster="//;s/"$//'
+    grep -ohE 'src="assets/[a-zA-Z0-9_.-]+"' "${DIST}/index.html" "${DIST}/toolkit.html" "${DIST}/contribute.html" "${DIST}/courses.html" "${DIST}/models.html" | sed 's/^src="//;s/"$//'
+    grep -ohE 'poster="assets/[a-zA-Z0-9_.-]+"' "${DIST}/index.html" "${DIST}/toolkit.html" "${DIST}/contribute.html" "${DIST}/courses.html" "${DIST}/models.html" | sed 's/^poster="//;s/"$//'
     grep -ohE '"assets/[a-zA-Z0-9_.-]+"' "${DIST}/script.js" | tr -d '"'
   } | sort -u
 )

@@ -12,6 +12,9 @@ in [`tools/models/pp_pines.py`](../tools/models/pp_pines.py), the sage in
 refuge hut in [`tools/models/pp_hut.py`](../tools/models/pp_hut.py). Pack rules,
 licences, and the manifest live in [assets.md](assets.md).
 
+Contributors and authors pairing with an AI assistant start at
+[contribute-models.md](contribute-models.md).
+
 Blender authors every rigid static prop—trees, foliage, rocks, buildings,
 bridges, Mount Penguin, fish (`pp_fish.py`), start/segment/finish arches, and
 roadside markers (`pp_road_props.py`)—and Godot only loads the glTFs. Rust

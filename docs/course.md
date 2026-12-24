@@ -197,6 +197,9 @@ with the trait in scope). Invalid data is a `CourseError`, not a panic.
 
 ## Modular and custom routes
 
+Contributors and authors pairing with an AI assistant start at
+[contribute-courses.md](contribute-courses.md).
+
 Built-in handcrafted routes ship as one subfolder per id under
 `godot/routes/<id>/route.json` (for example `penguin_pass`,
 `millbrook_crossing`, `redrock_caldera`, and `lonely_road`). The checked-in

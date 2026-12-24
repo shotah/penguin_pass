@@ -378,23 +378,32 @@ The milestone list is in
 | Second screen, TV | [docs/companion-dashboard.md](docs/companion-dashboard.md), [docs/play.md](docs/play.md) (Steam Link / Remote Play), [docs/google-cast.md](docs/google-cast.md) |
 | FIT, Strava, segments, arcade | [docs/recording.md](docs/recording.md), [docs/strava.md](docs/strava.md), [docs/segments.md](docs/segments.md), [docs/arcade.md](docs/arcade.md) |
 | Art and asset credits | [docs/assets.md](docs/assets.md) |
+| Contribute courses and models | [docs/contribute-courses.md](docs/contribute-courses.md), [docs/contribute-models.md](docs/contribute-models.md) — [Contribute](https://shotah.github.io/penguin_pass/contribute.html), [Courses](https://shotah.github.io/penguin_pass/courses.html), [Models](https://shotah.github.io/penguin_pass/models.html) |
 | Build and contribute | [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) |
 | Flatpak, release, Steam | [docs/flatpak.md](docs/flatpak.md), [docs/release.md](docs/release.md), [docs/steam-release.md](docs/steam-release.md) |
 | Roadmap | [docs/roadmap.md](docs/roadmap.md) |
 
 ## Contribute
 
-Penguin Pass is open source, and several areas still benefit from a human
-eye, ear, or ride:
+Penguin Pass is open source. We welcome course authors and model or scene
+contributors — you can pair with an AI coding assistant for routes and
+Blender scripts, and you still run the review commands and look at the
+pictures before a PR. Start at [docs/contribute-courses.md](docs/contribute-courses.md)
+and [docs/contribute-models.md](docs/contribute-models.md), or the website
+hub: [Contribute](https://shotah.github.io/penguin_pass/contribute.html)
+([Courses](https://shotah.github.io/penguin_pass/courses.html),
+[Models](https://shotah.github.io/penguin_pass/models.html),
+[toolkit](https://shotah.github.io/penguin_pass/toolkit.html)).
 
-- **Art and landmarks** — CC0 models and props that fit the world, following
-  the guide in [docs/blender-assets.md](docs/blender-assets.md). The
-  [asset toolkit page](https://shotah.github.io/penguin_pass/toolkit.html)
-  shows the library and the tooling so far.
+Several areas still benefit from a human eye, ear, or ride:
+
+- **Art and landmarks** — CC0 models and props that fit the world; see
+  [docs/contribute-models.md](docs/contribute-models.md) and
+  [docs/blender-assets.md](docs/blender-assets.md).
 - **Sound and music** — Recordings and tracks that fit riding, under the
   licences in [docs/assets.md](docs/assets.md).
 - **Courses and themes** — New route shapes and scenery beyond what ships
-  today.
+  today; see [docs/contribute-courses.md](docs/contribute-courses.md).
 - **Trainer reports** — Ride another brand or a heart-rate strap and share
   what works; `./x scan` and `./x play --trace` produce traces we can use.
 - **Windows and macOS** — Try the CI zip on a real desktop and tell us how
