@@ -1,5 +1,6 @@
 //! Background thread that owns the HTTP server.
 
+use crate::command::{CommandInbox, RideCommand};
 use crate::http::{self, AppState};
 use crate::tv::pick_local_ip_for_peer;
 use crate::{CourseProfile, RideStatus};
@@ -17,6 +18,7 @@ pub const DEFAULT_PORT: u16 = 7878;
 
 const START_TIMEOUT: Duration = Duration::from_secs(5);
 const JOIN_TIMEOUT: Duration = Duration::from_secs(3);
+const COMMAND_QUEUE_CAPACITY: usize = 32;
 
 /// Shared handle to the directory currently serving `/cast/*` HLS routes.
 #[derive(Clone, Default)]
@@ -84,6 +86,7 @@ pub struct CastServer {
     shutdown: Option<watch::Sender<bool>>,
     thread: Option<JoinHandle<()>>,
     hls: HlsSlot,
+    commands: CommandInbox,
 }
 
 impl std::fmt::Debug for CastServer {
@@ -118,12 +121,14 @@ impl CastServer {
         let (shutdown, _) = watch::channel(false);
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
         let hls = HlsSlot::default();
+        let commands = CommandInbox::new(COMMAND_QUEUE_CAPACITY);
         let state = AppState {
             telemetry: telemetry.clone(),
             status: status.clone(),
             course: course.clone(),
             shutdown: shutdown.clone(),
             hls: hls.clone(),
+            commands: commands.clone(),
         };
 
         let thread = thread::Builder::new()
@@ -142,6 +147,7 @@ impl CastServer {
                 shutdown: Some(shutdown),
                 thread: Some(thread),
                 hls,
+                commands,
             }),
             Err(_) => {
                 let _ = shutdown.send(true);
@@ -174,6 +180,14 @@ impl CastServer {
     /// returns this profile. An open page picks it up on its next refresh.
     pub fn set_course(&self, course: CourseProfile) {
         self.course.send_replace(course);
+    }
+
+    /// Drain ride-control commands posted to `POST /api/control`.
+    ///
+    /// Non-blocking. Safe to call every frame from the game thread. Returns
+    /// commands in the order they were accepted.
+    pub fn take_commands(&self) -> Vec<RideCommand> {
+        self.commands.drain()
     }
 
     /// Address the server actually bound, including a port chosen by the

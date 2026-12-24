@@ -10,6 +10,7 @@ pub mod arcade;
 pub mod camera;
 pub mod console;
 pub mod controllers;
+pub mod cursor;
 pub mod elevation;
 pub mod extras;
 pub mod format;

@@ -6,14 +6,12 @@
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use btleplug::api::{
-    Central, CentralEvent, CharPropFlags, Manager as _, Peripheral as _, ScanFilter,
-    ValueNotification, WriteType,
+    Central, CentralEvent, CharPropFlags, Peripheral as _, ScanFilter, ValueNotification, WriteType,
 };
 use btleplug::platform::{Adapter, Manager, Peripheral};
 use futures_util::StreamExt;
@@ -28,6 +26,7 @@ use pp_ftms::{
 use tokio::sync::{Notify, mpsc::UnboundedReceiver};
 use uuid::Uuid;
 
+use crate::ble_radio::{device_name, first_adapter, join_timeout, run_bluetooth_worker};
 use crate::config::TrainerConfig;
 use crate::error::TrainerError;
 use crate::session::{DeviceProfile, Engine, FieldClocks, InEvent, OutAction};
@@ -376,15 +375,6 @@ impl Drop for BleTrainer {
     }
 }
 
-fn join_timeout(handle: JoinHandle<()>, timeout: Duration) {
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = handle.join();
-        let _ = tx.send(());
-    });
-    let _ = rx.recv_timeout(timeout);
-}
-
 fn worker_main(
     config: TrainerConfig,
     trace: crate::trace::BleTrace,
@@ -392,27 +382,19 @@ fn worker_main(
     notify: Arc<Notify>,
     cmd_rx: UnboundedReceiver<ControlCmd>,
 ) {
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .thread_name("pp-trainer-rt")
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(err) => {
-            shared.set_state(ConnectionState::Failed(err.to_string()));
-            return;
-        }
-    };
     let shared_run = Arc::clone(&shared);
-    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        runtime.block_on(run(config, trace, shared_run, notify, cmd_rx));
-    }));
-    if panicked.is_err() {
-        shared.set_state(ConnectionState::Failed(
-            "bluetooth thread panicked".to_string(),
-        ));
-    }
+    run_bluetooth_worker(
+        "pp-trainer-rt",
+        |err| shared.set_state(ConnectionState::Failed(err)),
+        || {
+            shared.set_state(ConnectionState::Failed(
+                "bluetooth thread panicked".to_string(),
+            ));
+        },
+        move |runtime| {
+            runtime.block_on(run(config, trace, shared_run, notify, cmd_rx));
+        },
+    );
 }
 
 async fn run(
@@ -943,13 +925,6 @@ fn sync_field<T: Copy + PartialEq>(
     });
 }
 
-async fn first_adapter(manager: &Manager) -> Result<Adapter, String> {
-    let mut adapters = manager.adapters().await.map_err(|err| err.to_string())?;
-    adapters
-        .pop()
-        .ok_or_else(|| "no bluetooth adapter".to_string())
-}
-
 async fn resolve(adapter: &Adapter, query: &str) -> Option<(Peripheral, String)> {
     let peripherals = adapter.peripherals().await.ok()?;
     let needle = query.to_ascii_lowercase();
@@ -1079,20 +1054,6 @@ fn short_uuid(uuid: Uuid) -> String {
     } else {
         format!("{high:08x}")
     }
-}
-
-fn device_name(props: &btleplug::api::PeripheralProperties, id: &str) -> String {
-    props
-        .local_name
-        .clone()
-        .filter(|name| !name.is_empty())
-        .or_else(|| {
-            props
-                .advertisement_name
-                .clone()
-                .filter(|name| !name.is_empty())
-        })
-        .unwrap_or_else(|| id.to_string())
 }
 
 fn elapsed_ms(started: Instant) -> u64 {

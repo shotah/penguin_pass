@@ -633,14 +633,13 @@ Rows, top to bottom. First row at y 108.
 | Bike weight | value | 4.0 to 30.0 kg, step 0.5, default 9.0 kg | Bike plus bottles. Added to rider weight to work out your speed. |
 | FTP | value | 50 to 600 W, step 5, default 200 W | The power you can hold for an hour. It sets the power zones on the ride screen. |
 | Bot riders | toggle | `Classic` (default) or `All` | `Classic`: computer riders use the x count grounded human presets. `All`: the peloton mixes in Penguin, Goblin, Orc, Yeti, and Cyber-Rider. Your own rider choice in **Rider & bike** is separate. |
+| Bot power | value | 1 to 100 %, step 5, default 50 % | Shifts the computer pack. 100% matches your FTP. Riders stay varied, some faster and some slower. |
 | Companion dashboard | toggle | default on; address or error beside it | Ride numbers on a phone or tablet on the same Wi-Fi. When the dashboard is running, a square QR of that address sits in the top-right of Settings on a snow card with 16 px rounded corners, a 10 px inset, and 24 px spacing. Scan it with a phone camera. |
-| Cast to TV | nav | off, connection state or TV name | The detail identifies real-time mirroring or buffered HLS. Open to choose a TV, change quality or stop. |
+| Cast to TV | nav | off, connection state or TV name | The detail identifies real-time mirroring or buffered HLS. Open to choose a TV, change quality, stop, or **Reset Cast** after an error. |
 | Cast delay | value | Off to 12 s, step 0.5 s, default Off | Leave Off for real-time mirroring. Increase only if hills feel early. |
 | Full screen | toggle | | Fill the whole display. Off puts the game in a window. |
 | View distance | value | 512 to 2560 m, step 128, default 1024 m | How far terrain stays loaded around the rider. Higher fills sweeping valley views and costs more GPU. |
 | Music volume | value | 0 to 100 %, step 5, default 60 % | How loud the music is. Left and right change it immediately. |
-| Restart ride | action | opens the confirm dialog | Go back to the start line. Time and distance return to zero. |
-| Quit | action | opens the confirm dialog | End this ride and see the summary. |
 
 The mockups show FTP 250 W as a sample value.
 
@@ -708,11 +707,13 @@ talks to one controller at a time.`
 
 ![Restart](img/ui/confirm-restart.png)
 
-`Restart ride?` over the dimmed menu; focus opens on `Keep riding`.
+`Restart ride?` from pause; focus opens on `Keep riding`.
 
 ![Quit](img/ui/confirm-quit.png)
 
-`Quit this ride?` with one line of consequence.
+`Quit Penguin Pass?` from the title (or quit from pause via end ride)
+with one line of consequence. The shell draws these confirms, not the
+Settings overlay.
 
 Width 560, centred, 16 px above centre. Height 200 + 30 per body line.
 Title 32 px Bold at x + 32, y + 60. Body 20 px `mist` from y + 100, 30
@@ -794,15 +795,15 @@ that row is focused the Direction row is hidden; open roads never reverse.
 
 ### Ride together
 
-The decisions live in `crates/pp-view/src/together.rs` and the module
+The decisions live in `crates/pp-view/src/together/` and the module
 tests cover them. The title screen has a **Ride together** row after
 **Start ride**; Godot opens this module when the player picks it. The
 session hosts and joins through the installed `Lobby` (direct UDP with
 mDNS, or Steam when built with `STEAM=1`). The module is strings and menu
 state: no network types, no engine handles. Godot maps
 [`TogetherStatus`](../../crates/pp-session/src/room.rs) through
-[`feed_from_status`](../../crates/pp-view/src/together.rs) each frame and
-paints [`TogetherView`](../../crates/pp-view/src/together.rs) on the title
+[`feed_from_status`](../../crates/pp-view/src/together/mod.rs) each frame and
+paints [`TogetherView`](../../crates/pp-view/src/together/mod.rs) on the title
 overlay.
 
 Every row is reachable with a controller. Join an address is the one
@@ -926,21 +927,29 @@ Same tokens and the same font, served by the game with
 `font-feature-settings: "tnum"`. No 3D view. Background `ink`, tiles
 `night`, radius 24.
 
-At 1920 x 1080 (CSS px): margin 72. Header: badge 72, name 44 px Bold,
-then `TIME`, `DIST`, `ELEV`, `LAP` at 44 px, and the status at the right
+At 1920 x 1080 (CSS px): margin 72. A control row sits at the top of the
+page, above the brand line: three equal buttons, 88 tall, 24 apart,
+radius 24. Left is `<` on `night`, middle is `use` on `sun` with `ink`
+type, right is `>` on `night`. Type is 44 px Bold on the chevrons and
+36 px Bold on `use`. Accessible names are Move left, Use powerup, and
+Move right. Header below that row: badge 72, name 44 px Bold, then
+`TIME`, `DIST`, `ELEV`, `LAP` at 44 px, and the status at the right
 (`Live` with a `good` disc, or `Reconnecting` with a `warn` spinner).
-Power tile x 72, y 148, 760 x 548: ladder with 44 x 54 segments, number
+Power tile x 72, y 228, 760 x 548: ladder with 44 x 54 segments, number
 330 px Bold, zone name 48 px, `POWER, 3 S AVERAGE` 24 px. Four tiles to
 the right, two by two, 24 px apart: speed, grade, cadence, heart; number
 160 px Bold, label 36 px. Course panel along the bottom: the lap profile
 with the rider marker, and the next kilometre at the right. Smallest text
 24 px.
 
-Phone: one column, 16 px margin. Power tile 196 tall with a 128 px
-number, four tiles 108 tall with 56 px numbers, course panel, then time,
+Phone: one column, 16 px margin. The same three buttons sit at the top,
+64 tall, 12 apart, radius 16, chevrons 30 px Bold and `use` 23 px Bold.
+Then the brand line, power tile 180 tall with a 128 px number, four
+tiles 100 tall with 56 px numbers, course panel 136 tall, then time,
 distance, elevation, lap. Scale the layout between the two with CSS
 `clamp()` on the viewport width; switch to the phone layout when the page
-is taller than it is wide.
+is taller than it is wide. A tablet in landscape uses the wide layout.
+The buttons keep a 56 px minimum height so a thumb can hit them.
 
 ## Navigation
 

@@ -134,7 +134,7 @@ Feather, `#4FA8FF` Aero, `#FFD166` Burst):
     rear wheel, and a swept-chevron road wake behind the rear tyre.
 - **Subtle smoothed camera FOV kick** (`1.6°` Feather, `3.8°` Aero, `6.0°`
   Burst, scaled down in aerial views).
-- **Under-HUD periphery shader** (`pp-godot/src/hud.rs`) kept clear of the
+- **Under-HUD periphery shader** (`pp-godot/src/hud/`) kept clear of the
   central road and bottom console: gentle upward side air wisps for Feather,
   fine steady laminar edge needles for Aero, and staccato ember-gold radial
   dashes with an activation pulse ring for Burst.

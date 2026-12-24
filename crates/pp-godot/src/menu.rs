@@ -3,19 +3,19 @@
 //! The choices live in `pp-view`. This file draws them and applies the result
 //! to the session. Keyboard, controller, and a row click all move focus and
 //! accept. Escape and Start open and close it. The panel is centred in the
-//! viewport: a standard menu, or a compact confirm dialog, over a dim scrim.
+//! viewport: a standard menu over a dim scrim.
 
 use std::path::Path;
 
-use godot::builtin::Side;
-use godot::classes::control::{FocusMode, LayoutPreset, MouseFilter, SizeFlags};
-use godot::classes::text_server::{AutowrapMode, OverrunBehavior};
+use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
+use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
     CanvasLayer, ColorRect, HBoxContainer, Image, ImageTexture, Label, Node3D, PanelContainer,
-    ScrollContainer, StyleBoxEmpty, StyleBoxFlat, TextureRect, VBoxContainer,
+    ScrollContainer, StyleBoxFlat, TextureRect, VBoxContainer,
 };
 use godot::global::HorizontalAlignment;
 
+use crate::ui_rows::{self, settings_row};
 use crate::ui_style::{self, Role, Surface};
 use godot::obj::Gd;
 use godot::prelude::*;
@@ -39,10 +39,6 @@ pub use pp_view::menu::Command;
 pub enum Effect {
     /// Stay as we are.
     None,
-    /// The player confirmed quit.
-    Quit,
-    /// The ride was restarted.
-    Restarted,
     /// The music-folder row asked for a directory picker.
     ChooseMusicFolder,
     /// Show the rides folder.
@@ -81,7 +77,6 @@ pub struct RideMenu {
     controller_status: ControllerStatus,
     /// Set by [`Self::bind_pointer`]. Rows created later use the same target.
     pointer_target: Option<Gd<crate::game::Game>>,
-    dialog_style: bool,
 }
 
 impl RideMenu {
@@ -111,13 +106,7 @@ impl RideMenu {
         panel.set_anchors_preset(LayoutPreset::TOP_LEFT);
         panel.set_mouse_filter(MouseFilter::STOP);
         panel.set_clip_contents(true);
-        let mut panel_style = ui_style::surface(Surface::Menu);
-        ui_style::pad_box(
-            &mut panel_style,
-            ui_style::space::PANEL as f32,
-            ui_style::space::PANEL as f32,
-        );
-        panel.add_theme_stylebox_override("panel", &panel_style);
+        ui_rows::style_overlay_panel(&mut panel, Surface::Menu);
 
         let mut box_ = VBoxContainer::new_alloc();
         box_.set_name("Rows");
@@ -128,17 +117,7 @@ impl RideMenu {
         let title = ui_style::label("Settings", Role::Title);
         box_.add_child(&title);
 
-        let mut scroll = ScrollContainer::new_alloc();
-        scroll.set_name("RowScroll");
-        scroll.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
-        scroll.set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::SHOW_NEVER);
-        scroll.set_follow_focus(false);
-        let mut list = VBoxContainer::new_alloc();
-        list.set_name("RowList");
-        list.add_theme_constant_override("separation", 2);
-        list.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        list.set_mouse_filter(MouseFilter::PASS);
+        let (scroll, mut list) = settings_row::row_scroll();
 
         let pool = pp_view::menu::main_display_count().max(32);
         let mut rows = Vec::with_capacity(pool);
@@ -156,7 +135,6 @@ impl RideMenu {
             row_panels.push(built.panel);
         }
 
-        scroll.add_child(&list);
         box_.add_child(&scroll);
 
         let mut detail = ui_style::label("", Role::Body);
@@ -220,7 +198,6 @@ impl RideMenu {
             music_report: String::new(),
             controller_status: ControllerStatus::default(),
             pointer_target: None,
-            dialog_style: false,
         }
     }
 
@@ -370,11 +347,6 @@ impl RideMenu {
     fn perform(&mut self, action: Action, session: &mut Session, path: &Path) -> Effect {
         match action {
             Action::None => Effect::None,
-            Action::Quit => Effect::Quit,
-            Action::Restart => {
-                session.restart();
-                Effect::Restarted
-            }
             Action::Scan => {
                 session.start_scan();
                 Effect::None
@@ -436,6 +408,11 @@ impl RideMenu {
                 session.stop_tv_cast();
                 Effect::None
             }
+            Action::ResetCast => {
+                let rate = godot::classes::AudioServer::singleton().get_mix_rate();
+                session.reset_tv_cast(rate.round() as u32);
+                Effect::None
+            }
         }
     }
 
@@ -471,8 +448,8 @@ impl RideMenu {
                 ui_style::style_label(&mut label, Role::Caption);
                 value.set_text("");
                 value.set_visible(false);
-                panel.add_theme_stylebox_override("panel", &header_style(index));
-                panel.set_custom_minimum_size(Vector2::new(0.0, 32.0));
+                settings_row::apply_panel_style(&mut panel, false, Some(index));
+                panel.set_custom_minimum_size(Vector2::new(0.0, settings_row::HEADER_HEIGHT));
                 panel.set_mouse_filter(MouseFilter::IGNORE);
                 hide_bars(&mut self.bars[index]);
             } else {
@@ -503,12 +480,8 @@ impl RideMenu {
                     value.set_text("");
                     value.set_visible(false);
                 }
-                if focused {
-                    panel.add_theme_stylebox_override("panel", &focused_row_style());
-                } else {
-                    panel.add_theme_stylebox_override("panel", &idle_row_style());
-                }
-                panel.set_custom_minimum_size(Vector2::new(0.0, 48.0));
+                settings_row::apply_panel_style(&mut panel, focused, None);
+                panel.set_custom_minimum_size(Vector2::new(0.0, settings_row::ROW_HEIGHT));
                 panel.set_mouse_filter(MouseFilter::PASS);
                 let level = view.bars.get(index).copied().flatten();
                 paint_bars(&mut self.bars[index], level, focused);
@@ -552,11 +525,7 @@ impl RideMenu {
     fn place_panel(&mut self, view: &MenuView) {
         let vp = viewport_size(&self.layer);
         let page = self.state.page();
-        let dialog = matches!(page, Page::ConfirmRestart | Page::ConfirmQuit);
-        let (width, height) = if dialog {
-            let width = 560.0_f32.min((vp.x - 64.0).max(280.0));
-            (width, confirm_height(&view.detail, vp.y))
-        } else if page == Page::Main {
+        let (width, height) = if page == Page::Main {
             let width = 840.0_f32.min((vp.x - 64.0).max(280.0));
             let height = 640.0_f32.min((vp.y - 120.0).max(240.0));
             (width, height)
@@ -572,26 +541,7 @@ impl RideMenu {
         // over from the settings list would force this page past `height`.
         self.scroll.set_custom_minimum_size(Vector2::ZERO);
         place_rect(&mut self.panel, x, y, width, height);
-        if dialog {
-            place_rect(&mut self.shadow, x, y + 8.0, width, height);
-            self.shadow.set_visible(true);
-        } else {
-            self.shadow.set_visible(false);
-        }
-        if dialog != self.dialog_style {
-            self.dialog_style = dialog;
-            let mut style = if dialog {
-                ui_style::surface(Surface::Dialog)
-            } else {
-                ui_style::surface(Surface::Menu)
-            };
-            ui_style::pad_box(
-                &mut style,
-                ui_style::space::PANEL as f32,
-                ui_style::space::PANEL as f32,
-            );
-            self.panel.add_theme_stylebox_override("panel", &style);
-        }
+        self.shadow.set_visible(false);
     }
 
     /// Show the companion QR in the top-right of Settings, with a panel gap
@@ -690,32 +640,16 @@ struct BuiltRow {
 }
 
 fn build_row(index: usize) -> BuiltRow {
-    let mut panel = PanelContainer::new_alloc();
-    panel.set_name(&format!("RowPanel{index}"));
-    panel.set_custom_minimum_size(Vector2::new(0.0, 48.0));
-    panel.set_h_size_flags(SizeFlags::EXPAND_FILL);
-    panel.set_focus_mode(FocusMode::NONE);
-    panel.set_mouse_filter(MouseFilter::PASS);
-    panel.add_theme_stylebox_override("panel", &idle_row_style());
+    let mut panel = settings_row::row_panel(&format!("RowPanel{index}"));
 
     let mut row_box = HBoxContainer::new_alloc();
     row_box.set_h_size_flags(SizeFlags::EXPAND_FILL);
-    row_box.add_theme_constant_override("separation", 8);
+    row_box.add_theme_constant_override("separation", settings_row::INNER_SEPARATION);
 
-    let mut left = ui_style::label("", Role::Row);
-    left.set_name(&format!("Row{index}"));
-    left.set_h_size_flags(SizeFlags::EXPAND_FILL);
-    left.set_v_size_flags(SizeFlags::SHRINK_CENTER);
-    left.set_clip_text(true);
-    left.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+    let left = settings_row::primary_label(&format!("Row{index}"));
     row_box.add_child(&left);
 
-    let mut right = ui_style::label("", Role::ListValue);
-    right.set_name(&format!("Value{index}"));
-    right.set_h_size_flags(SizeFlags::SHRINK_END);
-    right.set_v_size_flags(SizeFlags::SHRINK_CENTER);
-    right.set_horizontal_alignment(HorizontalAlignment::RIGHT);
-    right.set_visible(false);
+    let right = settings_row::value_label(&format!("Value{index}"));
     row_box.add_child(&right);
 
     let bars: [Gd<ColorRect>; 4] = std::array::from_fn(|bar| {
@@ -756,52 +690,6 @@ fn split_line(line: &str) -> (&str, Option<&str>) {
         Some((left, right)) => (left, Some(right)),
         None => (line, None),
     }
-}
-
-/// 16 px on the right keeps the value off the scrollbar.
-fn pad_row(style: &mut impl RowPad, top: f32) {
-    style.pad(12.0, 16.0, top, 4.0);
-}
-
-trait RowPad {
-    fn pad(&mut self, left: f32, right: f32, top: f32, bottom: f32);
-}
-
-impl RowPad for Gd<StyleBoxEmpty> {
-    fn pad(&mut self, left: f32, right: f32, top: f32, bottom: f32) {
-        self.set_content_margin(Side::LEFT, left);
-        self.set_content_margin(Side::RIGHT, right);
-        self.set_content_margin(Side::TOP, top);
-        self.set_content_margin(Side::BOTTOM, bottom);
-    }
-}
-
-impl RowPad for Gd<StyleBoxFlat> {
-    fn pad(&mut self, left: f32, right: f32, top: f32, bottom: f32) {
-        self.set_content_margin(Side::LEFT, left);
-        self.set_content_margin(Side::RIGHT, right);
-        self.set_content_margin(Side::TOP, top);
-        self.set_content_margin(Side::BOTTOM, bottom);
-    }
-}
-
-fn idle_row_style() -> Gd<StyleBoxEmpty> {
-    let mut style = StyleBoxEmpty::new_gd();
-    pad_row(&mut style, 4.0);
-    style
-}
-
-fn header_style(index: usize) -> Gd<StyleBoxEmpty> {
-    let mut style = StyleBoxEmpty::new_gd();
-    let top = if index == 0 { 0.0 } else { 10.0 };
-    pad_row(&mut style, top);
-    style
-}
-
-fn focused_row_style() -> Gd<StyleBoxFlat> {
-    let mut style = ui_style::focus_style();
-    pad_row(&mut style, 4.0);
-    style
 }
 
 fn hide_bars(group: &mut [Gd<ColorRect>; 4]) {
@@ -904,13 +792,6 @@ fn subpage_height(view: &MenuView) -> f32 {
     }
     let chrome = (ui_style::space::PANEL as f32) * 2.0 + 44.0 + 8.0 * 3.0 + 48.0 + 24.0;
     chrome + rows
-}
-
-fn confirm_height(detail: &str, viewport_y: f32) -> f32 {
-    let lines = ((detail.chars().count().max(1) as f32) / 42.0).ceil();
-    // Two rows, the title, the body, and the hint fit inside 220–260.
-    let height = (248.0 + (lines - 1.0).max(0.0) * 12.0).clamp(248.0, 260.0);
-    height.min((viewport_y - 64.0).max(180.0))
 }
 
 fn heart_line(session: &Session) -> String {

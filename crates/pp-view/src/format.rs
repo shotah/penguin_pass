@@ -8,9 +8,14 @@ pub fn format_power_w(watts: f32) -> String {
     format!("{}", watts.round() as i32)
 }
 
-/// One decimal, kilometers per hour.
+/// Speed in km/h: one decimal under 100, whole number from 100 (console uses `>= 99.95`).
 pub fn format_speed_kph(kph: f32) -> String {
-    format!("{kph:.1}")
+    let kph = if kph.is_finite() { kph.max(0.0) } else { 0.0 };
+    if kph >= 99.95 {
+        format!("{}", kph.round() as i32)
+    } else {
+        format!("{kph:.1}")
+    }
 }
 
 /// Whole rpm, or [`MISSING`] when the sensor is absent.
@@ -34,15 +39,43 @@ pub fn format_heart_rate_u16(bpm: Option<u16>) -> String {
     }
 }
 
-/// Signed grade with one decimal. The percent sign is a separate unit label.
+const GRADE_FLAT_PCT: f32 = 0.05;
+const UNICODE_MINUS: char = '\u{2212}';
+
+/// Signed grade with one decimal. U+2212 on descents; no sign inside ±0.05 (`0.0`).
+/// The percent sign is a separate unit label.
 pub fn format_grade_pct(grade_pct: f32) -> String {
-    format!("{grade_pct:+.1}")
+    let grade = if grade_pct.is_finite() {
+        grade_pct
+    } else {
+        0.0
+    };
+    if grade.abs() < GRADE_FLAT_PCT {
+        return "0.0".to_owned();
+    }
+    if grade > 0.0 {
+        return format!("+{grade:.1}");
+    }
+    format!("{UNICODE_MINUS}{:.1}", -grade)
 }
 
-/// Distance in kilometers, two decimals so a few meters show up on the HUD.
+/// Same digits as [`format_grade_pct`], with an ASCII hyphen for parsers (`float()`).
+pub fn format_grade_pct_ascii(grade_pct: f32) -> String {
+    format_grade_pct(grade_pct).replace(UNICODE_MINUS, "-")
+}
+
+/// Distance in km: two decimals under 100 km, one decimal from 100 (console uses `>= 99.995`).
 pub fn format_distance_km(distance_m: f64) -> String {
-    let km = distance_m / 1000.0;
-    format!("{km:.2}")
+    let km = if distance_m.is_finite() {
+        (distance_m / 1000.0).max(0.0)
+    } else {
+        0.0
+    };
+    if km >= 99.995 {
+        format!("{km:.1}")
+    } else {
+        format!("{km:.2}")
+    }
 }
 
 /// Whole meters of elevation.
@@ -72,13 +105,31 @@ pub fn format_elapsed(elapsed_s: f64) -> String {
     format!("{hours}:{minutes:02}:{seconds:02}")
 }
 
-/// A summary clock, `m:ss`. The same absurd values are an em dash.
+/// Lap or effort clock, `m:ss` (total minutes, not ride Time). Absurd values are an em dash.
 #[must_use]
 pub fn format_clock(seconds: f64) -> String {
     match whole_seconds(seconds, true) {
-        Some(whole) => format_clock_whole(whole),
+        Some(whole) => format_minutes_clock_whole(whole),
         None => MISSING.to_owned(),
     }
+}
+
+/// Race or multiplayer result clock: `m:ss` under an hour, `h:mm:ss` from an hour up.
+///
+/// Rounded to whole seconds. Negative time is `0:00`. Absurd values are [`MISSING`].
+#[must_use]
+pub fn format_result_clock(seconds: f64) -> String {
+    try_format_result_clock(seconds).unwrap_or_else(|| MISSING.to_owned())
+}
+
+/// Like [`format_result_clock`], but absent when the value cannot be shown.
+#[must_use]
+pub fn try_format_result_clock(seconds: f64) -> Option<String> {
+    if !seconds.is_finite() || seconds > MAX_CLOCK_S {
+        return None;
+    }
+    let clamped = seconds.max(0.0);
+    whole_seconds(clamped, true).map(format_result_clock_whole)
 }
 
 /// Summary laps figure.
@@ -97,7 +148,7 @@ pub fn format_summary_laps(laps: &[(u32, f64)]) -> String {
         .filter_map(|(_, time)| whole_seconds(*time, true))
         .min();
     match best {
-        Some(seconds) => format!("{count} · best {}", format_clock_whole(seconds)),
+        Some(seconds) => format!("{count} · best {}", format_minutes_clock_whole(seconds)),
         None => format!("{count}"),
     }
 }
@@ -117,8 +168,20 @@ fn whole_seconds(seconds: f64, round: bool) -> Option<u64> {
     Some(scaled as u64)
 }
 
-fn format_clock_whole(whole: u64) -> String {
+fn format_minutes_clock_whole(whole: u64) -> String {
     format!("{}:{:02}", whole / 60, whole % 60)
+}
+
+fn format_result_clock_whole(whole: u64) -> String {
+    let minutes_total = whole / 60;
+    if minutes_total < 60 {
+        format_minutes_clock_whole(whole)
+    } else {
+        let hours = whole / 3600;
+        let minutes = (whole % 3600) / 60;
+        let seconds = whole % 60;
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    }
 }
 
 /// Grade ink: blue on descents, green when flat, then yellow, orange, and red.
@@ -152,9 +215,18 @@ mod tests {
     fn numbers_round_the_way_the_hud_always_has() {
         assert_eq!(format_power_w(199.6), "200");
         assert_eq!(format_speed_kph(28.04), "28.0");
-        assert_eq!(format_grade_pct(-3.24), "-3.2");
-        assert_eq!(format_grade_pct(0.0), "+0.0");
+        assert_eq!(format_speed_kph(99.94), "99.9");
+        assert_eq!(format_speed_kph(99.95), "100");
+        assert_eq!(format_speed_kph(102.4), "102");
+        assert_eq!(format_grade_pct(-3.24), "\u{2212}3.2");
+        assert_eq!(format_grade_pct(0.0), "0.0");
+        assert_eq!(format_grade_pct(0.04), "0.0");
+        assert_eq!(format_grade_pct(0.05), "+0.1");
+        assert_eq!(format_grade_pct_ascii(-3.24), "-3.2");
         assert_eq!(format_distance_km(1500.0), "1.50");
+        assert_eq!(format_distance_km(99_994.0), "99.99");
+        assert_eq!(format_distance_km(99_995.0), "100.0");
+        assert_eq!(format_distance_km(100_000.0), "100.0");
         assert_eq!(format_elevation_m(12.6), "13");
         assert_eq!(format_lap(1), "1");
         assert_eq!(format_elapsed(3661.9), "1:01:01");
@@ -168,6 +240,12 @@ mod tests {
         assert_eq!(format_clock(f64::MAX), "—");
         assert_eq!(format_clock(u64::MAX as f64), "—");
         assert!(!format_clock(f64::MAX).contains("307445734561825860"));
+        assert_eq!(try_format_result_clock(1_202.6), Some("20:03".to_owned()));
+        assert_eq!(try_format_result_clock(3_599.0), Some("59:59".to_owned()));
+        assert_eq!(try_format_result_clock(3_600.0), Some("1:00:00".to_owned()));
+        assert_eq!(try_format_result_clock(-1.0), Some("0:00".to_owned()));
+        assert_eq!(try_format_result_clock(f64::NAN), None);
+        assert_eq!(format_result_clock(f64::INFINITY), "—");
     }
 
     #[test]

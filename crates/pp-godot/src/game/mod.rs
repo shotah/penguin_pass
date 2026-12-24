@@ -7,6 +7,7 @@
 mod adapters;
 mod chase;
 mod course;
+mod debug_menu;
 mod events;
 #[allow(unused_imports)]
 mod imports;

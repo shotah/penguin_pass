@@ -20,17 +20,18 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
 11. Make the smallest change that solves the task. The workspace is `crates/*` and [`courses`](courses/) ([`Cargo.toml`](Cargo.toml)), edition 2024. Add a new crate only when none of the ones below already own the job.
 12. **One focused task per subagent.** Never bundle multiple unrelated features, fixes, or multiple 3D models/passes into a single worker prompt (for example, do not combine water-table physics, tunnel portal holes, and 3D sidewalk placement in one agent). Split work into small, single-concern slices — one feature/fix or one 3D model and one pass per worker. When two slices touch the same file, run them sequentially as separate single-purpose workers rather than merging them into one mega-prompt. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices. UI look, images, and 3D always use `gemini-4-neon-high`, never Composer and never Grok.
+13. **Module layout.** A long inline test module moves to a sibling `*_tests.rs`. A production file that holds two jobs splits when a change opens it. Do not merge `slope_at` copies, shell/menu/together row types, or the trainer, heart-rate, and controller Bluetooth sessions. `pp-routegen` keeps ChaCha12. Do not delete `pp-net`, `pp-steam`, the session room, or `Together`.
 
 ## Where to change it
 
 | Task | Doc | Code |
 | --- | --- | --- |
 | Frame loop, scene tree, what a ride shows | [game.md](docs/game.md) | [`pp-godot/src/game.rs`](crates/pp-godot/src/game.rs), [`godot/main.tscn`](godot/main.tscn) |
-| HUD numbers and the bottom console | [ui.md](docs/ui.md) | [`pp-view/src/hud.rs`](crates/pp-view/src/hud.rs), [`pp-view/src/console.rs`](crates/pp-view/src/console.rs), [`pp-godot/src/hud.rs`](crates/pp-godot/src/hud.rs) |
+| HUD numbers and the bottom console | [ui.md](docs/ui.md) | [`pp-view/src/hud.rs`](crates/pp-view/src/hud.rs), [`pp-view/src/console.rs`](crates/pp-view/src/console.rs), [`pp-godot/src/hud/`](crates/pp-godot/src/hud/) |
 | Ride minimap | [minimap.md](docs/minimap.md), [ui.md](docs/ui.md) | [`pp-view/src/minimap.rs`](crates/pp-view/src/minimap.rs), [`pp-godot/src/hud_minimap.rs`](crates/pp-godot/src/hud_minimap.rs). Visual restyle on `gemini-4-neon-high`. |
-| Title, pause, summary, course list | [ui.md](docs/ui.md) | [`pp-view/src/shell.rs`](crates/pp-view/src/shell.rs), [`pp-godot/src/screens.rs`](crates/pp-godot/src/screens.rs) |
-| Settings menu and pairing screen | [ui.md](docs/ui.md), [session.md](docs/session.md) | [`pp-view/src/menu.rs`](crates/pp-view/src/menu.rs), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
-| Menu layout tiers, ordering, focus, scroll | [menu_style_guide.md](docs/menu_style_guide.md) | [`pp-view/src/shell.rs`](crates/pp-view/src/shell.rs), [`pp-view/src/menu.rs`](crates/pp-view/src/menu.rs), [`pp-godot/src/screens.rs`](crates/pp-godot/src/screens.rs), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
+| Title, pause, summary, course list | [ui.md](docs/ui.md) | [`pp-view/src/shell/`](crates/pp-view/src/shell/), [`pp-godot/src/screens/`](crates/pp-godot/src/screens/) |
+| Settings menu and pairing screen | [ui.md](docs/ui.md), [session.md](docs/session.md) | [`pp-view/src/menu/`](crates/pp-view/src/menu/), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
+| Menu layout tiers, ordering, focus, scroll | [menu_style_guide.md](docs/menu_style_guide.md) | [`pp-view/src/shell/`](crates/pp-view/src/shell/), [`pp-view/src/menu/`](crates/pp-view/src/menu/), [`pp-godot/src/screens/`](crates/pp-godot/src/screens/), [`pp-godot/src/menu.rs`](crates/pp-godot/src/menu.rs) |
 | Button prompts (keyboard, Deck, Zwift) | [ui.md](docs/ui.md), [controllers.md](docs/controllers.md) | [`pp-view/src/prompts.rs`](crates/pp-view/src/prompts.rs) |
 | Shared colours, type, panels | [ui.md](docs/ui.md) | [`pp-godot/src/ui_style.rs`](crates/pp-godot/src/ui_style.rs) |
 | Launch flags (`--fake-trainer`, `--settings`, `--trace`, `--net-*`, `+connect_lobby`) | [play.md](docs/play.md), [multiplayer.md](docs/multiplayer.md) | [`pp-view/src/launch.rs`](crates/pp-view/src/launch.rs), [`pp-godot/src/launch.rs`](crates/pp-godot/src/launch.rs) |
@@ -76,8 +77,8 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | FIT ride file | [recording.md](docs/recording.md) | [`pp-record/src/`](crates/pp-record/src), [`pp-session/src/session.rs`](crates/pp-session/src/session.rs) |
 | Strava connect and upload | [strava.md](docs/strava.md) | [`pp-strava/src/`](crates/pp-strava/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs) |
 | Companion dashboard page | [companion-dashboard.md](docs/companion-dashboard.md), [dashboard.md](docs/dashboard.md) | [`pp-cast/src/server.rs`](crates/pp-cast/src/server.rs), [`status.rs`](crates/pp-cast/src/status.rs), [`dashboard.html`](crates/pp-cast/src/dashboard.html) |
-| Music | [music.md](docs/music.md) | [`godot/assets/music/`](godot/assets/music), [`pp-view/src/music.rs`](crates/pp-view/src/music.rs), [`pp-godot/src/music.rs`](crates/pp-godot/src/music.rs) |
-| Ambience and effects | [sound.md](docs/sound.md) | [`godot/assets/sfx/`](godot/assets/sfx), [`pp-view/src/sound.rs`](crates/pp-view/src/sound.rs), [`pp-godot/src/sound.rs`](crates/pp-godot/src/sound.rs) |
+| Music | [music.md](docs/music.md) | [`godot/assets/music/`](godot/assets/music), [`pp-view/src/music/`](crates/pp-view/src/music/), [`pp-godot/src/music.rs`](crates/pp-godot/src/music.rs) |
+| Ambience and effects | [sound.md](docs/sound.md) | [`godot/assets/sfx/`](godot/assets/sfx), [`pp-view/src/sound/`](crates/pp-view/src/sound/), [`pp-godot/src/sound.rs`](crates/pp-godot/src/sound.rs) |
 | Coach voice | [voice.md](docs/voice.md) | [`godot/assets/sfx/voice/voice-cues.json`](godot/assets/sfx/voice/voice-cues.json), [`pp-view`](crates/pp-view) (director, triggers), [`pp-session/src/settings.rs`](crates/pp-session/src/settings.rs), [`pp-godot/src/sound.rs`](crates/pp-godot/src/sound.rs), [`tools/tts_gemini.py`](tools/tts_gemini.py) (bake only) |
 | Time of day and weather | [world.md](docs/world.md) | [`pp-atmosphere/src/lib.rs`](crates/pp-atmosphere/src/lib.rs), [`pp-godot/src/world/atmosphere.rs`](crates/pp-godot/src/world/atmosphere.rs) |
 | Asset packs | [assets.md](docs/assets.md) | [`godot/assets/`](godot/assets), [`pp-godot/src/assets.rs`](crates/pp-godot/src/assets.rs) |
@@ -87,7 +88,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Numbered release | [release.md](docs/release.md) | [`./x`](x) `release` |
 | Windows and macOS | [cross-platform.md](docs/cross-platform.md) | [`.github/workflows/windows.yml`](.github/workflows/windows.yml), [`macos.yml`](.github/workflows/macos.yml) |
 | Public website | [contribute.html](https://shotah.github.io/penguin_pass/contribute.html), [courses.html](https://shotah.github.io/penguin_pass/courses.html), [models.html](https://shotah.github.io/penguin_pass/models.html), [toolkit.html](https://shotah.github.io/penguin_pass/toolkit.html) | [`site/`](site), [`.github/workflows/pages.yml`](.github/workflows/pages.yml) |
-| Other people on the same road | [multiplayer.md](docs/multiplayer.md) | [`pp-net/src/`](crates/pp-net/src), [`pp-steam/src/lobby.rs`](crates/pp-steam/src/lobby.rs), [`pp-session/src/room.rs`](crates/pp-session/src/room.rs), [`pp-view/src/together.rs`](crates/pp-view/src/together.rs) |
+| Other people on the same road | [multiplayer.md](docs/multiplayer.md) | [`pp-net/src/room/`](crates/pp-net/src/room/), [`pp-steam/src/lobby.rs`](crates/pp-steam/src/lobby.rs), [`pp-session/src/room.rs`](crates/pp-session/src/room.rs), [`pp-view/src/together/`](crates/pp-view/src/together/) |
 
 ## Crates
 
@@ -118,7 +119,7 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 | [`pp-record`](crates/pp-record) | One FIT activity per ride (`fit.rs`, `recorder.rs`). |
 | [`pp-strava`](crates/pp-strava) | Keys, token, and FIT upload (`api.rs`, `store.rs`, `pages.rs`). |
 | [`pp-cast`](crates/pp-cast) | LAN dashboard: HTTP plus a live telemetry push. HTML is [`dashboard.html`](crates/pp-cast/src/dashboard.html). |
-| [`pp-net`](crates/pp-net) | Message codec, room, memory pipe, and the `Lobby` trait. No Godot and no Steam. |
+| [`pp-net`](crates/pp-net) | Message codec, [`room/`](crates/pp-net/src/room/) (`host.rs`, `client.rs`), memory pipe, and the `Lobby` trait. No Godot and no Steam. |
 | [`pp-steam`](crates/pp-steam) | `libsteam_api`, Steam lobbies, rich presence, and `renet_steam` transports. Implements `Lobby`. |
 | [`pp-session`](crates/pp-session) | The Godot-free ride. File list below. |
 | [`pp-godot`](crates/pp-godot) | GDExtension. Entry is [`godot/penguin_pass.gdextension`](godot/penguin_pass.gdextension). File list below. |
@@ -153,9 +154,9 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`camera.rs`](crates/pp-view/src/camera.rs) | Ride-camera mode, drone orbit, and aerial framing. |
 | [`console.rs`](crates/pp-view/src/console.rs) | Ride-console strings, zone, trainer chip. |
 | [`format.rs`](crates/pp-view/src/format.rs) | Number and grade-colour formatting. |
-| [`menu.rs`](crates/pp-view/src/menu.rs) | Settings menu state machine. |
-| [`shell.rs`](crates/pp-view/src/shell.rs) | Title, pause, summary, course screens. |
-| [`together.rs`](crates/pp-view/src/together.rs) | Ride-together hub, lobby rules, address editor, HUD neighbour lines, pause roster, toasts, race result lines. |
+| [`menu/`](crates/pp-view/src/menu/) | Settings menu state machine. |
+| [`shell/`](crates/pp-view/src/shell/) | Title, pause, summary, course screens (`machine.rs`, `rows.rs`, `types.rs`). |
+| [`together/`](crates/pp-view/src/together/) | Ride-together hub, lobby rules, address editor, HUD neighbour lines, pause roster, toasts, race result lines. |
 | [`prompts.rs`](crates/pp-view/src/prompts.rs) | Button names for the last device the rider used. |
 | [`launch.rs`](crates/pp-view/src/launch.rs) | Command-line and environment flags. |
 | [`lane.rs`](crates/pp-view/src/lane.rs) | Nine road positions, from the left edge onto the gravel shoulder. |
@@ -164,8 +165,8 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`controllers.rs`](crates/pp-view/src/controllers.rs) | Zwift and OpenBikeControl events mapped onto the ride and the menus. |
 | [`arcade.rs`](crates/pp-view/src/arcade.rs) | Text for fish, segments, the ghost, powerups, and badges. |
 | [`extras.rs`](crates/pp-view/src/extras.rs) | Text for the sky, the bots, workouts, and Strava. |
-| [`music.rs`](crates/pp-view/src/music.rs) | Playlist rules. |
-| [`sound.rs`](crates/pp-view/src/sound.rs) | Ambience and effect levels. |
+| [`music/`](crates/pp-view/src/music/) | Playlist rules. |
+| [`sound/`](crates/pp-view/src/sound/) | Ambience and effect levels (`mix`, `director`, `demo`). |
 | [`elevation.rs`](crates/pp-view/src/elevation.rs) | Elevation-strip geometry. |
 | [`minimap.rs`](crates/pp-view/src/minimap.rs) | Ride minimap plan-view sample, fit, and cache. |
 | [`profile.rs`](crates/pp-view/src/profile.rs) | Course skyline and the next-kilometre chart. |
@@ -177,9 +178,9 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | --- | --- |
 | [`game.rs`](crates/pp-godot/src/game.rs) | The `Game` node. Owns the world, rider, camera, HUD, and menu. |
 | [`launch.rs`](crates/pp-godot/src/launch.rs) | Turns process flags into a session. Default settings path is `user://settings.toml`. |
-| [`hud.rs`](crates/pp-godot/src/hud.rs) | Bottom ride console. |
+| [`hud/`](crates/pp-godot/src/hud/) | Bottom ride console. |
 | [`hud_minimap.rs`](crates/pp-godot/src/hud_minimap.rs) | Corner ride minimap on `ConsoleBoard`. |
-| [`screens.rs`](crates/pp-godot/src/screens.rs) | Title, pause, summary, course list, confirm, toasts. |
+| [`screens/`](crates/pp-godot/src/screens/) | Title, pause, summary, course list, confirm, toasts. Course-picker [`route_map.rs`](crates/pp-godot/src/screens/route_map.rs) draws `RouteMap`. |
 | [`menu.rs`](crates/pp-godot/src/menu.rs) | Settings overlay. The ride keeps ticking. |
 | [`ui_style.rs`](crates/pp-godot/src/ui_style.rs) | Shared colours, type, and surfaces. |
 | [`input_map.rs`](crates/pp-godot/src/input_map.rs) | Keyboard and Steam Deck bindings, installed from code. |
@@ -266,7 +267,6 @@ Play and the screen:
 - [ui.md](docs/ui.md) — interface design, colours, type, and the 1280×800 frame
 - [minimap.md](docs/minimap.md) — ride minimap: landed coding, draft HUD widget, remaining Gemini restyle and overlays
 - [menu_style_guide.md](docs/menu_style_guide.md) — menu layout tiers, ordering, focus, scrolling, and the review gate
-- [menu_cleanup_todo.md](docs/menu_cleanup_todo.md) — menu layout and information-architecture backlog
 - [session.md](docs/session.md) — what `Session::tick` does, difficulty, connect, and reconnect
 - [multiplayer.md](docs/multiplayer.md) — ride together: direct UDP, mDNS, optional Steam lobbies; verified headless on one machine only
 

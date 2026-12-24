@@ -7,6 +7,7 @@ extends SceneTree
 ##   MENU_SHOT <name> screen=<debug_screen> menu=<debug_menu_title> together=<debug_together_title>
 
 var _dir := ""
+var _pass := "all"
 var _width := 1280
 var _height := 800
 var _viewport: SubViewport
@@ -46,6 +47,7 @@ func _init() -> void:
 func _read_args() -> void:
 	var args := OS.get_cmdline_user_args()
 	_dir = _arg(args, "--dir", "/tmp/penguin-pass-menus")
+	_pass = _arg(args, "--pass", "all")
 	_width = int(_arg(args, "--width", str(_width)))
 	_height = int(_arg(args, "--height", str(_height)))
 
@@ -58,6 +60,24 @@ func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
 
 
 func _commands() -> Array[String]:
+	var steps: Array[String] = []
+	if _pass == "all":
+		steps.append_array(_solo_commands())
+		steps.append_array(_steam_commands())
+		steps.append_array(_group_commands())
+		return steps
+	if _pass == "solo":
+		return _solo_commands()
+	if _pass == "steam":
+		return _steam_commands()
+	if _pass == "group":
+		return _group_commands()
+	push_error("unknown menu shot pass %s" % _pass)
+	_failed = true
+	return steps
+
+
+func _solo_commands() -> Array[String]:
 	var steps: Array[String] = []
 	# Title is 12 rows. Quit is index 11.
 	steps.append("home")
@@ -153,9 +173,9 @@ func _commands() -> Array[String]:
 	_repeat(steps, "down", 10)
 	steps.append("accept")
 	steps.append("shot|14-settings-top|settings|Settings||Trainer    ")
-	_repeat(steps, "down", 13)
+	steps.append("settings-focus|Other riders")
 	steps.append("shot|15-settings-mid|settings|Settings||Other riders")
-	_repeat(steps, "down", 14)
+	steps.append("settings-focus|Open rides folder")
 	steps.append("shot|16-settings-bottom|settings|Settings||Open rides folder")
 	# Trainer on the title is index 5 and opens pairing directly.
 	steps.append("home")
@@ -171,9 +191,42 @@ func _commands() -> Array[String]:
 	steps.append("home")
 	_repeat(steps, "down", 10)
 	steps.append("accept")
-	_repeat(steps, "down", 24)
+	steps.append("settings-focus|Cast to TV")
 	steps.append("accept")
 	steps.append("shot|19-cast-tv|settings|Cast to TV|")
+	return steps
+
+
+func _steam_commands() -> Array[String]:
+	var steps: Array[String] = []
+	steps.append("shot-lobby")
+	steps.append("home")
+	_repeat(steps, "down", 4)
+	steps.append("accept")
+	steps.append("together-accept|Friends riding")
+	steps.append("yield")
+	steps.append("yield")
+	steps.append("shot|27-together-friends|title|Settings|Friends riding")
+	steps.append("home")
+	_repeat(steps, "down", 4)
+	steps.append("accept")
+	steps.append("together-accept|Find a ride")
+	steps.append("yield")
+	steps.append("yield")
+	steps.append("yield")
+	steps.append("shot|28-together-find|title|Settings|Find a ride")
+	return steps
+
+
+func _group_commands() -> Array[String]:
+	var steps: Array[String] = []
+	steps.append("group-ride|3")
+	steps.append("back")
+	steps.append("focus-shell|Leave group")
+	steps.append("shot|29-pause-in-group|pause|Settings|")
+	steps.append("focus-shell|Riders")
+	steps.append("accept")
+	steps.append("shot|30-net-riders|net-riders|Settings|")
 	return steps
 
 
@@ -239,6 +292,15 @@ func _exec(command: String) -> void:
 		_game.debug_press_back()
 	elif command.begins_with("together-accept|"):
 		_together_accept(command.substr("together-accept|".length()))
+	elif command == "shot-lobby":
+		_game.debug_install_shot_lobby()
+	elif command.begins_with("group-ride|"):
+		var count := int(command.substr("group-ride|".length()))
+		_game.debug_prepare_group_ride(count)
+	elif command.begins_with("focus-shell|"):
+		_game.debug_focus_shell_row(command.substr("focus-shell|".length()))
+	elif command.begins_with("settings-focus|"):
+		_settings_focus(command.substr("settings-focus|".length()))
 	else:
 		push_error("unknown menu shot command %s" % command)
 		_failed = true
@@ -250,6 +312,16 @@ func _home() -> void:
 			break
 		_game.debug_menu_action("back")
 	_game.debug_show_title()
+
+
+func _settings_focus(prefix: String) -> void:
+	for _attempt in 48:
+		var row := str(_game.debug_menu_row())
+		if row.begins_with(prefix):
+			return
+		_game.debug_menu_action("down")
+	push_error("settings row missing prefix: %s" % prefix)
+	_failed = true
 
 
 func _together_accept(label: String) -> void:
@@ -293,6 +365,26 @@ func _capture(command: String) -> void:
 			% [name, expect_screen, expect_menu, expect_together]
 		)
 		_failed = true
+	if name == "29-pause-in-group":
+		var shell_rows: PackedStringArray = _game.debug_shell_rows()
+		for shell_row in shell_rows:
+			if str(shell_row) == "Restart ride":
+				push_error("MENU_SHOT 29-pause-in-group lists Restart ride")
+				_failed = true
+				break
+		var has_riders := false
+		var has_leave := false
+		for shell_row in shell_rows:
+			if str(shell_row) == "Riders":
+				has_riders = true
+			if str(shell_row) == "Leave group":
+				has_leave = true
+		if not has_riders or not has_leave:
+			push_error(
+				"MENU_SHOT 29-pause-in-group missing Riders/Leave group rows=%s"
+				% str(shell_rows)
+			)
+			_failed = true
 	var path := _dir.path_join(name + ".png")
 	if _save(path) != OK:
 		_failed = true

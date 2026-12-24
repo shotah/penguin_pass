@@ -26,7 +26,7 @@ pub use branch::{
     BRANCH_SIDE_BLEND_M, BRANCH_TIP_FADE_HALF_M, BranchRoadPolyline, BranchRoadProjection,
     BranchRoadSample, branch_road_polyline, branch_road_polyline_with_ground,
 };
-pub use cliff::CLIFF_SLOPE_LIMIT;
+pub use cliff::{CLIFF_ALONG_TAPER_M, CLIFF_SLOPE_LIMIT};
 pub use ground::{
     Border, GroundPlan, GroundVertex, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan,
 };

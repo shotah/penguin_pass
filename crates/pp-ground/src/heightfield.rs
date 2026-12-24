@@ -89,7 +89,7 @@ pub struct GalleryMound {
 /// A cliff is a steep slope on [`Field::height`], not a vertical mesh. The
 /// face runs from [`Self::toe_m`] to [`Self::crest_m`] and never exceeds
 /// [`Self::slope_limit`].
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Cliff {
     /// Centre of the face on the horizontal plane.
     pub x: f32,
@@ -119,6 +119,9 @@ pub struct Cliff {
     pub slope_limit: f32,
     /// Lateral fade past the crest back to natural ground, metres.
     pub fade_m: f32,
+    /// Road `[x, z]` samples along the authored face. Empty falls back to the
+    /// straight centre axis used by unit tests.
+    pub span_xz: Vec<[f32; 2]>,
 }
 
 /// Course samples arranged so a chunk can ask "how far is the road?" on its own.

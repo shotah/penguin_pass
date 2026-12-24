@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use pp_bots::{BotConfig, Peloton, PlayerInput};
+use pp_bots::{BotConfig, Peloton, PlayerInput, sanitize_power_scale};
 use pp_course::{Course, CourseMeta};
 use pp_strava::{Endpoints, StravaEvent, StravaLink, StravaState, UploadMeta};
 use pp_workout::{
@@ -36,6 +36,7 @@ pub(crate) struct Group {
     peloton_all_riders: bool,
     peloton_seed: u64,
     peloton_len: f64,
+    peloton_power_scale: f32,
     workout_id: Option<String>,
     workout_name: Option<String>,
     profile: Vec<WorkoutBar>,
@@ -57,6 +58,7 @@ impl Group {
             peloton_all_riders: false,
             peloton_seed: 0,
             peloton_len: -1.0,
+            peloton_power_scale: f32::NAN,
             workout_id: None,
             workout_name: None,
             profile: Vec::new(),
@@ -104,11 +106,19 @@ impl Group {
         };
         let seed = seed_of(choice, course.meta());
         let len = course.length_m();
-        if self.peloton_count == count
+        let scale = sanitize_power_scale(bots.power_scale);
+        let layout_same = self.peloton_count == count
             && self.peloton_all_riders == bots.all_riders
             && self.peloton_seed == seed
-            && (self.peloton_len - len).abs() < 1.0e-3
-        {
+            && (self.peloton_len - len).abs() < 1.0e-3;
+        if layout_same {
+            if power_scales_match(self.peloton_power_scale, scale) {
+                return;
+            }
+            if let Some(peloton) = &mut self.peloton {
+                peloton.set_power_scale(scale);
+            }
+            self.peloton_power_scale = scale;
             return;
         }
         self.rebuild_peloton(
@@ -117,6 +127,7 @@ impl Group {
             BotConfig {
                 count,
                 all_riders: bots.all_riders,
+                power_scale: scale,
             },
         );
     }
@@ -378,14 +389,23 @@ impl Group {
     }
 
     fn rebuild_peloton(&mut self, course: &Course, seed: u64, bots: BotConfig) {
+        let scale = sanitize_power_scale(bots.power_scale);
         self.peloton_count = bots.count.min(24);
         self.peloton_all_riders = bots.all_riders;
         self.peloton_seed = seed;
         self.peloton_len = course.length_m();
+        self.peloton_power_scale = scale;
         self.peloton = if bots.count == 0 {
             None
         } else {
-            Some(Peloton::new(course, seed, bots))
+            Some(Peloton::new(
+                course,
+                seed,
+                BotConfig {
+                    power_scale: scale,
+                    ..bots
+                },
+            ))
         };
     }
 
@@ -440,6 +460,10 @@ impl Group {
             self.endpoints.clone(),
         ));
     }
+}
+
+fn power_scales_match(stored: f32, scale: f32) -> bool {
+    stored.is_finite() && (stored - scale).abs() < f32::EPSILON * 8.0_f32.max(scale.abs())
 }
 
 fn load_workouts(dir: Option<&Path>) -> Vec<Workout> {
@@ -815,6 +839,127 @@ athlete = \"Ada Lovelace\"
         drop(off);
         stop.store(true, Ordering::SeqCst);
         let _ = worker.join();
+    }
+
+    const SIGNE_AUTHORED_FLAT_WKG: f32 = 3.6;
+
+    fn signe_pace(session: &Session) -> f32 {
+        session
+            .play()
+            .bots
+            .iter()
+            .find(|bot| bot.name == "Signe")
+            .and_then(|bot| bot.pace_wkg)
+            .expect("Signe on the road")
+    }
+
+    fn start_penguin_pass(session: &mut Session) {
+        session
+            .set_course(CourseChoice::json_route("penguin_pass"))
+            .expect("penguin pass");
+        session.set_sim_power(200);
+        session.tick(1.0);
+    }
+
+    #[test]
+    fn bot_pace_wkg_halved_at_default_bot_power_trim() {
+        let mut session = Session::new(quiet());
+        start_penguin_pass(&mut session);
+        let tag = signe_pace(&session);
+        assert!(
+            (tag - SIGNE_AUTHORED_FLAT_WKG * 0.5).abs() < 1.0e-4,
+            "default 50% tag {tag} vs {}",
+            SIGNE_AUTHORED_FLAT_WKG * 0.5
+        );
+    }
+
+    #[test]
+    fn bot_pace_wkg_matches_authored_cast_at_full_trim() {
+        let mut session = Session::new(Settings {
+            bot_power_pct: 100,
+            dashboard_enabled: false,
+            ..Settings::default()
+        });
+        start_penguin_pass(&mut session);
+        let tag = signe_pace(&session);
+        assert!(
+            (tag - SIGNE_AUTHORED_FLAT_WKG).abs() < 1.0e-4,
+            "100% tag {tag} vs {SIGNE_AUTHORED_FLAT_WKG}"
+        );
+    }
+
+    #[test]
+    fn bot_pace_wkg_scales_with_ftp_and_bot_power_pct() {
+        let mut session = Session::new(Settings {
+            ftp_w: 300,
+            bot_power_pct: 100,
+            dashboard_enabled: false,
+            ..Settings::default()
+        });
+        start_penguin_pass(&mut session);
+        let tag = signe_pace(&session);
+        assert!(
+            (tag - SIGNE_AUTHORED_FLAT_WKG * 1.5).abs() < 0.01,
+            "FTP 300 at 100% tag {tag}"
+        );
+
+        let mut default_trim = Session::new(Settings {
+            ftp_w: 300,
+            dashboard_enabled: false,
+            ..Settings::default()
+        });
+        start_penguin_pass(&mut default_trim);
+        let at_fifty = signe_pace(&default_trim);
+        assert!(
+            (at_fifty - SIGNE_AUTHORED_FLAT_WKG * 0.75).abs() < 0.01,
+            "FTP 300 at default 50% tag {at_fifty}"
+        );
+    }
+
+    #[test]
+    fn bot_power_pct_mid_ride_rescales_without_resetting_positions() {
+        let mut session = Session::new(quiet());
+        start_penguin_pass(&mut session);
+        for _ in 0..40 {
+            session.tick(0.05);
+        }
+        let before_tag = signe_pace(&session);
+        let before_ids: Vec<u32> = session.play().bots.iter().map(|bot| bot.id).collect();
+        let before_dist: Vec<f64> = session
+            .play()
+            .bots
+            .iter()
+            .map(|bot| bot.total_distance_m)
+            .collect();
+
+        let mut updated = session.settings().clone();
+        updated.bot_power_pct = 25;
+        session.apply_settings(updated);
+        session.tick(0.05);
+
+        let after_tag = signe_pace(&session);
+        assert!(
+            (after_tag - before_tag * 0.5).abs() < 0.02,
+            "50% -> 25% tag {before_tag} -> {after_tag}"
+        );
+        let after_ids: Vec<u32> = session.play().bots.iter().map(|bot| bot.id).collect();
+        let after_dist: Vec<f64> = session
+            .play()
+            .bots
+            .iter()
+            .map(|bot| bot.total_distance_m)
+            .collect();
+        assert_eq!(before_ids, after_ids);
+        for (before, after) in before_dist.iter().zip(after_dist.iter()) {
+            assert!(
+                *after >= *before - 0.01,
+                "distance rewound from {before} to {after}"
+            );
+            assert!(
+                *after - *before < 2.0,
+                "distance jumped from {before} to {after}"
+            );
+        }
     }
 
     #[test]

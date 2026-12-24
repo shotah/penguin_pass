@@ -42,11 +42,11 @@ pub use centerline::{
     GRADE_WINDOW_M, simplify_centerline,
 };
 pub use course::{
-    BranchRoad, CatalogMeta, Course, CourseError, CourseGallery, CourseKind, CourseMeta,
-    CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide, GalleryKind,
-    LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark, ProfilePoint, RiverPoint,
-    RiverSample, RoadFurniture, SurfaceSpan, ZoneEnclosure, badge_id_for, catalog_builtin_for,
-    catalog_order_for, is_route_id, layout_seed_for, records_key_for,
+    BranchRoad, CatalogMeta, Course, CourseCliff, CourseError, CourseGallery, CourseKind,
+    CourseMeta, CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide,
+    GalleryKind, LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark, ProfilePoint,
+    RiverPoint, RiverSample, RoadFurniture, SurfaceSpan, ZoneEnclosure, badge_id_for,
+    catalog_builtin_for, catalog_order_for, is_route_id, layout_seed_for, records_key_for,
 };
 pub use lint::{CourseLintReport, CourseMetrics, LintFinding, Severity, lint_course};
 pub use path::PathSample;

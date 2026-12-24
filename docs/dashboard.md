@@ -28,3 +28,15 @@ draws nothing extra while they are empty.
 
 Open `?preview=features` on the dashboard URL to see the cards with sample
 numbers. `?preview=reconnecting` still shows a dropped stream.
+
+## Number formatting
+
+The companion page formats ride numbers in JavaScript inside
+[`dashboard.html`](../crates/pp-cast/src/dashboard.html). Those helpers must
+stay aligned with [`pp-view` `format.rs`](../crates/pp-view/src/format.rs) and
+the **Number formatting** table in [`ui.md`](ui.md): whole watts; speed with
+one decimal under 100 km/h and none from 100; grade with a sign and one decimal
+using the Unicode minus (U+2212), and no sign inside ±0.05%; distance with two
+decimals under 100 km and one decimal from 100; elapsed time as `h:mm:ss` with
+the hour; missing sensors as an em dash (U+2014), not zero. Keep the
+formatters in the HTML—do not duplicate them in Rust for this page.

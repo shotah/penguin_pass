@@ -77,7 +77,7 @@ plans outside this doc.
 | G-C3-session | `crates/pp-session/src/session.rs`, `session_tests.rs`, `settings.rs`, `room.rs` |
 | G-C3-play | `crates/pp-session/src/play.rs`, `group.rs` |
 | G-C3-godot | `crates/pp-godot/src/game.rs` (`debug_load_course`, `theme_stem_for_choice` only), `crates/pp-godot/src/routes.rs` |
-| G-C3-view | `crates/pp-view/src/shell.rs` (metrics route/record labels only) |
+| G-C3-view | `crates/pp-view/src/shell/rows.rs` (metrics route/record labels only) |
 
 ---
 
@@ -110,7 +110,7 @@ new slice.
 | `crates/pp-godot/src/game.rs` | G-C3-godot | R4 (`debug_load_course`, `theme_stem_for_choice` only) |
 | `crates/pp-godot/src/game.rs` | G-C5-mod-game | W3 (`RideInput` ambience / `theme_name == "desert"` mapping only) |
 | `crates/pp-godot/src/routes.rs` | G-C3-godot | R4 |
-| `crates/pp-view/src/shell.rs` | G-C3-view | R4 (metrics labels only) |
+| `crates/pp-view/src/shell/rows.rs` | G-C3-view | R4 (metrics labels only) |
 | `docs/session.md` | G-C3-docs | R6 |
 | `docs/course-isolation.md` | G-C3-docs, G-C5-docs | R6, W5 (status paragraphs only) |
 | `godot/routes/dummy_fifth/route.json` | G-R-proof | R6 (temporary; delete after proof) |
@@ -128,7 +128,7 @@ new slice.
 | `crates/pp-world/src/crowds.rs` | G-C5-crowds | W2 |
 | `crates/pp-course/src/lint.rs` | G-C8-lint | W2 |
 | `crates/pp-course/src/lint.rs` | G-C6 | W4 (unknown landmark id only if G-C8-lint did not add it) |
-| `crates/pp-view/src/sound.rs` | G-C5-sound | W2 |
+| `crates/pp-view/src/sound/` | G-C5-sound | W2 |
 | `crates/pp-godot/src/world/terrain.rs` | G-C5-terrain-shader | W3 (shader uniforms / verge colours only) |
 | `crates/pp-godot/src/world/terrain.rs` | G-C7-terrain | W4 (Penguin fallbacks removal) |
 | `crates/pp-godot/src/world/bake.rs` | G-C5-bake | W3 (horizon / `theme.name` branches only) |
@@ -359,9 +359,9 @@ the JSON-route choice + route id via shim helpers. `theme_stem_for_choice` reads
 
 **Depends on:** R3 (G-C3-shim).
 
-**Allowed files:** `crates/pp-view/src/shell.rs` — `metrics_route_label` / `metrics_record_base_name` only.
+**Allowed files:** `crates/pp-view/src/shell/rows.rs` — `metrics_route_label` / `metrics_record_base_name` only.
 
-**Forbidden:** Rest of `shell.rs`, screens, colours, layout, `game.rs`.
+**Forbidden:** Rest of `shell/`, screens, colours, layout, `game.rs`.
 
 **Compile gate:** Stop `match`ing shipped built-in `CourseChoice` variants; use route id
 string from the JSON-route choice (G-C3-shim) for label / record base names.
@@ -566,7 +566,7 @@ farmland numeric table. If unknown pinned landmark id check can use a known-id l
 
 **Depends on:** W1 (G-C4).
 
-**Allowed files:** `crates/pp-view/src/sound.rs` only (not `game.rs`).
+**Allowed files:** `crates/pp-view/src/sound/` only (not `game.rs`).
 
 **Forbidden:** Removing or narrowing `Ambience` before **G-C5-mod-game** updates `game.rs` `RideInput`.
 

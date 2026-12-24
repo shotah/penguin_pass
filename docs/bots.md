@@ -8,7 +8,7 @@ The bike model is `pp-course`'s. Each bot has a body mass, a 9 kg bike, rolling 
 
 ## What the session calls
 
-Build the field when the course loads. `count` picks how many of the twelve cast members ride: 4, 8, 12, or 0 for an empty road. The seed only sets each rider's wave phase and a ±12 m start jitter. Names, kits, cosmetic bike frames, presets, and watts come from the cast table. `BotConfig::all_riders` mirrors settings `bot_riders`: `classic` keeps every bot on a Tier-1 human preset; `all` swaps five cast slots to Tier-2 characters (Penguin, Goblin, Orc, Yeti, Cyber-Rider) per [bot-cast.md](bot-cast.md).
+Build the field when the course loads. `count` picks how many of the twelve cast members ride: 4, 8, 12, or 0 for an empty road. The seed only sets each rider's wave phase and a ±12 m start jitter. Names, kits, cosmetic bike frames, presets, and watts come from the cast table. `BotConfig::all_riders` mirrors settings `bot_riders`: `classic` keeps every bot on a Tier-1 human preset; `all` swaps five cast slots to Tier-2 characters (Penguin, Goblin, Orc, Yeti, Cyber-Rider) per [bot-cast.md](bot-cast.md). The session sets `BotConfig::power_scale` from the rider's FTP, mass, and `bot_power_pct`.
 
 ```text
 peloton = Peloton::new(&course, seed, BotConfig::default())
@@ -43,12 +43,13 @@ The same twelve riders appear on every course, in order: Signe, Lars, Linnea, Ot
 Each rider holds a flat watts per kilogram on level ground, a hill bias on uphills only, a personal slow power wave, a passing manner, and a home lane. Power on an uphill is:
 
 ```text
-uphill = clamp(grade_pct / 8, 0, 1)
-wave   = 1 + surge * sin(phase)
-watts  = mass_kg * flat_wkg * (1 + climb_bias * uphill) * wave
+uphill      = clamp(grade_pct / 8, 0, 1)
+wave        = 1 + surge * sin(phase)
+flat_wkg    = cast_flat_wkg * power_scale
+watts       = mass_kg * flat_wkg * (1 + climb_bias * uphill) * wave
 ```
 
-The number on the name tag is `flat_wkg`. Instantaneous `power_w` moves with grade and the wave. Full tables and personalities live in [bot-cast.md](bot-cast.md).
+Pack `power_scale` defaults to `1.0` (the authored cast table). The tag shows the scaled `flat_wkg`. Instantaneous `power_w` moves with grade and the wave, then caps at 900 W. The pack does not follow the player's live watts. Full tables at scale `1.0` and personalities live in [bot-cast.md](bot-cast.md).
 
 Rider `i` of `n` starts at `(i + 0.5) / n` of the lap, plus seed jitter. With even spacing, the default eight land near 300 m, 900 m, and so on around the lap. Nobody starts on the player's wheel.
 
@@ -123,7 +124,9 @@ Draw every rider in the slice, including ones hundreds of metres away.
 ```text
 BotConfig {
     count: 8,            // 0 turns the field off; 1–12 select cast size; above 12 is still twelve
+    all_riders: false,   // classic human presets only
+    power_scale: 1.0,    // 1.0 is the authored cast table; clamped 0.01..=3.0 when built
 }
 ```
 
-`BotConfig::default()` is the row above.
+`BotConfig::default()` is the row above. [`Peloton::set_power_scale`](../crates/pp-bots/src/peloton.rs) can shift the whole field mid-ride with the same sanitize and clamp.

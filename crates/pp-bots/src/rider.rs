@@ -4,7 +4,7 @@ use pp_core::RiderProfile;
 
 use crate::cast::{CAST, CastRow, PassManner, cast_preset};
 use crate::config::Limits;
-use crate::rng::Rng;
+use pp_core::Rng;
 
 /// Reference body mass when the player sample is missing, in kilograms.
 const REFERENCE_MASS_KG: f32 = 75.0;
@@ -80,6 +80,7 @@ pub(crate) fn build_cast(
             row,
             distance,
             limits.all_riders,
+            limits.power_scale,
         ));
     }
     riders
@@ -92,9 +93,11 @@ fn make_from_row(
     row: &CastRow,
     distance_m: f64,
     all_riders: bool,
+    power_scale: f32,
 ) -> Rider {
     let id = roster.alloc_id();
     let mass = row.mass_kg;
+    let flat_wkg = row.flat_wkg * power_scale;
     let period = 55.0 + f64::from(rng.index(5)) * 14.0;
     let home = row.home_slot;
     Rider {
@@ -113,8 +116,8 @@ fn make_from_row(
         target_slot: home,
         home_slot: home,
         standing: false,
-        pace_wkg: Some(row.flat_wkg),
-        flat_wkg: row.flat_wkg,
+        pace_wkg: Some(flat_wkg),
+        flat_wkg,
         climb_bias: row.climb_bias,
         surge: row.surge,
         pass: row.pass,

@@ -338,6 +338,50 @@ fn tv_cast_status_idle_without_scan() {
     assert!(snap.devices.is_empty());
     assert_eq!(snap.stream_url, None);
     assert_eq!(snap.error, None);
+    assert!(snap.last_device.is_none());
+}
+
+#[test]
+fn cast_error_survives_open_and_close_cast_scan() {
+    let handle = Handle::new();
+    let mut session = session_with(offline(), &handle);
+    session.tv_cast = Some(TvCastManager::new());
+    let cast = session.tv_cast.as_ref().expect("cast");
+    cast.start_cast(
+        "no-such-device",
+        pp_cast::CastQuality::FullHd1080,
+        48_000,
+        None,
+        std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
+    );
+    assert!(matches!(
+        session.tv_cast_status().phase,
+        pp_cast::CastPhase::Error(_)
+    ));
+    session.start_tv_cast_scan();
+    assert!(matches!(
+        session.tv_cast_status().phase,
+        pp_cast::CastPhase::Error(_)
+    ));
+    session.stop_tv_cast_scan();
+    assert!(matches!(
+        session.tv_cast_status().phase,
+        pp_cast::CastPhase::Error(_)
+    ));
+}
+
+#[test]
+fn reset_tv_cast_clears_error_and_starts_scan() {
+    let handle = Handle::new();
+    let mut session = session_with(offline(), &handle);
+    session.tv_cast = Some(TvCastManager::new());
+    session.reset_tv_cast(48_000);
+    let snap = session.tv_cast_status();
+    assert!(!matches!(snap.phase, pp_cast::CastPhase::Error(_)));
+    assert!(matches!(
+        snap.phase,
+        pp_cast::CastPhase::Scanning | pp_cast::CastPhase::Idle
+    ));
 }
 
 fn session_with(settings: Settings, handle: &Handle) -> Session {
@@ -1032,6 +1076,42 @@ fn dashboard_publishes_telemetry_and_toggles_with_settings() {
     assert_eq!(urls.len(), 1, "{urls:?}");
     let frame = session.tick(0.1);
     assert_eq!(fetch_telemetry(&urls[0]), frame);
+}
+
+#[test]
+fn dashboard_control_posts_are_drained_in_order() {
+    let mut session = Session::with_options(
+        Settings::default(),
+        SessionOptions {
+            trainer_factory: Box::new(FailingFactory),
+            dashboard_host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+            dashboard_port: Some(0),
+        },
+    );
+    let status = wait_dashboard(&mut session, |status| {
+        !status.dashboard_urls.is_empty() || status.dashboard_error.is_some()
+    });
+    assert_eq!(status.dashboard, DashboardRun::Running);
+    let urls = status.dashboard_urls;
+    assert_eq!(urls.len(), 1, "{urls:?}");
+
+    for action in ["lane_left", "lane_right", "use_powerup"] {
+        post_control_action(&urls[0], action);
+    }
+    assert_eq!(
+        session.take_dashboard_commands(),
+        vec![
+            pp_cast::RideCommand::LaneLeft,
+            pp_cast::RideCommand::LaneRight,
+            pp_cast::RideCommand::UsePowerup,
+        ]
+    );
+    assert!(session.take_dashboard_commands().is_empty());
+
+    let mut settings = session.settings().clone();
+    settings.dashboard_enabled = false;
+    session.apply_settings(settings);
+    assert!(session.take_dashboard_commands().is_empty());
 }
 
 #[test]
@@ -3037,6 +3117,22 @@ fn ride_until_draft(session: &mut Session) -> u8 {
         }
     }
     panic!("never sat in a draft, closest gap {closest:.1} m");
+}
+
+fn post_control_action(base: &str, action: &str) {
+    let url = format!("{base}api/control");
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(5))
+        .no_proxy()
+        .build()
+        .expect("client");
+    let response = client
+        .post(&url)
+        .header("content-type", "application/json")
+        .body(format!(r#"{{"action":"{action}"}}"#))
+        .send()
+        .expect("POST /api/control");
+    assert_eq!(response.status(), 204, "POST {url}");
 }
 
 fn fetch_telemetry(base: &str) -> Telemetry {

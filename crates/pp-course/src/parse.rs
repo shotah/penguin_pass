@@ -4,10 +4,10 @@ use pp_core::RoadSurface;
 use serde::Deserialize;
 
 use crate::course::{
-    BranchRoad, CatalogMeta, Course, CourseError, CourseGallery, CourseKind, CourseMeta,
-    CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide, GalleryKind,
-    LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark, RiverPoint, RoadFurniture,
-    SurfaceSpan, ZoneEnclosure, angle_diff, is_route_id, sample_arc, sample_line,
+    BranchRoad, CatalogMeta, Course, CourseCliff, CourseError, CourseGallery, CourseKind,
+    CourseMeta, CourseRiver, CourseZone, Crossing, CrossingStyle, CrowdDensity, CutSide,
+    GalleryKind, LandmarkSide, NamedSegment, NamedSegmentKind, PinnedLandmark, RiverPoint,
+    RoadFurniture, SurfaceSpan, ZoneEnclosure, angle_diff, is_route_id, sample_arc, sample_line,
 };
 
 fn clamp_lap_end(value: f64, lap_length_m: f64) -> f64 {
@@ -291,6 +291,8 @@ struct CourseFile {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     galleries: Vec<CourseGalleryFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    cliffs: Vec<CourseCliffFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     branch_roads: Vec<BranchRoadFile>,
     #[serde(default)]
     rivers: Vec<CourseRiverFile>,
@@ -368,6 +370,47 @@ struct CourseGalleryFile {
     kind: GalleryKind,
     #[serde(default = "default_gallery_open_side")]
     open_side: LandmarkSide,
+}
+
+/// Carriageway protection radius in metres; cliff `toe_m` must stay outside this.
+const CARRIAGEWAY_FLAT_M: f32 = 5.2;
+
+fn default_cliff_toe_m() -> f32 {
+    7.2
+}
+
+fn default_cliff_crest_m() -> f32 {
+    9.0
+}
+
+fn default_cliff_crest_height_m() -> f32 {
+    16.0
+}
+
+fn default_cliff_slope_limit() -> f32 {
+    20.0
+}
+
+fn default_cliff_fade_m() -> f32 {
+    36.0
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseCliffFile {
+    start_m: f64,
+    length_m: f64,
+    side: LandmarkSide,
+    #[serde(default = "default_cliff_toe_m")]
+    toe_m: f32,
+    #[serde(default = "default_cliff_crest_m")]
+    crest_m: f32,
+    #[serde(default = "default_cliff_crest_height_m")]
+    crest_height_m: f32,
+    #[serde(default = "default_cliff_slope_limit")]
+    slope_limit: f32,
+    #[serde(default = "default_cliff_fade_m")]
+    fade_m: f32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -595,6 +638,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         landmarks: Vec::new(),
         named_segments: Vec::new(),
         galleries: Vec::new(),
+        cliffs: Vec::new(),
         branch_roads: Vec::new(),
         rivers: Vec::new(),
         water_table_y: file.water_table_y,
@@ -611,6 +655,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
     let landmarks = parse_landmarks(&file.landmarks, length_m)?;
     let named_segments = parse_named_segments(&file.named_segments, length_m)?;
     let galleries = parse_galleries(&file.galleries, length_m)?;
+    let cliffs = parse_cliffs(&file.cliffs, length_m)?;
     let branch_roads = parse_branch_roads(&file.branch_roads, length_m)?;
     let rivers = parse_rivers(&file.rivers)?;
     Ok(Course {
@@ -622,6 +667,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         landmarks,
         named_segments,
         galleries,
+        cliffs,
         branch_roads,
         rivers,
         ..draft
@@ -848,6 +894,85 @@ fn parse_galleries(
         }
     }
     Ok(order.into_iter().map(|i| galleries[i].clone()).collect())
+}
+
+fn cliff_side_valid(side: LandmarkSide) -> bool {
+    matches!(side, LandmarkSide::Left | LandmarkSide::Right)
+}
+
+fn parse_cliffs(
+    file: &[CourseCliffFile],
+    lap_length_m: f64,
+) -> Result<Vec<CourseCliff>, CourseError> {
+    let mut cliffs = Vec::with_capacity(file.len());
+    for (index, entry) in file.iter().enumerate() {
+        if !entry.start_m.is_finite() || !entry.length_m.is_finite() {
+            return Err(CourseError::new(format!(
+                "cliff {index} distances must be finite"
+            )));
+        }
+        if !cliff_side_valid(entry.side) {
+            return Err(CourseError::new(format!(
+                "cliff {index} side must be left or right"
+            )));
+        }
+        if entry.length_m < 8.0 {
+            return Err(CourseError::new(format!(
+                "cliff {index} length_m {} must be at least 8.0 m",
+                entry.length_m
+            )));
+        }
+        if entry.start_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "cliff {index} start_m must be non-negative"
+            )));
+        }
+        let end = clamp_lap_end(entry.start_m + entry.length_m, lap_length_m);
+        if end > lap_length_m + 1.0e-9 {
+            return Err(CourseError::new(format!(
+                "cliff {index} ends at {end} m past the {lap_length_m} m lap"
+            )));
+        }
+        if !entry.toe_m.is_finite() || entry.toe_m <= CARRIAGEWAY_FLAT_M {
+            return Err(CourseError::new(format!(
+                "cliff {index} toe_m {} must be greater than {CARRIAGEWAY_FLAT_M} m",
+                entry.toe_m
+            )));
+        }
+        if !entry.crest_m.is_finite() || entry.crest_m <= entry.toe_m {
+            return Err(CourseError::new(format!(
+                "cliff {index} crest_m {} must be greater than toe_m {}",
+                entry.crest_m, entry.toe_m
+            )));
+        }
+        if !entry.crest_height_m.is_finite() || entry.crest_height_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "cliff {index} crest_height_m must be positive"
+            )));
+        }
+        if !entry.slope_limit.is_finite() || entry.slope_limit <= 0.0 {
+            return Err(CourseError::new(format!(
+                "cliff {index} slope_limit must be positive"
+            )));
+        }
+        if !entry.fade_m.is_finite() || entry.fade_m <= 0.0 {
+            return Err(CourseError::new(format!(
+                "cliff {index} fade_m must be positive"
+            )));
+        }
+        cliffs.push(CourseCliff {
+            start_m: entry.start_m,
+            length_m: entry.length_m,
+            side: entry.side,
+            toe_m: entry.toe_m,
+            crest_m: entry.crest_m,
+            crest_height_m: entry.crest_height_m,
+            slope_limit: entry.slope_limit,
+            fade_m: entry.fade_m,
+        });
+    }
+    cliffs.sort_by(|a, b| a.start_m.total_cmp(&b.start_m));
+    Ok(cliffs)
 }
 
 fn branch_side_valid(side: LandmarkSide) -> bool {

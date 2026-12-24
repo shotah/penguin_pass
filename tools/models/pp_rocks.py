@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: CC0-1.0
-"""Procedural angular rock family: 6 boulder archetypes x 3 biomes + 3 cliff buttresses.
+"""Procedural angular rock family: 6 boulder archetypes x 3 biomes + 4 cliff buttresses.
 
 Shapes are carved by deterministic half-space fracture planes
 (bmesh.ops.bisect_plane) into unequal flat cleavage facets with a light
@@ -7,8 +7,8 @@ Shapes are carved by deterministic half-space fracture planes
 Stylized Graphic Travel-Poster look (~160-310 tris for boulders, ~260-550 tris
 for large 7-12 m alpine/desert cliff buttresses).
 
-Writes 18 boulder glTFs (`pp_rock_*`), 3 large cliff buttress glTFs
-(`pp_cliff_granite_a`, `pp_cliff_granite_b`, `pp_cliff_sandstone_a`), and 3
+Writes 18 boulder glTFs (`pp_rock_*`), 4 large cliff buttress glTFs
+(`pp_cliff_granite_a`, `pp_cliff_granite_b`, `pp_cliff_granite_c`, `pp_cliff_sandstone_a`), and 3
 shared 512x512 seamless textures (`rock_granite.png`, `rock_sandstone.png`,
 `rock_basalt.png`) under `godot/assets/penguin-pass/`, verifies sRGB luminance
 bounds, vertex colors (`COLOR_0`), and glTF bounds, and renders previews under
@@ -704,7 +704,7 @@ def build_archetypes() -> list[tuple[str, bpy.types.Object, float, float]]:
 
 
 def build_cliffs() -> list[tuple[str, str, str, bpy.types.Object, float, float, tuple[int, int]]]:
-    """Build 3 massive interlocking cliff buttress outcrops for switchbacks and gorges.
+    """Build 4 massive interlocking cliff buttress outcrops for switchbacks and gorges.
 
     Each cliff uses deeply overlapping fracture lobes sharing a broad continuous
     base so it reads as one solid geological cliff face rather than separated
@@ -815,7 +815,65 @@ def build_cliffs() -> list[tuple[str, str, str, bpy.types.Object, float, float, 
             11.20,
             (380, 650),
         ),
-        # 3. pp_cliff_sandstone_a: ~9.2 m tall terraced desert sandstone cliff buttress (300-500 tris).
+        # 3. pp_cliff_granite_c: clone of granite_b, tweaked into a split-crown granite face.
+        (
+            "pp_cliff_granite_c",
+            "granite",
+            "rock_granite.png",
+            [
+                # Primary bastion, a little shorter and more upright than granite_b
+                build_rock_lobe(
+                    263,
+                    (3.70, 2.70, 10.20),
+                    7,
+                    4,
+                    4,
+                    taper_tilt=(0.11, 0.26),
+                    bevel_width=0.11,
+                    offset=(-0.35, 0.15, 0.0),
+                    rot_deg=(1.0, -8.0, -4.0),
+                ),
+                # Left split-crown shoulder
+                build_rock_lobe(
+                    271,
+                    (3.05, 2.35, 7.40),
+                    7,
+                    3,
+                    3,
+                    taper_tilt=(0.13, 0.31),
+                    bevel_width=0.10,
+                    offset=(-2.15, -0.20, -0.08),
+                    rot_deg=(-2.0, 5.0, 18.0),
+                ),
+                # Right broken prow
+                build_rock_lobe(
+                    281,
+                    (2.85, 2.20, 6.40),
+                    6,
+                    3,
+                    2,
+                    taper_tilt=(0.14, 0.33),
+                    bevel_width=0.095,
+                    offset=(1.85, -0.85, -0.10),
+                    rot_deg=(3.0, -3.0, -24.0),
+                ),
+                # Low grounding bench
+                build_rock_lobe(
+                    293,
+                    (3.40, 2.50, 3.90),
+                    6,
+                    2,
+                    2,
+                    taper_tilt=(0.17, 0.36),
+                    bevel_width=0.09,
+                    offset=(0.40, 0.55, -0.08),
+                    rot_deg=(-3.0, 2.0, 32.0),
+                ),
+            ],
+            10.40,
+            (380, 680),
+        ),
+        # 4. pp_cliff_sandstone_a: ~9.2 m tall terraced desert sandstone cliff buttress (300-500 tris).
         (
             "pp_cliff_sandstone_a",
             "sandstone",
@@ -1235,9 +1293,9 @@ def render_cliffs_preview(
     created: list[bpy.types.Object] = []
     framed: list[bpy.types.Object] = []
 
-    # --- Left panel: 3 cliff buttresses + 1.8 m scale post on translucent Z = 0 datum plane ---
-    cliff_x = (-21.0, -10.0, 1.2)
-    cliff_rot = (-20.0, -14.0, -24.0)
+    # --- Left panel: 4 cliff buttresses + 1.8 m scale post on translucent Z = 0 datum plane ---
+    cliff_x = (-24.0, -14.5, -5.0, 4.2)
+    cliff_rot = (-20.0, -14.0, -18.0, -24.0)
     post = add_reference_post(-26.4)
     created.append(post)
     framed.append(post)

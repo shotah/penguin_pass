@@ -2,14 +2,14 @@
 
 use pp_course::{Course, MAX_SPEED_MPS, acceleration_mps2};
 
-use crate::config::{BotConfig, Limits};
+use crate::config::{BotConfig, Limits, sanitize_power_scale};
 use crate::draft::draft;
 use crate::lane::{advance_lanes, separate};
 use crate::rider::{
     Rider, Roster, build_cast, cadence_rpm, pedal_power, sanitize_mass, standing, surge_of,
 };
-use crate::rng::Rng;
 use crate::types::{BotEvent, BotState, PlayerInput};
+use pp_core::Rng;
 
 /// Longest tick that is integrated, in seconds. A longer hitch is clamped.
 const MAX_DT_S: f32 = 60.0;
@@ -35,6 +35,7 @@ const PASS_COOLDOWN_S: f64 = 4.0;
 pub struct Peloton {
     course: Course,
     elapsed_s: f64,
+    power_scale: f32,
     riders: Vec<Rider>,
     published: Vec<BotState>,
     prev_player_m: Option<f64>,
@@ -55,6 +56,7 @@ impl Peloton {
         let mut peloton = Self {
             course: course.clone(),
             elapsed_s: 0.0,
+            power_scale: limits.power_scale,
             riders,
             published: Vec::new(),
             prev_player_m: None,
@@ -132,6 +134,29 @@ impl Peloton {
     #[must_use]
     pub fn nearest_behind(&self, player: &PlayerInput) -> Option<(&BotState, f64)> {
         nearest(self.riders(), player, false)
+    }
+
+    /// Shift every rider's flat watts by `scale` without moving them or resetting ids.
+    ///
+    /// Uses the same sanitize and clamp as [`BotConfig::power_scale`]. Relative order and
+    /// personalities are unchanged; climb bias and surge apply to the scaled flat watts.
+    pub fn set_power_scale(&mut self, scale: f32) {
+        let new_scale = sanitize_power_scale(scale);
+        let ratio = new_scale / self.power_scale;
+        if !ratio.is_finite() || (ratio - 1.0).abs() < f32::EPSILON {
+            return;
+        }
+        self.power_scale = new_scale;
+        for index in 0..self.riders.len() {
+            let rider = &mut self.riders[index];
+            rider.flat_wkg *= ratio;
+            rider.pace_wkg = Some(rider.flat_wkg);
+            let grade = grade_at(&self.course, rider.distance_m);
+            rider.power_w = pedal_power(rider, self.elapsed_s, grade);
+            rider.cadence_rpm =
+                cadence_rpm(rider.power_w, rider.mass_kg, grade, rider.cadence_offset);
+        }
+        self.publish();
     }
 
     fn substep(&mut self, dt: f32, player: &PlayerInput) {

@@ -256,6 +256,7 @@ impl super::Game {
                         | CameraMode::Scenic
                         | CameraMode::Drone
                         | CameraMode::Helicopter
+                        | CameraMode::HelicopterBack
                 );
             let camera_transform = if trail_camera {
                 let heading = Vector3::new(heading_x, 0.0, heading_z);
@@ -299,17 +300,15 @@ impl super::Game {
             .camera
             .as_ref()
             .and_then(|camera| camera.bind().active_camera_state());
-        let game_gd = self.to_gd();
         let mut game_node = self.base_mut().clone();
         let mut hud = self.hud.clone();
-        if let Some(frame) = self.tv_cast.sync(
-            &mut game_node,
-            &game_gd,
-            hud.as_mut(),
-            camera_state,
-            &cast,
-            dt,
-        ) {
+        for frame in self.tv_cast.drain_completed_frames() {
+            self.session().push_tv_cast_frame(frame);
+        }
+        if let Some(frame) =
+            self.tv_cast
+                .sync(&mut game_node, hud.as_mut(), camera_state, &cast, dt)
+        {
             self.session().push_tv_cast_frame(frame);
         }
     }

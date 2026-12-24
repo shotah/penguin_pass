@@ -18,9 +18,11 @@ rotation is what makes the road feel more crowded than four people.
 
 A pinned name cannot be recycled. Linnea is the rider who fades on
 hills on every course, or she is nobody. The cast is the whole field.
-Riders keep their watts for the ride. Nobody is removed, and nobody
-new is introduced. The player meets them because they are spread
-around the lap and they ride at their own speed.
+Riders keep their relative watts for the ride; a pack `power_scale`
+may shift the whole table up or down without changing who climbs or
+surges. Nobody is removed, and nobody new is introduced. The player
+meets them because they are spread around the lap and they ride at
+their own speed.
 
 On Penguin Pass, eight riders start about 600 m apart, twelve
 about 400 m apart. At a steady 35 km/h the first meeting is half a
@@ -42,7 +44,7 @@ Draft, lane easing, and the two-bike-length gap stay as they are.
 | `kit` | `default`, `kit-sunrise`, `kit-glacier`, `kit-kom-dots`, `kit-fuchsia`, `kit-lime`, `kit-plum`, `kit-pear`, `kit-cobalt`, `kit-mint`, `kit-rose`, or `kit-olive`. |
 | `bike` | Cosmetic frame id: `all-rounder`, `aero`, `gravel`, `classic-steel`, or `tt`. Physics and bot watts are unchanged. |
 | `mass_kg` | Body mass. The bike is still 9 kg. Drag area still moves a little with mass, around 0.32 m². |
-| `flat_wkg` | Watts per kilogram of body mass on level ground. The tag shows this number. |
+| `flat_wkg` | Watts per kilogram at pack scale `1.0`. The tag shows the scaled value after `power_scale`. |
 | `climb_bias` | Fraction of power added at an 8% grade. Negative fades. Uphill only. |
 | `surge` | Half-amplitude of the slow power wave, as a fraction of power. Zero holds steady. |
 | `pass` | `patient`, `early`, or `cutting`. |
@@ -55,6 +57,10 @@ uphill = clamp(grade_pct / 8, 0, 1)
 wave   = 1 + surge * sin(phase)     # the wave already in rider.rs
 watts  = mass_kg * flat_wkg * (1 + climb_bias * uphill) * wave
 ```
+
+The table below is authored at `power_scale` `1.0`. A later session setting
+may multiply every rider's flat watts by another scale; relative personalities
+stay the same.
 
 A descent does not change the chosen watts. The bike model already
 speeds them up. `flat_wkg` is what `BotState.pace_wkg` publishes, so

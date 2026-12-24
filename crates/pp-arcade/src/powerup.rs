@@ -23,7 +23,7 @@
 
 use pp_core::RiderProfile;
 
-use crate::rng::Rng;
+use pp_core::Rng;
 
 /// How long Feather lasts after it is activated, in seconds.
 pub const FEATHER_DURATION_S: f32 = 20.0;

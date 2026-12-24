@@ -4,110 +4,12 @@ use std::io::Read;
 
 use tiny_http::{Header, Request, Response, StatusCode};
 
-pub(crate) const FORM_PAGE: &str = "\
-<!DOCTYPE html>
-<html lang=\"en\">
-<head>
-<meta charset=\"utf-8\">
-<title>Penguin Pass — Strava</title>
-</head>
-<body>
-<h1>Connect Strava</h1>
-<p>Paste the client ID and client secret from your own Strava API application.
-The game does not ask for these on a gamepad.</p>
-<ol>
-<li>Open <a href=\"https://www.strava.com/settings/api\">https://www.strava.com/settings/api</a>.
-Creating an application needs a Strava subscription.</li>
-<li>Set Authorization Callback Domain to <code>127.0.0.1</code> and save.
-Do not add a port or a path. <code>localhost</code> is also accepted by Strava;
-this game uses <code>127.0.0.1</code>.</li>
-<li>Paste the client ID and client secret below.</li>
-</ol>
-<form method=\"post\" action=\"/\">
-<p><label>Client ID<br><input name=\"client_id\" required autocomplete=\"off\"></label></p>
-<p><label>Client secret<br><input name=\"client_secret\" type=\"password\" required autocomplete=\"off\"></label></p>
-<p><button type=\"submit\">Save and connect</button></p>
-</form>
-</body>
-</html>
-";
-
-pub(crate) const FORM_AGAIN_PAGE: &str = "\
-<!DOCTYPE html>
-<html lang=\"en\">
-<head>
-<meta charset=\"utf-8\">
-<title>Penguin Pass — Strava</title>
-</head>
-<body>
-<h1>Connect Strava</h1>
-<p>Both the client ID and the client secret are needed.</p>
-<p>Set Authorization Callback Domain to <code>127.0.0.1</code> on
-<a href=\"https://www.strava.com/settings/api\">https://www.strava.com/settings/api</a>.</p>
-<form method=\"post\" action=\"/\">
-<p><label>Client ID<br><input name=\"client_id\" required autocomplete=\"off\"></label></p>
-<p><label>Client secret<br><input name=\"client_secret\" type=\"password\" required autocomplete=\"off\"></label></p>
-<p><button type=\"submit\">Save and connect</button></p>
-</form>
-</body>
-</html>
-";
-
-pub(crate) const CONNECTED_PAGE: &str = "\
-<!DOCTYPE html>
-<html lang=\"en\">
-<head>
-<meta charset=\"utf-8\">
-<title>Penguin Pass — Strava</title>
-</head>
-<body>
-<h1>Strava is connected</h1>
-<p>You can close this tab and go back to the game.</p>
-</body>
-</html>
-";
-
-pub(crate) const DENIED_PAGE: &str = "\
-<!DOCTYPE html>
-<html lang=\"en\">
-<head>
-<meta charset=\"utf-8\">
-<title>Penguin Pass — Strava</title>
-</head>
-<body>
-<h1>Strava was not connected</h1>
-<p>Access was declined. You can close this tab. Try again from the game if you want to connect.</p>
-</body>
-</html>
-";
-
-pub(crate) const MISMATCH_PAGE: &str = "\
-<!DOCTYPE html>
-<html lang=\"en\">
-<head>
-<meta charset=\"utf-8\">
-<title>Penguin Pass — Strava</title>
-</head>
-<body>
-<h1>Connection not accepted</h1>
-<p>That reply did not match this connection attempt. Close this tab and try again from the game.</p>
-</body>
-</html>
-";
-
-pub(crate) const FAILED_PAGE: &str = "\
-<!DOCTYPE html>
-<html lang=\"en\">
-<head>
-<meta charset=\"utf-8\">
-<title>Penguin Pass — Strava</title>
-</head>
-<body>
-<h1>Strava was not connected</h1>
-<p>The game could not finish connecting. Close this tab and try again from the game.</p>
-</body>
-</html>
-";
+pub(crate) const FORM_PAGE: &str = include_str!("pages/form.html");
+pub(crate) const FORM_AGAIN_PAGE: &str = include_str!("pages/form_again.html");
+pub(crate) const CONNECTED_PAGE: &str = include_str!("pages/connected.html");
+pub(crate) const DENIED_PAGE: &str = include_str!("pages/denied.html");
+pub(crate) const MISMATCH_PAGE: &str = include_str!("pages/mismatch.html");
+pub(crate) const FAILED_PAGE: &str = include_str!("pages/failed.html");
 
 pub(crate) fn html(request: Request, status: u16, body: &'static str) {
     let response = Response::from_string(body)

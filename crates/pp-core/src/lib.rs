@@ -11,6 +11,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
+mod rng;
+
+pub use rng::Rng;
+
 /// Which step of [`atomic_write`] failed.
 #[derive(Debug)]
 pub enum AtomicWriteError {
@@ -66,6 +70,33 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), AtomicWriteError> {
         return Err(AtomicWriteError::Rename(err));
     }
     Ok(())
+}
+
+/// Move a broken file at `path` to a sibling `<name>.bad`.
+///
+/// An existing `.bad` file is removed first. Only a regular file is moved;
+/// missing paths, directories, and paths without a file name return `false`.
+#[must_use]
+pub fn quarantine_broken_file(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    let Some(bad) = bad_sibling_path(path) else {
+        return false;
+    };
+    let _ = fs::remove_file(&bad);
+    fs::rename(path, bad).is_ok()
+}
+
+fn bad_sibling_path(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?;
+    let mut bad_name = name.to_os_string();
+    bad_name.push(".bad");
+    let bad = path.with_file_name(bad_name);
+    if bad == path {
+        return None;
+    }
+    Some(bad)
 }
 
 fn sibling_temp_path(path: &Path) -> PathBuf {
@@ -426,6 +457,28 @@ mod tests {
                 name.to_string_lossy()
             );
         }
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn quarantine_broken_file_moves_file_and_replaces_existing_bad() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let base =
+            std::env::temp_dir().join(format!("pp-core-quarantine-{}-{stamp}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let path = base.join("records.toml");
+        fs::write(&path, b"not valid\n").unwrap();
+        let bad = base.join("records.toml.bad");
+        fs::write(&bad, b"old bad\n").unwrap();
+        assert!(quarantine_broken_file(&path));
+        assert!(!path.exists());
+        assert_eq!(fs::read(&bad).unwrap(), b"not valid\n");
+        assert!(!quarantine_broken_file(&base));
+        assert!(!quarantine_broken_file(&base.join("missing.toml")));
         let _ = fs::remove_dir_all(&base);
     }
 

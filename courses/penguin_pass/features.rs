@@ -330,6 +330,44 @@ fn interval_clearance_m(start_a: f64, end_a: f64, start_b: f64, end_b: f64) -> f
     }
 }
 
+/// One review cliff on the existing `cliff-cut-traverse` canyon cut.
+pub fn build_cliffs(zones: &[Value]) -> Result<Vec<Value>, String> {
+    let zone = zones
+        .iter()
+        .find(|zone| zone["id"].as_str() == Some("cliff-cut-traverse"))
+        .ok_or_else(|| "missing cliff-cut-traverse zone for review cliff".to_owned())?;
+    let start_m = zone["start_m"]
+        .as_f64()
+        .ok_or_else(|| "cliff-cut-traverse start_m missing".to_owned())?;
+    let end_m = zone["end_m"]
+        .as_f64()
+        .ok_or_else(|| "cliff-cut-traverse end_m missing".to_owned())?;
+    let side = zone["cut_side"]
+        .as_str()
+        .ok_or_else(|| "cliff-cut-traverse cut_side missing".to_owned())?;
+    if side != "left" && side != "right" {
+        return Err(format!(
+            "cliff-cut-traverse cut_side must be left or right, got {side}"
+        ));
+    }
+    let length_m = ((end_m - start_m) * 10.0).round() / 10.0;
+    if length_m < 8.0 {
+        return Err(format!(
+            "cliff-cut-traverse length {length_m:.1} m is shorter than 8.0 m"
+        ));
+    }
+    Ok(vec![json!({
+        "start_m": start_m,
+        "length_m": length_m,
+        "side": side,
+        "toe_m": 7.2,
+        "crest_m": 9.0,
+        "crest_height_m": 16.0,
+        "slope_limit": 20.0,
+        "fade_m": 36.0,
+    })])
+}
+
 pub fn build_galleries(
     built: &Built,
     spans: &[Span],

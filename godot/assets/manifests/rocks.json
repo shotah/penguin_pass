@@ -81,6 +81,46 @@
       "notes": "Large granite cliff buttress. Buried bedrock skirt to -5.5 m. tools/models/pp_rocks.py."
     },
     {
+      "id": "pp_cliff_granite_c",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_granite_c.gltf",
+      "license": "CC0-1.0",
+      "triangles": 612,
+      "height_m": 15.9,
+      "footprint_radius_m": 5.5,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.932,
+        -5.5,
+        -3.34
+      ],
+      "aabb_size_m": [
+        9.968,
+        15.9,
+        6.665
+      ],
+      "surfaces": [
+        {
+          "material": "Rock",
+          "triangles": 612,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Large granite cliff buttress. Buried bedrock skirt to -5.5 m. tools/models/pp_rocks.py."
+    },
+    {
       "id": "pp_cliff_moss_a",
       "pack": "penguin-pass",
       "kind": "rock",

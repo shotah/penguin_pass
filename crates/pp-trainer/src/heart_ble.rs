@@ -11,13 +11,14 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use btleplug::api::{Central, CentralEvent, Manager as _, Peripheral as _, ScanFilter};
+use btleplug::api::{Central, CentralEvent, Peripheral as _, ScanFilter};
 use btleplug::platform::{Adapter, Manager, Peripheral};
 use futures_util::StreamExt;
 use pp_ftms::{HEART_RATE_MEASUREMENT_UUID, HEART_RATE_SERVICE_UUID};
 use tokio::sync::{Notify, mpsc::UnboundedReceiver};
 use uuid::Uuid;
 
+use crate::ble_radio::{device_name, first_adapter};
 use crate::heart::{Engine, InEvent, OutAction};
 use crate::{ConnectionState, DiscoveredSensor, HeartRateLink, lock, sample_is_fresh};
 
@@ -197,38 +198,25 @@ impl Drop for BleHeartRate {
         }
         self.notify.notify_one();
         if let Some(handle) = self.thread.take() {
-            let (tx, rx) = std::sync::mpsc::channel();
-            std::thread::spawn(move || {
-                let _ = handle.join();
-                let _ = tx.send(());
-            });
-            let _ = rx.recv_timeout(Duration::from_secs(3));
+            crate::ble_radio::join_timeout(handle, Duration::from_secs(3));
         }
     }
 }
 
 fn worker_main(shared: Arc<Shared>, notify: Arc<Notify>, cmd_rx: UnboundedReceiver<Cmd>) {
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .thread_name("pp-heart-rt")
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(err) => {
-            shared.set_state(ConnectionState::Failed(err.to_string()));
-            return;
-        }
-    };
     let shared_run = Arc::clone(&shared);
-    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        runtime.block_on(run(shared_run, notify, cmd_rx));
-    }));
-    if panicked.is_err() {
-        shared.set_state(ConnectionState::Failed(
-            "heart-rate thread panicked".to_string(),
-        ));
-    }
+    crate::ble_radio::run_bluetooth_worker(
+        "pp-heart-rt",
+        |err| shared.set_state(ConnectionState::Failed(err)),
+        || {
+            shared.set_state(ConnectionState::Failed(
+                "heart-rate thread panicked".to_string(),
+            ));
+        },
+        move |runtime| {
+            runtime.block_on(run(shared_run, notify, cmd_rx));
+        },
+    );
 }
 
 async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedReceiver<Cmd>) {
@@ -574,13 +562,6 @@ fn note_transition(previous: &ConnectionState, next: &ConnectionState, name: &st
     }
 }
 
-async fn first_adapter(manager: &Manager) -> Result<Adapter, String> {
-    let mut adapters = manager.adapters().await.map_err(|err| err.to_string())?;
-    adapters
-        .pop()
-        .ok_or_else(|| "no bluetooth adapter".to_string())
-}
-
 async fn resolve(adapter: &Adapter, query: &str) -> Option<(Peripheral, String)> {
     let peripherals = adapter.peripherals().await.ok()?;
     let needle = query.to_ascii_lowercase();
@@ -642,20 +623,6 @@ async fn note_event(adapter: &Adapter, shared: &Shared, event: &CentralEvent) {
 
 pub(crate) fn advertises_heart_rate(services: &[Uuid], service_data: &[Uuid]) -> bool {
     services.contains(&HEART_RATE_SERVICE_UUID) || service_data.contains(&HEART_RATE_SERVICE_UUID)
-}
-
-fn device_name(props: &btleplug::api::PeripheralProperties, id: &str) -> String {
-    props
-        .local_name
-        .clone()
-        .filter(|name| !name.is_empty())
-        .or_else(|| {
-            props
-                .advertisement_name
-                .clone()
-                .filter(|name| !name.is_empty())
-        })
-        .unwrap_or_else(|| id.to_string())
 }
 
 fn elapsed_ms(started: Instant) -> u64 {

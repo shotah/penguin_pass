@@ -14,8 +14,8 @@ use crate::cast::PassManner;
 use crate::config::Limits;
 use crate::lane::{MIN_SAME_SLOT_M, cut_slot, pass_look};
 use crate::rider::{Rider, Roster, build_cast, cadence_rpm, pedal_power, standing, variation};
-use crate::rng::Rng;
 use crate::{BotConfig, Peloton, PlayerInput};
+use pp_core::Rng;
 
 fn flat_loop(length_m: f64) -> Course {
     let radius = length_m / std::f64::consts::TAU;
@@ -339,6 +339,7 @@ fn zero_count_is_an_empty_road() {
         BotConfig {
             count: 0,
             all_riders: false,
+            power_scale: 1.0,
         },
     );
     let player = player_at(0.0, 0.0, 200.0);
@@ -418,6 +419,7 @@ fn all_riders_false_keeps_human_presets_true_swaps_tier_two() {
         BotConfig {
             count: 12,
             all_riders: false,
+            power_scale: 1.0,
         },
     );
     let mixed = Peloton::new(
@@ -426,6 +428,7 @@ fn all_riders_false_keeps_human_presets_true_swaps_tier_two() {
         BotConfig {
             count: 12,
             all_riders: true,
+            power_scale: 1.0,
         },
     );
     assert_eq!(classic.riders()[2].preset, "maya");
@@ -449,12 +452,121 @@ fn replacement_preset_rotates_tier_two_when_all_riders() {
     assert_eq!(replacement_preset(4, row, true, 5), "penguin");
 }
 
+fn assert_flat_watt_bands(peloton: &Peloton, scale: f32) {
+    for rider in peloton.riders() {
+        let row = CAST
+            .iter()
+            .find(|row| row.name == rider.name)
+            .expect("cast");
+        let expected = row.mass_kg * row.flat_wkg * scale;
+        let low = expected * (1.0 - row.surge) - 0.6;
+        let high = expected * (1.0 + row.surge) + 0.6;
+        assert!(
+            rider.power_w >= low && rider.power_w <= high,
+            "{} scale {scale} flat watts {:.1} outside [{low:.1}, {high:.1}]",
+            rider.name,
+            rider.power_w
+        );
+        let tag = rider.pace_wkg.expect("pace tag");
+        assert!(
+            (tag - row.flat_wkg * scale).abs() < 1.0e-4,
+            "{} pace_wkg {tag} vs scaled {}",
+            rider.name,
+            row.flat_wkg * scale
+        );
+    }
+}
+
+#[test]
+fn power_scale_doubles_and_halves_flat_watts() {
+    let course = flat_loop(5_000.0);
+    let double = Peloton::new(
+        &course,
+        3,
+        BotConfig {
+            power_scale: 2.0,
+            ..BotConfig::default()
+        },
+    );
+    assert_flat_watt_bands(&double, 2.0);
+    let half = Peloton::new(
+        &course,
+        3,
+        BotConfig {
+            power_scale: 0.5,
+            ..BotConfig::default()
+        },
+    );
+    assert_flat_watt_bands(&half, 0.5);
+}
+
+#[test]
+fn set_power_scale_updates_watts_without_moving_riders() {
+    let course = flat_loop(5_000.0);
+    let mut peloton = Peloton::new(&course, 7, BotConfig::default());
+    let player = player_at(200.0, 6.0, 180.0);
+    peloton.tick(2.0, &player);
+    let before_ids: Vec<u32> = peloton.riders().iter().map(|r| r.id).collect();
+    let before_dist: Vec<f64> = peloton
+        .riders()
+        .iter()
+        .map(|r| r.total_distance_m)
+        .collect();
+    peloton.set_power_scale(2.0);
+    assert_flat_watt_bands(&peloton, 2.0);
+    let after_ids: Vec<u32> = peloton.riders().iter().map(|r| r.id).collect();
+    let after_dist: Vec<f64> = peloton
+        .riders()
+        .iter()
+        .map(|r| r.total_distance_m)
+        .collect();
+    assert_eq!(before_ids, after_ids);
+    for (before, after) in before_dist.iter().zip(after_dist.iter()) {
+        assert!(
+            (*before - *after).abs() < 1.0e-6,
+            "distance moved from {before} to {after}"
+        );
+    }
+}
+
+#[test]
+fn climb_bias_applies_to_scaled_flat_power() {
+    let scale = 1.75_f32;
+    let signe = {
+        let mut rider = rider_for_row(&CAST[0]);
+        rider.flat_wkg *= scale;
+        rider
+    };
+    let linnea = {
+        let mut rider = rider_for_row(&CAST[2]);
+        rider.flat_wkg *= scale;
+        rider
+    };
+    let otto = {
+        let mut rider = rider_for_row(&CAST[3]);
+        rider.flat_wkg *= scale;
+        rider
+    };
+    let signe_w = pedal_power(&signe, 0.0, 8.0);
+    let linnea_w = pedal_power(&linnea, 0.0, 8.0);
+    let otto_w = pedal_power(&otto, 0.0, 8.0);
+    let signe_flat = pedal_power(&signe, 0.0, 0.0);
+    let linnea_flat = pedal_power(&linnea, 0.0, 0.0);
+    assert!(signe_w > signe_flat * 1.25, "Signe should rise on 8%");
+    assert!(linnea_w < linnea_flat * 0.75, "Linnea should fade on 8%");
+    assert!(
+        (otto_w - pedal_power(&otto, 0.0, 0.0)).abs() < 1.5,
+        "Otto neutral on 8%"
+    );
+}
+
 #[test]
 fn cutters_sit_beside_the_player_then_ease_home() {
     let course = flat_loop(500.0);
     let limits = Limits::from_config(BotConfig {
         count: 6,
         all_riders: false,
+        power_scale: 1.0,
     });
     let mut rng = Rng::new(3);
     let mut roster = Roster::new();
@@ -479,6 +591,7 @@ fn cutters_sit_beside_the_player_then_ease_home() {
         BotConfig {
             count: 6,
             all_riders: false,
+            power_scale: 1.0,
         },
     );
     let mut player = player_at(0.0, 2.5, 50.0);

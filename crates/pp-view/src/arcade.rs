@@ -10,13 +10,13 @@ pub fn fish_counter(count: u32, combo: u32) -> String {
     }
 }
 
-/// `m:ss` for a segment clock. Absurd values are an em dash.
+/// `m:ss` for a segment clock. Absurd values are an em dash (24 h cap).
 #[must_use]
 pub fn segment_clock(seconds: f64) -> String {
-    let Some(whole) = sane_seconds(seconds) else {
-        return "—".to_owned();
-    };
-    format!("{}:{:02}", whole / 60, whole % 60)
+    if sane_seconds(seconds).is_none() {
+        return crate::format::MISSING.to_owned();
+    }
+    crate::format::format_clock(seconds)
 }
 
 /// Split against the best. Positive `split_s` means the rider is ahead.

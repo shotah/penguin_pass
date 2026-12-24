@@ -222,7 +222,11 @@ impl CameraRig {
                 }
                 aerial_pose(rider_global, &frame)
             } else {
-                let mut frame = camera::helicopter_frame();
+                let mut frame = if mode == CameraMode::HelicopterBack {
+                    camera::helicopter_back_frame()
+                } else {
+                    camera::helicopter_frame()
+                };
                 if !menu_shot && self.free_look.is_active() {
                     frame = self.free_look.apply_to_aerial(frame);
                 }
@@ -232,7 +236,10 @@ impl CameraRig {
             0.0
         } else if matches!(
             mode,
-            CameraMode::Scenic | CameraMode::Drone | CameraMode::Helicopter
+            CameraMode::Scenic
+                | CameraMode::Drone
+                | CameraMode::Helicopter
+                | CameraMode::HelicopterBack
         ) {
             self.boost_fov_deg * 0.35
         } else {

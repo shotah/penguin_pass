@@ -9,7 +9,9 @@
 //! [`CastServer::start`] binds the socket and serves it on a background
 //! thread. [`CastServer::publish`] only stores the newest snapshot, so a
 //! 60 fps frame loop never waits on the network. Browsers are pushed a few
-//! times a second, not once per frame.
+//! times a second, not once per frame. The page can also `POST` ride-control
+//! actions; the game drains them with [`CastServer::take_commands`] on the
+//! same frame loop.
 //!
 //! # Example
 //!
@@ -29,6 +31,7 @@
 //! ```
 
 mod cast_v2;
+mod command;
 mod hls;
 mod http;
 mod server;
@@ -37,6 +40,7 @@ mod tv;
 mod zones;
 
 pub use cast_v2::TvCastManager;
+pub use command::RideCommand;
 pub use server::{CastError, CastServer, DEFAULT_PORT, HlsSlot};
 pub use status::{
     LinkPhase, PowerupStatus, ResistanceMode, RideSource, RideStatus, SegmentStatus, WorkoutStatus,

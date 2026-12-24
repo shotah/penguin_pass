@@ -18,6 +18,13 @@ to a Chromecast or Cast-enabled TV. Menus and controls stay on the computer.
 4. Start with **Settings → Cast delay** set to **Off**. In particular,
    remove any multi-second offset saved for the old buffered stream.
 5. Choose **Stop casting** on the Cast page to end TV playback.
+6. If mirroring fails mid-ride, the main **Cast to TV** row stays on
+   **Error** until you recover. Opening or closing Settings during the same
+   ride does not clear that failure. Open **Settings → Cast to TV** and
+   choose **Reset Cast**. That stops any leftover session, clears the error,
+   searches the network again, and reconnects the last TV without making
+   you pick it from an empty list. You can also select the remembered TV
+   directly when it still appears in the list.
 
 Mirroring uses authenticated Cast control and encrypted media. **Buffered
 HLS** uses unencrypted HTTP and can be opened by other devices on the LAN
@@ -35,8 +42,8 @@ With a delay set, the trainer gets flat grade until the receiver responds and
 there is enough grade history. A reported stall or playback error clears
 the history. Confirmation expires after one second without video acknowledgements
 in mirroring, or three seconds without playback progress in HLS.
-Stopping Cast, dismissing the failed session
-or setting the delay to Off restores live grades.
+Stopping Cast, **Reset Cast** after a failed session, or setting the delay
+to Off restores live grades.
 
 Power, steering, braking, road vibration, workout targets and the game
 clock stay live. This is a fixed offset, not automatic synchronization.
@@ -54,7 +61,8 @@ capture, not a desktop capture or the standalone libcast file sender.
 [`pp-session`](../crates/pp-session) stores **Cast quality** (720p / 1080p)
 in `settings.toml` and accepts
 raw frames and samples for background encoding. [`pp-view`](../crates/pp-view) adds
-**Settings → Cast to TV** (device list, quality, stop). [`pp-godot`](../crates/pp-godot)
+**Settings → Cast to TV** (device list, quality, stop, **Reset Cast** on error).
+[`pp-godot`](../crates/pp-godot)
 renders at TV resolution in an offscreen `SubViewport` (shared
 `World3D`, HUD reparented), mirrors the chase camera, captures frames at
 30 fps with async GPU readback, and displays the same viewport locally
@@ -97,9 +105,15 @@ Remote Play. The steps are in [Playing on a TV (Steam Link and Remote Play)](pla
   renders the shared `World3D` and HUD at the TV target resolution
   (16:9, typically 1920×1080), not at the Deck's 1280×800 window.
 - **Frame loop.** GPU frames are read with
-  `RenderingDevice::texture_get_data_async` (same path as segment
-  screenshots in `game.rs`). At most three readbacks are in flight.
-  Only the latest completed frame waits for the background encoder.
+  `RenderingDevice::texture_get_data_async` when available, otherwise
+  synchronous `texture.get_image()` on the sub-viewport. The async callback
+  lands on a dedicated `TvCastReadbackSink` node (not [`Game`](../crates/pp-godot/src/game/mod.rs)),
+  so readback completion cannot re-enter `Game` while `process` holds a
+  mutable bind. Completed texels wait in a queue; [`TvCastRig`](../crates/pp-godot/src/tv_cast.rs)
+  drains them on the next cast sync and hands frames to the encoder. At most
+  three readbacks are in flight. Stopping Cast clears in-flight readbacks and
+  the queue so a later session can capture again. Only the latest completed
+  frame waits for the background encoder.
 
 ## Receiver compatibility
 

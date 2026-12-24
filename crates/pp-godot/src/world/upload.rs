@@ -251,7 +251,7 @@ pub(crate) fn upload_gallery_piece(
         piece.position[2],
     ));
     node.set_rotation(Vector3::new(piece.pitch, piece.yaw, 0.0));
-    node.set_scale(Vector3::new(1.0, 1.0, piece.scale_z));
+    node.set_scale(Vector3::new(1.0, piece.scale_y, piece.scale_z));
     parent.add_child(&node);
     if attach_tunnel_lantern && piece.prop_id == "pp_rock_tunnel_bay" {
         let mut light = OmniLight3D::new_alloc();

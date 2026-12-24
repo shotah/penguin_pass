@@ -217,7 +217,7 @@ Spoken encouragement (coach announcer, baked clips, Off / Male / Male reduced / 
 | Phase | Scope | Code home |
 | --- | --- | --- |
 | **1 — Physiology and zones** *(implemented)* | HR zone fields on `Settings`; `heart_zone` beside `power_zone`; peak curve + CP/W′ in `coach.toml`; live HR zone colour on the console; Metrics profile summary (phenotype, CP, W′, peaks) | `pp-workout/src/plan.rs`; `pp-session/src/{settings,zones,coach,group,session}.rs`; `pp-view/src/{console,shell,menu}.rs`; `pp-godot/src/{hud,menu,game}.rs` |
-| **2 — Training plans and live cues** | `TrainingPlan` and built-in calendars; title row **Today's workout**; interval countdown cues; opt-in FTP breakthrough on summary | `pp-workout/src/plan.rs`, `pp-session` plan runner hook in `group.rs`, `pp-view/src/shell.rs`, `pp-view/src/extras.rs`, Godot title and summary |
+| **2 — Training plans and live cues** | `TrainingPlan` and built-in calendars; title row **Today's workout**; interval countdown cues; opt-in FTP breakthrough on summary | `pp-workout/src/plan.rs`, `pp-session` plan runner hook in `group.rs`, `pp-view/src/shell/`, `pp-view/src/extras.rs`, Godot title and summary |
 | **3 — Live pacing and adaptive workouts** | W′ balance gauge on climbs and sprints; sprint and anaerobic step scaling from the peak curve; weekly TSS and time-in-zone trends on Metrics | `pp-session/src/coach.rs`, `pp-view/src/hud.rs` and `console.rs`, `pp-workout` intensity helpers |
 
 `pp-workout` stays free of Godot and Bluetooth. `pp-session` does not depend on `pp-godot`. Coaching state loads and saves on the same background pattern as `settings.toml` and `records.toml`: the frame loop only reads atomics and snapshots filled on tick.

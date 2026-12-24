@@ -108,6 +108,18 @@ def tv_ladder(x, y, zi, w, seg, gap):
     return out
 
 
+def tv_controls(x, y, w, h, gap, radius, chevron, use_size):
+    """Three ride-control buttons: left, use, right."""
+    bw = (w - 2 * gap) / 3.0
+    labels = (("<", NIGHT, SNOW, chevron), ("use", SUN, INK, use_size), (">", NIGHT, SNOW, chevron))
+    out = ""
+    for i, (label, fill, fg, size) in enumerate(labels):
+        bx = x + i * (bw + gap)
+        out += rect(bx, y, bw, h, radius, fill)
+        out += text(bx + bw / 2.0, y + h / 2.0 + size * 0.35, label, size, 700, fg, "middle")
+    return out
+
+
 def tv_status(right, cy, state, size=28):
     label = {"live": "Live", "reconnecting": "Reconnecting"}[state]
     color = GOOD if state == "live" else WARN
@@ -126,23 +138,25 @@ def tv_dashboard(course, s, state="live"):
     W, Hh = 1920, 1080
     out = rect(0, 0, W, Hh, 0, INK)
     mx = 72
+    # ride control at the top
+    out += tv_controls(mx, 24, W - 2 * mx, 88, 24, 24, 44, 36)
     # header
-    out += u.logo(mx, 44, 72, "tvlogo")
-    out += text(mx + 96, 92, "Penguin Pass", 44, 700)
-    out += text(mx + 96 + tw("Penguin Pass", 44, 700) + 24, 92, "5.0 km loop", 28, 500, MIST)
-    out += tv_status(W - mx, 80, state)
+    out += u.logo(mx, 124, 72, "tvlogo")
+    out += text(mx + 96, 172, "Penguin Pass", 44, 700)
+    out += text(mx + 96 + tw("Penguin Pass", 44, 700) + 24, 172, "5.0 km loop", 28, 500, MIST)
+    out += tv_status(W - mx, 160, state)
     # stats in the header, right of centre
     hx = W - mx - 260
     for label, value, unit in (("Lap", str(s["lap"]), ""), ("Elev", f"{s['elevation']:.0f}", "m"),
                                ("Dist", f"{s['distance'] / 1000:.2f}", "km"), ("Time", u.fmt_clock(s["elapsed"]), "")):
-        part, width = H.value_unit(hx, 96, value, unit, 44, 600, SNOW, 28, 8, MIST, "end")
+        part, width = H.value_unit(hx, 176, value, unit, 44, 600, SNOW, 28, 8, MIST, "end")
         out += part
         hx -= width + 14
-        out += caption(hx, 96, label, MIST, "end", 24)
+        out += caption(hx, 176, label, MIST, "end", 24)
         hx -= cw(label, 24) + 48
     dim = 0.4 if state == "reconnecting" else None
     # power
-    px, py, pw, ph = mx, 148, 760, 548
+    px, py, pw, ph = mx, 228, 760, 548
     out += rect(px, py, pw, ph, 24, NIGHT)
     zi = u.zone_index(s["power"], s["ftp"])
     out += tv_ladder(px + 48, py + 56, zi, 44, 54, 8)
@@ -208,19 +222,20 @@ def tv_phone(course, s, state="live"):
     W, Hh = 390, 844
     out = rect(0, 0, W, Hh, 0, INK)
     mx = 16
-    out += u.logo(mx, 52, 36, "phlogo") + text(mx + 46, 78, "Penguin Pass", 22, 700)
-    out += tv_status(W - mx, 70, state, 18)
+    out += tv_controls(mx, 16, W - 2 * mx, 64, 12, 16, 30, 23)
+    out += u.logo(mx, 92, 36, "phlogo") + text(mx + 46, 118, "Penguin Pass", 22, 700)
+    out += tv_status(W - mx, 110, state, 18)
     dim = 0.4 if state == "reconnecting" else None
     # power
-    py = 104
-    out += rect(mx, py, W - 2 * mx, 196, 16, NIGHT)
+    py = 140
+    out += rect(mx, py, W - 2 * mx, 180, 16, NIGHT)
     zi = u.zone_index(s["power"], s["ftp"])
-    out += tv_ladder(mx + 18, py + 22, zi, 16, 19, 3)
-    body = text(mx + 58, py + 128, str(s["power"]), 128, 700) + text(mx + 58 + tw(str(s["power"]), 128, 700) + 8, py + 128, "W", 30, 500, MIST)
+    out += tv_ladder(mx + 18, py + 18, zi, 16, 18, 3)
+    body = text(mx + 58, py + 118, str(s["power"]), 128, 700) + text(mx + 58 + tw(str(s["power"]), 128, 700) + 8, py + 118, "W", 30, 500, MIST)
     out += u.group(body, None, dim)
-    out += caption(mx + 58, py + 170, f"{ZONES[zi][0]} {ZONES[zi][1]}", RAMP[zi], "start", 22)
+    out += caption(mx + 58, py + 158, f"{ZONES[zi][0]} {ZONES[zi][1]}", RAMP[zi], "start", 22)
     # tiles
-    ty0 = py + 196 + 12
+    ty0 = py + 180 + 12
     tw_ = (W - 2 * mx - 12) / 2.0
     grade = s["grade"]
     sign = "+" if grade >= 0.05 else "\u2212" if grade <= -0.05 else ""
@@ -228,21 +243,21 @@ def tv_phone(course, s, state="live"):
              (str(s["cadence"]), "rpm", SNOW), (None if s["hr"] is None else str(s["hr"]), "bpm", SNOW)]
     for i, (value, label, fill) in enumerate(tiles):
         tx = mx + (i % 2) * (tw_ + 12)
-        ty = ty0 + (i // 2) * (108 + 12)
-        out += rect(tx, ty, tw_, 108, 16, NIGHT)
+        ty = ty0 + (i // 2) * (100 + 12)
+        out += rect(tx, ty, tw_, 100, 16, NIGHT)
         if value is None:
-            out += text(tx + 18, ty + 64, "\u2014", 56, 700, DUSK) + text(tx + 18, ty + 92, label, 18, 500, DUSK)
+            out += text(tx + 18, ty + 60, "\u2014", 56, 700, DUSK) + text(tx + 18, ty + 86, label, 18, 500, DUSK)
         else:
-            out += u.group(text(tx + 18, ty + 64, value, 56, 700, fill), None, dim) + text(tx + 18, ty + 92, label, 18, 500, MIST)
+            out += u.group(text(tx + 18, ty + 60, value, 56, 700, fill), None, dim) + text(tx + 18, ty + 86, label, 18, 500, MIST)
     # course
-    cy0 = ty0 + 2 * 120
-    ch = 168
+    cy0 = ty0 + 2 * 112
+    ch = 148
     out += rect(mx, cy0, W - 2 * mx, ch, 16, NIGHT)
     lap_d = s["distance"] % course.length
     sx, sw_ = mx + 18, W - 2 * mx - 36
     base = cy0 + ch - 44
     floor = course.low - 0.15 * (course.top - course.low)
-    chart, py_ = u.profile_chart(course, sx, base - 72, sw_, 72, 0, course.length, 3, 60, SNOW, 0.95, lap_d, floor=floor,
+    chart, py_ = u.profile_chart(course, sx, base - 56, sw_, 56, 0, course.length, 3, 60, SNOW, 0.95, lap_d, floor=floor,
                                  sw=1.5)
     out += caption(sx, cy0 + 30, "Course", MIST, "start", 16)
     out += chart + line(sx, base + 0.5, sx + sw_, base + 0.5, SNOW, 1, 0.3)

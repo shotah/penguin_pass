@@ -121,7 +121,7 @@ impl Records {
         match decode(&text) {
             Ok(records) => records,
             Err(_) => {
-                if quarantine(path) {
+                if pp_core::quarantine_broken_file(path) {
                     let _ = Self::default().save(path);
                 }
                 Self::default()
@@ -321,20 +321,6 @@ fn encode(records: &Records) -> Result<String, RecordsError> {
 fn decode(text: &str) -> Result<Records, toml::de::Error> {
     let body: FileBody = toml::from_str(text)?;
     Ok(Records::from(body))
-}
-
-fn quarantine(path: &Path) -> bool {
-    let Some(name) = path.file_name() else {
-        return false;
-    };
-    let mut bad_name = name.to_os_string();
-    bad_name.push(".bad");
-    let bad = path.with_file_name(bad_name);
-    if bad == path {
-        return false;
-    }
-    let _ = fs::remove_file(&bad);
-    fs::rename(path, bad).is_ok()
 }
 
 #[derive(Debug, Serialize, Deserialize)]

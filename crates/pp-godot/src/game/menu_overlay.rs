@@ -66,14 +66,6 @@ impl super::Game {
         };
         let effect = menu.handle(command, self.session_mut(), &path);
         self.menu = Some(menu);
-        if effect == Effect::Quit {
-            self.request_quit();
-        }
-        if effect == Effect::Restarted {
-            let telemetry = self.session().telemetry();
-            let together = self.session().together();
-            self.present(&telemetry, 0.0, &together);
-        }
         if effect == Effect::ChooseMusicFolder {
             self.open_music_dialog();
         }

@@ -173,6 +173,20 @@ impl Session {
         })
     }
 
+    /// Drains companion ride-control commands queued by `POST /api/control`.
+    ///
+    /// Returns an empty vec when the dashboard is off, starting, or failed.
+    pub fn take_dashboard_commands(&mut self) -> Vec<pp_cast::RideCommand> {
+        self.poll_dashboard();
+        let dash = lock_dash(&self.dash);
+        if dash.phase == crate::dash::DashboardRun::Running
+            && let Some(server) = &dash.server
+        {
+            return server.take_commands();
+        }
+        Vec::new()
+    }
+
     pub(in crate::session) fn poll_dashboard(&self) {
         let mut dash = lock_dash(&self.dash);
         reap_handles(&mut dash.drop_threads);

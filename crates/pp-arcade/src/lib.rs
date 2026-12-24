@@ -22,7 +22,6 @@
 mod fish;
 mod powerup;
 mod profile;
-mod rng;
 
 pub use fish::{
     COLLECT_HALF_SLOT, END_CLEAR_M, FISH_SPACING_MAX_M, FISH_SPACING_MIN_M, Fish, FishAhead,

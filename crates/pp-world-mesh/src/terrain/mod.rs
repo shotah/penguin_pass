@@ -400,6 +400,7 @@ pub fn closed_course_field(course: &Course, raw: &[[f32; 3]], theme: &Theme) -> 
     field.set_rivers(course.rivers().to_vec());
     field.set_water_table_y(course.water_table_y());
     field.set_gallery_mounds(crate::bake::gallery_mounds_for_course(course));
+    field.set_cliffs(crate::bake::cliffs_for_course(course));
     field.set_road_banks(&field_banks);
     field
 }

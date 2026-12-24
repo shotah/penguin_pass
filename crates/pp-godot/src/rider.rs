@@ -918,94 +918,16 @@ fn ghost_mesh(node: &mut Gd<MeshInstance3D>, material: &Gd<Material>) {
     }
 }
 
-macro_rules! jersey_pattern_fragment {
-    () => {
-        r#"
-    float u = fract(UV.x);
-    // glTF V=0 is top while Blender V=0 is bottom (waist); invert so v=0 is waist, v=1 is collar.
-    float v = 1.0 - clamp(UV.y, 0.0, 1.0);
-    vec3 col = primary_color;
-    if (pattern_id == 0) {
-        if (v > 0.56 && v < 0.72) {
-            col = secondary_color;
-        } else if (v > 0.50 && v <= 0.56) {
-            col = accent_color;
-        }
-    } else if (pattern_id == 1) {
-        float chev = abs(u - 0.5) * 2.0;
-        if (v > 0.25 + chev * 0.35 && v < 0.55 + chev * 0.15) {
-            col = secondary_color;
-        }
-        if (v > 0.40 + chev * 0.25 && v < 0.48 + chev * 0.12) {
-            col = accent_color;
-        }
-    } else if (pattern_id == 2) {
-        float diag = u + v;
-        if (diag > 0.85 && diag < 1.05) {
-            col = secondary_color;
-        }
-        if (diag > 0.95 && diag < 1.02) {
-            col = accent_color;
-        }
-    } else if (pattern_id == 3) {
-        float band = fract(v * 6.0);
-        if (band < 0.18) {
-            col = secondary_color;
-        } else if (fract(v * 6.0 + 0.5) < 0.10) {
-            col = accent_color;
-        }
-    } else if (pattern_id == 4) {
-        vec2 cell = fract(vec2(u * 12.0, v * 10.0)) - 0.5;
-        if (length(cell) < 0.22) {
-            col = accent_color;
-        }
-        if (v < 0.25) {
-            col = mix(col, secondary_color, 0.35);
-        }
-    }
-    ALBEDO = col;
-    ROUGHNESS = roughness;
-    METALLIC = 0.0;
-"#
-    };
-}
-
 const JERSEY_PATTERN_SHADER: &str = concat!(
-    r#"shader_type spatial;
-render_mode cull_back;
-
-uniform vec3 primary_color : source_color;
-uniform vec3 secondary_color : source_color;
-uniform vec3 accent_color : source_color;
-uniform int pattern_id = 0;
-uniform float roughness = 0.82;
-
-void fragment() {
-"#,
-    jersey_pattern_fragment!(),
-    r#"
-}
-"#
+    include_str!("rider_shaders/jersey_pattern_wrapper.gdshader"),
+    include_str!("rider_shaders/jersey_pattern_fragment.gdshader"),
+    include_str!("rider_shaders/jersey_pattern_footer.gdshader"),
 );
 
 const JERSEY_PATTERN_FADE_SHADER: &str = concat!(
-    r#"shader_type spatial;
-render_mode blend_mix, cull_back;
-
-uniform vec3 primary_color : source_color;
-uniform vec3 secondary_color : source_color;
-uniform vec3 accent_color : source_color;
-uniform int pattern_id = 0;
-uniform float roughness = 0.82;
-uniform float alpha = 1.0;
-
-void fragment() {
-"#,
-    jersey_pattern_fragment!(),
-    r#"
-    ALPHA = alpha;
-}
-"#
+    include_str!("rider_shaders/jersey_pattern_fade_wrapper.gdshader"),
+    include_str!("rider_shaders/jersey_pattern_fragment.gdshader"),
+    include_str!("rider_shaders/jersey_pattern_fade_footer.gdshader"),
 );
 
 /// One `ArrayMesh` surface per `pp-rider` surface, wound the way Godot draws.
@@ -1430,253 +1352,19 @@ fn set_boost_params(
 }
 
 /// Feather: gentle rising buoyant updraft plumes curling off the rider's shoulders & hips.
-const FEATHER_PLUME_SHADER: &str = r#"
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
-
-uniform vec3 accent_color : source_color = vec3(0.24, 0.84, 0.55);
-uniform vec3 secondary_color : source_color = vec3(0.83, 1.00, 0.91);
-uniform float intensity = 0.0;
-uniform float pulse = 0.0;
-uniform float phase = 0.0;
-uniform float flow_speed = 0.95;
-
-void vertex() {
-    float u = UV.x;
-    float seed = COLOR.r * 6.2831853;
-    float sway = sin(u * 4.5 - phase * flow_speed * 2.6 + seed) * 0.024 * u;
-    VERTEX.x += sway;
-    VERTEX.z += cos(u * 3.8 - phase * flow_speed * 2.1 + seed) * 0.014 * u;
-    VERTEX.y += pulse * 0.06 * u;
-}
-
-void fragment() {
-    float u = UV.x;
-    float v = UV.y;
-    float seed = COLOR.r;
-
-    float across = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 1.5);
-    float along = smoothstep(0.0, 0.045, u) * smoothstep(1.0, 0.16, u);
-
-    // Rising airy wisps and tiny ascending luminous motes.
-    float rise = fract(u * 1.8 - phase * flow_speed * 0.95 + seed * 4.3);
-    float wisp = smoothstep(0.04, 0.32, rise) * smoothstep(0.86, 0.32, rise);
-    float mote_u = fract(u * 3.6 - phase * flow_speed * 1.35 + seed * 7.1);
-    float mote = exp(-pow((mote_u - 0.5) * 9.0, 2.0)) * pow(across, 2.2);
-
-    float flow = mix(0.32, 0.95, wisp) + mote * 0.55;
-    float alpha = across * along * flow * (0.40 + pulse * 0.14) * intensity;
-
-    vec3 col = mix(accent_color, secondary_color, clamp(wisp * 0.45 + mote * 0.75 + pulse * 0.25, 0.0, 1.0));
-    ALBEDO = col * (1.12 + pulse * 0.25);
-    ALPHA = clamp(alpha, 0.0, 0.50);
-}
-"#;
-
+const FEATHER_PLUME_SHADER: &str = include_str!("rider_shaders/feather_plume.gdshader");
 /// Feather: calm buoyant lift-cushion halo with expanding concentric oval rings under the bike.
-const FEATHER_HALO_SHADER: &str = r#"
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
-
-uniform vec3 accent_color : source_color = vec3(0.24, 0.84, 0.55);
-uniform vec3 secondary_color : source_color = vec3(0.83, 1.00, 0.91);
-uniform float intensity = 0.0;
-uniform float pulse = 0.0;
-uniform float phase = 0.0;
-uniform float flow_speed = 0.95;
-
-void fragment() {
-    vec2 p = (UV - vec2(0.5)) * 2.0;
-    float r = length(p);
-    if (r > 1.0) {
-        discard;
-    }
-
-    float cushion = pow(clamp(1.0 - r, 0.0, 1.0), 2.0) * 0.18;
-    float ring_wave = fract(r * 1.75 - phase * flow_speed * 0.70);
-    float ring = smoothstep(0.06, 0.22, ring_wave) * smoothstep(0.46, 0.22, ring_wave);
-    float edge_fade = smoothstep(1.0, 0.55, r) * smoothstep(0.04, 0.22, r);
-
-    float alpha = (cushion + ring * edge_fade * (0.24 + pulse * 0.14)) * intensity;
-    vec3 col = mix(accent_color, secondary_color, ring * 0.65 + pulse * 0.25);
-    ALBEDO = col * 1.1;
-    ALPHA = clamp(alpha, 0.0, 0.34);
-}
-"#;
-
+const FEATHER_HALO_SHADER: &str = include_str!("rider_shaders/feather_halo.gdshader");
 /// Aero: smooth, tight wind-tunnel laminar slipstream ribbons & overhead spine flow sheet.
-const AERO_RIBBON_SHADER: &str = r#"
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
-
-uniform vec3 accent_color : source_color = vec3(0.31, 0.66, 1.0);
-uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
-uniform float intensity = 0.0;
-uniform float pulse = 0.0;
-uniform float phase = 0.0;
-uniform float flow_speed = 1.75;
-
-void vertex() {
-    float u = UV.x;
-    float seed = COLOR.r * 6.2831853;
-    // Ultra-calm silk-like laminar glide with minimal flutter.
-    VERTEX.x += sin(u * 4.2 - phase * flow_speed * 3.0 + seed) * 0.010 * u;
-    VERTEX.y += cos(u * 3.6 - phase * flow_speed * 2.4 + seed) * 0.008 * u;
-}
-
-void fragment() {
-    float u = UV.x;
-    float v = UV.y;
-    float seed = COLOR.r;
-    float weight = COLOR.g;
-
-    float across = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 1.8);
-    float along = smoothstep(0.0, 0.035, u) * smoothstep(1.0, 0.16, u);
-
-    float travel = u * 1.8 - phase * flow_speed * 1.35 + seed * 5.0;
-    float glide = 0.68 + 0.32 * sin(travel * 6.2831853);
-    float core = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 3.6);
-
-    float alpha = across * along * glide * weight * (0.50 + pulse * 0.14) * intensity;
-    vec3 col = mix(accent_color, secondary_color, clamp(core * 0.85 + pulse * 0.25, 0.0, 1.0));
-    ALBEDO = col * (1.15 + pulse * 0.25);
-    ALPHA = clamp(alpha, 0.0, 0.54);
-}
-"#;
-
+const AERO_RIBBON_SHADER: &str = include_str!("rider_shaders/aero_ribbon.gdshader");
 /// Aero: sleek twin-track smooth laminar slipstream sheen on the asphalt behind the rear tyre.
-const AERO_WAKE_SHADER: &str = r#"
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
-
-uniform vec3 accent_color : source_color = vec3(0.31, 0.66, 1.0);
-uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
-uniform float intensity = 0.0;
-uniform float pulse = 0.0;
-uniform float phase = 0.0;
-uniform float flow_speed = 1.75;
-
-void fragment() {
-    float u = UV.x;
-    float v = UV.y;
-    float center_dist = abs(v - 0.5) * 2.0;
-
-    float along = smoothstep(0.0, 0.09, u) * smoothstep(1.0, 0.14, u);
-    // Two sleek outer slipstream rails plus a calm translucent center wash.
-    float rail = exp(-pow((center_dist - 0.52) * 5.5, 2.0));
-    float center_wash = pow(clamp(1.0 - center_dist, 0.0, 1.0), 2.0) * 0.12;
-    float glide = 0.72 + 0.28 * sin((u * 2.2 - phase * flow_speed * 1.4) * 6.2831853);
-
-    float alpha = along * (center_wash + rail * glide * (0.20 + pulse * 0.10)) * intensity;
-    vec3 col = mix(accent_color, secondary_color, rail * 0.62 + pulse * 0.20);
-    ALBEDO = col * 1.1;
-    ALPHA = clamp(alpha, 0.0, 0.30);
-}
-"#;
-
+const AERO_WAKE_SHADER: &str = include_str!("rider_shaders/aero_wake.gdshader");
 /// Burst: punchy ember-gold sprint streaks anchored to the shoulders & rear dropouts.
-const BURST_STREAK_SHADER: &str = r#"
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
-
-uniform vec3 accent_color : source_color = vec3(1.00, 0.82, 0.40);
-uniform vec3 secondary_color : source_color = vec3(0.94, 0.54, 0.29);
-uniform float intensity = 0.0;
-uniform float pulse = 0.0;
-uniform float phase = 0.0;
-uniform float flow_speed = 2.60;
-
-void vertex() {
-    float u = UV.x;
-    float seed = COLOR.r * 6.2831853;
-    VERTEX.x += sin(u * 7.5 - phase * flow_speed * 4.8 + seed) * 0.015 * u;
-    VERTEX.y += cos(u * 6.0 - phase * flow_speed * 4.0 + seed) * 0.011 * u;
-    VERTEX.x *= 1.0 + pulse * 0.18 * u;
-}
-
-void fragment() {
-    float u = UV.x;
-    float v = UV.y;
-    float seed = COLOR.r;
-
-    float across = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 1.5);
-    float along = smoothstep(0.0, 0.03, u) * smoothstep(1.0, 0.12, u);
-
-    // High-energy staccato golden-ember comet dashes racing backward.
-    float dash_coord = fract(u * 2.2 - phase * flow_speed * 1.45 + seed * 3.7);
-    float dash = smoothstep(0.04, 0.24, dash_coord) * smoothstep(0.74, 0.24, dash_coord);
-    float core = pow(sin(clamp(v, 0.0, 1.0) * 3.14159265), 3.0);
-
-    float flow = mix(0.28, 1.0, dash);
-    float alpha = across * along * flow * (0.48 + pulse * 0.18) * intensity;
-
-    vec3 col = mix(secondary_color, accent_color, clamp(core * 0.70 + (1.0 - u) * 0.45 + pulse * 0.25, 0.0, 1.0));
-    ALBEDO = col * (1.18 + pulse * 0.35);
-    ALPHA = clamp(alpha, 0.0, 0.54);
-}
-"#;
-
+const BURST_STREAK_SHADER: &str = include_str!("rider_shaders/burst_streak.gdshader");
 /// Burst: crisp concentric golden-ember propulsion rings launching backward off the rear wheel.
-const BURST_RINGS_SHADER: &str = r#"
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
-
-uniform vec3 accent_color : source_color = vec3(1.00, 0.82, 0.40);
-uniform vec3 secondary_color : source_color = vec3(0.94, 0.54, 0.29);
-uniform float intensity = 0.0;
-uniform float pulse = 0.0;
-uniform float phase = 0.0;
-uniform float flow_speed = 2.60;
-
-void fragment() {
-    float u = UV.x;
-    float v = UV.y;
-
-    float along = smoothstep(0.0, 0.10, u) * smoothstep(1.0, 0.18, u);
-    // Keep top & sides crisp while softly fading the bottom edge above the road wake.
-    float top_mask = smoothstep(-0.92, -0.10, cos(v * 6.2831853));
-
-    float ring_coord = fract(u * 2.35 - phase * flow_speed * 1.15);
-    float ring = smoothstep(0.04, 0.16, ring_coord) * smoothstep(0.42, 0.16, ring_coord);
-    float lead = exp(-pow((ring_coord - 0.16) * 14.0, 2.0));
-
-    float alpha = along * top_mask * (ring * 0.32 + lead * (0.14 + pulse * 0.14)) * intensity;
-    vec3 col = mix(secondary_color, accent_color, clamp(lead * 0.85 + 0.25, 0.0, 1.0));
-    ALBEDO = col * (1.18 + pulse * 0.35);
-    ALPHA = clamp(alpha, 0.0, 0.38);
-}
-"#;
-
+const BURST_RINGS_SHADER: &str = include_str!("rider_shaders/burst_rings.gdshader");
 /// Burst: energetic swept-chevron heat wake racing backward on the road behind the rear tyre.
-const BURST_WAKE_SHADER: &str = r#"
-shader_type spatial;
-render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
-
-uniform vec3 accent_color : source_color = vec3(1.00, 0.82, 0.40);
-uniform vec3 secondary_color : source_color = vec3(0.94, 0.54, 0.29);
-uniform float intensity = 0.0;
-uniform float pulse = 0.0;
-uniform float phase = 0.0;
-uniform float flow_speed = 2.60;
-
-void fragment() {
-    float u = UV.x;
-    float v = UV.y;
-    float center_dist = abs(v - 0.5) * 2.0;
-
-    float across = pow(clamp(1.0 - center_dist, 0.0, 1.0), 1.6);
-    float along = smoothstep(0.0, 0.08, u) * smoothstep(1.0, 0.14, u);
-
-    float chevron_u = u - center_dist * 0.30;
-    float wave = fract(chevron_u * 2.8 - phase * flow_speed * 1.45);
-    float ripple = smoothstep(0.0, 0.24, wave) * smoothstep(0.62, 0.24, wave);
-
-    float alpha = across * along * (0.12 + ripple * 0.24 + pulse * 0.12) * intensity;
-    vec3 col = mix(secondary_color, accent_color, ripple * 0.72 + pulse * 0.20);
-    ALBEDO = col * 1.15;
-    ALPHA = clamp(alpha, 0.0, 0.36);
-}
-"#;
+const BURST_WAKE_SHADER: &str = include_str!("rider_shaders/burst_wake.gdshader");
 
 /// Build one curved strip mesh in anchor-local space (starts at `(0, 0, 0)` on the body).
 fn build_strip_mesh(

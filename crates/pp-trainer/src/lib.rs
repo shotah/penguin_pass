@@ -13,6 +13,7 @@
 #![forbid(unsafe_code)]
 
 mod ble;
+mod ble_radio;
 mod config;
 mod error;
 mod heart;
@@ -27,6 +28,12 @@ pub use config::{SessionMode, TrainerConfig};
 pub use error::TrainerError;
 pub use heart_sim::SimHeartRate;
 pub use sim::SimTrainer;
+
+/// BlueZ scaffolding shared with `pp-controllers`. Not part of the player API.
+#[doc(hidden)]
+pub mod bluez {
+    pub use crate::ble_radio::{device_name, first_adapter, join_timeout, run_bluetooth_worker};
+}
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};

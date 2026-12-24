@@ -129,6 +129,8 @@ pub struct CastSnapshot {
     /// Present only for HLS. Real-time mirroring has no HTTP stream.
     pub stream_url: Option<String>,
     pub error: Option<String>,
+    /// Last TV that started a Cast session; kept when the scan list is cleared.
+    pub last_device: Option<CastDeviceInfo>,
 }
 
 pub(crate) fn parse_cast_txt(

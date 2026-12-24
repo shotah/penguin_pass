@@ -5,6 +5,7 @@
 //! which the designer owns; the binary only embeds a copy at build time.
 
 use crate::CourseProfile;
+use crate::command::{ControlBody, RideCommand};
 use crate::server::HlsSlot;
 use crate::status::RideStatus;
 use crate::tv::is_valid_hls_segment;
@@ -14,7 +15,7 @@ use axum::http::StatusCode;
 use axum::http::header;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse};
-use axum::routing::get;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::stream::{self, Stream};
 use pp_core::Telemetry;
@@ -54,6 +55,7 @@ pub(crate) struct AppState {
     pub(crate) course: watch::Sender<CourseProfile>,
     pub(crate) shutdown: watch::Sender<bool>,
     pub(crate) hls: HlsSlot,
+    pub(crate) commands: crate::command::CommandInbox,
 }
 
 #[derive(Serialize)]
@@ -68,6 +70,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/api/telemetry", get(telemetry))
         .route("/api/course", get(course))
         .route("/api/status", get(status))
+        .route("/api/control", post(control).get(control_disallowed))
         .route("/api/zones", get(zones))
         .route("/events", get(events))
         .route("/healthz", get(health))
@@ -202,6 +205,24 @@ async fn course(State(state): State<AppState>) -> impl IntoResponse {
 
 async fn status(State(state): State<AppState>) -> impl IntoResponse {
     no_store(Json(state.status.borrow().clone()))
+}
+
+async fn control(
+    State(state): State<AppState>,
+    Json(body): Json<ControlBody>,
+) -> impl IntoResponse {
+    let Some(action) = body.action.as_deref() else {
+        return no_store(StatusCode::BAD_REQUEST).into_response();
+    };
+    let Some(cmd) = RideCommand::from_action(action) else {
+        return no_store(StatusCode::BAD_REQUEST).into_response();
+    };
+    state.commands.push(cmd);
+    no_store(StatusCode::NO_CONTENT).into_response()
+}
+
+async fn control_disallowed() -> impl IntoResponse {
+    no_store(StatusCode::METHOD_NOT_ALLOWED)
 }
 
 async fn zones() -> impl IntoResponse {
