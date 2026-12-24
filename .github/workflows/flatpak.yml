@@ -229,6 +229,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
       - name: Download the bundle
         uses: actions/download-artifact@v8
         with:
@@ -252,21 +257,63 @@ jobs:
           name=$(basename "$bundle")
           hash=$(sha256sum "$bundle" | awk '{print $1}')
           tag=${GITHUB_REF_NAME}
+          title="Penguin Pass ${tag}"
           echo "release: $name"
           echo "sha256: $hash"
-          notes=$(printf '%s\n' \
-            "Linux Flatpak bundle." \
-            "" \
-            "Install: flatpak install --user ./${name}" \
-            "" \
-            "sha256: ${hash}")
-          if gh release view "$tag" >/dev/null 2>&1; then
+
+          release_notes() {
+            local body_file=$1
+            local args=(
+              python3 tools/release-notes.py --tag "$tag"
+              --whats-new-file RELEASE_NOTES.md
+              --flatpak-name "$name" --sha256 "$hash"
+            )
+            if [[ -n "$body_file" && -f "$body_file" ]]; then
+              args+=(--existing-body-file "$body_file")
+            fi
+            "${args[@]}"
+          }
+
+          upload_and_edit() {
+            local body_file=""
+            if gh release view "$tag" >/dev/null 2>&1; then
+              body_file=$(mktemp)
+              gh release view "$tag" --json body --jq .body >"$body_file"
+            fi
+            local notes
+            notes=$(release_notes "$body_file")
+            [[ -n "$body_file" ]] && rm -f "$body_file"
             gh release upload "$tag" "$bundle" --clobber
-          else
-            gh release create "$tag" "$bundle" \
-              --title "Penguin Pass ${tag}" \
-              --notes "$notes"
+            gh release edit "$tag" --title "$title" --notes "$notes"
+          }
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            upload_and_edit
+            exit 0
           fi
+
+          notes=$(release_notes "")
+
+          attempt=1
+          while [[ $attempt -le 5 ]]; do
+            if gh release view "$tag" >/dev/null 2>&1; then
+              upload_and_edit
+              exit 0
+            fi
+            if gh release create "$tag" "$bundle" --title "$title" --notes "$notes"; then
+              exit 0
+            fi
+            sleep "$attempt"
+            attempt=$((attempt + 1))
+          done
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            upload_and_edit
+            exit 0
+          fi
+
+          echo "release: could not create or upload after retries" >&2
+          exit 1
 
   prerelease:
     name: Update latest Flatpak prerelease
@@ -277,6 +324,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
       - name: Download the bundle
         uses: actions/download-artifact@v8
         with:
@@ -311,15 +363,11 @@ jobs:
               -f ref="refs/tags/latest" \
               -f sha="$GITHUB_SHA" >/dev/null
           fi
-          notes=$(printf '%s\n' \
-            "Latest build of main." \
-            "" \
-            "Commit: ${GITHUB_SHA}" \
-            "Date: ${when}" \
-            "" \
-            "Install: flatpak install --user ./${name}" \
-            "" \
-            "sha256: ${hash}")
+          notes=$(python3 tools/release-notes.py --latest \
+            --commit "$GITHUB_SHA" \
+            --date "$when" \
+            --flatpak-name "$name" \
+            --sha256 "$hash")
           if gh release view latest >/dev/null 2>&1; then
             gh release edit latest --prerelease --title "Latest build" --notes "$notes"
             while IFS= read -r asset; do

@@ -61,8 +61,9 @@ The version is `version` under `[workspace.package]` in the root `Cargo.toml`.
 starts this workflow. The steps, a dry run, and doing it by hand are
 in `docs/release.md`. The version in the filename is the tag with the
 leading `v` removed. The **Releases** page for that tag has the
-`.flatpak` attached directly, not inside a zip. The release body
-includes the SHA-256. A manual run does not create a release.
+`.flatpak` attached directly, not inside a zip. The release body is the player-facing bullets from
+`RELEASE_NOTES.md`, plus the Flatpak SHA-256. A manual run does not
+create a release.
 
 ## Install and run
 

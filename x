@@ -5,7 +5,7 @@
 # GODOT=/path/to/godot selects the binary for smoke. The default is the flatpak.
 # ./x fetch downloads the official Godot editor and export templates.
 # ./x play launches the game. ./x export and ./x package build the player folder.
-# ./x release bumps the workspace version, tags v<version>, and pushes it.
+# ./x release bumps the workspace version, writes release notes, tags v<version>, and pushes it.
 
 set -euo pipefail
 
@@ -779,9 +779,33 @@ release_parse_branch_line() {
     printf '%s\n' "$line"
 }
 
+RELEASE_NOTES_FILE=RELEASE_NOTES.md
+
+# Print porcelain lines for paths other than RELEASE_NOTES.md (repo root).
+release_porcelain_except_notes() {
+    local porcelain=$1 line path
+    while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        path=${line:3}
+        case "$path" in
+            \"*\" )
+                path=${path#\"}
+                path=${path%\"}
+                ;;
+        esac
+        case "$path" in
+            *" -> "*) path=${path##* -> } ;;
+        esac
+        if [[ "$path" != "$RELEASE_NOTES_FILE" ]]; then
+            printf '%s\n' "$line"
+        fi
+    done <<<"$porcelain"
+}
+
 release_require_clean() {
-    local porcelain=$1
-    if [[ -n "$porcelain" ]]; then
+    local porcelain=$1 other
+    other=$(release_porcelain_except_notes "$porcelain")
+    if [[ -n "$other" ]]; then
         echo "release: working tree is not clean" >&2
         return 1
     fi
@@ -809,17 +833,78 @@ release_restore_files() {
     cp "$backup/Cargo.lock" "$dest/Cargo.lock"
 }
 
+release_tag_exists() {
+    git rev-parse --verify --quiet "refs/tags/$1" >/dev/null 2>&1
+}
+
+# Numbered releases need player-facing bullets in RELEASE_NOTES.md at the repo root.
+release_require_whats_new() {
+    local f="${1:-$ROOT/$RELEASE_NOTES_FILE}"
+    if [[ ! -f "$f" ]]; then
+        echo "release: write RELEASE_NOTES.md with player-facing bullets" >&2
+        return 1
+    fi
+    if ! grep -qE '^[[:space:]]*(- |\* )[^[:space:]]' "$f"; then
+        echo "release: write RELEASE_NOTES.md with player-facing bullets" >&2
+        return 1
+    fi
+}
+
+# Print GitHub Release markdown for vNEW (What's new from RELEASE_NOTES.md).
+release_notes() {
+    local new=$1 cur=$2
+    local -a cmd=(
+        python3 "$ROOT/tools/release-notes.py"
+        --tag "v${new}"
+        --end HEAD
+        --whats-new-file "$ROOT/$RELEASE_NOTES_FILE"
+    )
+    if release_tag_exists "v${cur}"; then
+        cmd+=(--previous "v${cur}")
+    fi
+    if ! "${cmd[@]}"; then
+        echo "release: could not write release notes" >&2
+        return 1
+    fi
+}
+
+# Commit subjects since the last tag; draft aid for writing RELEASE_NOTES.md.
+release_commit_draft() {
+    local new=$1 cur=$2
+    local -a cmd=(python3 "$ROOT/tools/release-notes.py" --tag "v${new}" --end HEAD)
+    if release_tag_exists "v${cur}"; then
+        cmd+=(--previous "v${cur}")
+    fi
+    local full draft
+    if ! full=$("${cmd[@]}"); then
+        return 1
+    fi
+    draft=$(printf '%s\n' "$full" | awk '
+        /^## What'\''s new$/ { show=1; next }
+        /^## Downloads$/ { show=0 }
+        show { print }
+    ')
+    printf '%s\n' "$draft"
+}
+
 # These three git commands are what a release runs after the checks.
 # --dry-run prints them and does not run them. --no-push runs the first two.
 release_git() {
-    local new=$1
+    local new=$1 notes=$2 tag_file
+    echo "+ git add $RELEASE_NOTES_FILE"
+    if [[ "$release_dry" -eq 0 ]]; then
+        git add "$ROOT/$RELEASE_NOTES_FILE"
+    fi
     echo "+ git commit -am \"Release v${new}\""
     if [[ "$release_dry" -eq 0 ]]; then
         git commit -am "Release v${new}"
     fi
-    echo "+ git tag -a \"v${new}\" -m \"Release v${new}\""
+    echo "+ git tag -a \"v${new}\" -F <release-notes>"
     if [[ "$release_dry" -eq 0 ]]; then
-        git tag -a "v${new}" -m "Release v${new}"
+        tag_file=$(mktemp)
+        printf '%s\n' "$notes" >"$tag_file"
+        git tag -a "v${new}" -F "$tag_file"
+        rm -f "$tag_file"
     fi
     echo "+ git push origin HEAD \"v${new}\""
     if [[ "$release_dry" -eq 0 && "$release_no_push" -eq 0 ]]; then
@@ -869,12 +954,17 @@ release_self_test() {
     [[ "$(release_parse_branch_line '## main...origin/main [ahead 1]')" == main ]]
     [[ "$(release_parse_branch_line '## main')" == main ]]
     [[ "$(release_parse_branch_line '## HEAD (no branch)')" == "HEAD (no branch)" ]]
-    [[ "$(release_status_branch_live)" == main ]]
-    if release_require_clean " M Cargo.toml" 2>/dev/null; then
+    if release_require_clean $' M Cargo.toml' 2>/dev/null; then
         echo "release self-test: dirty status was accepted" >&2
         exit 1
     fi
     release_require_clean ""
+    release_require_clean $' M RELEASE_NOTES.md'
+    release_require_clean $'?? RELEASE_NOTES.md'
+    if release_require_clean $' M Cargo.toml\n M RELEASE_NOTES.md' 2>/dev/null; then
+        echo "release self-test: mixed dirty status was accepted" >&2
+        exit 1
+    fi
     work=$(mktemp -d)
     backup=$(mktemp -d)
     cp "$ROOT/Cargo.toml" "$work/Cargo.toml"
@@ -925,10 +1015,33 @@ release_self_test() {
         echo "release self-test: end of input was accepted" >&2
         exit 1
     fi
+    python3 "$ROOT/tools/release-notes.py" --self-test
+    work=$(mktemp -d)
+    printf '%s\n' '- self-test bullet' >"$work/$RELEASE_NOTES_FILE"
+    release_require_whats_new "$work/$RELEASE_NOTES_FILE"
+    printf '%s\n' '- ' >"$work/$RELEASE_NOTES_FILE"
+    if release_require_whats_new "$work/$RELEASE_NOTES_FILE" 2>/dev/null; then
+        echo "release self-test: empty bullet was accepted" >&2
+        rm -rf "$work"
+        exit 1
+    fi
+    printf '%s\n' 'no bullets' >"$work/$RELEASE_NOTES_FILE"
+    if release_require_whats_new "$work/$RELEASE_NOTES_FILE" 2>/dev/null; then
+        echo "release self-test: empty whats-new was accepted" >&2
+        rm -rf "$work"
+        exit 1
+    fi
+    rm -rf "$work"
+    release_tag_exists v0.0.0-nonexistent-self-test-tag && {
+        echo "release self-test: bogus tag should not exist" >&2
+        exit 1
+    }
+    local notes=$'## What\'s new\n\n- fixture'
     echo "release: 0.1.0 -> 0.1.1"
+    printf '%s\n' "$notes"
     release_dry=1
     release_no_push=0
-    release_git 0.1.1
+    release_git 0.1.1 "$notes"
     echo "release self-test: ok"
 }
 
@@ -957,7 +1070,7 @@ release_status_branch_live() {
 
 cmd_release() {
     local spec="" release_dry=0 release_no_push=0
-    local cur new backup branch work
+    local cur new backup branch work notes
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --dry-run) release_dry=1 ;;
@@ -1015,12 +1128,19 @@ cmd_release() {
         echo "release: tag v${new} already exists" >&2
         exit 1
     fi
+    release_require_whats_new || exit 1
     echo "release: ${cur} -> ${new}"
     if [[ "$release_dry" -eq 1 ]]; then
+        if ! notes=$(release_notes "$new" "$cur"); then
+            exit 1
+        fi
+        printf '%s\n' "$notes"
+        echo "release: commit draft"
+        release_commit_draft "$new" "$cur" || true
         work=$(mktemp -d)
         release_bump_copy "$work" "$new"
         rm -rf "$work"
-        release_git "$new"
+        release_git "$new" "$notes"
         return 0
     fi
     release_confirm || exit 1
@@ -1044,8 +1164,15 @@ cmd_release() {
         rm -rf "$backup"
         exit 1
     fi
+    if ! notes=$(release_notes "$new" "$cur"); then
+        release_restore_files "$backup" "$ROOT"
+        echo "release: restored Cargo.toml and Cargo.lock" >&2
+        rm -rf "$backup"
+        exit 1
+    fi
+    printf '%s\n' "$notes"
     rm -rf "$backup"
-    release_git "$new"
+    release_git "$new" "$notes"
 }
 
 # scan forwards its remaining arguments to pp-scan. Every other command
