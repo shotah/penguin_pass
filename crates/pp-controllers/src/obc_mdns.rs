@@ -1093,6 +1093,8 @@ mod tests {
             });
             let _ = stop_tx.send(());
             let _ = task.await;
+            let mut events = events;
+            events.extend(shared.drain());
             events
         });
         server.join().expect("server");
