@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Penguin Pass — Contribute courses, models, and scenes</title>
+    <meta
+      name="description"
+      content="Welcome for course authors and model contributors. Ride a custom route locally, propose a built-in loop with AI help, or add Blender meshes, kits, and themes."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://shotah.github.io/penguin_pass/contribute.html" />
+    <meta property="og:title" content="Penguin Pass — Contribute" />
+    <meta
+      property="og:description"
+      content="Guides for course layout, Blender models, landmark kits, and pairing with a coding assistant."
+    />
+    <meta
+      property="og:image"
+      content="https://shotah.github.io/penguin_pass/assets/course-picker.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image"
+      content="https://shotah.github.io/penguin_pass/assets/course-picker.png"
+    />
+    <link rel="icon" href="assets/shortcut-icon-256x256.png" type="image/png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="nav-inner">
+        <a class="brand" href="index.html">
+          <img src="assets/shortcut-icon-256x256.png" width="36" height="36" alt="" />
+          <span class="brand-wordmark"><span class="brand-penguin">Penguin</span> <span class="brand-pass">Pass</span></span>
+        </a>
+        <ul class="nav-links" aria-label="Primary">
+          <li><a href="index.html#whats-new">What&apos;s new</a></li>
+          <li><a href="index.html#gallery">Gallery</a></li>
+          <li><a href="index.html#features">Features</a></li>
+          <li><a href="index.html#trainers">Trainers</a></li>
+          <li><a href="index.html#download">Download</a></li>
+          <li><a href="contribute.html" aria-current="page">Contribute</a></li>
+        </ul>
+        <div class="nav-actions">
+          <a class="btn btn-github" href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+          <button type="button" class="menu-toggle" aria-label="Open menu" aria-expanded="false" data-menu-toggle>
+            <span></span><span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="nav-mobile" id="nav-mobile" aria-label="Mobile" hidden>
+      <ul>
+        <li><a href="index.html#whats-new">What&apos;s new</a></li>
+        <li><a href="index.html#gallery">Gallery</a></li>
+        <li><a href="index.html#features">Features</a></li>
+        <li><a href="index.html#trainers">Trainers</a></li>
+        <li><a href="index.html#download">Download</a></li>
+        <li><a href="contribute.html" aria-current="page">Contribute</a></li>
+        <li>
+          <a href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+        </li>
+      </ul>
+    </nav>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="hero-inner">
+          <div class="hero-copy">
+            <span class="section-label">For authors</span>
+            <h1>Contribute to Penguin Pass</h1>
+            <p class="hero-sub">
+              Thanks for bringing rides and scenery to the game. You can work alone or pair
+              with Cursor, ChatGPT, Claude, Gemini, Grok, or any coding assistant you like.
+              You still run the review commands, read the SVG reports, and look at the
+              pictures before calling a loop done.
+            </p>
+            <div class="hero-ctas">
+              <a class="btn btn-primary" href="courses.html">Add a course</a>
+              <a class="btn btn-secondary" href="models.html">Add a model or scene</a>
+            </div>
+            <div class="pill-row" role="list">
+              <span class="pill" role="listitem">Custom routes</span>
+              <span class="pill" role="listitem">Built-in PRs</span>
+              <span class="pill" role="listitem">Blender scripts</span>
+              <span class="pill" role="listitem">CC0 art</span>
+            </div>
+          </div>
+          <figure class="hero-frame" data-zoom>
+            <img
+              src="assets/course-picker.png"
+              width="1280"
+              height="800"
+              alt="Course picker showing built-in loops and generated presets."
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" id="paths" aria-labelledby="paths-title">
+        <div class="section-inner">
+          <span class="section-label">Pick a path</span>
+          <h2 class="section-title" id="paths-title">Where to start</h2>
+          <p class="section-lead">
+            The game loads one authored Godot scene; Rust and Godot build courses and worlds
+            at runtime from <code>route.json</code>, theme JSON, kits, and meshes.
+          </p>
+          <div class="features-grid">
+            <article class="feature-card">
+              <h3>Add a course</h3>
+              <p>
+                Design a ride corridor: horizontal path, 3D centreline, rivers, zones, and
+                landmark pins. Ride a custom <code>route.json</code> locally, or propose a
+                built-in loop with generator Rust and a pull request.
+              </p>
+              <div class="contribute-links">
+                <a class="btn btn-secondary" href="courses.html">Course author guide</a>
+              </div>
+            </article>
+            <article class="feature-card">
+              <h3>Add a model or scene</h3>
+              <p>
+                Author Blender Python generators, export glTF, register manifest rows, and
+                compose landmark kits. Themes and scatter rules dress corridors once previews
+                and shots look right.
+              </p>
+              <div class="contribute-links">
+                <a class="btn btn-secondary" href="models.html">Models and scenes guide</a>
+              </div>
+            </article>
+            <article class="feature-card">
+              <h3>Asset library</h3>
+              <p>
+                Browse indexed CC0 props, generator scripts, manifest families, and the add-a-prop
+                checklist when you only need a mesh reference or fork starting point.
+              </p>
+              <div class="contribute-links">
+                <a class="btn btn-ghost" href="toolkit.html">Open the toolkit</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="repo-docs" aria-labelledby="repo-docs-title">
+        <div class="section-inner">
+          <span class="section-label">Repository</span>
+          <h2 class="section-title" id="repo-docs-title">Docs on GitHub</h2>
+          <p class="section-lead">
+            These pages mirror the contributor guides in the repo. Clone when you are ready to
+            run <code>./x</code> commands; until then, read the full markdown copies for every
+            field table and checklist link.
+          </p>
+          <div class="contribute-links">
+            <a
+              class="btn btn-secondary"
+              href="https://github.com/shotah/penguin_pass/blob/main/CONTRIBUTING.md"
+              rel="noopener"
+              >CONTRIBUTING.md</a
+            >
+            <a
+              class="btn btn-ghost"
+              href="https://github.com/shotah/penguin_pass/blob/main/docs/contribute-courses.md"
+              rel="noopener"
+              >docs/contribute-courses.md</a
+            >
+            <a
+              class="btn btn-ghost"
+              href="https://github.com/shotah/penguin_pass/blob/main/docs/contribute-models.md"
+              rel="noopener"
+              >docs/contribute-models.md</a
+            >
+            <a class="btn btn-ghost" href="index.html">Back to the game</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        <strong>Penguin Pass</strong> — MIT License · Built with Rust &amp; Godot 4
+      </p>
+      <p>
+        <a href="index.html">Ride page</a>
+        ·
+        <a href="courses.html">Courses</a>
+        ·
+        <a href="models.html">Models</a>
+        ·
+        <a href="toolkit.html">Asset toolkit</a>
+        ·
+        <a href="https://github.com/shotah/penguin_pass" rel="noopener">GitHub</a>
+      </p>
+    </footer>
+
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged screenshot" hidden>
+      <button type="button" class="lightbox-close" aria-label="Close" data-lightbox-close>&times;</button>
+      <img src="" alt="" data-lightbox-img />
+      <p class="lightbox-caption" data-lightbox-cap></p>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>

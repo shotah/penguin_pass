@@ -38,15 +38,23 @@ Follow the standing-start and optional ERG checks in [`docs/trainer-trace-plan.m
 
 CI builds and export presets exist, but hardware testing on those desktops is still open. See [`docs/cross-platform.md`](docs/cross-platform.md) and GitHub Releases artifacts from tagged builds. Reports on Bluetooth pairing, audio, and full-screen export are especially useful.
 
-### Code, UI/UX, and CC0 art/audio
+### Code and UI/UX
 
 - Gameplay, trainer protocols, and menus: `crates/pp-*` and `godot/`
-- New roadside props, kits, music, or SFX: must be **CC0 1.0** (or another licence listed as acceptable in [`docs/assets.md`](docs/assets.md)) with `LICENSE.txt` and `SOURCE.md` in the pack directory
-- Do not commit Godot `.import` files or `godot/.godot/` while the project loads assets at runtime (see `docs/assets.md`)
 
 ### Courses
 
+We welcome new loops and route revisions. You can pair with Cursor, ChatGPT, Claude, Gemini, Grok, or any coding assistant you like; you still run `./x course-check`, read the SVG reports, and check ride pictures before opening a PR.
+
+Start at [`docs/contribute-courses.md`](docs/contribute-courses.md). On the website: [Contribute](https://shotah.github.io/penguin_pass/contribute.html), [Courses](https://shotah.github.io/penguin_pass/courses.html).
+
 A new or revised loop follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). A missing engine primitive needs an engine slice (C1–C8 or world X/W) before course-pack Rust edits. Reviewers ask whether that slice exists; see [C9 in `docs/course-isolation.md`](docs/course-isolation.md).
+
+### CC0 art, models, and audio
+
+We welcome CC0 props, landmark kits, themes, music, and SFX. You can model in Blender, generate `tools/models/*.py` with an AI assistant, or mix both; you still run previews and in-game shots before a PR. **CC0 1.0** (or another licence listed as acceptable in [`docs/assets.md`](docs/assets.md)) with `LICENSE.txt` and `SOURCE.md` in the pack directory. Do not commit Godot `.import` files or `godot/.godot/` while the project loads assets at runtime (see `docs/assets.md`).
+
+Start at [`docs/contribute-models.md`](docs/contribute-models.md). On the website: [Contribute](https://shotah.github.io/penguin_pass/contribute.html), [Models](https://shotah.github.io/penguin_pass/models.html), and the [asset toolkit](https://shotah.github.io/penguin_pass/toolkit.html). Technical pipeline: [`docs/blender-assets.md`](docs/blender-assets.md).
 
 ## Development setup
 
