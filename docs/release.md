@@ -26,9 +26,17 @@ line and a non-zero exit.
 
 - The new version is `patch`, `minor`, `major`, or `X.Y.Z`, and it is
   greater than the current one.
-- `git status --porcelain` is empty.
+- `git status --porcelain` is empty, except that
+  [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) may be modified or
+  untracked while you write bullets. Any other dirty path still fails.
 - The current branch is `main`.
 - The tag `v<new>` does not already exist.
+- [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) at the repo root has at
+  least one player-facing bullet with text after the `-` or `*`
+  marker (a lone `- ` or `* ` line does not count).
+
+Write the bullets in `RELEASE_NOTES.md`, then run `./x release`. The
+command stages that file with the version bump before it commits.
 
 If those checks pass and this is not a dry run, it says that lint,
 typecheck, and the full test suite take 4+ minutes and waits for an
@@ -47,20 +55,27 @@ carry a game version. `./x package` reads the same `Cargo.toml` line.
 
 It then runs `./x lint`, `./x typecheck`, and `./x test`. If one
 fails, it copies the previous `Cargo.toml` and `Cargo.lock` back and
-stops. It has not committed. If the process is killed and those files
-stay bumped, put them back with:
+stops. It has not committed. The same restore and stop happens if
+`tools/release-notes.py` cannot build the release notes after the
+checks pass. If the process is killed and those files stay bumped, put
+them back with:
 
 ```bash
 git checkout -- Cargo.toml Cargo.lock
 ```
 
-When the checks pass it commits `Release v<new>`, makes an annotated
-tag `v<new>`, and pushes the branch and the tag to `origin`. It
-prints each git command before it runs it.
+When the checks pass it prints the release notes, stages
+`RELEASE_NOTES.md`, commits `Release v<new>` (version bump plus the
+notes file), makes an annotated tag `v<new>` whose message is those
+notes (not only `Release v<new>`), and pushes the branch and the tag
+to `origin`. It prints each git command before it runs it.
 
-`--dry-run` does the checks, applies the bump to a temporary copy
-(the real `Cargo.toml` and `Cargo.lock` stay as they are), and prints
-the git commands without running them.
+`--dry-run` skips the confirm prompt, requires the same
+`RELEASE_NOTES.md`, generates and prints the notes that would be
+tagged, prints a **commit draft** from `git log` subjects (for writing
+bullets), applies the bump to a temporary copy (the real `Cargo.toml`
+and `Cargo.lock` stay as they are), and prints the git commands
+without running them.
 
 `--no-push` commits and tags on this machine and prints the push
 command. It does not push.
@@ -68,10 +83,45 @@ command. It does not push.
 After a tag push, the run is listed at
 <https://github.com/shotah/penguin_pass/actions> and the numbered
 release at <https://github.com/shotah/penguin_pass/releases>. The
-release job creates that GitHub Release if it does not exist, or
-uploads the bundle onto it if it does. The same push of `main` also
-updates the `latest` prerelease, because the version bump is not a
-docs-only change.
+Flatpak, Windows, and macOS tag jobs attach their artifacts to that
+release. Each job builds the GitHub Release body from
+`tools/release-notes.py` when it creates the release. The Flatpak
+job always writes the body again so the Flatpak SHA-256 is included.
+Windows and macOS upload onto an existing release and leave the body
+alone. The same push of `main` also updates the `latest` prerelease,
+because the version bump is not a docs-only change.
+
+## Release notes
+
+Numbered GitHub Releases use player-facing bullets from
+[`RELEASE_NOTES.md`](../RELEASE_NOTES.md). Edit that file on `main`
+before `./x release`. It holds the What's new list only (markdown
+bullets, no Downloads section). After a release, replace the list for
+the next version.
+
+`tools/release-notes.py` appends the Downloads section, optional
+Flatpak sha256, and a full-changelog link. Pass
+`--whats-new-file RELEASE_NOTES.md` for numbered tags (the release
+command and tag workflows do this automatically). Without that flag,
+What's new falls back to commit subjects since the previous numbered
+`v*` tag (merge commits and `Release vX.Y.Z` bumps dropped). That
+fallback is what `--dry-run` prints under **commit draft**; it is not
+the shipped numbered notes. It does not use GitHub's automatic
+pull-request notes.
+
+The numbered body has a What's new section, a Downloads section
+(Linux Flatpak, Windows zip, macOS zip ad-hoc signed and not
+notarized), an install line and sha256 for the Flatpak when the
+workflow knows the hash, and a full-changelog link when a prior
+numbered tag exists.
+
+The `latest` prerelease body keeps the commit, date, install line,
+and sha256, and adds What's new since the last numbered tag.
+
+Re-running a workflow on a tag uses the workflow file on that tag's
+commit. Already-published releases are not rewritten until someone
+edits them or a re-run happens on a tag that contains the newer
+workflow.
 
 ## Every push to main
 
@@ -86,8 +136,9 @@ characters of the commit. The metainfo `<release>` is stamped with
 that same string. The job then moves the git tag `latest` to this
 commit with the workflow token (no git command in this checkout) and
 updates the prerelease: title `Latest build`, marked prerelease, notes
-with the commit and the date. The previous `.flatpak` on that release
-is removed so only the new file remains.
+from `release-notes.py --latest` with the commit, the date, install,
+sha256, and What's new since the last numbered tag. The previous
+`.flatpak` on that release is removed so only the new file remains.
 
 A manual **Run workflow** on `main` builds an artifact and does not
 move `latest`. Only a push does that.
@@ -117,7 +168,13 @@ workflow is written, the release job runs when the ref is a `v*` tag.
 2. `cargo update --workspace --offline` (through `./x`, that is the
    toolbox unless `PP_NATIVE=1`).
 3. `./x lint`, `./x typecheck`, `./x test`.
-4. Commit `Release vX.Y.Z`, then `git tag -a vX.Y.Z -m "Release vX.Y.Z"`.
+4. Write [`RELEASE_NOTES.md`](../RELEASE_NOTES.md) with player-facing
+   bullets. Stage it with the version bump. Commit `Release vX.Y.Z`.
+   For the annotated tag, use
+   `python3 tools/release-notes.py --tag vX.Y.Z --whats-new-file RELEASE_NOTES.md`
+   as the tag message (`git tag -a vX.Y.Z -F notes.md`), or keep a
+   short `-m` message. The tag workflows build the GitHub Release body
+   from the same generator flags.
 5. `git push origin HEAD "vX.Y.Z"`.
 
 ## Before the first tag

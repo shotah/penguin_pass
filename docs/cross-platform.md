@@ -46,8 +46,10 @@ action and `tools/export-player.sh` (the same path as
 `.github/workflows/flatpak.yml`). All three workflows share one cached
 Linux Godot 4.7.2 editor and export templates archive
 (`godot-4.7.2-stable-linux-x86_64-editor-and-templates`). A tag attaches
-that zip to the GitHub Release. Neither cross-desktop workflow updates the
-Flatpak `latest` prerelease.
+that zip to the GitHub Release. When that workflow creates the
+release, the body is the same commit changelog as the other tag jobs;
+a later upload onto an existing release does not change the body.
+Neither cross-desktop workflow updates the Flatpak `latest` prerelease.
 
 ## Export keys checked in the 4.7.2 editor binary
 

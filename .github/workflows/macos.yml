@@ -55,6 +55,11 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
       - name: Download the macOS zip
         uses: actions/download-artifact@v8
         with:
@@ -80,8 +85,8 @@ jobs:
             exit 1
           fi
           file="${files[0]}"
-          notes="Windows and macOS player zips for ${tag}. The macOS zip is ad-hoc signed at export time and is not notarized."
           title="Penguin Pass ${tag}"
+          notes=$(python3 tools/release-notes.py --tag "$tag" --whats-new-file RELEASE_NOTES.md)
 
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$file" --clobber
