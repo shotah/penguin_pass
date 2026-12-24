@@ -276,10 +276,10 @@ drive-by rewrite of `game.rs`.
 | `zwift_word` | `game.rs` | Shared `link_word`. |
 | `pad_label` `"2"` cap | `hud.rs` | Real count. |
 | `PadBadge` comment "Zwift-controller chip" | `hud.rs` | The chip is any pad. |
-| Two snapshot builders | `game.rs` `menu_snapshot`, `pp-godot` `menu.rs` `snapshot`, test snaps in `menu.rs` and `shell.rs` | All of them construct `controller_status`. Widen the field in one place; update every constructor. |
+| Two snapshot builders | `game.rs` `menu_snapshot`, `pp-godot` `menu.rs` `snapshot`, test snaps in `menu.rs` and `shell/tests.rs` | All of them construct `controller_status`. Widen the field in one place; update every constructor. |
 | Smoke row index | `godot/tests/smoke.gd` | Adding a Hardware row shifts rider weight from 5 to 6. Update the comment and the extra `down`. |
-| Menu order tests | `pp-view` `menu.rs` `grouped_rows_follow_section_order` | Assert OpenBikeControl sits under Zwift controllers. |
-| `docs/menu_cleanup_todo.md` | Hardware table | Stale row numbers. Update if that file is still the menu backlog. |
+| Menu order tests | `pp-view` `menu/` `grouped_rows_follow_section_order` | Assert OpenBikeControl sits under Zwift controllers. |
+| `docs/menu_style_guide.md` | Menu layout and review gate. Hardware rows live in Settings, not a cleanup backlog. |
 | `InputMode` parse | `prompts.rs` | `--input-mode openbike` for shots. |
 | Shot helper | `debug_show_controllers` | Keep for Zwift shots. Add a sim path for the OpenBikeControl badge, or widen the helper to take which radio. |
 
@@ -779,7 +779,7 @@ touches only the rows it owns.
 | `src/controllers.rs` | `PadContext`, `PadControl`, widen `PadAction`, `map_event` takes context, OpenBikeControl converter, shared `map_control`. Tests. |
 | `src/menu.rs` | `MainRow` for OpenBikeControl, `SECTIONS`, toggle, line, detail, `Snapshot.controller_status` widened, tests, every `Snapshot { ... }` literal. |
 | `src/prompts.rs` | `InputMode::OpenBike`, chips, footer, parse, tests. |
-| `src/shell.rs` | Test `Snapshot` constructor. |
+| `src/shell/tests.rs` | Test `Snapshot` constructor. |
 | `src/launch.rs` | `--input-mode openbike` through existing parse. |
 | `src/lib.rs` | Comment only if the module blurb changes. |
 | `src/hold.rs` | Reuse for later lane hold. No change in slice 5 unless lane hold ships. |
@@ -823,7 +823,7 @@ touches only the rows it owns.
 | `docs/trainers.md` | Pointer under the Zwift controllers bullet. |
 | `docs/bluetooth.md` | One sentence: controller scan also watches the OpenBikeControl service. |
 | `docs/roadmap.md` | Checklist item. |
-| `docs/menu_cleanup_todo.md` | Hardware row list if still used. |
+| `docs/menu_style_guide.md` | Menu layout and review gate. |
 | `AGENTS.md` | Crate blurbs, `controllers.rs` line, table row. |
 | `README.md` | Player summary when the feature ships. |
 | `docs/steam-store-copy.md` | After hardware is confirmed. |
@@ -892,7 +892,7 @@ These four chunks share no files. W2-A needs W1-A. W2-C needs W1-C.
 | --- | --- | --- | --- | --- |
 | W2-A Sim | OpenBikeControl sim, reuse `LinkState`, queue cap, tests. | `crates/pp-controllers/src/obc_sim.rs` (new), `lib.rs`, `sim.rs` only if a shared helper is extracted | W1-A | `CRATE=pp-controllers ./x test` |
 | W2-B Scan list | Print OpenBikeControl BLE advertisements from the existing scan binary. Read-only. | `crates/pp-controllers/src/bin/pp-controller-scan.rs` | W1-A for the service UUID constant | build the bin |
-| W2-C Settings row | Hardware row, toggle, detail, widen `Snapshot.controller_status` to `ControllerStatus`, update every `Snapshot { ... }` in `pp-view`. | `crates/pp-view/src/menu.rs`, `crates/pp-view/src/shell.rs` | W1-C | `CRATE=pp-view ./x test` |
+| W2-C Settings row | Hardware row, toggle, detail, widen `Snapshot.controller_status` to `ControllerStatus`, update every `Snapshot { ... }` in `pp-view`. | `crates/pp-view/src/menu/`, `crates/pp-view/src/shell/tests.rs` | W1-C | `CRATE=pp-view ./x test` |
 | W2-D Player docs draft | Add the OpenBikeControl column and paragraphs, marked as landing with the BLE path. | `docs/game.md`, `docs/play.md`, `docs/ui.md`, `docs/trainers.md`, `docs/bluetooth.md` | nothing, but ship with wave 3 | read the pages |
 
 W2-B must not edit `lib.rs` if W2-A is still running. If the UUID

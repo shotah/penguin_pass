@@ -22,7 +22,7 @@ pub(crate) use godot::obj::{Base, Gd, WithBaseField};
 pub(crate) use godot::prelude::*;
 pub(crate) use pp_core::{Telemetry, TrainerSample};
 pub(crate) use pp_course::{Course, CrossingStyle, PathSample, is_route_id};
-pub(crate) use pp_session::{Session, Settings};
+pub(crate) use pp_session::{RideCommand, Session, Settings};
 
 pub(crate) use crate::camera::ChaseDynamics;
 pub(crate) use crate::camera::{CameraRig, MenuFrame};
@@ -47,6 +47,5 @@ pub(crate) use pp_view::shell::{
 };
 pub(crate) use pp_view::together::{
     self, NetNotice, NetTraceSnapshot, Page, Together, TogetherEffect, feed_from_status,
-    net_status_line, net_trace_snapshot, rules_from_lobby, session_visibility, start_line_text,
-    toast as net_toast,
+    net_status_line, net_trace_snapshot, rules_from_lobby, start_line_text, toast as net_toast,
 };

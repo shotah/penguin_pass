@@ -179,6 +179,28 @@ impl Session {
         }
     }
 
+    /// After a Cast failure: stop any leftover session, clear the error, rescan,
+    /// and start casting again on the last TV when it is still known.
+    pub fn reset_tv_cast(&mut self, mix_rate_hz: u32) {
+        self.cast_grades.clear();
+        if self.tv_cast.is_none() {
+            self.tv_cast = Some(TvCastManager::new());
+        }
+        let Some(cast) = self.tv_cast.as_ref() else {
+            return;
+        };
+        cast.reset_session();
+        let last_id = cast
+            .snapshot()
+            .last_device
+            .as_ref()
+            .map(|device| device.id.clone());
+        cast.start_scan();
+        if let Some(id) = last_id {
+            self.start_tv_cast(&id, mix_rate_hz);
+        }
+    }
+
     /// Hand one viewport frame to the active Cast encoder. Non-blocking.
     pub fn push_tv_cast_frame(&self, frame: CastVideoFrame) {
         if let Some(cast) = self.tv_cast.as_ref() {

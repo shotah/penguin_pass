@@ -3,7 +3,7 @@
 use futures_util::StreamExt;
 use pp_cast::{
     CastConfig, CastError, CastServer, CourseProfile, LinkPhase, PowerupStatus, ProfilePoint,
-    ResistanceMode, RideSource, RideStatus, SegmentStatus, WorkoutStatus,
+    ResistanceMode, RideCommand, RideSource, RideStatus, SegmentStatus, WorkoutStatus,
 };
 use pp_core::Telemetry;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -200,6 +200,34 @@ async fn dashboard_html_lists_the_tiles() {
     assert!(!html.contains("<link"));
     assert!(!html.contains("?."));
     assert!(!html.contains("??"));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn dashboard_html_keeps_ui_number_formatters() {
+    let server = start(CourseProfile::default());
+    let client = client();
+    let html = send_get(&client, &format!("http://{}/", server.local_addr()))
+        .await
+        .text()
+        .await
+        .expect("html");
+    for hook in [
+        "function formatPower",
+        "function formatSpeed",
+        "function formatGrade",
+        "function formatKm",
+        "function formatElapsed",
+        "function gradeColor",
+        "function dash()",
+        "kph >= 100",
+        "km >= 100",
+        "g > -0.05 && g < 0.05",
+        r#"\u2212"#,
+        r#"\u2014"#,
+        "9999",
+    ] {
+        assert!(html.contains(hook), "missing formatter hook {hook}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -909,4 +937,90 @@ async fn dashboard_html_has_feature_hooks_without_inner_html() {
     }
     assert!(!html.contains("innerHTML"));
     assert!(!html.contains("INNERHTML"));
+}
+
+async fn post_control(client: &reqwest::Client, base: &str, action: &str) -> reqwest::Response {
+    client
+        .post(format!("{base}/api/control"))
+        .header("content-type", "application/json")
+        .body(format!(r#"{{"action":"{action}"}}"#))
+        .send()
+        .await
+        .expect("POST /api/control")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn take_commands_is_empty_before_any_post() {
+    let server = start(CourseProfile::default());
+    assert!(server.take_commands().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn control_posts_are_drained_in_order() {
+    let server = start(CourseProfile::default());
+    let client = client();
+    let base = format!("http://{}", server.local_addr());
+
+    for action in ["lane_left", "lane_right", "use_powerup"] {
+        let response = post_control(&client, &base, action).await;
+        assert_eq!(response.status(), 204);
+        assert_eq!(
+            response
+                .headers()
+                .get("cache-control")
+                .map(|v| v.as_bytes()),
+            Some(b"no-store".as_slice())
+        );
+        let body = response.text().await.expect("empty body");
+        assert!(body.is_empty(), "body was {:?}", body);
+    }
+
+    assert_eq!(
+        server.take_commands(),
+        vec![
+            RideCommand::LaneLeft,
+            RideCommand::LaneRight,
+            RideCommand::UsePowerup,
+        ]
+    );
+    assert!(server.take_commands().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn unknown_control_action_is_400_and_not_queued() {
+    let server = start(CourseProfile::default());
+    let client = client();
+    let base = format!("http://{}", server.local_addr());
+    let response = post_control(&client, &base, "fly").await;
+    assert_eq!(response.status(), 400);
+    assert!(server.take_commands().is_empty());
+
+    let response = client
+        .post(format!("{base}/api/control"))
+        .header("content-type", "application/json")
+        .body(r#"{"other":"lane_left"}"#)
+        .send()
+        .await
+        .expect("missing action");
+    assert_eq!(response.status(), 400);
+    assert!(server.take_commands().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn control_get_is_method_not_allowed() {
+    let server = start(CourseProfile::default());
+    let client = client();
+    let response = send_get(
+        &client,
+        &format!("http://{}/api/control", server.local_addr()),
+    )
+    .await;
+    assert_eq!(response.status(), 405);
+    assert_eq!(
+        response
+            .headers()
+            .get("cache-control")
+            .map(|v| v.as_bytes()),
+        Some(b"no-store".as_slice())
+    );
 }

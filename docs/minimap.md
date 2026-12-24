@@ -95,7 +95,7 @@ Reuse these. Do not invent a parallel sampler.
 | Lane | `play_state.lane()` | Optional lateral offset; skip in the first paint |
 | Skyline samples | `course.profile(20.0)` / `endless_profile_points` | Elevation only. The map samples **x/z** from `PathSample` |
 | Picker polyline | `course_sel.rs` `route_map` / `route_map_path` | Same bbox-fit idea. Private, coarse, picker-only |
-| Picker paint | `screens.rs` `RouteMap` | Normalized `(x, z)` polyline, start dot, direction tick |
+| Picker paint | `screens/route_map.rs` `RouteMap` | Normalized `(x, z)` polyline, start dot, direction tick |
 | Review map | `pp-course` `render_map_svg` | Grade colour, landmarks, segments, start `S` |
 | Bots | `group().bots()` `total_distance_m` | Wrap on a loop with `Course::position_at` |
 | Peers | `room_peers()` | Same odometer; `align_distance` for loop copies |
@@ -104,7 +104,7 @@ Reuse these. Do not invent a parallel sampler.
 | Settings toggles | `arcade`, `ghost` | Pattern for a `minimap` bool, default on |
 
 The live HUD is one full-screen `ConsoleBoard` plus a stacked
-`MinimapBoard` in `crates/pp-godot/src/hud.rs` and `hud_minimap.rs`.
+`MinimapBoard` in `crates/pp-godot/src/hud/` and `hud_minimap.rs`.
 `ElevationStrip` is allocated and kept hidden. [game.md](game.md) still
 describes an older Margin/Column tree; trust the code.
 
@@ -264,10 +264,10 @@ orientation. Gemini may restyle the letter in [ui.md](ui.md).
 
 ### 4.2 Paint (`pp-godot`)
 
-`docs/cleanup_todo.md` already asks for one file per painted HUD
-surface. Map drawing lives in `hud_minimap.rs` on a full-viewport
+Each painted HUD surface lives in its own file under `hud/`, with the
+map in `hud_minimap.rs`. Map drawing sits on a full-viewport
 `MinimapBoard` stacked above `ConsoleBoard`, so a map update only
-`queue_redraw`s that board. Do not grow `hud.rs` with another full
+`queue_redraw`s that board. Do not grow `hud/mod.rs` with another full
 surface if a sibling module can own the strokes.
 
 Draw order: decide in the visual slice. A sensible default is after
@@ -285,7 +285,7 @@ in `note_course` clears the cache; the next present rebuilds from
 
 Add `minimap` to `Settings`, default true, same load/save path as
 `ghost`. Comment in the settings header. Menu: **World & ride**, next
-to Ghost, existing 48 px row. `pp-view` menu state first, then
+to Ghost, existing 48 px row. `pp-view` `menu/` state first, then
 `pp-godot` paints the row. Missing key loads as on.
 
 `settings.minimap`, the Settings **Minimap** row, and persistence match
@@ -320,9 +320,9 @@ Gemini restyle still owns mockups and shot judgement.
 | **MM1** | Path sample, bbox fit, cache polyline, reverse, loop close | Coding | `pp-view` `minimap.rs`, `lib.rs`, tests | — |
 | **MM2** | Rider mark, heading, start/finish, ridden/ahead split | Coding | `minimap.rs` tests | MM1 |
 | **MM3** | Endless sliding window | Coding | `minimap.rs` tests | MM1 |
-| **MM4** | Paint the solo map from MM0 numbers | Coding | new HUD paint module, `hud.rs` draw call | MM0, MM2 |
+| **MM4** | Paint the solo map from MM0 numbers | Coding | new HUD paint module, `hud/` draw call | MM0, MM2 |
 | **MM5** | Install cache, present each frame, hide with HUD | Coding | `game/course.rs`, `game/node.rs`, `game/present.rs`, HUD setters | MM4 |
-| **MM6** | Settings toggle and menu row | Coding | `settings.rs`, `pp-view` `menu.rs`, Godot menu paint, [session.md](session.md), [ui.md](ui.md) menu list | MM5 |
+| **MM6** | Settings toggle and menu row | Coding | `settings.rs`, `pp-view` `menu/`, Godot menu paint, [session.md](session.md), [ui.md](ui.md) menu list | MM5 |
 | **MM7** | Segment ticks (and landmark diamonds if MM0 asked) | Coding | `minimap.rs`, paint module | MM5 |
 | **MM8** | Pace riders and ride-together dots | Coding | `minimap.rs`, present/adapters, [multiplayer.md](multiplayer.md) | MM5 |
 | **MM9** | Shot inspect, docs closeout, README line | Gemini inspect + coding docs | `./x shots`, [game.md](game.md), [roadmap.md](roadmap.md), [README.md](../README.md) | MM6 (MM7/MM8 if they landed) |
@@ -331,7 +331,7 @@ MM7 and MM8 are independent of each other after MM5. They both touch
 the paint module, so run them one after the other.
 
 Picker reuse of the MM1 fit helper is optional follow-up **MM1b**. It
-touches `course_sel.rs` and `screens.rs`. Do not block the ride map on
+touches `course_sel.rs` and `screens/`. Do not block the ride map on
 it.
 
 ### Waves
@@ -404,7 +404,7 @@ fit into a rectangle with equal X/Z scale, cache the polyline.
 
 Closed loop: close the ring. Open route: leave ends open.
 Reverse: travel helpers, same world points.
-Do not paint. Do not edit hud.rs. Do not change route JSON.
+Do not paint. Do not edit `hud/`. Do not change route JSON.
 
 Unit tests in that module. CRATE=pp-view ./x test.
 Return: files changed, public types, test names.

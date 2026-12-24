@@ -8,7 +8,7 @@ frame loop (`ready`, `process`, input); `godot_api.rs` exposes every `#[func]`
 smoke and shot scripts call. Course load and world streaming are in `course.rs`;
 pads and radios in `pads.rs` and `pads_game.rs`; the ride HUD step in
 `present.rs` and session helpers in `session.rs`; title/pause/course chrome in
-`shell.rs`; settings overlay input in `menu_overlay.rs`; toasts and segment
+`shell/`; settings overlay input in `menu_overlay.rs`; toasts and segment
 screenshots in `events.rs`; music in `music.rs`; ambience, effects, and coach
 voice in `sound.rs` (`sync_sound` ticks the voice director each ride frame);
 ride-together glue in `together_glue.rs`; HUD/menu view adapters in
@@ -134,6 +134,11 @@ edge of the asphalt onto the gravel shoulder; you start in the middle of the
 right lane. A trail course uses three positions—left, center, and right—and
 starts in the center.
 
+The companion dashboard on the same LAN can send the same lane and powerup
+actions with `POST /api/control` while you are riding. Commands tapped on
+title, pause, or summary screens are drained and discarded so they do not fire
+when you return to the ride.
+
 The powerup chip and the menu chip name the Deck, Zwift, and OpenBikeControl buttons beside the keyboard keys. After a Deck, Zwift, or OpenBikeControl press the chips switch to that device. A left click on the menu chip opens the pause menu, the same as Esc. While riding, hold **B** on the keyboard, Steam Deck, or Zwift, or **Brake** on OpenBikeControl, to brake. On the simulated rider, braking all the way to a stop clears target power to 0 W so releasing the brake leaves the bike parked; a short tap while still rolling scrubs speed without clearing power. Hold a direction and the step repeats. Simulated power stays in 0..1500 W
 and only changes while the simulated rider is the source. C (or Y on Deck and
 Zwift) cycles the ride camera while you are riding: chase, scenic, handlebars,
@@ -165,7 +170,7 @@ bakes pure-Rust meshes, then the main thread uploads into a detached
 `WorldStaging` node under a 5 ms/frame budget and swaps it in as `World` on
 one frame. The title and pause menus stay live while loading; `PENGUIN_PASS_WORLD_LOAD`
 logs bake and upload timings, and `PENGUIN_PASS_WORLD` still logs triangle counts at swap.
-Settings also has `Time of day`, `Weather`, `Other riders`, and `Strava`.
+Settings also has `Time of day`, `Weather`, `Other riders`, `Bot power`, and `Strava`.
 `[` and `]` nudge a workout's intensity. The title `Workout` row picks a plan.
 
 The bottom line is the session status: the simulated rider and the Up/Down
@@ -194,7 +199,7 @@ saved setting.
 | `--no-bluetooth` | Scanning reports that Bluetooth is off. The ride continues |
 | `--dashboard-port <n>` | Bind the companion dashboard on this port. `0` picks a free port |
 | `--dashboard-loopback` | Bind the companion dashboard on 127.0.0.1 only |
-| `--quit-from-menu` | On the first frame, confirm Quit in the menu. For the export exit check |
+| `--quit-from-menu` | On the first frame, open the shell quit confirm. For the export exit check |
 | `--skip-title` | Start already riding. Shots and scripted checks use this |
 | `--play-through` | Title, Start, ride, End ride, then Quit. The release exit check |
 | `--no-hud` | Hide the console, the chips, and toasts. World screenshots use this |
@@ -206,8 +211,9 @@ in the environment before the scene loads.
 
 The menu is Esc / Start. It changes rider weight, bike weight, FTP, trainer
 difficulty, whether resistance follows the road, the companion dashboard, and full
-screen. Changes apply immediately and are saved. Restart and Quit each ask
-for a yes. A failed save shows a message and leaves the ride running.
+screen. Changes apply immediately and are saved. Restart, end ride, and
+quit from the title or pause each open a confirm on the shell, not
+inside Settings. A failed save shows a message and leaves the ride running.
 
 A finished ride of at least 60 seconds and 100 metres is written as a FIT
 file in a `rides` folder next to the settings file. A normal launch uses
@@ -403,8 +409,9 @@ flatpak run org.godotengine.Godot \
 
 `--camera first` is the handlebar view. `--camera scenic`, `tv`, or
 `broadcast` pick the TV scenic mode. `--camera drone` and
-`--camera helicopter` pick the aerial views. The same names work in
-`godot/tests/clip.gd`. `--bench` prints
+`--camera helicopter` pick the aerial views. `--camera helicopter-back`
+keeps the helicopter height and looks back down the road. The same names
+work in `godot/tests/clip.gd`. `--bench` prints
 `PENGUIN_PASS_FRAME_MS` after 240 frames.
 
 The standard set is one process and one world build. It writes stable names

@@ -90,9 +90,29 @@ pub fn build_chunk_mesh(
             }
         }
     }
+    let mut cliff_subdivided = if chunk.cell > 1.25 {
+        vec![false; steps * steps]
+    } else {
+        Vec::new()
+    };
+    if !cliff_subdivided.is_empty() {
+        for iz in 0..chunk.steps {
+            for ix in 0..chunk.steps {
+                let x0 = origin_x + ix as f32 * chunk.cell;
+                let z0 = origin_z + iz as f32 * chunk.cell;
+                cliff_subdivided[(iz * chunk.steps + ix) as usize] =
+                    quad_in_cliff_subdivide_zone(field, x0, z0, chunk.cell);
+            }
+        }
+        if cliff_subdivided.iter().all(|flag| !*flag) {
+            cliff_subdivided.clear();
+        }
+    }
     let neighbor_fine = |nix: i32, niz: i32| -> bool {
         let idx = (niz * chunk.steps + nix) as usize;
-        (trail && subdivided[idx]) || (!portal_subdivided.is_empty() && portal_subdivided[idx])
+        (trail && subdivided[idx])
+            || (!portal_subdivided.is_empty() && portal_subdivided[idx])
+            || (!cliff_subdivided.is_empty() && cliff_subdivided[idx])
     };
     let mut next_vertex = n * n;
     for iz in 0..chunk.steps {
@@ -117,7 +137,8 @@ pub fn build_chunk_mesh(
             let q_idx = (iz * chunk.steps + ix) as usize;
             let trail_fine = trail && subdivided[q_idx];
             let portal_fine = !portal_subdivided.is_empty() && portal_subdivided[q_idx];
-            if trail_fine || portal_fine {
+            let cliff_fine = !cliff_subdivided.is_empty() && cliff_subdivided[q_idx];
+            if trail_fine || portal_fine || cliff_fine {
                 let c00 = mesh.uvs[i00 as usize][1];
                 let c10 = mesh.uvs[i10 as usize][1];
                 let c01 = mesh.uvs[i01 as usize][1];
@@ -133,16 +154,24 @@ pub fn build_chunk_mesh(
                     && field.road_segment_distance(x0 + cell, z0 + cell) >= 5.2;
                 let west_border_fine = (trail && !west_far)
                     || (!portal_subdivided.is_empty()
-                        && quad_in_portal_subdivide_zone(field, x0 - cell, z0, cell));
+                        && quad_in_portal_subdivide_zone(field, x0 - cell, z0, cell))
+                    || (!cliff_subdivided.is_empty()
+                        && quad_in_cliff_subdivide_zone(field, x0 - cell, z0, cell));
                 let east_border_fine = (trail && !east_far)
                     || (!portal_subdivided.is_empty()
-                        && quad_in_portal_subdivide_zone(field, x0 + cell, z0, cell));
+                        && quad_in_portal_subdivide_zone(field, x0 + cell, z0, cell))
+                    || (!cliff_subdivided.is_empty()
+                        && quad_in_cliff_subdivide_zone(field, x0 + cell, z0, cell));
                 let south_border_fine = (trail && !south_far)
                     || (!portal_subdivided.is_empty()
-                        && quad_in_portal_subdivide_zone(field, x0, z0 - cell, cell));
+                        && quad_in_portal_subdivide_zone(field, x0, z0 - cell, cell))
+                    || (!cliff_subdivided.is_empty()
+                        && quad_in_cliff_subdivide_zone(field, x0, z0 - cell, cell));
                 let north_border_fine = (trail && !north_far)
                     || (!portal_subdivided.is_empty()
-                        && quad_in_portal_subdivide_zone(field, x0, z0 + cell, cell));
+                        && quad_in_portal_subdivide_zone(field, x0, z0 + cell, cell))
+                    || (!cliff_subdivided.is_empty()
+                        && quad_in_cliff_subdivide_zone(field, x0, z0 + cell, cell));
                 let snap = TrailFineSnap {
                     h00,
                     h10,
@@ -201,6 +230,16 @@ pub fn build_chunk_mesh(
     }
     let tris = (mesh.indices.len() / 3) as i32;
     (mesh, tris)
+}
+
+fn quad_in_cliff_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {
+    let qx = x0 + cell * 0.5;
+    let qz = z0 + cell * 0.5;
+    field.in_cliff_subdivide_zone(qx, qz)
+        || field.in_cliff_subdivide_zone(x0, z0)
+        || field.in_cliff_subdivide_zone(x0 + cell, z0)
+        || field.in_cliff_subdivide_zone(x0, z0 + cell)
+        || field.in_cliff_subdivide_zone(x0 + cell, z0 + cell)
 }
 
 fn quad_in_portal_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {

@@ -34,10 +34,11 @@ mod draft;
 mod lane;
 mod peloton;
 mod rider;
-mod rng;
 mod types;
 
-pub use config::BotConfig;
+pub use config::{
+    BotConfig, DEFAULT_POWER_SCALE, MAX_POWER_SCALE, MIN_POWER_SCALE, sanitize_power_scale,
+};
 pub use draft::{DRAFT_CDA, DRAFT_FAR_M, DRAFT_NEAR_M, DRAFT_SLOT_FADE, draft};
 pub use lane::{BIKE_LENGTH_M, MIN_SAME_SLOT_M, SLOT_COUNT};
 pub use peloton::Peloton;

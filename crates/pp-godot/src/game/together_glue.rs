@@ -178,8 +178,7 @@ impl super::Game {
                 });
             }
             TogetherEffect::SetVisibility(visibility) => {
-                self.session_mut()
-                    .together_set_visibility(session_visibility(visibility));
+                self.session_mut().together_set_visibility(visibility);
             }
             TogetherEffect::SetLaps(laps) => {
                 self.patch_lobby_rules(|model| model.laps = laps);

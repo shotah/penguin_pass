@@ -59,7 +59,7 @@ impl TvCastManager {
 
     /// Begin browsing for `_googlecast._tcp.local.` instances.
     pub fn start_scan(&self) {
-        self.stop_scan();
+        self.stop_scan_thread();
 
         let scan_stop = Arc::new(AtomicBool::new(false));
 
@@ -79,10 +79,7 @@ impl TvCastManager {
         };
 
         if let Ok(mut snap) = self.snapshot.write()
-            && matches!(
-                snap.phase,
-                CastPhase::Idle | CastPhase::Scanning | CastPhase::Error(_)
-            )
+            && matches!(snap.phase, CastPhase::Idle | CastPhase::Scanning)
         {
             snap.phase = CastPhase::Scanning;
         }
@@ -103,29 +100,22 @@ impl TvCastManager {
 
     /// Stop discovery without blocking the caller.
     pub fn stop_scan(&self) {
-        if let Ok(mut guard) = self.scan_stop.lock()
-            && let Some(stop) = guard.take()
-        {
-            stop.store(true, Ordering::Relaxed);
-        }
-        if let Ok(mut slot) = self.scan_thread.lock()
-            && let Some(handle) = slot.take()
-        {
-            self.push_reap(handle);
-        }
-        if let Ok(mut snap) = self.snapshot.write()
-            && matches!(
-                snap.phase,
-                CastPhase::Scanning | CastPhase::Error(_) | CastPhase::Idle
-            )
-        {
-            let failed = matches!(snap.phase, CastPhase::Error(_));
-            snap.phase = CastPhase::Idle;
-            snap.devices.clear();
-            drop(snap);
-            if failed {
-                self.stop_cast();
+        self.stop_scan_thread();
+        let preserve_error = if let Ok(mut snap) = self.snapshot.write() {
+            match snap.phase {
+                CastPhase::Idle | CastPhase::Scanning => {
+                    snap.phase = CastPhase::Idle;
+                    snap.devices.clear();
+                    false
+                }
+                CastPhase::Error(_) => true,
+                _ => false,
             }
+        } else {
+            false
+        };
+        if preserve_error {
+            self.abort_cast_worker();
         }
     }
 
@@ -151,6 +141,7 @@ impl TvCastManager {
         let input = Arc::new(CastInput::new(quality, mix_rate_hz));
         if let Ok(mut snap) = self.snapshot.write() {
             snap.quality = quality;
+            snap.last_device = Some(device.clone());
             snap.phase = CastPhase::Connecting {
                 device_name: device.name.clone(),
             };
@@ -191,20 +182,8 @@ impl TvCastManager {
 
     /// Request stop without blocking the caller.
     pub fn stop_cast(&self) {
-        let (hls_slot, thread) = {
-            let mut cast = self.cast.lock().expect("cast session lock");
-            if let Some(input) = cast.input.take() {
-                input.cancelled.store(true, Ordering::Relaxed);
-            }
-            (cast.hls_slot.take(), cast.thread.take())
-        };
-        if let Some(handle) = thread {
-            self.push_reap(handle);
-        }
+        self.abort_cast_worker();
         if let Ok(mut snap) = self.snapshot.write() {
-            if let Some(slot) = hls_slot {
-                slot.set(None);
-            }
             snap.phase = CastPhase::Idle;
             snap.stream_url = None;
             snap.error = None;
@@ -214,7 +193,31 @@ impl TvCastManager {
     /// Lookup a discovered device by id (for peer URL generation in the session).
     pub fn device_by_id(&self, device_id: &str) -> Option<CastDeviceInfo> {
         let guard = self.snapshot.read().ok()?;
-        guard.devices.iter().find(|d| d.id == device_id).cloned()
+        guard
+            .devices
+            .iter()
+            .find(|d| d.id == device_id)
+            .cloned()
+            .or_else(|| {
+                guard
+                    .last_device
+                    .as_ref()
+                    .filter(|d| d.id == device_id)
+                    .cloned()
+            })
+    }
+
+    /// Stop any failed session and return to a scannable idle state without
+    /// forgetting the last TV.
+    pub fn reset_session(&self) {
+        self.abort_cast_worker();
+        if let Ok(mut snap) = self.snapshot.write() {
+            snap.stream_url = None;
+            snap.error = None;
+            if matches!(snap.phase, CastPhase::Error(_)) {
+                snap.phase = CastPhase::Idle;
+            }
+        }
     }
 
     /// Non-blocking frame handoff to the active encoder.
@@ -249,6 +252,35 @@ impl TvCastManager {
         match self.snapshot.read() {
             Ok(guard) => guard.clone(),
             Err(err) => err.into_inner().clone(),
+        }
+    }
+
+    fn stop_scan_thread(&self) {
+        if let Ok(mut guard) = self.scan_stop.lock()
+            && let Some(stop) = guard.take()
+        {
+            stop.store(true, Ordering::Relaxed);
+        }
+        if let Ok(mut slot) = self.scan_thread.lock()
+            && let Some(handle) = slot.take()
+        {
+            self.push_reap(handle);
+        }
+    }
+
+    fn abort_cast_worker(&self) {
+        let (hls_slot, thread) = {
+            let mut cast = self.cast.lock().expect("cast session lock");
+            if let Some(input) = cast.input.take() {
+                input.cancelled.store(true, Ordering::Relaxed);
+            }
+            (cast.hls_slot.take(), cast.thread.take())
+        };
+        if let Some(handle) = thread {
+            self.push_reap(handle);
+        }
+        if let Some(slot) = hls_slot {
+            slot.set(None);
         }
     }
 
@@ -363,7 +395,7 @@ fn scan_thread(
         list.sort_by(|a, b| a.name.cmp(&b.name));
         list.dedup_by(|a, b| a.id == b.id);
         if let Ok(mut snap) = snapshot.write()
-            && matches!(snap.phase, CastPhase::Scanning)
+            && scan_refreshes_devices(&snap.phase)
         {
             snap.devices = list;
         }
@@ -373,6 +405,10 @@ fn scan_thread(
     if let Ok(done) = daemon.shutdown() {
         let _ = done.recv_timeout(SCAN_JOIN);
     }
+}
+
+fn scan_refreshes_devices(phase: &CastPhase) -> bool {
+    matches!(phase, CastPhase::Scanning | CastPhase::Error(_))
 }
 
 fn prefer_ipv4(resolved: &mdns_sd::ResolvedService) -> Option<Ipv4Addr> {
@@ -662,6 +698,74 @@ fn join_budget(handle: JoinHandle<()>, budget: Duration) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scan_refreshes_devices_while_scanning_or_in_error() {
+        assert!(scan_refreshes_devices(&CastPhase::Scanning));
+        assert!(scan_refreshes_devices(&CastPhase::Error("x".into())));
+        assert!(!scan_refreshes_devices(&CastPhase::Idle));
+        assert!(!scan_refreshes_devices(&CastPhase::Casting {
+            device_name: "TV".into(),
+            width: 1920,
+            height: 1080,
+        }));
+    }
+
+    #[test]
+    fn start_scan_preserves_cast_error() {
+        let cast = TvCastManager::new();
+        cast.snapshot.write().unwrap().phase = CastPhase::Error("sender session is closed".into());
+        cast.start_scan();
+        assert!(matches!(
+            cast.snapshot().phase,
+            CastPhase::Error(ref msg) if msg == "sender session is closed"
+        ));
+    }
+
+    #[test]
+    fn stop_scan_preserves_cast_error_and_devices() {
+        let cast = TvCastManager::new();
+        {
+            let mut snap = cast.snapshot.write().unwrap();
+            snap.phase = CastPhase::Error("sender session is closed".into());
+            snap.error = Some("sender session is closed".into());
+            snap.devices.push(CastDeviceInfo {
+                id: "cast-kitchen".into(),
+                name: "Kitchen TV".into(),
+                model: "Chromecast".into(),
+                host: "10.0.0.2".into(),
+                port: 8009,
+            });
+        }
+        cast.stop_scan();
+        let snap = cast.snapshot();
+        assert!(matches!(snap.phase, CastPhase::Error(_)));
+        assert_eq!(snap.error.as_deref(), Some("sender session is closed"));
+        assert_eq!(snap.devices.len(), 1);
+    }
+
+    #[test]
+    fn device_by_id_falls_back_to_last_device() {
+        let cast = TvCastManager::new();
+        let living = CastDeviceInfo {
+            id: "cast-living-room".to_owned(),
+            name: "Living Room TV".to_owned(),
+            model: "Chromecast".to_owned(),
+            host: "192.168.1.50".to_owned(),
+            port: 8009,
+        };
+        {
+            let mut snap = cast.snapshot.write().unwrap();
+            snap.last_device = Some(living.clone());
+            snap.devices.clear();
+        }
+        assert_eq!(cast.device_by_id("cast-living-room"), Some(living.clone()));
+        {
+            let mut snap = cast.snapshot.write().unwrap();
+            snap.devices.push(living.clone());
+        }
+        assert_eq!(cast.device_by_id("cast-living-room"), Some(living));
+    }
 
     #[test]
     fn playback_needs_recent_progress_from_this_cast() {

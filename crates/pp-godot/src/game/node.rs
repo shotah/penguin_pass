@@ -380,7 +380,24 @@ impl INode3D for Game {
         self.apply_net_boot();
         // A stalled frame should not fling the bike. Hold-to-repeat uses the same cap.
         let dt = delta.clamp(0.0, 0.1);
-        if self.shell.screen() == Screen::Riding {
+        let riding = self.shell.screen() == Screen::Riding;
+        for command in self.session_mut().take_dashboard_commands() {
+            if !riding {
+                continue;
+            }
+            match command {
+                RideCommand::LaneLeft => {
+                    self.lane.nudge(false);
+                    self.lane_moved = true;
+                }
+                RideCommand::LaneRight => {
+                    self.lane.nudge(true);
+                    self.lane_moved = true;
+                }
+                RideCommand::UsePowerup => self.activate_powerup(),
+            }
+        }
+        if riding {
             let up = Input::singleton().is_action_pressed("power_up");
             let down = Input::singleton().is_action_pressed("power_down");
             self.keys

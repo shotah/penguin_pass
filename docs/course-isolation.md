@@ -146,7 +146,7 @@ built-in folders (`penguin_pass`, `millbrook_crossing`, `redrock_caldera`, and
 | Course-check built-ins | `crates/pp-course/src/bin/pp-course-check.rs` | `--built-in` scans `godot/routes/` |
 | Debug load | `crates/pp-godot/src/game.rs` `debug_load_course` | Any registered route id via `is_route_id`, `prepare_road`, and `load_choice`; otherwise terrain preset → generated row |
 | Theme at load (Godot) | `game.rs` `theme_stem_for_choice` | JSON routes use the active session course, `prepare_road` on the choice, or `choice.theme_name()` (pack load for `Custom`) |
-| Summary metrics labels | `crates/pp-view/src/shell.rs` | `metrics_route_label` handles generated terrain ids, theme stems via theme pack `label`, and other route ids via `capitalize_words`; `metrics_record_base_name` maps `route:{id}` the same way |
+| Summary metrics labels | `crates/pp-view/src/shell/rows.rs` | `metrics_route_label` handles generated terrain ids, theme stems via theme pack `label`, and other route ids via `capitalize_words`; `metrics_record_base_name` maps `route:{id}` the same way |
 | Every-course badge set | `crates/pp-arcade/src/profile.rs` `COURSES` | `penguin_pass`, `millbrook_crossing`, `redrock_caldera`, `lonely_road`, `flat`, `rolling`, `mountain`, `desert` |
 
 **JSON routes after C3:** `crates/pp-godot/src/routes.rs` `load_all()` scans every
@@ -185,7 +185,7 @@ HUD paths that still call them.
 | Trail tint, loader, dock trees | `pp-world-mesh` upload/loader, `world/landmarks/` | Theme fields instead of closed `theme.name` branches (C5 coding) |
 | Atmosphere particles | `pp-world/src/atmosphere.rs` | `look_for_theme(theme)` from `Theme.atmosphere`; stem-only callers resolve embedded theme JSON or `Theme::builtin()` when no file loads |
 | Crowds wardrobe | `pp-place/src/crowds.rs` `CrowdClimate::for_theme` | `Theme.climate` + elevation |
-| Ride ambience | `pp-view/src/sound.rs` `ambience_for_theme`, `game.rs` | `Theme.audio` selects the mix bed |
+| Ride ambience | `pp-view/src/sound/` `ambience_for_theme`, `game.rs` | `Theme.audio` selects the mix bed |
 | Lint straight cap | `crates/pp-course/src/lint.rs` `biome_max_straight_m` | Reads `theme.lint.max_straight_m` from theme JSON; generic missing-file default (**C8** implemented) |
 
 New meshes still flow through `tools/models/`, `godot/assets/manifests/`, and

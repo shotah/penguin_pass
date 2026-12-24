@@ -375,6 +375,10 @@ expected = [
     ("24-confirm-restart", "confirm-restart", "Settings", ""),
     ("25-summary", "summary", "Settings", ""),
     ("26-pause-workout", "pause", "Settings", ""),
+    ("27-together-friends", "title", "Settings", "Friends riding"),
+    ("28-together-find", "title", "Settings", "Find a ride"),
+    ("29-pause-in-group", "pause", "Settings", ""),
+    ("30-net-riders", "net-riders", "Settings", ""),
 ]
 failed = 0
 if "MENU_SHOT_DONE" not in log:

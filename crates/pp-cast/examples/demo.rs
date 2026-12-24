@@ -49,7 +49,10 @@ fn main() {
     if options.sample {
         publish_sample(&server);
         loop {
-            std::thread::sleep(Duration::from_secs(3600));
+            for command in server.take_commands() {
+                println!("companion command: {command:?}");
+            }
+            std::thread::sleep(Duration::from_secs(1));
         }
     }
 
@@ -63,6 +66,9 @@ fn main() {
         let dt_s = now.saturating_duration_since(tick).as_secs_f64().min(0.25);
         tick = now;
         let elapsed_s = now.saturating_duration_since(started).as_secs_f64();
+        for command in server.take_commands() {
+            println!("companion command: {command:?}");
+        }
         distance_m = publish_frame(&server, &course, elapsed_s, dt_s, distance_m, &mut average);
         std::thread::sleep(step);
     }

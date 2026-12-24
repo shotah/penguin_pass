@@ -38,8 +38,8 @@ use serde_json::{Value, json};
 
 use crate::elevation::{Span, balance, print_spans};
 use crate::features::{
-    build_crossings, build_galleries, build_named_segments, build_rivers, report_crossings,
-    report_galleries,
+    build_cliffs, build_crossings, build_galleries, build_named_segments, build_rivers,
+    report_crossings, report_galleries,
 };
 
 const MIN_PLAN_CLEARANCE_220_M: f64 = 115.0;
@@ -446,6 +446,7 @@ struct CourseExtras<'a> {
     landmarks: &'a [Value],
     named_segments: &'a [Value],
     galleries: &'a [Value],
+    cliffs: &'a [Value],
     branch_roads: &'a [Value],
     rivers: &'a [Value],
 }
@@ -483,6 +484,9 @@ fn course_json(
     }
     if !extras.galleries.is_empty() {
         obj["galleries"] = json!(extras.galleries);
+    }
+    if !extras.cliffs.is_empty() {
+        obj["cliffs"] = json!(extras.cliffs);
     }
     if !extras.branch_roads.is_empty() {
         obj["branch_roads"] = json!(extras.branch_roads);
@@ -920,6 +924,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &landmarks,
         &named_segments,
     )?;
+    let cliffs = build_cliffs(&zones)?;
     let branch_roads = branches::build_branch_roads(&built, &spans, &rough_course)?;
     let (min_x, max_x, min_z, max_z) = bbox(&rough_course);
     let offset_x = -0.5 * (min_x + max_x);
@@ -936,6 +941,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             landmarks: &landmarks,
             named_segments: &named_segments,
             galleries: &galleries,
+            cliffs: &cliffs,
             branch_roads: &branch_roads,
             rivers: &rivers,
         },

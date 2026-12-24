@@ -353,7 +353,8 @@ pub fn prepare_closed_world_continue(
     ));
     let rivers = plan_rivers(&course, &field);
     let bridges = plan_bridges(&course, &field);
-    let galleries = plan_gallery_placements(&course);
+    let mut galleries = plan_gallery_placements(&course);
+    galleries.extend(crate::gallery::plan_cliff_crease_placements(&course));
     // Huts (both authored pinned huts and the Penguin Pass fallback) now spawn via `landmarks::spawn`.
     let hut = None;
     let guard_rails = if trail {

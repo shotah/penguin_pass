@@ -309,10 +309,26 @@ warmth or weathering differs.
   open valley side (`d < 0`) strictly untouched (`0.0` lift).
 - **A cliff is a named `pp-ground` face:** slope limit, toe, and crest.
   A heightfield cliff is a steep slope. Sharp `pp_cliff_*` meshes stay the
-  authored crease. `Field::cliff` and `set_cliffs` exist and sit on the
-  height stack after gallery mound fill. Authored courses do not yet call
-  `set_cliffs`. Avalanche gallery fill through `Field::fill` still raises
-  the uphill cliff beside the snowshed.
+  authored crease. Optional `cliffs` on course JSON reach `set_cliffs` on
+  closed-course load after gallery mound fill. The face follows the local
+  road. Fill stays outside the toe, and the toe band splits to 1 m so a
+  coarse triangle cannot climb onto the carriageway. The toe-to-crest
+  run is short and the face follows an S-curve: low at the road, steep
+  through the cut, then rounded down onto the granite tops. Crest
+  height stays above most packed tops, and the fill holds a back bench
+  into the hill instead of dropping off the crest. Authored faces pack
+  `pp_cliff_granite_a`, `pp_cliff_granite_b`, and `pp_cliff_granite_c`
+  crease meshes outside the toe, with independent spacing, yaw, depth,
+  and height so a helicopter view does not read as a stamped row. The
+  same random pack runs through the along-road taper at both ends.
+  Pieces stay at road height, sit back into the cut, and are scaled a
+  touch taller so the rounded mesh meets most tops, with only a few
+  poking through.
+  Alpine faces stay granite. The look is a blasted cut:
+  the road went through the buttress, and the remaining rock is the cliff.
+  Avalanche gallery
+  fill through `Field::fill` still raises the uphill cliff beside the
+  snowshed.
 
 ---
 
@@ -704,8 +720,10 @@ inlet–outlet planforms. Spatial layout, sightlines, and river planforms are
   - **Tunnel continuity** (E9): fill plus continuous terrain around the
     authored tube, meeting the wing-walls. Hole stays leftover for the
     doorway.
-  - **Course-authored cliff faces** (E10 remainder): `Field::cliff` and
-    `set_cliffs` exist; authored courses do not yet call `set_cliffs`.
+  - **Course-authored cliff placement** (E10 remainder): wiring from
+    optional `cliffs` in course JSON to `set_cliffs` is done. A draft
+    face sits on Penguin Pass `cliff-cut-traverse`; visual review of
+    that face is still open.
   - **Grass/terrain shader seams** visible as long lines in aerial grass shots.
   - A possible small **water-table pocket** near the Millbrook watermill from
     the outer basin (investigate; do not claim fixed until shots prove it).

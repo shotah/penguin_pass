@@ -7,7 +7,10 @@ use pp_session::{
     heart_zone, power_zone,
 };
 
-use crate::format::MISSING;
+use crate::format::{
+    MISSING, format_cadence_rpm, format_distance_km, format_elapsed, format_elevation_m,
+    format_grade_pct, format_grade_pct_ascii, format_heart_rate, format_power_w, format_speed_kph,
+};
 
 /// Trainer chip on the ride screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -180,13 +183,8 @@ pub fn refresh(
         dirty = true;
     }
     dirty |= write_elapsed(&mut model.elapsed, scratch, input.elapsed_s);
-    dirty |= write_km(
-        &mut model.distance,
-        scratch,
-        input.distance_m / 1000.0,
-        false,
-    );
-    dirty |= write_whole(&mut model.elevation, scratch, input.elevation_m);
+    dirty |= write_distance_km(&mut model.distance, scratch, input.distance_m, false);
+    dirty |= write_elevation(&mut model.elevation, scratch, input.elevation_m);
     dirty |= write_last_row(model, scratch, input);
     dirty |= assign_chip(&mut model.chip, chip);
     let frac = if input.w_prime_fraction.is_finite() {
@@ -318,12 +316,7 @@ fn write_last_row(model: &mut ConsoleModel, scratch: &mut String, input: &Consol
         dirty
     } else {
         let mut dirty = assign(&mut model.last_caption, "LEFT");
-        dirty |= write_km(
-            &mut model.last_value,
-            scratch,
-            input.distance_left_m / 1000.0,
-            true,
-        );
+        dirty |= write_distance_km(&mut model.last_value, scratch, input.distance_left_m, true);
         dirty |= assign(&mut model.last_unit, "km");
         dirty
     }
@@ -333,8 +326,8 @@ fn write_power(slot: &mut String, scratch: &mut String, watts: Option<f32>) -> b
     scratch.clear();
     match watts {
         Some(watts) => {
-            let shown = watts.round().clamp(0.0, 9999.0) as i32;
-            let _ = write!(scratch, "{shown}");
+            let clamped = watts.round().clamp(0.0, 9999.0);
+            scratch.push_str(&format_power_w(clamped));
         }
         None => scratch.push_str(MISSING),
     }
@@ -343,13 +336,7 @@ fn write_power(slot: &mut String, scratch: &mut String, watts: Option<f32>) -> b
 
 fn write_optional_count(slot: &mut String, scratch: &mut String, value: Option<f32>) -> bool {
     scratch.clear();
-    match value {
-        Some(value) => {
-            let shown = value.round().max(0.0) as i32;
-            let _ = write!(scratch, "{shown}");
-        }
-        None => scratch.push_str(MISSING),
-    }
+    scratch.push_str(&format_cadence_rpm(value));
     assign_scratch(slot, scratch)
 }
 
@@ -382,69 +369,55 @@ fn write_heart_zone(model: &mut ConsoleModel, input: &ConsoleInput) -> bool {
 
 fn write_heart(slot: &mut String, scratch: &mut String, bpm: Option<u8>) -> bool {
     scratch.clear();
-    match bpm {
-        Some(bpm) => {
-            let _ = write!(scratch, "{bpm}");
-        }
-        None => scratch.push_str(MISSING),
-    }
+    scratch.push_str(&format_heart_rate(bpm));
     assign_scratch(slot, scratch)
 }
 
 fn write_speed(slot: &mut String, scratch: &mut String, kph: f32) -> bool {
     scratch.clear();
-    let kph = if kph.is_finite() { kph.max(0.0) } else { 0.0 };
-    if kph >= 99.95 {
-        let _ = write!(scratch, "{}", kph.round() as i32);
-    } else {
-        let _ = write!(scratch, "{kph:.1}");
-    }
+    scratch.push_str(&format_speed_kph(kph));
     assign_scratch(slot, scratch)
 }
 
 fn write_grade(shown: &mut String, ascii: &mut String, scratch: &mut String, grade: f32) -> bool {
-    let grade = if grade.is_finite() { grade } else { 0.0 };
-    let (sign, ascii_sign, magnitude) = if grade.abs() < 0.05 {
-        ("", "", 0.0)
-    } else if grade > 0.0 {
-        ("+", "+", grade)
-    } else {
-        ("\u{2212}", "-", -grade)
-    };
     scratch.clear();
-    let _ = write!(scratch, "{sign}{magnitude:.1}");
+    scratch.push_str(&format_grade_pct(grade));
     let mut dirty = assign_scratch(shown, scratch);
     scratch.clear();
-    let _ = write!(scratch, "{ascii_sign}{magnitude:.1}");
+    scratch.push_str(&format_grade_pct_ascii(grade));
     dirty |= assign_scratch(ascii, scratch);
     dirty
 }
 
 fn write_elapsed(slot: &mut String, scratch: &mut String, elapsed_s: f64) -> bool {
-    let total = elapsed_s.max(0.0).floor() as u64;
-    let hours = total / 3600;
-    let minutes = (total % 3600) / 60;
-    let seconds = total % 60;
     scratch.clear();
-    let _ = write!(scratch, "{hours}:{minutes:02}:{seconds:02}");
+    scratch.push_str(&format_elapsed(elapsed_s));
     assign_scratch(slot, scratch)
 }
 
-fn write_km(slot: &mut String, scratch: &mut String, km: f64, one_decimal: bool) -> bool {
+fn write_distance_km(
+    slot: &mut String,
+    scratch: &mut String,
+    distance_m: f64,
+    force_one_decimal: bool,
+) -> bool {
     scratch.clear();
-    let km = if km.is_finite() { km.max(0.0) } else { 0.0 };
-    if one_decimal || km >= 99.995 {
+    if force_one_decimal {
+        let km = if distance_m.is_finite() {
+            (distance_m / 1000.0).max(0.0)
+        } else {
+            0.0
+        };
         let _ = write!(scratch, "{km:.1}");
     } else {
-        let _ = write!(scratch, "{km:.2}");
+        scratch.push_str(&format_distance_km(distance_m));
     }
     assign_scratch(slot, scratch)
 }
 
-fn write_whole(slot: &mut String, scratch: &mut String, metres: f32) -> bool {
+fn write_elevation(slot: &mut String, scratch: &mut String, metres: f32) -> bool {
     scratch.clear();
-    let metres = if metres.is_finite() { metres } else { 0.0 };
-    let _ = write!(scratch, "{}", metres.round() as i32);
+    scratch.push_str(&format_elevation_m(metres));
     assign_scratch(slot, scratch)
 }
 

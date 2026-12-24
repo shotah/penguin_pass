@@ -8,18 +8,55 @@ use godot::classes::rendering_device::DataFormat;
 use godot::classes::rendering_device::TextureUsageBits;
 use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::viewport::Msaa;
-use godot::classes::{Camera3D, Node, Node3D, RenderingServer, SubViewport, SubViewportContainer};
-use godot::obj::Gd;
+use godot::classes::{
+    Camera3D, INode, Node, Node3D, RenderingServer, SubViewport, SubViewportContainer,
+};
+use godot::obj::{Base, Gd};
 use godot::prelude::*;
 use pp_session::{CastPhase, CastSnapshot, CastVideoFrame, VideoPixelFormat};
 
 use crate::hud::Hud;
+
+/// Godot node for async GPU readback callbacks. Never bound during [`crate::game::Game::process`].
+#[derive(GodotClass)]
+#[class(base = Node)]
+struct TvCastReadbackSink {
+    base: Base<Node>,
+    queued: VecDeque<PackedByteArray>,
+}
+
+#[godot_api]
+impl INode for TvCastReadbackSink {
+    fn init(base: Base<Node>) -> Self {
+        Self {
+            base,
+            queued: VecDeque::new(),
+        }
+    }
+}
+
+#[godot_api]
+impl TvCastReadbackSink {
+    #[func]
+    fn on_readback(&mut self, data: PackedByteArray) {
+        self.queued.push_back(data);
+    }
+
+    fn clear_queued(&mut self) {
+        self.queued.clear();
+    }
+
+    fn take_queued(&mut self) -> VecDeque<PackedByteArray> {
+        std::mem::take(&mut self.queued)
+    }
+}
 
 /// Owns the shared viewport, its interactive local mirror and readback pacing.
 #[derive(Default)]
 pub struct TvCastRig {
     sub_viewport: Option<Gd<SubViewport>>,
     cast_camera: Option<Gd<Camera3D>>,
+    readback_sink: Option<Gd<TvCastReadbackSink>>,
     size: (u32, u32),
     mirror: Option<Gd<SubViewportContainer>>,
     accum_s: f64,
@@ -30,10 +67,27 @@ pub struct TvCastRig {
 
 impl TvCastRig {
     /// Keep the TV viewport, HUD, and capture path aligned with Cast session state.
+    /// Turn queued async readbacks into frames. Call before [`Self::sync`].
+    pub fn drain_completed_frames(&mut self) -> Vec<CastVideoFrame> {
+        let queued = match self.readback_sink.as_mut() {
+            Some(sink) => sink.bind_mut().take_queued(),
+            None => return Vec::new(),
+        };
+        let mut frames = Vec::new();
+        for data in queued {
+            if self.in_flight.is_empty() {
+                continue;
+            }
+            if let Some(frame) = self.on_frame_data(data) {
+                frames.push(frame);
+            }
+        }
+        frames
+    }
+
     pub fn sync(
         &mut self,
         game_node: &mut Gd<Node3D>,
-        game_gd: &Gd<crate::game::Game>,
         hud: Option<&mut Gd<Hud>>,
         camera_state: Option<(Transform3D, f32, f32, f32)>,
         cast: &CastSnapshot,
@@ -76,7 +130,7 @@ impl TvCastRig {
             return None;
         }
         self.accum_s %= interval;
-        self.capture_frame(game_gd)
+        self.capture_frame()
     }
 
     /// Finish an async GPU readback started by [`Self::sync`].
@@ -115,6 +169,10 @@ impl TvCastRig {
         self.cast_camera = None;
         self.size = (0, 0);
         self.accum_s = 0.0;
+        self.in_flight.clear();
+        if let Some(sink) = self.readback_sink.as_mut() {
+            sink.bind_mut().clear_queued();
+        }
     }
 
     pub fn is_active(&self) -> bool {
@@ -128,6 +186,12 @@ impl TvCastRig {
         width: u32,
         height: u32,
     ) {
+        if self.readback_sink.is_none() {
+            let mut sink = TvCastReadbackSink::new_alloc();
+            sink.set_name("TvCastReadbackSink");
+            game_node.add_child(&sink);
+            self.readback_sink = Some(sink);
+        }
         if self.sub_viewport.is_none() {
             let mut sub_vp = SubViewport::new_alloc();
             sub_vp.set_name("TvCastViewport");
@@ -169,8 +233,9 @@ impl TvCastRig {
         }
     }
 
-    fn capture_frame(&mut self, game_gd: &Gd<crate::game::Game>) -> Option<CastVideoFrame> {
+    fn capture_frame(&mut self) -> Option<CastVideoFrame> {
         let sub_vp = self.sub_viewport.as_ref()?;
+        let sink = self.readback_sink.as_ref()?;
         let rs = RenderingServer::singleton();
         if let Some(mut rd) = rs.get_rendering_device() {
             let vp_tex = rs.viewport_get_texture(sub_vp.get_viewport_rid());
@@ -186,7 +251,7 @@ impl TvCastRig {
                     && (fmt.get_usage_bits().ord() & copy_from) != 0
                     && let Some(format) = rd_format_to_video(fmt.get_format())
                 {
-                    let cb = Callable::from_object_method(game_gd, "on_tv_cast_frame");
+                    let cb = Callable::from_object_method(sink, "on_readback");
                     if rd.texture_get_data_async(rd_tex, 0, &cb) == godot::global::Error::OK {
                         self.in_flight.push_back((width, height, format));
                         return None;

@@ -5,7 +5,7 @@ and are covered by that crate's tests: messages, the host and client
 rooms, the in-memory pipe, clock sync, smoothing, results, and bot
 names on a snapshot. Ride-together rows, the lobby, the address line,
 the nearby-riders list, and the toasts live in
-[`crates/pp-view/src/together.rs`](../crates/pp-view/src/together.rs)
+[`crates/pp-view/src/together/`](../crates/pp-view/src/together/)
 and are covered by that module's tests. The session seam is in
 [`crates/pp-session/src/room.rs`](../crates/pp-session/src/room.rs).
 The session owns an optional `Lobby` backend and polls it without
@@ -22,7 +22,7 @@ and summary results; launch flags and `PENGUIN_PASS_NET` logging are in
 
 ### Built
 
-- [`pp-net`](../crates/pp-net): wire codec, `HostRoom` / `ClientRoom`, clock
+- [`pp-net`](../crates/pp-net) [`room/`](../crates/pp-net/src/room/): wire codec, `HostRoom` / `ClientRoom`, clock
   sync, smoothing, memory pipe, `Lobby` trait, direct UDP (`direct.rs`,
   default port 7979, `renet_netcode`), LAN mDNS (`lan.rs`,
   `_penguinpass._udp.local.`, `mdns-sd`), hand-over blob.
@@ -260,9 +260,9 @@ carry a timestamp and are projected forward along the road (see
 | `pp-net` | Built. No Godot, no Steam. Message types and `postcard` encoding. `HostRoom` and `ClientRoom` over `renet`. Roster, clock sync, smoothing, results, bot names. `DirectLobby` implements `Lobby` for UDP and mDNS. An in-memory pipe backs the crate tests. |
 | `pp-steam` | Built. The only crate that links `libsteam_api`. Steam lobbies, invites, friends, rich presence, overlay join callbacks, owner polling, and `renet_steam` transports. `SteamLobby` implements `Lobby` and embeds `DirectLobby` for address joins. Loaded in Godot only when built with `STEAM=1 ./x build`. |
 | `pp-session` | Connected. Owns an optional room and an optional lobby. Each tick polls both without blocking. Public API: `set_lobby`, `together_*`, `together()`, `host_fake_riders`, and the existing `host_room` / `join_room` seam. Guests keep their own settings after they leave. |
-| `pp-bots` | The host still simulates the cast; each bot holds its own watts so guests see stable names and spacing instead of a pack tracking the host's power. |
+| `pp-bots` | The host still simulates the cast. The host scales pack watts from its FTP, rider mass, and `bot_power_pct` while each bot keeps its relative cast watts; guests see stable names and spacing instead of a pack tracking the host's live power. |
 | `pp-course` | Later: start a `Ride` at a distance other than zero. |
-| `pp-view` | Ride-together rows, the lobby, the address line, nearby strings, and toasts are in `together.rs`. `feed_from_status`, `net_status_line`, and launch flags including `--net-autostart` are wired and tested. |
+| `pp-view` | Ride-together rows, the lobby, the address line, nearby strings, and toasts are in `together/`. `feed_from_status`, `net_status_line`, and launch flags including `--net-autostart` are wired and tested. |
 | `pp-godot` | `install_lobby` tries `SteamLobby` when the `steam` feature is on, else `DirectLobby::with_lan_discovery`. Title ride-together UI, launch flags, countdown overlay, `PENGUIN_PASS_NET` logging, and remote humans in `BotField`. |
 
 `pp-session` depends on `pp-net` only. It never names Steam. That

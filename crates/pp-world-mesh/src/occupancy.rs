@@ -215,7 +215,10 @@ fn check_road_models(
         findings.extend(scatter_violations(course, field, theme, placed));
     }
     let _bridges = plan_bridges(course, field);
-    for piece in plan_gallery_placements(course) {
+    for piece in plan_gallery_placements(course)
+        .into_iter()
+        .chain(crate::gallery::plan_cliff_crease_placements(course))
+    {
         if prop_spans_carriageway(piece.prop_id, kits.as_ref()) {
             continue;
         }

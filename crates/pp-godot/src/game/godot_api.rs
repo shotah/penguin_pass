@@ -885,14 +885,6 @@ impl Game {
         }
     }
 
-    /// Async GPU readback for a TV cast frame delivered the raw texels.
-    #[func]
-    fn on_tv_cast_frame(&mut self, data: PackedByteArray) {
-        if let Some(frame) = self.tv_cast.on_frame_data(data) {
-            self.session().push_tv_cast_frame(frame);
-        }
-    }
-
     /// The folder picker chose a directory.
     #[func]
     fn on_music_dir(&mut self, dir: GString) {
@@ -994,5 +986,33 @@ impl Game {
         if let Some(launch) = self.launch.as_mut() {
             launch.settings_path = PathBuf::from(path.to_string());
         }
+    }
+
+    /// Shot lobby with Steam hub caps and canned friends or listings.
+    #[func]
+    pub fn debug_install_shot_lobby(&mut self) {
+        self.install_shot_lobby();
+    }
+
+    /// Scripted group ride for in-group menu shots.
+    #[func]
+    pub fn debug_prepare_group_ride(&mut self, count: i64) {
+        self.prepare_group_ride_for_shot(count);
+    }
+
+    /// Row labels on the active shell list (pause, net riders, …).
+    #[func]
+    pub fn debug_shell_rows(&mut self) -> PackedStringArray {
+        let mut out = PackedStringArray::new();
+        for row in self.shell_rows_for_script() {
+            out.push(&row);
+        }
+        out
+    }
+
+    /// Focus a pause or net-riders row by label.
+    #[func]
+    pub fn debug_focus_shell_row(&mut self, label: GString) {
+        self.focus_shell_row_for_script(&label.to_string());
     }
 }

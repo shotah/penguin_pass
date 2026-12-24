@@ -173,6 +173,7 @@ pub struct PreparedGalleryPiece {
     pub position: [f32; 3],
     pub yaw: f32,
     pub pitch: f32,
+    pub scale_y: f32,
     pub scale_z: f32,
     /// Authored travel distance used when the piece was placed (gallery centre or portal).
     pub distance_m: f64,

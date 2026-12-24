@@ -11,6 +11,8 @@ pub enum CameraMode {
     Handlebar,
     Drone,
     Helicopter,
+    /// Tour/debug helicopter that looks back down the road.
+    HelicopterBack,
 }
 
 impl CameraMode {
@@ -22,7 +24,7 @@ impl CameraMode {
             Self::Scenic => Self::Handlebar,
             Self::Handlebar => Self::Drone,
             Self::Drone => Self::Helicopter,
-            Self::Helicopter => Self::Chase,
+            Self::Helicopter | Self::HelicopterBack => Self::Chase,
         }
     }
 
@@ -35,10 +37,11 @@ impl CameraMode {
             Self::Handlebar => "Handlebars",
             Self::Drone => "Drone",
             Self::Helicopter => "Helicopter",
+            Self::HelicopterBack => "Helicopter back",
         }
     }
 
-    /// `chase`, `scenic`, `tv`, `broadcast`, `first`, `handlebar`, `handlebars`, `drone`, `helicopter`.
+    /// `chase`, `scenic`, `tv`, `broadcast`, `first`, `handlebar`, `handlebars`, `drone`, `helicopter`, `helicopter-back`.
     /// Anything else is `None`. Lowercase only.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
@@ -48,6 +51,7 @@ impl CameraMode {
             "first" | "handlebar" | "handlebars" => Some(Self::Handlebar),
             "drone" => Some(Self::Drone),
             "helicopter" => Some(Self::Helicopter),
+            "helicopter-back" => Some(Self::HelicopterBack),
             _ => None,
         }
     }
@@ -883,6 +887,22 @@ pub fn helicopter_frame() -> AerialFrame {
     }
 }
 
+/// High follow that looks back down the road, for cliff-exit review shots.
+#[must_use]
+pub fn helicopter_back_frame() -> AerialFrame {
+    AerialFrame {
+        right_m: 12.0,
+        up_m: 36.0,
+        back_m: -42.0,
+        look_right_m: 0.0,
+        look_up_m: 1.2,
+        look_ahead_m: -88.0,
+        look_slope_follow: 1.0,
+        fov: 54.0,
+        roll_rad: 0.0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -894,6 +914,7 @@ mod tests {
         assert_eq!(CameraMode::Handlebar.next(), CameraMode::Drone);
         assert_eq!(CameraMode::Drone.next(), CameraMode::Helicopter);
         assert_eq!(CameraMode::Helicopter.next(), CameraMode::Chase);
+        assert_eq!(CameraMode::HelicopterBack.next(), CameraMode::Chase);
     }
 
     #[test]
@@ -924,6 +945,10 @@ mod tests {
         assert_eq!(
             CameraMode::from_name("helicopter"),
             Some(CameraMode::Helicopter)
+        );
+        assert_eq!(
+            CameraMode::from_name("helicopter-back"),
+            Some(CameraMode::HelicopterBack)
         );
     }
 
@@ -1339,6 +1364,9 @@ mod tests {
         assert!(heli.up_m > drone.up_m);
         assert!(heli.look_ahead_m > 0.0);
         assert!((heli.look_slope_follow - 1.0).abs() < 1.0e-4);
+        let back = helicopter_back_frame();
+        assert!(back.look_ahead_m < 0.0);
+        assert!(back.back_m < 0.0);
     }
 
     #[test]

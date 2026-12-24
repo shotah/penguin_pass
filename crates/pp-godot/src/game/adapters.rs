@@ -98,9 +98,9 @@ pub(crate) fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
 
 pub(crate) fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, String)> {
     let speed = if totals.elapsed_s > 0.5 {
-        format!("{:.1}", totals.distance_m / totals.elapsed_s * 3.6)
+        pp_view::format::format_speed_kph((totals.distance_m / totals.elapsed_s * 3.6) as f32)
     } else {
-        "—".to_owned()
+        pp_view::format::MISSING.to_owned()
     };
     let lap_times: Vec<(u32, f64)> = totals
         .laps
@@ -110,20 +110,29 @@ pub(crate) fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, 
     let mut figures = vec![
         (
             "Time".to_owned(),
-            pp_view::format::format_clock(totals.elapsed_s),
+            pp_view::format::format_elapsed(totals.elapsed_s),
         ),
         (
             "Distance".to_owned(),
-            format!("{:.2} km", totals.distance_m / 1000.0),
+            format!(
+                "{} km",
+                pp_view::format::format_distance_km(totals.distance_m)
+            ),
         ),
-        ("Climbing".to_owned(), format!("{:.0} m", totals.ascent_m)),
+        (
+            "Climbing".to_owned(),
+            format!("{} m", pp_view::format::format_elevation_m(totals.ascent_m)),
+        ),
         (
             "Average power".to_owned(),
-            format!("{:.0} W", totals.average_power_w),
+            format!(
+                "{} W",
+                pp_view::format::format_power_w(totals.average_power_w)
+            ),
         ),
         (
             "Best power".to_owned(),
-            format!("{:.0} W", totals.max_power_w),
+            format!("{} W", pp_view::format::format_power_w(totals.max_power_w)),
         ),
         ("Average speed".to_owned(), format!("{speed} km/h")),
         (
@@ -141,7 +150,7 @@ pub(crate) fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, 
         if let Some(watts) = result.ramp_test_ftp_w.filter(|watts| watts.is_finite()) {
             figures.push((
                 "Estimated FTP".to_owned(),
-                format!("{:.0} W", watts.round()),
+                format!("{} W", pp_view::format::format_power_w(watts)),
             ));
         }
     }

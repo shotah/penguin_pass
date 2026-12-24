@@ -4,9 +4,11 @@
 > open. Built-in river **planforms** were re-authored as world-length,
 > downhill runs in `route.json` ([course-lessons.md](course-lessons.md)
 > section 23); **crevasse/gorge world length** (E8 remainder) is still
-> open. **Tunnel continuity** (E9) is open. **Cliff face** (E10) is
-> partial: `Field::cliff` names toe, crest, and slope limit on the
-> height stack; authored courses do not yet call `set_cliffs`.
+> open. **Tunnel continuity** (E9) is open. **Cliff face** (E10) wiring
+> landed: optional `cliffs` in course JSON, parse, reverse, and
+> `closed_course_field` calls `set_cliffs` after gallery fill. A draft
+> face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual
+> review of that face.
 > Course load stays non-blocking. `Field::height` stays the ground
 > authority.
 
@@ -147,9 +149,19 @@ masonry, with the fill meeting the wing-walls, is still open (E9).
 
 **Cliffs.** A heightfield cliff is a steep slope. Sharp `pp_cliff_*`
 meshes stay the authored crease. `Field::cliff` names the face: slope
-limit, toe, and crest, applied after gallery mound fill. Avalanche
-galleries still fill an uphill cliff through `Field::fill`. Authored
-courses do not yet call `set_cliffs` (E10 remainder).
+limit, toe, and crest, applied after gallery mound fill. The face
+follows the local road, fill stays outside the toe, and terrain quads
+beside the face split to 1 m so a coarse triangle cannot climb onto
+the carriageway. The face follows an S-curve on a short toe-to-crest
+run: low at the road, steep through the cut, then rounded down onto
+the packed granite tops.
+Past the crest the fill holds a back bench into the hill instead of
+dropping to natural ground. Authored faces pack `pp_cliff_granite_a`,
+`pp_cliff_granite_b`, and `pp_cliff_granite_c` crease meshes outside
+the toe, with varied yaw and height. The same random pack runs
+through the along-road taper at both ends, planted at road height and
+scaled so the face mesh buries most tops. Avalanche galleries still fill
+an uphill cliff through `Field::fill`.
 
 **Interactions.** Order matters. A river under a bridge, a pad beside a
 creek, a tunnel over a lower road, a branch road across a bank: each
@@ -244,11 +256,11 @@ and portal look waits for Gemini after the height contract is true.
 | **E7** | Cross features | **Done.** Height stack agreement, pad beside creek, river under a bridge notch, tunnel over a lower road, and branch road across a river bank have tests. Interior tunnel samples stay out of the roadbed so the upper road stays clear. The main road stays protected while a branch grades into carved bank ground. | `CRATE=pp-ground ./x test` |
 | **E8** | World-length rivers and crevasses | **Partial.** River planforms in built-in `route.json` are re-authored as world-length, downhill centrelines through each crossing. **Open:** crevasse/gorge world length (viaduct notches that still open and close around the abutments). | Course and world docs; crevasse carve work; bridge left/right aerials |
 | **E9** | Tunnel continuity | Open. A tunnel is fill plus continuous terrain around the authored `pp_rock_tunnel_*` tube. The heightfield fills the mountain over the road and meets the wing-walls. Hole stays leftover for the doorway the heightfield cannot close. | Tunnel shots from outside and inside; gallery tests |
-| **E10** | Cliff face | **Partial.** `Field::cliff` names the face: slope limit, toe, crest, applied after gallery mound fill. A heightfield cliff is a steep slope. Sharp `pp_cliff_*` meshes stay the authored crease. **Open:** authored courses do not yet call `set_cliffs`. | Cliff shots; ground tests |
+| **E10** | Cliff face | **Partial.** Wiring done: optional `cliffs` on course JSON, parse and reverse in `pp-course`, `cliffs_for_course` and `set_cliffs` in `closed_course_field` after gallery fill. `Field::cliff` names slope limit, toe, and crest. Sharp `pp_cliff_*` meshes stay the authored crease. A draft face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual review of that face. | Cliff shots; ground tests |
 
 Suggested remaining order: **E8** crevasse/gorge length (river planforms
 are in `route.json`), then **E9** tunnel continuity, then **E10**
-course-authored cliff faces, then **E6** only if shots still show dirt
+route placement for an authored cliff, then **E6** only if shots still show dirt
 over water. Hole stays leftover.
 
 Do not start E8 by treating a bridge stub as the river. If a shipped

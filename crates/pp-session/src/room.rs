@@ -10,7 +10,6 @@ use pp_net::{
     Visibility,
 };
 
-#[cfg(test)]
 use pp_net::{JoinTarget, Lobby, LobbyEvent, PeerId, RideFilter, RideSummary};
 
 fn default_rules() -> Rules {
@@ -438,6 +437,117 @@ impl FakeRiders {
                     flags: pp_net::RiderFlags::default(),
                 },
             ));
+        }
+    }
+}
+
+/// Headless [`Lobby`] for menu screenshots: Steam hub caps with canned friends
+/// and listings. No sockets, Steam, or public network.
+pub struct ShotLobby {
+    events: std::collections::VecDeque<LobbyEvent>,
+    friends: Vec<Friend>,
+    listings: Vec<LobbyListing>,
+    in_lobby: bool,
+    hosting: bool,
+}
+
+impl ShotLobby {
+    /// Friends and an open ride for headless menu captures.
+    #[must_use]
+    pub fn menu_shots() -> Self {
+        Self {
+            events: std::collections::VecDeque::new(),
+            friends: vec![
+                Friend {
+                    id: 1001,
+                    name: "Bea".to_owned(),
+                },
+                Friend {
+                    id: 1002,
+                    name: "Cal".to_owned(),
+                },
+            ],
+            listings: vec![LobbyListing {
+                lobby: 42_001,
+                pp: 1,
+                proto: pp_net::PROTOCOL_VERSION,
+                build: env!("CARGO_PKG_VERSION").to_owned(),
+                mode: "ride".to_owned(),
+                state: "gathering".to_owned(),
+                course: "Penguin Pass".to_owned(),
+                km: 10,
+                ascent: 420,
+                fingerprint: 0,
+                pace: 2.5,
+                riders: 2,
+                max_riders: 16,
+                address: None,
+            }],
+            in_lobby: false,
+            hosting: false,
+        }
+    }
+}
+
+impl Lobby for ShotLobby {
+    fn poll(&mut self) -> Vec<LobbyEvent> {
+        self.events.drain(..).collect()
+    }
+
+    fn host(&mut self, _rules: &Rules, _visibility: Visibility) {
+        if self.in_lobby {
+            self.events.push_back(LobbyEvent::Failed(
+                "Leave the current ride first.".to_owned(),
+            ));
+            return;
+        }
+        self.in_lobby = true;
+        self.hosting = true;
+        self.events.push_back(LobbyEvent::Joined);
+    }
+
+    fn join(&mut self, _target: JoinTarget) {
+        if self.in_lobby {
+            self.events.push_back(LobbyEvent::Failed(
+                "Leave the current ride first.".to_owned(),
+            ));
+            return;
+        }
+        self.in_lobby = true;
+        self.events.push_back(LobbyEvent::Joined);
+    }
+
+    fn leave(&mut self) {
+        self.in_lobby = false;
+        self.hosting = false;
+        self.events.push_back(LobbyEvent::Left);
+    }
+
+    fn list(&mut self, _filter: &RideFilter) {
+        self.events
+            .push_back(LobbyEvent::Listed(self.listings.clone()));
+    }
+
+    fn invite(&mut self, _friend: PeerId) {}
+
+    fn friends(&self) -> Vec<Friend> {
+        self.friends.clone()
+    }
+
+    fn publish(&mut self, _summary: &RideSummary) {}
+
+    fn take_host_io(&mut self) -> Option<Box<dyn HostIo>> {
+        None
+    }
+
+    fn take_client_io(&mut self) -> Option<Box<dyn ClientIo>> {
+        None
+    }
+
+    fn caps(&self) -> LobbyCaps {
+        LobbyCaps {
+            steam: true,
+            direct: true,
         }
     }
 }

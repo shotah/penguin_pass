@@ -278,10 +278,7 @@ impl Session {
             self.group.on_ride_start(
                 course,
                 &choice,
-                BotConfig {
-                    count,
-                    all_riders: self.settings.bot_riders == "all",
-                },
+                self.bot_config(count),
                 ftp_w,
                 peaks,
                 dir.as_deref(),
@@ -325,6 +322,14 @@ impl Session {
         let offset_s = self.utc_offset_s;
         for event in self.play_state.finish(&frame, ascent_m, offset_s) {
             self.events.push(event);
+        }
+    }
+
+    pub(in crate::session) fn bot_config(&self, count: u8) -> BotConfig {
+        BotConfig {
+            count,
+            all_riders: self.settings.bot_riders == "all",
+            power_scale: self.settings.bot_power_scale(),
         }
     }
 

@@ -46,6 +46,8 @@ pub enum DirectError {
 }
 
 /// Parse an IPv4 address with an optional port. Uses [`DEFAULT_PORT`] when absent.
+/// Trims surrounding whitespace. Rejects port 0 and non-IPv4 forms (including
+/// leading-zero octets rejected by the standard parser).
 pub fn parse_address(text: &str) -> Option<SocketAddr> {
     let text = text.trim();
     if text.is_empty() {
@@ -56,7 +58,10 @@ pub fn parse_address(text: &str) -> Option<SocketAddr> {
     } else {
         format!("{text}:{DEFAULT_PORT}").parse().ok()
     }?;
-    matches!(parsed.ip(), std::net::IpAddr::V4(_)).then_some(parsed)
+    if !matches!(parsed.ip(), std::net::IpAddr::V4(_)) || parsed.port() == 0 {
+        return None;
+    }
+    Some(parsed)
 }
 
 /// Bind a UDP host on `0.0.0.0:port`. Port `0` lets the OS choose.
@@ -528,6 +533,29 @@ mod address_tests {
     #[test]
     fn parse_rejects_empty_and_ipv6() {
         assert!(parse_address("").is_none());
+        assert!(parse_address("   ").is_none());
         assert!(parse_address("::1").is_none());
+        assert!(parse_address("localhost").is_none());
+        assert!(parse_address("127.0.0.1abc").is_none());
+    }
+
+    #[test]
+    fn parse_trims_surrounding_whitespace() {
+        let addr = parse_address(" 127.0.0.1 ").expect("trimmed ipv4");
+        assert_eq!(addr, SocketAddr::from((Ipv4Addr::LOCALHOST, DEFAULT_PORT)));
+    }
+
+    #[test]
+    fn parse_rejects_port_zero_and_rust_ipv4_leading_zeros() {
+        assert!(parse_address("127.0.0.1:0").is_none());
+        assert!(parse_address("027.0.0.1").is_none());
+        assert!(parse_address("01.02.03.04").is_none());
+    }
+
+    #[test]
+    fn parse_rejects_bad_port_and_host() {
+        assert!(parse_address("127.0.0.1:65536").is_none());
+        assert!(parse_address("10.0.0.2:").is_none());
+        assert!(parse_address("256.0.0.1").is_none());
     }
 }

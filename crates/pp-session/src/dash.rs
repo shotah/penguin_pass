@@ -10,7 +10,9 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 
-use pp_cast::{CastConfig, CastServer, CourseProfile, HlsSlot, ProfilePoint as CastPoint};
+use pp_cast::{
+    CastConfig, CastServer, CourseProfile, HlsSlot, ProfilePoint as CastPoint, RideCommand,
+};
 use pp_core::Telemetry;
 use pp_course::{Course, PathSample};
 
@@ -40,6 +42,10 @@ pub trait DashboardHost: Send {
     fn cast_stream_url_for_peer(&self, _host: &str, _port: u16) -> Option<String> {
         None
     }
+
+    fn take_commands(&self) -> Vec<RideCommand> {
+        Vec::new()
+    }
 }
 
 impl DashboardHost for CastServer {
@@ -65,6 +71,10 @@ impl DashboardHost for CastServer {
 
     fn cast_stream_url_for_peer(&self, host: &str, port: u16) -> Option<String> {
         CastServer::cast_stream_url_for_peer(self, host, port)
+    }
+
+    fn take_commands(&self) -> Vec<RideCommand> {
+        CastServer::take_commands(self)
     }
 }
 

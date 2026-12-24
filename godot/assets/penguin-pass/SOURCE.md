@@ -245,11 +245,13 @@ Previews: `tools/models/previews/pp_deadwood_lineup.png`,
 `tools/models/previews/pp_deadwood_detail.png`, and
 `tools/models/previews/pp_deadwood_roots.png`.
 
-## Cliff outcrops (`pp_cliff_granite_a`, `pp_cliff_granite_b`, `pp_cliff_sandstone_a`)
+## Cliff outcrops (`pp_cliff_granite_a`, `pp_cliff_granite_b`, `pp_cliff_granite_c`, `pp_cliff_sandstone_a`)
 
-Exported from `tools/models/pp_rocks.py` as large buttress shapes (464–632
-triangles, −5.5 m buried skirts). Alpine and desert themes place them on sparse
-high-slope cliff scatter layers.
+Exported from `tools/models/pp_rocks.py` as large buttress shapes
+(−5.5 m buried skirts). `pp_cliff_granite_c` is a granite clone of
+`pp_cliff_granite_b` with a split-crown silhouette. Alpine and desert
+themes place the original outcrops on sparse high-slope cliff scatter
+layers.
 
 ## Desert flora (`pp_saguaro_1`, `pp_saguaro_2`, `pp_desert_arch`)
 

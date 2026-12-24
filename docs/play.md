@@ -225,7 +225,9 @@ ride, HUD and stereo audio. The Cast row shows **Real-time mirroring** or
 **Buffered HLS**. Mirroring skips old pictures to keep up. Start with
 **Settings → Cast delay** off, especially if switching from HLS. Increase
 it only if trainer resistance arrives before the hill. It has no effect
-on Steam Link. Use **Stop casting** on the Cast page to switch back.
+on Steam Link. Use **Stop casting** on the Cast page to switch back. If Cast
+errors mid-ride, open the Cast page again and use **Reset Cast** to reconnect
+the last TV without ending the ride.
 This requires FFmpeg; see [Google Cast](google-cast.md) for codecs,
 network requirements and playback delay.
 

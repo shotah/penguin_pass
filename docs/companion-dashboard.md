@@ -43,12 +43,16 @@ to open the page.
 
 ## What the page shows
 
-The layout matches the game UI. Power is the large number on the left,
-coloured by zone once the game has sent an FTP. Speed, grade, cadence,
-and heart rate sit beside it. Time, distance, elevation, and lap are
-across the top on a wide screen and along the bottom on a phone. Under
-the numbers is the lap profile, ridden in grey and ahead coloured by
-gradient, plus the next kilometre.
+The layout matches the game UI. Three large buttons sit at the top of
+the page on a phone held upright and on a wide or tablet landscape
+screen: `<` moves a lane left, `use` uses a powerup, and `>` moves a
+lane right. A tap posts `lane_left`, `use_powerup`, or `lane_right` to
+`/api/control`. Power is the large number on the left, coloured by zone
+once the game has sent an FTP. Speed, grade, cadence, and heart rate
+sit beside it. Time, distance, elevation, and lap are across the top on
+a wide screen and along the bottom on a phone. Under the numbers is the
+lap profile, ridden in grey and ahead coloured by gradient, plus the
+next kilometre.
 
 The page serves its own copy of Barlow Semi Condensed. Nothing is loaded
 from the internet. The font licence is at `/fonts/OFL.txt`.
@@ -72,6 +76,27 @@ the first one arrives, zones stay off and the trainer chip stays hidden.
 `GET /api/status` returns that object. The event stream sends it as an
 `event: status` message. `GET /api/telemetry` is unchanged. `GET /api/zones`
 is the power-zone and gradient table the page colours from.
+
+## Ride control
+
+A companion page can queue rider inputs for the game over HTTP. The game
+drains them on the frame loop with `CastServer::take_commands`; nothing
+blocks waiting on the network. The dashboard page uses this contract
+from the three buttons at the top.
+
+`POST /api/control` accepts JSON:
+
+```json
+{ "action": "lane_left" }
+```
+
+`action` must be one of `lane_left`, `lane_right`, or `use_powerup`. A
+missing or unknown `action` returns `400` with `Cache-Control: no-store`.
+A valid command returns `204 No Content` with the same cache header. `GET
+/api/control` returns `405 Method Not Allowed`.
+
+The same LAN and no-password limits in [Limits](#limits) apply to control
+posts: anyone who can open the dashboard URL can queue commands.
 
 ## Try it without the game
 
@@ -121,4 +146,5 @@ game view. Casting that video is a later milestone. The planned Google Cast desi
 Steam Link or Remote Play; see [play.md](play.md).
 
 There is no password. Anyone on the same LAN who has the address can open
-the page. Do not forward the port onto the internet.
+the page and can `POST` ride-control commands to `/api/control`. Do not
+forward the port onto the internet.

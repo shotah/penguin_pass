@@ -1091,4 +1091,5 @@ fn field<'a>(pairs: &'a [(String, String)], key: &str) -> &'a str {
 }
 
 #[cfg(test)]
+#[path = "lib_tests.rs"]
 mod tests;

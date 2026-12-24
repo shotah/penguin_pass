@@ -1832,6 +1832,7 @@ dependencies = [
  "btleplug",
  "futures-util",
  "mdns-sd",
+ "pp-trainer",
  "tokio",
  "uuid",
 ]

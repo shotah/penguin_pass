@@ -177,7 +177,7 @@ understory ids in `godot/assets/manifests/jungle.json` and `undergrowth.json`,
 (`pp_undergrowth.py`) — replace Quaternius grass, bush, and flower scatter ids in
 `alpine.json` and desert scrub. Large `pp_cliff_granite_a`/`b` and
 `pp_cliff_sandstone_a` outcrops (`pp_rocks.py`) sit on sparse cliff scatter
-layers. `pp_viaduct`, `pp_mount_penguin` (smooth-shaded summit and five flanking
+layers. Course-authored alpine faces also mix `pp_cliff_granite_c`. `pp_viaduct`, `pp_mount_penguin` (smooth-shaded summit and five flanking
 ridges, `origin_at_base: false`), `pp_fish`/`pp_fish_gold`, road props
 (`pp_milestone`, `pp_delineator`, `pp_segment_arch`, `pp_finish_arch`), and the
 alpine village kit (`pp_start_arch`, `pp_house_1`/`pp_house_2`, `pp_church`,

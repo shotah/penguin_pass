@@ -71,6 +71,45 @@
     gap: 0.7rem;
     min-height: 4.5rem;
   }
+  .controls {
+    display: flex;
+    gap: 1.5rem;
+    flex: 0 0 auto;
+  }
+  .ctrl {
+    flex: 1 1 0;
+    height: 5.5rem;
+    min-height: 56px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 1.5rem;
+    background: #12203F;
+    color: #F4F8FF;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 2.75rem;
+    line-height: 1;
+    cursor: pointer;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .ctrl.use {
+    background: #FFD166;
+    color: #0B1220;
+    font-size: 2.25rem;
+    letter-spacing: 0.04em;
+  }
+  .ctrl:active { opacity: 0.82; }
+  .ctrl:focus-visible {
+    outline: 0.2rem solid #FFD166;
+    outline-offset: 0.15rem;
+  }
+  .ctrl.use:focus-visible { outline-color: #F4F8FF; }
   .top-row {
     display: flex;
     align-items: center;
@@ -448,8 +487,8 @@
       animation: none;
     }
     .top, .power, .course, .foot { width: 100%; }
-    .tile { width: calc(50% - 0.375rem); height: 6.75rem; padding: 0.7rem 0.9rem; }
-    .power { height: 12.25rem; padding: 1rem; }
+    .tile { width: calc(50% - 0.375rem); height: 6.25rem; padding: 0.7rem 0.9rem; }
+    .power { height: 11.25rem; padding: 1rem; }
     .hero-num { font-size: 8rem; }
     .hero-w { font-size: 2rem; }
     .zone-name { font-size: 1.35rem; }
@@ -458,6 +497,14 @@
     .ladder { width: 1.4rem; margin-right: 0.7rem; }
     .big { font-size: 3.5rem; }
     .unit { font-size: 1.15rem; margin-top: 0.1rem; }
+    .controls { gap: 0.75rem; }
+    .ctrl {
+      height: 4rem;
+      min-height: 56px;
+      border-radius: 1rem;
+      font-size: 1.85rem;
+    }
+    .ctrl.use { font-size: 1.45rem; }
     .badge { width: 2.6rem; height: 2.6rem; }
     .brand { display: block; }
     .brand-name { font-size: 1.55rem; }
@@ -465,7 +512,7 @@
     .totals { display: none; }
     .stream { margin-left: auto; font-size: 1.05rem; }
     .trainer { display: none; }
-    .course { height: 9.5rem; }
+    .course { height: 8.5rem; }
     .course-live { flex-direction: column; width: 100%; }
     .workout {
       grid-template-columns: minmax(0, 1fr) auto;
@@ -493,6 +540,11 @@
 <body>
 <main class="board" id="board">
   <header class="top">
+    <div class="controls" role="group" aria-label="Ride control">
+      <button type="button" class="ctrl" data-action="lane_left" aria-label="Move left">&lt;</button>
+      <button type="button" class="ctrl use" data-action="use_powerup" aria-label="Use powerup">use</button>
+      <button type="button" class="ctrl" data-action="lane_right" aria-label="Move right">&gt;</button>
+    </div>
     <div class="top-row">
     <img class="badge" src="/logo.svg" alt="">
     <div class="brand">
@@ -1235,6 +1287,22 @@
     ctx.fillText("1 km", w, h - 2);
     ctx.textAlign = "left";
   }
+  function postControl(action) {
+    fetch("/api/control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: action })
+    }).then(function () {}, function () {});
+  }
+  function bindControls() {
+    var buttons = document.querySelectorAll("[data-action]");
+    var i;
+    for (i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener("click", function (ev) {
+        postControl(ev.currentTarget.getAttribute("data-action"));
+      });
+    }
+  }
   function apiUrl(path) {
     return path + "?_=" + String(Date.now());
   }
@@ -1392,6 +1460,7 @@
   });
   showStream("connecting");
   if (previewFeatures) renderStatus(null);
+  bindControls();
   connect();
   holdWake();
   document.addEventListener("visibilitychange", function () {

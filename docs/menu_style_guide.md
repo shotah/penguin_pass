@@ -43,7 +43,7 @@ and which row is focused when a screen opens.
 
 Five containers. Every screen below uses one of them.
 
-Today `screens.rs` draws 480 px cards in the top left, and `menu.rs`
+Today `screens/` draws 480 px cards in the top left, and `menu.rs`
 anchors the settings panel to the full rect (a 1208×744 box inside
 the frame). Both are retired. A two-row subpage does not get a
 1208×744 panel. A stats screen does not get a 480 px column.
@@ -157,8 +157,8 @@ last row is the exit. `Quit`, `Restart ride`, `End ride`, and
 
 Title order follows the rule above: primary action first (`Start ride`),
 ride setup and devices next, stats and preferences below them, and `Quit`
-last. See [`menu_cleanup_todo.md`](menu_cleanup_todo.md) for the exact
-proposed Title, Pause, and Settings tables.
+last. The live Title, Pause, and Settings rows are the `pp-view` enums
+and tests.
 
 Pause opens on `Resume`. Contextual ride actions sit under it. `End ride`
 is last. `Restart ride` sits immediately above `End ride` (solo only),
@@ -203,7 +203,7 @@ and inert.
 | `Join an address` | `caps.direct` |
 
 Ride Together visibility already lives in
-`pp-view/src/together.rs`. New multiplayer rows follow that table.
+`pp-view/src/together/`. New multiplayer rows follow that table.
 Disabled rows that [ui.md](ui.md) already specifies (trainer
 resistance and difficulty with no trainer) stay disabled, because
 they explain a preference that will apply once a trainer connects.
@@ -299,7 +299,7 @@ two ways.
 The other rows of the [ui.md](ui.md) number table (speed, grade,
 heart rate, weight, FTP) use the matching `format_*` function.
 A date shown on Metrics, Trends, or Progress gets one function in
-`format.rs`. Inline `format!` in `shell.rs` or in Godot is not a
+`format.rs`. Inline `format!` in `shell/rows.rs` or in Godot is not a
 second formatter.
 
 Missing values are an em dash in `dusk`, from the same module.
@@ -331,9 +331,9 @@ pools are fixed and drop the rest:
 
 | Pool | Where | Cap |
 | --- | --- | --- |
-| Shell rows | `screens.rs` `ROW_POOL` | 32 |
-| Summary figures | `screens.rs` figure labels | 14 |
-| Progress badges | `screens.rs` badge blocks | 24 |
+| Shell rows | `screens/` `ROW_POOL` | 32 |
+| Summary figures | `screens/` figure labels | 14 |
+| Progress badges | `screens/` badge blocks | 24 |
 
 Settings paints `0..MAIN_ROW_COUNT` (x count `MainRow` values).
 If the view grows and the pool does not, that is the same bug.
@@ -367,11 +367,11 @@ file only reads the view.
 
 | Decision | Module |
 | --- | --- |
-| Title, Pause, Summary, Course, Rider & bike, Metrics, Trends, Progress rows | `pp-view/src/shell.rs` |
-| Settings, pairing, Cast to TV rows | `pp-view/src/menu.rs` |
-| Ride Together rows | `pp-view/src/together.rs` |
+| Title, Pause, Summary, Course, Rider & bike, Metrics, Trends, Progress rows | `pp-view/src/shell/rows.rs`, `pp-view/src/shell/machine.rs` |
+| Settings, pairing, Cast to TV rows | `pp-view/src/menu/` |
+| Ride Together rows | `pp-view/src/together/` |
 | Numbers and dates | `pp-view/src/format.rs` |
-| Paint | `pp-godot/src/screens.rs`, `pp-godot/src/menu.rs` |
+| Paint | `pp-godot/src/screens/`, `pp-godot/src/menu.rs` |
 
 Tests and gameplay address a row by its enum (`MainRow::Quit`,
 the shell row, a together row) or by a helper that looks that enum
@@ -382,7 +382,7 @@ Before a menu change is done:
 
 | Step | Command | Look at |
 | --- | --- | --- |
-| Menu shots | `./godot/tests/menu_shot.sh` | Every affected PNG in `target/shots/menus/` |
+| Menu shots | `./godot/tests/menu_shot.sh` | Every affected PNG in `target/shots/menus/`, including ride-together **Friends riding**, **Find a ride**, in-group pause (**Riders**, **Leave group**, no **Restart ride**), and **`Screen::NetRiders`** (via `debug_install_shot_lobby` and `debug_prepare_group_ride`, no Steam or sockets) |
 | Typecheck | `./x typecheck` | Clean |
 | Lint | `./x lint` | Clean |
 | Tests | `./x test` | Clean. Narrow with `CRATE=pp-view ./x test` while iterating, then the full suite |

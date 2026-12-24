@@ -388,14 +388,8 @@ impl Session {
         let count = self.peloton_count();
         let choice = self.choice.clone();
         if let Some(course) = self.ride.course() {
-            self.group.sync_count(
-                course,
-                &choice,
-                BotConfig {
-                    count,
-                    all_riders: self.settings.bot_riders == "all",
-                },
-            );
+            self.group
+                .sync_count(course, &choice, self.bot_config(count));
         }
         let draft = self.combined_draft(&self.player_input(&before, power_w));
         let mut profile = if assisted {

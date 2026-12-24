@@ -27,8 +27,9 @@ straight. The route authors dense 6-act compression → release `zones`, 15
 pinned alpine `landmarks` (keeping `village` and `hut` pinned alongside the
 showcase resort, chapel, gondola, hay barn, and summit obelisk beats), 7 fake
 connecting `branch_roads`, 1 world-length alpine creek `rivers` channel, 2 overhead
-`galleries`, and 3 `named_segments` (`Village Creek Sprint`, `Forest Gorge
-Climb`, and `Col du Pingouin`), passing `./x course-check --strict` with zero
+`galleries`, 1 designed `cliffs` face on the `cliff-cut-traverse`, and 3
+`named_segments` (`Village Creek Sprint`, `Forest Gorge Climb`, and
+`Col du Pingouin`), passing `./x course-check --strict` with zero
 errors and zero warnings.
 
 | | |
@@ -229,7 +230,7 @@ Godot maps `user://` to
 
 Each JSON file may include optional metadata fields on the root object
 (alongside `name`, `start`, `segments`, `centerline`, `crossings`, `surfaces`,
-`rivers`, `zones`, `landmarks`, `named_segments`, and `galleries`):
+`rivers`, `zones`, `landmarks`, `named_segments`, `galleries`, and `cliffs`):
 
 | Field | Default | Valid values |
 | --- | --- | --- |
@@ -361,7 +362,7 @@ from 0 to the lap length without gaps larger than 1 mm. A road may omit
 have to cover the lap. [`Course::surface_at`] still returns a crossing deck
 surface when one wins over the bed.
 
-### Optional course logic (`zones`, `landmarks`, `named_segments`, `galleries`)
+### Optional course logic (`zones`, `landmarks`, `named_segments`, `galleries`, `cliffs`)
 
 All four arrays are optional (omitted or empty is valid, preserving full
 backwards compatibility with existing route files). Distances are in 3D
@@ -425,6 +426,24 @@ also count as visual beats in `./x course-check` (`ride-time-pacing`).
 | `length_m` | required | Finite covered length in metres (`>= 8.0`, `start_m + length_m <= length_m`) |
 | `kind` | required | `avalanche-gallery` (open-sided pillared snowshed) or `rock-tunnel` (enclosed stone barrel-vault tunnel) |
 | `open_side` | `"right"` | `right`, `left`, `vista`, or `span` — valley-facing open side for `avalanche-gallery` (ignored for `rock-tunnel`) |
+
+`cliffs` declares designed heightfield cliff faces beside the carriageway
+(`start_m >= 0.0`, `length_m >= 8.0`, `start_m + length_m <= length_m`).
+Faces may overlap each other or galleries. [`Course::reversed`] mirrors
+`start_m`, flips `left`/`right` on `side`, and keeps the slice sorted by
+`start_m`. `closed_course_field` calls `Field::set_cliffs` after gallery
+mound fill.
+
+| Field | Default | Valid values |
+| --- | --- | --- |
+| `start_m` | required | Finite 3D metres (`>= 0.0`) where the face begins |
+| `length_m` | required | Finite covered length in metres (`>= 8.0`, `start_m + length_m <= length_m`) |
+| `side` | required | `left` or `right` — rider side of the steep face |
+| `toe_m` | `7.2` | Lateral distance where the face starts rising (`> 5.2`, carriageway stays protected) |
+| `crest_m` | `9.0` | Lateral crest distance (`> toe_m`) |
+| `crest_height_m` | `16.0` | Crest height above road bed at full strength (`> 0`) |
+| `slope_limit` | `20.0` | Maximum face slope as rise/run (`> 0`, matches `CLIFF_SLOPE_LIMIT`) |
+| `fade_m` | `36.0` | Back-bench length past the crest into the hill (`> 0`) |
 
 ```json
 {

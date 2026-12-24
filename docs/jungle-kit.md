@@ -383,7 +383,7 @@ any other engine step.
 
 | Step | Worker | Exclusive writable |
 | --- | --- | --- |
-| 4 | Coding | `crates/pp-view/src/sound.rs`, `docs/sound.md` |
+| 4 | Coding | `crates/pp-view/src/sound/`, `docs/sound.md` |
 
 ## Interim JSON that can land before meshes
 
@@ -437,7 +437,7 @@ wiring slice, in the **same change** as the behaviour change:
 | `crates/pp-theme/src/theme.rs` — `the_jungle_file_parses_and_keeps_the_road_clear` | Parsed fields, scatter, horizon interim |
 | `crates/pp-place/src/crowds.rs` | Jungle crowd climate **Hot** after `climate.base` hot |
 | `crates/pp-godot/src/world/landmarks/tests.rs` | Empty jungle landmarks → kit ids |
-| `crates/pp-view/src/sound.rs` | Jungle **Tropical** bed profile |
+| `crates/pp-view/src/sound/` | Jungle **Tropical** bed profile |
 
 Docs: `art-direction.md` jungle checklist (Gemini Wave 0b + later Gemini
 visual slices), `assets.md` per mesh,

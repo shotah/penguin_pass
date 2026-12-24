@@ -13,7 +13,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -238,7 +238,7 @@ impl Drop for MdnsOpenBike {
         }
         self.notify.notify_one();
         if let Some(handle) = self.thread.take() {
-            join_timeout(handle, Duration::from_secs(3));
+            pp_trainer::bluez::join_timeout(handle, Duration::from_secs(3));
         }
     }
 }
@@ -247,35 +247,16 @@ pub(crate) fn spawn() -> Result<Box<dyn OpenBikeLink>, String> {
     Ok(Box::new(MdnsOpenBike::spawn()?))
 }
 
-fn join_timeout(handle: JoinHandle<()>, timeout: Duration) {
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = handle.join();
-        let _ = tx.send(());
-    });
-    let _ = rx.recv_timeout(timeout);
-}
-
 fn worker_main(shared: Arc<Shared>, notify: Arc<Notify>, cmd_rx: UnboundedReceiver<Cmd>) {
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .thread_name("pp-openbike-mdns-rt")
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(err) => {
-            shared.set_state(LinkState::Failed(err.to_string()));
-            return;
-        }
-    };
     let shared_run = Arc::clone(&shared);
-    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        runtime.block_on(run(shared_run, notify, cmd_rx));
-    }));
-    if panicked.is_err() {
-        shared.fail("mdns thread panicked");
-    }
+    pp_trainer::bluez::run_bluetooth_worker(
+        "pp-openbike-mdns-rt",
+        |err| shared.set_state(LinkState::Failed(err)),
+        || shared.fail("mdns thread panicked"),
+        move |runtime| {
+            runtime.block_on(run(shared_run, notify, cmd_rx));
+        },
+    );
 }
 
 async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedReceiver<Cmd>) {

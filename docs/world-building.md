@@ -42,8 +42,7 @@ Related specs that remain authoritative:
 - [course-isolation.md](course-isolation.md) — course-pack registration
   (C1–C10)
 - [assets.md](assets.md) — packs, licences, kit JSON note
-- [cleanup_todo.md](cleanup_todo.md) — file-size backlog. This document names
-  the files, not the counts.
+- [AGENTS.md](../AGENTS.md) — crate owners and the module-layout rule.
 
 ### Slice ID map
 

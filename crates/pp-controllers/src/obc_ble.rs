@@ -11,16 +11,17 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use btleplug::api::{
-    Central, CentralEvent, CharPropFlags, Manager as _, Peripheral as _, PeripheralProperties,
-    ScanFilter, WriteType,
+    Central, CentralEvent, CharPropFlags, Peripheral as _, PeripheralProperties, ScanFilter,
+    WriteType,
 };
 use btleplug::platform::{Adapter, Manager, Peripheral};
 use futures_util::StreamExt;
+use pp_trainer::bluez::{device_name, first_adapter, join_timeout, run_bluetooth_worker};
 use tokio::sync::{Notify, mpsc::UnboundedReceiver, oneshot};
 use tokio::task::JoinHandle as TokioJoin;
 use uuid::Uuid;
@@ -235,35 +236,16 @@ pub(crate) fn spawn() -> Result<Box<dyn OpenBikeLink>, String> {
     Ok(Box::new(BleOpenBike::spawn()?))
 }
 
-fn join_timeout(handle: JoinHandle<()>, timeout: Duration) {
-    let (tx, rx) = mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = handle.join();
-        let _ = tx.send(());
-    });
-    let _ = rx.recv_timeout(timeout);
-}
-
 fn worker_main(shared: Arc<Shared>, notify: Arc<Notify>, cmd_rx: UnboundedReceiver<Cmd>) {
-    let runtime = match tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .thread_name("pp-openbike-rt")
-        .build()
-    {
-        Ok(runtime) => runtime,
-        Err(err) => {
-            shared.set_state(LinkState::Failed(err.to_string()));
-            return;
-        }
-    };
     let shared_run = Arc::clone(&shared);
-    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        runtime.block_on(run(shared_run, notify, cmd_rx));
-    }));
-    if panicked.is_err() {
-        shared.fail("bluetooth thread panicked");
-    }
+    run_bluetooth_worker(
+        "pp-openbike-rt",
+        |err| shared.set_state(LinkState::Failed(err)),
+        || shared.fail("bluetooth thread panicked"),
+        move |runtime| {
+            runtime.block_on(run(shared_run, notify, cmd_rx));
+        },
+    );
 }
 
 async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedReceiver<Cmd>) {
@@ -763,11 +745,6 @@ impl Drop for FlightGuard {
     }
 }
 
-async fn first_adapter(manager: &Manager) -> Result<Adapter, String> {
-    let mut adapters = manager.adapters().await.map_err(|err| err.to_string())?;
-    adapters.pop().ok_or_else(|| "no bluetooth adapter".into())
-}
-
 async fn refresh_discovered(adapter: &Adapter, shared: &Shared) {
     let Ok(peripherals) = adapter.peripherals().await else {
         return;
@@ -800,20 +777,6 @@ fn advertises_obc(props: &PeripheralProperties) -> bool {
 
 fn advertises_obc_ids(services: &[Uuid], service_data: impl IntoIterator<Item = Uuid>) -> bool {
     services.contains(&OBC_SERVICE) || service_data.into_iter().any(|uuid| uuid == OBC_SERVICE)
-}
-
-fn device_name(props: &PeripheralProperties, id: &str) -> String {
-    props
-        .local_name
-        .clone()
-        .filter(|name| !name.is_empty())
-        .or_else(|| {
-            props
-                .advertisement_name
-                .clone()
-                .filter(|name| !name.is_empty())
-        })
-        .unwrap_or_else(|| id.to_string())
 }
 
 pub(crate) fn sort_discovered(found: &mut [DiscoveredOpenBike]) {
