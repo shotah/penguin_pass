@@ -84,13 +84,52 @@ pub struct GalleryMound {
     pub peak_height_m: f32,
 }
 
-/// Designed heightfield cliff face.
+/// Designed heightfield cliff face (course JSON `cliffs`).
 ///
-/// A cliff is a steep slope on [`Field::height`], not a vertical mesh. The
-/// face runs from [`Self::toe_m`] to [`Self::crest_m`] and never exceeds
-/// [`Self::slope_limit`].
+/// A cliff is a steep slope on [`Field::height`], not a vertical mesh.
+/// The face runs from [`Self::toe_m`] to [`Self::crest_m`] and never exceeds
+/// [`Self::slope_limit`]. Authored `pp_cliff_*` crease meshes stay separate.
 #[derive(Clone, Debug)]
 pub struct Cliff {
+    /// Centre of the face on the horizontal plane.
+    pub x: f32,
+    /// Centre north coordinate.
+    pub z: f32,
+    /// Unit road forward X.
+    pub dir_x: f32,
+    /// Unit road forward Z.
+    pub dir_z: f32,
+    /// Road elevation at centre, metres.
+    pub base_y: f32,
+    /// Road grade (`dy / d_along`) so the face follows road pitch.
+    pub slope_y: f32,
+    /// Half length along the road.
+    pub half_length_m: f32,
+    /// `0` = both sides,
+    /// `-1` = left cliff only,
+    /// `+1` = right cliff only.
+    pub cliff_side: i8,
+    /// Lateral distance where the face starts rising, metres.
+    pub toe_m: f32,
+    /// Lateral distance of the crest, metres.
+    pub crest_m: f32,
+    /// Crest height above [`Self::base_y`] at full envelope strength, metres.
+    pub crest_height_m: f32,
+    /// Maximum face slope as rise/run.
+    pub slope_limit: f32,
+    /// Lateral fade past the crest back to natural ground, metres.
+    pub fade_m: f32,
+    /// Road `[x, z]` samples along the authored face. Empty falls back to the
+    /// straight centre axis used by unit tests.
+    pub span_xz: Vec<[f32; 2]>,
+}
+
+/// Designed heightfield slope face (tests and future authored `slopes`).
+///
+/// Uses the same face math as [`Cliff`] via [`Field::slope`]. Course JSON has no
+/// `slopes` array today; [`Field::set_slopes`] stays empty on shipped loops.
+#[derive(Clone, Debug)]
+pub struct Slope {
     /// Centre of the face on the horizontal plane.
     pub x: f32,
     /// Centre north coordinate.
@@ -166,6 +205,7 @@ pub struct Field {
     pub(crate) water_table_y: Option<f32>,
     pub(crate) gallery_mounds: Vec<GalleryMound>,
     pub(crate) cliffs: Vec<Cliff>,
+    pub(crate) slopes: Vec<Slope>,
     pub(crate) branch_roads: Vec<BranchRoadPolyline>,
     pub(crate) bias_nx: i32,
     pub(crate) bias_nz: i32,
@@ -290,6 +330,7 @@ impl Field {
             water_table_y: None,
             gallery_mounds: Vec::new(),
             cliffs: Vec::new(),
+            slopes: Vec::new(),
             branch_roads: Vec::new(),
             bias_nx: 0,
             bias_nz: 0,
@@ -375,6 +416,7 @@ impl Field {
         let carved = self.with_rivers(x, z, self.with_pads(x, z, self.relief_height(x, z)));
         let stacked = self.with_gallery_mounds(x, z, self.with_notches(x, z, carved));
         let stacked = self.with_cliffs(x, z, stacked);
+        let stacked = self.with_slopes(x, z, stacked);
         self.with_branch_roads(x, z, stacked)
     }
 
@@ -399,7 +441,7 @@ impl Field {
     /// Theme [`Relief`], [`Self::relief_seed`], and zone [`cut_bias`](crate::zones) only.
     /// Vertical zero is [`relief::BASE_MAP_DATUM_M`], not centreline sample Y or
     /// [`Self::datum_y`]. Rivers, pads, notches, gallery mounds, cliffs, branch
-    /// roads, village terrace, and the road bed stay on live [`Self::height`].
+    /// roads, slope faces, village terrace, and the road bed stay on live [`Self::height`].
     #[must_use]
     pub fn base_map_height(&self, x: f32, z: f32) -> f32 {
         let dist = self.road(x, z).0;
@@ -499,7 +541,8 @@ impl Field {
     pub(crate) fn height_before_branch_roads(&self, x: f32, z: f32) -> f32 {
         let carved = self.with_rivers(x, z, self.pre_river_height(x, z));
         let stacked = self.with_gallery_mounds(x, z, self.with_notches(x, z, carved));
-        self.with_cliffs(x, z, stacked)
+        let stacked = self.with_cliffs(x, z, stacked);
+        self.with_slopes(x, z, stacked)
     }
 
     /// Terrain height at a world position.

@@ -6,8 +6,9 @@
 //! the caller chooses.
 //!
 //! The file is an indoor virtual ride: sport cycling, sub-sport virtual
-//! activity. It has no GPS position. Training sites show the ride without
-//! a map until a course has real coordinates.
+//! activity. When samples carry world position, the writer maps them onto a
+//! fixed fake GPS track in the South Pacific so training sites can draw a map.
+//! Altitude, grade, and ascent stay on the recorded course elevation.
 //!
 //! ```
 //! use pp_record::{Recorder, RideMeta, RideSample};
@@ -33,6 +34,8 @@
 //!     distance_m: 0.0,
 //!     altitude_m: 0.0,
 //!     grade_pct: 0.0,
+//!     east_m: None,
+//!     north_m: None,
 //!     lap: 1,
 //! });
 //! let activity = recorder.finish();

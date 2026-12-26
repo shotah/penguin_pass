@@ -9,7 +9,7 @@ One sample arrives every frame. The file keeps one record per second:
 | Field | What is stored |
 | --- | --- |
 | Power, cadence, heart rate | Mean of the samples in that second. A sensor that did not report is left out. Zero watts and zero cadence count. A heart rate of 0 does not. |
-| Speed, distance, altitude, grade | The last finite sample in that second. Negative speed and distance are ignored. Altitude and grade may be negative. |
+| Speed, distance, altitude, grade, world position | The last finite sample in that second. Negative speed and distance are ignored. Altitude and grade may be negative. East and north are optional game coordinates in meters; missing position stays absent. |
 | Time | The ride clock, not the wall clock of each frame. |
 
 A gap of minutes stays a gap. The missing seconds are not filled in. A sample with a non-finite or negative clock, or a clock that runs backwards, is dropped. An empty ride finishes without panicking.
@@ -24,7 +24,7 @@ Rider mass and bike mass are on `RideMeta` for the caller. They are not FIT fiel
 
 The file is FIT, written with `rustyfit`. FIT can mark the ride as cycling with sub-sport virtual activity, which is how an indoor trainer ride is labelled, and the training sites import it.
 
-There is no latitude or longitude. The courses have no real coordinates yet, so a site shows the ride without a map.
+Each riding tick, the session fills east and north from `Ride::path().position_at(lap_distance_m)` (game +X and +Z in metres). When both are finite, the writer maps them onto a fake GPS track in a remote South Pacific box. The map origin is fixed from the course title, so the same course always lands on the same island and different courses stay far enough apart for a long generated route. Latitude and longitude are not real-world coordinates; they exist so a site can draw the course shape. Recorded altitude, grade, and `total_ascent` stay on the course elevation. A ride with no position omits GPS fields, same as before.
 
 The manufacturer id is the FIT development id (255). Penguin Pass does not have an ANT+ manufacturer id. A site may show a generic device name beside "Penguin Pass".
 
@@ -54,7 +54,7 @@ Finish-line PNGs go in a `screenshots` folder next to the settings file, or next
 
 Log in on the Strava website. Open <https://www.strava.com/upload/select>, choose the `.fit` file, and save the activity. Strava's help page is [How do I get my activities to Strava?](https://support.strava.com/en-us/articles/15402066-how-do-i-get-my-activities-to-strava). The site accepts FIT, TCX, and GPX, up to 25 MB.
 
-The ride has no map. The upload reference says a file with no position is marked stationary unless the caller sets otherwise, and `sport_type=VirtualRide` on that call overrides the type in the file. Whether the website's own uploader shows this file as a virtual ride is not confirmed here.
+A ride that includes the fake GPS track should show a map on Strava. A ride with no position is still stationary on upload. The upload reference says a file with no position is marked stationary unless the caller sets otherwise, and `sport_type=VirtualRide` on that call overrides the type in the file. Whether the website's own uploader shows this file as a virtual ride is not confirmed here.
 
 ## Later, the Strava API
 
@@ -62,7 +62,7 @@ Read on 20 November 2026. No account, and no API call.
 
 `POST https://www.strava.com/api/v3/uploads` takes `data_type` of `fit`, `fit.gz`, `tcx`, `tcx.gz`, `gpx`, `gpx.gz`, or `json`. JSON is only for strength training. The call needs the `activity:write` scope. The reference is [Uploading to Strava](https://developers.strava.com/docs/uploads/).
 
-The same page says the activity type is taken from `session.sport` and `session.sub_sport`. This file sets cycling and virtual activity. `sport_type` on the upload, including `VirtualRide`, overrides that. `trainer` set to 1 forces a stationary activity. A file with no latitude or longitude is marked stationary on its own. This file has no position.
+The same page says the activity type is taken from `session.sport` and `session.sub_sport`. This file sets cycling and virtual activity. `sport_type` on the upload, including `VirtualRide`, overrides that. `trainer` set to 1 forces a stationary activity. A file with no latitude or longitude is marked stationary on its own. Rides recorded in-game carry the fake map when path position is present.
 
 The token exchange is documented on [Authentication](https://developers.strava.com/docs/authentication/). The parameters are `client_id`, `client_secret`, `code`, and `grant_type=authorization_code`. The client secret is required. The page does not mention PKCE or a code verifier. The prose says `POST https://www.strava.com/oauth/token`. The curl example on that page says `POST https://www.strava.com/api/v3/oauth/token`. `localhost` and `127.0.0.1` are allowed redirect hosts.
 
@@ -74,7 +74,7 @@ A community thread, not the API reference, says a virtual upload should use sub-
 
 ## What is not here
 
-No map coordinates. Masses are not FIT fields. The file writer does not open Bluetooth or the network. Upload is `pp-strava`, described in `docs/strava.md`.
+Masses are not FIT fields. The file writer does not open Bluetooth or the network. Upload is `pp-strava`, described in `docs/strava.md`.
 
 ## Lines for `pp-session`
 
@@ -114,6 +114,12 @@ fn record_sample(&mut self, frame: &pp_core::Telemetry) {
     let Some(recorder) = self.recorder.as_mut() else {
         return;
     };
+    let [east_m, _, north_m] = self.ride.path().position_at(frame.lap_distance_m);
+    let (east_m, north_m) = if east_m.is_finite() && north_m.is_finite() {
+        (Some(east_m), Some(north_m))
+    } else {
+        (None, None)
+    };
     recorder.push(pp_record::RideSample {
         elapsed_s: frame.elapsed_s,
         // readout is None when the link is down. telemetry would say 0 W.
@@ -124,6 +130,8 @@ fn record_sample(&mut self, frame: &pp_core::Telemetry) {
         distance_m: frame.distance_m,
         altitude_m: frame.elevation_m,
         grade_pct: frame.grade_pct,
+        east_m,
+        north_m,
         lap: frame.lap,
     });
 }

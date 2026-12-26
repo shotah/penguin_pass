@@ -43,6 +43,8 @@ fn long_enough(course: &str, seconds: u32, distance_per_second: f64) -> Activity
             distance_m: distance_per_second * elapsed,
             altitude_m: 1.0,
             grade_pct: 0.0,
+            east_m: None,
+            north_m: None,
             lap: 1,
         });
     }
@@ -70,6 +72,8 @@ fn short_rides_are_not_written() {
         speed_mps: 8.0,
         altitude_m: 0.0,
         grade_pct: 0.0,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     brief.push(RideSample {
@@ -81,6 +85,8 @@ fn short_rides_are_not_written() {
         speed_mps: 8.0,
         altitude_m: 0.0,
         grade_pct: 0.0,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     match brief.finish().write(&dir).unwrap() {
@@ -98,6 +104,8 @@ fn short_rides_are_not_written() {
         speed_mps: 1.0,
         altitude_m: 0.0,
         grade_pct: 0.0,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     far.push(RideSample {
@@ -109,6 +117,8 @@ fn short_rides_are_not_written() {
         speed_mps: 1.0,
         altitude_m: 0.0,
         grade_pct: 0.0,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     match far.finish().write(&dir).unwrap() {
@@ -191,6 +201,8 @@ fn write_offset(dir: &Path, started: SystemTime, offset_s: i32) -> PathBuf {
             distance_m: 2.0 * elapsed,
             altitude_m: 1.0,
             grade_pct: 0.0,
+            east_m: None,
+            north_m: None,
             lap: 1,
         });
     }
@@ -231,6 +243,8 @@ fn ten_minute_ride_round_trips_through_an_independent_reader() {
             distance_m: 8.0 * elapsed,
             altitude_m: elapsed as f32,
             grade_pct: 1.5,
+            east_m: None,
+            north_m: None,
             lap: 1 + second / 200,
         });
     }
@@ -304,16 +318,7 @@ fn ten_minute_ride_round_trips_through_an_independent_reader() {
             .count(),
         3
     );
-    for message in &parsed {
-        for field in message.fields() {
-            assert_ne!(field.name(), "position_lat", "{}", describe(message));
-            assert_ne!(field.name(), "position_long");
-            assert_ne!(field.name(), "start_position_lat");
-            assert_ne!(field.name(), "start_position_long");
-            assert_ne!(field.name(), "end_position_lat");
-            assert_ne!(field.name(), "end_position_long");
-        }
-    }
+    assert_no_gps_fields(&parsed);
     let names: Vec<String> = parsed
         .iter()
         .filter_map(|message| field(message, "product_name"))
@@ -350,6 +355,8 @@ fn missing_sensors_are_omitted_from_the_file() {
             distance_m: 4.0 * elapsed,
             altitude_m: 2.0,
             grade_pct: 0.0,
+            east_m: None,
+            north_m: None,
             lap: 1,
         });
     }
@@ -435,6 +442,195 @@ fn is_named(value: Option<&Value>, name: &str, code: u8) -> bool {
         Some(_) => number(value) == Some(f64::from(code)),
         None => false,
     }
+}
+
+#[test]
+fn builtin_course_titles_land_on_distinct_fake_gps_origins() {
+    let dir = temp_dir("builtin-origins");
+    let courses = [
+        "Lonely Road",
+        "Millbrook Crossing",
+        "Penguin Pass",
+        "Redrock Caldera",
+    ];
+    let mut origins: Vec<(f64, f64)> = Vec::new();
+    for course in courses {
+        let path = write_gps_course(&dir, course, 0.0, 0.0, 0.0, 0.0);
+        let (lat, lon) = course_fake_gps_origin_degrees(course);
+        assert_in_fake_ocean_box(lat, lon, course);
+        let origin = fit_origin_at_course_start(&path);
+        assert!(
+            origins.iter().all(|&(lat, lon)| {
+                (origin.0 - lat).abs() > 1e-6 || (origin.1 - lon).abs() > 1e-6
+            }),
+            "{course} collides with an earlier built-in at {origin:?}; all {origins:?}"
+        );
+        origins.push(origin);
+    }
+    assert_eq!(origins.len(), 4);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn world_position_maps_to_fake_gps_with_session_and_lap_endpoints() {
+    let dir = temp_dir("gps");
+    let alpha_a = write_gps_course(&dir, "Alpha Course", 0.0, 0.0, 2_000.0, 1_000.0);
+    let alpha_b = write_gps_course(&dir, "Alpha Course", 0.0, 0.0, 2_000.0, 1_000.0);
+    let beta = write_gps_course(&dir, "Beta Course", 0.0, 0.0, 2_000.0, 1_000.0);
+
+    let parsed_a = parse(&fs::read(&alpha_a).unwrap());
+    let start_record = parsed_a
+        .iter()
+        .filter(|message| message.kind() == MesgNum::Record)
+        .min_by_key(|record| timestamp(record))
+        .expect("first record");
+    assert!(field(start_record, "position_lat").is_some());
+    assert!(field(start_record, "position_long").is_some());
+
+    let start_a = position_pair(start_record).expect("start position");
+    let start_b = position_pair(
+        parse(&fs::read(&alpha_b).unwrap())
+            .iter()
+            .filter(|message| message.kind() == MesgNum::Record)
+            .min_by_key(|record| timestamp(record))
+            .expect("second first record"),
+    )
+    .expect("repeat start");
+    assert!((start_a.0 - start_b.0).abs() < 1e-9);
+    assert!((start_a.1 - start_b.1).abs() < 1e-9);
+
+    let start_beta = position_pair(
+        parse(&fs::read(&beta).unwrap())
+            .iter()
+            .filter(|message| message.kind() == MesgNum::Record)
+            .min_by_key(|record| timestamp(record))
+            .expect("beta first record"),
+    )
+    .expect("beta start");
+    let delta_lat = (start_a.0 - start_beta.0).abs();
+    let delta_lon = (start_a.1 - start_beta.1).abs();
+    assert!(
+        delta_lat > 0.01 || delta_lon > 0.01,
+        "different courses should land on different islands: {start_a:?} vs {start_beta:?}"
+    );
+
+    let session = parsed_a
+        .iter()
+        .find(|message| message.kind() == MesgNum::Session)
+        .expect("session");
+    assert!(field(session, "start_position_lat").is_some());
+    assert!(field(session, "start_position_long").is_some());
+    assert!(field(session, "end_position_lat").is_some());
+    assert!(field(session, "end_position_long").is_some());
+
+    let lap = parsed_a
+        .iter()
+        .find(|message| message.kind() == MesgNum::Lap)
+        .expect("lap");
+    assert!(field(lap, "start_position_lat").is_some());
+    assert!(field(lap, "start_position_long").is_some());
+    assert!(field(lap, "end_position_lat").is_some());
+    assert!(field(lap, "end_position_long").is_some());
+
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn rides_without_position_still_omit_gps() {
+    let dir = temp_dir("nogps");
+    let path = {
+        let activity = long_enough("No Gps", 60, 2.0);
+        let WriteOutcome::Written(path) = activity.write(&dir).unwrap() else {
+            panic!("ride without position is written");
+        };
+        path
+    };
+    assert_no_gps_fields(&parse(&fs::read(&path).unwrap()));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn assert_in_fake_ocean_box(lat: f64, lon: f64, course: &str) {
+    assert!(
+        (FAKE_GPS_OCEAN_LAT_MIN_DEG..=FAKE_GPS_OCEAN_LAT_MAX_DEG).contains(&lat)
+            && (FAKE_GPS_OCEAN_LON_MIN_DEG..=FAKE_GPS_OCEAN_LON_MAX_DEG).contains(&lon),
+        "{course} origin ({lat}, {lon}) is outside the fake ocean box",
+    );
+}
+
+fn fit_origin_at_course_start(path: &Path) -> (f64, f64) {
+    let parsed = parse(&fs::read(path).unwrap());
+    let start_record = parsed
+        .iter()
+        .filter(|message| message.kind() == MesgNum::Record)
+        .min_by_key(|record| timestamp(record))
+        .expect("first record");
+    position_pair(start_record).expect("start position")
+}
+
+fn write_gps_course(
+    dir: &Path,
+    course: &str,
+    start_east_m: f32,
+    start_north_m: f32,
+    end_east_m: f32,
+    end_north_m: f32,
+) -> PathBuf {
+    let mut recorder = Recorder::new(meta(course));
+    for second in 0..=60 {
+        let elapsed = f64::from(second);
+        let (east_m, north_m) = if second == 0 {
+            (Some(start_east_m), Some(start_north_m))
+        } else if second == 60 {
+            (Some(end_east_m), Some(end_north_m))
+        } else {
+            (None, None)
+        };
+        recorder.push(RideSample {
+            elapsed_s: elapsed,
+            power_w: Some(180.0),
+            cadence_rpm: Some(90.0),
+            heart_rate_bpm: Some(140),
+            speed_mps: 5.0,
+            distance_m: 2.0 * elapsed,
+            altitude_m: 10.0,
+            grade_pct: 0.0,
+            east_m,
+            north_m,
+            lap: 1,
+        });
+    }
+    let WriteOutcome::Written(path) = recorder.finish().write(dir).unwrap() else {
+        panic!("gps ride is written");
+    };
+    path
+}
+
+fn assert_no_gps_fields(parsed: &[fitparser::FitDataRecord]) {
+    for message in parsed {
+        for field in message.fields() {
+            assert_ne!(field.name(), "position_lat", "{}", describe(message));
+            assert_ne!(field.name(), "position_long");
+            assert_ne!(field.name(), "start_position_lat");
+            assert_ne!(field.name(), "start_position_long");
+            assert_ne!(field.name(), "end_position_lat");
+            assert_ne!(field.name(), "end_position_long");
+        }
+    }
+}
+
+fn position_pair(message: &fitparser::FitDataRecord) -> Option<(f64, f64)> {
+    let lat = semicircle_degrees(field(message, "position_lat"))?;
+    let lon = semicircle_degrees(field(message, "position_long"))?;
+    Some((lat, lon))
+}
+
+fn semicircle_degrees(value: Option<&Value>) -> Option<f64> {
+    let degrees = match value? {
+        Value::SInt32(v) => f64::from(*v) * 180.0 / f64::from(1_i32 << 31),
+        Value::SInt64(v) => (*v) as f64 * 180.0 / f64::from(1_i32 << 31),
+        _ => number(value)? * 180.0 / f64::from(1_i32 << 31),
+    };
+    degrees.is_finite().then_some(degrees)
 }
 
 #[test]

@@ -112,7 +112,6 @@ pub(crate) fn create_upload(
             ("data_type", "fit"),
             ("external_id", external_id),
             ("sport_type", "VirtualRide"),
-            ("trainer", "1"),
         ],
         external_id,
         &file_bytes,

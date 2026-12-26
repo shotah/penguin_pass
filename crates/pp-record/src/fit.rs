@@ -12,6 +12,7 @@ use embedded_io_adapters::std::FromStd;
 use rustyfit::Encoder;
 use rustyfit::profile::{mesgdef, typedef};
 use rustyfit::proto::{FIT, Message};
+use rustyfit::semconv;
 
 use crate::{
     Activity, ActivitySummary, LapSummary, MIN_WRITTEN_DISTANCE_M, MIN_WRITTEN_ELAPSED_S,
@@ -20,6 +21,173 @@ use crate::{
 
 const PRODUCT_PENGUIN_PASS: u16 = 1;
 const PRODUCT_NAME: &str = "Penguin Pass";
+
+/// Meters per degree of latitude (WGS84 approximation).
+const METERS_PER_DEGREE_LAT: f64 = 111_320.0;
+
+/// Remote eastern South Pacific for fake GPS islands (Point Nemo / open gyre).
+///
+/// FNV-1a of the course title picks `col` and `row` on a square grid with 1.2°
+/// pitch (~133 km per cell, enough for a ~100 km generated loop). Origins sit
+/// in empty ocean south of Pitcairn and east of the date line, away from New
+/// Zealand, Australia, and tropical archipelagos. Arbitrary titles may still
+/// collide; the grid is large enough that the four shipped built-in titles do
+/// not share a cell.
+const ORIGIN_CELL_DEG: f64 = 1.2;
+const ORIGIN_GRID_CELLS: u64 = 17;
+
+pub(crate) const FAKE_GPS_OCEAN_LAT_MIN_DEG: f64 = -50.0;
+pub(crate) const FAKE_GPS_OCEAN_LON_MIN_DEG: f64 = -140.0;
+pub(crate) const FAKE_GPS_OCEAN_LAT_MAX_DEG: f64 =
+    FAKE_GPS_OCEAN_LAT_MIN_DEG + (ORIGIN_GRID_CELLS - 1) as f64 * ORIGIN_CELL_DEG;
+/// Western Pacific date-line side of the grid (~−120°).
+pub(crate) const FAKE_GPS_OCEAN_LON_MAX_DEG: f64 =
+    FAKE_GPS_OCEAN_LON_MIN_DEG + (ORIGIN_GRID_CELLS - 1) as f64 * ORIGIN_CELL_DEG;
+
+const ORIGIN_LAT_BASE_DEG: f64 = FAKE_GPS_OCEAN_LAT_MIN_DEG;
+const ORIGIN_LON_BASE_DEG: f64 = FAKE_GPS_OCEAN_LON_MIN_DEG;
+
+#[cfg(test)]
+pub(crate) fn course_fake_gps_origin_degrees(course_name: &str) -> (f64, f64) {
+    let origin = CourseGpsOrigin::from_course_name(course_name);
+    (origin.lat_deg, origin.lon_deg)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct GpsPosition {
+    lat: i32,
+    lon: i32,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct CourseGpsOrigin {
+    lat_deg: f64,
+    lon_deg: f64,
+    meters_per_degree_lon: f64,
+}
+
+impl CourseGpsOrigin {
+    fn from_course_name(course_name: &str) -> Self {
+        let hash = fnv1a64(course_name.as_bytes());
+        let col = hash % ORIGIN_GRID_CELLS;
+        let row = (hash >> 32) % ORIGIN_GRID_CELLS;
+        let lat_deg = ORIGIN_LAT_BASE_DEG + row as f64 * ORIGIN_CELL_DEG;
+        let lon_deg = ORIGIN_LON_BASE_DEG + col as f64 * ORIGIN_CELL_DEG;
+        debug_assert!((FAKE_GPS_OCEAN_LAT_MIN_DEG..=FAKE_GPS_OCEAN_LAT_MAX_DEG).contains(&lat_deg));
+        debug_assert!((FAKE_GPS_OCEAN_LON_MIN_DEG..=FAKE_GPS_OCEAN_LON_MAX_DEG).contains(&lon_deg));
+        let lat_rad = lat_deg.to_radians();
+        let meters_per_degree_lon = METERS_PER_DEGREE_LAT * lat_rad.cos();
+        Self {
+            lat_deg,
+            lon_deg,
+            meters_per_degree_lon,
+        }
+    }
+
+    fn map(&self, east_m: f32, north_m: f32) -> Option<GpsPosition> {
+        if !east_m.is_finite() || !north_m.is_finite() {
+            return None;
+        }
+        let lat_deg = self.lat_deg + f64::from(north_m) / METERS_PER_DEGREE_LAT;
+        let lon_deg = self.lon_deg + f64::from(east_m) / self.meters_per_degree_lon;
+        let lat = semconv::to_semicircles(lat_deg)?;
+        let lon = semconv::to_semicircles(lon_deg)?;
+        Some(GpsPosition { lat, lon })
+    }
+}
+
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    const OFFSET: u64 = 14_695_981_039_346_656_037;
+    const PRIME: u64 = 1_099_511_628_211;
+    let mut hash = OFFSET;
+    for &byte in bytes {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(PRIME);
+    }
+    hash
+}
+
+fn map_record(origin: &CourseGpsOrigin, record: &RecordedSecond) -> Option<GpsPosition> {
+    let east = record.east_m?;
+    let north = record.north_m?;
+    origin.map(east, north)
+}
+
+fn first_last_mapped<'a>(
+    origin: &CourseGpsOrigin,
+    records: impl IntoIterator<Item = &'a RecordedSecond>,
+) -> (Option<GpsPosition>, Option<GpsPosition>) {
+    let mut start = None;
+    let mut end = None;
+    for record in records {
+        if let Some(position) = map_record(origin, record) {
+            if start.is_none() {
+                start = Some(position);
+            }
+            end = Some(position);
+        }
+    }
+    (start, end)
+}
+
+fn assign_position_lat_lon(message_lat: &mut i32, message_lon: &mut i32, position: GpsPosition) {
+    *message_lat = position.lat;
+    *message_lon = position.lon;
+}
+
+fn assign_session_positions(
+    message: &mut mesgdef::Session,
+    start: Option<GpsPosition>,
+    end: Option<GpsPosition>,
+) {
+    if let Some(position) = start {
+        assign_position_lat_lon(
+            &mut message.start_position_lat,
+            &mut message.start_position_long,
+            position,
+        );
+    }
+    if let Some(position) = end {
+        assign_position_lat_lon(
+            &mut message.end_position_lat,
+            &mut message.end_position_long,
+            position,
+        );
+    }
+}
+
+fn assign_lap_positions(
+    message: &mut mesgdef::Lap,
+    start: Option<GpsPosition>,
+    end: Option<GpsPosition>,
+) {
+    if let Some(position) = start {
+        assign_position_lat_lon(
+            &mut message.start_position_lat,
+            &mut message.start_position_long,
+            position,
+        );
+    }
+    if let Some(position) = end {
+        assign_position_lat_lon(
+            &mut message.end_position_lat,
+            &mut message.end_position_long,
+            position,
+        );
+    }
+}
+
+fn lap_records<'a>(activity: &'a Activity, lap: &LapSummary) -> Vec<&'a RecordedSecond> {
+    let start_s = whole_seconds(lap.start_s);
+    let end_s = whole_seconds(lap.end_s).max(start_s);
+    activity
+        .records
+        .iter()
+        .filter(|record| {
+            record.lap == lap.lap && record.elapsed_s >= start_s && record.elapsed_s <= end_s
+        })
+        .collect()
+}
 
 pub(crate) fn write_activity(activity: &Activity, dir: &Path) -> io::Result<WriteOutcome> {
     if let Some(reason) = skip_reason(activity) {
@@ -61,6 +229,8 @@ fn encode(activity: &Activity) -> io::Result<FIT> {
     let end_extra = end_offset(activity);
     let start = fit_time(start_unix)?;
     let end = unix_plus(start_unix, end_extra)?;
+    let origin = CourseGpsOrigin::from_course_name(&activity.meta.course_name);
+    let (session_start, session_end) = first_last_mapped(&origin, &activity.records);
     let mut messages = Vec::with_capacity(activity.records.len() + activity.laps.len() + 8);
     messages.push(Message::from(file_id(start)));
     messages.extend(device_messages(&activity.meta, start));
@@ -68,6 +238,7 @@ fn encode(activity: &Activity) -> io::Result<FIT> {
     for record in &activity.records {
         messages.push(Message::from(record_message(
             unix_plus(start_unix, record.elapsed_s)?,
+            &origin,
             record,
         )));
     }
@@ -76,11 +247,15 @@ fn encode(activity: &Activity) -> io::Result<FIT> {
         typedef::EventType::STOP_ALL,
     )));
     for (index, lap) in activity.laps.iter().enumerate() {
+        let lap_slice = lap_records(activity, lap);
+        let (lap_start, lap_end) = first_last_mapped(&origin, lap_slice);
         messages.push(Message::from(lap_message(
             unix_plus(start_unix, whole_seconds(lap.start_s))?,
             unix_plus(start_unix, whole_seconds(lap.end_s))?,
             index,
             lap,
+            lap_start,
+            lap_end,
         )));
     }
     messages.push(Message::from(session_message(
@@ -89,6 +264,8 @@ fn encode(activity: &Activity) -> io::Result<FIT> {
         &activity.meta,
         &activity.summary,
         activity.laps.len(),
+        session_start,
+        session_end,
     )));
     messages.push(Message::from(activity_message(end, &activity.summary)));
     Ok(FIT {
@@ -143,9 +320,20 @@ fn timer_event(when: typedef::DateTime, event_type: typedef::EventType) -> mesgd
     event
 }
 
-fn record_message(when: typedef::DateTime, record: &RecordedSecond) -> mesgdef::Record {
+fn record_message(
+    when: typedef::DateTime,
+    origin: &CourseGpsOrigin,
+    record: &RecordedSecond,
+) -> mesgdef::Record {
     let mut message = mesgdef::Record::new();
     message.timestamp = when;
+    if let Some(position) = map_record(origin, record) {
+        assign_position_lat_lon(
+            &mut message.position_lat,
+            &mut message.position_long,
+            position,
+        );
+    }
     if let Some(distance) = record.distance_m {
         assign_u32(&mut message.distance, scale_u32(distance, 100.0));
     }
@@ -191,6 +379,8 @@ fn lap_message(
     end: typedef::DateTime,
     index: usize,
     lap: &LapSummary,
+    lap_start: Option<GpsPosition>,
+    lap_end: Option<GpsPosition>,
 ) -> mesgdef::Lap {
     let mut message = mesgdef::Lap::new();
     if let Ok(index) = u16::try_from(index)
@@ -225,6 +415,7 @@ fn lap_message(
     assign_u8(&mut message.max_cadence, lap.max_cadence_rpm, 0);
     assign_u8(&mut message.avg_heart_rate, lap.average_heart_rate_bpm, 1);
     assign_u8(&mut message.max_heart_rate, lap.max_heart_rate_bpm, 1);
+    assign_lap_positions(&mut message, lap_start, lap_end);
     message
 }
 
@@ -234,6 +425,8 @@ fn session_message(
     meta: &RideMeta,
     summary: &ActivitySummary,
     lap_count: usize,
+    session_start: Option<GpsPosition>,
+    session_end: Option<GpsPosition>,
 ) -> mesgdef::Session {
     let mut message = mesgdef::Session::new();
     message.timestamp = end;
@@ -278,6 +471,7 @@ fn session_message(
     if meta.ftp_w > 0 && meta.ftp_w != u16::MAX {
         message.threshold_power = meta.ftp_w;
     }
+    assign_session_positions(&mut message, session_start, session_end);
     message
 }
 

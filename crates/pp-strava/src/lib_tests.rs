@@ -629,8 +629,7 @@ fn multipart_body_contains_the_file_and_fields() {
     assert!(text.contains("morning.fit"));
     assert!(text.contains("name=\"sport_type\""));
     assert!(text.contains("VirtualRide"));
-    assert!(text.contains("name=\"trainer\""));
-    assert!(text.contains('1'));
+    assert!(!text.contains("name=\"trainer\""));
     assert!(seen.iter().all(|hit| !hit.path.starts_with("/oauth/token")));
 }
 

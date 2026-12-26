@@ -2954,8 +2954,16 @@ fn a_long_ride_is_saved_and_a_short_one_is_not() {
         .expect("saved event");
     assert_eq!(session.last_saved_ride().as_ref(), Some(&saved));
     assert!(saved.starts_with(&dir), "{}", saved.display());
+    assert!(
+        std::fs::metadata(&saved).expect("fit metadata").len() > 0,
+        "fit file should not be empty"
+    );
     let records = fit_records(&saved);
     assert!(records.len() >= 60, "{}", records.len());
+    assert!(
+        fit_field(&records[10], "position_lat").is_some(),
+        "path position should encode as GPS in the FIT file"
+    );
     let heart = fit_number(fit_field(&records[10], "heart_rate")).expect("heart");
     assert!(
         (heart - 142.0).abs() < 1.0,
@@ -3087,6 +3095,8 @@ fn one_hour_synthetic_ride_write_time() {
             distance_m: f64::from(second) * 8.0,
             altitude_m: 12.0,
             grade_pct: 1.0,
+            east_m: None,
+            north_m: None,
             lap: 1,
         });
     }

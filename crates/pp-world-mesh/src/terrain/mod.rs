@@ -698,6 +698,60 @@ mod crossing_tests {
             }
         }
     }
+
+    #[test]
+    fn penguin_pass_distant_slope_does_not_lift_finish_approach() {
+        let course = Course::penguin_pass();
+        let samples = sample_centerline(&course);
+        let raw: Vec<[f32; 3]> = samples
+            .iter()
+            .map(|s| [s.position[0], s.position[1], s.position[2]])
+            .collect();
+        let theme = Theme::builtin();
+        let field = closed_course_field(&course, &raw, &theme);
+
+        let finish_m = 16000.0_f64;
+        let at = course.position_at(finish_m);
+        let tangent = course.tangent_at(finish_m);
+        let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
+            .sqrt()
+            .max(1.0e-6);
+        let right_x = -tangent[2] / horiz;
+        let right_z = tangent[0] / horiz;
+        let probe_x = at[0] + right_x * 60.0;
+        let probe_z = at[2] + right_z * 60.0;
+        let probe_h = field.height(probe_x, probe_z);
+        let road_h = field.height(at[0], at[2]);
+        assert!(
+            probe_h < 80.0,
+            "finish approach 60 m right should stay low (probe {probe_h:.2}, road {road_h:.2})"
+        );
+        assert!(
+            probe_h < road_h + 25.0,
+            "probe should hug local road height ({probe_h:.2} vs road {road_h:.2})"
+        );
+
+        let cliff = &course.cliffs()[0];
+        let face_m = cliff.start_m + cliff.length_m * 0.5;
+        let face_at = course.position_at(face_m);
+        let face_tangent = course.tangent_at(face_m);
+        let face_horiz = (face_tangent[0] * face_tangent[0] + face_tangent[2] * face_tangent[2])
+            .sqrt()
+            .max(1.0e-6);
+        let face_right_x = -face_tangent[2] / face_horiz;
+        let face_right_z = face_tangent[0] / face_horiz;
+        let crest_x = face_at[0] + face_right_x * cliff.crest_m;
+        let crest_z = face_at[2] + face_right_z * cliff.crest_m;
+
+        let mut field_plain = closed_course_field(&course, &raw, &theme);
+        field_plain.set_cliffs(vec![]);
+        let plain_crest = field_plain.height(crest_x, crest_z);
+        let authored_crest = field.height(crest_x, crest_z);
+        assert!(
+            authored_crest > plain_crest + 2.0,
+            "authored face near {face_m:.0} m must still raise the crest ({authored_crest:.2} vs {plain_crest:.2})"
+        );
+    }
 }
 
 mod mesh;

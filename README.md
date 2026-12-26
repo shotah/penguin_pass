@@ -162,8 +162,9 @@ Details are in [docs/coaching.md](docs/coaching.md).
   latest rides.
 - **Rider & bike** — Preview your rider, kit, and bike on a live 3D model
   from the title **Rider** group.
-- **Your ride, your data** — Every outing saves as a FIT file; Strava
-  upload uses your own API keys.
+- **Your ride, your data** — Every outing saves as a FIT file with a
+  course map and elevation; Strava upload uses your own API keys, sends
+  virtual rides, and links to [the game](https://shotah.github.io/penguin_pass/).
 - **Companion dashboard** — A web page on your LAN with live power, course
   position, and more for a phone or tablet. Scan the QR in the top-right of
   Settings to open it.

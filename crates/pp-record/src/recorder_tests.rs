@@ -24,6 +24,8 @@ fn sample(elapsed_s: f64, lap: u32) -> RideSample {
         distance_m: elapsed_s * 5.0,
         altitude_m: 0.0,
         grade_pct: 0.0,
+        east_m: None,
+        north_m: None,
         lap,
     }
 }
@@ -40,6 +42,8 @@ fn one_second_keeps_the_mean_and_the_last_sample() {
         distance_m: 0.0,
         altitude_m: 1.0,
         grade_pct: 1.0,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     recorder.push(RideSample {
@@ -51,6 +55,8 @@ fn one_second_keeps_the_mean_and_the_last_sample() {
         distance_m: 8.0,
         altitude_m: 6.0,
         grade_pct: -2.0,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     recorder.push(RideSample {
@@ -62,6 +68,8 @@ fn one_second_keeps_the_mean_and_the_last_sample() {
         distance_m: 11.0,
         altitude_m: 6.0,
         grade_pct: 0.0,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     let activity = recorder.finish();
@@ -85,6 +93,26 @@ fn one_second_keeps_the_mean_and_the_last_sample() {
 }
 
 #[test]
+fn position_keeps_the_last_finite_sample_in_the_second() {
+    let mut recorder = Recorder::new(meta());
+    recorder.push(RideSample {
+        east_m: Some(10.0),
+        north_m: Some(20.0),
+        ..sample(0.0, 1)
+    });
+    recorder.push(RideSample {
+        east_m: Some(100.0),
+        north_m: Some(200.0),
+        elapsed_s: 0.8,
+        ..sample(0.8, 1)
+    });
+    let activity = recorder.finish();
+    assert_eq!(activity.records.len(), 1);
+    assert_eq!(activity.records[0].east_m, Some(100.0));
+    assert_eq!(activity.records[0].north_m, Some(200.0));
+}
+
+#[test]
 fn summary_matches_a_hand_computed_ride() {
     let mut recorder = Recorder::new(meta());
     let mut tick = |elapsed, power, cadence, heart, speed, distance, altitude, lap| {
@@ -97,6 +125,8 @@ fn summary_matches_a_hand_computed_ride() {
             distance_m: distance,
             altitude_m: altitude,
             grade_pct: 0.0,
+            east_m: None,
+            north_m: None,
             lap,
         });
     };
@@ -195,6 +225,8 @@ fn odd_input_does_not_panic() {
         distance_m: f64::NAN,
         altitude_m: f32::NAN,
         grade_pct: f32::INFINITY,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     recorder.push(RideSample {
@@ -210,6 +242,8 @@ fn odd_input_does_not_panic() {
         distance_m: -10.0,
         altitude_m: f32::NAN,
         grade_pct: f32::NAN,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     recorder.push(sample(0.4, 1));
@@ -222,6 +256,8 @@ fn odd_input_does_not_panic() {
         distance_m: f64::NAN,
         altitude_m: f32::NAN,
         grade_pct: f32::NAN,
+        east_m: None,
+        north_m: None,
         lap: 1,
     });
     let activity = recorder.finish();
