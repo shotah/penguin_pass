@@ -379,7 +379,9 @@ impl Group {
             path.to_path_buf(),
             UploadMeta {
                 name: format!("{course_name} — Penguin Pass"),
-                description: format!("Ridden in Penguin Pass on {course_name}."),
+                description: format!(
+                    "Ridden in Penguin Pass on {course_name}.\nhttps://shotah.github.io/penguin_pass/"
+                ),
             },
         );
     }

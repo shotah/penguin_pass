@@ -101,7 +101,7 @@ pub fn build_chunk_mesh(
                 let x0 = origin_x + ix as f32 * chunk.cell;
                 let z0 = origin_z + iz as f32 * chunk.cell;
                 cliff_subdivided[(iz * chunk.steps + ix) as usize] =
-                    quad_in_cliff_subdivide_zone(field, x0, z0, chunk.cell);
+                    quad_in_slope_subdivide_zone(field, x0, z0, chunk.cell);
             }
         }
         if cliff_subdivided.iter().all(|flag| !*flag) {
@@ -156,22 +156,22 @@ pub fn build_chunk_mesh(
                     || (!portal_subdivided.is_empty()
                         && quad_in_portal_subdivide_zone(field, x0 - cell, z0, cell))
                     || (!cliff_subdivided.is_empty()
-                        && quad_in_cliff_subdivide_zone(field, x0 - cell, z0, cell));
+                        && quad_in_slope_subdivide_zone(field, x0 - cell, z0, cell));
                 let east_border_fine = (trail && !east_far)
                     || (!portal_subdivided.is_empty()
                         && quad_in_portal_subdivide_zone(field, x0 + cell, z0, cell))
                     || (!cliff_subdivided.is_empty()
-                        && quad_in_cliff_subdivide_zone(field, x0 + cell, z0, cell));
+                        && quad_in_slope_subdivide_zone(field, x0 + cell, z0, cell));
                 let south_border_fine = (trail && !south_far)
                     || (!portal_subdivided.is_empty()
                         && quad_in_portal_subdivide_zone(field, x0, z0 - cell, cell))
                     || (!cliff_subdivided.is_empty()
-                        && quad_in_cliff_subdivide_zone(field, x0, z0 - cell, cell));
+                        && quad_in_slope_subdivide_zone(field, x0, z0 - cell, cell));
                 let north_border_fine = (trail && !north_far)
                     || (!portal_subdivided.is_empty()
                         && quad_in_portal_subdivide_zone(field, x0, z0 + cell, cell))
                     || (!cliff_subdivided.is_empty()
-                        && quad_in_cliff_subdivide_zone(field, x0, z0 + cell, cell));
+                        && quad_in_slope_subdivide_zone(field, x0, z0 + cell, cell));
                 let snap = TrailFineSnap {
                     h00,
                     h10,
@@ -232,14 +232,18 @@ pub fn build_chunk_mesh(
     (mesh, tris)
 }
 
-fn quad_in_cliff_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {
+fn quad_in_slope_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {
     let qx = x0 + cell * 0.5;
     let qz = z0 + cell * 0.5;
-    field.in_cliff_subdivide_zone(qx, qz)
-        || field.in_cliff_subdivide_zone(x0, z0)
-        || field.in_cliff_subdivide_zone(x0 + cell, z0)
-        || field.in_cliff_subdivide_zone(x0, z0 + cell)
-        || field.in_cliff_subdivide_zone(x0 + cell, z0 + cell)
+    face_subdivide_at(field, qx, qz)
+        || face_subdivide_at(field, x0, z0)
+        || face_subdivide_at(field, x0 + cell, z0)
+        || face_subdivide_at(field, x0, z0 + cell)
+        || face_subdivide_at(field, x0 + cell, z0 + cell)
+}
+
+fn face_subdivide_at(field: &Field, x: f32, z: f32) -> bool {
+    field.in_cliff_subdivide_zone(x, z) || field.in_slope_subdivide_zone(x, z)
 }
 
 fn quad_in_portal_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {

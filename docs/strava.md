@@ -38,7 +38,7 @@ These were not on the pages above, or the pages disagreed, and nothing was sent 
 - Whether `activity:write` alone puts the athlete's name in the token response. The only published example that shows `firstname` and `lastname` requested `scope=read`. `read` is the scope described as public profile data. This crate requests `activity:write,read`. If the athlete turns off upload permission, the login is not saved.
 - Which token URL is the one Strava serves. See above. This crate posts to `/oauth/token`.
 - The activity page `https://www.strava.com/activities/{id}`. The upload response has `activity_id` and no URL. The crate builds that website address from the id.
-- Whether `sport_type=VirtualRide` together with `trainer=1` is how Strava shows a FIT file that has no GPS. Both fields are documented. `VirtualRide` sets the sport. `trainer=1` forces the stationary flag that a file with no position gets anyway. This crate sends both. It was not tried against Strava.
+- How Strava classifies a virtual ride FIT once the upload sets `sport_type=VirtualRide` and omits `trainer`, especially when the file still carries GPS. The FIT already uses virtual ride semantics; leaving the indoor flag unset is what Strava staff described for virtual activities with a map. This change was not tried against Strava after the code update.
 - PKCE is absent from the authentication page, which is not a promise that a later page will not add it.
 
 ## What the player does
@@ -72,7 +72,11 @@ A missing file is no keys, and it is not created until something is saved. A fil
 
 The access token is refreshed when it expires within five minutes. The new refresh token is saved before the file is sent, because Strava invalidates the old one immediately.
 
-The file goes up once, as `data_type=fit`, with `name`, `description`, `external_id` set to the file name, `sport_type=VirtualRide`, and `trainer=1`. Strava's processing is polled, starting at one second and backing off to at most eight seconds, for up to two minutes.
+The file goes up once, as `data_type=fit`, with `name`, `description`, `external_id` set to the file name, and `sport_type=VirtualRide`. The upload does not send `trainer`. On Strava's upload API, `trainer=1` forces a stationary activity, which hides the map and zeroes elevation gain; a virtual ride FIT that already has GPS should keep that flag unset. Strava's processing is polled, starting at one second and backing off to at most eight seconds, for up to two minutes.
+
+`description` states that the ride was in Penguin Pass on the course and includes `https://shotah.github.io/penguin_pass/` on its own line so athletes can find the game. `name` stays `{course_name} — Penguin Pass`, matching what the session already sends.
+
+The public upload API has no activity-photo field. Finish-line screenshots that the game saves locally are not sent to Strava.
 
 The result is the activity id and `https://www.strava.com/activities/{id}`, or a failure. A duplicate error is a failure with `duplicate` set, and the file name is still recorded as uploaded. The activity id is the number in `duplicate of activity`, or 0 if that number is not there.
 
@@ -116,7 +120,7 @@ After a FIT file is written, if the state is connected and `was_uploaded` is fal
 strava.upload(path, UploadMeta { name, description })
 ```
 
-`name` is the course title. `description` can be empty. The events are `UploadStarted`, then `Uploaded` or `UploadFailed`.
+`name` is `{course_name} — Penguin Pass`. `description` is `Ridden in Penguin Pass on {course_name}.` plus a newline and `https://shotah.github.io/penguin_pass/`. The events are `UploadStarted`, then `Uploaded` or `UploadFailed`.
 
 `state` is what the menu can show: no keys, not connected, connecting (with the URL), connected (with the athlete's name), or an error opening the local page.
 

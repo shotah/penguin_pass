@@ -66,6 +66,10 @@ pub struct RideSample {
     pub altitude_m: f32,
     /// Road grade, in percent. Positive is uphill.
     pub grade_pct: f32,
+    /// World position east of the course origin, in meters. Game +X.
+    pub east_m: Option<f32>,
+    /// World position north of the course origin, in meters. Game +Z.
+    pub north_m: Option<f32>,
     /// Course lap. The first lap is `1`. `0` is before the ride starts.
     pub lap: u32,
 }
@@ -73,7 +77,7 @@ pub struct RideSample {
 /// One stored second of the ride.
 ///
 /// Power, cadence, and heart rate are means of the samples in that second.
-/// Speed, distance, altitude, and grade are the last finite sample.
+/// Speed, distance, altitude, grade, and world position are the last finite sample.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RecordedSecond {
     /// Whole seconds from the start of the ride. The FIT timestamp is the
@@ -93,6 +97,10 @@ pub struct RecordedSecond {
     pub altitude_m: Option<f32>,
     /// Last grade, in percent.
     pub grade_pct: Option<f32>,
+    /// Last east offset, in meters.
+    pub east_m: Option<f32>,
+    /// Last north offset, in meters.
+    pub north_m: Option<f32>,
     /// Lap of the last sample in the second.
     pub lap: u32,
 }
@@ -369,6 +377,12 @@ impl Recorder {
         if sample.grade_pct.is_finite() {
             bucket.grade_pct = Some(sample.grade_pct);
         }
+        if let Some(east) = sample.east_m.filter(|value| value.is_finite()) {
+            bucket.east_m = Some(east);
+        }
+        if let Some(north) = sample.north_m.filter(|value| value.is_finite()) {
+            bucket.north_m = Some(north);
+        }
     }
 
     fn flush_bucket(&mut self) {
@@ -433,6 +447,8 @@ struct Bucket {
     distance_m: Option<f64>,
     altitude_m: Option<f32>,
     grade_pct: Option<f32>,
+    east_m: Option<f32>,
+    north_m: Option<f32>,
 }
 
 impl Bucket {
@@ -447,6 +463,8 @@ impl Bucket {
             distance_m: None,
             altitude_m: None,
             grade_pct: None,
+            east_m: None,
+            north_m: None,
         }
     }
 
@@ -460,6 +478,8 @@ impl Bucket {
             distance_m: self.distance_m,
             altitude_m: self.altitude_m,
             grade_pct: self.grade_pct,
+            east_m: self.east_m,
+            north_m: self.north_m,
             lap: self.lap,
         }
     }

@@ -164,7 +164,7 @@ Older settings files may still use `tv_dashboard_enabled` or
 
 ## Saved rides
 
-Ending a ride writes one FIT file, marked cycling / virtual activity, with no map. A ride under 60 seconds or under 100 meters is not written. `end_ride` finishes the file. `restart` and `set_course` during a ride finish the current file and start another. Quitting mid-ride writes on drop. The title screen (`Ready`) records nothing; `hold_at_start` drops the open recording without writing it.
+Ending a ride writes one FIT file, marked cycling / virtual activity, with a fake GPS map of the course from path position, plus altitude and ascent. A ride under 60 seconds or under 100 meters is not written. `end_ride` finishes the file. `restart` and `set_course` during a ride finish the current file and start another. Quitting mid-ride writes on drop. The title screen (`Ready`) records nothing; `hold_at_start` drops the open recording without writing it.
 
 `RideSaved` carries the path. `RideNotSaved` carries one sentence, such as `Ride too short to save` or `Could not save the ride: ...`. `last_saved_ride` is the last path this session wrote.
 

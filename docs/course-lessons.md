@@ -307,10 +307,12 @@ warmth or weathering differs.
   Always guard the wide flank with `road_segment_distance` so it never buries
   a nearby switchback leg, and keep the clear roadway (`|d| <= 4.35 m`) and
   open valley side (`d < 0`) strictly untouched (`0.0` lift).
-- **A cliff is a named `pp-ground` face:** slope limit, toe, and crest.
+- **A course cliff is a named `pp-ground` operator (`cliff.rs`):** slope limit, toe, and crest.
   A heightfield cliff is a steep slope. Sharp `pp_cliff_*` meshes stay the
   authored crease. Optional `cliffs` on course JSON reach `set_cliffs` on
-  closed-course load after gallery mound fill. The face follows the local
+  closed-course load after gallery mound fill. `slope.rs` owns the S-curve
+  toe-to-crest rise; cliffs call that math. **`Field::slope`** is the separate
+  designed-slope operator (no shipped `slopes` array). The face follows the local
   road. Fill stays outside the toe, and the toe band splits to 1 m so a
   coarse triangle cannot climb onto the carriageway. The toe-to-crest
   run is short and the face follows an S-curve: low at the road, steep

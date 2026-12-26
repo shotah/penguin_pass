@@ -423,6 +423,12 @@ impl Session {
         let Some(recorder) = self.recorder.as_mut() else {
             return;
         };
+        let [east_m, _, north_m] = self.ride.path().position_at(frame.lap_distance_m);
+        let (east_m, north_m) = if east_m.is_finite() && north_m.is_finite() {
+            (Some(east_m), Some(north_m))
+        } else {
+            (None, None)
+        };
         recorder.push(pp_record::RideSample {
             elapsed_s: frame.elapsed_s,
             power_w: readout.power_w,
@@ -432,6 +438,8 @@ impl Session {
             distance_m: frame.distance_m,
             altitude_m: frame.elevation_m,
             grade_pct: frame.grade_pct,
+            east_m,
+            north_m,
             lap: frame.lap,
         });
     }

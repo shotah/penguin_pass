@@ -315,7 +315,7 @@ pub fn gallery_mounds_for_course(course: &Course) -> Vec<GalleryMound> {
     mounds
 }
 
-/// Authored cliff faces converted to [`Cliff`] operators on a closed course field.
+/// Authored course `cliffs` converted to [`Cliff`] operators on a closed course field.
 #[must_use]
 pub fn cliffs_for_course(course: &Course) -> Vec<Cliff> {
     let mut cliffs = Vec::new();

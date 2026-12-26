@@ -100,7 +100,10 @@ is a continuous tube: roof, walls, and floor. The tube interior is that authored
 `pp_rock_tunnel_*` mesh. `Field::height` is a heightfield, one Y per XZ, so it
 cannot hold a roof and a floor at the same XZ. For `RockTunnel` (`cliff_side == 0`),
 Closed courses call `Field::set_cliffs` from optional authored `cliffs` in
-route JSON after gallery mound fill. `Field::with_gallery_mounds` fills real alpine terrain continuously over the
+route JSON after gallery mound fill (`cliff.rs`; crease meshes stay separate).
+`Field::set_slopes` stays empty on shipped loops; `slope.rs` holds the shared
+designed-face rise for cliffs and future authored `slopes`.
+`Field::with_gallery_mounds` fills real alpine terrain continuously over the
 tunnel roof (`road_y + 11.5..13.5 m`, tapering off across `14..46 m` laterally)
 and keeps the open approach road in front of the stone portal clear. Terrain stays
 continuous around the portal masonry and must meet the `±8.2 m` stone wing-walls.

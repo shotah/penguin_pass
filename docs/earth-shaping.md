@@ -56,7 +56,8 @@ relief + road bed + directed cut_bias + village terrace
   -> rivers / water table
   -> bridge notches / viaduct gorges
   -> gallery mounds (rock tunnel roof, avalanche cliff)
-  -> cliff faces
+  -> cliff faces (course JSON)
+  -> slope faces (optional tests / future `slopes`)
   -> branch roads
 ```
 
@@ -86,7 +87,8 @@ out `height` uses the fade; `height_exact` stays on the exact formula.
 | Bridge notches | `hydro.rs` | Cut under the deck; wide spans become gorges | None |
 | Rock tunnel | `gallery.rs` | **Fill** via `Field::fill` (`with_gallery_mounds`) over the road | **Hole** via `Field::in_terrain_hole` at the portal doorway |
 | Avalanche gallery | `gallery.rs` | Fill an uphill cliff; keep the roadway | None |
-| Cliff | `cliff.rs` | Named face via `Field::cliff`: slope limit, toe, crest | Authored `pp_cliff_*` crease meshes |
+| Cliff face | `cliff.rs` | Authored face via `Field::cliff`: slope limit, toe, crest | Authored `pp_cliff_*` crease meshes |
+| Slope face | `slope.rs` | Designed face via `Field::slope`; shares rise math with cliff | None today |
 | Branch roads | `field_branch.rs` | Grade a side road into the carved ground | Separate ribbon |
 
 Tunnels and rivers are opposite earth jobs. A tunnel **adds** ground
@@ -149,7 +151,7 @@ masonry, with the fill meeting the wing-walls, is still open (E9).
 
 **Cliffs.** A heightfield cliff is a steep slope. Sharp `pp_cliff_*`
 meshes stay the authored crease. `Field::cliff` names the face: slope
-limit, toe, and crest, applied after gallery mound fill. The face
+limit, toe, and crest, applied after gallery mound fill. `Field::slope` owns the same toe-to-crest rise for designed slopes without course JSON. The face
 follows the local road, fill stays outside the toe, and terrain quads
 beside the face split to 1 m so a coarse triangle cannot climb onto
 the carriageway. The face follows an S-curve on a short toe-to-crest
@@ -256,7 +258,7 @@ and portal look waits for Gemini after the height contract is true.
 | **E7** | Cross features | **Done.** Height stack agreement, pad beside creek, river under a bridge notch, tunnel over a lower road, and branch road across a river bank have tests. Interior tunnel samples stay out of the roadbed so the upper road stays clear. The main road stays protected while a branch grades into carved bank ground. | `CRATE=pp-ground ./x test` |
 | **E8** | World-length rivers and crevasses | **Partial.** River planforms in built-in `route.json` are re-authored as world-length, downhill centrelines through each crossing. **Open:** crevasse/gorge world length (viaduct notches that still open and close around the abutments). | Course and world docs; crevasse carve work; bridge left/right aerials |
 | **E9** | Tunnel continuity | Open. A tunnel is fill plus continuous terrain around the authored `pp_rock_tunnel_*` tube. The heightfield fills the mountain over the road and meets the wing-walls. Hole stays leftover for the doorway the heightfield cannot close. | Tunnel shots from outside and inside; gallery tests |
-| **E10** | Cliff face | **Partial.** Wiring done: optional `cliffs` on course JSON, parse and reverse in `pp-course`, `cliffs_for_course` and `set_cliffs` in `closed_course_field` after gallery fill. `Field::cliff` names slope limit, toe, and crest. Sharp `pp_cliff_*` meshes stay the authored crease. A draft face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual review of that face. | Cliff shots; ground tests |
+| **E10** | Cliff and slope face | **Partial.** Wiring done: optional `cliffs` on course JSON, parse and reverse in `pp-course`, `cliffs_for_course` and `set_cliffs` in `closed_course_field` after gallery fill. `Field::cliff` names the authored face inside a span band (no distant `base_y` fallback). `Field::slope` and `slope.rs` own the shared S-curve rise. Sharp `pp_cliff_*` meshes stay the authored crease. A draft face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual review of that face. | Cliff shots; ground tests |
 
 Suggested remaining order: **E8** crevasse/gorge length (river planforms
 are in `route.json`), then **E9** tunnel continuity, then **E10**
