@@ -1,8 +1,8 @@
 <!-- Player-facing bullets for the next numbered release (What's new only). Edit before ./x release. -->
 
-- The title menu folds Rider and Stats into accordions. Settings opens one section at a time.
-- Every menu has a close control, and Settings uses the standard panel.
-- Bluetooth discovery stays on while you pair. A heart-rate strap shows up as soon as it advertises.
-- A remembered strap reconnects even when its Bluetooth address changed. Try again on Heart rate keeps the trainer connected.
-- Add real gps and elevation gain to fit files for strava uploads
-- Fix pengiun pass cliff vs slop so level renders correctly.
+- Added Tuning Loop, a 2 km flat course for checking speed and distance. Bots, fish, and power-ups stay off on that loop.
+- Trainer rides can record wheel speed and distance from the trainer's rotation sensor, so a trace can compare that with the in-game odometer.
+- Added Welcome to the Jungle, a 12 km tropical karst loop.
+- The ghost rider draws on top of the road.
+- Simulated-rider sessions no longer write personal records, course bests, or FIT files unless you opt in with `--track-simulated`.
+- Strava auto-upload skips simulated-rider, fake-trainer, and `--no-bluetooth` rides.
