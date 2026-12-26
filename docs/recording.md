@@ -2,6 +2,8 @@
 
 `pp-record` turns a ride into one FIT activity file. It does not link Godot, Bluetooth, or the network. `pp-session` already records from `Session` in `crates/pp-session/src/session.rs`. The format below is the contract. The plan at the bottom is already applied.
 
+Keyboard and gamepad rides on the simulated rider do not write a FIT file unless the player passed `--track-simulated` or the session enabled tracking for that whole activity. A connected trainer still saves as before.
+
 ## What is recorded
 
 One sample arrives every frame. The file keeps one record per second:
@@ -9,7 +11,7 @@ One sample arrives every frame. The file keeps one record per second:
 | Field | What is stored |
 | --- | --- |
 | Power, cadence, heart rate | Mean of the samples in that second. A sensor that did not report is left out. Zero watts and zero cadence count. A heart rate of 0 does not. |
-| Speed, distance, altitude, grade, world position | The last finite sample in that second. Negative speed and distance are ignored. Altitude and grade may be negative. East and north are optional game coordinates in meters; missing position stays absent. |
+| Speed, distance, altitude, grade, world position | The last finite sample in that second. Negative speed and distance are ignored. Altitude and grade may be negative. East and north are optional game coordinates in meters; missing position stays absent. Speed and distance are game physics along the 3D centreline, not trainer wheel speed ([speed-and-distance.md](speed-and-distance.md)). |
 | Time | The ride clock, not the wall clock of each frame. |
 
 A gap of minutes stays a gap. The missing seconds are not filled in. A sample with a non-finite or negative clock, or a clock that runs backwards, is dropped. An empty ride finishes without panicking.

@@ -63,6 +63,7 @@ Anything after a literal `--` is passed to the game:
 | `--settings <path>` | Settings file, instead of the one under `user://` |
 | `--fake-trainer` | Two fake trainers, no radio |
 | `--no-bluetooth` | Do not use Bluetooth |
+| `--track-simulated` | Store segment records, arcade scores, coach peaks, and FIT files from the simulated rider (off by default) |
 | `--dashboard-port <n>` | Companion dashboard port. `0` picks a free port |
 | `--dashboard-loopback` | Companion dashboard listens on 127.0.0.1 only |
 | `--skip-title` | Start on the road instead of the title screen |
@@ -85,7 +86,7 @@ in the engine command line. The game parses it like a lobby join and opens
 the ride-together screen. It cannot be combined with `--net-host` or
 `--net-join`.
 
-`PENGUIN_PASS_NET_HOST`, `PENGUIN_PASS_NET_JOIN`, and `PENGUIN_PASS_NET_FAKE_RIDERS` mirror the flags. You cannot pass `--net-host` and `--net-join` together; the game reports that as a launch error.
+`PENGUIN_PASS_NET_HOST`, `PENGUIN_PASS_NET_JOIN`, and `PENGUIN_PASS_NET_FAKE_RIDERS` mirror the flags. `PENGUIN_PASS_TRACK_SIMULATED` mirrors `--track-simulated`. You cannot pass `--net-host` and `--net-join` together; the game reports that as a launch error.
 
 When any net flag is set, the game prints `PENGUIN_PASS_NET role=… riders=… state=… peers_drawn=…` to stdout whenever the rider count, ride state, or drawn peers change.
 

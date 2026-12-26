@@ -359,6 +359,7 @@ impl Session {
                 power_w: Some(sample.power_w.unwrap_or(0)),
                 cadence_rpm: sample.cadence_rpm,
                 speed_kph: sample.speed_kph,
+                distance_m: sample.distance_m,
                 heart_rate_bpm: sample.heart_rate_bpm,
             },
             power_w: sample.power_w.map(f32::from),

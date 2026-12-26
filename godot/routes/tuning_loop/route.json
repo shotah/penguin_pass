@@ -1,0 +1,174 @@
+{
+  "arcade": false,
+  "badge_id": "tuning_loop",
+  "bots": false,
+  "catalog": {
+    "builtin": true,
+    "order": 15
+  },
+  "centerline": [[-135.796,0.0,-279.831],[-35.796,0.0,-279.831],[-15.922,0.0,-277.885],[-6.304,0.0,-275.195],[10.725,0.0,-264.904],[37.67,0.0,-235.42],[52.906,0.0,-222.57],[71.574,0.0,-215.604],[110.912,0.0,-208.379],[129.827,0.0,-202.013],[145.895,0.0,-190.256],[172.114,0.0,-160.139],[180.379,0.0,-154.539],[217.222,0.0,-139.106],[232.895,0.0,-126.848],[243.055,0.0,-109.758],[246.941,0.0,-90.194],[247.474,0.0,19.792],[250.969,0.0,39.419],[260.482,0.0,56.944],[284.182,0.0,89.128],[292.144,0.0,107.402],[293.822,0.0,117.248],[292.77,0.0,137.177],[286.118,0.0,166.418],[285.505,0.0,176.381],[292.887,0.0,215.623],[291.772,0.0,235.501],[283.881,0.0,253.762],[270.097,0.0,268.107],[252.164,0.0,276.72],[232.42,0.0,279.684],[-97.567,0.0,279.451],[-117.04,0.0,275.241],[-125.911,0.0,270.658],[-141.247,0.0,257.877],[-162.517,0.0,236.746],[-170.646,0.0,230.94],[-189.343,0.0,224.056],[-228.286,0.0,215.225],[-245.481,0.0,205.224],[-252.435,0.0,198.057],[-261.894,0.0,180.562],[-265.351,0.0,160.907],[-266.004,0.0,-119.07],[-272.298,0.0,-137.917],[-282.862,0.0,-154.899],[-291.428,0.0,-172.929],[-293.652,0.0,-182.661],[-292.433,0.0,-202.533],[-283.681,0.0,-231.206],[-275.143,0.0,-249.263],[-269.354,0.0,-257.404],[-254.159,0.0,-270.264],[-245.173,0.0,-274.627],[-225.722,0.0,-279.045]],
+  "closed": true,
+  "description": "A 2 km flat tuning loop for steady efforts. Constant elevation, mixed farm bends, and the Hay Bale Dash sprint on the west cruise — no bots and no fish or powerups, just a true 0% lap for checking trainer speed and distance.",
+  "horizon_bearing_rad": 1.05,
+  "kind": "road",
+  "landmarks": [
+    {
+      "distance_m": 90.0,
+      "footprint_m": 24.0,
+      "id": "farmstead",
+      "parallel_to_road": false,
+      "road_m": 44.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 257.7,
+      "footprint_m": 16.0,
+      "id": "barn",
+      "parallel_to_road": false,
+      "road_m": 28.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 677.1,
+      "footprint_m": 10.0,
+      "id": "windmill",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1043.4,
+      "footprint_m": 16.0,
+      "id": "hay_barn",
+      "parallel_to_road": false,
+      "road_m": 26.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1171.2,
+      "footprint_m": 6.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 14.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1680.4,
+      "footprint_m": 16.0,
+      "id": "pasture",
+      "parallel_to_road": false,
+      "road_m": 30.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1920.0,
+      "footprint_m": 14.0,
+      "id": "hay_yard",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    }
+  ],
+  "layout_seed": 6,
+  "mood": "cruising",
+  "name": "Tuning Loop",
+  "named_segments": [
+    {
+      "end_m": 1181.2,
+      "id": "hay-bale-dash",
+      "kind": "sprint",
+      "name": "Hay Bale Dash",
+      "start_m": 905.6
+    }
+  ],
+  "records_key": "route:tuning_loop",
+  "segments": [{"length_m":99.876708984375,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":103.73860839843749,"type":"arc"},{"angle_rad":0.4537856055185257,"radius_m":54.599267578125,"type":"arc"},{"angle_rad":0.20943951023931956,"radius_m":103.73860839843749,"type":"arc"},{"length_m":17.311962890625,"type":"line"},{"angle_rad":-0.17453292519943295,"radius_m":93.6177685546875,"type":"arc"},{"angle_rad":-0.3490658503988659,"radius_m":49.272509765625,"type":"arc"},{"angle_rad":-0.17453292519943295,"radius_m":93.6177685546875,"type":"arc"},{"length_m":29.297167968750003,"type":"line"},{"angle_rad":0.17453292519943295,"radius_m":108.79902832031252,"type":"arc"},{"angle_rad":0.3839724354387525,"radius_m":57.262646484375004,"type":"arc"},{"angle_rad":0.17453292519943295,"radius_m":108.79902832031252,"type":"arc"},{"length_m":14.648583984375001,"type":"line"},{"angle_rad":-0.5585053606381855,"radius_m":50.604199218750004,"type":"arc"},{"length_m":15.980273437500001,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":101.20839843750001,"type":"arc"},{"angle_rad":0.8028514559173916,"radius_m":53.267578125,"type":"arc"},{"angle_rad":0.20943951023931956,"radius_m":101.20839843750001,"type":"arc"},{"length_m":95.63668043926994,"type":"line"},{"angle_rad":-0.17453292519943295,"radius_m":98.6781884765625,"type":"arc"},{"angle_rad":-0.3141592653589793,"radius_m":51.935888671875006,"type":"arc"},{"angle_rad":-0.17453292519943295,"radius_m":98.6781884765625,"type":"arc"},{"length_m":19.975341796875,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":111.32923828125,"type":"arc"},{"angle_rad":0.4886921905584123,"radius_m":58.594335937500006,"type":"arc"},{"angle_rad":0.20943951023931956,"radius_m":111.32923828125,"type":"arc"},{"length_m":15.980273437500001,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":47.9408203125,"type":"arc"},{"length_m":13.31689453125,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":106.268818359375,"type":"arc"},{"angle_rad":1.3962634015954636,"radius_m":55.93095703125,"type":"arc"},{"angle_rad":0.20943951023931956,"radius_m":106.268818359375,"type":"arc"},{"length_m":59.92602539062501,"type":"line"},{"length_m":255.71510836522762,"type":"line"},{"angle_rad":0.17453292519943295,"radius_m":101.20839843750001,"type":"arc"},{"angle_rad":0.4537856055185257,"radius_m":53.267578125,"type":"arc"},{"angle_rad":0.17453292519943295,"radius_m":101.20839843750001,"type":"arc"},{"length_m":18.643652343750002,"type":"line"},{"angle_rad":-0.17453292519943295,"radius_m":91.08755859374999,"type":"arc"},{"angle_rad":-0.2792526803190927,"radius_m":47.9408203125,"type":"arc"},{"angle_rad":-0.17453292519943295,"radius_m":91.08755859374999,"type":"arc"},{"length_m":15.980273437500001,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":103.73860839843749,"type":"arc"},{"angle_rad":0.9773843811168246,"radius_m":54.599267578125,"type":"arc"},{"angle_rad":0.20943951023931956,"radius_m":103.73860839843749,"type":"arc"},{"length_m":266.337890625,"type":"line"},{"angle_rad":-0.5585053606381855,"radius_m":50.604199218750004,"type":"arc"},{"length_m":17.311962890625,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":93.6177685546875,"type":"arc"},{"angle_rad":0.4537856055185257,"radius_m":49.272509765625,"type":"arc"},{"angle_rad":0.20943951023931956,"radius_m":93.6177685546875,"type":"arc"},{"length_m":14.648583984375001,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":113.85944824218751,"type":"arc"},{"angle_rad":0.8377580409572782,"radius_m":59.92602539062501,"type":"arc"},{"angle_rad":0.20943951023931956,"radius_m":113.85944824218751,"type":"arc"},{"length_m":76.5721435546875,"type":"line"}],
+  "start": {
+    "heading_rad": 0.0,
+    "x": -135.79564666748047,
+    "z": -279.8306579589844
+  },
+  "theme": "farmland",
+  "zones": [
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 99.9,
+      "furniture": "none",
+      "id": "start-straight",
+      "scatter_density": 0.9,
+      "start_m": 0.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 468.6,
+      "furniture": "none",
+      "id": "east-farm-bends",
+      "scatter_density": 1.0,
+      "start_m": 99.9
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open-left",
+      "end_m": 558.6,
+      "furniture": "wood-fence",
+      "id": "barn-fence",
+      "scatter_density": 0.85,
+      "start_m": 468.6
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 885.6,
+      "furniture": "none",
+      "id": "north-fields",
+      "scatter_density": 0.95,
+      "start_m": 558.6
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 1201.2,
+      "furniture": "none",
+      "id": "west-cruise",
+      "scatter_density": 1.0,
+      "start_m": 885.6
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 1437.4,
+      "furniture": "none",
+      "id": "south-bend",
+      "scatter_density": 0.9,
+      "start_m": 1201.2
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 1923.4,
+      "furniture": "none",
+      "id": "south-cruise",
+      "scatter_density": 0.95,
+      "start_m": 1437.4
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 1999.95,
+      "furniture": "none",
+      "id": "finish-straight",
+      "scatter_density": 0.85,
+      "start_m": 1923.4
+    }
+  ]
+}

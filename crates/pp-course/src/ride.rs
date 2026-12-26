@@ -404,6 +404,7 @@ mod tests {
             cadence_rpm: Some(90.0),
             heart_rate_bpm: Some(150),
             speed_kph: Some(99.0),
+            distance_m: None,
         }
     }
 

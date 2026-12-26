@@ -19,9 +19,10 @@ use pp_ftms::{
     OPCODE_SET_INDOOR_BIKE_SIMULATION, OPCODE_SET_TARGET_POWER, OPCODE_START_OR_RESUME,
     TargetPower, TrackResistance, UserConfiguration, WAHOO_OP_SET_ERG_POWER,
     WAHOO_OP_SET_SIM_GRADE, WAHOO_OP_SET_SIM_PARAMETERS, WAHOO_OP_UNLOCK,
-    WAHOO_TRAINER_CONTROL_UUID, WahooCommand, WahooResponse, WahooSimParameters, ZWIFT_HANDSHAKE,
-    ZWIFT_TRAINER_NOTIFY_UUID, ZWIFT_TRAINER_RESPONSE_UUID, ZWIFT_VIRTUAL_GEAR_RATIOS,
-    ZwiftHubCommand, ZwiftPhysical, ZwiftRidingData, ZwiftSimulation, crank_cadence_rpm,
+    WAHOO_TRAINER_CONTROL_UUID, WahooCommand, WahooResponse, WahooSimParameters,
+    WheelRevolutionData, ZWIFT_HANDSHAKE, ZWIFT_TRAINER_NOTIFY_UUID, ZWIFT_TRAINER_RESPONSE_UUID,
+    ZWIFT_VIRTUAL_GEAR_RATIOS, ZwiftHubCommand, ZwiftPhysical, ZwiftRidingData, ZwiftSimulation,
+    crank_cadence_rpm, wheel_speed_kph,
 };
 use uuid::Uuid;
 
@@ -42,7 +43,8 @@ pub(crate) struct DeviceProfile {
     pub fec_notify: bool,
     /// Tacx FE-C write characteristic (`6e40fec3-…`).
     pub fec_write: bool,
-    /// CSC Measurement (`0x2A5B`). Cadence fallback. Not a control path.
+    /// CSC Measurement (`0x2A5B`). Cadence fallback, and wheel speed when
+    /// the packet carries wheel revolutions. Not a control path.
     pub csc: bool,
     /// Wahoo trainer control (`A026E005-…`), under Cycling Power.
     pub wahoo_control: bool,
@@ -119,6 +121,12 @@ enum ControlWire {
 /// the primary source is quiet and stays out of the way while that source is fresh.
 const PRIMARY_CADENCE_STALE_MS: u64 = 2_500;
 
+/// Wheel circumference used to turn CSC wheel revolutions into speed and distance.
+///
+/// 700×25 road tyre, in metres. There is no settings row for this yet, and
+/// FE-C page 55 still sends `wheel_diameter_m: None`.
+const DEFAULT_WHEEL_CIRCUMFERENCE_M: f32 = 2.105;
+
 /// How long to wait for a trainer frame before the first FE-C write.
 ///
 /// Notifications arrive several times a second. Waiting lets the first page
@@ -149,6 +157,7 @@ struct Reading {
     cadence_rpm: Option<Stamp<f32>>,
     power_w: Option<Stamp<u16>>,
     heart_rate_bpm: Option<Stamp<u8>>,
+    distance_m: Option<Stamp<f64>>,
 }
 
 /// One fresh field, for the BlueZ thread to stamp with wall-clock time.
@@ -165,6 +174,7 @@ pub(crate) struct FieldClocks {
     pub cadence_rpm: Option<FieldClock<f32>>,
     pub power_w: Option<FieldClock<u16>>,
     pub heart_rate_bpm: Option<FieldClock<u8>>,
+    pub distance_m: Option<FieldClock<f64>>,
 }
 
 /// Handshake, coalescing, and sample assembly for one trainer.
@@ -178,6 +188,12 @@ pub(crate) struct Engine {
     last_crank: Option<pp_ftms::CrankRevolutionData>,
     /// Crank counters from CSC Measurement. Separate from [`Self::last_crank`].
     last_csc_crank: Option<pp_ftms::CrankRevolutionData>,
+    /// Wheel counters from CSC Measurement.
+    last_csc_wheel: Option<WheelRevolutionData>,
+    /// Accumulated CSC wheel distance, in metres, since the first wheel reading.
+    csc_distance_m: f64,
+    /// Engine time of the last usable CSC wheel speed.
+    csc_speed_at_ms: Option<u64>,
     /// Engine time of the last cadence from the primary telemetry source.
     primary_cadence_at_ms: Option<u64>,
     pending: Option<Pending>,
@@ -230,6 +246,9 @@ impl Engine {
             reading: Reading::default(),
             last_crank: None,
             last_csc_crank: None,
+            last_csc_wheel: None,
+            csc_distance_m: 0.0,
+            csc_speed_at_ms: None,
             primary_cadence_at_ms: None,
             pending: None,
             inflight: None,
@@ -312,6 +331,7 @@ impl Engine {
             cadence_rpm: clock(self.reading.cadence_rpm),
             power_w: clock(self.reading.power_w),
             heart_rate_bpm: clock(self.reading.heart_rate_bpm),
+            distance_m: clock(self.reading.distance_m),
         }
     }
 
@@ -344,6 +364,9 @@ impl Engine {
         self.reading = Reading::default();
         self.last_crank = None;
         self.last_csc_crank = None;
+        self.last_csc_wheel = None;
+        self.csc_distance_m = 0.0;
+        self.csc_speed_at_ms = None;
         self.primary_cadence_at_ms = None;
         self.pending = None;
         self.inflight = None;
@@ -667,7 +690,7 @@ impl Engine {
             return;
         };
         if let Some(speed) = data.instantaneous_speed_kph {
-            remember(&mut self.reading.speed_kph, speed, now_ms);
+            self.remember_primary_speed(speed, now_ms);
         }
         if let Some(cadence) = data.instantaneous_cadence_rpm {
             self.remember_primary_cadence(cadence, now_ms);
@@ -705,6 +728,9 @@ impl Engine {
         let Ok(data) = CscMeasurement::parse(bytes) else {
             return;
         };
+        if let Some(wheel) = data.wheel {
+            self.on_csc_wheel(now_ms, wheel);
+        }
         let Some(crank) = data.crank else {
             return;
         };
@@ -717,6 +743,25 @@ impl Engine {
         {
             remember(&mut self.reading.cadence_rpm, rpm, now_ms);
         }
+    }
+
+    fn on_csc_wheel(&mut self, now_ms: u64, wheel: WheelRevolutionData) {
+        if let Some(previous) = self.last_csc_wheel {
+            let revolutions = wheel
+                .cumulative_revolutions
+                .wrapping_sub(previous.cumulative_revolutions);
+            self.csc_distance_m +=
+                f64::from(revolutions) * f64::from(DEFAULT_WHEEL_CIRCUMFERENCE_M);
+            remember(&mut self.reading.distance_m, self.csc_distance_m, now_ms);
+            if let Some(speed) = wheel_speed_kph(previous, wheel, DEFAULT_WHEEL_CIRCUMFERENCE_M) {
+                self.csc_speed_at_ms = Some(now_ms);
+                remember(&mut self.reading.speed_kph, speed, now_ms);
+            }
+        } else {
+            self.csc_distance_m = 0.0;
+            remember(&mut self.reading.distance_m, 0.0, now_ms);
+        }
+        self.last_csc_wheel = Some(wheel);
     }
 
     fn on_zwift_riding(&mut self, now_ms: u64, bytes: &[u8]) {
@@ -733,7 +778,7 @@ impl Engine {
             self.remember_primary_cadence(f32::from(rpm), now_ms);
         }
         if let Some(speed) = data.speed_kph {
-            remember(&mut self.reading.speed_kph, speed, now_ms);
+            self.remember_primary_speed(speed, now_ms);
         }
         if let Some(heart) = data.heart_rate_bpm {
             remember(&mut self.reading.heart_rate_bpm, heart, now_ms);
@@ -818,6 +863,21 @@ impl Engine {
         remember(&mut self.reading.cadence_rpm, rpm, now_ms);
     }
 
+    /// FTMS, FE-C, and Zwift speed fill the sample only when CSC wheel speed
+    /// is not fresh. A fresh CSC wheel reading wins, including over an FE-C
+    /// page 16 speed of 0 while the wheel is moving.
+    fn remember_primary_speed(&mut self, speed: f32, now_ms: u64) {
+        if self.csc_speed_fresh(now_ms) {
+            return;
+        }
+        remember(&mut self.reading.speed_kph, speed, now_ms);
+    }
+
+    fn csc_speed_fresh(&self, now_ms: u64) -> bool {
+        self.csc_speed_at_ms
+            .is_some_and(|at| now_ms.saturating_sub(at) <= duration_ms(self.config.staleness))
+    }
+
     fn on_fec(&mut self, now_ms: u64, bytes: &[u8]) -> Vec<OutAction> {
         let message = match FecMessage::parse(bytes) {
             Ok(message) => message,
@@ -842,7 +902,7 @@ impl Engine {
                     return;
                 }
                 if let Some(speed) = data.speed_kph() {
-                    remember(&mut self.reading.speed_kph, speed, now_ms);
+                    self.remember_primary_speed(speed, now_ms);
                 }
                 if let Some(heart) = data.heart_rate_bpm {
                     remember(&mut self.reading.heart_rate_bpm, heart, now_ms);
@@ -1441,11 +1501,13 @@ impl Engine {
             cadence_rpm: fresh(&self.reading.cadence_rpm, now_ms, self.config.staleness),
             speed_kph: fresh(&self.reading.speed_kph, now_ms, self.config.staleness),
             heart_rate_bpm: fresh(&self.reading.heart_rate_bpm, now_ms, self.config.staleness),
+            distance_m: fresh(&self.reading.distance_m, now_ms, self.config.staleness),
         };
         if sample.power_w.is_none()
             && sample.cadence_rpm.is_none()
             && sample.speed_kph.is_none()
             && sample.heart_rate_bpm.is_none()
+            && sample.distance_m.is_none()
         {
             None
         } else {
@@ -1570,6 +1632,11 @@ impl Engine {
             cadence = data.crank.and_then(|crank| {
                 self.last_csc_crank
                     .and_then(|previous| crank_cadence_rpm(previous, crank))
+            });
+            speed = data.wheel.and_then(|wheel| {
+                self.last_csc_wheel.and_then(|previous| {
+                    wheel_speed_kph(previous, wheel, DEFAULT_WHEEL_CIRCUMFERENCE_M)
+                })
             });
         }
         self.trace_row("rx", &channel, &hex, fec_page, power, cadence, speed, &note);

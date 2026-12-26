@@ -63,6 +63,19 @@ FE-C notifications (page 16) still contribute speed and heart rate when the
 link is not using Indoor Bike Data. Page 25 is used for power and cadence
 only when Cycling Power is absent, so the two power sources do not fight.
 
+When CSC Measurement (`0x2A5B`) is present, the trainer session subscribes.
+Crank cadence from it fills the sample only when the primary cadence is
+missing or older than 2.5 seconds. Wheel revolutions fill trainer speed and
+trainer distance once two wheel readings exist, using
+`DEFAULT_WHEEL_CIRCUMFERENCE_M` (2.105 m, a 700×25 tyre). A fresh CSC wheel
+speed wins over FTMS, FE-C, and Zwift speed. A Garmin Tacx Neo 2T ride showed
+FE-C page 16 speed at **0 m/s** while CSC wheel ticks were still advancing.
+That page-16 zero is not a usable trainer speed. If the CSC
+packet has no wheel field, the FTMS / FE-C / Zwift speed path stays as it
+was. HUD speed, ride distance, and FIT distance still come from game
+physics. There is no wheel-size setting in this slice, and FE-C page 55
+still sends no wheel diameter.
+
 Read-only mode (`SessionMode::ReadOnly`, the "control trainer" setting off)
 never writes, on either path. On disconnect or exit, an FE-C control session
 writes grade 0% before it drops the link. The game also sends grade 0%
@@ -335,11 +348,12 @@ cannot be opened it prints one warning and the ride continues.
 Unix epoch, as the first column. Each row is one trainer-link event: a
 notification (`rx`), a write (`tx`), or a connection change (`state`).
 `mono_ms` is the link's own clock. `channel` is `ibd`, `cps`, `fec`,
-`ftms-cp`, `ftms-status`, `hr`, or the characteristic UUID. `bytes_hex` is
-the raw payload. `fec_page` is the FE-C page number. `power_w`,
+`ftms-cp`, `ftms-status`, `hr`, `csc`, or the characteristic UUID. `bytes_hex`
+is the raw payload. `fec_page` is the FE-C page number. `power_w`,
 `cadence_rpm`, and `speed_kph` are filled when that one message carries
 them, including FE-C page 25 even though the Tacx path keeps using Cycling
-Power for the sample. `note` is the state summary, `bad checksum`, or a
+Power for the sample. A CSC row fills `speed_kph` when two wheel readings
+can produce a speed, and still keeps the raw `bytes_hex`. `note` is the state summary, `bad checksum`, or a
 short write description such as `grade=3.5`. Rows are buffered, flushed
 about once a second, and flushed again when the link stops. The heart-rate
 strap is not traced.

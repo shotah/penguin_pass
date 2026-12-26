@@ -35,6 +35,10 @@ impl Session {
             factory: options.trainer_factory,
             want_trainer: false,
             using_trainer: false,
+            track_simulated: false,
+            ride_stayed_on_trainer: true,
+            trainer_source_real: true,
+            last_saved_ride_strava_eligible: false,
             saw_connected: false,
             requested_id: None,
             auto_id: None,
@@ -153,8 +157,13 @@ impl Session {
         let dt = accepted_dt(dt_s);
         self.clock_s += dt;
         let observed = self.observe_power();
+        if self.phase == RidePhase::Riding {
+            self.note_ride_power_source();
+        }
         let telemetry = self.step_physics(dt_s, &observed.physics);
         let power_w = observed.power_w.unwrap_or(0.0);
+        self.play_state
+            .set_store_progress(self.persist_ride_progress());
         if !self.room_is_client() {
             self.group
                 .tick_bots(dt as f32, &self.player_input(&telemetry, power_w));
@@ -366,6 +375,7 @@ impl Session {
                 power_w: observed.power_w,
                 cadence_rpm: observed.cadence_rpm,
                 trainer_speed_kph: observed.physics.speed_kph,
+                trainer_distance_m: observed.physics.distance_m,
                 heart_rate_bpm: observed.heart_rate_bpm,
             },
             previous_speed_mps,
@@ -448,6 +458,9 @@ impl Session {
         let Some(recorder) = self.recorder.take() else {
             return;
         };
+        if !self.persist_ride_progress() {
+            return;
+        }
         let Some(dir) = self.resolved_rides_dir() else {
             return;
         };
@@ -456,8 +469,15 @@ impl Session {
                 eprintln!("pp-session: ride {}", path.display());
                 self.last_saved_ride = Some(path.clone());
                 let course_name = self.ride.name().to_owned();
-                self.group
-                    .maybe_auto_upload(&path, self.settings.strava_auto_upload, &course_name);
+                let strava_eligible = self.ride_strava_eligible();
+                self.last_saved_ride_strava_eligible = strava_eligible;
+                if strava_eligible {
+                    self.group.maybe_auto_upload(
+                        &path,
+                        self.settings.strava_auto_upload,
+                        &course_name,
+                    );
+                }
                 self.events.push(RideEvent::RideSaved { path });
             }
             Ok(pp_record::WriteOutcome::Skipped(reason)) => {

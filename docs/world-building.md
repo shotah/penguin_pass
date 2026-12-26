@@ -6,7 +6,7 @@
 > kits are kit-only; `pp-view` no longer re-exports ground or scatter. World
 > shaders live under `pp-godot/src/world/shaders/` with `include_str!`. File
 > splits **N8–N11** have landed. **N6** (jungle kit) has landed. Open world
-> work is **N3**, **N5**, and **N7**. See Section 14. Landed slices keep
+> work is **N3**, **N5**, and **N7** finishing. See Section 14. Landed slices keep
 > their X / L / W / C labels in history tables; use the slice map when translating
 > old W / L ids. Jungle kit detail lives in
 > [jungle-kit.md](jungle-kit.md). Shipped routes, v1 `pp_routegen::generate`
@@ -59,7 +59,7 @@ and data slices **W1–W3** keep their historical ids in Sections 2 and 11.4.
 | **N4** | Generator card; route packs own authored picker cards | W4 | **Done** |
 | **N5** | Endless landmarks and climb cues (solitary) | W7 | Open |
 | **N6** | Jungle kit spin-off — [jungle-kit.md](jungle-kit.md) | W8 | **Done** |
-| **N7** | Next flagship course | W9 | Open |
+| **N7** | Next flagship course | W9 | First pass landed; finishing remains |
 | **N8** | Split `pp-ground` `heightfield.rs` | L10 | **Done** |
 | **N9** | Split `pp-world-mesh` `bake.rs` | — | **Done** |
 | **N10** | Split `pp-godot` `game.rs` | — | **Done** |
@@ -126,7 +126,7 @@ not edit `pp-godot`.
 | **W3** | Godot upload paces uncached Catalog glTF loads (one cold mesh per upload step). |
 | **N1** | `pp-atmosphere` owns hour, weather, moon, and look numbers; Godot paints unchanged. |
 | **N2** | Every closed course uses `ClosedWorld` and `ChunkPlanner`. Install uploads a short start window and start-window roads; backdrop, bridges, landmarks, and later chunks stream on ticks. Backdrop stays for the lap. `Field::height` stays authoritative. |
-| **N4** | Default catalog has one **New route** card (`CourseChoice::catalog_generator`). New generator rides use `generate_organic`. v1 `generate` stays for saved seeds. Authored route packs own picker cards via pack metadata. |
+| **N4** | Default catalog has one **Random closed loop** card (`CourseChoice::catalog_generator`). New generator rides use `generate_organic`. v1 `generate` stays for saved seeds. Authored route packs own picker cards via pack metadata. |
 
 Startup also stopped waiting on the generated course catalog:
 `register_routes` skips default pack ids without building every preset
@@ -378,8 +378,9 @@ A new mesh lands in this order, one model and one pass per worker:
 A new landmark id that uses existing ops does not add a Godot composer.
 
 The jungle kit (**N6**) is wired: canopy ground, tropical audio, karst
-horizon, dock pair, and landmark kits. Farmland reuses alpine audio. A
-built-in jungle loop is **N7**. Detail is in
+horizon, dock pair, and landmark kits. Farmland reuses alpine audio.
+Welcome to the Jungle is the **N7** first-pass built-in loop; finishing
+passes remain. Detail is in
 [jungle-kit.md](jungle-kit.md).
 
 ---
@@ -413,7 +414,7 @@ Close these using owner decisions in Section 13 and open slices **N3–N7**
 1. **Closed streaming (N2 landed).** Every closed course uses `ClosedWorld`
    plus `ChunkPlanner`: start window and backdrop on install, lazy chunks on
    ticks. `Field::height` is unchanged. See [world-chunks.md](world-chunks.md).
-2. **Generator card (N4 landed).** Default catalog shows one **New route**
+2. **Generator card (N4 landed).** Default catalog shows one **Random closed loop**
    card. New rides use `generate_organic`; v1 `generate` rebuilds saved seeds.
    Authored packs register their own cards.
 3. **Endless Road is thin (N3, N5).** Streamed terrain, scatter, and ribbon;
@@ -425,7 +426,8 @@ Close these using owner decisions in Section 13 and open slices **N3–N7**
    horizon recipe.
 5. **Jungle kit landed (N6).** Theme, manifests, kits, `jungle_canopy`,
    tropical audio, and the dock pair are wired. `PENGUIN_PASS_THEME=jungle`
-   verify shots passed. No built-in loop uses `jungle` yet (**N7**).
+   verify shots passed. Welcome to the Jungle is the **N7** first-pass
+   built-in loop; finishing and visual review remain.
 6. **Cold upload pacing (W3 landed).** Uncached Catalog glTF loads during world
    upload are limited to one cold mesh per upload step. Long loops rely on
    closed streaming rather than a single upfront bake.
@@ -487,7 +489,7 @@ world feature work lives in Sections 10 and 11.5.
 | **N3. Background endless Field** | Move endless `Field` rebuild off the ride thread. Endless carries picker theme and a horizon/backdrop. | `course_sel.rs`, `pp-ground`, Godot `stream.rs` | Coding | W2 landed |
 | **N5. Endless landmarks and cues** | Windowed landmarks and climb cues; solitary (no bots or segments). | `pp-place`, Godot `stream.rs`, `pp-session` | Coding | **N3** |
 | **N6. Jungle kit spin-off** | Theme, manifests, kits, canopy shader, dock pair, and jungle-theme verify shots. | `tools/models/`, `godot/assets/manifests/`, `jungle.json`, `godot/kits/` | Gemini for meshes; coding for JSON | **Done** |
-| **N7. Next flagship course** | New loop that varies two structural axes. | `courses/<id>/`, `godot/routes/<id>/`, docs | Gemini for layout; coding for wiring | **N6** if jungle |
+| **N7. Next flagship course** | New loop that varies two structural axes. Welcome to the Jungle first pass landed; finishing remains. | `courses/<id>/`, `godot/routes/<id>/`, docs | Gemini for layout; coding for wiring | **N6** if jungle |
 | **N9. Split `bake.rs`** | `prepare_*` stays the bake entry; recipes live in sibling modules. | `pp-world-mesh` | Coding | **Done** |
 | **N10. Split `game.rs`** | One `Game` node; jobs live under `crates/pp-godot/src/game/`. | `pp-godot` | Coding | **Done** |
 | **N11. Split `session.rs`** | `Session::tick` stays the frame API; method groups live in sibling modules. | `pp-session` | Coding | **Done** |
@@ -580,8 +582,8 @@ rider. Streaming changes **which meshes exist**, not the height function.
 
 ### 1. Generated picker (N4, was W4)
 
-**Today (N4 landed).** The default catalog is built-in loops, one **New
-route** generator card (`CourseChoice::catalog_generator`), and Endless.
+**Today (N4 landed).** The default catalog is built-in loops, one **Random
+closed loop** generator card (`CourseChoice::catalog_generator`), and Endless.
 The generator card picks terrain, theme, distance, and seed. New generator
 rides call `generate_organic`. Saved generated rides and record replay still
 use locked v1 `generate` for seed compatibility. Authored route packs own
@@ -591,7 +593,7 @@ their picker cards. `CourseChoice::Endless` still hardcodes theme `alpine`.
 | --- | --- | --- |
 | **A. Keep presets only** | Same one-tap rows. | No new UI. Organic routes, extra biomes, and free distance stay unused. |
 | **B. Replace presets with one generator card** | Pick terrain, theme, distance, seed. | Flexible. Loses one-tap favourites. Bigger menu change. Existing v1 seeds need a home or they vanish from the list. |
-| **C. Keep a short preset list and add a custom card** | One-tap rows stay. A “New route” card chooses terrain, theme, distance, and seed. | Two generated paths to explain. Preset fingerprints stay locked. Custom rides can use organic geometry. |
+| **C. Keep a short preset list and add a custom card** | One-tap rows stay. A “Random closed loop” card chooses terrain, theme, distance, and seed. | Two generated paths to explain. Preset fingerprints stay locked. Custom rides can use organic geometry. |
 
 **Decision: B, with route-owned cards.** Replace the hardcoded generated
 preset rows with one generator card (terrain, theme, distance, seed).
@@ -676,7 +678,8 @@ Bots and segments can return after the solitary road is over the line.
 
 **Today.** Alpine, desert, and farmland ship as playable biomes with
 built-in courses. The jungle kit (**N6**) is wired, and jungle-theme verify
-shots passed. No built-in loop uses `jungle` yet. That course is **N7**.
+shots passed. Welcome to the Jungle is the **N7** first-pass loop on
+`jungle`; finishing and visual review remain.
 
 | Option | What ships next | Tradeoff |
 | --- | --- | --- |
@@ -727,7 +730,7 @@ into **N** ids. Course-isolation **C** numbers stay in
 
 ```text
 Done    N1, N2, N4, N6, N8–N11 (slice-number rename — recorded in slice map)
-Open    N3 → N5 → N7
+Open    N3 → N5 → N7 finishing
 ```
 
 Detail and isolation leftovers: Section 14.
@@ -746,7 +749,7 @@ duplicate that migration.
 | --- | --- | --- |
 | 1 | **N3** | Move endless `Field` rebuild off the ride thread (`EndlessWorld::rebuild_field`). Endless honours picker theme instead of hardcoded `alpine`. Add horizon or backdrop that stays put while chunks slide. |
 | 2 | **N5** | Windowed landmarks and climb cues on Endless; solitary (no bots or segments). Same planner keep set as terrain and scatter. |
-| 3 | **N7** | Next flagship loop. Jungle kit (**N6**) is the biome if this course uses jungle. Generator and wiring under `courses/<id>/` and `godot/routes/<id>/`. |
+| 3 | **N7** | Welcome to the Jungle first pass landed on the jungle kit (**N6**). Finishing passes and visual review remain. Generator and pack live under `courses/welcome_to_the_jungle/` and `godot/routes/welcome_to_the_jungle/`. |
 
 Verify coding slices with `./x typecheck`, `./x lint`, targeted crate tests,
 and `./x smoke`. Visual slices also run `./x shots` and inspect

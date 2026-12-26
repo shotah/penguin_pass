@@ -52,7 +52,7 @@ These were not on the pages above, or the pages disagreed, and nothing was sent 
 7. If the game does not already have the keys, the tab is a small form. Paste the Client ID and the Client Secret and submit. The form links to the API settings page and repeats the callback domain. Typing the secret with a gamepad is not required.
 8. Strava asks you to approve the application. Allow uploads and the read permission. The read permission is so the game can show your name.
 9. The tab says Strava is connected and that you can close it. The game shows your name.
-10. When a ride is saved as a FIT file, the game uploads it. The same file is not sent again. On Strava it is a virtual ride.
+10. When auto-upload is on, a saved FIT from a real connected-trainer ride uploads after the file is written. Simulated-rider course previews and launches with `--fake-trainer` or `--no-bluetooth` never auto-upload. The summary upload action uses the same rule: it does not send a preview FIT or an older file from a non-real ride. The same file is not sent twice. On Strava it is a virtual ride.
 
 If you decline, try again from the game. Disconnect in the game forgets the saved login and keeps the keys. Strava's own settings still list the application until you remove it there. This crate does not call Strava's revoke endpoint.
 
@@ -114,11 +114,13 @@ if let Some(url) = strava.begin_connect() { open url in the browser }
 
 With keys, `url` is Strava's authorize page. Without keys, `url` is the local form. The listener waits five minutes. `cancel_connect` stops it and leaves the saved keys and tokens. `disconnect` forgets the tokens and keeps the keys.
 
-After a FIT file is written, if the state is connected and `was_uploaded` is false:
+After a FIT file is written from a real connected-trainer ride, if auto-upload is on, the state is connected, and `was_uploaded` is false:
 
 ```text
 strava.upload(path, UploadMeta { name, description })
 ```
+
+Simulated-rider rides and `--fake-trainer` / `--no-bluetooth` sessions skip this call even when a FIT is saved (for example with `--track-simulated`). `upload_last_ride_to_strava` applies the same eligibility check to the last saved file.
 
 `name` is `{course_name} — Penguin Pass`. `description` is `Ridden in Penguin Pass on {course_name}.` plus a newline and `https://shotah.github.io/penguin_pass/`. The events are `UploadStarted`, then `Uploaded` or `UploadFailed`.
 

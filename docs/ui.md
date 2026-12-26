@@ -819,9 +819,9 @@ and the lap times are dropped.
 
 The fixed loop selected: map coloured by gradient, profile, four facts.
 
-![New route](img/ui/course-picker-new-route.png)
+![Random closed loop](img/ui/course-picker-new-route.png)
 
-A new route: distance, terrain, and the seed with one character being changed.
+Random closed loop: distance, terrain, and the seed with one character being changed.
 
 Two panels from y 92 to 716: list x 64, width 456; preview x 544, width
 672.

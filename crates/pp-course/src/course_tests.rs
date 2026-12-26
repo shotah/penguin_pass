@@ -882,6 +882,7 @@ fn route_metadata_defaults_and_validation() {
     assert_eq!(course.mood(), "energetic");
     assert_eq!(course.description(), "");
     assert!(course.bots());
+    assert!(course.arcade());
 
     let full = serde_json::json!({
         "name": "Custom",
@@ -889,6 +890,7 @@ fn route_metadata_defaults_and_validation() {
         "theme": "desert",
         "mood": "solitary",
         "bots": false,
+        "arcade": false,
         "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
         "segments": [{"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::TAU}],
         "grade": [{"type": "hold", "length_m": length, "grade_pct": 0.0}]
@@ -898,11 +900,13 @@ fn route_metadata_defaults_and_validation() {
     assert_eq!(course.mood(), "solitary");
     assert_eq!(course.description(), "A desert loop");
     assert!(!course.bots());
+    assert!(!course.arcade());
     let reversed = course.reversed();
     assert_eq!(reversed.theme(), "desert");
     assert_eq!(reversed.mood(), "solitary");
     assert_eq!(reversed.description(), "A desert loop");
     assert!(!reversed.bots());
+    assert!(!reversed.arcade());
 
     let mut bad_mood = minimal.clone();
     bad_mood.as_object_mut().unwrap().insert(
@@ -988,6 +992,14 @@ fn pack_metadata_shipped_json_sets_records_badge_seed_and_order() {
             "lonely_road",
             2,
             13,
+        ),
+        (
+            "welcome_to_the_jungle",
+            Course::welcome_to_the_jungle(),
+            "route:welcome_to_the_jungle",
+            "welcome_to_the_jungle",
+            5,
+            14,
         ),
     ];
     for (id, course, records, badge, seed, order) in shipped {
@@ -1085,6 +1097,15 @@ fn built_in_routes_expose_json_metadata() {
     assert_eq!(lonely.mood(), "solitary");
     assert!(!lonely.description().is_empty());
     assert!(!lonely.bots());
+
+    if let Ok(text) = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../godot/routes/tuning_loop/route.json"),
+    ) {
+        let tuning = Course::from_str(&text).expect("tuning loop");
+        assert!(!tuning.bots());
+        assert!(!tuning.arcade());
+    }
 }
 
 #[test]

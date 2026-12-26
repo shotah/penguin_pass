@@ -510,7 +510,7 @@ func _end_and_course(game: Node) -> bool:
 		_fail("generated course length did not change")
 		return false
 	# Catalog: 0 Penguin Pass, 1 Millbrook, 2 Redrock,
-	# 3 New route, 4 Endless Road, 5 Lonely Road. A generated pick is not in the
+	# 3 Random closed loop, 4 Endless Road, 5 Lonely Road. A generated pick is not in the
 	# list, so the picker opens on Penguin Pass (index 0).
 	if not game.debug_focus_title_label("Course"):
 		_fail("could not focus Course on the title")
@@ -602,6 +602,7 @@ func _async_course_load(game: Node) -> bool:
 		return false
 	game.debug_advance(0.1)
 	# Test 5 — start_when_ready while loading Lonely Road (catalog index 5).
+	# Welcome to the Jungle is the next row (catalog index 6, order 14).
 	game.debug_show_title()
 	game.debug_pick_course_async(5)
 	if not game.debug_is_course_loading():

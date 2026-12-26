@@ -299,6 +299,7 @@ pub(crate) struct Play {
     lane: f32,
     closed: bool,
     assisted: bool,
+    store_progress: bool,
     run: Option<CourseRun>,
     records_saver: RecordsSaver,
 }
@@ -318,9 +319,14 @@ impl Play {
             lane: 6.0,
             closed: false,
             assisted: false,
+            store_progress: true,
             run: None,
             records_saver: RecordsSaver::new(),
         }
+    }
+
+    pub(crate) fn set_store_progress(&mut self, store: bool) {
+        self.store_progress = store;
     }
 
     pub(crate) fn has_dir(&self) -> bool {
@@ -481,6 +487,9 @@ impl Play {
             return Vec::new();
         }
         self.closed = true;
+        if !self.store_progress {
+            return Vec::new();
+        }
         self.write_records_sync();
         let outcome = self.outcome(frame, ascent_m);
         let earned = self.profile.apply_ride(&outcome, local_date(offset_s));
@@ -664,7 +673,8 @@ impl Play {
                     previous_best_s,
                     record,
                 } => {
-                    let stored = record && !run.tainted.contains(&segment_id);
+                    let stored =
+                        record && !run.tainted.contains(&segment_id) && self.store_progress;
                     if stored {
                         run.record_fell = true;
                         save_now = true;
@@ -719,8 +729,8 @@ impl Play {
             let Some(lap) = run.ghost.tick(frame.elapsed_s, frame.distance_m) else {
                 return;
             };
-            let save = lap.record && !run.ghost_dirty;
-            if lap.record && lap.previous_s.is_some() && !run.ghost_dirty {
+            let save = lap.record && !run.ghost_dirty && self.store_progress;
+            if save && lap.previous_s.is_some() {
                 events.push(RideEvent::GhostBeaten {
                     time_s: lap.time_s,
                     previous_s: lap.previous_s,
@@ -774,6 +784,9 @@ impl Play {
     }
 
     fn sync_records(&mut self) {
+        if !self.store_progress {
+            return;
+        }
         let Some(run) = self.run.as_ref() else {
             return;
         };
@@ -819,6 +832,9 @@ impl Play {
     }
 
     fn write_profile(&self) {
+        if !self.store_progress {
+            return;
+        }
         let Some(dir) = &self.dir else {
             return;
         };

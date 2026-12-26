@@ -729,3 +729,21 @@ inlet–outlet planforms. Spatial layout, sightlines, and river planforms are
   - **Grass/terrain shader seams** visible as long lines in aerial grass shots.
   - A possible small **water-table pocket** near the Millbrook watermill from
     the outer basin (investigate; do not claim fixed until shots prove it).
+
+---
+
+## 24. True-flat built-in for trainer speed and distance
+
+- **Generated Flat is not a 0% road.** Seeded Flat presets allow a small
+  grade band, so HUD km / km/h versus trainer wheel speed needs a built-in
+  whose stored `[x, y, z]` centreline holds constant `y`. Bake with the
+  generator or `./x route-centerline --write`, and do not store `grade`
+  beside that centreline.
+- **Keep pacing bots off a tuning loop.** Draft changes CdA and spoils the
+  force balance the rider is trying to check.
+- **Keep arcade off on Tuning Loop.** Fish and powerups change mass or CdA;
+  set `arcade: false` on the pack so Settings cannot turn them on for that
+  course.
+- **A 2 km mixed-turn loop needs compact radii.** Fit length by scaling the
+  plan, ease tight bends, and keep a start/finish straight plus one cruise
+  straight for standing starts and steady pedalling.

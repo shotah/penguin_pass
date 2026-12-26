@@ -139,7 +139,7 @@ Details are in [docs/coaching.md](docs/coaching.md).
 
 ## What you get
 
-- **Built-in loops** — Penguin Pass (16.5 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), plus rolling and mountain
+- **Built-in loops** — Penguin Pass (16.5 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), Welcome to the Jungle (12 km tropical karst), Tuning Loop (2 km true-flat farmland), plus rolling and mountain
   routes, desert and flat roads, gravel trails, and Endless Road where
   the world streams in and never laps.
 - **Structured training** — Built-in workouts with ERG mode, Zwift

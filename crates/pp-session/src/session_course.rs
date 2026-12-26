@@ -88,22 +88,26 @@ impl Session {
             .unwrap_or(self.settings.weather.as_str())
     }
 
+    fn course_allows_arcade(&self) -> bool {
+        self.ride.course().is_none_or(Course::arcade)
+    }
+
     /// Fish for arcade while riding in a room.
     #[must_use]
     pub fn effective_fish(&self) -> bool {
-        self.room
-            .as_ref()
-            .map(|seat| seat.room_rules().fish)
-            .unwrap_or(self.settings.arcade)
+        if let Some(seat) = &self.room {
+            return seat.room_rules().fish;
+        }
+        self.settings.arcade && self.course_allows_arcade()
     }
 
     /// Powerups for arcade while riding in a room.
     #[must_use]
     pub fn effective_powerups(&self) -> bool {
-        self.room
-            .as_ref()
-            .map(|seat| seat.room_rules().powerups)
-            .unwrap_or(self.settings.arcade)
+        if let Some(seat) = &self.room {
+            return seat.room_rules().powerups;
+        }
+        self.settings.arcade && self.course_allows_arcade()
     }
 
     /// Fish or powerups for play and physics while in a room.

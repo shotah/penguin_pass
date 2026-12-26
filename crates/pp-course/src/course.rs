@@ -34,6 +34,8 @@ pub struct CourseMeta {
     pub description: String,
     /// Whether pacing bots ride this course (default `true`).
     pub bots: bool,
+    /// Whether fish and powerups apply on this course (default `true`).
+    pub arcade: bool,
     /// Optional horizon peak bearing in radians from +X toward +Z.
     pub horizon_bearing_rad: Option<f32>,
     /// Optional catalog placement. Omitted JSON fields stay `None` until a resolver runs.
@@ -53,6 +55,7 @@ impl Default for CourseMeta {
             mood: "energetic".to_owned(),
             description: String::new(),
             bots: true,
+            arcade: true,
             horizon_bearing_rad: None,
             catalog: CatalogMeta::default(),
             records_key: None,
@@ -685,7 +688,7 @@ impl Course {
         &self.name
     }
 
-    /// Metadata from the route JSON (theme, mood, picker copy, bots).
+    /// Metadata from the route JSON (theme, mood, picker copy, bots, arcade).
     #[must_use]
     pub fn meta(&self) -> &CourseMeta {
         &self.meta
@@ -720,6 +723,12 @@ impl Course {
     #[must_use]
     pub fn bots(&self) -> bool {
         self.meta.bots
+    }
+
+    /// Whether fish and powerups should run on this course.
+    #[must_use]
+    pub fn arcade(&self) -> bool {
+        self.meta.arcade
     }
 
     /// Optional horizon peak bearing in radians from +X toward +Z.

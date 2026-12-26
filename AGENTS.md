@@ -42,6 +42,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Power zones | [session.md](docs/session.md) | [`pp-session/src/zones.rs`](crates/pp-session/src/zones.rs) |
 | Course list, reverse, generated presets | [course.md](docs/course.md), [route-generator.md](docs/route-generator.md) | [`pp-session/src/course_sel.rs`](crates/pp-session/src/course_sel.rs) |
 | Road geometry and bike physics | [course.md](docs/course.md) | [`pp-course/src/course.rs`](crates/pp-course/src/course.rs), [`physics.rs`](crates/pp-course/src/physics.rs), [`ride.rs`](crates/pp-course/src/ride.rs) |
+| Ride speed and distance | [speed-and-distance.md](docs/speed-and-distance.md) | [`pp-course/src/centerline.rs`](crates/pp-course/src/centerline.rs), [`physics.rs`](crates/pp-course/src/physics.rs), [`ride.rs`](crates/pp-course/src/ride.rs), [`pp-session/src/session_tick.rs`](crates/pp-session/src/session_tick.rs), [`pp-core/src/lib.rs`](crates/pp-core/src/lib.rs) |
 | Built-in course generators | [course.md](docs/course.md), [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md), [course-isolation.md](docs/course-isolation.md) | [`courses/<id>/generate.rs`](courses/penguin_pass/generate.rs), [`courses/<id>/*.rs`](courses/penguin_pass/zones.rs) |
 | Authored route JSON | [course.md](docs/course.md), [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md), [course-isolation.md](docs/course-isolation.md) | [`courses/<id>/`](courses/penguin_pass/) then regenerate [`godot/routes/<id>/route.json`](godot/routes/penguin_pass/route.json); furniture and zone edits start in the generator, not only in the checked-in JSON |
 | Course design rules, sightlines, linter | [course-design.md](docs/course-design.md), [course-lessons.md](docs/course-lessons.md) | [`pp-course/src/lint.rs`](crates/pp-course/src/lint.rs), [`pp-course/src/bin/pp-course-check.rs`](crates/pp-course/src/bin/pp-course-check.rs), [`pp-world-mesh/src/occupancy.rs`](crates/pp-world-mesh/src/occupancy.rs), [`pp-world-mesh/src/bin/pp-world-check.rs`](crates/pp-world-mesh/src/bin/pp-world-check.rs) |
@@ -279,6 +280,7 @@ Contribute:
 The ride:
 
 - [course.md](docs/course.md) — built-in loop geometry under `godot/routes/`, generators under `courses/<id>/`, and the bike model
+- [speed-and-distance.md](docs/speed-and-distance.md) — HUD km and km/h, centreline odometer, trainer wheel speed, verification gaps
 - [course-design.md](docs/course-design.md) — course-building rules, anti-robot track shapes, cyclist sightlines, and `./x course-check` review gate
 - [course-lessons.md](docs/course-lessons.md) — hard-won course-building lessons learned (water tables vs. rivers, Figure-8 rock tunnels, shell winding, startup perf, Godot shot checks)
 - [course-isolation.md](docs/course-isolation.md) — migration plan to register courses from route packs instead of Rust enum arms

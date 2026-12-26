@@ -55,6 +55,8 @@ pub struct LaunchFlags {
     pub net_fake_riders: Option<u8>,
     /// Host starts once another rider is in the room (or fake riders were requested).
     pub net_autostart: bool,
+    /// Persist segment records, arcade, coach, and FIT from the simulated rider.
+    pub track_simulated: bool,
     /// Unusable flag combination or bad value.
     pub launch_error: Option<String>,
 }
@@ -84,6 +86,8 @@ pub struct LaunchEnv {
     pub net_join: Option<String>,
     /// `PENGUIN_PASS_NET_FAKE_RIDERS` count.
     pub net_fake_riders: Option<String>,
+    /// `PENGUIN_PASS_TRACK_SIMULATED`.
+    pub track_simulated: Option<String>,
 }
 
 /// User arguments win over the environment. Later flags win over earlier ones.
@@ -110,6 +114,7 @@ pub fn parse_launch_in(args: &[String], env: &LaunchEnv, engine_args: &[String])
     let mut net_join = nonempty(&env.net_join).map(str::to_owned);
     let mut net_fake_riders = env_net_fake_riders(env);
     let mut net_autostart = false;
+    let mut track_simulated = is_flag(env.track_simulated.as_deref());
     let mut launch_error = None;
     let mut index = 0;
     while index < args.len() {
@@ -143,6 +148,7 @@ pub fn parse_launch_in(args: &[String], env: &LaunchEnv, engine_args: &[String])
             "--skip-title" => skip_title = true,
             "--play-through" => play_through = true,
             "--net-autostart" => net_autostart = true,
+            "--track-simulated" => track_simulated = true,
             "--no-music" => no_music = true,
             "--no-sound" => {
                 no_sound = true;
@@ -248,6 +254,7 @@ pub fn parse_launch_in(args: &[String], env: &LaunchEnv, engine_args: &[String])
         net_steam_lobby,
         net_fake_riders,
         net_autostart,
+        track_simulated,
         launch_error,
     }
 }
@@ -442,7 +449,22 @@ mod tests {
         assert!(flags.net_join.is_none());
         assert!(flags.net_steam_lobby.is_none());
         assert!(flags.net_fake_riders.is_none());
+        assert!(!flags.track_simulated);
         assert!(flags.launch_error.is_none());
+    }
+
+    #[test]
+    fn track_simulated_from_flag_and_environment() {
+        let from_env = parse_launch(
+            &[],
+            &LaunchEnv {
+                track_simulated: Some("1".to_owned()),
+                ..LaunchEnv::default()
+            },
+        );
+        assert!(from_env.track_simulated);
+        let from_arg = parse_launch(&["--track-simulated".to_owned()], &LaunchEnv::default());
+        assert!(from_arg.track_simulated);
     }
 
     #[test]

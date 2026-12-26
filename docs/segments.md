@@ -121,7 +121,7 @@ A sample with time or distance going backwards, or a non-finite sample, is ignor
 
 `ghost_lap` is present once, when the first lap finishes from a standing start. `record` means it beat the stored ghost. `ghost.trace()` is then the trace to save. `GhostTrace::distance_at(elapsed_s)` is the ghost's distance, or none after the trace ends. `gap(elapsed_s, rider_distance_m)` is metres and seconds, both positive when the rider is ahead. It is absent once the rider is past the distance the ghost reached.
 
-Save when a finish sets a record, when the ghost lap sets a record, and at the end of the ride. Not every frame.
+Save when a finish sets a record, when the ghost lap sets a record, and at the end of the ride. Not every frame. A ride on the simulated rider without `--track-simulated` still times segments and can show splits against stored bests, but new efforts and ghost traces are not written (same idea as a powerup-assisted segment).
 
 ```text
 for effort in timer.efforts() {

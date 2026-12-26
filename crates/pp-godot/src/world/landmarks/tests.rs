@@ -96,7 +96,12 @@ fn theme_json_landmarks_are_the_only_auto_placement_source() {
     assert!(alpine.iter().any(|r| r.id == "meadow"));
     assert!(alpine.iter().any(|r| r.id == "herd"));
     assert!(alpine.iter().any(|r| r.id == "sign"));
-    assert!(alpine.iter().all(|r| r.id != "camp" && r.id != "tower"));
+    assert!(alpine.iter().all(|r| r.id != "tower"));
+    assert!(alpine.iter().any(|r| r.id == "camp"));
+    assert!(alpine.iter().any(|r| r.id == "barn"));
+    assert!(alpine.iter().any(|r| r.id == "hay_barn"));
+    assert!(alpine.iter().any(|r| r.id == "farmstead"));
+    assert!(alpine.iter().any(|r| r.id == "hut"));
 
     let farmland = requests_for_theme(&theme_named("farmland"));
     let pasture = farmland

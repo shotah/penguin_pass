@@ -37,7 +37,9 @@ Two extra sources are not resistance protocols:
   characteristic is present, Penguin Pass subscribes. Crank cadence from
   it fills the sample only when the primary cadence is missing or older
   than 2.5 seconds, so a 1 Hz CSC stream does not fight a fresh indoor-bike
-  or cycling-power cadence.
+  or cycling-power cadence. Wheel revolutions fill trainer speed and
+  trainer distance once two wheel readings exist. That speed is diagnostic;
+  the HUD still uses game physics.
 - **Cycling Power** (`0x1818`) on its own, including a power meter with no
   trainer control. Power and crank cadence are read. The session stays
   connected and reports `control not permitted`, which the ride already
@@ -53,8 +55,11 @@ Telemetry, first match:
 4. Zwift riding data (opcode `0x03` on the Zwift notify characteristic)
 
 CSC is subscribed as well whenever it is present. It is not one of the
-four. It only contributes cadence, and only when the chosen stream's
-cadence has gone quiet.
+four. Crank cadence from it fills the sample only when the chosen stream's
+cadence has gone quiet. Wheel data fills trainer speed and distance when
+the packet carries wheel revolutions. A fresh CSC wheel speed wins over
+the chosen stream, including an FE-C page 16 speed of 0 while the wheel
+is moving.
 
 Resistance, when the "control trainer" setting is on, first match:
 
@@ -116,9 +121,13 @@ inputs fall back to simulated power.
   shake yet. Penguin Pass names one course surface: wooden boards from
   80 m to 91.6 m, through `Course::surface_at` and `surface_under`. The
   shoulder rule is unchanged off that span. A real ERG workout has been
-  ridden on this bike. See [roadmap.md](roadmap.md) and
-  [trainer-trace-plan.md](trainer-trace-plan.md) for what is still open on it
-  (standing-start feel).
+  ridden on this bike. **Tuning Loop** `--trace` rides checked game distance
+  and steady HUD speed on 0% grade; FE-C page 16 reported **0 m/s** speed while
+  CSC wheel ticks moved, so trainer speed/distance in trace now come from CSC
+  with default **2.105 m** circumference (calibration still open). See
+  [speed-and-distance.md](speed-and-distance.md), [roadmap.md](roadmap.md), and
+  [trainer-trace-plan.md](trainer-trace-plan.md) for standing-start feel and
+  circumference next steps.
 - **Zwift controllers** (Play, Click, Ride). Buttons and steering, not
   trainer resistance. See `docs/controllers.md`. A controller that only
   advertises `0xFC82` is not listed by the trainer scan.

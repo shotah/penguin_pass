@@ -4,8 +4,13 @@ This is the checklist for capturing real data on your Garmin Tacx Neo 2T
 (and optional heart-rate strap) so we can fix standing-start acceleration
 and verify ERG workouts from real numbers rather than guesses.
 
-A real ERG workout on the Neo 2T has been ridden; standing-start and
-optional trace capture are still open below.
+A real ERG workout on the Neo 2T has been ridden. **Tuning Loop**
+speed-and-distance traces have been ridden (`target/traces/20261226-102313`
+before CSC wheel capture, `target/traces/20261226-104313` after). CSC wheel
+ticks now fill trace `trainer_speed_kph` and `trainer_distance_m`; **circumference
+calibration** is the open trainer-odometer step (see
+[speed-and-distance.md](speed-and-distance.md)). **Standing-start** trace
+capture is still open below.
 
 No agent connects to real Bluetooth devices. Every step below is run by
 hand when you are on the bike.
@@ -27,7 +32,7 @@ Steps (about 3 minutes on the bike):
    The terminal prints the output folder, e.g.
    `target/traces/20261121-093000/`.
 2. Pair your **Tacx Neo 2T** (if it does not reconnect automatically).
-3. Pick **Flat 10 km** (so hill grade does not mix into the start test)
+3. Pick **Tuning Loop** (true 0% grade, so hill grade does not mix into the start test)
    and press **Start ride**.
 4. Do **three standing starts**:
    - Sit completely still (0 rpm, 0 W) for **5 seconds** so the bike
@@ -71,6 +76,16 @@ You can fold any of these into the same ride or a second short ride
 - **Strava FIT upload:** a real ride FIT has been uploaded. A later
   ride with a heart-rate strap can still check how Strava labels sport
   type, power, cadence, heart rate, and distance.
+- **Speed and distance consistency (optional):** **Tuning Loop** flat traces
+  have been run; game odometer and steady HUD speed matched expectations. On a
+  **flat** course, after a warm-up, pedal steadily for several minutes (one
+  gear helps compare trainer wheel speed), then end the ride. In `ride.csv`,
+  check that `distance_m` advances with Σ (`game_speed_kph / 3.6 * dt_s`) on
+  the steady segment. Note `trainer_speed_kph` and `trainer_distance_m`
+  (from CSC when the trainer exposes wheel ticks) beside game columns without
+  requiring equality — especially at default 50% trainer difficulty on hills.
+  After CSC circumference is calibrated, compare `trainer_distance_m` to game
+  `distance_m` over one ~2 km lap. See [speed-and-distance.md](speed-and-distance.md).
 
 ## 3. Sharing the result
 

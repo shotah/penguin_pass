@@ -3,7 +3,9 @@
 > **Status:** **Done (N6).** Theme, manifests, kits, `jungle_canopy`, tropical
 > audio, and the dock pair are wired. `PENGUIN_PASS_THEME=jungle ./x shots`
 > passed visual review (`millbrook-ride`, `gravel-title`, `gravel-ride`,
-> `desert-ride`). The next course that uses this biome is **N7**.
+> `desert-ride`). **N7** first pass is Welcome to the Jungle
+> (`welcome_to_the_jungle`); finishing and visual review of that loop
+> remain open.
 
 ## Purpose and biome identity
 
@@ -16,9 +18,9 @@ palm thatch, and restrained terracotta blooms. The rider silhouette and
 charcoal road stay on hierarchy layers 2–3; canopy, cliffs, and massifs
 sit behind and above them.
 
-No built-in loop uses `jungle` today. Shot review until N7 uses
-`PENGUIN_PASS_THEME=jungle` on an existing course. Do not author a
-flagship course in this spin-off.
+Welcome to the Jungle (`welcome_to_the_jungle`) is the built-in loop
+that uses `jungle`. Kit finishing and visual review of that course
+remain open. This spin-off still does not own the flagship layout.
 
 Binding references: [art-direction.md](art-direction.md),
 [blender-assets.md](blender-assets.md), [assets.md](assets.md),
@@ -450,7 +452,7 @@ milestones land.
 - Atmosphere crate extract
 - Course-isolation registration work
 - Editing `crates/pp-course/` or shipped built-in `route.json`
-- **N7** flagship jungle loop and picker card
+- **N7** finishing passes and visual review of Welcome to the Jungle
 
 ## Done criteria
 
@@ -484,4 +486,4 @@ PENGUIN_PASS_THEME=jungle ./x shots
 ```
 
 Gemini inspects PNGs under `target/shots/verify/`. Course-shot review
-uses an existing built-in loop with `PENGUIN_PASS_THEME=jungle` until N7.
+of Welcome to the Jungle remains open.

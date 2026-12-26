@@ -297,7 +297,26 @@ villages or pastures).
 Theme JSON `"landmarks"` entries override defaults (honouring `enabled`,
 `rarity`, `road_m`, `footprint_m`, `site`, and `spans_road`, falling back to
 built-in theme defaults when a theme file has no enabled entries), and `seed`
-deterministically varies candidate choice and rolls `rarity`. When a course
+deterministically varies candidate choice and rolls `rarity`. Shipped alpine,
+farmland, and desert themes list the countryside kit ids eligible for auto
+placement from `godot/kits/` (barns, hay barns, farmsteads, huts, wells, camp,
+and the existing pasture/meadow/herd rows; desert also enables `temple` and
+`ruin`). Ride-through town kits (`shop_row`, `town_square`, `town_church`, and
+the desert `adobe_*` / `mission_church` ids) stay off these auto tables; a
+closed generated loop with no authored `landmarks` array instead receives one
+synthetic street cluster in `pp-place` placement. The placer finds near-straight
+centreline runs (merging lap-end and lap-start pieces across the start/finish
+seam on closed loops when both sides are straight), keeps any span whose longest
+continuous piece can host the cluster, and prefers an interior straight that does
+not touch the seam when its piece is about 200 m or longer or the whole span is
+about 280 m. It picks one straight deterministically from `seed` and
+`course.meta().theme`, tries each contiguous piece of a seam-wrapped span
+longest-first, lays the cluster on a single piece so pins never wrap distance
+zero, fits a compact Millbrook-style recipe (one or two bilateral row pairs
+every ~70 m, then square and church—the one-pair layout needs about 180 m on that
+piece; two pairs need more), and runs the normal countryside auto pass afterward.
+Authored pins on built-in or player routes skip that synthesis entirely. When a
+course
 pins `"village"` or `"hut"`, the legacy Penguin Pass fallback hooks step aside
 so the authored site is never duplicated. Every non-spanning landmark child prop
 enforces a hard world-space road-corridor clearance rule in

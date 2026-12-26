@@ -821,6 +821,7 @@ fn include_str_pack(id: &str) -> Option<Course> {
         "lonely_road" => Some(Course::lonely_road()),
         "millbrook_crossing" => Some(Course::millbrook_crossing()),
         "redrock_caldera" => Some(Course::redrock_caldera()),
+        "welcome_to_the_jungle" => Some(Course::welcome_to_the_jungle()),
         _ => None,
     }
 }
@@ -836,7 +837,7 @@ fn pack_cache() -> &'static Mutex<HashMap<String, Option<Course>>> {
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Load `godot/routes/<id>/route.json`, then the four `include_str` helpers.
+/// Load `godot/routes/<id>/route.json`, then the shipped `include_str` helpers.
 fn load_pack(id: &str) -> Option<Course> {
     if !is_route_id(id) {
         return None;
@@ -896,6 +897,7 @@ fn fallback_shipped_packs() -> Vec<(String, Course)> {
         "millbrook_crossing",
         "redrock_caldera",
         "lonely_road",
+        "welcome_to_the_jungle",
     ]
     .into_iter()
     .filter_map(|id| include_str_pack(id).map(|course| (id.to_owned(), course)))
@@ -1013,7 +1015,7 @@ pub(crate) fn option_from_course(
         choice: choice.clone(),
         generator_card,
         name: if generator_card {
-            "New route".to_owned()
+            "Random closed loop".to_owned()
         } else {
             course.name().to_owned()
         },
@@ -1430,16 +1432,20 @@ mod tests {
         let catalog = build_default_catalog();
         let elapsed = started.elapsed();
         eprintln!("CATALOG_BUILD {elapsed:?}");
-        assert_eq!(catalog.len(), 6);
+        assert_eq!(catalog.len(), 8);
         assert_eq!(catalog[0].name, "Penguin Pass");
         assert_eq!(catalog[1].name, "Millbrook Crossing");
         assert_eq!(catalog[2].name, "Redrock Caldera");
-        assert_eq!(catalog[3].name, "New route");
+        assert_eq!(catalog[3].name, "Random closed loop");
         assert!(catalog[3].generator_card);
         assert_eq!(catalog[3].theme, "alpine");
         assert_eq!(catalog[4].name, "Endless Road");
         assert_eq!(catalog[5].name, "Lonely Road");
         assert_eq!(catalog[5].theme, "farmland");
+        assert_eq!(catalog[6].name, "Welcome to the Jungle");
+        assert_eq!(catalog[6].theme, "jungle");
+        assert_eq!(catalog[7].name, "Tuning Loop");
+        assert_eq!(catalog[7].theme, "farmland");
         assert!(catalog.iter().all(|row| !row.name.starts_with("Rolling 5")));
         for option in &catalog {
             eprintln!(
@@ -1649,6 +1655,11 @@ mod tests {
         assert_eq!(defaults[3], CourseChoice::catalog_generator());
         assert_eq!(defaults[4], CourseChoice::Endless { seed: ENDLESS_SEED });
         assert_eq!(defaults[5], CourseChoice::json_route("lonely_road"));
+        assert_eq!(
+            defaults[6],
+            CourseChoice::json_route("welcome_to_the_jungle")
+        );
+        assert_eq!(defaults[7], CourseChoice::json_route("tuning_loop"));
 
         let built = build_course(&pass, &[]).expect("shipped json route");
         assert_eq!(built.name(), Course::penguin_pass().name());

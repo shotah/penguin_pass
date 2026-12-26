@@ -180,6 +180,7 @@ impl IndoorBikeData {
             power_w: self.instantaneous_power_w.map(clamp_power),
             cadence_rpm: self.instantaneous_cadence_rpm,
             speed_kph: self.instantaneous_speed_kph,
+            distance_m: None,
             heart_rate_bpm: self.heart_rate_bpm,
         }
     }

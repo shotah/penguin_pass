@@ -1952,17 +1952,21 @@ fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
     let started = Instant::now();
     let catalog = session.course_catalog();
     eprintln!("course_catalog first call {:?}", started.elapsed());
-    assert_eq!(catalog.len(), 6);
+    assert_eq!(catalog.len(), 8);
     assert_eq!(catalog[0].name, "Penguin Pass");
     assert_eq!(catalog[0].theme, "alpine");
     assert_eq!(catalog[0].choice.route_id(), Some("penguin_pass"));
     assert_eq!(catalog[1].name, "Millbrook Crossing");
     assert_eq!(catalog[2].name, "Redrock Caldera");
     assert_eq!(catalog[2].theme, "desert");
-    assert_eq!(catalog[3].name, "New route");
+    assert_eq!(catalog[3].name, "Random closed loop");
     assert!(catalog[3].generator_card);
     assert_eq!(catalog[4].name, "Endless Road");
     assert_eq!(catalog[5].name, "Lonely Road");
+    assert_eq!(catalog[6].name, "Welcome to the Jungle");
+    assert_eq!(catalog[6].theme, "jungle");
+    assert_eq!(catalog[7].name, "Tuning Loop");
+    assert_eq!(catalog[7].choice.route_id(), Some("tuning_loop"));
     for option in catalog {
         assert!(option.profile.len() <= 64, "{}", option.profile.len());
         assert!(option.profile.len() >= 2, "{}", option.name);
@@ -1972,7 +1976,7 @@ fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
     let cached = cached_at.elapsed();
     eprintln!("course_catalog cached call {cached:?}");
     assert!(cached < Duration::from_millis(50), "{cached:?}");
-    assert_eq!(again[3].name, "New route");
+    assert_eq!(again[3].name, "Random closed loop");
 
     assert!(session.reroll(0).is_none());
     assert!(session.reroll(5).is_none());
@@ -1997,7 +2001,7 @@ fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
         }
         _ => panic!("generator row should stay generated"),
     }
-    assert_eq!(session.course_catalog()[3].name, "New route");
+    assert_eq!(session.course_catalog()[3].name, "Random closed loop");
     assert_eq!(session.course_choice().route_id(), Some("penguin_pass"));
 }
 
@@ -2025,7 +2029,7 @@ fn custom_routes_register_catalog_select_and_reverse() {
         session.course_choice(),
         CourseChoice::Custom { .. }
     ));
-    assert_eq!(session.course_catalog().len(), 6);
+    assert_eq!(session.course_catalog().len(), 8);
 
     session.register_routes(vec![RouteEntry {
         id: CUSTOM_ID.to_owned(),
@@ -2034,7 +2038,7 @@ fn custom_routes_register_catalog_select_and_reverse() {
         user_route: true,
     }]);
     let catalog = session.course_catalog();
-    assert_eq!(catalog.len(), 7);
+    assert_eq!(catalog.len(), 9);
     let row = catalog.last().expect("custom row");
     assert_eq!(row.theme, "desert");
     assert_eq!(row.mood, "solitary");
@@ -2090,17 +2094,22 @@ fn shipped_scan_ids_appear_once_after_register_routes() {
         shipped_scan_entry("millbrook_crossing", Course::millbrook_crossing()),
         shipped_scan_entry("redrock_caldera", Course::redrock_caldera()),
         shipped_scan_entry("lonely_road", Course::lonely_road()),
+        shipped_scan_entry("welcome_to_the_jungle", Course::welcome_to_the_jungle()),
     ]);
     let catalog = session.course_catalog();
-    assert_eq!(catalog.len(), 6);
+    assert_eq!(catalog.len(), 8);
     assert_eq!(catalog_id_count(catalog, "penguin_pass"), 1);
     assert_eq!(catalog_id_count(catalog, "millbrook_crossing"), 1);
     assert_eq!(catalog_id_count(catalog, "redrock_caldera"), 1);
     assert_eq!(catalog_id_count(catalog, "lonely_road"), 1);
+    assert_eq!(catalog_id_count(catalog, "welcome_to_the_jungle"), 1);
+    assert_eq!(catalog_id_count(catalog, "tuning_loop"), 1);
     assert_eq!(catalog[0].choice.route_id(), Some("penguin_pass"));
     assert_eq!(catalog[1].choice.route_id(), Some("millbrook_crossing"));
     assert_eq!(catalog[2].choice.route_id(), Some("redrock_caldera"));
     assert_eq!(catalog[5].choice.route_id(), Some("lonely_road"));
+    assert_eq!(catalog[6].choice.route_id(), Some("welcome_to_the_jungle"));
+    assert_eq!(catalog[7].choice.route_id(), Some("tuning_loop"));
     assert!(session.custom_route_ids().is_empty());
 }
 
@@ -2126,11 +2135,12 @@ fn scanned_builtin_inserts_by_catalog_order_and_user_route_appends() {
         },
     ]);
     let catalog = session.course_catalog();
-    assert_eq!(catalog.len(), 8);
+    assert_eq!(catalog.len(), 10);
     assert_eq!(catalog_id_count(catalog, "penguin_pass"), 1);
     assert_eq!(catalog_id_count(catalog, "lonely_road"), 1);
     assert_eq!(catalog_id_count(catalog, BUILTIN_ID), 1);
     assert_eq!(catalog_id_count(catalog, USER_ID), 1);
+    assert_eq!(catalog_id_count(catalog, "tuning_loop"), 1);
     assert_eq!(catalog[0].choice.route_id(), Some("penguin_pass"));
     let dummy_row = catalog
         .iter()
@@ -2241,6 +2251,7 @@ fn set_course_reversed_mirrors_the_profile_and_splits_records() {
     let records_path = dir.join("records.toml");
     let mut session = Session::new(offline());
     session.set_settings_path(&settings_path);
+    session.set_track_simulated(true);
     assert!(!session.course_reversed());
     assert!(!session.course().expect("course").is_reversed());
     session.set_course_reversed(false).expect("unchanged");
@@ -2442,6 +2453,7 @@ fn ride_trace_records_each_tick_until_the_ride_ends() {
         power_w: Some(100),
         cadence_rpm: Some(80.0),
         speed_kph: Some(15.0),
+        distance_m: None,
         heart_rate_bpm: None,
     };
     handle.set_sample(Some(first));
@@ -2462,7 +2474,7 @@ fn ride_trace_records_each_tick_until_the_ride_ends() {
         lines.next(),
         Some(concat!(
             "unix_ms,clock_s,dt_s,phase,source,link,power_w,cadence_rpm,",
-            "trainer_speed_kph,heart_rate_bpm,sample_changed,sample_age_ms,",
+            "trainer_speed_kph,trainer_distance_m,heart_rate_bpm,sample_changed,sample_age_ms,",
             "game_speed_kph,game_accel_mps2,grade_pct,grade_sent_pct,distance_m,power_3s_w"
         ))
     );
@@ -2473,15 +2485,15 @@ fn ride_trace_records_each_tick_until_the_ride_ends() {
         .iter()
         .map(|row| {
             let cells: Vec<&str> = row.split(',').collect();
-            assert_eq!(cells.len(), 18, "{row}");
+            assert_eq!(cells.len(), 19, "{row}");
             assert!(
-                cells[11].is_empty(),
+                cells[12].is_empty(),
                 "sample age is not on the sample: {row}"
             );
             let unix_ms: u64 = cells[0].parse().expect("unix_ms");
             assert!(unix_ms >= previous_ms, "{unix_ms} then {previous_ms}");
             previous_ms = unix_ms;
-            cells[10]
+            cells[11]
         })
         .collect();
     assert_eq!(rows[0].split(',').nth(3), Some("ready"));
@@ -2494,6 +2506,7 @@ fn ride_trace_records_each_tick_until_the_ride_ends() {
     assert_eq!(rows[1].split(',').nth(7), Some("80.0"));
     assert_eq!(rows[1].split(',').nth(8), Some("15.000"));
     assert_eq!(rows[1].split(',').nth(9), Some(""));
+    assert_eq!(rows[1].split(',').nth(10), Some(""));
     assert_eq!(changed, ["1", "1", "0", "1"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -2977,6 +2990,7 @@ fn a_long_ride_is_saved_and_a_short_one_is_not() {
     let short = trace_dir("short");
     let mut session = Session::new(offline());
     session.set_rides_dir(Some(short.clone()));
+    session.set_track_simulated(true);
     session.set_sim_power(200);
     for _ in 0..20 {
         session.tick(1.0);
@@ -3002,6 +3016,7 @@ fn ready_ticks_are_not_recorded_and_restart_starts_a_second_file() {
     let dir = trace_dir("two");
     let mut session = Session::new(offline());
     session.set_rides_dir(Some(dir.clone()));
+    session.set_track_simulated(true);
     session.hold_at_start();
     session.set_sim_power(220);
     for _ in 0..30 {
@@ -3039,6 +3054,7 @@ fn an_unwritable_rides_directory_does_not_stop_the_ride_and_drop_writes() {
     std::fs::write(&blocker, b"x").expect("blocker");
     let mut session = Session::new(offline());
     session.set_rides_dir(Some(blocker));
+    session.set_track_simulated(true);
     session.set_sim_power(220);
     for _ in 0..75 {
         session.tick(1.0);
@@ -3061,6 +3077,7 @@ fn an_unwritable_rides_directory_does_not_stop_the_ride_and_drop_writes() {
     {
         let mut session = Session::new(offline());
         session.set_rides_dir(Some(kept.clone()));
+        session.set_track_simulated(true);
         session.set_sim_power(220);
         for _ in 0..75 {
             session.tick(1.0);
@@ -3126,6 +3143,7 @@ fn set_utc_offset_minutes_changes_the_file_name_only() {
 fn saved_name(dir: &std::path::Path, offset_minutes: Option<i32>) -> String {
     let mut session = Session::new(offline());
     session.set_rides_dir(Some(dir.to_path_buf()));
+    session.set_track_simulated(true);
     if let Some(minutes) = offset_minutes {
         session.set_utc_offset_minutes(minutes);
         session.hold_at_start();
@@ -4171,6 +4189,7 @@ fn join_room_while_riding_saves_fit() {
     let mut host = named_session("Ada");
     let mut guest = named_session("Bea");
     guest.set_rides_dir(Some(dir.clone()));
+    guest.set_track_simulated(true);
     guest.set_sim_power(220);
     for _ in 0..65 {
         guest.tick(1.0);
@@ -4196,6 +4215,7 @@ fn host_room_while_riding_saves_fit() {
     let dir = trace_dir("room-save");
     let mut host = named_session("Ada");
     host.set_rides_dir(Some(dir.clone()));
+    host.set_track_simulated(true);
     host.set_sim_power(220);
     for _ in 0..65 {
         host.tick(1.0);
@@ -4508,4 +4528,271 @@ fn group_ride_past_a_lap_sends_no_finish() {
         .into_iter()
         .any(|event| matches!(event, RideEvent::RaceFinished { .. }));
     assert!(!finishes);
+}
+
+struct StravaMock {
+    hits: Arc<std::sync::atomic::AtomicU64>,
+    base: String,
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    worker: Option<std::thread::JoinHandle<()>>,
+}
+
+impl StravaMock {
+    fn new() -> Self {
+        use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+        let hits = Arc::new(AtomicU64::new(0));
+        let seen = Arc::clone(&hits);
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_worker = Arc::clone(&stop);
+        let server = tiny_http::Server::http("127.0.0.1:0").expect("mock");
+        let port = server.server_addr().to_ip().expect("mock ip").port();
+        let base = format!("http://127.0.0.1:{port}");
+        let worker = std::thread::spawn(move || {
+            while !stop_worker.load(Ordering::SeqCst) {
+                let request = match server.recv_timeout(Duration::from_millis(50)) {
+                    Ok(Some(request)) => request,
+                    Ok(None) => continue,
+                    Err(_) => break,
+                };
+                seen.fetch_add(1, Ordering::SeqCst);
+                let mut request = request;
+                let mut body = Vec::new();
+                let _ = std::io::Read::read_to_end(&mut request.as_reader(), &mut body);
+                let response = tiny_http::Response::from_string(
+                    r#"{"id":77,"activity_id":42,"status":"ready","error":null}"#,
+                )
+                .with_status_code(tiny_http::StatusCode(201));
+                let _ = request.respond(response);
+            }
+        });
+        Self {
+            hits,
+            base,
+            stop,
+            worker: Some(worker),
+        }
+    }
+
+    fn hits(&self) -> u64 {
+        self.hits.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl Drop for StravaMock {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+fn write_strava_store(dir: &std::path::Path) {
+    std::fs::write(
+        dir.join("strava.toml"),
+        "\
+client_id = \"pp-test\"
+client_secret = \"pp-secret\"
+access_token = \"pp-access\"
+refresh_token = \"pp-refresh\"
+expires_at = 4000000000
+athlete = \"Ada Lovelace\"
+",
+    )
+    .expect("store");
+}
+
+fn wait_strava_upload(session: &mut Session) -> bool {
+    let mut uploaded = false;
+    for _ in 0..100 {
+        session.tick(0.2);
+        uploaded |= session.drain_events().iter().any(|event| {
+            matches!(
+                event,
+                RideEvent::StravaUploaded {
+                    activity_id: 42,
+                    ..
+                }
+            )
+        });
+        if uploaded {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    uploaded
+}
+
+#[test]
+fn strava_uploads_a_saved_ride_and_stays_quiet_without_a_path() {
+    let mock = StravaMock::new();
+    let dir = trace_dir("upload");
+    std::fs::create_dir_all(&dir).expect("dir");
+    write_strava_store(&dir);
+
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_strava_endpoints(pp_strava::Endpoints {
+        oauth_base: mock.base.clone(),
+        api_base: mock.base.clone(),
+    });
+    session.set_rides_dir(Some(dir.clone()));
+    assert!(matches!(
+        session.strava_state(),
+        pp_strava::StravaState::Connected { .. }
+    ));
+    let url = session.begin_strava_connect().expect("authorize url");
+    assert!(url.contains("127.0.0.1"), "{url}");
+    session.cancel_strava_connect();
+
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(180),
+        cadence_rpm: Some(90.0),
+        ..TrainerSample::default()
+    }));
+    for _ in 0..70 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    assert!(
+        wait_strava_upload(&mut session),
+        "upload events missing, hits {}",
+        mock.hits()
+    );
+    assert!(session.summary().strava_uploaded);
+
+    let quiet_dir = trace_dir("upload-off");
+    std::fs::create_dir_all(&quiet_dir).expect("dir");
+    write_strava_store(&quiet_dir);
+    let mut off_settings = offline();
+    off_settings.strava_auto_upload = false;
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut off = session_with(off_settings, &trainer);
+    off.set_strava_endpoints(pp_strava::Endpoints {
+        oauth_base: mock.base.clone(),
+        api_base: mock.base.clone(),
+    });
+    off.set_rides_dir(Some(quiet_dir));
+    off.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(180),
+        cadence_rpm: Some(90.0),
+        ..TrainerSample::default()
+    }));
+    let before = mock.hits();
+    for _ in 0..70 {
+        off.tick(1.0);
+    }
+    off.end_ride();
+    for _ in 0..10 {
+        off.tick(0.2);
+    }
+    assert!(off.drain_events().iter().all(|event| {
+        !matches!(
+            event,
+            RideEvent::StravaUploadStarted | RideEvent::StravaUploaded { .. }
+        )
+    }));
+    assert_eq!(mock.hits(), before);
+
+    let mut loose = Session::new(offline());
+    loose.set_sim_power(180);
+    for _ in 0..5 {
+        loose.tick(1.0);
+    }
+    loose.end_ride();
+    assert!(!std::path::Path::new("strava.toml").exists());
+}
+
+#[test]
+fn strava_skips_simulated_ride_even_when_tracked_and_manual_upload() {
+    let mock = StravaMock::new();
+    let dir = trace_dir("sim-track");
+    std::fs::create_dir_all(&dir).expect("dir");
+    write_strava_store(&dir);
+
+    let mut session = Session::new(offline());
+    session.set_strava_endpoints(pp_strava::Endpoints {
+        oauth_base: mock.base.clone(),
+        api_base: mock.base.clone(),
+    });
+    session.set_rides_dir(Some(dir.clone()));
+    session.set_track_simulated(true);
+    session.set_sim_power(180);
+    for _ in 0..70 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    for _ in 0..20 {
+        session.tick(0.2);
+    }
+    assert!(session.drain_events().iter().all(|event| {
+        !matches!(
+            event,
+            RideEvent::StravaUploadStarted | RideEvent::StravaUploaded { .. }
+        )
+    }));
+    assert_eq!(mock.hits(), 0);
+    assert!(session.last_saved_ride().is_some(), "FIT may still save");
+    let before = mock.hits();
+    session.upload_last_ride_to_strava();
+    for _ in 0..20 {
+        session.tick(0.2);
+    }
+    assert!(session.drain_events().iter().all(|event| {
+        !matches!(
+            event,
+            RideEvent::StravaUploadStarted | RideEvent::StravaUploaded { .. }
+        )
+    }));
+    assert_eq!(mock.hits(), before);
+}
+
+#[test]
+fn strava_skips_non_real_trainer_source() {
+    let mock = StravaMock::new();
+    let dir = trace_dir("fake-launch");
+    std::fs::create_dir_all(&dir).expect("dir");
+    write_strava_store(&dir);
+
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_trainer_source_real(false);
+    session.set_strava_endpoints(pp_strava::Endpoints {
+        oauth_base: mock.base.clone(),
+        api_base: mock.base.clone(),
+    });
+    session.set_rides_dir(Some(dir));
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(180),
+        cadence_rpm: Some(90.0),
+        ..TrainerSample::default()
+    }));
+    for _ in 0..70 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    for _ in 0..20 {
+        session.tick(0.2);
+    }
+    assert!(session.drain_events().iter().all(|event| {
+        !matches!(
+            event,
+            RideEvent::StravaUploadStarted | RideEvent::StravaUploaded { .. }
+        )
+    }));
+    assert_eq!(mock.hits(), 0);
+    session.upload_last_ride_to_strava();
+    for _ in 0..20 {
+        session.tick(0.2);
+    }
+    assert_eq!(mock.hits(), 0);
 }

@@ -1087,6 +1087,33 @@ fn csc_crank(revolutions: u16, event: u16) -> Vec<u8> {
     bytes
 }
 
+fn csc_wheel_crank(
+    wheel_revolutions: u32,
+    wheel_event: u16,
+    crank_revolutions: u16,
+    crank_event: u16,
+) -> Vec<u8> {
+    let mut bytes = vec![0x03];
+    bytes.extend_from_slice(&wheel_revolutions.to_le_bytes());
+    bytes.extend_from_slice(&wheel_event.to_le_bytes());
+    bytes.extend_from_slice(&crank_revolutions.to_le_bytes());
+    bytes.extend_from_slice(&crank_event.to_le_bytes());
+    bytes
+}
+
+fn neo_csc_profile() -> DeviceProfile {
+    DeviceProfile {
+        indoor_bike: false,
+        cycling_power: true,
+        heart_rate: false,
+        control_point: false,
+        fec_notify: true,
+        fec_write: true,
+        csc: true,
+        ..DeviceProfile::default()
+    }
+}
+
 fn wahoo_profile() -> DeviceProfile {
     DeviceProfile {
         cycling_power: true,
@@ -1487,4 +1514,136 @@ fn read_only_virtual_gear_emits_nothing() {
     harness.connect(ftms_zwift_profile());
     harness.command(TrainerCommand::SetVirtualGear { gear: 10 });
     assert!(harness.fake.zwift.is_empty());
+}
+
+#[test]
+fn csc_wheel_and_crank_fill_speed_and_increasing_distance() {
+    let dir = std::env::temp_dir().join(format!(
+        "pp-csc-wheel-{}-{}",
+        std::process::id(),
+        crate::trace::BLE_TRACE_HEADER.len()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let mut harness = Harness::control();
+    harness
+        .engine
+        .set_trace_log(crate::trace::BleTrace::open(&dir));
+    harness.connect(neo_csc_profile());
+    assert_eq!(harness.engine.telemetry_label(), "cps");
+    assert_eq!(harness.engine.control_label(), "fec");
+    assert!(harness.fake.subs.contains(&CSC_MEASUREMENT_UUID));
+
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(100, 0, 0, 0));
+    let first = harness.engine.sample(0).unwrap();
+    assert_eq!(first.speed_kph, None);
+    assert_eq!(first.distance_m, Some(0.0));
+
+    // 10 wheel revolutions in 1024 ticks (1 s) of a 2.105 m wheel.
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(110, 1024, 3, 2048));
+    let second = harness.engine.sample(0).unwrap();
+    let speed = second.speed_kph.expect("csc wheel speed");
+    assert!(speed.is_finite(), "{speed}");
+    let expected = 10.0 * DEFAULT_WHEEL_CIRCUMFERENCE_M * 3.6;
+    assert!((speed - expected).abs() < 0.01, "{speed}");
+    let distance = second.distance_m.expect("csc wheel distance");
+    assert!(
+        (distance - 10.0 * f64::from(DEFAULT_WHEEL_CIRCUMFERENCE_M)).abs() < 1.0e-6,
+        "{distance}"
+    );
+
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(125, 2048, 6, 4096));
+    let third = harness.engine.sample(0).unwrap();
+    let later = third.distance_m.expect("csc wheel distance");
+    assert!(later > distance, "{later} then {distance}");
+
+    harness.engine.stop();
+    let text = std::fs::read_to_string(dir.join("ble.csv")).unwrap();
+    let rows: Vec<Vec<String>> = text.lines().skip(1).map(split_csv).collect();
+    let wheel = rows
+        .iter()
+        .find(|row| {
+            row[2] == "rx"
+                && row[3] == "csc"
+                && row[4] == crate::trace::hex_bytes(&csc_wheel_crank(110, 1024, 3, 2048))
+        })
+        .expect("csc wheel row");
+    let traced: f32 = wheel[8].parse().expect("csc speed_kph");
+    assert!((traced - expected).abs() < 0.01, "{}", wheel[8]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn fec_zero_speed_yields_to_moving_csc_wheel() {
+    let mut harness = Harness::control();
+    harness.connect(neo_csc_profile());
+    // Page 16 speed 0 m/s, the Neo 2T mid-ride reading. Heart rate absent.
+    harness.notify(
+        FEC_NOTIFY_UUID,
+        fec_broadcast(0x10, [0x19, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00]),
+    );
+    assert_eq!(harness.engine.sample(0).unwrap().speed_kph, Some(0.0));
+
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(100, 0, 0, 0));
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(110, 1024, 3, 2048));
+    let moving = harness.engine.sample(0).unwrap();
+    let speed = moving.speed_kph.expect("csc wheel speed");
+    let expected = 10.0 * DEFAULT_WHEEL_CIRCUMFERENCE_M * 3.6;
+    assert!((speed - expected).abs() < 0.01, "{speed}");
+    assert!(speed > 0.0, "{speed}");
+
+    harness.notify(
+        FEC_NOTIFY_UUID,
+        fec_broadcast(0x10, [0x19, 0x01, 0x00, 0x00, 0x00, 0xFF, 0x00]),
+    );
+    let held = harness.engine.sample(0).unwrap().speed_kph.unwrap();
+    assert!((held - expected).abs() < 0.01, "{held}");
+}
+
+#[test]
+fn csc_crank_only_leaves_primary_speed_and_distance() {
+    let profile = DeviceProfile {
+        indoor_bike: true,
+        control_point: true,
+        csc: true,
+        ..DeviceProfile::default()
+    };
+    let mut harness = Harness::control();
+    harness.connect(profile);
+    // Speed and power, no cadence. Flags 0x0040, 30.00 km/h, 200 W.
+    harness.notify(
+        INDOOR_BIKE_DATA_UUID,
+        vec![0x40, 0x00, 0xB8, 0x0B, 0xC8, 0x00],
+    );
+    let primary = harness.engine.sample(0).unwrap();
+    assert_eq!(primary.power_w, Some(200));
+    assert_eq!(primary.cadence_rpm, None);
+    assert!((primary.speed_kph.unwrap() - 30.0).abs() < 0.001);
+    assert_eq!(primary.distance_m, None);
+
+    harness.notify(CSC_MEASUREMENT_UUID, csc_crank(0, 0));
+    harness.notify(CSC_MEASUREMENT_UUID, csc_crank(3, 2048));
+    let filled = harness.engine.sample(0).unwrap();
+    assert!((filled.cadence_rpm.unwrap() - 90.0).abs() < 0.01);
+    assert!((filled.speed_kph.unwrap() - 30.0).abs() < 0.001);
+    assert_eq!(filled.distance_m, None);
+}
+
+#[test]
+fn csc_wheel_history_resets_on_reconnect() {
+    let mut harness = Harness::control();
+    harness.connect(neo_csc_profile());
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(100, 0, 0, 0));
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(110, 1024, 3, 2048));
+    assert!(harness.engine.sample(0).unwrap().speed_kph.is_some());
+
+    harness.engine.start_connect(0, "Tacx Neo 2T");
+    let actions = harness.engine.handle(0, InEvent::Ready(neo_csc_profile()));
+    harness.apply_all(actions);
+    harness.pump();
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(200, 0, 0, 0));
+    let restarted = harness.engine.sample(0).unwrap();
+    assert_eq!(restarted.speed_kph, None);
+    assert_eq!(restarted.distance_m, Some(0.0));
 }

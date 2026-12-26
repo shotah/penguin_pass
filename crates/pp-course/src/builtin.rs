@@ -63,4 +63,18 @@ impl Course {
             })
             .clone()
     }
+
+    /// The built-in Welcome to the Jungle loop.
+    #[must_use]
+    pub fn welcome_to_the_jungle() -> Self {
+        static COURSE: OnceLock<Course> = OnceLock::new();
+        COURSE
+            .get_or_init(|| {
+                parse_course(include_str!(
+                    "../../../godot/routes/welcome_to_the_jungle/route.json"
+                ))
+                .expect("built-in Welcome to the Jungle course is valid")
+            })
+            .clone()
+    }
 }

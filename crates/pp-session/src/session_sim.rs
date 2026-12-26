@@ -3,6 +3,13 @@
 use super::*;
 
 impl Session {
+    /// Allow segment records, arcade, coach, and FIT files from the simulated rider.
+    ///
+    /// Default is off so keyboard course previews do not overwrite real-trainer progress.
+    pub fn set_track_simulated(&mut self, track: bool) {
+        self.track_simulated = track;
+    }
+
     pub fn nudge_sim_power(&mut self, steps: i32) {
         if self.using_trainer {
             return;

@@ -541,13 +541,13 @@ def course_picker(loop, generated, mode="loop", keyboard=False):
     out += card(top + 16, "Penguin Pass", "5.0 km loop \u00b7 169 m ascent \u00b7 mountain", mode == "loop", mode == "loop")
     new_y = top + 16 + 84
     if mode == "loop":
-        out += card(new_y, "New route", "Pick a distance, a terrain and a seed", False, False)
+        out += card(new_y, "Random closed loop", "Pick a distance, a terrain and a seed", False, False)
         course = loop
         name, facts = "Penguin Pass", [("Distance", "5.0", "km"), ("Ascent", "169", "m"), ("Highest", "163", "m"), ("Steepest", "10.0", "%")]
         pts = map_outline(loop.outline, rx + 32, top + 84, rw - 64, 236)
         hint_items = [("ud", "Move"), ("A", "Ride this course"), ("B", "Back")]
     else:
-        out += card(new_y, "New route", "42 km \u00b7 mountain \u00b7 seed K7PASS", True, False)
+        out += card(new_y, "Random closed loop", "42 km \u00b7 mountain \u00b7 seed K7PASS", True, False)
         fy = new_y + 96
         fx, fw = lx + 32, lw - 64
         out += caption(fx, fy + 10, "Distance")
@@ -573,15 +573,17 @@ def course_picker(loop, generated, mode="loop", keyboard=False):
         out += text(fx, fy + 324, "build the same route.", 18, 500, MIST)
         course = generated
         steepest = max(s[2] for s in generated.samples)
-        name, facts = "New route", [("Distance", "42.0", "km"), ("Ascent", f"{generated.ascent:.0f}", "m"),
+        name, facts = "Random closed loop", [("Distance", "42.0", "km"), ("Ascent", f"{generated.ascent:.0f}", "m"),
                                     ("Highest", f"{generated.top:.0f}", "m"), ("Steepest", f"{steepest:.1f}", "%")]
         import math
         raw = []
         for i in range(240):
             t = i / 239.0
-            a = t * math.tau * 0.92 + 0.3
+            a = t * math.tau + 0.3
             r = 1.0 + 0.28 * math.sin(3 * a + 1.0) + 0.16 * math.sin(7 * a) + 0.07 * math.sin(13 * a + 2)
             raw.append((math.cos(a) * r * 1.5, math.sin(a) * r))
+        if raw[0] != raw[-1]:
+            raw.append(raw[0])
         pts = map_outline(raw, rx + 32, top + 84, rw - 64, 236)
         hint_items = [("lr", "Move"), ("ud", "Change letter"), ("X", "Random"), ("A", "Ride this route"), ("B", "Back")]
 
