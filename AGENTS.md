@@ -20,7 +20,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
 11. Make the smallest change that solves the task. The workspace is `crates/*` and [`courses`](courses/) ([`Cargo.toml`](Cargo.toml)), edition 2024. Add a new crate only when none of the ones below already own the job.
 12. **One focused task per subagent.** Never bundle multiple unrelated features, fixes, or multiple 3D models/passes into a single worker prompt (for example, do not combine water-table physics, tunnel portal holes, and 3D sidewalk placement in one agent). Split work into small, single-concern slices — one feature/fix or one 3D model and one pass per worker. When two slices touch the same file, run them sequentially as separate single-purpose workers rather than merging them into one mega-prompt. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices. UI look, images, and 3D always use `gemini-4-neon-high`, never Composer and never Grok.
-13. **Module layout.** A long inline test module moves to a sibling `*_tests.rs`. A production file that holds two jobs splits when a change opens it. Do not merge `slope_at` copies, shell/menu/together row types, or the trainer, heart-rate, and controller Bluetooth sessions. `pp-routegen` keeps ChaCha12. Do not delete `pp-net`, `pp-steam`, the session room, or `Together`.
+13. **Module layout.** A long inline test module moves to a sibling `*_tests.rs`. A production file that holds two jobs splits when a change opens it. Do not merge `slope_at` copies, shell/menu/together row types, or the trainer, heart-rate, and controller GATT connection loops (notify, writes, reconnect backoff, and drops). Those are separate Bluetooth sessions. Discovery is one process-wide scanner in [`ble_scan.rs`](crates/pp-trainer/src/ble_scan.rs); links read the advertisement table and must not add per-link `start_scan` or `stop_scan`. `pp-routegen` keeps ChaCha12. Do not delete `pp-net`, `pp-steam`, the session room, or `Together`.
 
 ## Where to change it
 
@@ -61,7 +61,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Rider mesh, pose, kits | [rider.md](docs/rider.md) | [`pp-rider/src/`](crates/pp-rider/src), [`pp-godot/src/rider.rs`](crates/pp-godot/src/rider.rs) |
 | Rider preview (no game library) | [rider.md](docs/rider.md) | [`tools/rider-preview/`](tools/rider-preview) |
 | Lateral lanes and the gravel shoulder | [game.md](docs/game.md) | [`pp-view/src/lane.rs`](crates/pp-view/src/lane.rs) |
-| Smart trainer protocols | [trainers.md](docs/trainers.md), [bluetooth.md](docs/bluetooth.md) | [`pp-ftms/src/`](crates/pp-ftms/src), [`pp-trainer/src/ble.rs`](crates/pp-trainer/src/ble.rs) |
+| Smart trainer protocols | [trainers.md](docs/trainers.md), [bluetooth.md](docs/bluetooth.md) | [`pp-ftms/src/`](crates/pp-ftms/src), [`pp-trainer/src/ble.rs`](crates/pp-trainer/src/ble.rs), [`pp-trainer/src/ble_scan.rs`](crates/pp-trainer/src/ble_scan.rs) |
 | Simulated trainer | [bluetooth.md](docs/bluetooth.md) | [`pp-trainer/src/sim.rs`](crates/pp-trainer/src/sim.rs), [`pp-godot/src/fake_trainer.rs`](crates/pp-godot/src/fake_trainer.rs) |
 | Trainer scan binary | [trainers.md](docs/trainers.md) | [`pp-trainer/src/bin/pp-scan.rs`](crates/pp-trainer/src/bin/pp-scan.rs) (`./x scan`) |
 | Heart-rate strap | [bluetooth.md](docs/bluetooth.md) | [`pp-trainer/src/heart.rs`](crates/pp-trainer/src/heart.rs), [`heart_ble.rs`](crates/pp-trainer/src/heart_ble.rs), [`pp-session/src/heart.rs`](crates/pp-session/src/heart.rs) |
@@ -100,7 +100,7 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 | [`pp-ftms`](crates/pp-ftms) | GATT codecs: FTMS, cycling power, FE-C, Wahoo, Zwift, CSC, heart rate. No sockets. Modules: `control`, `csc`, `cycling_power`, `fec`, `heart_rate`, `indoor_bike`, `wahoo`, `wire`, `zwift`, `uuid`. |
 | [`pp-course`](crates/pp-course) | Centerline, grade, `Ride::step`, lint, and JSON parse. `include_str!` of shipped routes in `godot/routes/`. No authoring generators. |
 | [`pp-courses`](courses/) | Built-in loop generators (`courses/<id>/generate.rs` and helpers). Cargo bins write `godot/routes/<id>/route.json`. |
-| [`pp-trainer`](crates/pp-trainer) | `Trainer` trait, BlueZ (`ble.rs`), keyboard rider (`sim.rs`), heart-rate strap, BLE trace. |
+| [`pp-trainer`](crates/pp-trainer) | `Trainer` trait, BlueZ (`ble.rs`, [`ble_scan.rs`](crates/pp-trainer/src/ble_scan.rs) shared scanner), keyboard rider (`sim.rs`), heart-rate strap, BLE trace. |
 | [`pp-controllers`](crates/pp-controllers) | Zwift controller radio (`ble.rs`), OpenBikeControl BLE (`obc_ble.rs`), OpenBikeControl mDNS and TCP (`obc_mdns.rs`), byte layouts (`protocol.rs`, `obc_protocol.rs`), `SimControllers` (`sim.rs`), `SimOpenBike` (`obc_sim.rs`). |
 | [`pp-routegen`](crates/pp-routegen) | Seeded courses. `generate` is closed and stable. `endless` is the open-road generator for Endless Road rides. |
 | [`pp-theme`](crates/pp-theme) | Parse, defaults, and validation of `godot/themes/<name>.json`. No Godot, session, or HUD. |
@@ -247,7 +247,8 @@ On a normal `./x play`, Godot resolves `user://` to the project user directory. 
 | [`tools/export-linux.sh`](tools/export-linux.sh), [`tools/export-player.sh`](tools/export-player.sh) | Player export used by `./x export`. |
 | [`tools/licenses.py`](tools/licenses.py) | Regenerates [`docs/third-party-licenses.md`](docs/third-party-licenses.md) (`./x licenses`). |
 | [`tools/tts_gemini.py`](tools/tts_gemini.py) | Developer-only Gemini TTS audition and bake for coach voice; see [`docs/voice.md`](docs/voice.md). Not linked into the game. |
-| [`tools/godot/`](tools/godot) | Official editor and export templates from `./x fetch`. Checksums against Godot's `SHA512-SUMS.txt`. |
+| [`tools/godot-version`](tools/godot-version) | Single-line Godot engine pin; [`tools/godot-env.sh`](tools/godot-env.sh) and `./x` derive paths from it. |
+| [`tools/godot/`](tools/godot) | Official editor and templates from `./x fetch` under `<version>/`; `current` symlinks to the pin. Checksums against Godot's `SHA512-SUMS.txt`. |
 | [`tools/rider-preview/`](tools/rider-preview) | Standalone Godot project for the rider. It does not load the game library. |
 | [`tools/steam/`](tools/steam) | SteamPipe upload templates. Placeholders. |
 | [`packaging/flatpak/`](packaging/flatpak) | Manifest, metainfo, install scripts. |
@@ -310,6 +311,7 @@ Hardware:
 
 - [trainers.md](docs/trainers.md) — which trainers the protocols cover
 - [bluetooth.md](docs/bluetooth.md) — FTMS, FE-C, Wahoo, Zwift, CSC, heart rate
+- [ble-fix-todo.md](docs/ble-fix-todo.md) — one BLE scanner, connect without stopping discovery, and the agent slices for that change
 - [controllers.md](docs/controllers.md) — Zwift Click, Play, and Ride, and OpenBikeControl over Bluetooth and the local network
 - [openbikecontrol-implementation.md](docs/openbikecontrol-implementation.md) — OpenBikeControl remotes over BLE, mDNS, and TCP; first hardware ride pending
 - [trainer-trace-plan.md](docs/trainer-trace-plan.md) — what to ride on real hardware, and what is still unconfirmed

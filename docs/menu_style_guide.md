@@ -22,6 +22,10 @@ palette or a second type scale.
 
 - Safe margin 32 px. Content stays inside x 32–1248 and y 32–768
   (1216×736). Scrims may fill the window.
+- Every menu panel shows a 40 px `×` close control in its upper right,
+  inset 8 px. Title puts that control at the top-right of the frame,
+  inside the 32 px margin. A click is Back. Settings keeps the control
+  clear of the dashboard QR.
 - Grid 4 px. Radii: row 10, menu panel 16, dialog 20.
 - Row heights: 48 (settings and list row, pitch 50), 64 (device row
   and title item), 56 (button).
@@ -156,9 +160,16 @@ last row is the exit. `Quit`, `Restart ride`, `End ride`, and
 `Leave group` are last. They are never in the middle of a list.
 
 Title order follows the rule above: primary action first (`Start ride`),
-ride setup and devices next, stats and preferences below them, and `Quit`
-last. The live Title, Pause, and Settings rows are the `pp-view` enums
-and tests.
+ride setup next, then the **Rider** accordion, **Ride together**, the
+**Stats** accordion, **Settings**, and `Quit` last. Groups start
+collapsed. Each parent shows an 18 px `▶` when collapsed and `▼` when
+expanded.
+Children indent under the parent. **Rider** holds **Rider & bike**,
+**Trainer**, and **Heart rate**. **Stats** holds **Progress**,
+**Metrics**, and **Trends**.
+`Trainer` and `Heart rate` stay reachable from the title, now under the
+Rider accordion. The live Title, Pause, and Settings rows are the
+`pp-view` enums and tests. Title tests look rows up by label.
 
 Pause opens on `Resume`. Contextual ride actions sit under it. `End ride`
 is last. `Restart ride` sits immediately above `End ride` (solo only),
@@ -170,23 +181,28 @@ Settings holds preferences and device configuration only. It does
 not hold session lifecycle actions. `Quit`, `Restart ride`, and
 `End ride` live on Title, Pause, and the confirm dialog.
 
-`MainRow::ALL` is x count rows, with `RestartRide` and `Quit`
-before later preference rows (`OpenRidesFolder`, audio, world,
-Strava, heart-rate zones, Cast to TV). That list is over the limit
-below, and the exit rows are in the wrong place.
-
-Group Settings into sections (Trainer, Rider and zones, Display,
-Audio, World, Extras, or the same ideas under other names). Each
-section is a header plus its rows. Rider and zones is weight, FTP,
-and heart-rate zones. `Rider`, `Kit`, and `Bike` belong to the
-`Rider & bike` screen.
+Settings uses accordion sections: Hardware, Rider & zones, Ride,
+Display, Audio, Announcer, and Connections. One group is expanded:
+the one that contains the focused row. Collapsed groups keep the
+header and hide their rows. Headers stay non-focusable for pad
+focus. Down and Up move across settings rows and skip headers.
+Moving onto a row in the next section expands that section and
+collapses the previous one. Opening Settings focuses Trainer and
+expands Hardware. Back from Trainer pairing, Heart rate, or Cast
+to TV returns to that row, so that section is expanded. A mouse
+click on a collapsed header expands that section and focuses its
+first row. Headers show `▶` collapsed and `▼` expanded. Open-section
+rows indent under the header. Rider & zones is weight, FTP, and
+heart-rate zones.
+`Rider`, `Kit`, and `Bike` belong to the `Rider & bike` screen.
 
 ### Group long lists
 
-A flat list of focusable rows stops at about 12–15. Past that, add
-tabs or non-focusable section headers. Metrics, Trends, and
-Settings all need sections. A flat settings page with x count rows and
-no headers fails this rule.
+A fully open list of focusable rows stops at about 12–15. Past that,
+add tabs or non-focusable section headers. Metrics and Trends need
+sections. Settings needs accordion sections: one expanded group,
+collapsed groups keep the header. A fully open Settings list with
+x count rows and every group expanded fails this rule.
 
 ### Contextual visibility
 
@@ -216,8 +232,10 @@ Back returns there.
 
 | Path | Back lands on |
 | --- | --- |
-| Title → Rider & bike | Title, `Rider & bike` focused |
-| Title → Trainer | Title, `Trainer` focused |
+| Title → Rider → Rider & bike | Title, Rider expanded, `Rider & bike` focused |
+| Title → Rider → Trainer | Title, Rider expanded, `Trainer` focused |
+| Title → Rider → Heart rate | Title, Rider expanded, `Heart rate` focused |
+| Title → Stats → Progress / Metrics / Trends | Title, Stats expanded, that child focused |
 | Settings → Trainer | Settings, `Trainer` focused |
 | Title → Settings → Heart rate | Settings, `Heart rate` focused. A further Back returns to Title on `Settings` |
 
@@ -225,9 +243,11 @@ Back does not reset to Settings row 0, and it does not send a
 Title-opened hardware page to Settings.
 
 `Trainer`, `Heart rate`, and `Cast to TV` each have a Settings row
-that opens the page. `Trainer` and `Heart rate` also stay on the
-title rail, as in [ui.md](ui.md). Back uses the screen that opened
-the page.
+that opens the page. Back from those pages returns to that row, so
+the accordion expands the section that holds it. `Trainer` and
+`Heart rate` also stay reachable from the title under the Rider
+accordion, as in [ui.md](ui.md). Back uses the screen that opened
+the page, and a title-opened child lands with that group expanded.
 
 ### Safe-first confirms
 
@@ -265,7 +285,10 @@ colon.
 any other section title is a divider. Caption style from
 [ui.md](ui.md): 18 px SemiBold, upper case, tracking 0.06 em,
 `mist`. Up and down skip it. It has no `sun` fill. A header is not
-a row index that gameplay or a test can land on.
+a row index that gameplay or a test can land on. Settings accordion
+headers stay non-focusable for D-pad and keyboard. A mouse click on
+a collapsed Settings header expands that section and focuses its
+first row.
 
 ### Focus contrast
 
@@ -335,8 +358,10 @@ pools are fixed and drop the rest:
 | Summary figures | `screens/` figure labels | 14 |
 | Progress badges | `screens/` badge blocks | 24 |
 
-Settings paints `0..MAIN_ROW_COUNT` (x count `MainRow` values).
-If the view grows and the pool does not, that is the same bug.
+Settings paints the accordion: every section header, plus the rows
+of the expanded section. Godot sizes the pool from the fully
+expanded maximum. If the view grows and the pool does not, that is
+the same bug.
 
 Grow the pool with the view, or page in sections the rider can
 actually scroll to. Do not clip silently and still let Down land
@@ -375,8 +400,10 @@ file only reads the view.
 
 Tests and gameplay address a row by its enum (`MainRow::Quit`,
 the shell row, a together row) or by a helper that looks that enum
-up. A test that presses Down 17 times to reach Quit breaks the
-moment the list is grouped. Do not hardcode menu indices.
+or the visible label up. Title tests must not hardcode title
+indices. A test that presses Down a fixed count to reach Quit
+breaks the moment the list is grouped. Do not hardcode menu
+indices.
 
 Before a menu change is done:
 

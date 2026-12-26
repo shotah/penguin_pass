@@ -121,9 +121,9 @@ The frame loop already returns immediately. `drain_events` does not
 wait on the radio. Bluetooth stays on the `pp-controllers` thread.
 That rule stays for OpenBikeControl.
 
-BlueZ already runs three scans at once when the rider asks: trainer,
-heart-rate strap, and Zwift controllers. OpenBikeControl BLE is a
-fourth scan of the same adapter. mDNS is already used for ride-together
+Trainer, heart-rate strap, Zwift controllers, and OpenBikeControl BLE
+share one process-wide discovery table on BlueZ. Each list is a software
+filter on that table, not a separate adapter scan. mDNS is already used for ride-together
 (`_penguinpass._udp.local.`) and Cast. A browse for
 `_openbikecontrol._tcp.local.` is another service type on the same
 `mdns-sd` crate (`0.22.0`, already in `pp-net` and `pp-cast`).
@@ -319,9 +319,10 @@ browse keep going until the handle is dropped.
 Event queue: at most 512 events, drop the oldest, matching
 `pp-controllers`.
 
-Shutdown: BLE follows the existing BlueZ order in `pp-controllers`
-`ble.rs` (drop the event stream, wait, stop the scan, drop the
-adapter). TCP closes the socket on the background thread. Dropping
+Shutdown: BLE controller links drop their GATT sessions and release
+scanner interest. The process-wide scanner in `ble_scan.rs` owns
+discovery shutdown (drop the event stream, wait, stop discovery, drop
+the adapter). TCP closes the socket on the background thread. Dropping
 the game handle must not block the frame; if a join can stall, move
 the drop onto a short helper thread the way `Session` drops a
 `BleTrainer`.
@@ -402,7 +403,7 @@ motor still accepts the write.
 
 | UUID | Role |
 | --- | --- |
-| `d273f680-d548-419d-b9d1-fa0472345229` | Service. Scan filter and advertisement match. |
+| `d273f680-d548-419d-b9d1-fa0472345229` | Service. Software match on the shared advertisement table. |
 | `d273f681-d548-419d-b9d1-fa0472345229` | Button state, read and notify. Subscribe. |
 | `d273f682-d548-419d-b9d1-fa0472345229` | Haptics, write. Optional. |
 | `d273f683-d548-419d-b9d1-fa0472345229` | App info, write. Optional. |
@@ -422,16 +423,16 @@ One BLE central per peripheral. If BikeControl already holds a Zwift
 Click, Penguin Pass will not see that Click on the Zwift scan. That
 is expected.
 
-The Zwift scanner today uses an empty `ScanFilter` and then matches
-manufacturer id 2378. The OpenBikeControl scanner can use a filter of
-the 128-bit service UUID, and still accept a peripheral whose
-advertisement listed that UUID. Confirm on BlueZ that the filter
-does not hide a device that only puts the UUID in the scan response.
+Zwift controllers and OpenBikeControl BLE each read the shared table
+and match in software: Zwift manufacturer id 2378, and the
+OpenBikeControl service in services or service data (including scan
+response). A UUID-only BlueZ filter is not used; it can hide a device
+that only puts the UUID in the scan response.
 
 A Stages SB200 may advertise OpenBikeControl and also look like a
-trainer. Trainer scan stays on Fitness Machine, Cycling Power, and
-FE-C. Controller scan stays on the OpenBikeControl service. The two
-lists can show the same address for two different jobs.
+trainer. The trainer list still requires Fitness Machine, Cycling Power,
+or FE-C. The OpenBikeControl list still requires the OpenBikeControl
+service. The two lists can show the same address for two different jobs.
 
 ### mDNS TXT
 
@@ -848,11 +849,9 @@ against a real adapter.
 | Di2 or AXS through BikeControl | OpenBikeControl. |
 | Trainer | Unchanged. |
 
-BlueZ: four scans can starve advertisements. If OpenBikeControl
-devices fail to appear while the trainer scan is running, serialize
-scan windows or share one adapter session. Measure that on the Deck
-before changing the trainer scan. Do not start that work until a
-real miss is seen.
+Discovery contention is handled by one shared scanner with one empty
+BlueZ filter. Lists are software filters on the live table. mDNS browse
+for OpenBikeControl stays separate from BLE discovery.
 
 ## Agent chunks
 
@@ -1089,7 +1088,7 @@ Record the result on this page.
 | Risk | What to do |
 | --- | --- |
 | TCP has no length prefix | BLE first. Capture BikeControl. Do not guess concatenated frames. |
-| BlueZ scan contention | Measure with trainer + strap + Zwift + OpenBikeControl. Change scan policy only after a miss. |
+| Shared discovery table | Trainer, strap, Zwift, and OpenBikeControl BLE lists read one scanner table. mDNS stays separate. |
 | One central per Zwift remote | Document the two settings. Do not auto-connect both paths to the same Click. |
 | Multi-ID presses | Context priority in the mapper. Tests for the three-ID plus button. |
 | App-info larger than default MTU | Short app id. Button notify must survive a failed app-info write. |

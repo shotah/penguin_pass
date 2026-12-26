@@ -677,6 +677,12 @@ impl Game {
         self.menu = Some(menu);
     }
 
+    /// Close control on a menu. Same action as Back.
+    #[func]
+    fn on_menu_close(&mut self) {
+        self.on_menu_key();
+    }
+
     /// A left click on a title, pause, course, or summary row.
     #[func]
     fn on_screen_click(&mut self, event: Gd<InputEvent>, index: i64) {
@@ -703,7 +709,7 @@ impl Game {
         self.stop_pointer_click();
     }
 
-    /// A left click on a settings row.
+    /// A left click on a settings row or accordion header.
     #[func]
     fn on_menu_click(&mut self, event: Gd<InputEvent>, index: i64) {
         if index < 0 {
@@ -721,6 +727,14 @@ impl Game {
         let Some(mut menu) = self.menu.take() else {
             return;
         };
+        // Header click expands that section and must not Accept the row
+        // that was focused before. Pairing, Heart, and Cast return false.
+        if menu.click_main_display(index as usize) {
+            menu.refresh(self.session_mut());
+            self.menu = Some(menu);
+            self.stop_pointer_click();
+            return;
+        }
         menu.hover(index as usize);
         menu.refresh(self.session_mut());
         self.menu = Some(menu);
@@ -1014,5 +1028,14 @@ impl Game {
     #[func]
     pub fn debug_focus_shell_row(&mut self, label: GString) {
         self.focus_shell_row_for_script(&label.to_string());
+    }
+
+    /// Expand the owning title group if needed and focus that visible label.
+    #[func]
+    pub fn debug_focus_title_label(&mut self, label: GString) -> bool {
+        let focused = self.shell.focus_title_label(&label.to_string());
+        let together = self.session().together();
+        self.refresh_screens(&together);
+        focused
     }
 }

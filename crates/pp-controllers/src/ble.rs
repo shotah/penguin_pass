@@ -1,10 +1,8 @@
 //! Linux BlueZ session for Zwift controllers.
 //!
 //! The game thread never waits on D-Bus. A background thread owns a Tokio
-//! runtime and the btleplug adapters. Shutdown follows `pp-trainer`: stop the
-//! links, drop the adapter event stream, wait for BlueZ to remove the D-Bus
-//! match, then stop the scan and drop the adapter. Dropping the stream after
-//! the adapter is gone panics inside bluez-async (`No match with that id found`).
+//! runtime and GATT sessions. Discovery reads the process-wide
+//! [`pp_trainer::bluez::BleScanner`] table; this link does not start its own scan.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -12,10 +10,13 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use btleplug::api::{Central, CentralEvent, CharPropFlags, Peripheral as _, ScanFilter, WriteType};
-use btleplug::platform::{Adapter, Manager, Peripheral};
+use btleplug::api::{CharPropFlags, Peripheral as _, WriteType};
+use btleplug::platform::Peripheral;
 use futures_util::StreamExt;
-use pp_trainer::bluez::{device_name, first_adapter, join_timeout, run_bluetooth_worker};
+use pp_trainer::bluez::{
+    Advertisement, BleScanner, ScanNeedGuard, ScannerAdapterWait, join_timeout,
+    run_bluetooth_worker,
+};
 use tokio::sync::{Notify, mpsc::UnboundedReceiver, oneshot};
 use tokio::task::JoinHandle as TokioJoin;
 
@@ -220,37 +221,19 @@ fn worker_main(shared: Arc<Shared>, notify: Arc<Notify>, cmd_rx: UnboundedReceiv
 }
 
 async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedReceiver<Cmd>) {
-    let manager = match Manager::new().await {
-        Ok(manager) => manager,
-        Err(err) => {
-            shared.fail(&err.to_string());
+    let scanner = BleScanner::shared();
+    let _scan_guard: ScanNeedGuard = scanner.need_scan();
+    match scanner.wait_for_adapter().await {
+        ScannerAdapterWait::Ready => shared.set_state(LinkState::Scanning),
+        ScannerAdapterWait::Unavailable => {
+            shared.set_state(LinkState::Unavailable);
             return;
         }
-    };
-    let adapter = match first_adapter(&manager).await {
-        Ok(adapter) => adapter,
-        Err(err) => {
-            if err == "no bluetooth adapter" {
-                shared.set_state(LinkState::Unavailable);
-            } else {
-                shared.fail(&err);
-            }
+        ScannerAdapterWait::Failed(reason) => {
+            shared.fail(&reason);
             return;
         }
-    };
-    if let Err(err) = adapter.start_scan(ScanFilter::default()).await {
-        shared.fail(&err.to_string());
-        return;
     }
-    shared.set_state(LinkState::Scanning);
-    let mut events = match adapter.events().await {
-        Ok(events) => events,
-        Err(err) => {
-            let _ = adapter.stop_scan().await;
-            shared.fail(&err.to_string());
-            return;
-        }
-    };
 
     let mut live: HashMap<String, Live> = HashMap::new();
     let mut retries: HashMap<String, Instant> = HashMap::new();
@@ -265,16 +248,9 @@ async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedRece
                     break;
                 }
             }
-            event = events.next() => {
-                if let Some(event) = event
-                    && advertisement_matters(&event)
-                {
-                    refresh_discovered(&adapter, &shared).await;
-                }
-            }
             () = notify.notified() => {}
             () = tokio::time::sleep(Duration::from_millis(250)) => {
-                refresh_discovered(&adapter, &shared).await;
+                refresh_discovered(&scanner, &shared);
             }
         }
         if take_commands(&mut cmd_rx, &shared, &mut live, &mut retries) {
@@ -282,7 +258,7 @@ async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedRece
         }
         reap(&mut live, &mut retries, shared.wants());
         if shared.wants() {
-            connect_new(&adapter, &shared, &mut live, &mut retries).await;
+            connect_new(&scanner, &shared, &mut live, &mut retries).await;
         } else {
             stop_sessions(&mut live);
         }
@@ -291,10 +267,6 @@ async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedRece
 
     stop_sessions(&mut live);
     finish_tasks(&mut live).await;
-    // Drop the event stream before the adapter. See the module note.
-    drop(events);
-    tokio::time::sleep(Duration::from_millis(250)).await;
-    let _ = adapter.stop_scan().await;
     let mut state = lock(&shared.state);
     if !matches!(*state, LinkState::Failed(_) | LinkState::Unavailable) {
         *state = LinkState::Idle;
@@ -382,7 +354,7 @@ async fn finish_tasks(live: &mut HashMap<String, Live>) {
 }
 
 async fn connect_new(
-    adapter: &Adapter,
+    scanner: &Arc<BleScanner>,
     shared: &Arc<Shared>,
     live: &mut HashMap<String, Live>,
     retries: &mut HashMap<String, Instant>,
@@ -391,9 +363,6 @@ async fn connect_new(
     if found.is_empty() {
         return;
     }
-    let Ok(mut peripherals) = adapter.peripherals().await else {
-        return;
-    };
     for device in found {
         if live.contains_key(&device.id) {
             continue;
@@ -404,11 +373,10 @@ async fn connect_new(
         {
             continue;
         }
-        let Some(index) = index_of(&peripherals, &device.id).await else {
+        let Some(peripheral) = scanner.peripheral_for_address(&device.id).await else {
             continue;
         };
         retries.remove(&device.id);
-        let peripheral = peripherals.swap_remove(index);
         let (stop_tx, stop_rx) = oneshot::channel();
         let task = tokio::spawn(run_session(
             peripheral,
@@ -430,18 +398,6 @@ async fn connect_new(
             },
         );
     }
-}
-
-async fn index_of(peripherals: &[Peripheral], id: &str) -> Option<usize> {
-    for (index, peripheral) in peripherals.iter().enumerate() {
-        let Ok(Some(props)) = peripheral.properties().await else {
-            continue;
-        };
-        if props.address.to_string() == id {
-            return Some(index);
-        }
-    }
-    None
 }
 
 async fn run_session(
@@ -641,23 +597,16 @@ fn side_label(side: Option<Side>) -> &'static str {
     }
 }
 
-async fn refresh_discovered(adapter: &Adapter, shared: &Shared) {
-    let Ok(peripherals) = adapter.peripherals().await else {
-        return;
-    };
+fn refresh_discovered(scanner: &BleScanner, shared: &Shared) {
     let mut found = Vec::new();
-    for peripheral in peripherals {
-        let Ok(Some(props)) = peripheral.properties().await else {
+    for row in scanner.snapshot_advertisements() {
+        let Some(identity) = identity_of_ad(&row) else {
             continue;
         };
-        let Some(identity) = identity_of(&props) else {
-            continue;
-        };
-        let id = props.address.to_string();
         found.push(DiscoveredController {
-            name: device_name(&props, &id),
-            id,
-            rssi_dbm: props.rssi,
+            name: row.name,
+            id: row.address,
+            rssi_dbm: row.rssi_dbm,
             kind: identity.kind,
             side: identity.side,
         });
@@ -666,8 +615,8 @@ async fn refresh_discovered(adapter: &Adapter, shared: &Shared) {
     shared.set_discovered(found);
 }
 
-fn identity_of(props: &btleplug::api::PeripheralProperties) -> Option<DeviceIdentity> {
-    let bytes = props.manufacturer_data.get(&ZWIFT_MANUFACTURER_ID)?;
+fn identity_of_ad(row: &Advertisement) -> Option<DeviceIdentity> {
+    let bytes = row.manufacturer_data.get(&ZWIFT_MANUFACTURER_ID)?;
     protocol::identify(ZWIFT_MANUFACTURER_ID, bytes)
 }
 
@@ -681,21 +630,10 @@ pub(crate) fn sort_discovered(found: &mut [DiscoveredController]) {
     });
 }
 
-fn advertisement_matters(event: &CentralEvent) -> bool {
-    matches!(
-        event,
-        CentralEvent::DeviceDiscovered(_)
-            | CentralEvent::DeviceUpdated(_)
-            | CentralEvent::ManufacturerDataAdvertisement { .. }
-            | CentralEvent::ServiceDataAdvertisement { .. }
-            | CentralEvent::ServicesAdvertisement { .. }
-            | CentralEvent::RssiUpdate { .. }
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     use crate::{DeviceKind, Side};
 
@@ -706,6 +644,19 @@ mod tests {
             rssi_dbm: rssi,
             kind: DeviceKind::Play,
             side: Some(Side::Left),
+        }
+    }
+
+    fn zwift_ad(byte: u8) -> Advertisement {
+        Advertisement {
+            address: "AA:BB:CC:DD:EE:FF".into(),
+            name: "Zwift Play".into(),
+            rssi_dbm: Some(-50),
+            services: vec![],
+            service_data: vec![],
+            manufacturer_ids: vec![ZWIFT_MANUFACTURER_ID],
+            manufacturer_data: HashMap::from([(ZWIFT_MANUFACTURER_ID, vec![byte])]),
+            last_seen: Instant::now(),
         }
     }
 
@@ -720,5 +671,16 @@ mod tests {
         sort_discovered(&mut found);
         let ids: Vec<_> = found.into_iter().map(|device| device.id).collect();
         assert_eq!(ids, ["CC", "DD", "BB", "AA"]);
+    }
+
+    #[test]
+    fn zwift_identity_uses_manufacturer_data_bytes() {
+        let row = zwift_ad(0x03);
+        let identity = identity_of_ad(&row).unwrap();
+        assert_eq!(identity.kind, DeviceKind::Play);
+        assert_eq!(identity.side, Some(Side::Left));
+        let mut no_payload = row;
+        no_payload.manufacturer_data.clear();
+        assert!(identity_of_ad(&no_payload).is_none());
     }
 }

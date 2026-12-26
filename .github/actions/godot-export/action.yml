@@ -1,7 +1,7 @@
 name: Godot export
 description: >
-  Restore the Linux Godot 4.7.2 editor and export templates, then export the
-  player for linux, windows, or macos.
+  Restore the pinned Linux Godot editor and export templates from
+  tools/godot-version, then export the player for linux, windows, or macos.
 
 inputs:
   target:
@@ -11,11 +11,16 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Restore Godot 4.7.2
+    - name: Read Godot pin
+      id: godot_pin
+      shell: bash
+      run: echo "version=$(tr -d '[:space:]' < tools/godot-version)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore Godot
       uses: actions/cache@v6
       with:
-        path: tools/godot/4.7.2
-        key: godot-4.7.2-stable-linux-x86_64-editor-and-templates
+        path: tools/godot/${{ steps.godot_pin.outputs.version }}
+        key: godot-${{ steps.godot_pin.outputs.version }}-stable-linux-x86_64-editor-and-templates
 
     - name: Download and verify Godot
       shell: bash

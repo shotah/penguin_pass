@@ -1,9 +1,54 @@
 # Bluetooth trainer
 
-Penguin Pass talks to the trainer over Bluetooth Low Energy. A background
-thread owns the BlueZ connection. The game thread only reads the latest
-power, cadence, speed, and heart rate, and queues a grade when the slope
-changes. Nothing in the frame loop waits on the radio.
+Penguin Pass talks to the trainer over Bluetooth Low Energy. One
+process-wide **BLE scanner** owns BlueZ discovery. Each GATT link—the
+trainer, a heart-rate strap, Zwift controllers, and OpenBikeControl over
+BLE—runs on its own background thread and opens its own connection to the
+peripheral. The game thread only reads the latest power, cadence, speed, and
+heart rate, and queues a grade when the slope changes. Nothing in the frame
+loop waits on the radio.
+
+[`ble_scan.rs`](../crates/pp-trainer/src/ble_scan.rs) holds that scanner and
+a mutex-backed **advertisement table** (address, name, RSSI, service UUIDs
+from the advertisement and scan response, manufacturer ids when present,
+last-seen time). Only that module calls adapter `start_scan` and
+`stop_scan`. Trainer, heart-rate, Zwift, and OpenBikeControl BLE links read
+the table for their pairing lists and connect lookup. Each holds a
+scan-interest guard while its thread is running but does not start or stop
+discovery itself. Snapshot reads from the shared table are immediate mutex
+copies and never block the frame loop.
+
+## Discovery and connect
+
+These rules are the standing spec for Bluetooth discovery and pairing in
+the game. A later change that touches discovery should follow them.
+
+1. One process-wide scanner owns BlueZ discovery. Trainer, heart-rate,
+   Zwift, and OpenBikeControl BLE links do not call `start_scan` or
+   `stop_scan`.
+2. Discovery is unfiltered. Trainer, strap, and controller lists are
+   software filters on the advertisement table. A UUID-only BlueZ filter
+   hides the Neo 2T and can hide a service that arrives only in the scan
+   response.
+3. Connect while discovery is running. Resolve from the live table. Do not
+   call `stop_scan` before connect.
+4. Discovery stays on while any needed device is still missing. If a connect
+   fails because the adapter cannot scan and connect at once, finish the
+   connect, then start discovery again immediately. Record that fallback here
+   if it is required on a given machine.
+5. GATT connections stay separate. A strap drop does not touch the
+   trainer. A controller drop does not touch the trainer or the strap.
+   **Try again** on the Heart rate page does not drop the trainer.
+6. Remembered reconnect waits until the device appears. Match saved address
+   or saved name. Update `heart_rate_id` in settings when the name matches
+   and the random address changed.
+7. The frame loop never waits on Bluetooth. Tests never open BlueZ.
+8. Shutdown drops the scanner event stream, waits, stops discovery, then
+   drops the adapter. The scanner owns that order.
+9. Discovery helpers live once in the scanner module. Address-or-name match,
+   advertisement event kinds, and RSSI sort are shared. Trainer, strap,
+   Zwift, and OpenBikeControl keep their own match predicates. GATT session
+   loops, reconnect backoff, and drops stay separate.
 
 The trainer is used through whichever control path its GATT table actually
 has. The choice is made after connecting, not from the advertisement.
@@ -33,7 +78,10 @@ Wake the trainer (plug it in, or turn the pedals), then:
 ```
 
 That builds `pp-scan` and runs it on the host for about eight seconds. It
-prints trainers that advertise any of these:
+holds one interest in the process-wide scanner and reads trainers and
+straps from the shared advertisement table. It does not open a second
+discovery session for the strap list. It prints trainers that advertise
+any of these:
 
 - Fitness Machine Service, `0x1826`
 - Cycling Power, `0x1818`
@@ -46,10 +94,19 @@ filter itself is empty, because a filter of only `0x1826` hides a Tacx Neo
 2T: that trainer advertises Cycling Power and FE-C, and does not advertise
 FTMS.
 
-Under that list, a second heading shows heart-rate straps advertising the
-Heart Rate Service (`0x180D`). The strap scan is a separate BlueZ session
-from the trainer scan. A strap only advertises while it is worn, and an
-ANT+-only strap (some older Garmin HRMs) does not appear.
+In the game, the trainer pairing list is a software filter on the shared
+advertisement table (FTMS, Cycling Power, or Tacx FE-C). The trainer link
+matches address or name on that table, then takes the peripheral from the
+scanner adapter while discovery stays on. Connect, reconnect, and a connect
+miss that logs `pp-trainer: connect failed` do not stop the adapter scan;
+discovery keeps running so other devices can keep advertising on the same
+adapter.
+
+Under that list, a second heading shows heart-rate straps that advertise the
+Heart Rate Service (`0x180D`). In the game, that list is a software filter on
+the shared advertisement table, like the trainer list. A strap only advertises
+while it is worn, and an ANT+-only strap (some older Garmin HRMs) does not
+appear.
 
 The controller scan also watches the OpenBikeControl service
 (`d273f680-d548-419d-b9d1-fa0472345229`) and browses
@@ -222,10 +279,10 @@ trainer:
 - Which checksum the Neo 2T puts on its notifications. The log line
   `fe-c checksum=xor` or `checksum=sum` is that answer, and the grade
   writes use the same one. `checksum failed` means a frame matched neither.
-- The bluez-async shutdown panic. The scan drops its D-Bus event stream and
-  waits briefly before the adapter is dropped, which is the ordering that
-  avoids `remove_match` returning "No match with that id found". Confirm by
-  running `./x scan` and seeing no panic on the way out.
+- The bluez-async shutdown panic. The scanner drops its D-Bus event stream,
+  waits briefly, stops discovery, then drops the adapter, which is the
+  ordering that avoids `remove_match` returning "No match with that id
+  found". Confirm by running `./x scan` and seeing no panic on the way out.
 
 ## Heart-rate strap
 
@@ -233,6 +290,14 @@ The trainer and a chest strap are two devices. The Neo 2T does not report
 heart rate, so the strap connects on its own and can drop or reconnect
 without disturbing the trainer. The strap link is read-only: the only radio
 write is enabling notifications on Heart Rate Measurement (`0x2A37`).
+
+A remembered strap waits until it appears in the scan list before the game
+calls `connect`, the same idea as trainer auto-connect. The heart thread
+resolves the strap from the shared table while discovery stays on, connects
+without stopping the adapter scan, and leaves discovery running while the
+strap stays connected. Straps that use a random address need that: BlueZ
+drops them from the cache when discovery stops. A connect attempt that runs
+before the strap advertises keeps scanning instead of failing with "no match".
 
 Both the 8-bit and 16-bit heart-rate formats are accepted. When the strap
 says it supports skin contact and none is detected, the bpm goes blank
@@ -243,13 +308,20 @@ same backoff as the trainer. An explicit disconnect does not reconnect.
 On connect the log line is `pp-trainer: heart-rate connected "<name>"`.
 A failure is `pp-trainer: heart-rate connect failed "<name>": <reason>`.
 
-The strap has its own thread and its own BlueZ session. The trainer keeps
-its session. Opening the two D-Bus connections at the same instant drops
-one of them, so that setup is serialized; after that the scans run together.
-BlueZ merges discovery filters.
+The strap has its own thread and its own GATT session. The trainer keeps
+its session. Discovery is the shared scanner; each link opens its own
+connection to the peripheral.
 
 Wear the strap before scanning. Take it off and it stops advertising, and
 a contact-aware strap blanks the bpm while it is still connected.
+
+Settings → Heart rate lists straps that advertise the Heart Rate service
+(`0x180D`), sorted by signal like the trainer list. Each row is the
+advertised name. **Try again** asks the shared scanner to keep discovering on
+the existing heart session and leaves the trainer connected; it does not clear
+the remembered strap. **Forget this strap** is
+the only control that clears `heart_rate_id` and `heart_rate_name` in
+`settings.toml`.
 
 ## Trace
 

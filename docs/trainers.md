@@ -4,7 +4,8 @@ Penguin Pass drives a smart trainer over Bluetooth Low Energy. After it
 reads the GATT table it picks one telemetry stream and, when control is
 on, one resistance wire. The scan list is a separate choice: a device is
 listed only when it advertises Fitness Machine (`0x1826`), Cycling Power
-(`0x1818`), or Tacx FE-C (`6e40fec1-…`). A Zwift Play, Click, or Ride
+(`0x1818`), or Tacx FE-C (`6e40fec1-…`). That rule is a software filter
+on the process-wide advertisement table, not a BlueZ scan filter. A Zwift Play, Click, or Ride
 controller advertises the Zwift service `0xFC82` and none of those, so it
 does not show up as a trainer. An OpenBikeControl remote advertises
 service `d273f680-…` and is also not listed as a trainer. Controllers

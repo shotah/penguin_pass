@@ -32,7 +32,8 @@ pub(crate) enum InEvent {
     LinkLost,
     /// `connect` failed after the strap had been resolved.
     ConnectFailed { reason: String },
-    /// No advertising strap matched the query. Do not retry on a timer.
+    /// No advertising strap matched the query yet. The link keeps scanning.
+    #[allow(dead_code)]
     NotFound { query: String },
     /// The rider asked to drop the strap and not reconnect.
     Disconnect,
@@ -152,12 +153,11 @@ impl Engine {
             }
             InEvent::LinkLost => self.on_link_lost(now_ms),
             InEvent::ConnectFailed { reason } => self.on_connect_failed(now_ms, reason),
-            InEvent::NotFound { query } => {
-                self.wants_link = false;
+            InEvent::NotFound { query: _ } => {
+                self.wants_link = true;
                 self.reconnect_armed = false;
                 self.phase = Phase::Scanning;
-                self.state =
-                    ConnectionState::Failed(format!("no heart-rate strap matches {query}"));
+                self.state = ConnectionState::Scanning;
                 Vec::new()
             }
             InEvent::Disconnect => {
@@ -347,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn not_found_does_not_retry_on_a_timer() {
+    fn not_found_keeps_scanning_for_a_later_advertisement() {
         let mut engine = Engine::new();
         let _ = engine.handle(
             0,
@@ -355,9 +355,7 @@ mod tests {
                 query: "nope".into(),
             },
         );
-        assert!(
-            matches!(engine.state(), ConnectionState::Failed(reason) if reason.contains("nope"))
-        );
+        assert_eq!(engine.state(), ConnectionState::Scanning);
         assert!(engine.poll(60_000).is_empty());
     }
 }

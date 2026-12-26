@@ -4,14 +4,17 @@ This is how to start the game on this Steam Deck, from the desktop and as a
 non-Steam game. The store build is a later step, described in
 `docs/steam-release.md`.
 
-The launcher uses the official Godot 4.7.2 editor binary, downloaded into
-`tools/godot/` and checked against Godot's published `SHA512-SUMS.txt`. It is
-not the flatpak. The flatpak is sandboxed: every launch needs
-`--system-talk-name=org.bluez`, it has a private `/tmp`, and a headless
-import of this project has already aborted. The official binary is a normal
-program, so the system D-Bus (and therefore BlueZ) is reachable without a
-flatpak permission, and the same download is what `./x export` uses. The
-copy under `tools/godot/` survives a reboot. `/tmp/godot-4.7.2` does not.
+The launcher uses the official Godot editor binary for the version in
+[`tools/godot-version`](../tools/godot-version), downloaded into
+`tools/godot/<version>/` and checked against Godot's published
+`SHA512-SUMS.txt`. Export presets and docs use the stable symlink
+`tools/godot/current/`. It is not the flatpak. The flatpak is sandboxed:
+every launch needs `--system-talk-name=org.bluez`, it has a private
+`/tmp`, and a headless import of this project has already aborted. The
+official binary is a normal program, so the system D-Bus (and therefore
+BlueZ) is reachable without a flatpak permission, and the same download is
+what `./x export` uses. The copy under `tools/godot/` survives a reboot.
+A verified zip under `/tmp/godot-<version>/` is only a fetch reuse hint.
 
 `./x fetch` downloads and checks that binary and the export templates.
 `./x play` downloads the editor binary if it is missing, builds the debug
@@ -31,6 +34,9 @@ The first play builds the library inside the Steam Runtime toolbox, which
 takes longer than later plays. The command passes Godot's `--fullscreen`.
 On a normal start the game loads your settings, starts the companion dashboard when
 that is enabled, and auto-connects to a remembered trainer if there is one.
+A remembered heart-rate strap uses the same shared Bluetooth discovery: the
+session waits until that strap shows up, including when its random address
+changed since the last ride, then connects without opening **Heart rate**.
 With no trainer it uses the simulated rider. Flags for a run that must not
 touch Bluetooth are below, and the full list is in `docs/game.md`.
 
@@ -117,22 +123,25 @@ This is the check run on 28 November 2026. It needs a built library and the
 Godot binary from `./x fetch`:
 
 ```bash
-GODOT=tools/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64
+ROOT=$PWD
+# shellcheck source=tools/godot-env.sh
+source tools/godot-env.sh
 mkdir -p /tmp/pp-host /tmp/pp-guest
 echo 'dashboard_enabled = false' > /tmp/pp-host/settings.toml
 echo 'dashboard_enabled = false' > /tmp/pp-guest/settings.toml
-"$GODOT" --path godot --headless --audio-driver Dummy -- \
+"$GODOT_BIN" --path godot --headless --audio-driver Dummy -- \
   --no-bluetooth --fake-trainer --settings /tmp/pp-host/settings.toml --net-host --net-autostart &
 sleep 3
-"$GODOT" --path godot --headless --audio-driver Dummy -- \
+"$GODOT_BIN" --path godot --headless --audio-driver Dummy -- \
   --no-bluetooth --fake-trainer --settings /tmp/pp-guest/settings.toml --net-join 127.0.0.1
 ```
 
 Both copies print `PENGUIN_PASS_NET role=... riders=2 state=riding peers_drawn=1`.
 
-The settings list has three rows under Music volume: Ambient sound, Sound
-effects, and Rider breathing. The first two are 0–100 sliders, the same
-curve as the music volume. Rider breathing is On or Off, and it starts Off.
+The Audio section holds Music volume, Ambient sound, Sound effects, Rider
+breathing, and Music folder. Ambient sound and Sound effects are 0–100
+sliders, the same curve as the music volume. Rider breathing is On or Off,
+and it starts Off.
 Ambience keeps playing quietly on the title screen. Effects cover the bike,
 the wind in your ears, and the short cues.
 

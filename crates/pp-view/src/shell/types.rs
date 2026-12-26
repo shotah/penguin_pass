@@ -160,6 +160,11 @@ pub struct ShellRow {
     pub detail: String,
     /// Section or course header when true; a normal line when false.
     pub header: bool,
+    /// Accordion parent. `None` is a plain row. `Some(false)` is collapsed.
+    /// `Some(true)` is expanded.
+    pub disclosure: Option<bool>,
+    /// Child of an open accordion. Paint indents the label.
+    pub indent: bool,
 }
 
 /// Maximum rows on the metrics screen before a trailing “More” line.

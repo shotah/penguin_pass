@@ -75,7 +75,7 @@ Five jobs run in parallel on `ubuntu-latest`: `lint` (**Rust lint (fmt & clippy)
 
 The workflow sets `build-warnings` to an empty string. The action's default is `deny`, and `./x typecheck`, `./x test-unit`, and `./x test-integration` do not pass that flag. Clippy still runs with `-D warnings`. The action also sets `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` so the cache stays small.
 
-The **Godot headless smoke test** job (`smoke`) runs `./x build`, then downloads the official Godot 4.7.2 Linux x86_64 binary. It checks the zip against `SHA512-SUMS.txt` from that same release and keeps the download in the Actions cache (`actions/cache@v6`). It then runs `GODOT=<that binary> ./x smoke`, which looks for `PENGUIN_PASS_SMOKE_OK`.
+The **Godot headless smoke test** job (`smoke`) runs `./x build`, reads the engine pin from `tools/godot-version`, then downloads the official Godot Linux x86_64 binary for that version. It checks the zip against `SHA512-SUMS.txt` from that same release and keeps the download in the Actions cache (`actions/cache@v6`). It then runs `GODOT=<that binary> ./x smoke`, which looks for `PENGUIN_PASS_SMOKE_OK`. Export workflows use the same pin for cache paths and run `./x fetch` via `.github/actions/godot-export`.
 
 ## How local and CI commands map
 

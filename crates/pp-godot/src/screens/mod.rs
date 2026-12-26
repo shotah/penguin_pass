@@ -9,7 +9,7 @@ use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::scroll_container::ScrollMode;
 use godot::classes::text_server::{AutowrapMode, OverrunBehavior};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, HBoxContainer, IControl, Image, ImageTexture, Label,
+    Button, CanvasLayer, ColorRect, Control, HBoxContainer, IControl, Image, ImageTexture, Label,
     MarginContainer, Node, Node3D, PanelContainer, ScrollContainer, StyleBoxEmpty, StyleBoxFlat,
     TextureRect, VBoxContainer,
 };
@@ -57,6 +57,7 @@ pub struct Screens {
     layer: Gd<CanvasLayer>,
     scrim: Gd<ColorRect>,
     card: Gd<PanelContainer>,
+    close: Gd<Button>,
     split: Gd<HBoxContainer>,
     column: Gd<VBoxContainer>,
     lockup: Gd<HBoxContainer>,
@@ -65,6 +66,7 @@ pub struct Screens {
     title: Gd<Label>,
     rows: Vec<Gd<Label>>,
     row_details: Vec<Gd<Label>>,
+    row_marks: Vec<Gd<Label>>,
     row_panels: Vec<Gd<PanelContainer>>,
     spark_pills: Vec<Gd<PanelContainer>>,
     row_scroll: Gd<ScrollContainer>,
@@ -358,11 +360,15 @@ impl Screens {
         countdown.set_visible(false);
         layer.add_child(&countdown);
 
+        let close = ui_rows::close_button("MenuClose");
+        layer.add_child(&close);
+
         parent.add_child(&layer);
         Self {
             layer,
             scrim,
             card,
+            close,
             split,
             column,
             lockup,
@@ -371,6 +377,7 @@ impl Screens {
             title,
             rows: Vec::new(),
             row_details: Vec::new(),
+            row_marks: Vec::new(),
             row_panels: Vec::new(),
             spark_pills: Vec::new(),
             row_scroll,
@@ -449,6 +456,8 @@ impl Screens {
         for (index, block) in self.metrics_blocks.iter().enumerate() {
             self.connect_screen_row(&block.panel, index);
         }
+        let click = Callable::from_object_method(game, "on_menu_close");
+        let _ = self.close.connect(&StringName::from("pressed"), &click);
     }
 
     /// Large centre digits during the shared start countdown.
@@ -478,13 +487,23 @@ impl Screens {
         self.ensure_rows(view.rows.len());
         for (index, row) in view.rows.iter().enumerate() {
             let focused = index == view.selected;
-            if address {
-                let cursor = view.cursor.unwrap_or(0);
-                let text = together::address_row_label(&row.label, cursor);
-                self.style_row(index, &text, "", focused, false, false);
-            } else {
-                self.style_row(index, &row.label, &row.detail, focused, false, false);
-            }
+            let painted = ShellRow {
+                label: if address {
+                    let cursor = view.cursor.unwrap_or(0);
+                    together::address_row_label(&row.label, cursor)
+                } else {
+                    row.label.clone()
+                },
+                detail: if address {
+                    String::new()
+                } else {
+                    row.detail.clone()
+                },
+                header: false,
+                disclosure: None,
+                indent: false,
+            };
+            self.style_row(index, focused, false, &painted);
         }
         self.hide_unused_rows(view.rows.len());
         self.row_scroll.set_visible(true);
@@ -682,6 +701,7 @@ impl Screens {
             self.connect_screen_row(&built.panel, index);
             self.rows.push(built.label);
             self.row_details.push(built.detail);
+            self.row_marks.push(built.mark);
             self.row_panels.push(built.panel);
             self.spark_pills.push(built.pill);
             self.sparks.push(built.sparks);
@@ -727,14 +747,7 @@ impl Screens {
     fn show_shell_rows(&mut self, rows: &[ShellRow], selected: usize, on_title: bool) {
         self.ensure_rows(rows.len());
         for (index, row) in rows.iter().enumerate() {
-            self.style_row(
-                index,
-                &row.label,
-                &row.detail,
-                index == selected,
-                on_title,
-                row.header,
-            );
+            self.style_row(index, index == selected, on_title, row);
         }
         self.hide_unused_rows(rows.len());
     }
@@ -745,25 +758,21 @@ impl Screens {
             self.rows[index].set_visible(false);
             self.row_details[index].set_visible(false);
             self.spark_pills[index].set_visible(false);
+            if let Some(mark) = self.row_marks.get_mut(index) {
+                mark.set_visible(false);
+            }
         }
     }
 
-    fn style_row(
-        &mut self,
-        index: usize,
-        text: &str,
-        detail: &str,
-        focused: bool,
-        on_title: bool,
-        header: bool,
-    ) {
+    fn style_row(&mut self, index: usize, focused: bool, on_title: bool, row: &ShellRow) {
+        let header = row.header;
         let hot = focused && !header;
         let mut panel = self.row_panels[index].clone();
         let mut label = self.rows[index].clone();
         let mut value = self.row_details[index].clone();
         panel.set_visible(true);
         label.set_visible(true);
-        label.set_text(text);
+        label.set_text(&row.label);
         if header {
             ui_style::style_label(&mut label, Role::Caption);
         } else {
@@ -780,10 +789,13 @@ impl Screens {
         let outline = if on_title && !hot { 6 } else { 0 };
         label.add_theme_color_override("font_outline_color", ui_style::INK);
         label.add_theme_constant_override("outline_size", outline);
-        if detail.is_empty() || header {
+        if let Some(mark) = self.row_marks.get_mut(index) {
+            ui_rows::paint_disclosure(mark, row.disclosure, hot, outline, on_title);
+        }
+        if row.detail.is_empty() || header {
             value.set_visible(false);
         } else {
-            value.set_text(detail);
+            value.set_text(&row.detail);
             value.set_visible(true);
             value.add_theme_color_override(
                 "font_color",
@@ -792,7 +804,7 @@ impl Screens {
             value.add_theme_color_override("font_outline_color", ui_style::INK);
             value.add_theme_constant_override("outline_size", outline);
         }
-        shell_row::apply_panel_style(&mut panel, hot, header);
+        shell_row::apply_panel_style_indent(&mut panel, hot, header, row.indent);
     }
 
     fn paint_metrics(&mut self, rows: &[ShellRow], selected: usize) {
@@ -1041,7 +1053,7 @@ impl Screens {
             .set_custom_minimum_size(Vector2::new(inner, 0.0));
         match screen {
             Screen::Title => {
-                // Twelve title rows fit in 800 px. AUTO still draws a track
+                // The collapsed title rail fits in 800 px. AUTO still draws a track
                 // when the list is only a pixel taller than the viewport.
                 self.row_scroll
                     .set_vertical_scroll_mode(ScrollMode::SHOW_NEVER);
@@ -1062,6 +1074,23 @@ impl Screens {
             Screen::Workout => self.layout_fill(width, vp, screen, Fill::Rows),
             Screen::Riding | Screen::Settings => {}
         }
+        self.place_close(screen, vp);
+    }
+
+    fn place_close(&mut self, screen: Screen, vp: Vector2) {
+        if screen == Screen::Title && !self.together_active {
+            let x = vp.x - 32.0 - ui_rows::CLOSE_SIZE;
+            self.close.set_position(Vector2::new(x, 32.0));
+            self.close
+                .set_size(Vector2::new(ui_rows::CLOSE_SIZE, ui_rows::CLOSE_SIZE));
+            self.close.set_visible(true);
+            return;
+        }
+        ui_rows::place_close(
+            &mut self.close,
+            self.card.get_position(),
+            self.card.get_size(),
+        );
     }
 
     fn reset_flex(&mut self) {
@@ -1417,6 +1446,7 @@ fn tail(name: &str, height: f32) -> Gd<Control> {
 
 struct BuiltRow {
     panel: Gd<PanelContainer>,
+    mark: Gd<Label>,
     label: Gd<Label>,
     detail: Gd<Label>,
     pill: Gd<PanelContainer>,
@@ -1430,6 +1460,9 @@ fn make_row(index: usize) -> BuiltRow {
     header.set_name(&format!("ScreenRowHeader{index}"));
     header.add_theme_constant_override("separation", 12);
     header.set_mouse_filter(MouseFilter::IGNORE);
+
+    let mark = ui_rows::disclosure_label(&format!("ScreenRowMark{index}"));
+    header.add_child(&mark);
 
     let label = shell_row::primary_label(&format!("ScreenRow{index}"));
     header.add_child(&label);
@@ -1465,6 +1498,7 @@ fn make_row(index: usize) -> BuiltRow {
     shell_row::wire_row_pointer(&panel);
     BuiltRow {
         panel,
+        mark,
         label,
         detail,
         pill,

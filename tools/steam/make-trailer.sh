@@ -22,7 +22,9 @@ FONT="$ROOT/godot/assets/fonts/barlow-semi-condensed/BarlowSemiCondensed-Bold.tt
 HERO_IMG="$ROOT/packaging/steam/assets/library-hero-3840x1240.png"
 LOGO_IMG="$ROOT/packaging/steam/assets/library-logo-1280x720.png"
 
-GODOT_LOCAL="$ROOT/tools/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64"
+# shellcheck source=tools/godot-env.sh
+source "$ROOT/tools/godot-env.sh"
+GODOT_LOCAL="$GODOT_BIN"
 GODOT_CMD=()
 if [[ -n "${GODOT:-}" ]]; then
   GODOT_CMD=("$GODOT")

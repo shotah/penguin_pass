@@ -6,11 +6,9 @@ use std::process::ExitCode;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter};
-use btleplug::platform::Manager;
 use pp_controllers::{
     DiscoveredController, DiscoveredOpenBike, LinkState, OBC_SERVICE, spawn_ble_controllers,
-    spawn_mdns_openbike,
+    spawn_ble_openbike, spawn_mdns_openbike,
 };
 
 fn main() -> ExitCode {
@@ -25,51 +23,8 @@ fn main() -> ExitCode {
         }
     };
 
-    let link = match spawn_ble_controllers() {
-        Ok(link) => link,
-        Err(err) => {
-            eprintln!("could not start bluetooth: {err}");
-            return ExitCode::from(1);
-        }
-    };
-
-    let deadline = Instant::now() + Duration::from_secs(seconds);
-    while Instant::now() < deadline {
-        match link.state() {
-            LinkState::Failed(reason) => {
-                eprintln!("bluetooth: {reason}");
-                return ExitCode::from(1);
-            }
-            LinkState::Unavailable => {
-                eprintln!("bluetooth: no adapter");
-                return ExitCode::from(1);
-            }
-            _ => thread::sleep(Duration::from_millis(200)),
-        }
-    }
-    match link.state() {
-        LinkState::Failed(reason) => {
-            eprintln!("bluetooth: {reason}");
-            return ExitCode::from(1);
-        }
-        LinkState::Unavailable => {
-            eprintln!("bluetooth: no adapter");
-            return ExitCode::from(1);
-        }
-        _ => {}
-    }
-
-    let found = link.discovered();
-    drop(link);
-    print_zwift(&found);
-
-    println!();
-    match scan_obc(seconds) {
-        Ok(obc) => print_obc(&obc),
-        Err(err) => {
-            eprintln!("OpenBikeControl: {err}");
-            return ExitCode::from(1);
-        }
+    if let Err(code) = scan_ble(seconds) {
+        return code;
     }
 
     println!();
@@ -82,6 +37,64 @@ fn main() -> ExitCode {
             eprintln!("OpenBikeControl mDNS: {err}");
             ExitCode::from(1)
         }
+    }
+}
+
+fn scan_ble(seconds: u64) -> Result<(), ExitCode> {
+    let zwift = match spawn_ble_controllers() {
+        Ok(link) => link,
+        Err(err) => {
+            eprintln!("could not start bluetooth: {err}");
+            return Err(ExitCode::from(1));
+        }
+    };
+    let obc = match spawn_ble_openbike() {
+        Ok(link) => link,
+        Err(err) => {
+            eprintln!("OpenBikeControl: {err}");
+            return Err(ExitCode::from(1));
+        }
+    };
+
+    wait_ble_links(zwift.as_ref(), obc.as_ref(), seconds)?;
+
+    let zwift_found = zwift.discovered();
+    let obc_found = obc.discovered();
+    drop(zwift);
+    drop(obc);
+
+    print_zwift(&zwift_found);
+    println!();
+    print_obc(&obc_found);
+    Ok(())
+}
+
+fn wait_ble_links(
+    zwift: &dyn pp_controllers::ControllerLink,
+    obc: &dyn pp_controllers::OpenBikeLink,
+    seconds: u64,
+) -> Result<(), ExitCode> {
+    let deadline = Instant::now() + Duration::from_secs(seconds);
+    while Instant::now() < deadline {
+        fail_on_bad_link(zwift.state())?;
+        fail_on_bad_link(obc.state())?;
+        thread::sleep(Duration::from_millis(200));
+    }
+    fail_on_bad_link(zwift.state())?;
+    fail_on_bad_link(obc.state())
+}
+
+fn fail_on_bad_link(state: LinkState) -> Result<(), ExitCode> {
+    match state {
+        LinkState::Failed(reason) => {
+            eprintln!("bluetooth: {reason}");
+            Err(ExitCode::from(1))
+        }
+        LinkState::Unavailable => {
+            eprintln!("bluetooth: no adapter");
+            Err(ExitCode::from(1))
+        }
+        _ => Ok(()),
     }
 }
 
@@ -103,7 +116,7 @@ fn print_zwift(found: &[DiscoveredController]) {
     }
 }
 
-fn print_obc(found: &[ObcAdvert]) {
+fn print_obc(found: &[DiscoveredOpenBike]) {
     println!("OpenBikeControl");
     println!("service {OBC_SERVICE}");
     if found.is_empty() {
@@ -117,12 +130,6 @@ fn print_obc(found: &[ObcAdvert]) {
             None => println!("{}  {}", device.id, device.name),
         }
     }
-}
-
-struct ObcAdvert {
-    id: String,
-    name: String,
-    rssi_dbm: Option<i16>,
 }
 
 fn print_mdns(found: &[DiscoveredOpenBike]) {
@@ -157,73 +164,6 @@ fn scan_mdns(seconds: u64) -> Result<Vec<DiscoveredOpenBike>, String> {
             Ok(found)
         }
     }
-}
-
-fn scan_obc(seconds: u64) -> Result<Vec<ObcAdvert>, String> {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
-        .enable_all()
-        .thread_name("pp-controller-scan-obc")
-        .build()
-        .map_err(|err| err.to_string())?;
-    runtime.block_on(scan_obc_async(seconds))
-}
-
-async fn scan_obc_async(seconds: u64) -> Result<Vec<ObcAdvert>, String> {
-    let manager = Manager::new().await.map_err(|err| err.to_string())?;
-    let mut adapters = manager.adapters().await.map_err(|err| err.to_string())?;
-    let adapter = adapters
-        .pop()
-        .ok_or_else(|| "no bluetooth adapter".to_string())?;
-    // Scan everything, then keep peripherals that advertised OBC_SERVICE.
-    adapter
-        .start_scan(ScanFilter::default())
-        .await
-        .map_err(|err| err.to_string())?;
-    tokio::time::sleep(Duration::from_secs(seconds)).await;
-    let peripherals = adapter.peripherals().await.map_err(|err| err.to_string())?;
-    let mut found = Vec::new();
-    for peripheral in peripherals {
-        let Ok(Some(props)) = peripheral.properties().await else {
-            continue;
-        };
-        if !advertises_obc(&props) {
-            continue;
-        }
-        let id = props.address.to_string();
-        found.push(ObcAdvert {
-            name: device_name(&props, &id),
-            id,
-            rssi_dbm: props.rssi,
-        });
-    }
-    found.sort_by(|left, right| {
-        let rssi = right
-            .rssi_dbm
-            .unwrap_or(i16::MIN)
-            .cmp(&left.rssi_dbm.unwrap_or(i16::MIN));
-        rssi.then_with(|| left.id.cmp(&right.id))
-    });
-    let _ = adapter.stop_scan().await;
-    Ok(found)
-}
-
-fn advertises_obc(props: &btleplug::api::PeripheralProperties) -> bool {
-    props.services.contains(&OBC_SERVICE) || props.service_data.contains_key(&OBC_SERVICE)
-}
-
-fn device_name(props: &btleplug::api::PeripheralProperties, id: &str) -> String {
-    props
-        .local_name
-        .clone()
-        .filter(|name| !name.is_empty())
-        .or_else(|| {
-            props
-                .advertisement_name
-                .clone()
-                .filter(|name| !name.is_empty())
-        })
-        .unwrap_or_else(|| id.to_string())
 }
 
 fn parse_seconds(args: impl Iterator<Item = String>) -> Result<u64, String> {

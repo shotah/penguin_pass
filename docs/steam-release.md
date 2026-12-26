@@ -530,9 +530,10 @@ says the MIT notice has to ship with the game, and that third-party code
 inside Godot is listed in `COPYRIGHT.txt`, which should be included and
 renamed so it is not confused with the game's own licence. `./x export`
 writes `licenses/GODOT-LICENSE.txt` and `licenses/GODOT-COPYRIGHT.txt`,
-taken from the `4.7.2-stable` tag. Those two text files are not in
-Godot's `SHA512-SUMS.txt`. Their SHA-256 is in
-`tools/godot/4.7.2/license-sha256.txt` after `./x fetch`. The export
+taken from the Godot release tag matching
+[`tools/godot-version`](../tools/godot-version) (`<version>-stable`). Those
+two text files are not in Godot's `SHA512-SUMS.txt`. Their SHA-256 is in
+`tools/godot/<version>/license-sha256.txt` after `./x fetch`. The export
 templates and the editor zip are checked against `SHA512-SUMS.txt`.
 
 **Rust crates.** Do not type licence terms from memory. From the toolbox

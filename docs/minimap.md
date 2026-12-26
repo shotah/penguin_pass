@@ -23,7 +23,7 @@ Caldera), where the two lobes share one skyline distance axis.
 | **MM3** Rider-centred window | Done | 800 m behind and ahead, rider-centred, uniform scale so the window fits the well. No axis stretch. Rebuild when the rider moves ~8 m. All ride kinds. |
 | **MM4** paint | Draft done | `hud_minimap.rs` paints the ui.md draft. Gemini may restyle. |
 | **MM5** plumbing | Done | `Hud::present` builds and updates the map from `Session::path()` and `lap_distance_m`. Cache clears on course change. |
-| **MM6** settings | Done | `settings.minimap` default on. World & ride row. Off hides the map only. |
+| **MM6** settings | Done | `settings.minimap` default on. Display row. Off hides the map only. |
 | **MM7** segment ticks | Done | Climb and sprint start ticks. Landmark diamonds were not requested by a Gemini MM0, so they are still open. |
 | **Grade colouring** | Done | Ahead split paints 2.5 px `grade_color` runs on the HUD gradient scale. |
 | **MM8** other riders | Done | `play().bots` dots, including ride-together neighbours folded into that list. |
@@ -284,9 +284,9 @@ in `note_course` clears the cache; the next present rebuilds from
 ### 4.3 Settings
 
 Add `minimap` to `Settings`, default true, same load/save path as
-`ghost`. Comment in the settings header. Menu: **World & ride**, next
-to Ghost, existing 48 px row. `pp-view` `menu/` state first, then
-`pp-godot` paints the row. Missing key loads as on.
+`ghost`. Comment in the settings header. Menu: **Display**, existing
+48 px row. `pp-view` `menu/` state first, then `pp-godot` paints the
+row. Missing key loads as on.
 
 `settings.minimap`, the Settings **Minimap** row, and persistence match
 `ghost`. Off hides the map and leaves the skyline.
@@ -446,9 +446,9 @@ Hide with the HUD (pause, --no-hud, ToggleHud). No settings row yet.
 ### MM6 — settings
 
 ```text
-settings.minimap default true. Menu row in World & ride beside Ghost,
-existing 48 px row. Off hides the map only. Update session.md and the
-settings comments. Tests for load default and round-trip.
+settings.minimap default true. Menu row in Display, existing 48 px
+row. Off hides the map only. Update session.md and the settings
+comments. Tests for load default and round-trip.
 ```
 
 ### MM7 — segment ticks

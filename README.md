@@ -155,13 +155,13 @@ Details are in [docs/coaching.md](docs/coaching.md).
   announcer speaks sparse cues (**Settings → Announcer**, default Male —
   see [docs/voice.md](docs/voice.md)); the end-of-ride summary lists time,
   distance, climbing, average power, best power, average speed, and laps.
-- **Metrics & Trends** — From the title menu, view lifetime totals, your
+- **Metrics & Trends** — From the title **Stats** group, view lifetime totals, your
   Physiology block (peak curve, Critical Power, W′, personal HR zone
   boundaries), saved segment bests forward and reverse, and a Trends page
   charting recent power, TSS load, and aerobic efficiency across your
   latest rides.
 - **Rider & bike** — Preview your rider, kit, and bike on a live 3D model
-  from the title menu.
+  from the title **Rider** group.
 - **Your ride, your data** — Every outing saves as a FIT file; Strava
   upload uses your own API keys.
 - **Companion dashboard** — A web page on your LAN with live power, course

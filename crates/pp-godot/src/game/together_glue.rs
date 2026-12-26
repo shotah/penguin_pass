@@ -390,6 +390,8 @@ impl super::Game {
                 label: row.label,
                 detail: row.detail,
                 header: false,
+                disclosure: None,
+                indent: false,
             })
             .collect();
         self.shell.set_net_riders(rows);

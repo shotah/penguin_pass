@@ -9,7 +9,7 @@ Only `gemini-4-neon-high` may design, author, revise, or visually judge
 UI, images, or 3D. That includes Grok, Composer, Claude, GPT, and every
 other slug. If the current model is not `gemini-4-neon-high`, stop and
 hand the slice to a `gemini-4-neon-high` worker. Do not implement it
-yourself and do not pass `inherit`.
+yourself and do not pass `inherit`. Unless incase Gemini is somehow unavailable and then Grok 4.7 may be used in its place.
 
 This project rule overrides the default "always use `composer-2.5-fast`"
 handoff when the slice is visual.

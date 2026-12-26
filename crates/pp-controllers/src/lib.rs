@@ -1,9 +1,10 @@
 //! Zwift controllers and OpenBikeControl remotes for Penguin Pass.
 //!
-//! [`spawn_ble_controllers`] scans for Zwift Click, Play, and Ride controllers
-//! and, once [`ControllerLink::connect_all`] is called, keeps a link to each
-//! one. [`spawn_ble_openbike`] does the same for OpenBikeControl remotes over
-//! Bluetooth. [`spawn_mdns_openbike`] browses `_openbikecontrol._tcp.local.`
+//! [`spawn_ble_controllers`] lists Zwift Click, Play, and Ride controllers from
+//! the shared BLE advertisement table and, once [`ControllerLink::connect_all`]
+//! is called, keeps a GATT link to each one. [`spawn_ble_openbike`] does the
+//! same for OpenBikeControl remotes over Bluetooth. [`spawn_mdns_openbike`]
+//! browses `_openbikecontrol._tcp.local.`
 //! and opens a TCP session. The game thread only drains events once per frame.
 //! That call does not wait on Bluetooth, mDNS, or TCP.
 //!

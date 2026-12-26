@@ -15,6 +15,7 @@ use pp_trainer::{
 };
 use std::net::{Ipv4Addr, TcpListener};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -1462,7 +1463,7 @@ fn pairing_list_sorts_holds_and_search_again_restarts() {
     let before = handle.modes().len();
     session.search_again();
     assert!(session.pairing().is_empty());
-    assert!(handle.modes().len() > before);
+    assert_eq!(handle.modes().len(), before);
     assert_eq!(session.connection().phase, LinkPhase::Searching);
     assert!(matches!(session.status().source, ActiveSource::Simulated));
 }
@@ -2601,6 +2602,54 @@ fn heart_rate_strap_wins_falls_back_and_stays_off_the_trainer() {
 }
 
 #[test]
+fn remembered_strap_waits_for_discovery_then_connects() {
+    let strap = strap_sim();
+    let mut settings = offline();
+    settings.heart_rate_id = Some("hrm-1".to_owned());
+    settings.heart_rate_name = Some("HRM-Dual".to_owned());
+    let mut session = Session::new(settings);
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    assert_eq!(session.heart_rate_state(), ConnectionState::Scanning);
+    assert!(session.drain_events().is_empty());
+
+    strap.lock().set_discovered(vec![hrm()]);
+    session.tick(0.2);
+    assert_eq!(session.heart_rate_state(), ConnectionState::Connected);
+    assert_eq!(session.heart_rate_name().as_deref(), Some("HRM-Dual"));
+    assert_eq!(
+        session
+            .drain_events()
+            .iter()
+            .filter(|event| matches!(event, RideEvent::HeartRateConnected { .. }))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn remembered_strap_reconnects_by_saved_name_when_the_address_changes() {
+    let strap = strap_sim();
+    let mut settings = offline();
+    settings.heart_rate_id = Some("old-addr".to_owned());
+    settings.heart_rate_name = Some("HRM600:672582".to_owned());
+    let mut session = Session::new(settings);
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    assert_eq!(session.heart_rate_state(), ConnectionState::Scanning);
+
+    strap.lock().set_discovered(vec![DiscoveredSensor {
+        id: "new-random-addr".to_owned(),
+        name: "HRM600:672582".to_owned(),
+        rssi_dbm: Some(-50),
+    }]);
+    session.tick(0.2);
+    assert_eq!(session.heart_rate_state(), ConnectionState::Connected);
+    assert_eq!(
+        session.settings().heart_rate_id.as_deref(),
+        Some("new-random-addr")
+    );
+}
+
+#[test]
 fn remembered_strap_connects_at_start_and_an_unremembered_one_does_not() {
     let remembered = strap_sim();
     remembered.lock().set_discovered(vec![hrm(), other_strap()]);
@@ -2642,8 +2691,107 @@ fn remembered_strap_connects_at_start_and_an_unremembered_one_does_not() {
     assert_eq!(bare.settings().heart_rate_id, None);
 }
 
+#[test]
+fn retry_heart_rate_restarts_scan_and_reconnects_remembered() {
+    let strap = strap_sim();
+    strap.lock().set_discovered(vec![hrm()]);
+    let mut settings = offline();
+    settings.heart_rate_id = Some("hrm-1".to_owned());
+    settings.heart_rate_name = Some("HRM-Dual".to_owned());
+    let mut session = Session::new(settings);
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    assert_eq!(session.heart_rate_state(), ConnectionState::Connected);
+    strap.lock().drop_link();
+    session.tick(0.2);
+    assert_eq!(session.heart_rate_state(), ConnectionState::Disconnected);
+
+    session.retry_heart_rate();
+    assert_eq!(session.heart_rate_state(), ConnectionState::Connected);
+    assert_eq!(session.settings().heart_rate_id.as_deref(), Some("hrm-1"));
+    assert_eq!(
+        session.settings().heart_rate_name.as_deref(),
+        Some("HRM-Dual")
+    );
+}
+
+#[test]
+fn retry_heart_rate_leaves_connected_strap_and_trainer_alone() {
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let strap = strap_sim();
+    strap.lock().set_discovered(vec![hrm()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    session.connect_heart_rate("hrm-1");
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    assert_eq!(session.heart_rate_state(), ConnectionState::Connected);
+    assert_eq!(session.connection().phase, LinkPhase::Connected);
+
+    session.retry_heart_rate();
+    assert_eq!(session.heart_rate_state(), ConnectionState::Connected);
+    assert_eq!(session.connection().phase, LinkPhase::Connected);
+}
+
+#[test]
+fn retry_heart_rate_reopens_scan_when_not_connected() {
+    let strap = strap_sim();
+    strap.lock().set_discovered(vec![hrm()]);
+    let mut session = Session::new(offline());
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    strap.lock().drop_link();
+    session.tick(0.2);
+    assert_eq!(session.heart_rate_state(), ConnectionState::Disconnected);
+
+    session.retry_heart_rate();
+    assert!(
+        session
+            .heart_rate_entries()
+            .iter()
+            .any(|row| row.id == "hrm-1")
+    );
+    session.connect_heart_rate("hrm-1");
+    assert_eq!(session.heart_rate_state(), ConnectionState::Connected);
+    assert_eq!(session.settings().heart_rate_id.as_deref(), Some("hrm-1"));
+}
+
+#[test]
+fn retry_heart_rate_reuses_heart_link_without_respawning_or_dropping_trainer() {
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let strap = strap_sim();
+    strap.lock().set_discovered(vec![hrm(), other_strap()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    assert_eq!(strap.heart_spawns(), 1);
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    strap.lock().drop_link();
+    session.tick(0.2);
+    assert_eq!(session.heart_rate_state(), ConnectionState::Disconnected);
+    assert_eq!(session.connection().phase, LinkPhase::Connected);
+    assert_eq!(trainer.drop_count(), 0);
+
+    session.retry_heart_rate();
+    assert_eq!(
+        strap.heart_spawns(),
+        1,
+        "retry must not open a second heart session"
+    );
+    assert_eq!(session.connection().phase, LinkPhase::Connected);
+    assert_eq!(trainer.drop_count(), 0);
+    assert_eq!(session.heart_rate_entries().len(), 2);
+    assert!(
+        session
+            .heart_rate_entries()
+            .iter()
+            .any(|row| row.id == "hrm-1")
+    );
+    assert_eq!(session.heart_rate_state(), ConnectionState::Scanning);
+}
+
 fn strap_sim() -> HeartSim {
-    HeartSim(Arc::new(Mutex::new(SimHeartRate::new())))
+    HeartSim::new()
 }
 
 fn hrm() -> DiscoveredSensor {
@@ -2662,25 +2810,46 @@ fn other_strap() -> DiscoveredSensor {
     }
 }
 
-struct HeartSim(Arc<Mutex<SimHeartRate>>);
+struct HeartSim {
+    sim: Arc<Mutex<SimHeartRate>>,
+    spawns: Arc<AtomicUsize>,
+}
 
 impl HeartSim {
+    fn new() -> Self {
+        Self {
+            sim: Arc::new(Mutex::new(SimHeartRate::new())),
+            spawns: Arc::new(AtomicUsize::new(0)),
+        }
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, SimHeartRate> {
-        self.0.lock().unwrap_or_else(|err| err.into_inner())
+        self.sim.lock().unwrap_or_else(|err| err.into_inner())
     }
 
     fn factory(&self) -> HeartSimFactory {
-        HeartSimFactory(Arc::clone(&self.0))
+        HeartSimFactory {
+            sim: Arc::clone(&self.sim),
+            spawns: Arc::clone(&self.spawns),
+        }
+    }
+
+    fn heart_spawns(&self) -> usize {
+        self.spawns.load(Ordering::Relaxed)
     }
 }
 
-struct HeartSimFactory(Arc<Mutex<SimHeartRate>>);
+struct HeartSimFactory {
+    sim: Arc<Mutex<SimHeartRate>>,
+    spawns: Arc<AtomicUsize>,
+}
 
 struct HeartSimLink(Arc<Mutex<SimHeartRate>>);
 
 impl HeartRateFactory for HeartSimFactory {
     fn spawn(&mut self) -> Result<Box<dyn HeartRateLink>, String> {
-        Ok(Box::new(HeartSimLink(Arc::clone(&self.0))))
+        self.spawns.fetch_add(1, Ordering::Relaxed);
+        Ok(Box::new(HeartSimLink(Arc::clone(&self.sim))))
     }
 }
 
@@ -2708,6 +2877,13 @@ impl HeartRateLink for HeartSimLink {
             .lock()
             .unwrap_or_else(|err| err.into_inner())
             .disconnect();
+    }
+
+    fn rescan(&mut self) {
+        self.0
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .rescan();
     }
 
     fn bpm(&self) -> Option<u16> {

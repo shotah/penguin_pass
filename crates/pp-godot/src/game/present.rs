@@ -294,6 +294,7 @@ impl super::Game {
     pub(crate) fn sync_tv_cast(&mut self, dt: f64) {
         let cast = self.session().tv_cast_status();
         if let (Some(menu), Some(session)) = (&mut self.menu, &mut self.session) {
+            menu.refresh_if_open(session);
             menu.refresh_cast(&cast, session);
         }
         let camera_state = self

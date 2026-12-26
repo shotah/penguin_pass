@@ -10,10 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use btleplug::api::{
-    Central, CentralEvent, CharPropFlags, Peripheral as _, ScanFilter, ValueNotification, WriteType,
-};
-use btleplug::platform::{Adapter, Manager, Peripheral};
+use btleplug::api::{CharPropFlags, Peripheral as _, ValueNotification, WriteType};
+use btleplug::platform::Peripheral;
 use futures_util::StreamExt;
 use pp_core::{RoadSurface, TrainerCommand, TrainerSample};
 use pp_ftms::{
@@ -26,7 +24,8 @@ use pp_ftms::{
 use tokio::sync::{Notify, mpsc::UnboundedReceiver};
 use uuid::Uuid;
 
-use crate::ble_radio::{device_name, first_adapter, join_timeout, run_bluetooth_worker};
+use crate::ble_radio::{join_timeout, run_bluetooth_worker};
+use crate::ble_scan::{Advertisement, BleScanner, ScannerAdapterWait, advertisement_matches_query};
 use crate::config::TrainerConfig;
 use crate::error::TrainerError;
 use crate::session::{DeviceProfile, Engine, FieldClocks, InEvent, OutAction};
@@ -96,7 +95,6 @@ struct Shared {
     live: Mutex<LiveFields>,
     warning: Mutex<Option<String>>,
     settled: Mutex<bool>,
-    discovered: Mutex<Vec<DiscoveredTrainer>>,
     pending: Mutex<Option<TrainerCommand>>,
     pending_gear: Mutex<Option<u8>>,
     pending_surface: Mutex<Option<RoadSurface>>,
@@ -119,7 +117,6 @@ impl Shared {
             }),
             warning: Mutex::new(None),
             settled: Mutex::new(true),
-            discovered: Mutex::new(Vec::new()),
             pending: Mutex::new(None),
             pending_gear: Mutex::new(None),
             pending_surface: Mutex::new(None),
@@ -163,14 +160,6 @@ impl Shared {
 
     fn settled(&self) -> bool {
         *lock(&self.settled)
-    }
-
-    fn set_discovered(&self, found: Vec<DiscoveredTrainer>) {
-        *lock(&self.discovered) = found;
-    }
-
-    fn discovered(&self) -> Vec<DiscoveredTrainer> {
-        lock(&self.discovered).clone()
     }
 
     fn has_pending(&self) -> bool {
@@ -285,7 +274,11 @@ impl BleTrainer {
     /// Trainers advertising FTMS, Cycling Power, or Tacx FE-C. Does not block.
     #[must_use]
     pub fn discovered(&self) -> Vec<DiscoveredTrainer> {
-        self.shared.discovered()
+        BleScanner::shared()
+            .snapshot_trainers()
+            .into_iter()
+            .map(discovered_trainer_from_ad)
+            .collect()
     }
 
     /// Queue a connection to an address or a case-insensitive name substring.
@@ -404,40 +397,20 @@ async fn run(
     notify: Arc<Notify>,
     mut cmd_rx: UnboundedReceiver<ControlCmd>,
 ) {
-    let _setup = crate::enter_bluetooth_setup().await;
-    let manager = match Manager::new().await {
-        Ok(manager) => manager,
-        Err(err) => {
-            shared.set_state(ConnectionState::Failed(err.to_string()));
+    let scanner = BleScanner::shared();
+    let _scan_guard = scanner.need_scan();
+    match scanner.wait_for_adapter().await {
+        ScannerAdapterWait::Ready => {}
+        ScannerAdapterWait::Unavailable => {
+            shared.set_state(ConnectionState::Failed("no bluetooth adapter".into()));
             return;
         }
-    };
-    let adapter = match first_adapter(&manager).await {
-        Ok(adapter) => adapter,
-        Err(err) => {
+        ScannerAdapterWait::Failed(err) => {
             shared.set_state(ConnectionState::Failed(err));
             return;
         }
-    };
-    // An empty filter is what BlueZ treats as "every advertisement". A
-    // service-UUID filter hides the Tacx Neo 2T, which advertises Cycling
-    // Power and FE-C and does not advertise FTMS. Household devices are
-    // dropped afterwards by [`is_trainer`].
-    let filter = ScanFilter::default();
-    if let Err(err) = adapter.start_scan(filter.clone()).await {
-        shared.set_state(ConnectionState::Failed(err.to_string()));
-        return;
     }
     shared.set_state(ConnectionState::Scanning);
-    let mut events = match adapter.events().await {
-        Ok(events) => events,
-        Err(err) => {
-            let _ = adapter.stop_scan().await;
-            shared.set_state(ConnectionState::Failed(err.to_string()));
-            return;
-        }
-    };
-    drop(_setup);
 
     let mut engine = Engine::new(config);
     engine.set_trace_log(trace);
@@ -449,8 +422,7 @@ async fn run(
             break;
         }
         if let Some(query) = pending_query.take() {
-            let _ = adapter.stop_scan().await;
-            match resolve(&adapter, &query).await {
+            match resolve(&scanner, &query).await {
                 Some((peripheral, name)) => {
                     let ctx = SessionCtx {
                         shared: shared.as_ref(),
@@ -470,14 +442,8 @@ async fn run(
                     shared.set_state(ConnectionState::Failed(reason));
                 }
             }
-            if pending_query.is_none() {
-                if let Err(err) = adapter.start_scan(filter.clone()).await {
-                    shared.set_state(ConnectionState::Failed(err.to_string()));
-                    break;
-                }
-                if !matches!(shared.state(), ConnectionState::Failed(_)) {
-                    shared.set_state(ConnectionState::Scanning);
-                }
+            if pending_query.is_none() && !matches!(shared.state(), ConnectionState::Failed(_)) {
+                shared.set_state(ConnectionState::Scanning);
             }
             continue;
         }
@@ -487,15 +453,8 @@ async fn run(
                 Some(ControlCmd::Connect(query)) => pending_query = Some(query),
                 Some(ControlCmd::Shutdown) | None => break,
             },
-            event = events.next() => {
-                if let Some(event) = event {
-                    note_event(&adapter, &shared, &event).await;
-                }
-            }
             _ = notify.notified() => {}
-            _ = tokio::time::sleep(Duration::from_millis(250)) => {
-                refresh_discovered(&adapter, &shared).await;
-            }
+            _ = tokio::time::sleep(Duration::from_millis(250)) => {}
         }
         match drain_control(&mut cmd_rx) {
             Drained::Shutdown => break,
@@ -503,14 +462,6 @@ async fn run(
             Drained::Quiet => {}
         }
     }
-    // Drop the event stream before the adapter. bluez-async removes the D-Bus
-    // match from `MessageStream::drop` on a spawned task and unwraps the
-    // result. If the session is already gone, BlueZ returns "No match with
-    // that id found" and that worker panics. The sleep lets the round trip
-    // finish while this adapter still holds the session.
-    drop(events);
-    tokio::time::sleep(Duration::from_millis(250)).await;
-    let _ = adapter.stop_scan().await;
     let _ = engine.stop();
     shared.set_state(ConnectionState::Disconnected);
 }
@@ -925,64 +876,28 @@ fn sync_field<T: Copy + PartialEq>(
     });
 }
 
-async fn resolve(adapter: &Adapter, query: &str) -> Option<(Peripheral, String)> {
-    let peripherals = adapter.peripherals().await.ok()?;
-    let needle = query.to_ascii_lowercase();
-    for peripheral in peripherals {
-        let Some(props) = peripheral.properties().await.ok().flatten() else {
-            continue;
-        };
-        let flags = advertised(&props);
-        if !is_trainer(&flags) {
-            continue;
-        }
-        let id = props.address.to_string();
-        let name = device_name(&props, &id);
-        let id_match = id.eq_ignore_ascii_case(query);
-        let name_match = name.to_ascii_lowercase().contains(&needle);
-        if id_match || name_match {
-            return Some((peripheral, name));
-        }
+async fn resolve(scanner: &Arc<BleScanner>, query: &str) -> Option<(Peripheral, String)> {
+    let row = scanner
+        .snapshot_trainers()
+        .into_iter()
+        .find(|row| advertisement_matches_query(query, row))?;
+    let flags = advertised_ids(&row.services, &row.service_data);
+    if !is_trainer(&flags) {
+        return None;
     }
-    None
+    let peripheral = scanner.peripheral_for_address(&row.address).await?;
+    Some((peripheral, row.name))
 }
 
-async fn refresh_discovered(adapter: &Adapter, shared: &Shared) {
-    let Ok(peripherals) = adapter.peripherals().await else {
-        return;
-    };
-    let mut found = Vec::new();
-    for peripheral in peripherals {
-        let Ok(Some(props)) = peripheral.properties().await else {
-            continue;
-        };
-        let flags = advertised(&props);
-        if !is_trainer(&flags) {
-            continue;
-        }
-        let id = props.address.to_string();
-        let name = device_name(&props, &id);
-        found.push(DiscoveredTrainer {
-            id,
-            name,
-            rssi_dbm: props.rssi,
-            ftms: flags.ftms,
-            cycling_power: flags.cycling_power,
-            fec: flags.fec,
-        });
-    }
-    found.sort_by_key(|device| std::cmp::Reverse(device.rssi_dbm.unwrap_or(i16::MIN)));
-    shared.set_discovered(found);
-}
-
-async fn note_event(adapter: &Adapter, shared: &Shared, event: &CentralEvent) {
-    match event {
-        CentralEvent::DeviceDiscovered(_)
-        | CentralEvent::DeviceUpdated(_)
-        | CentralEvent::ServicesAdvertisement { .. }
-        | CentralEvent::ServiceDataAdvertisement { .. }
-        | CentralEvent::RssiUpdate { .. } => refresh_discovered(adapter, shared).await,
-        _ => {}
+fn discovered_trainer_from_ad(row: Advertisement) -> DiscoveredTrainer {
+    let flags = advertised_ids(&row.services, &row.service_data);
+    DiscoveredTrainer {
+        id: row.address,
+        name: row.name,
+        rssi_dbm: row.rssi_dbm,
+        ftms: flags.ftms,
+        cycling_power: flags.cycling_power,
+        fec: flags.fec,
     }
 }
 
@@ -990,11 +905,6 @@ struct Advertised {
     ftms: bool,
     cycling_power: bool,
     fec: bool,
-}
-
-fn advertised(props: &btleplug::api::PeripheralProperties) -> Advertised {
-    let services: Vec<Uuid> = props.service_data.keys().copied().collect();
-    advertised_ids(&props.services, &services)
 }
 
 fn advertised_ids(services: &[Uuid], service_data: &[Uuid]) -> Advertised {
@@ -1012,6 +922,10 @@ fn advertised_ids(services: &[Uuid], service_data: &[Uuid]) -> Advertised {
 /// those. They stay off the trainer list.
 fn is_trainer(flags: &Advertised) -> bool {
     flags.ftms || flags.cycling_power || flags.fec
+}
+
+pub(crate) fn advertises_trainer(services: &[Uuid], service_data: &[Uuid]) -> bool {
+    is_trainer(&advertised_ids(services, service_data))
 }
 
 fn note_transition(previous: &ConnectionState, engine: &Engine, services: &str) {
@@ -1173,6 +1087,31 @@ mod tests {
             properties: CharPropFlags::empty(),
             descriptors: BTreeSet::new(),
         }
+    }
+
+    #[test]
+    fn discovered_trainer_rows_map_from_advertisement() {
+        use crate::ble_scan::Advertisement;
+        use std::collections::HashMap;
+        use std::time::Instant;
+
+        let row = Advertisement {
+            address: String::from("AA:BB:CC:DD:EE:FF"),
+            name: String::from("Neo 2T"),
+            rssi_dbm: Some(-62),
+            services: vec![CYCLING_POWER_SERVICE_UUID, FEC_SERVICE_UUID],
+            service_data: vec![],
+            manufacturer_ids: vec![],
+            manufacturer_data: HashMap::new(),
+            last_seen: Instant::now(),
+        };
+        let listed = discovered_trainer_from_ad(row);
+        assert_eq!(listed.id, "AA:BB:CC:DD:EE:FF");
+        assert_eq!(listed.name, "Neo 2T");
+        assert_eq!(listed.rssi_dbm, Some(-62));
+        assert!(!listed.ftms);
+        assert!(listed.cycling_power);
+        assert!(listed.fec);
     }
 
     #[test]

@@ -106,6 +106,135 @@ impl TitleRow {
         TitleRow::Settings,
         TitleRow::Quit,
     ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            TitleRow::StartRide => "Start ride",
+            TitleRow::Course => "Course",
+            TitleRow::Workout => "Workout",
+            TitleRow::RiderBike => "Rider & bike",
+            TitleRow::RideTogether => "Ride together",
+            TitleRow::Trainer => "Trainer",
+            TitleRow::HeartRate => "Heart rate",
+            TitleRow::Progress => "Progress",
+            TitleRow::Metrics => "Metrics",
+            TitleRow::Trends => "Trends",
+            TitleRow::Settings => "Settings",
+            TitleRow::Quit => "Quit",
+        }
+    }
+
+    pub(crate) fn group(self) -> Option<TitleGroup> {
+        match self {
+            TitleRow::RiderBike | TitleRow::Trainer | TitleRow::HeartRate => {
+                Some(TitleGroup::Rider)
+            }
+            TitleRow::Progress | TitleRow::Metrics | TitleRow::Trends => Some(TitleGroup::Stats),
+            TitleRow::StartRide
+            | TitleRow::Course
+            | TitleRow::Workout
+            | TitleRow::RideTogether
+            | TitleRow::Settings
+            | TitleRow::Quit => None,
+        }
+    }
+}
+
+/// Accordion parent on the title rail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TitleGroup {
+    Rider,
+    Stats,
+}
+
+impl TitleGroup {
+    pub(crate) const ALL: &[TitleGroup] = &[TitleGroup::Rider, TitleGroup::Stats];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            TitleGroup::Rider => "Rider",
+            TitleGroup::Stats => "Stats",
+        }
+    }
+
+    pub(crate) fn children(self) -> &'static [TitleRow] {
+        match self {
+            TitleGroup::Rider => &[TitleRow::RiderBike, TitleRow::Trainer, TitleRow::HeartRate],
+            TitleGroup::Stats => &[TitleRow::Progress, TitleRow::Metrics, TitleRow::Trends],
+        }
+    }
+}
+
+/// One visible title line: a destination row or an accordion parent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TitleEntry {
+    Row(TitleRow),
+    Group(TitleGroup),
+}
+
+impl TitleEntry {
+    #[expect(dead_code)]
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            TitleEntry::Row(row) => row.label(),
+            TitleEntry::Group(group) => group.label(),
+        }
+    }
+
+    pub(crate) fn in_group(self, group: TitleGroup) -> bool {
+        match self {
+            TitleEntry::Group(parent) => parent == group,
+            TitleEntry::Row(row) => row.group() == Some(group),
+        }
+    }
+}
+
+/// Visible title entries for the current accordion state. Groups start collapsed.
+pub(crate) fn visible_title_entries(rider_open: bool, stats_open: bool) -> Vec<TitleEntry> {
+    let mut entries = vec![
+        TitleEntry::Row(TitleRow::StartRide),
+        TitleEntry::Row(TitleRow::Course),
+        TitleEntry::Row(TitleRow::Workout),
+        TitleEntry::Group(TitleGroup::Rider),
+    ];
+    if rider_open {
+        entries.extend(
+            TitleGroup::Rider
+                .children()
+                .iter()
+                .copied()
+                .map(TitleEntry::Row),
+        );
+    }
+    entries.push(TitleEntry::Row(TitleRow::RideTogether));
+    entries.push(TitleEntry::Group(TitleGroup::Stats));
+    if stats_open {
+        entries.extend(
+            TitleGroup::Stats
+                .children()
+                .iter()
+                .copied()
+                .map(TitleEntry::Row),
+        );
+    }
+    entries.push(TitleEntry::Row(TitleRow::Settings));
+    entries.push(TitleEntry::Row(TitleRow::Quit));
+    entries
+}
+
+pub(crate) fn title_entry_for_label(label: &str) -> Option<TitleEntry> {
+    if let Some(group) = TitleGroup::ALL
+        .iter()
+        .copied()
+        .find(|group| group.label() == label)
+    {
+        return Some(TitleEntry::Group(group));
+    }
+    TitleRow::ALL
+        .iter()
+        .copied()
+        .find(|row| row.label() == label)
+        .map(TitleEntry::Row)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,6 +333,8 @@ pub fn plan_workout_rows(
         label: "Free ride".to_owned(),
         detail: String::new(),
         header: false,
+        disclosure: None,
+        indent: false,
     }];
     let mut entries = vec![WorkoutEntry::FreeRide];
     let mut title_name = None;
@@ -237,6 +368,8 @@ pub fn plan_workout_rows(
             label: format!("Plan · {}", plan.name),
             detail,
             header: false,
+            disclosure: None,
+            indent: false,
         });
         entries.push(WorkoutEntry::Plan(Some(plan.id.to_owned())));
     }
@@ -246,6 +379,8 @@ pub fn plan_workout_rows(
             label: "Leave training plan".to_owned(),
             detail: "Keep progress, switch off plan".to_owned(),
             header: false,
+            disclosure: None,
+            indent: false,
         });
         entries.push(WorkoutEntry::Plan(None));
     }
@@ -255,6 +390,8 @@ pub fn plan_workout_rows(
             label: name.clone(),
             detail: detail.clone(),
             header: false,
+            disclosure: None,
+            indent: false,
         });
         entries.push(WorkoutEntry::Workout(id.clone()));
     }
@@ -287,6 +424,8 @@ pub(crate) fn row(label: &str, detail: &str) -> ShellRow {
         label: label.to_owned(),
         detail: detail.to_owned(),
         header: false,
+        disclosure: None,
+        indent: false,
     }
 }
 
@@ -295,7 +434,23 @@ pub(crate) fn header_row(label: &str, detail: &str) -> ShellRow {
         label: label.to_owned(),
         detail: detail.to_owned(),
         header: true,
+        disclosure: None,
+        indent: false,
     }
+}
+
+/// Accordion parent. `open` chooses the expanded arrow.
+pub(crate) fn disclosure_row(label: &str, detail: &str, open: bool) -> ShellRow {
+    let mut row = row(label, detail);
+    row.disclosure = Some(open);
+    row
+}
+
+/// Child of an open accordion.
+pub(crate) fn indent_row(label: &str, detail: &str) -> ShellRow {
+    let mut row = row(label, detail);
+    row.indent = true;
+    row
 }
 
 fn effort_detail(time_s: f64, date: &str) -> String {

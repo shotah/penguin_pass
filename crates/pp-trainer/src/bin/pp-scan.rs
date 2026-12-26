@@ -10,10 +10,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use pp_core::{TrainerCommand, TrainerSample};
-use pp_trainer::{
-    BleTrainer, ConnectionState, HeartRateLink, SessionMode, Trainer, TrainerConfig,
-    spawn_ble_heart_rate,
-};
+use pp_ftms::{CYCLING_POWER_SERVICE_UUID, FEC_SERVICE_UUID, FTMS_SERVICE_UUID};
+use pp_trainer::bluez::{Advertisement, BleScanner, ScanNeedGuard};
+use pp_trainer::{BleTrainer, ConnectionState, SessionMode, Trainer, TrainerConfig};
+use uuid::Uuid;
 
 fn main() -> ExitCode {
     let args = match Args::parse(env::args().skip(1)) {
@@ -25,10 +25,14 @@ fn main() -> ExitCode {
         }
     };
 
+    if args.connect.is_none() {
+        return list_nearby(args.scan_seconds);
+    }
+
     let mut config = TrainerConfig::default();
     if args.grade.is_some() {
         config.mode = SessionMode::Control;
-    } else if args.connect.is_some() {
+    } else {
         config.mode = SessionMode::ReadOnly;
     }
 
@@ -40,20 +44,14 @@ fn main() -> ExitCode {
         }
     };
 
-    let heart = spawn_ble_heart_rate();
-
-    if let Err(err) = scan(&trainer, args.scan_seconds) {
+    if let Err(err) = scan_trainer_link(&trainer, args.scan_seconds) {
         eprintln!("{err}");
         return ExitCode::from(1);
     }
 
     let Some(query) = args.connect else {
-        print_discovered(&trainer);
-        println!();
-        print_straps(&heart);
-        return ExitCode::SUCCESS;
+        unreachable!();
     };
-    drop(heart);
 
     if !trainer
         .discovered()
@@ -106,6 +104,19 @@ fn main() -> ExitCode {
         }
         println!("grade cleared");
     }
+    ExitCode::SUCCESS
+}
+
+fn list_nearby(scan_seconds: u64) -> ExitCode {
+    let scanner = BleScanner::shared();
+    let _guard: ScanNeedGuard = scanner.need_scan();
+    if let Err(err) = wait_on_scanner(&scanner, scan_seconds) {
+        eprintln!("{err}");
+        return ExitCode::from(1);
+    }
+    print_trainers_from_table(&scanner);
+    println!();
+    print_straps_from_table(&scanner);
     ExitCode::SUCCESS
 }
 
@@ -178,7 +189,21 @@ fn required(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<Strin
         .ok_or_else(|| format!("{flag} needs a value"))
 }
 
-fn scan(trainer: &BleTrainer, seconds: u64) -> Result<(), String> {
+fn wait_on_scanner(scanner: &BleScanner, seconds: u64) -> Result<(), String> {
+    let deadline = Instant::now() + Duration::from_secs(seconds);
+    while Instant::now() < deadline {
+        if let Some(reason) = scanner.adapter_error() {
+            return Err(format!("bluetooth: {reason}"));
+        }
+        thread::sleep(Duration::from_millis(200));
+    }
+    if let Some(reason) = scanner.adapter_error() {
+        return Err(format!("bluetooth: {reason}"));
+    }
+    Ok(())
+}
+
+fn scan_trainer_link(trainer: &BleTrainer, seconds: u64) -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_secs(seconds);
     while Instant::now() < deadline {
         if let ConnectionState::Failed(reason) = trainer.state() {
@@ -190,6 +215,49 @@ fn scan(trainer: &BleTrainer, seconds: u64) -> Result<(), String> {
         return Err(format!("bluetooth: {reason}"));
     }
     Ok(())
+}
+
+fn print_trainers_from_table(scanner: &BleScanner) {
+    let found: Vec<_> = scanner
+        .snapshot_trainers()
+        .into_iter()
+        .map(|row| {
+            let flags = trainer_service_flags(&row);
+            (row, flags)
+        })
+        .collect();
+    if found.is_empty() {
+        println!("no trainers found");
+        return;
+    }
+    println!("{} trainers", found.len());
+    for (device, flags) in found {
+        let services = format_trainer_services(flags);
+        match device.rssi_dbm {
+            Some(rssi) => {
+                println!(
+                    "{}  {rssi} dBm  {}  [{services}]",
+                    device.address, device.name
+                );
+            }
+            None => println!("{}  {}  [{services}]", device.address, device.name),
+        }
+    }
+}
+
+fn print_straps_from_table(scanner: &BleScanner) {
+    let found = scanner.snapshot_straps();
+    if found.is_empty() {
+        println!("no heart-rate straps found");
+        return;
+    }
+    println!("{} heart-rate straps", found.len());
+    for device in found {
+        match device.rssi_dbm {
+            Some(rssi) => println!("{}  {rssi} dBm  {}", device.address, device.name),
+            None => println!("{}  {}", device.address, device.name),
+        }
+    }
 }
 
 fn print_discovered(trainer: &BleTrainer) {
@@ -210,30 +278,33 @@ fn print_discovered(trainer: &BleTrainer) {
     }
 }
 
-fn print_straps(heart: &Result<Box<dyn HeartRateLink>, String>) {
-    let heart = match heart {
-        Ok(heart) => heart,
-        Err(err) => {
-            eprintln!("heart-rate: {err}");
-            println!("no heart-rate straps found");
-            return;
-        }
-    };
-    if let ConnectionState::Failed(reason) = heart.state() {
-        eprintln!("heart-rate: {reason}");
+struct TrainerServiceFlags {
+    ftms: bool,
+    cycling_power: bool,
+    fec: bool,
+}
+
+fn trainer_service_flags(row: &Advertisement) -> TrainerServiceFlags {
+    let has = |uuid: Uuid| row.services.contains(&uuid) || row.service_data.contains(&uuid);
+    TrainerServiceFlags {
+        ftms: has(FTMS_SERVICE_UUID),
+        cycling_power: has(CYCLING_POWER_SERVICE_UUID),
+        fec: has(FEC_SERVICE_UUID),
     }
-    let found = heart.discovered();
-    if found.is_empty() {
-        println!("no heart-rate straps found");
-        return;
+}
+
+fn format_trainer_services(flags: TrainerServiceFlags) -> String {
+    let mut parts = Vec::new();
+    if flags.ftms {
+        parts.push("ftms");
     }
-    println!("{} heart-rate straps", found.len());
-    for device in found {
-        match device.rssi_dbm {
-            Some(rssi) => println!("{}  {rssi} dBm  {}", device.id, device.name),
-            None => println!("{}  {}", device.id, device.name),
-        }
+    if flags.cycling_power {
+        parts.push("power");
     }
+    if flags.fec {
+        parts.push("fe-c");
+    }
+    parts.join(",")
 }
 
 fn advertised_services(device: &pp_trainer::DiscoveredTrainer) -> String {

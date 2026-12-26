@@ -23,7 +23,7 @@ impl Session {
         }
     }
 
-    /// Trainers seen by the active scan. Empty when no scan is running.
+    /// Trainers in the shared advertisement table. Empty when no trainer link is open.
     #[must_use]
     pub fn discovered(&self) -> Vec<DiscoveredTrainer> {
         self.trainer
@@ -96,9 +96,9 @@ impl Session {
     ///
     /// Does nothing when the id is missing or blank. The connect is queued
     /// from this call when the trainer is already in [`Session::discovered`],
-    /// and otherwise from a later [`Session::tick`]. Matching is the same
-    /// rule the Bluetooth trainer uses: the address, or a case-insensitive
-    /// name fragment.
+    /// and otherwise from each later [`Session::tick`] via [`Self::poll_auto`]
+    /// until the shared list shows a match. Matching is the same rule the
+    /// Bluetooth trainer uses: the address, or a case-insensitive name fragment.
     pub fn auto_connect(&mut self) {
         let Some(id) = self
             .settings
@@ -191,16 +191,19 @@ impl Session {
         entries
     }
 
-    /// Drop the current scan and start a new one.
+    /// Clear the pairing list and keep shared discovery running.
     ///
-    /// Works whether or not a scan is already running. The ride returns to
-    /// the simulated rider. `last_trainer_id` is kept, and the pairing list
-    /// starts empty.
+    /// Works whether or not a scan is already running. The trainer GATT link
+    /// stays open when one is already running; this only empties `seen` and
+    /// starts a scan when no trainer link exists yet. `last_trainer_id` is
+    /// kept.
     pub fn search_again(&mut self) {
         self.seen.clear();
-        self.disconnect();
-        self.spawn_error = None;
-        self.start_scan();
+        self.connect_error = None;
+        if self.trainer.is_none() {
+            self.spawn_error = None;
+            self.start_scan();
+        }
     }
 
     pub(in crate::session) fn observe_link(&mut self) {

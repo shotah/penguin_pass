@@ -268,18 +268,14 @@ func _menu_and_trainer(game: Node) -> bool:
 	if str(game.debug_menu_title()) != "Settings":
 		_fail("menu title '%s'" % game.debug_menu_title())
 		return false
-	# Trainer difficulty is main row 2.
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
+	if not _settings_focus(game, "Trainer difficulty"):
+		return false
 	game.debug_menu_action("left")
 	if abs(float(game.debug_difficulty()) - 0.45) > 0.001:
 		_fail("difficulty did not step to 45 percent: %s" % game.debug_difficulty())
 		return false
-	# Heart rate (3), Zwift controllers (4), and OpenBikeControl (5) sit above rider weight (6).
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
-	game.debug_menu_action("down")
+	if not _settings_focus(game, "Rider weight"):
+		return false
 	game.debug_menu_action("right")
 	if abs(float(game.debug_rider_mass_kg()) - 75.5) > 0.01:
 		_fail("rider mass did not step: %s" % game.debug_rider_mass_kg())
@@ -379,17 +375,16 @@ func _menu_and_trainer(game: Node) -> bool:
 func _settings_hides(game: Node) -> bool:
 	# Title → Settings → Escape. The panel node must hide, not only the state.
 	game.debug_show_title()
-	# Settings is title index 10.
-	for _step in 10:
-		game.debug_menu_action("down")
+	if not game.debug_focus_title_label("Settings"):
+		_fail("could not focus Settings on the title")
+		return false
 	game.debug_menu_action("accept")
 	if not game.debug_settings_visible():
 		_fail("settings panel did not show from the title")
 		return false
 	var quiet: float = game.debug_music_bus_db()
-	# Music volume is settings row 19.
-	for _step in 19:
-		game.debug_menu_action("down")
+	if not _settings_focus(game, "Music volume"):
+		return false
 	game.debug_menu_action("right")
 	if abs(float(game.debug_music_bus_db()) - quiet) < 0.05:
 		_fail("music volume did not change the bus")
@@ -401,11 +396,12 @@ func _settings_hides(game: Node) -> bool:
 	if str(game.debug_screen()) != "title":
 		_fail("Escape from settings did not return to the title")
 		return false
-	# Trainer is title index 5. That pairing page is direct, so one Back
+	# Trainer is a Rider child. That pairing page is direct, so one Back
 	# closes Settings and returns to the title.
 	game.debug_show_title()
-	for _step in 5:
-		game.debug_menu_action("down")
+	if not game.debug_focus_title_label("Trainer"):
+		_fail("could not focus Trainer on the title")
+		return false
 	game.debug_menu_action("accept")
 	if not game.debug_settings_visible():
 		_fail("trainer panel did not show")
@@ -442,9 +438,9 @@ func _settings_hides(game: Node) -> bool:
 
 func _ride_together(game: Node) -> bool:
 	game.debug_park_title()
-	# Ride together is title index 4.
-	for _step in 4:
-		game.debug_menu_action("down")
+	if not game.debug_focus_title_label("Ride together"):
+		_fail("could not focus Ride together on the title")
+		return false
 	game.debug_menu_action("accept")
 	if not game.debug_together_open():
 		_fail("ride together did not open")
@@ -513,10 +509,12 @@ func _end_and_course(game: Node) -> bool:
 	if abs(float(game.course_length_m()) - penguin) < 1.0:
 		_fail("generated course length did not change")
 		return false
-	# Course is title index 1. Catalog: 0 Penguin Pass, 1 Millbrook, 2 Redrock,
+	# Catalog: 0 Penguin Pass, 1 Millbrook, 2 Redrock,
 	# 3 New route, 4 Endless Road, 5 Lonely Road. A generated pick is not in the
 	# list, so the picker opens on Penguin Pass (index 0).
-	game.debug_menu_action("down")
+	if not game.debug_focus_title_label("Course"):
+		_fail("could not focus Course on the title")
+		return false
 	game.debug_menu_action("accept")
 	if str(game.debug_screen()) != "course":
 		_fail("course picker did not open: %s" % game.debug_screen())
@@ -635,6 +633,16 @@ func _async_course_load(game: Node) -> bool:
 		"PENGUIN_PASS_ASYNC_OK pick_ms=%s max_upload_frame_ms=%s" % [pick_ms, max_frame_ms]
 	)
 	return true
+
+
+func _settings_focus(game: Node, prefix: String) -> bool:
+	for _attempt in 48:
+		var row := str(game.debug_menu_row())
+		if row.begins_with(prefix):
+			return true
+		game.debug_menu_action("down")
+	_fail("settings row missing prefix: %s" % prefix)
+	return false
 
 
 func _fail(message: String) -> void:

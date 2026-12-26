@@ -9,7 +9,7 @@ impl Session {
         self.open_heart();
     }
 
-    /// Straps seen by the strap link, strongest first.
+    /// Straps in the shared advertisement table, strongest first.
     ///
     /// Empty when no strap link is installed. `remembered` matches
     /// [`Settings::heart_rate_id`] or [`Settings::heart_rate_name`].
@@ -68,13 +68,44 @@ impl Session {
         if let Some(sensor) = matched {
             self.settings.heart_rate_id = Some(sensor.id);
             self.settings.heart_rate_name = Some(sensor.name);
+            self.heart_auto_query = None;
         } else {
             self.settings.heart_rate_id = Some(query.to_owned());
+            self.heart_auto_query = Some(query.to_owned());
         }
         if let Some(link) = self.heart.as_mut() {
             link.connect(query);
         }
         self.note_heart_events();
+    }
+
+    /// Ask the shared scanner to keep discovering on the existing heart link.
+    ///
+    /// Does nothing while a strap is connected. When a link is already open,
+    /// [`pp_trainer::HeartRateLink::rescan`] runs instead of dropping the
+    /// heart GATT session. The remembered `heart_rate_id` and `heart_rate_name`
+    /// stay set and auto-connect runs when the id appears in
+    /// [`HeartRateLink::discovered`]. The trainer link is not touched.
+    pub fn retry_heart_rate(&mut self) {
+        if self
+            .heart
+            .as_ref()
+            .is_some_and(|link| heart::is_connected(&link.state()))
+        {
+            return;
+        }
+        if let Some(link) = self.heart.as_mut() {
+            link.rescan();
+            self.heart_auto_query = self
+                .settings
+                .heart_rate_id
+                .clone()
+                .filter(|id| !id.trim().is_empty());
+            self.poll_heart_auto();
+            self.note_heart_events();
+        } else {
+            self.open_heart();
+        }
     }
 
     /// Forget the remembered strap and disconnect it.
@@ -83,6 +114,7 @@ impl Session {
     pub fn forget_heart_rate(&mut self) {
         self.settings.heart_rate_id = None;
         self.settings.heart_rate_name = None;
+        self.heart_auto_query = None;
         if let Some(link) = self.heart.as_mut() {
             link.disconnect();
         }
@@ -146,12 +178,15 @@ impl Session {
             return;
         };
         match factory.spawn() {
-            Ok(mut link) => {
-                if let Some(id) = self.settings.heart_rate_id.clone() {
-                    link.connect(&id);
-                }
+            Ok(link) => {
                 self.heart = Some(link);
                 self.heart_error = None;
+                self.heart_auto_query = self
+                    .settings
+                    .heart_rate_id
+                    .clone()
+                    .filter(|id| !id.trim().is_empty());
+                self.poll_heart_auto();
                 self.note_heart_events();
             }
             Err(err) => {
@@ -166,6 +201,43 @@ impl Session {
             link.disconnect();
         }
         self.heart_error = None;
+        self.note_heart_events();
+    }
+
+    /// Connect a remembered strap once it appears in the shared discovery list.
+    ///
+    /// Same matching rule as [`Self::connect_heart_rate`]: address, remembered
+    /// name, or a name fragment. Updates [`Settings::heart_rate_id`] when the
+    /// saved name matches and the address changed. Does not connect nearby
+    /// straps the rider has not saved.
+    pub(in crate::session) fn poll_heart_auto(&mut self) {
+        let Some(query) = self.heart_auto_query.clone() else {
+            return;
+        };
+        let Some(link) = self.heart.as_ref() else {
+            return;
+        };
+        if heart::is_connected(&link.state()) {
+            self.heart_auto_query = None;
+            return;
+        }
+        let saved_id = self.settings.heart_rate_id.as_deref();
+        let saved_name = self.settings.heart_rate_name.as_deref();
+        let needle = query.to_ascii_lowercase();
+        let matched = link.discovered().into_iter().find(|sensor| {
+            heart::remembered(&sensor.id, &sensor.name, saved_id, saved_name)
+                || sensor.id.eq_ignore_ascii_case(&query)
+                || sensor.name.to_ascii_lowercase().contains(&needle)
+        });
+        let Some(sensor) = matched else {
+            return;
+        };
+        self.heart_auto_query = None;
+        self.settings.heart_rate_id = Some(sensor.id.clone());
+        self.settings.heart_rate_name = Some(sensor.name.clone());
+        if let Some(link) = self.heart.as_mut() {
+            link.connect(&sensor.id);
+        }
         self.note_heart_events();
     }
 

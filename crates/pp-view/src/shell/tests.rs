@@ -1,4 +1,4 @@
-use super::super::rows::{TitleRow, metrics_record_base_name, metrics_route_label, row};
+use super::super::rows::{metrics_record_base_name, metrics_route_label, row};
 use super::*;
 use crate::menu::{Action, Command, MainRow, Snapshot};
 use crate::shell::{
@@ -10,6 +10,44 @@ use pp_session::{
     CoachSnapshot, CriticalPower, GeneratorField, HeartProfile, PeakPowerCurve, RideLogEntry,
     RideSummary, Settings, TrendDirection,
 };
+
+fn title_view(shell: &Shell) -> crate::shell::ShellView {
+    shell.view("Penguin Pass", "Searching", "5.0 km", &[], "", "72 bpm")
+}
+
+fn title_labels(shell: &Shell) -> Vec<String> {
+    title_view(shell)
+        .rows
+        .into_iter()
+        .map(|row| row.label)
+        .collect()
+}
+
+fn focused_title_label(shell: &Shell) -> String {
+    let view = title_view(shell);
+    view.rows
+        .get(view.selected)
+        .map(|row| row.label.clone())
+        .unwrap_or_default()
+}
+
+fn title_down_to(shell: &mut Shell, label: &str) {
+    let labels = title_labels(shell);
+    let target = labels
+        .iter()
+        .position(|row| row == label)
+        .unwrap_or_else(|| panic!("title row {label} missing from {labels:?}"));
+    let start = title_view(shell).selected;
+    let steps = if target >= start {
+        target - start
+    } else {
+        labels.len() - start + target
+    };
+    for _ in 0..steps {
+        shell.handle(Command::Down, true, &snap(), &[]);
+    }
+    assert_eq!(focused_title_label(shell), label);
+}
 
 fn snap() -> Snapshot {
     Snapshot {
@@ -113,13 +151,34 @@ fn skip_title_starts_on_the_ride_and_back_does_nothing_on_the_title() {
     ));
     assert_eq!(shell.screen(), Screen::Title);
     let view = shell.view("Penguin Pass", "Searching", "5.0 km", &[], "", "");
-    assert_eq!(view.rows.len(), 12);
-    assert_eq!(view.rows[1].label, "Course");
-    assert_eq!(view.rows[1].detail, "Penguin Pass");
-    assert_eq!(view.rows[3].label, "Rider & bike");
-    assert_eq!(view.rows[3].detail, "Nils · Default");
-    assert_eq!(view.rows[5].label, "Trainer");
-    assert_eq!(view.rows[5].detail, "Searching");
+    let labels: Vec<&str> = view.rows.iter().map(|row| row.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Start ride",
+            "Course",
+            "Workout",
+            "Rider",
+            "Ride together",
+            "Stats",
+            "Settings",
+            "Quit",
+        ]
+    );
+    let course = view
+        .rows
+        .iter()
+        .find(|row| row.label == "Course")
+        .expect("course");
+    assert_eq!(course.detail, "Penguin Pass");
+    let rider = view
+        .rows
+        .iter()
+        .find(|row| row.label == "Rider")
+        .expect("rider");
+    assert_eq!(rider.detail, "Nils · Default");
+    assert!(view.rows.iter().all(|row| row.label != "Trainer"));
+    assert!(view.rows.iter().all(|row| row.label != "Rider & bike"));
     assert_eq!(view.rows.last().expect("quit").label, "Quit");
 }
 
@@ -134,9 +193,7 @@ fn a_pad_reaches_workout_progress_pause_and_the_summary() {
             WorkoutEntry::Workout("easy".to_owned()),
         ],
     );
-    for _ in 0..2 {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
+    title_down_to(&mut shell, "Workout");
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::None
@@ -149,9 +206,7 @@ fn a_pad_reaches_workout_progress_pause_and_the_summary() {
     ));
     assert_eq!(shell.screen(), Screen::Title);
     assert_eq!(shell.title_index, 0);
-    for _ in 0..2 {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
+    title_down_to(&mut shell, "Workout");
     shell.handle(Command::Accept, true, &snap(), &[]);
     assert_eq!(shell.screen(), Screen::Workout);
     assert!(matches!(
@@ -159,7 +214,7 @@ fn a_pad_reaches_workout_progress_pause_and_the_summary() {
         ShellEffect::None
     ));
     assert_eq!(shell.screen(), Screen::Title);
-    shell.title_index = 7;
+    assert!(shell.focus_title_label("Progress"));
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::None
@@ -226,14 +281,7 @@ fn a_pad_reaches_workout_progress_pause_and_the_summary() {
 #[test]
 fn settings_from_the_title_cycles_the_new_rows_and_back_returns() {
     let mut shell = Shell::new(false);
-    let settings_row = TitleRow::ALL
-        .iter()
-        .position(|&row| row == TitleRow::Settings)
-        .expect("settings");
-    assert_eq!(settings_row, 10);
-    for _ in 0..settings_row {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
+    title_down_to(&mut shell, "Settings");
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::None
@@ -294,9 +342,13 @@ fn the_title_course_row_shows_reverse_and_the_picker_toggles_it() {
         "",
         "",
     );
-    assert_eq!(titled.rows[1].label, "Course");
-    assert_eq!(titled.rows[1].detail, "Penguin Pass (Reverse)");
-    assert_eq!(titled.rows[4].label, "Ride together");
+    let course = titled
+        .rows
+        .iter()
+        .find(|row| row.label == "Course")
+        .expect("course");
+    assert_eq!(course.detail, "Penguin Pass (Reverse)");
+    assert!(titled.rows.iter().any(|row| row.label == "Ride together"));
 
     shell.handle(Command::Down, true, &snap(), &course_cards(8));
     assert!(matches!(
@@ -420,11 +472,7 @@ fn the_workout_picker_reaches_every_plan() {
 #[test]
 fn title_ride_together_opens_the_hub() {
     let mut shell = Shell::new(false);
-    let title = shell.view("", "", "", &[], "", "");
-    assert_eq!(title.rows[4].label, "Ride together");
-    for _ in 0..4 {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
+    title_down_to(&mut shell, "Ride together");
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::OpenTogether
@@ -637,10 +685,8 @@ fn sample_log_ride(
 #[test]
 fn title_trends_opens_and_back_returns() {
     let mut shell = Shell::new(false);
-    for _ in 0..9 {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
-    assert_eq!(shell.title_index, 9);
+    assert!(shell.focus_title_label("Trends"));
+    assert_eq!(focused_title_label(&shell), "Trends");
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::None
@@ -762,10 +808,8 @@ fn trends_rows_empty_one_and_six_rides() {
 #[test]
 fn title_metrics_opens_and_back_returns() {
     let mut shell = Shell::new(false);
-    for _ in 0..8 {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
-    assert_eq!(shell.title_index, 8);
+    assert!(shell.focus_title_label("Metrics"));
+    assert_eq!(focused_title_label(&shell), "Metrics");
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::None
@@ -1134,12 +1178,19 @@ fn workout_picker_leave_plan_emits_select_plan_none() {
 #[test]
 fn rider_bike_steps_and_back_keeps_the_title_row() {
     let mut shell = Shell::new(false);
-    for _ in 0..3 {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
+    title_down_to(&mut shell, "Rider");
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &[]),
+        ShellEffect::None
+    ));
+    title_down_to(&mut shell, "Rider & bike");
     let title = shell.view("", "", "", &[], "", "");
-    assert_eq!(title.rows[3].label, "Rider & bike");
-    assert_eq!(title.rows[3].detail, "Nils · Default");
+    let rider_bike = title
+        .rows
+        .iter()
+        .find(|row| row.label == "Rider & bike")
+        .expect("rider bike");
+    assert_eq!(rider_bike.detail, "Nils · Default");
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::None
@@ -1196,9 +1247,15 @@ fn rider_bike_steps_and_back_keeps_the_title_row() {
     assert_eq!(named.rows[2].detail, "◀ Aero ▶");
     shell.handle(Command::Back, true, &snap(), &[]);
     assert_eq!(shell.screen(), Screen::Title);
-    assert_eq!(shell.title_index, 3);
+    assert_eq!(focused_title_label(&shell), "Rider & bike");
+    let back = shell.view("", "", "", &[], "", "");
+    assert!(back.rows.iter().any(|row| row.label == "Rider"));
     assert_eq!(
-        shell.view("", "", "", &[], "", "").rows[3].detail,
+        back.rows
+            .iter()
+            .find(|row| row.label == "Rider & bike")
+            .expect("rider bike")
+            .detail,
         "Ada · Polka"
     );
 }
@@ -1268,7 +1325,7 @@ fn metrics_and_trends_skip_header_rows() {
     shell.set_metrics(metrics);
     assert_eq!(shell.metrics_index, 1);
     shell.screen = Screen::Title;
-    shell.title_index = 8;
+    assert!(shell.focus_title_label("Metrics"));
     shell.handle(Command::Accept, true, &snap(), &[]);
     assert_eq!(shell.screen(), Screen::Metrics);
     let opened = shell.view("", "", "", &[], "", "");
@@ -1292,7 +1349,7 @@ fn metrics_and_trends_skip_header_rows() {
     shell.set_trends(trends);
     shell.screen = Screen::Title;
     shell.settings_from_title = true;
-    shell.title_index = 9;
+    assert!(shell.focus_title_label("Trends"));
     shell.handle(Command::Accept, true, &snap(), &[]);
     assert_eq!(shell.screen(), Screen::Trends);
     assert_eq!(shell.trends_index, 1);
@@ -1301,4 +1358,261 @@ fn metrics_and_trends_skip_header_rows() {
     assert_eq!(shell.trends_index, 1);
     shell.handle(Command::Down, true, &snap(), &[]);
     assert!(!shell.trends_rows[shell.trends_index].header);
+}
+
+#[test]
+fn collapsed_title_hides_accordion_children() {
+    let shell = Shell::new(false);
+    let labels = title_labels(&shell);
+    assert_eq!(
+        labels,
+        [
+            "Start ride",
+            "Course",
+            "Workout",
+            "Rider",
+            "Ride together",
+            "Stats",
+            "Settings",
+            "Quit",
+        ]
+    );
+    let view = title_view(&shell);
+    let rider = view
+        .rows
+        .iter()
+        .find(|row| row.label == "Rider")
+        .expect("rider");
+    let stats = view
+        .rows
+        .iter()
+        .find(|row| row.label == "Stats")
+        .expect("stats");
+    assert_eq!(rider.disclosure, Some(false));
+    assert_eq!(stats.disclosure, Some(false));
+    assert!(!rider.indent);
+    for hidden in [
+        "Rider & bike",
+        "Trainer",
+        "Heart rate",
+        "Progress",
+        "Metrics",
+        "Trends",
+    ] {
+        assert!(
+            labels.iter().all(|label| label != hidden),
+            "{hidden} should stay hidden while its group is collapsed"
+        );
+    }
+    assert_eq!(rider.detail, "Nils · Default");
+}
+
+#[test]
+fn accept_on_rider_expands_and_collapses_children() {
+    let mut shell = Shell::new(false);
+    title_down_to(&mut shell, "Rider");
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Rider");
+    let expanded = title_labels(&shell);
+    assert!(expanded.iter().any(|label| label == "Rider & bike"));
+    assert!(expanded.iter().any(|label| label == "Trainer"));
+    assert!(expanded.iter().any(|label| label == "Heart rate"));
+    let view = title_view(&shell);
+    assert_eq!(
+        view.rows
+            .iter()
+            .find(|row| row.label == "Rider")
+            .expect("rider")
+            .disclosure,
+        Some(true)
+    );
+    assert!(
+        view.rows
+            .iter()
+            .find(|row| row.label == "Trainer")
+            .expect("trainer")
+            .indent
+    );
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Rider");
+    let collapsed = title_labels(&shell);
+    assert!(collapsed.iter().all(|label| label != "Rider & bike"));
+    assert!(collapsed.iter().all(|label| label != "Trainer"));
+}
+
+#[test]
+fn accept_on_rider_and_bike_opens_the_cosmetics_screen() {
+    let mut shell = Shell::new(false);
+    assert!(shell.focus_title_label("Rider & bike"));
+    assert_eq!(focused_title_label(&shell), "Rider & bike");
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &[]),
+        ShellEffect::None
+    ));
+    assert_eq!(shell.screen(), Screen::RiderBike);
+}
+
+#[test]
+fn back_from_rider_and_bike_keeps_rider_expanded() {
+    let mut shell = Shell::new(false);
+    assert!(shell.focus_title_label("Rider & bike"));
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::RiderBike);
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Title);
+    assert_eq!(focused_title_label(&shell), "Rider & bike");
+    let labels = title_labels(&shell);
+    assert!(labels.iter().any(|label| label == "Rider"));
+    assert!(labels.iter().any(|label| label == "Trainer"));
+}
+
+#[test]
+fn accept_on_stats_then_progress_opens_progress() {
+    let mut shell = Shell::new(false);
+    title_down_to(&mut shell, "Stats");
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Stats");
+    title_down_to(&mut shell, "Progress");
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Progress);
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Title);
+    assert_eq!(focused_title_label(&shell), "Progress");
+    assert!(title_labels(&shell).iter().any(|label| label == "Metrics"));
+}
+
+#[test]
+fn title_left_right_and_back_collapse_groups() {
+    let mut shell = Shell::new(false);
+    title_down_to(&mut shell, "Rider");
+    shell.handle(Command::Right, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Rider");
+    assert!(title_labels(&shell).iter().any(|label| label == "Trainer"));
+    title_down_to(&mut shell, "Trainer");
+    shell.handle(Command::Left, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Rider");
+    assert!(title_labels(&shell).iter().all(|label| label != "Trainer"));
+
+    shell.handle(Command::Right, true, &snap(), &[]);
+    title_down_to(&mut shell, "Heart rate");
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Title);
+    assert_eq!(focused_title_label(&shell), "Rider");
+    assert!(
+        title_labels(&shell)
+            .iter()
+            .all(|label| label != "Heart rate")
+    );
+
+    title_down_to(&mut shell, "Stats");
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    title_down_to(&mut shell, "Metrics");
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Stats");
+    assert!(title_labels(&shell).iter().all(|label| label != "Metrics"));
+
+    assert!(matches!(
+        shell.handle(Command::Back, true, &snap(), &[]),
+        ShellEffect::None
+    ));
+    assert_eq!(shell.screen(), Screen::Title);
+}
+
+#[test]
+fn title_auto_collapses_when_focus_leaves_the_group() {
+    let mut shell = Shell::new(false);
+    title_down_to(&mut shell, "Rider");
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    title_down_to(&mut shell, "Heart rate");
+    shell.handle(Command::Down, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Ride together");
+    assert!(title_labels(&shell).iter().all(|label| label != "Trainer"));
+
+    title_down_to(&mut shell, "Rider");
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    shell.handle(Command::Up, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Workout");
+    assert!(
+        title_labels(&shell)
+            .iter()
+            .all(|label| label != "Rider & bike")
+    );
+
+    title_down_to(&mut shell, "Stats");
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    title_down_to(&mut shell, "Trends");
+    shell.handle(Command::Down, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Settings");
+    assert!(title_labels(&shell).iter().all(|label| label != "Progress"));
+
+    title_down_to(&mut shell, "Quit");
+    shell.handle(Command::Down, true, &snap(), &[]);
+    assert_eq!(focused_title_label(&shell), "Start ride");
+}
+
+#[test]
+fn focus_title_label_expands_rider_and_focuses_trainer() {
+    let mut shell = Shell::new(false);
+    assert!(shell.focus_title_label("Trainer"));
+    assert_eq!(focused_title_label(&shell), "Trainer");
+    let labels = title_labels(&shell);
+    assert!(labels.iter().any(|label| label == "Rider"));
+    assert!(labels.iter().any(|label| label == "Heart rate"));
+    let trainer = title_view(&shell)
+        .rows
+        .into_iter()
+        .find(|row| row.label == "Trainer")
+        .expect("trainer");
+    assert_eq!(trainer.detail, "Searching");
+    assert!(!shell.focus_title_label("Missing row"));
+}
+
+#[test]
+fn title_hover_clamps_to_visible_rows() {
+    let mut shell = Shell::new(false);
+    let last = title_labels(&shell).len() - 1;
+    shell.hover(last + 4);
+    assert_eq!(title_view(&shell).selected, last);
+    assert_eq!(focused_title_label(&shell), "Quit");
+}
+
+#[test]
+fn title_hover_collapses_a_group_the_pointer_leaves() {
+    let mut shell = Shell::new(false);
+    assert!(shell.focus_title_label("Rider"));
+    shell.handle(Command::Accept, true, &snap(), &[]);
+    let ride_together = title_labels(&shell)
+        .iter()
+        .position(|label| label == "Ride together")
+        .expect("ride together");
+    shell.hover(ride_together);
+    assert_eq!(focused_title_label(&shell), "Ride together");
+    let labels = title_labels(&shell);
+    assert!(labels.iter().all(|label| label != "Rider & bike"));
+    assert!(labels.iter().all(|label| label != "Trainer"));
+    assert!(labels.iter().all(|label| label != "Heart rate"));
+}
+
+#[test]
+fn trainer_and_heart_from_title_return_to_the_child_row() {
+    let mut shell = Shell::new(false);
+    assert!(shell.focus_title_label("Trainer"));
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &[]),
+        ShellEffect::Menu(Action::Scan)
+    ));
+    assert_eq!(shell.screen(), Screen::Settings);
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Title);
+    assert_eq!(focused_title_label(&shell), "Trainer");
+    assert!(title_labels(&shell).iter().any(|label| label == "Rider"));
+
+    assert!(shell.focus_title_label("Heart rate"));
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &[]),
+        ShellEffect::Menu(Action::OpenHeart)
+    ));
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Title);
+    assert_eq!(focused_title_label(&shell), "Heart rate");
 }
