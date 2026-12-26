@@ -13,7 +13,9 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-GODOT="$ROOT/tools/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64"
+# shellcheck source=tools/godot-env.sh
+source "$ROOT/tools/godot-env.sh"
+GODOT="$GODOT_BIN"
 
 windowed=0
 resolution=""

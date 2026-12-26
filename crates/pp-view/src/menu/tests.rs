@@ -8,7 +8,7 @@ use super::rows::signal;
 use super::types::SECTIONS;
 use super::{
     Action, Command, ControllerStatus, Device, MAIN_ROW_COUNT, MainRow, MenuState, Page,
-    RiderOption, Snapshot, display_index, main_display_count, rank,
+    RiderOption, Snapshot, main_display_count, rank,
 };
 
 fn snap() -> Snapshot {
@@ -74,6 +74,27 @@ fn snap() -> Snapshot {
     }
 }
 
+/// Focus `row` so its section is expanded, then return that row's accordion line.
+fn line_of(menu: &mut MenuState, row: MainRow, sample: &Snapshot) -> String {
+    menu.index = row.index();
+    let view = menu.view(sample);
+    assert!(!view.headers[view.selected]);
+    view.lines[view.selected].clone()
+}
+
+fn header_index(menu: &mut MenuState, title: &str, sample: &Snapshot) -> usize {
+    let view = menu.view(sample);
+    view.lines
+        .iter()
+        .position(|line| line == title)
+        .unwrap_or_else(|| panic!("missing header {title}"))
+}
+
+fn visible_row_index(menu: &mut MenuState, row: MainRow, sample: &Snapshot) -> usize {
+    menu.index = row.index();
+    menu.view(sample).selected
+}
+
 #[test]
 fn cast_delay_is_a_bounded_stepper_right_after_cast() {
     let mut menu = MenuState::default();
@@ -82,8 +103,10 @@ fn cast_delay_is_a_bounded_stepper_right_after_cast() {
     menu.index = MainRow::CastTv.index();
     menu.handle(Command::Down, &sample);
     assert_eq!(menu.index, MainRow::CastDelay.index());
-    let row = display_index(MainRow::CastDelay);
-    assert_eq!(menu.view(&sample).lines[row], "Cast delay    ◀ Off ▶");
+    assert_eq!(
+        line_of(&mut menu, MainRow::CastDelay, &sample),
+        "Cast delay    ◀ Off ▶"
+    );
     for (command, from, to) in [
         (Command::Left, 0.0, 0.0),
         (Command::Right, 3.0, 3.5),
@@ -97,7 +120,10 @@ fn cast_delay_is_a_bounded_stepper_right_after_cast() {
         assert_eq!(settings.cast_delay_s, to);
     }
     sample.settings.cast_delay_s = 3.5;
-    assert_eq!(menu.view(&sample).lines[row], "Cast delay    ◀ 3.5 s ▶");
+    assert_eq!(
+        line_of(&mut menu, MainRow::CastDelay, &sample),
+        "Cast delay    ◀ 3.5 s ▶"
+    );
 }
 
 #[test]
@@ -129,7 +155,7 @@ fn minimap_row_toggles_with_accept_and_arrows() {
     menu.open_main();
     menu.index = MainRow::Minimap.index();
     let view = menu.view(&snap());
-    assert_eq!(view.lines[display_index(MainRow::Minimap)], "Minimap    On");
+    assert_eq!(view.lines[view.selected], "Minimap    On");
     assert_eq!(
         view.detail,
         "A small plan of the course and where you are on it."
@@ -143,10 +169,7 @@ fn minimap_row_toggles_with_accept_and_arrows() {
     let mut off = snap();
     off.settings.minimap = false;
     let view = menu.view(&off);
-    assert_eq!(
-        view.lines[display_index(MainRow::Minimap)],
-        "Minimap    Off"
-    );
+    assert_eq!(view.lines[view.selected], "Minimap    Off");
 
     let Action::Apply(settings) = menu.handle(Command::Right, &off) else {
         panic!("right should toggle Minimap");
@@ -160,10 +183,7 @@ fn openbikecontrol_row_toggles_with_accept_and_arrows() {
     menu.open_main();
     menu.index = MainRow::OpenBikeControl.index();
     let view = menu.view(&snap());
-    assert_eq!(
-        view.lines[display_index(MainRow::OpenBikeControl)],
-        "OpenBikeControl    Off"
-    );
+    assert_eq!(view.lines[view.selected], "OpenBikeControl    Off");
     assert_eq!(
         view.detail,
         "Look for OpenBikeControl remotes over Bluetooth and the local network. BikeControl can bridge Di2, AXS, and Zwift controllers."
@@ -177,10 +197,7 @@ fn openbikecontrol_row_toggles_with_accept_and_arrows() {
     let mut on = snap();
     on.settings.openbikecontrol = true;
     let view = menu.view(&on);
-    assert_eq!(
-        view.lines[display_index(MainRow::OpenBikeControl)],
-        "OpenBikeControl    On"
-    );
+    assert_eq!(view.lines[view.selected], "OpenBikeControl    On");
 
     let Action::Apply(settings) = menu.handle(Command::Right, &on) else {
         panic!("right should toggle OpenBikeControl");
@@ -202,13 +219,12 @@ fn controller_rows_show_their_own_status() {
     sample.settings.openbikecontrol = true;
     sample.controller_status.zwift = "1 connected".to_owned();
     sample.controller_status.openbike = "2 connected · 80%".to_owned();
-    let view = menu.view(&sample);
     assert_eq!(
-        view.lines[display_index(MainRow::ZwiftControllers)],
+        line_of(&mut menu, MainRow::ZwiftControllers, &sample),
         "Zwift controllers    On  1 connected"
     );
     assert_eq!(
-        view.lines[display_index(MainRow::OpenBikeControl)],
+        line_of(&mut menu, MainRow::OpenBikeControl, &sample),
         "OpenBikeControl    On  2 connected · 80%"
     );
 }
@@ -217,9 +233,26 @@ fn controller_rows_show_their_own_status() {
 fn section_headers_are_skipped_by_focus() {
     let mut menu = MenuState::default();
     menu.open_main();
-    assert_eq!(menu.display_row_count(), main_display_count());
+    assert_eq!(
+        menu.display_row_count(),
+        SECTIONS.len() + SECTIONS[0].1.len()
+    );
+    assert!(menu.display_row_count() < main_display_count());
     let view = menu.view(&snap());
     assert_eq!(view.headers.len(), view.lines.len());
+    assert_eq!(view.disclosure.len(), view.lines.len());
+    assert_eq!(view.disclosure[0], Some(true));
+    assert!(
+        view.disclosure
+            .iter()
+            .skip(1)
+            .zip(view.headers.iter().skip(1))
+            .all(|(mark, header)| if *header {
+                *mark == Some(false)
+            } else {
+                mark.is_none()
+            })
+    );
     let titles: Vec<_> = view
         .lines
         .iter()
@@ -232,20 +265,32 @@ fn section_headers_are_skipped_by_focus() {
         [
             "Hardware",
             "Rider & zones",
-            "World & ride",
-            "Audio & display",
-            "Connected & files",
+            "Ride",
+            "Display",
+            "Audio",
+            "Announcer",
+            "Connections",
         ]
     );
     assert!(!view.headers[view.selected]);
-    assert_eq!(view.selected, display_index(MainRow::Trainer));
+    assert_eq!(view.lines[view.selected], "Trainer    Simulated rider");
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Trainer    "))
+    );
     assert!(view.lines.iter().all(|line| {
-        !line.starts_with("Rider    ") && !line.starts_with("Kit    ") && line != "Quit"
+        !line.starts_with("Rider    ")
+            && !line.starts_with("Kit    ")
+            && line != "Quit"
+            && !line.starts_with("Music volume")
+            && !line.starts_with("Rider weight")
     }));
 
     menu.hover(0);
     assert_eq!(menu.index, MainRow::Trainer.index());
-    menu.hover(display_index(MainRow::Ftp));
+    let ftp = visible_row_index(&mut menu, MainRow::Ftp, &snap());
+    menu.hover(ftp);
     assert_eq!(menu.index, MainRow::Ftp.index());
     menu.hover(0);
     assert_eq!(menu.index, MainRow::Ftp.index());
@@ -261,6 +306,187 @@ fn section_headers_are_skipped_by_focus() {
     assert_eq!(menu.index, MainRow::OpenRidesFolder.index());
     menu.handle(Command::Down, &snap());
     assert_eq!(menu.index, MainRow::OpenRidesFolder.index());
+}
+
+#[test]
+fn opening_main_expands_hardware_only() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    assert_eq!(menu.index, MainRow::Trainer.index());
+    let view = menu.view(&snap());
+    assert_eq!(view.lines[view.selected], "Trainer    Simulated rider");
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("OpenBikeControl"))
+    );
+    assert!(view.lines.iter().any(|line| line == "Rider & zones"));
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Music volume"))
+    );
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Rider weight"))
+    );
+}
+
+#[test]
+fn down_from_openbikecontrol_expands_rider_and_zones() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::OpenBikeControl.index();
+    menu.handle(Command::Down, &snap());
+    assert_eq!(menu.index, MainRow::RiderWeight.index());
+    let view = menu.view(&snap());
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Rider weight"))
+    );
+    assert!(view.lines.iter().any(|line| line == "Hardware"));
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Trainer    "))
+    );
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("OpenBikeControl"))
+    );
+}
+
+#[test]
+fn focusing_music_volume_shows_audio_and_hides_announcer_rows() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::MusicVolume.index();
+    let view = menu.view(&snap());
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Music volume"))
+    );
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Ambient sound"))
+    );
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Sound effects"))
+    );
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Rider breathing"))
+    );
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Music folder"))
+    );
+    assert!(view.lines.iter().any(|line| line == "Announcer"));
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Announcer    "))
+    );
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Announcer volume"))
+    );
+}
+
+#[test]
+fn focusing_announcer_shows_announcer_rows_only() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::Announcer.index();
+    let view = menu.view(&snap());
+    let announcer_rows: Vec<_> = view
+        .lines
+        .iter()
+        .enumerate()
+        .skip_while(|(_, line)| line.as_str() != "Announcer")
+        .skip(1)
+        .take_while(|(index, _)| !view.headers[*index])
+        .map(|(_, line)| line.as_str())
+        .collect();
+    assert_eq!(announcer_rows.len(), 2);
+    assert!(announcer_rows[0].starts_with("Announcer    "));
+    assert!(announcer_rows[1].starts_with("Announcer volume"));
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Music volume"))
+    );
+}
+
+#[test]
+fn click_main_display_opens_a_header_and_focuses_a_row() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    let audio = header_index(&mut menu, "Audio", &snap());
+    assert!(menu.click_main_display(audio));
+    assert_eq!(menu.index, MainRow::MusicVolume.index());
+    let view = menu.view(&snap());
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Music volume"))
+    );
+
+    let trainer = visible_row_index(&mut menu, MainRow::Trainer, &snap());
+    assert!(!menu.click_main_display(trainer));
+    assert_eq!(menu.index, MainRow::Trainer.index());
+
+    menu.page = Page::Pairing;
+    assert!(!menu.click_main_display(0));
+}
+
+#[test]
+fn hover_on_a_header_does_not_change_focus() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    let audio = header_index(&mut menu, "Audio", &snap());
+    menu.hover(audio);
+    assert_eq!(menu.index, MainRow::Trainer.index());
+    let view = menu.view(&snap());
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Music volume"))
+    );
+}
+
+#[test]
+fn back_from_pairing_lands_on_trainer() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    assert!(matches!(
+        menu.handle(Command::Accept, &snap()),
+        Action::Scan
+    ));
+    menu.handle(Command::Back, &snap());
+    assert_eq!(menu.page(), Page::Main);
+    assert_eq!(menu.index, MainRow::Trainer.index());
+    let view = menu.view(&snap());
+    assert_eq!(view.lines[view.selected], "Trainer    Simulated rider");
+    assert!(view.lines.iter().any(|line| line.starts_with("Heart rate")));
 }
 
 #[test]
@@ -319,6 +545,59 @@ fn pairing_lists_the_strongest_first_and_disconnect_is_the_last_row() {
 }
 
 #[test]
+fn heart_page_lists_straps_try_again_then_forget() {
+    let mut menu = MenuState::default();
+    menu.open_heart();
+    let mut sample = snap();
+    sample.straps = vec![
+        Device {
+            id: "hrm-1".to_owned(),
+            name: "HRM-Dual".to_owned(),
+            rssi_dbm: Some(-55),
+            power_only: false,
+            bars: 4,
+            ftms: false,
+            cycling_power: false,
+            fec: false,
+            remembered: true,
+        },
+        Device {
+            id: "tickr".to_owned(),
+            name: "Tickr".to_owned(),
+            rssi_dbm: Some(-80),
+            power_only: false,
+            bars: 1,
+            ftms: false,
+            cycling_power: false,
+            fec: false,
+            remembered: false,
+        },
+    ];
+    let view = menu.view(&sample);
+    assert_eq!(view.title, "Heart rate");
+    assert_eq!(view.lines.len(), 4);
+    assert_eq!(view.lines[0], "HRM-Dual  saved");
+    assert_eq!(view.lines[1], "Tickr");
+    assert_eq!(view.lines[2], "Try again");
+    assert_eq!(view.lines[3], "Forget this strap");
+
+    menu.index = 0;
+    menu.handle(Command::Down, &sample);
+    menu.handle(Command::Down, &sample);
+    assert_eq!(menu.index, 2);
+    assert!(matches!(
+        menu.handle(Command::Accept, &sample),
+        Action::RetryHeart
+    ));
+
+    menu.index = 3;
+    assert!(matches!(
+        menu.handle(Command::Accept, &sample),
+        Action::ForgetHeart
+    ));
+}
+
+#[test]
 fn bluetooth_failure_has_a_plain_hint() {
     let mut menu = MenuState::default();
     let mut offline = snap();
@@ -339,10 +618,7 @@ fn heart_settings_rows_render_and_step_to_auto() {
     menu.open_main();
     menu.index = MainRow::RestingHr.index();
     let view = menu.view(&snap());
-    assert_eq!(
-        view.lines[display_index(MainRow::RestingHr)],
-        "Resting HR    ◀ Auto ▶"
-    );
+    assert_eq!(view.lines[view.selected], "Resting HR    ◀ Auto ▶");
     assert!(view.detail.contains("Karvonen"));
 
     let Action::Apply(settings) = menu.handle(Command::Right, &snap()) else {
@@ -352,10 +628,7 @@ fn heart_settings_rows_render_and_step_to_auto() {
     let mut next = snap();
     next.settings = settings;
     let view = menu.view(&next);
-    assert_eq!(
-        view.lines[display_index(MainRow::RestingHr)],
-        "Resting HR    ◀ 60 bpm ▶"
-    );
+    assert_eq!(view.lines[view.selected], "Resting HR    ◀ 60 bpm ▶");
 
     menu.index = MainRow::MaxHr.index();
     let Action::Apply(settings) = menu.handle(Command::Right, &snap()) else {
@@ -364,10 +637,7 @@ fn heart_settings_rows_render_and_step_to_auto() {
     assert_eq!(settings.max_hr_bpm, Some(185));
     next.settings = settings.clone();
     let view = menu.view(&next);
-    assert_eq!(
-        view.lines[display_index(MainRow::MaxHr)],
-        "Max HR    ◀ 185 bpm ▶"
-    );
+    assert_eq!(view.lines[view.selected], "Max HR    ◀ 185 bpm ▶");
 
     menu.index = MainRow::ThresholdHr.index();
     let Action::Apply(settings) = menu.handle(Command::Right, &next) else {
@@ -428,89 +698,87 @@ fn steppers_and_heart_rate_use_the_value_gap() {
     menu.open_main();
     let sample = snap();
     let settings = &sample.settings;
-    let view = menu.view(&sample);
     assert_eq!(
-        view.lines[display_index(MainRow::TrainerDifficulty)],
+        line_of(&mut menu, MainRow::TrainerDifficulty, &sample),
         format!(
             "Trainer difficulty    ◀ {}% ▶",
             (settings.trainer_difficulty * 100.0).round() as i32
         )
     );
     assert_eq!(
-        view.lines[display_index(MainRow::RiderWeight)],
+        line_of(&mut menu, MainRow::RiderWeight, &sample),
         format!("Rider weight    ◀ {:.1} kg ▶", settings.rider_mass_kg)
     );
     assert_eq!(
-        view.lines[display_index(MainRow::BikeWeight)],
+        line_of(&mut menu, MainRow::BikeWeight, &sample),
         format!("Bike weight    ◀ {:.1} kg ▶", settings.bike_mass_kg)
     );
     assert_eq!(
-        view.lines[display_index(MainRow::Ftp)],
+        line_of(&mut menu, MainRow::Ftp, &sample),
         format!("FTP    ◀ {} W ▶", settings.ftp_w)
     );
     assert_eq!(
-        view.lines[display_index(MainRow::ViewDistance)],
+        line_of(&mut menu, MainRow::ViewDistance, &sample),
         format!("View distance    ◀ {} m ▶", settings.view_distance_m)
     );
     assert_eq!(
-        view.lines[display_index(MainRow::MusicVolume)],
+        line_of(&mut menu, MainRow::MusicVolume, &sample),
         format!("Music volume    ◀ {}% ▶", settings.music_volume)
     );
     assert_eq!(
-        view.lines[display_index(MainRow::AmbientVolume)],
+        line_of(&mut menu, MainRow::AmbientVolume, &sample),
         format!("Ambient sound    ◀ {}% ▶", settings.ambient_volume)
     );
     assert_eq!(
-        view.lines[display_index(MainRow::EffectsVolume)],
+        line_of(&mut menu, MainRow::EffectsVolume, &sample),
         format!("Sound effects    ◀ {}% ▶", settings.effects_volume)
     );
     assert_eq!(
-        view.lines[display_index(MainRow::AnnouncerVolume)],
+        line_of(&mut menu, MainRow::AnnouncerVolume, &sample),
         format!("Announcer volume    ◀ {}% ▶", settings.announcer_volume)
     );
     assert_eq!(
-        view.lines[display_index(MainRow::TimeOfDay)],
+        line_of(&mut menu, MainRow::TimeOfDay, &sample),
         format!(
             "Time of day    ◀ {} ▶",
             crate::extras::time_label(&settings.time_of_day)
         )
     );
     assert_eq!(
-        view.lines[display_index(MainRow::Weather)],
+        line_of(&mut menu, MainRow::Weather, &sample),
         format!(
             "Weather    ◀ {} ▶",
             crate::extras::weather_label(&settings.weather)
         )
     );
     assert_eq!(
-        view.lines[display_index(MainRow::BotsCount)],
+        line_of(&mut menu, MainRow::BotsCount, &sample),
         format!(
             "Other riders    ◀ {} ▶",
             crate::extras::bots_label(settings.bots_count)
         )
     );
     assert_eq!(
-        view.lines[display_index(MainRow::BotRiders)],
+        line_of(&mut menu, MainRow::BotRiders, &sample),
         "Bot riders    ◀ Classic ▶"
     );
     assert_eq!(
-        view.lines[display_index(MainRow::BotPower)],
+        line_of(&mut menu, MainRow::BotPower, &sample),
         "Bot power    ◀ 50% ▶"
     );
     assert_eq!(
-        view.lines[display_index(MainRow::HeartRate)],
+        line_of(&mut menu, MainRow::HeartRate, &sample),
         "Heart rate    Pair strap"
     );
     assert_eq!(
-        view.lines[display_index(MainRow::ThresholdHr)],
+        line_of(&mut menu, MainRow::ThresholdHr, &sample),
         "Threshold HR    ◀ Auto ▶"
     );
 
     let mut paired = sample.clone();
     paired.heart_line = "Connected".to_owned();
-    let view = menu.view(&paired);
     assert_eq!(
-        view.lines[display_index(MainRow::HeartRate)],
+        line_of(&mut menu, MainRow::HeartRate, &paired),
         "Heart rate    Connected"
     );
 }
@@ -554,10 +822,7 @@ fn bot_power_row_steps_with_arrows() {
     menu.open_main();
     menu.index = MainRow::BotPower.index();
     let view = menu.view(&snap());
-    assert_eq!(
-        view.lines[display_index(MainRow::BotPower)],
-        "Bot power    ◀ 50% ▶"
-    );
+    assert_eq!(view.lines[view.selected], "Bot power    ◀ 50% ▶");
 
     if let Action::Apply(settings) = menu.handle(Command::Right, &snap()) {
         assert_eq!(settings.bot_power_pct, 55);
@@ -604,10 +869,7 @@ fn bot_riders_row_toggles_with_accept_and_arrows() {
     menu.open_main();
     menu.index = MainRow::BotRiders.index();
     let view = menu.view(&snap());
-    assert_eq!(
-        view.lines[display_index(MainRow::BotRiders)],
-        "Bot riders    ◀ Classic ▶"
-    );
+    assert_eq!(view.lines[view.selected], "Bot riders    ◀ Classic ▶");
     assert!(view.detail.contains("Penguin, Goblin"));
 
     if let Action::Apply(settings) = menu.handle(Command::Accept, &snap()) {
@@ -631,10 +893,7 @@ fn announcer_row_cycles_with_accept_and_arrows() {
     menu.open_main();
     menu.index = MainRow::Announcer.index();
     let view = menu.view(&snap());
-    assert_eq!(
-        view.lines[display_index(MainRow::Announcer)],
-        "Announcer    ◀ Male ▶"
-    );
+    assert_eq!(view.lines[view.selected], "Announcer    ◀ Male ▶");
     assert!(view.detail.contains("Puck"));
     assert!(view.detail.contains("Zephyr"));
     assert!(view.detail.contains("Reduced"));
@@ -669,10 +928,7 @@ fn announcer_volume_steps_and_defaults_loud() {
     menu.open_main();
     menu.index = MainRow::AnnouncerVolume.index();
     let view = menu.view(&snap());
-    assert_eq!(
-        view.lines[display_index(MainRow::AnnouncerVolume)],
-        "Announcer volume    ◀ 95% ▶"
-    );
+    assert_eq!(view.lines[view.selected], "Announcer volume    ◀ 95% ▶");
     if let Action::Apply(settings) = menu.handle(Command::Left, &snap()) {
         assert_eq!(settings.announcer_volume, 90);
     } else {
@@ -684,8 +940,9 @@ fn announcer_volume_steps_and_defaults_loud() {
 fn cast_row_uses_the_four_space_gap() {
     let mut menu = MenuState::default();
     menu.open_main();
+    menu.index = MainRow::CastTv.index();
     let view = menu.view(&snap());
-    let line = &view.lines[display_index(MainRow::CastTv)];
+    let line = &view.lines[view.selected];
     assert_eq!(line, "Cast to TV    Off");
     assert!(!line.contains(':'));
 
@@ -695,7 +952,7 @@ fn cast_row_uses_the_four_space_gap() {
     };
     let view = menu.view(&connecting);
     assert_eq!(
-        view.lines[display_index(MainRow::CastTv)],
+        view.lines[view.selected],
         "Cast to TV    Connecting to Kitchen TV…"
     );
 
@@ -707,17 +964,14 @@ fn cast_row_uses_the_four_space_gap() {
     };
     let view = menu.view(&casting);
     assert_eq!(
-        view.lines[display_index(MainRow::CastTv)],
+        view.lines[view.selected],
         "Cast to TV    Living Room TV (1080p)"
     );
 
     let mut failed = snap();
     failed.cast.phase = CastPhase::Error("no route".to_owned());
     let view = menu.view(&failed);
-    assert_eq!(
-        view.lines[display_index(MainRow::CastTv)],
-        "Cast to TV    Error"
-    );
+    assert_eq!(view.lines[view.selected], "Cast to TV    Error");
 
     menu.index = MainRow::CastTv.index();
     menu.handle(Command::Accept, &snap());
@@ -887,12 +1141,13 @@ fn dashboard_menu_qr_only_when_running_with_url() {
 fn view_distance_steps_by_128_and_clamps() {
     let mut menu = MenuState::default();
     menu.open_main();
-    menu.hover(display_index(MainRow::ViewDistance));
+    let view_distance = visible_row_index(&mut menu, MainRow::ViewDistance, &snap());
+    menu.hover(view_distance);
 
     let mut sample = snap();
     sample.settings.view_distance_m = 1024;
     assert_eq!(
-        menu.view(&sample).lines[display_index(MainRow::ViewDistance)],
+        line_of(&mut menu, MainRow::ViewDistance, &sample),
         "View distance    ◀ 1024 m ▶"
     );
 

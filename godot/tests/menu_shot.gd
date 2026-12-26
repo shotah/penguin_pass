@@ -79,37 +79,35 @@ func _commands() -> Array[String]:
 
 func _solo_commands() -> Array[String]:
 	var steps: Array[String] = []
-	# Title is 12 rows. Quit is index 11.
+	# Collapsed title rail. Bottom shot focuses Quit.
 	steps.append("home")
 	steps.append("shot|01-title-top|title|Settings|")
-	_repeat(steps, "down", 11)
+	steps.append("focus-title|Quit")
 	steps.append("shot|02-title-bottom|title|Settings|")
-	# Course is title index 1. Direction is the extra row after 12 catalog entries.
+	# Direction is the extra row after 12 catalog entries.
 	steps.append("home")
-	_repeat(steps, "down", 1)
+	steps.append("focus-title|Course")
 	steps.append("accept")
 	steps.append("shot|03-course-top|course|Settings|")
 	_repeat(steps, "down", 12)
 	steps.append("shot|04-course-bottom|course|Settings|")
-	# Workout is title index 2. Library rows fill during the top shot's settle.
+	# Library rows fill during the top shot's settle.
 	steps.append("home")
-	_repeat(steps, "down", 2)
+	steps.append("focus-title|Workout")
 	steps.append("accept")
 	steps.append("shot|05-workout-top|workout|Settings|")
 	_repeat(steps, "down", 10)
 	steps.append("shot|06-workout-bottom|workout|Settings|")
-	# Rider & bike is title index 3.
 	steps.append("home")
-	_repeat(steps, "down", 3)
+	steps.append("focus-title|Rider & bike")
 	steps.append("accept")
 	steps.append("shot|06b-rider-bike|rider-bike|Settings|")
-	# Progress 7, metrics 8, trends 9.
 	steps.append("home")
-	_repeat(steps, "down", 7)
+	steps.append("focus-title|Progress")
 	steps.append("accept")
 	steps.append("shot|07-progress|progress|Settings|")
 	steps.append("home")
-	_repeat(steps, "down", 8)
+	steps.append("focus-title|Metrics")
 	steps.append("accept")
 	steps.append("shot|08-metrics-top|metrics|Settings|")
 	_repeat(steps, "down", 9)
@@ -119,27 +117,27 @@ func _solo_commands() -> Array[String]:
 	_repeat(steps, "down", 10)
 	steps.append("shot|09-metrics-bottom|metrics|Settings|")
 	steps.append("home")
-	_repeat(steps, "down", 9)
+	steps.append("focus-title|Trends")
 	steps.append("accept")
 	steps.append("shot|10-trends|trends|Settings|")
-	# Ride together is title index 4. Hub index 0 is host; address is found by label.
+	# Hub index 0 is host; address is found by label.
 	steps.append("home")
-	_repeat(steps, "down", 4)
+	steps.append("focus-title|Ride together")
 	steps.append("accept")
 	steps.append("shot|11-together-hub|title|Settings|Ride together")
 	steps.append("home")
-	_repeat(steps, "down", 4)
+	steps.append("focus-title|Ride together")
 	steps.append("accept")
 	steps.append("together-accept|Join an address")
 	steps.append("shot|12-together-address|title|Settings|Join an address")
 	steps.append("home")
-	_repeat(steps, "down", 4)
+	steps.append("focus-title|Ride together")
 	steps.append("accept")
 	steps.append("accept")
 	steps.append("shot|13-together-lobby|title|Settings|Lobby")
-	# Quit is title index 11. Capture before a settings page repaints the menu title.
+	# Capture before a settings page repaints the menu title.
 	steps.append("home")
-	_repeat(steps, "down", 11)
+	steps.append("focus-title|Quit")
 	steps.append("accept")
 	steps.append("shot|20-confirm-quit-title|confirm-quit|Settings|")
 	# Free ride. Pause is Resume, Trainer, Heart rate, Settings, Progress,
@@ -166,30 +164,29 @@ func _solo_commands() -> Array[String]:
 	steps.append("ride")
 	steps.append("back")
 	steps.append("shot|26-pause-workout|pause|Settings|")
-	# Settings focusable rows are 0..27. Down skips section headers.
-	# Top is Trainer. Mid is Other riders (row 13, World & ride).
-	# Bottom is Open rides folder (row 27).
+	# Down skips section headers. Accordion only changes which rows are painted.
+	# Top is Trainer. Mid is Other riders (Ride). Minimap is in Display.
+	# Bottom is Open rides folder (Connections).
 	steps.append("home")
-	_repeat(steps, "down", 10)
+	steps.append("focus-title|Settings")
 	steps.append("accept")
 	steps.append("shot|14-settings-top|settings|Settings||Trainer    ")
 	steps.append("settings-focus|Other riders")
 	steps.append("shot|15-settings-mid|settings|Settings||Other riders")
 	steps.append("settings-focus|Open rides folder")
 	steps.append("shot|16-settings-bottom|settings|Settings||Open rides folder")
-	# Trainer on the title is index 5 and opens pairing directly.
+	# Trainer on the title opens pairing directly.
 	steps.append("home")
-	_repeat(steps, "down", 5)
+	steps.append("focus-title|Trainer")
 	steps.append("accept")
 	steps.append("shot|17-pairing|settings|Trainers|")
-	# Heart rate on the title is index 6.
 	steps.append("home")
-	_repeat(steps, "down", 6)
+	steps.append("focus-title|Heart rate")
 	steps.append("accept")
 	steps.append("shot|18-heart-rate|settings|Heart rate|")
-	# Cast to TV is settings row 24, opened from Settings on the title.
+	# Cast to TV is in Connections, opened from Settings on the title.
 	steps.append("home")
-	_repeat(steps, "down", 10)
+	steps.append("focus-title|Settings")
 	steps.append("accept")
 	steps.append("settings-focus|Cast to TV")
 	steps.append("accept")
@@ -201,14 +198,14 @@ func _steam_commands() -> Array[String]:
 	var steps: Array[String] = []
 	steps.append("shot-lobby")
 	steps.append("home")
-	_repeat(steps, "down", 4)
+	steps.append("focus-title|Ride together")
 	steps.append("accept")
 	steps.append("together-accept|Friends riding")
 	steps.append("yield")
 	steps.append("yield")
 	steps.append("shot|27-together-friends|title|Settings|Friends riding")
 	steps.append("home")
-	_repeat(steps, "down", 4)
+	steps.append("focus-title|Ride together")
 	steps.append("accept")
 	steps.append("together-accept|Find a ride")
 	steps.append("yield")
@@ -299,6 +296,11 @@ func _exec(command: String) -> void:
 		_game.debug_prepare_group_ride(count)
 	elif command.begins_with("focus-shell|"):
 		_game.debug_focus_shell_row(command.substr("focus-shell|".length()))
+	elif command.begins_with("focus-title|"):
+		var label := command.substr("focus-title|".length())
+		if not _game.debug_focus_title_label(label):
+			push_error("title row missing: %s" % label)
+			_failed = true
 	elif command.begins_with("settings-focus|"):
 		_settings_focus(command.substr("settings-focus|".length()))
 	else:

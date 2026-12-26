@@ -44,11 +44,14 @@ does. Two controllers, a left and a right, can be connected together.
 Wake the controller. It must not already be connected to Zwift, Companion,
 or the MyWhoosh bridge. One controller accepts one BLE central.
 
-`spawn_ble_controllers` scans and does not connect. `connect_all` connects
-every Zwift controller on the list, and any that show up later. A dropped
-link is tried again about a second after the controller is advertising.
-`disconnect` drops the links and stops retrying. The scan keeps going until
-the handle is dropped.
+`spawn_ble_controllers` holds a interest in the process-wide BLE scanner and
+software-filters the live advertisement table for Zwift manufacturer id 2378.
+It does not connect by itself. `connect_all` connects every Zwift controller
+on the list, and any that show up later, while discovery keeps running on the
+shared scanner. Connect does not stop discovery. A dropped link is tried again
+about a second after the controller is advertising again. `disconnect` drops
+the GATT sessions and stops retrying but leaves the shared discovery on.
+Dropping the handle releases that scanner interest and tears down GATT only.
 
 The frame loop calls `drain_events` once per frame. That call does not wait
 on the radio. The queue holds at most 512 events and drops the oldest past
@@ -61,29 +64,16 @@ has not been tried.
 List what is nearby without connecting:
 
 ```text
-target/debug/pp-controller-scan
-target/debug/pp-controller-scan --scan-seconds 8
+./x controllers
+./x controllers --scan-seconds 8
 ```
 
-`./x` does not grow a `controllers` command in this change. The lines that
-would add one, beside the existing `scan` command:
-
-```bash
-cmd_controllers() {
-    run_cargo build -p pp-controllers --bin pp-controller-scan
-    "$ROOT/target/debug/pp-controller-scan" "$@"
-}
-```
-
-```bash
-if [[ "${1:-}" == "controllers" ]]; then
-    shift
-    cmd_controllers "$@"
-    exit $?
-fi
-```
-
-And add `controllers` to the `usage` list.
+`pp-controller-scan` keeps both BLE links alive for one scan window: one
+through `spawn_ble_controllers` for Zwift remotes and one through
+`spawn_ble_openbike` for OpenBikeControl BLE. It then prints both lists from
+the shared advertisement table; the binary does not start its own BlueZ
+discovery. A third section still browses `_openbikecontrol._tcp.local.` over
+mDNS. Nothing connects.
 
 ## Protocol
 
@@ -263,9 +253,9 @@ connect.
 - The battery frame layout, if `Battery` should come from the radio.
 - Both controllers stay up together, a dropped one comes back, and BlueZ
   does not demand a bond the owner's code never creates.
-- Shutdown with a live link does not trip the BlueZ "no match" panic. The
-  scan path drops the adapter event stream, waits, then stops the scan,
-  which is the same order as `pp-trainer`.
+- Shutdown with a live link does not trip the BlueZ "no match" panic. A live
+  connect does not stop shared discovery. When the link shuts down, the BLE
+  path drops GATT sessions and releases its scanner interest only.
 
 ## OpenBikeControl
 
@@ -273,7 +263,10 @@ Penguin Pass can also take OpenBikeControl remotes over Bluetooth and
 the local network when **Settings → OpenBikeControl** is on. The default
 is off. The frame loop starts both links with `spawn_ble_openbike` and
 `spawn_mdns_openbike`, polls both with `poll_pads`, and maps each button
-through `pp-view` onto the same ride and menu actions as Zwift.
+through `pp-view` onto the same ride and menu actions as Zwift. The BLE
+path reads the same shared advertisement table as Zwift controllers and
+software-matches the OpenBikeControl service in services or service data.
+Connect does not stop discovery. mDNS browse stays a separate path.
 BikeControl can bridge Di2, AXS, Zwift remotes, and gamepads onto this
 path. mDNS browses `_openbikecontrol._tcp.local.` and opens a TCP
 session. Guest Wi-Fi can block mDNS. `./x controllers` lists BLE and

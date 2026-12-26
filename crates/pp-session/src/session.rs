@@ -276,6 +276,8 @@ pub struct Session {
     traced_speed_mps: f32,
     heart_factory: Option<Box<dyn HeartRateFactory>>,
     heart: Option<Box<dyn HeartRateLink>>,
+    /// Remembered strap id or name; connect when it appears in `discovered()`.
+    heart_auto_query: Option<String>,
     heart_error: Option<String>,
     heart_was_connected: bool,
     recorder: Option<pp_record::Recorder>,

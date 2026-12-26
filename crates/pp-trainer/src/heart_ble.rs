@@ -1,9 +1,8 @@
 //! Read-only Bluetooth heart-rate strap.
 //!
-//! This session is separate from the trainer's. Each has its own thread,
-//! Tokio runtime, and BlueZ connection. BlueZ merges discovery filters, so
-//! the two scans can run together. Sharing one adapter object would tie
-//! their shutdown together; a dropped strap must not take the trainer with it.
+//! Discovery reads the process-wide [`BleScanner`] table. This link still has
+//! its own thread, Tokio runtime, and GATT session so a dropped strap does not
+//! take the trainer with it.
 //!
 //! The only write is enabling notifications on Heart Rate Measurement.
 
@@ -11,14 +10,14 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use btleplug::api::{Central, CentralEvent, Peripheral as _, ScanFilter};
-use btleplug::platform::{Adapter, Manager, Peripheral};
+use btleplug::api::Peripheral as _;
+use btleplug::platform::Peripheral;
 use futures_util::StreamExt;
 use pp_ftms::{HEART_RATE_MEASUREMENT_UUID, HEART_RATE_SERVICE_UUID};
 use tokio::sync::{Notify, mpsc::UnboundedReceiver};
 use uuid::Uuid;
 
-use crate::ble_radio::{device_name, first_adapter};
+use crate::ble_scan::{Advertisement, BleScanner, ScannerAdapterWait, advertisement_matches_query};
 use crate::heart::{Engine, InEvent, OutAction};
 use crate::{ConnectionState, DiscoveredSensor, HeartRateLink, lock, sample_is_fresh};
 
@@ -32,7 +31,6 @@ struct Shared {
     state: Mutex<ConnectionState>,
     name: Mutex<Option<String>>,
     bpm: Mutex<Option<TimedBpm>>,
-    discovered: Mutex<Vec<DiscoveredSensor>>,
     staleness: Duration,
 }
 
@@ -42,7 +40,6 @@ impl Shared {
             state: Mutex::new(ConnectionState::Scanning),
             name: Mutex::new(None),
             bpm: Mutex::new(None),
-            discovered: Mutex::new(Vec::new()),
             staleness: crate::SAMPLE_STALENESS,
         }
     }
@@ -91,19 +88,12 @@ impl Shared {
             _ => *slot = None,
         }
     }
-
-    fn discovered(&self) -> Vec<DiscoveredSensor> {
-        lock(&self.discovered).clone()
-    }
-
-    fn set_discovered(&self, found: Vec<DiscoveredSensor>) {
-        *lock(&self.discovered) = found;
-    }
 }
 
 enum Cmd {
     Connect(String),
     Disconnect,
+    Rescan,
     Shutdown,
 }
 
@@ -157,7 +147,13 @@ impl HeartRateLink for BleHeartRate {
     }
 
     fn discovered(&self) -> Vec<DiscoveredSensor> {
-        self.shared.discovered()
+        let mut found: Vec<_> = BleScanner::shared()
+            .snapshot_straps()
+            .into_iter()
+            .map(discovered_sensor_from_ad)
+            .collect();
+        found.sort_by_key(|device| std::cmp::Reverse(device.rssi_dbm.unwrap_or(i16::MIN)));
+        found
     }
 
     fn connect(&mut self, id_or_name: &str) {
@@ -178,6 +174,13 @@ impl HeartRateLink for BleHeartRate {
     fn disconnect(&mut self) {
         if let Some(tx) = &self.cmd_tx {
             let _ = tx.send(Cmd::Disconnect);
+        }
+        self.notify.notify_one();
+    }
+
+    fn rescan(&mut self) {
+        if let Some(tx) = &self.cmd_tx {
+            let _ = tx.send(Cmd::Rescan);
         }
         self.notify.notify_one();
     }
@@ -220,41 +223,24 @@ fn worker_main(shared: Arc<Shared>, notify: Arc<Notify>, cmd_rx: UnboundedReceiv
 }
 
 async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedReceiver<Cmd>) {
-    let _setup = crate::enter_bluetooth_setup().await;
-    let manager = match Manager::new().await {
-        Ok(manager) => manager,
-        Err(err) => {
-            shared.set_state(ConnectionState::Failed(err.to_string()));
+    let scanner = BleScanner::shared();
+    let _scan_guard = scanner.need_scan();
+    match scanner.wait_for_adapter().await {
+        ScannerAdapterWait::Ready => {}
+        ScannerAdapterWait::Unavailable => {
+            shared.set_state(ConnectionState::Failed("no bluetooth adapter".into()));
             return;
         }
-    };
-    let adapter = match first_adapter(&manager).await {
-        Ok(adapter) => adapter,
-        Err(err) => {
+        ScannerAdapterWait::Failed(err) => {
             shared.set_state(ConnectionState::Failed(err));
             return;
         }
-    };
-    let filter = ScanFilter {
-        services: vec![HEART_RATE_SERVICE_UUID],
-    };
-    if let Err(err) = adapter.start_scan(filter.clone()).await {
-        shared.set_state(ConnectionState::Failed(err.to_string()));
-        return;
     }
     shared.set_state(ConnectionState::Scanning);
-    let mut events = match adapter.events().await {
-        Ok(events) => events,
-        Err(err) => {
-            let _ = adapter.stop_scan().await;
-            shared.set_state(ConnectionState::Failed(err.to_string()));
-            return;
-        }
-    };
-    drop(_setup);
 
     let mut engine = Engine::new();
     let started = Instant::now();
+    let mut pending_connect: Option<String> = None;
     let mut pending: Option<Cmd> = None;
 
     loop {
@@ -263,80 +249,78 @@ async fn run(shared: Arc<Shared>, notify: Arc<Notify>, mut cmd_rx: UnboundedRece
         }
         if let Some(cmd) = pending.take() {
             match cmd {
-                Cmd::Connect(query) => {
-                    let _ = adapter.stop_scan().await;
-                    match resolve(&adapter, &query).await {
-                        Some((peripheral, name)) => {
-                            let stop = maintain(
-                                peripheral,
-                                name,
-                                &mut engine,
-                                &shared,
-                                &notify,
-                                &mut cmd_rx,
-                                started,
-                            )
-                            .await;
-                            match stop {
-                                Stop::Shutdown => break,
-                                Stop::Switch(query) => pending = Some(Cmd::Connect(query)),
-                                Stop::Disconnected | Stop::Lost => {}
-                            }
-                        }
-                        None => {
-                            let _ = engine.handle(
-                                elapsed_ms(started),
-                                InEvent::NotFound {
-                                    query: query.clone(),
-                                },
-                            );
-                            publish(&engine, &shared, elapsed_ms(started));
-                        }
-                    }
-                    if let Err(err) = adapter.start_scan(filter.clone()).await {
-                        shared.set_state(ConnectionState::Failed(err.to_string()));
-                        break;
-                    }
-                    if !matches!(shared.state(), ConnectionState::Failed(_)) {
-                        if matches!(engine.state(), ConnectionState::Disconnected) {
-                            shared.set_state(ConnectionState::Disconnected);
-                        } else if !matches!(engine.state(), ConnectionState::Failed(_)) {
-                            shared.set_state(ConnectionState::Scanning);
-                        }
-                    }
-                }
+                Cmd::Connect(query) => pending_connect = Some(query),
                 Cmd::Disconnect => {
+                    pending_connect = None;
                     let actions = engine.handle(elapsed_ms(started), InEvent::Disconnect);
                     let _ = actions;
                     publish(&engine, &shared, elapsed_ms(started));
                 }
+                Cmd::Rescan => {
+                    pending_connect = None;
+                    let actions = engine.handle(elapsed_ms(started), InEvent::Disconnect);
+                    let _ = actions;
+                    publish(&engine, &shared, elapsed_ms(started));
+                    if !matches!(shared.state(), ConnectionState::Connected) {
+                        shared.set_state(ConnectionState::Scanning);
+                    }
+                }
                 Cmd::Shutdown => break,
             }
-            continue;
+        }
+        if let Some(query) = pending_connect.as_deref() {
+            match resolve(&scanner, query).await {
+                Some((peripheral, name)) => {
+                    let stop = maintain(
+                        peripheral,
+                        name,
+                        &mut engine,
+                        &shared,
+                        &notify,
+                        &mut cmd_rx,
+                        started,
+                    )
+                    .await;
+                    match stop {
+                        Stop::Shutdown => break,
+                        Stop::Switch(query) => pending_connect = Some(query),
+                        Stop::Disconnected => pending_connect = None,
+                        Stop::Lost => {}
+                    }
+                    if matches!(engine.state(), ConnectionState::Connected) {
+                        pending_connect = None;
+                    }
+                    if !matches!(shared.state(), ConnectionState::Failed(_)) {
+                        if matches!(engine.state(), ConnectionState::Disconnected) {
+                            shared.set_state(ConnectionState::Disconnected);
+                        } else if !matches!(engine.state(), ConnectionState::Connected) {
+                            shared.set_state(ConnectionState::Scanning);
+                        }
+                    }
+                }
+                None => {
+                    if pending_connect.is_some() {
+                        shared.set_state(ConnectionState::Scanning);
+                    }
+                }
+            }
         }
 
         tokio::select! {
             cmd = cmd_rx.recv() => match cmd {
-                Some(cmd @ (Cmd::Connect(_) | Cmd::Disconnect)) => pending = Some(cmd),
+                Some(Cmd::Connect(query)) => pending_connect = Some(query),
+                Some(Cmd::Disconnect) => pending = Some(Cmd::Disconnect),
+                Some(Cmd::Rescan) => pending = Some(Cmd::Rescan),
                 Some(Cmd::Shutdown) | None => break,
             },
-            event = events.next() => {
-                if let Some(event) = event {
-                    note_event(&adapter, &shared, &event).await;
-                }
-            }
             () = notify.notified() => {}
-            () = tokio::time::sleep(Duration::from_millis(250)) => {
-                refresh_discovered(&adapter, &shared).await;
-            }
+            () = tokio::time::sleep(Duration::from_millis(250)) => {}
+        }
+        if drain_connect_cmds(&mut cmd_rx, &mut pending_connect, &mut pending) {
+            break;
         }
     }
 
-    // Drop the event stream before the adapter so bluez-async can remove its
-    // D-Bus match while the session still exists. See the trainer scan loop.
-    drop(events);
-    tokio::time::sleep(Duration::from_millis(250)).await;
-    let _ = adapter.stop_scan().await;
     shared.set_state(ConnectionState::Disconnected);
 }
 
@@ -375,6 +359,11 @@ async fn maintain(
                 cmd = cmd_rx.recv() => match cmd {
                     Some(Cmd::Shutdown) | None => return Stop::Shutdown,
                     Some(Cmd::Disconnect) => {
+                        let _ = engine.handle(elapsed_ms(started), InEvent::Disconnect);
+                        publish(engine, shared, elapsed_ms(started));
+                        return Stop::Disconnected;
+                    }
+                    Some(Cmd::Rescan) => {
                         let _ = engine.handle(elapsed_ms(started), InEvent::Disconnect);
                         publish(engine, shared, elapsed_ms(started));
                         return Stop::Disconnected;
@@ -486,6 +475,11 @@ async fn session_loop(
                     publish(engine, shared, elapsed_ms(started));
                     return Stop::Disconnected;
                 }
+                Some(Cmd::Rescan) => {
+                    let _ = engine.handle(elapsed_ms(started), InEvent::Disconnect);
+                    publish(engine, shared, elapsed_ms(started));
+                    return Stop::Disconnected;
+                }
                 Some(Cmd::Connect(query)) => {
                     let _ = engine.handle(elapsed_ms(started), InEvent::Disconnect);
                     publish(engine, shared, elapsed_ms(started));
@@ -562,62 +556,20 @@ fn note_transition(previous: &ConnectionState, next: &ConnectionState, name: &st
     }
 }
 
-async fn resolve(adapter: &Adapter, query: &str) -> Option<(Peripheral, String)> {
-    let peripherals = adapter.peripherals().await.ok()?;
-    let needle = query.to_ascii_lowercase();
-    for peripheral in peripherals {
-        let Some(props) = peripheral.properties().await.ok().flatten() else {
-            continue;
-        };
-        if !advertises_heart_rate(
-            &props.services,
-            &props.service_data.keys().copied().collect::<Vec<_>>(),
-        ) {
-            continue;
-        }
-        let id = props.address.to_string();
-        let name = device_name(&props, &id);
-        let id_match = id.eq_ignore_ascii_case(query);
-        let name_match = name.to_ascii_lowercase().contains(&needle);
-        if id_match || name_match {
-            return Some((peripheral, name));
-        }
-    }
-    None
+async fn resolve(scanner: &Arc<BleScanner>, query: &str) -> Option<(Peripheral, String)> {
+    let row = scanner
+        .snapshot_straps()
+        .into_iter()
+        .find(|row| advertisement_matches_query(query, row))?;
+    let peripheral = scanner.peripheral_for_address(&row.address).await?;
+    Some((peripheral, row.name))
 }
 
-async fn refresh_discovered(adapter: &Adapter, shared: &Shared) {
-    let Ok(peripherals) = adapter.peripherals().await else {
-        return;
-    };
-    let mut found = Vec::new();
-    for peripheral in peripherals {
-        let Ok(Some(props)) = peripheral.properties().await else {
-            continue;
-        };
-        let service_data: Vec<Uuid> = props.service_data.keys().copied().collect();
-        if !advertises_heart_rate(&props.services, &service_data) {
-            continue;
-        }
-        let id = props.address.to_string();
-        found.push(DiscoveredSensor {
-            name: device_name(&props, &id),
-            id,
-            rssi_dbm: props.rssi,
-        });
-    }
-    found.sort_by_key(|device| std::cmp::Reverse(device.rssi_dbm.unwrap_or(i16::MIN)));
-    shared.set_discovered(found);
-}
-
-async fn note_event(adapter: &Adapter, shared: &Shared, event: &CentralEvent) {
-    match event {
-        CentralEvent::DeviceDiscovered(_)
-        | CentralEvent::DeviceUpdated(_)
-        | CentralEvent::ServicesAdvertisement { .. }
-        | CentralEvent::ServiceDataAdvertisement { .. }
-        | CentralEvent::RssiUpdate { .. } => refresh_discovered(adapter, shared).await,
-        _ => {}
+fn discovered_sensor_from_ad(row: Advertisement) -> DiscoveredSensor {
+    DiscoveredSensor {
+        name: row.name,
+        id: row.address,
+        rssi_dbm: row.rssi_dbm,
     }
 }
 
@@ -639,9 +591,45 @@ fn take_shutdown(cmd_rx: &mut UnboundedReceiver<Cmd>, pending: &mut Option<Cmd>)
     false
 }
 
+fn drain_connect_cmds(
+    cmd_rx: &mut UnboundedReceiver<Cmd>,
+    pending_connect: &mut Option<String>,
+    pending: &mut Option<Cmd>,
+) -> bool {
+    while let Ok(cmd) = cmd_rx.try_recv() {
+        match cmd {
+            Cmd::Shutdown => return true,
+            Cmd::Connect(query) => *pending_connect = Some(query),
+            Cmd::Disconnect => *pending = Some(Cmd::Disconnect),
+            Cmd::Rescan => *pending = Some(Cmd::Rescan),
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discovered_sensor_rows_map_from_advertisement() {
+        use std::collections::HashMap;
+
+        let row = Advertisement {
+            address: "AA:BB:CC:DD:EE:FF".into(),
+            name: "HRM600:123".into(),
+            rssi_dbm: Some(-55),
+            services: vec![HEART_RATE_SERVICE_UUID],
+            service_data: vec![],
+            manufacturer_ids: vec![],
+            manufacturer_data: HashMap::new(),
+            last_seen: Instant::now(),
+        };
+        let listed = discovered_sensor_from_ad(row);
+        assert_eq!(listed.id, "AA:BB:CC:DD:EE:FF");
+        assert_eq!(listed.name, "HRM600:123");
+        assert_eq!(listed.rssi_dbm, Some(-55));
+    }
 
     #[test]
     fn only_the_heart_rate_service_is_listed() {

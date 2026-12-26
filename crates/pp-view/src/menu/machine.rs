@@ -4,12 +4,12 @@ use pp_session::{CastPhase, CastQuality};
 
 use super::rows::{
     cast_device_label, cast_main_detail, cast_page_status_detail, cast_picker_devices,
-    dashboard_detail, dashboard_qr, main_row_line, music_folder_detail, plain_headers, signal,
-    stepped, toggle_cast_quality, toggled,
+    dashboard_detail, dashboard_qr, main_row_line, music_folder_detail, plain_disclosure,
+    plain_headers, signal, stepped, toggle_cast_quality, toggled,
 };
 use super::types::{
     Action, Command, Device, MAIN_ROW_COUNT, MainRow, MenuView, Page, SECTIONS, Snapshot,
-    main_display_count, row_at_display,
+    accordion_display_count, accordion_header_section, accordion_row_at_display, section_index,
 };
 
 /// The overlay's memory.
@@ -74,7 +74,7 @@ impl MenuState {
             return;
         }
         if self.page == Page::Main {
-            if let Some(row) = row_at_display(display_index) {
+            if let Some(row) = accordion_row_at_display(display_index, self.expanded_section()) {
                 self.index = row.index();
             }
         } else {
@@ -82,15 +82,44 @@ impl MenuState {
         }
     }
 
-    /// Display lines for the main page, including section headers.
+    /// Handle a click on a main-page display line.
+    /// Header: expand that section, focus its first row, return true (caller must not Accept).
+    /// Row: focus that row, return false (caller Accepts as today).
+    /// Other pages: return false and leave hover/accept to the existing path.
+    pub fn click_main_display(&mut self, display_index: usize) -> bool {
+        if !self.open || self.page != Page::Main {
+            return false;
+        }
+        let expanded = self.expanded_section();
+        if let Some(section) = accordion_header_section(display_index, expanded) {
+            if let Some(row) = SECTIONS.get(section).and_then(|(_, rows)| rows.first()) {
+                self.index = row.index();
+            }
+            return true;
+        }
+        if let Some(row) = accordion_row_at_display(display_index, expanded) {
+            self.index = row.index();
+        }
+        false
+    }
+
+    /// Display lines for the main page accordion: every section header, plus
+    /// the rows of the section that contains the focused [`MainRow`].
     /// Other pages depend on the snapshot, so this returns 0 there.
     #[must_use]
     pub fn display_row_count(&self) -> usize {
         if self.page == Page::Main {
-            main_display_count()
+            accordion_display_count(self.expanded_section())
         } else {
             0
         }
+    }
+
+    /// Section that stays expanded: the one that contains the focused row.
+    fn expanded_section(&self) -> usize {
+        let row = MainRow::from_index(self.index.min(MAIN_ROW_COUNT.saturating_sub(1)))
+            .unwrap_or(MainRow::Trainer);
+        section_index(row)
     }
 
     /// Hide the overlay.
@@ -278,11 +307,13 @@ impl MenuState {
     }
 
     fn heart_command(&mut self, command: Command, snap: &Snapshot) -> Action {
-        let count = snap.straps.len() + 1;
+        let count = snap.straps.len() + 2;
         if let Some(action) = self.device_list_nav(command, count, MainRow::HeartRate) {
             return action;
         }
-        if self.index >= snap.straps.len() {
+        if self.index == snap.straps.len() {
+            Action::RetryHeart
+        } else if self.index > snap.straps.len() {
             Action::ForgetHeart
         } else {
             Action::ConnectHeart(snap.straps[self.index].id.clone())
@@ -388,6 +419,7 @@ impl MenuState {
         MenuView {
             title: "Cast to TV".to_owned(),
             headers: plain_headers(lines.len()),
+            disclosure: plain_disclosure(lines.len()),
             lines,
             detail,
             selected: index,
@@ -405,6 +437,8 @@ impl MenuState {
             lines.push(format!("{}{saved}", strap.name));
             bars.push(Some(strap.bars));
         }
+        lines.push("Try again".to_owned());
+        bars.push(None);
         lines.push("Forget this strap".to_owned());
         bars.push(None);
         let index = self.index.min(lines.len().saturating_sub(1));
@@ -412,6 +446,7 @@ impl MenuState {
         MenuView {
             title: "Heart rate".to_owned(),
             headers: plain_headers(lines.len()),
+            disclosure: plain_disclosure(lines.len()),
             lines,
             detail: snap.heart_line.clone(),
             selected: index,
@@ -448,18 +483,25 @@ impl MenuState {
     fn main_view(&self, snap: &Snapshot) -> MenuView {
         let focus = self.index.min(MAIN_ROW_COUNT - 1);
         let focus_row = MainRow::from_index(focus);
-        let mut lines = Vec::with_capacity(main_display_count());
-        let mut headers = Vec::with_capacity(main_display_count());
+        let expanded = self.expanded_section();
+        let line_count = accordion_display_count(expanded);
+        let mut lines = Vec::with_capacity(line_count);
+        let mut headers = Vec::with_capacity(line_count);
+        let mut disclosure = Vec::with_capacity(line_count);
         let mut selected = 0;
-        for (title, rows) in SECTIONS {
+        for (section, (title, rows)) in SECTIONS.iter().enumerate() {
             lines.push((*title).to_owned());
             headers.push(true);
-            for row in *rows {
-                if Some(*row) == focus_row {
-                    selected = lines.len();
+            disclosure.push(Some(section == expanded));
+            if section == expanded {
+                for row in *rows {
+                    if Some(*row) == focus_row {
+                        selected = lines.len();
+                    }
+                    lines.push(main_row_line(*row, snap));
+                    headers.push(false);
+                    disclosure.push(None);
                 }
-                lines.push(main_row_line(*row, snap));
-                headers.push(false);
             }
         }
         let (cast_warn, cast_detail) = cast_main_detail(&snap.cast);
@@ -517,6 +559,7 @@ impl MenuState {
             title: "Settings".to_owned(),
             lines,
             headers,
+            disclosure,
             detail,
             selected,
             bars: Vec::new(),
@@ -593,6 +636,7 @@ impl MenuState {
         MenuView {
             title: "Trainers".to_owned(),
             headers: plain_headers(lines.len()),
+            disclosure: plain_disclosure(lines.len()),
             lines,
             detail,
             selected: index,

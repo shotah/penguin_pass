@@ -69,6 +69,7 @@ impl Session {
             traced_speed_mps: 0.0,
             heart_factory: None,
             heart: None,
+            heart_auto_query: None,
             heart_error: None,
             heart_was_connected: false,
             recorder: None,
@@ -147,6 +148,7 @@ impl Session {
             return self.tick_ready(dt_s);
         }
         self.poll_auto();
+        self.poll_heart_auto();
         self.observe_link();
         let dt = accepted_dt(dt_s);
         self.clock_s += dt;
@@ -210,6 +212,7 @@ impl Session {
 
     pub(in crate::session) fn tick_ready(&mut self, dt_s: f64) -> Telemetry {
         self.poll_auto();
+        self.poll_heart_auto();
         self.observe_link();
         let dt = accepted_dt(dt_s);
         self.clock_s += dt;

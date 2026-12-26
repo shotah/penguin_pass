@@ -13,9 +13,11 @@ case "$TARGET" in
 esac
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-GODOT="$ROOT/tools/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64"
-GODOT_DIR="$ROOT/tools/godot/4.7.2"
-TPZ="$GODOT_DIR/Godot_v4.7.2-stable_export_templates.tpz"
+# shellcheck source=tools/godot-env.sh
+source "$ROOT/tools/godot-env.sh"
+godot_refresh_current_link
+GODOT="$GODOT_BIN"
+TPZ="$GODOT_DIR/$GODOT_TEMPLATES_TPZ"
 
 case "$TARGET" in
     linux)
@@ -278,11 +280,11 @@ mkdir -p "$OUT/licenses"
 cp -a "$ROOT/LICENSE" "$OUT/licenses/LICENSE"
 cp -a "$ROOT/docs/assets.md" "$OUT/licenses/assets.md"
 cp -a "$ROOT/docs/cast-notices.md" "$OUT/licenses/cast-notices.md"
-if [[ -f "$ROOT/tools/godot/4.7.2/LICENSE.txt" ]]; then
-    cp -a "$ROOT/tools/godot/4.7.2/LICENSE.txt" "$OUT/licenses/GODOT-LICENSE.txt"
+if [[ -f "$GODOT_DIR/LICENSE.txt" ]]; then
+    cp -a "$GODOT_DIR/LICENSE.txt" "$OUT/licenses/GODOT-LICENSE.txt"
 fi
-if [[ -f "$ROOT/tools/godot/4.7.2/COPYRIGHT.txt" ]]; then
-    cp -a "$ROOT/tools/godot/4.7.2/COPYRIGHT.txt" "$OUT/licenses/GODOT-COPYRIGHT.txt"
+if [[ -f "$GODOT_DIR/COPYRIGHT.txt" ]]; then
+    cp -a "$GODOT_DIR/COPYRIGHT.txt" "$OUT/licenses/GODOT-COPYRIGHT.txt"
 fi
 while IFS= read -r -d '' file; do
     rel=${file#"$ROOT/godot/"}

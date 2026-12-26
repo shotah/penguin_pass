@@ -9,11 +9,15 @@
 //! A sample is fresh while its age is less than or equal to [`SAMPLE_STALENESS`]
 //! (3 seconds). Older readings are `None` so a dropped link does not leave the
 //! last wattage on the HUD.
+//!
+//! [`ble_scan`] owns process-wide discovery and the live advertisement table.
+//! Other crates read it through the [`bluez`] module.
 
 #![forbid(unsafe_code)]
 
 mod ble;
 mod ble_radio;
+mod ble_scan;
 mod config;
 mod error;
 mod heart;
@@ -33,6 +37,11 @@ pub use sim::SimTrainer;
 #[doc(hidden)]
 pub mod bluez {
     pub use crate::ble_radio::{device_name, first_adapter, join_timeout, run_bluetooth_worker};
+    pub use crate::ble_scan::{
+        Advertisement, AdvertisementTable, BleScanner, ScanNeedGuard, ScannerAdapterWait,
+        advertisement_matches_query, advertisement_matches_query_parts, shutdown_ble_scanner,
+        sort_advertisements_by_rssi,
+    };
 }
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -153,6 +162,14 @@ pub trait HeartRateLink: Send {
     /// Drop the strap and do not reconnect.
     fn disconnect(&mut self);
 
+    /// Restart discovery on this link's existing radio session.
+    ///
+    /// Does not open a new BlueZ connection or join the background thread.
+    /// When the strap is not connected, the state moves back to
+    /// [`ConnectionState::Scanning`] and the last [`Self::discovered`] list is
+    /// kept until fresh advertisements arrive.
+    fn rescan(&mut self);
+
     /// The latest heart rate, in beats per minute.
     ///
     /// `None` when the link is down, the sample is older than [`SAMPLE_STALENESS`],
@@ -163,9 +180,9 @@ pub trait HeartRateLink: Send {
     fn name(&self) -> Option<String>;
 }
 
-/// Start a Bluetooth heart-rate scan on its own BlueZ session.
+/// Start a Bluetooth heart-rate link that reads the shared advertisement table.
 ///
-/// The trainer link is left alone. A missing adapter shows up later as
+/// The trainer GATT link is left alone. A missing adapter shows up later as
 /// [`ConnectionState::Failed`] on the returned link.
 ///
 /// # Errors
@@ -185,11 +202,12 @@ pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 static BLUETOOTH_SETUP: AtomicBool = AtomicBool::new(false);
 
-/// One BlueZ session may open at a time.
+/// Serialized first touch on the BlueZ manager may run at a time.
 ///
 /// Opening two D-Bus connections in the same instant makes one of them fail
-/// with "Remote peer disconnected". The trainer and the heart-rate strap each
-/// keep their own session after this returns.
+/// with "Remote peer disconnected". The trainer and heart-rate strap each
+/// keep their own GATT connection after this returns; discovery stays on the
+/// shared scanner.
 pub(crate) struct BluetoothSetup {
     _private: (),
 }

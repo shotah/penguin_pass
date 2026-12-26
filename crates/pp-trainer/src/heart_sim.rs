@@ -92,6 +92,12 @@ impl HeartRateLink for SimHeartRate {
         self.state = ConnectionState::Disconnected;
     }
 
+    fn rescan(&mut self) {
+        if self.state != ConnectionState::Connected {
+            self.state = ConnectionState::Scanning;
+        }
+    }
+
     fn bpm(&self) -> Option<u16> {
         if self.state != ConnectionState::Connected {
             return None;
@@ -145,6 +151,24 @@ mod tests {
         sim.disconnect();
         assert_eq!(sim.state(), ConnectionState::Disconnected);
         assert_eq!(sim.bpm(), None);
+    }
+
+    #[test]
+    fn rescan_while_disconnected_returns_to_scanning_and_keeps_discovered() {
+        let mut sim = SimHeartRate::new();
+        sim.set_discovered(vec![strap()]);
+        sim.drop_link();
+        assert_eq!(sim.state(), ConnectionState::Disconnected);
+        assert_eq!(sim.discovered().len(), 1);
+
+        sim.rescan();
+        assert_eq!(sim.state(), ConnectionState::Scanning);
+        assert_eq!(sim.discovered().len(), 1);
+        assert_eq!(sim.discovered()[0].id, "AA:BB:CC:DD:EE:FF");
+
+        sim.connect("hrm");
+        sim.rescan();
+        assert_eq!(sim.state(), ConnectionState::Connected);
     }
 
     #[test]

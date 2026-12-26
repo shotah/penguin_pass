@@ -62,30 +62,39 @@ jobs:
       - name: Build the extension
         run: ./x build
 
+      - name: Read Godot pin
+        id: godot_pin
+        run: echo "version=$(tr -d '[:space:]' < tools/godot-version)" >> "$GITHUB_OUTPUT"
+
       - name: Restore the Godot binary
         uses: actions/cache@v6
         with:
-          path: ${{ runner.temp }}/godot-4.7.2
-          key: godot-4.7.2-stable-linux-x86_64
+          path: ${{ runner.temp }}/godot-${{ steps.godot_pin.outputs.version }}
+          key: godot-${{ steps.godot_pin.outputs.version }}-stable-linux-x86_64
 
-      - name: Download and verify Godot 4.7.2
+      - name: Download and verify Godot
+        env:
+          GODOT_VERSION: ${{ steps.godot_pin.outputs.version }}
         run: |
           set -euo pipefail
-          dest="${RUNNER_TEMP}/godot-4.7.2"
+          tag="${GODOT_VERSION}-stable"
+          dest="${RUNNER_TEMP}/godot-${GODOT_VERSION}"
           mkdir -p "$dest"
-          url="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
-          zip="${dest}/Godot_v4.7.2-stable_linux.x86_64.zip"
+          url="https://github.com/godotengine/godot/releases/download/${tag}"
+          zip_name="Godot_v${tag}_linux.x86_64.zip"
+          zip="${dest}/${zip_name}"
+          bin="${dest}/Godot_v${tag}_linux.x86_64"
           if [[ ! -f "$zip" ]]; then
-            curl -fsSL -o "$zip" "${url}/Godot_v4.7.2-stable_linux.x86_64.zip"
+            curl -fsSL -o "$zip" "${url}/${zip_name}"
           fi
           curl -fsSL -o "${dest}/SHA512-SUMS.txt" "${url}/SHA512-SUMS.txt"
           (
             cd "$dest"
-            grep 'Godot_v4.7.2-stable_linux.x86_64.zip' SHA512-SUMS.txt | sha512sum -c -
+            grep -E "[[:space:]]${zip_name}\$" SHA512-SUMS.txt | sha512sum -c -
           )
           unzip -qo "$zip" -d "$dest"
-          chmod +x "${dest}/Godot_v4.7.2-stable_linux.x86_64"
-          echo "GODOT_BIN=${dest}/Godot_v4.7.2-stable_linux.x86_64" >> "$GITHUB_ENV"
+          chmod +x "$bin"
+          echo "GODOT_BIN=${bin}" >> "$GITHUB_ENV"
 
       - name: Smoke
         run: GODOT="$GODOT_BIN" ./x smoke

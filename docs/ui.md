@@ -554,31 +554,54 @@ ships it becomes the sixth menu item and A opens the picker.
 
 ### Rider & bike
 
-Opened from the title row **Rider & bike** (subtitle shows rider name and
-kit). Three rows: **Rider** `◀ … ▶`, **Kit** `◀ … ▶`, and **Bike**
-`◀ … ▶`. Left and right cycle the choice; Accept on Bike applies the frame
-to settings. The chase camera moves to a front-right showcase
-(`MenuFrame::RiderShowcase`): drive-side bike and rider on the right half
-of the 1280×800 frame, clear of the left menu panel. Choices write
-`rider`, `kit`, and `bike` in `settings.toml` and rebuild the parked
-preview rider immediately. Detail under **Bike** names the x count cosmetic
-frames (All-Rounder, Aero, Gravel, Classic Steel, TT) and states that
-speed and power are unchanged.
+Opened from the title **Rider** group, child row **Rider & bike**
+(subtitle shows rider name and kit). Three rows: **Rider** `◀ … ▶`,
+**Kit** `◀ … ▶`, and **Bike** `◀ … ▶`. Left and right cycle the choice;
+Accept on Bike applies the frame to settings. The chase camera moves to a
+front-right showcase (`MenuFrame::RiderShowcase`): drive-side bike and
+rider on the right half of the 1280×800 frame, clear of the left menu
+panel. Choices write `rider`, `kit`, and `bike` in `settings.toml` and
+rebuild the parked preview rider immediately. Detail under **Bike** names
+the x count cosmetic frames (All-Rounder, Aero, Gravel, Classic Steel, TT)
+and states that speed and power are unchanged.
+
+The collapsed title rail, top to bottom: **Start ride**, **Course**,
+**Workout**, **Rider**, **Ride together**, **Stats**, **Settings**,
+**Quit**. **Rider** and **Stats** are accordion parents and start
+collapsed. Each parent shows a disclosure arrow: `▶` when collapsed,
+`▼` when expanded. The arrow is 18 px, in a 16 px slot, `snow` on an
+idle row and `ink` on the focused `sun` row. Children indent under the
+parent label. Accept or
+Right on a collapsed parent expands it and keeps focus on the parent.
+Accept on an expanded parent, Left on the parent or a child, or Back on
+the title collapses the open groups. Down from an expanded parent moves
+to the first child; Up from the first child returns to the parent.
+Moving focus off a group collapses it, including hover. Wrap uses the
+visible rows.
+
+While **Rider** is expanded, its children are **Rider & bike**,
+**Trainer**, and **Heart rate**. The collapsed **Rider** parent keeps the
+rider glance `{rider} · {kit}`. **Trainer** and **Heart rate** still open
+pairing and the heart-rate page directly. While **Stats** is expanded,
+its children are **Progress**, **Metrics**, and **Trends**. Opening a
+child leaves that group expanded so Back lands on the child row.
 
 | Row | Accept |
 | --- | --- |
 | Start ride | Begin the loaded course |
-| Ride together | Open the ride-together hub |
 | Course | Course picker |
-| Rider & bike | Rider, kit, and cosmetic bike chooser (see below) |
+| Workout | Workout picker (free ride, x count **Plan · …** rows, optional **Leave training plan**, then library workouts with sparklines) |
+| Rider | Expand or collapse Rider & bike, Trainer, and Heart rate |
+| Rider & bike | Rider, kit, and cosmetic bike chooser (see above) |
 | Trainer | Trainer pairing in settings |
 | Heart rate | Heart-rate pairing in settings |
-| Settings | Settings |
-| Workout | Workout picker (free ride, x count **Plan · …** rows, optional **Leave training plan**, then library workouts with sparklines) |
-| Quit | Quit confirm |
+| Ride together | Open the ride-together hub |
+| Stats | Expand or collapse Progress, Metrics, and Trends |
 | Progress | Progress screen |
 | Metrics | Metrics screen |
 | Trends | Trends screen |
+| Settings | Settings |
+| Quit | Quit confirm |
 
 The Metrics page lists lifetime totals (rides, distance, time, ascent,
 fish, golden fish, best combo, streak, record rides), remembered routes,
@@ -588,7 +611,7 @@ shows phenotype, CP, W′, peak powers, heart-zone method, and cardiac-drift
 rollups. Up and down move. Back returns to the title. A full list stops at
 48 lines and ends with More.
 
-The **Trends** screen sits on the title menu after Metrics. A custom chart
+The **Trends** screen opens from the title **Stats** group, after Metrics. A custom chart
 well at the top plots the last ten logged rides as zone-coloured power bars,
 with an aerobic **EF** sparkline and a dashed **FTP** reference when
 `settings.toml` has `ftp_w`. The coloured headline reflects whether recent
@@ -600,7 +623,19 @@ the chart so the title card fits the 1280×800 frame without clipping.
 
 ### Settings (pause menu)
 
-An **Announcer** row sits in Settings under Audio & display: Off, Male, Male reduced, Female, Female reduced. Default Male. **Announcer volume** is the coach level, default 95. See [voice.md](voice.md).
+Settings is an accordion. Section headers stay non-focusable for D-pad and keyboard. Each header shows an 18 px `▶` when collapsed and `▼` when expanded, in `mist`. Exactly one section is expanded: the one that contains the focused row. Collapsed sections show the header and hide their rows. Rows in the open section indent under the header. Down and Up still move across settings rows and skip headers. Moving onto a row in the next section expands that section and collapses the previous one. Opening Settings focuses Trainer and expands Hardware. Back from Trainer pairing, Heart rate, or Cast to TV returns to that row, so that section is expanded. A mouse click on a collapsed header expands that section and focuses its first row.
+
+Groups, top to bottom:
+
+- **Hardware:** Trainer, Resistance follows the road, Trainer difficulty, Heart rate, Zwift controllers, OpenBikeControl
+- **Rider & zones:** Rider weight, Bike weight, FTP, Resting HR, Max HR, Threshold HR
+- **Ride:** Time of day, Weather, Other riders, Bot riders, Bot power, Fish and powerups, Ghost
+- **Display:** Full screen, View distance, Minimap
+- **Audio:** Music volume, Ambient sound, Sound effects, Rider breathing, Music folder
+- **Announcer:** Announcer (Off, Male, Male reduced, Female, Female reduced; default Male), Announcer volume (default 95). See [voice.md](voice.md).
+- **Connections:** Companion dashboard, Cast to TV, Cast delay, Strava, Strava auto-upload, Open rides folder
+
+The mockup PNGs and the short row table below are historical pictures of an earlier menu.
 
 ![Settings](img/ui/settings-default.png)
 
@@ -622,7 +657,7 @@ Rider weight changed mid-ride: the amber line says when it applies.
 
 The companion dashboard could not start: the reason replaces the address. Keyboard glyphs.
 
-Rows, top to bottom. First row at y 108.
+Historical row sample from that earlier menu. First row at y 108.
 
 | Row | Kind | Range, step, default | Explanation line |
 | --- | --- | --- | --- |
@@ -702,6 +737,22 @@ resistance control` or `Power only, no resistance control`.
 Searching tips: `Wake the trainer: turn the pedals a few times.` `Close
 other apps or bike computers that may hold the connection.` `A trainer
 talks to one controller at a time.`
+
+### Heart rate pairing
+
+The Heart rate page uses the same device-row layout as trainer pairing.
+Discovered straps sort strongest first. Action rows at the bottom are
+**Try again**, then **Forget this strap**. Try again asks the shared
+scanner to keep discovering on the existing heart link, without clearing
+the remembered strap or dropping the trainer. Forget only drops the saved
+id and name. While the settings overlay is open, the menu redraws each
+frame so late discoveries appear without a key press.
+
+| Focus lands on | Accept |
+| --- | --- |
+| A discovered strap | Connect and remember that strap |
+| Try again | Keep discovering on the existing strap link |
+| Forget this strap | Forget the remembered strap and disconnect |
 
 ### Confirm dialog
 
@@ -959,6 +1010,13 @@ The buttons keep a 56 px minimum height so a thumb can hit them.
 - **A** selects, switches a toggle, or opens. **B** goes back one level.
   **Menu** opens the pause menu from the ride and closes every menu back
   to the ride.
+- **Close:** every menu shows a `×` in the upper right. The hit target is
+  40 px. The mark is 24 px `mist`, `snow` on hover. A click does the same
+  thing as Back. On the title, that collapses an open Rider or Stats group
+  and otherwise does nothing. On a confirm, it is the safe choice. The
+  control is pointer-only and stays out of the D-pad focus order. On
+  Settings, if the dashboard QR sits on the panel, the `×` moves left of
+  the QR.
 - **Keyboard:** arrow keys, `Enter`, `Esc`. `F11` toggles full screen
   anywhere.
 - **OpenBikeControl:** Up and Down move, Left and Right change a value,
@@ -974,8 +1032,8 @@ The buttons keep a 56 px minimum height so a thumb can hit them.
 
 | Screen | Focus lands on | B does |
 | --- | --- | --- |
-| Title | `Start ride`; after a sub-screen, the item that opened it | Nothing. Quitting is the `Quit` item |
-| Settings | `Trainer`; after pairing, `Trainer`; after a cancelled dialog, the row that opened it | Back to the ride (or the title) |
+| Title | `Start ride`; after a sub-screen, the item that opened it | Collapse open Rider or Stats groups; otherwise nothing. Quitting is the `Quit` item |
+| Settings | `Trainer`; after pairing, `Trainer`; after Heart rate or Cast to TV, that row; after a cancelled dialog, the row that opened it. The section that holds the focused row is expanded. | Back to the ride (or the title) |
 | Pairing: searching | `Use the simulated rider` | Back to settings; the search goes on |
 | Pairing: found | The strongest trainer, when the first one appears and the rider has not moved focus | Back |
 | Pairing: connecting | Stays on the chosen trainer | Back; the connection attempt continues |

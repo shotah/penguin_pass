@@ -44,17 +44,19 @@ desktop's player zip. The export job runs on generic Linux
 (`ubuntu-26.04`) via the shared `.github/actions/godot-export` composite
 action and `tools/export-player.sh` (the same path as
 `.github/workflows/flatpak.yml`). All three workflows share one cached
-Linux Godot 4.7.2 editor and export templates archive
-(`godot-4.7.2-stable-linux-x86_64-editor-and-templates`). A tag attaches
-that zip to the GitHub Release. When that workflow creates the
+Linux Godot editor and export templates tree under
+`tools/godot/<version>/`, keyed from [`tools/godot-version`](../tools/godot-version)
+(`godot-<version>-stable-linux-x86_64-editor-and-templates`). A tag
+attaches that zip to the GitHub Release. When that workflow creates the
 release, the body is the same commit changelog as the other tag jobs;
 a later upload onto an existing release does not change the body.
 Neither cross-desktop workflow updates the Flatpak `latest` prerelease.
 
 ## Export keys checked in the 4.7.2 editor binary
 
-The Linux editor `tools/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64`
-contains these strings, so they are real preset keys:
+The Linux editor from `./x fetch` (`tools/godot/current/`, resolved via
+[`tools/godot-version`](../tools/godot-version)) contains these strings,
+so they are real preset keys:
 
 - `platform` values `Windows Desktop` and `macOS`
 - `binary_format/architecture`, and the macOS choices `universal,x86_64,arm64`

@@ -43,12 +43,12 @@ pub enum MainRow {
     Arcade,
     /// Best-lap ghost.
     Ghost,
-    /// Corner course plan on the ride HUD.
-    Minimap,
     /// Full screen toggle.
     Fullscreen,
     /// Terrain view distance around the rider.
     ViewDistance,
+    /// Corner course plan on the ride HUD.
+    Minimap,
     /// Music volume.
     MusicVolume,
     /// Ambient sound volume.
@@ -57,12 +57,12 @@ pub enum MainRow {
     EffectsVolume,
     /// Rider breathing sound.
     RiderBreathing,
+    /// Custom music folder.
+    MusicFolder,
     /// Spoken ride cues (coach announcer).
     Announcer,
     /// Coach announcer volume.
     AnnouncerVolume,
-    /// Custom music folder.
-    MusicFolder,
     /// Companion dashboard.
     Dashboard,
     /// Google Cast TV streaming.
@@ -99,16 +99,16 @@ impl MainRow {
         MainRow::BotPower,
         MainRow::Arcade,
         MainRow::Ghost,
-        MainRow::Minimap,
         MainRow::Fullscreen,
         MainRow::ViewDistance,
+        MainRow::Minimap,
         MainRow::MusicVolume,
         MainRow::AmbientVolume,
         MainRow::EffectsVolume,
         MainRow::RiderBreathing,
+        MainRow::MusicFolder,
         MainRow::Announcer,
         MainRow::AnnouncerVolume,
-        MainRow::MusicFolder,
         MainRow::Dashboard,
         MainRow::CastTv,
         MainRow::CastDelay,
@@ -161,7 +161,7 @@ pub(crate) const SECTIONS: &[(&str, &[MainRow])] = &[
         ],
     ),
     (
-        "World & ride",
+        "Ride",
         &[
             MainRow::TimeOfDay,
             MainRow::Weather,
@@ -170,25 +170,25 @@ pub(crate) const SECTIONS: &[(&str, &[MainRow])] = &[
             MainRow::BotPower,
             MainRow::Arcade,
             MainRow::Ghost,
-            MainRow::Minimap,
         ],
     ),
     (
-        "Audio & display",
+        "Display",
+        &[MainRow::Fullscreen, MainRow::ViewDistance, MainRow::Minimap],
+    ),
+    (
+        "Audio",
         &[
-            MainRow::Fullscreen,
-            MainRow::ViewDistance,
             MainRow::MusicVolume,
             MainRow::AmbientVolume,
             MainRow::EffectsVolume,
             MainRow::RiderBreathing,
-            MainRow::Announcer,
-            MainRow::AnnouncerVolume,
             MainRow::MusicFolder,
         ],
     ),
+    ("Announcer", &[MainRow::Announcer, MainRow::AnnouncerVolume]),
     (
-        "Connected & files",
+        "Connections",
         &[
             MainRow::Dashboard,
             MainRow::CastTv,
@@ -200,13 +200,15 @@ pub(crate) const SECTIONS: &[(&str, &[MainRow])] = &[
     ),
 ];
 
-/// Lines on the main page, including one header per section.
+/// Fully expanded main-page line count: every section header plus every row.
+/// Godot sizes the row pool from this maximum.
 #[must_use]
 pub fn main_display_count() -> usize {
     SECTIONS.iter().map(|(_, rows)| 1 + rows.len()).sum()
 }
 
-/// Display line for a focusable row. The line is never a section header.
+/// Display line for a focusable row on the fully expanded list.
+/// The line is never a section header. Accordion lookup uses `MenuState`.
 #[must_use]
 pub fn display_index(row: MainRow) -> usize {
     let mut display = 0;
@@ -222,20 +224,57 @@ pub fn display_index(row: MainRow) -> usize {
     display
 }
 
-/// Focusable row at a display line. `None` when that line is a header or past the end.
+/// Section that contains `row`.
 #[must_use]
-pub(crate) fn row_at_display(display_index: usize) -> Option<MainRow> {
+pub(crate) fn section_index(row: MainRow) -> usize {
+    SECTIONS
+        .iter()
+        .position(|(_, rows)| rows.contains(&row))
+        .expect("main row in a section")
+}
+
+/// Accordion line count when `expanded` is the open section.
+#[must_use]
+pub(crate) fn accordion_display_count(expanded: usize) -> usize {
+    SECTIONS.len()
+        + SECTIONS
+            .get(expanded)
+            .map(|(_, rows)| rows.len())
+            .unwrap_or(0)
+}
+
+/// Focusable row at an accordion display line. `None` when that line is a header or past the end.
+#[must_use]
+pub(crate) fn accordion_row_at_display(display_index: usize, expanded: usize) -> Option<MainRow> {
     let mut display = 0;
-    for (_, rows) in SECTIONS {
+    for (section, (_, rows)) in SECTIONS.iter().enumerate() {
         if display == display_index {
             return None;
         }
         display += 1;
-        for row in *rows {
-            if display == display_index {
-                return Some(*row);
+        if section == expanded {
+            for row in *rows {
+                if display == display_index {
+                    return Some(*row);
+                }
+                display += 1;
             }
-            display += 1;
+        }
+    }
+    None
+}
+
+/// Section whose header sits at this accordion display line.
+#[must_use]
+pub(crate) fn accordion_header_section(display_index: usize, expanded: usize) -> Option<usize> {
+    let mut display = 0;
+    for (section, (_, rows)) in SECTIONS.iter().enumerate() {
+        if display == display_index {
+            return Some(section);
+        }
+        display += 1;
+        if section == expanded {
+            display += rows.len();
         }
     }
     None
@@ -280,6 +319,8 @@ pub enum Action {
     OpenHeart,
     /// Connect the strap with this id.
     ConnectHeart(String),
+    /// Drop the strap link and scan again without forgetting.
+    RetryHeart,
     /// Forget the remembered strap.
     ForgetHeart,
     /// Connect, cancel, or disconnect Strava.
@@ -407,6 +448,9 @@ pub struct MenuView {
     /// Parallel to [`Self::lines`]. `true` is a section header, which is not focusable.
     /// Non-main pages are empty or all `false`.
     pub headers: Vec<bool>,
+    /// Parallel to [`Self::lines`]. Accordion header state: `Some(false)` collapsed,
+    /// `Some(true)` expanded. `None` on a normal row or a non-main page.
+    pub disclosure: Vec<Option<bool>>,
     /// Explanation under the rows.
     pub detail: String,
     /// Highlighted row.

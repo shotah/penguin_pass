@@ -11,6 +11,8 @@ set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")" && pwd)
 cd "$ROOT"
+# shellcheck source=tools/godot-env.sh
+source "$ROOT/tools/godot-env.sh"
 
 IMAGE=${IMAGE:-penguin-pass-toolbox}
 CARGO_VOLUME=penguin-pass-cargo
@@ -192,7 +194,7 @@ fill_godot_cmd() {
 
 refresh_extension_list() {
     # Script mode loads only the extensions named in .godot/extension_list.cfg.
-    # `godot --import` is what normally writes that file, but Godot 4.7.2's
+    # `godot --import` is what normally writes that file, but Godot's
     # flatpak aborts (exit 134) while loading editor docks after the scan.
     # The gdext book says to write this one-line list when the editor has
     # not generated it. Refresh it from the .gdextension files on each run.
@@ -493,14 +495,6 @@ EOF
     fi
 }
 
-GODOT_VERSION=4.7.2
-GODOT_TAG="${GODOT_VERSION}-stable"
-GODOT_DIR="$ROOT/tools/godot/${GODOT_VERSION}"
-GODOT_BASE_URL="https://github.com/godotengine/godot/releases/download/${GODOT_TAG}"
-GODOT_EDITOR_ZIP="Godot_v${GODOT_TAG}_linux.x86_64.zip"
-GODOT_TEMPLATES_TPZ="Godot_v${GODOT_TAG}_export_templates.tpz"
-GODOT_BIN="$GODOT_DIR/Godot_v${GODOT_TAG}_linux.x86_64"
-
 download_godot_sums() {
     mkdir -p "$GODOT_DIR"
     curl -fsSL -o "$GODOT_DIR/SHA512-SUMS.txt" "${GODOT_BASE_URL}/SHA512-SUMS.txt"
@@ -536,12 +530,14 @@ ensure_godot_archive() {
 
 ensure_godot_editor() {
     if [[ -x "$GODOT_BIN" ]]; then
+        godot_refresh_current_link
         return 0
     fi
     download_godot_sums
     ensure_godot_archive "$GODOT_EDITOR_ZIP"
     unzip -qo "$GODOT_DIR/$GODOT_EDITOR_ZIP" -d "$GODOT_DIR"
     chmod +x "$GODOT_BIN"
+    godot_refresh_current_link
 }
 
 ensure_godot_templates() {
@@ -610,6 +606,7 @@ cmd_fetch() {
     fi
     grep -q "^${GODOT_VERSION}.stable" "$GODOT_DIR/templates/version.txt"
     ensure_godot_licenses
+    godot_refresh_current_link
     echo "fetch: editor $GODOT_BIN"
     echo "fetch: release template $release"
     echo "fetch: debug template $debug"

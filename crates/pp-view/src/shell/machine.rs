@@ -4,8 +4,9 @@ use crate::cursor::{ListIndexMoveMode, move_list_index};
 use crate::menu::{Action, Command, MenuState, Snapshot};
 
 use super::rows::{
-    GENERATOR_FIELDS, PauseRow, TitleRow, course_picker_row_count, generator_field_row,
-    pause_detail, pause_row_count, pause_row_kinds, pause_rows, row,
+    GENERATOR_FIELDS, PauseRow, TitleEntry, TitleGroup, TitleRow, course_picker_row_count,
+    disclosure_row, generator_field_row, indent_row, pause_detail, pause_row_count,
+    pause_row_kinds, pause_rows, row, title_entry_for_label, visible_title_entries,
 };
 use super::types::{
     CourseCard, Screen, ShellEffect, ShellNet, ShellRow, ShellView, WorkoutEntry, course_card_facts,
@@ -16,6 +17,12 @@ use super::types::{
 pub struct Shell {
     screen: Screen,
     title_index: usize,
+    /// Rider accordion on the title. Starts collapsed.
+    title_rider_open: bool,
+    /// Stats accordion on the title. Starts collapsed.
+    title_stats_open: bool,
+    /// Title destination that opened the current sub-screen, if any.
+    title_return_row: Option<TitleRow>,
     pause_index: usize,
     summary_index: usize,
     course_index: usize,
@@ -63,6 +70,9 @@ impl Default for Shell {
         Self {
             screen: Screen::Title,
             title_index: 0,
+            title_rider_open: false,
+            title_stats_open: false,
+            title_return_row: None,
             pause_index: 0,
             summary_index: 0,
             course_index: 0,
@@ -133,7 +143,11 @@ impl Shell {
     /// Move the highlight when the pointer is over a row.
     pub fn hover(&mut self, index: usize) {
         match self.screen {
-            Screen::Title => self.title_index = index.min(TitleRow::ALL.len() - 1),
+            Screen::Title => {
+                let last = self.title_visible_entries().len().saturating_sub(1);
+                self.title_index = index.min(last);
+                self.collapse_title_groups_outside_focus();
+            }
             Screen::Pause => {
                 let last = pause_row_count(&self.net, self.workout_active).saturating_sub(1);
                 self.pause_index = index.min(last);
@@ -315,6 +329,24 @@ impl Shell {
         self.pause_index = index.min(last);
     }
 
+    /// Expand the owning title group if needed and focus that visible label.
+    /// Returns false when the label is missing.
+    pub fn focus_title_label(&mut self, label: &str) -> bool {
+        let Some(entry) = title_entry_for_label(label) else {
+            return false;
+        };
+        if let TitleEntry::Row(row) = entry
+            && let Some(group) = row.group()
+        {
+            self.set_title_group_open(group, true);
+        }
+        let Some(index) = self.title_visible_index(entry) else {
+            return false;
+        };
+        self.title_index = index;
+        true
+    }
+
     /// Race result lines on the summary screen.
     pub fn set_summary_results(&mut self, lines: Vec<String>) {
         self.summary_results = lines;
@@ -328,11 +360,11 @@ impl Shell {
     /// Settings closed. Back to the title or the pause menu.
     pub fn leave_settings(&mut self) {
         self.menu.close();
-        self.screen = if self.settings_from_title {
-            Screen::Title
+        if self.settings_from_title {
+            self.return_to_title();
         } else {
-            Screen::Pause
-        };
+            self.screen = Screen::Pause;
+        }
     }
 
     /// Open settings the way the smoke test does, from a ride.
@@ -369,11 +401,11 @@ impl Shell {
                 | Screen::Workout
                 | Screen::RiderBike
         ) {
-            self.screen = if self.settings_from_title {
-                Screen::Title
+            if self.settings_from_title {
+                self.return_to_title();
             } else {
-                Screen::Pause
-            };
+                self.screen = Screen::Pause;
+            }
             return;
         }
         if self.screen != Screen::Title && self.screen != Screen::Summary {
@@ -389,9 +421,6 @@ impl Shell {
         snap: &Snapshot,
         courses: &[CourseCard],
     ) -> ShellEffect {
-        if command == Command::Back && matches!(self.screen, Screen::Title) {
-            return ShellEffect::None;
-        }
         match self.screen {
             Screen::Title => self.title_command(command, fresh, courses.len()),
             Screen::Riding => {
@@ -630,74 +659,110 @@ impl Shell {
     }
 
     fn title_command(&mut self, command: Command, fresh: bool, _courses: usize) -> ShellEffect {
-        let count = TitleRow::ALL.len();
+        self.clamp_title_index();
+        let count = self.title_visible_entries().len();
         match command {
-            Command::Up => move_focus(&mut self.title_index, count, false, fresh),
-            Command::Down => move_focus(&mut self.title_index, count, true, fresh),
+            Command::Up => {
+                move_focus(&mut self.title_index, count, false, fresh);
+                self.collapse_title_groups_outside_focus();
+            }
+            Command::Down => {
+                move_focus(&mut self.title_index, count, true, fresh);
+                self.collapse_title_groups_outside_focus();
+            }
             Command::Accept => {
-                let Some(row) = TitleRow::ALL.get(self.title_index).copied() else {
+                let Some(entry) = self.focused_title_entry() else {
                     return ShellEffect::None;
                 };
-                match row {
-                    TitleRow::StartRide => {
-                        self.screen = Screen::Riding;
-                        return ShellEffect::BeginRide;
+                match entry {
+                    TitleEntry::Group(group) => {
+                        let open = !self.title_group_open(group);
+                        self.set_title_group_open(group, open);
                     }
-                    TitleRow::RideTogether => return ShellEffect::OpenTogether,
-                    TitleRow::Course => {
-                        self.screen = Screen::Course;
-                    }
-                    TitleRow::Trainer => {
-                        self.settings_from_title = true;
-                        self.screen = Screen::Settings;
-                        self.menu.open_pairing();
-                        return ShellEffect::Menu(Action::Scan);
-                    }
-                    TitleRow::HeartRate => {
-                        self.settings_from_title = true;
-                        self.screen = Screen::Settings;
-                        self.menu.open_heart();
-                        return ShellEffect::Menu(Action::OpenHeart);
-                    }
-                    TitleRow::Settings => {
-                        self.settings_from_title = true;
-                        self.screen = Screen::Settings;
-                        self.menu.open_main();
-                    }
-                    TitleRow::Workout => {
-                        self.settings_from_title = true;
-                        self.workout_index = 0;
-                        self.screen = Screen::Workout;
-                    }
-                    TitleRow::RiderBike => {
-                        self.settings_from_title = true;
-                        self.rider_bike_index = 0;
-                        self.screen = Screen::RiderBike;
-                    }
-                    TitleRow::Quit => {
-                        self.screen = Screen::ConfirmQuit;
-                        self.confirm_index = 0;
-                    }
-                    TitleRow::Progress => {
-                        self.settings_from_title = true;
-                        self.progress_index = 0;
-                        self.screen = Screen::Progress;
-                    }
-                    TitleRow::Metrics => {
-                        self.settings_from_title = true;
-                        self.metrics_index = first_selectable(&self.metrics_rows);
-                        self.screen = Screen::Metrics;
-                    }
-                    TitleRow::Trends => {
-                        self.settings_from_title = true;
-                        self.trends_index = first_selectable(&self.trends_rows);
-                        self.screen = Screen::Trends;
-                    }
+                    TitleEntry::Row(row) => return self.open_title_row(row),
                 }
             }
-            Command::Back | Command::Left | Command::Right => {}
+            Command::Right => {
+                if let Some(TitleEntry::Group(group)) = self.focused_title_entry() {
+                    self.set_title_group_open(group, true);
+                }
+            }
+            Command::Left => self.collapse_focused_title_group(),
+            Command::Back => self.collapse_title_groups_from_back(),
         }
         ShellEffect::None
+    }
+
+    fn open_title_row(&mut self, row: TitleRow) -> ShellEffect {
+        self.title_return_row = Some(row);
+        match row {
+            TitleRow::StartRide => {
+                self.title_return_row = None;
+                self.screen = Screen::Riding;
+                ShellEffect::BeginRide
+            }
+            TitleRow::RideTogether => {
+                self.title_return_row = None;
+                ShellEffect::OpenTogether
+            }
+            TitleRow::Course => {
+                self.screen = Screen::Course;
+                ShellEffect::None
+            }
+            TitleRow::Trainer => {
+                self.settings_from_title = true;
+                self.screen = Screen::Settings;
+                self.menu.open_pairing();
+                ShellEffect::Menu(Action::Scan)
+            }
+            TitleRow::HeartRate => {
+                self.settings_from_title = true;
+                self.screen = Screen::Settings;
+                self.menu.open_heart();
+                ShellEffect::Menu(Action::OpenHeart)
+            }
+            TitleRow::Settings => {
+                self.settings_from_title = true;
+                self.screen = Screen::Settings;
+                self.menu.open_main();
+                ShellEffect::None
+            }
+            TitleRow::Workout => {
+                self.settings_from_title = true;
+                self.workout_index = 0;
+                self.screen = Screen::Workout;
+                ShellEffect::None
+            }
+            TitleRow::RiderBike => {
+                self.settings_from_title = true;
+                self.rider_bike_index = 0;
+                self.screen = Screen::RiderBike;
+                ShellEffect::None
+            }
+            TitleRow::Quit => {
+                self.screen = Screen::ConfirmQuit;
+                self.confirm_index = 0;
+                ShellEffect::None
+            }
+            TitleRow::Progress => {
+                self.settings_from_title = true;
+                self.progress_index = 0;
+                self.screen = Screen::Progress;
+                ShellEffect::None
+            }
+            TitleRow::Metrics => {
+                self.settings_from_title = true;
+                self.metrics_index = first_selectable(&self.metrics_rows);
+                self.screen = Screen::Metrics;
+                ShellEffect::None
+            }
+            TitleRow::Trends => {
+                self.settings_from_title = true;
+                self.trends_index = first_selectable(&self.trends_rows);
+                self.screen = Screen::Trends;
+                ShellEffect::None
+            }
+        }
     }
 
     fn pause_command(&mut self, command: Command, fresh: bool, _snap: &Snapshot) -> ShellEffect {
@@ -807,7 +872,7 @@ impl Shell {
                 };
             }
             Command::Back => {
-                self.screen = Screen::Title;
+                self.return_to_title();
             }
         }
         ShellEffect::None
@@ -837,12 +902,12 @@ impl Shell {
 
     fn settings_command(&mut self, command: Command, snap: &Snapshot) -> ShellEffect {
         let action = self.menu.handle(command, snap);
-        if self.menu.page() == crate::menu::Page::Main && !self.menu.open {
-            self.screen = if self.settings_from_title {
-                Screen::Title
+        if !self.menu.open {
+            if self.settings_from_title {
+                self.return_to_title();
             } else {
-                Screen::Pause
-            };
+                self.screen = Screen::Pause;
+            }
         }
         ShellEffect::Menu(action)
     }
@@ -853,22 +918,22 @@ impl Shell {
                 self.confirm_index = if self.confirm_index == 0 { 1 } else { 0 };
             }
             Command::Back => {
-                self.screen = if end_ride {
-                    Screen::Pause
+                if end_ride {
+                    self.screen = Screen::Pause;
                 } else {
-                    Screen::Title
-                };
+                    self.return_to_title();
+                }
                 self.confirm_index = 0;
             }
             Command::Accept => {
                 let yes = self.confirm_index == 1;
                 self.confirm_index = 0;
                 if !yes {
-                    self.screen = if end_ride {
-                        Screen::Pause
+                    if end_ride {
+                        self.screen = Screen::Pause;
                     } else {
-                        Screen::Title
-                    };
+                        self.return_to_title();
+                    }
                     return ShellEffect::None;
                 }
                 if end_ride {
@@ -888,11 +953,11 @@ impl Shell {
             Command::Up => move_focus(&mut self.progress_index, count, false, fresh),
             Command::Down => move_focus(&mut self.progress_index, count, true, fresh),
             Command::Back | Command::Accept => {
-                self.screen = if self.settings_from_title {
-                    Screen::Title
+                if self.settings_from_title {
+                    self.return_to_title();
                 } else {
-                    Screen::Pause
-                };
+                    self.screen = Screen::Pause;
+                }
             }
             Command::Left | Command::Right => {}
         }
@@ -910,11 +975,11 @@ impl Shell {
                     next_selectable(&self.metrics_rows, self.metrics_index, true, fresh);
             }
             Command::Back | Command::Accept => {
-                self.screen = if self.settings_from_title {
-                    Screen::Title
+                if self.settings_from_title {
+                    self.return_to_title();
                 } else {
-                    Screen::Pause
-                };
+                    self.screen = Screen::Pause;
+                }
             }
             Command::Left | Command::Right => {}
         }
@@ -932,11 +997,11 @@ impl Shell {
                     next_selectable(&self.trends_rows, self.trends_index, true, fresh);
             }
             Command::Back | Command::Accept => {
-                self.screen = if self.settings_from_title {
-                    Screen::Title
+                if self.settings_from_title {
+                    self.return_to_title();
                 } else {
-                    Screen::Pause
-                };
+                    self.screen = Screen::Pause;
+                }
             }
             Command::Left | Command::Right => {}
         }
@@ -949,11 +1014,11 @@ impl Shell {
             Command::Up => move_focus(&mut self.workout_index, count, false, fresh),
             Command::Down => move_focus(&mut self.workout_index, count, true, fresh),
             Command::Back => {
-                self.screen = if self.settings_from_title {
-                    Screen::Title
+                if self.settings_from_title {
+                    self.return_to_title();
                 } else {
-                    Screen::Pause
-                };
+                    self.screen = Screen::Pause;
+                }
             }
             Command::Accept => {
                 let index = self.workout_index.min(count - 1);
@@ -963,6 +1028,7 @@ impl Shell {
                     .cloned()
                     .unwrap_or(WorkoutEntry::FreeRide);
                 self.screen = Screen::Title;
+                self.title_return_row = None;
                 self.title_index = 0;
                 return match entry {
                     WorkoutEntry::FreeRide => ShellEffect::SelectWorkout(None),
@@ -982,8 +1048,8 @@ impl Shell {
             Command::Down => move_focus(&mut self.summary_index, count, true, fresh),
             Command::Left | Command::Right => {}
             Command::Back => {
+                self.reset_title_rail();
                 self.screen = Screen::Title;
-                self.title_index = 0;
                 return ShellEffect::BackToTitle;
             }
             Command::Accept => match self.summary_index {
@@ -992,8 +1058,8 @@ impl Shell {
                     return ShellEffect::RideAgain;
                 }
                 1 => {
+                    self.reset_title_rail();
                     self.screen = Screen::Title;
-                    self.title_index = 0;
                     return ShellEffect::BackToTitle;
                 }
                 2 => return ShellEffect::OpenRides,
@@ -1030,7 +1096,7 @@ impl Shell {
             Command::Up => move_focus(&mut self.course_index, total, false, fresh),
             Command::Down => move_focus(&mut self.course_index, total, true, fresh),
             Command::Back => {
-                self.screen = Screen::Title;
+                self.return_to_title();
             }
             Command::Accept => {
                 let index = self.course_index.min(total.saturating_sub(1));
@@ -1041,7 +1107,7 @@ impl Shell {
                 if courses.get(index).is_some_and(|card| card.generator) {
                     return ShellEffect::OpenGeneratorEditor(index);
                 }
-                self.screen = Screen::Title;
+                self.return_to_title();
                 return ShellEffect::PickCourse(index);
             }
             Command::Left | Command::Right => {
@@ -1076,8 +1142,8 @@ impl Shell {
                 if self.course_index >= start_at {
                     let index = self.generator_catalog_index;
                     let choice = self.generator_draft.clone().expect("generator draft");
-                    self.screen = Screen::Title;
                     self.close_generator_editor();
+                    self.return_to_title();
                     return ShellEffect::CommitGenerator { index, choice };
                 }
             }
@@ -1096,26 +1162,141 @@ impl Shell {
     }
 
     fn title_rows(&self, course: &str, trainer: &str, heart: &str) -> Vec<ShellRow> {
-        TitleRow::ALL
-            .iter()
-            .map(|&kind| match kind {
-                TitleRow::StartRide => row("Start ride", ""),
-                TitleRow::Course => row("Course", course),
-                TitleRow::Workout => row("Workout", &self.workout_name),
-                TitleRow::RiderBike => row(
-                    "Rider & bike",
-                    &format!("{} · {}", self.rider_name, self.kit_name),
-                ),
-                TitleRow::RideTogether => row("Ride together", ""),
-                TitleRow::Trainer => row("Trainer", trainer),
-                TitleRow::HeartRate => row("Heart rate", heart),
-                TitleRow::Progress => row("Progress", ""),
-                TitleRow::Metrics => row("Metrics", ""),
-                TitleRow::Trends => row("Trends", ""),
-                TitleRow::Settings => row("Settings", ""),
-                TitleRow::Quit => row("Quit", ""),
+        let rider_glance = format!("{} · {}", self.rider_name, self.kit_name);
+        self.title_visible_entries()
+            .into_iter()
+            .map(|entry| match entry {
+                TitleEntry::Group(TitleGroup::Rider) => {
+                    disclosure_row("Rider", &rider_glance, self.title_rider_open)
+                }
+                TitleEntry::Group(TitleGroup::Stats) => {
+                    disclosure_row("Stats", "", self.title_stats_open)
+                }
+                TitleEntry::Row(TitleRow::StartRide) => row("Start ride", ""),
+                TitleEntry::Row(TitleRow::Course) => row("Course", course),
+                TitleEntry::Row(TitleRow::Workout) => row("Workout", &self.workout_name),
+                TitleEntry::Row(TitleRow::RiderBike) => indent_row("Rider & bike", &rider_glance),
+                TitleEntry::Row(TitleRow::RideTogether) => row("Ride together", ""),
+                TitleEntry::Row(TitleRow::Trainer) => indent_row("Trainer", trainer),
+                TitleEntry::Row(TitleRow::HeartRate) => indent_row("Heart rate", heart),
+                TitleEntry::Row(TitleRow::Progress) => indent_row("Progress", ""),
+                TitleEntry::Row(TitleRow::Metrics) => indent_row("Metrics", ""),
+                TitleEntry::Row(TitleRow::Trends) => indent_row("Trends", ""),
+                TitleEntry::Row(TitleRow::Settings) => row("Settings", ""),
+                TitleEntry::Row(TitleRow::Quit) => row("Quit", ""),
             })
             .collect()
+    }
+
+    fn title_visible_entries(&self) -> Vec<TitleEntry> {
+        visible_title_entries(self.title_rider_open, self.title_stats_open)
+    }
+
+    fn title_group_open(&self, group: TitleGroup) -> bool {
+        match group {
+            TitleGroup::Rider => self.title_rider_open,
+            TitleGroup::Stats => self.title_stats_open,
+        }
+    }
+
+    fn set_title_group_open(&mut self, group: TitleGroup, open: bool) {
+        match group {
+            TitleGroup::Rider => self.title_rider_open = open,
+            TitleGroup::Stats => self.title_stats_open = open,
+        }
+    }
+
+    fn focused_title_entry(&self) -> Option<TitleEntry> {
+        self.title_visible_entries().get(self.title_index).copied()
+    }
+
+    fn title_visible_index(&self, entry: TitleEntry) -> Option<usize> {
+        self.title_visible_entries()
+            .iter()
+            .position(|&visible| visible == entry)
+    }
+
+    fn clamp_title_index(&mut self) {
+        let last = self.title_visible_entries().len().saturating_sub(1);
+        self.title_index = self.title_index.min(last);
+    }
+
+    fn collapse_title_groups_outside_focus(&mut self) {
+        let Some(focused) = self.focused_title_entry() else {
+            return;
+        };
+        for &group in TitleGroup::ALL {
+            if self.title_group_open(group) && !focused.in_group(group) {
+                self.set_title_group_open(group, false);
+            }
+        }
+        if let Some(index) = self.title_visible_index(focused) {
+            self.title_index = index;
+        } else {
+            self.clamp_title_index();
+        }
+    }
+
+    fn collapse_focused_title_group(&mut self) {
+        let Some(focused) = self.focused_title_entry() else {
+            return;
+        };
+        let group = match focused {
+            TitleEntry::Group(group) => group,
+            TitleEntry::Row(row) => match row.group() {
+                Some(group) => group,
+                None => return,
+            },
+        };
+        if !self.title_group_open(group) {
+            return;
+        }
+        self.set_title_group_open(group, false);
+        if let Some(index) = self.title_visible_index(TitleEntry::Group(group)) {
+            self.title_index = index;
+        }
+    }
+
+    fn collapse_title_groups_from_back(&mut self) {
+        if !self.title_rider_open && !self.title_stats_open {
+            return;
+        }
+        let land = match self.focused_title_entry() {
+            Some(TitleEntry::Row(row)) => row
+                .group()
+                .map(TitleEntry::Group)
+                .unwrap_or(TitleEntry::Row(row)),
+            Some(entry) => entry,
+            None => TitleEntry::Row(TitleRow::StartRide),
+        };
+        self.title_rider_open = false;
+        self.title_stats_open = false;
+        if let Some(index) = self.title_visible_index(land) {
+            self.title_index = index;
+        } else {
+            self.clamp_title_index();
+        }
+    }
+
+    fn return_to_title(&mut self) {
+        self.screen = Screen::Title;
+        if let Some(row) = self.title_return_row {
+            if let Some(group) = row.group() {
+                self.set_title_group_open(group, true);
+            }
+            if let Some(index) = self.title_visible_index(TitleEntry::Row(row)) {
+                self.title_index = index;
+            }
+        } else {
+            self.clamp_title_index();
+        }
+    }
+
+    fn reset_title_rail(&mut self) {
+        self.title_rider_open = false;
+        self.title_stats_open = false;
+        self.title_return_row = None;
+        self.title_index = 0;
     }
 }
 pub(crate) fn list_view(

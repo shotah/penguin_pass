@@ -468,6 +468,10 @@ pub(crate) fn plain_headers(len: usize) -> Vec<bool> {
     vec![false; len]
 }
 
+pub(crate) fn plain_disclosure(len: usize) -> Vec<Option<bool>> {
+    vec![None; len]
+}
+
 fn step_optional_hr(value: Option<u8>, increase: bool, start: u8, min: u8, max: u8) -> Option<u8> {
     match value {
         None => {

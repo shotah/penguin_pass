@@ -369,6 +369,8 @@ impl super::Game {
                     label: String::new(),
                     detail: String::new(),
                     header: false,
+                    disclosure: None,
+                    indent: false,
                 };
                 page.badges.len().max(1)
             ];

@@ -5,7 +5,9 @@ The playable scene is a Godot 4.7 project whose only authored scene is
 created in `Game.ready`. The `Game` implementation lives under
 `crates/pp-godot/src/game/`: `mod.rs` owns the node type; `node.rs` runs the
 frame loop (`ready`, `process`, input); `godot_api.rs` exposes every `#[func]`
-smoke and shot scripts call. Course load and world streaming are in `course.rs`;
+smoke and shot scripts call. Headless scripts focus a title row with
+`debug_focus_title_label`, which expands Rider or Stats when the label is a
+child. Course load and world streaming are in `course.rs`;
 pads and radios in `pads.rs` and `pads_game.rs`; the ride HUD step in
 `present.rs` and session helpers in `session.rs`; title/pause/course chrome in
 `shell/`; settings overlay input in `menu_overlay.rs`; toasts and segment

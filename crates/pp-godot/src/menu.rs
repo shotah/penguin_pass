@@ -10,8 +10,8 @@ use std::path::Path;
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
-    CanvasLayer, ColorRect, HBoxContainer, Image, ImageTexture, Label, Node3D, PanelContainer,
-    ScrollContainer, StyleBoxFlat, TextureRect, VBoxContainer,
+    Button, CanvasLayer, ColorRect, HBoxContainer, Image, ImageTexture, Label, Node3D,
+    PanelContainer, ScrollContainer, StyleBoxFlat, TextureRect, VBoxContainer,
 };
 use godot::global::HorizontalAlignment;
 
@@ -50,9 +50,12 @@ pub struct RideMenu {
     layer: Gd<CanvasLayer>,
     panel: Gd<PanelContainer>,
     shadow: Gd<PanelContainer>,
+    close: Gd<Button>,
     title: Gd<Label>,
     /// Left column. Section headers use this label alone.
     rows: Vec<Gd<Label>>,
+    /// Accordion arrow on a Settings section header.
+    marks: Vec<Gd<Label>>,
     /// Right column. Hidden when the line has no value.
     values: Vec<Gd<Label>>,
     /// Full view line for each row, including the value text.
@@ -121,6 +124,7 @@ impl RideMenu {
 
         let pool = pp_view::menu::main_display_count().max(32);
         let mut rows = Vec::with_capacity(pool);
+        let mut marks = Vec::with_capacity(pool);
         let mut values = Vec::with_capacity(pool);
         let mut row_lines = Vec::with_capacity(pool);
         let mut row_panels = Vec::with_capacity(pool);
@@ -129,6 +133,7 @@ impl RideMenu {
             let built = build_row(index);
             list.add_child(&built.panel);
             rows.push(built.left);
+            marks.push(built.mark);
             values.push(built.right);
             row_lines.push(String::new());
             bars.push(built.bars);
@@ -172,14 +177,19 @@ impl RideMenu {
         qr_card.add_child(&qr);
         layer.add_child(&qr_card);
 
+        let close = ui_rows::close_button("SettingsClose");
+        layer.add_child(&close);
+
         parent.add_child(&layer);
 
         Self {
             layer,
             panel,
             shadow,
+            close,
             title,
             rows,
+            marks,
             values,
             row_lines,
             row_panels,
@@ -223,12 +233,20 @@ impl RideMenu {
         self.state.hover(index);
     }
 
+    /// Click a Settings display line. True means a header opened and the
+    /// caller must not Accept.
+    pub fn click_main_display(&mut self, display_index: usize) -> bool {
+        self.state.click_main_display(display_index)
+    }
+
     /// Tell each row to report hover and a left click.
     pub fn bind_pointer(&mut self, game: &Gd<crate::game::Game>) {
         self.pointer_target = Some(game.clone());
         for (index, panel) in self.row_panels.iter().enumerate() {
             bind_row(&mut panel.clone(), index, game);
         }
+        let click = Callable::from_object_method(game, "on_menu_close");
+        let _ = self.close.connect(&StringName::from("pressed"), &click);
     }
 
     /// Status words on the Zwift and OpenBikeControl rows.
@@ -320,6 +338,13 @@ impl RideMenu {
         effect
     }
 
+    /// Redraw from the live session while the overlay is open.
+    pub fn refresh_if_open(&mut self, session: &mut Session) {
+        if self.is_open() {
+            self.refresh(session);
+        }
+    }
+
     /// Discovery and receiver replies arrive without a menu key press.
     pub fn refresh_cast(&mut self, cast: &CastSnapshot, session: &mut Session) {
         if self.is_open()
@@ -372,6 +397,10 @@ impl RideMenu {
                 self.save(session, path);
                 Effect::None
             }
+            Action::RetryHeart => {
+                session.retry_heart_rate();
+                Effect::None
+            }
             Action::ForgetHeart => {
                 session.forget_heart_rate();
                 self.save(session, path);
@@ -421,11 +450,15 @@ impl RideMenu {
         ui_style::style_label(&mut self.title, Role::Title);
         self.selected = view.selected;
         self.ensure_rows(view.lines.len());
+        let mut section_open = false;
         for index in 0..self.row_panels.len() {
             let Some(line) = view.lines.get(index) else {
                 self.row_panels[index].set_visible(false);
                 self.rows[index].set_visible(false);
                 self.values[index].set_visible(false);
+                if let Some(mark) = self.marks.get_mut(index) {
+                    mark.set_visible(false);
+                }
                 if let Some(stored) = self.row_lines.get_mut(index) {
                     stored.clear();
                 }
@@ -436,6 +469,7 @@ impl RideMenu {
                 *stored = line.clone();
             }
             let is_header = view.headers.get(index).copied().unwrap_or(false);
+            let disclosure = view.disclosure.get(index).copied().flatten();
             let focused = !is_header && index == view.selected;
             let (left_text, right_text) = split_line(line);
             let mut label = self.rows[index].clone();
@@ -444,14 +478,19 @@ impl RideMenu {
             panel.set_visible(true);
             label.set_visible(true);
             if is_header {
+                section_open = disclosure.unwrap_or(false);
                 label.set_text(left_text);
                 ui_style::style_label(&mut label, Role::Caption);
                 value.set_text("");
                 value.set_visible(false);
                 settings_row::apply_panel_style(&mut panel, false, Some(index));
                 panel.set_custom_minimum_size(Vector2::new(0.0, settings_row::HEADER_HEIGHT));
-                panel.set_mouse_filter(MouseFilter::IGNORE);
+                panel.set_mouse_filter(MouseFilter::PASS);
                 hide_bars(&mut self.bars[index]);
+                if let Some(mark) = self.marks.get_mut(index) {
+                    ui_rows::paint_disclosure(mark, disclosure, false, 0, true);
+                    mark.add_theme_color_override("font_color", ui_style::MIST);
+                }
             } else {
                 label.set_text(left_text);
                 ui_style::style_label(&mut label, Role::Row);
@@ -480,11 +519,14 @@ impl RideMenu {
                     value.set_text("");
                     value.set_visible(false);
                 }
-                settings_row::apply_panel_style(&mut panel, focused, None);
+                settings_row::apply_panel_style_indent(&mut panel, focused, None, section_open);
                 panel.set_custom_minimum_size(Vector2::new(0.0, settings_row::ROW_HEIGHT));
                 panel.set_mouse_filter(MouseFilter::PASS);
                 let level = view.bars.get(index).copied().flatten();
                 paint_bars(&mut self.bars[index], level, focused);
+                if let Some(mark) = self.marks.get_mut(index) {
+                    ui_rows::paint_disclosure(mark, None, focused, 0, false);
+                }
             }
         }
         self.detail.set_text(&view.detail);
@@ -501,7 +543,32 @@ impl RideMenu {
         // while their top moves to the short-page centre.
         self.place_panel(view);
         self.paint_qr(view);
+        self.place_close();
         self.reveal_focus(view.selected);
+    }
+
+    fn place_close(&mut self) {
+        ui_rows::place_close(
+            &mut self.close,
+            self.panel.get_position(),
+            self.panel.get_size(),
+        );
+        if !self.qr_card.is_visible() {
+            return;
+        }
+        let close_pos = self.close.get_position();
+        let close_end = close_pos.x + ui_rows::CLOSE_SIZE;
+        let qr_pos = self.qr_card.get_position();
+        let qr_end = qr_pos.x + self.qr_card.get_size().x;
+        let overlap_x = close_pos.x < qr_end && close_end > qr_pos.x;
+        let overlap_y = close_pos.y < qr_pos.y + self.qr_card.get_size().y
+            && close_pos.y + ui_rows::CLOSE_SIZE > qr_pos.y;
+        if overlap_x && overlap_y {
+            self.close.set_position(Vector2::new(
+                qr_pos.x - 8.0 - ui_rows::CLOSE_SIZE,
+                close_pos.y,
+            ));
+        }
     }
 
     /// Grow the row pool when a page has more lines than the panels built so far.
@@ -514,6 +581,7 @@ impl RideMenu {
                 bind_row(&mut built.panel.clone(), index, game);
             }
             self.rows.push(built.left);
+            self.marks.push(built.mark);
             self.values.push(built.right);
             self.row_lines.push(String::new());
             self.bars.push(built.bars);
@@ -634,6 +702,7 @@ impl RideMenu {
 
 struct BuiltRow {
     panel: Gd<PanelContainer>,
+    mark: Gd<Label>,
     left: Gd<Label>,
     right: Gd<Label>,
     bars: [Gd<ColorRect>; 4],
@@ -645,6 +714,9 @@ fn build_row(index: usize) -> BuiltRow {
     let mut row_box = HBoxContainer::new_alloc();
     row_box.set_h_size_flags(SizeFlags::EXPAND_FILL);
     row_box.add_theme_constant_override("separation", settings_row::INNER_SEPARATION);
+
+    let mark = ui_rows::disclosure_label(&format!("RowMark{index}"));
+    row_box.add_child(&mark);
 
     let left = settings_row::primary_label(&format!("Row{index}"));
     row_box.add_child(&left);
@@ -670,6 +742,7 @@ fn build_row(index: usize) -> BuiltRow {
     ui_style::ignore_pointer_descendants(&row);
     BuiltRow {
         panel,
+        mark,
         left,
         right,
         bars,

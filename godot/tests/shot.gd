@@ -313,9 +313,8 @@ func _pose(kind: String) -> void:
 			_game.debug_seek(28.0, 40.0, 0.0)
 			_game.debug_park_title()
 		else:
-			# Course is title index 1.
 			_game.debug_show_title()
-			_game.debug_menu_action("down")
+			_focus_title("Course")
 			_game.debug_menu_action("accept")
 		return
 	_game.debug_menu_close()
@@ -373,9 +372,7 @@ func _pose(kind: String) -> void:
 		_game.debug_seek(180.0, 180.0, 0.0)
 	elif kind == "workout-picker":
 		_game.debug_show_title()
-		# Workout is title index 2.
-		for _step in 2:
-			_game.debug_menu_action("down")
+		_focus_title("Workout")
 		_game.debug_menu_action("accept")
 	elif kind == "workout-hud":
 		_game.debug_show_title()
@@ -384,12 +381,9 @@ func _pose(kind: String) -> void:
 		_game.debug_seek(80.0, 180.0, 0.0)
 	elif kind == "settings-extras":
 		_game.debug_show_title()
-		# Settings is title index 10. Music folder is settings row 21.
-		for _step in 10:
-			_game.debug_menu_action("down")
+		_focus_title("Settings")
 		_game.debug_menu_action("accept")
-		for _step in 21:
-			_game.debug_menu_action("down")
+		_settings_focus("Music folder")
 	elif kind == "kit":
 		_game.debug_show_title()
 		_game.debug_set_kit(str(_views()[_view][0]))
@@ -419,9 +413,7 @@ func _pose(kind: String) -> void:
 		_game.debug_seek(float(_views()[_view][1]), 220.0, 0.0)
 	elif kind == "progress":
 		_game.debug_show_title()
-		# Progress is title index 7.
-		for _step in 7:
-			_game.debug_menu_action("down")
+		_focus_title("Progress")
 		_game.debug_menu_action("accept")
 	elif kind == "saved" or kind == "unsaved":
 		_game.debug_show_title()
@@ -452,9 +444,7 @@ func _pose(kind: String) -> void:
 		_game.debug_set_rider("sigrid")
 	elif kind == "heart":
 		_game.debug_show_title()
-		# Heart rate is title index 6.
-		for _step in 6:
-			_game.debug_menu_action("down")
+		_focus_title("Heart rate")
 		_game.debug_menu_action("accept")
 	elif kind == "confirm":
 		_game.debug_show_title()
@@ -478,9 +468,7 @@ func _pose(kind: String) -> void:
 		_game.debug_set_lane(slot)
 	elif kind == "rider-row":
 		_game.debug_menu_open()
-		# Rider weight is settings row 5.
-		for _step in 5:
-			_game.debug_menu_action("down")
+		_settings_focus("Rider weight")
 	elif kind == "pairing":
 		_game.debug_menu_open()
 		_game.debug_menu_action("accept")
@@ -493,6 +481,20 @@ func _pose(kind: String) -> void:
 		_game.debug_advance(0.6)
 		if kind == "hud":
 			_game.debug_menu_close()
+
+
+func _focus_title(label: String) -> void:
+	if not _game.debug_focus_title_label(label):
+		push_error("title row missing: %s" % label)
+
+
+func _settings_focus(prefix: String) -> void:
+	for _attempt in 48:
+		var row := str(_game.debug_menu_row())
+		if row.begins_with(prefix):
+			return
+		_game.debug_menu_action("down")
+	push_error("settings row missing prefix: %s" % prefix)
 
 
 func _on_set_frame(dt_ms: float) -> void:
