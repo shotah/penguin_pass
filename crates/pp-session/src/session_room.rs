@@ -7,10 +7,16 @@ impl Session {
         if self.phase == RidePhase::Ended {
             return;
         }
+        if self.refuse_endless_together() {
+            return;
+        }
         self.open_host_room(io);
     }
 
     pub(in crate::session) fn open_host_room(&mut self, io: Box<dyn pp_net::HostIo>) {
+        if self.refuse_endless_together() {
+            return;
+        }
         self.leave_room_internal(false);
         self.prepare_for_room();
         let seat = crate::room::Seat::host(
@@ -29,6 +35,9 @@ impl Session {
     /// asks for an id this rider already had, after a drop or a hand-over.
     /// Does nothing when the phase is [`RidePhase::Ended`], and drops `io`.
     pub fn join_room(&mut self, io: Box<dyn pp_net::ClientIo>, previous_rider_id: Option<u8>) {
+        if self.refuse_endless_together() {
+            return;
+        }
         self.join_room_inner(io, previous_rider_id, true);
     }
 
@@ -124,6 +133,9 @@ impl Session {
 
     /// Create a gathering room through the lobby.
     pub fn together_host(&mut self, visibility: pp_net::Visibility) {
+        if self.refuse_endless_together() {
+            return;
+        }
         self.lobby_visibility = visibility;
         self.lobby_engaged = true;
         self.lobby_role = Some(LobbyRole::Host);
@@ -136,6 +148,9 @@ impl Session {
 
     /// Join a ride through the lobby.
     pub fn together_join(&mut self, target: pp_net::JoinTarget) {
+        if self.refuse_endless_together() {
+            return;
+        }
         self.join_target = Some(target.clone());
         self.reconnect_rider_id = self.room_rider_id();
         self.lobby_engaged = true;
@@ -148,7 +163,7 @@ impl Session {
 
     /// Leave the lobby and close any open room.
     pub fn together_leave(&mut self) {
-        self.leave_room_internal(false);
+        self.leave_room_internal(true);
         self.join_target = None;
         self.reconnect_deadline_s = None;
         self.solo_after_reconnect = false;
@@ -376,15 +391,21 @@ impl Session {
         self.settings.weather = prefs.weather;
         self.settings.arcade = prefs.arcade;
         self.settings.bots_count = prefs.bots_count;
-        if self.choice != prefs.course
-            && let Ok(road) =
-                course_sel::build_road(&prefs.course, prefs.course_reversed, &self.custom_routes)
+        let name = self.active_course_label_with_direction();
+        if let Ok(road) =
+            course_sel::build_road(&prefs.course, prefs.course_reversed, &self.custom_routes)
         {
-            if let BuiltRoad::Course(course) = road {
-                self.install_guest_course(*course);
-            } else {
-                self.commit_road(road, prefs.course.clone());
+            match road {
+                BuiltRoad::Course(course) => {
+                    self.install_guest_course(*course);
+                    self.choice = prefs.course;
+                }
+                road => {
+                    self.commit_road(road, prefs.course.clone());
+                }
             }
+            self.events.push(RideEvent::RoomCourseInstalled { name });
+        } else if self.choice != prefs.course {
             self.choice = prefs.course;
         }
         if let Some(path) = self.settings_path.clone() {
@@ -512,6 +533,9 @@ impl Session {
         reset_bike: bool,
     ) {
         if self.phase == RidePhase::Ended {
+            return;
+        }
+        if reset_bike && self.refuse_endless_together() {
             return;
         }
         if reset_bike {

@@ -220,10 +220,11 @@ pub enum RideEvent {
     HostLost,
     /// This client was welcomed and is on the host's course.
     RoomJoined,
-    /// The host's course was installed for this client.
+    /// The host's course was installed for this client, or the guest's solo
+    /// course was restored after leaving a room.
     ///
     /// The game layer should rebuild the world when it sees this during a
-    /// shared ride.
+    /// shared ride or after guest restore.
     RoomCourseInstalled {
         /// [`crate::CourseChoice::label_with_direction`] of the course now loaded.
         name: String,

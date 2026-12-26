@@ -274,19 +274,23 @@ pub(crate) fn toggle_cast_quality(settings: &mut Settings) {
     .to_owned();
 }
 
-fn cast_main_line(cast: &CastSnapshot) -> String {
+pub fn cast_glance_value(cast: &CastSnapshot) -> String {
     match &cast.phase {
-        CastPhase::Idle | CastPhase::Scanning => "Cast to TV    Off".to_owned(),
+        CastPhase::Idle | CastPhase::Scanning => "Off".to_owned(),
         CastPhase::Connecting { device_name } => {
-            format!("Cast to TV    Connecting to {device_name}…")
+            format!("Connecting to {device_name}…")
         }
         CastPhase::Casting {
             device_name,
             height,
             ..
-        } => format!("Cast to TV    {device_name} ({height}p)"),
-        CastPhase::Error(_) => "Cast to TV    Error".to_owned(),
+        } => format!("{device_name} ({height}p)"),
+        CastPhase::Error(_) => "Error".to_owned(),
     }
+}
+
+fn cast_main_line(cast: &CastSnapshot) -> String {
+    format!("Cast to TV    {}", cast_glance_value(cast))
 }
 
 pub(crate) fn cast_main_detail(cast: &CastSnapshot) -> (bool, String) {

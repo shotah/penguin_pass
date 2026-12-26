@@ -121,7 +121,7 @@ Grade percent is rise over horizontal run. Road angle
 [course.md](course.md) bike model):
 
 ```text
-F = P / max(v, 1 m/s)
+F = P / max(v, 0.5 m/s)
     - m g sin(theta)
     - m g Crr cos(theta)
     - 0.5 * rho * CdA * v^2
@@ -136,7 +136,7 @@ roll downhill.
 | --- | --- |
 | `g` | 9.80665 m/s² |
 | `rho` | 1.225 kg/m³ |
-| Low-speed floor | 1 m/s in the `P / v` term |
+| Low-speed floor | 0.5 m/s in the `P / v` term |
 | Descent cap | 80 km/h (`MAX_SPEED_MPS`) |
 | Substep | at most 0.05 s |
 | Max `dt_s` | 60 s |
@@ -217,17 +217,31 @@ then blank while `game_speed_kph` still advances.
 | `Ride` tests | Distance is monotonic; lap wrap keeps `lap_distance_m` inside lap length while `distance_m` grows. |
 | Ride trace | `ride.csv` columns `game_speed_kph`, `trainer_speed_kph`, `trainer_distance_m`, `distance_m`, `dt_s` exist ([session.md](session.md)). |
 | FIT pipeline | Recorder stores `frame.speed_mps` and `frame.distance_m` from telemetry ([recording.md](recording.md)). |
-| Neo 2T rides | Power, hill resistance, ERG, and road feel on FE-C ([trainers.md](trainers.md)). Tuning Loop traces validated game odometer and steady HUD speed; trainer wheel odometer still uses default circumference ([Findings](#hardware-findings-tuning-loop)). |
+| Neo 2T rides | Power, hill resistance, ERG, and road feel on FE-C ([trainers.md](trainers.md)). Tuning Loop traces validated game odometer and steady HUD speed; CSC confirming ride done; default **2.105 m** stays diagnostic only ([Findings](#hardware-findings-tuning-loop)). |
 
 **Internal consistency** (model, centreline metres, integrator, HUD, FIT) is
 covered by unit tests and trace shape. **Game km and steady HUD km/h on a flat
 lap** have been checked against the force balance on hardware (Tuning Loop,
-below). **Trainer wheel distance and wheel speed vs game** are captured in trace
-but not yet calibrated to one lap; outdoor GPS is still out of scope.
+below). **Trainer wheel distance vs game** has been compared on confirming
+traces; default **2.105 m** is **not** being changed — trace columns stay
+diagnostic. Outdoor GPS is still out of scope.
+
+**Hardware context:** rider's outdoor bike uses **700×33** gravel tyres; the
+Neo is direct-drive. CSC measures the trainer's virtual wheel, not that tyre.
+Wheel size on a speed sensor or Garmin watch is a different problem from HUD
+km/h here (watts → virtual speed on the course).
 
 ## Hardware findings (Tuning Loop)
 
-Hardware: Garmin Tacx Neo 2T, `telemetry=cps control=fec`, Garmin HRM600. Course:
+The Tuning Loop trace campaign on this Neo 2T / HRM600 setup is **complete**.
+Two aborted folders are **not** analysis rides: `target/traces/20261226-114204`
+(ready only, ~154 s, Neo connected, HR present) and
+`target/traces/20261226-114618` (ready only, ~27 s, Neo connected then
+disconnected). Neither entered `phase=riding`.
+
+Hardware: Garmin Tacx Neo 2T, `telemetry=cps control=fec`, Garmin HRM600.
+Outdoor bike: gravel crossover, **700×33** tyres (CSC still counts the Neo's
+virtual wheel, not that tyre). Course:
 **Tuning Loop** at 0% grade, arcade off (`arcade: false` on the pack; Settings
 Fish/powerups may stay on), bots off. Rider mass was set to **82.5 kg** on a
 later ride. See [trainer-trace-plan.md](trainer-trace-plan.md) and
@@ -273,9 +287,35 @@ later ride. See [trainer-trace-plan.md](trainer-trace-plan.md) and
   speed on that segment).
 - Cadence buckets did not move that gap much, so shifting was not the main
   error on this ride.
-- Circumference that would make trainer distance match game distance on that
-  ride is **~2.34 m**. Treat that as a **calibration hint only**, not a new
-  default, until a confirming ride.
+- Implied CSC circumference for distance parity on that ride was **~2.36 m**
+  (diagnostic only).
+
+### Trace `20261226-120418` (one gear, confirming ride)
+
+- One gear on Tuning Loop: **no shifts** during the comparison (not necessarily
+  top or bottom of the cassette). Cadence mostly ~**62–75 rpm**.
+- Game distance **~2305 m**; trainer distance delta **~2008 m** over the ride.
+- At **2000 m** game distance, trainer delta **~1749 m** → implied circumference
+  **~2.41 m** to match game distance on that lap.
+- Confirms default **2.105 m** leaves diagnostic trainer distance ~**10–12%**
+  low vs game at ~2 km on these traces.
+- **Product decision:** keep **2.105 m**; do not add a setting or change HUD,
+  FIT, or physics from this gap.
+
+### Trace `20261226-114933` (standing starts)
+
+- Four standing starts; power live (CPS ~240 ms, page 25 ~300 ms).
+- CPS cadence **0** for ~**1.6–3.8 s** on three starts until two crank events.
+- Page 25 reported **197 rpm** while stopped (ignored above 180 rpm).
+- Game speed lagged trainer wheel speed in the first ~**3 s**.
+- `sample_age_ms` in `ride.csv` still blank.
+- **Landed from this trace:** `LOW_SPEED_FLOOR_MPS` **0.5 m/s** (was 1.0) in
+  the force balance ([course.md](course.md)); Tacx cadence rules in
+  [bluetooth.md](bluetooth.md) / [trainers.md](trainers.md).
+- **Confirmed on the bike:** Neo launch feel acceptable after those fixes —
+  rider reported it is nicer to see the rider take off sooner (feel-only; no new
+  trace). HUD/FIT still ignore trainer wheel speed; **2.105 m** unchanged.
+
 - Shifting can still change trainer wheel speed because CSC follows hub RPM;
   hold one gear for a cleaner trainer comparison. Game odometer validation does
   not require that.
@@ -284,13 +324,13 @@ later ride. See [trainer-trace-plan.md](trainer-trace-plan.md) and
 
 | Gap | Notes |
 | --- | --- |
-| Trainer wheel odometer vs game lap | CSC capture works; default 2.105 m circumference leaves ~**10%** trainer distance low vs ~2000 m game on the second trace. Calibrate before requiring trace pass/fail. |
-| No written pass/fail for trainer speed | Wheel speed is diagnostic; the product has not defined tolerances for a calibration ride. Steady flat ratio ~0.90 observed once. |
+| Trainer wheel odometer vs game lap | CSC capture works; default **2.105 m** leaves diagnostic trainer distance ~**10–12%** low vs ~2000 m game on confirming traces (`104313`, `120418`). **No constant change** — observe only in trace. |
+| No written pass/fail for trainer speed | Wheel speed is diagnostic; no product tolerances for trainer vs game. Steady flat ratio ~0.90 observed once. |
 | Fixed CdA and Crr | Settings change mass only. Outdoor-equivalent speed for a given wattage depends on default 0.32 / 0.004. |
 | Default 50% trainer difficulty | Naive HUD-vs-`trainer_speed_kph` on hills compares different virtual roads. |
 | Three distance notions | 3D centreline m (game odometer), horizontal planform m (`horizontal_m`), wheel-revolution distance on the trainer. |
-| Power latency and standing start | Slow or sparse power updates and the 1 m/s floor can lag instantaneous HUD speed even when steady-state speed is right ([trainer-trace-plan.md](trainer-trace-plan.md)). |
-| CSC wheel circumference | Capture uses default **2.105 m**. Neo trace implied **~2.34 m** for distance parity once; confirm with a calibration ride before changing the constant or adding a setting. |
+| Power latency and standing start | Trace captured; floor **0.5 m/s** and Tacx cadence merge landed. Neo launch feel confirmed on the bike by feel ([trainer-trace-plan.md](trainer-trace-plan.md)). |
+| CSC wheel circumference | Capture uses default **2.105 m** (700×25 label; Neo virtual wheel, not rider's 700×33 outdoor tyre). Confirming rides implied **~2.36–2.41 m** for distance parity; **product decision: leave 2.105 m**, diagnostic trace only. |
 | No long-ride distance integral test | Tests check monotonicity and lap wrap, not that `distance_m` equals ∫ speed·dt over many minutes. |
 | Trace vs moving time | FIT moving time uses 0.5 m/s and 5 s gaps; trace logs every tick including `ready` — compare like with like. |
 | Open-course odometer past the finish | On finite open courses, `distance_m` can exceed `length_m` while `lap_distance_m` is clamped at the end. No product rule yet for whether HUD km should cap at course length or track elapsed wheel motion at the finish line. |
@@ -320,17 +360,23 @@ These are guidance for a later slice; none are required to play the game today.
 
 1. **Keep the contract:** game km and km/h stay virtual-road quantities. Do not
    drive the HUD from trainer wheel speed.
-2. **Calibrate Neo CSC circumference** (future setting or measured constant).
-   Do not silently change **2.105 m** until a calibration ride confirms it.
-3. **Optional:** after circumference is set, one Tuning Loop `--trace` ride in
-   one gear; compare `trainer_distance_m` to ~2000 m game distance.
-4. **Standing-start feel** trace remains open ([trainer-trace-plan.md](trainer-trace-plan.md) section 1).
-5. **Outdoor-equivalent CdA/Crr** remains a product choice, not a silent tweak.
-6. **Software integral unit test** (long flat ∫ speed·dt) remains optional.
+2. **CSC circumference:** confirming rides are done (`20261226-104313`,
+   `20261226-120418`). **Do not change 2.105 m** or physics from the ~10–12%
+   trainer-vs-game diagnostic gap.
+3. **Standing-start:** capture done on this setup; **0.5 m/s** floor and Tacx
+   cadence merge landed ([course.md](course.md), [bluetooth.md](bluetooth.md)).
+   Neo launch feel **confirmed on the bike by feel** (no new trace for
+   confirmation). See [trainer-trace-plan.md](trainer-trace-plan.md) for the
+   campaign close-out.
+4. **Outdoor-equivalent CdA/Crr** remains a product choice, not a silent tweak.
+5. **Software integral unit test** (long flat ∫ speed·dt) remains optional.
+6. **Re-check only after a change:** [trainer-trace-plan.md](trainer-trace-plan.md).
 
-### Hardware check a rider can run
+### Re-check after a link or physics change
 
-Use [trainer-trace-plan.md](trainer-trace-plan.md) trace capture:
+Use [trainer-trace-plan.md](trainer-trace-plan.md) trace capture when something
+in the trainer link or force balance changes — not for routine play on this
+Neo 2T setup (that campaign is complete):
 
 1. `./x play --trace`.
 2. **Tuning Loop** (true 0% grade, arcade off on that course). Note **trainer difficulty** in
@@ -363,8 +409,8 @@ the force balance for your power and mass.
 
 **Trainer speed and distance (observe only):** record mean and spread of
 (`trainer_speed_kph` − `game_speed_kph`) on a steady flat segment. Compare
-`trainer_distance_m` delta to `distance_m` delta over the same segment once CSC
-circumference is calibrated. Do **not** require equality with game speed,
+`trainer_distance_m` delta to `distance_m` delta over the same segment (expect
+~10–12% low on Neo traces at default 2.105 m). Do **not** require equality with game speed,
 especially at 50% difficulty on hills. FIT total distance and HUD km should
 match the same game odometer.
 

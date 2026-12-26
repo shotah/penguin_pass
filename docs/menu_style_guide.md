@@ -160,8 +160,9 @@ last row is the exit. `Quit`, `Restart ride`, `End ride`, and
 `Leave group` are last. They are never in the middle of a list.
 
 Title order follows the rule above: primary action first (`Start ride`),
-ride setup next, then the **Rider** accordion, **Ride together**, the
-**Stats** accordion, **Settings**, and `Quit` last. Groups start
+ride setup next (**Course**, **Workout**, **Cast to TV**), then the
+**Rider** accordion, **Ride together**, the **Stats** accordion,
+**Settings**, and `Quit` last. Groups start
 collapsed. Each parent shows an 18 px `▶` when collapsed and `▼` when
 expanded.
 Children indent under the parent. **Rider** holds **Rider & bike**,
@@ -235,6 +236,7 @@ Back returns there.
 | Title → Rider → Rider & bike | Title, Rider expanded, `Rider & bike` focused |
 | Title → Rider → Trainer | Title, Rider expanded, `Trainer` focused |
 | Title → Rider → Heart rate | Title, Rider expanded, `Heart rate` focused |
+| Title → Cast to TV | Title, `Cast to TV` focused |
 | Title → Stats → Progress / Metrics / Trends | Title, Stats expanded, that child focused |
 | Settings → Trainer | Settings, `Trainer` focused |
 | Title → Settings → Heart rate | Settings, `Heart rate` focused. A further Back returns to Title on `Settings` |
@@ -245,9 +247,11 @@ Title-opened hardware page to Settings.
 `Trainer`, `Heart rate`, and `Cast to TV` each have a Settings row
 that opens the page. Back from those pages returns to that row, so
 the accordion expands the section that holds it. `Trainer` and
-`Heart rate` also stay reachable from the title under the Rider
-accordion, as in [ui.md](ui.md). Back uses the screen that opened
-the page, and a title-opened child lands with that group expanded.
+`Heart rate` are under the Rider accordion on the title; **Cast to TV**
+is a top-level title row after **Workout**, as in [ui.md](ui.md). Back
+uses the screen that opened the page; a title-opened Rider child lands
+with that group expanded; title-opened **Cast to TV** lands on that row
+with no group expanded.
 
 ### Safe-first confirms
 

@@ -403,6 +403,16 @@ impl Session {
         }
     }
 
+    /// Drop workout ERG hold and tell a connected controlled trainer to go flat.
+    ///
+    /// Workouts are not ticked in [`RidePhase::Ready`], so a mid-ride
+    /// `hold_at_start` or `restart` must clear the hold or [`Session::send_grade`]
+    /// would keep skipping grade while ERG was active.
+    pub(in crate::session) fn clear_workout_erg_for_hold(&mut self) {
+        self.group.note_erg(None);
+        self.send_flat_grade();
+    }
+
     pub(in crate::session) fn drain_strava(&mut self) {
         for event in self.group.drain_strava() {
             self.events.push(event);

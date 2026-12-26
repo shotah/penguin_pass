@@ -390,6 +390,13 @@ impl Group {
         self.uploaded
     }
 
+    /// Clear the per-process upload latch for the ride summary and menu.
+    ///
+    /// Per-file `was_uploaded` in `strava.toml` is unchanged.
+    pub(crate) fn clear_uploaded(&mut self) {
+        self.uploaded = false;
+    }
+
     fn rebuild_peloton(&mut self, course: &Course, seed: u64, bots: BotConfig) {
         let scale = sanitize_power_scale(bots.power_scale);
         self.peloton_count = bots.count.min(24);
@@ -526,6 +533,10 @@ fn seed_of(choice: &CourseChoice, meta: &CourseMeta) -> u64 {
         _ => 0,
     }
 }
+
+#[cfg(test)]
+#[path = "group_strava_tests.rs"]
+mod strava_uploaded_flag;
 
 #[cfg(test)]
 mod tests {

@@ -36,12 +36,15 @@ jobs:
     runs-on: ${{ inputs.os }}
     timeout-minutes: 45
     concurrency:
-      # One hosted macOS runner at a time. A tag push and a main push otherwise
-      # both sit in GitHub's arm64 queue, and the loser is cancelled at ~15 min
-      # with "not acquired by Runner" before any step runs. Windows keeps a
+      # One hosted macOS runner at a time. macOS jobs share `hosted-macos`;
+      # `queue: max` keeps waiters queued so a tag job is not cancelled when the
+      # matching `main` job arrives (default queue cancels the pending waiter).
+      # Without that, the loser can also sit in GitHub's arm64 queue ~15 min and
+      # fail with "not acquired by Runner" before any step runs. Windows keeps a
       # per-run group so this does not queue Windows behind macOS.
       group: ${{ startsWith(inputs.os, 'macos') && 'hosted-macos' || format('desktop-player-{0}-{1}', inputs.label, github.run_id) }}
       cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v7
 

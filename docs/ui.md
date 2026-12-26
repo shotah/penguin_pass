@@ -566,8 +566,10 @@ the x count cosmetic frames (All-Rounder, Aero, Gravel, Classic Steel, TT)
 and states that speed and power are unchanged.
 
 The collapsed title rail, top to bottom: **Start ride**, **Course**,
-**Workout**, **Rider**, **Ride together**, **Stats**, **Settings**,
-**Quit**. **Rider** and **Stats** are accordion parents and start
+**Workout**, **Cast to TV**, **Rider**, **Ride together**, **Stats**,
+**Settings**, **Quit**. The title **Cast to TV** row shows the same
+connection glance as Settings (Off, connecting, TV name, Error). **Rider**
+and **Stats** are accordion parents and start
 collapsed. Each parent shows a disclosure arrow: `▶` when collapsed,
 `▼` when expanded. The arrow is 18 px, in a 16 px slot, `snow` on an
 idle row and `ink` on the focused `sun` row. Children indent under the
@@ -591,6 +593,7 @@ child leaves that group expanded so Back lands on the child row.
 | Start ride | Begin the loaded course |
 | Course | Course picker |
 | Workout | Workout picker (free ride, x count **Plan · …** rows, optional **Leave training plan**, then library workouts with sparklines) |
+| Cast to TV | Cast device page in settings (scan starts on open) |
 | Rider | Expand or collapse Rider & bike, Trainer, and Heart rate |
 | Rider & bike | Rider, kit, and cosmetic bike chooser (see above) |
 | Trainer | Trainer pairing in settings |

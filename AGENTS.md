@@ -14,7 +14,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 4. Tests use `--no-bluetooth` and `--fake-trainer`. A test does not open BlueZ or the public network. Strava tests talk to a local mock. Headless play is `./x play -- --no-bluetooth --fake-trainer --audio-driver Dummy`.
 5. Run Cargo through [`./x`](x). Narrow with `CRATE=pp-session ./x test`. `PP_NATIVE=1` is for a host that can link Rust, which is how CI runs. `PROFILE=release ./x build` writes the release library into `godot/bin/`. `STEAM=1 ./x build` enables the `steam` feature on `pp-godot` and copies `libsteam_api.so` when present.
 6. A behavior change updates the matching file under [`docs/`](docs/) in the same change. Update [`README.md`](README.md) when the player-facing summary changes.
-7. Trust the code when a doc still says the session does not call it yet. FIT recording is already in [`session.rs`](crates/pp-session/src/session.rs). Strava is already in [`group.rs`](crates/pp-session/src/group.rs). [`docs/multiplayer.md`](docs/multiplayer.md) is ride-together design and status. The protocol and room are in [`pp-net`](crates/pp-net); the session owns lobby and room; Godot paints the hub and HUD. Steam matchmaking is in [`pp-steam`](crates/pp-steam) behind `STEAM=1 ./x build` and has not been run against a live Steam client.
+7. Trust the code when a doc still says the session does not call it yet. FIT recording is already wired on `Session` ([`session_tick.rs`](crates/pp-session/src/session_tick.rs) `record_sample` / `save_ride`, [`session_play.rs`](crates/pp-session/src/session_play.rs) `end_ride`, [`session_files.rs`](crates/pp-session/src/session_files.rs) on restart; [`session.rs`](crates/pp-session/src/session.rs) still flushes on `Drop`). Strava is already in [`group.rs`](crates/pp-session/src/group.rs). [`docs/multiplayer.md`](docs/multiplayer.md) is ride-together design and status. The protocol and room are in [`pp-net`](crates/pp-net); the session owns lobby and room; Godot paints the hub and HUD. Steam matchmaking is in [`pp-steam`](crates/pp-steam) behind `STEAM=1 ./x build` and has not been run against a live Steam client.
 8. A generated route is a byte-for-byte promise. The same `RouteSpec` keeps producing the same JSON. Read [`docs/route-generator.md`](docs/route-generator.md) before editing [`pp-routegen`](crates/pp-routegen).
 9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Gemini-baked coach voice clips ship only after [`docs/assets.md`](docs/assets.md) records that licence class; see [`docs/voice.md`](docs/voice.md). Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifests/`](godot/assets/manifests/) (sorted family JSON files merged by [`assets.rs`](crates/pp-godot/src/assets.rs)). Contributor entry points: [`docs/contribute-courses.md`](docs/contribute-courses.md) and [`docs/contribute-models.md`](docs/contribute-models.md). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md). A new or revised course follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). A missing engine primitive needs an engine slice (C1–C8 or world X/W) before course-pack Rust edits; reviewers follow [docs/course-isolation.md](docs/course-isolation.md) C9. **Only `gemini-4-neon-high` may take UI look, images, or 3D.** That includes layout, colour, type, HUD and menu appearance, mockups, shot inspection, Blender (`tools/models/*.py`), meshes, textures, shaders, terrain and world aesthetics, landmarks, and course-layout design. Grok, Composer (`composer-2.5` / `composer-2.5-fast`), and every other model hand that work to `gemini-4-neon-high`. Mechanical wiring that reuses existing layout numbers and strings may stay on a coding agent. See [`.cursor/rules/visual-gemini-only.mdc`](.cursor/rules/visual-gemini-only.mdc).
 10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
@@ -75,7 +75,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Timed segments, records, ghost | [segments.md](docs/segments.md) | [`pp-segments/src/`](crates/pp-segments/src), [`pp-session/src/play.rs`](crates/pp-session/src/play.rs) |
 | Segment arches | [segments.md](docs/segments.md) | [`pp-godot/src/banners.rs`](crates/pp-godot/src/banners.rs) |
 | Structured workouts, ERG, `.zwo` | [workouts.md](docs/workouts.md) | [`pp-workout/src/`](crates/pp-workout/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs) |
-| FIT ride file | [recording.md](docs/recording.md) | [`pp-record/src/`](crates/pp-record/src), [`pp-session/src/session.rs`](crates/pp-session/src/session.rs) |
+| FIT ride file | [recording.md](docs/recording.md) | [`pp-record/src/`](crates/pp-record/src), [`pp-session/src/session_tick.rs`](crates/pp-session/src/session_tick.rs), [`session_play.rs`](crates/pp-session/src/session_play.rs), [`session_files.rs`](crates/pp-session/src/session_files.rs), [`session.rs`](crates/pp-session/src/session.rs) |
 | Strava connect and upload | [strava.md](docs/strava.md) | [`pp-strava/src/`](crates/pp-strava/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs) |
 | Companion dashboard page | [companion-dashboard.md](docs/companion-dashboard.md), [dashboard.md](docs/dashboard.md) | [`pp-cast/src/server.rs`](crates/pp-cast/src/server.rs), [`status.rs`](crates/pp-cast/src/status.rs), [`dashboard.html`](crates/pp-cast/src/dashboard.html) |
 | Music | [music.md](docs/music.md) | [`godot/assets/music/`](godot/assets/music), [`pp-view/src/music/`](crates/pp-view/src/music/), [`pp-godot/src/music.rs`](crates/pp-godot/src/music.rs) |
@@ -129,7 +129,10 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 
 | File | What a tick and a menu find there |
 | --- | --- |
-| [`session.rs`](crates/pp-session/src/session.rs) | Physics, trainer, dashboard, and the FIT recorder on one tick. |
+| [`session.rs`](crates/pp-session/src/session.rs) | Session shell, physics, dashboard; `Drop` may flush an open FIT. |
+| [`session_tick.rs`](crates/pp-session/src/session_tick.rs) | `Session::tick` riding arm, `record_sample`, `save_ride`. |
+| [`session_play.rs`](crates/pp-session/src/session_play.rs) | `begin_ride`, `end_ride` (FIT save), ride phase play hooks. |
+| [`session_files.rs`](crates/pp-session/src/session_files.rs) | Settings/rides paths, `restart`, recording lifecycle. |
 | [`settings.rs`](crates/pp-session/src/settings.rs) | TOML preferences. A missing or broken file loads defaults. |
 | [`play.rs`](crates/pp-session/src/play.rs) | Segments, ghost, fish, powerups, badges. Writes `records.toml` and `arcade.toml`. |
 | [`group.rs`](crates/pp-session/src/group.rs) | Bots, the workout runner, and the Strava link (`strava.toml`). |
@@ -237,7 +240,7 @@ On a normal `./x play`, Godot resolves `user://` to the project user directory. 
 | `workouts/` | Extra `.zwo` files, loaded beside the built-in library. |
 | `user://routes/<id>/` | Player routes. Same shape as `godot/routes/`. |
 
-`./x play --trace` writes a folder under `target/traces/<date-time>/`. The report that matters is `ble.csv`. The plan for what to ride is [`docs/trainer-trace-plan.md`](docs/trainer-trace-plan.md).
+`./x play --trace` writes a folder under `target/traces/<date-time>/`. The report that matters is `ble.csv`. [`docs/trainer-trace-plan.md`](docs/trainer-trace-plan.md) records the closed Tuning Loop campaign on this Neo 2T setup and the re-check protocol after link or physics changes.
 
 ## Tools, packaging, CI
 
@@ -314,9 +317,10 @@ Hardware:
 - [trainers.md](docs/trainers.md) — which trainers the protocols cover
 - [bluetooth.md](docs/bluetooth.md) — FTMS, FE-C, Wahoo, Zwift, CSC, heart rate
 - [ble-fix-todo.md](docs/ble-fix-todo.md) — one BLE scanner, connect without stopping discovery, and the agent slices for that change
+- [ride-fix-todo.md](docs/ride-fix-todo.md) — work history for ERG, guest restore, summary speed, Strava latch, Endless refuse, and Start gating; **H1** standing-start trace captured with **0.5 m/s** floor and Tacx cadence merge landed; Neo launch-feel confirmed on the bike by feel
 - [controllers.md](docs/controllers.md) — Zwift Click, Play, and Ride, and OpenBikeControl over Bluetooth and the local network
 - [openbikecontrol-implementation.md](docs/openbikecontrol-implementation.md) — OpenBikeControl remotes over BLE, mDNS, and TCP; first hardware ride pending
-- [trainer-trace-plan.md](docs/trainer-trace-plan.md) — what to ride on real hardware, and what is still unconfirmed
+- [trainer-trace-plan.md](docs/trainer-trace-plan.md) — Tuning Loop campaign on this Neo 2T setup is complete; re-check protocol after link or physics changes. Unconfirmed elsewhere: `./x scan` shutdown panic (B7), ride-mix listen, OpenBikeControl, two-machine LAN, macOS, other trainer brands
 
 The second screen:
 

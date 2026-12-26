@@ -36,7 +36,7 @@ impl Session {
             want_trainer: false,
             using_trainer: false,
             track_simulated: false,
-            ride_stayed_on_trainer: true,
+            ride_virtual: false,
             trainer_source_real: true,
             last_saved_ride_strava_eligible: false,
             saw_connected: false,
@@ -459,6 +459,9 @@ impl Session {
             return;
         };
         if !self.persist_ride_progress() {
+            self.events.push(RideEvent::RideNotSaved {
+                reason: "Not saved: virtual trainer".to_owned(),
+            });
             return;
         }
         let Some(dir) = self.resolved_rides_dir() else {

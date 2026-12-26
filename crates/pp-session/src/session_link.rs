@@ -76,6 +76,9 @@ impl Session {
     /// destructor joins any helper that is still running, so the thread is
     /// not detached. `last_trainer_id` is left as it is.
     pub fn disconnect(&mut self) {
+        if self.phase == RidePhase::Riding || self.recorder.is_some() {
+            self.ride_virtual = true;
+        }
         self.cast_grades.clear();
         self.want_trainer = false;
         self.using_trainer = false;
@@ -111,6 +114,40 @@ impl Session {
         self.auto_id = Some(id);
         self.start_scan();
         self.poll_auto();
+    }
+
+    /// Whether title **Start** / **Ride again** may call [`Self::begin_ride`] without
+    /// marking the activity virtual from simulated watts before a real trainer connects.
+    ///
+    /// `--fake-trainer` and `--no-bluetooth` set [`Self::set_trainer_source_real`] false,
+    /// so this stays true. After an explicit [`Self::disconnect`], Start may use the
+    /// simulated rider even when [`Settings::last_trainer_id`] is still set.
+    #[must_use]
+    pub fn ready_to_begin_recorded_ride(&self) -> bool {
+        if !self.trainer_source_real {
+            return true;
+        }
+        if self.using_trainer {
+            return true;
+        }
+        if self.want_trainer || self.auto_id.is_some() {
+            return false;
+        }
+        let remembered = self
+            .settings
+            .last_trainer_id
+            .as_ref()
+            .is_some_and(|id| !id.trim().is_empty());
+        if remembered {
+            let phase = self.link_phase();
+            if matches!(
+                phase,
+                LinkPhase::Searching | LinkPhase::Connecting | LinkPhase::Reconnecting
+            ) {
+                return false;
+            }
+        }
+        true
     }
 
     /// HUD snapshot. Does not change the ride.
@@ -512,6 +549,20 @@ impl Session {
                             .to_ascii_lowercase()
                             .contains(&remembered.to_ascii_lowercase()))
             })
+    }
+
+    pub(in crate::session) fn send_trainer_masses(&mut self) {
+        if !self.using_trainer || !self.controlling_trainer() {
+            return;
+        }
+        let Some(trainer) = self.trainer.as_mut() else {
+            return;
+        };
+        if !matches!(trainer.state(), ConnectionState::Connected) {
+            return;
+        }
+        let profile = self.settings.rider_profile();
+        let _ = trainer.set_masses(Some(profile.rider_mass_kg), Some(profile.bike_mass_kg));
     }
 
     pub(in crate::session) fn send_flat_grade(&mut self) {

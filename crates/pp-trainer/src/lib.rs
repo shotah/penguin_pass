@@ -103,6 +103,21 @@ pub trait Trainer: Send {
     /// newest command wins. `Err` means it was not queued.
     fn send(&mut self, command: TrainerCommand) -> Result<(), TrainerError>;
 
+    /// Push new rider and bicycle masses to a connected controlled trainer.
+    ///
+    /// `Ok` means the update was queued. FE-C resends page 55; Wahoo resends
+    /// simulation parameters; Zwift resends the physical command. FTMS indoor
+    /// bike simulation has no live mass field, so those trainers only get
+    /// on-screen physics. Read-only mode returns [`TrainerError::ReadOnly`].
+    fn set_masses(
+        &mut self,
+        rider_mass_kg: Option<f32>,
+        bike_mass_kg: Option<f32>,
+    ) -> Result<(), TrainerError> {
+        let _ = (rider_mass_kg, bike_mass_kg);
+        Ok(())
+    }
+
     /// True when the connected trainer exposes the Zwift `0xFC82` write
     /// characteristic for virtual gear-ratio updates.
     fn supports_virtual_shifting(&self) -> bool {

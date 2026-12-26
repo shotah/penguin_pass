@@ -148,6 +148,18 @@ impl Harness {
         self.pump();
     }
 
+    fn set_masses(&mut self, rider_mass_kg: Option<f32>, bike_mass_kg: Option<f32>) {
+        let actions = self.engine.handle(
+            self.now,
+            InEvent::SetMasses {
+                rider_mass_kg,
+                bike_mass_kg,
+            },
+        );
+        self.apply_all(actions);
+        self.pump();
+    }
+
     fn notify(&mut self, uuid: Uuid, bytes: Vec<u8>) {
         let actions = self.engine.handle(self.now, InEvent::Value { uuid, bytes });
         self.apply_all(actions);
@@ -564,6 +576,43 @@ fn fec_profile(cycling_power: bool) -> DeviceProfile {
 }
 
 #[test]
+fn fec_resends_page_55_when_masses_change_after_connect() {
+    let mut harness = Harness::control();
+    harness.connect(fec_profile(false));
+    harness.notify(
+        FEC_NOTIFY_UUID,
+        vec![
+            0xA4, 0x09, 0x4E, 0x05, 0x19, 0x07, 0x5A, 0xE8, 0x03, 0xFA, 0x00, 0x30, 0xEB,
+        ],
+    );
+    harness.fake.fec.clear();
+    harness.set_masses(Some(90.0), Some(11.0));
+    assert_eq!(
+        harness.fake.fec.last().unwrap(),
+        &user_configuration(&harness.engine.config)
+            .encode(FecChecksum::Sum)
+            .unwrap()
+    );
+    assert_eq!(harness.engine.config.rider_mass_kg, Some(90.0));
+    assert_eq!(harness.engine.config.bike_mass_kg, Some(11.0));
+}
+
+#[test]
+fn read_only_engine_does_not_write_page_55_on_mass_change() {
+    let mut harness = Harness::with_result(SessionMode::ReadOnly, 0x01);
+    harness.connect(fec_profile(false));
+    harness.notify(
+        FEC_NOTIFY_UUID,
+        vec![
+            0xA4, 0x09, 0x4E, 0x05, 0x19, 0x07, 0x5A, 0xE8, 0x03, 0xFA, 0x00, 0x30, 0xEB,
+        ],
+    );
+    let fec_before = harness.fake.fec.len();
+    harness.set_masses(Some(90.0), Some(11.0));
+    assert_eq!(harness.fake.fec.len(), fec_before);
+}
+
+#[test]
 fn fec_holds_writes_for_a_frame_then_uses_the_observed_checksum() {
     let mut harness = Harness::control();
     harness.connect(fec_profile(false));
@@ -633,6 +682,172 @@ fn fec_target_power_is_page_49_and_is_traced() {
     assert_eq!(expected[4], 0x31);
 }
 
+fn advance_min_command_interval(harness: &mut Harness) {
+    harness.now = harness
+        .now
+        .saturating_add(duration_ms(harness.engine.config.min_command_interval));
+}
+
+fn ftms_grade_writes(writes: &[Vec<u8>]) -> Vec<&Vec<u8>> {
+    writes
+        .iter()
+        .filter(|bytes| bytes.first() == Some(&OPCODE_SET_INDOOR_BIKE_SIMULATION))
+        .collect()
+}
+
+fn ftms_power_writes(writes: &[Vec<u8>]) -> Vec<&Vec<u8>> {
+    writes
+        .iter()
+        .filter(|bytes| bytes.first() == Some(&OPCODE_SET_TARGET_POWER))
+        .collect()
+}
+
+fn zwift_target_power_writes(zwift: &[Vec<u8>]) -> usize {
+    zwift
+        .iter()
+        .filter(|bytes| bytes.first() == Some(&0x04) && bytes.get(1) == Some(&0x18))
+        .count()
+}
+
+#[test]
+fn fec_mode_switch_re_emits_grade_and_power_and_same_mode_coalesces() {
+    let mut harness = Harness::control();
+    harness.connect(fec_profile(false));
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_sum());
+    harness.fake.fec.clear();
+
+    harness.command(TrainerCommand::SetGrade { grade_pct: 0.0 });
+    assert_eq!(fec_frames_with_page(&harness.fake.fec, 0x33).count(), 1);
+
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 200 });
+    assert_eq!(fec_frames_with_page(&harness.fake.fec, 0x31).count(), 1);
+
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetGrade { grade_pct: 0.0 });
+    assert_eq!(
+        fec_frames_with_page(&harness.fake.fec, 0x33).count(),
+        2,
+        "flat grade after ERG must write page 51 again"
+    );
+
+    harness.fake.fec.clear();
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 200 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetGrade { grade_pct: 4.0 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 200 });
+    assert_eq!(
+        fec_frames_with_page(&harness.fake.fec, 0x31).count(),
+        2,
+        "target power after grade must write page 49 again"
+    );
+
+    harness.fake.fec.clear();
+    harness.command(TrainerCommand::SetGrade { grade_pct: 2.0 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetGrade { grade_pct: 2.0 });
+    assert_eq!(fec_frames_with_page(&harness.fake.fec, 0x33).count(), 1);
+
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 150 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 150 });
+    assert_eq!(fec_frames_with_page(&harness.fake.fec, 0x31).count(), 1);
+}
+
+#[test]
+fn ftms_mode_switch_re_emits_grade_and_power_and_same_mode_coalesces() {
+    let mut harness = Harness::control();
+    harness.connect(full_profile());
+    harness.fake.writes.clear();
+
+    harness.command(TrainerCommand::SetGrade { grade_pct: 0.0 });
+    assert_eq!(ftms_grade_writes(&harness.fake.writes).len(), 1);
+
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 200 });
+    assert_eq!(ftms_power_writes(&harness.fake.writes).len(), 1);
+
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetGrade { grade_pct: 0.0 });
+    assert_eq!(
+        ftms_grade_writes(&harness.fake.writes).len(),
+        2,
+        "flat grade after ERG must write simulation again"
+    );
+
+    harness.fake.writes.clear();
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 200 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetGrade { grade_pct: 3.0 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 200 });
+    assert_eq!(
+        ftms_power_writes(&harness.fake.writes).len(),
+        2,
+        "target power after grade must write again"
+    );
+
+    harness.fake.writes.clear();
+    harness.command(TrainerCommand::SetGrade { grade_pct: 1.0 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetGrade { grade_pct: 1.0 });
+    assert_eq!(ftms_grade_writes(&harness.fake.writes).len(), 1);
+
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 180 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 180 });
+    assert_eq!(ftms_power_writes(&harness.fake.writes).len(), 1);
+}
+
+#[test]
+fn wahoo_mode_switch_re_emits_grade_after_erg_round_trip() {
+    let mut harness = Harness::control();
+    harness.connect(wahoo_profile());
+    harness.fake.wahoo.clear();
+
+    harness.command(TrainerCommand::SetGrade { grade_pct: 0.0 });
+    let grade_writes = harness
+        .fake
+        .wahoo
+        .iter()
+        .filter(|b| b.first() == Some(&WAHOO_OP_SET_SIM_GRADE))
+        .count();
+    assert_eq!(grade_writes, 1);
+
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 180 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetGrade { grade_pct: 0.0 });
+    let grade_writes = harness
+        .fake
+        .wahoo
+        .iter()
+        .filter(|b| b.first() == Some(&WAHOO_OP_SET_SIM_GRADE))
+        .count();
+    assert_eq!(grade_writes, 2);
+}
+
+#[test]
+fn zwift_mode_switch_re_emits_power_after_grade_round_trip() {
+    let mut harness = Harness::control();
+    harness.connect(zwift_profile());
+    harness.fake.zwift.clear();
+
+    harness.command(TrainerCommand::SetTargetPower { watts: 160 });
+    assert_eq!(zwift_target_power_writes(&harness.fake.zwift), 1);
+
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetGrade { grade_pct: 2.0 });
+    advance_min_command_interval(&mut harness);
+    harness.command(TrainerCommand::SetTargetPower { watts: 160 });
+    assert_eq!(zwift_target_power_writes(&harness.fake.zwift), 2);
+}
+
 #[test]
 fn fec_uses_xor_when_no_frame_arrives_within_two_seconds() {
     let mut harness = Harness::control();
@@ -695,9 +910,29 @@ fn fec_read_only_never_writes_and_shutdown_sends_flat_only_in_control() {
 }
 
 fn fec_page_25_sum() -> Vec<u8> {
-    vec![
-        0xA4, 0x09, 0x4E, 0x05, 0x19, 0x07, 0x5A, 0xE8, 0x03, 0xFA, 0x00, 0x30, 0xEB,
-    ]
+    fec_page_25_bytes(250, 0x5A)
+}
+
+fn fec_page_25_bytes(power: u16, cadence: u8) -> Vec<u8> {
+    let mut frame = vec![
+        0xA4,
+        0x09,
+        0x4E,
+        0x05,
+        0x19,
+        0x07,
+        cadence,
+        0x00,
+        0x00,
+        (power & 0xFF) as u8,
+        ((power >> 8) & 0x0F) as u8,
+        0x30,
+    ];
+    let sum = frame[1..]
+        .iter()
+        .fold(0u8, |acc, byte| acc.wrapping_add(*byte));
+    frame.push(sum);
+    frame
 }
 
 fn fec_frames_with_page(fec: &[Vec<u8>], page: u8) -> impl Iterator<Item = &Vec<u8>> {
@@ -822,6 +1057,139 @@ fn cycling_power_without_a_control_point_stays_up_and_does_not_write() {
     assert!(harness.fake.writes.is_empty());
     assert!(harness.fake.fec.is_empty());
     assert!(harness.engine.stop().is_empty());
+}
+
+#[test]
+fn fec_page_25_and_cycling_power_follow_the_newer_sample() {
+    let mut harness = Harness::control();
+    harness.connect(fec_profile(true));
+    assert_eq!(harness.engine.telemetry_label(), "cps");
+    assert_eq!(harness.engine.control_label(), "fec");
+
+    harness.notify(CYCLING_POWER_MEASUREMENT_UUID, crank_packet(100, 0));
+    harness.notify(CYCLING_POWER_MEASUREMENT_UUID, crank_packet(110, 1024));
+    let cps = harness.engine.sample(0).unwrap();
+    assert_eq!(cps.power_w, Some(250));
+    assert!((cps.cadence_rpm.unwrap() - 600.0).abs() < 0.01);
+
+    harness.now = 100;
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(300, 80));
+    let fec_power = harness.engine.sample(harness.now).unwrap();
+    assert_eq!(fec_power.power_w, Some(300));
+    assert!((fec_power.cadence_rpm.unwrap() - 600.0).abs() < 0.01);
+
+    harness.now = 200;
+    harness.notify(CYCLING_POWER_MEASUREMENT_UUID, vec![0x00, 0x00, 0xB4, 0x00]);
+    let cps_wins = harness.engine.sample(harness.now).unwrap();
+    assert_eq!(cps_wins.power_w, Some(180));
+    assert!((cps_wins.cadence_rpm.unwrap() - 600.0).abs() < 0.01);
+}
+
+#[test]
+fn neo_standing_start_page_25_fills_cps_cadence_gap() {
+    let mut harness = Harness::control();
+    harness.connect(neo_csc_profile());
+    assert_eq!(harness.engine.telemetry_label(), "cps");
+
+    // First crank event: power is live, cadence is still missing.
+    harness.notify(CYCLING_POWER_MEASUREMENT_UUID, crank_packet(100, 0));
+    let first = harness.engine.sample(0).unwrap();
+    assert_eq!(first.power_w, Some(250));
+    assert_eq!(first.cadence_rpm, None);
+
+    // Same crank counters: CPS cadence stuck at 0 until the second event.
+    harness.notify(CYCLING_POWER_MEASUREMENT_UUID, crank_packet(100, 0));
+    assert_eq!(harness.engine.sample(0).unwrap().cadence_rpm, Some(0.0));
+
+    harness.now = 50;
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(250, 0));
+    let page_zero = harness.engine.sample(harness.now).unwrap();
+    assert_eq!(page_zero.power_w, Some(250));
+    assert_eq!(page_zero.cadence_rpm, Some(0.0));
+
+    // 197 rpm is on the wire at launch; it must not become the live sample.
+    harness.now = 100;
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(250, 197));
+    let spike = harness.engine.sample(harness.now).unwrap();
+    assert_eq!(spike.power_w, Some(250));
+    assert_eq!(spike.cadence_rpm, Some(0.0));
+
+    harness.now = 150;
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(280, 90));
+    let filled = harness.engine.sample(harness.now).unwrap();
+    assert_eq!(filled.power_w, Some(280));
+    assert_eq!(filled.cadence_rpm, Some(90.0));
+
+    // CPS still stuck at 0 must not wipe the page 25 fill.
+    harness.now = 200;
+    harness.notify(CYCLING_POWER_MEASUREMENT_UUID, crank_packet(100, 0));
+    assert_eq!(
+        harness.engine.sample(harness.now).unwrap().cadence_rpm,
+        Some(90.0)
+    );
+
+    harness.now = 250;
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(280, 197));
+    assert_eq!(
+        harness.engine.sample(harness.now).unwrap().cadence_rpm,
+        Some(90.0)
+    );
+
+    // A real CPS cadence wins, and a later page 25 value does not overwrite it.
+    harness.now = 300;
+    harness.notify(CYCLING_POWER_MEASUREMENT_UUID, crank_packet(110, 1024));
+    let cps = harness.engine.sample(harness.now).unwrap();
+    assert!((cps.cadence_rpm.unwrap() - 600.0).abs() < 0.01);
+
+    harness.now = 350;
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(300, 80));
+    let held = harness.engine.sample(harness.now).unwrap();
+    assert_eq!(held.power_w, Some(300));
+    assert!((held.cadence_rpm.unwrap() - 600.0).abs() < 0.01);
+
+    // CSC still fills once that CPS cadence is stale.
+    harness.notify(CSC_MEASUREMENT_UUID, csc_crank(0, 0));
+    harness.now = 300 + PRIMARY_CADENCE_STALE_MS;
+    harness.notify(CSC_MEASUREMENT_UUID, csc_crank(3, 2048));
+    let csc = harness.engine.sample(harness.now).unwrap();
+    assert!((csc.cadence_rpm.unwrap() - 90.0).abs() < 0.01);
+}
+
+#[test]
+fn fec_only_page_25_rejects_implausible_cadence() {
+    let mut harness = Harness::control();
+    harness.connect(fec_profile(false));
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(250, 90));
+    assert_eq!(harness.engine.sample(0).unwrap().cadence_rpm, Some(90.0));
+
+    harness.now = 50;
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(250, 197));
+    let held = harness.engine.sample(harness.now).unwrap();
+    assert_eq!(held.power_w, Some(250));
+    assert_eq!(held.cadence_rpm, Some(90.0));
+}
+
+#[test]
+fn indoor_bike_cadence_ignores_fec_page_25() {
+    let profile = DeviceProfile {
+        indoor_bike: true,
+        cycling_power: true,
+        control_point: true,
+        fec_notify: true,
+        fec_write: true,
+        ..DeviceProfile::default()
+    };
+    let mut harness = Harness::control();
+    harness.connect(profile);
+    assert_eq!(harness.engine.telemetry_label(), "ftms");
+    harness.notify(
+        INDOOR_BIKE_DATA_UUID,
+        vec![0x44, 0x00, 0xB8, 0x0B, 0xB4, 0x00, 0xC8, 0x00],
+    );
+    harness.notify(FEC_NOTIFY_UUID, fec_page_25_bytes(300, 40));
+    let sample = harness.engine.sample(0).unwrap();
+    assert_eq!(sample.power_w, Some(200));
+    assert_eq!(sample.cadence_rpm, Some(90.0));
 }
 
 #[test]

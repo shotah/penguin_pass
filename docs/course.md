@@ -545,7 +545,7 @@ Point mass. Grade percent is rise over horizontal run, so the road
 angle is `theta = atan(grade_pct / 100)`.
 
 ```text
-F = P / max(v, 1 m/s)
+F = P / max(v, 0.5 m/s)
     - m g sin(theta)
     - m g Crr cos(theta)
     - 0.5 * rho * CdA * v^2
@@ -579,15 +579,15 @@ descent still accelerates and rolls.
 | `g` | 9.80665 m/s² |
 | `rho` | 1.225 kg/m³ |
 | `BRAKE_DECEL_MPS2` | 6.0 m/s² (firm road-bike braking, about 0.6 g) |
-| Low-speed floor | 1 m/s |
+| Low-speed floor | 0.5 m/s (`LOW_SPEED_FLOOR_MPS`; was 1.0 m/s before the Neo standing-start trace) |
 | Descent cap | 80 km/h (22.222 m/s) |
 | Integration step | at most 0.05 s |
 | Longest `dt` | 60 s, then clamped |
 
 `m` is rider mass plus bike mass. `Crr` and `CdA` come from
 `RiderProfile`. FTP is not used. Negative power is coasting. Below
-1 m/s the propulsive force is `P / 1 m/s`, so a standing start does not
-divide by zero and does not explode. At and above 1 m/s, `force * speed`
+0.5 m/s the propulsive force is `P / 0.5 m/s`, so a standing start does not
+divide by zero and does not explode. At and above 0.5 m/s, `force * speed`
 equals `P` before the resistance terms.
 
 `acceleration_mps2` returns that acceleration and does not clamp it.

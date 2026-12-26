@@ -244,8 +244,9 @@ pub struct Session {
     using_trainer: bool,
     /// Process opt-in: persist progress when the ride used the simulated rider (`--track-simulated`).
     track_simulated: bool,
-    /// Sticky for the current recording: cleared on a riding tick that used the sim rider.
-    ride_stayed_on_trainer: bool,
+    /// Sticky for the current recording: virtual / untracked when sim watts, non-real
+    /// trainer source, or explicit disconnect back to the keyboard occurred.
+    ride_virtual: bool,
     /// When false, this process must not treat trainer rides as Strava-real (`--fake-trainer`).
     trainer_source_real: bool,
     /// Snapshot for [`last_saved_ride`]: Strava eligibility at FIT write (survives [`Session::restart`]).
@@ -534,3 +535,7 @@ impl Session {
 #[cfg(test)]
 #[path = "session_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "session_start_gate_tests.rs"]
+mod session_start_gate_tests;
