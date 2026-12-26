@@ -119,6 +119,8 @@ let command = erg.update(dt_s, run.target_w(), pedaling);
 
 `watts: None` means release. Do not encode 0 W for that: page 49 treats 0 as a real target. Go back to the grade command the session already sends (`TrainerCommand::SetGrade`). While `watts` is `Some`, send target power and do not also send grade. The two commands fight. A release, and the first number after one, are sent on that frame. Only a change from one number to another waits out the second.
 
+The plan is not ticked on the title screen (`Ready`). `hold_at_start`, `restart`, and room prep (`prepare_for_room`, which calls `hold_at_start`) clear the session ERG hold and send flat grade on a connected controlled trainer so title grade 0 is not blocked by a workout that was still holding ERG.
+
 The release rule: `pedaling == false` for one second drops the target, so a stopped crank is not loaded. Pedalling again eases up from half the target. A gap shorter than a second keeps the last command.
 
 `TrainerCommand::SetTargetPower { watts }` already exists. For a Tacx, encode it as FE-C page 49:

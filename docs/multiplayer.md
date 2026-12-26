@@ -35,11 +35,20 @@ and summary results; launch flags and `PENGUIN_PASS_NET` logging are in
 - [`pp-session`](../crates/pp-session): lobby plus room on
   `session.rs` / `room.rs`; `together_*`, `TogetherStatus`, race results,
   reconnect (5 s retries for 30 s), hand-over on Steam `OwnerChanged`, guest
-  restore on leave, `host_fake_riders`.
+  restore on `leave_room`, `together_leave`, and `end_ride` (with
+  `RoomCourseInstalled` for the solo course); reconnect handshakes skip restore
+  until the guest fully leaves; `host_fake_riders`. **Endless Road** host and
+  join are refused before room prep with a `RoomRefused` toast; there is no
+  together wire payload for open roads yet.
 - [`pp-view`](../crates/pp-view) / [`pp-godot`](../crates/pp-godot): title
   **Ride together** row, hub, lobby rules, jersey row, HUD riders chip and
   neighbour lines, pause roster, toasts, race lines on the summary;
   `--net-host`, `--net-join`, `--net-fake-riders`, `--net-autostart`.
+  `together_glue.rs` and pause **Leave group** call `together_leave`;
+  [`events.rs`](../crates/pp-godot/src/game/events.rs) reloads the closed course
+  world on `RoomCourseInstalled`, including after guest restore on leave or
+  `end_ride`, using the restored `Session::course()` and theme (see
+  [game.md](game.md#non-blocking-course-loading)).
 - Remote humans merge into `PlayView.bots` with id `0x8000_0000` and draft
   like bots. Stale samples after 1 s, removal after 10 s (`pp-net` limits).
 

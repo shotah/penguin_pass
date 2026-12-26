@@ -368,6 +368,7 @@ expected = [
     ("17-pairing", "settings", "Trainers", ""),
     ("18-heart-rate", "settings", "Heart rate", ""),
     ("19-cast-tv", "settings", "Cast to TV", ""),
+    ("19b-settings-cast-tv", "settings", "Cast to TV", ""),
     ("20-confirm-quit-title", "confirm-quit", "Settings", ""),
     ("21-pause-top", "pause", "Settings", ""),
     ("22-pause-bottom", "pause", "Settings", ""),

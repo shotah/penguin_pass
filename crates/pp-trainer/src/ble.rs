@@ -101,6 +101,7 @@ struct Shared {
     pending: Mutex<Option<TrainerCommand>>,
     pending_gear: Mutex<Option<u8>>,
     pending_surface: Mutex<Option<RoadSurface>>,
+    pending_masses: Mutex<Option<(Option<f32>, Option<f32>)>>,
     virtual_shifting: AtomicBool,
     staleness: Duration,
     /// Short service ids from the last GATT discovery, for the connect log line.
@@ -124,6 +125,7 @@ impl Shared {
             pending: Mutex::new(None),
             pending_gear: Mutex::new(None),
             pending_surface: Mutex::new(None),
+            pending_masses: Mutex::new(None),
             virtual_shifting: AtomicBool::new(false),
             staleness,
             services: Mutex::new(String::new()),
@@ -170,6 +172,15 @@ impl Shared {
         lock(&self.pending).is_some()
             || lock(&self.pending_gear).is_some()
             || lock(&self.pending_surface).is_some()
+            || lock(&self.pending_masses).is_some()
+    }
+
+    fn set_pending_masses(&self, rider_mass_kg: Option<f32>, bike_mass_kg: Option<f32>) {
+        *lock(&self.pending_masses) = Some((rider_mass_kg, bike_mass_kg));
+    }
+
+    fn take_pending_masses(&self) -> Option<(Option<f32>, Option<f32>)> {
+        lock(&self.pending_masses).take()
     }
 
     fn set_pending(&self, command: TrainerCommand) {
@@ -357,6 +368,26 @@ impl Trainer for BleTrainer {
 
     fn last_warning(&self) -> Option<String> {
         self.shared.warning()
+    }
+
+    fn set_masses(
+        &mut self,
+        rider_mass_kg: Option<f32>,
+        bike_mass_kg: Option<f32>,
+    ) -> Result<(), TrainerError> {
+        if self.mode == SessionMode::ReadOnly {
+            return Err(TrainerError::ReadOnly);
+        }
+        if self.cmd_tx.as_ref().is_none_or(|tx| tx.is_closed()) {
+            return Err(TrainerError::Stopped);
+        }
+        if !matches!(self.state(), ConnectionState::Connected) {
+            return Err(TrainerError::NotConnected);
+        }
+        self.shared.set_pending_masses(rider_mass_kg, bike_mass_kg);
+        self.shared.set_settled(false);
+        self.notify.notify_one();
+        Ok(())
     }
 }
 
@@ -708,6 +739,26 @@ async fn apply_pending(
         let actions = engine.handle(
             elapsed_ms(ctx.started),
             InEvent::Command(TrainerCommand::SetRoadFeel { surface }),
+        );
+        if let Err(err) = perform(peripheral, &actions).await {
+            fail_connect(engine, ctx, published, err);
+            return Some(OnceStop::Lost);
+        }
+        publish(engine, ctx.shared, published);
+        if actions
+            .iter()
+            .any(|action| matches!(action, OutAction::Disconnect))
+        {
+            return Some(OnceStop::Lost);
+        }
+    }
+    if let Some((rider_mass_kg, bike_mass_kg)) = ctx.shared.take_pending_masses() {
+        let actions = engine.handle(
+            elapsed_ms(ctx.started),
+            InEvent::SetMasses {
+                rider_mass_kg,
+                bike_mass_kg,
+            },
         );
         if let Err(err) = perform(peripheral, &actions).await {
             fail_connect(engine, ctx, published, err);

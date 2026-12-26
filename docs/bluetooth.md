@@ -60,8 +60,18 @@ has. The choice is made after connecting, not from the advertisement.
 | Cycling Power only | Cycling Power (power, and cadence once two crank readings have arrived) | None. The session stays connected and reports `control not permitted`, which the UI already treats as reading only |
 
 FE-C notifications (page 16) still contribute speed and heart rate when the
-link is not using Indoor Bike Data. Page 25 is used for power and cadence
-only when Cycling Power is absent, so the two power sources do not fight.
+link is not using Indoor Bike Data. When `telemetry` is Cycling Power or
+FE-C-only, page 25 and Cycling Power both update power; the sample keeps
+whichever power arrived last (`remember` in `pp-trainer`). Cadence is
+stricter. Page 25 cadence above 180 rpm is ignored (`0xFF` remains the
+only FE-C invalid sentinel; a Neo standing-start trace
+`target/traces/20261226-114933` put 197 rpm on the wire while the bike
+was stopped). On a Cycling Power link, CPS cadence needs two crank
+events, so it stays missing or 0 at launch. A plausible page 25 cadence
+may fill that gap. A stuck CPS 0 does not wipe that fill. Page 25 does
+not overwrite a good CPS cadence. Cycling Power remains the fallback
+when page 25 is absent. When `telemetry` is Indoor Bike Data or Zwift
+riding data, page 25 does not override those primary streams.
 
 When CSC Measurement (`0x2A5B`) is present, the trainer session subscribes.
 Crank cadence from it fills the sample only when the primary cadence is
@@ -81,6 +91,11 @@ never writes, on either path. On disconnect or exit, an FE-C control session
 writes grade 0% before it drops the link. The game also sends grade 0%
 itself; the trainer crate repeats it so a shutdown cannot leave the last
 climb loaded.
+
+Grade simulation and ERG target power are separate control modes in the
+trainer engine. Switching modes always emits the next command, even when the
+watt or grade number matches the last write from the previous mode.
+Repeated identical commands still coalesce while the session stays in one mode.
 
 ## Scan and connect
 
@@ -157,8 +172,18 @@ Tacx service). `telemetry` is `ftms`, `cps`, or `fec`. `control` is `ftms`,
 ## FE-C frames
 
 Tacx carries ANT+ FE-C pages on a Nordic UART-style service. This is the
-layout the codec implements. It has not been confirmed on the Neo 2T in
-this room; the scan has.
+layout the codec implements. On this room's Tacx Neo 2T it matches live
+notifications from `./x play --trace` Tuning Loop campaign traces (for example
+`target/traces/20261226-102313`, `20261226-104313`, `20261226-120418`, and
+`20261226-114933`; aborted ready-only folders `20261226-114204` and
+`20261226-114618` never entered riding): connect line `telemetry=cps control=fec`, services include
+Cycling Power and `6e40fec1`, no FTMS and no Heart Rate service on the
+trainer, FE-C pages 16, 25, 51, 55, 71, and 252, notification checksum
+matching ANT XOR (example page 16
+`a4094e051019dc7e0000ff2496`), writes for user configuration page 55,
+grade page 51 at 0%, and road-feel page 252, and every page 16 heart-rate
+byte `0xFF` (invalid on the trainer; live bpm in `ride.csv` came from the
+strap).
 
 Service `6e40fec1-b5a3-f393-e0a9-e50e24dcca9e`. Notifications (trainer to
 app) are `6e40fec2-…`. Writes (app to trainer) are `6e40fec3-…`, without
@@ -217,8 +242,9 @@ coefficient in units of `5e-5`; `0xFF` means the trainer's default. The
 game's coefficient (default 0.004) is sent. Grade writes use the same 0.1
 percentage-point delta and the same 500 ms rate limit as FTMS.
 
-Page 55 (0x37), user configuration, sent once when an FE-C control session
-connects. Byte 3 is `0xFF`.
+Page 55 (0x37), user configuration, sent when an FE-C control session
+connects and again when rider or bike mass changes in settings while the
+link stays up. Byte 3 is `0xFF`.
 
 | Bytes | Field |
 | --- | --- |
@@ -250,6 +276,14 @@ grade rate limit.
 has them. An absent mass is the invalid sentinel, and the trainer keeps its
 own value for that field. Grade control does not depend on the page.
 
+When settings change masses mid-ride, a connected controlled link resends the
+same weight the connect handshake used: page 55 on FE-C, Wahoo simulation
+parameters (total mass plus rolling resistance and wind), and the Zwift hub
+physical command. FTMS indoor-bike simulation parameters carry grade and
+rolling resistance only, not rider weight, so on-screen physics still update
+but FTMS does not receive a live mass write. Read-only mode never sends those
+writes.
+
 ## Sources
 
 Checked before encoding:
@@ -278,20 +312,31 @@ Checked before encoding:
 
 ## What is verified on this hardware
 
-Verified: `./x scan` lists the owner's Tacx Neo 2T, which advertises
-Cycling Power and FE-C and does not advertise FTMS.
+Verified on this room's Tacx Neo 2T. The Tuning Loop `--trace` campaign on
+this setup is complete ([trainer-trace-plan.md](trainer-trace-plan.md)), including
+earlier hill and ERG sessions:
 
-Not verified, because nothing in this change connects to or writes to the
-trainer:
+- Advertises Cycling Power and FE-C, not FTMS. After connect, GATT matches
+  that: `control=fec`, `telemetry=cps` (or `fec` when Cycling Power is
+  absent on another bike).
+- Page 51 grade and page 252 road feel are written on the FE-C control link;
+  hill resistance and Neo surface modes were felt on real rides.
+- FE-C notification checksum is ANT XOR on frames from this trainer; writes
+  use the variant learned from incoming notifications.
+- Page 16 heart rate on the trainer is always invalid (`0xFF`); use a strap.
+- Page 16 speed was **0 m/s** while CSC wheel ticks still advanced; CSC is
+  the useful trainer speed on this bike when wheel revolutions are present.
+- CSC circumference **confirming ride** done (`target/traces/20261226-120418`;
+  see [speed-and-distance.md](speed-and-distance.md)). Default **2.105 m**
+  unchanged — trace speed/distance diagnostic only. Standing-start capture
+  `target/traces/20261226-114933` done; cadence merge rules above landed from
+  that evidence. Low-speed floor **0.5 m/s** landed in physics
+  ([course.md](course.md)). Neo launch feel **confirmed on the bike by feel**
+  after the floor and cadence fixes (see [trainer-trace-plan.md](trainer-trace-plan.md);
+  no new `--trace` for that confirmation).
 
-- Whether the GATT table contains FTMS (0x1826 / 0x2AD9) after connect.
-  The connect log line is the check. `control=ftms` means the FTMS path.
-  `control=fec` means page 51. `control=none` means power and cadence only.
-- Whether page 51 actually changes resistance, and whether page 55 with
-  real masses changes inertia.
-- Which checksum the Neo 2T puts on its notifications. The log line
-  `fe-c checksum=xor` or `checksum=sum` is that answer, and the grade
-  writes use the same one. `checksum failed` means a frame matched neither.
+Still open on this hardware:
+
 - The bluez-async shutdown panic. The scanner drops its D-Bus event stream,
   waits briefly, stops discovery, then drops the adapter, which is the
   ordering that avoids `remove_match` returning "No match with that id
@@ -301,7 +346,8 @@ trainer:
 
 The trainer and a chest strap are two devices. The Neo 2T does not report
 heart rate, so the strap connects on its own and can drop or reconnect
-without disturbing the trainer. The strap link is read-only: the only radio
+without disturbing the trainer. A real Garmin HRM600 ride confirmed live
+bpm on the HUD and in the FIT, and Strava received that heart rate. The strap link is read-only: the only radio
 write is enabling notifications on Heart Rate Measurement (`0x2A37`).
 
 A remembered strap waits until it appears in the scan list before the game
@@ -351,8 +397,8 @@ notification (`rx`), a write (`tx`), or a connection change (`state`).
 `ftms-cp`, `ftms-status`, `hr`, `csc`, or the characteristic UUID. `bytes_hex`
 is the raw payload. `fec_page` is the FE-C page number. `power_w`,
 `cadence_rpm`, and `speed_kph` are filled when that one message carries
-them, including FE-C page 25 even though the Tacx path keeps using Cycling
-Power for the sample. A CSC row fills `speed_kph` when two wheel readings
+them, including FE-C page 25 on Tacx links that also subscribe to Cycling
+Power. A CSC row fills `speed_kph` when two wheel readings
 can produce a speed, and still keeps the raw `bytes_hex`. `note` is the state summary, `bad checksum`, or a
 short write description such as `grade=3.5`. Rows are buffered, flushed
 about once a second, and flushed again when the link stops. The heart-rate

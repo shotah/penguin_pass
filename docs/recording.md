@@ -1,8 +1,8 @@
 # Ride recording
 
-`pp-record` turns a ride into one FIT activity file. It does not link Godot, Bluetooth, or the network. `pp-session` already records from `Session` in `crates/pp-session/src/session.rs`. The format below is the contract. The plan at the bottom is already applied.
+`pp-record` turns a ride into one FIT activity file. It does not link Godot, Bluetooth, or the network. `pp-session` wires recording on `Session`: per-second samples and summaries in [`session_tick.rs`](../crates/pp-session/src/session_tick.rs) (`record_sample`, `save_ride`), ride end in [`session_play.rs`](../crates/pp-session/src/session_play.rs) (`end_ride`), restarts and paths in [`session_files.rs`](../crates/pp-session/src/session_files.rs), with [`session.rs`](../crates/pp-session/src/session.rs) still owning `Drop` flush when the session goes away. The format below is the contract. The plan at the bottom is already applied.
 
-Keyboard and gamepad rides on the simulated rider do not write a FIT file unless the player passed `--track-simulated` or the session enabled tracking for that whole activity. A connected trainer still saves as before.
+Keyboard and gamepad rides on the simulated rider do not write a FIT file unless the player passed `--track-simulated` or the session enabled tracking for that activity. A saved ride must be a real ride: the whole activity is virtual when any sim riding tick, a non-real process trainer source (`--fake-trainer` / `--no-bluetooth`), or `disconnect()` back to the keyboard occurred while recording. `--track-simulated` may still write local FIT files; those rides stay virtual for Strava. A trainer radio drop without `disconnect()` is not virtual.
 
 ## What is recorded
 
@@ -80,7 +80,7 @@ Masses are not FIT fields. The file writer does not open Bluetooth or the networ
 
 ## Lines for `pp-session`
 
-Already applied in `crates/pp-session/src/session.rs`. The block below is the original plan.
+Already applied across `pp-session` (see [`session_tick.rs`](../crates/pp-session/src/session_tick.rs) for `save_ride` / `record_sample`). The block below is the original plan.
 
 In `Cargo.toml`, under `[dependencies]`:
 

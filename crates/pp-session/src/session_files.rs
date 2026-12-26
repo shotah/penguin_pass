@@ -259,6 +259,9 @@ impl Session {
         } else if rider_changed {
             self.ride.set_rider(self.settings.rider_profile());
         }
+        if rider_changed && !control_changed {
+            self.send_trainer_masses();
+        }
         if control_changed {
             self.reopen_trainer_for_mode();
         }
@@ -294,6 +297,7 @@ impl Session {
     pub fn restart(&mut self) {
         self.leave_room();
         self.finish_play();
+        self.clear_workout_erg_for_hold();
         self.phase = RidePhase::Riding;
         self.ride_ended = false;
         self.stats.clear();
@@ -416,7 +420,8 @@ impl Session {
         if self.phase != RidePhase::Riding {
             return;
         }
-        self.ride_stayed_on_trainer = true;
+        self.group.clear_uploaded();
+        self.ride_virtual = !self.trainer_source_real || !self.using_trainer;
         self.coach.reset_ride(self.settings.ftp_w);
         self.open_play();
         let rider = self.rider();

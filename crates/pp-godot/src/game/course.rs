@@ -133,7 +133,7 @@ impl super::Game {
             job.cancel_and_cleanup();
         }
         self.course_load_gen = self.course_load_gen.wrapping_add(1);
-        self.start_when_ready = false;
+        self.clear_pending_ride_start();
 
         let label = choice.label_with_direction(reversed);
         let theme_stem = self.theme_stem_for_choice(&choice);
@@ -223,7 +223,7 @@ impl super::Game {
                     screens.toast(&err, 5.0);
                     screens.clear_loading_banner();
                 }
-                self.start_when_ready = false;
+                self.clear_pending_ride_start();
             }
             world::loader::PollResult::Cancelled => {
                 if let Some(screens) = self.screens.as_mut() {
@@ -247,7 +247,7 @@ impl super::Game {
                     screens.toast(&err, 5.0);
                     screens.clear_loading_banner();
                 }
-                self.start_when_ready = false;
+                self.clear_pending_ride_start();
             }
         }
     }
@@ -270,7 +270,7 @@ impl super::Game {
                 if let Some(screens) = self.screens.as_mut() {
                     screens.clear_loading_banner();
                 }
-                self.start_when_ready = false;
+                self.clear_pending_ride_start();
                 return;
             }
             self.shell
@@ -332,13 +332,12 @@ impl super::Game {
         }
 
         if self.start_when_ready && self.shell.screen() == Screen::Title {
-            self.start_when_ready = false;
-            self.session_mut().hold_at_start();
-            self.session_mut().begin_ride();
-            self.shell.enter_ride_screen();
-            self.keys.set_target_power(150.0);
-            self.session_mut().set_sim_power(150);
-            self.restore_power_hint();
+            if self.session().ready_to_begin_recorded_ride() {
+                self.clear_pending_ride_start();
+                self.begin_ride_from_title();
+            } else if let Some(screens) = self.screens.as_mut() {
+                screens.toast("Waiting for trainer", 2.5);
+            }
         }
 
         let together = self.session().together();
@@ -438,7 +437,7 @@ impl super::Game {
             job.cancel_and_cleanup();
         }
         self.course_load_gen = self.course_load_gen.wrapping_add(1);
-        self.start_when_ready = false;
+        self.clear_pending_ride_start();
         let Some(course) = self.session().course().cloned() else {
             return;
         };

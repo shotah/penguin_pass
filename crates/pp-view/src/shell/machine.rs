@@ -41,6 +41,8 @@ pub struct Shell {
     trends_index: usize,
     trends_rows: Vec<ShellRow>,
     workout_name: String,
+    /// Status on the title **Cast to TV** row (Off, connecting, TV name, Error).
+    cast_glance: String,
     workout_entries: Vec<WorkoutEntry>,
     workout_rows: Vec<ShellRow>,
     /// Cursor on [`Screen::Workout`]. Independent of [`Self::course_index`].
@@ -89,6 +91,7 @@ impl Default for Shell {
             trends_index: 0,
             trends_rows: Vec::new(),
             workout_name: "Free ride".to_owned(),
+            cast_glance: "Off".to_owned(),
             workout_entries: Vec::new(),
             workout_rows: Vec::new(),
             workout_index: 0,
@@ -258,6 +261,16 @@ impl Shell {
         self.rider_name = rider.to_owned();
         self.kit_name = kit.to_owned();
         self.bike_name = bike.to_owned();
+    }
+
+    /// Glance on the title **Cast to TV** row.
+    pub fn set_cast_glance(&mut self, glance: &str) {
+        self.cast_glance = glance.to_owned();
+    }
+
+    /// Title glance from a live Cast snapshot (same strings as the settings row).
+    pub fn set_cast_from_snapshot(&mut self, cast: &pp_session::CastSnapshot) {
+        self.set_cast_glance(&crate::menu::cast_glance_value(cast));
     }
 
     /// Extra summary rows: an upload, then an FTP offer.
@@ -721,6 +734,12 @@ impl Shell {
                 self.menu.open_heart();
                 ShellEffect::Menu(Action::OpenHeart)
             }
+            TitleRow::CastTv => {
+                self.settings_from_title = true;
+                self.screen = Screen::Settings;
+                self.menu.open_cast();
+                ShellEffect::Menu(Action::OpenCast)
+            }
             TitleRow::Settings => {
                 self.settings_from_title = true;
                 self.screen = Screen::Settings;
@@ -1175,6 +1194,7 @@ impl Shell {
                 TitleEntry::Row(TitleRow::StartRide) => row("Start ride", ""),
                 TitleEntry::Row(TitleRow::Course) => row("Course", course),
                 TitleEntry::Row(TitleRow::Workout) => row("Workout", &self.workout_name),
+                TitleEntry::Row(TitleRow::CastTv) => row("Cast to TV", &self.cast_glance),
                 TitleEntry::Row(TitleRow::RiderBike) => indent_row("Rider & bike", &rider_glance),
                 TitleEntry::Row(TitleRow::RideTogether) => row("Ride together", ""),
                 TitleEntry::Row(TitleRow::Trainer) => indent_row("Trainer", trainer),

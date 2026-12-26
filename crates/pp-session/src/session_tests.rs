@@ -40,6 +40,7 @@ struct FakeState {
     spawns: Vec<(SessionMode, Option<f32>, Option<f32>)>,
     virtual_shifting: bool,
     virtual_gears: Vec<u8>,
+    masses: Vec<(Option<f32>, Option<f32>)>,
 }
 
 #[derive(Clone)]
@@ -64,6 +65,7 @@ impl Handle {
             spawns: Vec::new(),
             virtual_shifting: false,
             virtual_gears: Vec::new(),
+            masses: Vec::new(),
         })))
     }
 
@@ -140,6 +142,10 @@ impl Handle {
     fn virtual_gears(&self) -> Vec<u8> {
         lock(&self.0).virtual_gears.clone()
     }
+
+    fn masses(&self) -> Vec<(Option<f32>, Option<f32>)> {
+        lock(&self.0).masses.clone()
+    }
 }
 
 struct FakeTrainer {
@@ -194,6 +200,19 @@ impl Trainer for FakeTrainer {
 
     fn last_warning(&self) -> Option<String> {
         lock(&self.inner).warning.clone()
+    }
+
+    fn set_masses(
+        &mut self,
+        rider_mass_kg: Option<f32>,
+        bike_mass_kg: Option<f32>,
+    ) -> Result<(), TrainerError> {
+        let mut state = lock(&self.inner);
+        if !matches!(state.state, ConnectionState::Connected) {
+            return Err(TrainerError::NotConnected);
+        }
+        state.masses.push((rider_mass_kg, bike_mass_kg));
+        Ok(())
     }
 }
 
@@ -396,6 +415,20 @@ fn session_with(settings: Settings, handle: &Handle) -> Session {
             dashboard_port: Some(0),
         },
     )
+}
+
+/// Connect a trainer and open a fresh recording with `using_trainer` already true.
+fn arm_trainer_recording(session: &mut Session, handle: &Handle, id: &str) {
+    session.connect(id);
+    handle.set_state(ConnectionState::Connected);
+    handle.set_sample(Some(TrainerSample {
+        power_w: Some(250),
+        cadence_rpm: Some(90.0),
+        ..TrainerSample::default()
+    }));
+    session.tick(0.0);
+    session.restart();
+    let _ = session.drain_events();
 }
 
 fn neo() -> DiscoveredTrainer {
@@ -1466,6 +1499,26 @@ fn pairing_list_sorts_holds_and_search_again_restarts() {
     assert_eq!(handle.modes().len(), before);
     assert_eq!(session.connection().phase, LinkPhase::Searching);
     assert!(matches!(session.status().source, ActiveSource::Simulated));
+}
+
+#[test]
+fn apply_settings_mass_change_calls_set_masses_on_a_connected_controlled_trainer() {
+    let handle = Handle::new();
+    handle.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &handle);
+    session.connect("neo-1");
+    handle.set_state(ConnectionState::Connected);
+    session.tick(0.0);
+
+    let mut settings = session.settings().clone();
+    settings.rider_mass_kg = 88.0;
+    settings.bike_mass_kg = 10.5;
+    session.apply_settings(settings);
+    assert_eq!(
+        handle.masses(),
+        vec![(Some(88.0), Some(10.5))],
+        "connected control should push new masses to the trainer"
+    );
 }
 
 #[test]
@@ -2933,6 +2986,227 @@ fn screenshots_dir_follows_settings_and_rides_paths() {
 }
 
 #[test]
+fn pure_sim_ride_without_track_simulated_writes_no_fit() {
+    let dir = trace_dir("sim-only");
+    let mut session = Session::new(offline());
+    session.set_rides_dir(Some(dir.clone()));
+    session.set_sim_power(220);
+    for _ in 0..75 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    let events = session.drain_events();
+    assert!(
+        events
+            .iter()
+            .all(|event| { !matches!(event, RideEvent::RideSaved { .. }) })
+    );
+    assert!(
+        events.iter().any(|event| matches!(
+            event,
+            RideEvent::RideNotSaved {
+                reason
+            } if reason == "Not saved: virtual trainer"
+        )),
+        "expected virtual not-saved toast"
+    );
+    assert!(fit_files(&dir).is_empty());
+    assert!(session.last_saved_ride().is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sim_then_connected_trainer_does_not_persist_mixed_ride() {
+    let dir = trace_dir("sim-then-trainer");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_rides_dir(Some(dir.clone()));
+    session.set_sim_power(200);
+    for _ in 0..15 {
+        session.tick(1.0);
+    }
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(250),
+        cadence_rpm: Some(90.0),
+        ..TrainerSample::default()
+    }));
+    for _ in 0..75 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    let events = session.drain_events();
+    assert!(
+        events
+            .iter()
+            .all(|event| { !matches!(event, RideEvent::RideSaved { .. }) })
+    );
+    assert!(events.iter().any(|event| matches!(
+        event,
+        RideEvent::RideNotSaved {
+            reason
+        } if reason == "Not saved: virtual trainer"
+    )));
+    assert!(fit_files(&dir).is_empty());
+    assert!(session.last_saved_ride().is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn disconnect_after_trainer_use_marks_virtual_no_fit() {
+    let dir = trace_dir("disconnect-persist");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_rides_dir(Some(dir.clone()));
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(250),
+        cadence_rpm: Some(90.0),
+        ..TrainerSample::default()
+    }));
+    for _ in 0..40 {
+        session.tick(1.0);
+    }
+    session.disconnect();
+    session.set_sim_power(200);
+    for _ in 0..40 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    let events = session.drain_events();
+    assert!(
+        events
+            .iter()
+            .all(|event| { !matches!(event, RideEvent::RideSaved { .. }) })
+    );
+    assert!(events.iter().any(|event| matches!(
+        event,
+        RideEvent::RideNotSaved {
+            reason
+        } if reason == "Not saved: virtual trainer"
+    )));
+    assert!(fit_files(&dir).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn trainer_drop_without_disconnect_still_persists_fit() {
+    let dir = trace_dir("link-drop-persist");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_rides_dir(Some(dir.clone()));
+    arm_trainer_recording(&mut session, &trainer, "neo-1");
+    for _ in 0..40 {
+        session.tick(1.0);
+    }
+    trainer.set_state(ConnectionState::Disconnected);
+    for _ in 0..40 {
+        session.tick(1.0);
+    }
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(240),
+        cadence_rpm: Some(88.0),
+        ..TrainerSample::default()
+    }));
+    for _ in 0..20 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    session
+        .drain_events()
+        .into_iter()
+        .find_map(|event| match event {
+            RideEvent::RideSaved { path } => Some(path),
+            RideEvent::RideNotSaved { reason } => panic!("ride not saved: {reason}"),
+            _ => None,
+        })
+        .expect("saved event");
+    assert_eq!(fit_files(&dir).len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn non_real_trainer_source_without_track_simulated_writes_no_fit() {
+    let dir = trace_dir("fake-source-no-fit");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_trainer_source_real(false);
+    session.set_rides_dir(Some(dir.clone()));
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(250),
+        cadence_rpm: Some(90.0),
+        ..TrainerSample::default()
+    }));
+    for _ in 0..75 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    let events = session.drain_events();
+    assert!(
+        events
+            .iter()
+            .all(|event| { !matches!(event, RideEvent::RideSaved { .. }) })
+    );
+    assert!(events.iter().any(|event| matches!(
+        event,
+        RideEvent::RideNotSaved {
+            reason
+        } if reason == "Not saved: virtual trainer"
+    )));
+    assert!(fit_files(&dir).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sim_ride_after_trainer_activity_does_not_persist_without_track_simulated() {
+    let dir = trace_dir("trainer-then-sim-restart");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_rides_dir(Some(dir.clone()));
+    arm_trainer_recording(&mut session, &trainer, "neo-1");
+    for _ in 0..75 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    session
+        .drain_events()
+        .into_iter()
+        .find_map(|event| match event {
+            RideEvent::RideSaved { .. } => Some(()),
+            RideEvent::RideNotSaved { reason } => panic!("first ride not saved: {reason}"),
+            _ => None,
+        })
+        .expect("first ride saved");
+    assert_eq!(fit_files(&dir).len(), 1);
+
+    session.disconnect();
+    session.restart();
+    session.set_sim_power(220);
+    for _ in 0..75 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    assert!(
+        session
+            .drain_events()
+            .iter()
+            .all(|event| { !matches!(event, RideEvent::RideSaved { .. }) })
+    );
+    assert_eq!(fit_files(&dir).len(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_long_ride_is_saved_and_a_short_one_is_not() {
     let dir = trace_dir("saved");
     let trainer = Handle::new();
@@ -2952,6 +3226,9 @@ fn a_long_ride_is_saved_and_a_short_one_is_not() {
         heart_rate_bpm: Some(100),
         ..TrainerSample::default()
     }));
+    session.tick(0.0);
+    session.restart();
+    let _ = session.drain_events();
     for _ in 0..75 {
         session.tick(1.0);
     }
@@ -3673,6 +3950,83 @@ fn course_mismatch_refuses() {
     assert!(guest.room_peers().is_empty());
 }
 
+fn endless_together_refused(session: &mut Session) -> bool {
+    session.drain_events().into_iter().any(|event| {
+        matches!(
+            event,
+            RideEvent::RoomRefused { reason }
+                if reason == Session::ENDLESS_TOGETHER_REFUSE
+        )
+    })
+}
+
+#[test]
+fn endless_together_host_room_refused() {
+    let mut host = named_session("Ada");
+    host.set_course(CourseChoice::Endless { seed: 1 })
+        .expect("endless");
+    let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+    host.host_room(net.host_io());
+    assert!(endless_together_refused(&mut host), "host_room refused");
+    assert!(host.room_peers().is_empty());
+    assert!(!host.together().room_open);
+}
+
+#[test]
+fn endless_together_join_room_refused() {
+    let mut host = named_session("Ada");
+    let mut guest = named_session("Bea");
+    guest
+        .set_course(CourseChoice::Endless { seed: 2 })
+        .expect("endless");
+    let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+    host.host_room(net.host_io());
+    guest.join_room(net.open_client().1, None);
+    assert!(endless_together_refused(&mut guest), "join_room refused");
+    assert!(guest.room_peers().is_empty());
+    assert_eq!(guest.course_choice(), &CourseChoice::Endless { seed: 2 });
+}
+
+#[test]
+fn endless_together_lobby_host_and_join_refused() {
+    let (host_lobby, guest_lobby) = crate::room::MemoryLobby::pair();
+    let mut host = named_session("Ada");
+    let mut guest = named_session("Bea");
+    host.set_course(CourseChoice::Endless { seed: 3 })
+        .expect("endless");
+    guest
+        .set_course(CourseChoice::Endless { seed: 4 })
+        .expect("endless");
+    host.set_lobby(Some(Box::new(host_lobby)));
+    guest.set_lobby(Some(Box::new(guest_lobby)));
+    host.together_host(pp_net::Visibility::Friends);
+    assert!(endless_together_refused(&mut host), "together_host refused");
+    guest.together_join(pp_net::JoinTarget::Address("127.0.0.1".to_owned()));
+    assert!(
+        endless_together_refused(&mut guest),
+        "together_join refused"
+    );
+    for _ in 0..20 {
+        host.tick(0.05);
+        guest.tick(0.05);
+    }
+    assert!(!host.together().room_open);
+    assert!(!guest.together().room_open);
+}
+
+#[test]
+fn closed_course_still_hosts_after_endless_refuse_check() {
+    let mut host = named_session("Ada");
+    assert_eq!(host.course_choice().route_id(), Some("penguin_pass"));
+    let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+    host.host_room(net.host_io());
+    assert!(
+        !endless_together_refused(&mut host),
+        "closed course should host"
+    );
+    assert!(host.together().room_open);
+}
+
 #[test]
 fn lobby_host_and_join_see_each_other() {
     let (host_lobby, guest_lobby) = crate::room::MemoryLobby::pair();
@@ -3894,6 +4248,93 @@ fn guest_settings_restore_after_leave() {
     let disk = std::fs::read_to_string(path).expect("read");
     assert!(disk.contains("noon"));
     assert!(disk.contains("lonely_road"));
+}
+
+fn guest_restore_fixture() -> (Session, Session, pp_net::MemoryNet) {
+    let mut host = named_session("Ada");
+    host.settings.time_of_day = "dusk".to_owned();
+    host.settings.weather = "rain".to_owned();
+    let mut guest = named_session("Bea");
+    guest.settings.time_of_day = "noon".to_owned();
+    guest.settings.weather = "clear".to_owned();
+    guest.settings.course = CourseChoice::json_route("lonely_road");
+    let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+    host.host_room(net.host_io());
+    guest.join_room(net.open_client().1, None);
+    for _ in 0..40 {
+        guest.tick(0.05);
+        host.tick(0.05);
+    }
+    (host, guest, net)
+}
+
+#[test]
+fn guest_settings_restore_after_together_leave() {
+    let (_host, mut guest, _net) = guest_restore_fixture();
+    guest.together_leave();
+    assert_eq!(guest.settings().time_of_day, "noon");
+    assert_eq!(guest.settings().weather, "clear");
+    assert_eq!(guest.settings().course.route_id(), Some("lonely_road"));
+    assert_eq!(guest.course_choice().route_id(), Some("lonely_road"));
+    assert!(
+        guest
+            .drain_events()
+            .iter()
+            .any(|event| matches!(event, RideEvent::RoomCourseInstalled { .. }))
+    );
+}
+
+#[test]
+fn guest_settings_restore_after_end_ride() {
+    let (mut host, mut guest, _net) = guest_restore_fixture();
+    guest.set_sim_power(160);
+    release_together(&mut host, &mut guest);
+    guest.end_ride();
+    assert_eq!(guest.settings().time_of_day, "noon");
+    assert_eq!(guest.settings().weather, "clear");
+    assert_eq!(guest.settings().course.route_id(), Some("lonely_road"));
+    assert_eq!(guest.course_choice().route_id(), Some("lonely_road"));
+    assert!(
+        guest
+            .drain_events()
+            .iter()
+            .any(|event| matches!(event, RideEvent::RoomCourseInstalled { .. }))
+    );
+}
+
+#[test]
+fn guest_open_host_room_skips_restore_until_player_leave() {
+    let (_host, mut guest, _net) = guest_restore_fixture();
+    assert_eq!(guest.course_choice().route_id(), Some("penguin_pass"));
+    let net2 = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+    guest.host_room(net2.host_io());
+    assert_eq!(guest.course_choice().route_id(), Some("penguin_pass"));
+    guest.together_leave();
+    assert_eq!(guest.course_choice().route_id(), Some("lonely_road"));
+}
+
+#[test]
+fn host_together_leave_does_not_restore_guest_course() {
+    let mut host = named_session("Ada");
+    host.set_course(CourseChoice::json_route("lonely_road"))
+        .expect("lonely");
+    let mut guest = named_session("Bea");
+    let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+    host.host_room(net.host_io());
+    guest.join_room(net.open_client().1, None);
+    for _ in 0..40 {
+        guest.tick(0.05);
+        host.tick(0.05);
+    }
+    host.together_leave();
+    assert_eq!(host.settings().course.route_id(), Some("lonely_road"));
+    assert_eq!(host.course_choice().route_id(), Some("lonely_road"));
+    assert!(
+        !host
+            .drain_events()
+            .iter()
+            .any(|event| matches!(event, RideEvent::RoomCourseInstalled { .. }))
+    );
 }
 
 #[test]
@@ -4208,6 +4649,115 @@ fn join_room_while_riding_saves_fit() {
     assert!(saved.starts_with(&dir));
     assert_eq!(guest.phase(), RidePhase::Ready);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn hold_at_start_clears_workout_erg_and_sends_flat_grade() {
+    let handle = Handle::new();
+    handle.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &handle);
+    arm_trainer_recording(&mut session, &handle, "neo-1");
+    session.select_workout(Some("endurance-20"));
+    session.tick(2.0);
+    assert!(
+        session
+            .cast_status()
+            .workout
+            .as_ref()
+            .is_some_and(|workout| workout.erg_active),
+        "workout should hold ERG while riding"
+    );
+    handle.clear_grades();
+    session.hold_at_start();
+    assert_eq!(session.phase(), RidePhase::Ready);
+    assert!(
+        !session
+            .cast_status()
+            .workout
+            .as_ref()
+            .is_some_and(|workout| workout.erg_active),
+        "ERG hold should clear on the title screen"
+    );
+    let on_hold = handle.grades();
+    assert!(
+        on_hold.iter().any(|grade| (*grade - 0.0).abs() < 1.0e-3),
+        "hold_at_start should send flat grade: {on_hold:?}"
+    );
+    handle.clear_grades();
+    session.tick(0.1);
+    let ready = handle.grades();
+    assert!(
+        ready.iter().any(|grade| (*grade - 0.0).abs() < 1.0e-3),
+        "Ready should send grade 0 when ERG is not held: {ready:?}"
+    );
+}
+
+#[test]
+fn restart_clears_workout_erg_and_sends_flat_grade() {
+    let handle = Handle::new();
+    handle.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &handle);
+    arm_trainer_recording(&mut session, &handle, "neo-1");
+    session.select_workout(Some("endurance-20"));
+    session.tick(2.0);
+    assert!(
+        session
+            .cast_status()
+            .workout
+            .as_ref()
+            .is_some_and(|workout| workout.erg_active)
+    );
+    handle.clear_grades();
+    session.restart();
+    assert_eq!(session.phase(), RidePhase::Riding);
+    assert!(
+        !session
+            .cast_status()
+            .workout
+            .as_ref()
+            .is_some_and(|workout| workout.erg_active),
+        "ERG hold should clear on restart"
+    );
+    let grades = handle.grades();
+    assert!(
+        grades.iter().any(|grade| (*grade - 0.0).abs() < 1.0e-3),
+        "restart should send flat grade: {grades:?}"
+    );
+}
+
+#[test]
+fn host_room_while_workout_erg_clears_hold_and_ready_sends_grade() {
+    let handle = Handle::new();
+    handle.set_discovered(vec![neo()]);
+    let mut host = session_with(offline(), &handle);
+    arm_trainer_recording(&mut host, &handle, "neo-1");
+    host.select_workout(Some("endurance-20"));
+    host.tick(2.0);
+    assert!(
+        host.cast_status()
+            .workout
+            .as_ref()
+            .is_some_and(|workout| workout.erg_active)
+    );
+    handle.clear_grades();
+    let net = pp_net::MemoryNet::new(pp_net::Faults::reliable());
+    host.host_room(net.host_io());
+    assert_eq!(host.phase(), RidePhase::Ready);
+    assert!(
+        !host
+            .cast_status()
+            .workout
+            .as_ref()
+            .is_some_and(|workout| workout.erg_active),
+        "ERG hold should clear when gathering starts"
+    );
+    handle.clear_grades();
+    host.tick(0.1);
+    let grades = handle.grades();
+    assert!(
+        grades.iter().any(|grade| (*grade - 0.0).abs() < 1.0e-3),
+        "Ready after room prep should send grade 0: {grades:?}"
+    );
 }
 
 #[test]
@@ -4646,8 +5196,7 @@ fn strava_uploads_a_saved_ride_and_stays_quiet_without_a_path() {
     assert!(url.contains("127.0.0.1"), "{url}");
     session.cancel_strava_connect();
 
-    session.connect("neo-1");
-    trainer.set_state(ConnectionState::Connected);
+    arm_trainer_recording(&mut session, &trainer, "neo-1");
     trainer.set_sample(Some(TrainerSample {
         power_w: Some(180),
         cadence_rpm: Some(90.0),

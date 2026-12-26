@@ -35,6 +35,15 @@ window as terrain.
 Picking a closed course (or installing the host course in multiplayer) must not
 freeze the title screen, menus, trainer polling, audio, or room heartbeats.
 
+`Game::show_events` handles `RideEvent::RoomCourseInstalled` by calling
+`rebuild_world_for_room` in `course.rs`. That path runs when a guest installs
+the host course and again when the session restores the guest’s solo course
+after ride-together **Leave**, pause **Leave group**, or **End ride**
+(`together_leave` / `end_ride`). The job bakes from `Session::course()` already
+on the session, picks the theme with `active_theme_name`, and `refresh_screens`
+refreshes the title course label and reversed flag. Reconnect handshakes that
+skip guest restore do not queue a solo reload.
+
 `Game::pick_course` starts a `CourseLoadJob` in
 `crates/pp-godot/src/world/loader.rs`:
 
@@ -48,6 +57,8 @@ freeze the title screen, menus, trainer polling, audio, or room heartbeats.
 A new pick increments `course_load_gen`, sets `cancel` on the old worker, and
 `free()`s any detached staging node on cancel, re-pick, or quit. **Start ride**
 while loading sets `start_when_ready` and enters riding when the swap finishes.
+The same flag stays set while a real trainer is still connecting, then the ride
+begins when [`Session::ready_to_begin_recorded_ride`](../crates/pp-session/src/session_link.rs) is true.
 Headless `smoke.gd` / `shot.gd` call `flush_course_load_sync()` for
 same-call loads (closed install finishes after the start window, backdrop,
 and windowed road/scenery for the start keep set, not every far-side terrain

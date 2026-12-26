@@ -282,6 +282,11 @@ impl RideMenu {
         self.open_heart(session);
     }
 
+    /// Show the Cast page from Title or Pause.
+    pub fn show_cast(&mut self, session: &mut Session) {
+        self.open_cast(session);
+    }
+
     /// Show the main page. Scroll starts at the first header.
     pub fn open(&mut self, session: &mut Session) {
         self.state.open_main();
@@ -301,6 +306,14 @@ impl RideMenu {
     /// Show the heart-rate list from Title or Pause. Scroll starts at the top.
     pub fn open_heart(&mut self, session: &mut Session) {
         self.state.open_heart();
+        self.layer.set_visible(true);
+        self.scroll.set_v_scroll(0);
+        self.refresh(session);
+    }
+
+    /// Show the Cast page from Title or Pause. Scroll starts at the top.
+    pub fn open_cast(&mut self, session: &mut Session) {
+        self.state.open_cast();
         self.layer.set_visible(true);
         self.scroll.set_v_scroll(0);
         self.refresh(session);

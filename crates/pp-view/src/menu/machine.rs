@@ -66,6 +66,14 @@ impl MenuState {
         self.direct_subpage = true;
     }
 
+    /// Open the Cast page from the title. Back closes the menu.
+    pub fn open_cast(&mut self) {
+        self.open = true;
+        self.page = Page::Cast;
+        self.index = 0;
+        self.direct_subpage = true;
+    }
+
     /// Move the highlight. A mouse hover passes a display line.
     ///
     /// On the main page, header lines are ignored so focus stays on a [`MainRow`].
@@ -330,8 +338,7 @@ impl MenuState {
                 move_list_index(&mut self.index, count, true, ListIndexMoveMode::Clamp)
             }
             Command::Back => {
-                self.page = Page::Main;
-                self.index = MainRow::CastTv.index();
+                self.leave_subpage(MainRow::CastTv);
                 return Action::CloseCast;
             }
             Command::Accept => match self.index {

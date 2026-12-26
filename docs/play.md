@@ -229,8 +229,9 @@ the 3D view and HUD fill the screen without squashing the image.
 
 ### Google Cast without Steam
 
-On the same home network as your Chromecast or Google TV, open **Settings →
-Cast to TV**, pick 720p or 1080p, then select your TV. The game sends the
+On the same home network as your Chromecast or Google TV, open **Cast to TV**
+on the title screen or **Settings → Cast to TV**, pick 720p or 1080p, then
+select your TV. The game sends the
 ride, HUD and stereo audio. The Cast row shows **Real-time mirroring** or
 **Buffered HLS**. Mirroring skips old pictures to keep up. Start with
 **Settings → Cast delay** off, especially if switching from HLS. Increase

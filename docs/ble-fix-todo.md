@@ -213,8 +213,8 @@ Keep protocol, mapping, and the remaining hardware-ride notes.
 - [README.md](../README.md): update only if the player-facing trainer or
   strap summary changes. `./x scan` as a hardware report stays.
 - [roadmap.md](roadmap.md) and [trainer-trace-plan.md](trainer-trace-plan.md):
-  first real strap ride stays pending until B7. Do not mark it done from
-  this work list alone.
+  first real strap ride is confirmed on a Garmin HRM600, including heart
+  rate on the Strava upload.
 - [CONTRIBUTING.md](../CONTRIBUTING.md): `./x scan` and “no real
   Bluetooth in automated tests” stay. Change the scan sentence only if
   `./x scan` output changes.
@@ -469,6 +469,12 @@ Done when: a search of `docs/` for “separate BlueZ session”, “strap scan�
 or none.
 
 ### B7. Hardware check
+
+**Partial evidence (not a B7 close):** After the shared-scanner rewrite,
+Tuning Loop `--trace` rides on this Deck connected the Tacx Neo 2T and recorded
+Garmin HRM600 bpm live in `ride.csv` and FIT. That supports reconnect and
+strap coexistence on real rides but does not replace the formal checklist
+below (including `./x scan` exit without the bluez-async shutdown panic).
 
 No agent opens BlueZ. After the code and docs land, a person on the Deck:
 

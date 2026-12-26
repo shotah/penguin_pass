@@ -80,6 +80,7 @@ pub(crate) enum TitleRow {
     StartRide,
     Course,
     Workout,
+    CastTv,
     RiderBike,
     RideTogether,
     Trainer,
@@ -96,6 +97,7 @@ impl TitleRow {
         TitleRow::StartRide,
         TitleRow::Course,
         TitleRow::Workout,
+        TitleRow::CastTv,
         TitleRow::RiderBike,
         TitleRow::RideTogether,
         TitleRow::Trainer,
@@ -112,6 +114,7 @@ impl TitleRow {
             TitleRow::StartRide => "Start ride",
             TitleRow::Course => "Course",
             TitleRow::Workout => "Workout",
+            TitleRow::CastTv => "Cast to TV",
             TitleRow::RiderBike => "Rider & bike",
             TitleRow::RideTogether => "Ride together",
             TitleRow::Trainer => "Trainer",
@@ -133,6 +136,7 @@ impl TitleRow {
             TitleRow::StartRide
             | TitleRow::Course
             | TitleRow::Workout
+            | TitleRow::CastTv
             | TitleRow::RideTogether
             | TitleRow::Settings
             | TitleRow::Quit => None,
@@ -195,6 +199,7 @@ pub(crate) fn visible_title_entries(rider_open: bool, stats_open: bool) -> Vec<T
         TitleEntry::Row(TitleRow::StartRide),
         TitleEntry::Row(TitleRow::Course),
         TitleEntry::Row(TitleRow::Workout),
+        TitleEntry::Row(TitleRow::CastTv),
         TitleEntry::Group(TitleGroup::Rider),
     ];
     if rider_open {
@@ -689,8 +694,8 @@ fn cardiac_drift_note(pct: f32) -> &'static str {
 /// Label/detail rows for the ride summary screen.
 #[must_use]
 pub fn summary_rows(summary: &RideSummary) -> Vec<ShellRow> {
-    let speed = if summary.elapsed_s > 0.5 {
-        format_speed_kph((summary.distance_m / summary.elapsed_s * 3.6) as f32)
+    let speed = if summary.moving_s > 0.5 {
+        format_speed_kph((summary.distance_m / summary.moving_s * 3.6) as f32)
     } else {
         MISSING.to_owned()
     };

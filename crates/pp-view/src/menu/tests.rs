@@ -794,6 +794,13 @@ fn direct_hardware_pages_close_and_settings_pages_return() {
     menu.handle(Command::Back, &snap());
     assert!(!menu.open);
 
+    menu.open_cast();
+    assert!(matches!(
+        menu.handle(Command::Back, &snap()),
+        Action::CloseCast
+    ));
+    assert!(!menu.open);
+
     menu.open_main();
     menu.index = MainRow::Trainer.index();
     assert!(matches!(
@@ -814,6 +821,20 @@ fn direct_hardware_pages_close_and_settings_pages_return() {
     assert!(menu.open);
     assert_eq!(menu.page(), Page::Main);
     assert_eq!(menu.index, MainRow::HeartRate.index());
+
+    menu.index = MainRow::CastTv.index();
+    assert!(matches!(
+        menu.handle(Command::Accept, &snap()),
+        Action::OpenCast
+    ));
+    assert_eq!(menu.page(), Page::Cast);
+    assert!(matches!(
+        menu.handle(Command::Back, &snap()),
+        Action::CloseCast
+    ));
+    assert!(menu.open);
+    assert_eq!(menu.page(), Page::Main);
+    assert_eq!(menu.index, MainRow::CastTv.index());
 }
 
 #[test]

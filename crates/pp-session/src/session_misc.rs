@@ -237,6 +237,31 @@ impl Session {
         }
     }
 
+    /// Player-visible reason when the local pick is Endless Road and together
+    /// host or join would run before a wire payload exists.
+    pub(in crate::session) const ENDLESS_TOGETHER_REFUSE: &'static str =
+        "Endless Road is not available in multiplayer yet.";
+
+    pub(in crate::session) fn endless_together_refuse_reason(&self) -> Option<&'static str> {
+        if matches!(self.choice, CourseChoice::Endless { .. }) {
+            Some(Self::ENDLESS_TOGETHER_REFUSE)
+        } else {
+            None
+        }
+    }
+
+    /// Queue [`RideEvent::RoomRefused`] when the active course is Endless Road.
+    pub(in crate::session) fn refuse_endless_together(&mut self) -> bool {
+        if let Some(reason) = self.endless_together_refuse_reason() {
+            self.events.push(RideEvent::RoomRefused {
+                reason: reason.to_owned(),
+            });
+            true
+        } else {
+            false
+        }
+    }
+
     pub(in crate::session) fn room_rules(&self) -> pp_net::Rules {
         let course_arcade = self.ride.course().is_none_or(Course::arcade);
         let arcade_on = self.settings.arcade && course_arcade;
@@ -419,16 +444,16 @@ impl Session {
     }
 
     pub(in crate::session) fn persist_ride_progress(&self) -> bool {
-        self.ride_stayed_on_trainer || self.track_simulated
+        !self.ride_virtual || self.track_simulated
     }
 
     pub(in crate::session) fn ride_strava_eligible(&self) -> bool {
-        self.ride_stayed_on_trainer && self.trainer_source_real
+        !self.ride_virtual && self.trainer_source_real
     }
 
     pub(in crate::session) fn note_ride_power_source(&mut self) {
         if !self.using_trainer {
-            self.ride_stayed_on_trainer = false;
+            self.ride_virtual = true;
         }
     }
 

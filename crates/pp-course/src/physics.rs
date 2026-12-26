@@ -43,7 +43,7 @@ pub const AIR_DENSITY_KG_PER_M3: f32 = 1.225;
 /// the rider's power (`force * speed = power * speed / floor`); at and above
 /// the floor, `force * speed` equals power when the other drag terms are
 /// ignored.
-pub const LOW_SPEED_FLOOR_MPS: f32 = 1.0;
+pub const LOW_SPEED_FLOOR_MPS: f32 = 0.5;
 
 /// Full-brake deceleration, in meters per second squared.
 ///

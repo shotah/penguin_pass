@@ -25,7 +25,8 @@ Written in Rust. Built with Godot Engine. Compiled for Windows, macOS, and Linux
 [Trailer](https://shotah.github.io/penguin_pass/#trailer) ·
 [Download](https://github.com/shotah/penguin_pass/releases/latest) ·
 [Go deeper](#go-deeper) ·
-[Contribute](CONTRIBUTING.md)
+[Contribute](CONTRIBUTING.md) ·
+[Follow me on Strava](https://www.strava.com/athletes/110584666)
 
 [![Latest release](https://img.shields.io/github/v/release/shotah/penguin_pass)](https://github.com/shotah/penguin_pass/releases/latest)
 [![CI](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml/badge.svg)](https://github.com/shotah/penguin_pass/actions/workflows/ci.yml)
@@ -168,7 +169,7 @@ Details are in [docs/coaching.md](docs/coaching.md).
 - **Companion dashboard** — A web page on your LAN with live power, course
   position, and more for a phone or tablet. Scan the QR in the top-right of
   Settings to open it.
-- **Play on a TV** — Choose **Settings → Cast to TV** to stream the ride,
+- **Play on a TV** — Choose **Cast to TV** on the title screen or **Settings → Cast to TV** to stream the ride,
   HUD and stereo game audio to a Chromecast or Google TV on your LAN.
   [Google Cast](docs/google-cast.md) uses real-time mirroring and requires FFmpeg.
   Start with **Cast delay** off. For TVs that need buffered HLS, adjust it
@@ -327,8 +328,8 @@ controllers for lanes and menus. OpenBikeControl remotes work when that
 setting is on. The game looks on Bluetooth and the local network.
 BikeControl can bridge other remotes. Guest Wi-Fi can block mDNS. Other
 brands in the protocol list are
-implemented and waiting on a first real ride; heart-rate straps are built
-and tested, with a first strap ride still pending. The model list and
+implemented and waiting on a first real ride. A real Garmin HRM600 strap
+ride is confirmed, including heart rate on the Strava upload. The model list and
 protocol notes are in [docs/trainers.md](docs/trainers.md).
 
 ## Controls
@@ -355,10 +356,14 @@ builds are published on GitHub, and the companion dashboard has been used
 from a phone on the LAN as well as in a desktop browser. A real ERG
 workout has been ridden on the Neo 2T.
 
-A real ride FIT has been uploaded to Strava. Still waiting on
-confirmation: standing-start feel tuned from a traced ride, ride together
+A real ride FIT has been uploaded to Strava. The Tuning Loop hardware trace
+campaign on this Tacx Neo 2T setup is complete (`docs/trainer-trace-plan.md`),
+including standing-start capture, CSC confirming rides, ERG, and strap/Strava
+checks; **0.5 m/s** low-speed floor and Tacx cadence merge landed from that
+evidence. Neo **launch feel** after those fixes is confirmed on the bike by feel.
+Still waiting on ride together
 between two machines on a real network, Steam lobbies against a live
-client, heart-rate on a real strap, a first OpenBikeControl hardware ride,
+client, a first OpenBikeControl hardware ride,
 and a macOS build on a physical desktop (Windows has been run on a real
 desktop).
 The milestone list is in

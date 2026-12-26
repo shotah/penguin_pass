@@ -477,6 +477,7 @@ impl INode3D for Game {
         self.poll_pads();
         self.show_events();
         let telemetry = self.step_ride(dt);
+        self.poll_pending_begin_ride();
         if self.session().is_braking() && telemetry.speed_mps <= 0.0 {
             self.keys.set_target_power(0.0);
             self.session_mut().set_sim_power(0);

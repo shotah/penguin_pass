@@ -121,13 +121,25 @@ inputs fall back to simulated power.
   shake yet. Penguin Pass names one course surface: wooden boards from
   80 m to 91.6 m, through `Course::surface_at` and `surface_under`. The
   shoulder rule is unchanged off that span. A real ERG workout has been
-  ridden on this bike. **Tuning Loop** `--trace` rides checked game distance
-  and steady HUD speed on 0% grade; FE-C page 16 reported **0 m/s** speed while
-  CSC wheel ticks moved, so trainer speed/distance in trace now come from CSC
-  with default **2.105 m** circumference (calibration still open). See
-  [speed-and-distance.md](speed-and-distance.md), [roadmap.md](roadmap.md), and
-  [trainer-trace-plan.md](trainer-trace-plan.md) for standing-start feel and
-  circumference next steps.
+  ridden on this bike. The **Tuning Loop `--trace` campaign on this Neo 2T
+  setup is complete** ([trainer-trace-plan.md](trainer-trace-plan.md));
+  analysis rides `target/traces/20261226-102313`,
+  `target/traces/20261226-104313`, `target/traces/20261226-120418` (one gear),
+  and `20261226-114933` (standing starts) checked game distance and
+  steady HUD speed on 0% grade; confirmed FE-C layout, ANT XOR checksum on
+  notifications, page 55/51/252 writes, and invalid page 16 heart rate on the
+  trainer (strap supplies bpm). FE-C page 16 reported **0 m/s** speed while
+  CSC wheel ticks moved, so trainer speed/distance in trace come from CSC with
+  default **2.105 m** circumference. Confirming rides show diagnostic trainer
+  distance ~**10–12%** low vs game at ~2 km; **product decision: constant
+  unchanged** (outdoor bike **700×33**; Neo virtual wheel, not that tyre).
+  CPS and page 25 both arrived throughout those rides; power follows the newer
+  of the two streams when `telemetry=cps`. Cadence from page 25 fills only
+  while CPS cadence is missing or 0, and page 25 values above 180 rpm are
+  ignored (standing-start trace `20261226-114933`; cadence rules and **0.5 m/s**
+  physics floor landed — Neo launch feel confirmed on the bike by feel). See
+  [bluetooth.md](bluetooth.md), [speed-and-distance.md](speed-and-distance.md),
+  and [trainer-trace-plan.md](trainer-trace-plan.md).
 - **Zwift controllers** (Play, Click, Ride). Buttons and steering, not
   trainer resistance. See `docs/controllers.md`. A controller that only
   advertises `0xFC82` is not listed by the trainer scan.

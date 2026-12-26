@@ -168,7 +168,7 @@ impl super::Game {
                 .show_course_reversed(self.session().course_reversed());
         }
         if matches!(command, Command::Back) && after == Screen::Title && self.start_when_ready {
-            self.start_when_ready = false;
+            self.clear_pending_ride_start();
             if let Some(job) = self.course_load.as_ref() {
                 let (stage, pct) = job.current_progress();
                 self.paint_course_loading_banner(stage, pct);
@@ -177,11 +177,54 @@ impl super::Game {
         self.apply_shell(effect);
     }
 
+    pub(crate) fn begin_ride_from_title(&mut self) {
+        self.session_mut().hold_at_start();
+        self.session_mut().begin_ride();
+        self.shell.enter_ride_screen();
+        self.keys.set_target_power(150.0);
+        self.session_mut().set_sim_power(150);
+        self.restore_power_hint();
+    }
+
+    pub(crate) fn clear_pending_ride_start(&mut self) {
+        self.start_when_ready = false;
+    }
+
+    pub(crate) fn queue_pending_ride_start(&mut self) {
+        if !self.start_when_ready
+            && self.course_load.is_none()
+            && let Some(screens) = self.screens.as_mut()
+        {
+            screens.toast("Waiting for trainer", 2.5);
+        }
+        self.start_when_ready = true;
+    }
+
+    pub(crate) fn poll_pending_begin_ride(&mut self) {
+        if self.shell.screen() != Screen::Title {
+            return;
+        }
+        if self.session().phase() != pp_session::RidePhase::Ready {
+            return;
+        }
+        if self.course_load.is_some() {
+            return;
+        }
+        if !self.start_when_ready {
+            return;
+        }
+        if !self.session().ready_to_begin_recorded_ride() {
+            return;
+        }
+        self.clear_pending_ride_start();
+        self.begin_ride_from_title();
+    }
+
     pub(crate) fn apply_shell(&mut self, effect: ShellEffect) {
         if matches!(effect, ShellEffect::BeginRide | ShellEffect::RideAgain)
             && self.course_load.is_some()
         {
-            self.start_when_ready = true;
+            self.queue_pending_ride_start();
             self.shell.stay_on_title();
             if let Some(job) = self.course_load.as_ref() {
                 let (stage, pct) = job.current_progress();
@@ -195,11 +238,12 @@ impl super::Game {
         match effect {
             ShellEffect::None => {}
             ShellEffect::BeginRide | ShellEffect::RideAgain => {
-                self.session_mut().hold_at_start();
-                self.session_mut().begin_ride();
-                self.keys.set_target_power(150.0);
-                self.session_mut().set_sim_power(150);
-                self.restore_power_hint();
+                if !self.session().ready_to_begin_recorded_ride() {
+                    self.queue_pending_ride_start();
+                } else {
+                    self.clear_pending_ride_start();
+                    self.begin_ride_from_title();
+                }
             }
             ShellEffect::Resume => self.restore_power_hint(),
             ShellEffect::Quit => self.request_quit(),
@@ -309,7 +353,9 @@ impl super::Game {
                 let mut menu = self.menu.take().expect("menu");
                 self.settings_direct = matches!(
                     action,
-                    pp_view::menu::Action::Scan | pp_view::menu::Action::OpenHeart
+                    pp_view::menu::Action::Scan
+                        | pp_view::menu::Action::OpenHeart
+                        | pp_view::menu::Action::OpenCast
                 );
                 match action {
                     pp_view::menu::Action::Scan => {
@@ -318,6 +364,10 @@ impl super::Game {
                     }
                     pp_view::menu::Action::OpenHeart => {
                         menu.show_heart(self.session_mut());
+                    }
+                    pp_view::menu::Action::OpenCast => {
+                        self.session_mut().start_tv_cast_scan();
+                        menu.show_cast(self.session_mut());
                     }
                     _ => menu.open(self.session_mut()),
                 }
@@ -499,6 +549,7 @@ impl super::Game {
         }
         let course_label = self.session().active_course_label_with_direction();
         let snap = menu_snapshot(self.session());
+        self.shell.set_cast_from_snapshot(&snap.cast);
         let rider_name = named_option(&snap.riders, &snap.settings.rider);
         let kit_name = named_option(&snap.kits, &snap.settings.kit);
         let bike_name = named_option(&snap.bikes, &snap.settings.bike);

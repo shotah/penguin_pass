@@ -36,6 +36,7 @@ impl Session {
     /// scanning, pairing, the live readout, and the companion dashboard running,
     /// and they send grade 0 instead of the road grade.
     pub fn hold_at_start(&mut self) {
+        self.clear_workout_erg_for_hold();
         self.phase = RidePhase::Ready;
         self.ride_ended = false;
         self.stats.clear();

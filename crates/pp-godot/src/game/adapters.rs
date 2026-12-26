@@ -97,11 +97,13 @@ pub(crate) fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
 }
 
 pub(crate) fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, String)> {
-    let speed = if totals.elapsed_s > 0.5 {
-        pp_view::format::format_speed_kph((totals.distance_m / totals.elapsed_s * 3.6) as f32)
-    } else {
-        pp_view::format::MISSING.to_owned()
-    };
+    let shell_rows = pp_view::shell::summary_rows(totals);
+    let average_speed = shell_rows
+        .iter()
+        .find(|row| row.label == "Average speed")
+        .expect("summary_rows always includes Average speed")
+        .detail
+        .clone();
     let lap_times: Vec<(u32, f64)> = totals
         .laps
         .iter()
@@ -134,7 +136,7 @@ pub(crate) fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, 
             "Best power".to_owned(),
             format!("{} W", pp_view::format::format_power_w(totals.max_power_w)),
         ),
-        ("Average speed".to_owned(), format!("{speed} km/h")),
+        ("Average speed".to_owned(), average_speed),
         (
             "Laps".to_owned(),
             pp_view::format::format_summary_laps(&lap_times),
@@ -154,7 +156,7 @@ pub(crate) fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, 
             ));
         }
     }
-    if let Some(row) = pp_view::shell::summary_rows(totals)
+    if let Some(row) = shell_rows
         .into_iter()
         .find(|row| row.label == "Cardiac drift")
     {

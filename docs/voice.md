@@ -4,13 +4,13 @@ Sparse spoken encouragement during a ride.
 
 ## Status
 
-Catalog is in [`godot/assets/sfx/voice/voice-cues.json`](../godot/assets/sfx/voice/voice-cues.json), beside the Puck and Zephyr Ogg clips. Settings, the Godot-free director in [`crates/pp-view/src/voice.rs`](../crates/pp-view/src/voice.rs), and Effects-bus playback in [`crates/pp-godot/src/sound.rs`](../crates/pp-godot/src/sound.rs) are wired. The game speaks on ride.
+Catalog is in [`godot/assets/sfx/voice/voice-cues.json`](../godot/assets/sfx/voice/voice-cues.json), beside the Puck and Zephyr Ogg clips. Settings, the Godot-free director in [`crates/pp-view/src/voice.rs`](../crates/pp-view/src/voice.rs), and Voice-bus playback in [`crates/pp-godot/src/sound.rs`](../crates/pp-godot/src/sound.rs) are wired. The game speaks on ride. The rider confirmed on a real ride that coach voice is working.
 
 ## What
 
 Sparse spoken encouragement during a ride, delivered by a coach or announcer. This is not voice chat, not menu narration, and not live speech from the rider.
 
-The game will ship finished audio clips and play them as one-shots, the same family as fish chimes, bells, and crowd cheers. Two announcers ship: male (Puck) and female (Zephyr). The rider chooses Off, Male, Male reduced, Female, or Female reduced. Reduced keeps that voice and speaks less often. The default is Male.
+The game ships finished audio clips and plays them as one-shots, the same family as fish chimes, bells, and crowd cheers. Two announcers ship: male (Puck) and female (Zephyr). The rider chooses Off, Male, Male reduced, Female, or Female reduced. Reduced keeps that voice and speaks less often. The default is Male.
 
 Spoken lines come from [`godot/assets/sfx/voice/voice-cues.json`](../godot/assets/sfx/voice/voice-cues.json). Each cue has a stable id, a trigger description, a priority, and one or more variant lines with stable line ids. The same text is baked for both voices.
 
@@ -136,14 +136,10 @@ Pause, menus, title, and confirm dialogs stay silent (same idea as rider breathi
 - Missed PR, ghost beaten, cadence drop, descent recovery, hairpin, and workout steps are in the catalog.
 - Emphasis uses CAPS on one punch word. Style metadata is not used on the bake path.
 
-**Still open (next work)**
+**Confirmed**
 
-- Owner review and lock of catalog wording.
-- Capture and pick takes per line id.
-- Capture and pick takes per line id.
-- Exact grade-hold seconds for climb and descent retrigger guards.
-- Exact cadence-drop threshold and hold time.
-- Shipped file format and folder layout (likely one file per stable line id per voice).
+- Rider confirmed on a real ride that coach voice is working.
+- Catalog wording, Puck and Zephyr takes, and the shipped Ogg layout under `godot/assets/sfx/voice/` are in the build.
 
 **Rejected**
 

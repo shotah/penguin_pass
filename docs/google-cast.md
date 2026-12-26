@@ -7,7 +7,8 @@ to a Chromecast or Cast-enabled TV. Menus and controls stay on the computer.
    on its PATH with either `h264_vaapi` (Linux) or `libx264`. The game
    includes Opus for mirroring. Only the HLS fallback needs FFmpeg AAC.
    A sandboxed build needs these codecs **inside** the sandbox.
-2. Open **Settings → Cast to TV**, select 1080p or 720p, then pick the TV.
+2. Open **Cast to TV** on the title screen or **Settings → Cast to TV**,
+   select 1080p or 720p, then pick the TV.
    If the TV is missing, try **Scan for TVs**. Guest Wi-Fi isolation can
    block discovery and media delivery.
 3. Look for **Real-time mirroring** in the selected Cast row's detail.
@@ -20,7 +21,8 @@ to a Chromecast or Cast-enabled TV. Menus and controls stay on the computer.
 5. Choose **Stop casting** on the Cast page to end TV playback.
 6. If mirroring fails mid-ride, the main **Cast to TV** row stays on
    **Error** until you recover. Opening or closing Settings during the same
-   ride does not clear that failure. Open **Settings → Cast to TV** and
+   ride does not clear that failure. Open **Cast to TV** (title or Settings)
+   and
    choose **Reset Cast**. That stops any leftover session, clears the error,
    searches the network again, and reconnects the last TV without making
    you pick it from an empty list. You can also select the remembered TV
@@ -61,7 +63,8 @@ capture, not a desktop capture or the standalone libcast file sender.
 [`pp-session`](../crates/pp-session) stores **Cast quality** (720p / 1080p)
 in `settings.toml` and accepts
 raw frames and samples for background encoding. [`pp-view`](../crates/pp-view) adds
-**Settings → Cast to TV** (device list, quality, stop, **Reset Cast** on error).
+title **Cast to TV** and **Settings → Cast to TV** (device list, quality,
+stop, **Reset Cast** on error).
 [`pp-godot`](../crates/pp-godot)
 renders at TV resolution in an offscreen `SubViewport` (shared
 `World3D`, HUD reparented), mirrors the chase camera, captures frames at

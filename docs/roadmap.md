@@ -14,8 +14,11 @@ real ride, a second machine, or a live Steam client says so.
   control (WCPS), the Zwift trainer service (`0xFC82`), or CSC cadence as a
   fallback (see `docs/trainers.md`). Confirmed on a real Tacx Neo 2T so far:
   reads power and controls hill resistance
-- [ ] M2: standing-start acceleration tuned from a traced ride on the
-  real trainer (see `docs/trainer-trace-plan.md`)
+- [x] M2: standing-start trace on the real trainer (`target/traces/20261226-114933`;
+  `docs/trainer-trace-plan.md`) — capture done; **0.5 m/s** low-speed floor and
+  Tacx cadence merge landed from it
+- [x] M2: standing-start **launch feel** confirmed on the Neo after those fixes
+  (rider confirmed on the bike by feel; no new trace for confirmation)
 - [x] M3: ride session, HUD, and the first mountain loop (Penguin Pass
   is now the 16.5 km flagship)
 - [x] M4: companion dashboard (used from a phone on the LAN, as well as in a
@@ -83,14 +86,14 @@ real ride, a second machine, or a live Steam client says so.
 - [x] M14: ambient nature, bike coasting, breathing, and UI sound effects
   (CC0 sounds wired with volume sliders; first real listen pending —
   see `docs/trainer-trace-plan.md`)
-- [ ] Coach voice: baked announcer one-shots, Off / Male / Male reduced / Female / Female reduced setting
-  (`docs/voice.md`)
+- [x] Coach voice: baked announcer one-shots, Off / Male / Male reduced / Female / Female reduced setting
+  (`docs/voice.md`). Confirmed on a real ride.
 
 ## Hardware and second screens
 
 - [x] M11: heart-rate straps over Bluetooth (Garmin HRM and others).
-  Built and tested; first real strap ride pending (see
-  `docs/trainer-trace-plan.md`)
+  Confirmed on a real Garmin HRM600 ride; live bpm on the HUD and in
+  the FIT, and heart rate uploaded to Strava
 - [x] M11: Zwift controllers for lanes, power, and menus (confirmed on
   real controllers)
 - [x] M11: OpenBikeControl remotes over Bluetooth and mDNS/TCP on the
@@ -127,8 +130,8 @@ real ride, a second machine, or a live Steam client says so.
 - [x] M14: companion dashboard upgraded with live workout, timed segment,
   drafting, fish/combo, powerup, and reverse status widgets
 - [x] M14: built-in structured workouts (with TSS, IF, and kJ),
-  Zwift `.zwo` import, and ERG mode (a real ERG workout ridden on the
-  Neo 2T; optional BLE trace still open — see `docs/trainer-trace-plan.md`)
+  Zwift `.zwo` import, and ERG mode (real ERG on the Neo 2T; Tuning Loop
+  `--trace` campaign on this setup complete — `docs/trainer-trace-plan.md`)
 - [x] Coaching: peak-power curve, Critical Power and W′, personal heart-
   rate zones, 4-week training plans, and the Trends screen
   (`docs/coaching.md`)
@@ -172,7 +175,7 @@ These features are in the game. They stay listed until someone rides or
 opens them on the real setup named here.
 
 - [x] Companion dashboard from a phone or tablet on the LAN
-- [ ] First real heart-rate strap ride
+- [x] First real heart-rate strap ride (Garmin HRM600; Strava upload includes heart rate)
 - [x] First real ERG workout on the Neo 2T
 - [ ] First OpenBikeControl hardware ride
 - [ ] First real listen of the ride mix

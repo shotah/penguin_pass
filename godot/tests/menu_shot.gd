@@ -184,13 +184,18 @@ func _solo_commands() -> Array[String]:
 	steps.append("focus-title|Heart rate")
 	steps.append("accept")
 	steps.append("shot|18-heart-rate|settings|Heart rate|")
-	# Cast to TV is in Connections, opened from Settings on the title.
+	# Cast to TV on the title opens the Cast page directly (same as Heart rate / Trainer).
+	steps.append("home")
+	steps.append("focus-title|Cast to TV")
+	steps.append("accept")
+	steps.append("shot|19-cast-tv|settings|Cast to TV|")
+	# Cast to TV remains under Settings → Connections.
 	steps.append("home")
 	steps.append("focus-title|Settings")
 	steps.append("accept")
 	steps.append("settings-focus|Cast to TV")
 	steps.append("accept")
-	steps.append("shot|19-cast-tv|settings|Cast to TV|")
+	steps.append("shot|19b-settings-cast-tv|settings|Cast to TV|")
 	return steps
 
 

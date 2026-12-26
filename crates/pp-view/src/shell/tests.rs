@@ -158,6 +158,7 @@ fn skip_title_starts_on_the_ride_and_back_does_nothing_on_the_title() {
             "Start ride",
             "Course",
             "Workout",
+            "Cast to TV",
             "Rider",
             "Ride together",
             "Stats",
@@ -991,6 +992,46 @@ fn metrics_rows_skips_physiology_without_coach() {
 }
 
 #[test]
+fn summary_rows_average_speed_uses_moving_time() {
+    let summary = RideSummary {
+        elapsed_s: 3600.0,
+        moving_s: 1800.0,
+        distance_m: 10_000.0,
+        ascent_m: 0.0,
+        average_power_w: 150.0,
+        max_power_w: 250.0,
+        average_cadence_rpm: None,
+        average_heart_rate_bpm: None,
+        max_heart_rate_bpm: None,
+        laps: Vec::new(),
+        fish: 0,
+        best_combo: 0,
+        segments: Vec::new(),
+        workout_result: None,
+        strava_uploaded: false,
+        decoupling_pct: None,
+        suggested_ftp_w: None,
+    };
+    let rows = summary_rows(&summary);
+    let speed = rows
+        .iter()
+        .find(|line| line.label == "Average speed")
+        .unwrap();
+    assert_eq!(speed.detail, "20.0 km/h");
+
+    let tiny_moving = RideSummary {
+        moving_s: 0.1,
+        ..summary
+    };
+    let rows = summary_rows(&tiny_moving);
+    let speed = rows
+        .iter()
+        .find(|line| line.label == "Average speed")
+        .unwrap();
+    assert_eq!(speed.detail, "— km/h");
+}
+
+#[test]
 fn summary_rows_cardiac_drift_thresholds() {
     let mut summary = RideSummary {
         elapsed_s: 3600.0,
@@ -1370,6 +1411,7 @@ fn collapsed_title_hides_accordion_children() {
             "Start ride",
             "Course",
             "Workout",
+            "Cast to TV",
             "Rider",
             "Ride together",
             "Stats",
@@ -1531,7 +1573,7 @@ fn title_auto_collapses_when_focus_leaves_the_group() {
     title_down_to(&mut shell, "Rider");
     shell.handle(Command::Accept, true, &snap(), &[]);
     shell.handle(Command::Up, true, &snap(), &[]);
-    assert_eq!(focused_title_label(&shell), "Workout");
+    assert_eq!(focused_title_label(&shell), "Cast to TV");
     assert!(
         title_labels(&shell)
             .iter()
@@ -1591,6 +1633,32 @@ fn title_hover_collapses_a_group_the_pointer_leaves() {
     assert!(labels.iter().all(|label| label != "Rider & bike"));
     assert!(labels.iter().all(|label| label != "Trainer"));
     assert!(labels.iter().all(|label| label != "Heart rate"));
+}
+
+#[test]
+fn cast_to_tv_on_collapsed_title_shows_glance() {
+    let shell = Shell::new(false);
+    let cast = title_view(&shell)
+        .rows
+        .into_iter()
+        .find(|row| row.label == "Cast to TV")
+        .expect("cast");
+    assert_eq!(cast.detail, "Off");
+}
+
+#[test]
+fn cast_to_tv_from_title_opens_cast_and_returns_focused() {
+    let mut shell = Shell::new(false);
+    assert!(shell.focus_title_label("Cast to TV"));
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &[]),
+        ShellEffect::Menu(Action::OpenCast)
+    ));
+    assert_eq!(shell.screen(), Screen::Settings);
+    assert_eq!(shell.menu_mut().page(), crate::menu::Page::Cast);
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Title);
+    assert_eq!(focused_title_label(&shell), "Cast to TV");
 }
 
 #[test]

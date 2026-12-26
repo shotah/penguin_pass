@@ -31,9 +31,11 @@ the Mach-O signature blob and that
 run Rust tests, clippy, and a release library build on `macos-latest`
 and `windows-latest`. They do not wait on each other. On the reusable
 `.github/workflows/desktop-player.yml` workflow, macOS `rust` jobs share
-concurrency group `hosted-macos` with `cancel-in-progress: false`, so a
-`main` push, a matching `v*` tag, and the Steam macOS job take one hosted
-runner at a time instead of racing GitHub's arm64 queue. Windows `rust`
+concurrency group `hosted-macos` with `cancel-in-progress: false` and
+`queue: max`, so a waiting tag, `main`, PR, or Steam macOS job stays queued
+instead of being cancelled when another macOS `rust` job arrives, and those
+workflows take one hosted runner at a time instead of racing GitHub's arm64
+queue. Windows `rust`
 jobs keep a per-run concurrency group and do not wait on macOS.
 `.github/workflows/macos-retry.yml` watches completed `macOS` and `Steam`
 runs and re-queues a workflow only when a job was cancelled with zero

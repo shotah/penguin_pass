@@ -52,7 +52,7 @@ These were not on the pages above, or the pages disagreed, and nothing was sent 
 7. If the game does not already have the keys, the tab is a small form. Paste the Client ID and the Client Secret and submit. The form links to the API settings page and repeats the callback domain. Typing the secret with a gamepad is not required.
 8. Strava asks you to approve the application. Allow uploads and the read permission. The read permission is so the game can show your name.
 9. The tab says Strava is connected and that you can close it. The game shows your name.
-10. When auto-upload is on, a saved FIT from a real connected-trainer ride uploads after the file is written. Simulated-rider course previews and launches with `--fake-trainer` or `--no-bluetooth` never auto-upload. The summary upload action uses the same rule: it does not send a preview FIT or an older file from a non-real ride. The same file is not sent twice. On Strava it is a virtual ride.
+10. When auto-upload is on, a saved FIT from a ride that was not virtual and had a real process trainer source uploads after the file is written. Virtual activities (sim watts, non-real trainer source, mixed source, or mid-ride `disconnect()` to keyboard) never auto-upload, including FIT files written under `--track-simulated`. The summary upload action uses the same rule. The same file is not sent twice. On Strava it is a virtual ride.
 
 If you decline, try again from the game. Disconnect in the game forgets the saved login and keeps the keys. Strava's own settings still list the application until you remove it there. This crate does not call Strava's revoke endpoint.
 
@@ -84,6 +84,8 @@ HTTP 401 on the upload causes one refresh and one more upload. A 401 from that r
 
 `was_uploaded` matches the file name, not the directory.
 
+`Group` keeps a separate `uploaded` latch for the ride summary and the post-ride upload control. It turns on when an `Uploaded` event is drained and turns off when a new recording starts (`start_recording`, including via `restart` or `begin_ride`). It does not replace `was_uploaded`; that store entry is still what blocks sending the same FIT again.
+
 ## What the session calls
 
 Already applied in `crates/pp-session/src/group.rs`. The block below is the original plan.
@@ -114,7 +116,7 @@ if let Some(url) = strava.begin_connect() { open url in the browser }
 
 With keys, `url` is Strava's authorize page. Without keys, `url` is the local form. The listener waits five minutes. `cancel_connect` stops it and leaves the saved keys and tokens. `disconnect` forgets the tokens and keeps the keys.
 
-After a FIT file is written from a real connected-trainer ride, if auto-upload is on, the state is connected, and `was_uploaded` is false:
+After a FIT file is written from a ride that used a connected trainer, if auto-upload is on, the state is connected, and `was_uploaded` is false:
 
 ```text
 strava.upload(path, UploadMeta { name, description })

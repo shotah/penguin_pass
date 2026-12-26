@@ -69,6 +69,11 @@ pub(crate) enum InEvent {
     ConnectFailed { reason: String },
     /// A grade or power command from the game.
     Command(TrainerCommand),
+    /// Rider or bike mass changed while the control session is up.
+    SetMasses {
+        rider_mass_kg: Option<f32>,
+        bike_mass_kg: Option<f32>,
+    },
 }
 
 /// Work the link owner must perform. Order is significant.
@@ -121,6 +126,14 @@ enum ControlWire {
 /// the primary source is quiet and stays out of the way while that source is fresh.
 const PRIMARY_CADENCE_STALE_MS: u64 = 2_500;
 
+/// FE-C page 25 cadence above this is not a usable sample.
+///
+/// The wire value is a `u8` and only `0xFF` is the invalid sentinel. A Neo
+/// standing-start trace (`target/traces/20261226-114933`) put **197 rpm** on
+/// page 25 while the bike was stopped. 180 rpm is above a hard sprint and
+/// below that spike.
+const FEC_CADENCE_MAX_RPM: u8 = 180;
+
 /// Wheel circumference used to turn CSC wheel revolutions into speed and distance.
 ///
 /// 700×25 road tyre, in metres. There is no settings row for this yet, and
@@ -138,6 +151,13 @@ const FEC_CHECKSUM_HOLD_MS: u64 = 2_000;
 enum Pending {
     Grade(f32),
     Power(u16),
+}
+
+/// Last successful grade or target-power flush. Coalescing applies within a mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ControlFlushMode {
+    Grade,
+    Power,
 }
 
 struct Awaiting {
@@ -196,12 +216,20 @@ pub(crate) struct Engine {
     csc_speed_at_ms: Option<u64>,
     /// Engine time of the last cadence from the primary telemetry source.
     primary_cadence_at_ms: Option<u64>,
+    /// Last Cycling Power cadence, including a stuck 0 while the second crank
+    /// event has not arrived. Page 25 may fill only while this is missing or 0.
+    cps_cadence_rpm: Option<f32>,
+    /// Engine time of [`Self::cps_cadence_rpm`].
+    cps_cadence_at_ms: Option<u64>,
+    /// Engine time of the last plausible non-zero page 25 cadence fill.
+    fec_cadence_at_ms: Option<u64>,
     pending: Option<Pending>,
     inflight: Option<Pending>,
     last_sent_grade: Option<f32>,
     last_sent_power: Option<u16>,
     rejected_grade: Option<f32>,
     rejected_power: Option<u16>,
+    control_flush_mode: Option<ControlFlushMode>,
     last_command_ms: Option<u64>,
     awaiting: Option<Awaiting>,
     consecutive_timeouts: u8,
@@ -219,6 +247,10 @@ pub(crate) struct Engine {
     fec_checksum: Option<FecChecksum>,
     /// Page 55 is waiting for the checksum hold to lift.
     fec_user_pending: bool,
+    /// Wahoo simulation parameters must be resent for a mass edit.
+    wahoo_mass_pending: bool,
+    /// Zwift hub physical command must be resent for a mass edit.
+    zwift_physical_pending: bool,
     /// Engine time at which the hold ends if no frame has arrived.
     fec_hold_until_ms: Option<u64>,
     fec_checksum_noted: bool,
@@ -250,12 +282,16 @@ impl Engine {
             csc_distance_m: 0.0,
             csc_speed_at_ms: None,
             primary_cadence_at_ms: None,
+            cps_cadence_rpm: None,
+            cps_cadence_at_ms: None,
+            fec_cadence_at_ms: None,
             pending: None,
             inflight: None,
             last_sent_grade: None,
             last_sent_power: None,
             rejected_grade: None,
             rejected_power: None,
+            control_flush_mode: None,
             last_command_ms: None,
             awaiting: None,
             consecutive_timeouts: 0,
@@ -269,6 +305,8 @@ impl Engine {
             control: "none",
             fec_checksum: None,
             fec_user_pending: false,
+            wahoo_mass_pending: false,
+            zwift_physical_pending: false,
             fec_hold_until_ms: None,
             fec_checksum_noted: false,
             fec_bad_noted: false,
@@ -368,12 +406,16 @@ impl Engine {
         self.csc_distance_m = 0.0;
         self.csc_speed_at_ms = None;
         self.primary_cadence_at_ms = None;
+        self.cps_cadence_rpm = None;
+        self.cps_cadence_at_ms = None;
+        self.fec_cadence_at_ms = None;
         self.pending = None;
         self.inflight = None;
         self.last_sent_grade = None;
         self.last_sent_power = None;
         self.rejected_grade = None;
         self.rejected_power = None;
+        self.control_flush_mode = None;
         self.last_command_ms = None;
         self.awaiting = None;
         self.consecutive_timeouts = 0;
@@ -385,6 +427,8 @@ impl Engine {
         self.control = "none";
         self.fec_checksum = None;
         self.fec_user_pending = false;
+        self.wahoo_mass_pending = false;
+        self.zwift_physical_pending = false;
         self.fec_hold_until_ms = None;
         self.fec_checksum_noted = false;
         self.fec_bad_noted = false;
@@ -490,6 +534,10 @@ impl Engine {
             InEvent::LinkLost => self.on_link_lost(now_ms),
             InEvent::ConnectFailed { reason } => self.on_connect_failed(now_ms, reason),
             InEvent::Command(command) => self.on_command(now_ms, command),
+            InEvent::SetMasses {
+                rider_mass_kg,
+                bike_mass_kg,
+            } => self.on_set_masses(now_ms, rider_mass_kg, bike_mass_kg),
         }
     }
 
@@ -720,7 +768,7 @@ impl Engine {
             now_ms,
         );
         if let Some(rpm) = cadence {
-            self.remember_primary_cadence(rpm, now_ms);
+            self.remember_cps_cadence(rpm, now_ms);
         }
     }
 
@@ -863,6 +911,46 @@ impl Engine {
         remember(&mut self.reading.cadence_rpm, rpm, now_ms);
     }
 
+    /// Cycling Power cadence. A stuck 0 at launch does not wipe a fresh
+    /// page 25 fill; a 0 after a real CPS cadence still means the rider stopped.
+    fn remember_cps_cadence(&mut self, rpm: f32, now_ms: u64) {
+        let previous_good = self.cps_cadence_rpm.is_some_and(|previous| previous > 0.0);
+        self.cps_cadence_rpm = Some(rpm);
+        self.cps_cadence_at_ms = Some(now_ms);
+        if rpm == 0.0 && !previous_good && self.fec_cadence_fresh(now_ms) {
+            return;
+        }
+        self.fec_cadence_at_ms = None;
+        self.remember_primary_cadence(rpm, now_ms);
+    }
+
+    fn cps_has_good_cadence(&self, now_ms: u64) -> bool {
+        self.cps_cadence_rpm.is_some_and(|rpm| rpm > 0.0)
+            && self
+                .cps_cadence_at_ms
+                .is_some_and(|at| now_ms.saturating_sub(at) <= duration_ms(self.config.staleness))
+    }
+
+    fn fec_cadence_fresh(&self, now_ms: u64) -> bool {
+        self.fec_cadence_at_ms
+            .is_some_and(|at| now_ms.saturating_sub(at) <= duration_ms(self.config.staleness))
+    }
+
+    /// Page 25 cadence. Implausible values never become the live sample.
+    /// On a Cycling Power link, a plausible value fills only while CPS cadence
+    /// is missing or stuck at 0, and does not overwrite a good CPS cadence.
+    fn remember_fec_cadence(&mut self, rpm: u8, now_ms: u64) {
+        if rpm > FEC_CADENCE_MAX_RPM {
+            return;
+        }
+        if self.telemetry == "cps" && self.cps_has_good_cadence(now_ms) {
+            return;
+        }
+        let rpm = f32::from(rpm);
+        self.remember_primary_cadence(rpm, now_ms);
+        self.fec_cadence_at_ms = (rpm > 0.0).then_some(now_ms);
+    }
+
     /// FTMS, FE-C, and Zwift speed fill the sample only when CSC wheel speed
     /// is not fresh. A fresh CSC wheel reading wins, including over an FE-C
     /// page 16 speed of 0 while the wheel is moving.
@@ -909,16 +997,18 @@ impl Engine {
                 }
             }
             FecData::Trainer(data) => {
-                // Cycling Power Measurement wins when that characteristic is
-                // open. Page 25 fills power and cadence only on an FE-C-only link.
-                if self.telemetry != "fec" {
+                // Indoor Bike Data and Zwift riding data stay primary. On CPS
+                // and FE-C-only links, page 25 still writes power. Cadence
+                // from page 25 is rejected above [`FEC_CADENCE_MAX_RPM`]. On a
+                // CPS link it fills only while CPS cadence is missing or 0.
+                if !matches!(self.telemetry, "cps" | "fec") {
                     return;
                 }
                 if let Some(power) = data.instantaneous_power_w {
                     remember(&mut self.reading.power_w, power, now_ms);
                 }
                 if let Some(rpm) = data.cadence_rpm {
-                    self.remember_primary_cadence(f32::from(rpm), now_ms);
+                    self.remember_fec_cadence(rpm, now_ms);
                 }
             }
             FecData::TrackResistance(_) | FecData::UserConfiguration(_) => {}
@@ -1054,6 +1144,30 @@ impl Engine {
         }
     }
 
+    fn on_set_masses(
+        &mut self,
+        now_ms: u64,
+        rider_mass_kg: Option<f32>,
+        bike_mass_kg: Option<f32>,
+    ) -> Vec<OutAction> {
+        if self.config.mode != SessionMode::Control || self.phase != Phase::Ready {
+            return Vec::new();
+        }
+        if let Some(rider) = rider_mass_kg {
+            self.config.rider_mass_kg = finite_kg(Some(rider));
+        }
+        if let Some(bike) = bike_mass_kg {
+            self.config.bike_mass_kg = finite_kg(Some(bike));
+        }
+        match self.wire {
+            ControlWire::Fec => self.fec_user_pending = true,
+            ControlWire::Wahoo => self.wahoo_mass_pending = true,
+            ControlWire::Zwift => self.zwift_physical_pending = true,
+            ControlWire::Ftms | ControlWire::None => {}
+        }
+        self.flush(now_ms)
+    }
+
     fn on_command(&mut self, now_ms: u64, command: TrainerCommand) -> Vec<OutAction> {
         if self.config.mode != SessionMode::Control || self.phase != Phase::Ready {
             return Vec::new();
@@ -1096,6 +1210,8 @@ impl Engine {
             return actions;
         }
         actions.extend(self.take_user_config());
+        actions.extend(self.flush_wahoo_mass(now_ms));
+        actions.extend(self.flush_zwift_physical());
         if self.wire == ControlWire::None {
             self.pending = None;
             self.pending_surface = None;
@@ -1113,6 +1229,32 @@ impl Engine {
             Pending::Power(watts) => self.flush_power(now_ms, watts),
         });
         actions
+    }
+
+    fn flush_wahoo_mass(&mut self, now_ms: u64) -> Vec<OutAction> {
+        if !self.wahoo_mass_pending || self.wire != ControlWire::Wahoo {
+            return Vec::new();
+        }
+        self.wahoo_mass_pending = false;
+        self.send_wahoo_sim_parameters(now_ms)
+    }
+
+    fn flush_zwift_physical(&mut self) -> Vec<OutAction> {
+        if !self.zwift_physical_pending || self.wire != ControlWire::Zwift {
+            return Vec::new();
+        }
+        self.zwift_physical_pending = false;
+        let physical = ZwiftHubCommand::SetPhysical(ZwiftPhysical {
+            gear_ratio_x10000: None,
+            bike_weight_kg: finite_kg(self.config.bike_mass_kg),
+            rider_weight_kg: finite_kg(self.config.rider_mass_kg),
+        });
+        let Ok(bytes) = physical.encode() else {
+            self.note("zwift physical: non-finite");
+            return Vec::new();
+        };
+        self.trace_zwift_tx(&bytes, "physical");
+        vec![OutAction::WriteZwift(bytes)]
     }
 
     fn flush_road_feel(&mut self) -> Vec<OutAction> {
@@ -1187,7 +1329,24 @@ impl Engine {
         now_ms.saturating_sub(last) < duration_ms(self.config.min_command_interval)
     }
 
+    fn begin_grade_flush(&mut self) {
+        if self.control_flush_mode != Some(ControlFlushMode::Grade) {
+            self.last_sent_power = None;
+            self.rejected_power = None;
+        }
+        self.control_flush_mode = Some(ControlFlushMode::Grade);
+    }
+
+    fn begin_power_flush(&mut self) {
+        if self.control_flush_mode != Some(ControlFlushMode::Power) {
+            self.last_sent_grade = None;
+            self.rejected_grade = None;
+        }
+        self.control_flush_mode = Some(ControlFlushMode::Power);
+    }
+
     fn flush_grade(&mut self, now_ms: u64, grade: f32) -> Vec<OutAction> {
+        self.begin_grade_flush();
         if self.rejected_grade.is_some_and(|rejected| {
             !grade_changed(rejected, grade, self.config.min_grade_delta_pct)
         }) {
@@ -1255,6 +1414,7 @@ impl Engine {
     }
 
     fn flush_power(&mut self, now_ms: u64, watts: u16) -> Vec<OutAction> {
+        self.begin_power_flush();
         if self.wire == ControlWire::Fec {
             if self.rejected_power == Some(watts) || self.last_sent_power == Some(watts) {
                 self.pending = None;

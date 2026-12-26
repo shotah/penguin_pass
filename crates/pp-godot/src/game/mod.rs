@@ -139,6 +139,7 @@ pub struct Game {
     voice_hairpin_distances_m: Vec<f64>,
     course_load: Option<world::loader::CourseLoadJob>,
     course_load_gen: u64,
+    /// Title **Start** / **Ride again** is waiting for the course load or a real trainer.
     start_when_ready: bool,
     together: Option<Together>,
     find_refresh_s: f64,
