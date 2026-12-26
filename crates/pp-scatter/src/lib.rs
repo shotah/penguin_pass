@@ -125,8 +125,8 @@ fn keeps_organic_tree_edge(layer: &ScatterLayer, x: f32, z: f32, road_m: f32) ->
     }
     let u = ((effective_road_m - taper_start) / (layer.max_road_m - taper_start)).clamp(0.0, 1.0);
     let keep_prob = 1.0 - u * u * (3.0 - 2.0 * u);
-    let salt = layer.seed.wrapping_mul(0x045D_9F3B) ^ 0x5441_5052;
-    let (roll, _) = hash32(position_seed(x, z, salt));
+    let mix = layer.seed.wrapping_mul(0x045D_9F3B) ^ 0x5441_5052;
+    let (roll, _) = hash32(position_seed(x, z, mix));
     roll < keep_prob
 }
 
@@ -335,8 +335,9 @@ pub fn keeps_zone_scatter(
     true
 }
 
-fn position_seed(x: f32, z: f32, salt: u32) -> u32 {
-    x.to_bits().wrapping_mul(0x9E37_79B1).wrapping_add(salt)
+// Hash mix for placement, not a cryptographic salt.
+fn position_seed(x: f32, z: f32, mix: u32) -> u32 {
+    x.to_bits().wrapping_mul(0x9E37_79B1).wrapping_add(mix)
         ^ z.to_bits().rotate_left(13).wrapping_mul(0x85EB_CA77)
 }
 

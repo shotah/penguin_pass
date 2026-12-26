@@ -80,8 +80,9 @@ fn push_tunnel_portal(
     });
 }
 
-fn cliff_crease_unit(distance_m: f64, salt: u32) -> f32 {
-    let mut x = (distance_m * 10.0).round() as u32 ^ salt.wrapping_mul(0x9E37_79B9);
+// Hash mix for placement, not a cryptographic salt.
+fn cliff_crease_unit(distance_m: f64, mix: u32) -> f32 {
+    let mut x = (distance_m * 10.0).round() as u32 ^ mix.wrapping_mul(0x9E37_79B9);
     x ^= x >> 16;
     x = x.wrapping_mul(0x7FEB_352D);
     x ^= x >> 15;
@@ -190,9 +191,9 @@ pub fn plan_cliff_crease_placements(course: &Course) -> Vec<PreparedGalleryPiece
         loop {
             let u_step = cliff_crease_unit(distance_m, 11);
             for row in 0..2 {
-                let salt = 17 + row * 97;
-                let u_along = cliff_crease_unit(distance_m, salt);
-                let u_lat = cliff_crease_unit(distance_m, salt + 12);
+                let mix = 17 + row * 97;
+                let u_along = cliff_crease_unit(distance_m, mix);
+                let u_lat = cliff_crease_unit(distance_m, mix + 12);
                 let along =
                     (distance_m + f64::from(u_along - 0.5) * 1.8).clamp(pack_start, pack_end);
                 let lateral = if row == 0 {

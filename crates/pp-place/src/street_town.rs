@@ -407,10 +407,11 @@ fn heading_delta(from: [f32; 3], to: [f32; 3]) -> f32 {
     cross.atan2(dot)
 }
 
-fn hash_key(seed: u32, id: &str, salt: u32) -> u32 {
+// Hash mix for placement, not a cryptographic salt.
+fn hash_key(seed: u32, id: &str, mix: u32) -> u32 {
     let mut h = seed
         .wrapping_mul(0x9E37_79B1)
-        .wrapping_add(salt.wrapping_mul(0x85EB_CA77));
+        .wrapping_add(mix.wrapping_mul(0x85EB_CA77));
     for byte in id.bytes() {
         h = h.wrapping_mul(0x0100_0193) ^ u32::from(byte);
     }
