@@ -403,7 +403,7 @@ impl Session {
             return;
         }
         let choice = self.choice.clone();
-        let arcade = self.settings.arcade;
+        let arcade = self.effective_arcade();
         if let Some(course) = self.ride.course() {
             self.play_state.attach(dir.clone(), course, &choice, arcade);
         } else {
@@ -416,6 +416,7 @@ impl Session {
         if self.phase != RidePhase::Riding {
             return;
         }
+        self.ride_stayed_on_trainer = true;
         self.coach.reset_ride(self.settings.ftp_w);
         self.open_play();
         let rider = self.rider();

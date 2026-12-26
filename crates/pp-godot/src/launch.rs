@@ -65,6 +65,8 @@ pub struct Launch {
     pub net_fake_riders: Option<u8>,
     /// Start the shared ride once the roster is ready.
     pub net_autostart: bool,
+    /// Persist progress from the simulated rider when set at launch.
+    pub track_simulated: bool,
     /// Unusable flag combination or bad value.
     pub launch_error: Option<String>,
 }
@@ -105,6 +107,7 @@ impl Launch {
             net_steam_lobby: flags.net_steam_lobby,
             net_fake_riders: flags.net_fake_riders,
             net_autostart: flags.net_autostart,
+            track_simulated: flags.track_simulated,
             launch_error: flags.launch_error,
         }
     }
@@ -123,6 +126,7 @@ fn read_env() -> LaunchEnv {
         net_host: env_string("PENGUIN_PASS_NET_HOST"),
         net_join: env_string("PENGUIN_PASS_NET_JOIN"),
         net_fake_riders: env_string("PENGUIN_PASS_NET_FAKE_RIDERS"),
+        track_simulated: env_string("PENGUIN_PASS_TRACK_SIMULATED"),
     }
 }
 
@@ -148,6 +152,7 @@ pub fn open_session(
             );
             session.set_heart_rate_factory(Some(Box::new(pp_session::BleHeartRateFactory)));
             session.set_settings_path(&launch.settings_path);
+            apply_launch_options(&mut session, launch);
             install_lobby(&mut session, launch);
             stamp_local_time(&mut session);
             (session, None)
@@ -158,6 +163,7 @@ pub fn open_session(
                 session_with(settings, Box::new(factory), host, launch.dashboard_port);
             session.set_heart_rate_factory(Some(Box::new(FakeStrap)));
             session.set_settings_path(&launch.settings_path);
+            apply_launch_options(&mut session, launch);
             install_lobby(&mut session, launch);
             stamp_local_time(&mut session);
             (session, Some(hub))
@@ -170,6 +176,7 @@ pub fn open_session(
                 launch.dashboard_port,
             );
             session.set_settings_path(&launch.settings_path);
+            apply_launch_options(&mut session, launch);
             install_lobby(&mut session, launch);
             stamp_local_time(&mut session);
             (session, None)
@@ -249,6 +256,15 @@ fn session_with(
             dashboard_port: port,
         },
     )
+}
+
+fn apply_launch_options(session: &mut Session, launch: &Launch) {
+    if launch.track_simulated {
+        session.set_track_simulated(true);
+    }
+    if launch.mode != TrainerMode::Real {
+        session.set_trainer_source_real(false);
+    }
 }
 
 fn default_settings_path() -> PathBuf {

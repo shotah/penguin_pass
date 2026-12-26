@@ -89,8 +89,9 @@
     {"id": "wreck", "enabled": true, "footprint_m": 8, "road_m": 14, "site": "roadside", "rarity": 1.0},
     {"id": "tower", "enabled": true, "footprint_m": 14, "road_m": 22, "site": "crest", "rarity": 1.0},
     {"id": "arch", "enabled": true, "footprint_m": 8, "road_m": 8, "site": "straight", "rarity": 1.0, "spans_road": true},
-    {"id": "temple", "enabled": false, "footprint_m": 22, "road_m": 50, "site": "straight", "rarity": 1.0},
-    {"id": "ruin", "enabled": false, "footprint_m": 18, "road_m": 36, "site": "bend", "rarity": 1.0},
+    {"id": "abandoned_well", "enabled": true, "footprint_m": 8, "road_m": 16, "site": "roadside", "rarity": 1.0},
+    {"id": "temple", "enabled": true, "footprint_m": 22, "road_m": 50, "site": "straight", "rarity": 1.0},
+    {"id": "ruin", "enabled": true, "footprint_m": 18, "road_m": 36, "site": "bend", "rarity": 1.0},
     {"id": "statue", "enabled": false, "footprint_m": 6, "road_m": 24, "site": "summit", "rarity": 1.0},
     {"id": "bridge", "enabled": false, "footprint_m": 6, "road_m": 16, "site": "valley", "rarity": 1.0, "spans_road": true}
   ]

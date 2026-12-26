@@ -238,12 +238,14 @@ impl Session {
     }
 
     pub(in crate::session) fn room_rules(&self) -> pp_net::Rules {
+        let course_arcade = self.ride.course().is_none_or(Course::arcade);
+        let arcade_on = self.settings.arcade && course_arcade;
         pp_net::Rules {
             mode: pp_net::RideMode::Ride,
             laps: 0,
             bot_count: self.settings.bots_count,
-            fish: self.settings.arcade,
-            powerups: self.settings.arcade,
+            fish: arcade_on,
+            powerups: arcade_on,
             trainers_only: false,
             time_of_day: self.settings.time_of_day.clone(),
             weather: self.settings.weather.clone(),
@@ -414,6 +416,20 @@ impl Session {
             .trainer
             .as_ref()
             .is_some_and(|trainer| matches!(trainer.state(), ConnectionState::Connected))
+    }
+
+    pub(in crate::session) fn persist_ride_progress(&self) -> bool {
+        self.ride_stayed_on_trainer || self.track_simulated
+    }
+
+    pub(in crate::session) fn ride_strava_eligible(&self) -> bool {
+        self.ride_stayed_on_trainer && self.trainer_source_real
+    }
+
+    pub(in crate::session) fn note_ride_power_source(&mut self) {
+        if !self.using_trainer {
+            self.ride_stayed_on_trainer = false;
+        }
     }
 
     pub(in crate::session) fn send_target_power(&mut self, watts: u16) -> bool {

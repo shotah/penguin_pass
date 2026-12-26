@@ -10,8 +10,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 /// Column order of `ride.csv`. The first column joins this file to `ble.csv`.
 pub(crate) const RIDE_TRACE_HEADER: &str = "\
 unix_ms,clock_s,dt_s,phase,source,link,power_w,cadence_rpm,trainer_speed_kph,\
-heart_rate_bpm,sample_changed,sample_age_ms,game_speed_kph,game_accel_mps2,\
-grade_pct,grade_sent_pct,distance_m,power_3s_w";
+trainer_distance_m,heart_rate_bpm,sample_changed,sample_age_ms,game_speed_kph,\
+game_accel_mps2,grade_pct,grade_sent_pct,distance_m,power_3s_w";
 
 /// Fields of one trainer or sim sample, for the changed-notification flag.
 #[derive(Clone, Copy, PartialEq)]
@@ -22,6 +22,8 @@ pub(crate) struct SampleStamp {
     pub cadence_rpm: Option<f32>,
     /// Trainer wheel speed, in kilometers per hour.
     pub trainer_speed_kph: Option<f32>,
+    /// Trainer wheel distance, in meters.
+    pub trainer_distance_m: Option<f64>,
     /// Heart rate, in beats per minute.
     pub heart_rate_bpm: Option<u8>,
 }
@@ -124,7 +126,7 @@ impl RideTrace {
             (f64::from(tick.game_speed_mps) - f64::from(tick.previous_speed_mps)) / tick.dt_s
         });
         let line = format!(
-            "{unix},{clock},{dt},{phase},{source},{link},{power},{cadence},{trainer_speed},{heart},{changed},,{game_speed},{accel},{grade},{sent},{distance},{power_3s}",
+            "{unix},{clock},{dt},{phase},{source},{link},{power},{cadence},{trainer_speed},{trainer_distance},{heart},{changed},,{game_speed},{accel},{grade},{sent},{distance},{power_3s}",
             unix = unix_ms(),
             clock = fmt3(tick.clock_s),
             dt = fmt3(tick.dt_s),
@@ -134,6 +136,7 @@ impl RideTrace {
             power = fmt1(tick.sample.power_w),
             cadence = fmt1(tick.sample.cadence_rpm),
             trainer_speed = fmt_kph(tick.sample.trainer_speed_kph),
+            trainer_distance = tick.sample.trainer_distance_m.map(fmt3).unwrap_or_default(),
             heart = tick
                 .sample
                 .heart_rate_bpm

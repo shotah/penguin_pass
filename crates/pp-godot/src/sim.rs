@@ -42,6 +42,7 @@ impl SimRider {
             power_w: Some(power as u16),
             cadence_rpm: Some(KeyPower::cadence_rpm(power)),
             speed_kph: None,
+            distance_m: None,
             heart_rate_bpm: None,
         }
     }

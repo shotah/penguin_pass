@@ -42,6 +42,10 @@ fn quiet() -> Settings {
     }
 }
 
+fn track_sim(session: &mut Session) {
+    session.set_track_simulated(true);
+}
+
 fn flat(seed: u64) -> CourseChoice {
     CourseChoice::generated_v1(TerrainPreset::Flat, 2, seed)
 }
@@ -56,6 +60,7 @@ fn mid_ride_segment_record_persists_after_async_flush() {
     let (time_s, record) = {
         let mut session = Session::new(quiet());
         session.set_rides_dir(Some(dir.path().to_path_buf()));
+        track_sim(&mut session);
         session.set_sim_power(1_200);
         let (time_s, _, record, _) =
             finish_record_with_capture(&mut session, "Col du Pingouin", 3_600.0);
@@ -150,6 +155,7 @@ fn the_penguin_pass_climb_starts_near_1519_m_and_a_faster_ride_keeps_the_record(
     let dir = Temp::new();
     let mut slow = Session::new(quiet());
     slow.set_rides_dir(Some(dir.path().to_path_buf()));
+    track_sim(&mut slow);
     slow.set_sim_power(500);
     let entered = ride_for_event(
         &mut slow,
@@ -166,6 +172,7 @@ fn the_penguin_pass_climb_starts_near_1519_m_and_a_faster_ride_keeps_the_record(
 
     let mut fast = Session::new(quiet());
     fast.set_rides_dir(Some(dir.path().to_path_buf()));
+    track_sim(&mut fast);
     fast.set_sim_power(1_200);
     let (fast_time, previous, record) = finish_record(&mut fast, "Col du Pingouin", 3_600.0);
     assert!(record, "faster ride should set the record");
@@ -194,6 +201,7 @@ fn the_second_ride_shows_a_ghost_ahead_when_the_rider_is_faster() {
     let dir = Temp::new();
     let mut first = Session::new(quiet());
     first.set_rides_dir(Some(dir.path().to_path_buf()));
+    track_sim(&mut first);
     first.set_course(flat(4)).expect("flat");
     first.set_sim_power(180);
     complete_lap(&mut first, 0.25, 500.0);
@@ -391,6 +399,7 @@ fn arcade_off_hides_fish_and_ghost_off_hides_the_ghost_but_still_records() {
     let dir = Temp::new();
     let mut recorded = Session::new(quiet());
     recorded.set_rides_dir(Some(dir.path().to_path_buf()));
+    track_sim(&mut recorded);
     recorded.set_course(flat(8)).expect("flat");
     recorded.set_sim_power(160);
     complete_lap(&mut recorded, 0.25, 500.0);
@@ -401,6 +410,7 @@ fn arcade_off_hides_fish_and_ghost_off_hides_the_ghost_but_still_records() {
     hidden.ghost = false;
     let mut second = Session::new(hidden);
     second.set_rides_dir(Some(dir.path().to_path_buf()));
+    track_sim(&mut second);
     second.set_course(flat(8)).expect("flat");
     second.set_sim_power(800);
     let mut elapsed = 0.0;
@@ -420,6 +430,7 @@ fn a_badge_is_earned_once_and_nothing_is_written_without_a_path() {
     let dir = Temp::new();
     let mut session = Session::new(quiet());
     session.set_rides_dir(Some(dir.path().to_path_buf()));
+    track_sim(&mut session);
     session.set_sim_power(200);
     for _ in 0..70 {
         session.tick(1.0);
@@ -442,6 +453,7 @@ fn a_badge_is_earned_once_and_nothing_is_written_without_a_path() {
 
     let mut again = Session::new(quiet());
     again.set_rides_dir(Some(dir.path().to_path_buf()));
+    track_sim(&mut again);
     again.set_sim_power(200);
     for _ in 0..70 {
         again.tick(1.0);
@@ -462,6 +474,52 @@ fn a_badge_is_earned_once_and_nothing_is_written_without_a_path() {
     assert!(!Path::new("records.toml").exists());
     assert!(!Path::new("arcade.toml").exists());
     assert!(!dir.path().join("not-used").exists());
+}
+
+#[test]
+fn untracked_simulated_ride_does_not_persist_progress() {
+    let dir = Temp::new();
+    let mut session = Session::new(quiet());
+    session.set_rides_dir(Some(dir.path().to_path_buf()));
+    session.set_sim_power(1_200);
+    let (_, _, record, _) = finish_record_with_capture(&mut session, "Col du Pingouin", 3_600.0);
+    assert!(!record, "untracked climb should not store a record");
+    for _ in 0..70 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    assert!(!dir.path().join("records.toml").exists());
+    assert!(!dir.path().join("arcade.toml").exists());
+    assert!(!dir.path().join("coach.toml").exists());
+    assert!(
+        !session
+            .drain_events()
+            .iter()
+            .any(|event| matches!(event, RideEvent::RideSaved { .. }))
+    );
+    assert!(fit_files_in(dir.path()).is_empty());
+
+    let mut tracked = Session::new(quiet());
+    tracked.set_rides_dir(Some(dir.path().to_path_buf()));
+    track_sim(&mut tracked);
+    tracked.set_sim_power(1_200);
+    let (_, _, record, _) = finish_record_with_capture(&mut tracked, "Col du Pingouin", 3_600.0);
+    assert!(record, "tracked climb should store");
+    for _ in 0..70 {
+        tracked.tick(1.0);
+    }
+    tracked.end_ride();
+    assert!(dir.path().join("records.toml").is_file());
+}
+
+fn fit_files_in(dir: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "fit"))
+        .map(|entry| entry.path())
+        .collect()
 }
 
 #[test]

@@ -242,6 +242,14 @@ pub struct Session {
     factory: Box<dyn TrainerFactory>,
     want_trainer: bool,
     using_trainer: bool,
+    /// Process opt-in: persist progress when the ride used the simulated rider (`--track-simulated`).
+    track_simulated: bool,
+    /// Sticky for the current recording: cleared on a riding tick that used the sim rider.
+    ride_stayed_on_trainer: bool,
+    /// When false, this process must not treat trainer rides as Strava-real (`--fake-trainer`).
+    trainer_source_real: bool,
+    /// Snapshot for [`last_saved_ride`]: Strava eligibility at FIT write (survives [`Session::restart`]).
+    last_saved_ride_strava_eligible: bool,
     saw_connected: bool,
     requested_id: Option<String>,
     auto_id: Option<String>,
@@ -368,6 +376,9 @@ fn pack_route_json(id: &str) -> Option<&'static str> {
         )),
         "redrock_caldera" => Some(include_str!(
             "../../../godot/routes/redrock_caldera/route.json"
+        )),
+        "welcome_to_the_jungle" => Some(include_str!(
+            "../../../godot/routes/welcome_to_the_jungle/route.json"
         )),
         _ => None,
     }

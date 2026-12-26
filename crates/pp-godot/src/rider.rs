@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use godot::classes::base_material_3d::Transparency;
+use godot::classes::base_material_3d::{DepthDrawMode, Transparency};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::{
@@ -677,9 +677,13 @@ impl Rider {
     fn apply_ghost(&mut self) {
         let mut material = StandardMaterial3D::new_gd();
         material.set_albedo(Color::from_rgba(0.55, 0.82, 1.0, 0.72));
-        material.set_transparency(godot::classes::base_material_3d::Transparency::ALPHA);
+        // Road ribbons use `depth_prepass_alpha` and render_priority 2 on Forward Mobile.
+        // Alpha without a depth prepass lets the asphalt composite over the tyres.
+        material.set_transparency(Transparency::ALPHA_DEPTH_PRE_PASS);
+        material.set_depth_draw_mode(DepthDrawMode::ALWAYS);
         material.set_shading_mode(godot::classes::base_material_3d::ShadingMode::UNSHADED);
         material.set_cull_mode(godot::classes::base_material_3d::CullMode::DISABLED);
+        material.set_render_priority(3);
         let override_material = material.upcast::<godot::classes::Material>();
         for (index, node) in self.parts.iter_mut().enumerate() {
             ghost_mesh(node, &override_material);

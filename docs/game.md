@@ -157,7 +157,10 @@ looking down the road ahead. Fish
 sit in the five lane slots.
 Steer into one to collect it. The counter is beside the lane hint, and a
 collect plays a short blip at the music volume. Settings has `Fish and
-powerups`. Off hides the fish and ignores the powerup button. `Ghost` draws a pale rider from your best first lap.
+powerups`. Off hides the fish and ignores the powerup button. `Ghost` draws a pale,
+see-through rider from your best first lap on the same road pose as the player;
+its material depth-pre passes and sorts above the road ribbon so the asphalt does
+not paint over the wheels.
 `Minimap` hides the corner course plan on the ride HUD; off leaves the skyline and next-kilometre chart.
 `Progress` on the title and pause menus lists lifetime totals and badges.
 The title **Ride together** row opens the ride-together flow from
@@ -199,6 +202,7 @@ saved setting.
 | `--settings <path>` | Read and write this file instead of `user://settings.toml` |
 | `--fake-trainer` | Discover two named fakes. No Bluetooth |
 | `--no-bluetooth` | Scanning reports that Bluetooth is off. The ride continues |
+| `--track-simulated` | Persist progress from the simulated rider. Off by default so course previews do not overwrite real-trainer PRs |
 | `--dashboard-port <n>` | Bind the companion dashboard on this port. `0` picks a free port |
 | `--dashboard-loopback` | Bind the companion dashboard on 127.0.0.1 only |
 | `--quit-from-menu` | On the first frame, open the shell quit confirm. For the export exit check |

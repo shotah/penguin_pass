@@ -531,9 +531,8 @@ fn seed_of(choice: &CourseChoice, meta: &CourseMeta) -> u64 {
 mod tests {
     use std::fs;
     use std::path::PathBuf;
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     use pp_routegen::TerrainPreset;
 
@@ -708,141 +707,6 @@ mod tests {
         assert!(session.summary().workout_result.is_some());
     }
 
-    #[test]
-    fn strava_uploads_a_saved_ride_and_stays_quiet_without_a_path() {
-        let hits = Arc::new(AtomicU64::new(0));
-        let seen = Arc::clone(&hits);
-        let stop = Arc::new(AtomicBool::new(false));
-        let stop_worker = Arc::clone(&stop);
-        let server = tiny_http::Server::http("127.0.0.1:0").expect("mock");
-        let port = server.server_addr().to_ip().expect("mock ip").port();
-        let base = format!("http://127.0.0.1:{port}");
-        let worker = std::thread::spawn(move || {
-            while !stop_worker.load(Ordering::SeqCst) {
-                let request = match server.recv_timeout(Duration::from_millis(50)) {
-                    Ok(Some(request)) => request,
-                    Ok(None) => continue,
-                    Err(_) => break,
-                };
-                seen.fetch_add(1, Ordering::SeqCst);
-                let mut request = request;
-                let mut body = Vec::new();
-                let _ = std::io::Read::read_to_end(&mut request.as_reader(), &mut body);
-                let response = tiny_http::Response::from_string(
-                    r#"{"id":77,"activity_id":42,"status":"ready","error":null}"#,
-                )
-                .with_status_code(tiny_http::StatusCode(201));
-                let _ = request.respond(response);
-            }
-        });
-
-        let dir = Temp::new();
-        fs::write(
-            dir.0.join("strava.toml"),
-            "\
-client_id = \"pp-test\"
-client_secret = \"pp-secret\"
-access_token = \"pp-access\"
-refresh_token = \"pp-refresh\"
-expires_at = 4000000000
-athlete = \"Ada Lovelace\"
-",
-        )
-        .expect("store");
-        let mut session = Session::new(quiet());
-        session.set_strava_endpoints(pp_strava::Endpoints {
-            oauth_base: base.clone(),
-            api_base: base.clone(),
-        });
-        session.set_rides_dir(Some(dir.0.clone()));
-        assert!(matches!(
-            session.strava_state(),
-            pp_strava::StravaState::Connected { .. }
-        ));
-        let url = session.begin_strava_connect().expect("authorize url");
-        assert!(url.contains("127.0.0.1"), "{url}");
-        session.cancel_strava_connect();
-
-        session.set_sim_power(180);
-        for _ in 0..70 {
-            session.tick(1.0);
-        }
-        session.end_ride();
-        let mut uploaded = false;
-        for _ in 0..100 {
-            session.tick(0.2);
-            uploaded |= session.drain_events().iter().any(|event| {
-                matches!(
-                    event,
-                    RideEvent::StravaUploaded {
-                        activity_id: 42,
-                        ..
-                    }
-                )
-            });
-            if uploaded {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(30));
-        }
-        assert!(
-            uploaded,
-            "upload events missing, hits {}",
-            hits.load(Ordering::SeqCst)
-        );
-        assert!(session.summary().strava_uploaded);
-
-        let quiet_dir = Temp::new();
-        fs::write(
-            quiet_dir.0.join("strava.toml"),
-            "\
-client_id = \"pp-test\"
-client_secret = \"pp-secret\"
-access_token = \"pp-access\"
-refresh_token = \"pp-refresh\"
-expires_at = 4000000000
-athlete = \"Ada Lovelace\"
-",
-        )
-        .expect("store");
-        let mut off = quiet();
-        off.strava_auto_upload = false;
-        let mut off = Session::new(off);
-        off.set_strava_endpoints(pp_strava::Endpoints {
-            oauth_base: base.clone(),
-            api_base: base,
-        });
-        off.set_rides_dir(Some(quiet_dir.0.clone()));
-        let before = hits.load(Ordering::SeqCst);
-        off.set_sim_power(180);
-        for _ in 0..70 {
-            off.tick(1.0);
-        }
-        off.end_ride();
-        for _ in 0..10 {
-            off.tick(0.2);
-        }
-        assert!(off.drain_events().iter().all(|event| {
-            !matches!(
-                event,
-                RideEvent::StravaUploadStarted | RideEvent::StravaUploaded { .. }
-            )
-        }));
-        assert_eq!(hits.load(Ordering::SeqCst), before);
-
-        let mut loose = Session::new(quiet());
-        loose.set_sim_power(180);
-        for _ in 0..5 {
-            loose.tick(1.0);
-        }
-        loose.end_ride();
-        assert!(!std::path::Path::new("strava.toml").exists());
-        drop(session);
-        drop(off);
-        stop.store(true, Ordering::SeqCst);
-        let _ = worker.join();
-    }
-
     const SIGNE_AUTHORED_FLAT_WKG: f32 = 3.6;
 
     fn signe_pace(session: &Session) -> f32 {
@@ -984,6 +848,42 @@ athlete = \"Ada Lovelace\"
         session.tick(1.0);
         assert_eq!(session.play().bots[2].preset, "penguin");
         assert_eq!(session.play().bots[5].preset, "goblin");
+    }
+
+    #[test]
+    fn course_arcade_false_gates_fish_and_powerups() {
+        let mut tuning = Session::new(Settings {
+            arcade: true,
+            dashboard_enabled: false,
+            ..Settings::default()
+        });
+        tuning
+            .set_course(CourseChoice::json_route("tuning_loop"))
+            .expect("tuning loop");
+        assert!(!tuning.effective_fish());
+        assert!(!tuning.effective_powerups());
+        assert!(!tuning.effective_arcade());
+
+        let mut pass = Session::new(Settings {
+            arcade: true,
+            dashboard_enabled: false,
+            ..Settings::default()
+        });
+        pass.set_course(CourseChoice::json_route("penguin_pass"))
+            .expect("penguin pass");
+        assert!(pass.effective_fish());
+        assert!(pass.effective_powerups());
+
+        let mut pass_off = Session::new(Settings {
+            arcade: false,
+            dashboard_enabled: false,
+            ..Settings::default()
+        });
+        pass_off
+            .set_course(CourseChoice::json_route("penguin_pass"))
+            .expect("penguin pass");
+        assert!(!pass_off.effective_fish());
+        assert!(!pass_off.effective_powerups());
     }
 
     #[test]

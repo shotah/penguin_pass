@@ -27,5 +27,13 @@ path = "redrock_caldera/generate.rs"
 name = "generate_lonely_road"
 path = "lonely_road/generate.rs"
 
+[[bin]]
+name = "generate_welcome_to_the_jungle"
+path = "welcome_to_the_jungle/generate.rs"
+
+[[bin]]
+name = "generate_tuning_loop"
+path = "tuning_loop/generate.rs"
+
 [lints]
 workspace = true

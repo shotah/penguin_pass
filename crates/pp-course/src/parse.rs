@@ -269,6 +269,8 @@ struct CourseFile {
     #[serde(default)]
     bots: Option<bool>,
     #[serde(default)]
+    arcade: Option<bool>,
+    #[serde(default)]
     horizon_bearing_rad: Option<f32>,
     start: StartFile,
     segments: Vec<SegmentFile>,
@@ -513,6 +515,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
     }
     let description = file.description.as_deref().unwrap_or("").trim().to_owned();
     let bots = file.bots.unwrap_or(true);
+    let arcade = file.arcade.unwrap_or(true);
     if let Some(bearing) = file.horizon_bearing_rad
         && !bearing.is_finite()
     {
@@ -537,6 +540,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         mood: mood.to_owned(),
         description,
         bots,
+        arcade,
         horizon_bearing_rad: file.horizon_bearing_rad,
         catalog,
         records_key,

@@ -87,6 +87,9 @@
     {"id": "farmstead", "enabled": true, "footprint_m": 24, "road_m": 44, "site": "straight", "rarity": 1.0},
     {"id": "pasture", "enabled": true, "footprint_m": 16, "road_m": 18, "site": "roadside", "rarity": 1.0},
     {"id": "windmill", "enabled": true, "footprint_m": 10, "road_m": 17, "site": "roadside", "rarity": 1.0},
-    {"id": "hay_yard", "enabled": true, "footprint_m": 14, "road_m": 15, "site": "roadside", "rarity": 1.0}
+    {"id": "hay_yard", "enabled": true, "footprint_m": 14, "road_m": 15, "site": "roadside", "rarity": 1.0},
+    {"id": "hay_barn", "enabled": true, "footprint_m": 16, "road_m": 21, "site": "roadside", "rarity": 1.0},
+    {"id": "hut", "enabled": true, "footprint_m": 8, "road_m": 18, "site": "roadside", "rarity": 1.0},
+    {"id": "abandoned_well", "enabled": true, "footprint_m": 8, "road_m": 16, "site": "roadside", "rarity": 1.0}
   ]
 }

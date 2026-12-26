@@ -33,7 +33,7 @@ The session maintains a rolling peak-power curve at standard durations:
 | 20 min | FTP breakthrough estimate (`0.95 × peak_20m`) |
 | 60 min | Endurance phenotype |
 
-Peaks are stored in `coach.toml` next to `settings.toml` (same directory as `rides/`, `records.toml`, and `workouts/`). On first run the curve is seeded from `Settings.ftp_w`: empty slots use conservative multiples of FTP until real efforts overwrite them.
+Peaks are stored in `coach.toml` next to `settings.toml` (same directory as `rides/`, `records.toml`, and `workouts/`). On first run the curve is seeded from `Settings.ftp_w`: empty slots use conservative multiples of FTP until real efforts overwrite them. Untracked simulated rides do not merge new peaks, append to the ride log, or raise observed max heart rate; live W′ and HUD coaching during the ride still tick. See [`session.md`](session.md).
 
 ### Critical Power and W′
 

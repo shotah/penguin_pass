@@ -127,7 +127,7 @@ music_folder = "/home/rider/Music/rides"
 | `fullscreen` | true | true or false |
 | `view_distance_m` | 1024 | 512 to 2560 m, step 128 |
 | `control_trainer` | true | true sends grade; false only reads |
-| `course` | `penguin_pass` | a JSON route id (`penguin_pass`, `lonely_road`, `millbrook_crossing`, `redrock_caldera`, or another folder id), or `{ terrain, distance_km, seed }` |
+| `course` | `penguin_pass` | a JSON route id (`penguin_pass`, `lonely_road`, `millbrook_crossing`, `redrock_caldera`, `welcome_to_the_jungle`, or another folder id), or `{ terrain, distance_km, seed }` |
 | `music_volume` | 60 | 0 to 100 |
 | `music_folder` | absent | path to the rider's music folder |
 | `rider` | `nils` | preset id from [`RiderPreset::all()`](../crates/pp-rider/src/build.rs); unknown text is kept |
@@ -154,7 +154,7 @@ Older settings files may still use `tv_dashboard_enabled` or
 
 `view_distance_m` is how far terrain stays loaded around the rider, in metres. An older file without the key loads 1024. Out-of-range values clamp, then snap to the nearest 128 m step. The menu edits it; closed and endless chunk streaming pick up the new value on the next ride tick.
 
-`course` is the route loaded at the next start. JSON routes, including the shipped built-in ids, load as `CourseChoice::Custom` (`json_route(id)`). Settings strings stay `penguin_pass`, `lonely_road`, `millbrook_crossing`, and `redrock_caldera`. `terrain` is `flat`, `rolling`, `mountain`, or `desert`. An older file with no `course` key loads Penguin Pass. A saved course that cannot be generated also loads Penguin Pass, and the session queues `CourseUnavailable` instead of crashing.
+`course` is the route loaded at the next start. JSON routes, including the shipped built-in ids, load as `CourseChoice::Custom` (`json_route(id)`). Settings strings stay `penguin_pass`, `lonely_road`, `millbrook_crossing`, `redrock_caldera`, and `welcome_to_the_jungle`. `terrain` is `flat`, `rolling`, `mountain`, or `desert`. An older file with no `course` key loads Penguin Pass. A saved course that cannot be generated also loads Penguin Pass, and the session queues `CourseUnavailable` instead of crashing.
 
 `music_volume` is the playback level Godot applies, from 0 to 100. `music_folder` is the rider's own folder of music files. An older file without these keys loads volume 60 and no folder. A folder that is not on disk is kept. `Settings::missing_music_folder` returns that path so the menu can say it is missing.
 
@@ -164,7 +164,7 @@ Older settings files may still use `tv_dashboard_enabled` or
 
 ## Saved rides
 
-Ending a ride writes one FIT file, marked cycling / virtual activity, with a fake GPS map of the course from path position, plus altitude and ascent. A ride under 60 seconds or under 100 meters is not written. `end_ride` finishes the file. `restart` and `set_course` during a ride finish the current file and start another. Quitting mid-ride writes on drop. The title screen (`Ready`) records nothing; `hold_at_start` drops the open recording without writing it.
+Ending a tracked ride writes one FIT file, marked cycling / virtual activity, with a fake GPS map of the course from path position, plus altitude and ascent. A ride under 60 seconds or under 100 meters is not written. Untracked simulated rides skip the file entirely. `end_ride` finishes the file when tracking applies. `restart` and `set_course` during a ride finish the current file and start another. Quitting mid-ride writes on drop when tracking applies. The title screen (`Ready`) records nothing; `hold_at_start` drops the open recording without writing it.
 
 `RideSaved` carries the path. `RideNotSaved` carries one sentence, such as `Ride too short to save` or `Could not save the ride: ...`. `last_saved_ride` is the last path this session wrote.
 
@@ -191,6 +191,7 @@ One row per tick in `ready` and `riding`. Rows stop after `end_ride`. The writer
 | `power_w` | Watts this tick fed to the physics and the summary. Empty when the source did not report power |
 | `cadence_rpm` | Cadence this tick fed onward. Empty when it was not reported |
 | `trainer_speed_kph` | Wheel speed on the trainer sample. Empty when the sample has none |
+| `trainer_distance_m` | Wheel distance on the trainer sample. Empty when the sample has none |
 | `heart_rate_bpm` | Heart rate this tick fed onward. Empty when it was not reported |
 | `sample_changed` | `1` when this tick's sample differs from the previous tick, otherwise `0` |
 | `sample_age_ms` | Age of the sample. Empty: the trainer sample has no timestamp |
@@ -200,6 +201,12 @@ One row per tick in `ready` and `riding`. Rows stop after `end_ride`. The writer
 | `grade_sent_pct` | Grade most recently commanded to the trainer. Empty until one is sent |
 | `distance_m` | Distance ridden |
 | `power_3s_w` | Three-second mean power. Empty when the window has no sample |
+
+`trainer_speed_kph` and `game_speed_kph` are diagnostic pairs for hardware
+checks; they are not required to match. `trainer_distance_m` is the trainer
+wheel odometer beside game `distance_m`. HUD speed, ride distance, and FIT
+distance still use the game values. See
+[speed-and-distance.md](speed-and-distance.md).
 
 Seconds and speeds use three decimal places. Watts use one. An empty cell means the value does not exist. The file never writes `NaN` or `None`.
 
@@ -231,7 +238,7 @@ The HUD refreshes numbers a few times a second. `tick` still runs every frame. T
 
 **Title screen.** A new session starts in `Riding`, so a game that never calls these keeps moving. `hold_at_start` zeros the ride and waits in `Ready`. In `Ready`, `tick` still scans, pairs, updates `readout`, and publishes the dashboard, but distance, the ride clock, laps, and `summary` stay put, and a controlled trainer is sent grade 0. Pedalling does not move the bike. `begin_ride` leaves `Ready` and starts the clock from zero. It does nothing in `Riding` or `Ended`. `end_ride` is `Ended`, and `ride_ended` agrees. `restart` still clears the ride and runs it (`Riding`). `phase` reports the three.
 
-**Course picker.** `course_catalog` is built once in the background at startup and cached from the default catalog: shipped built-in JSON routes as `CourseChoice::json_route`, one **New route** generator card, and **Endless Road** (seed 1 by default). `register_routes` skips ids already in that catalog. A scanned extra with `catalog.builtin` inserts by `catalog.order`; other scanned routes append. Each row has length, ascent, grade range, theme, and at most 64 profile points. The generator row (`generator_card` on [`CourseOption`]) opens stepper rows for terrain, theme (`alpine`, `desert`, `farmland`), distance (`2`–`100` km), and seed; new builds use `generate_organic`. Endless previews the first 10 km only (`length_m` in the card is that window, not a lap). `set_course` builds the choice (`build_road`; endless uses `Ride::on_path`), resets the ride to zero, keeps the current phase and the trainer, refreshes facts, the road ahead, the summary, and the lap length, tells the dashboard, and queues `CourseSelected`. A failure leaves the old course and returns a sentence. Endless cannot reverse (`course_reversed` stays false) and is solitary (no bots). Saved settings use `endless = true` and `seed` under `[course]`. Multiplayer rejects Endless for now. `reroll(index)` bumps the seed on the generator card or Endless (`None` for JSON routes or a bad index) and does not change the ride. A JSON route's `theme_name`, `mood_name`, `label`, and `description` come from the loaded pack. Saved generated rides record `theme` and `geometry` (`organic` or omitted for locked v1 `generate`); older files with only `terrain`, `distance_km`, and `seed` still load as v1 and keep the desert-or-alpine theme rule.
+**Course picker.** `course_catalog` is built once in the background at startup and cached from the default catalog: shipped built-in JSON routes as `CourseChoice::json_route`, one **Random closed loop** generator card, and **Endless Road** (seed 1 by default). `register_routes` skips ids already in that catalog. A scanned extra with `catalog.builtin` inserts by `catalog.order`; other scanned routes append. Each row has length, ascent, grade range, theme, and at most 64 profile points. The generator row (`generator_card` on [`CourseOption`]) opens stepper rows for terrain, theme (`alpine`, `desert`, `farmland`), distance (`2`–`100` km), and seed; new builds use `generate_organic`. Endless previews the first 10 km only (`length_m` in the card is that window, not a lap). `set_course` builds the choice (`build_road`; endless uses `Ride::on_path`), resets the ride to zero, keeps the current phase and the trainer, refreshes facts, the road ahead, the summary, and the lap length, tells the dashboard, and queues `CourseSelected`. A failure leaves the old course and returns a sentence. Endless cannot reverse (`course_reversed` stays false) and is solitary (no bots). Saved settings use `endless = true` and `seed` under `[course]`. Multiplayer rejects Endless for now. `reroll(index)` bumps the seed on the generator card or Endless (`None` for JSON routes or a bad index) and does not change the ride. A JSON route's `theme_name`, `mood_name`, `label`, and `description` come from the loaded pack. Saved generated rides record `theme` and `geometry` (`organic` or omitted for locked v1 `generate`); older files with only `terrain`, `distance_km`, and `seed` still load as v1 and keep the desert-or-alpine theme rule.
 
 **Toasts.** `drain_events`. The queue holds 32 and drops the oldest. It reports a trainer connecting, the link dropping, a reconnect, control refused, a lap finished, a dashboard bind failure, `save_settings`, `note_settings_load` when the file was damaged, `CourseSelected`, and `CourseUnavailable` when a saved course could not be built.
 
@@ -245,9 +252,11 @@ The HUD refreshes numbers a few times a second. `tick` still runs every frame. T
 
 `play` is the per-frame snapshot: one lap of segments, the open segment, the ghost, fish within about 150 m, the combo, and the powerup slot. `set_lane_position` takes a slot from 0.0 to 4.0 and is what collects a fish. The game calls it every frame. `activate_powerup` starts the held powerup. `profile` is the lifetime screen. `stored_records` returns every course in `records.toml`, and `profile` also reports golden fish, best combo, record-ride count, and remembered course ids.
 
-`settings.arcade` (default true) turns fish and powerups on. `settings.ghost` (default true) shows the stored ghost. With ghost display off, the ghost is still recorded. `settings.minimap` (default true) shows or hides the ride HUD corner course map; older files without the key load as true. When the map is on, the HUD builds a rider-centred local window from `Session::path()` and `telemetry.lap_distance_m`, resampling when the rider moves about 8 m from the last window centre. All three keys are missing from older settings files, which load as true.
+`settings.arcade` (default true) turns fish and powerups on. A loaded course may set `arcade: false` on its route JSON; solo rides then keep fish and powerups off even when Settings has them on. Endless and path-only rides with no loaded course still follow Settings only. `settings.ghost` (default true) shows the stored ghost. With ghost display off, the ghost is still recorded. `settings.minimap` (default true) shows or hides the ride HUD corner course map; older files without the key load as true. When the map is on, the HUD builds a rider-centred local window from `Session::path()` and `telemetry.lap_distance_m`, resampling when the rider moves about 8 m from the last window centre. All three keys are missing from older settings files, which load as true.
 
 `records.toml`, `arcade.toml`, and `coach.toml` sit next to the settings file. They are read and written only when a settings path, a rides directory, or `rides_folder` was given, so a test that sets none of those never touches a folder. A file that does not parse does not stop the ride. A failed save is one warning line. `coach.toml` holds the rolling peak-power curve, fitted CP and W′, phenotype, and aerobic-decoupling rollups; see [`coaching.md`](coaching.md). Optional `resting_hr_bpm`, `max_hr_bpm`, and `lthr_bpm` in `settings.toml` personalize heart-rate zones when a strap is connected.
+
+By default, a ride whose power source was the simulated rider does not update those files or write a FIT file. Segment clocks, HUD splits against stored bests, fish, ghosts drawn from prior records, and live coaching still run. Once a trainer link reaches Connected, persistence behaves as before for the whole ride only when every riding tick used that trainer or simulated progress was opted in with `--track-simulated` / `Session::set_track_simulated(true)` for the full ride. Any riding tick on the simulated rider without that opt-in skips persistence for that activity, including after a mid-ride disconnect back to the keyboard rider.
 
 ### Broken TOML beside settings
 
@@ -268,7 +277,7 @@ Segments and the ghost advance only while the phase is `Riding`. The ghost repla
 
 Every other climb or sprint finish sets `capture` on `SegmentFinished`. The first climb or sprint after a course opens is a shot. Laps are not, and a lap finish does not consume a turn. A stored record and `capture` are independent; powerups do not suppress the shot. The session picks the PNG path with `screenshot_path`; Godot writes the file.
 
-At the end of a ride the session adds the distance, ascent, time, fish, best combo, course, Penguin Pass laps, and whether a clean segment record fell to the profile, using the local date from `set_utc_offset_minutes`. Each new badge is a `BadgeEarned` event. Simulated rides count. The ride summary includes the fish count, the best combo, and each segment finish (name, time, and whether it was stored).
+At the end of a ride the session adds the distance, ascent, time, fish, best combo, course, Penguin Pass laps, and whether a clean segment record fell to the profile, using the local date from `set_utc_offset_minutes`. Each new badge is a `BadgeEarned` event when that ride is tracked. The ride summary includes the fish count, the best combo, and each segment finish (name, time, and whether it was stored).
 
 ## Bots, workouts, and Strava
 
@@ -278,4 +287,4 @@ At the end of a ride the session adds the distance, ascent, time, fish, best com
 
 `workouts` lists the built-in plans, then every `.zwo` file in `workouts` next to the settings file. `select_workout(None)` is a free ride. `select_workout(Some(id))` reloads that plan from the start. An unknown id is left as it was. `set_workout_bias` nudges targets by -25 to +25 percent. A ramp test ignores the nudge. `skip_workout_step` moves to the next step. While the phase is `Riding`, the plan is ticked. When the ERG helper says to send a number, the session sends `TrainerCommand::SetTargetPower` and does not send grade. `None` releases ERG and grade commands resume. `play().workout_erg_w` is the last target that was sent. `control_trainer` false still sends nothing. `accept_ramp_ftp` stores the new FTP and writes the settings file when a path is known. The summary carries `workout_result` after the plan ends.
 
-`settings.strava_auto_upload` defaults to true. The Strava store is `strava.toml` next to the settings file, and it is opened only when a settings path or rides directory was given. No request is made until connect or upload. Each `tick` drains Strava events into the ride event queue, including after the ride has ended. A FIT file that was just written is uploaded when auto-upload is on and Strava is connected. `upload_last_ride_to_strava` sends the last saved file if it has not already been sent. `set_strava_endpoints` is for tests that point the link at a local server.
+`settings.strava_auto_upload` defaults to true. The Strava store is `strava.toml` next to the settings file, and it is opened only when a settings path or rides directory was given. No request is made until connect or upload. Each `tick` drains Strava events into the ride event queue, including after the ride has ended. Auto-upload and `upload_last_ride_to_strava` send a FIT only when that ride was a real connected-trainer activity: every riding tick used the trainer link, and the process trainer source is real (Godot `TrainerMode::Real`; not `--fake-trainer` or `--no-bluetooth`). Simulated-rider previews, including with `--track-simulated`, do not post. `set_strava_endpoints` is for tests that point the link at a local server.

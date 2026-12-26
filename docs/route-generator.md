@@ -274,7 +274,7 @@ rides until a windowed builder exists.
 A course picker does not need any of that for a finite loop:
 
 ```text
-New route: distance, terrain, seed
+Random closed loop: distance, terrain, seed
     → RouteSpec
     → generate
     → json
@@ -317,7 +317,7 @@ against [course-design.md](course-design.md):
 - **Organic route generator (`generate_organic`)** — [`generate_organic`](../../crates/pp-routegen/src/organic.rs)
   accepts the same [`RouteSpec`] (all distance presets, `Terrain::Custom`, and
   `CourseKind::Trail`) and produces deterministic, non-convex closed routes.
-  The course picker **New route** card builds with `generate_organic` and stores
+  The course picker **Random closed loop** card builds with `generate_organic` and stores
   `geometry = "organic"` plus the chosen theme in settings. Saved rides without
   those keys still rebuild with locked v1 [`generate`].
   - *Flat / Rolling / Desert:* mixes left and right turns

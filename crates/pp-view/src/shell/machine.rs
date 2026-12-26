@@ -563,7 +563,7 @@ impl Shell {
                     };
                     list_view(
                         Screen::Course,
-                        "New route",
+                        "Random closed loop",
                         &rows,
                         self.course_index.min(rows.len().saturating_sub(1)),
                         &detail,

@@ -95,15 +95,18 @@
   "landmarks": [
     {"id": "village", "enabled": true, "footprint_m": 42, "road_m": 52, "site": "straight", "rarity": 1.0},
     {"id": "mill", "enabled": true, "footprint_m": 12, "road_m": 28, "site": "valley", "rarity": 1.0},
+    {"id": "barn", "enabled": true, "footprint_m": 16, "road_m": 21, "site": "roadside", "rarity": 1.0},
+    {"id": "hay_barn", "enabled": true, "footprint_m": 16, "road_m": 21, "site": "roadside", "rarity": 1.0},
+    {"id": "farmstead", "enabled": true, "footprint_m": 24, "road_m": 44, "site": "straight", "rarity": 1.0},
+    {"id": "hut", "enabled": true, "footprint_m": 8, "road_m": 18, "site": "roadside", "rarity": 1.0},
     {"id": "bridge", "enabled": false, "footprint_m": 6, "road_m": 16, "site": "bend", "rarity": 1.0, "spans_road": true},
     {"id": "animals", "enabled": true, "footprint_m": 12, "road_m": 20, "site": "straight", "rarity": 1.0},
     {"id": "meadow", "enabled": true, "footprint_m": 15, "road_m": 24, "site": "roadside", "rarity": 1.0},
     {"id": "herd", "enabled": true, "footprint_m": 15, "road_m": 24, "site": "roadside", "rarity": 1.0},
     {"id": "sign", "enabled": true, "footprint_m": 4, "road_m": 13, "site": "roadside", "rarity": 1.0},
-    {"id": "camp", "enabled": false, "footprint_m": 16, "road_m": 32, "site": "crest", "rarity": 1.0},
+    {"id": "camp", "enabled": true, "footprint_m": 16, "road_m": 32, "site": "crest", "rarity": 1.0},
     {"id": "waterfall", "enabled": false, "footprint_m": 14, "road_m": 34, "site": "bend", "rarity": 1.0},
     {"id": "statue", "enabled": false, "footprint_m": 6, "road_m": 22, "site": "summit", "rarity": 1.0},
-    {"id": "camp", "enabled": false, "footprint_m": 12, "road_m": 30, "site": "crest", "rarity": 1.0},
     {"id": "tower", "enabled": false, "footprint_m": 10, "road_m": 45, "site": "crest", "rarity": 1.0}
   ]
 }

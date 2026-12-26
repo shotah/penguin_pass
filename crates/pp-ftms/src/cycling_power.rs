@@ -102,6 +102,7 @@ impl CyclingPowerMeasurement {
             power_w: Some(clamp_power(self.instantaneous_power_w)),
             cadence_rpm,
             speed_kph: None,
+            distance_m: None,
             heart_rate_bpm: None,
         }
     }

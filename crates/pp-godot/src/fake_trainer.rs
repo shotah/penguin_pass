@@ -158,6 +158,7 @@ impl Trainer for FakeLink {
             cadence_rpm: Some(FAKE_CADENCE),
             heart_rate_bpm: Some(FAKE_HEART),
             speed_kph: None,
+            distance_m: None,
         })
     }
 

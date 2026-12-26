@@ -186,11 +186,22 @@ impl Session {
 
     /// Upload the last saved FIT file, if there is one and it has not been sent.
     pub fn upload_last_ride_to_strava(&mut self) {
+        if !self.last_saved_ride_strava_eligible {
+            return;
+        }
         let Some(path) = self.last_saved_ride.clone() else {
             return;
         };
         let name = self.ride.name().to_owned();
         self.group.upload_file(&path, &name, false);
+    }
+
+    /// Whether saved rides from a connected trainer in this process may upload to Strava.
+    ///
+    /// Godot clears this for `--fake-trainer` and `--no-bluetooth`. Session tests that
+    /// install a [`TrainerFactory`] stand-in keep the default (`true`).
+    pub fn set_trainer_source_real(&mut self, real: bool) {
+        self.trainer_source_real = real;
     }
 
     /// Freeze the ride and the summary, and ease a controlled trainer to flat.
@@ -203,13 +214,14 @@ impl Session {
         }
         self.together_leave();
         self.stats.finish();
+        let persist = self.persist_ride_progress();
         self.finish_play();
-        let _ = self.coach.finish_ride(self.settings.ftp_w);
-        if self.group.workout_result().is_some() {
+        let _ = self.coach.finish_ride(self.settings.ftp_w, persist);
+        if persist && self.group.workout_result().is_some() {
             self.maybe_advance_training_plan();
         }
         let summary = self.summary();
-        if summary.moving_s >= 60.0 || summary.distance_m >= 500.0 {
+        if persist && (summary.moving_s >= 60.0 || summary.distance_m >= 500.0) {
             let peaks = self.coach.ride_peaks();
             let tss = summary
                 .workout_result
@@ -251,7 +263,9 @@ impl Session {
             };
             self.coach.record_ride(entry);
         }
-        self.coach.save_if_dirty();
+        if persist {
+            self.coach.save_if_dirty();
+        }
         self.ride_ended = true;
         self.phase = RidePhase::Ended;
         self.send_flat_grade();
@@ -267,7 +281,7 @@ impl Session {
 
     pub(in crate::session) fn open_play(&mut self) {
         let choice = self.choice.clone();
-        let arcade = self.settings.arcade;
+        let arcade = self.effective_arcade();
         let count = self.peloton_count();
         let ftp_w = self.settings.ftp_w;
         let dir = self.bundle_dir();
@@ -317,6 +331,8 @@ impl Session {
         if self.phase == RidePhase::Ready {
             return;
         }
+        self.play_state
+            .set_store_progress(self.persist_ride_progress());
         let ascent_m = self.stats.summary(&self.ride.telemetry()).ascent_m;
         let frame = self.ride.telemetry();
         let offset_s = self.utc_offset_s;

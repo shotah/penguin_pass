@@ -16,8 +16,8 @@ from pp_ui import INK, MIST, SNOW, SUN, text
 
 SRC = os.path.join(u.UI, "src")
 COURSE = u.penguin_pass()
-LONG = u.generated_course("New route", 100, 129, 1.6)
-ROUTE = u.generated_course("New route", 42, 172, 1.9)
+LONG = u.generated_course("Random closed loop", 100, 129, 1.6)
+ROUTE = u.generated_course("Random closed loop", 42, 172, 1.9)
 FTP = 250
 TV = "192.168.1.20:7878"
 

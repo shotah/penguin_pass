@@ -58,6 +58,7 @@ struct LiveFields {
     cadence_rpm: Option<Timed<f32>>,
     power_w: Option<Timed<u16>>,
     heart_rate_bpm: Option<Timed<u8>>,
+    distance_m: Option<Timed<f64>>,
 }
 
 impl LiveFields {
@@ -67,11 +68,13 @@ impl LiveFields {
             cadence_rpm: fresh_timed(&self.cadence_rpm, staleness),
             speed_kph: fresh_timed(&self.speed_kph, staleness),
             heart_rate_bpm: fresh_timed(&self.heart_rate_bpm, staleness),
+            distance_m: fresh_timed(&self.distance_m, staleness),
         };
         if sample.power_w.is_none()
             && sample.cadence_rpm.is_none()
             && sample.speed_kph.is_none()
             && sample.heart_rate_bpm.is_none()
+            && sample.distance_m.is_none()
         {
             None
         } else {
@@ -114,6 +117,7 @@ impl Shared {
                 cadence_rpm: None,
                 power_w: None,
                 heart_rate_bpm: None,
+                distance_m: None,
             }),
             warning: Mutex::new(None),
             settled: Mutex::new(true),
@@ -852,6 +856,11 @@ fn publish(engine: &Engine, shared: &Shared, published: &mut FieldClocks) {
         &mut live.heart_rate_bpm,
         published.heart_rate_bpm,
         fields.heart_rate_bpm,
+    );
+    sync_field(
+        &mut live.distance_m,
+        published.distance_m,
+        fields.distance_m,
     );
     drop(live);
     *published = fields;

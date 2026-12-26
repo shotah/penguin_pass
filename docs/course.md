@@ -174,6 +174,49 @@ accents sit only beside abandoned farmsteads and homesteads, matching
 [course-design.md](course-design.md) *Roadside furniture restraint*. Passes
 `./x course-check --strict` with zero errors and zero warnings.
 
+## Welcome to the Jungle
+
+Built-in 12 km tropical karst river-valley ring (`theme: "jungle"`,
+`mood: "energetic"`), generated reproducibly by
+`courses/welcome_to_the_jungle/generate.rs` (with helpers in
+`courses/welcome_to_the_jungle/features.rs`). The lap starts at the
+lookout crest and descends first: a flat crest launch, grove descent and
+ruin vista into the valley, the stilt village, a river sprint along
+`karst_river`, two stone-arch wooden-board decks over a wider
+`karst_river`, a canopy ruin arch, a waterfall bend, and the Karst Stair
+climb back to the lookout finish. The closed-loop datum is the crest, so
+the valley floor sits below the start. Pinned
+jungle kits (`jungle_stilt_village`, `jungle_dock`, `jungle_arch`,
+`jungle_waterfall`, `jungle_grove`, `jungle_shrine`, `jungle_lookout`,
+`jungle_ruin`) and three `named_segments` (`Grove Descent`,
+`Village River Sprint`, `Karst Stair` Cat 3). Lap length is 12 014.2 m with
+202.2 m of ascent. Passes `./x course-check --strict` with zero errors
+and zero warnings.
+
+## Tuning Loop
+
+Built-in 2 km true-flat farmland loop (`theme: "farmland"`, `mood: "cruising"`,
+`bots: false`, `arcade: false`), generated reproducibly by
+`courses/tuning_loop/generate.rs`.
+The lap holds constant elevation so ride grade stays 0% and HUD km / km/h
+can be compared with trainer wheel speed. Real Neo 2T `--trace` rides have
+used this loop for speed-and-distance checks ([speed-and-distance.md](speed-and-distance.md)). Mixed left and right farm bends,
+varied straights, and a start/finish straight keep the circuit rideable for
+standing starts and steady pedalling. Farmland pins (`farmstead`, `barn`,
+`windmill`, `hay_barn`, `sign`, `pasture`, `hay_yard`) sit off the corridor.
+The fun segment is the `Hay Bale Dash` sprint on the west cruise. Open
+fields stay `furniture: none`; a brief single-sided `wood-fence` sits only
+beside the barn. Passes `./x course-check --strict` with zero errors and
+zero warnings.
+
+| | |
+| --- | --- |
+| Lap length | 1 999.8 m along the 3D centreline |
+| Total ascent | 0.0 m |
+| Named segments | `Hay Bale Dash` sprint (905.6–1 181.2 m) |
+| Elevation | 0.0 m everywhere |
+| Grade | 0.00% along the lap |
+
 ## Coordinates
 
 Meters, right-handed, Y up. A position is `[x, y, z]`: `x` east, `y`
@@ -203,7 +246,8 @@ Contributors and authors pairing with an AI assistant start at
 
 Built-in handcrafted routes ship as one subfolder per id under
 `godot/routes/<id>/route.json` (for example `penguin_pass`,
-`millbrook_crossing`, `redrock_caldera`, and `lonely_road`). The checked-in
+`millbrook_crossing`, `redrock_caldera`, `lonely_road`, and
+`welcome_to_the_jungle`). The checked-in
 JSON for each built-in id is produced by `courses/<id>/generate.rs` (and
 helpers under `courses/<id>/`). At runtime the Godot extension also scans
 `res://routes/` and `user://routes/` for more closed loops.
@@ -215,7 +259,8 @@ Custom routes can use either layout:
 
 Shipped built-in loops and other JSON routes share `CourseChoice::Custom`
 (`json_route(id)`). Settings strings stay the folder ids (`penguin_pass`,
-`lonely_road`, `millbrook_crossing`, `redrock_caldera`). A folder under
+`lonely_road`, `millbrook_crossing`, `redrock_caldera`,
+`welcome_to_the_jungle`). A folder under
 `godot/routes/<id>/` with a **new** id registers from the Godot scan:
 `catalog.builtin` inserts the row by `catalog.order`; other ids append after
 the default catalog. `register_routes` skips ids already in that catalog.
@@ -240,6 +285,7 @@ Each JSON file may include optional metadata fields on the root object
 | `theme` | `"alpine"` | Theme file stem under `godot/themes/` (e.g. `alpine`, `desert`, `farmland`) |
 | `mood` | `"energetic"` | `energetic`, `cruising`, or `solitary` (ride music) |
 | `bots` | `true` | `true` or `false` — when `false`, the route rides without pacing bots |
+| `arcade` | `true` | `true` or `false` — when `false`, the route rides without fish or powerups even when Settings has Fish and powerups on |
 | `horizon_bearing_rad` | omitted | Optional finite angle in radians from +X toward +Z for the distant horizon peak |
 | `water_table_y` | omitted | Optional finite valley water-table elevation (metres); renders one flat subdivided water plane at `y` instead of sloped river ribbons |
 | `catalog` | omitted | Optional object with `builtin` (`true`/`false`) and `order` (integer). When omitted, `builtin` is false and `order` is omitted so the picker appends the row. A built-in sets `builtin` true and `order` so the picker inserts the row. Shipped packs already set these fields. |
@@ -491,6 +537,9 @@ breathers on straight segments, and a balanced descent. The
 `godot/routes/penguin_pass/route.json` (validated before replace).
 
 ## Bike model
+
+For what HUD km/h and km mean versus trainer wheel speed, FIT distance,
+and hardware checks, see [speed-and-distance.md](speed-and-distance.md).
 
 Point mass. Grade percent is rise over horizontal run, so the road
 angle is `theta = atan(grade_pct / 100)`.

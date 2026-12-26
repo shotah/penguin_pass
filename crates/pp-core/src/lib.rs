@@ -130,6 +130,11 @@ pub struct TrainerSample {
     ///
     /// Informational only. Game physics owns the speed used for the ride.
     pub speed_kph: Option<f32>,
+    /// Trainer-reported wheel distance, in meters.
+    ///
+    /// Informational only. Game physics owns the distance used for the ride.
+    /// Missing stays `None`.
+    pub distance_m: Option<f64>,
     /// Heart rate, in beats per minute.
     pub heart_rate_bpm: Option<u8>,
 }

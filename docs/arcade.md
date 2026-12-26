@@ -3,7 +3,9 @@
 `pp-arcade` is the fish, the powerups, and the rider profile. It does not
 draw, talk to a trainer, or change the rider's real watts. The session
 applies a mass or drag change to a copy of the rider profile and integrates
-that copy. The trainer still measures the watts the rider makes.
+that copy. The trainer still measures the watts the rider makes. A route may
+set `arcade: false` on `route.json` so that course never spawns fish or
+powerups; see [course.md](course.md).
 
 Lane geometry is plain numbers. Pass `5` for the slot count. Slot 0 is
 nearest the centre line and slot 4 is nearest the edge. The view eases a
@@ -193,7 +195,8 @@ the new built-in loops before progress reads complete again.
 ## Profile file
 
 TOML. The session chooses the path. Put `arcade.toml` next to the settings
-file.
+file. Untracked simulated rides do not update the profile or award new badges;
+see [`session.md`](session.md).
 
 A missing file is a fresh profile and is not created. A file of only
 comments is a fresh profile and is left in place. A file that is not TOML

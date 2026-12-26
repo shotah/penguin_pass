@@ -950,26 +950,34 @@ impl Coach {
         }
     }
 
-    pub(crate) fn finish_ride(&mut self, ftp_w: u16) -> (bool, Option<f32>, Option<u16>) {
+    pub(crate) fn finish_ride(
+        &mut self,
+        ftp_w: u16,
+        persist: bool,
+    ) -> (bool, Option<f32>, Option<u16>) {
         let ride_hr = self.peaks.ride_max_hr_5s();
         let decoupling = self.peaks.decoupling_pct();
-        let mut dirty = self.profile.peaks.merge(&self.ride_peaks);
-        if let Some(hr) = ride_hr {
-            match self.profile.observed_max_hr_bpm {
-                None => {
-                    self.profile.observed_max_hr_bpm = Some(hr);
-                    dirty = true;
+        let ride_peaks = self.ride_peaks;
+        let mut dirty = false;
+        if persist {
+            dirty = self.profile.peaks.merge(&ride_peaks);
+            if let Some(hr) = ride_hr {
+                match self.profile.observed_max_hr_bpm {
+                    None => {
+                        self.profile.observed_max_hr_bpm = Some(hr);
+                        dirty = true;
+                    }
+                    Some(max) if hr > max => {
+                        self.profile.observed_max_hr_bpm = Some(hr);
+                        dirty = true;
+                    }
+                    _ => {}
                 }
-                Some(max) if hr > max => {
-                    self.profile.observed_max_hr_bpm = Some(hr);
-                    dirty = true;
-                }
-                _ => {}
             }
         }
         self.last_decoupling_pct = decoupling;
         self.peaks.clear();
-        self.last_suggested_ftp_w = self.ride_peaks.peak_20m_w.and_then(|p20| {
+        self.last_suggested_ftp_w = ride_peaks.peak_20m_w.and_then(|p20| {
             let est = (f32::from(p20) * 0.95).round() as u16;
             let est = est.clamp(MIN_FTP_W, MAX_FTP_W);
             if est > ftp_w.saturating_add(2) {

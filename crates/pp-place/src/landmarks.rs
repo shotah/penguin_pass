@@ -8,6 +8,8 @@
 use pp_course::{Course, LandmarkSide, PinnedLandmark};
 use pp_theme::Theme;
 
+use crate::street_town::synthetic_street_pins;
+
 /// Minimum simulated 200 W ride-time gap between two auto-placed landmarks, in seconds.
 pub const MIN_BEAT_GAP_S: f64 = 55.0;
 
@@ -121,14 +123,28 @@ pub fn place_landmarks(
     requests: &[LandmarkRequest],
     ground: &impl GroundQuery,
 ) -> Vec<PlacedLandmark> {
-    if course.length_m() < 80.0 || (requests.is_empty() && course.landmarks().is_empty()) {
+    let synthetic_pins = if course.landmarks().is_empty() {
+        synthetic_street_pins(course, seed)
+    } else {
+        Vec::new()
+    };
+    if course.length_m() < 80.0
+        || (requests.is_empty() && course.landmarks().is_empty() && synthetic_pins.is_empty())
+    {
         return Vec::new();
     }
-    let mut placed: Vec<PlacedLandmark> = course
-        .landmarks_in_travel_order()
-        .iter()
-        .filter_map(|pin| place_pinned(course, pin, ground))
-        .collect();
+    let mut placed: Vec<PlacedLandmark> = if course.landmarks().is_empty() {
+        synthetic_pins
+            .iter()
+            .filter_map(|pin| place_pinned(course, pin, ground))
+            .collect()
+    } else {
+        course
+            .landmarks_in_travel_order()
+            .iter()
+            .filter_map(|pin| place_pinned(course, pin, ground))
+            .collect()
+    };
 
     let active_requests: Vec<&LandmarkRequest> = requests
         .iter()
@@ -1341,6 +1357,9 @@ mod tests {
         let json = format!(
             r#"{{
                 "name": "Climb Descent Test",
+                "landmarks": [
+                    {{"id": "hut", "distance_m": 6000.0, "side": "left"}}
+                ],
                 "start": {{"x": 0.0, "z": 0.0, "heading_rad": 0.0}},
                 "segments": [
                     {{"type": "line", "length_m": {straight}}},

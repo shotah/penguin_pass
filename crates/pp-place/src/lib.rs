@@ -12,3 +12,7 @@ pub mod crowds;
 pub mod kits;
 pub mod landmark_layout;
 pub mod landmarks;
+mod street_town;
+
+#[cfg(test)]
+mod landmarks_tests;
