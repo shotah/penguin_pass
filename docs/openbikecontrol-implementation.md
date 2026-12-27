@@ -109,7 +109,7 @@ sentence is cleanup in the first doc slice that touches the file.
 | Workout nudge | `[` / `]` and `Game::nudge_workout(±5)` | Bias −25..=25 while a workout is running. `Session::set_workout_bias` |
 | Skip step | Pause menu `ShellEffect::SkipWorkout` | `Session::skip_workout_step`. No ride-key skip today |
 | Brake | `Session::set_brake(0.0..=1.0)` | Hold B. Keyboard and pad are on/off |
-| Lanes | `lane.nudge` | Nine road slots, three on a trail. Keyboard lane is `just_pressed`, one slot per tap |
+| Lanes | `lane.nudge` | Eight paved road slots, three on a trail. Keyboard lane is `just_pressed`, one slot per tap |
 | Camera | `cycle_camera`, free look, look behind | C / Y cycles. IJKL or right stick looks. Q / LB looks behind |
 | Music | `music_next` | N / right shoulder. Zwift Z already maps to `PadAction::NextTrack` |
 | Screenshot | segment finish only | `screenshot_path`. No manual ride screenshot key |

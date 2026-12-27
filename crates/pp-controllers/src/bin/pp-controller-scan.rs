@@ -10,6 +10,7 @@ use pp_controllers::{
     DiscoveredController, DiscoveredOpenBike, LinkState, OBC_SERVICE, spawn_ble_controllers,
     spawn_ble_openbike, spawn_mdns_openbike,
 };
+use pp_trainer::bluez::shutdown_ble_scanner;
 
 fn main() -> ExitCode {
     let seconds = match parse_seconds(env::args().skip(1)) {
@@ -52,21 +53,26 @@ fn scan_ble(seconds: u64) -> Result<(), ExitCode> {
         Ok(link) => link,
         Err(err) => {
             eprintln!("OpenBikeControl: {err}");
+            drop(zwift);
+            shutdown_ble_scanner();
             return Err(ExitCode::from(1));
         }
     };
 
-    wait_ble_links(zwift.as_ref(), obc.as_ref(), seconds)?;
+    let result = (|| {
+        wait_ble_links(zwift.as_ref(), obc.as_ref(), seconds)?;
 
-    let zwift_found = zwift.discovered();
-    let obc_found = obc.discovered();
+        let zwift_found = zwift.discovered();
+        let obc_found = obc.discovered();
+        print_zwift(&zwift_found);
+        println!();
+        print_obc(&obc_found);
+        Ok(())
+    })();
     drop(zwift);
     drop(obc);
-
-    print_zwift(&zwift_found);
-    println!();
-    print_obc(&obc_found);
-    Ok(())
+    shutdown_ble_scanner();
+    result
 }
 
 fn wait_ble_links(

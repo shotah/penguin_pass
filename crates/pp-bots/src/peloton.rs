@@ -340,7 +340,7 @@ fn sanitize_player(player: &PlayerInput) -> PlayerInput {
             0.0
         },
         slot: if player.slot.is_finite() {
-            player.slot.clamp(0.0, 8.0)
+            player.slot.clamp(0.0, 7.0)
         } else {
             6.0
         },

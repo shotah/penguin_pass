@@ -1,7 +1,7 @@
 //! Process-wide BlueZ discovery and a live advertisement table.
 //!
-//! Trainer, heart-rate, and controller GATT links will read this table in later
-//! slices. Each link still owns its own session today.
+//! Trainer, heart-rate, and controller GATT links read this table for pairing
+//! lists and connect lookup. Each link still owns its own GATT session.
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};

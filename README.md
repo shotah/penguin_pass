@@ -7,15 +7,21 @@ runs natively on Linux and Steam Deck. Pair your smart trainer, pick a
 course, and put down the miles — the game tracks every ride, with no
 subscription and no account.
 
+**We are looking for contributors.** Level designers, course authors,
+model makers, riders on other trainers, and anyone with feedback are
+welcome. You do not need to land a pull request to help: a GitHub issue,
+a ride report, or a note on a course idea is useful. Start at
+[Contribute](#contribute).
+
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logos/godot/logo_large_color_dark.svg">
-    <img src="docs/img/logos/godot/logo_large_color_light.svg" alt="Godot Engine" height="56">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logos/godot/logo_large_color_dark.png">
+    <img src="docs/img/logos/godot/logo_large_color_light.png" alt="Godot Engine" width="139" height="56">
   </picture>
   &nbsp;&nbsp;
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/logos/rust/rust-logo-white-outline.svg">
-    <img src="docs/img/logos/rust/rust-logo.svg" alt="Rust" height="56">
+    <img src="docs/img/logos/rust/rust-logo.png" alt="Rust" width="56" height="56">
   </picture>
 </p>
 
@@ -191,7 +197,7 @@ Details are in [docs/coaching.md](docs/coaching.md).
   Heavy cloud decks, rain with post-rain double rainbows, snowfall (or desert
   dust), and fog.
 - **Cameras and lanes** — Chase, handlebar, drone, and helicopter views, and
-  nine positions from the left edge out onto the gravel shoulder.
+  eight paved positions from the left asphalt edge to the right edge.
 - **Fish and powerups** — Collect fish for combos, earn Feather, Aero, and
   Burst, and unlock badges and kits.
 - **Music** — Bundled CC0 tracks or a folder of your own files, with
@@ -310,8 +316,9 @@ flatpak run io.github.shotah.PenguinPass
 Windows and macOS zip files are built by CI. The Windows zip has been run
 on a real desktop; the macOS zip is still untried on a real Mac. Reports
 are welcome, especially on macOS.
-Steam Early Access ($4.99 USD) is coming soon
-(Steamworks partner review is in progress). The Steam edition adds automatic
+Steam Early Access ($4.99 USD) is coming soon.
+Partner review, the App ID, and the Coming Soon page are done; the
+remaining wait is Valve's hold and validation. The Steam edition adds automatic
 updates, Steam Cloud, and Steam multiplayer lobbies; details are in
 [docs/steam-release.md](docs/steam-release.md).
 
@@ -356,17 +363,18 @@ builds are published on GitHub, and the companion dashboard has been used
 from a phone on the LAN as well as in a desktop browser. A real ERG
 workout has been ridden on the Neo 2T.
 
-A real ride FIT has been uploaded to Strava. The Tuning Loop hardware trace
-campaign on this Tacx Neo 2T setup is complete (`docs/trainer-trace-plan.md`),
-including standing-start capture, CSC confirming rides, ERG, and strap/Strava
-checks; **0.5 m/s** low-speed floor and Tacx cadence merge landed from that
-evidence. Neo **launch feel** after those fixes is confirmed on the bike by feel.
+A real ride FIT has been uploaded to Strava from this Tacx Neo 2T setup,
+including standing-start capture, CSC confirming rides, ERG, and strap checks
+(see [`docs/speed-and-distance.md`](docs/speed-and-distance.md) and
+[`docs/trainers.md`](docs/trainers.md)). **0.5 m/s** low-speed floor and Tacx
+cadence merge landed from trace evidence. Neo **launch feel** after those fixes
+is confirmed on the bike by feel.
 Still waiting on ride together
 between two machines on a real network, Steam lobbies against a live
 client, a first OpenBikeControl hardware ride,
 and a macOS build on a physical desktop (Windows has been run on a real
 desktop).
-The milestone list is in
+The release plan is in
 [docs/roadmap.md](docs/roadmap.md).
 
 ## Go deeper
@@ -391,29 +399,40 @@ The milestone list is in
 
 ## Contribute
 
-Penguin Pass is open source. We welcome course authors and model or scene
-contributors — you can pair with an AI coding assistant for routes and
-Blender scripts, and you still run the review commands and look at the
-pictures before a PR. Start at [docs/contribute-courses.md](docs/contribute-courses.md)
-and [docs/contribute-models.md](docs/contribute-models.md), or the website
+Penguin Pass is open source, and we want more people in it. Level
+designers, course authors, model and scene makers, trainer riders, and
+anyone interested in the game are welcome. Feedback counts even when it
+is not a patch: tell us what felt wrong, what you want to ride, or what
+hardware you have.
+
+You can pair with an AI coding assistant for routes and Blender scripts.
+You still run the review commands and look at the pictures before a PR.
+Start at [docs/contribute-courses.md](docs/contribute-courses.md) and
+[docs/contribute-models.md](docs/contribute-models.md), or the website
 hub: [Contribute](https://shotah.github.io/penguin_pass/contribute.html)
 ([Courses](https://shotah.github.io/penguin_pass/courses.html),
 [Models](https://shotah.github.io/penguin_pass/models.html),
 [toolkit](https://shotah.github.io/penguin_pass/toolkit.html)).
+Open an issue at
+[github.com/shotah/penguin_pass/issues](https://github.com/shotah/penguin_pass/issues)
+when you have a report, a course idea, or a question.
 
-Several areas still benefit from a human eye, ear, or ride:
+Help that moves the game forward:
 
+- **Level design and courses** — New loops, route shapes, and scenery.
+  Ride a custom `route.json` locally, or propose a built-in course. See
+  [docs/contribute-courses.md](docs/contribute-courses.md).
 - **Art and landmarks** — CC0 models and props that fit the world; see
   [docs/contribute-models.md](docs/contribute-models.md) and
   [docs/blender-assets.md](docs/blender-assets.md).
 - **Sound and music** — Recordings and tracks that fit riding, under the
   licences in [docs/assets.md](docs/assets.md).
-- **Courses and themes** — New route shapes and scenery beyond what ships
-  today; see [docs/contribute-courses.md](docs/contribute-courses.md).
 - **Trainer reports** — Ride another brand or a heart-rate strap and share
   what works; `./x scan` and `./x play --trace` produce traces we can use.
 - **Windows and macOS** — Try the CI zip on a real desktop and tell us how
   pairing, audio, and full screen behave.
+- **Ride feedback** — Pairing, hills, HUD, courses, Cast, or anything
+  that felt off. A short issue is enough.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and pull requests. The
 repo lives at

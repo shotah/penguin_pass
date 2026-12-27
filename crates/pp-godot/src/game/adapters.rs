@@ -430,8 +430,7 @@ pub(crate) fn place_ghost(
     };
     *ghost_distance_m = view.total_distance_m;
     // One slot to the rider's left, and always on the pavement. Slot 0 is
-    // the left edge, so the ghost steps inboard. Slot 8 is the gravel
-    // shoulder and stays clear for the player.
+    // the left edge, so the ghost steps inboard.
     let paved_last = pp_view::lane::PAVED_SLOTS.saturating_sub(1);
     let ghost_slot = if slot == 0 {
         1.min(paved_last)

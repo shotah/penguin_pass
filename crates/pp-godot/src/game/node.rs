@@ -7,6 +7,10 @@ impl INode3D for Game {
         let mut game_node = self.base_mut().clone();
         let mut hud = self.hud.clone();
         self.tv_cast.deactivate(&mut game_node, hud.as_mut());
+        self.controllers.take();
+        self.openbike.stop();
+        self.session.take();
+        pp_trainer::bluez::shutdown_ble_scanner();
     }
 
     fn init(base: Base<Node3D>) -> Self {

@@ -26,8 +26,7 @@ use crate::stats::SegmentResult;
 /// Fish drawn when they are at most this far ahead of the rider, in meters.
 const FISH_AHEAD_M: f64 = 150.0;
 
-/// How many paved lane slots the fish field uses. Slot 8, the gravel
-/// right shoulder, stays clear.
+/// How many paved lane slots the fish field uses on a road course.
 const FISH_SLOTS: u8 = 8;
 
 /// One lap of segments, for the banners.
@@ -423,7 +422,7 @@ impl Play {
 
     pub(crate) fn set_lane(&mut self, slot: f32) {
         if slot.is_finite() {
-            self.lane = slot.clamp(0.0, 8.0);
+            self.lane = slot.clamp(0.0, 7.0);
         }
     }
 

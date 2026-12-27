@@ -44,11 +44,19 @@ the game. A later change that touches discovery should follow them.
    and the random address changed.
 7. The frame loop never waits on Bluetooth. Tests never open BlueZ.
 8. Shutdown drops the scanner event stream, waits, stops discovery, then
-   drops the adapter. The scanner owns that order.
+   drops the adapter. The scanner owns that order. Process exit drops trainer,
+   heart-rate, and controller GATT links first, then calls
+   [`shutdown_ble_scanner`](../crates/pp-trainer/src/ble_scan.rs) from
+   `pp-scan`, `pp-controller-scan`, and Godot `Game::exit_tree`.
 9. Discovery helpers live once in the scanner module. Address-or-name match,
    advertisement event kinds, and RSSI sort are shared. Trainer, strap,
    Zwift, and OpenBikeControl keep their own match predicates. GATT session
    loops, reconnect backoff, and drops stay separate.
+
+Do not bring back per-link `start_scan` / `stop_scan`, a separate adapter
+scan per device class, or `stop_scan` before connect. That split starved
+random-address straps when discovery stopped and let **Try again** on the
+Heart rate page drop the trainer.
 
 The trainer is used through whichever control path its GATT table actually
 has. The choice is made after connecting, not from the advertisement.
@@ -312,15 +320,17 @@ Checked before encoding:
 
 ## What is verified on this hardware
 
-Verified on this room's Tacx Neo 2T. The Tuning Loop `--trace` campaign on
-this setup is complete ([trainer-trace-plan.md](trainer-trace-plan.md)), including
-earlier hill and ERG sessions:
+Verified on this room's Tacx Neo 2T ([speed-and-distance.md](speed-and-distance.md),
+[trainers.md](trainers.md)), including hill and ERG sessions on this setup:
 
 - Advertises Cycling Power and FE-C, not FTMS. After connect, GATT matches
   that: `control=fec`, `telemetry=cps` (or `fec` when Cycling Power is
   absent on another bike).
 - Page 51 grade and page 252 road feel are written on the FE-C control link;
-  hill resistance and Neo surface modes were felt on real rides.
+  hill resistance was felt on real rides. Gravel on an earlier ride confirmed
+  the page 252 path; wooden boards use the same writes, with
+  `Course::surface_over_travel` so a short deck is not skipped
+  ([trainers.md](trainers.md), [session.md](session.md)).
 - FE-C notification checksum is ANT XOR on frames from this trainer; writes
   use the variant learned from incoming notifications.
 - Page 16 heart rate on the trainer is always invalid (`0xFF`); use a strap.
@@ -332,15 +342,13 @@ earlier hill and ERG sessions:
   `target/traces/20261226-114933` done; cadence merge rules above landed from
   that evidence. Low-speed floor **0.5 m/s** landed in physics
   ([course.md](course.md)). Neo launch feel **confirmed on the bike by feel**
-  after the floor and cadence fixes (see [trainer-trace-plan.md](trainer-trace-plan.md);
+  after the floor and cadence fixes ([speed-and-distance.md](speed-and-distance.md);
   no new `--trace` for that confirmation).
-
-Still open on this hardware:
-
-- The bluez-async shutdown panic. The scanner drops its D-Bus event stream,
-  waits briefly, stops discovery, then drops the adapter, which is the
-  ordering that avoids `remove_match` returning "No match with that id
-  found". Confirm by running `./x scan` and seeing no panic on the way out.
+- Process shutdown: quitting the game after a Neo 2T + Garmin HRM600 ride
+  returned to the shell with no bluez-async panic (`./x play --trace`,
+  2026-12-26). `./x scan` exited 0 with no shutdown panic; it printed
+  `no heart-rate straps found` because the HRM600 was not worn (straps
+  advertise only while worn).
 
 ## Heart-rate strap
 

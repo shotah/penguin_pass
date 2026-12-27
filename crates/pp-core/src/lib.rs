@@ -285,34 +285,20 @@ impl RoadSurface {
     }
 }
 
-/// Lane slot where the gravel right shoulder takes over.
-///
-/// Slots `0.0` through `7.0` are the paved road (`pp-view` slots 0..=7).
-/// Slot `8.0` is the gravel shoulder, past the right edge of the asphalt.
-/// Feel starts halfway through the move onto that shoulder.
-pub const GRAVEL_SHOULDER_SLOT: f32 = 7.5;
-
 /// Surface under the wheels.
 ///
 /// `span` is a course feature at this distance. It wins over the lane, so a
-/// wooden bridge stays wooden in the shoulder slot and a gravel trail is
+/// wooden bridge stays wooden on every paved slot and a gravel trail is
 /// gravel in every lane. [`Some`]`(`[`RoadSurface::Smooth`]`)` is pavement,
-/// not “no span.” `None` is today's roads: slot [`GRAVEL_SHOULDER_SLOT`] and
-/// above is gravel, and the rest is smooth. A non-finite slot with no span
-/// is smooth.
+/// not “no span.” `None` on a road is smooth asphalt in every rideable lane.
+/// A non-finite slot with no span is smooth.
 #[must_use]
 pub fn surface_under(lane_slot: f32, span: Option<RoadSurface>) -> RoadSurface {
     if let Some(surface) = span {
         return surface;
     }
-    if !lane_slot.is_finite() {
-        return RoadSurface::Smooth;
-    }
-    if lane_slot >= GRAVEL_SHOULDER_SLOT {
-        RoadSurface::Gravel
-    } else {
-        RoadSurface::Smooth
-    }
+    let _ = lane_slot;
+    RoadSurface::Smooth
 }
 
 /// What the game asks a trainer to do.
@@ -382,15 +368,12 @@ mod tests {
     }
 
     #[test]
-    fn surface_under_defaults_to_pavement_then_gravel_shoulder() {
+    fn surface_under_defaults_to_pavement_without_span() {
         assert_eq!(surface_under(0.0, None), RoadSurface::Smooth);
         assert_eq!(surface_under(6.0, None), RoadSurface::Smooth);
-        assert_eq!(surface_under(7.49, None), RoadSurface::Smooth);
-        assert_eq!(
-            surface_under(GRAVEL_SHOULDER_SLOT, None),
-            RoadSurface::Gravel
-        );
-        assert_eq!(surface_under(8.0, None), RoadSurface::Gravel);
+        assert_eq!(surface_under(7.0, None), RoadSurface::Smooth);
+        assert_eq!(surface_under(7.5, None), RoadSurface::Smooth);
+        assert_eq!(surface_under(8.0, None), RoadSurface::Smooth);
         assert_eq!(surface_under(f32::NAN, None), RoadSurface::Smooth);
         assert_eq!(surface_under(f32::INFINITY, None), RoadSurface::Smooth);
         assert_eq!(

@@ -1,7 +1,6 @@
 //! Lane choice. Slot 0 is the left asphalt edge, slot 7 is the right edge.
 //!
-//! Bots stay on the paved slots. Slot 8 is the gravel right shoulder, and
-//! it is left clear for the player. A pass moves left, toward lower slot
+//! Bots use the same paved slots as the player. A pass moves left, toward lower slot
 //! numbers, which from the right lane crosses toward the centre line. The
 //! rider eases back toward a home slot once the wheel ahead is clear.
 //! Nobody is left in the same slot within two bike lengths of another
@@ -12,8 +11,7 @@ use crate::rider::Rider;
 use crate::types::PlayerInput;
 
 /// Paved lane fractions the bots can hold. Slot 0 is the left asphalt edge
-/// and slot 7 is the right edge. The player's gravel shoulder is slot 8,
-/// and bots do not use it.
+/// and slot 7 is the right edge.
 pub const SLOT_COUNT: u8 = 8;
 
 /// Length of a bike, in metres, used as the spacing unit.

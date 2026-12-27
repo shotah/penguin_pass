@@ -105,8 +105,9 @@ moves, and `coasting=0` or `coasting=1` when the freewheel gate flips.
 
 ## What was measured
 
-This was not listened to. A capture with Godot's dummy driver
-(`--sound-capture`, music off, buses at 80) wrote 8.82 s at 44.1 kHz.
+That dummy-driver capture was not listened to by ear. A capture with Godot's
+dummy driver (`--sound-capture`, music off, buses at 80) wrote 8.82 s at
+44.1 kHz.
 The loudest sample was 0.263, so the mix did not clip. Per-second RMS was
 about 0.027, 0.015, 0.037, 0.027, 0.028, 0.025, 0.041, 0.046, then 0.008
 on the last second, which is the pause: ambience only. The freewheel is
@@ -121,6 +122,11 @@ with sound forced off, 7.09 ms with `--sound`. That is 0.14 ms on the
 average. The 95th percentile was 9.15 ms and 10.09 ms, and the slowest
 frame was 10.73 ms and 12.21 ms. One pair of runs, so the tails include
 noise.
+
+On a real ride **2026-12-26** the mix read well on the bike: music,
+breathing, and crowds were clear; birds blended into the ambience rather
+than standing out as a separate layer. That listen was not an isolation pass
+for wind or coasting click.
 
 ## First ride
 

@@ -12,7 +12,7 @@ use uuid::Uuid;
 use crate::ble::advertises_trainer;
 use crate::ble_scan::{
     Advertisement, AdvertisementTable, BleScanner, advertisement_matches_query,
-    advertisement_matches_query_parts, sort_advertisements_by_rssi,
+    advertisement_matches_query_parts, shutdown_ble_scanner, sort_advertisements_by_rssi,
 };
 use crate::heart_ble::advertises_heart_rate;
 
@@ -343,4 +343,10 @@ fn ble_scanner_snapshot_methods() {
     assert_eq!(scanner.snapshot_trainers().len(), 1);
     assert_eq!(scanner.snapshot_straps().len(), 1);
     assert_eq!(scanner.snapshot_advertisements().len(), 2);
+}
+
+#[test]
+fn shutdown_ble_scanner_without_shared_start_is_no_op() {
+    shutdown_ble_scanner();
+    shutdown_ble_scanner();
 }

@@ -61,12 +61,12 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Camera | [game.md](docs/game.md) | [`pp-view/src/camera.rs`](crates/pp-view/src/camera.rs), [`pp-godot/src/camera.rs`](crates/pp-godot/src/camera.rs) |
 | Rider mesh, pose, kits | [rider.md](docs/rider.md) | [`pp-rider/src/`](crates/pp-rider/src), [`pp-godot/src/rider.rs`](crates/pp-godot/src/rider.rs) |
 | Rider preview (no game library) | [rider.md](docs/rider.md) | [`tools/rider-preview/`](tools/rider-preview) |
-| Lateral lanes and the gravel shoulder | [game.md](docs/game.md) | [`pp-view/src/lane.rs`](crates/pp-view/src/lane.rs) |
+| Lateral paved lanes | [game.md](docs/game.md) | [`pp-view/src/lane.rs`](crates/pp-view/src/lane.rs) |
 | Smart trainer protocols | [trainers.md](docs/trainers.md), [bluetooth.md](docs/bluetooth.md) | [`pp-ftms/src/`](crates/pp-ftms/src), [`pp-trainer/src/ble.rs`](crates/pp-trainer/src/ble.rs), [`pp-trainer/src/ble_scan.rs`](crates/pp-trainer/src/ble_scan.rs) |
 | Simulated trainer | [bluetooth.md](docs/bluetooth.md) | [`pp-trainer/src/sim.rs`](crates/pp-trainer/src/sim.rs), [`pp-godot/src/fake_trainer.rs`](crates/pp-godot/src/fake_trainer.rs) |
 | Trainer scan binary | [trainers.md](docs/trainers.md) | [`pp-trainer/src/bin/pp-scan.rs`](crates/pp-trainer/src/bin/pp-scan.rs) (`./x scan`) |
 | Heart-rate strap | [bluetooth.md](docs/bluetooth.md) | [`pp-trainer/src/heart.rs`](crates/pp-trainer/src/heart.rs), [`heart_ble.rs`](crates/pp-trainer/src/heart_ble.rs), [`pp-session/src/heart.rs`](crates/pp-session/src/heart.rs) |
-| Hardware traces | [trainer-trace-plan.md](docs/trainer-trace-plan.md) | [`pp-trainer/src/trace.rs`](crates/pp-trainer/src/trace.rs), [`pp-session/src/trace.rs`](crates/pp-session/src/trace.rs) |
+| Hardware traces | [session.md](docs/session.md) (`ride.csv`), [bluetooth.md](docs/bluetooth.md) (`ble.csv`) | [`pp-trainer/src/trace.rs`](crates/pp-trainer/src/trace.rs), [`pp-session/src/trace.rs`](crates/pp-session/src/trace.rs) |
 | Zwift Click, Play, Ride | [controllers.md](docs/controllers.md) | [`pp-controllers/src/`](crates/pp-controllers/src), [`pp-view/src/controllers.rs`](crates/pp-view/src/controllers.rs) |
 | OpenBikeControl remotes | [controllers.md](docs/controllers.md), [openbikecontrol-implementation.md](docs/openbikecontrol-implementation.md) | [`pp-controllers`](crates/pp-controllers), [`pp-view/src/controllers.rs`](crates/pp-view/src/controllers.rs), [`pp-godot/src/game.rs`](crates/pp-godot/src/game.rs) |
 | Controller scan binary | [controllers.md](docs/controllers.md) | [`pp-controllers/src/bin/pp-controller-scan.rs`](crates/pp-controllers/src/bin/pp-controller-scan.rs) (`./x controllers`) |
@@ -163,7 +163,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`together/`](crates/pp-view/src/together/) | Ride-together hub, lobby rules, address editor, HUD neighbour lines, pause roster, toasts, race result lines. |
 | [`prompts.rs`](crates/pp-view/src/prompts.rs) | Button names for the last device the rider used. |
 | [`launch.rs`](crates/pp-view/src/launch.rs) | Command-line and environment flags. |
-| [`lane.rs`](crates/pp-view/src/lane.rs) | Nine road positions, from the left edge onto the gravel shoulder. |
+| [`lane.rs`](crates/pp-view/src/lane.rs) | Eight paved road positions and three trail positions. |
 | [`power.rs`](crates/pp-view/src/power.rs) | Keyboard power target. |
 | [`hold.rs`](crates/pp-view/src/hold.rs) | Hold-to-repeat timing. |
 | [`controllers.rs`](crates/pp-view/src/controllers.rs) | Zwift and OpenBikeControl events mapped onto the ride and the menus. |
@@ -240,7 +240,7 @@ On a normal `./x play`, Godot resolves `user://` to the project user directory. 
 | `workouts/` | Extra `.zwo` files, loaded beside the built-in library. |
 | `user://routes/<id>/` | Player routes. Same shape as `godot/routes/`. |
 
-`./x play --trace` writes a folder under `target/traces/<date-time>/`. The report that matters is `ble.csv`. [`docs/trainer-trace-plan.md`](docs/trainer-trace-plan.md) records the closed Tuning Loop campaign on this Neo 2T setup and the re-check protocol after link or physics changes.
+`./x play --trace` writes a folder under `target/traces/<date-time>/`. [`ride.csv`](docs/session.md) columns are in [session.md](docs/session.md); link timing and payloads are in [`ble.csv`](docs/bluetooth.md). Re-check after a link or physics change: [speed-and-distance.md](docs/speed-and-distance.md).
 
 ## Tools, packaging, CI
 
@@ -316,11 +316,8 @@ Hardware:
 
 - [trainers.md](docs/trainers.md) — which trainers the protocols cover
 - [bluetooth.md](docs/bluetooth.md) — FTMS, FE-C, Wahoo, Zwift, CSC, heart rate
-- [ble-fix-todo.md](docs/ble-fix-todo.md) — one BLE scanner, connect without stopping discovery, and the agent slices for that change
-- [ride-fix-todo.md](docs/ride-fix-todo.md) — work history for ERG, guest restore, summary speed, Strava latch, Endless refuse, and Start gating; **H1** standing-start trace captured with **0.5 m/s** floor and Tacx cadence merge landed; Neo launch-feel confirmed on the bike by feel
 - [controllers.md](docs/controllers.md) — Zwift Click, Play, and Ride, and OpenBikeControl over Bluetooth and the local network
 - [openbikecontrol-implementation.md](docs/openbikecontrol-implementation.md) — OpenBikeControl remotes over BLE, mDNS, and TCP; first hardware ride pending
-- [trainer-trace-plan.md](docs/trainer-trace-plan.md) — Tuning Loop campaign on this Neo 2T setup is complete; re-check protocol after link or physics changes. Unconfirmed elsewhere: `./x scan` shutdown panic (B7), ride-mix listen, OpenBikeControl, two-machine LAN, macOS, other trainer brands
 
 The second screen:
 
@@ -330,7 +327,7 @@ The second screen:
 
 Shipping:
 
-- [roadmap.md](docs/roadmap.md) — milestone checklist
+- [roadmap.md](docs/roadmap.md) — 1.0 / Early Access release plan
 - [flatpak.md](docs/flatpak.md) — bundle and publish
 - [release.md](docs/release.md) — `./x release`
 - [steam-release.md](docs/steam-release.md) — Steamworks checklist

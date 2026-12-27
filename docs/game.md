@@ -142,10 +142,10 @@ one controller accepts one Bluetooth central. BikeControl can bridge Di2,
 AXS, and Zwift remotes onto the OpenBikeControl path. A first hardware
 ride of this path is still pending.
 
-On a road course, lane left and right step through nine positions from the left
-edge of the asphalt onto the gravel shoulder; you start in the middle of the
-right lane. A trail course uses three positions—left, center, and right—and
-starts in the center.
+On a road course, lane left and right step through eight paved positions from
+the left asphalt edge to the right asphalt edge; you start in the middle of
+the right-hand lane. A trail course uses three positions—left, center, and
+right—and starts in the center.
 
 The companion dashboard on the same LAN can send the same lane and powerup
 actions with `POST /api/control` while you are riding. Commands tapped on

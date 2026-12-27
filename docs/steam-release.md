@@ -9,9 +9,10 @@ was not checked against a Valve or Godot page in that pass.
 
 ## 1. Steamworks account and the app fee
 
-**Current status.** Steamworks partner signup is submitted. Valve's bank,
-tax, and identity review is in progress (typically 15–30 days). The **$100**
-Steam Direct fee and the App ID come after that review passes.
+**Current status.** Partner review is done. The **$100** Steam Direct fee
+is paid and the App ID exists. The Coming Soon page and Early Access
+questionnaire are done. The remaining wait is Valve's 45-day hold and
+validation.
 
 1. Sign up at [Steamworks](https://partner.steamgames.com/steamdirect).
    The paperwork asks for bank and tax details and identity verification.

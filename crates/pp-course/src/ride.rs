@@ -259,9 +259,9 @@ impl Ride {
             return;
         }
         let starting = self.lap == 0;
-        self.distance_m += ds;
-        self.lap_distance_m += ds;
         if self.path.wraps() {
+            self.distance_m += ds;
+            self.lap_distance_m += ds;
             let Some(len) = self.path.length_m() else {
                 return;
             };
@@ -288,6 +288,17 @@ impl Ride {
             return;
         }
 
+        let mut step_m = ds;
+        if let Some(len) = self.path.length_m()
+            && len > 0.0
+        {
+            if self.lap_distance_m >= len {
+                return;
+            }
+            step_m = ds.min(len - self.lap_distance_m);
+        }
+        self.distance_m += step_m;
+        self.lap_distance_m += step_m;
         if let Some(len) = self.path.length_m()
             && len > 0.0
         {
@@ -578,7 +589,10 @@ mod tests {
             "clamped at end"
         );
         assert_eq!(frame.lap, 1);
-        assert!(frame.distance_m >= length);
+        assert!(
+            (frame.distance_m - length).abs() < 0.5,
+            "odometer stops at course length"
+        );
     }
 
     #[test]

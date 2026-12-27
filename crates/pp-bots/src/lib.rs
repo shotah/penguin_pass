@@ -17,7 +17,7 @@
 //!     total_distance_m: 0.0,
 //!     speed_mps: 0.0,
 //!     power_w: 180.0,
-//!     slot: 2.0,
+//!     slot: 6.0,
 //!     mass_kg: 75.0,
 //! };
 //! let _events = peloton.tick(1.0 / 60.0, &player);

@@ -318,7 +318,7 @@ pub struct RiderState {
     pub cadence_rpm: u8,
     /// Heart rate in beats per minute. `0` means not shared.
     pub heart_bpm: u8,
-    /// Lane slot times 16. Slot `0.0..=8.0` packs to `0..=128`.
+    /// Lane slot times 16. Slot `0.0..=7.0` packs to `0..=112`.
     pub lane_q: u8,
     /// Flag bits. See [`RiderFlags`].
     pub flags: u8,
@@ -341,7 +341,7 @@ pub struct RiderQuantities {
     pub cadence_rpm: f32,
     /// Heart rate. `0` means not shared. Non-finite or negative becomes `0`.
     pub heart_bpm: f32,
-    /// Lane slot, `0.0..=8.0`.
+    /// Lane slot, `0.0..=7.0`.
     pub slot: f32,
     /// Look flags.
     pub flags: RiderFlags,
@@ -411,7 +411,7 @@ impl RiderState {
     /// Quantize with rounding and saturate into the integer fields.
     ///
     /// Non-finite or negative distance, speed, power, cadence, heart, and
-    /// slot become zero. Slot stops at `8.0` (`lane_q` 128).
+    /// slot become zero. Slot stops at `7.0` (`lane_q` 112).
     pub fn from_quantities(q: RiderQuantities) -> Self {
         Self {
             seq: q.seq,
@@ -515,7 +515,7 @@ fn quantize_lane(slot: f32) -> u8 {
         return 0;
     }
     let q = (slot * 16.0).round();
-    if q >= 128.0 { 128 } else { q as u8 }
+    if q >= 112.0 { 112 } else { q as u8 }
 }
 
 /// A `seq` is newer when the forward distance on the `u16` ring is `1..=32767`.
@@ -562,7 +562,7 @@ pub(crate) fn clamp_power(mut state: RiderState) -> RiderState {
 }
 
 pub(crate) fn physics_ok(prev: Option<&RiderState>, next: &RiderState) -> bool {
-    if next.speed_cm_s > MAX_SPEED_CM_S || next.lane_q > 128 {
+    if next.speed_cm_s > MAX_SPEED_CM_S || next.lane_q > 112 {
         return false;
     }
     let Some(prev) = prev else {
