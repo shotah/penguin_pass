@@ -185,7 +185,9 @@ ruin vista into the valley, the stilt village, a river sprint along
 `karst_river`, two stone-arch wooden-board decks over a wider
 `karst_river`, a canopy ruin arch, a waterfall bend, and the Karst Stair
 climb back to the lookout finish. The closed-loop datum is the crest, so
-the valley floor sits below the start. Pinned
+the valley floor sits below the start. Jungle roadside scatter and the
+valley ground layers cover that below-crest floor; mossy slope and cliff
+moss stay on the high bands. Pinned
 jungle kits (`jungle_stilt_village`, `jungle_dock`, `jungle_arch`,
 `jungle_waterfall`, `jungle_grove`, `jungle_shrine`, `jungle_lookout`,
 `jungle_ruin`) and three `named_segments` (`Grove Descent`,

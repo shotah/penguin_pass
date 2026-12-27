@@ -238,6 +238,13 @@ ferns, and wildflowers from `-40` to `290 m`; an intermixed broadleaf + pine
 transition (`110–290 m`); pure conifers (`pp_pine_1..8`) and alpine shrubs up
 to the treeline (`560 m` / `710 m` subalpine krummholz); and treeless granite
 cliffs, crags, scree, and snow (`snow_line_m = 580 m`) above the treeline.
+`jungle.json` keeps the same absolute-altitude banding. Valley-covering
+scatter (trees, ferns, grass, basalt rocks, distant canopy clumps) and the
+`jungle_floor` / rock ground layers run from `-220 m` so Welcome to the
+Jungle still plants roadside cover on the below-crest valley floor.
+`mossy_slope` stays `[140, 720]` and cliff moss stays `[80, 620]`.
+`./x course-check` fails `scatter-altitude` when a ride elevation sits
+outside every roadside scatter band.
 Individual hero trees taper organically out to `160–175 m`, while ultra-light
 multi-tree **distant forest clumps** (`pp_forest_clump_broadleaf_a` out to
 `560 m`, `pp_forest_clump_pine_a`/`b` out to `620 m`, visibility `1,200–1,400 m`

@@ -225,6 +225,11 @@ edit can target that stretch.
   Spanning props the rider passes through (start/finish arch, sandstone arch,
   bridges, galleries) stay allowed. Distant horizon massifs use a conservative
   rocky core, not the full manifest skirt.
+- **Linter gate (`scatter-altitude`):** **Error** when a sampled ride
+  elevation sits outside every roadside scatter altitude band on the
+  course theme. Distant clump layers (`min_road_m >= 80 m`) do not count
+  as roadside cover. The check is cheap: it walks centreline elevation
+  and does not bake terrain.
 
 ## Course logic and narrative acts
 

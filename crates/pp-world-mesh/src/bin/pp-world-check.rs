@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use std::str::FromStr;
 
 use pp_course::{Course, LintFinding, Severity};
-use pp_world_mesh::lint_road_occupancy;
+use pp_world_mesh::{lint_road_occupancy, lint_scatter_altitude};
 
 struct Args {
     built_in: bool,
@@ -173,7 +173,8 @@ fn load_and_lint(
             return;
         }
     };
-    let findings = lint_road_occupancy(&course);
+    let mut findings = lint_road_occupancy(&course);
+    findings.extend(lint_scatter_altitude(&course));
     let errors = findings
         .iter()
         .filter(|f| f.severity == Severity::Error)

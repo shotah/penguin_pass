@@ -95,7 +95,8 @@ until real architecture meshes replace placeholder props.
   `ground_style` `jungle_canopy`, tropical audio, `valley_cloud_opacity` **0.40**,
   amphitheatre horizon with `pp_jungle_hero_peak` and jungle massif ids, water
   dock pair `pp_jungle_dock_1` / `pp_jungle_dock_2`, understory and basalt-only
-  scatter, and landmark rows for every kit under `godot/kits/jungle_*.json`.
+  scatter whose valley floors reach `-220 m`, and landmark rows for every kit
+  under `godot/kits/jungle_*.json`. Mossy slope and cliff moss stay high-only.
 - `pp_jungle_1`–`pp_jungle_4` — kapok, coconut palm, strangler fig, palmetto in
   `trees.json` with `jungle_bark.png` / `jungle_foliage.png`.
 - Draft jungle meshes already registered: `pp_jungle_clump_a`, `pp_cliff_moss_a`,
