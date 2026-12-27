@@ -133,6 +133,18 @@ pub struct PlayView {
     pub workout_erg_w: Option<u16>,
 }
 
+/// Built-in Ramp test workout id. The FTP test entry selects this plan.
+pub const FTP_TEST_WORKOUT_ID: &str = "ramp-test";
+
+/// Built-in Tuning Loop route id. The FTP test entry loads this course.
+pub const FTP_TEST_ROUTE_ID: &str = "tuning_loop";
+
+/// True when the next ride is the paired FTP test: Ramp test on Tuning Loop.
+#[must_use]
+pub fn ftp_test_selected(workout_id: Option<&str>, route_id: Option<&str>) -> bool {
+    workout_id == Some(FTP_TEST_WORKOUT_ID) && route_id == Some(FTP_TEST_ROUTE_ID)
+}
+
 /// One workout in the picker.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WorkoutSummary {

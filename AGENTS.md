@@ -2,6 +2,8 @@
 
 Open this file before searching the tree. It names the crate, the file, and the doc for each part of Penguin Pass.
 
+Penguin Pass is a real indoor workout. The rider pairs a smart trainer, puts down kilometres, and trains. The world and the HUD exist so that ride can last. Keyboard power, `--fake-trainer`, and `--no-bluetooth` are for tests and development. Virtual rides stay unsaved unless a developer flag asked to keep them. See [`.cursor/rules/training-first.mdc`](.cursor/rules/training-first.mdc).
+
 The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main.tscn): one `Game` node. Rust builds the scene tree, the meshes, and the HUD. The ride logic lives in Godot-free crates, and [`crates/pp-godot`](crates/pp-godot) draws the result.
 
 [`README.md`](README.md) is the player-facing overview. [`CONTRIBUTING.md`](CONTRIBUTING.md) is the setup and the pull-request checklist. [`docs/dev-workflow.md`](docs/dev-workflow.md) is hooks and CI.
@@ -269,6 +271,8 @@ Play and the screen:
 
 - [play.md](docs/play.md) — start the game on this machine, desktop entry, non-Steam shortcut
 - [game.md](docs/game.md) — the node tree, cameras, and what the ride screen contains
+- [game-review.md](docs/game-review.md) — harsh product review of the trainer, judged for a real workout
+- [game-review-work.md](docs/game-review-work.md) — review todos split into code-now, look-later, owner, and later lanes
 - [ui.md](docs/ui.md) — interface design, colours, type, and the 1280×800 frame
 - [minimap.md](docs/minimap.md) — ride minimap: landed coding, draft HUD widget, remaining Gemini restyle and overlays
 - [menu_style_guide.md](docs/menu_style_guide.md) — menu layout tiers, ordering, focus, scrolling, and the review gate

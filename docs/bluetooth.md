@@ -85,14 +85,15 @@ When CSC Measurement (`0x2A5B`) is present, the trainer session subscribes.
 Crank cadence from it fills the sample only when the primary cadence is
 missing or older than 2.5 seconds. Wheel revolutions fill trainer speed and
 trainer distance once two wheel readings exist, using
-`DEFAULT_WHEEL_CIRCUMFERENCE_M` (2.105 m, a 700×25 tyre). A fresh CSC wheel
-speed wins over FTMS, FE-C, and Zwift speed. A Garmin Tacx Neo 2T ride showed
-FE-C page 16 speed at **0 m/s** while CSC wheel ticks were still advancing.
-That page-16 zero is not a usable trainer speed. If the CSC
-packet has no wheel field, the FTMS / FE-C / Zwift speed path stays as it
-was. HUD speed, ride distance, and FIT distance still come from game
-physics. There is no wheel-size setting in this slice, and FE-C page 55
-still sends no wheel diameter.
+`wheel_circumference_m` from [`settings.toml`](session.md) (default
+`DEFAULT_WHEEL_CIRCUMFERENCE_M`, 2.105 m for a 700×25 tyre). Settings →
+**Wheel circumference** changes that value without a code edit. A fresh CSC
+wheel speed wins over FTMS, FE-C, and Zwift speed. A Garmin Tacx Neo 2T ride
+showed FE-C page 16 speed at **0 m/s** while CSC wheel ticks were still
+advancing. That page-16 zero is not a usable trainer speed. If the CSC packet
+has no wheel field, the FTMS / FE-C / Zwift speed path stays as it was. HUD
+speed, ride distance, and FIT distance still come from game physics. FE-C page
+55 still sends no wheel diameter.
 
 Read-only mode (`SessionMode::ReadOnly`, the "control trainer" setting off)
 never writes, on either path. On disconnect or exit, an FE-C control session

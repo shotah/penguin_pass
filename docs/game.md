@@ -51,8 +51,14 @@ skip guest restore do not queue a solo reload.
    `PreparedWorld` (`Send`, zero `Gd<T>` on the worker).
 2. **Main thread** — `WorldUploader` parents work under a detached
    `staging_world` node (not in the scene tree) with a ~5 ms/frame upload budget.
-3. **Swap** — one frame replaces the old `World`, attaches `staging_world`, and
-   commits the prepared road into `Session` without re-running route generation.
+   `PENGUIN_PASS_WORLD_LOAD` `upload_ms` is wall clock across those frames, so
+   the live world's tick still counts. Endless Road bakes its sliding `Field`
+   past the rider coverage window (one chunk of slack plus travel hysteresis)
+   so a rest pose does not rebuild that field every frame.
+3. **Swap** — one frame commits the prepared road into `Session`, paints the
+   title Course row and footer for the loaded course, clears the loading
+   banner, then replaces the old `World` and attaches `staging_world`.
+   Route generation does not run again.
 
 A new pick increments `course_load_gen`, sets `cancel` on the old worker, and
 `free()`s any detached staging node on cancel, re-pick, or quit. **Start ride**
@@ -184,8 +190,12 @@ until lobby input or session roster changes (or a 2 Hz timer for drift).
 A course switch runs a two-phase load: a background `pp-world-load` thread
 bakes pure-Rust meshes, then the main thread uploads into a detached
 `WorldStaging` node under a 5 ms/frame budget and swaps it in as `World` on
-one frame. The title and pause menus stay live while loading; `PENGUIN_PASS_WORLD_LOAD`
+one frame. The title Course row and footer match the loaded course on that
+swap frame. The title and pause menus stay live while loading; `PENGUIN_PASS_WORLD_LOAD`
 logs bake and upload timings, and `PENGUIN_PASS_WORLD` still logs triangle counts at swap.
+Upload percent on the footer follows completed upload steps. A Lonely Road
+pick from Endless Road stays in that budgeted upload; it does not wait on a
+full Endless `Field` rebuild each frame.
 Settings also has `Time of day`, `Weather`, `Other riders`, `Bot power`, and `Strava`.
 `[` and `]` nudge a workout's intensity. The title `Workout` row picks a plan.
 

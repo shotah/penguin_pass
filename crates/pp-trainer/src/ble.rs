@@ -102,6 +102,7 @@ struct Shared {
     pending_gear: Mutex<Option<u8>>,
     pending_surface: Mutex<Option<RoadSurface>>,
     pending_masses: Mutex<Option<(Option<f32>, Option<f32>)>>,
+    pending_wheel_circumference_m: Mutex<Option<f32>>,
     virtual_shifting: AtomicBool,
     staleness: Duration,
     /// Short service ids from the last GATT discovery, for the connect log line.
@@ -126,6 +127,7 @@ impl Shared {
             pending_gear: Mutex::new(None),
             pending_surface: Mutex::new(None),
             pending_masses: Mutex::new(None),
+            pending_wheel_circumference_m: Mutex::new(None),
             virtual_shifting: AtomicBool::new(false),
             staleness,
             services: Mutex::new(String::new()),
@@ -173,6 +175,7 @@ impl Shared {
             || lock(&self.pending_gear).is_some()
             || lock(&self.pending_surface).is_some()
             || lock(&self.pending_masses).is_some()
+            || lock(&self.pending_wheel_circumference_m).is_some()
     }
 
     fn set_pending_masses(&self, rider_mass_kg: Option<f32>, bike_mass_kg: Option<f32>) {
@@ -181,6 +184,14 @@ impl Shared {
 
     fn take_pending_masses(&self) -> Option<(Option<f32>, Option<f32>)> {
         lock(&self.pending_masses).take()
+    }
+
+    fn set_pending_wheel_circumference_m(&self, circumference_m: f32) {
+        *lock(&self.pending_wheel_circumference_m) = Some(circumference_m);
+    }
+
+    fn take_pending_wheel_circumference_m(&self) -> Option<f32> {
+        lock(&self.pending_wheel_circumference_m).take()
     }
 
     fn set_pending(&self, command: TrainerCommand) {
@@ -385,6 +396,20 @@ impl Trainer for BleTrainer {
             return Err(TrainerError::NotConnected);
         }
         self.shared.set_pending_masses(rider_mass_kg, bike_mass_kg);
+        self.shared.set_settled(false);
+        self.notify.notify_one();
+        Ok(())
+    }
+
+    fn set_wheel_circumference_m(&mut self, circumference_m: f32) -> Result<(), TrainerError> {
+        if self.cmd_tx.as_ref().is_none_or(|tx| tx.is_closed()) {
+            return Err(TrainerError::Stopped);
+        }
+        if !matches!(self.state(), ConnectionState::Connected) {
+            return Err(TrainerError::NotConnected);
+        }
+        self.shared
+            .set_pending_wheel_circumference_m(circumference_m);
         self.shared.set_settled(false);
         self.notify.notify_one();
         Ok(())
@@ -771,6 +796,13 @@ async fn apply_pending(
         {
             return Some(OnceStop::Lost);
         }
+    }
+    if let Some(circumference_m) = ctx.shared.take_pending_wheel_circumference_m() {
+        engine.handle(
+            elapsed_ms(ctx.started),
+            InEvent::SetWheelCircumference(circumference_m),
+        );
+        publish(engine, ctx.shared, published);
     }
     None
 }

@@ -26,6 +26,15 @@ pub fn parse_input_mode(text: &str) -> Option<InputMode> {
     }
 }
 
+/// Opening power, lane, and brake chips hide after this many seconds of ride time.
+pub const CONTROL_HINTS_HIDE_AFTER_S: f64 = 60.0;
+
+/// Whether the opening control-hint chips should still paint.
+#[must_use]
+pub fn show_control_hints(elapsed_s: f64) -> bool {
+    elapsed_s < CONTROL_HINTS_HIDE_AFTER_S
+}
+
 /// The ride chips. Powerup and the workout nudge are empty when they do not apply.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RidePrompts {
@@ -152,6 +161,14 @@ mod tests {
         let openbike_idle = ride_prompts(InputMode::OpenBike, false, false);
         assert!(openbike_idle.powerup.is_empty());
         assert!(openbike_idle.workout.is_empty());
+    }
+
+    #[test]
+    fn control_hints_drop_after_one_minute() {
+        assert!(show_control_hints(0.0));
+        assert!(show_control_hints(59.9));
+        assert!(!show_control_hints(60.0));
+        assert!(!show_control_hints(600.0));
     }
 
     #[test]

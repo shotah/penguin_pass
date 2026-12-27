@@ -881,15 +881,7 @@ fn subpage_height(view: &MenuView) -> f32 {
 }
 
 fn heart_line(session: &Session) -> String {
-    match session.heart_rate_state() {
-        pp_session::ConnectionState::Scanning => "Scanning".to_owned(),
-        pp_session::ConnectionState::Connecting => "Connecting".to_owned(),
-        pp_session::ConnectionState::Connected => session
-            .heart_rate_name()
-            .unwrap_or_else(|| "Connected".to_owned()),
-        pp_session::ConnectionState::Failed(reason) => reason,
-        pp_session::ConnectionState::Disconnected => "Not paired".to_owned(),
-    }
+    session.heart_rate_menu_line()
 }
 
 pub(crate) fn strava_row(state: &pp_session::StravaState) -> pp_view::extras::StravaRow {
@@ -981,6 +973,7 @@ fn snapshot(
             })
             .collect(),
         heart_line: heart_line(session),
+        heart_radio_expected: session.heart_radio_enabled(),
         riders: pp_rider::RiderPreset::all()
             .into_iter()
             .map(|preset| pp_view::menu::RiderOption {

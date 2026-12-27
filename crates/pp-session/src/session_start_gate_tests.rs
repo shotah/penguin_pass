@@ -9,7 +9,7 @@ use pp_trainer::{ConnectionState, DiscoveredTrainer, SessionMode, Trainer, Train
 use crate::connection::LinkPhase;
 use crate::link::{TrainerFactory, TrainerLink, device_matches};
 use crate::settings::Settings;
-use crate::{Session, SessionOptions};
+use crate::{ActiveSource, REMEMBERED_TRAINER_WAIT_S, Session, SessionOptions};
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|err| err.into_inner())
@@ -101,6 +101,7 @@ impl TrainerFactory for FakeFactory {
         _mode: SessionMode,
         _rider_mass_kg: Option<f32>,
         _bike_mass_kg: Option<f32>,
+        _wheel_circumference_m: f32,
     ) -> Result<Box<dyn TrainerLink>, String> {
         self.spawn()
     }
@@ -194,4 +195,64 @@ fn disconnect_to_simulated_rider_allows_start() {
 fn idle_sim_without_remembered_trainer_is_ready() {
     let session = Session::new(offline());
     assert!(session.ready_to_begin_recorded_ride());
+}
+
+#[test]
+fn missing_remembered_trainer_opens_pairing_after_timeout() {
+    let handle = Handle::new();
+    let settings = Settings {
+        last_trainer_id: Some("neo-1".to_owned()),
+        dashboard_enabled: false,
+        ..Settings::default()
+    };
+    let mut session = session_with(settings, &handle);
+    session.hold_at_start();
+    session.auto_connect();
+    assert!(!session.ready_to_begin_recorded_ride());
+    assert!(!session.remembered_trainer_needs_pairing());
+
+    session.tick(REMEMBERED_TRAINER_WAIT_S - 0.1);
+    assert!(!session.ready_to_begin_recorded_ride());
+    assert!(!session.remembered_trainer_needs_pairing());
+
+    session.tick(0.1);
+    assert!(!session.ready_to_begin_recorded_ride());
+    assert!(session.remembered_trainer_needs_pairing());
+    assert_eq!(session.settings().last_trainer_id.as_deref(), Some("neo-1"));
+    assert!(matches!(session.status().source, ActiveSource::Simulated));
+}
+
+#[test]
+fn remembered_trainer_that_appears_after_timeout_still_connects() {
+    let handle = Handle::new();
+    let settings = Settings {
+        last_trainer_id: Some("neo-1".to_owned()),
+        dashboard_enabled: false,
+        ..Settings::default()
+    };
+    let mut session = session_with(settings, &handle);
+    session.hold_at_start();
+    session.auto_connect();
+    session.tick(REMEMBERED_TRAINER_WAIT_S);
+    assert!(session.remembered_trainer_needs_pairing());
+
+    handle.set_discovered(vec![neo()]);
+    session.tick(0.0);
+    assert_eq!(session.connection().phase, LinkPhase::Connecting);
+    assert!(!session.ready_to_begin_recorded_ride());
+
+    handle.set_state(ConnectionState::Connected);
+    session.tick(0.0);
+    assert!(session.ready_to_begin_recorded_ride());
+    assert!(!session.remembered_trainer_needs_pairing());
+}
+
+#[test]
+fn fake_trainer_source_does_not_need_pairing_after_wait() {
+    let mut session = Session::new(offline());
+    session.set_trainer_source_real(false);
+    session.hold_at_start();
+    session.tick(REMEMBERED_TRAINER_WAIT_S);
+    assert!(session.ready_to_begin_recorded_ride());
+    assert!(!session.remembered_trainer_needs_pairing());
 }

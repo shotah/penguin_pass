@@ -5,8 +5,8 @@ use pp_session::{
 };
 
 use crate::format::{
-    MISSING, format_clock, format_distance_km, format_elapsed, format_elevation_m, format_power_w,
-    format_speed_kph, format_summary_laps,
+    MISSING, format_clock, format_distance_km, format_elapsed, format_elevation_m, format_lap,
+    format_power_w, format_speed_kph, format_summary_laps,
 };
 
 use super::types::{
@@ -129,14 +129,14 @@ impl TitleRow {
 
     pub(crate) fn group(self) -> Option<TitleGroup> {
         match self {
-            TitleRow::RiderBike | TitleRow::Trainer | TitleRow::HeartRate => {
-                Some(TitleGroup::Rider)
-            }
+            TitleRow::RiderBike => Some(TitleGroup::Rider),
             TitleRow::Progress | TitleRow::Metrics | TitleRow::Trends => Some(TitleGroup::Stats),
             TitleRow::StartRide
             | TitleRow::Course
             | TitleRow::Workout
             | TitleRow::CastTv
+            | TitleRow::Trainer
+            | TitleRow::HeartRate
             | TitleRow::RideTogether
             | TitleRow::Settings
             | TitleRow::Quit => None,
@@ -163,7 +163,7 @@ impl TitleGroup {
 
     pub(crate) fn children(self) -> &'static [TitleRow] {
         match self {
-            TitleGroup::Rider => &[TitleRow::RiderBike, TitleRow::Trainer, TitleRow::HeartRate],
+            TitleGroup::Rider => &[TitleRow::RiderBike],
             TitleGroup::Stats => &[TitleRow::Progress, TitleRow::Metrics, TitleRow::Trends],
         }
     }
@@ -200,6 +200,8 @@ pub(crate) fn visible_title_entries(rider_open: bool, stats_open: bool) -> Vec<T
         TitleEntry::Row(TitleRow::Course),
         TitleEntry::Row(TitleRow::Workout),
         TitleEntry::Row(TitleRow::CastTv),
+        TitleEntry::Row(TitleRow::Trainer),
+        TitleEntry::Row(TitleRow::HeartRate),
         TitleEntry::Group(TitleGroup::Rider),
     ];
     if rider_open {
@@ -326,7 +328,16 @@ pub(crate) fn pause_detail(net: &ShellNet) -> &'static str {
     }
 }
 
-/// Build workout picker rows: free ride, plans, optional leave, then library workouts.
+/// Title glance when Ramp test and Tuning Loop are both selected.
+#[must_use]
+pub fn ftp_test_title(
+    selected_workout_id: Option<&str>,
+    course_route_id: Option<&str>,
+) -> Option<&'static str> {
+    pp_session::ftp_test_selected(selected_workout_id, course_route_id).then_some("FTP test")
+}
+
+/// Build workout picker rows: free ride, FTP test, plans, optional leave, then library workouts.
 #[must_use]
 pub fn plan_workout_rows(
     active_plan_id: Option<&str>,
@@ -342,6 +353,8 @@ pub fn plan_workout_rows(
         indent: false,
     }];
     let mut entries = vec![WorkoutEntry::FreeRide];
+    rows.push(row("FTP test", "Ramp test · Tuning Loop"));
+    entries.push(WorkoutEntry::FtpTest);
     let mut title_name = None;
 
     for plan in builtin_plans() {
@@ -679,6 +692,9 @@ fn append_physiology_rows(rows: &mut Vec<ShellRow>, coach: &CoachSnapshot) {
         "Heart zones",
         &coach_heart_zones_detail(coach.heart_profile),
     ));
+    if let Some(detail) = last_heart_zone_detail(&coach.recent_rides) {
+        rows.push(row("Last HR zones", &detail));
+    }
 }
 
 fn cardiac_drift_note(pct: f32) -> &'static str {
@@ -691,6 +707,44 @@ fn cardiac_drift_note(pct: f32) -> &'static str {
     }
 }
 
+/// Watts for the summary **Use N W as FTP** row.
+///
+/// Only offered when the ride was saved. Unsaved virtual rides may still carry
+/// workout metrics on [`RideSummary`], but they must not prompt an FTP write.
+#[must_use]
+pub fn summary_ftp_offer_w(summary: &RideSummary, ride_saved: bool) -> Option<u16> {
+    if !ride_saved {
+        return None;
+    }
+    summary
+        .workout_result
+        .as_ref()
+        .and_then(|result| result.ramp_test_ftp_w)
+        .filter(|watts| watts.is_finite() && *watts > 0.0)
+        .map(|watts| watts.round() as u16)
+        .or(summary.suggested_ftp_w)
+}
+
+/// One summary line for lap progress.
+///
+/// With no line-crossed laps the label is **Current lap** and the detail is
+/// the lap number in progress. Otherwise **Laps** lists completed laps and the
+/// best finished lap time.
+#[must_use]
+pub fn summary_lap_row(summary: &RideSummary) -> ShellRow {
+    if summary.completed_laps == 0 {
+        let current = summary.laps.iter().map(|lap| lap.lap).max().unwrap_or(1);
+        return row("Current lap", &format_lap(current));
+    }
+    let completed_times: Vec<(u32, f64)> = summary
+        .laps
+        .iter()
+        .filter(|lap| lap.lap <= summary.completed_laps)
+        .map(|lap| (lap.lap, lap.time_s))
+        .collect();
+    row("Laps", &format_summary_laps(&completed_times))
+}
+
 /// Label/detail rows for the ride summary screen.
 #[must_use]
 pub fn summary_rows(summary: &RideSummary) -> Vec<ShellRow> {
@@ -699,11 +753,6 @@ pub fn summary_rows(summary: &RideSummary) -> Vec<ShellRow> {
     } else {
         MISSING.to_owned()
     };
-    let lap_times: Vec<(u32, f64)> = summary
-        .laps
-        .iter()
-        .map(|lap| (lap.lap, lap.time_s))
-        .collect();
     let mut rows = vec![
         row("Time", &format_elapsed(summary.elapsed_s)),
         row(
@@ -722,11 +771,42 @@ pub fn summary_rows(summary: &RideSummary) -> Vec<ShellRow> {
             "Best power",
             &format!("{} W", format_power_w(summary.max_power_w)),
         ),
+        row(
+            "Energy",
+            &format!("{} kcal", format_power_w(summary.energy_kcal())),
+        ),
         row("Average speed", &format!("{speed} km/h")),
-        row("Laps", &format_summary_laps(&lap_times)),
+        summary_lap_row(summary),
         row("Fish", &summary.fish.to_string()),
         row("Best combo", &summary.best_combo.to_string()),
     ];
+    let lap_insert = rows
+        .iter()
+        .position(|line| line.label == "Current lap" || line.label == "Laps")
+        .unwrap_or(rows.len());
+    let mut hr_rows = Vec::new();
+    if let Some(avg) = summary
+        .average_heart_rate_bpm
+        .filter(|value| value.is_finite())
+    {
+        hr_rows.push(row(
+            "Avg heart rate",
+            &format!("{} bpm", avg.round() as i32),
+        ));
+    }
+    if let Some(max) = summary.max_heart_rate_bpm {
+        hr_rows.push(row("Max heart rate", &format!("{max} bpm")));
+    }
+    if let Some(detail) = summary
+        .heart_zone_s
+        .as_ref()
+        .and_then(heart_zone_time_detail)
+    {
+        hr_rows.push(row("HR time in zone", &detail));
+    }
+    if !hr_rows.is_empty() {
+        rows.splice(lap_insert..lap_insert, hr_rows);
+    }
     if let Some(result) = &summary.workout_result {
         rows.push(row(
             "Workout",
@@ -855,12 +935,37 @@ fn format_hr_with_delta(hr_bpm: f32, delta_bpm: Option<f32>) -> String {
     }
 }
 
+fn heart_zone_time_detail(zone_s: &[f32; 5]) -> Option<String> {
+    let mut parts = Vec::new();
+    for (index, seconds) in zone_s.iter().enumerate() {
+        if seconds.is_finite() && *seconds >= 1.0 {
+            parts.push(format!(
+                "Z{} {}",
+                index + 1,
+                format_clock(f64::from(*seconds))
+            ));
+        }
+    }
+    (!parts.is_empty()).then(|| parts.join(" · "))
+}
+
+fn last_heart_zone_detail(rides: &[RideLogEntry]) -> Option<String> {
+    rides
+        .iter()
+        .rev()
+        .find_map(|ride| ride.heart_zone_s.as_ref().and_then(heart_zone_time_detail))
+}
+
 fn recent_ride_detail(ride: &RideLogEntry) -> String {
     let watts = ride.average_power_w.round() as i32;
     let dist_km = ride.distance_m / 1000.0;
     if let Some(hr) = ride.average_heart_rate_bpm.filter(|v| v.is_finite()) {
         let hr = hr.round() as i32;
-        format!("{watts}W · {hr}bpm · {dist_km:.1}km")
+        let heart = match ride.max_heart_rate_bpm {
+            Some(max) => format!("{hr}/{max}bpm"),
+            None => format!("{hr}bpm"),
+        };
+        format!("{watts}W · {heart} · {dist_km:.1}km")
     } else if let Some(tss) = ride.tss.filter(|v| v.is_finite()) {
         let tss = tss.round() as i32;
         format!("{watts}W · {dist_km:.1}km · {tss} TSS")
@@ -959,6 +1064,9 @@ pub fn trends_rows(coach: &CoachSnapshot) -> Vec<ShellRow> {
                 "Avg heart rate",
                 &format_hr_with_delta(hr, trends.hr_delta_bpm),
             ));
+        }
+        if let Some(detail) = last_heart_zone_detail(&coach.recent_rides) {
+            rows.push(row("Last HR zones", &detail));
         }
         rows.push(row(
             "Recent volume",

@@ -524,8 +524,10 @@ impl Hud {
     }
 
     pub fn restore_power_hint(&mut self) {
-        self.hint_hidden = false;
-        self.hint_base = None;
+        if pp_view::prompts::show_control_hints(self.last.elapsed_s) {
+            self.hint_hidden = false;
+            self.hint_base = None;
+        }
         self.sync_board();
     }
 
@@ -673,7 +675,8 @@ impl Hud {
             .then(|| (self.points.clone(), self.length_m));
         let ahead = self.ahead_dirty.then(|| self.ahead_samples.clone());
         let marker = self.marker_m;
-        let show_hint = !self.hint_hidden && self.chip.kind == ChipKind::Simulated;
+        let hints_open = pp_view::prompts::show_control_hints(self.last.elapsed_s);
+        let show_hint = hints_open && !self.hint_hidden && self.chip.kind == ChipKind::Simulated;
         let board = self.board.as_mut().expect("board");
         let mut board = board.bind_mut();
         let mut redraw = false;
@@ -701,12 +704,14 @@ impl Hud {
             board.show_hint = show_hint;
             redraw = true;
         }
-        if board.show_lane != self.show_lane {
-            board.show_lane = self.show_lane;
+        let show_lane = hints_open && self.show_lane;
+        if board.show_lane != show_lane {
+            board.show_lane = show_lane;
             redraw = true;
         }
-        if board.show_brake != self.show_brake {
-            board.show_brake = self.show_brake;
+        let show_brake = hints_open && self.show_brake;
+        if board.show_brake != show_brake {
+            board.show_brake = show_brake;
             redraw = true;
         }
         if board.fish_text != self.fish_text {

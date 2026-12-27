@@ -38,10 +38,13 @@ impl Session {
             track_simulated: false,
             ride_virtual: false,
             trainer_source_real: true,
+            heart_radio_enabled: true,
             last_saved_ride_strava_eligible: false,
             saw_connected: false,
             requested_id: None,
             auto_id: None,
+            remembered_wait_started_s: None,
+            remembered_wait_expired: false,
             spawn_error: None,
             connect_error: None,
             switching_mode: false,
@@ -157,6 +160,7 @@ impl Session {
         self.observe_link();
         let dt = accepted_dt(dt_s);
         self.clock_s += dt;
+        self.poll_remembered_wait();
         let observed = self.observe_power();
         if self.phase == RidePhase::Riding {
             self.note_ride_power_source();
@@ -226,6 +230,7 @@ impl Session {
         self.observe_link();
         let dt = accepted_dt(dt_s);
         self.clock_s += dt;
+        self.poll_remembered_wait();
         let observed = self.observe_power();
         self.power.record(self.clock_s, dt, observed.power_w);
         self.note_link_events();
@@ -468,7 +473,9 @@ impl Session {
         let Some(dir) = self.resolved_rides_dir() else {
             return;
         };
-        match recorder.finish().write(&dir) {
+        let mut activity = recorder.finish();
+        activity.summary.total_calories_kcal = Some(self.summary().energy_kcal());
+        match activity.write(&dir) {
             Ok(pp_record::WriteOutcome::Written(path)) => {
                 eprintln!("pp-session: ride {}", path.display());
                 self.last_saved_ride = Some(path.clone());

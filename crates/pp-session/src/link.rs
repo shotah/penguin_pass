@@ -2,7 +2,8 @@
 //! frame loop.
 
 use pp_trainer::{
-    BleTrainer, DiscoveredTrainer, SessionMode, Trainer, TrainerConfig, TrainerError,
+    BleTrainer, DEFAULT_WHEEL_CIRCUMFERENCE_M, DiscoveredTrainer, SessionMode, Trainer,
+    TrainerConfig, TrainerError,
 };
 
 /// A trainer the session can scan and connect, in addition to [`Trainer`].
@@ -61,8 +62,9 @@ pub trait TrainerFactory: Send {
         mode: SessionMode,
         rider_mass_kg: Option<f32>,
         bike_mass_kg: Option<f32>,
+        wheel_circumference_m: f32,
     ) -> Result<Box<dyn TrainerLink>, String> {
-        let _ = (rider_mass_kg, bike_mass_kg);
+        let _ = (rider_mass_kg, bike_mass_kg, wheel_circumference_m);
         self.spawn_mode(mode)
     }
 }
@@ -80,11 +82,13 @@ fn spawn_trainer(
     mode: SessionMode,
     rider_mass_kg: Option<f32>,
     bike_mass_kg: Option<f32>,
+    wheel_circumference_m: f32,
 ) -> Result<Box<dyn TrainerLink>, String> {
     let config = TrainerConfig {
         mode,
         rider_mass_kg,
         bike_mass_kg,
+        wheel_circumference_m,
         ..TrainerConfig::default()
     };
     match BleTrainer::spawn_with(config) {
@@ -99,7 +103,7 @@ impl TrainerFactory for BleTrainerFactory {
     }
 
     fn spawn_mode(&mut self, mode: SessionMode) -> Result<Box<dyn TrainerLink>, String> {
-        self.spawn_configured(mode, None, None)
+        self.spawn_configured(mode, None, None, DEFAULT_WHEEL_CIRCUMFERENCE_M)
     }
 
     fn spawn_configured(
@@ -107,8 +111,9 @@ impl TrainerFactory for BleTrainerFactory {
         mode: SessionMode,
         rider_mass_kg: Option<f32>,
         bike_mass_kg: Option<f32>,
+        wheel_circumference_m: f32,
     ) -> Result<Box<dyn TrainerLink>, String> {
-        spawn_trainer(mode, rider_mass_kg, bike_mass_kg)
+        spawn_trainer(mode, rider_mass_kg, bike_mass_kg, wheel_circumference_m)
     }
 }
 

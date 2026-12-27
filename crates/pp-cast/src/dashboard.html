@@ -557,6 +557,7 @@
       <div class="total" aria-label="Distance"><span class="k">Dist</span><span class="v num val-dist">&mdash;</span></div>
       <div class="total" aria-label="Elevation"><span class="k">Elev</span><span class="v num val-elev">&mdash;</span></div>
       <div class="total" aria-label="Lap"><span class="k">Lap</span><span class="v num val-lap">&mdash;</span></div>
+      <div class="total" aria-label="Energy"><span class="k">Energy</span><span class="v num val-energy">&mdash;</span></div>
     </div>
     <div class="stream connecting" id="status">Connecting</div>
     </div>
@@ -630,6 +631,7 @@
     <div class="total"><span class="k">Dist</span><span class="v num val-dist">&mdash;</span></div>
     <div class="total"><span class="k">Elev</span><span class="v num val-elev">&mdash;</span></div>
     <div class="total"><span class="k">Lap</span><span class="v num val-lap">&mdash;</span></div>
+    <div class="total"><span class="k">Energy</span><span class="v num val-energy">&mdash;</span></div>
   </section>
 </main>
 <noscript>This dashboard needs JavaScript.</noscript>
@@ -875,6 +877,8 @@
     setGroup("val-dist", distMissing ? dash() : formatKm(t.distance_m) + " km", distMissing);
     setGroup("val-elev", !t || missing(t.elevation_m) ? dash() : formatWhole(t.elevation_m) + " m", !t || missing(t.elevation_m));
     setGroup("val-lap", !t || missing(t.lap) ? dash() : String(t.lap), !t || missing(t.lap));
+    var energyMissing = !ride || missing(ride.energy_kcal);
+    setGroup("val-energy", energyMissing ? dash() : formatWhole(ride.energy_kcal) + " kcal", energyMissing);
     drawCharts();
   }
   function paintDelta(delta) {
@@ -1007,6 +1011,7 @@
       link: "connected",
       resistance: "controlled",
       power_3s_w: 345,
+      energy_kcal: 412,
       workout: {
         name: "Sweet spot",
         block_label: "Interval 2 of 4",

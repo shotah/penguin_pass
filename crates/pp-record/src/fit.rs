@@ -455,6 +455,7 @@ fn session_message(
     assign_u16(&mut message.avg_power, summary.average_power_w);
     assign_u16(&mut message.max_power, summary.max_power_w);
     assign_u16(&mut message.normalized_power, summary.normalized_power_w);
+    assign_u16(&mut message.total_calories, summary.total_calories_kcal);
     assign_u8(&mut message.avg_cadence, summary.average_cadence_rpm, 0);
     assign_u8(&mut message.max_cadence, summary.max_cadence_rpm, 0);
     assign_u8(

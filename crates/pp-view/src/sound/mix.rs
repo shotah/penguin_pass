@@ -20,7 +20,7 @@ pub const WIND_RUSH_MPS: f32 = 30.0 / 3.6;
 pub enum Ambience {
     /// Birds, a light breeze, a distant bell, a stream.
     Alpine,
-    /// Dry wind, insects, and a hawk when a recording is loaded.
+    /// Dry wind and insects.
     Desert,
     /// Humid canopy and wildlife loops; same bed layout as alpine, no cowbell.
     Tropical,
@@ -40,7 +40,7 @@ pub enum BedProfile {
 /// Loop stems from [`Theme::audio`](pp_theme::Theme::audio) (`wind_loop`, `extra_loop`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AmbienceBed {
-    /// Level layout and scheduled one-shots (alpine cowbell, desert hawk).
+    /// Level layout and scheduled one-shots (alpine cowbell).
     pub profile: BedProfile,
     /// Clip id for the wind / breeze layer, without `.ogg`.
     pub wind_loop_id: String,
@@ -162,8 +162,6 @@ pub enum Clip {
     Cowbell,
     /// A short stretch of stream.
     Stream,
-    /// A hawk, when the file was found. Playback skips a missing file.
-    Hawk,
     /// Fish collected. Pitch rises with the combo.
     Fish,
     /// Golden fish.
@@ -210,7 +208,7 @@ pub enum Clip {
 
 impl Clip {
     /// Every clip the game tries to load. Order is the index.
-    pub const ALL: [Clip; 31] = [
+    pub const ALL: [Clip; 30] = [
         Clip::AlpineBirds,
         Clip::AlpineBreeze,
         Clip::DesertWind,
@@ -220,7 +218,6 @@ impl Clip {
         Clip::Breath,
         Clip::Cowbell,
         Clip::Stream,
-        Clip::Hawk,
         Clip::Fish,
         Clip::FishGold,
         Clip::ComboBreak,
@@ -257,7 +254,6 @@ impl Clip {
             Clip::Breath => "breath.ogg",
             Clip::Cowbell => "cowbell.ogg",
             Clip::Stream => "stream.ogg",
-            Clip::Hawk => "hawk.ogg",
             Clip::Fish => "fish.ogg",
             Clip::FishGold => "fish-gold.ogg",
             Clip::ComboBreak => "combo-break.ogg",
@@ -310,17 +306,10 @@ impl Clip {
                 | Clip::DesertInsects
                 | Clip::Cowbell
                 | Clip::Stream
-                | Clip::Hawk
                 | Clip::CrowdCheer
                 | Clip::CrowdApplause
                 | Clip::CrowdAmbience
         )
-    }
-
-    /// A missing hawk is reported and skipped. Every other clip is required.
-    #[must_use]
-    pub fn required(self) -> bool {
-        !matches!(self, Clip::Hawk)
     }
 }
 

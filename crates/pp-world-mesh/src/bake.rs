@@ -456,6 +456,8 @@ pub fn prepare_endless_world(
     progress: &AtomicU8,
 ) -> Result<PreparedEndlessWorld, LoadError> {
     const FIELD_PAD_M: f64 = 192.0;
+    const FIELD_COVERAGE_SAFETY_M: f64 = 128.0;
+    const FIELD_COVERAGE_HYSTERESIS_M: f64 = 256.0;
     const ENDLESS_PROFILE_M: f64 = 10_000.0;
 
     check_cancel(cancel)?;
@@ -464,8 +466,9 @@ pub fn prepare_endless_world(
     let cfg = PlannerConfig::from_view_distance_m(view_distance_m);
     let stream_bake_reach_m = cfg.lookahead_m as f32;
     let dist = rider_distance_m.max(0.0);
-    let from_m = (dist - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
-    let to_m = dist + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
+    let field_pad_m = FIELD_PAD_M + FIELD_COVERAGE_SAFETY_M + FIELD_COVERAGE_HYSTERESIS_M;
+    let from_m = (dist - cfg.lookbehind_m - cfg.unload_margin_m - field_pad_m).max(0.0);
+    let to_m = dist + cfg.lookahead_m + cfg.unload_margin_m + field_pad_m;
     let samples_godot = sample_path_window(route.as_ref(), from_m, to_m);
     let field = field_from_samples_streaming(&samples_godot, &theme, stream_bake_reach_m);
     let ground_plan = plan(&field);

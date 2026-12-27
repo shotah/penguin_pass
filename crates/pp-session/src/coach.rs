@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::settings::{MAX_FTP_W, MIN_FTP_W};
-use crate::zones::HeartProfile;
+use crate::zones::{HeartProfile, heart_zone, heart_zone_bounds};
 
 /// Durations, in seconds, for the lifetime peak-power curve.
 pub const PEAK_DURATIONS_S: [u32; 6] = [5, 15, 60, 300, 1200, 3600];
@@ -49,6 +49,10 @@ pub struct RideLogEntry {
     pub max_power_w: f32,
     /// Average heart rate when enough strap time was logged.
     pub average_heart_rate_bpm: Option<f32>,
+    /// Highest heart rate when enough strap time was logged.
+    pub max_heart_rate_bpm: Option<u8>,
+    /// Seconds in heart-rate zones 1 through 5 when the strap and zones were known.
+    pub heart_zone_s: Option<[f32; 5]>,
     /// Training stress score for the ride.
     pub tss: Option<f32>,
     /// Power per heart rate when both averages are usable.
@@ -640,6 +644,7 @@ pub(crate) struct PeakWindowTracker {
     hr_ring: VecDeque<Option<u8>>,
     ride_max_hr_5s: Option<u8>,
     pa_hr: Vec<(f32, f32)>,
+    hr_seconds: Vec<u8>,
 }
 
 impl PeakWindowTracker {
@@ -651,6 +656,7 @@ impl PeakWindowTracker {
             hr_ring: VecDeque::new(),
             ride_max_hr_5s: None,
             pa_hr: Vec::new(),
+            hr_seconds: Vec::new(),
         }
     }
 
@@ -661,6 +667,7 @@ impl PeakWindowTracker {
         self.hr_ring.clear();
         self.ride_max_hr_5s = None;
         self.pa_hr.clear();
+        self.hr_seconds.clear();
     }
 
     pub(crate) fn tick(&mut self, dt_s: f64, power_w: Option<f32>, hr_bpm: Option<u8>) -> [f32; 6] {
@@ -711,6 +718,11 @@ impl PeakWindowTracker {
             && self.pa_hr.len() < PA_HR_CAP
         {
             self.pa_hr.push((power_w, f32::from(hr)));
+        }
+        if let Some(hr) = hr_bpm.filter(|hr| *hr > 0)
+            && self.hr_seconds.len() < PA_HR_CAP
+        {
+            self.hr_seconds.push(hr);
         }
     }
 
@@ -767,6 +779,51 @@ impl PeakWindowTracker {
         }
         Some((ef1 - ef2) / ef1 * 100.0)
     }
+
+    /// Seconds in zones 1 through 5 from stored strap samples.
+    ///
+    /// Returns `None` when fewer than five strap seconds were logged or no
+    /// zone method is available. Does not invent a heart rate or a zone table.
+    #[must_use]
+    pub(crate) fn heart_zone_s(&self, profile: HeartProfile) -> Option<[f32; 5]> {
+        heart_zone_seconds(&self.hr_seconds, profile, self.ride_max_hr_5s)
+    }
+}
+
+/// Prefer LTHR, Karvonen, entered max, observed max, then this ride's 5 s peak.
+fn zone_profile(mut profile: HeartProfile, ride_peak: Option<u8>) -> HeartProfile {
+    if heart_zone_bounds(profile).is_some() {
+        return profile;
+    }
+    if let Some(peak) = ride_peak.filter(|hr| *hr >= 120) {
+        profile.max_bpm = Some(peak);
+    }
+    profile
+}
+
+fn heart_zone_seconds(
+    samples: &[u8],
+    profile: HeartProfile,
+    ride_peak: Option<u8>,
+) -> Option<[f32; 5]> {
+    if samples.len() < 5 {
+        return None;
+    }
+    let profile = zone_profile(profile, ride_peak);
+    heart_zone_bounds(profile)?;
+    let mut zone_s = [0.0_f32; 5];
+    let mut any = false;
+    for bpm in samples {
+        let Some(zone) = heart_zone(*bpm, profile) else {
+            continue;
+        };
+        let index = usize::from(zone.index.saturating_sub(1));
+        if index < zone_s.len() {
+            zone_s[index] += 1.0;
+            any = true;
+        }
+    }
+    any.then_some(zone_s)
 }
 
 fn mean_hr_5s(ring: &VecDeque<Option<u8>>) -> Option<u8> {
@@ -894,6 +951,7 @@ pub(crate) struct Coach {
     wbal: WPrimeTracker,
     cp: CriticalPower,
     last_decoupling_pct: Option<f32>,
+    last_heart_zone_s: Option<[f32; 5]>,
     last_suggested_ftp_w: Option<u16>,
     dirty: bool,
 }
@@ -910,6 +968,7 @@ impl Coach {
             wbal: WPrimeTracker::new(cp.w_prime_j),
             cp,
             last_decoupling_pct: None,
+            last_heart_zone_s: None,
             last_suggested_ftp_w: None,
             dirty: false,
         }
@@ -928,6 +987,7 @@ impl Coach {
         self.ride_peaks = PeakPowerCurve::default();
         self.peaks.clear();
         self.last_decoupling_pct = None;
+        self.last_heart_zone_s = None;
         self.last_suggested_ftp_w = None;
         self.refresh_cp(ftp_w);
         self.wbal.reset(self.cp.w_prime_j);
@@ -954,9 +1014,11 @@ impl Coach {
         &mut self,
         ftp_w: u16,
         persist: bool,
+        heart: HeartProfile,
     ) -> (bool, Option<f32>, Option<u16>) {
         let ride_hr = self.peaks.ride_max_hr_5s();
         let decoupling = self.peaks.decoupling_pct();
+        let zone_s = self.peaks.heart_zone_s(heart);
         let ride_peaks = self.ride_peaks;
         let mut dirty = false;
         if persist {
@@ -976,16 +1038,21 @@ impl Coach {
             }
         }
         self.last_decoupling_pct = decoupling;
+        self.last_heart_zone_s = zone_s;
         self.peaks.clear();
-        self.last_suggested_ftp_w = ride_peaks.peak_20m_w.and_then(|p20| {
-            let est = (f32::from(p20) * 0.95).round() as u16;
-            let est = est.clamp(MIN_FTP_W, MAX_FTP_W);
-            if est > ftp_w.saturating_add(2) {
-                Some(est)
-            } else {
-                None
-            }
-        });
+        self.last_suggested_ftp_w = if persist {
+            ride_peaks.peak_20m_w.and_then(|p20| {
+                let est = (f32::from(p20) * 0.95).round() as u16;
+                let est = est.clamp(MIN_FTP_W, MAX_FTP_W);
+                if est > ftp_w.saturating_add(2) {
+                    Some(est)
+                } else {
+                    None
+                }
+            })
+        } else {
+            None
+        };
         self.refresh_cp(ftp_w);
         self.dirty |= dirty;
         (
@@ -997,6 +1064,13 @@ impl Coach {
 
     pub(crate) fn decoupling_pct(&self) -> Option<f32> {
         self.last_decoupling_pct
+    }
+
+    /// Zone seconds for the current ride, or the snapshot taken at ride end.
+    #[must_use]
+    pub(crate) fn heart_zone_s(&self, heart: HeartProfile) -> Option<[f32; 5]> {
+        self.last_heart_zone_s
+            .or_else(|| self.peaks.heart_zone_s(heart))
     }
 
     pub(crate) fn suggested_ftp_w(&self) -> Option<u16> {
@@ -1200,6 +1274,8 @@ peak_20m_w = 260
             average_power_w: power,
             max_power_w: power + 50.0,
             average_heart_rate_bpm: Some(hr),
+            max_heart_rate_bpm: Some((hr + 12.0) as u8),
+            heart_zone_s: None,
             tss: Some(tss),
             efficiency_factor: Some(ef),
             decoupling_pct: None,
@@ -1302,13 +1378,103 @@ peak_20m_w = 260
         profile.recent_rides.push(entry.clone());
         profile.save(&path).expect("save");
         let loaded = CoachProfile::load(&path);
-        assert_eq!(loaded.recent_rides, vec![entry]);
+        assert_eq!(loaded.recent_rides, vec![entry.clone()]);
+        assert_eq!(loaded.recent_rides[0].max_heart_rate_bpm, Some(157));
+        assert!(loaded.recent_rides[0].heart_zone_s.is_none());
+
+        let mut with_zones = entry;
+        with_zones.heart_zone_s = Some([12.0, 40.0, 8.0, 0.0, 0.0]);
+        profile.recent_rides.clear();
+        profile.recent_rides.push(with_zones.clone());
+        profile.save(&path).expect("save zones");
+        let loaded_zones = CoachProfile::load(&path);
+        assert_eq!(loaded_zones.recent_rides, vec![with_zones]);
 
         fs::write(&path, "observed_max_hr_bpm = 175\n").expect("write");
         let legacy = CoachProfile::load(&path);
         assert!(legacy.recent_rides.is_empty());
         assert_eq!(legacy.observed_max_hr_bpm, Some(175));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn finish_ride_skips_ftp_suggestion_when_not_persisted() {
+        let mut coach = Coach::new();
+        coach.ride_peaks.peak_20m_w = Some(240);
+        let (_, _, suggested) = coach.finish_ride(200, false, HeartProfile::default());
+        assert_eq!(suggested, None);
+        assert_eq!(coach.suggested_ftp_w(), None);
+
+        coach.reset_ride(200);
+        coach.ride_peaks.peak_20m_w = Some(240);
+        let (_, _, suggested) = coach.finish_ride(200, true, HeartProfile::default());
+        assert_eq!(suggested, Some(228));
+    }
+
+    #[test]
+    fn heart_zone_seconds_follow_lthr_and_skip_missing_strap() {
+        let profile = HeartProfile {
+            resting_bpm: None,
+            max_bpm: None,
+            lthr_bpm: Some(170),
+        };
+        let mut tracker = PeakWindowTracker::new();
+        assert!(tracker.heart_zone_s(profile).is_none());
+        for _ in 0..8 {
+            tracker.tick(1.0, Some(180.0), None);
+        }
+        assert!(
+            tracker.heart_zone_s(profile).is_none(),
+            "no strap samples must not invent zone time"
+        );
+
+        let mut zoned = PeakWindowTracker::new();
+        for _ in 0..10 {
+            zoned.tick(1.0, Some(180.0), Some(140));
+        }
+        for _ in 0..6 {
+            zoned.tick(1.0, Some(220.0), Some(165));
+        }
+        let zone_s = zoned.heart_zone_s(profile).expect("lthr zones");
+        assert!((zone_s[1] - 10.0).abs() < 0.1, "{zone_s:?}");
+        assert!((zone_s[3] - 6.0).abs() < 0.1, "{zone_s:?}");
+        assert_eq!(zone_s[0] + zone_s[2] + zone_s[4], 0.0);
+    }
+
+    #[test]
+    fn heart_zone_seconds_use_ride_peak_not_age() {
+        let mut tracker = PeakWindowTracker::new();
+        for _ in 0..5 {
+            tracker.tick(1.0, Some(160.0), Some(150));
+        }
+        tracker.tick(1.0, Some(160.0), Some(180));
+        let empty = HeartProfile::default();
+        assert!(
+            heart_zone_bounds(empty).is_none(),
+            "empty profile must not seed 220 − age"
+        );
+        let zone_s = tracker
+            .heart_zone_s(empty)
+            .expect("observed 5 s peak can open max-HR zones");
+        let total: f32 = zone_s.iter().sum();
+        assert!((total - 6.0).abs() < 0.1, "{zone_s:?}");
+    }
+
+    #[test]
+    fn finish_ride_keeps_ftp_suggestion_independent_of_heart_rate() {
+        let mut coach = Coach::new();
+        for _ in 0..12 {
+            coach.tick(1.0, Some(250.0), Some(175), 200);
+        }
+        coach.ride_peaks.peak_20m_w = Some(240);
+        let profile = HeartProfile {
+            lthr_bpm: Some(170),
+            ..HeartProfile::default()
+        };
+        let (_, _, suggested) = coach.finish_ride(200, true, profile);
+        assert_eq!(suggested, Some(228));
+        let zone_s = coach.heart_zone_s(profile).expect("zone snapshot");
+        assert!(zone_s.iter().sum::<f32>() >= 5.0, "{zone_s:?}");
     }
 
     #[test]

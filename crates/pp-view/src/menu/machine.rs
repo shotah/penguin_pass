@@ -2,6 +2,9 @@ use crate::cursor::{ListIndexMoveMode, move_list_index};
 
 use pp_session::{CastPhase, CastQuality};
 
+use super::display_name::{
+    char_count, clean_display_name, cycle_symbol, insert_default, pop_char, replace_char,
+};
 use super::rows::{
     cast_device_label, cast_main_detail, cast_page_status_detail, cast_picker_devices,
     dashboard_detail, dashboard_qr, main_row_line, music_folder_detail, plain_disclosure,
@@ -24,6 +27,9 @@ pub struct MenuState {
     pub save_error: String,
     /// Pairing or Heart was opened from Title or Pause, so Back closes the menu.
     direct_subpage: bool,
+    display_name_editing: bool,
+    display_name_draft: String,
+    display_name_cursor: usize,
 }
 
 impl Default for MenuState {
@@ -35,6 +41,9 @@ impl Default for MenuState {
             selected_id: String::new(),
             save_error: String::new(),
             direct_subpage: false,
+            display_name_editing: false,
+            display_name_draft: String::new(),
+            display_name_cursor: 0,
         }
     }
 }
@@ -133,6 +142,7 @@ impl MenuState {
     /// Hide the overlay.
     pub fn close(&mut self) {
         self.open = false;
+        self.cancel_display_name_edit();
     }
 
     /// Current page.
@@ -166,20 +176,54 @@ impl MenuState {
     }
 
     fn main_command(&mut self, command: Command, snap: &Snapshot) -> Action {
+        if self.display_name_editing
+            && MainRow::from_index(self.index) != Some(MainRow::DisplayName)
+            && let Some(action) = self.commit_display_name_edit(snap)
+        {
+            return action;
+        }
         match command {
-            Command::Up => move_list_index(
-                &mut self.index,
-                MAIN_ROW_COUNT,
-                false,
-                ListIndexMoveMode::Clamp,
-            ),
-            Command::Down => move_list_index(
-                &mut self.index,
-                MAIN_ROW_COUNT,
-                true,
-                ListIndexMoveMode::Clamp,
-            ),
-            Command::Back => self.close(),
+            Command::Up => {
+                if self.display_name_editing
+                    && MainRow::from_index(self.index) == Some(MainRow::DisplayName)
+                {
+                    self.display_name_cycle(true);
+                    return Action::None;
+                }
+                if let Some(action) = self.commit_display_name_edit(snap) {
+                    return action;
+                }
+                move_list_index(
+                    &mut self.index,
+                    MAIN_ROW_COUNT,
+                    false,
+                    ListIndexMoveMode::Clamp,
+                );
+            }
+            Command::Down => {
+                if self.display_name_editing
+                    && MainRow::from_index(self.index) == Some(MainRow::DisplayName)
+                {
+                    self.display_name_cycle(false);
+                    return Action::None;
+                }
+                if let Some(action) = self.commit_display_name_edit(snap) {
+                    return action;
+                }
+                move_list_index(
+                    &mut self.index,
+                    MAIN_ROW_COUNT,
+                    true,
+                    ListIndexMoveMode::Clamp,
+                );
+            }
+            Command::Back => {
+                if self.display_name_editing {
+                    self.cancel_display_name_edit();
+                    return Action::None;
+                }
+                self.close();
+            }
             Command::Accept => {
                 let Some(row) = MainRow::from_index(self.index) else {
                     return Action::None;
@@ -219,6 +263,13 @@ impl MenuState {
                         return Action::Apply(toggled(snap.settings.clone(), row));
                     }
                     MainRow::Strava => return Action::Strava,
+                    MainRow::DisplayName => {
+                        if self.display_name_editing {
+                            return self.commit_display_name_edit(snap).unwrap_or(Action::None);
+                        }
+                        self.begin_display_name_edit(&snap.settings.display_name);
+                        return Action::None;
+                    }
                     MainRow::BotRiders => {
                         let mut settings = snap.settings.clone();
                         settings.bot_riders =
@@ -232,6 +283,7 @@ impl MenuState {
                         return Action::Apply(settings);
                     }
                     MainRow::TrainerDifficulty
+                    | MainRow::WheelCircumference
                     | MainRow::CastDelay
                     | MainRow::RiderWeight
                     | MainRow::BikeWeight
@@ -251,6 +303,12 @@ impl MenuState {
                 }
             }
             Command::Left | Command::Right => {
+                if self.display_name_editing
+                    && MainRow::from_index(self.index) == Some(MainRow::DisplayName)
+                {
+                    self.display_name_move_cursor(command == Command::Right);
+                    return Action::None;
+                }
                 if MainRow::from_index(self.index) == Some(MainRow::MusicFolder)
                     && matches!(command, Command::Right)
                 {
@@ -491,6 +549,9 @@ impl MenuState {
         let focus = self.index.min(MAIN_ROW_COUNT - 1);
         let focus_row = MainRow::from_index(focus);
         let expanded = self.expanded_section();
+        let display_name_edit = self
+            .display_name_editing
+            .then_some((self.display_name_draft.as_str(), self.display_name_cursor));
         let line_count = accordion_display_count(expanded);
         let mut lines = Vec::with_capacity(line_count);
         let mut headers = Vec::with_capacity(line_count);
@@ -505,7 +566,12 @@ impl MenuState {
                     if Some(*row) == focus_row {
                         selected = lines.len();
                     }
-                    lines.push(main_row_line(*row, snap));
+                    let name_edit = if *row == MainRow::DisplayName {
+                        display_name_edit
+                    } else {
+                        None
+                    };
+                    lines.push(main_row_line(*row, snap, name_edit));
                     headers.push(false);
                     disclosure.push(None);
                 }
@@ -517,6 +583,7 @@ impl MenuState {
         } else {
             match focus_row {
                 Some(MainRow::TrainerDifficulty) => "How much of the hill the trainer makes you feel. On-screen speed always uses the real hill.".to_owned(),
+                Some(MainRow::WheelCircumference) => "Meters per CSC wheel revolution for trainer speed and distance. HUD kilometres still follow the course.".to_owned(),
                 Some(MainRow::HeartRate) => "Open this to scan for a strap. The ride keeps going.".to_owned(),
                 Some(MainRow::ZwiftControllers) => "Look for Zwift Click, Play, and Ride controllers.".to_owned(),
                 Some(MainRow::OpenBikeControl) => "Look for OpenBikeControl remotes over Bluetooth and the local network. BikeControl can bridge Di2, AXS, and Zwift controllers.".to_owned(),
@@ -558,6 +625,12 @@ impl MenuState {
                 Some(MainRow::ThresholdHr) => "Threshold HR overrides Karvonen and max HR for zone boundaries. Auto leaves it unset.".to_owned(),
                 Some(MainRow::CastTv) => cast_detail,
                 Some(MainRow::CastDelay) => "Leave Off for real-time mirroring. Increase only if hills feel early.".to_owned(),
+                Some(MainRow::DisplayName) if self.display_name_editing => {
+                    "Left and right move the cursor. Up and down change letters. Accept saves. Back cancels.".to_owned()
+                }
+                Some(MainRow::DisplayName) => {
+                    "Name shown to other riders in a group. Leave blank to appear as Rider.".to_owned()
+                }
                 _ => String::new(),
             }
         };
@@ -651,6 +724,64 @@ impl MenuState {
             warn: failed,
             dashboard_qr: None,
         }
+    }
+
+    fn begin_display_name_edit(&mut self, current: &str) {
+        self.display_name_editing = true;
+        self.display_name_draft = current.to_owned();
+        self.display_name_cursor = char_count(&self.display_name_draft);
+    }
+
+    fn cancel_display_name_edit(&mut self) {
+        self.display_name_editing = false;
+        self.display_name_draft.clear();
+        self.display_name_cursor = 0;
+    }
+
+    fn commit_display_name_edit(&mut self, snap: &Snapshot) -> Option<Action> {
+        if !self.display_name_editing {
+            return None;
+        }
+        let mut settings = snap.settings.clone();
+        settings.display_name = clean_display_name(&self.display_name_draft);
+        self.cancel_display_name_edit();
+        Some(Action::Apply(settings))
+    }
+
+    fn display_name_move_cursor(&mut self, forward: bool) {
+        let len = char_count(&self.display_name_draft);
+        if self.display_name_cursor > len {
+            self.display_name_cursor = len;
+        }
+        if forward {
+            if self.display_name_cursor < len {
+                self.display_name_cursor += 1;
+            }
+        } else {
+            self.display_name_cursor = self.display_name_cursor.saturating_sub(1);
+        }
+    }
+
+    fn display_name_cycle(&mut self, up: bool) {
+        let len = char_count(&self.display_name_draft);
+        if self.display_name_cursor > len {
+            self.display_name_cursor = len;
+        }
+        if self.display_name_cursor >= len {
+            if up {
+                insert_default(&mut self.display_name_draft);
+                self.display_name_cursor = len;
+            } else if !self.display_name_draft.is_empty() {
+                pop_char(&mut self.display_name_draft);
+                let len = char_count(&self.display_name_draft);
+                self.display_name_cursor = len.saturating_sub(1);
+            }
+            return;
+        }
+        let index = self.display_name_cursor;
+        let current = self.display_name_draft.chars().nth(index).unwrap_or('A');
+        self.display_name_draft =
+            replace_char(&self.display_name_draft, index, cycle_symbol(current, up));
     }
 }
 

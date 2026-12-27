@@ -11,6 +11,8 @@ pub enum MainRow {
     ControlTrainer,
     /// Trainer difficulty percent.
     TrainerDifficulty,
+    /// CSC wheel circumference for trainer speed and distance.
+    WheelCircumference,
     /// Heart-rate strap list.
     HeartRate,
     /// Zwift Click / Play / Ride.
@@ -63,6 +65,8 @@ pub enum MainRow {
     Announcer,
     /// Coach announcer volume.
     AnnouncerVolume,
+    /// Name other riders see in a group ride.
+    DisplayName,
     /// Companion dashboard.
     Dashboard,
     /// Google Cast TV streaming.
@@ -83,6 +87,7 @@ impl MainRow {
         MainRow::Trainer,
         MainRow::ControlTrainer,
         MainRow::TrainerDifficulty,
+        MainRow::WheelCircumference,
         MainRow::HeartRate,
         MainRow::ZwiftControllers,
         MainRow::OpenBikeControl,
@@ -109,6 +114,7 @@ impl MainRow {
         MainRow::MusicFolder,
         MainRow::Announcer,
         MainRow::AnnouncerVolume,
+        MainRow::DisplayName,
         MainRow::Dashboard,
         MainRow::CastTv,
         MainRow::CastDelay,
@@ -144,6 +150,7 @@ pub(crate) const SECTIONS: &[(&str, &[MainRow])] = &[
             MainRow::Trainer,
             MainRow::ControlTrainer,
             MainRow::TrainerDifficulty,
+            MainRow::WheelCircumference,
             MainRow::HeartRate,
             MainRow::ZwiftControllers,
             MainRow::OpenBikeControl,
@@ -190,6 +197,7 @@ pub(crate) const SECTIONS: &[(&str, &[MainRow])] = &[
     (
         "Connections",
         &[
+            MainRow::DisplayName,
             MainRow::Dashboard,
             MainRow::CastTv,
             MainRow::CastDelay,
@@ -413,6 +421,8 @@ pub struct Snapshot {
     pub straps: Vec<Device>,
     /// One line for the heart-rate list: scanning, connected, failed.
     pub heart_line: String,
+    /// False under `--no-bluetooth` so the menu does not claim a strap scan.
+    pub heart_radio_expected: bool,
     /// Rider presets, id then display name, in menu order.
     pub riders: Vec<RiderOption>,
     /// `default` plus the kits this profile has unlocked.

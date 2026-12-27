@@ -234,6 +234,7 @@ impl Session {
         if control_changed || new.cast_delay_s != self.settings.cast_delay_s {
             self.cast_grades.clear();
         }
+        let wheel_changed = new.wheel_circumference_m != self.settings.wheel_circumference_m;
         let reversed_changed = new.course_reversed != self.settings.course_reversed;
         let previous_reversed = self.settings.course_reversed;
         let requested = new.course.clone();
@@ -261,6 +262,9 @@ impl Session {
         }
         if rider_changed && !control_changed {
             self.send_trainer_masses();
+        }
+        if wheel_changed {
+            self.send_trainer_wheel_circumference();
         }
         if control_changed {
             self.reopen_trainer_for_mode();

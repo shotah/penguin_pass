@@ -144,8 +144,13 @@ impl super::Game {
         let custom = self.session().custom_route_for(&choice);
         let rider_distance_m = if matches!(choice, CourseChoice::Endless { .. }) {
             pp_session::ENDLESS_START_M
-        } else {
+        } else if self.shell.screen() == Screen::Riding {
             self.session().telemetry().lap_distance_m
+        } else {
+            // Title and pause start a closed loop at 0 m. Endless title
+            // `lap_distance_m` is 512 m, which would prime the new loop
+            // away from the start arch.
+            0.0
         };
         let load_gen = self.course_load_gen;
         self.course_load = Some(world::loader::CourseLoadJob::start_local(
@@ -277,6 +282,15 @@ impl super::Game {
                 .show_course_reversed(self.session().course_reversed());
         }
 
+        // Paint the loaded course before the World swap. Adding the new World
+        // can redraw immediately; the Course row and footer must already match.
+        self.course_load = None;
+        if let Some(screens) = self.screens.as_mut() {
+            screens.clear_loading_banner();
+        }
+        let together = self.session().together();
+        self.refresh_screens(&together);
+
         if let Some(mut node) = self
             .base()
             .get_node_or_null("World")
@@ -335,6 +349,8 @@ impl super::Game {
             if self.session().ready_to_begin_recorded_ride() {
                 self.clear_pending_ride_start();
                 self.begin_ride_from_title();
+            } else if self.session().remembered_trainer_needs_pairing() {
+                self.recover_missing_remembered_trainer();
             } else if let Some(screens) = self.screens.as_mut() {
                 screens.toast("Waiting for trainer", 2.5);
             }

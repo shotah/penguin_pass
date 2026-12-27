@@ -61,6 +61,12 @@ Each step has a duration, an optional cadence, and cues (`offset_s` from the sta
 
 The ramp test is the only plan with `ramp_test` set. The estimate is 75% of the target of the last steady step whose full minute elapsed, rounded to the nearest watt. The warm-up and the cool-down are not scored. A step that is skipped, or left in the middle, is not scored. The 75% is the usual ramp-test rule: a one-minute step is above threshold, and three quarters of the last minute a rider can finish is the threshold estimate. The nudge is ignored on this plan, so the estimate stays on the protocol powers.
 
+## FTP test
+
+The workout picker lists **FTP test** under **Free ride**. Accepting it selects the built-in Ramp test and loads Tuning Loop, the quiet true-flat road for that protocol ([course.md](course.md)). The rider does not have to hunt through the course list and the workout list. **Start ride** then runs the ramp. Library **Ramp test** stays available on its own if the rider wants that plan on another course.
+
+On the summary, **Estimated FTP** is the ramp estimate and is the training outcome of that test. A saved trainer ride offers **Use N W as FTP** from that estimate. An unsaved virtual ride still shows the estimate when a scored minute finished, and still does not offer an FTP write.
+
 The steps run up to 180% of the FTP the rider entered. A rider who finishes every step gets 75% of that last step, which is 135% of the FTP they started with. The test ran out of steps before they did. They should be tested again from a higher FTP.
 
 ## Zwift files
@@ -139,7 +145,7 @@ For an FTMS trainer the control-point opcode was already there: `0x05`, then `si
 
 ## What the screen draws
 
-The picker lists `Library::builtin().workouts` and the imported list. Show `name`, `description`, `duration_s`, `intensity`, `intensity_factor`, and `tss`. `estimated_kj` needs the rider's FTP.
+The picker lists **Free ride**, **FTP test**, training plans, then `Library::builtin().workouts` and the imported list. Show `name`, `description`, `duration_s`, `intensity`, `intensity_factor`, and `tss`. `estimated_kj` needs the rider's FTP. **FTP test** selects `ramp-test` and Tuning Loop.
 
 During the ride, `view` is one frame:
 
@@ -159,7 +165,7 @@ During the ride, `view` is one frame:
 
 `profile` is the bar graph for the whole plan. Draw an open bar differently (`open` is set, and the trainer is not holding it).
 
-`result.ramp_test_ftp_w` is the number to offer as the new FTP when a ramp test ends. `None` if no scored minute was finished.
+`result.ramp_test_ftp_w` is the number to offer as the new FTP when a ramp test ends. `None` if no scored minute was finished. After an FTP test that offer is the training outcome, and only a saved trainer ride may write it.
 
 ## In range
 

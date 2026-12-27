@@ -87,6 +87,9 @@ impl Session {
     /// stay set and auto-connect runs when the id appears in
     /// [`HeartRateLink::discovered`]. The trainer link is not touched.
     pub fn retry_heart_rate(&mut self) {
+        if !self.heart_radio_enabled {
+            return;
+        }
         if self
             .heart
             .as_ref()
@@ -144,6 +147,16 @@ impl Session {
             .or_else(|| self.settings.heart_rate_name.clone())
     }
 
+    /// Heart-rate row on Settings, Title, and Pause.
+    #[must_use]
+    pub fn heart_rate_menu_line(&self) -> String {
+        heart::menu_line(
+            self.heart_rate_state(),
+            self.heart_rate_name().as_deref(),
+            self.heart_radio_enabled,
+        )
+    }
+
     /// Advance the ride by `dt_s` seconds and return the new telemetry.
     ///
     /// A zero, negative, or non-finite `dt_s` does not move the bike. The
@@ -174,6 +187,10 @@ impl Session {
     }
 
     pub(in crate::session) fn open_heart(&mut self) {
+        if !self.heart_radio_enabled {
+            self.disconnect_heart();
+            return;
+        }
         let Some(factory) = self.heart_factory.as_mut() else {
             return;
         };

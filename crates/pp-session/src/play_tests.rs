@@ -477,6 +477,21 @@ fn a_badge_is_earned_once_and_nothing_is_written_without_a_path() {
 }
 
 #[test]
+fn virtual_short_ride_summary_omits_suggested_ftp() {
+    let mut session = Session::new(quiet());
+    session.set_course(flat(1)).expect("flat");
+    session.set_sim_power(400);
+    for _ in 0..90 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    assert!(
+        session.summary().suggested_ftp_w.is_none(),
+        "virtual rides must not offer FTP from unsaved efforts"
+    );
+}
+
+#[test]
 fn untracked_simulated_ride_does_not_persist_progress() {
     let dir = Temp::new();
     let mut session = Session::new(quiet());

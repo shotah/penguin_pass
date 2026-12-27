@@ -55,6 +55,10 @@ fn defaults_match_a_typical_rider() {
     let settings = Settings::default();
     assert_eq!(settings.rider_mass_kg, 75.0);
     assert_eq!(settings.bike_mass_kg, 9.0);
+    assert_eq!(
+        settings.wheel_circumference_m,
+        DEFAULT_WHEEL_CIRCUMFERENCE_M
+    );
     assert_eq!(settings.ftp_w, 200);
     assert_eq!(settings.trainer_difficulty, 0.5);
     assert_eq!(settings.last_trainer_id, None);
@@ -104,6 +108,7 @@ fn round_trip_through_a_temp_file() {
     let settings = Settings {
         rider_mass_kg: 82.5,
         bike_mass_kg: 8.0,
+        wheel_circumference_m: 2.4,
         ftp_w: 275,
         trainer_difficulty: 0.8,
         last_trainer_id: Some("AA:BB:CC:DD:EE:FF".to_owned()),
@@ -178,6 +183,11 @@ fn round_trip_through_a_temp_file() {
     let loaded = Settings::load(&path);
     assert_eq!(loaded.warning, None);
     assert_eq!(loaded.settings, settings.normalized());
+}
+
+#[test]
+fn display_name_length_matches_the_wire() {
+    assert_eq!(super::MAX_DISPLAY_NAME_CHARS, pp_net::MAX_NAME_CHARS);
 }
 
 #[test]
@@ -790,6 +800,22 @@ fn cast_settings_default_round_trip_and_normalize() {
         ..Settings::default()
     };
     assert_eq!(blank.normalized().cast_quality, "1080p");
+}
+
+#[test]
+fn wheel_circumference_m_loads_and_clamps() {
+    let settings: Settings = toml::from_str("wheel_circumference_m = 2.4").unwrap();
+    assert_eq!(settings.wheel_circumference_m, 2.4);
+
+    let dir = TempDir::new();
+    let path = write(&dir, "wheel.toml", "wheel_circumference_m = 9.0\n");
+    let loaded = Settings::load(&path);
+    assert_eq!(
+        loaded.settings.wheel_circumference_m,
+        MAX_WHEEL_CIRCUMFERENCE_M
+    );
+    let warning = loaded.warning.expect("wheel circumference was clamped");
+    assert!(warning.contains("wheel_circumference_m"), "{warning}");
 }
 
 #[test]

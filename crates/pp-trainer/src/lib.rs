@@ -28,7 +28,10 @@ mod sim;
 mod trace;
 
 pub use ble::{BleTrainer, DiscoveredTrainer};
-pub use config::{SessionMode, TrainerConfig};
+pub use config::{
+    DEFAULT_WHEEL_CIRCUMFERENCE_M, MAX_WHEEL_CIRCUMFERENCE_M, MIN_WHEEL_CIRCUMFERENCE_M,
+    SessionMode, TrainerConfig, WHEEL_CIRCUMFERENCE_STEP_M,
+};
 pub use error::TrainerError;
 pub use heart_sim::SimHeartRate;
 pub use sim::SimTrainer;
@@ -115,6 +118,15 @@ pub trait Trainer: Send {
         bike_mass_kg: Option<f32>,
     ) -> Result<(), TrainerError> {
         let _ = (rider_mass_kg, bike_mass_kg);
+        Ok(())
+    }
+
+    /// Update CSC wheel circumference on an open link, in metres.
+    ///
+    /// `Ok` means the value was queued. Read-only trainers still honour CSC
+    /// conversion. The default implementation ignores the request.
+    fn set_wheel_circumference_m(&mut self, circumference_m: f32) -> Result<(), TrainerError> {
+        let _ = circumference_m;
         Ok(())
     }
 

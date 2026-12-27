@@ -90,6 +90,13 @@ pub const DASHBOARD_PROFILE_STEP_M: f64 = 20.0;
 /// advertisement intervals for a trainer that broadcasts about once a second.
 pub const PAIRING_HOLD_S: f64 = 8.0;
 
+/// How long title **Start** waits for a remembered trainer, in seconds.
+///
+/// A trainer that never advertises must not pin the rider on the title. After
+/// this wait the game opens pairing so the rider can retry or pick another
+/// trainer. The simulated rider is not offered as that recovery.
+pub const REMEMBERED_TRAINER_WAIT_S: f64 = 10.0;
+
 /// Title-card facts for the course the session is riding.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CourseFacts {
@@ -249,11 +256,16 @@ pub struct Session {
     ride_virtual: bool,
     /// When false, this process must not treat trainer rides as Strava-real (`--fake-trainer`).
     trainer_source_real: bool,
+    heart_radio_enabled: bool,
     /// Snapshot for [`last_saved_ride`]: Strava eligibility at FIT write (survives [`Session::restart`]).
     last_saved_ride_strava_eligible: bool,
     saw_connected: bool,
     requested_id: Option<String>,
     auto_id: Option<String>,
+    /// [`Self::clock_s`] when [`Self::auto_connect`] started waiting for [`Settings::last_trainer_id`].
+    remembered_wait_started_s: Option<f64>,
+    /// The remembered trainer did not connect before [`REMEMBERED_TRAINER_WAIT_S`].
+    remembered_wait_expired: bool,
     spawn_error: Option<String>,
     connect_error: Option<String>,
     switching_mode: bool,

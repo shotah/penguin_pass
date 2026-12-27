@@ -150,7 +150,8 @@ Details are in [docs/coaching.md](docs/coaching.md).
   routes, desert and flat roads, gravel trails, and Endless Road where
   the world streams in and never laps.
 - **Structured training** — Built-in workouts with ERG mode, Zwift
-  `.zwo` import, 4-week training plans, personalized sprint and VO₂
+  `.zwo` import, 4-week training plans, an **FTP test** that pairs the
+  Ramp test with Tuning Loop, personalized sprint and VO₂
   intervals from your peak curve, and TSS, IF, and kJ on the summary.
 - **Live numbers** — The ride console shows power with its training zone,
   cadence, heart rate, speed, grade, a profile of the next kilometre, and

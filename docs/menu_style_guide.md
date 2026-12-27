@@ -160,16 +160,15 @@ last row is the exit. `Quit`, `Restart ride`, `End ride`, and
 `Leave group` are last. They are never in the middle of a list.
 
 Title order follows the rule above: primary action first (`Start ride`),
-ride setup next (**Course**, **Workout**, **Cast to TV**), then the
-**Rider** accordion, **Ride together**, the **Stats** accordion,
-**Settings**, and `Quit` last. Groups start
+ride setup next (**Course**, **Workout**, **Cast to TV**, **Trainer**,
+**Heart rate**), then the **Rider** accordion, **Ride together**, the
+**Stats** accordion, **Settings**, and `Quit` last. Groups start
 collapsed. Each parent shows an 18 px `▶` when collapsed and `▼` when
 expanded.
-Children indent under the parent. **Rider** holds **Rider & bike**,
-**Trainer**, and **Heart rate**. **Stats** holds **Progress**,
-**Metrics**, and **Trends**.
-`Trainer` and `Heart rate` stay reachable from the title, now under the
-Rider accordion. The live Title, Pause, and Settings rows are the
+Children indent under the parent. **Rider** holds **Rider & bike**.
+**Stats** holds **Progress**, **Metrics**, and **Trends**.
+`Trainer` and `Heart rate` are top-level title rows so pairing is visible
+on the first screen. The live Title, Pause, and Settings rows are the
 `pp-view` enums and tests. Title tests look rows up by label.
 
 Pause opens on `Resume`. Contextual ride actions sit under it. `End ride`
@@ -233,9 +232,9 @@ Back returns there.
 
 | Path | Back lands on |
 | --- | --- |
+| Title → Trainer | Title, `Trainer` focused |
+| Title → Heart rate | Title, `Heart rate` focused |
 | Title → Rider → Rider & bike | Title, Rider expanded, `Rider & bike` focused |
-| Title → Rider → Trainer | Title, Rider expanded, `Trainer` focused |
-| Title → Rider → Heart rate | Title, Rider expanded, `Heart rate` focused |
 | Title → Cast to TV | Title, `Cast to TV` focused |
 | Title → Stats → Progress / Metrics / Trends | Title, Stats expanded, that child focused |
 | Settings → Trainer | Settings, `Trainer` focused |
@@ -246,12 +245,12 @@ Title-opened hardware page to Settings.
 
 `Trainer`, `Heart rate`, and `Cast to TV` each have a Settings row
 that opens the page. Back from those pages returns to that row, so
-the accordion expands the section that holds it. `Trainer` and
-`Heart rate` are under the Rider accordion on the title; **Cast to TV**
-is a top-level title row after **Workout**, as in [ui.md](ui.md). Back
-uses the screen that opened the page; a title-opened Rider child lands
-with that group expanded; title-opened **Cast to TV** lands on that row
-with no group expanded.
+the accordion expands the section that holds it. On the title,
+**Trainer**, **Heart rate**, and **Cast to TV** are top-level rows, as in
+[ui.md](ui.md). Back uses the screen that opened the page; a title-opened
+**Rider & bike** lands with **Rider** expanded; title-opened **Trainer**,
+**Heart rate**, or **Cast to TV** lands on that row with no accordion
+expanded unless the row is a group child.
 
 ### Safe-first confirms
 

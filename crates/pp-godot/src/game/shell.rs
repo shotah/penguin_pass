@@ -213,19 +213,45 @@ impl super::Game {
         if !self.start_when_ready {
             return;
         }
-        if !self.session().ready_to_begin_recorded_ride() {
+        if self.session().ready_to_begin_recorded_ride() {
+            self.clear_pending_ride_start();
+            self.begin_ride_from_title();
             return;
         }
+        if self.session().remembered_trainer_needs_pairing() {
+            self.recover_missing_remembered_trainer();
+        }
+    }
+
+    /// Leave the title wait and open pairing. Does not start on the simulated rider.
+    pub(crate) fn recover_missing_remembered_trainer(&mut self) {
         self.clear_pending_ride_start();
-        self.begin_ride_from_title();
+        self.shell.stay_on_title();
+        let effect = self.shell.open_trainer_pairing();
+        if let Some(screens) = self.screens.as_mut() {
+            screens.toast("Remembered trainer not found", 3.0);
+        }
+        self.apply_shell(effect);
+        let together = self.session().together();
+        self.refresh_screens(&together);
+        self.sync_music();
+    }
+
+    fn wait_or_recover_title_start(&mut self) {
+        self.session_mut().hold_at_start();
+        if self.session().remembered_trainer_needs_pairing() {
+            self.recover_missing_remembered_trainer();
+            return;
+        }
+        self.queue_pending_ride_start();
+        self.shell.stay_on_title();
     }
 
     pub(crate) fn apply_shell(&mut self, effect: ShellEffect) {
         if matches!(effect, ShellEffect::BeginRide | ShellEffect::RideAgain)
             && self.course_load.is_some()
         {
-            self.queue_pending_ride_start();
-            self.shell.stay_on_title();
+            self.wait_or_recover_title_start();
             if let Some(job) = self.course_load.as_ref() {
                 let (stage, pct) = job.current_progress();
                 self.paint_course_loading_banner(stage, pct);
@@ -239,7 +265,7 @@ impl super::Game {
             ShellEffect::None => {}
             ShellEffect::BeginRide | ShellEffect::RideAgain => {
                 if !self.session().ready_to_begin_recorded_ride() {
-                    self.queue_pending_ride_start();
+                    self.wait_or_recover_title_start();
                 } else {
                     self.clear_pending_ride_start();
                     self.begin_ride_from_title();
@@ -280,6 +306,21 @@ impl super::Game {
             ShellEffect::OpenRides => self.open_rides_folder(),
             ShellEffect::SelectWorkout(id) => {
                 self.session_mut().select_workout(id.as_deref());
+                self.invalidate_workout_cache();
+            }
+            ShellEffect::StartFtpTest => {
+                self.session_mut()
+                    .select_workout(Some(pp_session::FTP_TEST_WORKOUT_ID));
+                let index = self
+                    .session_mut()
+                    .course_catalog()
+                    .iter()
+                    .position(|option| {
+                        option.choice.route_id() == Some(pp_session::FTP_TEST_ROUTE_ID)
+                    });
+                if let Some(index) = index {
+                    self.pick_course(index);
+                }
                 self.invalidate_workout_cache();
             }
             ShellEffect::SelectPlan(plan_id) => {
@@ -482,7 +523,8 @@ impl super::Game {
             let workouts = &self.cached_workout_summaries;
             let plans = &self.cached_workout_plans;
             let ftp_w = self.session().settings().ftp_w;
-            let chosen = self.session().selected_workout_id();
+            let chosen = self.session().selected_workout_id().map(str::to_owned);
+            let course_route_id = self.session().course_choice().route_id().map(str::to_owned);
             let coach = self.session().coach_snapshot();
             let workout_catalog: Vec<(String, String, String)> = workouts
                 .iter()
@@ -497,23 +539,38 @@ impl super::Game {
             let (workout_rows, workout_entries, plan_title) = pp_view::shell::plan_workout_rows(
                 coach.active_plan_id.as_deref(),
                 &coach.completed_plan_sessions,
-                chosen,
+                chosen.as_deref(),
                 &workout_catalog,
             );
-            let workout_name = plan_title.unwrap_or_else(|| {
-                chosen
-                    .and_then(|id| workouts.iter().find(|plan| plan.id == id))
-                    .map(|plan| plan.name.clone())
-                    .unwrap_or_else(|| "Free ride".to_owned())
-            });
+            let workout_name =
+                pp_view::shell::ftp_test_title(chosen.as_deref(), course_route_id.as_deref())
+                    .map(str::to_owned)
+                    .or(plan_title)
+                    .unwrap_or_else(|| {
+                        chosen
+                            .as_deref()
+                            .and_then(|id| workouts.iter().find(|plan| plan.id == id))
+                            .map(|plan| plan.name.clone())
+                            .unwrap_or_else(|| "Free ride".to_owned())
+                    });
             if screen == Screen::Workout {
-                let plan_spark_count = pp_session::builtin_plans().len()
-                    + 1
-                    + usize::from(coach.active_plan_id.is_some());
-                let mut samples = vec![Vec::new(); plan_spark_count];
-                for plan in workouts {
-                    samples.push(sample_bars(&plan.profile));
-                }
+                let samples = workout_entries
+                    .iter()
+                    .map(|entry| match entry {
+                        pp_view::shell::WorkoutEntry::FtpTest => workouts
+                            .iter()
+                            .find(|plan| plan.id == pp_session::FTP_TEST_WORKOUT_ID)
+                            .map(|plan| sample_bars(&plan.profile))
+                            .unwrap_or_default(),
+                        pp_view::shell::WorkoutEntry::Workout(id) => workouts
+                            .iter()
+                            .find(|plan| plan.id == *id)
+                            .map(|plan| sample_bars(&plan.profile))
+                            .unwrap_or_default(),
+                        pp_view::shell::WorkoutEntry::FreeRide
+                        | pp_view::shell::WorkoutEntry::Plan(_) => Vec::new(),
+                    })
+                    .collect();
                 if let Some(screens) = self.screens.as_mut() {
                     screens.set_workout_samples(samples);
                 }
@@ -528,13 +585,8 @@ impl super::Game {
             pp_session::StravaState::Connected { .. }
         ) && self.ride_file.as_ref().is_some_and(|note| note.saved)
             && !totals.strava_uploaded;
-        let ftp = totals
-            .workout_result
-            .as_ref()
-            .and_then(|result| result.ramp_test_ftp_w)
-            .filter(|watts| watts.is_finite() && *watts > 0.0)
-            .map(|watts| watts.round() as u16)
-            .or(totals.suggested_ftp_w);
+        let ride_saved = self.ride_file.as_ref().is_some_and(|note| note.saved);
+        let ftp = pp_view::shell::summary_ftp_offer_w(&totals, ride_saved);
         self.shell.set_summary_extra(upload, ftp);
         let summary_line = format!(
             "{:.0} s · {:.2} km · {:.0} m up · {:.0} W avg",

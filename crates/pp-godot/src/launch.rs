@@ -176,6 +176,7 @@ pub fn open_session(
                 launch.dashboard_port,
             );
             session.set_settings_path(&launch.settings_path);
+            session.set_heart_radio_enabled(false);
             apply_launch_options(&mut session, launch);
             install_lobby(&mut session, launch);
             stamp_local_time(&mut session);

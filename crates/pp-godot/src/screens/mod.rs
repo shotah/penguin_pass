@@ -82,6 +82,8 @@ pub struct Screens {
     saved_folder: Gd<Label>,
     sparks: Vec<[Gd<ColorRect>; 12]>,
     course_pane: Gd<PanelContainer>,
+    course_scroll: Gd<ScrollContainer>,
+    course_box: Gd<VBoxContainer>,
     course_heading: Gd<Label>,
     course_meta: Gd<Label>,
     course_map: Gd<RouteMap>,
@@ -269,6 +271,9 @@ impl Screens {
         let mut course_desc = ui_style::label("", Role::Body);
         course_desc.set_name("CourseDescription");
         course_desc.set_autowrap_mode(AutowrapMode::WORD_SMART);
+        course_desc.set_clip_text(false);
+        course_desc.set_text_overrun_behavior(OverrunBehavior::NO_TRIMMING);
+        course_desc.set_h_size_flags(SizeFlags::EXPAND_FILL);
         course_desc.add_theme_color_override("font_color", ui_style::MIST);
         course_box.add_child(&course_desc);
 
@@ -393,6 +398,8 @@ impl Screens {
             saved_folder,
             sparks: Vec::new(),
             course_pane,
+            course_scroll,
+            course_box,
             course_heading,
             course_meta,
             course_map,
@@ -503,7 +510,7 @@ impl Screens {
                 disclosure: None,
                 indent: false,
             };
-            self.style_row(index, focused, false, &painted);
+            self.style_row(index, focused, false, false, &painted);
         }
         self.hide_unused_rows(view.rows.len());
         self.row_scroll.set_visible(true);
@@ -563,7 +570,12 @@ impl Screens {
             Screen::Progress | Screen::Metrics | Screen::Trends
         );
         if list_screen {
-            self.show_shell_rows(&view.rows, view.selected, on_title);
+            self.show_shell_rows(
+                &view.rows,
+                view.selected,
+                on_title,
+                view.screen == Screen::Course,
+            );
         } else {
             self.hide_unused_rows(0);
         }
@@ -744,10 +756,16 @@ impl Screens {
         }
     }
 
-    fn show_shell_rows(&mut self, rows: &[ShellRow], selected: usize, on_title: bool) {
+    fn show_shell_rows(
+        &mut self,
+        rows: &[ShellRow],
+        selected: usize,
+        on_title: bool,
+        on_course: bool,
+    ) {
         self.ensure_rows(rows.len());
         for (index, row) in rows.iter().enumerate() {
-            self.style_row(index, index == selected, on_title, row);
+            self.style_row(index, index == selected, on_title, on_course, row);
         }
         self.hide_unused_rows(rows.len());
     }
@@ -764,7 +782,14 @@ impl Screens {
         }
     }
 
-    fn style_row(&mut self, index: usize, focused: bool, on_title: bool, row: &ShellRow) {
+    fn style_row(
+        &mut self,
+        index: usize,
+        focused: bool,
+        on_title: bool,
+        on_course: bool,
+        row: &ShellRow,
+    ) {
         let header = row.header;
         let hot = focused && !header;
         let mut panel = self.row_panels[index].clone();
@@ -791,6 +816,12 @@ impl Screens {
         label.add_theme_constant_override("outline_size", outline);
         if let Some(mark) = self.row_marks.get_mut(index) {
             ui_rows::paint_disclosure(mark, row.disclosure, hot, outline, on_title);
+        }
+        let course_name_row = on_course && !header && !row.detail.is_empty();
+        if course_name_row {
+            shell_row::style_course_picker_name_row(&mut label, &mut value);
+        } else {
+            shell_row::style_default_name_row(&mut label, &mut value);
         }
         if row.detail.is_empty() || header {
             value.set_visible(false);
@@ -1113,6 +1144,8 @@ impl Screens {
         self.course_pane.set_v_size_flags(shrink);
         self.course_pane.set_h_size_flags(SizeFlags::EXPAND_FILL);
         self.course_pane.set_custom_minimum_size(Vector2::ZERO);
+        self.course_scroll.set_v_size_flags(shrink);
+        self.course_scroll.set_custom_minimum_size(Vector2::ZERO);
     }
 
     fn paint_card_chrome(&mut self, screen: Screen) {
@@ -1169,10 +1202,34 @@ impl Screens {
         max_h
     }
 
+    fn course_card_chrome_height(&self) -> f32 {
+        let mut h = 0.0;
+        let mut slots = 0u32;
+        for height in [
+            label_slot(&self.title),
+            label_slot(&self.detail),
+            label_slot(&self.hints),
+        ] {
+            if height > 0.0 {
+                h += height;
+                slots += 1;
+            }
+        }
+        if slots > 0 {
+            slots += 1;
+        }
+        h + column_separation_gaps(slots)
+    }
+
     fn layout_course(&mut self, width: f32, vp: Vector2, inner: f32) {
         let height = wide_height(Screen::Course, vp.y);
         let (left, right) = course_columns(inner);
+        let inner_h = inner_menu_height(height);
+        let chrome = self.course_card_chrome_height();
+        let split_h = (inner_h - chrome).max(MIN_SCROLL_VIEWPORT);
         self.split.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        self.split
+            .set_custom_minimum_size(Vector2::new(0.0, split_h));
         self.row_scroll.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
         self.row_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
         self.row_scroll
@@ -1181,17 +1238,24 @@ impl Screens {
         self.course_pane.set_v_size_flags(SizeFlags::EXPAND_FILL);
         self.course_pane
             .set_custom_minimum_size(Vector2::new(right, 0.0));
-        let preview_w = (right - 32.0).clamp(140.0, 480.0);
+        let blurb_wrap = pp_view::shell::course_picker_blurb_wrap_width(right);
+        let preview_w = blurb_wrap.clamp(140.0, 480.0);
+        self.course_box
+            .set_custom_minimum_size(Vector2::new(blurb_wrap, 0.0));
         self.course_map
             .set_custom_minimum_size(Vector2::new(preview_w, COURSE_MAP_H));
         self.course_map
             .set_size(Vector2::new(preview_w, COURSE_MAP_H));
         self.course_desc
-            .set_custom_minimum_size(Vector2::new((right - 32.0).max(80.0), 0.0));
+            .set_custom_minimum_size(Vector2::new(blurb_wrap, 0.0));
         self.course_meta
-            .set_custom_minimum_size(Vector2::new((right - 32.0).max(80.0), 0.0));
+            .set_custom_minimum_size(Vector2::new(blurb_wrap, 0.0));
         self.course_heading
-            .set_custom_minimum_size(Vector2::new((right - 32.0).max(80.0), 0.0));
+            .set_custom_minimum_size(Vector2::new(blurb_wrap, 0.0));
+        let scroll_h =
+            (split_h - pp_view::shell::COURSE_PICKER_PREVIEW_WELL_PAD_PX).max(MIN_SCROLL_VIEWPORT);
+        budget_scroll_viewport(&mut self.course_scroll, &self.course_box, scroll_h, 0.0);
+        self.course_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
         self.course_map.queue_redraw();
         let y = pin_y(vp.y, (vp.y - height) * 0.5, height);
         self.place(panel_x(Screen::Course, vp, width), y, width, height);
@@ -1204,7 +1268,13 @@ impl Screens {
         self.row_scroll
             .set_custom_minimum_size(Vector2::new(0.0, action_h));
         self.row_scroll.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
-        self.figure_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        let reserved = self.summary_chrome_height(action_h);
+        budget_scroll_viewport(
+            &mut self.figure_scroll,
+            &self.figure_list,
+            inner_menu_height(height),
+            reserved,
+        );
         let y = pin_y(vp.y, (vp.y - height) * 0.5, height);
         self.place(panel_x(Screen::Summary, vp, width), y, width, height);
     }
@@ -1218,9 +1288,67 @@ impl Screens {
         self.trend_chart.set_h_size_flags(SizeFlags::EXPAND_FILL);
         self.trend_chart.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
         self.trend_chart.queue_redraw();
-        self.metrics_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        let reserved = self.trends_chrome_height();
+        budget_scroll_viewport(
+            &mut self.metrics_scroll,
+            &self.metrics_list,
+            inner_menu_height(height),
+            reserved,
+        );
         let y = pin_y(vp.y, (vp.y - height) * 0.5, height);
         self.place(panel_x(Screen::Trends, vp, width), y, width, height);
+    }
+
+    fn summary_chrome_height(&self, action_h: f32) -> f32 {
+        let mut h = 0.0;
+        let mut slots = 0u32;
+        for height in [
+            label_slot(&self.title),
+            label_slot(&self.saved),
+            label_slot(&self.saved_folder),
+            if self.row_scroll.is_visible() {
+                action_h
+            } else {
+                0.0
+            },
+            label_slot(&self.detail),
+            label_slot(&self.hints),
+        ] {
+            if height > 0.0 {
+                h += height;
+                slots += 1;
+            }
+        }
+        if self.figure_scroll.is_visible() {
+            slots += 1;
+        }
+        h += column_separation_gaps(slots);
+        h
+    }
+
+    fn trends_chrome_height(&self) -> f32 {
+        let mut h = 0.0;
+        let mut slots = 0u32;
+        for height in [
+            label_slot(&self.title),
+            if self.trend_chart.is_visible() {
+                TREND_CHART_H
+            } else {
+                0.0
+            },
+            label_slot(&self.detail),
+            label_slot(&self.hints),
+        ] {
+            if height > 0.0 {
+                h += height;
+                slots += 1;
+            }
+        }
+        if self.metrics_scroll.is_visible() {
+            slots += 1;
+        }
+        h += column_separation_gaps(slots);
+        h
     }
 
     fn layout_fill(&mut self, width: f32, vp: Vector2, screen: Screen, fill: Fill) {
@@ -1299,6 +1427,8 @@ impl Screens {
         self.progress_scroll.set_h_scroll(0);
         self.figure_scroll.set_v_scroll(0);
         self.figure_scroll.set_h_scroll(0);
+        self.course_scroll.set_v_scroll(0);
+        self.course_scroll.set_h_scroll(0);
     }
 
     fn viewport_size(&self) -> Vector2 {
@@ -1358,6 +1488,38 @@ fn wide_height(screen: Screen, vp_y: f32) -> f32 {
     cap.min((vp_y - 96.0).max(200.0))
 }
 
+const MIN_SCROLL_VIEWPORT: f32 = 72.0;
+
+fn inner_menu_height(card_h: f32) -> f32 {
+    (card_h - ui_style::space::PANEL as f32 * 2.0).max(120.0)
+}
+
+fn column_separation_gaps(visible_children: u32) -> f32 {
+    let gaps = visible_children.saturating_sub(1);
+    gaps as f32 * 4.0
+}
+
+fn label_slot(label: &Gd<Label>) -> f32 {
+    if label.is_visible() {
+        label.get_combined_minimum_size().y
+    } else {
+        0.0
+    }
+}
+
+fn budget_scroll_viewport(
+    scroll: &mut Gd<ScrollContainer>,
+    list: &Gd<VBoxContainer>,
+    inner_h: f32,
+    reserved_h: f32,
+) {
+    let content = list.get_combined_minimum_size().y;
+    let available = (inner_h - reserved_h).max(MIN_SCROLL_VIEWPORT);
+    let viewport_h = content.min(available);
+    scroll.set_custom_minimum_size(Vector2::new(0.0, viewport_h));
+    scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+}
+
 fn panel_width(screen: Screen, vp: Vector2) -> f32 {
     let limit = (vp.x - 64.0).max(240.0);
     match screen {
@@ -1392,14 +1554,7 @@ fn scrim_alpha(screen: Screen) -> f32 {
 }
 
 fn course_columns(inner: f32) -> (f32, f32) {
-    let available = (inner - 16.0).max(280.0);
-    // 540 px list + 16 px split + ~500 px preview inside the 1100 px card.
-    if available >= 540.0 + 360.0 {
-        let left = 540.0_f32.min(available - 360.0);
-        return (left, available - left);
-    }
-    let left = (available * 0.52).floor().clamp(160.0, 540.0);
-    (left, (available - left).max(120.0))
+    pp_view::shell::course_picker_columns(inner)
 }
 
 fn style_card(card: &mut Gd<PanelContainer>, surface: Option<Surface>) {

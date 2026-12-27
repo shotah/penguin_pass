@@ -2,11 +2,13 @@ use pp_session::{
     CastDeviceInfo, CastPhase, CastQuality, CastSnapshot, DashboardRun, MAX_BIKE_MASS_KG,
     MAX_BOT_POWER_PCT, MAX_CAST_DELAY_S, MAX_FTP_W, MAX_LTHR_BPM, MAX_MAX_HR_BPM,
     MAX_RESTING_HR_BPM, MAX_RIDER_MASS_KG, MAX_TRAINER_DIFFICULTY, MAX_VIEW_DISTANCE_M,
-    MIN_BIKE_MASS_KG, MIN_BOT_POWER_PCT, MIN_FTP_W, MIN_LTHR_BPM, MIN_MAX_HR_BPM,
-    MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY, MIN_VIEW_DISTANCE_M, Settings,
-    VIEW_DISTANCE_STEP_M, clamp_view_distance_m,
+    MAX_WHEEL_CIRCUMFERENCE_M, MIN_BIKE_MASS_KG, MIN_BOT_POWER_PCT, MIN_FTP_W, MIN_LTHR_BPM,
+    MIN_MAX_HR_BPM, MIN_RESTING_HR_BPM, MIN_RIDER_MASS_KG, MIN_TRAINER_DIFFICULTY,
+    MIN_VIEW_DISTANCE_M, MIN_WHEEL_CIRCUMFERENCE_M, Settings, VIEW_DISTANCE_STEP_M,
+    WHEEL_CIRCUMFERENCE_STEP_M, clamp_view_distance_m,
 };
 
+use super::display_name::{display_name_glance, name_row_label};
 use super::types::{MainRow, Snapshot};
 
 pub(crate) fn toggled(mut settings: Settings, row: MainRow) -> Settings {
@@ -30,7 +32,11 @@ fn strava_row(snap: &Snapshot) -> crate::extras::StravaRow {
     snap.strava.clone()
 }
 
-pub(crate) fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
+pub(crate) fn main_row_line(
+    row: MainRow,
+    snap: &Snapshot,
+    display_name_edit: Option<(&str, usize)>,
+) -> String {
     let settings = &snap.settings;
     match row {
         MainRow::Trainer => format!("Trainer    {}", snap.status_line),
@@ -41,6 +47,10 @@ pub(crate) fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
         MainRow::TrainerDifficulty => format!(
             "Trainer difficulty    ◀ {}% ▶",
             (settings.trainer_difficulty * 100.0).round() as i32
+        ),
+        MainRow::WheelCircumference => format!(
+            "Wheel circumference    ◀ {:.3} m ▶",
+            settings.wheel_circumference_m
         ),
         MainRow::HeartRate => format!("Heart rate    {}", heart_status(snap)),
         MainRow::ZwiftControllers => format!(
@@ -99,6 +109,14 @@ pub(crate) fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
             format!("Announcer volume    ◀ {}% ▶", settings.announcer_volume)
         }
         MainRow::MusicFolder => format!("Music folder    {}", music_folder_line(snap)),
+        MainRow::DisplayName => {
+            let value = if let Some((draft, cursor)) = display_name_edit {
+                name_row_label(draft, cursor)
+            } else {
+                display_name_glance(&snap.settings)
+            };
+            format!("Display name    {value}")
+        }
         MainRow::Dashboard => format!("Companion dashboard    {}", dashboard_value(snap)),
         MainRow::CastTv => cast_main_line(&snap.cast),
         MainRow::CastDelay => {
@@ -119,6 +137,13 @@ pub(crate) fn main_row_line(row: MainRow, snap: &Snapshot) -> String {
 }
 
 fn heart_status(snap: &Snapshot) -> &str {
+    const UNAVAILABLE: &str = "Bluetooth unavailable";
+    if !snap.heart_radio_expected {
+        let line = snap.heart_line.as_str();
+        if line.is_empty() || line == "Scanning" || line == "Connecting" || line == "Not paired" {
+            return UNAVAILABLE;
+        }
+    }
     if snap.heart_line.is_empty() {
         "Pair strap"
     } else {
@@ -150,6 +175,16 @@ pub(crate) fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> O
                 increase,
                 MIN_TRAINER_DIFFICULTY,
                 MAX_TRAINER_DIFFICULTY,
+            );
+            Some(settings)
+        }
+        MainRow::WheelCircumference => {
+            settings.wheel_circumference_m = step_f32(
+                settings.wheel_circumference_m,
+                WHEEL_CIRCUMFERENCE_STEP_M,
+                increase,
+                MIN_WHEEL_CIRCUMFERENCE_M,
+                MAX_WHEEL_CIRCUMFERENCE_M,
             );
             Some(settings)
         }
@@ -260,6 +295,7 @@ pub(crate) fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> O
         MainRow::Trainer
         | MainRow::HeartRate
         | MainRow::OpenRidesFolder
+        | MainRow::DisplayName
         | MainRow::Strava
         | MainRow::CastTv => None,
     }

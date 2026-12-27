@@ -4,6 +4,7 @@
 //! steps from the first trainer to "Disconnect". The Godot side only draws
 //! [`MenuView`] and performs [`Action`].
 
+mod display_name;
 mod machine;
 mod rows;
 #[cfg(test)]

@@ -97,6 +97,8 @@ pub enum ShellEffect {
     ToggleCourseDirection,
     /// Choose a workout. `None` is a free ride.
     SelectWorkout(Option<String>),
+    /// Pair the Ramp test with Tuning Loop for an FTP test.
+    StartFtpTest,
     /// Start or leave a structured training plan.
     SelectPlan(Option<String>),
     /// Nudge workout targets by this many percent.
@@ -145,6 +147,8 @@ pub enum ShellEffect {
 pub enum WorkoutEntry {
     /// No structured workout.
     FreeRide,
+    /// Ramp test on Tuning Loop. The summary treats the ramp estimate as FTP.
+    FtpTest,
     /// Start or clear a multi-week plan. `None` leaves the active plan.
     Plan(Option<String>),
     /// A single workout from the library.
@@ -352,4 +356,69 @@ pub fn course_card_facts(card: &CourseCard) -> String {
             card.max_grade_pct
         )
     }
+}
+
+/// Course picker card width on the 1280×800 frame (`pp-godot` `panel_width` for `Screen::Course`).
+pub const COURSE_PICKER_PANEL_WIDTH_PX: f32 = 1100.0;
+
+/// Inner content width inside menu card padding (24 px per side).
+pub const COURSE_PICKER_CARD_PADDING_PX: f32 = 48.0;
+
+/// Gap between the course list and the preview pane.
+pub const COURSE_PICKER_SPLIT_GAP_PX: f32 = 16.0;
+
+/// Left list column when the preview pane still meets its minimum width.
+pub const COURSE_PICKER_LIST_WIDTH_PX: f32 = 640.0;
+
+/// Minimum width reserved for the preview column.
+pub const COURSE_PICKER_PREVIEW_MIN_PX: f32 = 360.0;
+
+/// Horizontal inset inside the preview well (stylebox padding on both sides).
+pub const COURSE_PICKER_PREVIEW_WELL_PAD_PX: f32 = 32.0;
+
+/// Conservative width for one 32 px menu label character (semi-bold).
+pub const COURSE_PICKER_MENU_CHAR_WIDTH_PX: f32 = 18.0;
+
+/// Disclosure mark, separation, and row padding consumed beside the label.
+pub const COURSE_PICKER_ROW_CHROME_PX: f32 = 80.0;
+
+/// Facts column kept visible; may ellipsize before the course name does.
+pub const COURSE_PICKER_FACTS_RESERVE_PX: f32 = 140.0;
+
+/// Inner width inside the course picker card at 1280×800.
+#[must_use]
+pub fn course_picker_inner_width_at_design() -> f32 {
+    (COURSE_PICKER_PANEL_WIDTH_PX - COURSE_PICKER_CARD_PADDING_PX).max(160.0)
+}
+
+/// Split the course picker content area between the list and preview columns.
+#[must_use]
+pub fn course_picker_columns(inner_width_px: f32) -> (f32, f32) {
+    let available = (inner_width_px - COURSE_PICKER_SPLIT_GAP_PX).max(280.0);
+    if available >= COURSE_PICKER_LIST_WIDTH_PX + COURSE_PICKER_PREVIEW_MIN_PX {
+        let left = COURSE_PICKER_LIST_WIDTH_PX.min(available - COURSE_PICKER_PREVIEW_MIN_PX);
+        return (left, available - left);
+    }
+    let left = (available * 0.52)
+        .floor()
+        .clamp(160.0, COURSE_PICKER_LIST_WIDTH_PX);
+    (left, (available - left).max(120.0))
+}
+
+/// Wrap width for the preview-pane course blurb at a given preview column width.
+#[must_use]
+pub fn course_picker_blurb_wrap_width(preview_column_width_px: f32) -> f32 {
+    (preview_column_width_px - COURSE_PICKER_PREVIEW_WELL_PAD_PX).max(80.0)
+}
+
+/// Whether the list column leaves room for a full 32 px course name at 1280×800.
+#[must_use]
+pub fn course_picker_name_fits(list_column_width_px: f32, name: &str) -> bool {
+    let label_budget =
+        list_column_width_px - COURSE_PICKER_ROW_CHROME_PX - COURSE_PICKER_FACTS_RESERVE_PX;
+    if label_budget <= 0.0 {
+        return false;
+    }
+    let need = name.chars().count() as f32 * COURSE_PICKER_MENU_CHAR_WIDTH_PX;
+    need <= label_budget
 }

@@ -2,7 +2,7 @@
 //!
 //! The dashboard works before the first status arrives: power zones stay
 //! uncoloured and the connection chip stays neutral. Workout, segment,
-//! draft, fish, powerup, and reverse are optional. Left at
+//! draft, fish, powerup, reverse, and energy are optional. Left at
 //! [`RideStatus::default`], the page draws nothing for them.
 
 use serde::{Deserialize, Serialize};
@@ -116,6 +116,12 @@ pub struct RideStatus {
     /// instantaneous telemetry power, except while [`Self::link`] is
     /// [`LinkPhase::Reconnecting`], where a missing average is shown as unknown.
     pub power_3s_w: Option<f32>,
+    /// Ride work as kilocalories.
+    ///
+    /// Same total as the ride summary: 1 kJ of mechanical work is about 1 kcal.
+    /// `None` until the game sends a status. Power stays the hero number.
+    #[serde(default)]
+    pub energy_kcal: Option<f32>,
     /// Structured workout, when one is running.
     #[serde(default)]
     pub workout: Option<WorkoutStatus>,
@@ -152,6 +158,7 @@ impl Default for RideStatus {
             link: LinkPhase::Unknown,
             resistance: None,
             power_3s_w: None,
+            energy_kcal: None,
             workout: None,
             segment: None,
             draft_saving_pct: None,

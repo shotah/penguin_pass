@@ -37,10 +37,11 @@ struct FakeState {
     drop_count: u32,
     modes: Vec<SessionMode>,
     sends: u32,
-    spawns: Vec<(SessionMode, Option<f32>, Option<f32>)>,
+    spawns: Vec<(SessionMode, Option<f32>, Option<f32>, f32)>,
     virtual_shifting: bool,
     virtual_gears: Vec<u8>,
     masses: Vec<(Option<f32>, Option<f32>)>,
+    wheel_circumferences: Vec<f32>,
 }
 
 #[derive(Clone)]
@@ -66,6 +67,7 @@ impl Handle {
             virtual_shifting: false,
             virtual_gears: Vec::new(),
             masses: Vec::new(),
+            wheel_circumferences: Vec::new(),
         })))
     }
 
@@ -127,8 +129,12 @@ impl Handle {
         lock(&self.0).modes.clone()
     }
 
-    fn spawns(&self) -> Vec<(SessionMode, Option<f32>, Option<f32>)> {
+    fn spawns(&self) -> Vec<(SessionMode, Option<f32>, Option<f32>, f32)> {
         lock(&self.0).spawns.clone()
+    }
+
+    fn wheel_circumferences(&self) -> Vec<f32> {
+        lock(&self.0).wheel_circumferences.clone()
     }
 
     fn sends(&self) -> u32 {
@@ -214,6 +220,15 @@ impl Trainer for FakeTrainer {
         state.masses.push((rider_mass_kg, bike_mass_kg));
         Ok(())
     }
+
+    fn set_wheel_circumference_m(&mut self, circumference_m: f32) -> Result<(), TrainerError> {
+        let mut state = lock(&self.inner);
+        if !matches!(state.state, ConnectionState::Connected) {
+            return Err(TrainerError::NotConnected);
+        }
+        state.wheel_circumferences.push(circumference_m);
+        Ok(())
+    }
 }
 
 impl TrainerLink for FakeTrainer {
@@ -263,10 +278,11 @@ impl TrainerFactory for FakeFactory {
         mode: SessionMode,
         rider_mass_kg: Option<f32>,
         bike_mass_kg: Option<f32>,
+        wheel_circumference_m: f32,
     ) -> Result<Box<dyn TrainerLink>, String> {
         lock(&self.inner)
             .spawns
-            .push((mode, rider_mass_kg, bike_mass_kg));
+            .push((mode, rider_mass_kg, bike_mass_kg, wheel_circumference_m));
         self.spawn_mode(mode)
     }
 }
@@ -1119,6 +1135,10 @@ fn dashboard_publishes_telemetry_and_toggles_with_settings() {
     assert_eq!(cast_status.ftp_w, Some(session.settings().ftp_w));
     assert_eq!(cast_status.source, pp_cast::RideSource::Simulated);
     assert_eq!(cast_status.power_3s_w, session.readout().power_3s_w);
+    assert_eq!(
+        cast_status.energy_kcal,
+        Some(session.summary().energy_kcal())
+    );
 
     let mut settings = session.settings().clone();
     settings.trainer_difficulty = 0.25;
@@ -1561,7 +1581,12 @@ fn trainer_spawn_receives_the_rider_mass_and_a_later_edit_waits_for_the_next_lin
     session.start_scan();
     assert_eq!(
         handle.spawns(),
-        vec![(SessionMode::Control, Some(75.0), Some(9.0))]
+        vec![(
+            SessionMode::Control,
+            Some(75.0),
+            Some(9.0),
+            crate::DEFAULT_WHEEL_CIRCUMFERENCE_M,
+        )]
     );
 
     let mut settings = session.settings().clone();
@@ -1577,9 +1602,38 @@ fn trainer_spawn_receives_the_rider_mass_and_a_later_edit_waits_for_the_next_lin
     assert_eq!(
         handle.spawns(),
         vec![
-            (SessionMode::Control, Some(75.0), Some(9.0)),
-            (SessionMode::Control, Some(90.0), Some(11.0)),
+            (
+                SessionMode::Control,
+                Some(75.0),
+                Some(9.0),
+                crate::DEFAULT_WHEEL_CIRCUMFERENCE_M,
+            ),
+            (
+                SessionMode::Control,
+                Some(90.0),
+                Some(11.0),
+                crate::DEFAULT_WHEEL_CIRCUMFERENCE_M,
+            ),
         ]
+    );
+}
+
+#[test]
+fn apply_settings_wheel_circumference_calls_trainer_on_a_connected_link() {
+    let handle = Handle::new();
+    handle.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &handle);
+    session.connect("neo-1");
+    handle.set_state(ConnectionState::Connected);
+    session.tick(0.0);
+
+    let mut settings = session.settings().clone();
+    settings.wheel_circumference_m = 2.4;
+    session.apply_settings(settings);
+    assert_eq!(
+        handle.wheel_circumferences(),
+        vec![2.4],
+        "connected trainer should get a new CSC circumference"
     );
 }
 
@@ -1641,7 +1695,42 @@ fn summary_smooths_power_excludes_gaps_and_end_ride_holds_the_bike() {
     assert!(!session.ride_ended());
     assert_eq!(session.telemetry().elapsed_s, 0.0);
     assert_eq!(session.summary().elapsed_s, 0.0);
+    assert_eq!(session.summary().energy_j, 0.0);
     assert!(session.summary().laps.is_empty());
+}
+
+#[test]
+fn summary_energy_is_the_power_integral_and_skips_link_gaps() {
+    let mut session = Session::new(offline());
+    session.set_sim_power(200);
+    for _ in 0..120 {
+        session.tick(1.0 / 60.0);
+    }
+    let live = session.summary();
+    assert!(live.elapsed_s > 1.9, "{}", live.elapsed_s);
+    let expected_j = f64::from(live.average_power_w) * live.elapsed_s;
+    assert!(
+        (live.energy_j - expected_j).abs() < 50.0,
+        "energy {} vs average*time {}",
+        live.energy_j,
+        expected_j
+    );
+    assert!((live.energy_kcal() - (live.energy_j / 1000.0) as f32).abs() < 0.01);
+
+    let handle = Handle::new();
+    let mut session = session_with(offline(), &handle);
+    session.connect("neo-1");
+    handle.set_state(ConnectionState::Connected);
+    handle.set_power(200);
+    session.tick(2.0);
+    let before = session.summary().energy_j;
+    handle.set_sample(None);
+    session.tick(2.0);
+    let after = session.summary().energy_j;
+    assert!(
+        (after - before).abs() < 1.0,
+        "gap added energy: {before} -> {after}"
+    );
 }
 
 #[test]
@@ -1667,6 +1756,24 @@ fn a_completed_lap_is_recorded_and_ascent_is_climbed_height() {
             .any(|lap| lap.lap == 1 && lap.time_s > 1.0)
     );
     assert!(saw_lap, "lap event was not queued");
+    assert_eq!(summary.completed_laps, 1);
+}
+
+#[test]
+fn ending_early_does_not_count_an_unfinished_lap() {
+    let mut session = Session::new(offline());
+    session.set_sim_power(250);
+    for _ in 0..300 {
+        session.tick(1.0);
+    }
+    assert!(
+        session.telemetry().lap < 2,
+        "test should stop before crossing the line"
+    );
+    session.end_ride();
+    let summary = session.summary();
+    assert!(!summary.laps.is_empty(), "partial lap stats are kept");
+    assert_eq!(summary.completed_laps, 0, "no line was crossed");
 }
 
 #[test]
@@ -2788,6 +2895,23 @@ fn remembered_strap_connects_at_start_and_an_unremembered_one_does_not() {
 }
 
 #[test]
+fn heart_rate_radio_off_never_scans_or_claims_scanning() {
+    let strap = strap_sim();
+    strap.lock().set_discovered(vec![hrm()]);
+    let mut session = Session::new(offline());
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    assert_eq!(session.heart_rate_state(), ConnectionState::Scanning);
+    session.set_heart_radio_enabled(false);
+    assert_eq!(session.heart_rate_state(), ConnectionState::Disconnected);
+    assert_eq!(session.heart_rate_menu_line(), "Bluetooth unavailable");
+    session.retry_heart_rate();
+    assert_eq!(session.heart_rate_state(), ConnectionState::Disconnected);
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    assert_eq!(session.heart_rate_state(), ConnectionState::Disconnected);
+    assert_eq!(session.heart_rate_menu_line(), "Bluetooth unavailable");
+}
+
+#[test]
 fn retry_heart_rate_restarts_scan_and_reconnects_remembered() {
     let strap = strap_sim();
     strap.lock().set_discovered(vec![hrm()]);
@@ -3319,6 +3443,189 @@ fn a_long_ride_is_saved_and_a_short_one_is_not() {
 }
 
 #[test]
+fn strap_ride_logs_heart_rate_and_zone_time_without_rewriting_ftp() {
+    let dir = trace_dir("strap-zones");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let strap = strap_sim();
+    strap.lock().set_discovered(vec![hrm()]);
+    strap.lock().set_bpm(Some(142));
+    let mut settings = offline();
+    settings.ftp_w = 200;
+    settings.lthr_bpm = Some(170);
+    let mut session = session_with(settings, &trainer);
+    session.set_rides_dir(Some(dir.clone()));
+    session.set_heart_rate_factory(Some(Box::new(strap.factory())));
+    session.connect_heart_rate("hrm-1");
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(180),
+        cadence_rpm: Some(85.0),
+        heart_rate_bpm: Some(100),
+        ..TrainerSample::default()
+    }));
+    session.tick(0.0);
+    session.restart();
+    let _ = session.drain_events();
+    for _ in 0..75 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    let summary = session.summary();
+    assert_eq!(session.settings().ftp_w, 200);
+    let avg = summary
+        .average_heart_rate_bpm
+        .expect("strap ride should keep average heart rate");
+    assert!((avg - 142.0).abs() < 1.0, "{avg}");
+    assert_eq!(summary.max_heart_rate_bpm, Some(142));
+    let zone_s = summary
+        .heart_zone_s
+        .expect("strap ride with LTHR should leave zone time");
+    assert!(zone_s[1] >= 60.0, "{zone_s:?}");
+    let logged = session
+        .coach_snapshot()
+        .recent_rides
+        .last()
+        .cloned()
+        .expect("persisted strap ride");
+    assert!(logged.average_heart_rate_bpm.is_some());
+    assert_eq!(logged.max_heart_rate_bpm, Some(142));
+    assert!(logged.heart_zone_s.is_some());
+    assert!(logged.efficiency_factor.is_some());
+
+    let bare = trace_dir("no-strap");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_rides_dir(Some(bare.clone()));
+    session.connect("neo-1");
+    trainer.set_state(ConnectionState::Connected);
+    trainer.set_sample(Some(TrainerSample {
+        power_w: Some(180),
+        cadence_rpm: Some(85.0),
+        ..TrainerSample::default()
+    }));
+    session.tick(0.0);
+    session.restart();
+    for _ in 0..75 {
+        session.tick(1.0);
+    }
+    session.end_ride();
+    let summary = session.summary();
+    assert!(summary.average_heart_rate_bpm.is_none());
+    assert!(summary.max_heart_rate_bpm.is_none());
+    assert!(summary.heart_zone_s.is_none());
+    let logged = session
+        .coach_snapshot()
+        .recent_rides
+        .last()
+        .cloned()
+        .expect("persisted ride without strap");
+    assert!(logged.average_heart_rate_bpm.is_none());
+    assert!(logged.max_heart_rate_bpm.is_none());
+    assert!(logged.heart_zone_s.is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&bare);
+}
+
+#[test]
+fn a_saved_ride_file_carries_course_altitude_and_ascent() {
+    let dir = trace_dir("climb-fit");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_rides_dir(Some(dir.clone()));
+    arm_trainer_recording(&mut session, &trainer, "neo-1");
+    let mut guard = 0;
+    while (session.telemetry().elapsed_s < 60.0
+        || session.telemetry().distance_m < 100.0
+        || session.telemetry().elevation_m < 20.0)
+        && guard < 5_000
+    {
+        session.tick(1.0);
+        guard += 1;
+    }
+    let hud_elevation_m = f64::from(session.telemetry().elevation_m);
+    let hud_ascent_m = f64::from(session.summary().ascent_m);
+    assert!(
+        hud_elevation_m >= 20.0,
+        "HUD elevation {hud_elevation_m} after {guard} ticks"
+    );
+    assert!(hud_ascent_m > 1.0, "HUD ascent {hud_ascent_m}");
+    session.end_ride();
+    let saved = session
+        .drain_events()
+        .into_iter()
+        .find_map(|event| match event {
+            RideEvent::RideSaved { path } => Some(path),
+            RideEvent::RideNotSaved { reason } => panic!("ride not saved: {reason}"),
+            _ => None,
+        })
+        .expect("saved event");
+    let messages = fit_messages(&saved);
+    let records: Vec<_> = messages
+        .iter()
+        .filter(|message| message.kind() == fitparser::profile::MesgNum::Record)
+        .collect();
+    assert!(!records.is_empty(), "saved ride has records");
+    let last = records.last().expect("last record");
+    let fit_altitude_m =
+        fit_number(fit_field(last, "enhanced_altitude").or_else(|| fit_field(last, "altitude")))
+            .expect("record altitude");
+    assert!(
+        (fit_altitude_m - hud_elevation_m).abs() < 0.3,
+        "FIT altitude {fit_altitude_m} vs HUD {hud_elevation_m}"
+    );
+    let session_msg = messages
+        .iter()
+        .find(|message| message.kind() == fitparser::profile::MesgNum::Session)
+        .expect("session message");
+    let fit_ascent_m = fit_number(fit_field(session_msg, "total_ascent")).expect("total_ascent");
+    assert!(
+        (fit_ascent_m - hud_ascent_m).abs() < 1.0,
+        "FIT ascent {fit_ascent_m} vs HUD {hud_ascent_m}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn saved_trainer_ride_writes_fit_total_calories() {
+    let dir = trace_dir("fit-calories");
+    let trainer = Handle::new();
+    trainer.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &trainer);
+    session.set_rides_dir(Some(dir.clone()));
+    arm_trainer_recording(&mut session, &trainer, "neo-1");
+    for _ in 0..75 {
+        session.tick(1.0);
+    }
+    let kcal = session.summary().energy_kcal();
+    assert!(kcal > 1.0, "kcal {kcal}");
+    session.end_ride();
+    let saved = session
+        .drain_events()
+        .into_iter()
+        .find_map(|event| match event {
+            RideEvent::RideSaved { path } => Some(path),
+            RideEvent::RideNotSaved { reason } => panic!("ride not saved: {reason}"),
+            _ => None,
+        })
+        .expect("saved event");
+    let messages = fit_messages(&saved);
+    let session_msg = messages
+        .iter()
+        .find(|message| message.kind() == fitparser::profile::MesgNum::Session)
+        .expect("session message");
+    let fit_kcal = fit_number(fit_field(session_msg, "total_calories")).expect("total_calories");
+    assert!(
+        (fit_kcal - f64::from(kcal.round())).abs() < 1.0,
+        "FIT calories {fit_kcal} vs summary {kcal}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn ready_ticks_are_not_recorded_and_restart_starts_a_second_file() {
     let dir = trace_dir("two");
     let mut session = Session::new(offline());
@@ -3498,11 +3805,14 @@ fn fit_files(dir: &std::path::Path) -> Vec<PathBuf> {
     files
 }
 
-fn fit_records(path: &std::path::Path) -> Vec<fitparser::FitDataRecord> {
+fn fit_messages(path: &std::path::Path) -> Vec<fitparser::FitDataRecord> {
     let mut file = std::fs::File::open(path).expect("open fit");
     let options = std::collections::HashSet::new();
-    fitparser::de::from_reader_with_options(&mut file, &options)
-        .expect("parse fit")
+    fitparser::de::from_reader_with_options(&mut file, &options).expect("parse fit")
+}
+
+fn fit_records(path: &std::path::Path) -> Vec<fitparser::FitDataRecord> {
+    fit_messages(path)
         .into_iter()
         .filter(|message| message.kind() == fitparser::profile::MesgNum::Record)
         .collect()

@@ -54,8 +54,8 @@ pub struct Director {
     was_riding: bool,
     was_paused: bool,
     rng: u64,
-    /// Cowbell and hawk. Seconds until the next try.
-    wait: [f32; 2],
+    /// Alpine cowbell. Seconds until the next try.
+    cowbell_wait: f32,
     crowd_cheer_cooldown: f32,
     crowd_cheer_alt: u32,
     pending: [Option<Cue>; 8],
@@ -67,10 +67,7 @@ impl Director {
     #[must_use]
     pub fn new(seed: u64) -> Self {
         let mut rng = seed | 1;
-        let wait = [
-            interval(&mut rng, 12.0, 28.0),
-            interval(&mut rng, 16.0, 32.0),
-        ];
+        let cowbell_wait = interval(&mut rng, 12.0, 28.0);
         Self {
             levels: [0.0; LAYER_COUNT],
             pitches: [1.0; LAYER_COUNT],
@@ -78,7 +75,7 @@ impl Director {
             was_riding: false,
             was_paused: false,
             rng,
-            wait,
+            cowbell_wait,
             crowd_cheer_cooldown: 0.0,
             crowd_cheer_alt: 0,
             pending: [None; 8],
@@ -203,23 +200,12 @@ impl Director {
 
     fn schedule(&mut self, input: &RideInput, dt: f32) {
         let bed = effective_bed(input);
-        let slots: [(Clip, BedProfile); 2] = [
-            (Clip::Cowbell, BedProfile::Alpine),
-            (Clip::Hawk, BedProfile::Desert),
-        ];
-        for (index, (clip, profile)) in slots.iter().enumerate() {
-            self.wait[index] -= dt;
-            if self.wait[index] > 0.0 {
-                continue;
-            }
-            let (min, span) = match clip {
-                Clip::Cowbell => (22.0, 36.0),
-                _ => (24.0, 34.0),
-            };
-            self.wait[index] = interval(&mut self.rng, min, span);
-            if bed.profile == *profile {
+        self.cowbell_wait -= dt;
+        if self.cowbell_wait <= 0.0 {
+            self.cowbell_wait = interval(&mut self.rng, 22.0, 36.0);
+            if bed.profile == BedProfile::Alpine {
                 self.enqueue(Cue {
-                    clip: *clip,
+                    clip: Clip::Cowbell,
                     gain: 0.45,
                     pitch: 1.0,
                 });
