@@ -228,13 +228,9 @@ fn paint_skyline(board: &mut ConsoleBoard, frame: DesignFrame) {
         &mut fill,
         Vector2::new(board.skyline.right, board.skyline.base_y),
     );
-    if fill.len() >= 3 {
-        board.base_mut().draw_colored_polygon(&fill, ink);
-    }
+    paint_polygon(board, &fill, ink);
     let ridden = packed(&board.skyline.ridden);
-    if ridden.len() >= 3 {
-        board.base_mut().draw_colored_polygon(&ridden, RIDDEN);
-    }
+    paint_polygon(board, &ridden, RIDDEN);
     let columns = board.skyline.columns.clone();
     let column_base = board.skyline.base_y;
     paint_columns(board, &columns, column_base, 1.0);
@@ -292,11 +288,8 @@ fn paint_columns(board: &mut ConsoleBoard, columns: &[Column], base_y: f32, alph
         push_unique(&mut poly, Vector2::new(column.x0, column.y0));
         push_unique(&mut poly, Vector2::new(column.x1, column.y1));
         push_unique(&mut poly, Vector2::new(column.x1, base_y));
-        if poly.len() < 3 {
-            continue;
-        }
         let color = ui_style::with_alpha(ui_style::RAMP[usize::from(column.ramp.min(6))], alpha);
-        board.base_mut().draw_colored_polygon(&poly, color);
+        paint_polygon(board, &poly, color);
     }
 }
 
@@ -870,7 +863,7 @@ fn paint_fish_mark(board: &mut ConsoleBoard, frame: DesignFrame, center: Vector2
     body.push(center + Vector2::new(frame.len(2.0), -frame.len(4.0)));
     body.push(center + Vector2::new(frame.len(6.0), 0.0));
     body.push(center + Vector2::new(frame.len(2.0), frame.len(4.0)));
-    board.base_mut().draw_colored_polygon(&body, ui_style::SUN);
+    paint_polygon(board, &body, ui_style::SUN);
     board.base_mut().draw_line(
         center + Vector2::new(frame.len(6.0), 0.0),
         center + Vector2::new(frame.len(10.0), -frame.len(4.0)),
@@ -1180,6 +1173,33 @@ fn push_unique(poly: &mut PackedVector2Array, point: Vector2) {
         return;
     }
     poly.push(point);
+}
+
+/// Godot `draw_colored_polygon` logs `Invalid polygon data, triangulation failed`
+/// when the ring has no area. At the start line the ridden skyline is three
+/// collinear points on the left edge, so skip those fills.
+fn paint_polygon(board: &mut ConsoleBoard, poly: &PackedVector2Array, color: Color) {
+    if !polygon_can_fill(poly) {
+        return;
+    }
+    board.base_mut().draw_colored_polygon(poly, color);
+}
+
+fn polygon_can_fill(poly: &PackedVector2Array) -> bool {
+    let mut n = poly.len();
+    if n >= 2 && poly[0].distance_to(poly[n - 1]) < 0.35 {
+        n -= 1;
+    }
+    if n < 3 {
+        return false;
+    }
+    let mut sum = 0.0;
+    for i in 0..n {
+        let a = poly[i];
+        let b = poly[(i + 1) % n];
+        sum += a.x * b.y - b.x * a.y;
+    }
+    (sum * 0.5).abs() >= 0.5
 }
 
 fn grade_value(ascii: &str) -> f32 {

@@ -718,6 +718,49 @@ mod tests {
         assert!(session.summary().workout_result.is_some());
     }
 
+    #[test]
+    fn start_ftp_test_pairs_ramp_test_with_tuning_loop() {
+        let mut session = Session::new(quiet());
+        session.start_ftp_test();
+        assert_eq!(
+            session.selected_workout_id(),
+            Some(crate::FTP_TEST_WORKOUT_ID)
+        );
+        assert_eq!(
+            session.course_choice().route_id(),
+            Some(crate::FTP_TEST_ROUTE_ID)
+        );
+        assert!(crate::ftp_test_selected(
+            session.selected_workout_id(),
+            session.course_choice().route_id()
+        ));
+        session.set_sim_power(200);
+        let mut offered = None;
+        for _ in 0..2_000 {
+            session.tick(1.0);
+            for event in session.drain_events() {
+                if let RideEvent::WorkoutFinished { ramp_test_ftp_w } = event {
+                    offered = ramp_test_ftp_w;
+                }
+            }
+            if offered.is_some() {
+                break;
+            }
+        }
+        let ftp = offered.expect("ramp test ftp");
+        session.end_ride();
+        let summary = session.summary();
+        let result = summary.workout_result.expect("workout result");
+        assert_eq!(
+            result.ramp_test_ftp_w.map(|watts| watts.round() as u16),
+            Some(ftp)
+        );
+        assert!(
+            summary.suggested_ftp_w.is_none(),
+            "unsaved virtual rides still hide the generic FTP suggestion"
+        );
+    }
+
     const SIGNE_AUTHORED_FLAT_WKG: f32 = 3.6;
 
     fn signe_pace(session: &Session) -> f32 {

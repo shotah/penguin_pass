@@ -197,11 +197,13 @@ for the cadence fallback. When the packet carries wheel data, two wheel
 readings fill [`TrainerSample::speed_kph`](../crates/pp-core/src/lib.rs) and
 [`TrainerSample::distance_m`](../crates/pp-core/src/lib.rs) through
 [`wheel_speed_kph`](../crates/pp-ftms/src/csc.rs) and
-`DEFAULT_WHEEL_CIRCUMFERENCE_M` (2.105 m). A Neo 2T FE-C page 16 speed of 0
+[`wheel_circumference_m`](session.md) from settings (default
+`DEFAULT_WHEEL_CIRCUMFERENCE_M`, 2.105 m). A Neo 2T FE-C page 16 speed of 0
 while CSC wheel ticks are moving is not a usable trainer speed; the sample
 follows CSC. If CSC has no wheel field, FTMS / FE-C / Zwift speed stays.
-HUD speed and ride distance still come from physics. There is no wheel
-circumference setting.
+HUD speed and ride distance still come from physics. Settings → **Wheel
+circumference** (Hardware) steps the same value in metres; it affects
+trainer speed and trainer distance only.
 
 **Simulated trainer:** keyboard power does not set `speed_kph`; the field
 stays empty unless a test calls `set_speed_kph`. Trace `trainer_speed_kph` is
@@ -217,7 +219,7 @@ then blank while `game_speed_kph` still advances.
 | Physics tests | Flat 200 W and 8% at 250 W integrate to the force-balance equilibrium speed. |
 | `Ride` tests | Distance is monotonic; lap wrap keeps `lap_distance_m` inside lap length while `distance_m` grows. |
 | Ride trace | `ride.csv` columns `game_speed_kph`, `trainer_speed_kph`, `trainer_distance_m`, `distance_m`, `dt_s` exist ([session.md](session.md)). |
-| FIT pipeline | Recorder stores `frame.speed_mps` and `frame.distance_m` from telemetry ([recording.md](recording.md)). |
+| FIT pipeline | Recorder stores `frame.speed_mps`, `frame.distance_m`, and `frame.elevation_m` from telemetry, and writes `total_ascent` from the one-second altitude rises ([recording.md](recording.md)). |
 | Neo 2T rides | Power, hill resistance, ERG, and road feel on FE-C ([trainers.md](trainers.md)). Tuning Loop traces validated game odometer and steady HUD speed; CSC confirming ride done; default **2.105 m** stays diagnostic only ([Findings](#hardware-findings-tuning-loop)). |
 
 **Internal consistency** (model, centreline metres, integrator, HUD, FIT) is
@@ -251,8 +253,11 @@ later ride. See [trainers.md](trainers.md) and [bluetooth.md](bluetooth.md).
 
 - One Tuning Loop lap is **~2000 m** of 3D centreline at 0% grade; a completed
   trainer lap reached **~2000 m** on the game odometer.
-- FIT recorded 0 m altitude, 0 ascent, placeholder GPS; Strava Virtual Ride
-  upload succeeded.
+- Tuning Loop is 0.0 m elevation with 0.0 m ascent, so the FIT's 0 m altitude
+  and 0 ascent match the HUD. Latitude and longitude are the fake South Pacific
+  track from path position ([recording.md](recording.md)). Strava Virtual Ride
+  upload succeeded. Climbing courses write the path elevation and `total_ascent`
+  the HUD showed.
 - On steady flat segments, HUD km/h matched the force balance for the rider's
   watts and mass (~**210 W** / ~**34.7 km/h** on an early ride; ~**236 W** /
   ~**36.5 km/h** after mass was set to 82.5 kg).
@@ -274,7 +279,7 @@ later ride. See [trainers.md](trainers.md) and [bluetooth.md](bluetooth.md).
 - CSC wheel ticks now fill `TrainerSample::speed_kph` and `distance_m`.
 - A fresh CSC wheel speed wins over FE-C page 16 zeros.
 - Default circumference `DEFAULT_WHEEL_CIRCUMFERENCE_M` = **2.105 m** (700×25).
-  No Settings UI yet.
+  Settings → **Wheel circumference** overrides it for CSC conversion.
 - HUD, FIT, and physics still use **game** speed and **game** distance only.
 
 ### Trace `20261226-104313` (after CSC wheel capture)
@@ -331,7 +336,7 @@ later ride. See [trainers.md](trainers.md) and [bluetooth.md](bluetooth.md).
 | Default 50% trainer difficulty | Naive HUD-vs-`trainer_speed_kph` on hills compares different virtual roads. |
 | Three distance notions | 3D centreline m (game odometer), horizontal planform m (`horizontal_m`), wheel-revolution distance on the trainer. |
 | Power latency and standing start | Trace captured; floor **0.5 m/s** and Tacx cadence merge landed. Neo launch feel confirmed on the bike by feel ([course.md](course.md), [bluetooth.md](bluetooth.md)). |
-| CSC wheel circumference | Capture uses default **2.105 m** (700×25 label; Neo virtual wheel, not rider's 700×33 outdoor tyre). Confirming rides implied **~2.36–2.41 m** for distance parity; **product decision: leave 2.105 m**, diagnostic trace only. |
+| CSC wheel circumference | Default **2.105 m** (700×25 label; Neo virtual wheel, not rider's 700×33 outdoor tyre). Settings → **Wheel circumference** overrides it for trainer speed and distance. HUD km are unchanged. |
 | No long-ride distance integral test | Tests check monotonicity and lap wrap, not that `distance_m` equals ∫ speed·dt over many minutes. |
 | Trace vs moving time | FIT moving time uses 0.5 m/s and 5 s gaps; trace logs every tick including `ready` — compare like with like. |
 

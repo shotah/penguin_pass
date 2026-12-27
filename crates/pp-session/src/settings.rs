@@ -18,6 +18,11 @@ use thiserror::Error;
 use crate::course_sel::CourseChoice;
 use crate::zones::HeartProfile;
 
+pub use pp_trainer::{
+    DEFAULT_WHEEL_CIRCUMFERENCE_M, MAX_WHEEL_CIRCUMFERENCE_M, MIN_WHEEL_CIRCUMFERENCE_M,
+    WHEEL_CIRCUMFERENCE_STEP_M,
+};
+
 /// Lowest accepted rider mass, in kilograms.
 pub const MIN_RIDER_MASS_KG: f32 = 30.0;
 /// Highest accepted rider mass, in kilograms.
@@ -47,6 +52,9 @@ pub const MAX_TRAINER_DIFFICULTY: f32 = 1.0;
 pub const DEFAULT_TRAINER_DIFFICULTY: f32 = 0.5;
 /// Longest trainer grade offset for Google Cast playback, in seconds.
 pub const MAX_CAST_DELAY_S: f32 = 12.0;
+
+/// Longest ride-together display name stored in settings and on the wire.
+pub const MAX_DISPLAY_NAME_CHARS: usize = pp_net::MAX_NAME_CHARS;
 
 /// Lowest TCP port the companion dashboard may bind.
 pub const MIN_DASHBOARD_PORT: u16 = 1024;
@@ -132,6 +140,8 @@ const HEADER: &str = "\
 # resting_hr_bpm is 30 to 110. max_hr_bpm is 120 to 230. lthr_bpm is 100 to 215.
 # cast_quality is 1080p or 720p for Google Cast TV streaming. Missing loads as 1080p.
 # cast_delay_s delays trainer grades during Google Cast only (0 to 12 seconds, 0 is off).
+# wheel_circumference_m turns CSC wheel revolutions into trainer speed and distance.
+# Missing loads as 2.105 m (700×25). Range 1.5 to 2.6 m.
 ";
 
 /// Rider, trainer, and display preferences.
@@ -160,6 +170,15 @@ pub struct Settings {
     /// Valid range [`MIN_BIKE_MASS_KG`] to [`MAX_BIKE_MASS_KG`].
     #[serde(default = "default_bike_mass_kg", deserialize_with = "de_bike_mass_kg")]
     pub bike_mass_kg: f32,
+    /// Wheel circumference for CSC trainer speed and distance, in metres.
+    ///
+    /// Valid range [`MIN_WHEEL_CIRCUMFERENCE_M`] to [`MAX_WHEEL_CIRCUMFERENCE_M`].
+    /// Missing from older files, which load as [`DEFAULT_WHEEL_CIRCUMFERENCE_M`].
+    #[serde(
+        default = "default_wheel_circumference_m",
+        deserialize_with = "de_wheel_circumference_m"
+    )]
+    pub wheel_circumference_m: f32,
     /// Functional threshold power, in watts. Valid range [`MIN_FTP_W`] to [`MAX_FTP_W`].
     #[serde(default = "default_ftp_w", deserialize_with = "de_ftp_w")]
     pub ftp_w: u16,
@@ -412,6 +431,7 @@ impl Default for Settings {
         Self {
             rider_mass_kg: default_rider_mass_kg(),
             bike_mass_kg: default_bike_mass_kg(),
+            wheel_circumference_m: default_wheel_circumference_m(),
             ftp_w: default_ftp_w(),
             trainer_difficulty: default_trainer_difficulty(),
             last_trainer_id: None,
@@ -463,6 +483,10 @@ const fn default_rider_mass_kg() -> f32 {
 
 const fn default_bike_mass_kg() -> f32 {
     DEFAULT_BIKE_MASS_KG
+}
+
+const fn default_wheel_circumference_m() -> f32 {
+    DEFAULT_WHEEL_CIRCUMFERENCE_M
 }
 
 const fn default_ftp_w() -> u16 {
@@ -648,6 +672,12 @@ impl Settings {
             DEFAULT_BIKE_MASS_KG,
             MIN_BIKE_MASS_KG,
             MAX_BIKE_MASS_KG,
+        );
+        settings.wheel_circumference_m = clamp_f32(
+            f64::from(settings.wheel_circumference_m),
+            DEFAULT_WHEEL_CIRCUMFERENCE_M,
+            MIN_WHEEL_CIRCUMFERENCE_M,
+            MAX_WHEEL_CIRCUMFERENCE_M,
         );
         settings.ftp_w = round_u16(
             f64::from(settings.ftp_w),
@@ -942,6 +972,14 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
                 DEFAULT_BIKE_MASS_KG,
                 MIN_BIKE_MASS_KG,
                 MAX_BIKE_MASS_KG,
+            )?,
+            "wheel_circumference_m" => note_f32(
+                &mut notes,
+                key,
+                item,
+                DEFAULT_WHEEL_CIRCUMFERENCE_M,
+                MIN_WHEEL_CIRCUMFERENCE_M,
+                MAX_WHEEL_CIRCUMFERENCE_M,
             )?,
             "trainer_difficulty" => note_f32(
                 &mut notes,
@@ -1255,6 +1293,15 @@ fn de_bike_mass_kg<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D:
         DEFAULT_BIKE_MASS_KG,
         MIN_BIKE_MASS_KG,
         MAX_BIKE_MASS_KG,
+    )
+}
+
+fn de_wheel_circumference_m<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
+    de_f32(
+        deserializer,
+        DEFAULT_WHEEL_CIRCUMFERENCE_M,
+        MIN_WHEEL_CIRCUMFERENCE_M,
+        MAX_WHEEL_CIRCUMFERENCE_M,
     )
 }
 

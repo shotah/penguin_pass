@@ -290,6 +290,8 @@ fn ten_minute_ride_round_trips_through_an_independent_reader() {
     assert_close(number(field(at(599), "distance")), 8.0 * 599.0);
     assert_close(speed_mps(at(0)), 8.0);
     assert_close(speed_mps(at(599)), 8.0);
+    assert_close(altitude_m(at(0)), 0.0);
+    assert_close(altitude_m(at(599)), 599.0);
 
     let session = parsed
         .iter()
@@ -306,10 +308,16 @@ fn ten_minute_ride_round_trips_through_an_independent_reader() {
         describe(session)
     );
     assert_close(number(field(session, "total_distance")), 8.0 * 599.0);
+    assert_close(number(field(session, "total_ascent")), 599.0);
     let normalized = activity.summary.normalized_power_w.unwrap().round();
     assert_close(
         number(field(session, "normalized_power")),
         f64::from(normalized),
+    );
+    assert!(
+        field(session, "total_calories").is_none(),
+        "{}",
+        describe(session)
     );
     assert_eq!(
         parsed
@@ -384,6 +392,24 @@ fn missing_sensors_are_omitted_from_the_file() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn session_writes_total_calories_when_the_caller_sets_them() {
+    let dir = temp_dir("fit-calories");
+    let mut activity = long_enough("Penguin Pass", 90, 5.0);
+    assert_eq!(activity.summary.total_calories_kcal, None);
+    activity.summary.total_calories_kcal = Some(42.4);
+    let WriteOutcome::Written(path) = activity.write(&dir).unwrap() else {
+        panic!("calorie ride should be written");
+    };
+    let parsed = parse(&fs::read(&path).unwrap());
+    let session = parsed
+        .iter()
+        .find(|message| message.kind() == MesgNum::Session)
+        .expect("session message");
+    assert_close(number(field(session, "total_calories")), 42.0);
+    let _ = fs::remove_dir_all(&dir);
+}
+
 fn parse(bytes: &[u8]) -> Vec<fitparser::FitDataRecord> {
     let mut cursor = std::io::Cursor::new(bytes);
     let options = HashSet::new();
@@ -408,6 +434,10 @@ fn timestamp(message: &fitparser::FitDataRecord) -> i64 {
 
 fn speed_mps(message: &fitparser::FitDataRecord) -> Option<f64> {
     number(field(message, "enhanced_speed")).or_else(|| number(field(message, "speed")))
+}
+
+fn altitude_m(message: &fitparser::FitDataRecord) -> Option<f64> {
+    number(field(message, "enhanced_altitude")).or_else(|| number(field(message, "altitude")))
 }
 
 fn number(value: Option<&Value>) -> Option<f64> {

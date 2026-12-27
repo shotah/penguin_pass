@@ -568,6 +568,10 @@ func _async_course_load(game: Node) -> bool:
 	if float(game.course_length_m()) < 5000.0 or float(game.course_length_m()) > 9000.0:
 		_fail("Millbrook Crossing length %s" % game.course_length_m())
 		return false
+	game.debug_show_title()
+	await process_frame
+	if not _title_matches_loaded_course(game, "Millbrook Crossing"):
+		return false
 	if not game.debug_load_course("gravel", 10, 7):
 		_fail("generated gravel 10 km did not load")
 		return false
@@ -599,6 +603,10 @@ func _async_course_load(game: Node) -> bool:
 			return false
 	if abs(float(game.course_length_m())) >= 1.0:
 		_fail("Endless Road length should be 0, got %s" % game.course_length_m())
+		return false
+	game.debug_show_title()
+	await process_frame
+	if not _title_matches_loaded_course(game, "Endless Road"):
 		return false
 	game.debug_advance(0.1)
 	# Test 5 — start_when_ready while loading Lonely Road (catalog index 5).
@@ -633,6 +641,40 @@ func _async_course_load(game: Node) -> bool:
 	print(
 		"PENGUIN_PASS_ASYNC_OK pick_ms=%s max_upload_frame_ms=%s" % [pick_ms, max_frame_ms]
 	)
+	return true
+
+
+func _title_course_row(game: Node) -> String:
+	for i in 24:
+		var label := game.find_child("ScreenRow%d" % i, true, false)
+		var detail := game.find_child("ScreenRowDetail%d" % i, true, false)
+		if label != null and str(label.text) == "Course" and detail != null:
+			return str(detail.text)
+	return ""
+
+
+func _title_footer(game: Node) -> String:
+	var detail := game.find_child("ScreenDetail", true, false)
+	if detail == null:
+		return ""
+	return str(detail.text)
+
+
+func _title_matches_loaded_course(game: Node, course_name: String) -> bool:
+	if str(game.debug_screen()) != "title":
+		_fail("expected title after course swap, got %s" % game.debug_screen())
+		return false
+	var row := _title_course_row(game)
+	var footer := _title_footer(game)
+	if row != course_name:
+		_fail("Course row '%s', expected '%s'" % [row, course_name])
+		return false
+	if footer.find("Loading") >= 0:
+		_fail("footer still loading after swap: %s" % footer)
+		return false
+	if footer.find("km") < 0:
+		_fail("footer missing course facts after swap: %s" % footer)
+		return false
 	return true
 
 

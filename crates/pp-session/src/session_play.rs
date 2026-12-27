@@ -12,7 +12,13 @@ impl Session {
         summary.workout_result = self.group.workout_result();
         summary.strava_uploaded = self.group.strava_uploaded();
         summary.decoupling_pct = self.coach.decoupling_pct();
-        summary.suggested_ftp_w = self.coach.suggested_ftp_w();
+        summary.heart_zone_s = summary
+            .average_heart_rate_bpm
+            .and_then(|_| self.coach.heart_zone_s(self.effective_heart_profile()));
+        summary.suggested_ftp_w = self
+            .persist_ride_progress()
+            .then(|| self.coach.suggested_ftp_w())
+            .flatten();
         summary
     }
 
@@ -88,6 +94,18 @@ impl Session {
         let peaks = &self.coach.profile.peaks;
         self.group
             .select(id, dir.as_deref(), self.settings.ftp_w, peaks);
+    }
+
+    /// Select the Ramp test and load Tuning Loop for an FTP test.
+    ///
+    /// Godot still reloads the world through the course picker path. This
+    /// method is the session half: workout id and course choice.
+    pub fn start_ftp_test(&mut self) {
+        self.select_workout(Some(crate::play::FTP_TEST_WORKOUT_ID));
+        let choice = CourseChoice::json_route(crate::play::FTP_TEST_ROUTE_ID);
+        if self.course_choice() != &choice {
+            let _ = self.set_course(choice);
+        }
     }
 
     /// Scale workout targets by this percent, clamped to `-25..=25`.
@@ -204,6 +222,24 @@ impl Session {
         self.trainer_source_real = real;
     }
 
+    /// Whether this process may open a Bluetooth heart-rate strap link.
+    ///
+    /// `--no-bluetooth` clears this. `--fake-trainer` keeps it so the simulated
+    /// strap factory can run.
+    pub fn set_heart_radio_enabled(&mut self, enabled: bool) {
+        self.heart_radio_enabled = enabled;
+        if !enabled {
+            self.disconnect_heart();
+            self.heart_factory = None;
+        }
+    }
+
+    /// Whether Bluetooth strap discovery may run in this process.
+    #[must_use]
+    pub fn heart_radio_enabled(&self) -> bool {
+        self.heart_radio_enabled
+    }
+
     /// Freeze the ride and the summary, and ease a controlled trainer to flat.
     ///
     /// Later [`Session::tick`] calls publish the frozen telemetry and do not
@@ -216,7 +252,9 @@ impl Session {
         self.stats.finish();
         let persist = self.persist_ride_progress();
         self.finish_play();
-        let _ = self.coach.finish_ride(self.settings.ftp_w, persist);
+        let _ =
+            self.coach
+                .finish_ride(self.settings.ftp_w, persist, self.effective_heart_profile());
         if persist && self.group.workout_result().is_some() {
             self.maybe_advance_training_plan();
         }
@@ -253,6 +291,8 @@ impl Session {
                 average_power_w: summary.average_power_w,
                 max_power_w: summary.max_power_w,
                 average_heart_rate_bpm: summary.average_heart_rate_bpm,
+                max_heart_rate_bpm: summary.max_heart_rate_bpm,
+                heart_zone_s: summary.heart_zone_s,
                 tss,
                 efficiency_factor,
                 decoupling_pct: summary.decoupling_pct,

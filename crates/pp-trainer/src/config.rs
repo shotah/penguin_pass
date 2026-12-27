@@ -4,6 +4,20 @@ use std::time::Duration;
 
 use pp_ftms::{DEFAULT_CRR, DEFAULT_CW_KG_PER_M, DEFAULT_WIND_SPEED_MPS};
 
+/// Wheel circumference used to turn CSC wheel revolutions into speed and distance.
+///
+/// 700×25 road tyre, in metres.
+pub const DEFAULT_WHEEL_CIRCUMFERENCE_M: f32 = 2.105;
+
+/// Smallest CSC wheel circumference the settings file keeps.
+pub const MIN_WHEEL_CIRCUMFERENCE_M: f32 = 1.5;
+
+/// Largest CSC wheel circumference the settings file keeps.
+pub const MAX_WHEEL_CIRCUMFERENCE_M: f32 = 2.6;
+
+/// Settings row step for [`DEFAULT_WHEEL_CIRCUMFERENCE_M`], in metres.
+pub const WHEEL_CIRCUMFERENCE_STEP_M: f32 = 0.005;
+
 /// How a session treats the Fitness Machine Control Point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionMode {
@@ -61,6 +75,8 @@ pub struct TrainerConfig {
     ///
     /// `None` sends the invalid bicycle weight on the FE-C user-configuration page.
     pub bike_mass_kg: Option<f32>,
+    /// Wheel circumference for CSC speed and trainer distance, in metres.
+    pub wheel_circumference_m: f32,
 }
 
 impl Default for TrainerConfig {
@@ -78,6 +94,7 @@ impl Default for TrainerConfig {
             mode: SessionMode::Control,
             rider_mass_kg: None,
             bike_mass_kg: None,
+            wheel_circumference_m: DEFAULT_WHEEL_CIRCUMFERENCE_M,
         }
     }
 }

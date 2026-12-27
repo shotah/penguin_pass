@@ -367,6 +367,22 @@ pub mod shell_row {
         label
     }
 
+    /// Course picker list row: full course name; facts ellipsize on the right.
+    pub fn style_course_picker_name_row(label: &mut Gd<Label>, detail: &mut Gd<Label>) {
+        label.set_clip_text(false);
+        label.set_text_overrun_behavior(OverrunBehavior::NO_TRIMMING);
+        detail.set_clip_text(true);
+        detail.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+    }
+
+    /// Default shell list row: primary label ellipsize, trailing detail intact.
+    pub fn style_default_name_row(label: &mut Gd<Label>, detail: &mut Gd<Label>) {
+        label.set_clip_text(true);
+        label.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+        detail.set_clip_text(false);
+        detail.set_text_overrun_behavior(OverrunBehavior::NO_TRIMMING);
+    }
+
     /// Trailing detail on a shell menu row.
     #[must_use]
     pub fn detail_label(name: &str) -> Gd<Label> {

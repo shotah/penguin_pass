@@ -34,8 +34,12 @@ Ridden and confirmed on a Garmin Tacx Neo 2T (power and hill resistance) with re
 
 [h2]Built-in courses (+ reverse)[/h2]
 [list]
-[*] [b]Penguin Pass[/b] — hand-built alpine climb and descent loop
+[*] [b]Penguin Pass[/b] — 16.5 km alpine flagship climb-and-descent loop
+[*] [b]Millbrook Crossing[/b] — 6 km alpine village and lake Figure-8
+[*] [b]Redrock Caldera[/b] — 9.5 km desert Figure-8 oasis circuit
 [*] [b]Lonely Road[/b] — 18 km solitary farmland highway (no bots)
+[*] [b]Welcome to the Jungle[/b] — 12 km tropical karst river valley
+[*] [b]Tuning Loop[/b] — 2 km true-flat loop for steady training and hardware checks (no bots, arcade off)
 [*] [b]Endless Road[/b] — unbounded seed-stable rolling road with no finish line
 [*] [b]Gravel trails[/b] — Rolling gravel 10 km, Desert gravel 10 km
 [*] [b]Paved generated routes[/b] — Rolling 5 / 10 / 20 km, Mountain 10 km, Desert 10 / 20 km, Flat 10 km (rerollable seeds)

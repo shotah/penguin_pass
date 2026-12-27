@@ -253,16 +253,13 @@ fn events_pick_a_clip_and_the_fish_rises() {
     assert_eq!(cue_for(SoundEvent::LapCompleted).clip, Clip::LapBell);
     assert_eq!(cue_for(SoundEvent::MenuBack).clip, Clip::UiBack);
     assert!(Clip::ALL.iter().any(|clip| clip.file() == "fish.ogg"));
-    assert!(!Clip::Hawk.required());
-    assert!(Clip::Stream.required());
     assert!(Clip::Stream.loops());
     assert_eq!(Layer::ALL.len(), 11);
-    assert!(Clip::Fish.required());
 }
 
 #[test]
 fn crowd_clips_are_loaded_with_expected_flags() {
-    assert_eq!(Clip::ALL.len(), 31);
+    assert_eq!(Clip::ALL.len(), 30);
     assert!(Clip::ALL.contains(&Clip::CrowdAmbience));
     assert!(Clip::ALL.contains(&Clip::CrowdCheer));
     assert!(Clip::ALL.contains(&Clip::CrowdApplause));
@@ -277,7 +274,6 @@ fn crowd_clips_are_loaded_with_expected_flags() {
 
     for clip in [Clip::CrowdAmbience, Clip::CrowdCheer, Clip::CrowdApplause] {
         assert!(clip.ambient());
-        assert!(clip.required());
     }
     assert_eq!(Layer::Crowd.name(), "crowd");
     assert_eq!(Layer::Crowd.clip(), Some(Clip::CrowdAmbience));
@@ -439,7 +435,7 @@ fn one_shots_follow_the_theme_and_the_seed() {
         let mut t = 0.0;
         while t < 80.0 {
             for cue in director.step(&input, 0.1).cues().iter().flatten() {
-                if matches!(cue.clip, Clip::Cowbell | Clip::Hawk) {
+                if matches!(cue.clip, Clip::Cowbell) {
                     heard.push(cue.clip);
                 }
             }
@@ -451,14 +447,11 @@ fn one_shots_follow_the_theme_and_the_seed() {
     let alpine_heard = run(9, Ambience::Alpine);
     assert!(alpine_heard.contains(&Clip::Cowbell));
     assert!(!alpine_heard.contains(&Clip::Stream));
-    assert!(!alpine_heard.contains(&Clip::Hawk));
     let desert = run(9, Ambience::Desert);
-    assert!(desert.contains(&Clip::Hawk));
     assert!(!desert.contains(&Clip::Cowbell));
     assert!(!desert.contains(&Clip::Stream));
     let tropical = run(9, Ambience::Tropical);
     assert!(!tropical.contains(&Clip::Cowbell));
-    assert!(!tropical.contains(&Clip::Hawk));
 }
 
 #[test]

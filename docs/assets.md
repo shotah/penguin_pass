@@ -558,10 +558,9 @@ login form, so nothing was taken from there, including previews.
 BigSoundBank's home page says CC0, and its licence page says "Royalty-Free
 Sound License (CC0-like)". That is not CC0. Nothing was downloaded.
 
-No CC0 tyre hum, drivetrain whirr, freewheel pawl, or hawk was fetched. A
-hawk is still scheduled; the player skips a missing file. The tyre and
-drivetrain levels are computed and logged, and they have no recording. The
-coasting layer uses the spoke recording below and is not a freehub.
+No CC0 tyre hum, drivetrain whirr, freewheel pawl, or hawk was fetched. The
+tyre and drivetrain levels are computed and logged, and they have no recording.
+The coasting layer uses the spoke recording below and is not a freehub.
 
 | File | Source | Author | Licence | What changed |
 | --- | --- | --- | --- | --- |
@@ -599,8 +598,8 @@ coasting layer uses the spoke recording below and is not a freehub.
 | `crowd-applause.ogg` | `https://freesound.org/people/simonlgr/sounds/517484/` | `simonlgr` | CC0 1.0, stated on the Freesound page | Outdoor Montreal Marathon roadside spectator applause & cheers; 5.60 s mono trim (18.2–23.8 s), 120 Hz high-pass, 40 ms fade-in / 180 ms fade-out, peak 0.383, 44.1 kHz Ogg Vorbis q4. Seam gap 2. |
 | `crowd-ambience.ogg` | `https://freesound.org/people/jusufa/sounds/198942/` | `jusufa` | CC0 1.0, stated on the Freesound page | Outdoor Marathon Germany roadside cheering, clapping & wooden rattle; 12.00 s seamless equal-power crossfaded mono loop from 8.0–21.5 s (120 Hz high-pass, 1.5 s equal-power loop crossfade), peak 0.407, 44.1 kHz Ogg Vorbis q4. Seam gap 65. |
 
-`hawk.ogg` is not in the folder. Hawk calls found on Commons were CC-BY-SA.
-The "Birds and Wind" ambient bed on OpenGameArt is CC0; the tropical
+No hawk clip ships; Commons hawk calls were CC-BY-SA. The "Birds and Wind"
+ambient bed on OpenGameArt is CC0; the tropical
 `jungle-canopy.ogg` and `jungle-wildlife.ogg` loops process that bed (plus
 `Wind.ogg`, isaiah658 birds, and syncopika cicadas) as listed above. The
 as3sfxr bird-and-cricket zip on OpenGameArt is generated, and was not used.

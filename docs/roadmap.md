@@ -44,9 +44,8 @@ the Early Access questionnaire are done. The remaining wait is Valve's
 45-day hold and validation.
 
 - Store page, capsules, 1920×1080 shots, gameplay trailer
-- Refresh store copy: the built-in list must include Millbrook Crossing,
-  Redrock Caldera, Welcome to the Jungle, and Tuning Loop (store copy
-  currently omits those)
+- Paste updated store copy from [steam-store-copy.md](steam-store-copy.md)
+  (built-in course list matches the shipped catalog)
 - `STEAM=1` depots, beta then default after Deck install
 - Steam Cloud
 - First Steam Game Mode ride with a real trainer
@@ -75,14 +74,13 @@ Shipped built-in loops and their roles:
 | Welcome to the Jungle | 12 km tropical karst |
 | Tuning Loop | 2 km true-flat hardware and training loop, no bots, arcade off |
 
-Plus generated paved presets, gravel trails, Endless Road, reverse, and
-custom routes under `user://routes/` ([course.md](course.md)).
+Plus a **Random closed loop** generator card (terrain, theme, distance, and
+seed steppers), Endless Road, reverse, and custom routes under
+`user://routes/` ([course.md](course.md), [session.md](session.md)).
 
-**Open course work:** refresh Steam store copy so the built-in list matches
-the shipped catalog. Let riders pick an arbitrary distance for finite
-generated routes—the course picker still lists fixed-distance presets and
-rerolls the seed (Endless Road already streams; closed built-in loops still
-bake at load).
+**Open course work:** gravel trail rows in the course picker (paved finite
+loops already use the generator card; Endless Road streams; closed built-in
+loops still bake at load).
 
 **Later course ideas** (Synthwave hidden course, organic v2 picker mode, and
 similar) stay under [Later](#later).

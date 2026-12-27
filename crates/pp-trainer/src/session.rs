@@ -74,6 +74,8 @@ pub(crate) enum InEvent {
         rider_mass_kg: Option<f32>,
         bike_mass_kg: Option<f32>,
     },
+    /// CSC wheel circumference changed in settings.
+    SetWheelCircumference(f32),
 }
 
 /// Work the link owner must perform. Order is significant.
@@ -133,12 +135,6 @@ const PRIMARY_CADENCE_STALE_MS: u64 = 2_500;
 /// page 25 while the bike was stopped. 180 rpm is above a hard sprint and
 /// below that spike.
 const FEC_CADENCE_MAX_RPM: u8 = 180;
-
-/// Wheel circumference used to turn CSC wheel revolutions into speed and distance.
-///
-/// 700×25 road tyre, in metres. There is no settings row for this yet, and
-/// FE-C page 55 still sends `wheel_diameter_m: None`.
-const DEFAULT_WHEEL_CIRCUMFERENCE_M: f32 = 2.105;
 
 /// How long to wait for a trainer frame before the first FE-C write.
 ///
@@ -538,6 +534,10 @@ impl Engine {
                 rider_mass_kg,
                 bike_mass_kg,
             } => self.on_set_masses(now_ms, rider_mass_kg, bike_mass_kg),
+            InEvent::SetWheelCircumference(circumference_m) => {
+                self.on_set_wheel_circumference(circumference_m);
+                Vec::new()
+            }
         }
     }
 
@@ -798,10 +798,10 @@ impl Engine {
             let revolutions = wheel
                 .cumulative_revolutions
                 .wrapping_sub(previous.cumulative_revolutions);
-            self.csc_distance_m +=
-                f64::from(revolutions) * f64::from(DEFAULT_WHEEL_CIRCUMFERENCE_M);
+            let circumference_m = self.config.wheel_circumference_m;
+            self.csc_distance_m += f64::from(revolutions) * f64::from(circumference_m);
             remember(&mut self.reading.distance_m, self.csc_distance_m, now_ms);
-            if let Some(speed) = wheel_speed_kph(previous, wheel, DEFAULT_WHEEL_CIRCUMFERENCE_M) {
+            if let Some(speed) = wheel_speed_kph(previous, wheel, circumference_m) {
                 self.csc_speed_at_ms = Some(now_ms);
                 remember(&mut self.reading.speed_kph, speed, now_ms);
             }
@@ -1166,6 +1166,12 @@ impl Engine {
             ControlWire::Ftms | ControlWire::None => {}
         }
         self.flush(now_ms)
+    }
+
+    fn on_set_wheel_circumference(&mut self, circumference_m: f32) {
+        if circumference_m.is_finite() && circumference_m > 0.0 {
+            self.config.wheel_circumference_m = circumference_m;
+        }
     }
 
     fn on_command(&mut self, now_ms: u64, command: TrainerCommand) -> Vec<OutAction> {
@@ -1795,7 +1801,7 @@ impl Engine {
             });
             speed = data.wheel.and_then(|wheel| {
                 self.last_csc_wheel.and_then(|previous| {
-                    wheel_speed_kph(previous, wheel, DEFAULT_WHEEL_CIRCUMFERENCE_M)
+                    wheel_speed_kph(previous, wheel, self.config.wheel_circumference_m)
                 })
             });
         }

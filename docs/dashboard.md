@@ -18,6 +18,7 @@ draws nothing extra while they are empty.
 | `fish_combo` | number or null | Appended as `· x4` when fish have been collected and the combo is above 0. |
 | `active_powerup` | object or null | `FEATHER 14s`, `AERO 11s`, or `BURST 8s` while one is running. |
 | `course_reversed` | bool, default false | A `REVERSE` pill when true. |
+| `energy_kcal` | number or null | Live ride work in kcal beside the other totals. Power stays the hero number. |
 
 `workout` is `name`, `block_label`, `target_w`, `remaining_s`, `progress`
 (0 to 1), and `erg_active`.

@@ -173,6 +173,12 @@ pub struct ActivitySummary {
     /// ride is shorter than [`NORMALIZED_POWER_WINDOW_S`], or when no 30
     /// consecutive recorded seconds have power.
     pub normalized_power_w: Option<f32>,
+    /// Ride work as kilocalories.
+    ///
+    /// Filled by the caller from the session power integral. The recorder
+    /// does not integrate a second copy. `None` leaves FIT `total_calories`
+    /// unset. The cycling shortcut is 1 kJ of work ≈ 1 kcal.
+    pub total_calories_kcal: Option<f32>,
 }
 
 /// Why [`Activity::write`] did not create a file.
@@ -553,6 +559,7 @@ fn summarize(
         average_speed_mps,
         max_speed_mps,
         normalized_power_w: normalized_power(records, elapsed_s),
+        total_calories_kcal: None,
     }
 }
 

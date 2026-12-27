@@ -85,7 +85,8 @@ pub(crate) fn menu_snapshot(session: &Session) -> pp_view::menu::Snapshot {
         connected_name: String::new(),
         controller_status: pp_view::menu::ControllerStatus::default(),
         straps: Vec::new(),
-        heart_line: String::new(),
+        heart_line: session.heart_rate_menu_line(),
+        heart_radio_expected: session.heart_radio_enabled(),
         riders: rider_options(),
         kits: crate::menu::kit_options(session),
         bikes: crate::menu::bike_options(),
@@ -104,11 +105,10 @@ pub(crate) fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, 
         .expect("summary_rows always includes Average speed")
         .detail
         .clone();
-    let lap_times: Vec<(u32, f64)> = totals
-        .laps
+    let lap_figure = shell_rows
         .iter()
-        .map(|lap| (lap.lap, lap.time_s))
-        .collect();
+        .find(|row| row.label == "Laps" || row.label == "Current lap")
+        .expect("summary_rows always includes a lap row");
     let mut figures = vec![
         (
             "Time".to_owned(),
@@ -136,11 +136,15 @@ pub(crate) fn summary_figures(totals: &pp_session::RideSummary) -> Vec<(String, 
             "Best power".to_owned(),
             format!("{} W", pp_view::format::format_power_w(totals.max_power_w)),
         ),
-        ("Average speed".to_owned(), average_speed),
         (
-            "Laps".to_owned(),
-            pp_view::format::format_summary_laps(&lap_times),
+            "Energy".to_owned(),
+            format!(
+                "{} kcal",
+                pp_view::format::format_power_w(totals.energy_kcal())
+            ),
         ),
+        ("Average speed".to_owned(), average_speed),
+        (lap_figure.label.clone(), lap_figure.detail.clone()),
         ("Fish".to_owned(), totals.fish.to_string()),
         ("Best combo".to_owned(), totals.best_combo.to_string()),
     ];

@@ -364,12 +364,12 @@ Trainer chip states, each with its own mark:
 | Reconnecting | `warn` spinner | name, `Reconnecting` in `warn` |
 | Simulated rider | keyboard icon | `Simulated rider` |
 
-**Power hint.** Only with the simulated rider: a pill at x 32, y 562,
-height 40, with the up and down glyphs, `Power`, and `±25 W`. It hides
-after the first power change and returns when the pause menu closes.
-
-**Brake hint.** An opening `[B] Brake` chip beside the lane hint until
-the rider uses the brake once; it does not return when the pause menu
+**Control hints.** Opening power, lane, and brake chips on the bottom row
+(at y 562) use the labels from `ride_prompts`. They hide after the first
+use of that control, or after one minute of ride time either way. The
+simulated-rider power pill also hides on the first power change; closing
+the pause menu brings only that power hint back when ride time is still
+under one minute. Lane and brake hints do not return when the pause menu
 closes.
 
 ### States
@@ -566,25 +566,26 @@ the x count cosmetic frames (All-Rounder, Aero, Gravel, Classic Steel, TT)
 and states that speed and power are unchanged.
 
 The collapsed title rail, top to bottom: **Start ride**, **Course**,
-**Workout**, **Cast to TV**, **Rider**, **Ride together**, **Stats**,
-**Settings**, **Quit**. The title **Cast to TV** row shows the same
-connection glance as Settings (Off, connecting, TV name, Error). **Rider**
-and **Stats** are accordion parents and start
-collapsed. Each parent shows a disclosure arrow: `▶` when collapsed,
-`▼` when expanded. The arrow is 18 px, in a 16 px slot, `snow` on an
-idle row and `ink` on the focused `sun` row. Children indent under the
-parent label. Accept or
-Right on a collapsed parent expands it and keeps focus on the parent.
-Accept on an expanded parent, Left on the parent or a child, or Back on
-the title collapses the open groups. Down from an expanded parent moves
-to the first child; Up from the first child returns to the parent.
-Moving focus off a group collapses it, including hover. Wrap uses the
-visible rows.
+**Workout**, **Cast to TV**, **Trainer**, **Heart rate**, **Rider**,
+**Ride together**, **Stats**, **Settings**, **Quit**. The title
+**Cast to TV** row shows the same connection glance as Settings (Off,
+connecting, TV name, Error). **Trainer** and **Heart rate** use the same
+top-level row geometry as **Course** and **Workout**: trainer state or
+name on the value, heart-rate glance on **Heart rate**. They open pairing
+and the heart-rate page directly without opening **Rider**. **Rider** and
+**Stats** are accordion parents and start collapsed. Each parent shows a
+disclosure arrow: `▶` when collapsed, `▼` when expanded. The arrow is 18
+px, in a 16 px slot, `snow` on an idle row and `ink` on the focused `sun`
+row. Children indent under the parent label. Accept or Right on a
+collapsed parent expands it and keeps focus on the parent. Accept on an
+expanded parent, Left on the parent or a child, or Back on the title
+collapses the open groups. Down from an expanded parent moves to the first
+child; Up from the first child returns to the parent. Moving focus off a
+group collapses it, including hover. Wrap uses the visible rows.
 
-While **Rider** is expanded, its children are **Rider & bike**,
-**Trainer**, and **Heart rate**. The collapsed **Rider** parent keeps the
-rider glance `{rider} · {kit}`. **Trainer** and **Heart rate** still open
-pairing and the heart-rate page directly. While **Stats** is expanded,
+While **Rider** is expanded, its child is **Rider & bike**. The collapsed
+**Rider** parent keeps the rider glance `{rider} · {kit}`. While **Stats**
+is expanded,
 its children are **Progress**, **Metrics**, and **Trends**. Opening a
 child leaves that group expanded so Back lands on the child row.
 
@@ -592,9 +593,9 @@ child leaves that group expanded so Back lands on the child row.
 | --- | --- |
 | Start ride | Begin the loaded course |
 | Course | Course picker |
-| Workout | Workout picker (free ride, x count **Plan · …** rows, optional **Leave training plan**, then library workouts with sparklines) |
+| Workout | Workout picker (free ride, **FTP test**, x count **Plan · …** rows, optional **Leave training plan**, then library workouts with sparklines). **FTP test** selects Ramp test and Tuning Loop. |
 | Cast to TV | Cast device page in settings (scan starts on open) |
-| Rider | Expand or collapse Rider & bike, Trainer, and Heart rate |
+| Rider | Expand or collapse Rider & bike |
 | Rider & bike | Rider, kit, and cosmetic bike chooser (see above) |
 | Trainer | Trainer pairing in settings |
 | Heart rate | Heart-rate pairing in settings |
@@ -610,9 +611,10 @@ The Metrics page lists lifetime totals (rides, distance, time, ascent,
 fish, golden fish, best combo, streak, record rides), remembered routes,
 and saved segment records per course including a reverse entry and the
 standing-start lap. When `coach.toml` is present, a **Physiology** block
-shows phenotype, CP, W′, peak powers, heart-zone method, and cardiac-drift
-rollups. Up and down move. Back returns to the title. A full list stops at
-48 lines and ends with More.
+shows phenotype, CP, W′, peak powers, heart-zone method, last-ride HR
+zone time when a strap ride logged it, and cardiac-drift rollups. Up and
+down move. Back returns to the title. A full list stops at 48 lines and
+ends with More.
 
 The **Trends** screen opens from the title **Stats** group, after Metrics. A custom chart
 well at the top plots the last ten logged rides as zone-coloured power bars,
@@ -620,9 +622,12 @@ with an aerobic **EF** sparkline and a dashed **FTP** reference when
 `settings.toml` has `ftp_w`. The coloured headline reflects whether recent
 rides are building, steady, or easing. Below the chart, the same scroll list
 as Metrics shows a **Trend summary** (average power, load, EF, heart rate,
-and volume deltas) and **Recent rides** (up to twelve lines with TSS and EF).
-Up and down move. Back returns to the title. The list budget leaves room for
-the chart so the title card fits the 1280×800 frame without clipping.
+last-ride HR zone time, and volume deltas) and **Recent rides** (up to
+twelve lines with average and max heart rate when a strap logged them,
+plus TSS and EF).
+Up and down move. Back returns to the title. The chart keeps a fixed well
+height; the trend lines below scroll inside the wide card when they would
+clip at 1280×800.
 
 ### Settings (pause menu)
 
@@ -636,7 +641,7 @@ Groups, top to bottom:
 - **Display:** Full screen, View distance, Minimap
 - **Audio:** Music volume, Ambient sound, Sound effects, Rider breathing, Music folder
 - **Announcer:** Announcer (Off, Male, Male reduced, Female, Female reduced; default Male), Announcer volume (default 95). See [voice.md](voice.md).
-- **Connections:** Companion dashboard, Cast to TV, Cast delay, Strava, Strava auto-upload, Open rides folder
+- **Connections:** Display name, Companion dashboard, Cast to TV, Cast delay, Strava, Strava auto-upload, Open rides folder
 
 The mockup PNGs and the short row table below are historical pictures of an earlier menu.
 
@@ -810,11 +815,20 @@ Panel x 160, y 92, 960 x 580, over a 74 % scrim. Content inset 40.
 | Course name | 40 px Bold, baseline y 188; `3 laps of the 5.0 km loop` 20 px `mist`, right-aligned |
 | Lap skyline | x 200 to 1080, 56 px tall, standing on y 282. One profile per lap, divided by lines. Lap caption and lap time under each, baseline y 306 |
 | Headline figures | Time, Distance, Ascent. Captions at y 360, numbers 56 px Bold, columns at x 200, 500, 800 |
-| Secondary figures | Avg power, Max power, Avg cadence, Avg heart, Laps. Captions at y 480, numbers 40 px Bold, columns every 176 px from x 200 |
+| Secondary figures | Avg power, Max power, Energy in kcal, Avg cadence, Avg heart, then **Current lap** when no line was crossed or **Laps** with completed count and best lap time. Captions at y 480, numbers 40 px Bold, columns every 176 px from x 200 |
 | Buttons | `Ride again` (focused) at x 200, `Back to title` at x 496; 280 x 56, y 576 |
 
 With more than six laps the skyline shows the whole ride as one profile
 and the lap times are dropped.
+
+The live summary card keeps action rows pinned at the bottom. The figure
+list above them scrolls when workout, segment, energy, heart-rate, or
+cardiac-drift lines would clip at 1280×800. Energy is ride work in kcal:
+1 kJ of mechanical work is about 1 kcal. **Avg heart rate** and **Max
+heart rate** appear only when a strap met the same coverage rule as the
+FIT session fields. **HR time in zone** follows when those totals exist
+and a zone table can be built from LTHR, resting and max HR, entered max
+HR, or an observed strap peak. Power stays the hero HUD number.
 
 ### Course picker
 
@@ -846,6 +860,14 @@ terrain, and seed always build the same route, and the panel says so.
 **Endless Road** rows use `Endless · … m up · … %` on the list instead of
 a lap distance. The map and profile still preview the first 10 km. While
 that row is focused the Direction row is hidden; open roads never reverse.
+
+Course names on the left list use the full built-in title at 32 px; trailing
+facts on the same row may ellipsize when space is tight, never the name.
+
+The preview well wraps the route blurb at word boundaries (`Body`, smart
+wrap). When the map, profile, and blurb exceed the pane height, the preview
+column scrolls vertically so the last sentence stays readable whole words, not
+a clipped line.
 
 ### Ride together
 
@@ -1137,8 +1159,9 @@ placeholder model.
   unavailable" state.
 - The start error of the companion dashboard as a short string.
 - Ride totals for the summary: time, distance, ascent, average and
-  maximum power, average cadence, average heart rate if a strap was
-  present, lap count, and each lap's time.
+  maximum power, energy in kcal, average cadence, average and maximum
+  heart rate when a strap was present, completed lap count or the current
+  lap number when none were finished, and each lap's time.
 - Which input device was used last, to pick the glyph set.
 - A chase camera that keeps the wheels above y 614, and a title camera
   that keeps the rider right of x 500.

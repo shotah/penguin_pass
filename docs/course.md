@@ -200,7 +200,9 @@ Built-in 2 km true-flat farmland loop (`theme: "farmland"`, `mood: "cruising"`,
 `courses/tuning_loop/generate.rs`.
 The lap holds constant elevation so ride grade stays 0% and HUD km / km/h
 can be compared with trainer wheel speed. Real Neo 2T `--trace` rides have
-used this loop for speed-and-distance checks ([speed-and-distance.md](speed-and-distance.md)). Mixed left and right farm bends,
+used this loop for speed-and-distance checks ([speed-and-distance.md](speed-and-distance.md)).
+The workout picker **FTP test** entry loads this loop with the built-in
+Ramp test ([workouts.md](workouts.md)). Mixed left and right farm bends,
 varied straights, and a start/finish straight keep the circuit rideable for
 standing starts and steady pedalling. Farmland pins (`farmstead`, `barn`,
 `windmill`, `hay_barn`, `sign`, `pasture`, `hay_yard`) sit off the corridor.

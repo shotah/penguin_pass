@@ -1,7 +1,7 @@
 use pp_session::{
     CastDeviceInfo, CastPhase, CastQuality, CastSnapshot, DashboardRun, MAX_CAST_DELAY_S,
     MAX_FTP_W, MAX_VIEW_DISTANCE_M, MIN_LTHR_BPM, MIN_RESTING_HR_BPM, MIN_VIEW_DISTANCE_M,
-    Settings,
+    Settings, WHEEL_CIRCUMFERENCE_STEP_M,
 };
 
 use super::rows::signal;
@@ -25,6 +25,7 @@ fn snap() -> Snapshot {
         controller_status: ControllerStatus::default(),
         straps: Vec::new(),
         heart_line: String::new(),
+        heart_radio_expected: true,
         riders: vec![
             RiderOption {
                 id: "nils".to_owned(),
@@ -143,7 +144,8 @@ fn grouped_rows_follow_section_order() {
     }
     assert_eq!(flat.as_slice(), MainRow::ALL);
     assert_eq!(previous, Some(MAIN_ROW_COUNT - 1));
-    assert!(MainRow::HeartRate.index() > MainRow::TrainerDifficulty.index());
+    assert!(MainRow::WheelCircumference.index() > MainRow::TrainerDifficulty.index());
+    assert!(MainRow::HeartRate.index() > MainRow::WheelCircumference.index());
     assert!(MainRow::HeartRate.index() < MainRow::ZwiftControllers.index());
     assert!(MainRow::OpenBikeControl.index() > MainRow::ZwiftControllers.index());
     assert!(MainRow::OpenBikeControl.index() < MainRow::RiderWeight.index());
@@ -706,6 +708,13 @@ fn steppers_and_heart_rate_use_the_value_gap() {
         )
     );
     assert_eq!(
+        line_of(&mut menu, MainRow::WheelCircumference, &sample),
+        format!(
+            "Wheel circumference    ◀ {:.3} m ▶",
+            settings.wheel_circumference_m
+        )
+    );
+    assert_eq!(
         line_of(&mut menu, MainRow::RiderWeight, &sample),
         format!("Rider weight    ◀ {:.1} kg ▶", settings.rider_mass_kg)
     );
@@ -769,6 +778,14 @@ fn steppers_and_heart_rate_use_the_value_gap() {
     assert_eq!(
         line_of(&mut menu, MainRow::HeartRate, &sample),
         "Heart rate    Pair strap"
+    );
+
+    let mut no_radio = sample.clone();
+    no_radio.heart_radio_expected = false;
+    no_radio.heart_line = "Scanning".to_owned();
+    assert_eq!(
+        line_of(&mut menu, MainRow::HeartRate, &no_radio),
+        "Heart rate    Bluetooth unavailable"
     );
     assert_eq!(
         line_of(&mut menu, MainRow::ThresholdHr, &sample),
@@ -1192,4 +1209,63 @@ fn view_distance_steps_by_128_and_clamps() {
     assert!(
         matches!(right, Action::Apply(settings) if settings.view_distance_m == MAX_VIEW_DISTANCE_M)
     );
+}
+
+#[test]
+fn wheel_circumference_row_steps_and_saves() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::WheelCircumference.index();
+    let sample = snap();
+    let base = sample.settings.wheel_circumference_m;
+    let Action::Apply(settings) = menu.handle(Command::Right, &sample) else {
+        panic!("wheel circumference");
+    };
+    assert!((settings.wheel_circumference_m - (base + WHEEL_CIRCUMFERENCE_STEP_M)).abs() < 1.0e-6);
+}
+
+#[test]
+fn display_name_row_edits_and_saves() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::DisplayName.index();
+    let mut sample = snap();
+
+    assert_eq!(
+        line_of(&mut menu, MainRow::DisplayName, &sample),
+        "Display name    Rider"
+    );
+
+    assert!(matches!(
+        menu.handle(Command::Accept, &sample),
+        Action::None
+    ));
+    assert!(
+        line_of(&mut menu, MainRow::DisplayName, &sample).contains('|'),
+        "edit caret should show after Accept"
+    );
+
+    menu.handle(Command::Up, &sample);
+    let Action::Apply(settings) = menu.handle(Command::Accept, &sample) else {
+        panic!("expected save after edit");
+    };
+    assert_eq!(settings.display_name, "A");
+    sample.settings = settings;
+
+    menu.index = MainRow::DisplayName.index();
+    assert_eq!(
+        line_of(&mut menu, MainRow::DisplayName, &sample),
+        "Display name    A"
+    );
+
+    assert!(matches!(
+        menu.handle(Command::Accept, &sample),
+        Action::None
+    ));
+    menu.handle(Command::Down, &sample);
+    menu.handle(Command::Down, &sample);
+    let Action::Apply(cleared) = menu.handle(Command::Accept, &sample) else {
+        panic!("expected cleared name");
+    };
+    assert!(cleared.display_name.is_empty());
 }

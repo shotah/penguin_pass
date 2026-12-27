@@ -1,4 +1,5 @@
 use super::*;
+use crate::DEFAULT_WHEEL_CIRCUMFERENCE_M;
 struct FakePeripheral {
     result_code: u8,
     auto_respond: bool,
@@ -1940,6 +1941,23 @@ fn csc_wheel_and_crank_fill_speed_and_increasing_distance() {
     let traced: f32 = wheel[8].parse().expect("csc speed_kph");
     assert!((traced - expected).abs() < 0.01, "{}", wheel[8]);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn csc_wheel_circumference_follows_config() {
+    let mut harness = Harness::control();
+    harness.connect(neo_csc_profile());
+    harness
+        .engine
+        .handle(0, InEvent::SetWheelCircumference(2.4));
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(100, 0, 0, 0));
+    harness.notify(CSC_MEASUREMENT_UUID, csc_wheel_crank(110, 1024, 3, 2048));
+    let sample = harness.engine.sample(0).unwrap();
+    let speed = sample.speed_kph.expect("csc wheel speed");
+    let expected = 10.0 * 2.4 * 3.6;
+    assert!((speed - expected).abs() < 0.01, "{speed}");
+    let distance = sample.distance_m.expect("csc wheel distance");
+    assert!((distance - 24.0).abs() < 1.0e-6, "{distance}");
 }
 
 #[test]

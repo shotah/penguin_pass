@@ -149,6 +149,7 @@ fn summary_matches_a_hand_computed_ride() {
     assert_eq!(summary.average_speed_mps, Some(5.0));
     assert_eq!(summary.max_speed_mps, Some(5.0));
     assert_eq!(summary.normalized_power_w, None);
+    assert_eq!(summary.total_calories_kcal, None);
     assert_eq!(activity.laps.len(), 2);
     assert_eq!(activity.laps[0].lap, 1);
     assert_eq!(activity.laps[0].start_s, 0.0);

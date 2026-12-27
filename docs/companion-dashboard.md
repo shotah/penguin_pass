@@ -49,8 +49,9 @@ screen: `<` moves a lane left, `use` uses a powerup, and `>` moves a
 lane right. A tap posts `lane_left`, `use_powerup`, or `lane_right` to
 `/api/control`. Power is the large number on the left, coloured by zone
 once the game has sent an FTP. Speed, grade, cadence, and heart rate
-sit beside it. Time, distance, elevation, and lap are across the top on
-a wide screen and along the bottom on a phone. Under the numbers is the
+sit beside it. Time, distance, elevation, lap, and energy in kcal are
+across the top on a wide screen and along the bottom on a phone. Power
+stays the large number. Under the numbers is the
 lap profile, ridden in grey and ahead coloured by gradient, plus the
 next kilometre.
 
@@ -72,6 +73,7 @@ the first one arrives, zones stay off and the trainer chip stays hidden.
 | `link` | `unknown`, `connected`, `reconnecting`, or `searching` | The trainer link, not the browser stream. |
 | `resistance` | `controlled`, `reading_only`, or null | Whether the trainer is being told a grade. |
 | `power_3s_w` | number or null | Three-second average power. The hero number uses this when it is present. |
+| `energy_kcal` | number or null | Live ride work in kcal. 1 kJ of mechanical work is about 1 kcal. |
 
 `GET /api/status` returns that object. The event stream sends it as an
 `event: status` message. `GET /api/telemetry` is unchanged. `GET /api/zones`

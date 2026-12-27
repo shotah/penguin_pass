@@ -12,6 +12,7 @@ impl Session {
             self.trainer_mode(),
             Some(self.settings.rider_mass_kg),
             Some(self.settings.bike_mass_kg),
+            self.settings.wheel_circumference_m,
         ) {
             Ok(trainer) => {
                 self.trainer = Some(trainer);
@@ -85,6 +86,7 @@ impl Session {
         self.saw_connected = false;
         self.requested_id = None;
         self.auto_id = None;
+        self.clear_remembered_wait();
         self.connect_error = None;
         self.switching_mode = false;
         self.link_lost = false;
@@ -112,6 +114,8 @@ impl Session {
             return;
         };
         self.auto_id = Some(id);
+        self.remembered_wait_started_s = Some(self.clock_s);
+        self.remembered_wait_expired = false;
         self.start_scan();
         self.poll_auto();
     }
@@ -122,6 +126,9 @@ impl Session {
     /// `--fake-trainer` and `--no-bluetooth` set [`Self::set_trainer_source_real`] false,
     /// so this stays true. After an explicit [`Self::disconnect`], Start may use the
     /// simulated rider even when [`Settings::last_trainer_id`] is still set.
+    /// A missing remembered trainer stays not-ready after
+    /// [`Self::remembered_trainer_needs_pairing`]: Start must open pairing, not
+    /// begin on keyboard power.
     #[must_use]
     pub fn ready_to_begin_recorded_ride(&self) -> bool {
         if !self.trainer_source_real {
@@ -148,6 +155,16 @@ impl Session {
             }
         }
         true
+    }
+
+    /// Title **Start** should open pairing instead of waiting on a remembered trainer.
+    ///
+    /// True after [`REMEMBERED_TRAINER_WAIT_S`] with no connected trainer, while
+    /// this process still expects Bluetooth. The simulated rider is not a
+    /// recovery for that miss.
+    #[must_use]
+    pub fn remembered_trainer_needs_pairing(&self) -> bool {
+        self.trainer_source_real && !self.using_trainer && self.remembered_wait_expired
     }
 
     /// HUD snapshot. Does not change the ride.
@@ -257,6 +274,7 @@ impl Session {
         self.saw_connected = true;
         self.switching_mode = false;
         self.connect_error = None;
+        self.clear_remembered_wait();
         if let Some(id) = &self.requested_id
             && self.settings.last_trainer_id.as_ref() != Some(id)
         {
@@ -280,6 +298,27 @@ impl Session {
         }
         self.auto_id = None;
         self.connect(&id);
+    }
+
+    pub(in crate::session) fn poll_remembered_wait(&mut self) {
+        if self.using_trainer {
+            self.clear_remembered_wait();
+            return;
+        }
+        if self.remembered_wait_expired {
+            return;
+        }
+        let Some(started) = self.remembered_wait_started_s else {
+            return;
+        };
+        if self.clock_s - started >= REMEMBERED_TRAINER_WAIT_S {
+            self.remembered_wait_expired = true;
+        }
+    }
+
+    fn clear_remembered_wait(&mut self) {
+        self.remembered_wait_started_s = None;
+        self.remembered_wait_expired = false;
     }
 
     pub(in crate::session) fn active_source(&self) -> ActiveSource {
@@ -563,6 +602,19 @@ impl Session {
         }
         let profile = self.settings.rider_profile();
         let _ = trainer.set_masses(Some(profile.rider_mass_kg), Some(profile.bike_mass_kg));
+    }
+
+    pub(in crate::session) fn send_trainer_wheel_circumference(&mut self) {
+        if !self.using_trainer {
+            return;
+        }
+        let Some(trainer) = self.trainer.as_mut() else {
+            return;
+        };
+        if !matches!(trainer.state(), ConnectionState::Connected) {
+            return;
+        }
+        let _ = trainer.set_wheel_circumference_m(self.settings.wheel_circumference_m);
     }
 
     pub(in crate::session) fn send_flat_grade(&mut self) {

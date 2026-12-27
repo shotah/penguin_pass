@@ -133,9 +133,9 @@ What the code assumes that has to change:
   player's power, and bots draft and avoid only that player.
 - `Ride::new` starts at distance zero. There is no way to place a rider
   part-way round the lap.
-- `Settings::display_name` exists but there is no dedicated menu row for
-  it yet; blank loads as empty and the wire shows `Rider`. `rider` is still
-  the body preset (`nils`, `sigrid`).
+- `Settings::display_name` is edited from Settings → **Connections** →
+  **Display name**. Blank loads as empty and the wire shows `Rider`. `rider`
+  is still the body preset (`nils`, `sigrid`).
 - Fish, powerups, segments, and the ghost are one rider's state inside
   one session. That is fine. They stay per-rider (see
   [Shared and per-rider](#shared-and-per-rider)).
@@ -676,7 +676,7 @@ machine with no Steam at all. Those builds are compiled without the
 | Host | `DirectLobby::host` and `direct::host` bind and return the address. The title hub, lobby, and `--net-host` call `together_host`. |
 | Find on a LAN | `DirectLobby::with_lan_discovery` advertises and browses `_penguinpass._udp.local.` through `mdns-sd`. The hub **Find a ride** screen refreshes the list; `DirectLobby::set_listings` remains for tests. |
 | Join elsewhere | `DirectLobby::join` with [`JoinTarget::Address`] or a listing row that carries `address`. The address editor and `--net-join` call `together_join`. |
-| Names | `display_name` in `settings.toml` (blank shows as `Rider` on the wire) |
+| Names | `display_name` in Settings or `settings.toml` (blank shows as `Rider` on the wire) |
 | Sandbox | The Flatpak already has `--share=network` for the companion dashboard |
 
 The Steam build includes direct connect too. That is what lets a Steam

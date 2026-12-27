@@ -143,6 +143,13 @@ impl Shell {
         self.screen = Screen::Title;
     }
 
+    /// Open trainer pairing from the title, as the **Trainer** row does.
+    ///
+    /// Used when a remembered trainer never appears. Back returns to that row.
+    pub fn open_trainer_pairing(&mut self) -> ShellEffect {
+        self.open_title_row(TitleRow::Trainer)
+    }
+
     /// Move the highlight when the pointer is over a row.
     pub fn hover(&mut self, index: usize) {
         match self.screen {
@@ -659,7 +666,7 @@ impl Shell {
                 "Workout",
                 &self.workout_rows,
                 self.workout_index,
-                "Free ride, a plan, or a workout. Accept selects it for your next ride.",
+                "Free ride, FTP test, a plan, or a workout. Accept selects it for your next ride.",
             ),
             Screen::Riding | Screen::Settings => ShellView {
                 screen: self.screen,
@@ -1051,6 +1058,7 @@ impl Shell {
                 self.title_index = 0;
                 return match entry {
                     WorkoutEntry::FreeRide => ShellEffect::SelectWorkout(None),
+                    WorkoutEntry::FtpTest => ShellEffect::StartFtpTest,
                     WorkoutEntry::Plan(id) => ShellEffect::SelectPlan(id),
                     WorkoutEntry::Workout(id) => ShellEffect::SelectWorkout(Some(id)),
                 };
@@ -1197,8 +1205,8 @@ impl Shell {
                 TitleEntry::Row(TitleRow::CastTv) => row("Cast to TV", &self.cast_glance),
                 TitleEntry::Row(TitleRow::RiderBike) => indent_row("Rider & bike", &rider_glance),
                 TitleEntry::Row(TitleRow::RideTogether) => row("Ride together", ""),
-                TitleEntry::Row(TitleRow::Trainer) => indent_row("Trainer", trainer),
-                TitleEntry::Row(TitleRow::HeartRate) => indent_row("Heart rate", heart),
+                TitleEntry::Row(TitleRow::Trainer) => row("Trainer", trainer),
+                TitleEntry::Row(TitleRow::HeartRate) => row("Heart rate", heart),
                 TitleEntry::Row(TitleRow::Progress) => indent_row("Progress", ""),
                 TitleEntry::Row(TitleRow::Metrics) => indent_row("Metrics", ""),
                 TitleEntry::Row(TitleRow::Trends) => indent_row("Trends", ""),

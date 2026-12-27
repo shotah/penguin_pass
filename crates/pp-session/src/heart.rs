@@ -85,3 +85,64 @@ pub(crate) fn strap_bpm_u8(link: &dyn HeartRateLink) -> Option<u8> {
 pub(crate) fn is_connected(state: &ConnectionState) -> bool {
     matches!(state, ConnectionState::Connected)
 }
+
+/// Settings menu line for the heart-rate row and strap list header.
+///
+/// When `radio_expected` is false (`--no-bluetooth`), the UI must not claim a
+/// scan is in progress.
+#[must_use]
+pub fn menu_line(state: ConnectionState, name: Option<&str>, radio_expected: bool) -> String {
+    if !radio_expected {
+        return match state {
+            ConnectionState::Connected => name
+                .map(ToOwned::to_owned)
+                .unwrap_or_else(|| "Connected".to_owned()),
+            ConnectionState::Failed(reason) => reason,
+            _ => "Bluetooth unavailable".to_owned(),
+        };
+    }
+    match state {
+        ConnectionState::Scanning => "Scanning".to_owned(),
+        ConnectionState::Connecting => "Connecting".to_owned(),
+        ConnectionState::Connected => name
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| "Connected".to_owned()),
+        ConnectionState::Failed(reason) => reason,
+        ConnectionState::Disconnected => "Not paired".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pp_trainer::ConnectionState;
+
+    #[test]
+    fn menu_line_without_radio_never_claims_scan() {
+        assert_eq!(
+            menu_line(ConnectionState::Scanning, None, false),
+            "Bluetooth unavailable"
+        );
+        assert_eq!(
+            menu_line(ConnectionState::Connecting, None, false),
+            "Bluetooth unavailable"
+        );
+        assert_eq!(
+            menu_line(ConnectionState::Disconnected, None, false),
+            "Bluetooth unavailable"
+        );
+    }
+
+    #[test]
+    fn menu_line_keeps_connected_strap_name_without_radio() {
+        assert_eq!(
+            menu_line(ConnectionState::Connected, Some("HRM-Dual"), false),
+            "HRM-Dual"
+        );
+    }
+
+    #[test]
+    fn menu_line_with_radio_reports_scanning() {
+        assert_eq!(menu_line(ConnectionState::Scanning, None, true), "Scanning");
+    }
+}

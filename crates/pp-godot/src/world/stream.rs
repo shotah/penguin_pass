@@ -31,6 +31,9 @@ const FIELD_REFRESH_M: f64 = 768.0;
 const FIELD_PAD_M: f64 = 192.0;
 /// Rebuild when the rider window is within one chunk of the sampled field span.
 const FIELD_COVERAGE_SAFETY_M: f64 = 128.0;
+/// Extra metres baked past the coverage window so a rest pose is not stale
+/// and a moving rider is not rebuilding every frame.
+const FIELD_COVERAGE_HYSTERESIS_M: f64 = 256.0;
 /// Mid-ride field slides mark loaded chunks dirty; remesh a few per frame.
 const REMESH_BUDGET: usize = 2;
 const REMESH_BUDGET_WITH_LOADS: usize = 1;
@@ -110,8 +113,7 @@ impl EndlessWorld {
 
         let cfg = PlannerConfig::from_view_distance_m(view_distance_m);
         let dist = rider_distance_m.max(0.0);
-        let from_m = (dist - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
-        let to_m = dist + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
+        let (from_m, to_m) = field_sample_window(dist, &cfg);
         let coords = prepared.primed_coords.clone();
         let chunks = upload::upload_endless_primeds(
             parent,
@@ -173,8 +175,7 @@ impl EndlessWorld {
     ) -> Self {
         let cfg = PlannerConfig::from_view_distance_m(view_distance_m);
         let dist = rider_distance_m.max(0.0);
-        let from_m = (dist - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
-        let to_m = dist + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
+        let (from_m, to_m) = field_sample_window(dist, &cfg);
         Self {
             route,
             planner,
@@ -250,8 +251,7 @@ impl EndlessWorld {
         prime: bool,
         cfg: &PlannerConfig,
     ) {
-        let from_m = (dist_m - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
-        let to_m = dist_m + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
+        let (from_m, to_m) = field_sample_window(dist_m, cfg);
         let samples = sample_path_window(self.route.as_ref(), from_m, to_m);
         let stream_bake_reach_m = cfg.lookahead_m as f32;
         self.field = field_from_samples_streaming(&samples, theme, stream_bake_reach_m);
@@ -439,6 +439,13 @@ fn field_coverage_window(dist_m: f64, cfg: &PlannerConfig) -> (f64, f64) {
     let need_from = (dist_m - cfg.lookbehind_m - cfg.unload_margin_m - FIELD_PAD_M).max(0.0);
     let need_to = dist_m + cfg.lookahead_m + cfg.unload_margin_m + FIELD_PAD_M;
     (need_from, need_to)
+}
+
+/// Sample span baked into the sliding `Field`: coverage plus slack and travel hysteresis.
+fn field_sample_window(dist_m: f64, cfg: &PlannerConfig) -> (f64, f64) {
+    let (need_from, need_to) = field_coverage_window(dist_m, cfg);
+    let pad = FIELD_COVERAGE_SAFETY_M + FIELD_COVERAGE_HYSTERESIS_M;
+    ((need_from - pad).max(0.0), need_to + pad)
 }
 
 /// Whether the baked field sample no longer covers the streaming window.

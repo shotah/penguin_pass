@@ -55,8 +55,8 @@ theme-chosen stems (for example humid canopy air plus wildlife). No cowbell
 is scheduled.
 
 Desert-profile rides get a drier wind loop and a bed of cicadas with crickets
-under them. A hawk is scheduled the same way. No CC0 hawk call was found. The
-calls on Wikimedia Commons were CC-BY-SA, so they were not taken.
+under them. No scheduled desert one-shot ships yet. Commons hawk calls were
+CC-BY-SA, so no hawk clip was added.
 
 The tyre hum and the drivetrain whirr are computed (pitch and level follow
 speed, cadence, and power) and written to the log. No CC0 recording of

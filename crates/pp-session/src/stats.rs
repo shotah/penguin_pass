@@ -48,6 +48,12 @@ pub struct RideSummary {
     /// both the energy and the time, so a gap is not stored as 0 W.
     /// `0.0` when power was never known.
     pub average_power_w: f32,
+    /// Mechanical work from known power, in joules.
+    ///
+    /// This is the same integral used for [`Self::average_power_w`]: known
+    /// zeros count, and time while the trainer link is down is left out.
+    /// `0.0` when power was never known.
+    pub energy_j: f64,
     /// Highest 1-second average power, in watts.
     ///
     /// A single sample cannot set this. The 1-second window has to be full.
@@ -63,8 +69,18 @@ pub struct RideSummary {
     pub average_heart_rate_bpm: Option<f32>,
     /// Highest heart rate seen, in beats per minute, under the same rule.
     pub max_heart_rate_bpm: Option<u8>,
+    /// Seconds in heart-rate zones 1 through 5 when the strap and zones were known.
+    ///
+    /// `None` unless the same coverage rule as [`Self::average_heart_rate_bpm`]
+    /// holds and a zone table can be built from measured anchors or an observed
+    /// strap peak. Heart rate never rewrites FTP.
+    pub heart_zone_s: Option<[f32; 5]>,
     /// Lap records, including the lap in progress when the ride has not ended.
     pub laps: Vec<LapRecord>,
+    /// Laps whose start line was crossed.
+    ///
+    /// A lap closed only because the ride ended does not count.
+    pub completed_laps: u32,
     /// Fish collected on this ride.
     pub fish: u32,
     /// Longest run of fish collected without a miss.
@@ -118,6 +134,7 @@ pub(crate) struct RideStats {
     closed: Vec<LapRecord>,
     open: Option<OpenLap>,
     open_lap: u32,
+    line_crossed_laps: u32,
     ended: bool,
 }
 
@@ -138,6 +155,7 @@ impl RideStats {
             closed: Vec::new(),
             open: None,
             open_lap: 0,
+            line_crossed_laps: 0,
             ended: false,
         }
     }
@@ -223,12 +241,15 @@ impl RideStats {
             } else {
                 0.0
             },
+            energy_j: self.energy,
             max_power_w: self.max_power_w,
             average_cadence_rpm: (self.cadence_time > 0.0)
                 .then(|| (self.cadence_sum / self.cadence_time) as f32),
             average_heart_rate_bpm: heart_ok.then(|| (self.heart_sum / self.heart_time) as f32),
             max_heart_rate_bpm: heart_ok.then_some(self.max_heart).flatten(),
+            heart_zone_s: None,
             laps,
+            completed_laps: self.line_crossed_laps,
             fish: 0,
             best_combo: 0,
             segments: Vec::new(),
@@ -263,6 +284,7 @@ impl RideStats {
         let record = record?;
         let time_s = record.time_s;
         self.closed.push(record);
+        self.line_crossed_laps += 1;
         Some(RideEvent::LapCompleted {
             lap: finished,
             time_s,
@@ -302,8 +324,82 @@ impl RideStats {
     }
 }
 
+impl RideSummary {
+    /// Kilocalories from [`Self::energy_j`].
+    ///
+    /// Cycling shortcut: 1 kJ of mechanical work is about 1 kcal.
+    #[must_use]
+    pub fn energy_kcal(&self) -> f32 {
+        energy_kcal_from_j(self.energy_j)
+    }
+}
+
+/// Convert joules of ride work to kilocalories.
+///
+/// 1 kJ of mechanical work is about 1 kcal. A non-finite or negative value
+/// is treated as no work.
+#[must_use]
+pub fn energy_kcal_from_j(energy_j: f64) -> f32 {
+    if !energy_j.is_finite() || energy_j <= 0.0 {
+        0.0
+    } else {
+        (energy_j / 1000.0) as f32
+    }
+}
+
 impl Default for RideStats {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pp_core::Telemetry;
+
+    use super::RideStats;
+
+    fn frame(elapsed_s: f64) -> Telemetry {
+        Telemetry {
+            elapsed_s,
+            ..Telemetry::default()
+        }
+    }
+
+    #[test]
+    fn summary_reports_heart_rate_when_strap_covers_ride() {
+        let mut stats = RideStats::new();
+        for _ in 0..20 {
+            stats.record(1.0, &frame(20.0), None, None, Some(140), None);
+        }
+        stats.record(1.0, &frame(20.0), None, None, Some(155), None);
+        let summary = stats.summary(&frame(21.0));
+        let avg = summary
+            .average_heart_rate_bpm
+            .expect("strap-covered ride should report average heart rate");
+        assert!((avg - 140.71).abs() < 0.1, "{avg}");
+        assert_eq!(summary.max_heart_rate_bpm, Some(155));
+    }
+
+    #[test]
+    fn summary_omits_heart_rate_without_strap() {
+        let mut stats = RideStats::new();
+        for _ in 0..20 {
+            stats.record(1.0, &frame(20.0), Some(200.0), Some(90.0), None, None);
+        }
+        let summary = stats.summary(&frame(20.0));
+        assert!(summary.average_heart_rate_bpm.is_none());
+        assert!(summary.max_heart_rate_bpm.is_none());
+
+        let mut brief = RideStats::new();
+        for _ in 0..3 {
+            brief.record(1.0, &frame(60.0), None, None, Some(120), None);
+        }
+        let summary = brief.summary(&frame(60.0));
+        assert!(
+            summary.average_heart_rate_bpm.is_none(),
+            "under 5 s of strap time must not invent heart-rate totals"
+        );
+        assert!(summary.max_heart_rate_bpm.is_none());
     }
 }

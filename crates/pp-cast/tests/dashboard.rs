@@ -180,6 +180,7 @@ async fn dashboard_html_lists_the_tiles() {
         "Lap",
         "Elapsed",
         "Elevation",
+        "Energy",
     ] {
         assert!(html.contains(label), "missing tile label {label}");
     }
@@ -433,6 +434,7 @@ fn sample_status() -> RideStatus {
         link: LinkPhase::Connected,
         resistance: Some(ResistanceMode::Controlled),
         power_3s_w: Some(345.0),
+        energy_kcal: Some(412.0),
         ..RideStatus::default()
     }
 }
@@ -719,6 +721,7 @@ fn legacy_status_json_defaults_the_new_fields() {
             link: LinkPhase::Connected,
             resistance: Some(ResistanceMode::Controlled),
             power_3s_w: Some(200.0),
+            energy_kcal: None,
             ..RideStatus::default()
         }
     );
@@ -729,6 +732,7 @@ fn legacy_status_json_defaults_the_new_fields() {
     assert!(status.fish_combo.is_none());
     assert!(status.active_powerup.is_none());
     assert!(!status.course_reversed);
+    assert!(status.energy_kcal.is_none());
 
     let explicit_nulls = r#"{
         "ftp_w": null,
@@ -760,6 +764,7 @@ fn populated_status_json_round_trips() {
     assert!(json.contains("\"fish_collected\":12"));
     assert!(json.contains("\"fish_combo\":4"));
     assert!(json.contains("\"course_reversed\":true"));
+    assert!(json.contains("\"energy_kcal\":412.0"));
     assert!(json.contains("\"name\":\"Feather\""));
     assert!(json.contains("\"name\":\"Sweet spot\""));
     assert!(json.contains("\"name\":\"Summit climb\""));

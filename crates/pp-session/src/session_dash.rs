@@ -141,6 +141,7 @@ impl Session {
                 ResistanceMode::ReadingOnly => pp_cast::ResistanceMode::ReadingOnly,
             }),
             power_3s_w: self.power.average_3s(self.clock_s),
+            energy_kcal: Some(self.summary().energy_kcal()),
             workout: self.cast_workout(),
             segment: view.active_segment.as_ref().map(cast_segment),
             draft_saving_pct: (draft > 0).then_some(draft),

@@ -4,7 +4,7 @@ Coaching personalizes pacing, sprinting, heart-rate zones, and structured traini
 
 FTP alone is not enough to prescribe intervals. Two riders with the same 220 W FTP can have very different 5 s and 15 s sprint power, 1–5 min VO2 capacity, anaerobic repeatability, and heart-rate ranges. The goal is to adapt workouts and in-ride feedback to that individual curve automatically, using files beside `settings.toml`, with no account and no external sports-science service.
 
-What ships when is in [Crate ownership and phased rollout](#crate-ownership-and-phased-rollout). Symbols named below that are not in the tree yet are the planned home in the crate listed there.
+What ships today versus what is still open is in [Implementation status](#implementation-status) and [Crate ownership and phased rollout](#crate-ownership-and-phased-rollout).
 
 ## Why FTP alone is not enough
 
@@ -48,7 +48,7 @@ P(t) = CP + W′ / t
 - `CP ≈ 0.95 × ftp_w`
 - `W′ ≈ 15–20 kJ` (clamped by rider mass when weight is known)
 
-The fitted CP and W′ are written back to `coach.toml` whenever a new peak improves the curve or the fit stability checks pass.
+Fitted CP and W′ are derived from the stored peaks whenever the profile loads or the ride snapshot refreshes; only the peak curve is persisted.
 
 ### Rider phenotype
 
@@ -61,7 +61,7 @@ A lightweight tag describes how targets should scale for anaerobic work. It is d
 | All-rounder | Balanced 5 s, 1 min, and 20 min vs CP |
 | Climber / Diesel | High `peak_20m / CP` or `peak_60m / CP` relative to sprint |
 
-Workout steps that today use a fixed `% FTP` for sprints or 30/30s (see built-ins in `docs/workouts.md`) can instead use `peak_5s`, `peak_1m`, and phenotype when Phase 3 is live. Threshold and sweet-spot blocks stay on FTP fractions.
+When a structured workout starts, `personalize_workout` in `pp-workout` already scales hard intervals and sprints from `peak_5s`, `peak_1m`, and related peaks. Threshold and sweet-spot blocks stay on FTP fractions.
 
 ### Live W′ balance
 
@@ -90,7 +90,7 @@ After efforts that matter for the curve, coaching compares new peaks to stored v
 - Completed **ramp test** workout → existing 75 % rule from `pp-workout` (`docs/workouts.md`)
 - Any duration **personal record** on the peak curve
 
-The ride summary can offer a one-click FTP update into `settings.toml`. The prompt is opt-in; nothing writes FTP without confirmation.
+The ride summary can offer a one-click FTP update into `settings.toml`. The prompt is opt-in; nothing writes FTP without confirmation. Unsaved virtual rides (keyboard / fake trainer without `--track-simulated`) never show that row; breakthrough peaks from those rides are not merged into `coach.toml` either.
 
 ## Personalized heart-rate zones and cardiac drift
 
@@ -138,6 +138,10 @@ Five zones: **Z1 Recovery**, **Z2 Aerobic / Endurance**, **Z3 Tempo**, **Z4 Thre
 
 `pp-session` computes the active table once per settings load. `pp-view` formats zone names and colours for the console and Metrics profile. `pp-cast` can mirror HR zone on the companion dashboard when HR is present.
 
+FTP stays a power number. Heart rate does not rewrite FTP, suggested FTP, or the ramp-test estimate. The strap reports how hard the ride was: average and max heart rate, time in each HR zone, decoupling, and efficiency factor.
+
+Time in zone is counted from strap samples on the ride clock. Seconds land in Z1–Z5 using the same priority as the live table: LTHR, then Karvonen from resting and max, then percent of max HR. When those anchors are missing, a clean 5 s strap peak from this ride or a stored observed peak may open the max-HR table. Age is not an input, and `220 − age` is never used. If the strap was absent, too brief, or no zone table can be built, zone time stays empty.
+
 ### Aerobic decoupling (Pa:Hr)
 
 For steady efforts **≥ 30 min** with both power and HR from the strap:
@@ -153,11 +157,13 @@ decoupling   = (Pa:Hr_second - Pa:Hr_first) / Pa:Hr_first
 | &lt; 5 % | Strong aerobic endurance at that intensity |
 | &gt; 8 % | Fatigue, heat, dehydration, or intensity above aerobic base |
 
-Decoupling is computed at ride end and stored in `coach.toml` rollups for Metrics. It does not alter physics.
+Decoupling is computed at ride end, stored on the matching `recent_rides` entry when the ride persists, and shown on the ride summary when the effort qualifies. It does not alter physics.
 
 ## Recent rides and training trends
 
-Each finished ride appends one entry to `recent_rides` in `coach.toml`. The vector is chronological (oldest first) and capped at **20** rides. Every entry carries the finish date, course name, moving time, distance, ascent, average and max power, optional strap heart rate, optional estimated **TSS**, optional **EF** (average power divided by average heart rate when both are usable), decoupling on long steady efforts, and per-ride peak snapshots used to refresh the lifetime curve.
+Each finished ride appends one entry to `recent_rides` in `coach.toml`. The vector is chronological (oldest first) and capped at **20** rides. Every entry carries the finish date, course name, moving time, distance, ascent, average and max power, optional strap average and max heart rate, optional time in HR zones, optional estimated **TSS**, optional **EF** (average power divided by average heart rate when both are usable), decoupling on long steady efforts, and per-ride peak snapshots used to refresh the lifetime curve.
+
+After a strap ride, the ride summary keeps **Avg heart rate** and **Max heart rate** and adds **HR time in zone**. **Trends** recent-ride lines show average and max heart rate when both were logged, and **Last HR zones** when the latest strap ride stored zone time. **Metrics** Physiology shows the same last-ride zone time. Rides without a strap omit those heart-rate lines.
 
 `compute_trends` in `pp-session` walks the last rides and compares the recent half-window to the one before it on average power, TSS, EF, and heart rate. The result is a [`TrendDirection`](crates/pp-session/src/coach.rs) (`Building`, `Steady`, `Easing`, or `NeedMoreRides`), a one-line headline, and rolling volume totals. `Session::coach_snapshot()` exposes that summary together with `recent_rides` for the title **Trends** screen and the bar chart in `pp-godot`.
 
@@ -182,11 +188,11 @@ Each plan assumes **3–4 rides per week**: three build weeks and one recovery t
 
 `coach.toml` holds:
 
-- Active plan id and start date
-- Completed session ids and timestamps
-- Weekly **TSS** and **time-in-zone** rollups (power zones from FTP; HR zones when configured)
+- Lifetime peak curve and optional observed max heart rate
+- Active plan id and completed session indices for that plan
+- `recent_rides` (chronological, capped), including optional per-ride average and max heart rate, HR zone seconds, **TSS**, **EF**, and decoupling
 
-Corrupt or missing `coach.toml` loads an empty profile; peaks and plans rebuild from rides.
+Plan start dates, session timestamps, and weekly time-in-zone rollups are not persisted yet. Per-ride zone time lives on each `recent_rides` entry. TSS and trend headlines are computed from `recent_rides` when the **Trends** screen loads. Corrupt or missing `coach.toml` loads an empty profile; peaks and plans rebuild from rides.
 
 ### In-game Training Plans picker
 
@@ -203,22 +209,39 @@ When the selected workout matches the plan’s next session, the title row reads
 
 While a structured workout runs (`WorkoutRun` in the session, same ERG path as today):
 
-- **Interval countdown**: audio ticks at 5, 4, 3, 2, 1 s before hard steps (existing sfx bus; levels in `docs/sound.md`)
-- **Zone hints**: cadence, power zone, and HR zone strings when the step's `textevent` cues are empty and coaching has a better individual target
-- **W′ matchbook on the console**: when measured power is present and W′ balance has dropped below **96%** of capacity, the ride console draws a compact bar and `W′ {n}%` label beside the power column (green ≥ 50%, amber 25–49%, red below 25%). Hidden during calm Z1–Z3 cruising at full capacity.
-- **Climb pacing**: when grade and W′ balance imply unsustainable power, a short console hint (additional copy in Phase 3)
+- **Step ending soon** *(live)*: when more than five seconds remain in a step, `WorkoutRun` emits `StepEndingSoon` once at the five-second mark. The HUD shows a short toast (`{n} s left in this step`), and the coach announcer can play a **workout_soon** line when voice is enabled ([`voice.md`](voice.md)). Per-second 5–4–3–2–1 sfx ticks are not wired yet.
+- **Zone hints** *(open)*: power and HR zone tags already colour the console from live telemetry; extra cadence or zone copy when a step's `textevent` is empty is not implemented.
+- **W′ matchbook on the console** *(live)*: when measured power is present and W′ balance has dropped below **96%** of capacity, the ride console draws a compact bar and `W′ {n}%` label beside the power column (green ≥ 50%, amber 25–49%, red below 25%). Hidden during calm Z1–Z3 cruising at full capacity.
+- **Climb pacing from W′** *(open)*: grade-aware console hints when W′ balance is low are not implemented yet (segment and grade voice cues are separate; see [`voice.md`](voice.md)).
 
 Cues are suggestions only. They never change ERG target watts except through the workout plan the rider already selected.
 
 Spoken encouragement (coach announcer, baked clips, Off / Male / Male reduced / Female / Female reduced) is separate from console and HUD copy; see [voice.md](voice.md). Workout steps can speak a short hard, easy, or finish line from [`godot/assets/sfx/voice/voice-cues.json`](../godot/assets/sfx/voice/voice-cues.json). Workout `textevent` strings stay on the console.
 
+## Implementation status
+
+**Live today**
+
+- Phase 1 physiology: HR anchors on `Settings`, `heart_zone` on the console, peak curve in `coach.toml`, live CP/W′ and phenotype on Metrics, decoupling on the ride summary when the effort qualifies. A strap ride leaves average HR, max HR, and zone time on the summary and the ride log.
+- Structured training: four built-in `TrainingPlan` calendars, **Workout** picker rows, active-plan progress, auto-select of the next session workout when a plan is accepted, plan-aware **Workout** subtitle when that session is selected, session completion when the planned workout finishes.
+- Breakthrough FTP: ride summary extra row **Use {n} W as FTP** after a strong 20-minute peak or ramp-test result (opt-in via `AcceptFtp`).
+- Live W′ matchbook on the ride console; `personalize_workout` when a structured workout starts.
+- Title **Trends** screen: `compute_trends` headline, chart, and recent-ride log (includes TSS, EF, average and max heart rate, and last-ride HR zone time when logged).
+
+**Still open**
+
+- A dedicated title row named **Today's workout** (today the plan context lives on the existing **Workout** row subtitle only).
+- Per-second interval countdown sfx before hard steps; coaching zone-hint copy when `textevent` is empty.
+- Climb pacing console hints tied to grade and W′ balance.
+- Persisted plan start date, session timestamps, and weekly time-in-zone rollups on Metrics.
+
 ## Crate ownership and phased rollout
 
 | Phase | Scope | Code home |
 | --- | --- | --- |
-| **1 — Physiology and zones** *(implemented)* | HR zone fields on `Settings`; `heart_zone` beside `power_zone`; peak curve + CP/W′ in `coach.toml`; live HR zone colour on the console; Metrics profile summary (phenotype, CP, W′, peaks) | `pp-workout/src/plan.rs`; `pp-session/src/{settings,zones,coach,group,session}.rs`; `pp-view/src/{console,shell,menu}.rs`; `pp-godot/src/{hud,menu,game}.rs` |
-| **2 — Training plans and live cues** | `TrainingPlan` and built-in calendars; title row **Today's workout**; interval countdown cues; opt-in FTP breakthrough on summary | `pp-workout/src/plan.rs`, `pp-session` plan runner hook in `group.rs`, `pp-view/src/shell/`, `pp-view/src/extras.rs`, Godot title and summary |
-| **3 — Live pacing and adaptive workouts** | W′ balance gauge on climbs and sprints; sprint and anaerobic step scaling from the peak curve; weekly TSS and time-in-zone trends on Metrics | `pp-session/src/coach.rs`, `pp-view/src/hud.rs` and `console.rs`, `pp-workout` intensity helpers |
+| **1 — Physiology and zones** *(implemented)* | HR zone fields on `Settings`; `heart_zone` beside `power_zone`; peak curve in `coach.toml`; live CP/W′ fit; live HR zone colour on the console; Metrics physiology summary (phenotype, CP, W′, peaks) | `pp-workout/src/plan.rs`; `pp-session/src/{settings,zones,coach,group,session}.rs`; `pp-view/src/{console,shell,menu}.rs`; `pp-godot/src/{hud,menu,game}.rs` |
+| **2 — Training plans and live cues** *(mostly implemented)* | Built-in `TrainingPlan` calendars; **Workout** picker and plan-aware subtitle; `StepEndingSoon` toast and optional **workout_soon** voice; opt-in FTP on summary. **Open:** **Today's workout** title row; 5–4–3–2–1 interval sfx; empty-`textevent` zone hints | `pp-workout/src/plan.rs`; `pp-session` plan hooks in `coach.rs` and `session_play.rs`; `pp-view/src/shell/` and `extras.rs`; `pp-godot/src/game/shell.rs` |
+| **3 — Live pacing and adaptive workouts** *(partial)* | W′ matchbook on the console; `personalize_workout` from the peak curve; **Trends** load and physiology trends from `recent_rides`. **Open:** climb pacing hints from grade + W′; weekly time-in-zone rollups | `pp-session/src/coach.rs`; `pp-view/src/console.rs` and `shell/rows.rs`; `pp-workout/src/plan.rs` (`personalize_workout`) |
 
 `pp-workout` stays free of Godot and Bluetooth. `pp-session` does not depend on `pp-godot`. Coaching state loads and saves on the same background pattern as `settings.toml` and `records.toml`: the frame loop only reads atomics and snapshots filled on tick.
 
@@ -227,7 +250,7 @@ Spoken encouragement (coach announcer, baked clips, Off / Male / Male reduced / 
 | File | Written by |
 | --- | --- |
 | `settings.toml` | `settings.rs` — includes `ftp_w` and optional HR anchors |
-| `coach.toml` | `coach.rs` — peaks, CP, W′, W′ balance snapshot, plan state, decoupling rollups, `recent_rides` (last 20) and trend aggregates |
+| `coach.toml` | `coach.rs` — peaks, observed max HR, active plan id, completed session indices, `recent_rides` (capped log with optional average and max heart rate, HR zone seconds, TSS, EF, decoupling) |
 | `workouts/*.zwo` | Player — unchanged import path |
 
 ### Testing

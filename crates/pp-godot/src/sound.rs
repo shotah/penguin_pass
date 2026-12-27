@@ -282,12 +282,8 @@ impl SoundPlayer {
                 }
                 None => {
                     self.streams.push(None);
-                    if clip.required() {
-                        self.files_missing += 1;
-                        eprintln!("PENGUIN_PASS_SOUND missing {}", clip.file());
-                    } else {
-                        eprintln!("PENGUIN_PASS_SOUND optional-missing {}", clip.file());
-                    }
+                    self.files_missing += 1;
+                    eprintln!("PENGUIN_PASS_SOUND missing {}", clip.file());
                 }
             }
         }

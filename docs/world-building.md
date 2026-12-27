@@ -143,7 +143,9 @@ Asset manifests live under `godot/assets/manifests/`. Course packs live under
    outside 192 m, O(1) zone weights. Crates that evaluate height on the load
    path keep `opt-level = 3` in dev.
 2. **Off-thread bake, budgeted upload, `staging_world` swap.** Closed courses
-   prime a start window and backdrop, then stream the lap (**N2**).
+   prime a start window and backdrop, then stream the lap (**N2**). Endless
+   `Field` samples cover the rider window plus slack, so `EndlessWorld::tick`
+   does not rebuild the field on every title frame.
 3. **`chunk_seed`, planner hysteresis, scatter checksum gates.**
 4. **Declarative `route.json`.** Zones, landmarks, rivers, water table,
    galleries, crossings, surfaces, named segments, branch roads, horizon
@@ -420,7 +422,9 @@ Close these using owner decisions in Section 13 and open slices **N3–N7**
 3. **Endless Road is thin (N3, N5).** Streamed terrain, scatter, and ribbon;
    no landmarks, climb cues, or horizon/backdrop. `CourseChoice::Endless`
    still reports theme `alpine`. Mid-ride `Field` slides still run on the
-   ride thread (`EndlessWorld::rebuild_field`).
+   ride thread (`EndlessWorld::rebuild_field`). The baked sample window
+   keeps coverage slack so a title rest pose does not slide the field every
+   frame.
 4. **Endless and generator theme coverage.** The generator card can pick theme
    and distance; Endless does not yet honour a non-alpine theme or carry a
    horizon recipe.

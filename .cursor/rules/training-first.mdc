@@ -1,0 +1,35 @@
+---
+description: Penguin Pass is a real indoor workout, not a play-first game
+alwaysApply: true
+---
+
+# Training first
+
+Penguin Pass is for a real workout. The rider pairs a smart trainer,
+puts down kilometres, and sweats. The world, HUD, and cameras exist so
+that ride can last an hour. They serve the training.
+
+Keyboard power, `--fake-trainer`, and `--no-bluetooth` are for tests
+and development. Do not design player features around simulation. Do
+not save, score, or coach from a virtual ride unless a developer flag
+asked for that.
+
+Judge a change by the rider on the bike:
+
+- Can they see power, grade, and the road while working hard?
+- Does the trainer follow the hill?
+- Does the ride record honest distance, time, and effort?
+- Does a workout, ERG block, or climb stay usable for the whole effort?
+
+Arcade fish, powerups, and toy unlocks stay optional. They must not
+change the meaning of a training ride, a segment best, or a saved FIT.
+
+```text
+# ❌ BAD — treat the product as a demo game
+Add a player toggle so keyboard rides save FIT files and badges.
+Lead the review with fish, kits, and “fun”.
+
+# ✅ GOOD — treat the product as a trainer
+Keep virtual rides unsaved. Fix pairing, grade, recording, and the
+hour-long ride picture first.
+```

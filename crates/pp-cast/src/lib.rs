@@ -4,7 +4,8 @@
 //! [`pp_core::Telemetry`]. A browser on the same network opens one of the
 //! URLs from [`CastServer::urls`] and renders power, speed, and the lap
 //! profile in couch-readable type. Optional status can also show a workout,
-//! a timed segment, draft, fish, a powerup, and a reversed course.
+//! a timed segment, draft, fish, a powerup, a reversed course, and ride
+//! energy in kcal. Power stays the hero number.
 //!
 //! [`CastServer::start`] binds the socket and serves it on a background
 //! thread. [`CastServer::publish`] only stores the newest snapshot, so a

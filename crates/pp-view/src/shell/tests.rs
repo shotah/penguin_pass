@@ -4,11 +4,13 @@ use crate::menu::{Action, Command, MainRow, Snapshot};
 use crate::shell::{
     CourseCard, CourseLoadStage, METRICS_ROW_CAP, MetricsEffort, MetricsRecord, MetricsSnapshot,
     Screen, ShellEffect, ShellNet, WorkoutEntry, course_card_facts, course_loading_banner,
-    generator_field_row, metrics_rows, plan_workout_rows, summary_rows, trends_chart, trends_rows,
+    course_picker_blurb_wrap_width, course_picker_columns, course_picker_inner_width_at_design,
+    course_picker_name_fits, ftp_test_title, generator_field_row, metrics_rows, plan_workout_rows,
+    summary_ftp_offer_w, summary_lap_row, summary_rows, trends_chart, trends_rows,
 };
 use pp_session::{
-    CoachSnapshot, CriticalPower, GeneratorField, HeartProfile, PeakPowerCurve, RideLogEntry,
-    RideSummary, Settings, TrendDirection,
+    CoachSnapshot, CriticalPower, GeneratorField, HeartProfile, LapRecord, PeakPowerCurve,
+    RideLogEntry, RideSummary, Settings, TrendDirection,
 };
 
 fn title_view(shell: &Shell) -> crate::shell::ShellView {
@@ -64,6 +66,7 @@ fn snap() -> Snapshot {
         controller_status: crate::menu::ControllerStatus::default(),
         straps: Vec::new(),
         heart_line: String::new(),
+        heart_radio_expected: true,
         riders: Vec::new(),
         kits: Vec::new(),
         bikes: Vec::new(),
@@ -159,6 +162,8 @@ fn skip_title_starts_on_the_ride_and_back_does_nothing_on_the_title() {
             "Course",
             "Workout",
             "Cast to TV",
+            "Trainer",
+            "Heart rate",
             "Rider",
             "Ride together",
             "Stats",
@@ -178,7 +183,12 @@ fn skip_title_starts_on_the_ride_and_back_does_nothing_on_the_title() {
         .find(|row| row.label == "Rider")
         .expect("rider");
     assert_eq!(rider.detail, "Nils · Default");
-    assert!(view.rows.iter().all(|row| row.label != "Trainer"));
+    let trainer = view
+        .rows
+        .iter()
+        .find(|row| row.label == "Trainer")
+        .expect("trainer");
+    assert_eq!(trainer.detail, "Searching");
     assert!(view.rows.iter().all(|row| row.label != "Rider & bike"));
     assert_eq!(view.rows.last().expect("quit").label, "Quit");
 }
@@ -459,7 +469,7 @@ fn the_workout_picker_reaches_every_plan() {
     assert_eq!(view.selected, 15);
     assert_eq!(
         view.detail,
-        "Free ride, a plan, or a workout. Accept selects it for your next ride."
+        "Free ride, FTP test, a plan, or a workout. Accept selects it for your next ride."
     );
     assert!(view.rows[15].detail.contains("TSS"));
     assert!(view.rows[15].detail.contains("IF"));
@@ -589,6 +599,35 @@ fn generator_steppers_use_value_gap_rows() {
     let row = generator_field_row(GeneratorField::Theme, &draft);
     assert_eq!(row.label, "Theme");
     assert_eq!(row.detail, "◀ Alpine ▶");
+}
+
+#[test]
+fn course_picker_lists_longest_builtin_name_without_trimming_the_label() {
+    let inner = course_picker_inner_width_at_design();
+    let (list, _preview) = course_picker_columns(inner);
+    assert!(course_picker_name_fits(list, "Welcome to the Jungle"));
+    let mut shell = Shell::new(false);
+    shell.screen = Screen::Course;
+    let card = CourseCard {
+        name: "Welcome to the Jungle".to_owned(),
+        length_m: 12_000.0,
+        ascent_m: 280.0,
+        max_grade_pct: 8.0,
+        profile: vec![],
+        rerollable: false,
+        endless: false,
+        generator: false,
+    };
+    let view = shell.view("", "", "", std::slice::from_ref(&card), "", "");
+    assert_eq!(view.rows[0].label, "Welcome to the Jungle");
+    assert_eq!(view.rows[0].detail, course_card_facts(&card));
+}
+
+#[test]
+fn course_picker_blurb_wrap_width_matches_preview_column_at_design() {
+    let inner = course_picker_inner_width_at_design();
+    let (_list, preview) = course_picker_columns(inner);
+    assert!(course_picker_blurb_wrap_width(preview) >= 80.0);
 }
 
 #[test]
@@ -797,12 +836,56 @@ fn trends_rows_empty_one_and_six_rides() {
     assert!(rows[recent_six + 1].label.starts_with("11/25"));
     assert_eq!(rows[recent_six + 1].detail, "225W · 145bpm · 24.8km");
     assert!(rows[recent_six + 2].label.starts_with("11/24"));
+    assert!(rows.iter().all(|line| line.label != "Last HR zones"));
     assert!(
         rows.iter()
             .find(|line| line.label == "Recent volume")
             .unwrap()
             .detail
             .starts_with("148.8 km ·")
+    );
+}
+
+#[test]
+fn trends_and_metrics_show_strap_hr_and_zone_time() {
+    let mut ride = sample_log_ride(
+        "2026-12-02",
+        "Penguin Pass",
+        198.0,
+        Some(146.0),
+        Some(1.36),
+        Some(70.0),
+    );
+    ride.max_heart_rate_bpm = Some(171);
+    ride.heart_zone_s = Some([30.0, 1_200.0, 480.0, 90.0, 0.0]);
+    let coach = coach_from_rides(vec![ride]);
+    let trends = trends_rows(&coach);
+    let recent = trends
+        .iter()
+        .position(|line| line.label == "Recent rides")
+        .unwrap();
+    assert_eq!(trends[recent + 1].detail, "198W · 146/171bpm · 24.8km");
+    assert_eq!(
+        trends
+            .iter()
+            .find(|line| line.label == "Last HR zones")
+            .unwrap()
+            .detail,
+        "Z1 0:30 · Z2 20:00 · Z3 8:00 · Z4 1:30"
+    );
+
+    let snapshot = MetricsSnapshot {
+        coach: Some(coach),
+        ..Default::default()
+    };
+    let metrics = metrics_rows(&snapshot);
+    assert_eq!(
+        metrics
+            .iter()
+            .find(|line| line.label == "Last HR zones")
+            .unwrap()
+            .detail,
+        "Z1 0:30 · Z2 20:00 · Z3 8:00 · Z4 1:30"
     );
 }
 
@@ -981,6 +1064,7 @@ fn metrics_rows_physiology_when_coach_loaded() {
     assert_eq!(rows[physiology + 4].detail, "290 W · 245 W");
     assert_eq!(rows[physiology + 5].label, "Heart zones");
     assert!(rows[physiology + 5].detail.starts_with("Max HR ("));
+    assert!(rows.iter().all(|line| line.label != "Last HR zones"));
     let routes = rows.iter().position(|line| line.label == "Routes").unwrap();
     assert!(routes > physiology + 5);
 }
@@ -992,6 +1076,149 @@ fn metrics_rows_skips_physiology_without_coach() {
 }
 
 #[test]
+fn summary_ftp_offer_waits_for_saved_ride() {
+    let summary = RideSummary {
+        elapsed_s: 120.0,
+        moving_s: 120.0,
+        distance_m: 2_000.0,
+        ascent_m: 0.0,
+        average_power_w: 226.0,
+        energy_j: 0.0,
+        max_power_w: 280.0,
+        average_cadence_rpm: None,
+        average_heart_rate_bpm: None,
+        max_heart_rate_bpm: None,
+        heart_zone_s: None,
+        laps: Vec::new(),
+        completed_laps: 0,
+        fish: 0,
+        best_combo: 0,
+        segments: Vec::new(),
+        workout_result: None,
+        strava_uploaded: false,
+        decoupling_pct: None,
+        suggested_ftp_w: Some(226),
+    };
+    assert_eq!(summary_ftp_offer_w(&summary, false), None);
+    assert_eq!(summary_ftp_offer_w(&summary, true), Some(226));
+}
+
+#[test]
+fn saved_ramp_test_offers_the_ramp_ftp() {
+    let summary = RideSummary {
+        elapsed_s: 1_740.0,
+        moving_s: 1_740.0,
+        distance_m: 12_000.0,
+        ascent_m: 0.0,
+        average_power_w: 210.0,
+        energy_j: 0.0,
+        max_power_w: 320.0,
+        average_cadence_rpm: None,
+        average_heart_rate_bpm: None,
+        max_heart_rate_bpm: None,
+        heart_zone_s: None,
+        laps: Vec::new(),
+        completed_laps: 0,
+        fish: 0,
+        best_combo: 0,
+        segments: Vec::new(),
+        workout_result: Some(pp_session::WorkoutResult {
+            completed_s: 1_740.0,
+            planned_s: 1_740.0,
+            in_range_fraction: 0.9,
+            average_power_w: 210.0,
+            steps: Vec::new(),
+            ramp_test_ftp_w: Some(240.0),
+        }),
+        strava_uploaded: false,
+        decoupling_pct: None,
+        suggested_ftp_w: Some(200),
+    };
+    assert_eq!(summary_ftp_offer_w(&summary, false), None);
+    assert_eq!(summary_ftp_offer_w(&summary, true), Some(240));
+    let rows = summary_rows(&summary);
+    let estimated = rows
+        .iter()
+        .find(|line| line.label == "Estimated FTP")
+        .expect("ramp estimate");
+    assert_eq!(estimated.detail, "240 W");
+}
+
+#[test]
+fn summary_lap_row_labels_unfinished_vs_completed() {
+    let partial = RideSummary {
+        elapsed_s: 300.0,
+        moving_s: 280.0,
+        distance_m: 800.0,
+        ascent_m: 10.0,
+        average_power_w: 150.0,
+        energy_j: 0.0,
+        max_power_w: 200.0,
+        average_cadence_rpm: None,
+        average_heart_rate_bpm: None,
+        max_heart_rate_bpm: None,
+        heart_zone_s: None,
+        laps: vec![LapRecord {
+            lap: 1,
+            time_s: 300.0,
+            distance_m: 800.0,
+            average_power_w: 150.0,
+            average_speed_mps: 2.5,
+        }],
+        completed_laps: 0,
+        fish: 0,
+        best_combo: 0,
+        segments: Vec::new(),
+        workout_result: None,
+        strava_uploaded: false,
+        decoupling_pct: None,
+        suggested_ftp_w: None,
+    };
+    let row = summary_lap_row(&partial);
+    assert_eq!(row.label, "Current lap");
+    assert_eq!(row.detail, "1");
+
+    let finished_one = RideSummary {
+        completed_laps: 1,
+        ..partial.clone()
+    };
+    let row = summary_lap_row(&finished_one);
+    assert_eq!(row.label, "Laps");
+    assert_eq!(row.detail, "1 · best 5:00");
+
+    let on_lap_three = RideSummary {
+        completed_laps: 2,
+        laps: vec![
+            LapRecord {
+                lap: 1,
+                time_s: 754.0,
+                distance_m: 5_000.0,
+                average_power_w: 180.0,
+                average_speed_mps: 6.0,
+            },
+            LapRecord {
+                lap: 2,
+                time_s: 740.0,
+                distance_m: 5_000.0,
+                average_power_w: 185.0,
+                average_speed_mps: 6.2,
+            },
+            LapRecord {
+                lap: 3,
+                time_s: 120.0,
+                distance_m: 900.0,
+                average_power_w: 170.0,
+                average_speed_mps: 7.0,
+            },
+        ],
+        ..partial
+    };
+    let rows = summary_rows(&on_lap_three);
+    let lap_row = rows.iter().find(|line| line.label == "Laps").unwrap();
+    assert_eq!(lap_row.detail, "2 · best 12:20");
+}
+
+#[test]
 fn summary_rows_average_speed_uses_moving_time() {
     let summary = RideSummary {
         elapsed_s: 3600.0,
@@ -999,11 +1226,14 @@ fn summary_rows_average_speed_uses_moving_time() {
         distance_m: 10_000.0,
         ascent_m: 0.0,
         average_power_w: 150.0,
+        energy_j: 0.0,
         max_power_w: 250.0,
         average_cadence_rpm: None,
         average_heart_rate_bpm: None,
         max_heart_rate_bpm: None,
+        heart_zone_s: None,
         laps: Vec::new(),
+        completed_laps: 0,
         fish: 0,
         best_combo: 0,
         segments: Vec::new(),
@@ -1032,6 +1262,150 @@ fn summary_rows_average_speed_uses_moving_time() {
 }
 
 #[test]
+fn summary_rows_show_energy_as_kcal() {
+    let summary = RideSummary {
+        elapsed_s: 3600.0,
+        moving_s: 3600.0,
+        distance_m: 40_000.0,
+        ascent_m: 400.0,
+        average_power_w: 200.0,
+        energy_j: 720_000.0,
+        max_power_w: 400.0,
+        average_cadence_rpm: None,
+        average_heart_rate_bpm: None,
+        max_heart_rate_bpm: None,
+        heart_zone_s: None,
+        laps: Vec::new(),
+        completed_laps: 0,
+        fish: 0,
+        best_combo: 0,
+        segments: Vec::new(),
+        workout_result: None,
+        strava_uploaded: false,
+        decoupling_pct: None,
+        suggested_ftp_w: None,
+    };
+    let rows = summary_rows(&summary);
+    let energy = rows.iter().find(|line| line.label == "Energy").unwrap();
+    assert_eq!(energy.detail, "720 kcal");
+    assert!(rows.iter().any(|line| line.label == "Average power"));
+    assert!(rows.iter().any(|line| line.label == "Current lap"));
+}
+
+#[test]
+fn summary_rows_show_heart_rate_when_strap_totals_present() {
+    let summary = RideSummary {
+        elapsed_s: 120.0,
+        moving_s: 120.0,
+        distance_m: 5_000.0,
+        ascent_m: 50.0,
+        average_power_w: 180.0,
+        energy_j: 21_600.0,
+        max_power_w: 300.0,
+        average_cadence_rpm: None,
+        average_heart_rate_bpm: Some(142.0),
+        max_heart_rate_bpm: Some(168),
+        heart_zone_s: None,
+        laps: Vec::new(),
+        completed_laps: 0,
+        fish: 0,
+        best_combo: 0,
+        segments: Vec::new(),
+        workout_result: None,
+        strava_uploaded: false,
+        decoupling_pct: None,
+        suggested_ftp_w: None,
+    };
+    let rows = summary_rows(&summary);
+    assert_eq!(
+        rows.iter()
+            .find(|line| line.label == "Avg heart rate")
+            .unwrap()
+            .detail,
+        "142 bpm"
+    );
+    assert_eq!(
+        rows.iter()
+            .find(|line| line.label == "Max heart rate")
+            .unwrap()
+            .detail,
+        "168 bpm"
+    );
+    assert!(rows.iter().all(|line| line.label != "HR time in zone"));
+}
+
+#[test]
+fn summary_rows_show_heart_zone_time_when_present() {
+    let summary = RideSummary {
+        elapsed_s: 120.0,
+        moving_s: 120.0,
+        distance_m: 5_000.0,
+        ascent_m: 50.0,
+        average_power_w: 180.0,
+        energy_j: 21_600.0,
+        max_power_w: 300.0,
+        average_cadence_rpm: None,
+        average_heart_rate_bpm: Some(142.0),
+        max_heart_rate_bpm: Some(168),
+        heart_zone_s: Some([0.0, 72.0, 48.0, 0.0, 0.0]),
+        laps: Vec::new(),
+        completed_laps: 0,
+        fish: 0,
+        best_combo: 0,
+        segments: Vec::new(),
+        workout_result: None,
+        strava_uploaded: false,
+        decoupling_pct: None,
+        suggested_ftp_w: None,
+    };
+    let rows = summary_rows(&summary);
+    assert_eq!(
+        rows.iter()
+            .find(|line| line.label == "Avg heart rate")
+            .unwrap()
+            .detail,
+        "142 bpm"
+    );
+    assert_eq!(
+        rows.iter()
+            .find(|line| line.label == "HR time in zone")
+            .unwrap()
+            .detail,
+        "Z2 1:12 · Z3 0:48"
+    );
+}
+
+#[test]
+fn summary_rows_omit_heart_rate_without_strap_totals() {
+    let summary = RideSummary {
+        elapsed_s: 120.0,
+        moving_s: 120.0,
+        distance_m: 5_000.0,
+        ascent_m: 50.0,
+        average_power_w: 180.0,
+        energy_j: 21_600.0,
+        max_power_w: 300.0,
+        average_cadence_rpm: None,
+        average_heart_rate_bpm: None,
+        max_heart_rate_bpm: None,
+        heart_zone_s: None,
+        laps: Vec::new(),
+        completed_laps: 0,
+        fish: 0,
+        best_combo: 0,
+        segments: Vec::new(),
+        workout_result: None,
+        strava_uploaded: false,
+        decoupling_pct: None,
+        suggested_ftp_w: None,
+    };
+    let rows = summary_rows(&summary);
+    assert!(rows.iter().all(|line| line.label != "Avg heart rate"));
+    assert!(rows.iter().all(|line| line.label != "Max heart rate"));
+    assert!(rows.iter().all(|line| line.label != "HR time in zone"));
+}
+
+#[test]
 fn summary_rows_cardiac_drift_thresholds() {
     let mut summary = RideSummary {
         elapsed_s: 3600.0,
@@ -1039,11 +1413,14 @@ fn summary_rows_cardiac_drift_thresholds() {
         distance_m: 40_000.0,
         ascent_m: 500.0,
         average_power_w: 180.0,
+        energy_j: 0.0,
         max_power_w: 400.0,
         average_cadence_rpm: None,
         average_heart_rate_bpm: None,
         max_heart_rate_bpm: None,
+        heart_zone_s: None,
         laps: Vec::new(),
+        completed_laps: 0,
         fish: 0,
         best_combo: 0,
         segments: Vec::new(),
@@ -1161,10 +1538,12 @@ fn plan_workout_rows_show_active_progress_and_title() {
     let (rows, entries, title) =
         plan_workout_rows(Some("base-builder"), &[0], Some("endurance-20"), &workouts);
     assert_eq!(rows[0].label, "Free ride");
-    assert!(rows[1].label.starts_with("Plan · "));
-    assert!(rows[1].detail.contains("Active · Wk"));
+    assert_eq!(rows[1].label, "FTP test");
+    assert_eq!(entries[1], WorkoutEntry::FtpTest);
+    assert!(rows[2].label.starts_with("Plan · "));
+    assert!(rows[2].detail.contains("Active · Wk"));
     assert!(matches!(
-        &entries[1],
+        &entries[2],
         WorkoutEntry::Plan(Some(id)) if id == "base-builder"
     ));
     assert!(rows.iter().any(|r| r.label == "Leave training plan"));
@@ -1184,7 +1563,7 @@ fn workout_picker_plan_selection_emits_select_plan() {
     shell.set_workouts("Free ride", rows, entries);
     shell.screen = Screen::Workout;
     shell.course_index = 4;
-    shell.workout_index = 1;
+    shell.workout_index = 2;
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::SelectPlan(Some(id)) if id == "base-builder"
@@ -1214,6 +1593,44 @@ fn workout_picker_leave_plan_emits_select_plan_none() {
         ShellEffect::SelectPlan(None)
     ));
     assert_eq!(shell.course_index, 2);
+}
+
+#[test]
+fn workout_picker_ftp_test_starts_the_paired_protocol() {
+    let mut shell = Shell::new(false);
+    let workouts = vec![(
+        "Ramp test".to_owned(),
+        "29 min".to_owned(),
+        "ramp-test".to_owned(),
+    )];
+    let (rows, entries, _) = plan_workout_rows(None, &[], None, &workouts);
+    assert_eq!(rows[1].label, "FTP test");
+    assert_eq!(rows[1].detail, "Ramp test · Tuning Loop");
+    assert_eq!(entries[1], WorkoutEntry::FtpTest);
+    assert_eq!(
+        ftp_test_title(Some("ramp-test"), Some("tuning_loop")),
+        Some("FTP test")
+    );
+    assert_eq!(
+        ftp_test_title(Some("ramp-test"), Some("penguin_pass")),
+        None
+    );
+    shell.set_workouts("Free ride", rows, entries);
+    title_down_to(&mut shell, "Workout");
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &[]),
+        ShellEffect::None
+    ));
+    assert_eq!(shell.screen(), Screen::Workout);
+    shell.handle(Command::Down, true, &snap(), &[]);
+    assert!(matches!(
+        shell.handle(Command::Accept, true, &snap(), &[]),
+        ShellEffect::StartFtpTest
+    ));
+    let title = title_view(&shell);
+    let labels: Vec<&str> = title.rows.iter().map(|row| row.label.as_str()).collect();
+    assert!(labels.contains(&"Trainer"));
+    assert!(labels.contains(&"Heart rate"));
 }
 
 #[test]
@@ -1412,6 +1829,8 @@ fn collapsed_title_hides_accordion_children() {
             "Course",
             "Workout",
             "Cast to TV",
+            "Trainer",
+            "Heart rate",
             "Rider",
             "Ride together",
             "Stats",
@@ -1420,6 +1839,11 @@ fn collapsed_title_hides_accordion_children() {
         ]
     );
     let view = title_view(&shell);
+    let trainer = view
+        .rows
+        .iter()
+        .find(|row| row.label == "Trainer")
+        .expect("trainer");
     let rider = view
         .rows
         .iter()
@@ -1430,17 +1854,11 @@ fn collapsed_title_hides_accordion_children() {
         .iter()
         .find(|row| row.label == "Stats")
         .expect("stats");
+    assert!(!trainer.indent);
     assert_eq!(rider.disclosure, Some(false));
     assert_eq!(stats.disclosure, Some(false));
     assert!(!rider.indent);
-    for hidden in [
-        "Rider & bike",
-        "Trainer",
-        "Heart rate",
-        "Progress",
-        "Metrics",
-        "Trends",
-    ] {
+    for hidden in ["Rider & bike", "Progress", "Metrics", "Trends"] {
         assert!(
             labels.iter().all(|label| label != hidden),
             "{hidden} should stay hidden while its group is collapsed"
@@ -1471,15 +1889,15 @@ fn accept_on_rider_expands_and_collapses_children() {
     assert!(
         view.rows
             .iter()
-            .find(|row| row.label == "Trainer")
-            .expect("trainer")
+            .find(|row| row.label == "Rider & bike")
+            .expect("rider bike")
             .indent
     );
     shell.handle(Command::Accept, true, &snap(), &[]);
     assert_eq!(focused_title_label(&shell), "Rider");
     let collapsed = title_labels(&shell);
     assert!(collapsed.iter().all(|label| label != "Rider & bike"));
-    assert!(collapsed.iter().all(|label| label != "Trainer"));
+    assert!(collapsed.iter().any(|label| label == "Trainer"));
 }
 
 #[test]
@@ -1506,6 +1924,7 @@ fn back_from_rider_and_bike_keeps_rider_expanded() {
     let labels = title_labels(&shell);
     assert!(labels.iter().any(|label| label == "Rider"));
     assert!(labels.iter().any(|label| label == "Trainer"));
+    assert!(labels.iter().any(|label| label == "Heart rate"));
 }
 
 #[test]
@@ -1529,22 +1948,24 @@ fn title_left_right_and_back_collapse_groups() {
     title_down_to(&mut shell, "Rider");
     shell.handle(Command::Right, true, &snap(), &[]);
     assert_eq!(focused_title_label(&shell), "Rider");
-    assert!(title_labels(&shell).iter().any(|label| label == "Trainer"));
-    title_down_to(&mut shell, "Trainer");
+    assert!(
+        title_labels(&shell)
+            .iter()
+            .any(|label| label == "Rider & bike")
+    );
+    title_down_to(&mut shell, "Rider & bike");
     shell.handle(Command::Left, true, &snap(), &[]);
-    assert_eq!(focused_title_label(&shell), "Rider");
-    assert!(title_labels(&shell).iter().all(|label| label != "Trainer"));
-
-    shell.handle(Command::Right, true, &snap(), &[]);
-    title_down_to(&mut shell, "Heart rate");
-    shell.handle(Command::Back, true, &snap(), &[]);
-    assert_eq!(shell.screen(), Screen::Title);
     assert_eq!(focused_title_label(&shell), "Rider");
     assert!(
         title_labels(&shell)
             .iter()
-            .all(|label| label != "Heart rate")
+            .all(|label| label != "Rider & bike")
     );
+
+    title_down_to(&mut shell, "Trainer");
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Title);
+    assert_eq!(focused_title_label(&shell), "Trainer");
 
     title_down_to(&mut shell, "Stats");
     shell.handle(Command::Accept, true, &snap(), &[]);
@@ -1565,15 +1986,19 @@ fn title_auto_collapses_when_focus_leaves_the_group() {
     let mut shell = Shell::new(false);
     title_down_to(&mut shell, "Rider");
     shell.handle(Command::Accept, true, &snap(), &[]);
-    title_down_to(&mut shell, "Heart rate");
+    title_down_to(&mut shell, "Rider & bike");
     shell.handle(Command::Down, true, &snap(), &[]);
     assert_eq!(focused_title_label(&shell), "Ride together");
-    assert!(title_labels(&shell).iter().all(|label| label != "Trainer"));
+    assert!(
+        title_labels(&shell)
+            .iter()
+            .all(|label| label != "Rider & bike")
+    );
 
     title_down_to(&mut shell, "Rider");
     shell.handle(Command::Accept, true, &snap(), &[]);
     shell.handle(Command::Up, true, &snap(), &[]);
-    assert_eq!(focused_title_label(&shell), "Cast to TV");
+    assert_eq!(focused_title_label(&shell), "Heart rate");
     assert!(
         title_labels(&shell)
             .iter()
@@ -1593,12 +2018,12 @@ fn title_auto_collapses_when_focus_leaves_the_group() {
 }
 
 #[test]
-fn focus_title_label_expands_rider_and_focuses_trainer() {
+fn focus_title_label_reaches_trainer_without_expanding_rider() {
     let mut shell = Shell::new(false);
     assert!(shell.focus_title_label("Trainer"));
     assert_eq!(focused_title_label(&shell), "Trainer");
     let labels = title_labels(&shell);
-    assert!(labels.iter().any(|label| label == "Rider"));
+    assert!(labels.iter().all(|label| label != "Rider & bike"));
     assert!(labels.iter().any(|label| label == "Heart rate"));
     let trainer = title_view(&shell)
         .rows
@@ -1606,6 +2031,7 @@ fn focus_title_label_expands_rider_and_focuses_trainer() {
         .find(|row| row.label == "Trainer")
         .expect("trainer");
     assert_eq!(trainer.detail, "Searching");
+    assert!(!trainer.indent);
     assert!(!shell.focus_title_label("Missing row"));
 }
 
@@ -1631,8 +2057,8 @@ fn title_hover_collapses_a_group_the_pointer_leaves() {
     assert_eq!(focused_title_label(&shell), "Ride together");
     let labels = title_labels(&shell);
     assert!(labels.iter().all(|label| label != "Rider & bike"));
-    assert!(labels.iter().all(|label| label != "Trainer"));
-    assert!(labels.iter().all(|label| label != "Heart rate"));
+    assert!(labels.iter().any(|label| label == "Trainer"));
+    assert!(labels.iter().any(|label| label == "Heart rate"));
 }
 
 #[test]
@@ -1662,6 +2088,20 @@ fn cast_to_tv_from_title_opens_cast_and_returns_focused() {
 }
 
 #[test]
+fn missing_remembered_trainer_opens_pairing_from_title() {
+    let mut shell = Shell::new(false);
+    assert!(matches!(
+        shell.open_trainer_pairing(),
+        ShellEffect::Menu(Action::Scan)
+    ));
+    assert_eq!(shell.screen(), Screen::Settings);
+    assert_eq!(shell.menu_mut().page(), crate::menu::Page::Pairing);
+    shell.handle(Command::Back, true, &snap(), &[]);
+    assert_eq!(shell.screen(), Screen::Title);
+    assert_eq!(focused_title_label(&shell), "Trainer");
+}
+
+#[test]
 fn trainer_and_heart_from_title_return_to_the_child_row() {
     let mut shell = Shell::new(false);
     assert!(shell.focus_title_label("Trainer"));
@@ -1673,7 +2113,6 @@ fn trainer_and_heart_from_title_return_to_the_child_row() {
     shell.handle(Command::Back, true, &snap(), &[]);
     assert_eq!(shell.screen(), Screen::Title);
     assert_eq!(focused_title_label(&shell), "Trainer");
-    assert!(title_labels(&shell).iter().any(|label| label == "Rider"));
 
     assert!(shell.focus_title_label("Heart rate"));
     assert!(matches!(
