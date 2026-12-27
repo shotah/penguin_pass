@@ -793,7 +793,7 @@ impl Game {
 
     /// Put the rider in a lane slot and finish the ease.
     ///
-    /// `0` is the left asphalt edge and `8` is the gravel right shoulder.
+    /// `0` is the left asphalt edge and `7` is the right asphalt edge.
     #[func]
     pub fn debug_set_lane(&mut self, slot: i64) {
         let last = i64::from(pp_view::lane::SLOTS - 1);

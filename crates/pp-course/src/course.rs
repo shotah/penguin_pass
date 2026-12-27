@@ -1100,6 +1100,51 @@ impl Course {
         None
     }
 
+    /// Surface for a travel segment in the active direction, in 3D lap metres.
+    ///
+    /// Samples [`Self::surface_at`] at `to_m` when `from_m` and `to_m` are equal
+    /// or invalid. Otherwise any crossing or bed span touched on
+    /// [`from_m`, `to_m`] wins, with the same crossing-before-span rule as
+    /// [`Self::surface_at`]. On a closed loop, `to_m < from_m` means the
+    /// segment wrapped over the start line.
+    #[must_use]
+    pub fn surface_over_travel(&self, from_m: f64, to_m: f64) -> Option<RoadSurface> {
+        if !from_m.is_finite() || !to_m.is_finite() || self.length_m <= 0.0 {
+            return self.surface_at(to_m);
+        }
+        if (from_m - to_m).abs() < 1.0e-9 {
+            return self.surface_at(to_m);
+        }
+        for (lo, hi) in self.travel_intervals(from_m, to_m) {
+            for crossing in &self.crossings {
+                let start = self.crossing_travel_start(crossing);
+                let end = start + crossing.length_m;
+                if lo < end && hi >= start {
+                    return Some(crossing.surface);
+                }
+            }
+            for span in &self.surfaces {
+                let start = span.start_m;
+                let end = start + span.length_m;
+                if lo < end && hi >= start {
+                    return Some(span.surface);
+                }
+            }
+        }
+        self.surface_at(to_m)
+    }
+
+    fn travel_intervals(&self, from_m: f64, to_m: f64) -> Vec<(f64, f64)> {
+        if to_m >= from_m {
+            return vec![(from_m, to_m)];
+        }
+        if self.closed {
+            vec![(from_m, self.length_m), (0.0, to_m)]
+        } else {
+            vec![(from_m, to_m.max(0.0))]
+        }
+    }
+
     /// Authored zones on the stored forward centerline, ordered by `start_m`.
     ///
     /// [`Course::reversed`] does not rewrite these spans; use [`Course::zone_at`]

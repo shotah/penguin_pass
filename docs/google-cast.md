@@ -77,6 +77,10 @@ video frames and 6,357 audio packets and reported 150 ms playout delay.
 That is receiver feedback, not a measurement of glass-to-glass latency,
 speaker output or physical trainer timing.
 
+**Rider use (2026-12-26):** Cast to TV is in the game and in active use
+on this setup. The hardware checklist below stays as a re-check after a
+Cast change.
+
 **HLS comparison:** a loopback Cast receiver fetched 720p and 1080p
 segments from the running game. Both decoded to H.264 video and non-silent
 stereo AAC. A Sony BRAVIA 4K VH21 discovered through the game picker
@@ -248,8 +252,8 @@ timing and keeping only the newest video frame.
 
 ### Real hardware checklist
 
-On a home Wi-Fi network, from a Steam Deck (Flatpak and `./x play`) to a
-Chromecast or Google TV:
+Re-check after a Cast change. On a home Wi-Fi network, from a Steam Deck
+(Flatpak and `./x play`) to a Chromecast or Google TV:
 
 - Picture fills 16:9 with no unintended pillarboxing; HUD readable from
   the bike.

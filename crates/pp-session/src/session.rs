@@ -282,6 +282,8 @@ pub struct Session {
     catalog: Option<Vec<CourseOption>>,
     trace: RideTrace,
     last_grade_sent: Option<f32>,
+    /// Lap distance at the last road-feel send; `None` until the first send.
+    road_feel_lap_distance_m: Option<f64>,
     traced_speed_mps: f32,
     heart_factory: Option<Box<dyn HeartRateFactory>>,
     heart: Option<Box<dyn HeartRateLink>>,

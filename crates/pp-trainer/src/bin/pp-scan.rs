@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use pp_core::{TrainerCommand, TrainerSample};
 use pp_ftms::{CYCLING_POWER_SERVICE_UUID, FEC_SERVICE_UUID, FTMS_SERVICE_UUID};
-use pp_trainer::bluez::{Advertisement, BleScanner, ScanNeedGuard};
+use pp_trainer::bluez::{Advertisement, BleScanner, ScanNeedGuard, shutdown_ble_scanner};
 use pp_trainer::{BleTrainer, ConnectionState, SessionMode, Trainer, TrainerConfig};
 use uuid::Uuid;
 
@@ -25,10 +25,16 @@ fn main() -> ExitCode {
         }
     };
 
-    if args.connect.is_none() {
-        return list_nearby(args.scan_seconds);
-    }
+    let code = if args.connect.is_none() {
+        list_nearby(args.scan_seconds)
+    } else {
+        run_connect(args)
+    };
+    shutdown_ble_scanner();
+    code
+}
 
+fn run_connect(args: Args) -> ExitCode {
     let mut config = TrainerConfig::default();
     if args.grade.is_some() {
         config.mode = SessionMode::Control;

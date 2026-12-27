@@ -70,6 +70,7 @@ impl Session {
             catalog: None,
             trace: RideTrace::from_env(),
             last_grade_sent: None,
+            road_feel_lap_distance_m: None,
             traced_speed_mps: 0.0,
             heart_factory: None,
             heart: None,

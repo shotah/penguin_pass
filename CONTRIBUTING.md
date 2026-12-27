@@ -32,7 +32,7 @@ The Neo 2T is the trainer ridden in this repo so far. Traces from other hardware
 
    The terminal prints the output folder, for example `target/traces/20261121-093000/`. The main artifact is **`target/traces/<date-time>/ble.csv`** (plus `ride.csv` and other session logs).
 
-Follow the standing-start and optional ERG checks in [`docs/trainer-trace-plan.md`](docs/trainer-trace-plan.md). Open an issue or PR with what worked, what failed, and attach or describe the trace folder (redact anything personal).
+Inspect [`ride.csv`](docs/session.md) and [`ble.csv`](docs/bluetooth.md) against [`docs/speed-and-distance.md`](docs/speed-and-distance.md) (standing-start and flat re-check steps). Open an issue or PR with what worked, what failed, and attach or describe the trace folder (redact anything personal).
 
 ### Windows and macOS testing
 

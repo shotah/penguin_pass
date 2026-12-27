@@ -2,7 +2,7 @@
 
 `pp-bots` puts the pinned cast on the road. It does not draw, talk to a trainer, or link Godot. The session ticks it. The front end draws the slice from `riders`.
 
-Distance is the same odometer as the player: metres from the start line, still increasing after each lap. Grade comes from the course. Slot `0` is nearest the centre line and slot `7` is the right paved edge. The player starts in slot 2. Slot `8` is gravel and stays clear of bots.
+Distance is the same odometer as the player: metres from the start line, still increasing after each lap. Grade comes from the course. Slot `0` is the left asphalt edge and slot `7` is the right paved edge. The player starts in slot `6`, the middle of the right-hand lane. Bots use the same paved slots `0`..=`7`.
 
 The bike model is `pp-course`'s. Each bot has a body mass, a 9 kg bike, rolling resistance 0.004, and a drag area near the player's 0.32 m². Power goes in, acceleration comes out. A bot slows on the climb and runs on the descent because the forces say so.
 
@@ -24,7 +24,7 @@ player = PlayerInput {
     total_distance_m: frame.distance_m,
     speed_mps: frame.speed_mps,
     power_w: the watts just applied,
-    slot: eased lane fraction, 0.0..=4.0,
+    slot: eased lane fraction, 0.0..=7.0,
     mass_kg: body mass, not including the bike,
 }
 events = peloton.tick(dt, &player)

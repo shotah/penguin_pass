@@ -1341,6 +1341,29 @@ fn penguin_pass_crossing_surface_and_travel_start() {
         reversed.surface_at(travel_start + 1.0),
         Some(RoadSurface::WoodenBoards)
     );
+
+    let deck_start = valley.start_m;
+    let deck_end = deck_start + valley.length_m;
+    assert_eq!(
+        course.surface_over_travel(deck_start - 5.0, deck_start - 1.0),
+        course.surface_at(deck_start - 1.0)
+    );
+    assert_eq!(
+        course.surface_over_travel(deck_start - 5.0, deck_start + 1.0),
+        Some(RoadSurface::WoodenBoards)
+    );
+    assert_eq!(
+        course.surface_over_travel(deck_end - 1.0, deck_end + 10.0),
+        Some(RoadSurface::WoodenBoards)
+    );
+    assert_eq!(
+        course.surface_over_travel(deck_end + 1.0, deck_end + 10.0),
+        course.surface_at(deck_end + 5.0)
+    );
+    assert_eq!(
+        course.surface_over_travel(deck_start - 10.0, deck_end + 10.0),
+        Some(RoadSurface::WoodenBoards)
+    );
 }
 
 #[test]

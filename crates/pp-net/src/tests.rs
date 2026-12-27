@@ -240,7 +240,7 @@ fn postcard_kind_round_trip_and_version_refusal() {
     assert_eq!(saturated.power_w, 0);
     assert_eq!(saturated.cadence_rpm, 0);
     assert_eq!(saturated.heart_bpm, u8::MAX);
-    assert_eq!(saturated.lane_q, 128);
+    assert_eq!(saturated.lane_q, 112);
 
     for hello in [sample_hello(None), sample_hello(Some(4))] {
         let message = Message::Hello(hello);
@@ -696,7 +696,7 @@ fn over_power_clamped_over_speed_dropped() {
     assert_eq!(sim.host.accepted_distance_cm(id), Some(10_000));
 
     let mut over_lane = motion(4, 1_300, 100.0, 0.0, 200.0, 3.5);
-    over_lane.lane_q = 129;
+    over_lane.lane_q = 113;
     sim.clients[index].1.submit(over_lane);
     sim.spin(0.4);
     assert_eq!(sim.host.accepted_distance_cm(id), Some(10_000));

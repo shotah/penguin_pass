@@ -114,15 +114,21 @@ inputs fall back to simulated power.
 - **Garmin Tacx Neo 2T.** Power and hill resistance on a real ride. The
   trainer advertises Cycling Power and FE-C, not FTMS, so that ride took
   the FE-C control path. Road feel goes out on the same FE-C control link
-  as grade. Lane slot 7.5 and above is the gravel right shoulder, off the
-  asphalt; that sends gravel (pattern 7, intensity 40). Asphalt, the end of
-  the ride, and releasing the link send surface 0 so the motor stops. The
-  bytes are pycycling `set_neo_modes`. This bike has not confirmed the
-  shake yet. Penguin Pass names one course surface: wooden boards from
-  80 m to 91.6 m, through `Course::surface_at` and `surface_under`. The
-  shoulder rule is unchanged off that span. A real ERG workout has been
-  ridden on this bike. The **Tuning Loop `--trace` campaign on this Neo 2T
-  setup is complete** ([trainer-trace-plan.md](trainer-trace-plan.md));
+  as grade. Paved lanes send smooth asphalt (surface 0). Course spans and
+  trail beds can still request gravel or other surfaces; wooden boards on
+  Penguin Pass still win on the creek bridge. The end of the ride and
+  releasing the link also send surface 0 so the motor stops. The bytes are
+  pycycling `set_neo_modes`. Gravel was felt on an earlier ride on this bike,
+  so FE-C page 252 road feel is trusted; wooden boards use the same path.
+  `Course::surface_over_travel` covers the lap-distance interval since the
+  last send so a hitch cannot skip the short creek-bridge deck (an earlier
+  plank miss was sampling, now fixed). Rider confirmation on 2026-12-26 closes
+  the wooden-boards item without another bridge ride.
+  Penguin Pass names one course surface: wooden boards from 120 m to 131.6 m
+  on the creek bridge, through `Course::surface_over_travel` and
+  `surface_under`. A real ERG workout has been
+  ridden on this bike. Hardware traces on this Neo 2T setup are documented in
+  [speed-and-distance.md](speed-and-distance.md);
   analysis rides `target/traces/20261226-102313`,
   `target/traces/20261226-104313`, `target/traces/20261226-120418` (one gear),
   and `20261226-114933` (standing starts) checked game distance and
@@ -138,8 +144,7 @@ inputs fall back to simulated power.
   while CPS cadence is missing or 0, and page 25 values above 180 rpm are
   ignored (standing-start trace `20261226-114933`; cadence rules and **0.5 m/s**
   physics floor landed — Neo launch feel confirmed on the bike by feel). See
-  [bluetooth.md](bluetooth.md), [speed-and-distance.md](speed-and-distance.md),
-  and [trainer-trace-plan.md](trainer-trace-plan.md).
+  [bluetooth.md](bluetooth.md), and [speed-and-distance.md](speed-and-distance.md).
 - **Zwift controllers** (Play, Click, Ride). Buttons and steering, not
   trainer resistance. See `docs/controllers.md`. A controller that only
   advertises `0xFC82` is not listed by the trainer scan.

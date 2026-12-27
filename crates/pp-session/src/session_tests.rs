@@ -648,25 +648,17 @@ fn road_feel_follows_lane_on_connected_controlled_trainer() {
     session.tick(0.05);
     assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Smooth));
 
-    session.set_lane_position(7.49);
+    session.set_lane_position(7.0);
     session.tick(0.05);
     assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Smooth));
-
-    session.set_lane_position(7.5);
-    session.tick(0.05);
-    assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Gravel));
-
-    session.set_lane_position(8.0);
-    session.tick(0.05);
-    assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Gravel));
 
     session.set_lane_position(2.0);
     session.tick(0.05);
     assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Smooth));
 
-    session.set_lane_position(8.0);
+    session.set_lane_position(7.0);
     session.tick(0.05);
-    assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Gravel));
+    assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Smooth));
 
     let surfaces_len = handle.surfaces().len();
     handle.set_state(ConnectionState::Disconnected);
@@ -718,7 +710,7 @@ fn road_feel_uses_course_crossing_surface_on_connected_controlled_trainer() {
         Some(RoadSurface::WoodenBoards)
     );
 
-    session.set_lane_position(8.0);
+    session.set_lane_position(7.0);
     session.tick(0.05);
     assert_eq!(
         handle.surfaces().last().copied(),
@@ -735,9 +727,50 @@ fn road_feel_uses_course_crossing_surface_on_connected_controlled_trainer() {
     session.tick(0.05);
     assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Smooth));
 
-    session.set_lane_position(8.0);
+    session.set_lane_position(7.0);
     session.tick(0.05);
-    assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Gravel));
+    assert_eq!(handle.surfaces().last().copied(), Some(RoadSurface::Smooth));
+}
+
+#[test]
+fn road_feel_samples_the_travel_segment_so_a_long_tick_cannot_skip_a_crossing() {
+    let handle = Handle::new();
+    handle.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &handle);
+    session.connect("neo-1");
+    handle.set_state(ConnectionState::Connected);
+    session.tick(0.0);
+
+    handle.set_power(500);
+    while session.telemetry().lap_distance_m < 128.0 {
+        session.tick(0.05);
+    }
+    assert!(
+        session
+            .course()
+            .and_then(|course| course.surface_at(session.telemetry().lap_distance_m))
+            == Some(RoadSurface::WoodenBoards)
+    );
+    handle.clear_grades();
+    let surfaces_before = handle.surfaces().len();
+
+    session.tick(2.5);
+    assert!(
+        session.telemetry().lap_distance_m > 131.6,
+        "lap {}",
+        session.telemetry().lap_distance_m
+    );
+    assert!(
+        handle.surfaces()[surfaces_before..].contains(&RoadSurface::WoodenBoards),
+        "surfaces {:?}",
+        handle.surfaces()
+    );
+    session.tick(0.05);
+    assert_eq!(
+        handle.surfaces().last().copied(),
+        Some(RoadSurface::Smooth),
+        "after the deck the trainer should return to smooth"
+    );
 }
 
 #[test]
@@ -2534,21 +2567,17 @@ fn ride_trace_records_each_tick_until_the_ride_ends() {
     let rows: Vec<&str> = lines.collect();
     assert_eq!(rows.len(), 4, "{text}");
     let mut previous_ms = 0u64;
-    let changed: Vec<&str> = rows
+    let (changed, ages): (Vec<&str>, Vec<&str>) = rows
         .iter()
         .map(|row| {
             let cells: Vec<&str> = row.split(',').collect();
             assert_eq!(cells.len(), 19, "{row}");
-            assert!(
-                cells[12].is_empty(),
-                "sample age is not on the sample: {row}"
-            );
             let unix_ms: u64 = cells[0].parse().expect("unix_ms");
             assert!(unix_ms >= previous_ms, "{unix_ms} then {previous_ms}");
             previous_ms = unix_ms;
-            cells[11]
+            (cells[11], cells[12])
         })
-        .collect();
+        .unzip();
     assert_eq!(rows[0].split(',').nth(3), Some("ready"));
     assert_eq!(rows[0].split(',').nth(4), Some("sim"));
     assert_eq!(rows[0].split(',').nth(8), Some(""));
@@ -2561,6 +2590,7 @@ fn ride_trace_records_each_tick_until_the_ride_ends() {
     assert_eq!(rows[1].split(',').nth(9), Some(""));
     assert_eq!(rows[1].split(',').nth(10), Some(""));
     assert_eq!(changed, ["1", "1", "0", "1"]);
+    assert_eq!(ages, ["0", "0", "200", "0"], "{text}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

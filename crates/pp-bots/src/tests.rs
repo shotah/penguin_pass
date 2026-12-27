@@ -353,7 +353,7 @@ fn zero_count_is_an_empty_road() {
 }
 
 #[test]
-fn bots_leave_the_shoulder_clear_when_the_player_rides_there() {
+fn bots_stay_on_paved_slots_when_the_player_rides_the_right_edge() {
     let course = flat_loop(5_000.0);
     let mut peloton = Peloton::new(&course, 5, BotConfig::default());
     let dt = 1.0 / 30.0;
@@ -361,12 +361,12 @@ fn bots_leave_the_shoulder_clear_when_the_player_rides_there() {
     for step in 0..(40.0 / dt) as i32 {
         let t = dt * (step + 1) as f32;
         let mut player = player_at(f64::from(speed) * f64::from(t), speed, 220.0);
-        player.slot = 8.0;
+        player.slot = 7.0;
         peloton.tick(dt, &player);
         for rider in peloton.riders() {
             assert!(
                 (0.0..=7.0).contains(&rider.slot),
-                "rider {} sat on the shoulder at {:.2}",
+                "rider {} left the paved ribbon at {:.2}",
                 rider.id,
                 rider.slot
             );

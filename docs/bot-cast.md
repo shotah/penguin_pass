@@ -48,7 +48,7 @@ Draft, lane easing, and the two-bike-length gap stay as they are.
 | `climb_bias` | Fraction of power added at an 8% grade. Negative fades. Uphill only. |
 | `surge` | Half-amplitude of the slow power wave, as a fraction of power. Zero holds steady. |
 | `pass` | `patient`, `early`, or `cutting`. |
-| `home_slot` | Paved slot they return to. `0` is the left edge, `7` the right edge. Slot `8`, the gravel, stays empty. |
+| `home_slot` | Paved slot they return to. `0` is the left edge, `7` the right edge. |
 
 Power, before the 900 W cap:
 

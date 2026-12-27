@@ -28,6 +28,17 @@ pub(crate) struct SampleStamp {
     pub heart_rate_bpm: Option<u8>,
 }
 
+impl SampleStamp {
+    /// `true` when this tick carried at least one reported trainer or sim field.
+    pub(crate) fn is_observed(self) -> bool {
+        self.power_w.is_some()
+            || self.cadence_rpm.is_some()
+            || self.trainer_speed_kph.is_some()
+            || self.trainer_distance_m.is_some()
+            || self.heart_rate_bpm.is_some()
+    }
+}
+
 /// One tick, already measured. The log formats it only when recording.
 pub(crate) struct TraceTick<'a> {
     /// Session clock after this tick, in seconds.
@@ -61,6 +72,8 @@ pub(crate) struct RideTrace {
     writer: Option<BufWriter<File>>,
     last_flush: Instant,
     previous: Option<SampleStamp>,
+    /// Session clock when the current [`SampleStamp`] was first seen.
+    sample_observed_clock_s: Option<f64>,
 }
 
 impl RideTrace {
@@ -70,6 +83,7 @@ impl RideTrace {
             writer: None,
             last_flush: Instant::now(),
             previous: None,
+            sample_observed_clock_s: None,
         }
     }
 
@@ -101,6 +115,7 @@ impl RideTrace {
                     writer: Some(writer),
                     last_flush: Instant::now(),
                     previous: None,
+                    sample_observed_clock_s: None,
                 }
             }
             Err(err) => {
@@ -121,12 +136,18 @@ impl RideTrace {
             return;
         };
         let changed = self.previous.as_ref() != Some(&tick.sample);
+        let sample_age_ms = sample_age_ms(
+            tick.sample,
+            tick.clock_s,
+            changed,
+            &mut self.sample_observed_clock_s,
+        );
         self.previous = Some(tick.sample);
         let accel = (tick.dt_s > 0.0 && tick.dt_s.is_finite()).then(|| {
             (f64::from(tick.game_speed_mps) - f64::from(tick.previous_speed_mps)) / tick.dt_s
         });
         let line = format!(
-            "{unix},{clock},{dt},{phase},{source},{link},{power},{cadence},{trainer_speed},{trainer_distance},{heart},{changed},,{game_speed},{accel},{grade},{sent},{distance},{power_3s}",
+            "{unix},{clock},{dt},{phase},{source},{link},{power},{cadence},{trainer_speed},{trainer_distance},{heart},{changed},{sample_age},{game_speed},{accel},{grade},{sent},{distance},{power_3s}",
             unix = unix_ms(),
             clock = fmt3(tick.clock_s),
             dt = fmt3(tick.dt_s),
@@ -143,6 +164,9 @@ impl RideTrace {
                 .map(|bpm| bpm.to_string())
                 .unwrap_or_default(),
             changed = u8::from(changed),
+            sample_age = sample_age_ms
+                .map(|age_ms| age_ms.to_string())
+                .unwrap_or_default(),
             game_speed = fmt3(f64::from(tick.game_speed_mps) * 3.6),
             accel = accel.map(fmt3).unwrap_or_default(),
             grade = fmt3(f64::from(tick.grade_pct)),
@@ -221,3 +245,35 @@ fn fmt_kph(value: Option<f32>) -> String {
         _ => String::new(),
     }
 }
+
+fn sample_age_ms(
+    sample: SampleStamp,
+    clock_s: f64,
+    changed: bool,
+    observed_clock_s: &mut Option<f64>,
+) -> Option<u64> {
+    if !sample.is_observed() {
+        *observed_clock_s = None;
+        return None;
+    }
+    if changed || observed_clock_s.is_none() {
+        *observed_clock_s = Some(clock_s);
+        return Some(0);
+    }
+    let Some(origin) = *observed_clock_s else {
+        return Some(0);
+    };
+    let age_s = clock_s - origin;
+    if !age_s.is_finite() || age_s < 0.0 {
+        return Some(0);
+    }
+    let millis = (age_s * 1000.0).round();
+    if !millis.is_finite() || millis < 0.0 {
+        return Some(0);
+    }
+    Some(millis.min(u64::MAX as f64) as u64)
+}
+
+#[cfg(test)]
+#[path = "trace_tests.rs"]
+mod trace_tests;

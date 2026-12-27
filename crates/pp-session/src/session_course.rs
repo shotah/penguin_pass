@@ -463,6 +463,7 @@ impl Session {
 
     pub(in crate::session) fn swap_road(&mut self, road: BuiltRoad, choice: Option<CourseChoice>) {
         self.cast_grades.clear();
+        self.road_feel_lap_distance_m = None;
         let riding = self.phase == RidePhase::Riding;
         if riding {
             self.finish_play();
@@ -589,6 +590,7 @@ impl Session {
 
     pub(in crate::session) fn rebuild_ride(&mut self) {
         self.cast_grades.clear();
+        self.road_feel_lap_distance_m = None;
         let reversed = if matches!(self.choice, CourseChoice::Endless { .. }) {
             false
         } else {

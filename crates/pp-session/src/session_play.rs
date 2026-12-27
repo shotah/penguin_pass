@@ -33,9 +33,9 @@ impl Session {
         view
     }
 
-    /// Lane the rider is in, from `0.0` to `8.0`. The game calls this every frame.
+    /// Lane the rider is in, from `0.0` to `7.0`. The game calls this every frame.
     ///
-    /// `0.0` is the left asphalt edge and `8.0` is the gravel right shoulder.
+    /// `0.0` is the left asphalt edge and `7.0` is the right asphalt edge.
     /// A fish is collected when this value is within half a slot of the fish.
     /// Non-finite values are ignored.
     pub fn set_lane_position(&mut self, slot: f32) {

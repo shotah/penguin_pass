@@ -596,11 +596,13 @@ impl Session {
         if !connected {
             return;
         }
-        let distance_m = self.telemetry().lap_distance_m;
+        let to_m = self.telemetry().lap_distance_m;
+        let from_m = self.road_feel_lap_distance_m.unwrap_or(to_m);
         let span = self
             .course()
-            .and_then(|course| course.surface_at(distance_m));
+            .and_then(|course| course.surface_over_travel(from_m, to_m));
         let surface = surface_under(self.play_state.lane(), span);
+        self.road_feel_lap_distance_m = Some(to_m);
         let Some(trainer) = self.trainer.as_mut() else {
             return;
         };

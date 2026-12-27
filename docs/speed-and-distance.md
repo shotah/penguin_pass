@@ -8,7 +8,7 @@ model, and what a smart trainer reports. Related specs:
 - [course-height.md](course-height.md) — stored `[x, y, z]` centreline in metres
 - [session.md](session.md) — `Session::tick`, trainer difficulty, ride trace
 - [recording.md](recording.md) — FIT fields and moving time
-- [trainer-trace-plan.md](trainer-trace-plan.md) — hardware traces on a real trainer
+- [bluetooth.md](bluetooth.md) — `ble.csv` and link timing on a real trainer
 - [trainers.md](trainers.md) — which protocols supply power and wheel speed
 
 ## What the numbers mean
@@ -80,11 +80,12 @@ On a **closed** course, when `lap_distance_m` passes the lap length it wraps
 with Euclidean remainder and the lap counter advances. The **odometer**
 (`distance_m`) keeps counting up and does not wrap.
 
-On a **finite open** course (`"closed": false`), each step still does
-`distance_m += ds`, then clamps `lap_distance_m` to `[0, length_m]`. The
-rider does not wrap and the session does not auto-end at the finish line.
-After the line is reached, **lap position stays at the end** while
-**`distance_m` can keep growing** if the rider keeps pedalling ([`open_finite_course_clamps_and_does_not_wrap`](../crates/pp-course/src/ride.rs)).
+On a **finite open** course (`"closed": false`), each step advances
+lap distance and the odometer together until both reach `length_m`, then
+stops integrating further motion at the finish. The rider does not wrap and
+the session does not auto-end at the finish line. After the line is reached,
+**lap position and the odometer stay at course length** even if the rider
+keeps pedalling ([`open_finite_course_clamps_and_does_not_wrap`](../crates/pp-course/src/ride.rs)).
 [`distance_left_m`](../crates/pp-session/src/session_course.rs) reports
 `length_m - lap_distance_m` and reaches **0** at the finish. Endless roads
 have no `length_m`; both lap distance and the odometer advance without a cap.
@@ -244,8 +245,7 @@ Outdoor bike: gravel crossover, **700×33** tyres (CSC still counts the Neo's
 virtual wheel, not that tyre). Course:
 **Tuning Loop** at 0% grade, arcade off (`arcade: false` on the pack; Settings
 Fish/powerups may stay on), bots off. Rider mass was set to **82.5 kg** on a
-later ride. See [trainer-trace-plan.md](trainer-trace-plan.md) and
-[trainers.md](trainers.md).
+later ride. See [trainers.md](trainers.md) and [bluetooth.md](bluetooth.md).
 
 ### Game side (validated)
 
@@ -308,7 +308,8 @@ later ride. See [trainer-trace-plan.md](trainer-trace-plan.md) and
 - CPS cadence **0** for ~**1.6–3.8 s** on three starts until two crank events.
 - Page 25 reported **197 rpm** while stopped (ignored above 180 rpm).
 - Game speed lagged trainer wheel speed in the first ~**3 s**.
-- `sample_age_ms` in `ride.csv` still blank.
+- `sample_age_ms` in that `ride.csv` was blank; the writer now fills
+  session-clock age ([session.md](session.md)).
 - **Landed from this trace:** `LOW_SPEED_FLOOR_MPS` **0.5 m/s** (was 1.0) in
   the force balance ([course.md](course.md)); Tacx cadence rules in
   [bluetooth.md](bluetooth.md) / [trainers.md](trainers.md).
@@ -329,11 +330,10 @@ later ride. See [trainer-trace-plan.md](trainer-trace-plan.md) and
 | Fixed CdA and Crr | Settings change mass only. Outdoor-equivalent speed for a given wattage depends on default 0.32 / 0.004. |
 | Default 50% trainer difficulty | Naive HUD-vs-`trainer_speed_kph` on hills compares different virtual roads. |
 | Three distance notions | 3D centreline m (game odometer), horizontal planform m (`horizontal_m`), wheel-revolution distance on the trainer. |
-| Power latency and standing start | Trace captured; floor **0.5 m/s** and Tacx cadence merge landed. Neo launch feel confirmed on the bike by feel ([trainer-trace-plan.md](trainer-trace-plan.md)). |
+| Power latency and standing start | Trace captured; floor **0.5 m/s** and Tacx cadence merge landed. Neo launch feel confirmed on the bike by feel ([course.md](course.md), [bluetooth.md](bluetooth.md)). |
 | CSC wheel circumference | Capture uses default **2.105 m** (700×25 label; Neo virtual wheel, not rider's 700×33 outdoor tyre). Confirming rides implied **~2.36–2.41 m** for distance parity; **product decision: leave 2.105 m**, diagnostic trace only. |
 | No long-ride distance integral test | Tests check monotonicity and lap wrap, not that `distance_m` equals ∫ speed·dt over many minutes. |
 | Trace vs moving time | FIT moving time uses 0.5 m/s and 5 s gaps; trace logs every tick including `ready` — compare like with like. |
-| Open-course odometer past the finish | On finite open courses, `distance_m` can exceed `length_m` while `lap_distance_m` is clamped at the end. No product rule yet for whether HUD km should cap at course length or track elapsed wheel motion at the finish line. |
 
 ## How to resolve the gaps
 
@@ -366,17 +366,15 @@ These are guidance for a later slice; none are required to play the game today.
 3. **Standing-start:** capture done on this setup; **0.5 m/s** floor and Tacx
    cadence merge landed ([course.md](course.md), [bluetooth.md](bluetooth.md)).
    Neo launch feel **confirmed on the bike by feel** (no new trace for
-   confirmation). See [trainer-trace-plan.md](trainer-trace-plan.md) for the
-   campaign close-out.
+   confirmation).
 4. **Outdoor-equivalent CdA/Crr** remains a product choice, not a silent tweak.
 5. **Software integral unit test** (long flat ∫ speed·dt) remains optional.
-6. **Re-check only after a change:** [trainer-trace-plan.md](trainer-trace-plan.md).
+6. **Re-check only after a change:** [Re-check](#re-check-after-a-link-or-physics-change) below.
 
 ### Re-check after a link or physics change
 
-Use [trainer-trace-plan.md](trainer-trace-plan.md) trace capture when something
-in the trainer link or force balance changes — not for routine play on this
-Neo 2T setup (that campaign is complete):
+When something in the trainer link or force balance changes, capture a fresh
+trace:
 
 1. `./x play --trace`.
 2. **Tuning Loop** (true 0% grade, arcade off on that course). Note **trainer difficulty** in
@@ -414,8 +412,24 @@ the force balance for your power and mass.
 especially at 50% difficulty on hills. FIT total distance and HUD km should
 match the same game odometer.
 
-Join `ble.csv` when investigating **latency** at standing starts; that is
-separate from steady-state distance.
+Join [`ble.csv`](bluetooth.md) when investigating **latency** at standing starts; that is
+separate from steady-state distance. [`ride.csv`](session.md) column definitions
+are in [session.md](session.md).
+
+### Standing-start re-check
+
+After a link or low-speed physics change, ride about three minutes:
+
+1. `./x play --trace`, pair the trainer, **Tuning Loop** at 0% grade, arcade off
+   on that course.
+2. **Three standing starts:** hold still at 0 W for **5 s**, hard start **10 s**,
+   coast to a stop; repeat twice.
+3. **~45–60 s** of steady pedalling, then end ride so `ride.csv` and `ble.csv`
+   flush.
+
+In `ble.csv`, compare CPS vs FE-C page 25 power and page 16 wheel speed at
+foot-down. In `ride.csv`, check `sample_age_ms`, `power_w`, `trainer_speed_kph`,
+`game_speed_kph`, and acceleration in the first ~**3 s** of each start.
 
 ### If outdoor-equivalent speed is the goal
 

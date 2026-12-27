@@ -400,7 +400,7 @@ speed_cm_s   u16
 power_w      u16
 cadence_rpm  u8
 heart_bpm    u8    0 = not shared
-lane_q       u8    lane fraction x 16 (0.0 to 8.0)
+lane_q       u8    lane fraction x 16 (0.0 to 7.0)
 flags        u8    standing, coasting, powerup active, finished, trainer link down
 ```
 
