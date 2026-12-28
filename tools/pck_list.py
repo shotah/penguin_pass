@@ -78,7 +78,7 @@ def main(argv):
     mismatch = []
     checked = 0
     root = argv[3]
-    for folder in ("assets", "themes", "routes"):
+    for folder in ("assets", "themes", "routes", "kits"):
         base = os.path.join(root, folder)
         if not os.path.isdir(base):
             continue
@@ -108,7 +108,7 @@ def main(argv):
         for line in mismatch[:20]:
             print(f"size {line}", file=sys.stderr)
         return 1
-    print(f"pck check ok: {checked} assets, theme, and route files match source size")
+    print(f"pck check ok: {checked} assets, theme, route, and kit files match source size")
     return 0
 
 

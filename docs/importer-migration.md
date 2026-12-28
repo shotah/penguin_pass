@@ -249,7 +249,8 @@ is `importer="scene"`, not `keep`.
 The PCK contains the imported `.scn` / `.ctex` resources. Godot
 export omits original imported sources, so export then packs those
 raw stage files into the PCK. `include_filter` still ships
-non-imported `assets/`, `themes/`, `routes/`, and `shaders/` files.
+non-imported `assets/`, `themes/`, `routes/`, `shaders/`, and
+`kits/` files.
 A missing import can still fall back to `GLTFDocument` /
 `Image.load`. `.import` files and `godot/.godot/` stay untracked.
 Mip streaming stays off. The renderer is unchanged.

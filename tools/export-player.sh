@@ -130,6 +130,9 @@ fi
 if [[ -d "$ROOT/godot/shaders" ]]; then
     cp -a "$ROOT/godot/shaders" "$STAGE/"
 fi
+if [[ -d "$ROOT/godot/kits" ]]; then
+    cp -a "$ROOT/godot/kits" "$STAGE/"
+fi
 rm -rf "$STAGE/assets/third_party/_incoming"
 
 # Stage is the project that will load these files. Drop any copied live
@@ -278,7 +281,7 @@ def write_pck(path, version, major, minor, patch, flags, files):
 pck_path, stage = sys.argv[1], sys.argv[2]
 version, major, minor, patch, flags, packed = load_pck(pck_path)
 added = 0
-for folder in ("assets", "themes", "routes"):
+for folder in ("assets", "themes", "routes", "kits"):
     base = os.path.join(stage, folder)
     if not os.path.isdir(base):
         continue

@@ -620,7 +620,8 @@ GDExtension loaded. Export fails unless a sample glTF sidecar is
 The PCK contains imported resources. Godot export omits original
 imported sources, so export then packs those raw stage files into
 the PCK. `include_filter` still ships non-imported `assets/`,
-`themes/`, `routes/`, and `shaders/` files. A missing import can
+`themes/`, `routes/`, `shaders/`, and `kits/` files. Landmark
+layouts load from `res://kits`. A missing import can
 fall back to `GLTFDocument` / `Image.load`. `.import` files stay
 untracked; generate them in the project that loads them. Do not
 commit `godot/.godot/`. Mip streaming stays off.
