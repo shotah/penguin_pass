@@ -727,7 +727,7 @@ impl Game {
         let Some(mut menu) = self.menu.take() else {
             return;
         };
-        // Header click expands that section and must not Accept the row
+        // Header click toggles that section and must not Accept the row
         // that was focused before. Pairing, Heart, and Cast return false.
         if menu.click_main_display(index as usize) {
             menu.refresh(self.session_mut());

@@ -154,6 +154,19 @@ impl INode3D for Game {
         session.auto_connect();
         session.register_routes(crate::routes::load_all());
         menu::apply_window_mode(session.settings().fullscreen);
+        menu::apply_anti_aliasing(
+            session.settings().taa,
+            session.settings().msaa,
+            &session.settings().scale_3d,
+        );
+        if let Some(mut viewport) = self.base().get_viewport() {
+            menu::apply_viewport_aa(
+                &mut viewport,
+                session.settings().taa,
+                session.settings().msaa,
+                &session.settings().scale_3d,
+            );
+        }
         let theme_stem = session.active_theme_name().to_owned();
         let course = session.course().cloned();
         let endless_route = session.endless_route();

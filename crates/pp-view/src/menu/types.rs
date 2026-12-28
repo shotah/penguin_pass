@@ -51,6 +51,12 @@ pub enum MainRow {
     ViewDistance,
     /// Corner course plan on the ride HUD.
     Minimap,
+    /// Temporal anti-aliasing on Forward+.
+    Taa,
+    /// 3D MSAA sample count.
+    Msaa,
+    /// 3D resolution scale / FSR preset.
+    Scale3d,
     /// Music volume.
     MusicVolume,
     /// Ambient sound volume.
@@ -107,6 +113,9 @@ impl MainRow {
         MainRow::Fullscreen,
         MainRow::ViewDistance,
         MainRow::Minimap,
+        MainRow::Taa,
+        MainRow::Msaa,
+        MainRow::Scale3d,
         MainRow::MusicVolume,
         MainRow::AmbientVolume,
         MainRow::EffectsVolume,
@@ -142,7 +151,7 @@ impl MainRow {
 /// Number of focusable rows on the main settings page.
 pub const MAIN_ROW_COUNT: usize = MainRow::ALL.len();
 
-/// Section title, then the rows under it. Headers are not focusable.
+/// Section title, then the rows under it.
 pub(crate) const SECTIONS: &[(&str, &[MainRow])] = &[
     (
         "Hardware",
@@ -181,7 +190,14 @@ pub(crate) const SECTIONS: &[(&str, &[MainRow])] = &[
     ),
     (
         "Display",
-        &[MainRow::Fullscreen, MainRow::ViewDistance, MainRow::Minimap],
+        &[
+            MainRow::Fullscreen,
+            MainRow::ViewDistance,
+            MainRow::Minimap,
+            MainRow::Taa,
+            MainRow::Msaa,
+            MainRow::Scale3d,
+        ],
     ),
     (
         "Audio",
@@ -241,26 +257,91 @@ pub(crate) fn section_index(row: MainRow) -> usize {
         .expect("main row in a section")
 }
 
-/// Accordion line count when `expanded` is the open section.
+/// Accordion line count when at most `expanded` is open.
 #[must_use]
-pub(crate) fn accordion_display_count(expanded: usize) -> usize {
+pub(crate) fn accordion_display_count(expanded: Option<usize>) -> usize {
     SECTIONS.len()
-        + SECTIONS
-            .get(expanded)
-            .map(|(_, rows)| rows.len())
+        + expanded
+            .and_then(|section| SECTIONS.get(section).map(|(_, rows)| rows.len()))
             .unwrap_or(0)
+}
+
+/// Display line of a section header in the current accordion layout.
+#[must_use]
+pub(crate) fn accordion_header_display(section: usize, expanded: Option<usize>) -> usize {
+    let mut display = 0;
+    for (index, (_, rows)) in SECTIONS.iter().enumerate() {
+        if index == section {
+            return display;
+        }
+        display += 1;
+        if expanded == Some(index) {
+            display += rows.len();
+        }
+    }
+    0
+}
+
+/// Display line for a row when its section is expanded.
+#[must_use]
+pub(crate) fn accordion_row_display(row: MainRow, expanded: Option<usize>) -> Option<usize> {
+    let section = section_index(row);
+    if expanded != Some(section) {
+        return None;
+    }
+    let mut display = 0;
+    for (index, (_, rows)) in SECTIONS.iter().enumerate() {
+        display += 1;
+        if index == section {
+            for candidate in *rows {
+                if candidate == &row {
+                    return Some(display);
+                }
+                display += 1;
+            }
+            return None;
+        }
+        if expanded == Some(index) {
+            display += rows.len();
+        }
+    }
+    None
+}
+
+/// Focus target on one accordion display line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AccordionFocus {
+    /// Section header.
+    Header(usize),
+    /// Settings row under an open section.
+    Row(MainRow),
+}
+
+/// Map a display line to header or row focus.
+#[must_use]
+pub(crate) fn accordion_focus_at_display(
+    display_index: usize,
+    expanded: Option<usize>,
+) -> Option<AccordionFocus> {
+    if let Some(section) = accordion_header_section(display_index, expanded) {
+        return Some(AccordionFocus::Header(section));
+    }
+    accordion_row_at_display(display_index, expanded).map(AccordionFocus::Row)
 }
 
 /// Focusable row at an accordion display line. `None` when that line is a header or past the end.
 #[must_use]
-pub(crate) fn accordion_row_at_display(display_index: usize, expanded: usize) -> Option<MainRow> {
+pub(crate) fn accordion_row_at_display(
+    display_index: usize,
+    expanded: Option<usize>,
+) -> Option<MainRow> {
     let mut display = 0;
     for (section, (_, rows)) in SECTIONS.iter().enumerate() {
         if display == display_index {
             return None;
         }
         display += 1;
-        if section == expanded {
+        if expanded == Some(section) {
             for row in *rows {
                 if display == display_index {
                     return Some(*row);
@@ -274,14 +355,17 @@ pub(crate) fn accordion_row_at_display(display_index: usize, expanded: usize) ->
 
 /// Section whose header sits at this accordion display line.
 #[must_use]
-pub(crate) fn accordion_header_section(display_index: usize, expanded: usize) -> Option<usize> {
+pub(crate) fn accordion_header_section(
+    display_index: usize,
+    expanded: Option<usize>,
+) -> Option<usize> {
     let mut display = 0;
     for (section, (_, rows)) in SECTIONS.iter().enumerate() {
         if display == display_index {
             return Some(section);
         }
         display += 1;
-        if section == expanded {
+        if expanded == Some(section) {
             display += rows.len();
         }
     }
@@ -455,7 +539,7 @@ pub struct MenuView {
     pub title: String,
     /// Row text, without the selection marker.
     pub lines: Vec<String>,
-    /// Parallel to [`Self::lines`]. `true` is a section header, which is not focusable.
+    /// Parallel to [`Self::lines`]. `true` is a section header on Settings.
     /// Non-main pages are empty or all `false`.
     pub headers: Vec<bool>,
     /// Parallel to [`Self::lines`]. Accordion header state: `Some(false)` collapsed,

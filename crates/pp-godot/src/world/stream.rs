@@ -17,7 +17,7 @@ use crate::theme::Theme;
 
 use super::add_road;
 use super::bake;
-use super::scenery::{ChunkScatterPlan, ScatterMeshCache, spawn_chunk_props};
+use super::scenery::{ChunkScatterPlan, NearTreeShadowState, ScatterMeshCache, spawn_chunk_props};
 use super::terrain::{
     emit_chunk, emit_field_chunk, field_from_samples_streaming, find_planned_chunk,
     sample_path_window, terrain_material_for,
@@ -57,6 +57,7 @@ pub(crate) struct EndlessWorld {
     field_from_m: f64,
     field_to_m: f64,
     scatter_meshes: ScatterMeshCache,
+    tree_shadows: NearTreeShadowState,
     /// Chunk coords that need a terrain remesh after a mid-ride field slide.
     pending_remesh: Vec<ChunkCoord>,
     /// Chunk coords waiting for `queue_free`; keeps load and unload off the same frame.
@@ -137,7 +138,7 @@ impl EndlessWorld {
         let _profile = prepared.profile_points.as_slice();
         let road = parent.try_get_node_as::<MeshInstance3D>("Road");
 
-        Self {
+        let mut world = Self {
             route: prepared.route,
             planner,
             chunk_root,
@@ -152,10 +153,13 @@ impl EndlessWorld {
             field_from_m: from_m,
             field_to_m: to_m,
             scatter_meshes: ScatterMeshCache::new(),
+            tree_shadows: NearTreeShadowState::new(),
             pending_unload: Vec::new(),
             pending_remesh: Vec::new(),
             pending_road_free: None,
-        }
+        };
+        world.tree_shadows.register_loaded(&world.chunks);
+        world
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -176,7 +180,7 @@ impl EndlessWorld {
         let cfg = PlannerConfig::from_view_distance_m(view_distance_m);
         let dist = rider_distance_m.max(0.0);
         let (from_m, to_m) = field_sample_window(dist, &cfg);
-        Self {
+        let mut world = Self {
             route,
             planner,
             chunk_root,
@@ -191,10 +195,13 @@ impl EndlessWorld {
             field_from_m: from_m,
             field_to_m: to_m,
             scatter_meshes,
+            tree_shadows: NearTreeShadowState::new(),
             pending_unload: Vec::new(),
             pending_remesh: Vec::new(),
             pending_road_free: None,
-        }
+        };
+        world.tree_shadows.register_loaded(&world.chunks);
+        world
     }
 
     #[must_use]
@@ -224,6 +231,7 @@ impl EndlessWorld {
             &cfg,
         ) {
             self.rebuild_field(dist, theme, catalog, false, &cfg);
+            self.refresh_tree_shadows(dist);
             return;
         }
         if let Some(mut old) = self.pending_road_free.take() {
@@ -241,6 +249,12 @@ impl EndlessWorld {
         if (dist - self.last_road_at_m).abs() > ROAD_REFRESH_M {
             self.refresh_road(parent, dist, catalog, theme, &cfg);
         }
+        self.refresh_tree_shadows(dist);
+    }
+
+    fn refresh_tree_shadows(&mut self, dist_m: f64) {
+        let p = self.route.position_at(dist_m);
+        self.tree_shadows.refresh(Vector3::new(p[0], p[1], p[2]));
     }
 
     fn rebuild_field(
@@ -287,6 +301,7 @@ impl EndlessWorld {
                 continue;
             }
             if let Some(mut node) = self.chunks.remove(&(coord.x, coord.z)) {
+                self.tree_shadows.drop_chunk(coord.x, coord.z);
                 node.queue_free();
             }
             self.spawn_chunk(coord, theme, catalog);
@@ -299,6 +314,7 @@ impl EndlessWorld {
             node.queue_free();
         }
         self.pending_unload.clear();
+        self.tree_shadows.clear();
         self.planner.reset();
         let dist = dist_m.max(0.0);
         let coords = self.planner.prime(self.route.as_ref(), dist);
@@ -366,6 +382,7 @@ impl EndlessWorld {
 
     fn free_chunk(&mut self, coord: ChunkCoord) -> bool {
         if let Some(mut node) = self.chunks.remove(&(coord.x, coord.z)) {
+            self.tree_shadows.drop_chunk(coord.x, coord.z);
             node.queue_free();
             return true;
         }
@@ -411,6 +428,7 @@ impl EndlessWorld {
             coord.x,
             coord.z,
         );
+        self.tree_shadows.register_chunk(&group, coord.x, coord.z);
         self.chunks.insert((coord.x, coord.z), group);
     }
 
@@ -492,6 +510,7 @@ pub(crate) struct ClosedWorld {
     scenery_loaded: upload::ClosedSceneryLoaded,
     pending_unload: Vec<ChunkCoord>,
     backdrop_pending: bool,
+    tree_shadows: NearTreeShadowState,
 }
 
 impl ClosedWorld {
@@ -511,7 +530,7 @@ impl ClosedWorld {
         scenery_loaded: upload::ClosedSceneryLoaded,
         backdrop_pending: bool,
     ) -> Self {
-        Self {
+        let mut world = Self {
             scenery_parent,
             landmark_stream,
             landmark_meta,
@@ -526,7 +545,10 @@ impl ClosedWorld {
             scenery_loaded,
             pending_unload: Vec::new(),
             backdrop_pending,
-        }
+            tree_shadows: NearTreeShadowState::new(),
+        };
+        world.tree_shadows.register_loaded(&world.chunks);
+        world
     }
 
     #[must_use]
@@ -592,6 +614,8 @@ impl ClosedWorld {
             CLOSED_SCENERY_UNLOAD_BUDGET,
             &cfg,
         );
+        let p = self.course.position_at(dist);
+        self.tree_shadows.refresh(Vector3::new(p[0], p[1], p[2]));
     }
 
     fn apply_stream_delta(&mut self, delta: &ChunkDelta, theme: &Theme, catalog: &Catalog) {
@@ -651,6 +675,7 @@ impl ClosedWorld {
 
     fn free_chunk(&mut self, coord: ChunkCoord) -> bool {
         if let Some(mut node) = self.chunks.remove(&(coord.x, coord.z)) {
+            self.tree_shadows.drop_chunk(coord.x, coord.z);
             node.queue_free();
             return true;
         }
@@ -667,6 +692,7 @@ impl ClosedWorld {
             catalog,
             &mut self.scatter_meshes,
         );
+        self.tree_shadows.register_chunk(&group, coord.x, coord.z);
         self.chunks.insert((coord.x, coord.z), group);
     }
 }

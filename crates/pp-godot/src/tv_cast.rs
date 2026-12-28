@@ -7,9 +7,9 @@ use godot::classes::image::Format as ImageFormat;
 use godot::classes::rendering_device::DataFormat;
 use godot::classes::rendering_device::TextureUsageBits;
 use godot::classes::sub_viewport::UpdateMode;
-use godot::classes::viewport::Msaa;
+use godot::classes::viewport::{Msaa, Scaling3DMode};
 use godot::classes::{
-    Camera3D, INode, Node, Node3D, RenderingServer, SubViewport, SubViewportContainer,
+    Camera3D, INode, Node, Node3D, RenderingServer, SubViewport, SubViewportContainer, Viewport,
 };
 use godot::obj::{Base, Gd};
 use godot::prelude::*;
@@ -197,12 +197,14 @@ impl TvCastRig {
             sub_vp.set_name("TvCastViewport");
             sub_vp.set_size(Vector2i::new(width as i32, height as i32));
             sub_vp.set_update_mode(UpdateMode::ALWAYS);
-            sub_vp.set_msaa_3d(Msaa::MSAA_2X);
             sub_vp.set_use_debanding(true);
-            if let Some(main_vp) = game_node.get_viewport()
-                && let Some(world) = main_vp.get_world_3d()
-            {
-                sub_vp.set_world_3d(&world);
+            if let Some(main_vp) = game_node.get_viewport() {
+                apply_cast_aa(&mut sub_vp, &main_vp);
+                if let Some(world) = main_vp.get_world_3d() {
+                    sub_vp.set_world_3d(&world);
+                }
+            } else {
+                apply_cast_aa_defaults(&mut sub_vp);
             }
             let mut camera = Camera3D::new_alloc();
             camera.set_name("TvCastCamera");
@@ -222,6 +224,14 @@ impl TvCastRig {
         {
             sub_vp.set_size(Vector2i::new(width as i32, height as i32));
             self.size = (width, height);
+        }
+
+        if let Some(sub_vp) = self.sub_viewport.as_mut() {
+            if let Some(main_vp) = game_node.get_viewport() {
+                apply_cast_aa(sub_vp, &main_vp);
+            } else {
+                apply_cast_aa_defaults(sub_vp);
+            }
         }
 
         if !self.hud_reparented
@@ -283,6 +293,24 @@ impl TvCastRig {
             data: image.get_data().to_vec(),
         })
     }
+}
+
+fn apply_cast_aa(sub_vp: &mut Gd<SubViewport>, ride: &Gd<Viewport>) {
+    sub_vp.set_msaa_3d(ride.get_msaa_3d());
+    sub_vp.set_use_debanding(true);
+    let forward_plus =
+        RenderingServer::singleton().get_current_rendering_method() == "forward_plus";
+    sub_vp.set_use_taa(forward_plus && ride.is_using_taa());
+    sub_vp.set_scaling_3d_mode(ride.get_scaling_3d_mode());
+    sub_vp.set_scaling_3d_scale(ride.get_scaling_3d_scale());
+}
+
+fn apply_cast_aa_defaults(sub_vp: &mut Gd<SubViewport>) {
+    sub_vp.set_msaa_3d(Msaa::MSAA_2X);
+    sub_vp.set_use_debanding(true);
+    sub_vp.set_use_taa(false);
+    sub_vp.set_scaling_3d_mode(Scaling3DMode::BILINEAR);
+    sub_vp.set_scaling_3d_scale(1.0);
 }
 
 fn cast_target_size(cast: &CastSnapshot) -> Option<(u32, u32)> {

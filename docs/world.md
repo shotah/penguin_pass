@@ -43,6 +43,34 @@ km. Cells that sit wholly inside a corridor chunk are left out. Where a finer
 edge meets a coarser one, the in-between vertices lie on the coarse edge.
 Every open edge has a skirt that drops 40 m, so a gap cannot show sky.
 
+**Occlusion culling.** Computer Forward+ already depth-prepasses. Godot
+occlusion still needs simplified `OccluderInstance3D` shapes; the runtime
+world cannot use the editor Bake Occluders tool. `upload_terrain_chunk`
+can attach a coarse `ArrayOccluder3D` for that 128 m chunk: a 32 m cell
+grid whose height is the lowest nearby draw-mesh sample, skirts dropped.
+The occluder is a child of the chunk group, so unload `queue_free` drops
+it with the terrain. Scatter MultiMeshes stay occludees and are not
+occluders. The road ribbon, rider meshes, start arch, hut, posts,
+furniture, galleries, and guard rails set `ignore_occlusion_culling` so a
+coarse hill cannot hide the ride. The HUD is 2D.
+
+`godot/project.godot` leaves
+`rendering/occlusion_culling/use_occlusion_culling` off. A Penguin Pass
+chase bench (`shot.gd --bench --frames 240`, 1280×800) on this machine
+was slower with occlusion on:
+
+| Pass | min ms | avg ms | p95 ms | max ms |
+| --- | --- | --- | --- | --- |
+| Occlusion off | 8.40 | 11.36 | 17.17 | 38.57 |
+| `PENGUIN_PASS_OCCLUSION=1` | 9.70 | 12.98 | 18.20 | 30.85 |
+| Occlusion off, repeat | 8.44 | 11.11 | 17.32 | 23.09 |
+| `PENGUIN_PASS_OCCLUSION=1`, repeat | 9.13 | 12.00 | 18.78 | 47.62 |
+
+`PENGUIN_PASS_OCCLUSION=1` turns the ride viewport culling on and spawns
+the chunk occluders for another bench. `PENGUIN_PASS_OCCLUSION=0` forces
+them off. With the project setting off and the env unset, upload skips
+the occluder nodes.
+
 The terrain shader (`diffuse_burley, specular_disabled`) renders matte
 colour-graded slopes driven by each theme's biome layer colours instead of tiled
 photo ground textures. Terrain chunk vertices encode `[road_dist_m, concavity]`
@@ -70,10 +98,13 @@ relief without 800p shimmer:
   (`farmland.json` wheat starts at `5.8 m`).
 
 Two-stage *Firewatch*-style atmospheric
-haze (`ridge_haze_start = 240 m`, `ridge_haze_end = 2000 m`,
-`ridge_haze_strength = 0.42`) steps midground ridges back into the fog mist
-colour, lifts deep valleys below the rider with subtle altitude-grounded mist,
-and melts the outer reach into the sky horizon. The paved road ribbon uses a
+haze eases with live weather: clear sunny days push `ridge_haze_start` back to
+`420 m` and lighten `ridge_haze_strength` to `0.18` (`0.14` on horizon peaks)
+so ridges stay crisp, while cloudy, rainy, and foggy weather return to
+`ridge_haze_start = 240 m`, `ridge_haze_end = 2000 m`, and
+`ridge_haze_strength = 0.42` (`0.24` on horizon peaks), stepping midground
+ridges back into the fog mist colour, lifting deep valleys below the rider with
+subtle altitude-grounded mist, and melting the outer reach into the sky horizon. The paved road ribbon uses a
 6-vertex cross-section that keeps the 4.8 m carriageway flat while sloping its
 outer gravel shoulders smoothly down to bury below the `-0.22 m` terrain bed
 and fading its verge (`depth_prepass_alpha`) right around ground contact, so
@@ -169,9 +200,16 @@ rivers that sit above the table. Godot (`pp-godot/src/world/water.rs`) builds
 the pure-water `ArrayMesh` (with a small `0.85 m` hidden tuck under the cut
 earth and zero land attached) on the budgeted main-thread upload and shades it
 with `river_water.gdshader` driven by `Theme.water.deep_color` and
-`Theme.water.bank_color` (`diffuse_burley`, `specular_disabled`, Mobile
-`DEPTH` shoreline bands and foam, downstream flow bands, soft edge feather,
-light sky fresnel). Scatter, landmarks, and audio query [`Field::river_edge_distance_m`],
+`Theme.water.bank_color` (`diffuse_burley`, `specular_schlick_ggx`, roughness
+`0.12–0.30`, animated procedural ripple `NORMAL_MAP`, distance-faded sun
+glints, Mobile `DEPTH` shoreline bands, calm depth-gated `SCREEN_TEXTURE`
+shallow refraction with damp-bank darkening, organic shoreline foam, subtle
+downstream flow streaks, and sky fresnel). Each uploaded `River_<id>` node also
+attaches a terrain-only Mobile `Decal` family (`BankDecals`, layer 2 cull mask
+so roads, bridges, props, and riders stay untouched; one seamless collar decal
+for a `WaterTable` or a capped `<= 6`-per-chunk chain along a sloped `Ribbon`,
+staying within Mobile's 8-decals-per-surface budget) that softens the dry bank
+edge immediately above `water_y` and streams/frees with the water surface. Scatter, landmarks, and audio query [`Field::river_edge_distance_m`],
 [`Field::is_in_river`], and [`Field::water_table_y`]. Closed courses call
 `set_rivers` and `set_water_table_y` from `closed_course_field` after bridge
 notches. Terrestrial scatter (trees, bushes, grass, flowers, rocks, posts) and
@@ -232,7 +270,12 @@ Where a crossing sits on an authored river (`is_in_river` at the span centre,
 exclusions keep trees and rocks out of both culvert mouths when those kits spawn.
 
 Trees are the real models all the way out to the theme's visibility distance,
-about 400 m, and they fade into the fog. In `alpine.json`, vegetation follows
+about 400 m, and they fade into the fog. Scatter MultiMeshes and landmark
+kit meshes keep Godot mesh LODs from the imported catalog, so mid-distance
+instances draw a lower triangle count while nearby trees and landmarks keep
+the full silhouette. Runtime `GLTFDocument` fallback generates those LODs
+on load. Visibility ranges still hide far scatter. Procedural terrain,
+road, water, and rider meshes stay full detail. In `alpine.json`, vegetation follows
 altitude zones: valley broadleafs (`pp_broadleaf_1..5`), flowering shrubs,
 ferns, and wildflowers from `-40` to `290 m`; an intermixed broadleaf + pine
 transition (`110–290 m`); pure conifers (`pp_pine_1..8`) and alpine shrubs up
@@ -254,8 +297,17 @@ densely vegetated without a hard tree cutoff line. Midground granite cliff ribs
 (`pp_cliff_granite_a`/`b`) extend to `260 m` (`900 m` visibility with a `160 m`
 fade margin) to punctuate steep alpine slopes, and `farmland.json` scatters
 sparse distant broadleaf woodlots (`pp_forest_clump_broadleaf_a`) out to
-`520 m`. Scatter props do not cast shadows: shadowing the near trees tripled
-the frame time on the start straight. For `tree` layers whose road-distance span
+`520 m`. Every scatter kind (`tree`, `bush`, `rock`, `cactus`, `grass`,
+`flower`, `wheat`, and any other theme scatter kind) casts shadows inside
+a `72 m` horizontal radius of the rider. Each of those MultiMeshes is
+split into a near ring (shadows on) and a far ring (shadows off);
+membership refreshes when the rider moves about `12 m`. A distant forest
+clump instance casts when it sits inside that radius. Landmark kit
+meshes cast. The road ribbon, water, and horizon peaks stay shadowless
+and still receive shadows. The rider still casts a shadow. The sun uses
+two parallel splits, a `4096` map, and the theme `shadow_distance`
+(`280–360 m`). The radius stays close to the rider so the shadow pass
+stays bounded. The owner verified this look in game. For `tree` layers whose road-distance span
 exceeds `30 m`, `pp_scatter::plan_chunk` applies a deterministic
 noise-warped organic outer taper over the outer 35% of the span (shifting the
 effective edge by `±18%` with ~90 m world-space grove noise) so forest tongues
@@ -412,8 +464,9 @@ shadow tint, stylized cloud lit and shadow colours, volumetric
 in m/s, east and north), valley mist strength ([`valley_cloud_opacity`]), stars,
 precipitation, wetness, snow cover, rainbow strength, headlight, and cool
 directional moonlight energy (`moon_energy`) when the Sun is below the horizon
-and the Moon is up. Fog uses dense mountain mist (`fog_density = 0.0022`) and
-raises valley mist layers.
+and the Moon is up. Fog scales the theme haze with the hour: a dry noon can
+stay a light mist, while night and misty themes can reach thick valley soup,
+and valley mist layers rise with that thickness.
 `ride_atmosphere` does all three and raises a post-rain rainbow during daylight
 as `Auto` clears out of rain. Noon on a clear day is the theme's current look.
 Snow on the desert theme is dust (with zero snow cover); on alpine and farmland
@@ -438,7 +491,13 @@ deck elevation (about 445 m on high passes, scaled down on short low courses)
 and appear only when [`valley_cloud_opacity`] is above 0.35. An antisolar
 post-rain rainbow arch (triggered both by `Auto` after rain and when switching
 manually out of rain during daylight) sits beside road wetness and snow
-shoulders, a headlight, and the precipitation quads. `Atmosphere::default_atmosphere()` is clear alpine
+shoulders, a headlight, and rain, snow, or desert dust as `GPUParticles3D`
+under `Atmosphere`. The CPU sets emitting, amount ratio, colour, and
+visibility from the eased weather state, emitting from ceiling/upwind slabs so
+particles fill the rider-ahead volume evenly without underground or off-center
+loss; `precip.gdshader` billboards each particle with uniform aspect ratio,
+gentle snow/dust sway, distance fade, and `INSTANCE_CUSTOM.y` life fade.
+`Atmosphere::default_atmosphere()` is clear alpine
 noon, and the world build applies clear noon for whichever theme is loaded.
 
 [`TimeOfDay::Auto`]: ../crates/pp-atmosphere/src/lib.rs

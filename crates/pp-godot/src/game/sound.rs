@@ -45,11 +45,13 @@ impl super::Game {
 
     pub(crate) fn sync_sound(&mut self, dt: f64) {
         let input = self.ride_sound_input();
+        let emitters = self.world_sound_emitters();
         let cast = self.session.as_ref().filter(|_| self.tv_cast.is_active());
-        let quit = self
-            .sound
-            .as_mut()
-            .is_some_and(|sound| sound.bind_mut().sync(input, dt as f32, cast));
+        let quit = self.sound.as_mut().is_some_and(|sound| {
+            let mut player = sound.bind_mut();
+            player.set_world_emitters(emitters);
+            player.sync(input, dt as f32, cast)
+        });
         let voice_duck = if self.launch.as_ref().is_some_and(|launch| launch.no_sound) {
             false
         } else {
@@ -175,24 +177,11 @@ impl super::Game {
                     let dz = rider[2] - mid[2];
                     crossing_m = crossing_m.min((dx * dx + dz * dz).sqrt());
                 }
-                let river_edge_m = self
-                    .scene_field
-                    .as_ref()
-                    .or_else(|| {
-                        self.closed_world
-                            .as_ref()
-                            .map(world::stream::ClosedWorld::terrain_field)
-                    })
-                    .or_else(|| {
-                        self.endless_world
-                            .as_ref()
-                            .map(world::stream::EndlessWorld::terrain_field)
-                    })
-                    .and_then(|field| {
-                        field
-                            .river_edge_distance_m(rider[0], rider[2])
-                            .map(|d| d.max(0.0))
-                    });
+                let river_edge_m = self.ride_terrain_field().and_then(|field| {
+                    field
+                        .river_edge_distance_m(rider[0], rider[2])
+                        .map(|d| d.max(0.0))
+                });
                 if !crossing_m.is_finite() && river_edge_m.is_none() {
                     return 0.0;
                 }
@@ -200,8 +189,8 @@ impl super::Game {
             })
             .unwrap_or(0.0);
         let crowd_proximity = rider_pos
-            .map(|rider| self.nearest_crowd_distance_m(rider[0], rider[2]))
-            .map(pp_view::sound::crowd_proximity)
+            .and_then(|rider| self.nearest_crowd_site(rider[0], rider[2]))
+            .map(|(distance_m, _)| pp_view::sound::crowd_proximity(distance_m))
             .unwrap_or(0.0);
         pp_view::sound::RideInput {
             speed_mps: telemetry.speed_mps,
@@ -228,18 +217,100 @@ impl super::Game {
         }
     }
 
-    pub(crate) fn nearest_crowd_distance_m(&self, rider_x: f32, rider_z: f32) -> f32 {
-        let mut nearest_m = f32::INFINITY;
+    fn ride_terrain_field(&self) -> Option<&pp_world::Field> {
+        self.scene_field
+            .as_ref()
+            .or_else(|| {
+                self.closed_world
+                    .as_ref()
+                    .map(world::stream::ClosedWorld::terrain_field)
+            })
+            .or_else(|| {
+                self.endless_world
+                    .as_ref()
+                    .map(world::stream::EndlessWorld::terrain_field)
+            })
+    }
+
+    fn world_sound_emitters(&self) -> crate::sound::WorldEmitters {
+        let telemetry = self.session().telemetry();
+        let rider = self.session().course().map_or_else(
+            || {
+                let pos = self.session().path().position_at(telemetry.lap_distance_m);
+                Vector3::new(pos[0], pos[1], pos[2])
+            },
+            |course| {
+                let pos = course.position_at(telemetry.distance_m);
+                Vector3::new(pos[0], pos[1], pos[2])
+            },
+        );
+        crate::sound::WorldEmitters {
+            rider: Some(rider),
+            stream: self.nearest_stream_origin(rider),
+            crowd: self
+                .nearest_crowd_site(rider.x, rider.z)
+                .map(|(_, origin)| origin),
+            cowbell: Some(self.cowbell_origin(rider, telemetry.distance_m)),
+        }
+    }
+
+    fn nearest_stream_origin(&self, rider: Vector3) -> Option<Vector3> {
+        let mut best: Option<(f32, Vector3)> = None;
+        if let Some(course) = self.session().course() {
+            for crossing in course.crossings() {
+                let mid_m = course.crossing_travel_start(crossing) + crossing.length_m * 0.5;
+                let mid = course.position_at(mid_m);
+                let dx = rider.x - mid[0];
+                let dz = rider.z - mid[2];
+                let distance_m = (dx * dx + dz * dz).sqrt();
+                let origin = Vector3::new(mid[0], mid[1], mid[2]);
+                if best.is_none_or(|(best_m, _)| distance_m < best_m) {
+                    best = Some((distance_m, origin));
+                }
+            }
+        }
+        if let Some(field) = self.ride_terrain_field()
+            && let Some((edge_m, origin)) = nearest_river_edge_origin(field, rider.x, rider.z)
+            && best.is_none_or(|(best_m, _)| edge_m < best_m)
+        {
+            best = Some((edge_m, origin));
+        }
+        best.map(|(_, origin)| origin)
+    }
+
+    fn cowbell_origin(&self, rider: Vector3, distance_m: f64) -> Vector3 {
+        const ROADSIDE_M: f32 = 12.0;
+        let tangent = if let Some(course) = self.session().course() {
+            let t = course.tangent_at(distance_m);
+            Vector3::new(t[0], 0.0, t[2])
+        } else {
+            let t = self
+                .session()
+                .path()
+                .tangent_at(self.session().telemetry().lap_distance_m);
+            Vector3::new(t[0], 0.0, t[2])
+        };
+        let right = crate::road::flat_right(tangent);
+        rider + right * ROADSIDE_M
+    }
+
+    fn nearest_crowd_site(&self, rider_x: f32, rider_z: f32) -> Option<(f32, Vector3)> {
+        let mut nearest: Option<(f32, Vector3)> = None;
+        let consider = |nearest: &mut Option<(f32, Vector3)>, pos: Vector3| {
+            let dx = rider_x - pos.x;
+            let dz = rider_z - pos.z;
+            let distance_m = (dx * dx + dz * dz).sqrt();
+            if nearest.is_none_or(|(best_m, _)| distance_m < best_m) {
+                *nearest = Some((distance_m, pos));
+            }
+        };
         if let Some(crowds) = self.base().try_get_node_as::<Node3D>("World/Crowds") {
             let children = crowds.get_children();
             for child in children.iter_shared() {
                 let Ok(node) = child.try_cast::<Node3D>() else {
                     continue;
                 };
-                let pos = node.get_global_position();
-                let dx = rider_x - pos.x;
-                let dz = rider_z - pos.z;
-                nearest_m = nearest_m.min((dx * dx + dz * dz).sqrt());
+                consider(&mut nearest, node.get_global_position());
             }
         }
         if let Some(banners) = self.base().try_get_node_as::<Node3D>("Banners") {
@@ -256,13 +327,10 @@ impl super::Game {
                 {
                     continue;
                 }
-                let pos = node.get_global_position();
-                let dx = rider_x - pos.x;
-                let dz = rider_z - pos.z;
-                nearest_m = nearest_m.min((dx * dx + dz * dz).sqrt());
+                consider(&mut nearest, node.get_global_position());
             }
         }
-        nearest_m
+        nearest
     }
 
     pub(crate) fn note_sound_event(&mut self, event: &pp_session::RideEvent) {
@@ -308,4 +376,44 @@ impl super::Game {
             sound.bind_mut().push_event(event);
         }
     }
+}
+
+/// Closest river-edge point and horizontal distance, using the same rivers as
+/// [`pp_world::Field::river_edge_distance_m`].
+fn nearest_river_edge_origin(field: &pp_world::Field, x: f32, z: f32) -> Option<(f32, Vector3)> {
+    let rivers = {
+        let resolved = field.resolved_rivers();
+        if resolved.is_empty() {
+            field.rivers()
+        } else {
+            resolved
+        }
+    };
+    let mut best: Option<(f32, Vector3)> = None;
+    for river in rivers {
+        let Some(sample) = river.closest_sample(x, z) else {
+            continue;
+        };
+        let half = river.width_m * 0.5;
+        let edge_m = (sample.lateral_distance_m - half).max(0.0);
+        let (flow_x, flow_z) = sample.flow_tangent_xz;
+        let left_x = -flow_z;
+        let left_z = flow_x;
+        let centre_x = x - sample.signed_offset_m * left_x;
+        let centre_z = z - sample.signed_offset_m * left_z;
+        let (edge_x, edge_z) = if sample.lateral_distance_m <= half.max(1.0e-4) {
+            (x, z)
+        } else {
+            let scale = half / sample.lateral_distance_m;
+            (
+                centre_x + (x - centre_x) * scale,
+                centre_z + (z - centre_z) * scale,
+            )
+        };
+        let origin = Vector3::new(edge_x, sample.water_y, edge_z);
+        if best.is_none_or(|(best_m, _)| edge_m < best_m) {
+            best = Some((edge_m, origin));
+        }
+    }
+    best
 }

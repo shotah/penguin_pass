@@ -1,8 +1,10 @@
 //! Flat road ribbon. Phase 2 feeds it the course centerline; phase 1 uses a straight line.
 
-use godot::classes::{ArrayMesh, Shader, ShaderMaterial};
+use godot::classes::{ArrayMesh, ShaderMaterial};
 use godot::obj::Gd;
 use godot::prelude::*;
+
+use crate::world::terrain::load_world_shader;
 
 /// One centerline sample. `tangent` need not be unit length.
 pub struct CenterSample {
@@ -28,16 +30,9 @@ pub const CENTER_LINE_HALF_M: f32 = 0.008 * RIBBON_WIDTH_M;
 /// Solid edge line, metres from the centre (`from_center` 0.30).
 pub const EDGE_LINE_M: f32 = 0.30 * RIBBON_WIDTH_M;
 
-const ROAD_SHADER: &str = include_str!("world/shaders/road_asphalt.gdshader");
-const STYLIZED_ROAD_SHADER: &str = include_str!("world/shaders/road_stylized.gdshader");
-const TRAIL_GRAVEL_SHADER: &str = include_str!("world/shaders/trail_gravel.gdshader");
-const TRAIL_DIRT_SHADER: &str = include_str!("world/shaders/trail_dirt.gdshader");
-const TRAIL_PLANK_SHADER: &str = include_str!("world/shaders/trail_plank.gdshader");
-
 /// Gravel trail bed: full width, no lane paint.
 pub fn trail_gravel_material(catalog: &crate::assets::Catalog, desert: bool) -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(TRAIL_GRAVEL_SHADER);
+    let shader = load_world_shader("trail_gravel.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     catalog.bind_trail_gravel(&mut material);
@@ -47,8 +42,7 @@ pub fn trail_gravel_material(catalog: &crate::assets::Catalog, desert: bool) -> 
 
 /// Dirt and duff under trees: full width, no lane paint.
 pub fn trail_dirt_material(catalog: &crate::assets::Catalog, desert: bool) -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(TRAIL_DIRT_SHADER);
+    let shader = load_world_shader("trail_dirt.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     catalog.bind_trail_duff(&mut material);
@@ -95,8 +89,7 @@ fn trail_cross_drop_m(lateral_m: f32) -> f32 {
 
 /// Short bridge decks on trail routes.
 pub fn trail_plank_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(TRAIL_PLANK_SHADER);
+    let shader = load_world_shader("trail_plank.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material
@@ -107,8 +100,7 @@ fn stylized_road_material(
     road_style: i32,
     surface_id: &str,
 ) -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(STYLIZED_ROAD_SHADER);
+    let shader = load_world_shader("road_stylized.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material.set_shader_parameter("road_style", &road_style.to_variant());
@@ -140,8 +132,7 @@ pub fn road_dirt_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial
 ///
 /// `UV.x` runs across the road (0 left, 1 right). `UV.y` is distance in meters.
 pub fn road_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(ROAD_SHADER);
+    let shader = load_world_shader("road_asphalt.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     catalog.bind_road(&mut material);

@@ -18,6 +18,7 @@ pub(crate) fn toggled(mut settings: Settings, row: MainRow) -> Settings {
         MainRow::Arcade => settings.arcade = !settings.arcade,
         MainRow::Ghost => settings.ghost = !settings.ghost,
         MainRow::Minimap => settings.minimap = !settings.minimap,
+        MainRow::Taa => settings.taa = !settings.taa,
         MainRow::StravaAutoUpload => settings.strava_auto_upload = !settings.strava_auto_upload,
         MainRow::ZwiftControllers => settings.zwift_controllers = !settings.zwift_controllers,
         MainRow::OpenBikeControl => settings.openbikecontrol = !settings.openbikecontrol,
@@ -91,6 +92,9 @@ pub(crate) fn main_row_line(
         MainRow::Arcade => format!("Fish and powerups    {}", on_off(settings.arcade)),
         MainRow::Ghost => format!("Ghost    {}", on_off(settings.ghost)),
         MainRow::Minimap => format!("Minimap    {}", on_off(settings.minimap)),
+        MainRow::Taa => format!("TAA    {}", on_off(settings.taa)),
+        MainRow::Msaa => format!("MSAA    ◀ {} ▶", msaa_label(settings.msaa)),
+        MainRow::Scale3d => format!("3D scale    ◀ {} ▶", scale_3d_label(&settings.scale_3d)),
         MainRow::Fullscreen => format!("Full screen    {}", on_off(settings.fullscreen)),
         MainRow::ViewDistance => {
             format!("View distance    ◀ {} m ▶", settings.view_distance_m)
@@ -162,6 +166,7 @@ pub(crate) fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> O
         | MainRow::Arcade
         | MainRow::Ghost
         | MainRow::Minimap
+        | MainRow::Taa
         | MainRow::StravaAutoUpload => Some(toggled(settings, row)),
         MainRow::CastDelay => {
             settings.cast_delay_s =
@@ -241,6 +246,14 @@ pub(crate) fn stepped(mut settings: Settings, row: MainRow, increase: bool) -> O
         }
         MainRow::ViewDistance => {
             settings.view_distance_m = step_view_distance(settings.view_distance_m, increase);
+            Some(settings)
+        }
+        MainRow::Msaa => {
+            settings.msaa = step_msaa(settings.msaa, increase);
+            Some(settings)
+        }
+        MainRow::Scale3d => {
+            settings.scale_3d = step_scale_3d(&settings.scale_3d, increase);
             Some(settings)
         }
         MainRow::MusicVolume => {
@@ -421,6 +434,62 @@ fn step_bot_power(value: u8, increase: bool) -> u8 {
 fn step_volume(value: u8, increase: bool) -> u8 {
     let next = i32::from(value) + if increase { 5 } else { -5 };
     u8::try_from(next.clamp(0, 100)).unwrap_or(0)
+}
+
+fn msaa_label(value: u8) -> &'static str {
+    match value {
+        0 => "Off",
+        4 => "4x",
+        8 => "8x",
+        _ => "2x",
+    }
+}
+
+fn step_msaa(value: u8, increase: bool) -> u8 {
+    const STEPS: [u8; 4] = [0, 2, 4, 8];
+    let current = match value {
+        0 | 2 | 4 | 8 => value,
+        _ => 2,
+    };
+    let index = STEPS.iter().position(|&step| step == current).unwrap_or(1);
+    if increase {
+        STEPS[(index + 1).min(STEPS.len() - 1)]
+    } else {
+        STEPS[index.saturating_sub(1)]
+    }
+}
+
+fn scale_3d_label(value: &str) -> &'static str {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "ultra_quality" => "FSR Ultra Quality",
+        "quality" => "FSR Quality",
+        "balanced" => "FSR Balanced",
+        "performance" => "FSR Performance",
+        _ => "Native",
+    }
+}
+
+fn step_scale_3d(value: &str, increase: bool) -> String {
+    const STEPS: [&str; 5] = [
+        "native",
+        "ultra_quality",
+        "quality",
+        "balanced",
+        "performance",
+    ];
+    let current = match value.trim().to_ascii_lowercase().as_str() {
+        "ultra_quality" => "ultra_quality",
+        "quality" => "quality",
+        "balanced" => "balanced",
+        "performance" => "performance",
+        _ => "native",
+    };
+    let index = STEPS.iter().position(|&step| step == current).unwrap_or(0);
+    if increase {
+        STEPS[(index + 1).min(STEPS.len() - 1)].to_owned()
+    } else {
+        STEPS[index.saturating_sub(1)].to_owned()
+    }
 }
 
 fn step_view_distance(value: u16, increase: bool) -> u16 {

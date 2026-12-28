@@ -22,10 +22,9 @@ palette or a second type scale.
 
 - Safe margin 32 px. Content stays inside x 32–1248 and y 32–768
   (1216×736). Scrims may fill the window.
-- Every menu panel shows a 40 px `×` close control in its upper right,
-  inset 8 px. Title puts that control at the top-right of the frame,
-  inside the 32 px margin. A click is Back. Settings keeps the control
-  clear of the dashboard QR.
+- Every menu panel except the title page shows a 40 px `×` close control
+  in its upper right, inset 8 px. A click is Back. Settings keeps the
+  control clear of the dashboard QR.
 - Grid 4 px. Radii: row 10, menu panel 16, dialog 20.
 - Row heights: 48 (settings and list row, pitch 50), 64 (device row
   and title item), 56 (button).
@@ -182,18 +181,22 @@ not hold session lifecycle actions. `Quit`, `Restart ride`, and
 `End ride` live on Title, Pause, and the confirm dialog.
 
 Settings uses accordion sections: Hardware, Rider & zones, Ride,
-Display, Audio, Announcer, and Connections. One group is expanded:
-the one that contains the focused row. Collapsed groups keep the
-header and hide their rows. Headers stay non-focusable for pad
-focus. Down and Up move across settings rows and skip headers.
-Moving onto a row in the next section expands that section and
-collapses the previous one. Opening Settings focuses Trainer and
-expands Hardware. Back from Trainer pairing, Heart rate, or Cast
-to TV returns to that row, so that section is expanded. A mouse
-click on a collapsed header expands that section and focuses its
-first row. Headers show `▶` collapsed and `▼` expanded. Open-section
-rows indent under the header. Rider & zones is weight, FTP, and
-heart-rate zones.
+Display, Audio, Announcer, and Connections. At most one group is
+expanded. Collapsed groups keep the header and hide their rows.
+Settings headers are focusable for D-pad, keyboard, and hover.
+Down and Up move across headers and the open section's rows; they
+never expand a collapsed section. Accept on a collapsed header
+opens that group and keeps focus on the header; Accept on an
+expanded header collapses it. Right on a collapsed header opens
+that group and keeps focus on the header; Right on an expanded
+header leaves it open. Moving focus off the open group
+collapses it. Opening Settings focuses Trainer and expands
+Hardware. Back from Trainer pairing, Heart rate, or Cast to TV
+returns to that row, so that section is expanded. Hover on a
+header focuses it without expanding. A click on a header expands
+or collapses like Accept. Headers show `▶` collapsed and `▼`
+expanded. Open-section rows indent under the header. Rider &
+zones is weight, FTP, and heart-rate zones.
 `Rider`, `Kit`, and `Bike` belong to the `Rider & bike` screen.
 
 ### Group long lists
@@ -288,10 +291,11 @@ colon.
 any other section title is a divider. Caption style from
 [ui.md](ui.md): 18 px SemiBold, upper case, tracking 0.06 em,
 `mist`. Up and down skip it. It has no `sun` fill. A header is not
-a row index that gameplay or a test can land on. Settings accordion
-headers stay non-focusable for D-pad and keyboard. A mouse click on
-a collapsed Settings header expands that section and focuses its
-first row.
+a row index that gameplay or a test can land on.
+
+Settings accordion headers are the exception: they are focusable,
+use the normal focused-row `sun` fill when highlighted, and follow
+the Settings accordion rules in [ui.md](ui.md).
 
 ### Focus contrast
 

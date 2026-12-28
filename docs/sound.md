@@ -13,6 +13,17 @@ The ride bed comes from each theme pack's `audio` block in
 that into mix levels and stem ids; Godot's `SoundPlayer` loads each bed loop
 from `res://assets/sfx/<id>.ogg` (the id has no `.ogg` suffix in JSON).
 
+World sources play through `AudioStreamPlayer3D`: the running-water loop,
+the crowd bed, crowd cheers and applause, and the alpine cowbell. One stream
+player follows the nearest water point each tick (crossing midpoint or
+`Field::river_edge_distance_m` edge). The crowd bed follows the nearest
+roadside cluster or finish-arch cue already used for crowd proximity. Bike
+layers (breeze, birds, wind, freewheel, breath, tyre) and UI cues stay on
+2D `AudioStreamPlayer`s. `pp-view` still owns proximity fades, pause
+ducking, and the volume sliders; Godot pans those world sources. An
+`AudioListener3D` rides on the active ride camera and is made current, so
+chase, handlebar, drone, and helicopter hear from that view.
+
 `audio.ambience` picks the mix profile. `desert` uses the dry-wind and
 insect layout. `tropical` uses the same two-loop birds-and-breeze layout as
 `alpine`, but does not schedule the cowbell one-shot. Any other id

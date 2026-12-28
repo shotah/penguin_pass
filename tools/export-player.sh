@@ -106,6 +106,12 @@ for f in project.godot icon.svg main.tscn penguin_pass.gdextension export_preset
     fi
 done
 cp -a "$ROOT/godot/bin/$LIB" "$STAGE/bin/"
+# The Linux editor loads the debug library slot during --import.
+if [[ -f "$ROOT/godot/bin/libpp_godot.debug.so" ]]; then
+    cp -a "$ROOT/godot/bin/libpp_godot.debug.so" "$STAGE/bin/"
+elif [[ -f "$ROOT/godot/bin/libpp_godot.release.so" ]]; then
+    cp -a "$ROOT/godot/bin/libpp_godot.release.so" "$STAGE/bin/libpp_godot.debug.so"
+fi
 HAS_STEAM_LIB=0
 if [[ -f "$ROOT/godot/bin/$STEAM_LIB" ]]; then
     HAS_STEAM_LIB=1
@@ -121,43 +127,15 @@ cp -a "$ROOT/godot/assets" "$ROOT/godot/themes" "$STAGE/"
 if [[ -d "$ROOT/godot/routes" ]]; then
     cp -a "$ROOT/godot/routes" "$STAGE/"
 fi
+if [[ -d "$ROOT/godot/shaders" ]]; then
+    cp -a "$ROOT/godot/shaders" "$STAGE/"
+fi
 rm -rf "$STAGE/assets/third_party/_incoming"
 
-python3 - "$STAGE" <<'PY'
-import secrets
-import sys
-from pathlib import Path
-
-stage = Path(sys.argv[1])
-exts = {
-    ".gltf", ".glb", ".png", ".jpg", ".jpeg", ".hdr", ".exr",
-    ".svg", ".webp", ".bmp", ".tga", ".json",
-    ".mp3", ".ogg", ".wav",
-}
-count = 0
-for folder in ("assets", "themes", "routes"):
-    base = stage / folder
-    if not base.is_dir():
-        continue
-    for path in base.rglob("*"):
-        if not path.is_file() or path.suffix.lower() not in exts:
-            continue
-        if "_incoming" in path.parts:
-            continue
-        rel = path.relative_to(stage).as_posix()
-        uid = "uid://" + secrets.token_hex(8)
-        path.with_name(path.name + ".import").write_text(
-            "[remap]\n\n"
-            'importer="keep"\n'
-            f'uid="{uid}"\n\n'
-            "[deps]\n\n"
-            f'source_file="res://{rel}"\n'
-            "dest_files=[]\n",
-            encoding="utf-8",
-        )
-        count += 1
-print(f"export: wrote {count} keep-import sidecars in the stage copy")
-PY
+# Stage is the project that will load these files. Drop any copied live
+# import cache and sidecars so this copy generates its own UIDs.
+rm -rf "$STAGE/.godot"
+find "$STAGE" -name '*.import' -type f -delete
 
 sed -i "s|\\.\\./tools/|$ROOT/tools/|g" "$STAGE/export_presets.cfg"
 
@@ -165,19 +143,24 @@ sed -i "s|\\.\\./tools/|$ROOT/tools/|g" "$STAGE/export_presets.cfg"
     echo "=== $(date -Is) import ==="
 } >"$LOG"
 
+IMPORT_LOG="$LOG.import"
 set +e
-"$GODOT" --headless --path "$STAGE" --import >>"$LOG" 2>&1
+GODOT="$GODOT" "$ROOT/tools/import-assets.sh" --path "$STAGE" --log "$IMPORT_LOG" >>"$LOG" 2>&1
 import_code=$?
 set -e
+if [[ -f "$IMPORT_LOG" ]]; then
+    cat "$IMPORT_LOG" >>"$LOG"
+    rm -f "$IMPORT_LOG"
+fi
 if [[ "$import_code" -ne 0 ]]; then
     echo "export: import failed (exit $import_code); last 80 lines of $LOG:" >&2
     tail -n 80 "$LOG" >&2
     exit "$import_code"
 fi
 
-sample=$(find "$STAGE/assets" -name '*.gltf.import' -print -quit 2>/dev/null || true)
-if [[ -z "$sample" ]] || ! grep -q 'importer="keep"' "$sample"; then
-    echo "export: Godot did not keep the raw glTF importer ($sample)" >&2
+sample="$STAGE/assets/penguin-pass/models/pp_pine_1.gltf.import"
+if [[ ! -f "$sample" ]] || ! grep -q 'importer="scene"' "$sample" || grep -q 'importer="keep"' "$sample"; then
+    echo "export: Godot did not convert the sample glTF importer ($sample)" >&2
     exit 1
 fi
 
@@ -198,6 +181,122 @@ fi
 [[ -f "$OUT/steam_appid.txt" ]] && {
     echo "export: steam_appid.txt must not be shipped in player exports (remove $OUT/steam_appid.txt)" >&2
     exit 1
+}
+
+# Godot export omits original imported sources. Pack those raw stage files
+# so a missing import can still fall back to GLTFDocument / Image.load.
+pack_raw_fallback() {
+    local pck="$1"
+    python3 - "$pck" "$STAGE" <<'PY'
+import hashlib
+import os
+import struct
+import sys
+from pathlib import Path
+
+PACK_DIR_ENCRYPTED = 1
+
+
+def pad(n, align):
+    return (align - (n % align)) % align
+
+
+def load_pck(path):
+    data = Path(path).read_bytes()
+    if data[:4] != b"GDPC":
+        raise SystemExit(f"export: no GDPC header in {path}")
+    off = 4
+    version, major, minor, patch = struct.unpack_from("<4I", data, off)
+    off += 16
+    if version not in (2, 3, 4):
+        raise SystemExit(f"export: unsupported pack version {version}")
+    flags = struct.unpack_from("<I", data, off)[0]
+    off += 4
+    file_base = struct.unpack_from("<Q", data, off)[0]
+    off += 8
+    if flags & PACK_DIR_ENCRYPTED:
+        raise SystemExit("export: encrypted PCK directory is not supported")
+    if version in (3, 4):
+        dir_offset = struct.unpack_from("<Q", data, off)[0]
+    else:
+        dir_offset = off + 64
+    off = dir_offset
+    count = struct.unpack_from("<I", data, off)[0]
+    off += 4
+    files = {}
+    for _ in range(count):
+        length = struct.unpack_from("<I", data, off)[0]
+        off += 4
+        name = data[off : off + length].decode("utf-8", "replace").rstrip("\x00")
+        off += length
+        file_off, size = struct.unpack_from("<QQ", data, off)
+        off += 16
+        off += 16
+        off += 4
+        files[name] = data[file_base + file_off : file_base + file_off + size]
+    return version, major, minor, patch, flags, files
+
+
+def write_pck(path, version, major, minor, patch, flags, files):
+    names = sorted(files)
+    header_size = 112 if version in (3, 4) else 104
+    blobs = []
+    cursor = 0
+    for name in names:
+        blob = files[name]
+        blobs.append((name, cursor, blob))
+        cursor += len(blob) + pad(len(blob), 16)
+    directory = bytearray()
+    directory += struct.pack("<I", len(blobs))
+    encoded = []
+    for name, file_off, blob in blobs:
+        raw = name.encode("utf-8")
+        raw += b"\x00" * pad(len(raw), 4)
+        encoded.append((raw, file_off, blob))
+        directory += struct.pack("<I", len(raw))
+        directory += raw
+        directory += struct.pack("<QQ", file_off, len(blob))
+        directory += hashlib.md5(blob).digest()
+        directory += struct.pack("<I", 0)
+    dir_offset = header_size + cursor
+    out = bytearray()
+    out += b"GDPC"
+    out += struct.pack("<4I", version, major, minor, patch)
+    out += struct.pack("<I", flags)
+    file_base = header_size
+    out += struct.pack("<Q", file_base)
+    if version in (3, 4):
+        out += struct.pack("<Q", dir_offset)
+    out += b"\x00" * (header_size - len(out))
+    for _name, _file_off, blob in blobs:
+        out += blob
+        out += b"\x00" * pad(len(blob), 16)
+    out += directory
+    Path(path).write_bytes(out)
+
+
+pck_path, stage = sys.argv[1], sys.argv[2]
+version, major, minor, patch, flags, packed = load_pck(pck_path)
+added = 0
+for folder in ("assets", "themes", "routes"):
+    base = os.path.join(stage, folder)
+    if not os.path.isdir(base):
+        continue
+    for dirpath, dirnames, names in os.walk(base):
+        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d != "_incoming"]
+        for name in names:
+            if name.startswith(".") or name.endswith(".import") or name.endswith(".uid"):
+                continue
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, stage).replace(os.sep, "/")
+            if rel in packed or f"res://{rel}" in packed:
+                continue
+            packed[rel] = Path(full).read_bytes()
+            added += 1
+if added:
+    write_pck(pck_path, version, major, minor, patch, flags, packed)
+print(f"export: packed {added} raw fallback files into {pck_path}")
+PY
 }
 
 case "$TARGET" in
@@ -225,6 +324,7 @@ case "$TARGET" in
                 fi
             fi
         fi
+        pack_raw_fallback "$pck"
         python3 "$ROOT/tools/pck_list.py" "$pck" --check "$STAGE"
         ;;
     windows)
@@ -245,6 +345,7 @@ case "$TARGET" in
                 cp -a "$STAGE/bin/steam_api64.dll" "$OUT/"
             fi
         fi
+        pack_raw_fallback "$OUT/penguin-pass.pck"
         python3 "$ROOT/tools/pck_list.py" "$OUT/penguin-pass.pck" --check "$STAGE"
         ;;
     macos)
@@ -271,6 +372,8 @@ case "$TARGET" in
                 exit 1
             }
         fi
+        pack_raw_fallback \
+            "$OUT/penguin-pass.app/Contents/Resources/Penguin Pass.pck"
         python3 "$ROOT/tools/pck_list.py" \
             "$OUT/penguin-pass.app/Contents/Resources/Penguin Pass.pck" --check "$STAGE"
         ;;

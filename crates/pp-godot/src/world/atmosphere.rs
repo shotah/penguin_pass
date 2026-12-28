@@ -6,13 +6,15 @@
 
 use godot::classes::directional_light_3d::SkyMode;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
+use godot::classes::gpu_particles_3d::TransformAlign;
 use godot::classes::light_3d::Param as LightParam;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::multi_mesh::TransformFormat;
+use godot::classes::particle_process_material::{EmissionShape, Parameter};
 use godot::classes::{
-    ArrayMesh, DirectionalLight3D, Material, Mesh, MeshInstance3D, MultiMesh, MultiMeshInstance3D,
-    Node3D, ProceduralSkyMaterial, QuadMesh, Shader, ShaderMaterial, Sky, SphereMesh, SpotLight3D,
-    WorldEnvironment,
+    ArrayMesh, DirectionalLight3D, GpuParticles3D, Material, Mesh, MeshInstance3D, MultiMesh,
+    MultiMeshInstance3D, Node3D, ParticleProcessMaterial, ProceduralSkyMaterial, QuadMesh,
+    ShaderMaterial, Sky, SphereMesh, SpotLight3D, WorldEnvironment,
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
@@ -22,13 +24,26 @@ use pp_atmosphere::{
 };
 use pp_course::Course;
 
+use super::terrain::load_world_shader;
+
 const PRECIP_COUNT: u32 = 640;
-const VOL_X: f32 = 20.0;
-const VOL_Y: f32 = 11.0;
-const VOL_Z: f32 = 20.0;
+const VOL_X: f32 = 22.0;
+const VOL_Y: f32 = 12.0;
+const VOL_Z: f32 = 22.0;
 const SNOW_VOL_X: f32 = 18.0;
-const SNOW_VOL_Y: f32 = 10.0;
+const SNOW_VOL_Y: f32 = 10.5;
 const SNOW_VOL_Z: f32 = 18.0;
+const DUST_VOL_X: f32 = 20.0;
+const DUST_VOL_Y: f32 = 5.5;
+const DUST_VOL_Z: f32 = 18.0;
+const PRECIP_SPEED_MIN: f32 = 0.85;
+const PRECIP_SPEED_MAX: f32 = 1.25;
+const RAIN_FALL_MPS: f32 = 17.5;
+const SNOW_FALL_MPS: f32 = 1.75;
+const DUST_DRIFT_MPS: f32 = 5.0;
+const PRECIP_RAIN: &str = "PrecipRain";
+const PRECIP_SNOW: &str = "PrecipSnow";
+const PRECIP_DUST: &str = "PrecipDust";
 const CLOUD_DOME_RADIUS_M: f32 = 12_500.0;
 const CLOUD_AZIMUTH_SEGS: u32 = 36;
 const CLOUD_ELEV_RINGS: u32 = 14;
@@ -51,24 +66,42 @@ const POST_RAIN_FADE_IN_S: f32 = 4.0;
 const POST_RAIN_HOLD_S: f32 = 28.0;
 const POST_RAIN_FADE_OUT_S: f32 = 18.0;
 const POST_RAIN_TOTAL_S: f32 = POST_RAIN_FADE_IN_S + POST_RAIN_HOLD_S + POST_RAIN_FADE_OUT_S;
+/// Minimum vertical clearance between the rider's road and the height-fog ceiling
+/// in clear/cloudy air. Keeps asphalt, lane lines, and oncoming descents clear even
+/// on courses whose road drops below `BASE_MAP_DATUM_M` (such as `welcome_to_the_jungle`).
+pub(crate) const RIDER_HEIGHT_FOG_CLEARANCE_M: f32 = 22.0;
+/// Tighter clearance in dense Fog weather so valley banks pool with pea-soup mist
+/// while the road immediately under and ahead of the rider stays readable.
+const FOG_WEATHER_CLEARANCE_M: f32 = 10.0;
+/// Maximum rise above a course's lowest point for the valley height-fog deck.
+const VALLEY_FOG_MAX_RISE_M: f32 = 65.0;
 
-const VOLUMETRIC_CLOUD_SHADER: &str = include_str!("shaders/volumetric_cloud.gdshader");
+/// Godot `Environment::fog_height_density` derived from live `AtmosphereState`.
+///
+/// Follows both `valley_cloud_opacity` (biome + weather valley mist) and
+/// `fog_density` (clear light haze -> thicker cloudy/rain/snow -> thick valley
+/// pea soup in Fog weather, tracking any live `pp-atmosphere` fog variation).
+#[must_use]
+pub(crate) fn height_fog_density(state: &AtmosphereState) -> f32 {
+    let valley = state.valley_cloud_opacity.clamp(0.0, 1.0);
+    let weather_boost = (state.fog_density.max(0.0) * 18.0).clamp(0.0, 0.14);
+    let base = valley * 0.035;
+    (base + weather_boost * (0.35 + 0.65 * valley)).clamp(0.0, 0.18)
+}
 
-const WISP_SHADER: &str = include_str!("shaders/wisp.gdshader");
+fn rider_height_fog_clearance_m(state: &AtmosphereState) -> f32 {
+    let fog_t = smoothstep(0.0006, 0.0022, state.fog_density);
+    RIDER_HEIGHT_FOG_CLEARANCE_M - fog_t * (RIDER_HEIGHT_FOG_CLEARANCE_M - FOG_WEATHER_CLEARANCE_M)
+}
 
-const PRECIP_SHADER: &str = include_str!("shaders/precip.gdshader");
-
-const RAINBOW_SHADER: &str = include_str!("shaders/rainbow.gdshader");
-
-const MOON_SHADER: &str = include_str!("shaders/moon.gdshader");
-
-const MOON_HALO_SHADER: &str = include_str!("shaders/moon_halo.gdshader");
-
-const SUN_DISC_SHADER: &str = include_str!("shaders/sun_disc.gdshader");
-
-const SUN_HALO_SHADER: &str = include_str!("shaders/sun_halo.gdshader");
-
-const STAR_SHADER: &str = include_str!("shaders/star.gdshader");
+#[derive(Clone, Copy)]
+struct LastTerrainHaze {
+    fog_color: [f32; 3],
+    sky_horizon: [f32; 3],
+    snow_cover: f32,
+    fog_density: f32,
+    terrain_children: i32,
+}
 
 /// Sky, sun, headlight, clouds, rainbow, and precipitation for one course.
 #[derive(GodotClass)]
@@ -85,15 +118,16 @@ pub struct Atmosphere {
     rainbow_dir: Option<Vector3>,
     was_raining: bool,
     post_rain_elapsed: Option<f32>,
-    precip_time: f32,
+    shown_precip_kind: PrecipKind,
     cloud_time: f32,
     shown_cloud_coverage: f32,
     shown_cloud_density: f32,
     cloud_wind_offset: Vector2,
     cloud_seed: f32,
-    last_haze: Option<([f32; 3], [f32; 3], f32)>,
+    last_haze: Option<LastTerrainHaze>,
     effects_ready: bool,
     valley_wisp_deck_y: f32,
+    valley_fog_ceiling_y: f32,
 }
 
 #[godot_api]
@@ -119,7 +153,7 @@ impl INode3D for Atmosphere {
             rainbow_dir: None,
             was_raining: false,
             post_rain_elapsed: None,
-            precip_time: 0.0,
+            shown_precip_kind: PrecipKind::None,
             cloud_time: 0.0,
             shown_cloud_coverage: 0.16,
             shown_cloud_density: 0.34,
@@ -128,6 +162,7 @@ impl INode3D for Atmosphere {
             last_haze: None,
             effects_ready: false,
             valley_wisp_deck_y: 445.0,
+            valley_fog_ceiling_y: pp_ground::BASE_MAP_DATUM_M,
         }
     }
 }
@@ -181,20 +216,38 @@ impl Atmosphere {
         445.0
     }
 
-    fn course_peak_elevation_m(course: &Course) -> f32 {
-        let steps = (course.length_m() / 50.0).ceil().max(1.0) as i32;
-        (0..=steps)
-            .map(|index| {
-                let distance = course.length_m() * f64::from(index) / f64::from(steps.max(1));
-                course.elevation_at(distance)
-            })
-            .fold(0.0_f32, f32::max)
+    /// World-space ceiling for valley height fog, anchored to the course's low floor.
+    #[must_use]
+    pub fn valley_fog_ceiling_world_y(
+        min_course_elevation_m: f32,
+        max_course_elevation_m: f32,
+    ) -> f32 {
+        let span = (max_course_elevation_m - min_course_elevation_m).max(0.0);
+        min_course_elevation_m + (span * 0.34).clamp(0.0, VALLEY_FOG_MAX_RISE_M)
     }
 
-    /// Tune wispy valley clouds from course elevation range.
+    fn course_elevation_bounds_m(course: &Course) -> (f32, f32) {
+        let steps = (course.length_m() / 50.0).ceil().max(1.0) as i32;
+        let mut min_y = f32::INFINITY;
+        let mut max_y = f32::NEG_INFINITY;
+        for index in 0..=steps {
+            let distance = course.length_m() * f64::from(index) / f64::from(steps.max(1));
+            let y = course.elevation_at(distance);
+            min_y = min_y.min(y);
+            max_y = max_y.max(y);
+        }
+        if min_y.is_finite() && max_y.is_finite() {
+            (min_y, max_y)
+        } else {
+            (pp_ground::BASE_MAP_DATUM_M, pp_ground::BASE_MAP_DATUM_M)
+        }
+    }
+
+    /// Tune wispy valley clouds and valley height-fog ceiling from course elevation range.
     pub fn configure_valley_clouds_for_course(&mut self, course: &Course) {
-        self.valley_wisp_deck_y =
-            Self::valley_wisp_deck_world_y(Self::course_peak_elevation_m(course));
+        let (min_y, max_y) = Self::course_elevation_bounds_m(course);
+        self.valley_wisp_deck_y = Self::valley_wisp_deck_world_y(max_y.max(0.0));
+        self.valley_fog_ceiling_y = Self::valley_fog_ceiling_world_y(min_y, max_y);
     }
 
     /// Push `state` onto the sun, sky, fog, wet road, headlight, and precipitation.
@@ -229,7 +282,6 @@ impl Atmosphere {
         let manual_rainbow = self.step_post_rain_rainbow(state, dt_s, dt_clamped);
         let target_rainbow = state.rainbow.max(manual_rainbow);
         self.shown_rainbow += (target_rainbow - self.shown_rainbow) * blend;
-        self.precip_time += dt_clamped;
         self.cloud_time += dt_clamped;
         self.ensure_effects();
         let forward = unit(rider_forward, Vector3::new(0.0, 0.0, -1.0));
@@ -238,15 +290,32 @@ impl Atmosphere {
         }
         self.update_sun(state);
         self.update_sun_visual(state);
-        self.update_sky(state);
+        self.update_sky(state, rider_pos.y);
         self.update_terrain_haze(state);
         self.update_clouds(state, rider_pos);
         self.update_rainbow(state, forward);
         self.update_headlight(state, rider_pos, forward);
-        self.update_precip(state, rider_pos, forward);
+        self.update_precip(state, forward);
         self.update_stars(state);
         self.update_moon(state);
         self.update_road();
+    }
+
+    /// Keep rain, snow, and dust in the tree, hidden, so particle pipelines compile
+    /// before weather turns them on. Does not change the live precip look.
+    pub fn warm_hidden_precip(&mut self) {
+        self.ensure_effects();
+        for kind in [PrecipKind::Rain, PrecipKind::Snow, PrecipKind::Dust] {
+            let Some(mut precip) = self
+                .base()
+                .try_get_node_as::<GpuParticles3D>(precip_node_name(kind))
+            else {
+                continue;
+            };
+            precip.set_visible(false);
+            precip.set_emitting(true);
+        }
+        self.hide_precip();
     }
 
     fn step_post_rain_rainbow(
@@ -318,21 +387,9 @@ impl Atmosphere {
         let moon_halo = build_moon_halo();
         root.add_child(&moon_halo);
 
-        let mut quad = QuadMesh::new_gd();
-        quad.set_size(Vector2::new(1.0, 1.0));
-        let mut multi = MultiMesh::new_gd();
-        multi.set_transform_format(TransformFormat::TRANSFORM_3D);
-        multi.set_mesh(&quad.upcast::<Mesh>());
-        multi.set_instance_count(PRECIP_COUNT as i32);
-
-        let mut precip = MultiMeshInstance3D::new_alloc();
-        precip.set_name("Precip");
-        precip.set_multimesh(&multi);
-        precip.set_material_override(&precip_shader_material().upcast::<Material>());
-        precip.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-        precip.set_extra_cull_margin(64.0);
-        precip.set_visible(false);
-        root.add_child(&precip);
+        root.add_child(&build_precip_emitter(PrecipKind::Rain));
+        root.add_child(&build_precip_emitter(PrecipKind::Snow));
+        root.add_child(&build_precip_emitter(PrecipKind::Dust));
 
         let clouds = build_cloud_dome();
         root.add_child(&clouds);
@@ -416,7 +473,7 @@ impl Atmosphere {
         }
     }
 
-    fn update_sky(&mut self, state: &AtmosphereState) {
+    fn update_sky(&mut self, state: &AtmosphereState, rider_y: f32) {
         let Some(mut env_node) =
             child_as::<WorldEnvironment>(self.base().get_parent(), "WorldEnvironment")
         else {
@@ -429,10 +486,18 @@ impl Atmosphere {
         env.set_fog_light_energy(state.fog_energy);
         env.set_fog_density(state.fog_density);
         env.set_fog_aerial_perspective(state.fog_aerial);
+        let fog_sky = 0.02 + 0.20 * smoothstep(0.00018, 0.0020, state.fog_density);
+        env.set_fog_sky_affect(fog_sky);
+        env.set_fog_sun_scatter(0.14);
+        let fog_height = self
+            .valley_fog_ceiling_y
+            .min(rider_y - rider_height_fog_clearance_m(state));
+        env.set_fog_height(fog_height);
+        env.set_fog_height_density(height_fog_density(state));
         env.set_ambient_light_color(rgb(state.ambient_color));
-        env.set_ambient_light_sky_contribution(0.55);
+        env.set_ambient_light_sky_contribution(0.62);
         env.set_ambient_light_energy(state.ambient_energy);
-        env.set_tonemap_exposure(0.96 + 0.14 * state.headlight);
+        env.set_tonemap_exposure(1.08 + 0.06 * state.headlight);
         let Some(mut sky) = env.get_sky() else {
             return;
         };
@@ -493,92 +558,77 @@ impl Atmosphere {
         light.look_at_from_position(pos, aim);
     }
 
-    fn update_precip(&mut self, state: &AtmosphereState, rider_pos: Vector3, forward: Vector3) {
-        let Some(mut precip) = self.base().try_get_node_as::<MultiMeshInstance3D>("Precip") else {
-            return;
-        };
+    fn update_precip(&mut self, state: &AtmosphereState, forward: Vector3) {
         let intensity = self.shown_precip;
         let show = intensity > 0.04 && state.precipitation != PrecipKind::None;
-        precip.set_visible(show);
         if !show {
+            self.hide_precip();
             return;
         }
+        let kind = state.precipitation;
+        let restart = self.shown_precip_kind != kind;
+        self.shown_precip_kind = kind;
+        self.hide_precip_except(kind);
+
         let intensity_scale = intensity.clamp(0.35, 1.0);
-        let (shader_mode, tint) = match state.precipitation {
-            PrecipKind::Snow => (1, Color::from_rgba(0.95, 0.97, 1.0, 0.86 * intensity_scale)),
+        let amount_ratio = (intensity / 0.5).clamp(0.20, 1.0);
+        let (tint, ahead, lift) = match kind {
+            PrecipKind::Snow => (
+                Color::from_rgba(0.95, 0.97, 1.0, 0.88 * intensity_scale),
+                5.8,
+                3.8,
+            ),
             PrecipKind::Dust => (
-                2,
-                Color::from_rgba(0.76, 0.62, 0.42, 0.24 * intensity_scale),
+                Color::from_rgba(0.86, 0.74, 0.56, 0.42 * intensity_scale),
+                6.5,
+                2.8,
             ),
             _ => (
-                0,
-                Color::from_rgba(0.85, 0.91, 0.97, 0.56 * intensity_scale),
+                Color::from_rgba(0.85, 0.91, 0.97, 0.48 * intensity_scale),
+                6.5,
+                4.5,
             ),
+        };
+        let Some(mut precip) = self
+            .base()
+            .try_get_node_as::<GpuParticles3D>(precip_node_name(kind))
+        else {
+            return;
         };
         if let Some(material) = precip.get_material_override()
             && let Ok(mut shader_mat) = material.try_cast::<ShaderMaterial>()
         {
             shader_mat.set_shader_parameter("tint", &tint.to_variant());
-            shader_mat.set_shader_parameter("mode", &shader_mode.to_variant());
         }
-        let Some(mut multi) = precip.get_multimesh() else {
-            return;
-        };
         let right = unit(Vector3::UP.cross(forward), Vector3::RIGHT);
         let up = unit(forward.cross(right), Vector3::UP);
-        let (vol, center) = if state.precipitation == PrecipKind::Snow {
-            (
-                Vector3::new(SNOW_VOL_X, SNOW_VOL_Y, SNOW_VOL_Z),
-                rider_pos + forward * 5.8 + up * 3.8,
-            )
-        } else {
-            (
-                Vector3::new(VOL_X, VOL_Y, VOL_Z),
-                rider_pos + forward * 6.5 + up * 4.2,
-            )
-        };
-        let half = vol * 0.5;
-        let t = self.precip_time;
-        for index in 0..PRECIP_COUNT {
-            let speed_mul = 0.85 + hash01(index.wrapping_add(7)) * 0.4;
-            let size_mul = 0.65 + hash01(index.wrapping_add(23)) * 0.85;
-            let phase = hash01(index.wrapping_add(59)) * std::f32::consts::TAU;
-            let bx = hash01(index) * 2_000.0;
-            let by = rider_pos.y - 1.5 + hash01(index.wrapping_add(17)) * vol.y;
-            let bz = hash01(index.wrapping_add(41)) * 2_000.0;
-            let base = Vector3::new(bx, by, bz);
-            let drift = match state.precipitation {
-                PrecipKind::Snow => {
-                    let fall_speed = 1.75 * speed_mul;
-                    let sway_x =
-                        (t * 1.25 + phase).sin() * 0.85 + (t * 0.52 + phase * 1.7).cos() * 0.35;
-                    let sway_z = (t * 0.90 + phase * 1.3).cos() * 0.50;
-                    Vector3::new(sway_x, fall_speed * t, sway_z)
-                }
-                PrecipKind::Dust => Vector3::new(5.0 * speed_mul * t, 0.3 * t, 0.0),
-                _ => {
-                    let fall_speed = 17.5 * speed_mul;
-                    Vector3::new(1.6 * t, fall_speed * t, 0.8 * t)
-                }
+        precip.set_position(forward * ahead + up * lift);
+        precip.set_amount_ratio(amount_ratio);
+        precip.set_visible(true);
+        if restart || !precip.is_emitting() {
+            precip.restart();
+        }
+        precip.set_emitting(true);
+    }
+
+    fn hide_precip(&mut self) {
+        self.shown_precip_kind = PrecipKind::None;
+        self.hide_precip_except(PrecipKind::None);
+    }
+
+    fn hide_precip_except(&self, keep: PrecipKind) {
+        for kind in [PrecipKind::Rain, PrecipKind::Snow, PrecipKind::Dust] {
+            if kind == keep {
+                continue;
+            }
+            let Some(mut precip) = self
+                .base()
+                .try_get_node_as::<GpuParticles3D>(precip_node_name(kind))
+            else {
+                continue;
             };
-            let raw = base - drift - center + half;
-            let wrapped_local = Vector3::new(
-                raw.x.rem_euclid(vol.x) - half.x,
-                raw.y.rem_euclid(vol.y) - half.y,
-                raw.z.rem_euclid(vol.z) - half.z,
-            );
-            let world = center + wrapped_local;
-            let local = world - rider_pos;
-            let (sx, sy) = match state.precipitation {
-                PrecipKind::Snow => {
-                    let s = 0.068 * size_mul;
-                    (s, s)
-                }
-                PrecipKind::Dust => (0.35 * size_mul, 0.18 * size_mul),
-                _ => (0.018 * size_mul, 0.72 * size_mul),
-            };
-            let basis = Basis::from_scale(Vector3::new(sx, sy, 1.0));
-            multi.set_instance_transform(index as i32, Transform3D::new(basis, local));
+            precip.set_emitting(false);
+            precip.set_visible(false);
         }
     }
 
@@ -709,42 +759,55 @@ impl Atmosphere {
     }
 
     fn update_terrain_haze(&mut self, state: &AtmosphereState) {
-        if let Some((prev_fog, prev_hor, prev_snow)) = self.last_haze
-            && colors_close(prev_fog, state.fog_color)
-            && colors_close(prev_hor, state.sky_horizon)
-            && (prev_snow - self.shown_snow_cover).abs() < 0.002
-        {
-            return;
-        }
         let Some(terrain) = child_as::<Node3D>(self.base().get_parent(), "Terrain") else {
             return;
         };
-        let haze = rgb(state.fog_color).to_variant();
-        let horizon = rgb(state.sky_horizon).to_variant();
-        let snow_cover = self.shown_snow_cover.to_variant();
+        let count = terrain.get_child_count();
+        if let Some(prev) = self.last_haze
+            && colors_close(prev.fog_color, state.fog_color)
+            && colors_close(prev.sky_horizon, state.sky_horizon)
+            && (prev.snow_cover - self.shown_snow_cover).abs() < 0.002
+            && (prev.fog_density - state.fog_density).abs() < 0.00001
+            && prev.terrain_children == count
+        {
+            return;
+        }
+        let (ridge_start_m, ridge_strength_f, horizon_strength_f) = terrain_ridge_haze(state);
+        let params = TerrainHazeParams {
+            haze: rgb(state.fog_color).to_variant(),
+            horizon: rgb(state.sky_horizon).to_variant(),
+            snow_cover: self.shown_snow_cover.to_variant(),
+            ridge_start: ridge_start_m.to_variant(),
+            ridge_strength: ridge_strength_f.to_variant(),
+            horizon_strength: horizon_strength_f.to_variant(),
+        };
         let mut applied = false;
         let mut seen = Vec::new();
-        let count = terrain.get_child_count();
         for index in 0..count {
             let Some(child) = terrain.get_child(index) else {
                 continue;
             };
             if let Ok(mesh) = child.clone().try_cast::<MeshInstance3D>() {
-                applied |= apply_haze_to_mesh(&mesh, &haze, &horizon, &snow_cover, &mut seen);
+                applied |= apply_haze_to_mesh(&mesh, &params, &mut seen);
             } else if let Ok(group) = child.try_cast::<Node3D>() {
                 let nested = group.get_child_count();
                 for sub in 0..nested {
                     if let Some(sub_node) = group.get_child(sub)
                         && let Ok(mesh) = sub_node.try_cast::<MeshInstance3D>()
                     {
-                        applied |=
-                            apply_haze_to_mesh(&mesh, &haze, &horizon, &snow_cover, &mut seen);
+                        applied |= apply_haze_to_mesh(&mesh, &params, &mut seen);
                     }
                 }
             }
         }
         if applied {
-            self.last_haze = Some((state.fog_color, state.sky_horizon, self.shown_snow_cover));
+            self.last_haze = Some(LastTerrainHaze {
+                fog_color: state.fog_color,
+                sky_horizon: state.sky_horizon,
+                snow_cover: self.shown_snow_cover,
+                fog_density: state.fog_density,
+                terrain_children: count,
+            });
         }
     }
 
@@ -890,11 +953,26 @@ impl Atmosphere {
     }
 }
 
+struct TerrainHazeParams {
+    haze: Variant,
+    horizon: Variant,
+    snow_cover: Variant,
+    ridge_start: Variant,
+    ridge_strength: Variant,
+    horizon_strength: Variant,
+}
+
+fn terrain_ridge_haze(state: &AtmosphereState) -> (f32, f32, f32) {
+    let haze_t = smoothstep(0.00010, 0.00045, state.fog_density);
+    let start = 420.0 - haze_t * (420.0 - 240.0);
+    let strength = 0.18 + haze_t * (0.42 - 0.18);
+    let horizon_strength = 0.14 + haze_t * (0.24 - 0.14);
+    (start, strength, horizon_strength)
+}
+
 fn apply_haze_to_mesh(
     mesh: &Gd<MeshInstance3D>,
-    haze: &Variant,
-    horizon: &Variant,
-    snow_cover: &Variant,
+    params: &TerrainHazeParams,
     seen: &mut Vec<godot::obj::InstanceId>,
 ) -> bool {
     let Some(material) = mesh.get_surface_override_material(0) else {
@@ -908,9 +986,19 @@ fn apply_haze_to_mesh(
         return true;
     }
     seen.push(id);
-    shader_mat.set_shader_parameter("haze_color", haze);
-    shader_mat.set_shader_parameter("horizon_color", horizon);
-    shader_mat.set_shader_parameter("snow_cover", snow_cover);
+    shader_mat.set_shader_parameter("haze_color", &params.haze);
+    shader_mat.set_shader_parameter("horizon_color", &params.horizon);
+    shader_mat.set_shader_parameter("snow_cover", &params.snow_cover);
+    shader_mat.set_shader_parameter("ridge_haze_start", &params.ridge_start);
+    let is_horizon = mesh.get_name() == "HorizonPeak";
+    shader_mat.set_shader_parameter(
+        "ridge_haze_strength",
+        if is_horizon {
+            &params.horizon_strength
+        } else {
+            &params.ridge_strength
+        },
+    );
     true
 }
 
@@ -968,8 +1056,7 @@ fn build_rainbow_mesh() -> Gd<ArrayMesh> {
 }
 
 fn rainbow_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(RAINBOW_SHADER);
+    let shader = load_world_shader("rainbow.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material
@@ -1057,8 +1144,7 @@ fn build_cloud_dome_mesh() -> Gd<ArrayMesh> {
 }
 
 fn volumetric_cloud_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(VOLUMETRIC_CLOUD_SHADER);
+    let shader = load_world_shader("volumetric_cloud.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material.set_render_priority(0);
@@ -1232,8 +1318,7 @@ fn upload_cloud_arrays(
 }
 
 fn wisp_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(WISP_SHADER);
+    let shader = load_world_shader("wisp.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material
@@ -1315,8 +1400,7 @@ fn build_sun_halo() -> Gd<MeshInstance3D> {
 }
 
 fn sun_disc_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(SUN_DISC_SHADER);
+    let shader = load_world_shader("sun_disc.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material.set_render_priority(-2);
@@ -1324,8 +1408,7 @@ fn sun_disc_shader_material() -> Gd<ShaderMaterial> {
 }
 
 fn sun_halo_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(SUN_HALO_SHADER);
+    let shader = load_world_shader("sun_halo.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material.set_render_priority(-3);
@@ -1383,8 +1466,7 @@ fn build_starfield() -> Gd<MultiMeshInstance3D> {
 }
 
 fn star_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(STAR_SHADER);
+    let shader = load_world_shader("star.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material
@@ -1420,8 +1502,7 @@ fn build_moon_halo() -> Gd<MeshInstance3D> {
 }
 
 fn moon_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(MOON_SHADER);
+    let shader = load_world_shader("moon.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material.set_render_priority(-1);
@@ -1429,8 +1510,7 @@ fn moon_shader_material() -> Gd<ShaderMaterial> {
 }
 
 fn moon_halo_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(MOON_HALO_SHADER);
+    let shader = load_world_shader("moon_halo.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material.set_render_priority(-2);
@@ -1442,9 +1522,146 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+fn precip_node_name(kind: PrecipKind) -> &'static str {
+    match kind {
+        PrecipKind::Snow => PRECIP_SNOW,
+        PrecipKind::Dust => PRECIP_DUST,
+        _ => PRECIP_RAIN,
+    }
+}
+
+fn build_precip_emitter(kind: PrecipKind) -> Gd<GpuParticles3D> {
+    let (name, mode, quad_size, lifetime, aabb) = match kind {
+        PrecipKind::Snow => (
+            PRECIP_SNOW,
+            1,
+            Vector2::new(0.072, 0.072),
+            (SNOW_VOL_Y / SNOW_FALL_MPS) as f64,
+            Aabb::new(
+                Vector3::new(
+                    -SNOW_VOL_X * 0.5 - 4.0,
+                    -SNOW_VOL_Y - 4.0,
+                    -SNOW_VOL_Z * 0.5 - 4.0,
+                ),
+                Vector3::new(SNOW_VOL_X + 8.0, SNOW_VOL_Y * 2.0 + 8.0, SNOW_VOL_Z + 8.0),
+            ),
+        ),
+        PrecipKind::Dust => (
+            PRECIP_DUST,
+            2,
+            Vector2::new(0.62, 0.14),
+            (DUST_VOL_X / DUST_DRIFT_MPS) as f64,
+            Aabb::new(
+                Vector3::new(
+                    -DUST_VOL_X * 0.5 - 6.0,
+                    -DUST_VOL_Y - 4.0,
+                    -DUST_VOL_Z * 0.5 - 4.0,
+                ),
+                Vector3::new(DUST_VOL_X + 12.0, DUST_VOL_Y * 2.0 + 8.0, DUST_VOL_Z + 8.0),
+            ),
+        ),
+        _ => (
+            PRECIP_RAIN,
+            0,
+            Vector2::new(0.016, 0.66),
+            (VOL_Y / RAIN_FALL_MPS) as f64,
+            Aabb::new(
+                Vector3::new(-VOL_X * 0.5 - 4.0, -VOL_Y - 4.0, -VOL_Z * 0.5 - 4.0),
+                Vector3::new(VOL_X + 8.0, VOL_Y * 2.0 + 8.0, VOL_Z + 8.0),
+            ),
+        ),
+    };
+
+    let mut quad = QuadMesh::new_gd();
+    quad.set_size(quad_size);
+    let mut shader_mat = precip_shader_material();
+    shader_mat.set_shader_parameter("mode", &mode.to_variant());
+    quad.set_material(&shader_mat.clone().upcast::<Material>());
+
+    let mut process = ParticleProcessMaterial::new_gd();
+    configure_precip_process(&mut process, kind);
+
+    let mut particles = GpuParticles3D::new_alloc();
+    particles.set_name(name);
+    particles.set_amount(PRECIP_COUNT as i32);
+    particles.set_lifetime(lifetime);
+    particles.set_pre_process_time(lifetime);
+    particles.set_one_shot(false);
+    particles.set_explosiveness_ratio(0.0);
+    particles.set_randomness_ratio(0.12);
+    particles.set_use_local_coordinates(true);
+    particles.set_interpolate(true);
+    particles.set_transform_align(TransformAlign::DISABLED);
+    particles.set_draw_passes(1);
+    particles.set_draw_pass_mesh(0, &quad.upcast::<Mesh>());
+    particles.set_process_material(&process.upcast::<Material>());
+    particles.set_material_override(&shader_mat.upcast::<Material>());
+    particles.set_visibility_aabb(aabb);
+    particles.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    particles.set_extra_cull_margin(64.0);
+    particles.set_emitting(false);
+    particles.set_visible(false);
+    particles
+}
+
+fn configure_precip_process(process: &mut ParticleProcessMaterial, kind: PrecipKind) {
+    process.set_emission_shape(EmissionShape::BOX);
+    process.set_gravity(Vector3::ZERO);
+    process.set_flatness(0.0);
+    process.set_use_scale_3d(false);
+    process.set_color(Color::WHITE);
+    process.set_param(Parameter::LINEAR_ACCEL, Vector2::ZERO);
+    process.set_param(Parameter::DAMPING, Vector2::ZERO);
+    process.set_turbulence_enabled(false);
+    match kind {
+        PrecipKind::Snow => {
+            process.set_emission_shape_offset(Vector3::new(0.0, 4.6, 0.0));
+            process.set_emission_box_extents(Vector3::new(SNOW_VOL_X * 0.5, 1.0, SNOW_VOL_Z * 0.5));
+            process.set_direction(Vector3::new(-0.18, -1.0, 0.0));
+            process.set_spread(12.0);
+            process.set_param(
+                Parameter::INITIAL_LINEAR_VELOCITY,
+                Vector2::new(
+                    SNOW_FALL_MPS * PRECIP_SPEED_MIN,
+                    SNOW_FALL_MPS * PRECIP_SPEED_MAX,
+                ),
+            );
+            process.set_param(Parameter::SCALE, Vector2::new(0.68, 1.42));
+        }
+        PrecipKind::Dust => {
+            process.set_emission_shape_offset(Vector3::new(DUST_VOL_X * 0.5, 0.5, 0.0));
+            process.set_emission_box_extents(Vector3::new(1.5, DUST_VOL_Y * 0.5, DUST_VOL_Z * 0.5));
+            process.set_direction(Vector3::new(-1.0, -0.04, 0.0));
+            process.set_spread(8.0);
+            process.set_param(
+                Parameter::INITIAL_LINEAR_VELOCITY,
+                Vector2::new(
+                    DUST_DRIFT_MPS * PRECIP_SPEED_MIN,
+                    DUST_DRIFT_MPS * PRECIP_SPEED_MAX,
+                ),
+            );
+            process.set_param(Parameter::SCALE, Vector2::new(0.65, 1.45));
+        }
+        _ => {
+            process.set_emission_shape_offset(Vector3::new(0.8, 6.0, 0.4));
+            process.set_emission_box_extents(Vector3::new(VOL_X * 0.5, 1.0, VOL_Z * 0.5));
+            let rain_dir = Vector3::new(-1.6, -RAIN_FALL_MPS, -0.8);
+            process.set_direction(rain_dir);
+            process.set_spread(2.5);
+            process.set_param(
+                Parameter::INITIAL_LINEAR_VELOCITY,
+                Vector2::new(
+                    RAIN_FALL_MPS * PRECIP_SPEED_MIN,
+                    RAIN_FALL_MPS * PRECIP_SPEED_MAX,
+                ),
+            );
+            process.set_param(Parameter::SCALE, Vector2::new(0.68, 1.32));
+        }
+    }
+}
+
 fn precip_shader_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(PRECIP_SHADER);
+    let shader = load_world_shader("precip.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     material

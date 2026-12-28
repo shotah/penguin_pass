@@ -877,10 +877,10 @@ pub fn helicopter_frame() -> AerialFrame {
     AerialFrame {
         right_m: 7.0,
         up_m: 26.0,
-        back_m: 16.0,
+        back_m: 42.0,
         look_right_m: 0.0,
         look_up_m: 1.2,
-        look_ahead_m: 40.0,
+        look_ahead_m: 15.0,
         look_slope_follow: 1.0,
         fov: 48.0,
         roll_rad: 0.0,
@@ -1362,6 +1362,7 @@ mod tests {
         let heli = helicopter_frame();
         let drone = drone_frame(0.0);
         assert!(heli.up_m > drone.up_m);
+        assert!(heli.back_m > 16.0);
         assert!(heli.look_ahead_m > 0.0);
         assert!((heli.look_slope_follow - 1.0).abs() < 1.0e-4);
         let back = helicopter_back_frame();

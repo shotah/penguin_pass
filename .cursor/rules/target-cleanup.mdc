@@ -1,0 +1,38 @@
+---
+description: Keep target/ for Cargo and canonical review output; delete scratch when done
+alwaysApply: true
+---
+
+# Target cleanup
+
+`target/` is Cargo build output plus a few canonical local review folders. It is not a junk drawer.
+
+## Keep
+
+- `target/debug/`, `target/release/` when present, `CACHEDIR.TAG`, `.rustc_info.json`
+- Under `target/shots/`, only `verify/`, `menus/`, and `course-tour/` may remain after a job ends
+- Other review output: `target/course-review/`, `target/traces/`, `target/trailer/`, `target/tts-audition/`
+- Blender stats from `tools/models/`: `target/pp_*_stats.json`, `target/pp_desert_flora_manifest.json`
+
+## Delete when the job ends
+
+- Any other folder under `target/shots/` (including same-day `before`/`after` trees such as `g6b-before`, `g9c-after`, `g2a-rain`, dated compares, and `review-v3`). Do not keep them because they are recent
+- Scratch Godot projects, nested Cargo projects, logs, and throwaway scripts under `target/`
+
+Write new review shots into `target/shots/verify/`, `target/shots/menus/`, or `target/shots/course-tour/`, or into a scratch folder under `target/shots/` that you delete before you finish. No other `target/shots/` tree is canonical.
+
+A script that is still useful belongs in `tools/`, not `target/`.
+
+Do not run `cargo clean` or delete `target/debug/` unless the user asked to wipe the build cache.
+
+Do not delete traces that documentation still cites as analysis rides.
+
+```text
+# ❌ BAD — leave scratch in target/
+Keep target/shots/g6b-before/ because the compare was today.
+Save menu PNGs under target/shots/menu-compare-2025-12-28/.
+
+# ✅ GOOD — canonical path or ephemeral scratch
+./x shots → target/shots/verify/. Use target/shots/_scratch/ only if you delete it when done.
+Move the reusable helper to tools/ and delete target/logs/build.log.
+```

@@ -6,7 +6,8 @@ use godot::classes::base_material_3d::{Flags, SpecularMode};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::light_3d::Param as LightParam;
 use godot::classes::{
-    MeshInstance3D, Node3D, OmniLight3D, Shader, ShaderMaterial, StandardMaterial3D,
+    ArrayOccluder3D, MeshInstance3D, Node3D, OccluderInstance3D, OmniLight3D, ProjectSettings,
+    Shader, ShaderMaterial, StandardMaterial3D,
 };
 use godot::obj::Gd;
 use godot::prelude::*;
@@ -28,9 +29,7 @@ use super::bake::{
 use super::landmarks::stream::LandmarkStream;
 use super::scenery::{self, ScatterMeshCache, ScatterReport};
 use super::stream::{ENDLESS_HAZE_END, ENDLESS_HAZE_START};
-use super::terrain::{self, TERRAIN_SHADER, copy_haze};
-
-const VOLCANO_PLUME_SHADER: &str = include_str!("shaders/volcano_plume.gdshader");
+use super::terrain::{self, copy_haze, load_world_shader};
 
 /// Terrain triangle accounting for [`PENGUIN_PASS_WORLD`] logging.
 #[derive(Clone, Copy, Debug, Default)]
@@ -56,7 +55,8 @@ pub(crate) fn terrain_shader_material(
 }
 
 pub(crate) fn horizon_peak_material(shared: &Gd<ShaderMaterial>) -> Gd<ShaderMaterial> {
-    let code = TERRAIN_SHADER.replacen(
+    let loaded = load_world_shader("terrain.gdshader");
+    let code = loaded.get_code().to_string().replacen(
         "render_mode diffuse_burley, specular_disabled;",
         "render_mode diffuse_burley, specular_disabled, cull_disabled;",
         1,
@@ -81,8 +81,138 @@ pub(crate) fn upload_terrain_chunk(
     node.set_name(&format!("Chunk{}_{}", chunk.cx, chunk.cz));
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, material);
+    // Layer 1 (cameras/lights) + layer 2 (terrain-only damp bank decals).
+    node.set_layer_mask(super::water::TERRAIN_DECAL_RECEIVER_LAYERS);
     parent.add_child(&node);
+    attach_terrain_occluder(parent, chunk);
     chunk.triangle_count
+}
+
+/// Coarse occluder cell, in metres. Draw meshes stay finer than this.
+const OCCLUDER_CELL_M: f32 = 32.0;
+const OCCLUDER_CHUNK_M: f32 = 128.0;
+
+fn occlusion_culling_enabled() -> bool {
+    match std::env::var("PENGUIN_PASS_OCCLUSION").ok().as_deref() {
+        Some("0" | "false" | "off" | "no") => false,
+        Some("1" | "true" | "on" | "yes") => true,
+        _ => ProjectSettings::singleton()
+            .get_setting("rendering/occlusion_culling/use_occlusion_culling")
+            .booleanize(),
+    }
+}
+
+fn apply_viewport_occlusion(node: &Gd<Node3D>) {
+    if !occlusion_culling_enabled() {
+        return;
+    }
+    if let Some(mut viewport) = node.get_viewport()
+        && !viewport.is_using_occlusion_culling()
+    {
+        viewport.set_use_occlusion_culling(true);
+        godot_print!("PENGUIN_PASS_OCCLUSION on");
+    }
+}
+
+fn ignore_occlusion(node: &mut Gd<MeshInstance3D>) {
+    node.set_ignore_occlusion_culling(true);
+}
+
+fn attach_terrain_occluder(parent: &mut Gd<Node3D>, chunk: &PreparedChunkMesh) {
+    apply_viewport_occlusion(parent);
+    if !occlusion_culling_enabled() {
+        return;
+    }
+    let Some((vertices, indices)) = coarse_terrain_occluder(chunk) else {
+        return;
+    };
+    let mut occluder = ArrayOccluder3D::new_gd();
+    occluder.set_arrays(&vertices, &indices);
+    let mut node = OccluderInstance3D::new_alloc();
+    node.set_name(&format!("Occluder{}_{}", chunk.cx, chunk.cz));
+    node.set_occluder(&occluder);
+    parent.add_child(&node);
+}
+
+fn coarse_terrain_occluder(
+    chunk: &PreparedChunkMesh,
+) -> Option<(PackedVector3Array, PackedInt32Array)> {
+    let surface = surface_heights(&chunk.mesh.positions);
+    if surface.len() < 3 {
+        return None;
+    }
+    let steps = (OCCLUDER_CHUNK_M / OCCLUDER_CELL_M).round() as i32;
+    let n = steps + 1;
+    let origin_x = chunk.cx as f32 * OCCLUDER_CHUNK_M;
+    let origin_z = chunk.cz as f32 * OCCLUDER_CHUNK_M;
+    let mut vertices = PackedVector3Array::new();
+    for iz in 0..n {
+        for ix in 0..n {
+            let x = origin_x + ix as f32 * OCCLUDER_CELL_M;
+            let z = origin_z + iz as f32 * OCCLUDER_CELL_M;
+            let y = conservative_height(&surface, x, z)?;
+            vertices.push(Vector3::new(x, y, z));
+        }
+    }
+    let mut indices = PackedInt32Array::new();
+    for iz in 0..steps {
+        for ix in 0..steps {
+            let i00 = iz * n + ix;
+            let i10 = i00 + 1;
+            let i01 = i00 + n;
+            let i11 = i01 + 1;
+            indices.push(i00);
+            indices.push(i10);
+            indices.push(i01);
+            indices.push(i10);
+            indices.push(i11);
+            indices.push(i01);
+        }
+    }
+    Some((vertices, indices))
+}
+
+fn surface_heights(positions: &[[f32; 3]]) -> Vec<(f32, f32, f32)> {
+    let mut best: HashMap<(i32, i32), (f32, f32, f32)> = HashMap::new();
+    for &[x, y, z] in positions {
+        let key = ((x * 4.0).round() as i32, (z * 4.0).round() as i32);
+        best.entry(key)
+            .and_modify(|sample| {
+                if y > sample.1 {
+                    *sample = (x, y, z);
+                }
+            })
+            .or_insert((x, y, z));
+    }
+    best.into_values().collect()
+}
+
+fn conservative_height(surface: &[(f32, f32, f32)], x: f32, z: f32) -> Option<f32> {
+    let half = OCCLUDER_CELL_M;
+    let mut min_y = f32::MAX;
+    let mut found = false;
+    let mut nearest_d2 = f32::MAX;
+    let mut nearest_y = 0.0;
+    for &(sx, sy, sz) in surface {
+        let dx = sx - x;
+        let dz = sz - z;
+        let d2 = dx * dx + dz * dz;
+        if d2 < nearest_d2 {
+            nearest_d2 = d2;
+            nearest_y = sy;
+        }
+        if dx.abs() <= half && dz.abs() <= half {
+            min_y = min_y.min(sy);
+            found = true;
+        }
+    }
+    if found {
+        Some(min_y)
+    } else if nearest_d2.is_finite() {
+        Some(nearest_y)
+    } else {
+        None
+    }
 }
 
 pub(crate) fn upload_far_mesh(
@@ -138,8 +268,7 @@ pub(crate) fn upload_volcano_plume(
     plume.set_position(Vector3::new(origin[0], origin[1], origin[2]));
     plume.set_mesh(&mesh);
     let mut smoke = ShaderMaterial::new_gd();
-    let mut smoke_shader = Shader::new_gd();
-    smoke_shader.set_code(VOLCANO_PLUME_SHADER);
+    let smoke_shader = load_world_shader("volcano_plume.gdshader");
     smoke.set_shader(&smoke_shader);
     plume.set_surface_override_material(0, &smoke);
     parent.add_child(&plume);
@@ -168,6 +297,7 @@ pub(crate) fn upload_road_run(
     node.set_mesh(&mesh);
     node.set_surface_override_material(0, &material);
     node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    ignore_occlusion(&mut node);
     if trail {
         node.set_position(Vector3::new(0.0, -pp_ground::ROAD_BED_CLEARANCE_M, 0.0));
     }
@@ -218,6 +348,7 @@ pub(crate) fn upload_guard_rails(parent: &mut Gd<Node3D>, data: &super::bake::Me
     let mut node = MeshInstance3D::new_alloc();
     node.set_name("GuardRails");
     node.set_mesh(&mesh);
+    ignore_occlusion(&mut node);
     parent.add_child(&node);
 }
 
@@ -252,6 +383,7 @@ pub(crate) fn upload_gallery_piece(
     ));
     node.set_rotation(Vector3::new(piece.pitch, piece.yaw, 0.0));
     node.set_scale(Vector3::new(1.0, piece.scale_y, piece.scale_z));
+    ignore_occlusion(&mut node);
     parent.add_child(&node);
     if attach_tunnel_lantern && piece.prop_id == "pp_rock_tunnel_bay" {
         let mut light = OmniLight3D::new_alloc();
@@ -265,6 +397,23 @@ pub(crate) fn upload_gallery_piece(
         node.add_child(&light);
     }
     true
+}
+
+/// Hidden omni so the renderer sees a tunnel lantern before galleries stream in.
+pub(crate) fn attach_tunnel_lantern_warmup(parent: &mut Gd<Node3D>) {
+    if parent.has_node("TunnelLanternWarmup") {
+        return;
+    }
+    let mut light = OmniLight3D::new_alloc();
+    light.set_name("TunnelLanternWarmup");
+    light.set_position(Vector3::new(0.0, 4.1, 0.0));
+    light.set_color(Color::from_rgb(1.0, 0.78, 0.42));
+    light.set_param(LightParam::ENERGY, 2.8);
+    light.set_param(LightParam::RANGE, 16.5);
+    light.set_param(LightParam::ATTENUATION, 1.4);
+    light.set_shadow(false);
+    light.set_visible(false);
+    parent.add_child(&light);
 }
 
 #[must_use]
@@ -380,6 +529,7 @@ pub(crate) fn upload_hut(parent: &mut Gd<Node3D>, hut: &PreparedHut, catalog: &C
         hut.position[2],
     ));
     node.set_rotation(Vector3::new(0.0, hut.yaw, 0.0));
+    ignore_occlusion(&mut node);
     parent.add_child(&node);
     true
 }
@@ -399,6 +549,7 @@ pub(crate) fn upload_start_arch(
     let origin = Vector3::new(arch.origin[0], arch.origin[1] + prop.lift, arch.origin[2]);
     let aim = Vector3::new(arch.aim[0], arch.aim[1] + prop.lift, arch.aim[2]);
     node.look_at_from_position(origin, aim);
+    ignore_occlusion(&mut node);
     parent.add_child(&node);
     true
 }
@@ -1064,6 +1215,7 @@ fn upload_one_post(
         post.position[1] - y_off,
         post.position[2],
     ));
+    ignore_occlusion(&mut node);
     parent.add_child(&node);
     true
 }
@@ -1088,6 +1240,7 @@ fn upload_one_furniture(
     ));
     node.set_rotation(Vector3::new(0.0, piece.yaw, 0.0));
     node.set_scale(Vector3::new(piece.scale, piece.scale, piece.scale));
+    ignore_occlusion(&mut node);
     parent.add_child(&node);
     true
 }

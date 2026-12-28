@@ -189,7 +189,7 @@ Screenshots (1920×1080 for Steam store):
 | Component | Licence | Where |
 | --- | --- | --- |
 | Penguin Pass source code | MIT | `LICENSE` (shipped in export as `licenses/LICENSE`) |
-| Godot Engine 4.7.2 | MIT | `licenses/GODOT-LICENSE.txt`, `licenses/GODOT-COPYRIGHT.txt` after `./x fetch` + `./x export` |
+| Godot Engine 4.8 | MIT | `licenses/GODOT-LICENSE.txt`, `licenses/GODOT-COPYRIGHT.txt` after `./x fetch` + `./x export` |
 | Bundled 3D art, textures, sky, music, SFX | CC0 1.0 (interface font: SIL OFL 1.1) | `docs/assets.md` — full author table |
 
 CC0 art does not require attribution, but the credits table in `docs/assets.md` is the line to paste into the store credits section (Quaternius, Kenney, Poly Haven / ambientCG, OpenGameArt music authors, and sound credits listed there).

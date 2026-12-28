@@ -164,7 +164,7 @@ func _solo_commands() -> Array[String]:
 	steps.append("ride")
 	steps.append("back")
 	steps.append("shot|26-pause-workout|pause|Settings|")
-	# Down skips section headers. Accordion only changes which rows are painted.
+	# Accordion headers need Accept before Down when collapsed.
 	# Top is Trainer. Mid is Other riders (Ride). Minimap is in Display.
 	# Bottom is Open rides folder (Connections).
 	steps.append("home")
@@ -321,12 +321,39 @@ func _home() -> void:
 	_game.debug_show_title()
 
 
+const SETTINGS_SECTION_HEADERS: PackedStringArray = [
+	"Hardware",
+	"Rider & zones",
+	"Ride",
+	"Display",
+	"Audio",
+	"Announcer",
+	"Connections",
+]
+
+
+func _is_settings_section_header(row: String) -> bool:
+	return SETTINGS_SECTION_HEADERS.has(row)
+
+
+func _settings_expand_header_if_collapsed() -> void:
+	_game.debug_menu_action("down")
+	var after := str(_game.debug_menu_row())
+	if _is_settings_section_header(after):
+		_game.debug_menu_action("up")
+		_game.debug_menu_action("accept")
+		_game.debug_menu_action("down")
+
+
 func _settings_focus(prefix: String) -> void:
 	for _attempt in 48:
 		var row := str(_game.debug_menu_row())
 		if row.begins_with(prefix):
 			return
-		_game.debug_menu_action("down")
+		if _is_settings_section_header(row):
+			_settings_expand_header_if_collapsed()
+		else:
+			_game.debug_menu_action("down")
 	push_error("settings row missing prefix: %s" % prefix)
 	_failed = true
 

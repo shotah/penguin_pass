@@ -4,7 +4,7 @@ Open this file before searching the tree. It names the crate, the file, and the 
 
 Penguin Pass is a real indoor workout. The rider pairs a smart trainer, puts down kilometres, and trains. The world and the HUD exist so that ride can last. Keyboard power, `--fake-trainer`, and `--no-bluetooth` are for tests and development. Virtual rides stay unsaved unless a developer flag asked to keep them. See [`.cursor/rules/training-first.mdc`](.cursor/rules/training-first.mdc).
 
-The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main.tscn): one `Game` node. Rust builds the scene tree, the meshes, and the HUD. The ride logic lives in Godot-free crates, and [`crates/pp-godot`](crates/pp-godot) draws the result.
+The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main.tscn): one `Game` node. Rust builds the scene tree, the meshes, and the HUD. The ride logic lives in Godot-free crates, and [`crates/pp-godot`](crates/pp-godot) draws the result.
 
 [`README.md`](README.md) is the player-facing overview. [`CONTRIBUTING.md`](CONTRIBUTING.md) is the setup and the pull-request checklist. [`docs/dev-workflow.md`](docs/dev-workflow.md) is hooks and CI.
 
@@ -21,7 +21,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 9. New art and audio is CC0, or a licence [`docs/assets.md`](docs/assets.md) already allows. Put `LICENSE.txt` and `SOURCE.md` in the pack directory and add a row to that doc. Gemini-baked coach voice clips ship only after [`docs/assets.md`](docs/assets.md) records that licence class; see [`docs/voice.md`](docs/voice.md). Leave `godot/.godot/` and Godot `.import` files untracked. The game loads assets at runtime from [`godot/assets/manifests/`](godot/assets/manifests/) (sorted family JSON files merged by [`assets.rs`](crates/pp-godot/src/assets.rs)). Contributor entry points: [`docs/contribute-courses.md`](docs/contribute-courses.md) and [`docs/contribute-models.md`](docs/contribute-models.md). A mesh authored in Blender follows [`docs/blender-assets.md`](docs/blender-assets.md). A new or revised course follows [`docs/course-design.md`](docs/course-design.md) and [`docs/course-lessons.md`](docs/course-lessons.md). A missing engine primitive needs an engine slice (C1–C8 or world X/W) before course-pack Rust edits; reviewers follow [docs/course-isolation.md](docs/course-isolation.md) C9. **Only `gemini-4-neon-high` may take UI look, images, or 3D.** That includes layout, colour, type, HUD and menu appearance, mockups, shot inspection, Blender (`tools/models/*.py`), meshes, textures, shaders, terrain and world aesthetics, landmarks, and course-layout design. Grok, Composer (`composer-2.5` / `composer-2.5-fast`), and every other model hand that work to `gemini-4-neon-high`. Mechanical wiring that reuses existing layout numbers and strings may stay on a coding agent. See [`.cursor/rules/visual-gemini-only.mdc`](.cursor/rules/visual-gemini-only.mdc).
 10. Units are plain numbers. The field name carries the unit, in [`crates/pp-core`](crates/pp-core/src/lib.rs). The world is right-handed, Y up, X east, Z north. The bike faces -Z. The rider's left is -X.
 11. Make the smallest change that solves the task. The workspace is `crates/*` and [`courses`](courses/) ([`Cargo.toml`](Cargo.toml)), edition 2024. Add a new crate only when none of the ones below already own the job.
-12. **One focused task per subagent.** Never bundle multiple unrelated features, fixes, or multiple 3D models/passes into a single worker prompt (for example, do not combine water-table physics, tunnel portal holes, and 3D sidewalk placement in one agent). Split work into small, single-concern slices — one feature/fix or one 3D model and one pass per worker. When two slices touch the same file, run them sequentially as separate single-purpose workers rather than merging them into one mega-prompt. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices. UI look, images, and 3D always use `gemini-4-neon-high`, never Composer and never Grok.
+12. **One focused task per subagent.** Never bundle multiple unrelated features, fixes, or multiple 3D models/passes into a single worker prompt (for example, do not combine water-table physics, tunnel portal holes, and 3D sidewalk placement in one agent). Split work into small, single-concern slices — one feature/fix or one 3D model and one pass per worker. When two slices touch the same file, run them sequentially as separate single-purpose workers rather than merging them into one mega-prompt. Keep `composer-2.5-fast` strictly for small, mechanical, non-visual Rust, JSON, or test slices. UI look, images, and 3D always use `gemini-4-neon-high`, never Composer and never Grok. Gemini, Fable, Opus, and other expensive paid slugs do only the slice they are needed for. Composer captures shots and runs lint, tests, and typecheck. See [`.cursor/rules/paid-models-limited.mdc`](.cursor/rules/paid-models-limited.mdc).
 13. **Module layout.** A long inline test module moves to a sibling `*_tests.rs`. A production file that holds two jobs splits when a change opens it. Do not merge `slope_at` copies, shell/menu/together row types, or the trainer, heart-rate, and controller GATT connection loops (notify, writes, reconnect backoff, and drops). Those are separate Bluetooth sessions. Discovery is one process-wide scanner in [`ble_scan.rs`](crates/pp-trainer/src/ble_scan.rs); links read the advertisement table and must not add per-link `start_scan` or `stop_scan`. `pp-routegen` keeps ChaCha12. Do not delete `pp-net`, `pp-steam`, the session room, or `Together`.
 
 ## Where to change it
@@ -90,6 +90,7 @@ The game is Godot 4.7. The only authored scene is [`godot/main.tscn`](godot/main
 | Steam store and SteamPipe | [steam-release.md](docs/steam-release.md), [steam-assets.md](docs/steam-assets.md) | [`packaging/steam/`](packaging/steam), [`tools/steam/`](tools/steam) |
 | Numbered release | [release.md](docs/release.md) | [`./x`](x) `release` |
 | Windows and macOS | [cross-platform.md](docs/cross-platform.md) | [`.github/workflows/windows.yml`](.github/workflows/windows.yml), [`macos.yml`](.github/workflows/macos.yml) |
+| Android and iOS | [mobile.md](docs/mobile.md) | Plan, gaps, and unverified work; no mobile preset or CI yet |
 | Public website | [contribute.html](https://shotah.github.io/penguin_pass/contribute.html), [courses.html](https://shotah.github.io/penguin_pass/courses.html), [models.html](https://shotah.github.io/penguin_pass/models.html), [toolkit.html](https://shotah.github.io/penguin_pass/toolkit.html) | [`site/`](site), [`.github/workflows/pages.yml`](.github/workflows/pages.yml) |
 | Other people on the same road | [multiplayer.md](docs/multiplayer.md) | [`pp-net/src/room/`](crates/pp-net/src/room/), [`pp-steam/src/lobby.rs`](crates/pp-steam/src/lobby.rs), [`pp-session/src/room.rs`](crates/pp-session/src/room.rs), [`pp-view/src/together/`](crates/pp-view/src/together/) |
 
@@ -214,7 +215,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 
 | Path | What it is |
 | --- | --- |
-| [`godot/project.godot`](godot/project.godot) | Project file. Main scene `res://main.tscn`. Viewport 1280×800. Mobile renderer. |
+| [`godot/project.godot`](godot/project.godot) | Project file. Main scene `res://main.tscn`. Viewport 1280×800. Desktop default is Forward+ with TAA off; Android and iOS keep the Mobile renderer. |
 | [`godot/main.tscn`](godot/main.tscn) | The one authored scene. |
 | [`godot/penguin_pass.gdextension`](godot/penguin_pass.gdextension) | Loads `res://bin/libpp_godot.*` (`.so`, `.dll`, `.dylib`). |
 | [`godot/bin/`](godot/bin) | `./x build` output. |
@@ -297,7 +298,10 @@ The ride:
 - [world.md](docs/world.md) — ground, themes, kits, time of day, weather
 - [world-chunks.md](docs/world-chunks.md) — which chunks load around the rider
 - [world-building.md](docs/world-building.md) — world stack, biome kit proposal, generated-world gaps, and migration slices
-- [godot-adoption.md](docs/godot-adoption.md) — plan to take on more Godot 4.7 features without blocking course load
+- [godot-adoption.md](docs/godot-adoption.md) — plan to take on more Godot 4.7 and 4.8 features the Mobile ride can use, without blocking course load
+- [godot-adoption-agents.md](docs/godot-adoption-agents.md) — adoption slice handoffs, waves, file locks, and agent lanes (G1–G12)
+- [importer-migration.md](docs/importer-migration.md) — plan to ship the Godot importer so G12 mip streaming can exist
+- [importer-migration-agents.md](docs/importer-migration-agents.md) — importer slice handoffs, waves, file locks, and agent lanes (I0–I7)
 - [earth-shaping.md](docs/earth-shaping.md) — plan for one Field height stack, cuts, fills, holes, and protected corridors
 - [rider.md](docs/rider.md) — procedural bike and rider
 - [rider-direction.md](docs/rider-direction.md) — future rider cast, unlockable characters, and bike frame variants
@@ -338,6 +342,7 @@ Shipping:
 - [steam-assets.md](docs/steam-assets.md) — capsule sizes
 - [steam-store-copy.md](docs/steam-store-copy.md) — store page text
 - [cross-platform.md](docs/cross-platform.md) — Windows and macOS
+- [mobile.md](docs/mobile.md) — Android and iOS plan, gaps, and unverified work
 - [third-party-licenses.md](docs/third-party-licenses.md) — generated crate list (`./x licenses`)
 - [dev-workflow.md](docs/dev-workflow.md) — lefthook and GitHub Actions
 
@@ -361,4 +366,4 @@ Pictures live under [`docs/img/`](docs/img). UI mockups are SVG under `docs/img/
 | Fast unit tests | `./x test-unit` |
 | Integration tests | `./x test-integration` |
 
-After a Rust change, run `./x typecheck` and `./x lint`, then the tests for the crate you touched. `./x test` is the full suite. `./x smoke` after a change that affects loading the extension or the scene. Run `./x shots` after visual, world, terrain, shader, or UI changes and inspect the PNGs in `target/shots/verify/`.
+After a Rust change, run `./x typecheck` and `./x lint`, then the tests for the crate you touched. `./x test` is the full suite. `./x smoke` after a change that affects loading the extension or the scene. Run `./x shots` after visual, world, terrain, shader, or UI changes and inspect the PNGs in `target/shots/verify/`. Delete `target/` scratch when the job ends; under `target/shots/` only `verify/`, `menus/`, and `course-tour/` may remain. See [`.cursor/rules/target-cleanup.mdc`](.cursor/rules/target-cleanup.mdc) and [dev-workflow.md](docs/dev-workflow.md).

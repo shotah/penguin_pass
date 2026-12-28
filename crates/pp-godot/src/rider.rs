@@ -10,10 +10,12 @@ use std::rc::Rc;
 
 use godot::classes::base_material_3d::{DepthDrawMode, Transparency};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
+use godot::classes::line_base_3d::{MaterialMode, MeshAlignment, TilingMode};
 use godot::classes::mesh::{ArrayType, PrimitiveType};
+use godot::classes::trail_3d::LimitMode;
 use godot::classes::{
-    ArrayMesh, INode3D, Material, MeshInstance3D, Node3D, Shader, ShaderMaterial,
-    StandardMaterial3D,
+    ArrayMesh, Curve, Gradient, INode3D, Material, MeshInstance3D, Node3D, Shader, ShaderMaterial,
+    StandardMaterial3D, Trail3D,
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
@@ -124,6 +126,9 @@ impl INode3D for Rider {
         }
         self.built = true;
         self.assemble();
+        if !self.ghost && self.base().get_name() == "Rider" {
+            self.ensure_boost_fx();
+        }
     }
 
     /// Runs after `Game::process` has moved the camera for this frame.
@@ -294,6 +299,11 @@ impl Rider {
         };
         self.input = self.animator.step(&sample, dt);
         self.pose_parts();
+        if dt <= 0.0
+            && let Some(fx) = self.boost_fx.as_mut()
+        {
+            fx.clear_road_wakes();
+        }
     }
 
     /// Give every part its transform for the current pose input.
@@ -350,7 +360,7 @@ impl Rider {
         self.sync_boost_visibility();
     }
 
-    /// Drive the body-anchored 3D powerup visuals from one frame's boost state.
+    /// Drive the body-anchored 3D powerup visuals and the Aero / Burst road wakes.
     pub fn set_boost_visual(&mut self, visual: BoostVisual) {
         if self.ghost || !visual.is_visible() {
             self.boost_wanted = false;
@@ -359,7 +369,6 @@ impl Rider {
         }
         self.ensure_boost_fx();
         self.boost_wanted = true;
-        self.sync_boost_visibility();
 
         let [ar, ag, ab] = visual.accent_rgb;
         let [sr, sg, sb] = visual.secondary_rgb;
@@ -375,6 +384,7 @@ impl Rider {
             fx.apply_anchors(&self.boost_anchors);
             fx.set_uniforms(&accent, &secondary, &intensity, &pulse, &phase, &flow);
         }
+        self.sync_boost_visibility();
     }
 
     fn sync_boost_anchors(&mut self) {
@@ -385,10 +395,11 @@ impl Rider {
 
     fn sync_boost_visibility(&mut self) {
         let show = self.boost_wanted && !self.hidden_from_camera && !self.ghost;
-        if let Some(fx) = self.boost_fx.as_mut()
-            && fx.root.is_visible() != show
-        {
-            fx.root.set_visible(show);
+        if let Some(fx) = self.boost_fx.as_mut() {
+            if fx.root.is_visible() != show {
+                fx.root.set_visible(show);
+            }
+            fx.sync_road_wakes(show);
         }
     }
 
@@ -527,6 +538,7 @@ impl Rider {
             node.set_name(part.name());
             node.set_mesh(&part_mesh(part, &mut materials));
             node.set_cast_shadows_setting(ShadowCastingSetting::ON);
+            node.set_ignore_occlusion_culling(true);
             self.base_materials
                 .push(capture_procedural_materials(&node));
             self.base_mut().add_child(&node);
@@ -585,6 +597,7 @@ impl Rider {
                 node.set_position(named.rest_offset);
             }
             node.set_cast_shadows_setting(ShadowCastingSetting::ON);
+            node.set_ignore_occlusion_culling(true);
             let overrides = apply_glb_kit(&mut node, id, style, &mut jersey_shader);
             self.base_materials.push(overrides);
             if id == PartId::Frame
@@ -595,6 +608,7 @@ impl Rider {
                 child.set_mesh(&saddle.mesh);
                 child.set_position(vector(model.saddle_offset()));
                 child.set_cast_shadows_setting(ShadowCastingSetting::ON);
+                child.set_ignore_occlusion_culling(true);
                 self.saddle_materials = Some(apply_glb_kit(
                     &mut child,
                     PartId::Frame,
@@ -610,6 +624,7 @@ impl Rider {
                 child.set_mesh(&cockpit.mesh);
                 child.set_position(vector(model.cockpit_offset()));
                 child.set_cast_shadows_setting(ShadowCastingSetting::ON);
+                child.set_ignore_occlusion_culling(true);
                 self.cockpit_materials = Some(apply_glb_kit(
                     &mut child,
                     PartId::ForkBars,
@@ -1037,7 +1052,49 @@ impl BoostAnchors {
     }
 }
 
+/// World-space `Trail3D` road wake styling for Aero (cool laminar sheen) and Burst (warm sprint wake).
+///
+/// Main road ribbons use `depth_prepass_alpha` with `render_priority = 2` on Forward Mobile,
+/// so both the `Trail3D` wakes (`3`) and body-anchored boost FX (`4`) composite strictly after
+/// the road while still depth-testing behind the opaque rider and tyres.
+const ROAD_WAKE_MIN_SECTION_M: f32 = 0.10;
+const ROAD_WAKE_LIFT_Y: f32 = 0.012;
+const ROAD_WAKE_RENDER_PRIORITY: i32 = 3;
+const BOOST_FX_RENDER_PRIORITY: i32 = 4;
+
+struct RoadWakeStyle {
+    lifetime_s: f32,
+    width_m: f32,
+    width_stops: &'static [(f32, f32)],
+    color_stops: &'static [(f32, [f32; 4])],
+}
+
+const AERO_ROAD_WAKE_STYLE: RoadWakeStyle = RoadWakeStyle {
+    lifetime_s: 0.42,
+    width_m: 0.34,
+    width_stops: &[(0.0, 0.38), (0.18, 0.88), (0.55, 1.00), (1.0, 0.55)],
+    color_stops: &[
+        (0.00, [0.863, 0.937, 1.000, 0.00]),
+        (0.10, [0.518, 0.769, 1.000, 1.00]),
+        (0.55, [0.310, 0.659, 1.000, 0.80]),
+        (1.00, [0.208, 0.533, 0.910, 0.00]),
+    ],
+};
+
+const BURST_ROAD_WAKE_STYLE: RoadWakeStyle = RoadWakeStyle {
+    lifetime_s: 0.28,
+    width_m: 0.38,
+    width_stops: &[(0.0, 0.55), (0.16, 1.00), (0.50, 0.80), (1.0, 0.22)],
+    color_stops: &[
+        (0.00, [1.000, 0.945, 0.769, 0.00]),
+        (0.08, [1.000, 0.820, 0.400, 1.00]),
+        (0.52, [0.941, 0.541, 0.294, 0.82]),
+        (1.00, [0.851, 0.408, 0.196, 0.00]),
+    ],
+};
+
 /// Three distinct body-anchored 3D powerup visual sub-trees under `BoostFx`.
+/// Aero and Burst also own a world-space `Trail3D` road wake at the rear tyre.
 struct BoostFxRig {
     root: Gd<Node3D>,
     feather_root: Gd<Node3D>,
@@ -1048,16 +1105,20 @@ struct BoostFxRig {
     aero_ribbons: [Gd<MeshInstance3D>; 4],
     aero_spine: Gd<MeshInstance3D>,
     aero_wake: Gd<MeshInstance3D>,
+    aero_road_wake: Gd<Trail3D>,
     burst_streaks: [Gd<MeshInstance3D>; 4],
     burst_rings: Gd<MeshInstance3D>,
     burst_wake: Gd<MeshInstance3D>,
+    burst_road_wake: Gd<Trail3D>,
     feather_plume_mat: Gd<ShaderMaterial>,
     feather_halo_mat: Gd<ShaderMaterial>,
     aero_ribbon_mat: Gd<ShaderMaterial>,
     aero_wake_mat: Gd<ShaderMaterial>,
+    aero_road_wake_mat: Gd<ShaderMaterial>,
     burst_streak_mat: Gd<ShaderMaterial>,
     burst_rings_mat: Gd<ShaderMaterial>,
     burst_wake_mat: Gd<ShaderMaterial>,
+    burst_road_wake_mat: Gd<ShaderMaterial>,
     active_kind: u8,
 }
 
@@ -1112,6 +1173,8 @@ impl BoostFxRig {
         aero_root.set_visible(false);
         let aero_ribbon_mat = shader_material(AERO_RIBBON_SHADER);
         let aero_wake_mat = shader_material(AERO_WAKE_SHADER);
+        let mut aero_road_wake_mat = shader_material(AERO_ROAD_WAKE_SHADER);
+        aero_road_wake_mat.set_render_priority(ROAD_WAKE_RENDER_PRIORITY);
         let aero_ribbons = [
             fx_mesh_node(
                 "AeroShoulderL",
@@ -1145,6 +1208,9 @@ impl BoostFxRig {
             &aero_wake_mat,
         );
         aero_root.add_child(&aero_wake);
+        let aero_road_wake =
+            road_wake_trail("AeroRoadWake", &AERO_ROAD_WAKE_STYLE, &aero_road_wake_mat);
+        aero_root.add_child(&aero_road_wake);
         root.add_child(&aero_root);
 
         // 3. Burst: snappy comet streaks off shoulders/rear dropouts + rear propulsion rings + swept chevron wake.
@@ -1154,6 +1220,8 @@ impl BoostFxRig {
         let burst_streak_mat = shader_material(BURST_STREAK_SHADER);
         let burst_rings_mat = shader_material(BURST_RINGS_SHADER);
         let burst_wake_mat = shader_material(BURST_WAKE_SHADER);
+        let mut burst_road_wake_mat = shader_material(BURST_ROAD_WAKE_SHADER);
+        burst_road_wake_mat.set_render_priority(ROAD_WAKE_RENDER_PRIORITY);
         let burst_streaks = [
             fx_mesh_node(
                 "BurstShoulderL",
@@ -1191,6 +1259,12 @@ impl BoostFxRig {
             &burst_wake_mat,
         );
         burst_root.add_child(&burst_wake);
+        let burst_road_wake = road_wake_trail(
+            "BurstRoadWake",
+            &BURST_ROAD_WAKE_STYLE,
+            &burst_road_wake_mat,
+        );
+        burst_root.add_child(&burst_road_wake);
         root.add_child(&burst_root);
 
         Self {
@@ -1203,16 +1277,20 @@ impl BoostFxRig {
             aero_ribbons,
             aero_spine,
             aero_wake,
+            aero_road_wake,
             burst_streaks,
             burst_rings,
             burst_wake,
+            burst_road_wake,
             feather_plume_mat,
             feather_halo_mat,
             aero_ribbon_mat,
             aero_wake_mat,
+            aero_road_wake_mat,
             burst_streak_mat,
             burst_rings_mat,
             burst_wake_mat,
+            burst_road_wake_mat,
             active_kind: 0,
         }
     }
@@ -1228,6 +1306,7 @@ impl BoostFxRig {
     }
 
     fn apply_anchors(&mut self, anchors: &BoostAnchors) {
+        let trail_anchor = anchors.ground_rear + Vector3::new(0.0, ROAD_WAKE_LIFT_Y, 0.0);
         match self.active_kind {
             1 => {
                 self.feather_plumes[0].set_position(anchors.shoulder_l);
@@ -1243,6 +1322,7 @@ impl BoostFxRig {
                 self.aero_ribbons[3].set_position(anchors.hip_r);
                 self.aero_spine.set_position(anchors.upper_back);
                 self.aero_wake.set_position(anchors.ground_rear);
+                self.aero_road_wake.set_position(trail_anchor);
             }
             3 => {
                 self.burst_streaks[0].set_position(anchors.shoulder_l);
@@ -1251,6 +1331,7 @@ impl BoostFxRig {
                 self.burst_streaks[3].set_position(anchors.dropout_r);
                 self.burst_rings.set_position(anchors.burst_ring);
                 self.burst_wake.set_position(anchors.ground_rear);
+                self.burst_road_wake.set_position(trail_anchor);
             }
             _ => {}
         }
@@ -1265,58 +1346,107 @@ impl BoostFxRig {
         phase: &Variant,
         flow: &Variant,
     ) {
-        let mats: [&mut Gd<ShaderMaterial>; 3] = match self.active_kind {
+        match self.active_kind {
             1 => {
-                set_boost_params(
-                    &mut self.feather_plume_mat,
-                    accent,
-                    secondary,
-                    intensity,
-                    pulse,
-                    phase,
-                    flow,
-                );
-                set_boost_params(
-                    &mut self.feather_halo_mat,
-                    accent,
-                    secondary,
-                    intensity,
-                    pulse,
-                    phase,
-                    flow,
-                );
-                return;
+                for mat in [&mut self.feather_plume_mat, &mut self.feather_halo_mat] {
+                    set_boost_params(mat, accent, secondary, intensity, pulse, phase, flow);
+                }
             }
             2 => {
-                set_boost_params(
+                for mat in [
                     &mut self.aero_ribbon_mat,
-                    accent,
-                    secondary,
-                    intensity,
-                    pulse,
-                    phase,
-                    flow,
-                );
-                set_boost_params(
                     &mut self.aero_wake_mat,
-                    accent,
-                    secondary,
-                    intensity,
-                    pulse,
-                    phase,
-                    flow,
-                );
-                return;
+                    &mut self.aero_road_wake_mat,
+                ] {
+                    set_boost_params(mat, accent, secondary, intensity, pulse, phase, flow);
+                }
             }
-            3 => [
-                &mut self.burst_streak_mat,
-                &mut self.burst_rings_mat,
-                &mut self.burst_wake_mat,
-            ],
-            _ => return,
-        };
-        for mat in mats {
-            set_boost_params(mat, accent, secondary, intensity, pulse, phase, flow);
+            3 => {
+                for mat in [
+                    &mut self.burst_streak_mat,
+                    &mut self.burst_rings_mat,
+                    &mut self.burst_wake_mat,
+                    &mut self.burst_road_wake_mat,
+                ] {
+                    set_boost_params(mat, accent, secondary, intensity, pulse, phase, flow);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Drive the world-space road wakes. `set_emitting(true)` clears the trail,
+    /// so this only toggles when the wanted state actually changes.
+    fn sync_road_wakes(&mut self, show: bool) {
+        let aero = show && self.active_kind == 2;
+        let burst = show && self.active_kind == 3;
+        set_trail_emitting(&mut self.aero_road_wake, aero);
+        set_trail_emitting(&mut self.burst_road_wake, burst);
+    }
+
+    /// Drop recorded wake points on a position teleport cut so no streak bridges the jump.
+    fn clear_road_wakes(&mut self) {
+        self.aero_road_wake.clear();
+        self.burst_road_wake.clear();
+    }
+}
+
+fn road_wake_trail(name: &str, style: &RoadWakeStyle, mat: &Gd<ShaderMaterial>) -> Gd<Trail3D> {
+    let mut trail = Trail3D::new_alloc();
+    trail.set_name(name);
+    trail.set_emitting(false);
+    trail.set_visible(false);
+    trail.set_limit_mode(LimitMode::LIFETIME);
+    trail.set_lifetime(style.lifetime_s);
+    trail.set_width(style.width_m);
+    trail.set_width_curve(&road_wake_width_curve(style.width_stops));
+    trail.set_color(Color::WHITE);
+    trail.set_color_gradient(&road_wake_gradient(style.color_stops));
+    trail.set_min_section_length(ROAD_WAKE_MIN_SECTION_M);
+    trail.set_tiling_mode(TilingMode::MODE_STRETCH);
+    trail.set_tiling_multiplier(1.0);
+    // Local Y-up keeps the ribbon on the road plane behind the rear tyre.
+    trail.set_mesh_alignment(MeshAlignment::LOCAL);
+    // `Trail3D::set_material` ignores assignments unless `MaterialMode::CUSTOM` is active first.
+    trail.set_material_mode(MaterialMode::CUSTOM);
+    trail.set_material(mat);
+    trail.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    trail
+}
+
+fn road_wake_width_curve(stops: &[(f32, f32)]) -> Gd<Curve> {
+    let mut curve = Curve::new_gd();
+    curve.set_min_domain(0.0);
+    curve.set_max_domain(1.0);
+    curve.set_min_value(0.0);
+    curve.set_max_value(1.0);
+    for &(x, y) in stops {
+        curve.add_point(Vector2::new(x, y));
+    }
+    curve.bake();
+    curve
+}
+
+fn road_wake_gradient(stops: &[(f32, [f32; 4])]) -> Gd<Gradient> {
+    let mut gradient = Gradient::new_gd();
+    let offsets: PackedFloat32Array = stops.iter().map(|&(offset, _)| offset).collect();
+    let colors: PackedColorArray = stops
+        .iter()
+        .map(|&(_, [r, g, b, a])| Color::from_rgba(r, g, b, a))
+        .collect();
+    gradient.set_offsets(&offsets);
+    gradient.set_colors(&colors);
+    gradient
+}
+
+fn set_trail_emitting(trail: &mut Gd<Trail3D>, emit: bool) {
+    if trail.is_visible() != emit {
+        trail.set_visible(emit);
+    }
+    if trail.is_emitting() != emit {
+        trail.set_emitting(emit);
+        if !emit {
+            trail.clear();
         }
     }
 }
@@ -1326,6 +1456,7 @@ fn shader_material(code: &str) -> Gd<ShaderMaterial> {
     shader.set_code(code);
     let mut mat = ShaderMaterial::new_gd();
     mat.set_shader(&shader);
+    mat.set_render_priority(BOOST_FX_RENDER_PRIORITY);
     mat
 }
 
@@ -1335,6 +1466,7 @@ fn fx_mesh_node(name: &str, mesh: Gd<ArrayMesh>, mat: &Gd<ShaderMaterial>) -> Gd
     node.set_mesh(&mesh);
     node.set_material_override(&mat.clone().upcast::<Material>());
     node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    node.set_ignore_occlusion_culling(true);
     node
 }
 
@@ -1369,6 +1501,75 @@ const BURST_STREAK_SHADER: &str = include_str!("rider_shaders/burst_streak.gdsha
 const BURST_RINGS_SHADER: &str = include_str!("rider_shaders/burst_rings.gdshader");
 /// Burst: energetic swept-chevron heat wake racing backward on the road behind the rear tyre.
 const BURST_WAKE_SHADER: &str = include_str!("rider_shaders/burst_wake.gdshader");
+/// Aero: world-space `Trail3D` cool laminar road sheen curving behind the rear tyre.
+const AERO_ROAD_WAKE_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+uniform vec3 accent_color : source_color = vec3(0.31, 0.66, 1.0);
+uniform vec3 secondary_color : source_color = vec3(0.86, 0.94, 1.0);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 1.75;
+
+void fragment() {
+    float u = UV.x;
+    float v = UV.y;
+    float center_dist = abs(v - 0.5) * 2.0;
+
+    float edge_soft = smoothstep(1.0, 0.78, center_dist);
+    float along = smoothstep(0.0, 0.08, u) * pow(smoothstep(1.0, 0.08, u), 1.30);
+
+    // Sleek twin laminar outer rails plus a calm translucent centre sheen.
+    float rail = exp(-pow((center_dist - 0.60) * 5.2, 2.0));
+    float center_sheen = pow(clamp(1.0 - center_dist, 0.0, 1.0), 2.2) * 0.18;
+    float glide = 0.76 + 0.24 * sin((u * 3.0 - phase * flow_speed * 1.15) * 6.2831853);
+
+    float alpha = along * edge_soft
+        * (center_sheen + rail * glide * (0.28 + pulse * 0.10))
+        * intensity * COLOR.a;
+    vec3 base = mix(COLOR.rgb, accent_color, 0.20);
+    vec3 col = mix(base, secondary_color, clamp(rail * 0.48 + (1.0 - u) * 0.18 + pulse * 0.20, 0.0, 1.0));
+    ALBEDO = col * (1.08 + pulse * 0.14);
+    ALPHA = clamp(alpha, 0.0, 0.34);
+}
+"#;
+/// Burst: world-space `Trail3D` warm, snappy ember-gold sprint wake behind the rear tyre.
+const BURST_ROAD_WAKE_SHADER: &str = r#"
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, fog_disabled;
+
+uniform vec3 accent_color : source_color = vec3(1.00, 0.82, 0.40);
+uniform vec3 secondary_color : source_color = vec3(0.94, 0.54, 0.29);
+uniform float intensity = 0.0;
+uniform float pulse = 0.0;
+uniform float phase = 0.0;
+uniform float flow_speed = 2.60;
+
+void fragment() {
+    float u = UV.x;
+    float v = UV.y;
+    float center_dist = abs(v - 0.5) * 2.0;
+
+    float edge_soft = smoothstep(1.0, 0.74, center_dist);
+    float across = pow(clamp(1.0 - center_dist, 0.0, 1.0), 1.35) * edge_soft;
+    float along = smoothstep(0.0, 0.06, u) * pow(smoothstep(1.0, 0.06, u), 1.25);
+
+    float chevron_u = u - center_dist * 0.24;
+    float wave = fract(chevron_u * 3.6 - phase * flow_speed * 1.55);
+    float chevron = smoothstep(0.0, 0.22, wave) * smoothstep(0.58, 0.22, wave);
+    float core = exp(-pow(center_dist * 3.2, 2.0)) * smoothstep(0.75, 0.0, u);
+
+    float alpha = along * edge_soft
+        * (across * 0.14 + across * chevron * 0.26 + core * (0.16 + pulse * 0.12))
+        * intensity * COLOR.a;
+    vec3 base = mix(COLOR.rgb, secondary_color, 0.20);
+    vec3 col = mix(base, accent_color, clamp(core * 0.65 + chevron * 0.48 + (1.0 - u) * 0.20 + pulse * 0.22, 0.0, 1.0));
+    ALBEDO = col * (1.14 + pulse * 0.16);
+    ALPHA = clamp(alpha, 0.0, 0.42);
+}
+"#;
 
 /// Build one curved strip mesh in anchor-local space (starts at `(0, 0, 0)` on the body).
 fn build_strip_mesh(

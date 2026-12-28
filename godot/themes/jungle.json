@@ -26,10 +26,10 @@
   "audio": {"ambience": "tropical", "wind_loop": "jungle-canopy", "extra_loop": "jungle-wildlife"},
   "lint": {"max_straight_m": 1500},
   "atmosphere": {
-    "ambient_color": [0.145, 0.290, 0.329],
+    "ambient_color": [0.22, 0.40, 0.44],
     "ambient": 0.92,
-    "cloud_lit": [0.95, 0.97, 0.99],
-    "cloud_shadow": [0.71, 0.80, 0.86],
+    "cloud_lit": [0.99, 0.99, 1.0],
+    "cloud_shadow": [0.76, 0.86, 0.90],
     "cloud_opacity": 0.90,
     "valley_cloud_opacity": 0.40,
     "cloud_coverage": 0.16,
@@ -39,26 +39,26 @@
   "time_of_day": "day",
   "weather": "clear",
   "sky": {
-    "top": [0.169, 0.455, 0.549],
-    "horizon": [0.706, 0.863, 0.796],
-    "ground_horizon": [0.486, 0.690, 0.635],
-    "ground_bottom": [0.184, 0.349, 0.203],
-    "curve": 0.10,
-    "energy": 1.08,
+    "top": [0.16, 0.54, 0.72],
+    "horizon": [0.74, 0.91, 0.88],
+    "ground_horizon": [0.52, 0.74, 0.70],
+    "ground_bottom": [0.22, 0.40, 0.26],
+    "curve": 0.085,
+    "energy": 1.24,
     "panorama": "none"
   },
   "sun": {
     "pitch": -42.0,
     "yaw": -46.0,
-    "energy": 1.32,
-    "color": [1.0, 0.95, 0.80],
+    "energy": 1.64,
+    "color": [1.0, 0.96, 0.85],
     "shadow_distance": 280.0
   },
   "fog": {
-    "density": 0.00038,
-    "aerial": 0.62,
-    "color": [0.486, 0.690, 0.635],
-    "energy": 0.90
+    "density": 0.00017,
+    "aerial": 0.34,
+    "color": [0.54, 0.76, 0.76],
+    "energy": 0.94
   },
   "ground": [
     {"name": "jungle_floor", "color": [0.184, 0.349, 0.203], "texture": "ground_forest", "normal": "", "altitude": [-220.0, 260.0], "slope": [0.0, 0.48], "blend": 24.0},

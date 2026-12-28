@@ -236,7 +236,11 @@ pub mod settings_row {
         indent: bool,
     ) {
         let style: Gd<godot::classes::StyleBox> = if let Some(index) = header_index {
-            header_style(index).upcast()
+            if focused {
+                focused_style_indent(false).upcast()
+            } else {
+                header_style(index).upcast()
+            }
         } else if focused {
             focused_style_indent(indent).upcast()
         } else {

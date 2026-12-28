@@ -48,6 +48,15 @@ Written in Rust. Built with Godot Engine. Compiled for Windows, macOS, and Linux
 
 ## What's new
 
+### Godot 4.8, Forward+, shadows & Display settings
+
+The ride now runs on Godot 4.8. Computer builds use Forward+ with TAA
+off; **Settings → Display** can turn TAA on, set MSAA, and set **3D
+scale**. Nearby scatter and landmarks cast shadows. Aero and Burst leave
+a road wake. Rivers and crowds play as 3D sound. Details are in
+[docs/play.md](docs/play.md), [docs/ui.md](docs/ui.md), and
+[docs/world.md](docs/world.md).
+
 ### Ride minimap, riders list & coach announcer
 
 The ride HUD has a corner plan-view minimap, on by default. It shows where

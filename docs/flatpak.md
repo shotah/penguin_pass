@@ -32,8 +32,8 @@ newer than the runtime. The export job prints `ldd --version` and
 stops if `penguin-pass.x86_64` or `libpp_godot.release.so` needs a
 GLIBC symbol newer than 2.44.
 
-The Godot 4.7.2 export template in a local export needs only
-`GLIBC_2.28`. The tight requirement is the Rust library built on the
+The Godot 4.8 export template in a local export needs `GLIBC_2.34`.
+The tight requirement is the Rust library built on the
 runner, which also needs `libdbus-1.so.3` and `libgcc_s.so.1`. Those
 are in the runtime. The job log lists every `NEEDED` library.
 

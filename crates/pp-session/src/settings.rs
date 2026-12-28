@@ -83,6 +83,9 @@ pub const VIEW_DISTANCE_STEP_M: u16 = 128;
 /// Default terrain view distance around the rider, in metres.
 pub const DEFAULT_VIEW_DISTANCE_M: u16 = 1024;
 
+/// Default 3D MSAA sample count. `2` is 2x.
+pub const DEFAULT_MSAA: u8 = 2;
+
 /// Lowest accepted resting heart rate, in beats per minute.
 pub const MIN_RESTING_HR_BPM: u8 = 30;
 /// Highest accepted resting heart rate, in beats per minute.
@@ -126,6 +129,10 @@ const HEADER: &str = "\
 # arcade: when true (the default), the ride has fish and powerups.
 # ghost: when true (the default), the ride shows the stored ghost. Recording continues either way.
 # minimap: when true (the default), the ride HUD shows the corner course map. Off hides only the map.
+# taa: when true, Forward+ uses temporal anti-aliasing. Off when missing. The Mobile renderer ignores it.
+# msaa: 3D MSAA samples, 0 (off), 2, 4, or 8. Missing or unknown loads as 2.
+# scale_3d: native, ultra_quality, quality, balanced, or performance. Missing or unknown loads as native.
+# Native keeps the 3D buffer at full resolution. Other values undersample 3D. The HUD stays native.
 # kit is default, or a kit id such as kit-sunrise. Missing or blank loads as default.
 # time_of_day is auto, day, dawn, sunset, or night. Missing loads as auto.
 # weather is clear, auto, light-clouds, cloudy, heavy-clouds, rain, snow, or fog. Missing loads as clear.
@@ -345,6 +352,25 @@ pub struct Settings {
     /// and leaves the skyline and next-kilometre chart.
     #[serde(default = "default_true")]
     pub minimap: bool,
+    /// Temporal anti-aliasing on the Forward+ renderer.
+    ///
+    /// Missing from older files, which load as `false`. The session stores this;
+    /// Godot applies it to the ride viewport. The Mobile renderer ignores TAA.
+    #[serde(default)]
+    pub taa: bool,
+    /// 3D MSAA sample count. `0` is off. Valid values are `0`, `2`, `4`, and `8`.
+    ///
+    /// Missing from older files, which load as [`DEFAULT_MSAA`]. Unknown values
+    /// sanitize to [`DEFAULT_MSAA`]. The session stores this; Godot applies it.
+    #[serde(default = "default_msaa", deserialize_with = "de_msaa")]
+    pub msaa: u8,
+    /// 3D resolution scale preset. `native`, `ultra_quality`, `quality`, `balanced`, or `performance`.
+    ///
+    /// Missing from older files, which load as `native`. Unknown values load as
+    /// `native`. Native keeps the 3D buffer at full resolution so the TAA
+    /// setting still applies. The session stores this; Godot applies it.
+    #[serde(default = "default_scale_3d")]
+    pub scale_3d: String,
     /// Kit laid over the chosen rider. `default` keeps that rider's colours.
     ///
     /// Missing from older files, which load as `default`.
@@ -460,6 +486,9 @@ impl Default for Settings {
             arcade: default_true(),
             ghost: default_true(),
             minimap: default_true(),
+            taa: false,
+            msaa: default_msaa(),
+            scale_3d: default_scale_3d(),
             kit: default_kit(),
             time_of_day: default_time_of_day(),
             weather: default_weather(),
@@ -523,6 +552,71 @@ const fn default_announcer_volume() -> u8 {
 
 const fn default_view_distance_m() -> u16 {
     DEFAULT_VIEW_DISTANCE_M
+}
+
+const fn default_msaa() -> u8 {
+    DEFAULT_MSAA
+}
+
+fn default_scale_3d() -> String {
+    "native".to_owned()
+}
+
+/// Keep a stored 3D scale preset, or `native` when it is not one of the five names.
+#[must_use]
+pub fn sanitize_scale_3d(value: &str) -> String {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "native" => "native".to_owned(),
+        "ultra_quality" => "ultra_quality".to_owned(),
+        "quality" => "quality".to_owned(),
+        "balanced" => "balanced".to_owned(),
+        "performance" => "performance".to_owned(),
+        _ => default_scale_3d(),
+    }
+}
+
+fn scale_3d_note(key: &str, value: &toml::Value) -> Option<String> {
+    let text = value.as_str()?;
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Some(format!("{key} was blank; using native"));
+    }
+    if trimmed.eq_ignore_ascii_case("native")
+        || trimmed.eq_ignore_ascii_case("ultra_quality")
+        || trimmed.eq_ignore_ascii_case("quality")
+        || trimmed.eq_ignore_ascii_case("balanced")
+        || trimmed.eq_ignore_ascii_case("performance")
+    {
+        None
+    } else {
+        Some(format!("{key} was not recognized; using native"))
+    }
+}
+
+/// Keep a stored MSAA sample count, or [`DEFAULT_MSAA`] when it is not 0, 2, 4, or 8.
+#[must_use]
+pub fn sanitize_msaa(value: u8) -> u8 {
+    match value {
+        0 | 2 | 4 | 8 => value,
+        _ => DEFAULT_MSAA,
+    }
+}
+
+fn sanitize_msaa_number(value: f64) -> u8 {
+    if !value.is_finite() {
+        return DEFAULT_MSAA;
+    }
+    let rounded = value.round();
+    if (rounded - value).abs() > 1e-6 {
+        return DEFAULT_MSAA;
+    }
+    match rounded as i64 {
+        0 => 0,
+        2 => 2,
+        4 => 4,
+        8 => 8,
+        _ => DEFAULT_MSAA,
+    }
 }
 
 /// Clamp and snap a view distance to [`MIN_VIEW_DISTANCE_M`],
@@ -709,6 +803,8 @@ impl Settings {
         settings.effects_volume = clamp_volume(settings.effects_volume);
         settings.announcer_volume = clamp_volume(settings.announcer_volume);
         settings.view_distance_m = clamp_view_distance_m(settings.view_distance_m);
+        settings.msaa = sanitize_msaa(settings.msaa);
+        settings.scale_3d = sanitize_scale_3d(&settings.scale_3d);
         if settings.music_folder.as_ref().is_some_and(|path| {
             path.as_os_str().is_empty() || path.to_string_lossy().trim().is_empty()
         }) {
@@ -1005,6 +1101,7 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
             | "arcade"
             | "ghost"
             | "minimap"
+            | "taa"
             | "rider_breathing"
             | "strava_auto_upload"
             | "course_reversed"
@@ -1023,6 +1120,19 @@ fn notes_from(value: &toml::Value) -> Result<Vec<String>, String> {
                 MIN_VIEW_DISTANCE_M,
                 MAX_VIEW_DISTANCE_M,
             )?,
+            "msaa" => {
+                let number = as_number(item).ok_or_else(|| format!("{key} must be a number"))?;
+                let sanitized = sanitize_msaa_number(number);
+                if !number.is_finite() || (f64::from(sanitized) - number).abs() >= 1e-4 {
+                    notes.push(format!("{key} was not 0, 2, 4, or 8; using {sanitized}"));
+                }
+            }
+            "scale_3d" => {
+                expect_string(key, item)?;
+                if let Some(note) = scale_3d_note(key, item) {
+                    notes.push(note);
+                }
+            }
             "music_volume" | "ambient_volume" | "effects_volume" => note_u16(
                 &mut notes,
                 key,
@@ -1348,6 +1458,11 @@ fn de_view_distance_m<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u16,
         MIN_VIEW_DISTANCE_M,
         MAX_VIEW_DISTANCE_M,
     )
+}
+
+fn de_msaa<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
+    let value = deserializer.deserialize_any(LooseVisitor)?;
+    Ok(sanitize_msaa_number(value))
 }
 
 fn clamp_u8(value: f64, min: u8, max: u8) -> u8 {

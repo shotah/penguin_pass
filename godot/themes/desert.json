@@ -25,10 +25,10 @@
   "audio": {"ambience": "desert", "wind_loop": "desert-wind", "extra_loop": "desert-insects"},
   "lint": {"max_straight_m": 2500},
   "atmosphere": {
-    "ambient_color": [0.47, 0.29, 0.24],
+    "ambient_color": [0.50, 0.36, 0.32],
     "ambient": 0.88,
-    "cloud_lit": [0.96, 0.93, 0.88],
-    "cloud_shadow": [0.80, 0.74, 0.68],
+    "cloud_lit": [0.99, 0.97, 0.93],
+    "cloud_shadow": [0.82, 0.78, 0.74],
     "cloud_opacity": 0.30,
     "valley_cloud_opacity": 0.0,
     "cloud_coverage": 0.08,
@@ -38,26 +38,26 @@
   "time_of_day": "day",
   "weather": "clear",
   "sky": {
-    "top": [0.36, 0.56, 0.76],
-    "horizon": [0.91, 0.84, 0.76],
-    "ground_horizon": [0.76, 0.61, 0.48],
-    "ground_bottom": [0.47, 0.29, 0.24],
-    "curve": 0.09,
-    "energy": 1.05,
+    "top": [0.28, 0.56, 0.84],
+    "horizon": [0.89, 0.87, 0.82],
+    "ground_horizon": [0.78, 0.65, 0.52],
+    "ground_bottom": [0.50, 0.36, 0.32],
+    "curve": 0.08,
+    "energy": 1.20,
     "panorama": "none"
   },
   "sun": {
     "pitch": -32.0,
     "yaw": -48.0,
-    "energy": 1.28,
-    "color": [1.0, 0.93, 0.80],
+    "energy": 1.52,
+    "color": [1.0, 0.95, 0.84],
     "shadow_distance": 360.0
   },
   "fog": {
-    "density": 0.00022,
-    "aerial": 0.48,
-    "color": [0.87, 0.78, 0.68],
-    "energy": 0.88
+    "density": 0.00010,
+    "aerial": 0.24,
+    "color": [0.84, 0.79, 0.74],
+    "energy": 0.92
   },
   "ground": [
     {"name": "sand", "color": [0.79, 0.61, 0.43], "texture": "ground_sand", "normal": "", "altitude": [-40.0, 220.0], "slope": [0.0, 0.48], "blend": 24.0},
