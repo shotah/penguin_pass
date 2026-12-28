@@ -14,7 +14,7 @@ one library used on every Mac arch. The CI build is a universal binary
 
 `godot/project.godot` sets
 `textures/vram_compression/import_etc2_astc=true` under `[rendering]`.
-Godot 4.7.2 requires that import flag for universal and arm64 macOS
+Godot 4.8 requires that import flag for universal and arm64 macOS
 exports.
 
 `godot/export_presets.cfg` keeps the Linux preset and adds Windows
@@ -54,14 +54,14 @@ release, the body is the same commit changelog as the other tag jobs;
 a later upload onto an existing release does not change the body.
 Neither cross-desktop workflow updates the Flatpak `latest` prerelease.
 
-## Export keys checked in the 4.7.2 editor binary
+## Export keys checked in the 4.8 editor binary
 
 The Linux editor from `./x fetch` (`tools/godot/current/`, resolved via
 [`tools/godot-version`](../tools/godot-version)) contains these strings,
 so they are real preset keys:
 
 - `platform` values `Windows Desktop` and `macOS`
-- `binary_format/architecture`, and the macOS choices `universal,x86_64,arm64`
+- `binary_format/architecture`, and the macOS choices `universal,arm64,x86_64`
 - `texture_format/s3tc_bptc` and `texture_format/etc2_astc`. A universal
   Mac export requires both. The binary says so.
 - `application/additional_plist_content`
@@ -82,10 +82,11 @@ controllers over Bluetooth."
 `export/distribution_type=0` is the first enum item, `Testing`. That is
 the ad-hoc path. It is not notarized.
 
-The macOS template inside Godot's 4.7.2 export archive is
-`templates/macos.zip`, and the binary inside it is named
-`godot_macos_release.universal`. The Windows templates are
-`templates/windows_release_x86_64.exe` and the debug pair.
+The macOS template inside Godot's 4.8 export archive is
+`templates/macos.zip`. Inside `macos_template.app` the binaries are
+`godot_macos_release.arm64`, `godot_macos_debug.arm64`,
+`godot_macos_release.x86_64`, and `godot_macos_debug.x86_64`. The Windows
+templates are `templates/windows_release_x86_64.exe` and the debug pair.
 
 ## macOS bundle layout (export output)
 
@@ -130,3 +131,6 @@ Windows launch option: executable `penguin-pass.exe`, arguments
 - Bluetooth and gamepads on Windows hardware have not been verified yet.
 - Steam Cloud roots for WinAppData and MacAppSupport were not checked
   against a Steam install on those systems.
+
+Android and iOS export, toolchain, and trainer gaps are in
+[mobile.md](mobile.md).

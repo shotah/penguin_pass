@@ -97,6 +97,10 @@ pub(crate) fn manifest_prop(
     ));
     node.set_rotation(Vector3::new(0.0, yaw, 0.0));
     node.set_scale(Vector3::new(scale, scale, scale));
+    if id == "pp_waterfall" {
+        let spray = crate::world::water::build_waterfall_spray(placer.theme);
+        node.add_child(&spray);
+    }
     placer.root.add_child(&node);
 }
 

@@ -9,9 +9,11 @@ use std::path::Path;
 
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::text_server::AutowrapMode;
+use godot::classes::viewport::{Msaa, Scaling3DMode};
 use godot::classes::{
     Button, CanvasLayer, ColorRect, HBoxContainer, Image, ImageTexture, Label, Node3D,
-    PanelContainer, ScrollContainer, StyleBoxFlat, TextureRect, VBoxContainer,
+    PanelContainer, RenderingServer, ScrollContainer, StyleBoxFlat, SubViewport, TextureRect,
+    VBoxContainer, Viewport,
 };
 use godot::global::HorizontalAlignment;
 
@@ -426,6 +428,11 @@ impl RideMenu {
                 if changed {
                     apply_window_mode(fullscreen);
                 }
+                apply_anti_aliasing(
+                    session.settings().taa,
+                    session.settings().msaa,
+                    &session.settings().scale_3d,
+                );
                 self.save(session, path);
                 Effect::None
             }
@@ -483,7 +490,7 @@ impl RideMenu {
             }
             let is_header = view.headers.get(index).copied().unwrap_or(false);
             let disclosure = view.disclosure.get(index).copied().flatten();
-            let focused = !is_header && index == view.selected;
+            let focused = index == view.selected;
             let (left_text, right_text) = split_line(line);
             let mut label = self.rows[index].clone();
             let mut value = self.values[index].clone();
@@ -494,15 +501,22 @@ impl RideMenu {
                 section_open = disclosure.unwrap_or(false);
                 label.set_text(left_text);
                 ui_style::style_label(&mut label, Role::Caption);
+                label.add_theme_color_override(
+                    "font_color",
+                    if focused {
+                        ui_style::INK
+                    } else {
+                        ui_style::MIST
+                    },
+                );
                 value.set_text("");
                 value.set_visible(false);
-                settings_row::apply_panel_style(&mut panel, false, Some(index));
+                settings_row::apply_panel_style(&mut panel, focused, Some(index));
                 panel.set_custom_minimum_size(Vector2::new(0.0, settings_row::HEADER_HEIGHT));
                 panel.set_mouse_filter(MouseFilter::PASS);
                 hide_bars(&mut self.bars[index]);
                 if let Some(mark) = self.marks.get_mut(index) {
-                    ui_rows::paint_disclosure(mark, disclosure, false, 0, true);
-                    mark.add_theme_color_override("font_color", ui_style::MIST);
+                    ui_rows::paint_disclosure(mark, disclosure, focused, 0, true);
                 }
             } else {
                 label.set_text(left_text);
@@ -1003,6 +1017,84 @@ fn snapshot(
             })
             .collect(),
     }
+}
+
+fn msaa_from_setting(msaa: u8) -> Msaa {
+    match msaa {
+        0 => Msaa::DISABLED,
+        4 => Msaa::MSAA_4X,
+        8 => Msaa::MSAA_8X,
+        _ => Msaa::MSAA_2X,
+    }
+}
+
+fn scale_3d_from_setting(scale_3d: &str) -> f32 {
+    match scale_3d.trim().to_ascii_lowercase().as_str() {
+        "ultra_quality" => 0.77,
+        "quality" => 0.67,
+        "balanced" => 0.59,
+        "performance" => 0.5,
+        _ => 1.0,
+    }
+}
+
+/// Write MSAA, TAA, and 3D scale onto one viewport. TAA stays off unless Forward+ is current.
+/// Native keeps bilinear at 1.0 so TAA still applies. Other presets use FSR2 on Forward+
+/// and bilinear on Mobile. Only the 3D buffer scales.
+pub fn apply_viewport_aa(viewport: &mut Gd<Viewport>, taa: bool, msaa: u8, scale_3d: &str) {
+    viewport.set_msaa_3d(msaa_from_setting(msaa));
+    let forward_plus =
+        RenderingServer::singleton().get_current_rendering_method() == "forward_plus";
+    viewport.set_use_taa(forward_plus && taa);
+    let scale = scale_3d_from_setting(scale_3d);
+    if scale < 1.0 {
+        let mode = if forward_plus {
+            Scaling3DMode::FSR2
+        } else {
+            Scaling3DMode::BILINEAR
+        };
+        viewport.set_scaling_3d_mode(mode);
+        viewport.set_scaling_3d_scale(scale);
+    } else {
+        viewport.set_scaling_3d_mode(Scaling3DMode::BILINEAR);
+        viewport.set_scaling_3d_scale(1.0);
+    }
+}
+
+fn apply_named_sub_viewport(
+    root: &Gd<godot::classes::Window>,
+    name: &str,
+    taa: bool,
+    msaa: u8,
+    scale_3d: &str,
+) {
+    let Some(node) = root.find_child(name) else {
+        return;
+    };
+    let Ok(sub) = node.try_cast::<SubViewport>() else {
+        return;
+    };
+    let mut viewport: Gd<Viewport> = sub.upcast();
+    apply_viewport_aa(&mut viewport, taa, msaa, scale_3d);
+}
+
+/// Apply TAA, MSAA, and 3D scale to the ride viewport and any Cast or shot SubViewport.
+///
+/// Project `use_taa` is startup-only, so this writes [`Viewport::set_use_taa`].
+/// TAA is Forward+ only. Debanding stays as the project and Cast already set it.
+/// Native 3D scale stays bilinear at 1.0. The HUD is 2D and stays native.
+pub fn apply_anti_aliasing(taa: bool, msaa: u8, scale_3d: &str) {
+    let Some(loop_) = godot::classes::Engine::singleton().get_main_loop() else {
+        return;
+    };
+    let Ok(tree) = loop_.try_cast::<godot::classes::SceneTree>() else {
+        return;
+    };
+    let root = tree.get_root();
+    let mut ride: Gd<Viewport> = root.clone().upcast();
+    apply_viewport_aa(&mut ride, taa, msaa, scale_3d);
+    apply_named_sub_viewport(&root, "ShotViewport", taa, msaa, scale_3d);
+    apply_named_sub_viewport(&root, "TvCastViewport", taa, msaa, scale_3d);
 }
 
 /// Apply the fullscreen flag to the game window.

@@ -134,6 +134,15 @@ Feather, `#4FA8FF` Aero, `#FFD166` Burst):
   - *Burst*: four snappy ember-gold tapered streaks off the shoulders and rear
     dropouts, expanding concentric propulsion rings pulsing backward off the
     rear wheel, and a swept-chevron road wake behind the rear tyre.
+- **World-space `Trail3D` road wakes** (`pp-godot/src/rider.rs`) sit at the
+  rear tyre contact for Aero and Burst. Each trail records the bike's world
+  motion while the body-anchored ribbons, plumes, streaks, rings, and wakes
+  stay; Feather has no road wake. Aero uses a cool `#4FA8FF` / ice laminar
+  twin-rail sheen (`0.42 s` lifetime, `0.34 m` tapered width, `ALPHA <= 0.34`);
+  Burst uses a warmer, snappier `#FFD166` / ember swept-chevron wake
+  (`0.28 s` lifetime, `0.38 m` tapered width, `ALPHA <= 0.42`). Both composite
+  at `render_priority = 3` (above the `render_priority = 2` road ribbon) so
+  wakes stay readable on asphalt without obscuring the centre line or HUD.
 - **Subtle smoothed camera FOV kick** (`1.6°` Feather, `3.8°` Aero, `6.0°`
   Burst, scaled down in aerial views).
 - **Under-HUD periphery shader** (`pp-godot/src/hud/`) kept clear of the

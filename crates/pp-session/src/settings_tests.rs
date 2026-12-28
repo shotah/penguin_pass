@@ -78,6 +78,9 @@ fn defaults_match_a_typical_rider() {
     assert!(settings.arcade);
     assert!(settings.ghost);
     assert!(settings.minimap);
+    assert!(!settings.taa);
+    assert_eq!(settings.msaa, DEFAULT_MSAA);
+    assert_eq!(settings.scale_3d, "native");
     assert_eq!(settings.time_of_day, "auto");
     assert_eq!(settings.weather, "clear");
     assert_eq!(settings.bots_count, 8);
@@ -134,6 +137,9 @@ fn round_trip_through_a_temp_file() {
         arcade: false,
         ghost: false,
         minimap: false,
+        taa: false,
+        msaa: 4,
+        scale_3d: "quality".to_owned(),
         kit: "kit-sunrise".to_owned(),
         time_of_day: "sunset".to_owned(),
         weather: "rain".to_owned(),
@@ -169,6 +175,9 @@ fn round_trip_through_a_temp_file() {
     assert!(text.contains("arcade"), "{text}");
     assert!(text.contains("ghost"), "{text}");
     assert!(text.contains("minimap"), "{text}");
+    assert!(text.contains("taa"), "{text}");
+    assert!(text.contains("msaa"), "{text}");
+    assert!(text.contains("scale_3d"), "{text}");
     assert!(text.contains("kit-sunrise"), "{text}");
     assert!(text.contains("sunset"), "{text}");
     assert!(text.contains("rain"), "{text}");
@@ -223,6 +232,120 @@ fn display_name_and_share_heart_default_blank_and_round_trip() {
     assert_eq!(again.warning, None);
     assert_eq!(again.settings.display_name, "Ada");
     assert!(again.settings.share_heart);
+}
+
+#[test]
+fn taa_and_msaa_default_missing_and_sanitize() {
+    let settings = Settings::default();
+    assert!(!settings.taa);
+    assert_eq!(settings.msaa, DEFAULT_MSAA);
+
+    let dir = TempDir::new();
+    let older = write(&dir, "older.toml", "rider = \"nils\"\n");
+    let loaded = Settings::load(&older);
+    assert!(!loaded.settings.taa);
+    assert_eq!(loaded.settings.msaa, DEFAULT_MSAA);
+    assert_eq!(loaded.warning, None);
+
+    let off = write(&dir, "off.toml", "taa = false\nmsaa = 0\n");
+    let loaded = Settings::load(&off);
+    assert!(!loaded.settings.taa);
+    assert_eq!(loaded.settings.msaa, 0);
+    assert_eq!(loaded.warning, None);
+
+    let on = write(&dir, "on.toml", "taa = true\nmsaa = 2\n");
+    let loaded = Settings::load(&on);
+    assert!(loaded.settings.taa);
+    assert_eq!(loaded.settings.msaa, 2);
+    assert_eq!(loaded.warning, None);
+
+    let saved = Settings {
+        taa: false,
+        msaa: 8,
+        ..Settings::default()
+    };
+    let path = dir.path().join("aa.toml");
+    saved.save(&path).expect("save");
+    let again = Settings::load(&path);
+    assert_eq!(again.warning, None);
+    assert!(!again.settings.taa);
+    assert_eq!(again.settings.msaa, 8);
+
+    let saved_on = Settings {
+        taa: true,
+        ..Settings::default()
+    };
+    let path = dir.path().join("aa-on.toml");
+    saved_on.save(&path).expect("save");
+    let again = Settings::load(&path);
+    assert_eq!(again.warning, None);
+    assert!(again.settings.taa);
+
+    let unknown = write(&dir, "unknown.toml", "msaa = 3\n");
+    let loaded = Settings::load(&unknown);
+    assert_eq!(loaded.settings.msaa, DEFAULT_MSAA);
+    let warning = loaded.warning.expect("unknown msaa is reported");
+    assert!(warning.contains("msaa"), "{warning}");
+
+    let junk = Settings {
+        msaa: 16,
+        ..Settings::default()
+    };
+    assert_eq!(junk.normalized().msaa, DEFAULT_MSAA);
+    let kept = Settings {
+        msaa: 4,
+        ..Settings::default()
+    };
+    assert_eq!(kept.normalized().msaa, 4);
+}
+
+#[test]
+fn scale_3d_default_missing_and_sanitize() {
+    let settings = Settings::default();
+    assert_eq!(settings.scale_3d, "native");
+
+    let dir = TempDir::new();
+    let older = write(&dir, "older.toml", "rider = \"nils\"\n");
+    let loaded = Settings::load(&older);
+    assert_eq!(loaded.settings.scale_3d, "native");
+    assert_eq!(loaded.warning, None);
+
+    let native = write(&dir, "native.toml", "scale_3d = \"native\"\n");
+    let loaded = Settings::load(&native);
+    assert_eq!(loaded.settings.scale_3d, "native");
+    assert_eq!(loaded.warning, None);
+
+    let quality = write(&dir, "quality.toml", "scale_3d = \"quality\"\n");
+    let loaded = Settings::load(&quality);
+    assert_eq!(loaded.settings.scale_3d, "quality");
+    assert_eq!(loaded.warning, None);
+
+    let saved = Settings {
+        scale_3d: "balanced".to_owned(),
+        ..Settings::default()
+    };
+    let path = dir.path().join("scale.toml");
+    saved.save(&path).expect("save");
+    let again = Settings::load(&path);
+    assert_eq!(again.warning, None);
+    assert_eq!(again.settings.scale_3d, "balanced");
+
+    let unknown = write(&dir, "unknown.toml", "scale_3d = \"fsr2\"\n");
+    let loaded = Settings::load(&unknown);
+    assert_eq!(loaded.settings.scale_3d, "native");
+    let warning = loaded.warning.expect("unknown scale_3d is reported");
+    assert!(warning.contains("scale_3d"), "{warning}");
+
+    let junk = Settings {
+        scale_3d: "  ULTRA_QUALITY  ".to_owned(),
+        ..Settings::default()
+    };
+    assert_eq!(junk.normalized().scale_3d, "ultra_quality");
+    let blank = Settings {
+        scale_3d: "   ".to_owned(),
+        ..Settings::default()
+    };
+    assert_eq!(blank.normalized().scale_3d, "native");
 }
 
 #[test]
@@ -342,6 +465,9 @@ fn partial_file_uses_defaults_for_missing_keys() {
     assert!(loaded.settings.arcade);
     assert!(loaded.settings.ghost);
     assert!(loaded.settings.minimap);
+    assert!(!loaded.settings.taa);
+    assert_eq!(loaded.settings.msaa, DEFAULT_MSAA);
+    assert_eq!(loaded.settings.scale_3d, "native");
     assert_eq!(loaded.settings.time_of_day, "auto");
     assert_eq!(loaded.settings.weather, "clear");
     assert_eq!(loaded.settings.bots_count, 8);

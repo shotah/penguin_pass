@@ -1105,16 +1105,12 @@ impl Screens {
             Screen::Workout => self.layout_fill(width, vp, screen, Fill::Rows),
             Screen::Riding | Screen::Settings => {}
         }
-        self.place_close(screen, vp);
+        self.place_close(screen);
     }
 
-    fn place_close(&mut self, screen: Screen, vp: Vector2) {
+    fn place_close(&mut self, screen: Screen) {
         if screen == Screen::Title && !self.together_active {
-            let x = vp.x - 32.0 - ui_rows::CLOSE_SIZE;
-            self.close.set_position(Vector2::new(x, 32.0));
-            self.close
-                .set_size(Vector2::new(ui_rows::CLOSE_SIZE, ui_rows::CLOSE_SIZE));
-            self.close.set_visible(true);
+            self.close.set_visible(false);
             return;
         }
         ui_rows::place_close(

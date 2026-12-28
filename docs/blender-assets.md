@@ -82,10 +82,14 @@ Do not copy the pack's licence file.
 
 ## The file the game accepts
 
-`crates/pp-godot/src/assets.rs` loads the glTF with `GLTFDocument`. It
-deserializes `id`, `kind`, `path`, `lift_m`, `maps`, and `tile_m`. The
+`crates/pp-godot/src/assets.rs` prefers an imported `PackedScene` when
+the live `.import` sidecar is `importer="scene"`, and falls back to
+`GLTFDocument` when the sidecar is missing, `keep`, or the import fails.
+It deserializes `id`, `kind`, `path`, `lift_m`, `maps`, and `tile_m`. The
 other manifest keys are records for us. The manifest array is `assets`,
-not `objects`.
+not `objects`. Generate sidecars in the project that loads them with
+[`tools/import-assets.sh`](../tools/import-assets.sh). Do not commit
+`.import` files.
 
 - Blender is Z-up. The glTF exporter's default Y-up conversion is what the
   game expects. Build in Blender Z. Do not also rotate the node.

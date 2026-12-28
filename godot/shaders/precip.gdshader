@@ -8,11 +8,13 @@ uniform float near_fade = 2.0;
 uniform float far_fade = 22.0;
 
 varying float v_dist;
+varying float v_age;
 
 void vertex() {
 	float sx = length(MODEL_MATRIX[0].xyz);
 	float sy = length(MODEL_MATRIX[1].xyz);
 	vec3 center = MODEL_MATRIX[3].xyz;
+	float seed = float(INSTANCE_ID) * 1.6180339;
 	vec3 world_pos;
 
 	if (mode == 0) {
@@ -28,6 +30,12 @@ void vertex() {
 		}
 		world_pos = center + right_dir * (VERTEX.x * sx) + up_dir * (VERTEX.y * sy);
 	} else {
+		if (mode == 1) {
+			center.x += sin(TIME * 1.35 + seed * 6.2831) * 0.42;
+			center.z += cos(TIME * 1.05 + seed * 4.173) * 0.32;
+		} else {
+			center.y += sin(TIME * 1.6 + seed * 6.2831) * 0.22;
+		}
 		vec3 cam_right = INV_VIEW_MATRIX[0].xyz;
 		vec3 cam_up = INV_VIEW_MATRIX[1].xyz;
 		world_pos = center + cam_right * (VERTEX.x * sx) + cam_up * (VERTEX.y * sy);
@@ -35,29 +43,34 @@ void vertex() {
 
 	VERTEX = (VIEW_MATRIX * vec4(world_pos, 1.0)).xyz;
 	v_dist = length(VERTEX);
+	v_age = clamp(INSTANCE_CUSTOM.y, 0.0, 1.0);
 }
 
 void fragment() {
 	float dist_fade = smoothstep(near_fade, near_fade + 2.2, v_dist)
 		* (1.0 - smoothstep(far_fade * 0.65, far_fade, v_dist));
 	float shape;
+	float life_fade;
 
 	if (mode == 0) {
 		float dx = (UV.x - 0.5) * 2.0;
 		float horiz = exp(-dx * dx * 3.2);
 		float vert = smoothstep(0.0, 0.55, UV.y) * smoothstep(1.0, 0.84, UV.y);
 		shape = horiz * vert;
+		life_fade = smoothstep(0.0, 0.06, v_age) * (1.0 - smoothstep(0.84, 1.0, v_age));
 	} else if (mode == 1) {
 		float r = length(UV - vec2(0.5)) * 2.0;
 		shape = smoothstep(1.0, 0.18, r);
+		life_fade = smoothstep(0.0, 0.07, v_age) * (1.0 - smoothstep(0.88, 1.0, v_age));
 	} else {
 		vec2 d = (UV - vec2(0.5)) * 2.0;
 		float r = length(d);
 		shape = smoothstep(1.0, 0.1, r) * 0.65;
+		life_fade = smoothstep(0.0, 0.12, v_age) * (1.0 - smoothstep(0.82, 1.0, v_age));
 	}
 
 	ALBEDO = tint.rgb;
-	ALPHA = clamp(tint.a * shape * dist_fade, 0.0, 1.0);
+	ALPHA = clamp(tint.a * shape * dist_fade * life_fade, 0.0, 1.0);
 	if (ALPHA < 0.004) {
 		discard;
 	}

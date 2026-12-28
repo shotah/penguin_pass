@@ -103,3 +103,11 @@ On this machine, leave `PP_NATIVE` unset. `./x` then uses the `penguin-pass-tool
 | `desert-ride.png` | Redrock Caldera at 2200 m |
 
 The command fails if Godot does not print `PENGUIN_PASS_SET_DONE` or any PNG is missing or empty. Flatpak Godot may exit with status 139 during Vulkan shutdown after the set completes; `./x shots` treats that as success when the marker and files are present.
+
+## Scratch under `target/`
+
+`target/` is Cargo output and a fixed set of local review trees—not a place to park experiments. Keep the build trees (`target/debug/`, `target/release/` when present), `CACHEDIR.TAG`, `.rustc_info.json`, and the canonical review folders outside shots: `target/course-review/`, `target/traces/`, `target/trailer/`, `target/tts-audition/`, plus Blender `target/pp_*_stats.json` and `target/pp_desert_flora_manifest.json` from `tools/models/`.
+
+Under `target/shots/`, only `verify/`, `menus/`, and `course-tour/` may remain when the job ends. Any other folder there is scratch—including same-day `before`/`after` trees such as `g6b-before`, `g9c-after`, and `g2a-rain`, dated compares, and `review-v3`—and must be deleted. Do not keep scratch shot folders because they are recent.
+
+For new screenshots or comparisons, write into one of those three canonical shot paths or into a single scratch directory (for example `target/shots/_scratch/`) and delete that directory when the job ends. Remove scratch Godot or nested Cargo projects, logs, and throwaway scripts from `target/` before you stop; promote reusable scripts to `tools/`. Do not run `cargo clean` or delete `target/debug/` unless you intend to wipe the build cache. Leave trace folders alone when docs still cite them for analysis. The always-on agent rule is [`.cursor/rules/target-cleanup.mdc`](../.cursor/rules/target-cleanup.mdc).

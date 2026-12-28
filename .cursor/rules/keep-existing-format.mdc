@@ -1,0 +1,38 @@
+---
+description: Leave wrapping and layout alone; rustfmt owns format churn
+alwaysApply: true
+---
+
+# Keep existing format
+
+Leave wrapping, argument lists, blank lines, and call layout as they
+already are when the tokens and the behaviour stay the same. A
+single-line call and the same call split across lines are the same
+code.
+
+`./x fmt` and rustfmt own Rust layout. Write the real change, then run
+the project's format check. Do not hand-wrap, hand-unwrap, or restyle
+a line that lint already accepted.
+
+Do not spend a turn, a review nit, or a worker follow-up on layout
+preference. Do not undo a wrap that rustfmt just chose, and do not
+reflow a neighbour line you did not need to edit.
+
+```text
+# ❌ BAD — same call, different wrap
+decal.set_position(Vector3::new(
+    plan.center[0],
+    plan.center[1],
+    plan.center[2],
+));
+# rewritten as
+decal.set_position(Vector3::new(plan.center[0], plan.center[1], plan.center[2]));
+
+# ❌ BAD — lint collapsed the call, then the agent expanded it again
+# ❌ BAD — review comment: "please wrap this Vector3::new"
+
+# ✅ GOOD — keep the layout the file and rustfmt already have
+Leave the existing set_position line as it is.
+Change the arguments only when the position itself must change.
+Run ./x fmt after a real edit and keep what rustfmt writes.
+```

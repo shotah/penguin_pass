@@ -678,12 +678,39 @@ func _title_matches_loaded_course(game: Node, course_name: String) -> bool:
 	return true
 
 
+const SETTINGS_SECTION_HEADERS: PackedStringArray = [
+	"Hardware",
+	"Rider & zones",
+	"Ride",
+	"Display",
+	"Audio",
+	"Announcer",
+	"Connections",
+]
+
+
+func _is_settings_section_header(row: String) -> bool:
+	return SETTINGS_SECTION_HEADERS.has(row)
+
+
+func _settings_expand_header_if_collapsed(game: Node) -> void:
+	game.debug_menu_action("down")
+	var after := str(game.debug_menu_row())
+	if _is_settings_section_header(after):
+		game.debug_menu_action("up")
+		game.debug_menu_action("accept")
+		game.debug_menu_action("down")
+
+
 func _settings_focus(game: Node, prefix: String) -> bool:
 	for _attempt in 48:
 		var row := str(game.debug_menu_row())
 		if row.begins_with(prefix):
 			return true
-		game.debug_menu_action("down")
+		if _is_settings_section_header(row):
+			_settings_expand_header_if_collapsed(game)
+		else:
+			game.debug_menu_action("down")
 	_fail("settings row missing prefix: %s" % prefix)
 	return false
 

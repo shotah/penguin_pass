@@ -631,14 +631,14 @@ clip at 1280×800.
 
 ### Settings (pause menu)
 
-Settings is an accordion. Section headers stay non-focusable for D-pad and keyboard. Each header shows an 18 px `▶` when collapsed and `▼` when expanded, in `mist`. Exactly one section is expanded: the one that contains the focused row. Collapsed sections show the header and hide their rows. Rows in the open section indent under the header. Down and Up still move across settings rows and skip headers. Moving onto a row in the next section expands that section and collapses the previous one. Opening Settings focuses Trainer and expands Hardware. Back from Trainer pairing, Heart rate, or Cast to TV returns to that row, so that section is expanded. A mouse click on a collapsed header expands that section and focuses its first row.
+Settings is an accordion. Section headers are focusable for D-pad, keyboard, and hover. Each header shows an 18 px `▶` when collapsed and `▼` when expanded, in `mist` (`ink` when the header is focused). At most one section is expanded. Collapsed sections show the header and hide their rows. Rows in the open section indent under the header. Down and Up move across every header plus the rows of the open section; they never expand a collapsed section. Accept (Enter, Space, or pad A) on a collapsed header expands that section and keeps focus on the header; Accept on an expanded header collapses it. Right on a collapsed header expands that section and keeps focus on the header; Right on an expanded header leaves it open. Accept on a settings row keeps today's row action. Moving focus to another group's header or off the open group collapses the previous section. Opening Settings focuses Trainer and expands Hardware. Back from Trainer pairing, Heart rate, or Cast to TV returns to that row, so that section is expanded. Hover on a header focuses it without expanding. A click on a header expands or collapses like Accept and keeps focus on the header.
 
 Groups, top to bottom:
 
 - **Hardware:** Trainer, Resistance follows the road, Trainer difficulty, Heart rate, Zwift controllers, OpenBikeControl
 - **Rider & zones:** Rider weight, Bike weight, FTP, Resting HR, Max HR, Threshold HR
 - **Ride:** Time of day, Weather, Other riders, Bot riders, Bot power, Fish and powerups, Ghost
-- **Display:** Full screen, View distance, Minimap
+- **Display:** Full screen, View distance, Minimap, TAA, MSAA, 3D scale
 - **Audio:** Music volume, Ambient sound, Sound effects, Rider breathing, Music folder
 - **Announcer:** Announcer (Off, Male, Male reduced, Female, Female reduced; default Male), Announcer volume (default 95). See [voice.md](voice.md).
 - **Connections:** Display name, Companion dashboard, Cast to TV, Cast delay, Strava, Strava auto-upload, Open rides folder
@@ -682,6 +682,9 @@ Historical row sample from that earlier menu. First row at y 108.
 | Cast delay | value | Off to 12 s, step 0.5 s, default Off | Leave Off for real-time mirroring. Increase only if hills feel early. |
 | Full screen | toggle | | Fill the whole display. Off puts the game in a window. |
 | View distance | value | 512 to 2560 m, step 128, default 1024 m | How far terrain stays loaded around the rider. Higher fills sweeping valley views and costs more GPU. |
+| TAA | toggle | default off | Temporal anti-aliasing. Forward+ only; the Mobile renderer ignores it. |
+| MSAA | value | Off, 2x, 4x, 8x, default 2x | Multisample anti-aliasing. Higher costs more GPU. |
+| 3D scale | value | Native, FSR Ultra Quality, FSR Quality, FSR Balanced, FSR Performance, default Native | Native keeps 3D at full resolution so TAA still works. Other presets undersample the 3D view. Forward+ uses FSR 2.2; Mobile uses bilinear. The HUD stays native. |
 | Music volume | value | 0 to 100 %, step 5, default 60 % | How loud the music is. Left and right change it immediately. |
 
 The mockups show FTP 250 W as a sample value.
@@ -1035,13 +1038,13 @@ The buttons keep a 56 px minimum height so a thumb can hit them.
 - **A** selects, switches a toggle, or opens. **B** goes back one level.
   **Menu** opens the pause menu from the ride and closes every menu back
   to the ride.
-- **Close:** every menu shows a `×` in the upper right. The hit target is
-  40 px. The mark is 24 px `mist`, `snow` on hover. A click does the same
-  thing as Back. On the title, that collapses an open Rider or Stats group
-  and otherwise does nothing. On a confirm, it is the safe choice. The
-  control is pointer-only and stays out of the D-pad focus order. On
-  Settings, if the dashboard QR sits on the panel, the `×` moves left of
-  the QR.
+- **Close:** every menu panel except the title page shows a `×` in the
+  upper right. The hit target is 40 px. The mark is 24 px `mist`, `snow`
+  on hover. A click does the same thing as Back. On a confirm, it is the
+  safe choice. The control is pointer-only and stays out of the D-pad
+  focus order. On Settings, if the dashboard QR sits on the panel, the
+  `×` moves left of the QR. On the title, B and Back still collapse an
+  open Rider or Stats group; there is no title `×`.
 - **Keyboard:** arrow keys, `Enter`, `Esc`. `F11` toggles full screen
   anywhere.
 - **OpenBikeControl:** Up and Down move, Left and Right change a value,

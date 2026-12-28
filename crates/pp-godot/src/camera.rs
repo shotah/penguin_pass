@@ -3,7 +3,7 @@
 //! Smoothing is an exponential decay on `delta`, so the lag stays the same at
 //! any frame rate and does not oscillate.
 
-use godot::classes::{Camera3D, INode3D, Node3D};
+use godot::classes::{AudioListener3D, Camera3D, INode3D, Node3D};
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
 use pp_view::camera::{
@@ -42,6 +42,7 @@ pub enum MenuFrame {
 pub struct CameraRig {
     base: Base<Node3D>,
     camera: Option<Gd<Camera3D>>,
+    listener: Option<Gd<AudioListener3D>>,
     smoothed_pos: Vector3,
     smoothed_look: Vector3,
     smoothed_fov: f32,
@@ -62,6 +63,7 @@ impl INode3D for CameraRig {
         Self {
             base,
             camera: None,
+            listener: None,
             smoothed_pos: Vector3::ZERO,
             smoothed_look: Vector3::FORWARD,
             smoothed_fov: 50.0,
@@ -87,8 +89,13 @@ impl INode3D for CameraRig {
         camera.set_fov(65.0);
         camera.set_near(0.08);
         camera.set_far(18_000.0);
+        let mut listener = AudioListener3D::new_alloc();
+        listener.set_name("RideListener");
+        camera.add_child(&listener);
         self.base_mut().add_child(&camera);
+        listener.make_current();
         self.camera = Some(camera);
+        self.listener = Some(listener);
     }
 }
 
@@ -284,6 +291,11 @@ impl CameraRig {
         if let Some(camera) = self.camera.as_mut() {
             camera.set_fov(applied_fov);
             apply_look_with_roll(camera, pos, look, roll_rad);
+        }
+        if let Some(listener) = self.listener.as_mut()
+            && !listener.is_current()
+        {
+            listener.make_current();
         }
     }
 

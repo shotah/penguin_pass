@@ -11,8 +11,9 @@ use super::rows::{
     plain_headers, signal, stepped, toggle_cast_quality, toggled,
 };
 use super::types::{
-    Action, Command, Device, MAIN_ROW_COUNT, MainRow, MenuView, Page, SECTIONS, Snapshot,
-    accordion_display_count, accordion_header_section, accordion_row_at_display, section_index,
+    AccordionFocus, Action, Command, Device, MAIN_ROW_COUNT, MainRow, MenuView, Page, SECTIONS,
+    Snapshot, accordion_display_count, accordion_focus_at_display, accordion_header_display,
+    accordion_header_section, accordion_row_at_display, accordion_row_display, section_index,
 };
 
 /// The overlay's memory.
@@ -22,6 +23,10 @@ pub struct MenuState {
     pub open: bool,
     pub(crate) page: Page,
     pub(crate) index: usize,
+    /// Open accordion section on Settings, if any.
+    expanded_section: Option<usize>,
+    /// Focus on a section header instead of [`Self::index`].
+    header_focus: Option<usize>,
     selected_id: String,
     /// Shown when a save fails. The game sets this.
     pub save_error: String,
@@ -38,6 +43,8 @@ impl Default for MenuState {
             open: false,
             page: Page::Main,
             index: 0,
+            expanded_section: None,
+            header_focus: None,
             selected_id: String::new(),
             save_error: String::new(),
             direct_subpage: false,
@@ -63,7 +70,16 @@ impl MenuState {
         self.open = true;
         self.page = Page::Main;
         self.index = 0;
+        self.expanded_section = Some(0);
+        self.header_focus = None;
         self.direct_subpage = false;
+    }
+
+    /// Land on a settings row, clearing header focus and expanding its section.
+    pub fn focus_main_row(&mut self, row: MainRow) {
+        self.header_focus = None;
+        self.index = row.index();
+        self.expanded_section = Some(section_index(row));
     }
 
     /// Open the heart-rate list from Title or Pause. Back closes the menu.
@@ -85,37 +101,36 @@ impl MenuState {
 
     /// Move the highlight. A mouse hover passes a display line.
     ///
-    /// On the main page, header lines are ignored so focus stays on a [`MainRow`].
+    /// On the main page, headers and rows in the open section accept hover.
     pub fn hover(&mut self, display_index: usize) {
         if !self.open {
             return;
         }
         if self.page == Page::Main {
-            if let Some(row) = accordion_row_at_display(display_index, self.expanded_section()) {
-                self.index = row.index();
-            }
+            self.apply_main_display_focus(display_index);
         } else {
             self.index = display_index;
         }
     }
 
     /// Handle a click on a main-page display line.
-    /// Header: expand that section, focus its first row, return true (caller must not Accept).
+    /// Header: expand or collapse like Accept, keep focus on the header; return true.
     /// Row: focus that row, return false (caller Accepts as today).
     /// Other pages: return false and leave hover/accept to the existing path.
     pub fn click_main_display(&mut self, display_index: usize) -> bool {
         if !self.open || self.page != Page::Main {
             return false;
         }
-        let expanded = self.expanded_section();
+        let expanded = self.expanded_section;
         if let Some(section) = accordion_header_section(display_index, expanded) {
-            if let Some(row) = SECTIONS.get(section).and_then(|(_, rows)| rows.first()) {
-                self.index = row.index();
-            }
+            self.header_focus = Some(section);
+            self.toggle_header_expand(section);
             return true;
         }
         if let Some(row) = accordion_row_at_display(display_index, expanded) {
+            self.header_focus = None;
             self.index = row.index();
+            self.expanded_section = Some(section_index(row));
         }
         false
     }
@@ -126,17 +141,10 @@ impl MenuState {
     #[must_use]
     pub fn display_row_count(&self) -> usize {
         if self.page == Page::Main {
-            accordion_display_count(self.expanded_section())
+            accordion_display_count(self.expanded_section)
         } else {
             0
         }
-    }
-
-    /// Section that stays expanded: the one that contains the focused row.
-    fn expanded_section(&self) -> usize {
-        let row = MainRow::from_index(self.index.min(MAIN_ROW_COUNT.saturating_sub(1)))
-            .unwrap_or(MainRow::Trainer);
-        section_index(row)
     }
 
     /// Hide the overlay.
@@ -167,6 +175,9 @@ impl MenuState {
 
     /// Text for the current page. Pairing may move the cursor to follow a device.
     pub fn view(&mut self, snap: &Snapshot) -> MenuView {
+        if self.page == Page::Main {
+            self.sync_main_expand_from_row_focus();
+        }
         match self.page {
             Page::Main => self.main_view(snap),
             Page::Pairing => self.pairing_view(snap),
@@ -193,12 +204,7 @@ impl MenuState {
                 if let Some(action) = self.commit_display_name_edit(snap) {
                     return action;
                 }
-                move_list_index(
-                    &mut self.index,
-                    MAIN_ROW_COUNT,
-                    false,
-                    ListIndexMoveMode::Clamp,
-                );
+                self.move_main_display(false);
             }
             Command::Down => {
                 if self.display_name_editing
@@ -210,12 +216,7 @@ impl MenuState {
                 if let Some(action) = self.commit_display_name_edit(snap) {
                     return action;
                 }
-                move_list_index(
-                    &mut self.index,
-                    MAIN_ROW_COUNT,
-                    true,
-                    ListIndexMoveMode::Clamp,
-                );
+                self.move_main_display(true);
             }
             Command::Back => {
                 if self.display_name_editing {
@@ -225,6 +226,10 @@ impl MenuState {
                 self.close();
             }
             Command::Accept => {
+                if let Some(section) = self.header_focus {
+                    self.toggle_header_expand(section);
+                    return Action::None;
+                }
                 let Some(row) = MainRow::from_index(self.index) else {
                     return Action::None;
                 };
@@ -253,6 +258,7 @@ impl MenuState {
                     MainRow::Arcade
                     | MainRow::Ghost
                     | MainRow::Minimap
+                    | MainRow::Taa
                     | MainRow::StravaAutoUpload
                     | MainRow::ControlTrainer
                     | MainRow::ZwiftControllers
@@ -289,6 +295,8 @@ impl MenuState {
                     | MainRow::BikeWeight
                     | MainRow::Ftp
                     | MainRow::ViewDistance
+                    | MainRow::Msaa
+                    | MainRow::Scale3d
                     | MainRow::MusicVolume
                     | MainRow::AmbientVolume
                     | MainRow::EffectsVolume
@@ -303,6 +311,12 @@ impl MenuState {
                 }
             }
             Command::Left | Command::Right => {
+                if let Some(section) = self.header_focus {
+                    if matches!(command, Command::Right) {
+                        self.expanded_section = Some(section);
+                    }
+                    return Action::None;
+                }
                 if self.display_name_editing
                     && MainRow::from_index(self.index) == Some(MainRow::DisplayName)
                 {
@@ -528,6 +542,63 @@ impl MenuState {
         } else {
             self.page = Page::Main;
             self.index = return_row.index();
+            self.header_focus = None;
+            self.expanded_section = Some(section_index(return_row));
+        }
+    }
+
+    fn sync_main_expand_from_row_focus(&mut self) {
+        if self.header_focus.is_none()
+            && let Some(row) = MainRow::from_index(self.index)
+        {
+            self.expanded_section = Some(section_index(row));
+        }
+    }
+
+    fn current_main_display_index(&self) -> usize {
+        if let Some(section) = self.header_focus {
+            accordion_header_display(section, self.expanded_section)
+        } else if let Some(row) = MainRow::from_index(self.index) {
+            accordion_row_display(row, self.expanded_section).unwrap_or_else(|| {
+                accordion_header_display(section_index(row), self.expanded_section)
+            })
+        } else {
+            0
+        }
+    }
+
+    fn apply_main_display_focus(&mut self, display_index: usize) {
+        let Some(focus) = accordion_focus_at_display(display_index, self.expanded_section) else {
+            return;
+        };
+        match focus {
+            AccordionFocus::Header(section) => {
+                if self.expanded_section != Some(section) {
+                    self.expanded_section = None;
+                }
+                self.header_focus = Some(section);
+            }
+            AccordionFocus::Row(row) => {
+                self.header_focus = None;
+                self.index = row.index();
+                self.expanded_section = Some(section_index(row));
+            }
+        }
+    }
+
+    fn move_main_display(&mut self, down: bool) {
+        self.sync_main_expand_from_row_focus();
+        let count = accordion_display_count(self.expanded_section);
+        let mut display = self.current_main_display_index();
+        move_list_index(&mut display, count, down, ListIndexMoveMode::Clamp);
+        self.apply_main_display_focus(display);
+    }
+
+    fn toggle_header_expand(&mut self, section: usize) {
+        if self.expanded_section == Some(section) {
+            self.expanded_section = None;
+        } else {
+            self.expanded_section = Some(section);
         }
     }
 
@@ -547,8 +618,12 @@ impl MenuState {
 
     fn main_view(&self, snap: &Snapshot) -> MenuView {
         let focus = self.index.min(MAIN_ROW_COUNT - 1);
-        let focus_row = MainRow::from_index(focus);
-        let expanded = self.expanded_section();
+        let focus_row = if self.header_focus.is_some() {
+            None
+        } else {
+            MainRow::from_index(focus)
+        };
+        let expanded = self.expanded_section;
         let display_name_edit = self
             .display_name_editing
             .then_some((self.display_name_draft.as_str(), self.display_name_cursor));
@@ -556,12 +631,18 @@ impl MenuState {
         let mut lines = Vec::with_capacity(line_count);
         let mut headers = Vec::with_capacity(line_count);
         let mut disclosure = Vec::with_capacity(line_count);
-        let mut selected = 0;
+        let mut selected = if let Some(section) = self.header_focus {
+            accordion_header_display(section, expanded)
+        } else if let Some(row) = focus_row {
+            accordion_row_display(row, expanded).unwrap_or(0)
+        } else {
+            0
+        };
         for (section, (title, rows)) in SECTIONS.iter().enumerate() {
             lines.push((*title).to_owned());
             headers.push(true);
-            disclosure.push(Some(section == expanded));
-            if section == expanded {
+            disclosure.push(Some(expanded == Some(section)));
+            if expanded == Some(section) {
                 for row in *rows {
                     if Some(*row) == focus_row {
                         selected = lines.len();
@@ -606,6 +687,16 @@ impl MenuState {
                 Some(MainRow::Ghost) => "A pale rider on your best first lap.".to_owned(),
                 Some(MainRow::Minimap) => {
                     "A small plan of the course and where you are on it.".to_owned()
+                }
+                Some(MainRow::Taa) => {
+                    "Temporal anti-aliasing. Forward+ only; the Mobile renderer ignores it."
+                        .to_owned()
+                }
+                Some(MainRow::Msaa) => {
+                    "Multisample anti-aliasing. Higher costs more GPU.".to_owned()
+                }
+                Some(MainRow::Scale3d) => {
+                    "Native keeps 3D at full resolution so TAA still works. Other presets undersample the 3D view. Forward+ uses FSR 2.2; Mobile uses bilinear. The HUD stays native.".to_owned()
                 }
                 Some(MainRow::TimeOfDay) => "A live day and night cycle, or hold at day, dawn, sunset, or night.".to_owned(),
                 Some(MainRow::Weather) => {

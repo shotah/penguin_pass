@@ -337,7 +337,17 @@ averages red (about 166, 22, 22). The rest of the set is green.
 
 ## How to load them
 
-Use runtime loading. Do not depend on Godot's import pipeline for this set.
+`Catalog` prefers a real Godot import when the sidecar is ready, and
+falls back to runtime `GLTFDocument` / `Image.load` when it is not.
+3D/world maps prefer `importer="streamed_texture_2d"`; UI/2D prefers
+`importer="texture"`.
+Imported scatter and landmark meshes keep Godot mesh LODs after Catalog
+extract. `tune_prop_materials` does not drop those LOD surfaces. Runtime
+`GLTFDocument` does not generate LODs, so that fallback builds them with
+`ImporterMesh.generate_lods` on the main-thread load path, using the
+4.8 importer default merge angle. [`tools/import-assets.sh`](../tools/import-assets.sh)
+pins `meshes/generate_lods=true` on scene sidecars. The ride keeps
+Godot's default mesh LOD threshold.
 
 On a scratch project with no GDExtension, both Godot binaries finished
 `godot --headless --import` cleanly, including the "Loading docks" step
@@ -531,15 +541,165 @@ Other CC0 sources with direct downloads, not fetched:
 
 ## Requested ignore rules
 
-`godot/assets/` has no `.import` files. Opening the main project in the
-editor will create them, and `.godot/`, next to this raw set. Please add:
+Opening the main project in the editor, or running
+[`tools/import-assets.sh`](../tools/import-assets.sh), writes `.import`
+sidecars and `.godot/` next to this raw set. Please add:
 
 ```text
 godot/.godot/
 godot/assets/**/*.import
 ```
 
-Do not commit either while loading stays on `GLTFDocument` and `Image.load`.
+Do not commit either. `.import` files stay untracked; generate them in
+the project that loads them.
+
+## I1 import sidecars
+
+Importer slice **I1** wrote real scene and texture sidecars in the live
+`godot/` project. `pp_pine_1` and `pp_hut` import as `importer="scene"`.
+The `ground_forest` map and the boot-splash UI image import as
+`importer="texture"` / `CompressedTexture2D`. The UI image stays regular
+Texture2D, not Texture2D Streamed. Those `.import` files stay untracked.
+I4 later made export convert the stage copy
+([importer-migration.md](importer-migration.md)).
+
+## I2 loader prefers import
+
+Importer slice **I2** makes `Catalog` prefer a real import when the
+sidecar is ready. A mesh with `importer="scene"` loads as `PackedScene`.
+A map with `importer="texture"` or `importer="streamed_texture_2d"`
+loads as the imported texture. Decode
+may use `ResourceLoader.load_threaded_request`. Instantiating the
+`PackedScene` stays on the main thread, inside the existing cold-mesh
+upload budget. `tune_prop_materials` still runs after the mesh is taken
+from the imported scene, and that extract keeps the imported mesh LOD
+surfaces. Named rider, animal, and fan parts still resolve from that
+scene.
+
+`scene_import_ready` and the texture equivalent treat `importer="keep"`
+as not ready. A missing sidecar, keep-import, or a failed import falls
+back to `GLTFDocument` / `Image.load`, then to the procedural
+placeholder. `PENGUIN_PASS_G4_SPIKE=1` prints
+`PENGUIN_PASS_G4_SPIKE path=… source=imported` or `source=raw`; the
+default path no longer needs that flag.
+
+The pinned `godot` crate `api-4-8` still hides typed `load_threaded_*`
+unless `experimental-threads` is on, so Catalog keeps the dynamic
+`call("load_threaded_request")` path. I4 later made export convert
+the stage copy. Mip streaming stays off.
+
+## I3 full library import
+
+Importer slice **I3** imports the live catalog with
+[`tools/import-assets.sh`](../tools/import-assets.sh). Scatter meshes,
+landmarks, bikes, riders, ground and road maps, the sky HDR, and
+glTF-shared textures get real `importer="scene"` or
+`importer="texture"` sidecars. Scene sidecars pin
+`meshes/generate_lods=true`. UI/2D files (`boot-splash.png`,
+`window-icon.png`, `logo-mark.svg`, `icon.svg`) stay regular Texture2D,
+not Texture2D Streamed. Those `.import` files stay untracked.
+
+`./x smoke` loads the imported set. A missing sidecar still falls back
+to raw `GLTFDocument` / `Image.load`. I4 later made export convert
+the stage copy
+([importer-migration.md](importer-migration.md)). Mip streaming stays
+off.
+
+## I4 export ships imports
+
+Importer slice **I4** stops writing `importer="keep"` as the shipping
+export contract. [`tools/export-player.sh`](../tools/export-player.sh)
+builds a live-shaped stage copy, strips any copied live `.godot/`
+cache and `.import` sidecars, then runs
+[`tools/import-assets.sh`](../tools/import-assets.sh) on that stage.
+The helper seeds real `scene` / `texture` sidecars in the stage
+project and runs official 4.8 `--headless --import` with the
+GDExtension loaded. Export fails unless a sample glTF sidecar is
+`importer="scene"`, not `keep`.
+
+The PCK contains imported resources. Godot export omits original
+imported sources, so export then packs those raw stage files into
+the PCK. `include_filter` still ships non-imported `assets/`,
+`themes/`, `routes/`, and `shaders/` files. A missing import can
+fall back to `GLTFDocument` / `Image.load`. `.import` files stay
+untracked; generate them in the project that loads them. Do not
+commit `godot/.godot/`. Mip streaming stays off.
+
+## I6 streamed 3D maps
+
+Importer slice **I6** imports 3D/world maps as Texture2D Streamed.
+[`tools/import-assets.sh`](../tools/import-assets.sh) writes
+`importer="streamed_texture_2d"` for ground, road, sky, map, and
+glTF-shared images. Godot 4.8 `--import` writes
+`type="StreamedTexture2D"` and `.stex` dest files. UI/2D files
+(`boot-splash.png`, `window-icon.png`, `logo-mark.svg`, `icon.svg`)
+stay regular Texture2D (`importer="texture"`,
+`mipmaps/generate=false`). Those `.import` files stay untracked.
+
+The streamed importer has no `mipmaps/generate`, `compress/mode`, or
+`detect_3d/compress_to`. `.stex` always stores mip levels. Streamed
+textures always use VRAM formats. UI/2D keeps the I5b pins
+(`compress/mode=0`, `detect_3d/compress_to=0`).
+
+`Catalog` treats `importer="texture"` and
+`importer="streamed_texture_2d"` as ready texture imports, so 3D/world
+maps load as `StreamedTexture2D`. A missing streamed sidecar still
+falls back to `Image.load`. `rendering/textures/streaming/enabled`
+stays unset. **I7** turns that toggle on only if a GPU ride shows VRAM
+pressure. See [importer-migration.md](importer-migration.md).
+
+## G4 importer spike
+
+Godot adoption **G4** imported one tree (`pp_pine_1`) and one landmark
+(`pp_hut`) on a scratch project under `target/g4-importer-spike/`.
+`.import` files stay untracked. I2 now prefers a ready scene import on
+the default Catalog path; `PENGUIN_PASS_G4_SPIKE=1` only prints the load
+source. The shipping conversion is [importer-migration.md](importer-migration.md);
+handoffs are [importer-migration-agents.md](importer-migration-agents.md).
+
+Scratch import with the official 4.7.2 binary and no GDExtension finished
+cleanly. A copy of the game project that also loaded the GDExtension
+wrote the same imported scenes, then aborted with exit 134 after
+"Loading docks". I4 later made export convert the stage copy
+(`tools/export-player.sh`). With keep-import, `ResourceLoader.exists` is
+true and `ResourceLoader.load` fails; `GLTFDocument.append_from_file`
+still reads the raw glTF.
+
+Headless load timings on this machine, decode plus mesh extract:
+
+| Path | `pp_pine_1` | `pp_hut` |
+| --- | --- | --- |
+| Live game `GLTFDocument` | about 7 ms | about 16 ms |
+| Imported `ResourceLoader.load` | about 0.3 ms | about 0.5 ms |
+| `load_threaded_request` return | about 0.005 ms | about 0.005 ms |
+| Threaded wait plus get | about 0.6 ms | about 0.8 ms |
+
+Imported AABBs matched the runtime meshes, including the pine buried
+roots at Y = −2.2 m. Surface counts and authored roughness matched.
+Bark still arrived with `vertex_color_use_as_albedo` false, so
+`tune_prop_materials` still has to run. Default scene import keeps
+`meshes/generate_lods=true`. Default texture import keeps
+`mipmaps/generate=false`. Those defaults can change scatter look and
+are a later Gemini shot-match, not a reason to switch the library now.
+
+The importer is faster on these two files, and a threaded request
+returns immediately so course pick can stay live. Instantiating the
+`PackedScene` still belongs on the main thread, inside the existing
+`staging_world` upload budget. An in-game spike run with
+`PENGUIN_PASS_G4_SPIKE=1` threaded-loaded `pp_pine_1` in about 0.13 ms
+after decode. Landmark placers treat a missing `Catalog::prop` as a
+lost mesh and do not retry, so a still-decoding import falls back to
+`GLTFDocument` for that call. Scratch-project UIDs do not match a later
+import of the same files; a shipping importer slice must generate
+sidecars in the project that will load them.
+
+The G4 spike did **not** land the importer as the repo contract. I0
+later showed Godot 4.8 `--import` of the live GDExtension project exits
+0, I1 wrote real sidecars, and I2 prefers those imports on the default
+Catalog path. I4 ships imported resources from the stage `--import`.
+Typed `load_threaded_*` bindings still need `experimental-threads`, and
+shot match is a later slice. A failed import must still fall back to
+`GLTFDocument` and then to the procedural placeholder.
 
 ## Sound
 

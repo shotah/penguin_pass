@@ -96,28 +96,34 @@ pub fn build_environment(parent: &mut Gd<Node3D>, theme: &Theme, catalog: &Catal
     env.set_sky(&sky);
     env.set_ambient_source(AmbientSource::SKY);
     env.set_ambient_light_color(crate::theme::rgb(theme.sky.ground_bottom));
-    env.set_ambient_light_sky_contribution(0.55);
-    env.set_ambient_light_energy(0.92);
+    env.set_ambient_light_sky_contribution(0.62);
+    env.set_ambient_light_energy(theme.atmosphere.ambient);
     env.set_reflection_source(ReflectionSource::SKY);
     env.set_tonemapper(ToneMapper::AGX);
-    env.set_tonemap_exposure(0.96);
+    env.set_tonemap_exposure(1.08);
     env.set_fog_enabled(true);
     env.set_fog_mode(FogMode::EXPONENTIAL);
     env.set_fog_light_color(crate::theme::rgb(theme.fog.color));
     env.set_fog_light_energy(theme.fog.energy);
     env.set_fog_density(theme.fog.density);
     env.set_fog_aerial_perspective(theme.fog.aerial);
-    env.set_fog_sky_affect(0.08);
-    env.set_fog_sun_scatter(0.08);
+    env.set_fog_sky_affect(0.02);
+    env.set_fog_sun_scatter(0.14);
+    // Height fog pools valley mist below the course's low floor while
+    // `Atmosphere::update_sky` keeps `fog_height` below the rider's road.
+    // Exponential fog stays the distance haze; colour and energy follow `fog_light_*`.
+    let default_state = Atmosphere::default_atmosphere(theme);
+    env.set_fog_height(pp_ground::BASE_MAP_DATUM_M - atmosphere::RIDER_HEIGHT_FOG_CLEARANCE_M);
+    env.set_fog_height_density(atmosphere::height_fog_density(&default_state));
     env.set_adjustment_enabled(true);
-    env.set_adjustment_contrast(1.04);
-    env.set_adjustment_saturation(1.05);
+    env.set_adjustment_contrast(1.05);
+    env.set_adjustment_saturation(1.07);
     env.set_glow_enabled(true);
     env.set_glow_blend_mode(GlowBlendMode::SCREEN);
-    env.set_glow_hdr_bleed_threshold(1.10);
+    env.set_glow_hdr_bleed_threshold(1.30);
     env.set_glow_intensity(0.85);
     env.set_glow_strength(1.05);
-    env.set_glow_bloom(0.12);
+    env.set_glow_bloom(0.05);
     env.set_glow_level(0, 0.35);
     env.set_glow_level(1, 0.75);
     env.set_glow_level(2, 0.90);
@@ -137,7 +143,7 @@ pub fn build_environment(parent: &mut Gd<Node3D>, theme: &Theme, catalog: &Catal
     sun.set_param(LightParam::ENERGY, theme.sun.energy);
     sun.set_param(LightParam::SPECULAR, 0.15);
     sun.set_shadow(true);
-    sun.set_shadow_mode(ShadowMode::PARALLEL_4_SPLITS);
+    sun.set_shadow_mode(ShadowMode::PARALLEL_2_SPLITS);
     sun.set_param(LightParam::SHADOW_BIAS, 0.04);
     sun.set_param(LightParam::SHADOW_NORMAL_BIAS, 1.4);
     sun.set_param(LightParam::SHADOW_BLUR, 0.6);
@@ -148,9 +154,8 @@ pub fn build_environment(parent: &mut Gd<Node3D>, theme: &Theme, catalog: &Catal
     let mut atmosphere = Atmosphere::new_alloc();
     atmosphere.set_name("Atmosphere");
     parent.add_child(&atmosphere);
-    let state = Atmosphere::default_atmosphere(theme);
     atmosphere.bind_mut().apply_atmosphere(
-        &state,
+        &default_state,
         Vector3::ZERO,
         Vector3::new(0.0, 0.0, -1.0),
         0.0,
@@ -497,6 +502,7 @@ fn add_trail_run(
     trail.set_mesh(&mesh);
     trail.set_surface_override_material(0, material);
     trail.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    trail.set_ignore_occlusion_culling(true);
     trail.set_position(Vector3::new(0.0, -pp_ground::ROAD_BED_CLEARANCE_M, 0.0));
     parent.add_child(&trail);
 }
@@ -537,5 +543,6 @@ fn add_road_run(
     road.set_surface_override_material(0, material);
     // The ribbon sits 8 cm up. It does not cast, so it cannot shadow-acne itself.
     road.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    road.set_ignore_occlusion_culling(true);
     parent.add_child(&road);
 }

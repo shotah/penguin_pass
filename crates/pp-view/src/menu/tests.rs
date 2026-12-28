@@ -77,7 +77,7 @@ fn snap() -> Snapshot {
 
 /// Focus `row` so its section is expanded, then return that row's accordion line.
 fn line_of(menu: &mut MenuState, row: MainRow, sample: &Snapshot) -> String {
-    menu.index = row.index();
+    menu.focus_main_row(row);
     let view = menu.view(sample);
     assert!(!view.headers[view.selected]);
     view.lines[view.selected].clone()
@@ -92,7 +92,7 @@ fn header_index(menu: &mut MenuState, title: &str, sample: &Snapshot) -> usize {
 }
 
 fn visible_row_index(menu: &mut MenuState, row: MainRow, sample: &Snapshot) -> usize {
-    menu.index = row.index();
+    menu.focus_main_row(row);
     menu.view(sample).selected
 }
 
@@ -149,6 +149,139 @@ fn grouped_rows_follow_section_order() {
     assert!(MainRow::HeartRate.index() < MainRow::ZwiftControllers.index());
     assert!(MainRow::OpenBikeControl.index() > MainRow::ZwiftControllers.index());
     assert!(MainRow::OpenBikeControl.index() < MainRow::RiderWeight.index());
+}
+
+#[test]
+fn display_section_lists_taa_and_msaa_after_minimap() {
+    let display = SECTIONS
+        .iter()
+        .find(|(title, _)| *title == "Display")
+        .expect("Display section");
+    assert_eq!(
+        display.1,
+        &[
+            MainRow::Fullscreen,
+            MainRow::ViewDistance,
+            MainRow::Minimap,
+            MainRow::Taa,
+            MainRow::Msaa,
+            MainRow::Scale3d,
+        ]
+    );
+    assert!(MainRow::Taa.index() > MainRow::Minimap.index());
+    assert!(MainRow::Msaa.index() > MainRow::Taa.index());
+    assert!(MainRow::Scale3d.index() > MainRow::Msaa.index());
+    assert!(MainRow::ALL.contains(&MainRow::Taa));
+    assert!(MainRow::ALL.contains(&MainRow::Msaa));
+    assert!(MainRow::ALL.contains(&MainRow::Scale3d));
+}
+
+#[test]
+fn taa_row_toggles_with_accept_and_arrows() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::Taa.index();
+    let view = menu.view(&snap());
+    assert_eq!(view.lines[view.selected], "TAA    Off");
+    assert_eq!(
+        view.detail,
+        "Temporal anti-aliasing. Forward+ only; the Mobile renderer ignores it."
+    );
+
+    let Action::Apply(settings) = menu.handle(Command::Accept, &snap()) else {
+        panic!("accept should toggle TAA");
+    };
+    assert!(settings.taa);
+
+    let mut on = snap();
+    on.settings.taa = true;
+    let view = menu.view(&on);
+    assert_eq!(view.lines[view.selected], "TAA    On");
+
+    let Action::Apply(settings) = menu.handle(Command::Right, &on) else {
+        panic!("right should toggle TAA");
+    };
+    assert!(!settings.taa);
+}
+
+#[test]
+fn msaa_row_steps_and_clamps() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::Msaa.index();
+    let mut sample = snap();
+    assert_eq!(line_of(&mut menu, MainRow::Msaa, &sample), "MSAA    ◀ 2x ▶");
+    assert_eq!(
+        menu.view(&sample).detail,
+        "Multisample anti-aliasing. Higher costs more GPU."
+    );
+
+    let Action::Apply(settings) = menu.handle(Command::Right, &sample) else {
+        panic!("right should step MSAA");
+    };
+    assert_eq!(settings.msaa, 4);
+
+    sample.settings.msaa = 0;
+    assert_eq!(
+        line_of(&mut menu, MainRow::Msaa, &sample),
+        "MSAA    ◀ Off ▶"
+    );
+    let left = menu.handle(Command::Left, &sample);
+    assert!(matches!(left, Action::Apply(settings) if settings.msaa == 0));
+
+    sample.settings.msaa = 8;
+    assert_eq!(line_of(&mut menu, MainRow::Msaa, &sample), "MSAA    ◀ 8x ▶");
+    let right = menu.handle(Command::Right, &sample);
+    assert!(matches!(right, Action::Apply(settings) if settings.msaa == 8));
+
+    sample.settings.msaa = 2;
+    let Action::Apply(settings) = menu.handle(Command::Left, &sample) else {
+        panic!("left should step MSAA");
+    };
+    assert_eq!(settings.msaa, 0);
+}
+
+#[test]
+fn scale_3d_row_steps_and_clamps() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::Scale3d.index();
+    let mut sample = snap();
+    assert_eq!(
+        line_of(&mut menu, MainRow::Scale3d, &sample),
+        "3D scale    ◀ Native ▶"
+    );
+    assert_eq!(
+        menu.view(&sample).detail,
+        "Native keeps 3D at full resolution so TAA still works. Other presets undersample the 3D view. Forward+ uses FSR 2.2; Mobile uses bilinear. The HUD stays native."
+    );
+
+    let Action::Apply(settings) = menu.handle(Command::Right, &sample) else {
+        panic!("right should step 3D scale");
+    };
+    assert_eq!(settings.scale_3d, "ultra_quality");
+
+    sample.settings.scale_3d = "native".to_owned();
+    let left = menu.handle(Command::Left, &sample);
+    assert!(matches!(left, Action::Apply(settings) if settings.scale_3d == "native"));
+
+    sample.settings.scale_3d = "performance".to_owned();
+    assert_eq!(
+        line_of(&mut menu, MainRow::Scale3d, &sample),
+        "3D scale    ◀ FSR Performance ▶"
+    );
+    let right = menu.handle(Command::Right, &sample);
+    assert!(matches!(right, Action::Apply(settings) if settings.scale_3d == "performance"));
+
+    sample.settings.scale_3d = "ultra_quality".to_owned();
+    assert_eq!(
+        line_of(&mut menu, MainRow::Scale3d, &sample),
+        "3D scale    ◀ FSR Ultra Quality ▶"
+    );
+    let Action::Apply(settings) = menu.handle(Command::Left, &sample) else {
+        panic!("left should step 3D scale");
+    };
+    assert_eq!(settings.scale_3d, "native");
 }
 
 #[test]
@@ -232,7 +365,7 @@ fn controller_rows_show_their_own_status() {
 }
 
 #[test]
-fn section_headers_are_skipped_by_focus() {
+fn accordion_down_and_up_visit_every_header() {
     let mut menu = MenuState::default();
     menu.open_main();
     assert_eq!(
@@ -240,74 +373,66 @@ fn section_headers_are_skipped_by_focus() {
         SECTIONS.len() + SECTIONS[0].1.len()
     );
     assert!(menu.display_row_count() < main_display_count());
+    menu.handle(Command::Up, &snap());
+    let mut header_titles = Vec::new();
+    loop {
+        let view = menu.view(&snap());
+        if view.headers[view.selected] {
+            header_titles.push(view.lines[view.selected].clone());
+        }
+        let before = view.selected;
+        menu.handle(Command::Down, &snap());
+        let after = menu.view(&snap()).selected;
+        if after == before {
+            break;
+        }
+    }
+    for (title, _) in SECTIONS {
+        assert!(header_titles.iter().any(|line| line == *title));
+    }
     let view = menu.view(&snap());
-    assert_eq!(view.headers.len(), view.lines.len());
-    assert_eq!(view.disclosure.len(), view.lines.len());
-    assert_eq!(view.disclosure[0], Some(true));
-    assert!(
-        view.disclosure
-            .iter()
-            .skip(1)
-            .zip(view.headers.iter().skip(1))
-            .all(|(mark, header)| if *header {
-                *mark == Some(false)
-            } else {
-                mark.is_none()
-            })
-    );
-    let titles: Vec<_> = view
-        .lines
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| view.headers[*index])
-        .map(|(_, line)| line.as_str())
-        .collect();
+    assert_eq!(view.lines[view.selected], "Connections");
+    menu.handle(Command::Up, &snap());
     assert_eq!(
-        titles,
-        [
-            "Hardware",
-            "Rider & zones",
-            "Ride",
-            "Display",
-            "Audio",
-            "Announcer",
-            "Connections",
-        ]
+        menu.view(&snap()).lines[menu.view(&snap()).selected],
+        "Announcer"
     );
-    assert!(!view.headers[view.selected]);
-    assert_eq!(view.lines[view.selected], "Trainer    Simulated rider");
+}
+
+#[test]
+fn accordion_accept_on_header_toggles_expand() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::OpenBikeControl.index();
+    menu.handle(Command::Down, &snap());
+    let rider_header = header_index(&mut menu, "Rider & zones", &snap());
+    let view = menu.view(&snap());
+    assert_eq!(view.selected, rider_header);
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Rider weight"))
+    );
+    menu.handle(Command::Accept, &snap());
+    let view = menu.view(&snap());
+    assert!(view.headers[view.selected]);
     assert!(
         view.lines
             .iter()
-            .any(|line| line.starts_with("Trainer    "))
+            .any(|line| line.starts_with("Rider weight"))
     );
-    assert!(view.lines.iter().all(|line| {
-        !line.starts_with("Rider    ")
-            && !line.starts_with("Kit    ")
-            && line != "Quit"
-            && !line.starts_with("Music volume")
-            && !line.starts_with("Rider weight")
-    }));
-
-    menu.hover(0);
-    assert_eq!(menu.index, MainRow::Trainer.index());
-    let ftp = visible_row_index(&mut menu, MainRow::Ftp, &snap());
-    menu.hover(ftp);
-    assert_eq!(menu.index, MainRow::Ftp.index());
-    menu.hover(0);
-    assert_eq!(menu.index, MainRow::Ftp.index());
-
-    menu.index = MainRow::Trainer.index();
-    menu.handle(Command::Up, &snap());
-    assert_eq!(menu.index, MainRow::Trainer.index());
-    for _ in 0..MAIN_ROW_COUNT {
-        let view = menu.view(&snap());
-        assert!(!view.headers[view.selected]);
-        menu.handle(Command::Down, &snap());
-    }
-    assert_eq!(menu.index, MainRow::OpenRidesFolder.index());
     menu.handle(Command::Down, &snap());
-    assert_eq!(menu.index, MainRow::OpenRidesFolder.index());
+    assert_eq!(menu.index, MainRow::RiderWeight.index());
+    menu.handle(Command::Up, &snap());
+    menu.handle(Command::Accept, &snap());
+    let view = menu.view(&snap());
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Rider weight"))
+    );
 }
 
 #[test]
@@ -338,30 +463,51 @@ fn opening_main_expands_hardware_only() {
 }
 
 #[test]
-fn down_from_openbikecontrol_expands_rider_and_zones() {
+fn down_from_openbikecontrol_lands_on_rider_header_without_expanding() {
     let mut menu = MenuState::default();
     menu.open_main();
     menu.index = MainRow::OpenBikeControl.index();
     menu.handle(Command::Down, &snap());
-    assert_eq!(menu.index, MainRow::RiderWeight.index());
     let view = menu.view(&snap());
+    assert_eq!(view.lines[view.selected], "Rider & zones");
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Rider weight"))
+    );
+}
+
+#[test]
+fn accordion_right_on_collapsed_header_opens_without_toggle() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::OpenBikeControl.index();
+    menu.handle(Command::Down, &snap());
+    let view = menu.view(&snap());
+    assert_eq!(view.lines[view.selected], "Rider & zones");
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Rider weight"))
+    );
+    menu.handle(Command::Right, &snap());
+    let view = menu.view(&snap());
+    assert!(view.headers[view.selected]);
+    assert_eq!(view.lines[view.selected], "Rider & zones");
     assert!(
         view.lines
             .iter()
             .any(|line| line.starts_with("Rider weight"))
     );
-    assert!(view.lines.iter().any(|line| line == "Hardware"));
+    menu.handle(Command::Right, &snap());
+    let view = menu.view(&snap());
+    assert!(view.headers[view.selected]);
     assert!(
-        !view
-            .lines
+        view.lines
             .iter()
-            .any(|line| line.starts_with("Trainer    "))
-    );
-    assert!(
-        !view
-            .lines
-            .iter()
-            .any(|line| line.starts_with("OpenBikeControl"))
+            .any(|line| line.starts_with("Rider weight"))
     );
 }
 
@@ -438,20 +584,23 @@ fn focusing_announcer_shows_announcer_rows_only() {
 }
 
 #[test]
-fn click_main_display_opens_a_header_and_focuses_a_row() {
+fn click_main_display_toggles_a_header_without_accepting_the_prior_row() {
     let mut menu = MenuState::default();
     menu.open_main();
+    menu.index = MainRow::Trainer.index();
     let audio = header_index(&mut menu, "Audio", &snap());
     assert!(menu.click_main_display(audio));
-    assert_eq!(menu.index, MainRow::MusicVolume.index());
     let view = menu.view(&snap());
+    assert_eq!(view.lines[view.selected], "Audio");
     assert!(
         view.lines
             .iter()
             .any(|line| line.starts_with("Music volume"))
     );
-
-    let trainer = visible_row_index(&mut menu, MainRow::Trainer, &snap());
+    let hardware = header_index(&mut menu, "Hardware", &snap());
+    assert!(menu.click_main_display(hardware));
+    menu.handle(Command::Down, &snap());
+    let trainer = menu.view(&snap()).selected;
     assert!(!menu.click_main_display(trainer));
     assert_eq!(menu.index, MainRow::Trainer.index());
 
@@ -460,13 +609,33 @@ fn click_main_display_opens_a_header_and_focuses_a_row() {
 }
 
 #[test]
-fn hover_on_a_header_does_not_change_focus() {
+fn hover_on_a_header_focuses_it_without_expanding() {
     let mut menu = MenuState::default();
     menu.open_main();
     let audio = header_index(&mut menu, "Audio", &snap());
     menu.hover(audio);
-    assert_eq!(menu.index, MainRow::Trainer.index());
     let view = menu.view(&snap());
+    assert_eq!(view.lines[view.selected], "Audio");
+    assert!(
+        !view
+            .lines
+            .iter()
+            .any(|line| line.starts_with("Music volume"))
+    );
+}
+
+#[test]
+fn setting_main_row_index_expands_its_section() {
+    let mut menu = MenuState::default();
+    menu.open_main();
+    menu.index = MainRow::Announcer.index();
+    let view = menu.view(&snap());
+    assert!(!view.headers[view.selected]);
+    assert!(
+        view.lines
+            .iter()
+            .any(|line| line.starts_with("Announcer volume"))
+    );
     assert!(
         !view
             .lines
@@ -514,9 +683,11 @@ fn weight_and_difficulty_step_and_clamp() {
         panic!("ftp");
     };
     assert_eq!(settings.ftp_w, MAX_FTP_W);
-    menu.index = MainRow::Trainer.index();
+    menu.focus_main_row(MainRow::Trainer);
     menu.handle(Command::Up, &current);
-    assert_eq!(menu.index, MainRow::Trainer.index());
+    let view = menu.view(&current);
+    assert_eq!(view.lines[view.selected], "Hardware");
+    assert!(view.headers[view.selected]);
 }
 
 #[test]

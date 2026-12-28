@@ -298,38 +298,33 @@ fn settings_from_the_title_cycles_the_new_rows_and_back_returns() {
         ShellEffect::None
     ));
     assert_eq!(shell.screen(), Screen::Settings);
-    for _ in 0..MainRow::TimeOfDay.index() {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
+    shell.menu_mut().focus_main_row(MainRow::TimeOfDay);
     let ShellEffect::Menu(Action::Apply(settings)) =
         shell.handle(Command::Right, true, &snap(), &[])
     else {
         panic!("time of day");
     };
     assert_eq!(settings.time_of_day, "day");
-    shell.handle(Command::Down, true, &snap(), &[]);
+    shell.menu_mut().focus_main_row(MainRow::Weather);
     let ShellEffect::Menu(Action::Apply(settings)) =
         shell.handle(Command::Right, true, &snap(), &[])
     else {
         panic!("weather");
     };
     assert_eq!(settings.weather, "auto");
-    shell.handle(Command::Down, true, &snap(), &[]);
+    shell.menu_mut().focus_main_row(MainRow::BotsCount);
     let ShellEffect::Menu(Action::Apply(settings)) =
         shell.handle(Command::Left, true, &snap(), &[])
     else {
         panic!("riders");
     };
     assert_eq!(settings.bots_count, 4);
-    let to_strava = MainRow::Strava.index() - MainRow::BotsCount.index();
-    for _ in 0..to_strava {
-        shell.handle(Command::Down, true, &snap(), &[]);
-    }
+    shell.menu_mut().focus_main_row(MainRow::Strava);
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::Menu(Action::Strava)
     ));
-    shell.handle(Command::Down, true, &snap(), &[]);
+    shell.menu_mut().focus_main_row(MainRow::StravaAutoUpload);
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &[]),
         ShellEffect::Menu(Action::Apply(_))

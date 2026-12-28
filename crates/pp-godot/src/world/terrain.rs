@@ -14,7 +14,21 @@ use pp_course::{Course, PathSample};
 pub use pp_world::Field;
 use pp_world::PlannedChunk;
 
-pub(crate) const TERRAIN_SHADER: &str = include_str!("shaders/terrain.gdshader");
+/// Load a world `.gdshader` from `res://shaders/` as an independent [`Shader`].
+///
+/// [`load`] caches the resource. Copying code onto a fresh [`Shader`] keeps
+/// runtime `set_code` patches (horizon cull, road wetness) from mutating the
+/// cached resource.
+pub(crate) fn load_world_shader(file_name: &str) -> Gd<Shader> {
+    let path = format!("res://shaders/{file_name}");
+    let loaded = load::<Shader>(path.as_str());
+    let mut shader = Shader::new_gd();
+    shader.set_code(&loaded.get_code());
+    shader
+}
+
+#[cfg(test)]
+pub(crate) const TERRAIN_SHADER: &str = include_str!("../../../../godot/shaders/terrain.gdshader");
 
 pub(crate) fn emit_chunk(
     parent: &mut Gd<Node3D>,
@@ -51,8 +65,7 @@ pub(crate) fn copy_haze(into: &mut Gd<ShaderMaterial>, from: &Gd<ShaderMaterial>
 }
 
 pub(crate) fn terrain_material() -> Gd<ShaderMaterial> {
-    let mut shader = Shader::new_gd();
-    shader.set_code(TERRAIN_SHADER);
+    let shader = load_world_shader("terrain.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     let _keep_vertex_colors = Flags::ALBEDO_FROM_VERTEX_COLOR;

@@ -78,7 +78,7 @@ pub enum Weather {
     Rain,
     /// Snow, or dust on a desert theme.
     Snow,
-    /// Thick fog, little precipitation.
+    /// Valley fog, from a light mist to thick soup. Little precipitation.
     Fog,
 }
 
@@ -596,14 +596,18 @@ fn concrete(weather: Weather) -> Weather {
 
 fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
     match weather {
-        Weather::Clear | Weather::Auto => {}
+        Weather::Clear | Weather::Auto => {
+            // Keep clear skies open even on humid biomes; thicker valley mist returns in Fog/overcast.
+            state.valley_cloud_opacity *= 0.45;
+        }
         Weather::LightClouds => {
-            state.sun_energy *= 0.90;
+            state.sun_energy *= 0.88;
             state.moon_energy *= 0.88;
-            state.sky_energy *= 0.96;
+            state.sky_energy *= 0.94;
             state.sky_zenith = lerp3(state.sky_zenith, [0.34, 0.48, 0.62], 0.18);
             state.sky_horizon = lerp3(state.sky_horizon, [0.74, 0.78, 0.82], 0.16);
-            state.fog_density *= 1.18;
+            state.fog_density *= 1.65;
+            state.fog_aerial = state.fog_aerial.max(0.36);
             state.cloud_coverage = 0.38;
             state.cloud_density = 0.52;
             state.cloud_wind_mps = [22.0, -9.0];
@@ -611,12 +615,13 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
             state.valley_cloud_opacity = (state.valley_cloud_opacity + 0.04).min(0.32);
         }
         Weather::Cloudy => {
-            state.sun_energy *= 0.68;
+            state.sun_energy *= 0.62;
             state.moon_energy *= 0.68;
-            state.sky_energy *= 0.85;
+            state.sky_energy *= 0.80;
             state.sky_zenith = lerp3(state.sky_zenith, [0.42, 0.48, 0.56], 0.45);
             state.sky_horizon = lerp3(state.sky_horizon, [0.64, 0.68, 0.72], 0.4);
-            state.fog_density *= 1.8;
+            state.fog_density = state.fog_density * 3.4 + 0.00006;
+            state.fog_aerial = state.fog_aerial.max(0.45);
             state.fog_color = lerp3(state.fog_color, [0.62, 0.66, 0.72], 0.45);
             state.ambient_color = lerp3(state.ambient_color, [0.28, 0.34, 0.44], 0.4);
             state.ambient_energy *= 0.90;
@@ -629,13 +634,14 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
             state.cloud_wind_mps = [30.0, -12.0];
         }
         Weather::HeavyClouds => {
-            state.sun_energy *= 0.44;
+            state.sun_energy *= 0.38;
             state.moon_energy *= 0.42;
-            state.sky_energy *= 0.74;
+            state.sky_energy *= 0.68;
             state.sky_zenith = lerp3(state.sky_zenith, [0.28, 0.33, 0.41], 0.62);
             state.sky_horizon = lerp3(state.sky_horizon, [0.48, 0.53, 0.59], 0.58);
             state.sun_color = lerp3(state.sun_color, [0.76, 0.80, 0.86], 0.42);
-            state.fog_density = state.fog_density * 2.2 + 0.00008;
+            state.fog_density = state.fog_density * 4.4 + 0.00012;
+            state.fog_aerial = state.fog_aerial.max(0.50);
             state.fog_color = lerp3(state.fog_color, [0.50, 0.55, 0.62], 0.58);
             state.ambient_color = lerp3(state.ambient_color, [0.22, 0.28, 0.38], 0.55);
             state.ambient_energy *= 0.80;
@@ -648,13 +654,14 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
             state.cloud_wind_mps = [38.0, -16.0];
         }
         Weather::Rain => {
-            state.sun_energy *= 0.42;
+            state.sun_energy *= 0.36;
             state.moon_energy *= 0.42;
-            state.sky_energy *= 0.72;
+            state.sky_energy *= 0.66;
             state.sky_zenith = lerp3(state.sky_zenith, [0.22, 0.28, 0.36], 0.55);
             state.sky_horizon = lerp3(state.sky_horizon, [0.42, 0.48, 0.54], 0.5);
             state.sun_color = lerp3(state.sun_color, [0.72, 0.78, 0.84], 0.4);
-            state.fog_density = state.fog_density * 2.6 + 0.00015;
+            state.fog_density = state.fog_density * 5.2 + 0.00020;
+            state.fog_aerial = state.fog_aerial.max(0.52);
             state.fog_color = lerp3(state.fog_color, [0.46, 0.52, 0.58], 0.55);
             state.ambient_color = lerp3(state.ambient_color, [0.20, 0.26, 0.36], 0.55);
             state.ambient_energy *= 0.75;
@@ -671,11 +678,12 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
         }
         Weather::Snow if desert => {
             state.snow_cover = 0.0;
-            state.sun_energy *= 0.75;
+            state.sun_energy *= 0.66;
             state.moon_energy *= 0.75;
             state.sky_zenith = lerp3(state.sky_zenith, [0.64, 0.56, 0.46], 0.25);
             state.sky_horizon = lerp3(state.sky_horizon, [0.80, 0.66, 0.48], 0.35);
-            state.fog_density = state.fog_density * 2.4 + 0.00012;
+            state.fog_density = state.fog_density * 4.8 + 0.00016;
+            state.fog_aerial = state.fog_aerial.max(0.48);
             state.fog_color = lerp3(state.fog_color, [0.78, 0.64, 0.48], 0.5);
             state.cloud_lit = lerp3(state.cloud_lit, [0.84, 0.72, 0.58], 0.6);
             state.cloud_shadow = lerp3(state.cloud_shadow, [0.62, 0.48, 0.38], 0.6);
@@ -688,12 +696,13 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
         }
         Weather::Snow => {
             state.snow_cover = 0.78;
-            state.sun_energy *= 0.72;
+            state.sun_energy *= 0.64;
             state.moon_energy *= 0.72;
-            state.sky_energy *= 0.9;
+            state.sky_energy *= 0.84;
             state.sky_zenith = lerp3(state.sky_zenith, [0.55, 0.63, 0.74], 0.35);
             state.sky_horizon = lerp3(state.sky_horizon, [0.78, 0.82, 0.86], 0.4);
-            state.fog_density = state.fog_density * 2.4 + 0.00012;
+            state.fog_density = state.fog_density * 4.8 + 0.00016;
+            state.fog_aerial = state.fog_aerial.max(0.50);
             state.fog_color = lerp3(state.fog_color, [0.72, 0.78, 0.84], 0.45);
             state.ambient_color = lerp3(state.ambient_color, [0.34, 0.42, 0.54], 0.55);
             state.ambient_energy = (state.ambient_energy * 1.12).min(1.15);
@@ -708,17 +717,21 @@ fn apply_weather(state: &mut AtmosphereState, weather: Weather, desert: bool) {
             state.cloud_wind_mps = [28.0, -14.0];
         }
         Weather::Fog => {
-            state.sun_energy *= 0.42;
+            state.sun_energy *= 0.36;
             state.moon_energy *= 0.42;
-            state.sky_energy *= 0.72;
+            state.sky_energy *= 0.66;
             state.sky_zenith = lerp3(state.sky_zenith, state.fog_color, 0.55);
             state.sky_horizon = lerp3(state.sky_horizon, [0.70, 0.74, 0.78], 0.6);
-            state.fog_density = 0.0022;
+            // Keep the hour- and theme-scaled haze, then thicken it. A dry noon
+            // stays a light mist; night and misty themes reach valley soup.
+            let sky_t = smoothstep(-6.0, 14.0, state.sun_elevation_deg);
+            state.fog_density = (state.fog_density * 16.5 + 0.00036).min(0.0038);
             state.fog_color = lerp3(state.fog_color, [0.70, 0.74, 0.78], 0.7);
             state.fog_aerial = 0.55;
             state.ambient_energy *= 0.85;
             state.cloud_opacity *= 0.35;
-            state.valley_cloud_opacity = 0.58;
+            let day_valley = (state.valley_cloud_opacity + 0.24).clamp(0.36, 0.52);
+            state.valley_cloud_opacity = lerp(0.58, day_valley, sky_t);
             state.wetness = 0.08;
             state.cloud_coverage = 0.72;
             state.cloud_density = 0.65;
@@ -956,16 +969,17 @@ mod tests {
         let alpine = atmosphere_at("alpine", DAY_HOUR, Weather::Clear);
         assert!(close(alpine.sun_elevation_deg, 34.0));
         assert!(close(alpine.sun_azimuth_deg, -62.0));
-        assert!(close(alpine.sun_energy, 1.24));
-        assert!(close(alpine.sky_zenith[0], 0.16));
-        assert!(close(alpine.sky_zenith[2], 0.50));
-        assert!(close(alpine.sky_horizon[2], 0.78));
-        assert!(close(alpine.fog_density, 0.00024));
+        assert!(close(alpine.sun_energy, 1.56));
+        assert!(close(alpine.sky_zenith[0], 0.20));
+        assert!(close(alpine.sky_zenith[2], 0.74));
+        assert!(close(alpine.sky_horizon[2], 0.93));
+        assert!(close(alpine.fog_density, 0.00011));
         assert!(close(alpine.ambient_energy, 0.92));
         assert!(alpine.ambient_color[2] > alpine.ambient_color[0]);
-        assert!(close(alpine.sky_energy, 1.05));
+        assert!(close(alpine.sky_energy, 1.24));
         assert!(alpine.cloud_lit[2] > 0.9);
         assert!(alpine.cloud_opacity > 0.8);
+        assert!(alpine.valley_cloud_opacity < 0.15);
         assert_eq!(alpine.precipitation, PrecipKind::None);
         assert!(alpine.headlight < 0.02);
         assert!(alpine.stars < 0.02);
@@ -974,20 +988,25 @@ mod tests {
         let desert = atmosphere_at("desert", DAY_HOUR, Weather::Clear);
         assert!(close(desert.sun_elevation_deg, 32.0));
         assert!(close(desert.sun_azimuth_deg, -48.0));
-        assert!(close(desert.sun_energy, 1.28));
-        assert!(close(desert.sky_zenith[2], 0.76));
-        assert!(close(desert.sky_horizon[0], 0.91));
-        assert!(close(desert.fog_density, 0.00022));
+        assert!(close(desert.sun_energy, 1.52));
+        assert!(close(desert.sky_zenith[2], 0.84));
+        assert!(close(desert.sky_horizon[0], 0.89));
+        assert!(close(desert.fog_density, 0.00010));
         assert!(desert.valley_cloud_opacity < 0.01);
 
         let farmland = atmosphere_at("farmland", DAY_HOUR, Weather::Clear);
         assert!(close(farmland.sun_elevation_deg, 29.0));
         assert!(close(farmland.sun_azimuth_deg, -54.0));
-        assert!(close(farmland.sun_energy, 1.26));
+        assert!(close(farmland.sun_energy, 1.56));
         assert!(close(farmland.sky_zenith[0], 0.22));
-        assert!(close(farmland.fog_density, 0.00018));
+        assert!(close(farmland.fog_density, 0.00009));
         assert!(close(farmland.ambient_energy, 0.90));
         assert_eq!(farmland.precipitation, PrecipKind::None);
+
+        let jungle = atmosphere_at("jungle", DAY_HOUR, Weather::Clear);
+        assert!(close(jungle.sun_energy, 1.64));
+        assert!(close(jungle.fog_density, 0.00017));
+        assert!(jungle.valley_cloud_opacity < 0.35);
     }
 
     #[test]
@@ -1301,12 +1320,44 @@ mod tests {
         let fog = atmosphere_at("alpine", DAY_HOUR, Weather::Fog);
 
         assert!(fog.fog_density > clear.fog_density);
-        assert!(close(fog.fog_density, 0.0022));
+        assert!(fog.fog_density > 0.0010);
+        assert!(fog.fog_density < 0.0038);
         assert!(fog.valley_cloud_opacity > clear.valley_cloud_opacity);
-        assert!(close(fog.valley_cloud_opacity, 0.58));
+        assert!(fog.valley_cloud_opacity >= 0.35);
+        assert!(fog.valley_cloud_opacity <= 0.58);
         assert!(close(fog.cloud_wind_mps[0], 10.0));
         assert!(close(fog.cloud_wind_mps[1], -4.0));
         assert!(fog.cloud_wind_mps[0].abs() < 20.0);
+    }
+
+    #[test]
+    fn fog_density_varies_with_hour_and_theme() {
+        let alpine_noon = atmosphere_at("alpine", DAY_HOUR, Weather::Fog);
+        let alpine_night = atmosphere_at("alpine", hour_at(TimeOfDay::Night, 0.0), Weather::Fog);
+        let farmland_noon = atmosphere_at("farmland", DAY_HOUR, Weather::Fog);
+        let jungle_noon = atmosphere_at("jungle", DAY_HOUR, Weather::Fog);
+        let clear_noon = atmosphere_at("alpine", DAY_HOUR, Weather::Clear);
+
+        assert!(clear_noon.fog_density < 0.0004);
+        assert!(
+            (alpine_noon.fog_density - alpine_night.fog_density).abs() > 0.0002,
+            "Fog density stayed frozen across hour: noon {} night {}",
+            alpine_noon.fog_density,
+            alpine_night.fog_density
+        );
+        assert!(alpine_night.fog_density > alpine_noon.fog_density);
+        assert!(
+            (alpine_noon.fog_density - farmland_noon.fog_density).abs() > 0.0001,
+            "Fog density stayed frozen across theme: alpine {} farmland {}",
+            alpine_noon.fog_density,
+            farmland_noon.fog_density
+        );
+        assert!(jungle_noon.fog_density > farmland_noon.fog_density);
+        assert!(farmland_noon.fog_density < alpine_noon.fog_density);
+        assert!(alpine_night.fog_density > 0.0020);
+        assert!(alpine_night.valley_cloud_opacity > alpine_noon.valley_cloud_opacity);
+        assert!(alpine_night.valley_cloud_opacity > 0.50);
+        assert!(jungle_noon.valley_cloud_opacity > farmland_noon.valley_cloud_opacity);
     }
 
     #[test]

@@ -35,8 +35,10 @@ Related specs that remain authoritative:
   chunk planner, scatter, and atmosphere behaviour
 - [game.md](game.md#non-blocking-course-loading) — two-phase non-blocking
   course loading
-- [godot-adoption.md](godot-adoption.md) — plan to take on more Godot 4.7
-  features without blocking course load
+- [godot-adoption.md](godot-adoption.md) — plan to take on more Godot 4.7 and
+  4.8 features the Mobile ride can use, without blocking course load
+- [godot-adoption-agents.md](godot-adoption-agents.md) — who runs each adoption
+  slice, waves, and exclusive file locks
 - [earth-shaping.md](earth-shaping.md) — plan for one Field height stack,
   cuts, fills, holes, and protected corridors
 - [course-isolation.md](course-isolation.md) — course-pack registration

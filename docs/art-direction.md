@@ -13,7 +13,8 @@ layering remains an influence, not a mandate to flatten every surface into
 unlit matte poster ink.
 
 Indoor rides last 30–90 minutes on a Steam Deck (1280×800) or a 1080p TV,
-running Godot 4.7's Mobile renderer at 20–75 km/h. Calm motion readability,
+running Godot 4.8 Forward+ at 20–75 km/h on computer builds. TAA is off unless the rider turns it on.
+Android and iOS plans keep the Mobile renderer. Calm motion readability,
 long-session eye comfort, and clear rider/road hierarchy remain non-negotiable.
 
 [ui.md](ui.md) owns the 2D interface system. [blender-assets.md](blender-assets.md)
@@ -128,9 +129,9 @@ intent.
 
 | Role | Hex | Use |
 | --- | --- | --- |
-| Sky zenith | `#3B6D8C` | Upper sky gradient |
-| Sky horizon | `#9DBAC8` | Lower sky, distant cool wash |
-| Distant ridge haze | `#7B99B0` | Far mountains, aerial perspective |
+| Sky zenith | `#337ABD` | Bright clear alpine upper sky |
+| Sky horizon | `#ADD4ED` | Open sunlit lower sky |
+| Distant ridge haze | `#8FB8DB` | Crisp far-mountain aerial depth |
 | Mountain rock | `#7D8894` | Exposed alpine rock faces |
 | Summit snow | `#ECF1F6` | Peaks, snow fields |
 | Meadow sunlit | `#6D8C46` | Sun-facing grass |
@@ -141,7 +142,7 @@ intent.
 | Basalt | `#494E57` | Dark volcanic rock |
 | Refuge timber and shingles | `#A86A3D` | Hut wood, roof |
 | Alpine water | `#2EA8B8` | Creek, tarn |
-| Cool shadow tint | `#344761` | Shaded slopes, undersides |
+| Cool shadow tint | `#426185` | Shaded slopes, undersides |
 
 ### Alpine — golden hour shift
 
@@ -159,9 +160,9 @@ intent.
 
 | Role | Hex | Use |
 | --- | --- | --- |
-| Sky zenith | `#8EB0CC` | Upper desert sky |
-| Sky horizon | `#E8D7C3` | Warm pale horizon |
-| Desert haze | `#DFC6AE` | Mid-distance dust |
+| Sky zenith | `#478FD6` | Crisp clear desert azure |
+| Sky horizon | `#E3DED1` | Clean warm-pale sunlit horizon |
+| Desert haze | `#D6C9BD` | Light distant desert air |
 | Sunlit sandstone | `#D4965C` | Cliffs, mesa faces |
 | Terraced mesa clay | `#B86D42` | Layered mesa strata |
 | Deep canyon shadow | `#784A3C` | Slot shadows, north faces |
@@ -185,9 +186,9 @@ intent.
 
 | Role | Hex | Use |
 | --- | --- | --- |
-| Sky zenith | `#4A7CB0` | Clear farmland sky |
-| Sky horizon | `#E6DEC8` | Warm hazy horizon |
-| Golden haze | `#D5CEBA` | Distance over fields |
+| Sky zenith | `#3885D1` | Bright clear farmland sky |
+| Sky horizon | `#DBE6DB` | Open sunlit horizon |
+| Golden haze | `#C2D6E0` | Light clear-sky distance |
 | Ripe wheat | `#D6A648` | Crop strips |
 | Warm stubble | `#C4A566` | Cut field, paths |
 | Olive pasture | `#5D7A42` | Grazing green |
@@ -199,9 +200,9 @@ intent.
 
 | Role | Hex | Use |
 | --- | --- | --- |
-| Sky zenith | `#2B748C` | Upper tropical sky gradient |
-| Sky horizon | `#B4DCCB` | Luminous seafoam mist at horizon |
-| Distant karst haze | `#7CB0A2` | Mid- and far-distance jade-teal valley veil |
+| Sky zenith | `#298AB8` | Bright tropical sky gradient |
+| Sky horizon | `#BDE8E0` | Luminous seafoam-sky horizon |
+| Distant karst haze | `#8AC2C2` | Crisp far-distance jade-teal aerial depth |
 | Distant karst ridge | `#447574` | Layered misty blue-jade horizon massifs |
 | Sunlit canopy crown | `#6BA346` | Warm sunlit upper kapok, fig, and frond caps |
 | Mid rainforest canopy | `#3B7A47` | Dominant emerald-jade foliage mass |
@@ -215,7 +216,7 @@ intent.
 | Tropical blossom accent | `#D96B43` | Restrained hibiscus / heliconia blooms on roadside shrubs |
 | Jungle river jade | `#2A827E` | Deep river channel and lagoon water |
 | Jungle shallow bank | `#4DA696` | Luminous turquoise-jade river shallows |
-| Cool shadow tint | `#254A54` | Humid blue-teal ambient shadow fill |
+| Cool shadow tint | `#386670` | Luminous blue-teal ambient shadow fill |
 
 ### Jungle — golden hour shift
 
@@ -303,14 +304,15 @@ shoulders, plus wet sheen in rain)—still visual hierarchy layer 3 so the rider
 stays unmistakable. Keep relief broad enough to stay calm at 20–75 km/h on 800p
 without high-frequency noise shimmer.
 
-**Water (rivers, creeks, lakes, and shorelines):** water must read as **wet,
-depth-rich water**, not flat matte paint. Build on Mobile `DEPTH`-driven
+**Water (rivers, creeks, lakes, waterfalls, and shorelines):** water must read
+as **wet, depth-rich water**, not flat matte paint. Build on Mobile `DEPTH`-driven
 shoreline colour bands (translucent turquoise/jade shallows deepening to rich
 channel colour), organic shoreline foam hugging cut banks and bridge piers,
 subtle animated downstream flow and ripple relief, grazing sky fresnel, and
 controlled sun glints (distance-faded so distant lakes do not sparkle-boil at
 800p). Ground water edges with damp darkened banks, submerged cobbles, reeds,
-and bank boulders.
+and bank boulders, and soften waterfall plunges with airy, depth-blended mist
+and aerated spray flecks that never obscure the road or HUD.
 
 **Rocks, cliffs, and peaks:** broad cleaved geological planes, stratified
 ledges, and sweeping arêtes with beveled ridges, smooth shading across
@@ -340,7 +342,7 @@ sculpted horizon massifs.
 frame/component PBR highlights so the rider anchors layer 2. Arcade fish
 collectibles (`pp_fish` and `pp_fish_gold`) use sculpted faceted origami meshes
 shaded with a translucent, Fresnel-lit glowing glass override in
-`crates/pp-godot/src/fish.rs` (backed by HDR-only bloom above `1.25` in
+`crates/pp-godot/src/fish.rs` (backed by HDR-only bloom above `1.30` in
 `WorldEnvironment`) so pickups feel light and ethereal against grounded world
 scenery. Segment arches stay graphic, architectural, and palette-matched rather
 than clashing neon cartoons.
@@ -358,10 +360,12 @@ authorized to unlock:
     `roughness >= 0.96` on loaded static and multi-part props (`load_gltf` /
     `part_prop`). Hero bike/rider loads (`rider_part_prop`) already preserve
     Blender PBR roughness and metallic.
-  - `crates/pp-godot/src/world/terrain.rs` (`TERRAIN_SHADER`) and
-    `crates/pp-godot/src/world/shaders/river_water.gdshader` currently declare
-    `specular_disabled` (`river_water.gdshader` already samples Mobile `DEPTH`
-    for shoreline bands, foam, flow bands, and sky fresnel).
+  - `crates/pp-godot/src/world/terrain.rs` (`TERRAIN_SHADER`) currently declares
+    `specular_disabled`. `crates/pp-godot/src/world/shaders/river_water.gdshader`
+    uses `specular_schlick_ggx`, roughness `0.12–0.30`, animated ripple normals,
+    distance-faded sun glints, calm depth-gated `SCREEN_TEXTURE` shallow
+    refraction with damp-bank darkening, and Mobile `DEPTH` shoreline bands and
+    organic foam.
   - `crates/pp-atmosphere/src/lib.rs` drives directional sun/moon lighting,
     procedural gradient sky, volumetric clouds, fog, and aerial perspective.
 - **Target contract (what assets and upcoming visual slices build toward):**
@@ -430,7 +434,7 @@ bike frame classes) is scoped in [rider-direction.md](rider-direction.md).
 | Prop material pipeline (`assets.rs` `tune_prop_materials`) | Currently clamps all non-rider props to `SpecularMode::DISABLED`, `metallic = 0`, `roughness >= 0.96` | Lift blanket matte clamp to honour authored glTF roughness, metallic, and normal maps with anti-plastic floors |
 | Architecture & landmarks (`pp_hut`, `pp_bridge`, village/arroyo/jungle kits) | Grounded silhouettes and buried plinths; authored under the old full-matte lock | Upgrade material differentiation (iron, glass, timber, roof tile, damp stone), normal relief, and lived-in secondary trim on revision passes |
 | Foliage & trees (`pp_pines`, `pp_redwoods`, `pp_foliage`, `pp_jungle`, shrubs) | Solid opaque buried-root silhouettes with zero alpha-card shimmer | Enrich secondary branching, bark/crown surface breakup, and sunlit/shaded canopy depth |
-| Water (`river_water.gdshader`) | Mobile `DEPTH` shoreline bands, foam, downstream flow streaks, and soft sky fresnel restored (`specular_disabled` today) | Add animated ripple normals, controlled distance-faded sun glints, and darkened wet-bank transitions |
+| Water (`river_water.gdshader`, `waterfall_spray.gdshader`) | Aligned wet Mobile shader (`specular_schlick_ggx`, roughness `0.12–0.30`, animated ripple `NORMAL_MAP`, distance-faded sun glints, calm depth-gated `SCREEN_TEXTURE` shallow refraction with damp-bank darkening, Mobile `DEPTH` bands and organic foam), soft-depth `GPUParticles3D` waterfall mist and spray droplets on `pp_waterfall` landmarks (`G9c`), and terrain-only Mobile `Decal` damp bank collars (`BankDecals`, `<= 8` per surface) hugging lake and river shorelines above the waterline (`G9d`) | Optional hero-lake reflection probe (`G9e`) only if fresnel/glints ever ask for it |
 | Terrain (`TERRAIN_SHADER`) | Procedural colour-graded shader (`diffuse_burley, specular_disabled`) with biome macro variation, triplanar cliffs, sastrugi snow, furrowed farmland, cloud shadows, and two-stage haze | Deepen ecological breakup, rock/turf transitions, and restrained roughness/light response (snow crust, damp rock, scree) without 800p shimmer |
 | Road surfaces (`road_*`, `trail_*`) | Stylized albedo + normal decks for cobble, brick, gravel, dirt, and trails | Add subtle roughness/wear variation (wheel tracks, mortar, rain wetness) while keeping layer 3 calm |
 | Sky & atmosphere (`pp-atmosphere`) | Procedural gradient sky, volumetric `Clouds` dome, `CloudWisps` valley mist, celestial sun/moon/stars | Tune per-time-of-day light temperature, fill contrast, and haze balance so form reads crisply across all weather stages |

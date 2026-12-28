@@ -207,6 +207,7 @@ impl super::Game {
             return;
         }
         self.ensure_catalog_loaded();
+        self.attach_staging_pipeline_warmup(&job);
         let catalog = self.catalog.as_ref().expect("catalog");
         let result = job.poll(catalog, world::loader::UPLOAD_BUDGET_US);
         match result {
@@ -214,6 +215,7 @@ impl super::Game {
                 self.course_load = Some(job);
             }
             world::loader::PollResult::InProgress(stage, pct) => {
+                self.attach_staging_pipeline_warmup(&job);
                 self.course_load = Some(job);
                 self.paint_course_loading_banner(stage, pct);
                 let together = self.session().together();
@@ -223,6 +225,7 @@ impl super::Game {
                 self.finish_course_load(*completed);
             }
             world::loader::PollResult::Failed(err) => {
+                job.cancel_and_cleanup();
                 godot_error!("Penguin Pass: {err}");
                 if let Some(screens) = self.screens.as_mut() {
                     screens.toast(&err, 5.0);
@@ -231,6 +234,7 @@ impl super::Game {
                 self.clear_pending_ride_start();
             }
             world::loader::PollResult::Cancelled => {
+                job.cancel_and_cleanup();
                 if let Some(screens) = self.screens.as_mut() {
                     screens.clear_loading_banner();
                 }
@@ -239,10 +243,25 @@ impl super::Game {
     }
 
     pub(crate) fn flush_course_load_sync(&mut self) {
-        let Some(job) = self.course_load.take() else {
+        let Some(mut job) = self.course_load.take() else {
             return;
         };
         self.ensure_catalog_loaded();
+        let wait = {
+            let catalog = self.catalog.as_ref().expect("catalog");
+            job.block_until_uploading(catalog)
+        };
+        if let Err(err) = wait {
+            job.cancel_and_cleanup();
+            godot_error!("Penguin Pass: {err}");
+            if let Some(screens) = self.screens.as_mut() {
+                screens.toast(&err, 5.0);
+                screens.clear_loading_banner();
+            }
+            self.clear_pending_ride_start();
+            return;
+        }
+        self.attach_staging_pipeline_warmup(&job);
         let catalog = self.catalog.as_ref().expect("catalog");
         match job.flush_sync(catalog) {
             Ok(completed) => self.finish_course_load(completed),
@@ -267,7 +286,10 @@ impl super::Game {
                     self.session_mut()
                         .install_prepared_road(choice.clone(), *reversed, road)
             {
-                completed.staging_world.free();
+                world::loader::free_load_nodes(
+                    completed.staging_world,
+                    completed.parked_world_environment,
+                );
                 if let Some(screens) = self.screens.as_mut() {
                     screens.toast(&err, 5.0);
                 }
@@ -303,8 +325,19 @@ impl super::Game {
         self.closed_world = None;
         self.scene_field = None;
         let mut staging = completed.staging_world;
+        if let Some(world_env) = completed.parked_world_environment {
+            staging.add_child(&world_env);
+        }
+        staging.set_visible(true);
         staging.set_name("World");
-        self.base_mut().add_child(&staging);
+        if !staging.is_inside_tree() {
+            self.base_mut().add_child(&staging);
+        }
+        if let Some(mut atmosphere) =
+            staging.try_get_node_as::<crate::world::Atmosphere>("Atmosphere")
+        {
+            atmosphere.bind_mut().warm_hidden_precip();
+        }
 
         self.active_theme = completed.theme;
         self.theme_name = completed.theme_name;
@@ -479,5 +512,21 @@ impl super::Game {
             .show_course_reversed(self.session().course_reversed());
         let together = self.session().together();
         self.refresh_screens(&together);
+    }
+
+    fn attach_staging_pipeline_warmup(&mut self, job: &world::loader::CourseLoadJob) {
+        let Some(mut staging) = job.staging_world() else {
+            return;
+        };
+        if staging.is_inside_tree() {
+            return;
+        }
+        staging.set_visible(false);
+        self.base_mut().add_child(&staging);
+        if let Some(mut atmosphere) =
+            staging.try_get_node_as::<crate::world::Atmosphere>("Atmosphere")
+        {
+            atmosphere.bind_mut().warm_hidden_precip();
+        }
     }
 }

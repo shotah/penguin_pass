@@ -130,6 +130,9 @@ music_folder = "/home/rider/Music/rides"
 | `dashboard_port` | 7878 | 1024 to 65535 |
 | `fullscreen` | true | true or false |
 | `view_distance_m` | 1024 | 512 to 2560 m, step 128 |
+| `taa` | false | true or false; Forward+ only |
+| `msaa` | 2 | 0 (off), 2, 4, or 8 |
+| `scale_3d` | `native` | `native`, `ultra_quality`, `quality`, `balanced`, or `performance` |
 | `control_trainer` | true | true sends grade; false only reads |
 | `course` | `penguin_pass` | a JSON route id (`penguin_pass`, `lonely_road`, `millbrook_crossing`, `redrock_caldera`, `welcome_to_the_jungle`, or another folder id), or `{ terrain, distance_km, seed }` |
 | `music_volume` | 60 | 0 to 100 |
@@ -155,6 +158,10 @@ Older settings files may still use `tv_dashboard_enabled` or
 `tv_dashboard_port`; those legacy keys are accepted on load.
 
 `fullscreen` is stored here. Godot applies it to the window. The session does not.
+
+`taa` and `msaa` are stored here. Godot applies them to the ride viewport and the Cast `SubViewport`. The session does not. An older file without `taa` loads false. A saved `taa = true` stays on until the rider turns it off. An older file without `msaa`, or a value that is not 0, 2, 4, or 8, loads 2. TAA is Forward+ only; the Mobile renderer ignores it. MSAA still applies on Mobile.
+
+`scale_3d` is stored here. Godot applies it to the ride viewport, the shot `SubViewport`, and the Cast `SubViewport`. The session does not. An older file without `scale_3d`, or an unknown value, loads `native`. Native is bilinear at scale 1.0 so the TAA setting still works. Other presets undersample the 3D buffer: Ultra Quality 0.77, Quality 0.67, Balanced 0.59, Performance 0.5. Forward+ uses FSR 2.2 at that scale. Mobile uses bilinear at that scale. The HUD stays native.
 
 `view_distance_m` is how far terrain stays loaded around the rider, in metres. An older file without the key loads 1024. Out-of-range values clamp, then snap to the nearest 128 m step. The menu edits it; closed and endless chunk streaming pick up the new value on the next ride tick.
 

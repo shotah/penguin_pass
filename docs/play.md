@@ -49,6 +49,13 @@ A window that does not cover the screen:
 `--quit-after 90` quits after that many frames. That is a Godot flag, useful
 for a short check. Leave it off when you want to ride.
 
+Computer builds default to Forward+ with TAA off. Android and iOS keep the
+Mobile renderer. Settings → Display can turn TAA on, set MSAA to
+Off, 2x, 4x, or 8x, and set 3D scale. TAA is Forward+ only. 3D scale
+defaults to Native. Override at launch with
+`--rendering-method mobile` or `--rendering-method forward_plus`. Those
+are Godot flags, so they go before `--` when you pass game flags.
+
 `./x play` can be started from any directory. It finds the repo from its own
 path.
 

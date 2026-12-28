@@ -49,19 +49,31 @@ skip guest restore do not queue a solo reload.
 
 1. **Background thread** — pure-Rust `prepare_world` in `world/bake.rs` builds a
    `PreparedWorld` (`Send`, zero `Gd<T>` on the worker).
-2. **Main thread** — `WorldUploader` parents work under a detached
-   `staging_world` node (not in the scene tree) with a ~5 ms/frame upload budget.
-   `PENGUIN_PASS_WORLD_LOAD` `upload_ms` is wall clock across those frames, so
-   the live world's tick still counts. Endless Road bakes its sliding `Field`
-   past the rider coverage window (one chunk of slack plus travel hysteresis)
-   so a rest pose does not rebuild that field every frame.
+2. **Main thread** — `WorldUploader` fills `staging_world` (`WorldStaging`)
+   with a ~5 ms/frame upload budget. `PENGUIN_PASS_WORLD_LOAD` `upload_ms` is
+   wall clock across those frames, so the live world's tick still counts.
+   Endless Road bakes its sliding `Field` past the rider coverage window (one
+   chunk of slack plus travel hysteresis) so a rest pose does not rebuild that
+   field every frame. Forward+ and Mobile compile Surface pipelines when 3D
+   nodes enter the scene tree. At uploader start, before the budgeted upload,
+   empty hidden `WorldStaging` is parented under `Game`, with its
+   `WorldEnvironment` parked so the live world's look stays. Staging children
+   then enter the tree one node per upload frame so Surface compiles stay off
+   the title hitch path. Display MSAA, TAA, and 3D scale are already on the
+   viewport from `Game::ready`. Hidden warmup copies of rain, snow, dust,
+   waterfall spray, and a tunnel lantern sit in the tree and stay hidden.
+   Live rider `Trail3D` wakes attach with the rider, not staging warmup.
+   Compatibility is out of scope. Shader baker stays off
+   unless an export preset already enables it.
 3. **Swap** — one frame commits the prepared road into `Session`, paints the
    title Course row and footer for the loaded course, clears the loading
    banner, then replaces the old `World` and attaches `staging_world`.
-   Route generation does not run again.
+   Route generation does not run again. The parked `WorldEnvironment` returns
+   to the new `World`, which is shown. Warmup nodes stay hidden.
 
 A new pick increments `course_load_gen`, sets `cancel` on the old worker, and
-`free()`s any detached staging node on cancel, re-pick, or quit. **Start ride**
+removes any in-tree `WorldStaging` from `Game` and `free()`s it on cancel,
+re-pick, or quit. **Start ride**
 while loading sets `start_when_ready` and enters riding when the swap finishes.
 The same flag stays set while a real trainer is still connecting, then the ride
 begins when [`Session::ready_to_begin_recorded_ride`](../crates/pp-session/src/session_link.rs) is true.
@@ -169,7 +181,7 @@ continuous orbit. Drag in the 3D view, I/J/K/L, or the right stick to look
 around; after 3.5 s without input the view recenters smoothly. Hold Q or LB to
 look behind. V, middle mouse click, or R3 recenters the camera. The drone
 orbits the rider once every 22 s, 11 m out horizontally and 6.5 m up, looking at
-the rider. The helicopter sits 26 m up, 16 m behind, and 7 m to the right,
+the rider. The helicopter sits 26 m up, 42 m behind, and 7 m to the right,
 looking down the road ahead. Fish
 sit in the five lane slots.
 Steer into one to collect it. The counter is beside the lane hint, and a
@@ -336,11 +348,17 @@ and the built-in copy of that same file is used. `Game` always loads alpine
 for now.
 
 When `res://assets/manifests/` is present, scatter ids and ground texture ids
-resolve through the merged family catalog. Models load with `GLTFDocument` and images with
-`Image.load`, which is the method in `docs/assets.md`. The imported scene
-graph is freed after the mesh is taken, so those nodes are not still alive
-at shutdown. A missing library, a broken file, or an unknown id is logged
-once and that kind falls back to the procedural mesh or the flat colour.
+resolve through the merged family catalog. The live catalog imports as
+real `scene` sidecars, UI/2D `texture` sidecars, and 3D/world
+`streamed_texture_2d` sidecars. `Catalog` prefers an imported
+`PackedScene` or texture when a real `.import` sidecar is ready. A missing
+sidecar, `importer="keep"`, or a failed import falls back to `GLTFDocument`
+and `Image.load`, which is the method in `docs/assets.md`. Decode may be
+threaded; instantiate stays on the main thread. The scene graph is freed
+after the mesh is taken, so those nodes are not still alive at shutdown.
+Course pick stays live. Mip streaming stays off.
+A missing library, a broken file, or an unknown id is logged once and that
+kind falls back to the procedural mesh or the flat colour.
 After the world is built the game prints
 `PENGUIN_PASS_ASSETS models=<n> textures=<n> sky=<0 or 1>` for the files that
 actually loaded. The rider stays procedural: the library has no road bicycle.
@@ -407,7 +425,17 @@ Lap 0 means the bike has not moved yet. The first movement starts lap 1. Setting
 
 ## Renderer and timing
 
-The project uses the Mobile renderer (`Forward Mobile` in the Godot log).
+Computer builds (Steam, SteamOS, Linux, Windows, macOS) default to the
+Forward+ renderer (`Forward+` in the Godot log). TAA is off unless
+Settings → Display turns it on. Android and iOS keep the Mobile
+renderer. Default MSAA is 2x and debanding stays on.
+Settings → Display can turn TAA on, set MSAA to Off, 2x, 4x, or 8x,
+and set 3D scale. Default 3D scale is Native.
+Runtime override is `--rendering-method mobile` or `--rendering-method forward_plus`.
+TAA is Forward+ only; the Mobile renderer ignores it. MSAA still applies
+on Mobile. Cast `SubViewport`s and `godot/tests/shot.gd` follow the same
+TAA, MSAA, and 3D scale settings as the local ride.
+
 On this machine (Radeon 890M), before this graphics pass, a 1280x800 run
 measured scene build about 0.5–0.8 s and, over 240 frames, average 7.0 ms,
 95th percentile 7.7 ms, max 8.5 ms.

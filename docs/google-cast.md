@@ -69,7 +69,9 @@ stop, **Reset Cast** on error).
 renders at TV resolution in an offscreen `SubViewport` (shared
 `World3D`, HUD reparented), mirrors the chase camera, captures frames at
 30 fps with async GPU readback, and displays the same viewport locally
-without encoding or decoding the local picture.
+without encoding or decoding the local picture. That Cast viewport uses
+the same AA as the local ride: the Display MSAA and TAA settings,
+debanding, and TAA only when the current renderer is Forward+.
 
 **Verified on Linux:** the Sony BRAVIA 4K VH21 accepted 1080p H.264
 and stereo Opus. In a two-minute simulated ride it acknowledged 3,529
@@ -191,6 +193,11 @@ Opus packets (48 kHz, 96 kb/s), resampling other rates with `rubato`.
 The reader keeps at most two further packets of mixer jitter. Both tracks
 use the same monotonic clock. `PENGUIN_PASS_CAST_TRACE=1 ./x play` logs
 acknowledgements, skipped frames, round-trip time and receiver playout.
+
+World 3D audio is heard from the ride camera's `AudioListener3D`. The Cast
+`SubViewport` camera copies that same pose each frame, so the TV mix follows
+the picture. Cast still captures the mixed Master bus; local speakers stay
+on, and muting them at the system level remains the echo control.
 
 ### Buffered HLS only
 

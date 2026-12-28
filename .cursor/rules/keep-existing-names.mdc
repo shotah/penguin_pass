@@ -1,0 +1,36 @@
+---
+description: Keep existing names unless the job changed or the name is wrong
+alwaysApply: true
+---
+
+# Keep existing names
+
+Leave methods, functions, types, fields, and modules with the names
+they already have when the name already says what the symbol does.
+
+Rename when the function really changed, or when the name really does
+not say what it does. Also rename when the user asked, two symbols
+collide, or the compiler or lint rejects the name.
+
+Do not rename for word order, a synonym, or a "clearer" rewrite of a
+name that already describes the job. That is wasted time, tokens, and
+diff churn. Do not file review nits, worker follow-ups, or drive-by
+edits whose only change is preferred name order.
+
+A new symbol may follow the local naming pattern.
+
+```text
+# ❌ BAD — name order or synonym, same job
+Rename latest_sample to sample_latest for word order.
+Rename slope_at to grade_at because "grade" reads better.
+Rename send_grade to apply_grade as a cleanup while fixing a bug.
+Review comment: "consider renaming tick to step".
+
+# ✅ GOOD — keep a name that already says the job
+Call slope_at. Fix the grade math inside it.
+Leave latest_sample, send_grade, and tick as they are.
+
+# ✅ GOOD — rename because the job or the name is actually wrong
+send_grade now writes ERG watts: rename it to match the new job.
+fetch_user actually writes the file: rename it to save_user.
+```

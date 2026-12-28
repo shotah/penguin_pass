@@ -1,9 +1,10 @@
 //! Ambience and effects. Levels come from [`pp_view::sound`]; this node only
 //! loads files, keeps the buses, and starts the one-shots.
 
+use godot::classes::audio_stream_player_3d::{AttenuationModel, DopplerTracking};
 use godot::classes::{
     AudioEffect, AudioEffectCapture, AudioServer, AudioStream, AudioStreamOggVorbis,
-    AudioStreamPlayer, FileAccess, INode, Node, ProjectSettings,
+    AudioStreamPlayer, AudioStreamPlayer3D, FileAccess, INode, Node, ProjectSettings,
 };
 use godot::obj::{Base, Gd, WithBaseField};
 use godot::prelude::*;
@@ -13,8 +14,45 @@ use pp_view::voice::{Director as VoiceDirector, Speak, VoiceTickInput};
 use std::collections::HashMap;
 
 const POOL: usize = 6;
+/// World one-shots: cowbell, cheer, applause.
+const WORLD_POOL: usize = 3;
 /// Extra gain on the coach player. Baked clips peak near 0.40.
 const VOICE_MAKEUP_DB: f32 = 6.0;
+/// Disable the distant low-pass so `pp-view` still owns loudness.
+const SPATIAL_FILTER_OFF_HZ: f32 = 20_500.0;
+
+/// World positions for 3D emitters. Mix levels still come from `pp-view`.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct WorldEmitters {
+    /// Rider on the road, used when a world cue has no nearer site.
+    pub rider: Option<Vector3>,
+    /// Nearest running-water point (crossing midpoint or river edge).
+    pub stream: Option<Vector3>,
+    /// Nearest roadside crowd or finish-arch cue.
+    pub crowd: Option<Vector3>,
+    /// Roadside cowbell site beside the rider.
+    pub cowbell: Option<Vector3>,
+}
+
+impl WorldEmitters {
+    fn cue_origin(self, clip: Clip) -> Vector3 {
+        match clip {
+            Clip::Cowbell => self.cowbell.or(self.rider).unwrap_or(Vector3::ZERO),
+            Clip::CrowdCheer | Clip::CrowdApplause => {
+                self.crowd.or(self.rider).unwrap_or(Vector3::ZERO)
+            }
+            _ => self.rider.unwrap_or(Vector3::ZERO),
+        }
+    }
+}
+
+fn world_clip(clip: Clip) -> bool {
+    matches!(clip, Clip::Cowbell | Clip::CrowdCheer | Clip::CrowdApplause)
+}
+
+fn spatial_layer(layer: Layer) -> bool {
+    matches!(layer, Layer::Stream | Layer::Crowd)
+}
 
 /// Looping layers and a small pool of one-shots.
 #[derive(GodotClass)]
@@ -31,8 +69,13 @@ pub struct SoundPlayer {
     loop_streams: HashMap<String, Gd<AudioStream>>,
     layer_loop_id: Vec<Option<String>>,
     layers: Vec<Option<Gd<AudioStreamPlayer>>>,
+    stream_player: Option<Gd<AudioStreamPlayer3D>>,
+    crowd_player: Option<Gd<AudioStreamPlayer3D>>,
     pool: Vec<Gd<AudioStreamPlayer>>,
     pool_at: usize,
+    world_pool: Vec<Gd<AudioStreamPlayer3D>>,
+    world_pool_at: usize,
+    emitters: WorldEmitters,
     ambient_bus: StringName,
     effects_bus: StringName,
     voice_bus: StringName,
@@ -73,8 +116,13 @@ impl INode for SoundPlayer {
             loop_streams: HashMap::new(),
             layer_loop_id: Vec::new(),
             layers: Vec::new(),
+            stream_player: None,
+            crowd_player: None,
             pool: Vec::new(),
             pool_at: 0,
+            world_pool: Vec::new(),
+            world_pool_at: 0,
+            emitters: WorldEmitters::default(),
             ambient_bus: StringName::from("Ambient"),
             effects_bus: StringName::from("Effects"),
             voice_bus: StringName::from("Voice"),
@@ -109,7 +157,9 @@ impl INode for SoundPlayer {
         self.load_clips();
         self.load_voice_clips();
         self.make_layers();
+        self.make_spatial_layers();
         self.make_pool();
+        self.make_world_pool();
         self.make_voice_player();
         self.started = true;
         let line = self.report_line();
@@ -126,9 +176,15 @@ impl INode for SoundPlayer {
         for slot in &mut self.layers {
             free_player(slot.take());
         }
+        free_player_3d(self.stream_player.take());
+        free_player_3d(self.crowd_player.take());
         let pool = std::mem::take(&mut self.pool);
         for player in pool {
             free_player(Some(player));
+        }
+        let world_pool = std::mem::take(&mut self.world_pool);
+        for player in world_pool {
+            free_player_3d(Some(player));
         }
         free_player(self.voice_player.take());
         self.remove_buses();
@@ -154,6 +210,12 @@ impl SoundPlayer {
         if self.started {
             self.start_record();
         }
+    }
+
+    /// World sites for the stream, crowd, and cowbell. Call before [`Self::sync`].
+    pub fn set_world_emitters(&mut self, emitters: WorldEmitters) {
+        self.emitters = emitters;
+        self.place_spatial_layers();
     }
 
     /// Queue a stinger for the next frame. Ignored while a capture is running.
@@ -230,6 +292,7 @@ impl SoundPlayer {
             self.director.push(event);
         }
         let mix = self.director.step(&input, dt);
+        self.place_spatial_layers();
         if self.audible() {
             self.apply(&mix);
             self.log_changes(&mix);
@@ -291,20 +354,43 @@ impl SoundPlayer {
 
     fn make_layers(&mut self) {
         for layer in Layer::ALL {
-            let player = layer.clip().and_then(|clip| {
-                let stream = self.stream(clip)?;
-                let bus = if clip.ambient() {
-                    self.ambient_bus.clone()
-                } else {
-                    self.effects_bus.clone()
-                };
-                let mut player = self.spawn(&format!("Layer{}", layer.name()), &bus);
-                player.set_stream(&stream);
-                Some(player)
-            });
+            let player = if spatial_layer(layer) {
+                None
+            } else {
+                layer.clip().and_then(|clip| {
+                    let stream = self.stream(clip)?;
+                    let bus = if clip.ambient() {
+                        self.ambient_bus.clone()
+                    } else {
+                        self.effects_bus.clone()
+                    };
+                    let mut player = self.spawn(&format!("Layer{}", layer.name()), &bus);
+                    player.set_stream(&stream);
+                    Some(player)
+                })
+            };
             self.layers.push(player);
             self.layer_loop_id.push(None);
         }
+    }
+
+    fn make_spatial_layers(&mut self) {
+        self.stream_player = self.spawn_spatial_layer(Layer::Stream);
+        self.crowd_player = self.spawn_spatial_layer(Layer::Crowd);
+        self.place_spatial_layers();
+    }
+
+    fn spawn_spatial_layer(&mut self, layer: Layer) -> Option<Gd<AudioStreamPlayer3D>> {
+        let clip = layer.clip()?;
+        let stream = self.stream(clip)?;
+        let bus = if clip.ambient() {
+            self.ambient_bus.clone()
+        } else {
+            self.effects_bus.clone()
+        };
+        let mut player = self.spawn_3d(&format!("Layer{}", layer.name()), &bus);
+        player.set_stream(&stream);
+        Some(player)
     }
 
     fn make_pool(&mut self) {
@@ -313,6 +399,15 @@ impl SoundPlayer {
             let bus = self.effects_bus.clone();
             let player = self.spawn(&name, &bus);
             self.pool.push(player);
+        }
+    }
+
+    fn make_world_pool(&mut self) {
+        for index in 0..WORLD_POOL {
+            let name = format!("WorldShot{index}");
+            let bus = self.ambient_bus.clone();
+            let player = self.spawn_3d(&name, &bus);
+            self.world_pool.push(player);
         }
     }
 
@@ -384,6 +479,28 @@ impl SoundPlayer {
         player
     }
 
+    fn spawn_3d(&mut self, name: &str, bus: &StringName) -> Gd<AudioStreamPlayer3D> {
+        let mut player = AudioStreamPlayer3D::new_alloc();
+        player.set_name(name);
+        player.set_bus(bus);
+        // Mix curves in `pp-view` already fade with proximity. Godot pans.
+        player.set_attenuation_model(AttenuationModel::DISABLED);
+        player.set_attenuation_filter_cutoff_hz(SPATIAL_FILTER_OFF_HZ);
+        player.set_doppler_tracking(DopplerTracking::DISABLED);
+        player.set_panning_strength(1.0);
+        self.base_mut().add_child(&player);
+        player
+    }
+
+    fn place_spatial_layers(&mut self) {
+        if let (Some(player), Some(origin)) = (self.stream_player.as_mut(), self.emitters.stream) {
+            player.set_global_position(origin);
+        }
+        if let (Some(player), Some(origin)) = (self.crowd_player.as_mut(), self.emitters.crowd) {
+            player.set_global_position(origin);
+        }
+    }
+
     fn apply(&mut self, mix: &Mix) {
         for (index, layer) in Layer::ALL.iter().enumerate() {
             let out = mix.layer(*layer);
@@ -393,6 +510,10 @@ impl SoundPlayer {
                 }
                 self.loop_stream(id).map(|stream| (id.to_owned(), stream))
             });
+            if spatial_layer(*layer) {
+                self.apply_spatial_layer(*layer, out.level, out.pitch, loop_clip);
+                continue;
+            }
             let Some(player) = self.layers.get_mut(index).and_then(Option::as_mut) else {
                 continue;
             };
@@ -402,17 +523,7 @@ impl SoundPlayer {
                     *slot = Some(id);
                 }
             }
-            player.set_volume_db(gain_db(out.level));
-            player.set_pitch_scale(out.pitch.max(0.05));
-            if out.level < 0.02 {
-                if player.is_playing() {
-                    player.set_stream_paused(true);
-                }
-            } else if player.is_playing() {
-                player.set_stream_paused(false);
-            } else {
-                player.play();
-            }
+            apply_flat_voice(player, out.level, out.pitch);
         }
         let cues: Vec<Cue> = mix.cues().iter().copied().flatten().collect();
         for cue in cues {
@@ -420,10 +531,42 @@ impl SoundPlayer {
         }
     }
 
+    fn apply_spatial_layer(
+        &mut self,
+        layer: Layer,
+        level: f32,
+        pitch: f32,
+        loop_clip: Option<(String, Gd<AudioStream>)>,
+    ) {
+        let index = Layer::ALL.iter().position(|item| *item == layer);
+        let player = match layer {
+            Layer::Stream => self.stream_player.as_mut(),
+            Layer::Crowd => self.crowd_player.as_mut(),
+            _ => None,
+        };
+        let Some(player) = player else {
+            return;
+        };
+        if let Some((_, stream)) = loop_clip.as_ref() {
+            player.set_stream(stream);
+        }
+        apply_spatial_voice(player, level, pitch);
+        if let Some((id, _)) = loop_clip
+            && let Some(index) = index
+            && let Some(slot) = self.layer_loop_id.get_mut(index)
+        {
+            *slot = Some(id);
+        }
+    }
+
     fn play_cue(&mut self, cue: Cue) {
         let Some(stream) = self.stream(cue.clip) else {
             return;
         };
+        if world_clip(cue.clip) {
+            self.play_world_cue(cue, stream);
+            return;
+        }
         if self.pool.is_empty() {
             return;
         }
@@ -439,6 +582,27 @@ impl SoundPlayer {
         player.set_stream(&stream);
         player.set_pitch_scale(cue.pitch.max(0.05));
         player.set_volume_db(gain_db(cue.gain));
+        player.set_stream_paused(false);
+        player.play();
+    }
+
+    fn play_world_cue(&mut self, cue: Cue, stream: Gd<AudioStream>) {
+        if self.world_pool.is_empty() {
+            return;
+        }
+        let index = self.world_pool_at % self.world_pool.len();
+        self.world_pool_at = index + 1;
+        let bus = if cue.clip.ambient() {
+            self.ambient_bus.clone()
+        } else {
+            self.effects_bus.clone()
+        };
+        let mut player = self.world_pool[index].clone();
+        player.set_bus(&bus);
+        player.set_stream(&stream);
+        player.set_pitch_scale(cue.pitch.max(0.05));
+        player.set_volume_db(gain_db(cue.gain));
+        player.set_global_position(self.emitters.cue_origin(cue.clip));
         player.set_stream_paused(false);
         player.play();
     }
@@ -631,7 +795,46 @@ fn remove_bus(index: i32, created: bool) {
     }
 }
 
+fn apply_flat_voice(player: &mut Gd<AudioStreamPlayer>, level: f32, pitch: f32) {
+    player.set_volume_db(gain_db(level));
+    player.set_pitch_scale(pitch.max(0.05));
+    if level < 0.02 {
+        if player.is_playing() {
+            player.set_stream_paused(true);
+        }
+    } else if player.is_playing() {
+        player.set_stream_paused(false);
+    } else {
+        player.play();
+    }
+}
+
+fn apply_spatial_voice(player: &mut Gd<AudioStreamPlayer3D>, level: f32, pitch: f32) {
+    player.set_volume_db(gain_db(level));
+    player.set_pitch_scale(pitch.max(0.05));
+    if level < 0.02 {
+        if player.is_playing() {
+            player.set_stream_paused(true);
+        }
+    } else if player.is_playing() {
+        player.set_stream_paused(false);
+    } else {
+        player.play();
+    }
+}
+
 fn free_player(player: Option<Gd<AudioStreamPlayer>>) {
+    let Some(mut player) = player else {
+        return;
+    };
+    if player.is_instance_valid() {
+        player.set_stream_paused(false);
+        player.stop();
+        player.free();
+    }
+}
+
+fn free_player_3d(player: Option<Gd<AudioStreamPlayer3D>>) {
     let Some(mut player) = player else {
         return;
     };

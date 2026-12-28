@@ -1,0 +1,43 @@
+---
+description: Gemini, Fable, and Opus only do the work they are needed for; cheaper agents capture shots and run lint and tests
+alwaysApply: true
+---
+
+# Paid models are a limited commodity
+
+`gemini-4-neon-high`, Fable, Opus, and other expensive paid slugs
+cost a lot. Spend them only on the slice they are needed for:
+visual authoring and visual judgement for Gemini; the assigned
+hard slice for Fable or Opus.
+
+Do not have those models capture screenshots, run `./x shots`,
+`./x course-shots`, or menu shot capture, or run lint, tests, or
+typecheck. A cheaper agent does that pre-work and post-work. Use
+`composer-2.5-fast` when it is listed; otherwise the fastest
+inexpensive slug that is listed.
+
+## Split the job
+
+1. Cheap agent: pre-shots, baseline capture, gather existing PNGs
+2. Paid agent: only the needed task. Gemini may judge PNGs that
+   already exist. It does not run the capture command.
+3. Cheap agent: post-shots, lint, tests, typecheck
+
+If you are a paid model, hand capture, lint, and tests to a cheap
+worker. Do not run them yourself.
+
+```text
+# ❌ BAD — Gemini runs shots, lint, and tests around a HUD restyle
+Task model=gemini-4-neon-high
+  "Restyle the HUD. Run ./x shots, ./x lint, and ./x test."
+
+# ✅ GOOD — Composer captures and verifies; Gemini only restyles and judges
+Task model=composer-2.5-fast
+  "Run ./x shots into target/shots/verify/. Return the PNG paths."
+Task model=gemini-4-neon-high
+  "Restyle the HUD. Judge the existing verify PNGs.
+   Do not run shots, lint, or tests."
+Task model=composer-2.5-fast
+  "Run ./x shots, ./x lint, ./x typecheck, and the crate tests.
+   Return commands and results."
+```

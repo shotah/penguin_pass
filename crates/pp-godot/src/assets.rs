@@ -1,7 +1,17 @@
-//! Runtime asset library. Reads `res://assets/manifests/*.json` and loads glTF
-//! and images with `GLTFDocument` and `Image.load`. A missing manifests
-//! directory, a broken file, duplicate ids, or an unknown id falls back to the
-//! procedural placeholders. The game still starts when `godot/assets/` is absent.
+//! Runtime asset library. Reads `res://assets/manifests/*.json`. When a real
+//! scene or texture `.import` sidecar is ready, `Catalog` prefers the imported
+//! `PackedScene` or texture. Texture sidecars may be `importer="texture"`
+//! (UI/2D) or `importer="streamed_texture_2d"` (3D/world maps). A missing
+//! sidecar, `importer="keep"`, or a failed import falls back to
+//! `GLTFDocument` and `Image.load`. A missing manifests directory, a broken
+//! file, duplicate ids, or an unknown id falls back to the procedural
+//! placeholders. The game still starts when `godot/assets/` is absent.
+//! Imported scatter and landmark meshes keep Godot mesh LODs after extract.
+//! The `GLTFDocument` fallback generates those LODs on the main thread.
+//!
+//! Decode of a ready import may use `ResourceLoader.load_threaded_request`.
+//! Instantiating a `PackedScene` stays on the main thread. `PENGUIN_PASS_G4_SPIKE=1`
+//! still prints the load source (`imported` or `raw`) for a proof run.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -10,8 +20,9 @@ use godot::classes::base_material_3d::{DiffuseMode, Flags, SpecularMode, Transpa
 use godot::classes::file_access::ModeFlags;
 use godot::classes::mesh::ArrayType;
 use godot::classes::{
-    DirAccess, FileAccess, GltfDocument, GltfState, Image, ImageTexture, Material, Mesh,
-    MeshInstance3D, Node, Node3D, StandardMaterial3D,
+    DirAccess, FileAccess, GltfDocument, GltfState, Image, ImageTexture, ImporterMesh, Material,
+    Mesh, MeshInstance3D, Node, Node3D, Os, PackedScene, ResourceLoader, StandardMaterial3D,
+    Texture2D,
 };
 use godot::global::Error;
 use godot::obj::Gd;
@@ -57,13 +68,15 @@ pub struct Catalog {
     meshes: RefCell<HashMap<String, Option<ScatterProp>>>,
     part_meshes: RefCell<HashMap<String, Option<PartProp>>>,
     rider_part_meshes: RefCell<HashMap<String, Option<PartProp>>>,
-    images: RefCell<HashMap<String, Option<Gd<ImageTexture>>>>,
+    images: RefCell<HashMap<String, Option<Gd<Texture2D>>>>,
     models_loaded: Cell<i32>,
     textures_loaded: Cell<i32>,
     sky_loaded: Cell<i32>,
     /// When `Some`, at most this many uncached glTF mesh loads may run until the
     /// next `begin_upload_step`. `None` leaves cold loads unlimited (ride streaming).
     cold_mesh_budget: Cell<Option<u32>>,
+    /// Paths already handed to `ResourceLoader.load_threaded_request` this process.
+    threaded_requested: RefCell<HashSet<String>>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -109,6 +122,7 @@ impl Catalog {
             textures_loaded: Cell::new(0),
             sky_loaded: Cell::new(0),
             cold_mesh_budget: Cell::new(None),
+            threaded_requested: RefCell::new(HashSet::new()),
         }
     }
 
@@ -155,7 +169,9 @@ impl Catalog {
             godot_error!("Penguin Pass: duplicate asset ids across manifests, using placeholders");
             return Self::empty();
         }
-        Self::from_entries(entries)
+        let catalog = Self::from_entries(entries);
+        catalog.prefetch_g4_spike();
+        catalog
     }
 
     fn from_entries(entries: Vec<Entry>) -> Self {
@@ -176,6 +192,7 @@ impl Catalog {
             textures_loaded: Cell::new(0),
             sky_loaded: Cell::new(0),
             cold_mesh_budget: Cell::new(None),
+            threaded_requested: RefCell::new(HashSet::new()),
         }
     }
 
@@ -187,6 +204,27 @@ impl Catalog {
     /// Lift cold-load pacing (`flush_sync` and non-upload callers).
     pub fn begin_upload_step_unlimited(&self) {
         self.cold_mesh_budget.set(None);
+    }
+
+    /// Ask the importer to decode ready scene and texture sidecars off the pick
+    /// frame. Instantiate still happens later on the main thread.
+    pub fn prefetch_g4_spike(&self) {
+        for entry in &self.entries {
+            if scene_import_ready(&entry.path) {
+                self.request_threaded(&entry.path, "PackedScene");
+            }
+            if !entry.maps.albedo.is_empty() && texture_import_ready(&entry.maps.albedo) {
+                self.request_threaded(&entry.maps.albedo, "Texture2D");
+            }
+            if !entry.maps.normal.is_empty() && texture_import_ready(&entry.maps.normal) {
+                self.request_threaded(&entry.maps.normal, "Texture2D");
+            }
+            if (entry.kind == "sky" || entry.kind.contains("texture"))
+                && texture_import_ready(&entry.path)
+            {
+                self.request_threaded(&entry.path, "Texture2D");
+            }
+        }
     }
 
     /// Manifest entry exists but the single-mesh cache has no row yet.
@@ -256,30 +294,16 @@ impl Catalog {
                 }
                 continue;
             }
-            if !self.try_cold_mesh_load() {
-                break;
+            match self.load_catalog_mesh(&id, &path, lift, footprint_radius_m) {
+                MeshLoad::Pending => break,
+                MeshLoad::Failed => {}
+                MeshLoad::Ready(prop) => props.push(prop),
             }
-            let loaded = load_gltf(&path).map(|mesh| ScatterProp {
-                mesh,
-                lift,
-                footprint_radius_m,
-            });
-            if loaded.is_some() {
-                self.models_loaded.set(self.models_loaded.get() + 1);
-            }
-            if loaded.is_none() {
-                self.warn_once(&id, &format!("could not load model '{id}' ({path})"));
-            }
-            if let Some(prop) = &loaded {
-                props.push(ScatterProp {
-                    mesh: prop.mesh.clone(),
-                    lift: prop.lift,
-                    footprint_radius_m: prop.footprint_radius_m,
-                });
-            }
-            self.meshes.borrow_mut().insert(id, loaded);
         }
-        if props.is_empty() && (!layer.ids.is_empty() || !layer.kind.is_empty()) {
+        if props.is_empty()
+            && (!layer.ids.is_empty() || !layer.kind.is_empty())
+            && self.scatter_layer_meshes_ready(layer)
+        {
             self.warn_once(
                 &format!("kind:{}", layer.kind),
                 &format!(
@@ -305,27 +329,202 @@ impl Catalog {
                 footprint_radius_m: prop.footprint_radius_m,
             });
         }
-        if !self.try_cold_mesh_load() {
-            return None;
+        match self.load_catalog_mesh(id, &path, lift, footprint_radius_m) {
+            MeshLoad::Ready(prop) => Some(prop),
+            MeshLoad::Failed => None,
+            MeshLoad::Pending => {
+                // Landmark placers treat `None` as a missing id and do not
+                // retry. If the threaded import is still decoding, take the
+                // runtime glTF path for this call so the prop still appears.
+                if !self.try_cold_mesh_load() {
+                    return None;
+                }
+                match load_gltf(&path) {
+                    Some(mesh) => {
+                        match self.cache_loaded_mesh(id, mesh, lift, footprint_radius_m) {
+                            MeshLoad::Ready(prop) => Some(prop),
+                            MeshLoad::Pending | MeshLoad::Failed => None,
+                        }
+                    }
+                    None => {
+                        self.warn_once(id, &format!("could not load model '{id}' ({path})"));
+                        self.meshes.borrow_mut().insert(id.to_owned(), None);
+                        None
+                    }
+                }
+            }
         }
-        let loaded = load_gltf(&path).map(|mesh| ScatterProp {
+    }
+
+    fn load_catalog_mesh(
+        &self,
+        id: &str,
+        path: &str,
+        lift: f32,
+        footprint_radius_m: f32,
+    ) -> MeshLoad {
+        if let Some(cached) = self.meshes.borrow().get(id) {
+            return match cached {
+                Some(prop) => MeshLoad::Ready(ScatterProp {
+                    mesh: prop.mesh.clone(),
+                    lift: prop.lift,
+                    footprint_radius_m: prop.footprint_radius_m,
+                }),
+                None => MeshLoad::Failed,
+            };
+        }
+        if scene_import_ready(path) {
+            match self.threaded_status(path, "PackedScene") {
+                THREAD_LOAD_IN_PROGRESS => return MeshLoad::Pending,
+                THREAD_LOAD_LOADED => {
+                    if !self.try_cold_mesh_load() {
+                        return MeshLoad::Pending;
+                    }
+                    if let Some(packed) = self.take_threaded_scene(path)
+                        && let Some(mesh) = mesh_from_packed_scene(&packed)
+                    {
+                        log_asset_load(path, "imported");
+                        return self.cache_loaded_mesh(id, mesh, lift, footprint_radius_m);
+                    }
+                    self.warn_once(
+                        &format!("import:{id}"),
+                        &format!("imported load failed for '{id}' ({path}); using GLTFDocument"),
+                    );
+                    match load_gltf(path) {
+                        Some(mesh) => {
+                            log_asset_load(path, "raw");
+                            return self.cache_loaded_mesh(id, mesh, lift, footprint_radius_m);
+                        }
+                        None => {
+                            self.warn_once(id, &format!("could not load model '{id}' ({path})"));
+                            self.meshes.borrow_mut().insert(id.to_owned(), None);
+                            return MeshLoad::Failed;
+                        }
+                    }
+                }
+                THREAD_LOAD_FAILED | THREAD_LOAD_INVALID => {
+                    self.drop_threaded(path);
+                    self.warn_once(
+                        &format!("import:{id}"),
+                        &format!("imported load failed for '{id}' ({path}); using GLTFDocument"),
+                    );
+                }
+                _ => return MeshLoad::Pending,
+            }
+        }
+        if !self.try_cold_mesh_load() {
+            return MeshLoad::Pending;
+        }
+        match load_gltf(path) {
+            Some(mesh) => {
+                log_asset_load(path, "raw");
+                self.cache_loaded_mesh(id, mesh, lift, footprint_radius_m)
+            }
+            None => {
+                self.warn_once(id, &format!("could not load model '{id}' ({path})"));
+                self.meshes.borrow_mut().insert(id.to_owned(), None);
+                MeshLoad::Failed
+            }
+        }
+    }
+
+    fn cache_loaded_mesh(
+        &self,
+        id: &str,
+        mesh: Gd<Mesh>,
+        lift: f32,
+        footprint_radius_m: f32,
+    ) -> MeshLoad {
+        self.models_loaded.set(self.models_loaded.get() + 1);
+        let prop = ScatterProp {
             mesh,
             lift,
             footprint_radius_m,
-        });
-        if loaded.is_some() {
-            self.models_loaded.set(self.models_loaded.get() + 1);
-        }
-        if loaded.is_none() {
-            self.warn_once(id, &format!("could not load model '{id}' ({path})"));
-        }
-        let out = loaded.as_ref().map(|prop| ScatterProp {
+        };
+        let out = ScatterProp {
             mesh: prop.mesh.clone(),
             lift: prop.lift,
             footprint_radius_m: prop.footprint_radius_m,
-        });
-        self.meshes.borrow_mut().insert(id.to_owned(), loaded);
-        out
+        };
+        self.meshes.borrow_mut().insert(id.to_owned(), Some(prop));
+        MeshLoad::Ready(out)
+    }
+
+    fn request_threaded(&self, path: &str, type_hint: &str) {
+        let key = format!("{type_hint}:{path}");
+        if !self.threaded_requested.borrow_mut().insert(key) {
+            return;
+        }
+        let mut loader = ResourceLoader::singleton();
+        // api-4-8 still hides typed load_threaded_* unless experimental-threads
+        // is on, so keep the dynamic ResourceLoader calls.
+        let _ = loader.call(
+            "load_threaded_request",
+            &[
+                path.to_variant(),
+                type_hint.to_variant(),
+                false.to_variant(),
+            ],
+        );
+    }
+
+    fn threaded_status(&self, path: &str, type_hint: &str) -> i64 {
+        self.request_threaded(path, type_hint);
+        ResourceLoader::singleton()
+            .call("load_threaded_get_status", &[path.to_variant()])
+            .try_to::<i64>()
+            .unwrap_or(0)
+    }
+
+    fn take_threaded_scene(&self, path: &str) -> Option<Gd<PackedScene>> {
+        ResourceLoader::singleton()
+            .call("load_threaded_get", &[path.to_variant()])
+            .try_to::<Gd<PackedScene>>()
+            .ok()
+    }
+
+    fn drop_threaded(&self, path: &str) {
+        // Collect the failed request so the loader does not leak it.
+        let _ = ResourceLoader::singleton().call("load_threaded_get", &[path.to_variant()]);
+    }
+
+    fn poll_threaded_scene(&self, path: &str) -> ThreadedScene {
+        match self.threaded_status(path, "PackedScene") {
+            THREAD_LOAD_IN_PROGRESS => ThreadedScene::Pending,
+            THREAD_LOAD_LOADED => match self.take_threaded_scene(path) {
+                Some(packed) => ThreadedScene::Ready(packed),
+                None => ThreadedScene::Failed,
+            },
+            THREAD_LOAD_FAILED | THREAD_LOAD_INVALID => {
+                self.drop_threaded(path);
+                ThreadedScene::Failed
+            }
+            _ => ThreadedScene::Pending,
+        }
+    }
+
+    fn poll_threaded_texture(&self, path: &str) -> ThreadedTexture {
+        self.request_threaded(path, "Texture2D");
+        let mut loader = ResourceLoader::singleton();
+        let status = loader
+            .call("load_threaded_get_status", &[path.to_variant()])
+            .try_to::<i64>()
+            .unwrap_or(0);
+        match status {
+            THREAD_LOAD_IN_PROGRESS => ThreadedTexture::Pending,
+            THREAD_LOAD_LOADED => {
+                let resource = loader.call("load_threaded_get", &[path.to_variant()]);
+                match resource.try_to::<Gd<Texture2D>>() {
+                    Ok(texture) => ThreadedTexture::Ready(texture),
+                    Err(_) => ThreadedTexture::Failed,
+                }
+            }
+            THREAD_LOAD_FAILED | THREAD_LOAD_INVALID => {
+                let _ = loader.call("load_threaded_get", &[path.to_variant()]);
+                ThreadedTexture::Failed
+            }
+            _ => ThreadedTexture::Pending,
+        }
     }
 
     /// One multi-part rigid glTF prop by id, preserving named sub-meshes and pivots.
@@ -340,7 +539,7 @@ impl Catalog {
         if !self.try_cold_mesh_load() {
             return None;
         }
-        let loaded = load_gltf_parts(&path, true).map(|parts| PartProp {
+        let loaded = self.load_part_meshes(&path, true).map(|parts| PartProp {
             parts,
             footprint_radius_m,
         });
@@ -355,6 +554,33 @@ impl Catalog {
         out
     }
 
+    fn load_part_meshes(&self, path: &str, tune_matte: bool) -> Option<Vec<NamedPart>> {
+        if scene_import_ready(path) {
+            match self.poll_threaded_scene(path) {
+                ThreadedScene::Ready(packed) => {
+                    if let Some(parts) = parts_from_packed_scene(&packed, tune_matte) {
+                        log_asset_load(path, "imported");
+                        return Some(parts);
+                    }
+                    self.warn_once(
+                        &format!("import-parts:{path}"),
+                        &format!("imported part load failed for ({path}); using GLTFDocument"),
+                    );
+                }
+                ThreadedScene::Pending | ThreadedScene::Failed => {
+                    // Named-part callers may not retry. Take the runtime glTF
+                    // path for this call so rider kits, animals, and fans still
+                    // resolve while decode is in flight or after a failed import.
+                }
+            }
+        }
+        let parts = load_gltf_parts(path, tune_matte);
+        if parts.is_some() {
+            log_asset_load(path, "raw");
+        }
+        parts
+    }
+
     /// Hero bike or rider glTF by id, preserving Blender PBR roughness and metallic.
     pub fn rider_part_prop(&self, id: &str) -> Option<PartProp> {
         let index = *self.by_id.get(id)?;
@@ -367,7 +593,7 @@ impl Catalog {
         if !self.try_cold_mesh_load() {
             return None;
         }
-        let loaded = load_gltf_parts(&path, false).map(|parts| PartProp {
+        let loaded = self.load_part_meshes(&path, false).map(|parts| PartProp {
             parts,
             footprint_radius_m,
         });
@@ -579,7 +805,7 @@ impl Catalog {
     }
 
     /// Equirectangular sky, if the manifest names one and the file loads.
-    pub fn sky_texture(&self) -> Option<Gd<ImageTexture>> {
+    pub fn sky_texture(&self) -> Option<Gd<Texture2D>> {
         let entry = self.entries.iter().find(|entry| entry.kind == "sky")?;
         let path = entry.path.clone();
         let id = entry.id.clone();
@@ -616,7 +842,7 @@ impl Catalog {
         (tile > 0.0).then_some(tile)
     }
 
-    fn texture_of(&self, id: &str, slot: &str) -> Option<Gd<ImageTexture>> {
+    fn texture_of(&self, id: &str, slot: &str) -> Option<Gd<Texture2D>> {
         let entry = self.entry(id)?;
         let path = match slot {
             "albedo" => {
@@ -642,21 +868,47 @@ impl Catalog {
         image
     }
 
-    fn texture_or_color(&self, id: &str, slot: &str, color: [f32; 3]) -> Gd<ImageTexture> {
+    fn texture_or_color(&self, id: &str, slot: &str, color: [f32; 3]) -> Gd<Texture2D> {
         self.texture_of(id, slot).unwrap_or_else(|| solid(color))
     }
 
-    fn image_file(&self, path: &str) -> Option<Gd<ImageTexture>> {
+    fn image_file(&self, path: &str) -> Option<Gd<Texture2D>> {
         if let Some(cached) = self.images.borrow().get(path) {
             return cached.clone();
         }
-        let loaded = load_image(path);
+        let loaded = self.load_catalog_texture(path);
         if loaded.is_some() {
             self.textures_loaded.set(self.textures_loaded.get() + 1);
         }
         self.images
             .borrow_mut()
             .insert(path.to_string(), loaded.clone());
+        loaded
+    }
+
+    fn load_catalog_texture(&self, path: &str) -> Option<Gd<Texture2D>> {
+        if texture_import_ready(path) {
+            match self.poll_threaded_texture(path) {
+                ThreadedTexture::Ready(texture) => {
+                    log_asset_load(path, "imported");
+                    return Some(texture);
+                }
+                ThreadedTexture::Pending | ThreadedTexture::Failed => {
+                    if let Some(texture) = load_imported_texture(path) {
+                        log_asset_load(path, "imported");
+                        return Some(texture);
+                    }
+                    self.warn_once(
+                        &format!("import-tex:{path}"),
+                        &format!("imported texture load failed for ({path}); using Image.load"),
+                    );
+                }
+            }
+        }
+        let loaded = load_image(path);
+        if loaded.is_some() {
+            log_asset_load(path, "raw");
+        }
         loaded
     }
 
@@ -674,6 +926,111 @@ fn kind_matches(wanted: &str, have: &str) -> bool {
     wanted == "tree" && have.starts_with("tree")
 }
 
+const THREAD_LOAD_INVALID: i64 = 0;
+const THREAD_LOAD_IN_PROGRESS: i64 = 1;
+const THREAD_LOAD_FAILED: i64 = 2;
+const THREAD_LOAD_LOADED: i64 = 3;
+
+enum MeshLoad {
+    Pending,
+    Failed,
+    Ready(ScatterProp),
+}
+
+enum ThreadedScene {
+    Pending,
+    Failed,
+    Ready(Gd<PackedScene>),
+}
+
+enum ThreadedTexture {
+    Pending,
+    Failed,
+    Ready(Gd<Texture2D>),
+}
+
+fn g4_spike_enabled() -> bool {
+    let from_os = Os::singleton()
+        .get_environment("PENGUIN_PASS_G4_SPIKE")
+        .to_string();
+    if from_os == "1" {
+        return true;
+    }
+    std::env::var("PENGUIN_PASS_G4_SPIKE").ok().as_deref() == Some("1")
+}
+
+fn log_asset_load(path: &str, source: &str) {
+    if g4_spike_enabled() {
+        godot_print!("PENGUIN_PASS_G4_SPIKE path={path} source={source}");
+    }
+}
+
+/// Godot 4.8 keeps `Mesh.surface_get_lods` off ClassDB. `ImporterMesh.from_mesh`
+/// is the runtime equivalent and copies any LOD index arrays the mesh already has.
+fn mesh_lod_count(mesh: &Gd<Mesh>) -> i32 {
+    let Some(importer) = ImporterMesh::from_mesh(mesh) else {
+        return 0;
+    };
+    let mut total = 0;
+    for surface in 0..importer.get_surface_count() {
+        total += importer.get_surface_lod_count(surface);
+    }
+    total
+}
+
+/// Runtime `GLTFDocument` does not generate mesh LODs. Match the 4.8 scene
+/// importer (`lods/normal_merge_angle` default 20°) on the main-thread load path.
+fn generate_mesh_lods(mesh: Gd<Mesh>) -> Gd<Mesh> {
+    if mesh_lod_count(&mesh) > 0 {
+        return mesh;
+    }
+    let Some(mut importer) = ImporterMesh::from_mesh(&mesh) else {
+        return mesh;
+    };
+    let bones = VarArray::new();
+    importer.generate_lods(20.0, 60.0, &bones);
+    importer
+        .get_mesh()
+        .map(|lod_mesh| lod_mesh.upcast::<Mesh>())
+        .unwrap_or(mesh)
+}
+
+/// True only for a real scene import. Export's `importer="keep"` sidecar is
+/// not enough: `ResourceLoader.exists` is then true and `load` still fails.
+fn scene_import_ready(path: &str) -> bool {
+    import_sidecar_has(path, "importer=\"scene\"")
+}
+
+/// True only for a real texture import. `importer="keep"` is not ready.
+/// UI/2D uses `importer="texture"`. 3D/world maps use
+/// `importer="streamed_texture_2d"`.
+fn texture_import_ready(path: &str) -> bool {
+    import_sidecar_has(path, "importer=\"texture\"")
+        || import_sidecar_has(path, "importer=\"streamed_texture_2d\"")
+}
+
+fn import_sidecar_has(path: &str, needle: &str) -> bool {
+    let sidecar = format!("{path}.import");
+    let Some(file) = FileAccess::open(&sidecar, ModeFlags::READ) else {
+        return false;
+    };
+    file.get_as_text().to_string().contains(needle)
+}
+
+fn load_imported_texture(path: &str) -> Option<Gd<Texture2D>> {
+    let mut loader = ResourceLoader::singleton();
+    let resource = loader.load_ex(path).type_hint("Texture2D").done()?;
+    resource.try_cast::<Texture2D>().ok()
+}
+
+fn mesh_from_packed_scene(packed: &Gd<PackedScene>) -> Option<Gd<Mesh>> {
+    let scene = packed.instantiate()?;
+    let mut mesh = find_mesh(&scene)?;
+    scene.free();
+    tune_prop_materials(&mut mesh);
+    Some(mesh)
+}
+
 fn load_gltf(path: &str) -> Option<Gd<Mesh>> {
     let mut document = GltfDocument::new_gd();
     let state = GltfState::new_gd();
@@ -689,10 +1046,24 @@ fn load_gltf(path: &str) -> Option<Gd<Mesh>> {
     // with "double free or corruption". Take the mesh ref, then free the graph
     // while the engine is still up.
     let scene = document.generate_scene(&state)?;
-    let mut mesh = find_mesh(&scene)?;
+    let mesh = find_mesh(&scene)?;
     scene.free();
+    let mut mesh = generate_mesh_lods(mesh);
     tune_prop_materials(&mut mesh);
     Some(mesh)
+}
+
+fn parts_from_packed_scene(packed: &Gd<PackedScene>, tune_matte: bool) -> Option<Vec<NamedPart>> {
+    let scene = packed.instantiate()?;
+    let mut parts = Vec::new();
+    collect_gltf_parts(&scene, Vector3::ZERO, true, &mut parts);
+    scene.free();
+    if tune_matte {
+        for part in &mut parts {
+            tune_prop_materials(&mut part.mesh);
+        }
+    }
+    (!parts.is_empty()).then_some(parts)
 }
 
 fn load_gltf_parts(path: &str, tune_matte: bool) -> Option<Vec<NamedPart>> {
@@ -708,6 +1079,9 @@ fn load_gltf_parts(path: &str, tune_matte: bool) -> Option<Vec<NamedPart>> {
     let mut parts = Vec::new();
     collect_gltf_parts(&scene, Vector3::ZERO, true, &mut parts);
     scene.free();
+    for part in &mut parts {
+        part.mesh = generate_mesh_lods(part.mesh.clone());
+    }
     if tune_matte {
         for part in &mut parts {
             tune_prop_materials(&mut part.mesh);
@@ -801,18 +1175,20 @@ fn find_mesh(node: &Gd<Node>) -> Option<Gd<Mesh>> {
     None
 }
 
-fn load_image(path: &str) -> Option<Gd<ImageTexture>> {
+fn load_image(path: &str) -> Option<Gd<Texture2D>> {
     let mut image = Image::new_gd();
     if image.load(path) != Error::OK {
         return None;
     }
     let _mipmaps = image.generate_mipmaps();
-    ImageTexture::create_from_image(&image)
+    ImageTexture::create_from_image(&image).map(|texture| texture.upcast::<Texture2D>())
 }
 
-fn solid(color: [f32; 3]) -> Gd<ImageTexture> {
+fn solid(color: [f32; 3]) -> Gd<Texture2D> {
     let mut image = Image::create_empty(1, 1, false, godot::classes::image::Format::RGB8)
         .unwrap_or_else(Image::new_gd);
     image.set_pixel(0, 0, Color::from_rgb(color[0], color[1], color[2]));
-    ImageTexture::create_from_image(&image).unwrap_or_else(ImageTexture::new_gd)
+    ImageTexture::create_from_image(&image)
+        .unwrap_or_else(ImageTexture::new_gd)
+        .upcast::<Texture2D>()
 }

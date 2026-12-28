@@ -28,6 +28,8 @@ var _saved := false
 var _title := false
 var _fish := false
 var _arcade := false
+var _trail_g11b := false
+var _settle_needed := 12
 var _follow := false
 var _extras := false
 var _steam := false
@@ -81,7 +83,40 @@ func _init() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_viewport.msaa_3d = SubViewport.MSAA_2X
+	var taa := false
+	var msaa := 2
+	var settings_path := OS.get_environment("PENGUIN_PASS_SETTINGS")
+	if settings_path.is_empty() and OS.get_cmdline_user_args().has("--settings"):
+		var args := OS.get_cmdline_user_args()
+		var idx := args.find("--settings")
+		if idx >= 0 and idx + 1 < args.size():
+			settings_path = args[idx + 1]
+	if not settings_path.is_empty() and FileAccess.file_exists(settings_path):
+		var text := FileAccess.get_file_as_string(settings_path)
+		for raw_line in text.split("\n"):
+			var line := raw_line.strip_edges()
+			if line.begins_with("#") or not line.contains("="):
+				continue
+			var parts := line.split("=", true, 1)
+			var key := parts[0].strip_edges()
+			var value := parts[1].strip_edges()
+			if key == "taa":
+				taa = value == "true"
+			elif key == "msaa" and (value == "0" or value == "2" or value == "4" or value == "8"):
+				msaa = int(value)
+	match msaa:
+		0:
+			_viewport.msaa_3d = SubViewport.MSAA_DISABLED
+		4:
+			_viewport.msaa_3d = SubViewport.MSAA_4X
+		8:
+			_viewport.msaa_3d = SubViewport.MSAA_8X
+		_:
+			_viewport.msaa_3d = SubViewport.MSAA_2X
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		_viewport.use_taa = taa
+	else:
+		_viewport.use_taa = false
 	_viewport.handle_input_locally = true
 	root.add_child(_viewport)
 	var packed := load("res://main.tscn") as PackedScene
@@ -125,6 +160,7 @@ func _read_args() -> void:
 	_title = args.has("--title")
 	_fish = args.has("--fish")
 	_arcade = args.has("--arcade")
+	_trail_g11b = args.has("--trail-g11b")
 	_follow = args.has("--follow")
 	_extras = args.has("--extras")
 	_steam = args.has("--steam")
@@ -199,6 +235,16 @@ func _views() -> Array:
 			["banner-240", 240.0, false, 1280, 800, "banner"],
 			["banner-258", 258.0, false, 1280, 800, "banner"],
 			["banner-270", 270.0, false, 1280, 800, "banner"],
+		]
+	if _trail_g11b:
+		return [
+			["fish-chase", 90.0, false, 1280, 800, "fish"],
+			["power-held", 2625.0, false, 1280, 800, "power-held"],
+			["power-active", 2625.0, false, 1280, 800, "power-active-trail"],
+			["arcade-all", 500.0, false, 1280, 800, "arcade-all-trail"],
+			["preview-aero", 500.0, false, 1280, 800, "preview-aero"],
+			["preview-burst", 500.0, false, 1280, 800, "preview-burst"],
+			["preview-feather", 500.0, false, 1280, 800, "preview-feather"],
 		]
 	if _fish or _arcade:
 		var views := [
@@ -355,6 +401,22 @@ func _pose(kind: String) -> void:
 		var at := 2625.0 if kind == "power-active" else 500.0
 		_game.debug_seek(at, 200.0, 0.0)
 		_game.debug_activate_powerup()
+	elif kind == "power-active-trail" or kind == "arcade-all-trail":
+		_bank()
+		var at := 2625.0 if kind == "power-active-trail" else 500.0
+		_game.debug_seek(at, 200.0, 0.0)
+		_game.debug_activate_powerup()
+		_settle_needed = 48
+	elif kind == "preview-aero" or kind == "preview-burst" or kind == "preview-feather":
+		_bank()
+		_game.debug_seek(500.0, 200.0, 0.0)
+		var pk := "aero"
+		if kind == "preview-burst":
+			pk = "burst"
+		elif kind == "preview-feather":
+			pk = "feather"
+		_game.debug_preview_powerup(pk)
+		_settle_needed = 48
 	elif kind == "summary-arcade":
 		_bank()
 		_game.debug_start_ride()
@@ -488,12 +550,39 @@ func _focus_title(label: String) -> void:
 		push_error("title row missing: %s" % label)
 
 
+const SETTINGS_SECTION_HEADERS: PackedStringArray = [
+	"Hardware",
+	"Rider & zones",
+	"Ride",
+	"Display",
+	"Audio",
+	"Announcer",
+	"Connections",
+]
+
+
+func _is_settings_section_header(row: String) -> bool:
+	return SETTINGS_SECTION_HEADERS.has(row)
+
+
+func _settings_expand_header_if_collapsed() -> void:
+	_game.debug_menu_action("down")
+	var after := str(_game.debug_menu_row())
+	if _is_settings_section_header(after):
+		_game.debug_menu_action("up")
+		_game.debug_menu_action("accept")
+		_game.debug_menu_action("down")
+
+
 func _settings_focus(prefix: String) -> void:
 	for _attempt in 48:
 		var row := str(_game.debug_menu_row())
 		if row.begins_with(prefix):
 			return
-		_game.debug_menu_action("down")
+		if _is_settings_section_header(row):
+			_settings_expand_header_if_collapsed()
+		else:
+			_game.debug_menu_action("down")
 	push_error("settings row missing prefix: %s" % prefix)
 
 
@@ -569,6 +658,7 @@ func _on_set_frame(dt_ms: float) -> void:
 			_game.debug_start_ride()
 		_game.debug_seek(float(view[1]), _power, 0.0)
 		_game.debug_set_first_person(bool(view[2]))
+		_settle_needed = 12
 		_pose(kind)
 		_view_samples.clear()
 		_settle = 1
@@ -576,7 +666,7 @@ func _on_set_frame(dt_ms: float) -> void:
 	_settle += 1
 	if _settle > 3:
 		_view_samples.append(dt_ms)
-	if _settle < 12:
+	if _settle < _settle_needed:
 		return
 	var view: Array = _views()[_view]
 	var path := _dir.path_join(str(view[0]) + ".png")

@@ -20,7 +20,8 @@ handoff when the slice is visual.
   `docs/img/ui/`, `pp-godot` drawing in `hud.rs`, `screens.rs`,
   `menu.rs`, `ui_style.rs`
 - Images: generated pictures, textures, palettes, Steam capsules,
-  inspecting `./x shots`, `./x course-shots`, or menu shot PNGs
+  visually judging already-captured `./x shots`, `./x course-shots`,
+  or menu shot PNGs. A cheaper agent captures those shots.
 - 3D: Blender (`tools/models/*.py`), meshes, glTF, shaders, terrain
   and world aesthetics, landmarks, rider look, course-layout sightlines
 
@@ -38,5 +39,6 @@ edit tools/models/pp_pine.py
 # ✅ GOOD — hand the visual slice to Gemini 4 Neon High
 Task generalPurpose model=gemini-4-neon-high
   "Restyle the ride HUD chips. Touch only hud.rs and ui.md.
-   Inspect ./x shots. Return the files changed."
+   Judge the existing verify PNGs. Do not run shots, lint, or tests.
+   Return the files changed."
 ```

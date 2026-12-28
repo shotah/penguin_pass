@@ -1,11 +1,12 @@
 //! Non-blocking course load: background bake plus budgeted Godot upload.
 
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc;
 use std::thread;
 
-use godot::classes::{MeshInstance3D, Node3D, Time};
+use godot::classes::{MeshInstance3D, Node, Node3D, Time, WorldEnvironment};
 use godot::obj::Gd;
 use godot::prelude::*;
 
@@ -45,6 +46,7 @@ pub enum CourseLoadSource {
 
 pub struct CompletedWorld {
     pub staging_world: Gd<Node3D>,
+    pub parked_world_environment: Option<Gd<WorldEnvironment>>,
     pub source: CourseLoadSource,
     pub prepared_road: Option<PreparedRoad>,
     pub theme: Theme,
@@ -69,9 +71,18 @@ pub enum PollResult {
     Cancelled,
 }
 
+type LoadWorkerResult = Result<
+    (
+        Option<PreparedRoad>,
+        PreparedWorld,
+        Option<upload::ClosedSceneryMeta>,
+    ),
+    LoadError,
+>;
+
 enum JobPhase {
     Computing {
-        rx: mpsc::Receiver<Result<(Option<PreparedRoad>, PreparedWorld), LoadError>>,
+        rx: mpsc::Receiver<LoadWorkerResult>,
     },
     Uploading(Box<WorldUploader>),
     Done,
@@ -98,6 +109,13 @@ pub struct CourseLoadJob {
 impl CourseLoadJob {
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    pub fn staging_world(&self) -> Option<Gd<Node3D>> {
+        match &self.phase {
+            JobPhase::Uploading(uploader) => Some(uploader.staging_world.clone()),
+            JobPhase::Computing { .. } | JobPhase::Done => None,
+        }
     }
 
     pub fn label(&self) -> &str {
@@ -233,6 +251,7 @@ impl CourseLoadJob {
     }
 
     pub fn poll(&mut self, catalog: &Catalog, budget_us: u64) -> PollResult {
+        catalog.prefetch_g4_spike();
         if self.cancel.load(Ordering::Relaxed) {
             return PollResult::Cancelled;
         }
@@ -241,12 +260,13 @@ impl CourseLoadJob {
         }
         match &mut self.phase {
             JobPhase::Computing { rx } => match rx.try_recv() {
-                Ok(Ok((road, prepared))) => {
+                Ok(Ok((road, prepared, scenery_meta))) => {
                     self.pending_road = road;
                     self.stage.store(STAGE_UPLOADING, Ordering::Relaxed);
                     self.upload_started_ms = Time::singleton().get_ticks_msec();
                     let mut uploader = WorldUploader::new(
                         prepared,
+                        scenery_meta,
                         &self.theme,
                         catalog,
                         self.rider_distance_m,
@@ -311,80 +331,111 @@ impl CourseLoadJob {
         }
     }
 
-    pub fn flush_sync(mut self, catalog: &Catalog) -> Result<CompletedWorld, String> {
-        loop {
-            match &mut self.phase {
-                JobPhase::Computing { rx, .. } => {
-                    let msg = rx
-                        .recv()
-                        .map_err(|_| "World load worker stopped.".to_owned())?;
-                    match msg {
-                        Ok((road, prepared)) => {
-                            self.pending_road = road;
-                            self.stage.store(STAGE_UPLOADING, Ordering::Relaxed);
-                            self.upload_started_ms = Time::singleton().get_ticks_msec();
-                            let mut uploader = WorldUploader::new(
-                                prepared,
-                                &self.theme,
-                                catalog,
-                                self.rider_distance_m,
-                                self.view_distance_m,
-                            );
-                            uploader.prepared_road = self.pending_road.clone();
-                            self.phase = JobPhase::Uploading(Box::new(uploader));
-                        }
-                        Err(LoadError::Cancelled) => {
-                            return Err("Course load cancelled.".to_owned());
-                        }
-                        Err(LoadError::Failed(s)) => return Err(s),
+    /// Block until the worker finishes and `WorldUploader` exists. Does not upload.
+    pub fn block_until_uploading(&mut self, catalog: &Catalog) -> Result<(), String> {
+        catalog.prefetch_g4_spike();
+        match &mut self.phase {
+            JobPhase::Computing { rx, .. } => {
+                let msg = rx
+                    .recv()
+                    .map_err(|_| "World load worker stopped.".to_owned())?;
+                match msg {
+                    Ok((road, prepared, scenery_meta)) => {
+                        self.pending_road = road;
+                        self.stage.store(STAGE_UPLOADING, Ordering::Relaxed);
+                        self.upload_started_ms = Time::singleton().get_ticks_msec();
+                        let mut uploader = WorldUploader::new(
+                            prepared,
+                            scenery_meta,
+                            &self.theme,
+                            catalog,
+                            self.rider_distance_m,
+                            self.view_distance_m,
+                        );
+                        uploader.prepared_road = self.pending_road.clone();
+                        self.phase = JobPhase::Uploading(Box::new(uploader));
+                        Ok(())
                     }
-                }
-                JobPhase::Uploading(_) => {
-                    while let JobPhase::Uploading(uploader) = &mut self.phase {
-                        let done = uploader.step(catalog, u64::MAX);
-                        self.upload_frames += 1;
-                        if done {
-                            break;
-                        }
-                    }
-                    let upload_ms = Time::singleton()
-                        .get_ticks_msec()
-                        .saturating_sub(self.upload_started_ms);
-                    let total_ms = Time::singleton()
-                        .get_ticks_msec()
-                        .saturating_sub(self.started_ms);
-                    let bake_ms = self.upload_started_ms.saturating_sub(self.started_ms);
-                    let JobPhase::Uploading(mut uploader) =
-                        std::mem::replace(&mut self.phase, JobPhase::Done)
-                    else {
-                        return Err("World upload lost.".to_owned());
-                    };
-                    uploader.prepared_road = self.pending_road.take();
-                    return Ok(uploader.finish(
-                        self.source.clone(),
-                        self.theme.clone(),
-                        self.theme_name.clone(),
-                        self.theme_fallback,
-                        self.started_ms,
-                        bake_ms,
-                        upload_ms,
-                        total_ms,
-                        self.upload_frames,
-                    ));
-                }
-                JobPhase::Done => {
-                    return Err("World load already finished.".to_owned());
+                    Err(LoadError::Cancelled) => Err("Course load cancelled.".to_owned()),
+                    Err(LoadError::Failed(s)) => Err(s),
                 }
             }
+            JobPhase::Uploading(_) => Ok(()),
+            JobPhase::Done => Err("World load already finished.".to_owned()),
         }
+    }
+
+    pub fn flush_sync(mut self, catalog: &Catalog) -> Result<CompletedWorld, String> {
+        if let Err(err) = self.block_until_uploading(catalog) {
+            self.cancel_and_cleanup();
+            return Err(err);
+        }
+        if !matches!(self.phase, JobPhase::Uploading(_)) {
+            self.cancel_and_cleanup();
+            return Err("World upload lost.".to_owned());
+        }
+        while let JobPhase::Uploading(uploader) = &mut self.phase {
+            let done = uploader.step(catalog, u64::MAX);
+            self.upload_frames += 1;
+            if done {
+                break;
+            }
+        }
+        let upload_ms = Time::singleton()
+            .get_ticks_msec()
+            .saturating_sub(self.upload_started_ms);
+        let total_ms = Time::singleton()
+            .get_ticks_msec()
+            .saturating_sub(self.started_ms);
+        let bake_ms = self.upload_started_ms.saturating_sub(self.started_ms);
+        let JobPhase::Uploading(mut uploader) = std::mem::replace(&mut self.phase, JobPhase::Done)
+        else {
+            self.cancel_and_cleanup();
+            return Err("World upload lost.".to_owned());
+        };
+        uploader.prepared_road = self.pending_road.take();
+        Ok(uploader.finish(
+            self.source.clone(),
+            self.theme.clone(),
+            self.theme_name.clone(),
+            self.theme_fallback,
+            self.started_ms,
+            bake_ms,
+            upload_ms,
+            total_ms,
+            self.upload_frames,
+        ))
     }
 
     pub fn cancel_and_cleanup(self) {
         self.cancel.store(true, Ordering::Relaxed);
-        if let JobPhase::Uploading(uploader) = self.phase {
-            uploader.staging_world.free();
+        if let JobPhase::Uploading(mut uploader) = self.phase {
+            uploader.free_pending_tree_adds();
+            free_load_nodes(
+                uploader.staging_world,
+                uploader.parked_world_environment.take(),
+            );
         }
     }
+}
+
+pub(crate) fn free_load_nodes(
+    staging_world: Gd<Node3D>,
+    parked_world_environment: Option<Gd<WorldEnvironment>>,
+) {
+    if let Some(world_env) = parked_world_environment {
+        free_maybe_in_tree(world_env.upcast());
+    }
+    free_maybe_in_tree(staging_world.upcast());
+}
+
+fn free_maybe_in_tree(node: Gd<godot::classes::Node>) {
+    if node.is_inside_tree()
+        && let Some(mut parent) = node.get_parent()
+    {
+        parent.remove_child(&node);
+    }
+    node.free();
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -398,14 +449,14 @@ fn worker_local(
     view_distance_m: u16,
     cancel: &AtomicBool,
     progress: &AtomicU8,
-) -> Result<(Option<PreparedRoad>, PreparedWorld), LoadError> {
+) -> LoadWorkerResult {
     progress.store(LoadStage::Route as u8, Ordering::Relaxed);
     let road = prepare_road(choice, reversed, custom).map_err(LoadError::Failed)?;
     if cancel.load(Ordering::Relaxed) {
         return Err(LoadError::Cancelled);
     }
     progress.store(LoadStage::Terrain as u8, Ordering::Relaxed);
-    let world = if let Some(route) = road.endless_route() {
+    let (world, scenery_meta) = if let Some(route) = road.endless_route() {
         let prepared = prepare_endless_world(
             route,
             theme,
@@ -415,13 +466,17 @@ fn worker_local(
             cancel,
             progress,
         )?;
-        PreparedWorld::Endless(Box::new(prepared))
+        (PreparedWorld::Endless(Box::new(prepared)), None)
     } else {
         let course = Arc::new(road.course().expect("closed course").clone());
         let prepared = prepare_closed_world(course, theme, textured, cancel, progress)?;
-        PreparedWorld::Closed(Box::new(prepared))
+        let scenery_meta = upload::build_closed_scenery_meta(&prepared);
+        (
+            PreparedWorld::Closed(Box::new(prepared)),
+            Some(scenery_meta),
+        )
     };
-    Ok((Some(road), world))
+    Ok((Some(road), world, scenery_meta))
 }
 
 fn worker_room(
@@ -430,10 +485,15 @@ fn worker_room(
     textured: bool,
     cancel: &AtomicBool,
     progress: &AtomicU8,
-) -> Result<(Option<PreparedRoad>, PreparedWorld), LoadError> {
+) -> LoadWorkerResult {
     progress.store(LoadStage::Terrain as u8, Ordering::Relaxed);
     let prepared = prepare_closed_world(course, theme, textured, cancel, progress)?;
-    Ok((None, PreparedWorld::Closed(Box::new(prepared))))
+    let scenery_meta = upload::build_closed_scenery_meta(&prepared);
+    Ok((
+        None,
+        PreparedWorld::Closed(Box::new(prepared)),
+        Some(scenery_meta),
+    ))
 }
 
 enum ClosedStep {
@@ -452,6 +512,8 @@ enum EndlessStep {
 
 struct WorldUploader {
     staging_world: Gd<Node3D>,
+    parked_world_environment: Option<Gd<WorldEnvironment>>,
+    pending_tree_adds: VecDeque<(Gd<Node>, Gd<Node>)>,
     theme: Theme,
     terrain_group: Gd<Node3D>,
     landmark_stream: Option<LandmarkStream>,
@@ -506,6 +568,7 @@ struct EndlessUpload {
 impl WorldUploader {
     fn new(
         prepared: PreparedWorld,
+        scenery_meta: Option<upload::ClosedSceneryMeta>,
         theme: &Theme,
         catalog: &Catalog,
         rider_distance_m: f64,
@@ -514,8 +577,11 @@ impl WorldUploader {
         let mut staging_world = Node3D::new_alloc();
         staging_world.set_name("WorldStaging");
         build_environment(&mut staging_world, theme, catalog);
+        let parked_world_environment = park_staging_world_environment(&mut staging_world);
+        attach_pipeline_warmup(&mut staging_world, theme);
+        staging_world.set_visible(false);
 
-        match prepared {
+        let mut uploader = match prepared {
             PreparedWorld::Closed(closed) => {
                 if let Some(mut atmosphere) =
                     staging_world.try_get_node_as::<super::atmosphere::Atmosphere>("Atmosphere")
@@ -546,7 +612,7 @@ impl WorldUploader {
                 planner.seed_loaded_subset(&primed_coords);
                 let landmark_meta = LandmarkStream::build_meta(&closed);
                 let landmark_tasks = Vec::new();
-                let scenery_meta = upload::build_closed_scenery_meta(&closed);
+                let scenery_meta = scenery_meta.expect("closed scenery meta");
                 let scenery_tasks = upload::closed_scenery_tasks_for_window(
                     &closed,
                     &scenery_meta,
@@ -560,6 +626,8 @@ impl WorldUploader {
                 let sample_count = closed.samples.len();
                 Self {
                     staging_world,
+                    parked_world_environment,
+                    pending_tree_adds: VecDeque::new(),
                     theme: theme.clone(),
                     terrain_group,
                     landmark_stream: Some(landmark_stream),
@@ -622,6 +690,8 @@ impl WorldUploader {
 
                 Self {
                     staging_world,
+                    parked_world_environment,
+                    pending_tree_adds: VecDeque::new(),
                     theme: theme.clone(),
                     terrain_group: chunk_root.clone(),
                     landmark_stream: None,
@@ -651,7 +721,9 @@ impl WorldUploader {
                     view_distance_m,
                 }
             }
-        }
+        };
+        uploader.pending_tree_adds = stash_incremental_attach(&mut uploader.staging_world);
+        uploader
     }
 
     fn progress_percent(&self) -> u8 {
@@ -669,11 +741,35 @@ impl WorldUploader {
         .min(self.total_steps);
     }
 
+    fn free_pending_tree_adds(&mut self) {
+        for (child, _) in self.pending_tree_adds.drain(..) {
+            free_maybe_in_tree(child);
+        }
+    }
+
+    fn attach_one_pending_child(&mut self) -> bool {
+        let Some((child, mut parent)) = self.pending_tree_adds.pop_front() else {
+            return false;
+        };
+        parent.add_child(&child);
+        true
+    }
+
     fn step(&mut self, catalog: &Catalog, budget_us: u64) -> bool {
         if budget_us == u64::MAX {
             catalog.begin_upload_step_unlimited();
         } else {
             catalog.begin_upload_step(1);
+        }
+        if self.attach_one_pending_child() {
+            if self.pending_tree_adds.is_empty()
+                && let Some(mut atmosphere) = self
+                    .staging_world
+                    .try_get_node_as::<super::atmosphere::Atmosphere>("Atmosphere")
+            {
+                atmosphere.bind_mut().warm_hidden_precip();
+            }
+            return false;
         }
         let start = Time::singleton().get_ticks_usec();
         loop {
@@ -1029,6 +1125,7 @@ impl WorldUploader {
 
         CompletedWorld {
             staging_world: self.staging_world,
+            parked_world_environment: self.parked_world_environment,
             source,
             prepared_road: self.prepared_road,
             theme,
@@ -1043,6 +1140,55 @@ impl WorldUploader {
             scenic_spots,
             scene_field,
         }
+    }
+}
+
+fn park_staging_world_environment(staging: &mut Gd<Node3D>) -> Option<Gd<WorldEnvironment>> {
+    let world_env = staging.try_get_node_as::<WorldEnvironment>("WorldEnvironment")?;
+    staging.remove_child(&world_env);
+    Some(world_env)
+}
+
+fn attach_pipeline_warmup(staging: &mut Gd<Node3D>, theme: &Theme) {
+    let spray = super::water::build_waterfall_spray_warmup(theme);
+    staging.add_child(&spray);
+    upload::attach_tunnel_lantern_warmup(staging);
+}
+
+fn stash_incremental_attach(staging: &mut Gd<Node3D>) -> VecDeque<(Gd<Node>, Gd<Node>)> {
+    let mut pending = VecDeque::new();
+    let staging_node = staging.clone().upcast::<Node>();
+    if let Some(mut atmosphere) = staging.try_get_node_as::<Node>("Atmosphere") {
+        stash_children(&mut atmosphere, &mut pending);
+    }
+    if let Some(mut spray) = staging.try_get_node_as::<Node>("WaterfallSprayWarmup") {
+        stash_children(&mut spray, &mut pending);
+    }
+    let mut roots = Vec::new();
+    for index in 0..staging.get_child_count() {
+        if let Some(child) = staging.get_child(index) {
+            roots.push(child);
+        }
+    }
+    let mut staged = VecDeque::new();
+    for child in roots {
+        staging.remove_child(&child);
+        staged.push_back((child, staging_node.clone()));
+    }
+    staged.append(&mut pending);
+    staged
+}
+
+fn stash_children(parent: &mut Gd<Node>, pending: &mut VecDeque<(Gd<Node>, Gd<Node>)>) {
+    let mut kids = Vec::new();
+    for index in 0..parent.get_child_count() {
+        if let Some(child) = parent.get_child(index) {
+            kids.push(child);
+        }
+    }
+    for child in kids {
+        parent.remove_child(&child);
+        pending.push_back((child, parent.clone()));
     }
 }
 
