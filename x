@@ -16,6 +16,7 @@ source "$ROOT/tools/godot-env.sh"
 
 IMAGE=${IMAGE:-penguin-pass-toolbox}
 CARGO_VOLUME=penguin-pass-cargo
+CARGO_GIT_VOLUME=penguin-pass-git
 PROFILE=${PROFILE:-debug}
 CRATE=${CRATE:-}
 STEAM=${STEAM:-}
@@ -49,6 +50,7 @@ run_cargo() {
     podman run --rm \
         -v "$cargo_root:/src" \
         -v "${CARGO_VOLUME}:/usr/local/cargo/registry" \
+        -v "${CARGO_GIT_VOLUME}:/usr/local/cargo/git" \
         -w /src \
         -e CARGO_HOME=/usr/local/cargo \
         -e CARGO_TERM_COLOR=always \
@@ -694,7 +696,9 @@ cmd_package() {
 # Version is [workspace.package] version in the root Cargo.toml.
 # Cargo.lock is refreshed with `cargo update --workspace --offline`, which
 # rewrites workspace packages and leaves registry crates that are already
-# locked. The metainfo release element is stamped by the Flatpak workflow.
+# locked. Git dependencies such as gdext need the persisted
+# `/usr/local/cargo/git` volume. The metainfo release element is stamped by
+# the Flatpak workflow.
 release_current_version() {
     local file=$1
     awk '

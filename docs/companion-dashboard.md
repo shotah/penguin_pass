@@ -110,6 +110,7 @@ devices on the LAN. From the repo root:
 podman run --rm \
   -v "$PWD:/src" \
   -v penguin-pass-cargo:/usr/local/cargo/registry \
+  -v penguin-pass-git:/usr/local/cargo/git \
   -w /src \
   -e CARGO_HOME=/usr/local/cargo \
   -e CARGO_TERM_COLOR=always \

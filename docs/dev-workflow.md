@@ -89,7 +89,7 @@ CI calls the same `./x` subcommands as a local checkout. `PP_NATIVE=1` is the on
 | `./x test-integration` plus `cargo test --workspace --doc` | `integration-tests` | Rust integration & doc tests |
 | `GODOT=/path/to/godot ./x smoke` | `smoke` | Godot headless smoke test (after `./x build`) |
 
-On this machine, leave `PP_NATIVE` unset. `./x` then uses the `penguin-pass-toolbox` image. A missing image fails with `error: toolbox image 'penguin-pass-toolbox' is not built. Run ./x toolbox`.
+On this machine, leave `PP_NATIVE` unset. `./x` then uses the `penguin-pass-toolbox` image. A missing image fails with `error: toolbox image 'penguin-pass-toolbox' is not built. Run ./x toolbox`. The toolbox keeps crates.io downloads in the `penguin-pass-cargo` volume and git checkouts, including the gdext pin, in the `penguin-pass-git` volume.
 
 ## Visual verification screenshots
 

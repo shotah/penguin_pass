@@ -46,7 +46,9 @@ The version files are still unchanged. `--dry-run` does not ask.
 It then sets `version` under `[workspace.package]` in the root
 `Cargo.toml` and runs `cargo update --workspace --offline`. That
 rewrites the workspace crates in `Cargo.lock` and leaves registry
-crates that are already locked. Those two files are the version. The
+crates that are already locked. Git dependencies need the toolbox
+`penguin-pass-git` volume, filled by an earlier online `./x build`.
+Those two files are the version. The
 Flatpak metainfo is not edited here. The workflow stamps its
 `<release>` from the tag on a numbered release, from the Cargo version
 plus the short commit on a push to `main`, or from `Cargo.toml` alone

@@ -45,8 +45,8 @@ RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs \
     && gcc --version \
     && pkg-config --modversion dbus-1
 
-# Registry cache is a named volume mounted here at run time. The cargo
-# and rustup shims stay in the image, above this directory.
-RUN mkdir -p /usr/local/cargo/registry
+# Registry and git caches are named volumes mounted here at run time. The
+# cargo and rustup shims stay in the image, above these directories.
+RUN mkdir -p /usr/local/cargo/registry /usr/local/cargo/git
 
 WORKDIR /src
