@@ -92,6 +92,7 @@ impl LandmarkStream {
             site,
             index,
             &prepared.field,
+            &prepared.ground_plan,
             theme,
             catalog,
         );

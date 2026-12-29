@@ -1,0 +1,94 @@
+# Penguin Pass settings
+#
+# Masses are kilograms. ftp_w is watts. trainer_difficulty is the fraction
+# of the real road grade sent to the trainer (0.0 to 1.0). On-screen speed
+# always uses the real grade. This only scales what the legs feel.
+# dashboard_port is a TCP port from 1024 to 65535.
+# control_trainer: when false, the game only reads the trainer and never sends grade.
+# Delete last_trainer_id to forget the remembered trainer.
+# course: "penguin_pass", or { terrain = "desert", distance_km = 10, seed = 7 }.
+# terrain is flat, rolling, mountain, or desert. A missing course is Penguin Pass.
+# A saved course that cannot be built falls back to Penguin Pass.
+# course_reversed: when true, that course is ridden backward. Missing loads as false.
+# view_distance_m is how far terrain stays loaded around the rider, from 512
+# to 2560 metres in steps of 128. Missing loads as 1024.
+# music_volume, ambient_volume, effects_volume, and announcer_volume are 0 to 100.
+# music_folder is the player's own folder of music files.
+# rider_breathing: when true, a quiet breath follows the effort. Off when missing.
+# announcer is off, male, male_reduced, female, or female_reduced. Male when missing.
+# announcer_volume is the coach voice level. Missing loads as 95.
+# Delete music_folder to choose no folder. A folder that is not on disk is kept.
+# rider is the on-screen rider name, such as nils or sigrid. Unknown names are kept.
+# zwift_controllers: when true, the game looks for Zwift controllers.
+# openbikecontrol: when true, the game looks for OpenBikeControl remotes.
+# heart_rate_id and heart_rate_name remember a heart-rate strap. Delete them to forget it.
+# rides_folder is where FIT ride files are written. Delete it to use a rides folder
+# next to the settings file.
+# arcade: when true (the default), the ride has fish and powerups.
+# ghost: when true (the default), the ride shows the stored ghost. Recording continues either way.
+# minimap: when true (the default), the ride HUD shows the corner course map. Off hides only the map.
+# taa: when true, Forward+ uses temporal anti-aliasing. Off when missing. The Mobile renderer ignores it.
+# msaa: 3D MSAA samples, 0 (off), 2, 4, or 8. Missing or unknown loads as 2.
+# scale_3d: native, ultra_quality, quality, balanced, or performance. Missing or unknown loads as native.
+# Native keeps the 3D buffer at full resolution. Other values undersample 3D. The HUD stays native.
+# kit is default, or a kit id such as kit-sunrise. Missing or blank loads as default.
+# time_of_day is auto, day, dawn, sunset, or night. Missing loads as auto.
+# weather is clear, auto, light-clouds, cloudy, heavy-clouds, rain, snow, or fog. Missing loads as clear.
+# bots_count is how many computer riders to put on the road, from 0 to 24. 0 turns them off.
+# bot_riders is classic or all. classic keeps the grounded human peloton. all mixes in unlockable riders.
+# bot_power_pct trims computer-rider watts relative to your FTP and mass. 100 matches the pack to your FTP. Range 1 to 100; default 50.
+# bike is the cosmetic frame id: all-rounder, aero, gravel, classic-steel, or tt.
+# strava_auto_upload: when true (the default), a saved ride is sent to Strava if the rider is connected.
+# display_name is the name other riders see. Blank or missing stays empty.
+# share_heart: when true, heart rate is sent to other riders. Off when missing.
+# resting_hr_bpm, max_hr_bpm, and lthr_bpm personalize heart-rate zones. Omit when unknown.
+# resting_hr_bpm is 30 to 110. max_hr_bpm is 120 to 230. lthr_bpm is 100 to 215.
+# cast_quality is 1080p or 720p for Google Cast TV streaming. Missing loads as 1080p.
+# cast_delay_s delays trainer grades during Google Cast only (0 to 12 seconds, 0 is off).
+# wheel_circumference_m turns CSC wheel revolutions into trainer speed and distance.
+# Missing loads as 2.105 m (700×25). Range 1.5 to 2.6 m.
+
+rider_mass_kg = 75.0
+bike_mass_kg = 9.0
+wheel_circumference_m = 2.1050000190734863
+ftp_w = 200
+trainer_difficulty = 0.5
+dashboard_enabled = true
+dashboard_port = 7878
+cast_quality = "1080p"
+cast_delay_s = 0.0
+fullscreen = true
+view_distance_m = 1024
+control_trainer = true
+course_reversed = false
+music_volume = 60
+ambient_volume = 60
+effects_volume = 60
+announcer_volume = 95
+rider_breathing = false
+announcer = "male"
+rider = "nils"
+zwift_controllers = false
+openbikecontrol = false
+arcade = true
+ghost = true
+minimap = true
+taa = false
+msaa = 2
+scale_3d = "native"
+kit = "default"
+time_of_day = "auto"
+weather = "clear"
+bots_count = 8
+bot_riders = "classic"
+bot_power_pct = 50
+bike = "all-rounder"
+strava_auto_upload = true
+display_name = ""
+share_heart = false
+
+[course]
+terrain = "rolling"
+distance_km = 10
+seed = 7
+kind = "trail"

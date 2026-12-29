@@ -108,14 +108,56 @@ fn stylized_road_material(
     material
 }
 
-/// Town cobble carriageway with granite kerbs and gravel shoulders.
-pub fn road_cobble_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
-    stylized_road_material(catalog, 0, "road_cobble")
+fn verge_ground_color(theme: &crate::theme::Theme) -> [f32; 3] {
+    let base = theme
+        .ground
+        .first()
+        .map(|layer| layer.color)
+        .unwrap_or(theme.verge_color);
+    let mix = |a: [f32; 3], b: [f32; 3], t: f32| {
+        [
+            a[0] + (b[0] - a[0]) * t,
+            a[1] + (b[1] - a[1]) * t,
+            a[2] + (b[2] - a[2]) * t,
+        ]
+    };
+    match theme.ground_style.as_str() {
+        "desert_sand" => base,
+        "farmland_crops" => mix(theme.verge_color, base, 0.25),
+        "jungle_canopy" => mix(base, [0.231, 0.478, 0.278], 0.25),
+        _ => mix(base, [0.43, 0.55, 0.28], 0.40),
+    }
 }
 
-/// Brick-paved town street with kerbs and gravel shoulders.
-pub fn road_brick_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
-    stylized_road_material(catalog, 1, "road_brick")
+fn set_stylized_verge(material: &mut Gd<ShaderMaterial>, theme: &crate::theme::Theme) {
+    material.set_shader_parameter(
+        "verge_color",
+        &crate::theme::rgb(theme.verge_color).to_variant(),
+    );
+    material.set_shader_parameter(
+        "verge_ground_color",
+        &crate::theme::rgb(verge_ground_color(theme)).to_variant(),
+    );
+}
+
+/// Town cobble carriageway with granite kerbs and a soft biome-matched verge.
+pub fn road_cobble_material(
+    catalog: &crate::assets::Catalog,
+    theme: &crate::theme::Theme,
+) -> Gd<ShaderMaterial> {
+    let mut material = stylized_road_material(catalog, 0, "road_cobble");
+    set_stylized_verge(&mut material, theme);
+    material
+}
+
+/// Brick-paved town street with stone kerbs and a soft biome-matched verge.
+pub fn road_brick_material(
+    catalog: &crate::assets::Catalog,
+    theme: &crate::theme::Theme,
+) -> Gd<ShaderMaterial> {
+    let mut material = stylized_road_material(catalog, 1, "road_brick");
+    set_stylized_verge(&mut material, theme);
+    material
 }
 
 /// Full-width compacted gravel road with twin wheel tracks.

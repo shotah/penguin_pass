@@ -190,6 +190,8 @@ pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit
                 crowds::spawn_village_crowd(
                     placer.root,
                     placer.field,
+                    placer.ground_plan,
+                    placer.course.is_trail(),
                     placer.site,
                     placer.catalog,
                     CrowdClimate::for_theme(placer.theme, placer.site.ground_y),

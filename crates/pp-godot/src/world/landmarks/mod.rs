@@ -384,16 +384,27 @@ pub(crate) fn landmark_pad_radius_m(id: &str) -> Option<f32> {
 }
 
 /// One landmark site for incremental staging upload.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_site(
     group: &mut Gd<Node3D>,
     course: &Course,
     site: &PlacedLandmark,
     index: usize,
     field: &Field,
+    ground_plan: &pp_world::GroundPlan,
     theme: &Theme,
     catalog: &Catalog,
 ) {
-    compose::spawn_one(group, course, site, index, field, theme, catalog);
+    compose::spawn_one(
+        group,
+        course,
+        site,
+        index,
+        field,
+        ground_plan,
+        theme,
+        catalog,
+    );
     godot_print!(
         "PENGUIN_PASS_LANDMARK id={} dist={:.0} x={:.1} z={:.1} yaw={:.2}",
         site.id,

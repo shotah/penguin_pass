@@ -7,14 +7,16 @@ use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::{Course, CrowdDensity};
 use pp_world::{
-    ClimbCueKind, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant, PlacedLandmark,
-    plan_climb_cues, sustained_climb_spans,
+    ClimbCueKind, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant, GroundPlan,
+    PlacedLandmark, plan_climb_cues, sustained_climb_spans,
 };
+
+use super::terrain::{Field, drawn_terrain_y};
 
 use crate::assets::{Catalog, NamedPart, PartProp};
 use crate::road::flat_right;
 use crate::theme::Theme;
-use crate::world::terrain::{Field, crossing_travel_spans};
+use crate::world::terrain::crossing_travel_spans;
 
 /// Maximum camera distance (metres) at which a crowd group ticks its animation.
 const CROWD_TICK_DISTANCE_M: f32 = 165.0;
@@ -27,6 +29,9 @@ const MAX_ROADSIDE_POCKETS: usize = 18;
 
 /// Minimum separation between two roadside cheer pockets, in metres.
 const MIN_POCKET_SEPARATION_M: f64 = 220.0;
+
+/// Sink fan soles slightly into the drawn terrain mesh.
+const FAN_SOLE_SINK_M: f32 = 0.03;
 
 /// Cached 7-part articulated glTF meshes for all [`FanVariant`] archetypes.
 pub(crate) struct FanMeshSet {
@@ -364,6 +369,7 @@ pub(crate) fn spawn_course_crowds(
     parent: &mut Gd<Node3D>,
     course: &Course,
     field: &Field,
+    ground_plan: &GroundPlan,
     theme: &Theme,
     catalog: &Catalog,
 ) {
@@ -410,6 +416,8 @@ pub(crate) fn spawn_course_crowds(
                 if let Some(p) = try_roadside_fan(
                     course,
                     field,
+                    ground_plan,
+                    trail,
                     theme,
                     start_origin,
                     dist,
@@ -436,6 +444,8 @@ pub(crate) fn spawn_course_crowds(
                 if let Some(p) = try_roadside_fan(
                     course,
                     field,
+                    ground_plan,
+                    trail,
                     theme,
                     start_origin,
                     dist,
@@ -495,6 +505,8 @@ pub(crate) fn spawn_course_crowds(
                 &mut root,
                 course,
                 field,
+                ground_plan,
+                trail,
                 theme,
                 &crossings,
                 &meshes,
@@ -530,6 +542,8 @@ pub(crate) fn spawn_course_crowds(
                 &mut root,
                 course,
                 field,
+                ground_plan,
+                trail,
                 theme,
                 &crossings,
                 &meshes,
@@ -559,6 +573,8 @@ fn spawn_roadside_pocket(
     root: &mut Gd<Node3D>,
     course: &Course,
     field: &Field,
+    ground_plan: &GroundPlan,
+    trail: bool,
     theme: &Theme,
     crossings: &[(f64, f64)],
     meshes: &FanMeshSet,
@@ -621,6 +637,8 @@ fn spawn_roadside_pocket(
         let fan = try_roadside_fan(
             course,
             field,
+            ground_plan,
+            trail,
             theme,
             origin,
             dist,
@@ -634,6 +652,8 @@ fn spawn_roadside_pocket(
             try_roadside_fan(
                 course,
                 field,
+                ground_plan,
+                trail,
                 theme,
                 origin,
                 dist,
@@ -681,9 +701,12 @@ fn too_close_to_existing(dist: f64, placed: &[f64]) -> bool {
 }
 
 /// Spawn cheerful villagers along a village landmark's central lane beside the fountain.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_village_crowd(
     parent: &mut Gd<Node3D>,
     field: &Field,
+    ground_plan: &GroundPlan,
+    trail: bool,
     site: &PlacedLandmark,
     catalog: &Catalog,
     climate: CrowdClimate,
@@ -706,7 +729,8 @@ pub(crate) fn spawn_village_crowd(
         if !super::landmarks::child_clears_road(field, wx, wz, 0.8) {
             continue;
         }
-        let ly = field.height(wx, wz) - 0.03 - site.ground_y;
+        let ly =
+            drawn_terrain_y(field, ground_plan, wx, wz, trail) - FAN_SOLE_SINK_M - site.ground_y;
         // Face inward toward the central lane and fountain at (0, 4).
         let target_z = lz * 0.5 + 2.0;
         let dx = -lx;
@@ -726,8 +750,15 @@ pub(crate) fn spawn_village_crowd(
 }
 
 /// Spawn four cheering spectators flanking a segment finish gantry in arch-local space.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_finish_arch_crowd(
     parent: &mut Gd<Node3D>,
+    field: &Field,
+    ground_plan: &GroundPlan,
+    trail: bool,
+    arch_origin: Vector3,
+    arch_right: Vector3,
+    arch_forward: Vector3,
     meshes: &FanMeshSet,
     climate: CrowdClimate,
     seed: u64,
@@ -738,10 +769,14 @@ pub(crate) fn spawn_finish_arch_crowd(
     let mut placements = Vec::with_capacity(SPOTS.len());
 
     for &(lx, lz) in &SPOTS {
+        let wx = arch_origin.x + arch_right.x * lx - arch_forward.x * lz;
+        let wz = arch_origin.z + arch_right.z * lx - arch_forward.z * lz;
+        let world_y = drawn_terrain_y(field, ground_plan, wx, wz, trail) - FAN_SOLE_SINK_M;
+        let ly = world_y - arch_origin.y;
         let dx = -lx;
         let dz = -lz;
         let yaw = (-dx).atan2(-dz) + rng.range_f32(-0.18, 0.18);
-        placements.push(make_fan_placement(lx, -0.02, lz, yaw, climate, &mut rng));
+        placements.push(make_fan_placement(lx, ly, lz, yaw, climate, &mut rng));
     }
 
     spawn_crowd_group(
@@ -758,6 +793,8 @@ pub(crate) fn spawn_finish_arch_crowd(
 fn try_roadside_fan(
     course: &Course,
     field: &Field,
+    ground_plan: &GroundPlan,
+    trail: bool,
     theme: &Theme,
     origin: Vector3,
     dist: f64,
@@ -801,8 +838,8 @@ fn try_roadside_fan(
         return None;
     }
 
-    let wy = field.height(wx, wz) - 0.03;
-    let climate = CrowdClimate::for_theme(theme, wy);
+    let wy = drawn_terrain_y(field, ground_plan, wx, wz, trail) - FAN_SOLE_SINK_M;
+    let climate = CrowdClimate::for_theme(theme, wy + FAN_SOLE_SINK_M);
     let dx = pos[0] - wx;
     let dz = pos[2] - wz;
     let base_yaw_rad = (-dx).atan2(-dz) + rng.range_f32(-0.22, 0.22);

@@ -5,7 +5,7 @@ use godot::classes::{Label3D, Mesh, MeshInstance3D, Node3D};
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_session::{SegmentInfo, SegmentKind};
-use pp_world::{ClimbCue, ClimbCueKind, plan_climb_cues};
+use pp_world::{ClimbCue, ClimbCueKind, Field, GroundPlan, plan_climb_cues};
 
 use crate::assets::Catalog;
 use crate::road::flat_right;
@@ -46,11 +46,18 @@ impl Banners {
     }
 
     /// Rebuild when the segment list changes. Laps have no arch.
-    pub fn sync(&mut self, segments: &[SegmentInfo], course: &pp_course::Course) {
+    pub fn sync(
+        &mut self,
+        segments: &[SegmentInfo],
+        course: &pp_course::Course,
+        terrain: Option<(&Field, &GroundPlan)>,
+    ) {
+        let terrain_ready = u8::from(terrain.is_some());
         let key = format!(
-            "{}:{}:{}",
+            "{}:{}:{}:{}",
             course.theme(),
             course.is_reversed(),
+            terrain_ready,
             segments
                 .iter()
                 .map(|segment| {
@@ -101,8 +108,8 @@ impl Banners {
                 None => segment.name.to_uppercase(),
             };
             let banner = format!("{title}\n{}", format_banner_length_m(len_m));
-            self.arch(course, segment.start_m, Some(&banner), false);
-            self.arch(course, segment.end_m, None, true);
+            self.arch(course, segment.start_m, Some(&banner), false, terrain);
+            self.arch(course, segment.end_m, None, true, terrain);
         }
 
         let crossings = crossing_travel_spans(course);
@@ -127,6 +134,7 @@ impl Banners {
         distance_m: f64,
         name: Option<&str>,
         chequer: bool,
+        terrain: Option<(&Field, &GroundPlan)>,
     ) {
         let position = course.position_at(distance_m);
         let tangent = course.tangent_at(distance_m);
@@ -173,11 +181,22 @@ impl Banners {
             );
         }
 
-        if chequer {
+        if chequer && let Some((field, ground_plan)) = terrain {
             let (theme, _) = crate::theme::load_named(course.theme());
             let climate = pp_world::CrowdClimate::for_theme(&theme, position[1]);
             let seed = distance_m.to_bits().wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4152_4348;
-            crate::world::crowds::spawn_finish_arch_crowd(&mut node, &self.fans, climate, seed);
+            crate::world::crowds::spawn_finish_arch_crowd(
+                &mut node,
+                field,
+                ground_plan,
+                course.is_trail(),
+                origin,
+                right,
+                forward,
+                &self.fans,
+                climate,
+                seed,
+            );
         }
 
         self.root.add_child(&node);

@@ -114,8 +114,11 @@ ribbons with exact flush endpoints plus a `0.28 m` under-deck tuck (`-2.5 cm`)
 so no daylight or water seam can open between the asphalt and deck. On
 `CourseKind::Road` routes, `surfaces` spans paint
 the same 7.2 m ribbon directly: `cobblestones-hard` / `cobblestones-soft` and
-`brick-road` use a 4.8 m textured carriageway with granite kerbs and gravel
-shoulders; `gravel` and `off-road` fill the full tread with the matching
+`brick-road` use a 4.8 m textured carriageway with dressed stone kerbs and a
+calm, low-frequency painterly verge tinted from the active theme's `verge_color`
+and base ground colour (world-space noise synced with the terrain shader's
+roadside verge rather than tiled gravel); `gravel` and `off-road` fill the full
+tread with the matching
 CC0 stylized textures from `godot/assets/penguin-pass/textures/road_*.png`.
 Smooth pavement and gaps without a span still use the asphalt shader.
 On smooth asphalt only, `smoothed_road_bank_rad` tilts the ribbon cross-section
@@ -409,7 +412,11 @@ riders while distance-culling ticks beyond 165 m. Roadside cheering fan crowds
 `pp_fan_cyclist_offbike`, and `pp_fan_tourist`) line the
 start/finish arch, segment finish arches, village lanes, and sprinkled roadside
 cheer pockets along climbs and crests, waving, clapping, and tracking passing
-riders while distance-culling ticks beyond 165 m. A vista sits ahead of a bend, on the outside, past the
+riders while distance-culling ticks beyond 165 m. Each fan stands on the drawn
+terrain chunk triangle from `pp_world_mesh::terrain::drawn_terrain_y` (the same
+split and near-road subdivisions as `build_chunk_mesh`, including trail tread
+sink), with soles sunk about `3 cm` below that surface; fans stay upright and
+are not tilted to match slope. A vista sits ahead of a bend, on the outside, past the
 apex. A roadside site is 13 to 26 m from the centreline. A crest site is what
 the road climbs toward. Something that spans the road (`arch` in desert) stands
 on the centreline, past the first 700 m, so the rider goes through it. Trees,
