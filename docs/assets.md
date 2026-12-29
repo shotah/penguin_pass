@@ -92,13 +92,29 @@ credits and the Steam page.
 | Penguin Pass shrubs (`pp_bush_forest`, `pp_bush_desert`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bush.py` | One sage mesh. Forest is a darker green, desert is pale gray-green |
 | Penguin Pass wheat (`pp_wheat`) | Penguin Pass | CC0 1.0 | `tools/models/pp_wheat.py` | Six gold stalks and one ear each, for a field of copies |
 | Penguin Pass bridge (`pp_bridge`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge.py` | Ridable alpine stone-arch bridge (radial voussoirs, entrance piers, flush timber deck & wheel-guard curbs). Penguin Pass at 80 m for 11.6 m |
+| Penguin Pass half-span bridge (`pp_bridge_half`) | Penguin Pass | CC0 1.0 | `tools/models/pp_bridge_half.py` | Half-span ridable alpine stone-arch closer (5.8 m span, 6.4 m clear roadway, flush 2.15 m deck). Overlap a neighbour by about 0.6 m; reuses `bridge_stone.png` and `bridge_plank.png` |
 | Penguin Pass avalanche gallery & rock tunnel (`pp_avalanche_gallery_bay`, `pp_rock_tunnel_bay`, `pp_rock_tunnel_portal`) | Penguin Pass | CC0 1.0 | `tools/models/pp_gallery.py` | Modular 8 m alpine avalanche snow-shed bays, 8 m stone barrel-vault tunnel bays with warm amber sconces, and 4 m carved stone portals (`−3.0 m` buried skirts), reusing `bridge_stone.png`, `bridge_plank.png`, and `rock_granite.png` |
 | Penguin Pass water kit (`pp_pond`, `pp_creek`, `pp_waterfall`) | Penguin Pass | CC0 1.0 | `tools/models/pp_water.py` | Snappable alpine tarn, 8 m bridge-clearing creek segment, and 4 m drop cliff waterfall sharing `rock_granite.png`, `water_creek.png`, and `water_fall.png` |
 | Penguin Pass hut (`pp_hut`) | Penguin Pass | CC0 1.0 | `tools/models/pp_hut.py` | Alpine refuge hut on Penguin Pass at 170 m, stone walls, gable roof, door and window timber |
 | Barlow Semi Condensed 1.408 (Medium, SemiBold, Bold) | Jeremy Tribby and The Barlow Project Authors | SIL OFL 1.1 | https://github.com/jpt/barlow | All interface text and numbers |
 | Zen Theme | beardalaxy, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/zen-theme | Title-screen music |
 | Cyber March | iamoneabe, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/cyber-march | Ride music |
-| Bathing in the sun electronic, Pro Sensory, Rocking the Synth Machine, Forever, Intense Fight | Pro Sensory, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/bathing-in-the-sun-electronic | Ride music |
+| Bathing in the sun electronic, Pro Sensory, Rocking the Synth Machine, Forever, Intense Fight, On The Road Again | Pro Sensory, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/bathing-in-the-sun-electronic | Ride music |
+| Awake!, Battle Theme A, Battle Theme B, Crystal Cave, Town Theme RPG | cynicmusic, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/awake-megawall-10 | Ride music |
+| Bossa Nova, Cyberpunk Moonlight Sonata | Joth, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/bossa-nova | Ride music |
+| The Field Of Dreams | pauliuw, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/the-field-of-dreams | Ride music |
+| My Very Own Dead Ship, Observing the Star, Galactic Temple | yd, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/background-space-track | Ride music |
+| Cave Theme | Brandon75689, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/cave-theme | Ride music |
+| Tragic Ambient Main Menu | brandon75689, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/tragic-ambient-main-menu | Ride music |
+| Snowfall | Kistol, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/snowfall | Ride music |
+| Banana Track | skrjablin, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/banana-track | Ride music |
+| Bouncy Tune | Ado, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/bouncy-tune | Ride music |
+| Chase! | Wolfgang_, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/chase | Ride music |
+| Darkness Road | MintoDog, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/darkness-roadremake | Ride music |
+| Flowerbed Fields | Zane Little Music, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/flowerbed-fields-loop | Ride music |
+| Honey Bear | TinyWorlds, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/honey-bear | Ride music |
+| Outer Space Loop | wipics, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/outer-space-loop | Ride music |
+| Second Cruise | congusbongus, via OpenGameArt | CC0 1.0 | https://opengameart.org/content/second-cruise | Ride music |
 | Godot Engine logo (`docs/img/logos/godot/`) | Andrea Calabró / Godot Engine | CC BY 4.0 | https://godotengine.org/press/ | README and launch posts. Official files, unmodified. Credit: Godot Engine logo by Andrea Calabró, CC BY 4.0. Does not imply endorsement. |
 | Rust logo (`docs/img/logos/rust/`) | The Rust Project Developers | CC BY 4.0 | https://github.com/rust-lang/rust-artwork/tree/main/logo | README and launch posts. Official files, unmodified. Credit: Rust logo by The Rust Project Developers, CC BY 4.0. Does not imply endorsement. |
 | Penguin Pass coach voice (`godot/assets/sfx/voice/`) | Google Gemini TTS, prompts by Penguin Pass | Gemini API generated audio; not CC0 | https://ai.google.dev/gemini-api/terms | Male Puck and female Zephyr ride announcer clips. Credit Gemini TTS as the source. Does not imply endorsement. |
@@ -234,7 +250,10 @@ Farmland places copies in patches beside the road, about 90 m of wheat
 and then open ground, scaled up so the heads read as a field. All Quaternius
 rocks, pebbles, and conifers are removed. `pp_bridge` is a short stone arch with a plank deck, from
 `tools/models/pp_bridge.py`. Penguin Pass places it at the 80 m crossing for
-11.6 m. `pp_hut` is an alpine stone refuge from `tools/models/pp_hut.py` (about
+11.6 m. `pp_bridge_half` (`tools/models/pp_bridge_half.py`) is the matching
+5.8 m half-span closer: same 6.4 m clear roadway and 2.15 m flush timber deck,
+with both ends kept flush so leftover crossing length can overlap a neighbour
+by about 0.6 m without a daylight slit. `pp_hut` is an alpine stone refuge from `tools/models/pp_hut.py` (about
 1,222 triangles, 5.24 m × 4.11 m footprint, 4.73 m tall): stepped plinth and
 doorstep, stone walls and gables reusing `bridge_stone.png`, open overhanging
 shingle gable roof (`hut_roof.png`) with exposed timber purlins and bargeboards,

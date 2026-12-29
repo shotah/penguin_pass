@@ -23,10 +23,12 @@
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod bridge_span;
 mod builtin;
 mod centerline;
 mod course;
 mod lint;
+mod lint_span;
 mod parse;
 mod path;
 mod physics;
@@ -37,6 +39,12 @@ mod route_bake;
 #[doc(hidden)]
 pub mod test_fixture;
 
+pub use bridge_span::{
+    BRIDGE_SCALE_MAX, BRIDGE_SCALE_MIN, COVERED_WOOD_NATIVE_SPAN_M, IRON_TRUSS_NATIVE_SPAN_M,
+    STONE_ARCH_HALF_SPAN_M, STONE_ARCH_OVERLAP_M, STONE_ARCH_SPAN_M, StoneArchPiece, StoneArchTile,
+    VIADUCT_NATIVE_SPAN_M, crossing_length_scale, crossing_mesh_matches_length,
+    is_viaduct_crossing, scaled_mesh_length_m, tile_short_stone_arch, tiles_are_valid,
+};
 pub use centerline::{
     CENTERLINE_SAMPLE_STEP_M, CENTERLINE_SIMPLIFY_M, CENTERLINE_SMOOTH_STEP_M, Centerline,
     GRADE_WINDOW_M, simplify_centerline,

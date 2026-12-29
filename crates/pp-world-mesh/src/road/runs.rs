@@ -442,6 +442,75 @@ mod road_run_tests {
     }
 
     #[test]
+    fn smoothed_road_bank_slew_limits_s_bend_joints() {
+        let json = serde_json::json!({
+            "name": "S-bend",
+            "kind": "road",
+            "closed": false,
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [
+                {"type": "line", "length_m": 40.0},
+                {"type": "arc", "radius_m": 40.0, "angle_rad": -1.2},
+                {"type": "arc", "radius_m": 40.0, "angle_rad": 1.2},
+                {"type": "line", "length_m": 40.0}
+            ],
+            "grade": [{"type": "hold", "length_m": 176.0, "grade_pct": 0.0}]
+        });
+        let course = Course::from_str(&json.to_string()).expect("s-bend");
+        let mut peak = 0.0_f32;
+        let mut prev = smoothed_road_bank_rad(&course, 0.0);
+        let mut max_delta = 0.0_f32;
+        let mut distance_m = 0.5;
+        while distance_m <= course.length_m() + 1.0e-6 {
+            let bank = smoothed_road_bank_rad(&course, distance_m);
+            peak = peak.max(bank.abs());
+            max_delta = max_delta.max((bank - prev).abs());
+            prev = bank;
+            distance_m += 0.5;
+        }
+        assert!(
+            peak > 0.02,
+            "s-bend still banks through the arcs, peak {peak}"
+        );
+        assert!(
+            max_delta <= 0.55_f32.to_radians() * 0.5,
+            "bank slew {max_delta} rad over 0.5 m"
+        );
+    }
+
+    #[test]
+    fn banked_ribbon_inserts_quarter_metre_rings() {
+        let course = circle_course(200.0);
+        let d = course.length_m() * 0.25;
+        let samples = vec![
+            CenterPoint {
+                distance_m: d,
+                position: {
+                    let p = course.position_at(d);
+                    [p[0], p[1] + 0.08, p[2]]
+                },
+                tangent: {
+                    let t = course.tangent_at(d);
+                    [t[0], t[1], t[2]]
+                },
+            },
+            CenterPoint {
+                distance_m: d + 2.0,
+                position: {
+                    let p = course.position_at(d + 2.0);
+                    [p[0], p[1] + 0.08, p[2]]
+                },
+                tangent: {
+                    let t = course.tangent_at(d + 2.0);
+                    [t[0], t[1], t[2]]
+                },
+            },
+        ];
+        let mesh = build_road_ribbon_data(&samples, RIBBON_WIDTH_M, Some(&course));
+        assert_eq!(mesh.positions.len(), 8 * ROAD_VERTS_PER_SEG);
+    }
+
+    #[test]
     fn gallery_mounds_for_avalanche_gallery_match_exact_span_and_alpine_peak() {
         let json = serde_json::json!({
             "name": "Avalanche gallery mound",
@@ -624,6 +693,18 @@ mod road_run_tests {
         ]
     }
 
+    fn ribbon_has_carriageway_at(mesh: &MeshData, expected: [f32; 3]) -> bool {
+        let segs = mesh.positions.len() / ROAD_VERTS_PER_SEG;
+        for seg in 0..segs {
+            if positions_close(ribbon_carriageway_center(mesh, seg, false), expected)
+                || positions_close(ribbon_carriageway_center(mesh, seg, true), expected)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     #[test]
     fn plan_road_runs_seals_penguin_pass_crossings_with_under_deck_tuck() {
         let course = Course::penguin_pass();
@@ -657,9 +738,8 @@ mod road_run_tests {
                         return false;
                     }
                     let tip = ribbon_carriageway_center(&run.mesh, segs - 1, true);
-                    let flush = ribbon_carriageway_center(&run.mesh, segs - 1, false);
                     positions_close(tip, expected_entry_tuck)
-                        && positions_close(flush, expected_entry_flush)
+                        && ribbon_has_carriageway_at(&run.mesh, expected_entry_flush)
                 });
                 assert!(
                     has_entry,
@@ -672,9 +752,8 @@ mod road_run_tests {
                         return false;
                     }
                     let tip = ribbon_carriageway_center(&run.mesh, 0, false);
-                    let flush = ribbon_carriageway_center(&run.mesh, 0, true);
                     positions_close(tip, expected_exit_tuck)
-                        && positions_close(flush, expected_exit_flush)
+                        && ribbon_has_carriageway_at(&run.mesh, expected_exit_flush)
                 });
                 assert!(has_exit, "missing sealed post-crossing run at end={end:.2}");
             }

@@ -550,6 +550,26 @@ What held up:
 - Look from the deck, not only from the three-quarter. A culled inner face
   does not show up in a shot of the outside.
 
+## A half-span bridge
+
+`pp_bridge_half` is the matching half-span closer from
+[`tools/models/pp_bridge_half.py`](../tools/models/pp_bridge_half.py) (868
+triangles). Same feet, deck, and clear-width contract as `pp_bridge`: feet on
+Blender Z = 0, plank riding surface at 2.15 m, clear roadway 6.4 m. The span
+runs along Blender Y / glTF Z from −2.9 m to 2.9 m (5.8 m). Short stone-arch
+crossings tile full 11.6 m and half 5.8 m pieces at scale `1.0` with at least
+0.6 m overlap. Both ends stay flush (no ramp-down apron) and the riding
+surface carries a 0.06 m tongue past each span end so that overlap has no
+daylight slit. Stone and plank reuse `bridge_stone.png` and `bridge_plank.png`
+read-only.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_bridge_half.py"
+```
+
+Previews: `tools/models/previews/pp_bridge_half.png`,
+`pp_bridge_half_deck.png`, and `pp_bridge_half_end.png`.
+
 ## Modular water kit (`pp_pond`, `pp_creek`, `pp_waterfall`)
 
 [`tools/models/pp_water.py`](../tools/models/pp_water.py) builds three snappable

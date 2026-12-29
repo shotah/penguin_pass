@@ -123,7 +123,12 @@ CC0 stylized textures from `godot/assets/penguin-pass/textures/road_*.png`.
 Smooth pavement and gaps without a span still use the asphalt shader.
 On smooth asphalt only, `smoothed_road_bank_rad` tilts the ribbon cross-section
 from boxed `signed_curvature_at` samples (faded to level within 16 m of bridge
-crossings and 12 m of overhead galleries). Tyre contact, bots, and the ribbon
+crossings and 12 m of overhead galleries). The bank is then slew-limited to
+about 0.5° per metre so bend entries, exits, and S-bends ease instead of
+stepping at each sample. The banked ribbon inserts rings about every 0.25 m
+and shades from the local mesh frame, so the paved surface stays continuous
+through those joints. Asphalt grain uses smooth noise rather than hard
+half-metre cells. Tyre contact, bots, and the ribbon
 share the same bank height (`road_bank_tyre_dy`). Speed-coupled corner lean uses
 `road_corner_lean_rad` with a ~0.18 s curvature filter on the rider; the chase
 camera rolls via `chase_corner_roll_rad` and clamps height to 3.85 m under gallery
@@ -261,8 +266,10 @@ the flow (8.4 m each side, clearing only the creek under the arch and each
 culvert mouth), with compact 3.8 m side blends and no basin pads. The floor
 sits 4 cm below the riverbed props so meadow grass does not poke through the
 water kit. `CrossingStyle` selects the prop and notch inset: `StoneArch` (default)
-keeps today’s `pp_bridge` / auto `pp_viaduct` behaviour; `Viaduct` always tiles
-`pp_viaduct` with length/span scaling; `CoveredWood` uses `pp_bridge_covered`
+tiles short valley stone-arch decks with native `pp_bridge` and `pp_bridge_half`
+pieces at scale `1.0` (at least 0.6 m overlap; fewer pieces and less overlap win
+on ties) instead of stretching one mesh; long/tall `StoneArch` and `Viaduct`
+each place one length/height-scaled `pp_viaduct`; `CoveredWood` uses `pp_bridge_covered`
 (3.0 m deck, abutment inset 1.85 m); `IronTruss` uses `pp_bridge_truss` (4.0 m
 deck, inset 2.25 m). The chase camera applies the same 3.85 m roof headroom
 clamp in galleries and through covered/truss bridges (±8 m along the span).

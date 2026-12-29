@@ -282,8 +282,9 @@ surface and the tyres sit on it rather than above it. In the desert
 theme the dirt reads as pale cracked hard-pack with sparse light gravel; in
 alpine and farmland themes the dirt is dark mud with low-contrast gravel and
 darker tyre tracks. Grass on those trails is the real tuft meshes on the
-shoulders, not a green colour painted on the tread. The road ribbon
-stays the flat 7.2 m asphalt strip.
+shoulders, not a green colour painted on the tread. Smooth asphalt banks
+into the bends; the 7.2 m ribbon stays continuous through those banked
+joints.
 On a road course, where the course names a crossing, the ribbon stops
 and the `pp_bridge` mesh is drawn with its deck on the road instead. Penguin
 Pass also places `pp_hut` at 170 m, 10 m left of the road, door toward the

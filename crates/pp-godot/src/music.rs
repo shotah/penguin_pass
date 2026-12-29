@@ -214,6 +214,7 @@ impl MusicPlayer {
                                 path: text,
                                 display_name: music::display_name_from_file(&name),
                                 moods: Vec::new(),
+                                tags: Vec::new(),
                             }
                         })
                         .collect();
