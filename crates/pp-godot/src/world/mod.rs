@@ -300,8 +300,8 @@ pub(crate) fn add_road(
         return;
     }
     let asphalt = road::road_material(catalog);
-    let cobble = road::road_cobble_material(catalog);
-    let brick = road::road_brick_material(catalog);
+    let cobble = road::road_cobble_material(catalog, theme);
+    let brick = road::road_brick_material(catalog, theme);
     let road_gravel = road::road_gravel_material(catalog);
     let road_dirt = road::road_dirt_material(catalog);
     let mut run_start: Option<usize> = None;

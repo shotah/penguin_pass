@@ -3,7 +3,7 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::Course;
-use pp_world::PlacedLandmark;
+use pp_world::{GroundPlan, PlacedLandmark};
 
 use crate::assets::Catalog;
 use crate::road::{self, CenterSample};
@@ -20,6 +20,7 @@ pub(crate) struct LandmarkPlacer<'a> {
     pub(crate) catalog: &'a Catalog,
     pub(crate) course: &'a Course,
     pub(crate) field: &'a Field,
+    pub(crate) ground_plan: &'a GroundPlan,
     pub(crate) site: &'a PlacedLandmark,
     pub(crate) theme: &'a Theme,
     pub(crate) spans_road: bool,
@@ -565,7 +566,7 @@ pub(crate) fn build_connecting_road(
     }
     let mesh = crate::mesh_util::upload_mesh(&data);
     let material = if cobble {
-        road::road_cobble_material(placer.catalog)
+        road::road_cobble_material(placer.catalog, placer.theme)
     } else {
         road::road_gravel_material(placer.catalog)
     };

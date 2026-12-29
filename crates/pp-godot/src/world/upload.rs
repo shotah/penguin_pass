@@ -331,8 +331,8 @@ fn road_run_material(kind: RoadRunKind, catalog: &Catalog, theme: &Theme) -> Gd<
     let desert = theme.trail_tint == "desert";
     match kind {
         RoadRunKind::Asphalt => road::road_material(catalog),
-        RoadRunKind::Cobble => road::road_cobble_material(catalog),
-        RoadRunKind::Brick => road::road_brick_material(catalog),
+        RoadRunKind::Cobble => road::road_cobble_material(catalog, theme),
+        RoadRunKind::Brick => road::road_brick_material(catalog, theme),
         RoadRunKind::RoadGravel => road::road_gravel_material(catalog),
         RoadRunKind::RoadDirt => road::road_dirt_material(catalog),
         RoadRunKind::TrailGravel => road::trail_gravel_material(catalog, desert),
@@ -757,6 +757,7 @@ impl ClosedSceneryUpload<'_> {
                     self.scenery_parent,
                     &self.prepared.course,
                     &self.prepared.field,
+                    &self.prepared.ground_plan,
                     self.theme,
                     self.catalog,
                 );

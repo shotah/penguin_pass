@@ -74,7 +74,8 @@ pub(crate) fn terrain_material() -> Gd<ShaderMaterial> {
 
 #[allow(unused_imports)]
 pub use pp_world_mesh::terrain::{
-    closed_course_field, crossing_travel_spans, crossing_water_landmarks, find_planned_chunk,
+    closed_course_field, crossing_travel_spans, crossing_water_landmarks, drawn_terrain_y,
+    find_planned_chunk,
 };
 
 pub(crate) fn sample_centerline(course: &Course) -> Vec<CenterSample> {

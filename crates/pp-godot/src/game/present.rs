@@ -87,7 +87,11 @@ impl super::Game {
                 );
             }
             if let Some(banners) = self.banners.as_mut() {
-                banners.sync(&play.segments, course);
+                let terrain = self
+                    .closed_world
+                    .as_ref()
+                    .map(|world| (world.terrain_field(), &world.prepared.ground_plan));
+                banners.sync(&play.segments, course, terrain);
                 self.voice_hairpin_distances_m =
                     Self::hairpin_distances_for_voice(course, &play.segments);
             }

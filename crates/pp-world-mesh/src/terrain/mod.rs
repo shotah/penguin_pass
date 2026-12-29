@@ -754,5 +754,7 @@ mod crossing_tests {
     }
 }
 
+mod drawn_y;
 mod mesh;
+pub use drawn_y::drawn_terrain_y;
 pub use mesh::*;

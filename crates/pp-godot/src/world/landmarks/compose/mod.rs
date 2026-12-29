@@ -4,7 +4,7 @@ mod props;
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::Course;
-use pp_world::PlacedLandmark;
+use pp_world::{GroundPlan, PlacedLandmark};
 
 use crate::assets::Catalog;
 use crate::theme::Theme;
@@ -17,12 +17,14 @@ use super::{is_spanning_landmark_id, landmark_clearance_m};
 #[cfg(test)]
 pub(crate) use props::site_seed;
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_one(
     parent: &mut Gd<Node3D>,
     course: &Course,
     site: &PlacedLandmark,
     index: usize,
     field: &Field,
+    ground_plan: &GroundPlan,
     theme: &Theme,
     catalog: &Catalog,
 ) {
@@ -37,6 +39,7 @@ pub(crate) fn spawn_one(
         catalog,
         course,
         field,
+        ground_plan,
         site,
         theme,
         spans_road,
