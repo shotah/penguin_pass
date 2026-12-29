@@ -35,11 +35,11 @@ const TARGET_LENGTH_M: f64 = 9_500.0;
 const WATER_TABLE_Y: f64 = -2.40;
 const MIN_ROAD_ELEV_M: f64 = -0.30;
 
-const BRIDGE1_LEN_M: f64 = 16.0;
+const BRIDGE1_LEN_M: f64 = 18.0;
 const BRIDGE1_DROP_M: f64 = 2.6;
 const BRIDGE2_LEN_M: f64 = 26.0;
 const BRIDGE2_DROP_M: f64 = 3.4;
-const BRIDGE3_LEN_M: f64 = 20.0;
+const BRIDGE3_LEN_M: f64 = 22.0;
 const BRIDGE3_DROP_M: f64 = 3.0;
 const ROCK_TUNNEL_LEN_M: f64 = 76.0;
 

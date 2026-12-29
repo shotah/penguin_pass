@@ -16,6 +16,6 @@ pub use director::{
     SCENE_CROSSFADE_SECS, TRACK_CROSSFADE_SECS, VOICE_DUCK_DB, bus_db, volume_db,
 };
 pub use library::{
-    CourseMood, FolderReport, Library, SkippedFile, TrackInfo, display_name_from_file,
+    CourseMood, FolderReport, Library, SkippedFile, SongMood, TrackInfo, display_name_from_file,
     inspect_names, library_from_manifest,
 };

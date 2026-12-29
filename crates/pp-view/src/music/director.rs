@@ -427,7 +427,13 @@ impl Director {
             .bundled
             .rides
             .iter()
-            .filter(|track| track.moods.is_empty() || track.moods.contains(&self.mood))
+            .filter(|track| {
+                track.moods.is_empty()
+                    || track
+                        .moods
+                        .iter()
+                        .any(|mood| self.mood.allows_song_mood(*mood))
+            })
             .cloned()
             .collect();
         if filtered.is_empty() {

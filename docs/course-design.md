@@ -184,6 +184,22 @@ twisted ramps.
   and tunnels are allowed only when the water exits no higher than it
   entered. Bank clamp per point is not enough unless the resolved ribbon
   stays monotonically non-increasing downstream.
+- **Linter gate (`river-span`):** **Error** when the road centreline walks
+  wet (lateral distance to an authored `rivers` centreline within half of
+  `width_m`) and no touching run of `crossings` covers that wet interval on
+  the lap. Abutting crossings merge into one deck. The deck should also carry
+  about `0.5 m` past each wet end when the lap leaves room (coarse 1 m wet
+  samples tolerate a little slack for existing village creek abutments).
+  Gorge viaducts with no river under them stay legal; a crossing without a
+  river is allowed.
+- **Linter gate (`crossing-mesh`):** **Error** when a crossing length cannot
+  be realized with native bridge meshes: short `stone-arch` decks tile from
+  fixed `11.6 m` full arches and `5.8 m` half arches at scale `1.0` with at
+  least `0.6 m` overlap between pieces; `stone-arch` becomes viaduct at
+  `length_m >= 26` or `drop_m >= 12`, plus `viaduct`, `covered-wood`, and
+  `iron-truss`, scale uniform length against native spans `44 m`, `18 m`, and
+  `32 m` with clamp `0.75`–`1.45` so placed mesh length matches
+  `length_m`.
 
 ### 5. Start and finish straight (`start-flat`)
 

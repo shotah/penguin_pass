@@ -358,7 +358,13 @@ change the grade profile. Penguin Pass names four crossings: the valley creek
 bridge at 120 m (`wooden-boards`, 11.6 m), and three alpine viaduct decks at
 3 689.5 m, 7 637.2 m, and 12 934.4 m (`smooth`, 44 m each, 26 m gorge drop).
 Omitted or empty `crossings` is valid. Entries without `style` deserialize as
-`stone-arch`.
+`stone-arch`. `./x course-check` errors (`crossing-mesh`) when
+`length_m` does not match native mesh spans: short `stone-arch` decks tile
+from `11.6 m` and `5.8 m` arches at scale `1.0`; taller styles scale
+`44 m`, `18 m`, or `32 m` natives within `0.75`–`1.45`. Errors (`river-span`)
+when centreline wet intervals over an authored `rivers` channel are not
+covered by a touching run of crossings (plus about `0.5 m` of deck past each
+wet end when the lap allows).
 
 `rivers` is an optional array of continuous river centerlines for terrain
 carving and Godot water surfaces. Each river has a non-empty `id`, positive
@@ -367,7 +373,10 @@ carving and Godot water surfaces. Each river has a non-empty `id`, positive
 onto the polyline and returns lateral distance, signed offset, interpolated
 `water_y`, and a unit flow tangent. [`Course::rivers`] and the polylines
 themselves are unchanged by [`Course::reversed`]. Omitted or empty `rivers` is
-valid. For sloped rivers, `Field` clamps the resolved `water_y` at least
+valid. Course lint marks centreline samples wet when lateral distance to the
+nearest river centreline is at most half of `width_m`; every wet interval on
+the lap needs a crossing deck (see `river-span` in [`course-design.md`](course-design.md)).
+For sloped rivers, `Field` clamps the resolved `water_y` at least
 `0.40 m` below adjacent uncut ground so channels stay the lowest point in their
 corridor without floating. When optional `water_table_y` is also set
 (`Course::water_table_y()`, preserved across [`Course::reversed`]), the valley

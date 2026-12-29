@@ -23,6 +23,27 @@ the next cycle does not open on the track that just finished when there are
 at least two. A missing or unreadable file is skipped with one stderr line.
 An empty library is silent.
 
+Bundled ride tracks carry **song moods**: `still`, `void`, `open`, `whimsy`,
+`cruise`, and `chase`. They describe the arrangement, not the course. Each
+course still has a **course mood** (`energetic`, `cruising`, or `solitary`)
+that picks which bundled songs may play. A track joins the playlist when any
+of its song moods is allowed for that course mood:
+
+| Course mood | Song moods allowed |
+| --- | --- |
+| solitary | still, void, open |
+| cruising | open, cruise, whimsy |
+| energetic | chase, cruise |
+
+An empty `moods` array on a manifest row still means every course mood. A
+rider folder ignores mood filtering and shuffles every playable file.
+
+Bundled rows may also carry **listen-context tags** (`tags` in `music.json`).
+They preserve how each track was heard when it was added. Tags do not change
+which course playlist a song joins; playlist filtering stays mood-only. Later
+features can pull by tag, for example `jrpg`, `crystal`, `eight-bit`, or
+`mario`, without reshuffling the ride rotation.
+
 Volume is a 0–100 slider. The bus gain is the square of that fraction,
 converted with `20 log10`, so 100 is unity (0 dB) and the steps feel closer
 to equal loudness than a straight gain. 60 is the default, about −8.9 dB.
@@ -74,16 +95,41 @@ the authors anyway.
 | Rocking the Synth Machine | Pro Sensory | ride | 2:16 |
 | Forever | Pro Sensory | ride | 1:59 |
 | Intense Fight | Pro Sensory | ride | 1:46 |
+| Awake! | cynicmusic | ride | 0:57 |
+| Battle Theme A | cynicmusic | ride | 1:36 |
+| Cave Theme | Brandon75689 | ride | 4:40 |
+| Crystal Cave | cynicmusic | ride | 0:50 |
+| Cyberpunk Moonlight Sonata | Joth | ride | 1:57 |
+| Bossa Nova | Joth | ride | 1:00 |
+| The Field Of Dreams | pauliuw | ride | 1:25 |
+| My Very Own Dead Ship | yd | ride | 3:46 |
+| Observing the Star | yd | ride | 2:14 |
+| Snowfall | Kistol | ride | 1:01 |
+| Town Theme RPG | cynicmusic | ride | 1:37 |
+| Tragic Ambient Main Menu | brandon75689 | ride | 1:40 |
+| Banana Track | skrjablin | ride | 2:04 |
+| Battle Theme B | cynicmusic | ride | 1:06 |
+| Bouncy Tune | Ado | ride | 0:57 |
+| Chase! | Wolfgang_ | ride | 1:17 |
+| Darkness Road | MintoDog | ride | 2:00 |
+| Flowerbed Fields | Zane Little Music | ride | 1:46 |
+| Galactic Temple | yd | ride | 2:53 |
+| Honey Bear | TinyWorlds | ride | 1:20 |
+| On The Road Again | Pro Sensory | ride | 1:32 |
+| Outer Space Loop | wipics | ride | 1:10 |
+| Second Cruise | congusbongus | ride | 4:41 |
 
-24,670,800 bytes of audio. Intense Fight is a little under two minutes.
-The others sit between two and four.
+The bundled library is sized for long indoor sessions: riders stay on the bike
+for an hour or more, so the rotation should keep offering fresh CC0 music without
+swapping folders mid-ride. Keep the whole `godot/assets/music/` folder under
+**100 MB**.
 
 ## Adding a track
 
 1. Confirm CC0 on the track's own page. If the page is not CC0, do not add it.
 2. Save the original mp3 or ogg. Do not re-encode. Use a lowercase hyphenated file name.
-3. Keep the whole `godot/assets/music/` folder under 25 MB.
-4. Add a row to `music.json` (`file`, `title`, `artist`, `role` of `title` or `ride`, `duration_secs`, `source_page`, `download_url`, `licence`, `retrieved`, `sha256`) and the same facts to `CREDITS.md`.
+3. Keep the whole `godot/assets/music/` folder under 100 MB.
+4. Add a row to `music.json` (`file`, `title`, `artist`, `role` of `title` or `ride`, `duration_secs`, `source_page`, `download_url`, `licence`, `retrieved`, `sha256`, `moods` using only the six song words above, and optional `tags` from the allowed listen-context list in `pp-view`) and the same facts to `CREDITS.md`.
 5. `duration_secs` is Godot's `get_length()` for that file, not a guess.
 6. One `title` row. Extra title rows are ignored. `ride` rows join the shuffle.
 7. Run `godot/tests/music_check.sh`. It checks the manifest, that each file decodes, and that the rotation does not repeat inside a cycle.

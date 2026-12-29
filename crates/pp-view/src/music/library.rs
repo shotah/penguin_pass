@@ -14,6 +14,112 @@ pub enum CourseMood {
     Solitary,
 }
 
+/// Song arrangement tag on a bundled track. Course mood picks a playlist subset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SongMood {
+    /// Peaceful, yoga-studio calm.
+    Still,
+    /// Outer space, quiet, eerie emptiness.
+    Void,
+    /// Expansive, building, epic open road.
+    Open,
+    /// Bouncy, playful, sunny or odd.
+    Whimsy,
+    /// Synth groove, get the ride rolling.
+    Cruise,
+    /// Drums, scary, volcanic intensity.
+    Chase,
+}
+
+impl SongMood {
+    #[must_use]
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.to_ascii_lowercase().as_str() {
+            "still" => Some(Self::Still),
+            "void" => Some(Self::Void),
+            "open" => Some(Self::Open),
+            "whimsy" => Some(Self::Whimsy),
+            "cruise" => Some(Self::Cruise),
+            "chase" => Some(Self::Chase),
+            _ => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Still => "still",
+            Self::Void => "void",
+            Self::Open => "open",
+            Self::Whimsy => "whimsy",
+            Self::Cruise => "cruise",
+            Self::Chase => "chase",
+        }
+    }
+}
+
+/// Listen-context tag on a bundled track. Playlist filtering stays mood-only.
+#[must_use]
+pub fn parse_listen_tag(s: &str) -> Option<&'static str> {
+    match s.to_ascii_lowercase().as_str() {
+        "peaceful" => Some("peaceful"),
+        "zen" => Some("zen"),
+        "quiet" => Some("quiet"),
+        "eerie" => Some("eerie"),
+        "expansive" => Some("expansive"),
+        "epic" => Some("epic"),
+        "building" => Some("building"),
+        "ramping" => Some("ramping"),
+        "synth" => Some("synth"),
+        "upbeat" => Some("upbeat"),
+        "cyberpunk" => Some("cyberpunk"),
+        "fun" => Some("fun"),
+        "joyful" => Some("joyful"),
+        "sunny" => Some("sunny"),
+        "bouncy" => Some("bouncy"),
+        "whimsical" => Some("whimsical"),
+        "playful" => Some("playful"),
+        "jrpg" => Some("jrpg"),
+        "orchestral" => Some("orchestral"),
+        "grand" => Some("grand"),
+        "battle" => Some("battle"),
+        "crystal" => Some("crystal"),
+        "silly" => Some("silly"),
+        "comical" => Some("comical"),
+        "lighthearted" => Some("lighthearted"),
+        "fast" => Some("fast"),
+        "repetitive" => Some("repetitive"),
+        "driving" => Some("driving"),
+        "eight-bit" => Some("eight-bit"),
+        "mario" => Some("mario"),
+        "mystical" => Some("mystical"),
+        "enchanting" => Some("enchanting"),
+        "piano" => Some("piano"),
+        "dark" => Some("dark"),
+        "moody" => Some("moody"),
+        "background" => Some("background"),
+        "echoes" => Some("echoes"),
+        "jazz" => Some("jazz"),
+        "longing" => Some("longing"),
+        "chasing" => Some("chasing"),
+        "scary" => Some("scary"),
+        "drums" => Some("drums"),
+        "volcano" => Some("volcano"),
+        "space" => Some("space"),
+        "addams" => Some("addams"),
+        "harry-potter" => Some("harry-potter"),
+        "final-fantasy" => Some("final-fantasy"),
+        "town" => Some("town"),
+        "slog" => Some("slog"),
+        "straights" => Some("straights"),
+        "ride" => Some("ride"),
+        "energetic" => Some("energetic"),
+        "cruising" => Some("cruising"),
+        "moving" => Some("moving"),
+        _ => None,
+    }
+}
+
 impl CourseMood {
     #[must_use]
     pub fn parse(s: &str) -> Option<Self> {
@@ -22,6 +128,16 @@ impl CourseMood {
             "cruising" => Some(Self::Cruising),
             "solitary" => Some(Self::Solitary),
             _ => None,
+        }
+    }
+
+    /// True when a bundled track with this song mood may play on the ride.
+    #[must_use]
+    pub fn allows_song_mood(self, mood: SongMood) -> bool {
+        match self {
+            Self::Solitary => matches!(mood, SongMood::Still | SongMood::Void | SongMood::Open),
+            Self::Cruising => matches!(mood, SongMood::Open | SongMood::Cruise | SongMood::Whimsy),
+            Self::Energetic => matches!(mood, SongMood::Chase | SongMood::Cruise),
         }
     }
 
@@ -54,8 +170,10 @@ pub struct TrackInfo {
     pub path: String,
     /// Line for "now playing".
     pub display_name: String,
-    /// Bundled mood tags. Empty means every mood.
-    pub moods: Vec<CourseMood>,
+    /// Bundled song moods. Empty means every course mood.
+    pub moods: Vec<SongMood>,
+    /// Listen-context tags from the manifest. Empty for rider-folder files.
+    pub tags: Vec<String>,
 }
 
 /// Bundled library after the manifest has been read.
@@ -226,6 +344,8 @@ struct ManifestTrack {
     sha256: String,
     #[serde(default)]
     moods: Vec<String>,
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -274,16 +394,27 @@ pub fn library_from_manifest(json: &str, path_prefix: &str) -> Result<Library, S
         }
         let mut parsed_moods = Vec::new();
         for mood in &track.moods {
-            let Some(parsed) = CourseMood::parse(mood) else {
+            let Some(parsed) = SongMood::parse(mood) else {
                 return Err(format!("{} has unknown mood '{mood}'", track.file));
             };
             parsed_moods.push(parsed);
+        }
+        let mut parsed_tags = Vec::new();
+        for tag in &track.tags {
+            if SongMood::parse(tag).is_some() {
+                return Err(format!("{} has mood in tags '{tag}'", track.file));
+            }
+            let Some(canonical) = parse_listen_tag(tag) else {
+                return Err(format!("{} has unknown tag '{tag}'", track.file));
+            };
+            parsed_tags.push(canonical.to_owned());
         }
         let info = TrackInfo {
             id: format!("{path_prefix}{}", track.file),
             path: format!("{path_prefix}{}", track.file),
             display_name: track.title,
             moods: parsed_moods,
+            tags: parsed_tags,
         };
         match track.role.to_ascii_lowercase().as_str() {
             "title" => {

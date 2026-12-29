@@ -427,6 +427,26 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_brid
 Previews: `tools/models/previews/pp_bridge.png` and
 `tools/models/previews/pp_bridge_deck.png`.
 
+## `pp_bridge_half`
+
+`tools/models/pp_bridge_half.py` (Blender 5.3, 2026-12-29, CC0 1.0) builds the
+half-span ridable alpine stone-arch closer (868 triangles: 552 stone + 316
+timber). Same origin and deck contract as `pp_bridge`: feet on Z = 0, flush
+timber plank deck at Z = 2.15 m, clear roadway 6.4 m. Span is 5.8 m along
+Blender Y (glTF Z), from −2.9 m to 2.9 m. Both ends stay flush and the riding
+surface carries a 0.06 m tongue past each span end so a neighbour overlapping
+by about 0.6 m has no daylight slit. Reuses `textures/bridge_stone.png` and
+`textures/bridge_plank.png` read-only. `origin_at_base: true`, `lift_m: 0.0`.
+Measured AABB `7.68 × 3.49 × 5.92 m`, footprint radius `4.842 m`.
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_bridge_half.py"
+```
+
+Previews: `tools/models/previews/pp_bridge_half.png`,
+`tools/models/previews/pp_bridge_half_deck.png`, and
+`tools/models/previews/pp_bridge_half_end.png`.
+
 ## `pp_hut`
 
 `tools/models/pp_hut.py` (Blender 5.3, updated 2026-12-01) builds a small alpine

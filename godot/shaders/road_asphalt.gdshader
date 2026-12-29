@@ -33,8 +33,8 @@ void fragment() {
     float edge_n = vnoise(vec2(along * 0.25, side * 13.7)) * 0.030
         + vnoise(vec2(along * 1.1, side * 29.3 + from_center * 12.0)) * 0.015;
     float verge = smoothstep(0.415, 0.475, from_center + edge_n);
-    float grain = hash(floor(vec2(u * 70.0, along * 2.0)));
-    float streak = hash(vec2(floor(along * 0.55), floor(u * 12.0)));
+    float grain = vnoise(vec2(u * 70.0, along * 2.0));
+    float streak = vnoise(vec2(along * 0.55, u * 12.0));
     // Albedo is this dark so the ribbon still reads as the climb-chase
     // asphalt once the front face takes the sun. The old values were tuned
     // for a back face that only saw the sky.

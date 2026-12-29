@@ -11,7 +11,14 @@
       "licence": "CC0 1.0",
       "retrieved": "2026-11-20",
       "sha256": "633f731ac75ef12ad0ecfc49879f466f9df49dcc6a730aae3a1db209bb298f14",
-      "moods": ["solitary"]
+      "moods": [
+        "still"
+      ],
+      "tags": [
+        "peaceful",
+        "zen",
+        "quiet"
+      ]
     },
     {
       "file": "cyber-march.mp3",
@@ -24,7 +31,17 @@
       "licence": "CC0 1.0",
       "retrieved": "2026-11-20",
       "sha256": "d498390c9cb4ec54b6e9f9744800bab4d2d2346e3210b0f120b8b4b8a46a38d0",
-      "moods": ["energetic"]
+      "moods": [
+        "open"
+      ],
+      "tags": [
+        "expansive",
+        "peaceful",
+        "building",
+        "ramping",
+        "cruising",
+        "epic"
+      ]
     },
     {
       "file": "bathing-in-the-sun.mp3",
@@ -37,7 +54,15 @@
       "licence": "CC0 1.0",
       "retrieved": "2026-11-20",
       "sha256": "dd7501ff2a0f996918b08af24d0c34b2d13fce8b9058347f5564ba613ad658e9",
-      "moods": ["solitary", "cruising", "energetic"]
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "fun",
+        "joyful",
+        "sunny",
+        "bouncy"
+      ]
     },
     {
       "file": "pro-sensory.mp3",
@@ -50,7 +75,15 @@
       "licence": "CC0 1.0",
       "retrieved": "2026-11-20",
       "sha256": "37726858505462830e0103472b6091ebb45f38e5405f86bd159c7094a1d39e63",
-      "moods": ["cruising", "energetic"]
+      "moods": [
+        "void"
+      ],
+      "tags": [
+        "expansive",
+        "quiet",
+        "eerie",
+        "space"
+      ]
     },
     {
       "file": "rocking-the-synth-machine.mp3",
@@ -63,7 +96,14 @@
       "licence": "CC0 1.0",
       "retrieved": "2026-11-20",
       "sha256": "8db556cb89fa443e8c0407f56af067b95d4b9fd8686f715412cb2f352d2e2b88",
-      "moods": ["cruising", "energetic"]
+      "moods": [
+        "cruise"
+      ],
+      "tags": [
+        "energetic",
+        "cruising",
+        "synth"
+      ]
     },
     {
       "file": "forever.mp3",
@@ -76,7 +116,15 @@
       "licence": "CC0 1.0",
       "retrieved": "2026-11-20",
       "sha256": "c85f1d627bd2106da3ff2fc31238130d0e24f9c491703009ffe25cd88ebdfb02",
-      "moods": ["solitary", "cruising", "energetic"]
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "whimsical",
+        "cruising",
+        "bouncy",
+        "addams"
+      ]
     },
     {
       "file": "intense-fight.mp3",
@@ -89,7 +137,511 @@
       "licence": "CC0 1.0",
       "retrieved": "2026-11-20",
       "sha256": "6b894b4bc70d6dce269cc5ba15fab9395c2b9879b1dc3393a4489a422c926ffa",
-      "moods": ["energetic"]
+      "moods": [
+        "chase"
+      ],
+      "tags": [
+        "eerie",
+        "drums",
+        "chasing",
+        "scary",
+        "volcano"
+      ]
+    },
+    {
+      "file": "awake-megawall.mp3",
+      "title": "Awake!",
+      "artist": "cynicmusic",
+      "role": "ride",
+      "duration_secs": 57.365,
+      "source_page": "https://opengameart.org/content/awake-megawall-10",
+      "download_url": "https://opengameart.org/sites/default/files/awake10_megaWall.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "462c85304df0ea5369cb98aaae158108c92227fa5f442fb63a2da6febbe82ded",
+      "moods": [
+        "cruise"
+      ],
+      "tags": [
+        "synth",
+        "energetic",
+        "building",
+        "upbeat",
+        "cyberpunk"
+      ]
+    },
+    {
+      "file": "battle-theme-a.mp3",
+      "title": "Battle Theme A",
+      "artist": "cynicmusic",
+      "role": "ride",
+      "duration_secs": 95.896,
+      "source_page": "https://opengameart.org/content/battle-theme-a",
+      "download_url": "https://opengameart.org/sites/default/files/battleThemeA.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "6042399782e581d753d616bc703e66483d5eccb5fb687a20c9a552d68c49e620",
+      "moods": [
+        "open",
+        "chase"
+      ],
+      "tags": [
+        "epic",
+        "building",
+        "grand",
+        "orchestral",
+        "jrpg",
+        "battle"
+      ]
+    },
+    {
+      "file": "cave-theme.ogg",
+      "title": "Cave Theme",
+      "artist": "Brandon75689",
+      "role": "ride",
+      "duration_secs": 280.0,
+      "source_page": "https://opengameart.org/content/cave-theme",
+      "download_url": "https://opengameart.org/sites/default/files/cave%20themeb4.ogg",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "1ddf7a0845c808136edfda7ea829e48fa2b7c57793e008d706dadbb5917dff9c",
+      "moods": [
+        "still"
+      ],
+      "tags": [
+        "quiet",
+        "zen",
+        "peaceful",
+        "moody",
+        "expansive"
+      ]
+    },
+    {
+      "file": "crystal-cave.mp3",
+      "title": "Crystal Cave",
+      "artist": "cynicmusic",
+      "role": "ride",
+      "duration_secs": 49.608,
+      "source_page": "https://opengameart.org/content/crystal-cave-song18",
+      "download_url": "https://opengameart.org/sites/default/files/song18.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "42349d7c615fe947866100a90289d61a1e64620e11f2d041b37166eaaa4e5840",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "whimsical",
+        "moving",
+        "crystal",
+        "zen",
+        "quiet",
+        "upbeat"
+      ]
+    },
+    {
+      "file": "cyberpunk-moonlight-sonata-v2.mp3",
+      "title": "Cyberpunk Moonlight Sonata",
+      "artist": "Joth",
+      "role": "ride",
+      "duration_secs": 116.741,
+      "source_page": "https://opengameart.org/content/cyberpunk-moonlight-sonata",
+      "download_url": "https://opengameart.org/sites/default/files/Cyberpunk%20Moonlight%20Sonata%20v2.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "c195845dab8b18c1086dafd1d70e5efd5350db3762d58a4abdaaee36bc82bff8",
+      "moods": [
+        "whimsy",
+        "cruise"
+      ],
+      "tags": [
+        "synth",
+        "whimsical",
+        "playful",
+        "cruising",
+        "moving",
+        "enchanting",
+        "cyberpunk"
+      ]
+    },
+    {
+      "file": "eight-bit-bossa.mp3",
+      "title": "Bossa Nova",
+      "artist": "Joth",
+      "role": "ride",
+      "duration_secs": 59.611,
+      "source_page": "https://opengameart.org/content/bossa-nova",
+      "download_url": "https://opengameart.org/sites/default/files/8bit%20Bossa.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "0ee835fd279ac5fa15f9346744cbafc2ba800c1c0671b78ca9abe2b4353402f7",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "bouncy",
+        "synth",
+        "eight-bit",
+        "fun",
+        "playful"
+      ]
+    },
+    {
+      "file": "field-of-dreams.mp3",
+      "title": "The Field Of Dreams",
+      "artist": "pauliuw",
+      "role": "ride",
+      "duration_secs": 84.637,
+      "source_page": "https://opengameart.org/content/the-field-of-dreams",
+      "download_url": "https://opengameart.org/sites/default/files/the_field_of_dreams.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "103a7032a49be7e8399c5cb771f7759eac9ac1a0d2bf227f41fff42ad8d78194",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "whimsical",
+        "enchanting",
+        "mystical",
+        "addams",
+        "harry-potter"
+      ]
+    },
+    {
+      "file": "my-very-own-dead-ship.ogg",
+      "title": "My Very Own Dead Ship",
+      "artist": "yd",
+      "role": "ride",
+      "duration_secs": 226.29,
+      "source_page": "https://opengameart.org/content/background-space-track",
+      "download_url": "https://opengameart.org/sites/default/files/projects.zip",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "08d572588e3106723eb1d80c75951dbb8df16051c5a0b008bfb3709f2da20346",
+      "moods": [
+        "void"
+      ],
+      "tags": [
+        "quiet",
+        "moody",
+        "dark",
+        "background",
+        "expansive"
+      ]
+    },
+    {
+      "file": "observing-the-star.ogg",
+      "title": "Observing the Star",
+      "artist": "yd",
+      "role": "ride",
+      "duration_secs": 134.43,
+      "source_page": "https://opengameart.org/content/another-space-background-track",
+      "download_url": "https://opengameart.org/sites/default/files/ObservingTheStar.zip",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "d208059cbe7b21154a9b7844d98ac9ad754617a5a321c5e507d203a907abe665",
+      "moods": [
+        "void"
+      ],
+      "tags": [
+        "quiet",
+        "echoes",
+        "expansive"
+      ]
+    },
+    {
+      "file": "snowfall.ogg",
+      "title": "Snowfall",
+      "artist": "Kistol",
+      "role": "ride",
+      "duration_secs": 60.75,
+      "source_page": "https://opengameart.org/content/snowfall",
+      "download_url": "https://opengameart.org/sites/default/files/07%20Snowfall_1.ogg",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "a76ac3e1ef87a9ec4262dd6f5fca3e33d45484f2d8ac2e31c17cf3b834a9a1ba",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "whimsical",
+        "enchanting",
+        "piano",
+        "longing",
+        "quiet"
+      ]
+    },
+    {
+      "file": "town-theme-rpg.mp3",
+      "title": "Town Theme RPG",
+      "artist": "cynicmusic",
+      "role": "ride",
+      "duration_secs": 97.489,
+      "source_page": "https://opengameart.org/content/town-theme-rpg",
+      "download_url": "https://opengameart.org/sites/default/files/TownTheme.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "2657861d5107d4a3c01ef81cb6a4d61ddd5e7a054b6da57e658373d79d0c3466",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "whimsical",
+        "jrpg",
+        "final-fantasy",
+        "town",
+        "longing",
+        "quiet",
+        "enchanting"
+      ]
+    },
+    {
+      "file": "tragic-ambient-main-menu.ogg",
+      "title": "Tragic Ambient Main Menu",
+      "artist": "brandon75689",
+      "role": "ride",
+      "duration_secs": 100.0,
+      "source_page": "https://opengameart.org/content/tragic-ambient-main-menu",
+      "download_url": "https://opengameart.org/sites/default/files/ambientmain_0.ogg",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "9dbe685e40d6cc8876ff08938b011424b802c2757ac4052e3eb93f8634208969",
+      "moods": [
+        "void"
+      ],
+      "tags": [
+        "quiet",
+        "dark",
+        "background"
+      ]
+    },
+    {
+      "file": "banana-track.ogg",
+      "title": "Banana Track",
+      "artist": "skrjablin",
+      "role": "ride",
+      "duration_secs": 123.751,
+      "source_page": "https://opengameart.org/content/banana-track",
+      "download_url": "https://opengameart.org/sites/default/files/banana_track.ogg",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "f2d8ed7987b9083e8665661105b2d1e7d864ad92c11e53baf12d59832eb225bb",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "silly",
+        "comical",
+        "bouncy",
+        "lighthearted",
+        "upbeat"
+      ]
+    },
+    {
+      "file": "battle-theme-b.mp3",
+      "title": "Battle Theme B",
+      "artist": "cynicmusic",
+      "role": "ride",
+      "duration_secs": 66.038,
+      "source_page": "https://opengameart.org/content/battle-theme-b-for-rpg",
+      "download_url": "https://opengameart.org/sites/default/files/battleThemeB.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "8476ce29692d8d317a7d79628af967448ec09d9f66efe692a597336c5cea2629",
+      "moods": [
+        "chase",
+        "open"
+      ],
+      "tags": [
+        "grand",
+        "jrpg",
+        "battle"
+      ]
+    },
+    {
+      "file": "bouncy-tune.mp3",
+      "title": "Bouncy Tune",
+      "artist": "Ado",
+      "role": "ride",
+      "duration_secs": 56.633,
+      "source_page": "https://opengameart.org/content/bouncy-tune",
+      "download_url": "https://opengameart.org/sites/default/files/Bouncy.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "b029c32b57e24e44a8de3167c341cad8ac65355dfcb8454f2a9d70badfff6b68",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "silly",
+        "comical",
+        "bouncy",
+        "lighthearted",
+        "upbeat"
+      ]
+    },
+    {
+      "file": "chase-synth.mp3",
+      "title": "Chase!",
+      "artist": "Wolfgang_",
+      "role": "ride",
+      "duration_secs": 76.826,
+      "source_page": "https://opengameart.org/content/chase",
+      "download_url": "https://opengameart.org/sites/default/files/Chase.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "671e027d186b3e74e476843c0de6c449d95f0c551103873c4986c32ed9c3ba08",
+      "moods": [
+        "chase"
+      ],
+      "tags": [
+        "synth",
+        "fast",
+        "repetitive"
+      ]
+    },
+    {
+      "file": "darkness-road-climax.ogg",
+      "title": "Darkness Road",
+      "artist": "MintoDog",
+      "role": "ride",
+      "duration_secs": 120.0,
+      "source_page": "https://opengameart.org/content/darkness-roadremake",
+      "download_url": "https://opengameart.org/sites/default/files/darkness_road_climax_remake_bpm180.ogg",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "0ecb33343f7a363b98d57896d9179302107e5e3fb83ca47ee18120a531e9579d",
+      "moods": [
+        "chase"
+      ],
+      "tags": [
+        "fast",
+        "synth",
+        "repetitive"
+      ]
+    },
+    {
+      "file": "flowerbed-fields.ogg",
+      "title": "Flowerbed Fields",
+      "artist": "Zane Little Music",
+      "role": "ride",
+      "duration_secs": 105.931,
+      "source_page": "https://opengameart.org/content/flowerbed-fields-loop",
+      "download_url": "https://opengameart.org/sites/default/files/flowerbed_fields.ogg",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "99607b996cc43c1891afcbf7c2c8d8aad1009266cea358d4753e3c50b1332d36",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "mario",
+        "bouncy",
+        "eight-bit"
+      ]
+    },
+    {
+      "file": "galactic-temple.ogg",
+      "title": "Galactic Temple",
+      "artist": "yd",
+      "role": "ride",
+      "duration_secs": 173.144,
+      "source_page": "https://opengameart.org/content/galactic-temple",
+      "download_url": "https://opengameart.org/sites/default/files/GalacticTemple.zip",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "0bc6439621a1ff871f39cb3a670df4f483e4d23427b09bd024571f53ff1c38cb",
+      "moods": [
+        "void"
+      ],
+      "tags": [
+        "quiet",
+        "moody"
+      ]
+    },
+    {
+      "file": "honey-bear-loop.mp3",
+      "title": "Honey Bear",
+      "artist": "TinyWorlds",
+      "role": "ride",
+      "duration_secs": 79.987,
+      "source_page": "https://opengameart.org/content/honey-bear",
+      "download_url": "https://opengameart.org/sites/default/files/honey-bear-loop.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "d63aa26aa54c640e85d1b3c832883ff4583b0ffa6e6fdf674c2bdb2f1552be52",
+      "moods": [
+        "whimsy"
+      ],
+      "tags": [
+        "silly",
+        "bouncy",
+        "eight-bit"
+      ]
+    },
+    {
+      "file": "on-the-road-again.mp3",
+      "title": "On The Road Again",
+      "artist": "Pro Sensory",
+      "role": "ride",
+      "duration_secs": 92.134,
+      "source_page": "https://opengameart.org/content/on-the-road-again",
+      "download_url": "https://opengameart.org/sites/default/files/on_the_road_again_mastered.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "4ee6581417b0b21b841733c72a723819d49cff839f7ed1fe362f849301f9e1e3",
+      "moods": [
+        "cruise",
+        "whimsy"
+      ],
+      "tags": [
+        "cruising",
+        "whimsical",
+        "ride"
+      ]
+    },
+    {
+      "file": "outer-space-loop.mp3",
+      "title": "Outer Space Loop",
+      "artist": "wipics",
+      "role": "ride",
+      "duration_secs": 69.904,
+      "source_page": "https://opengameart.org/content/outer-space-loop",
+      "download_url": "https://opengameart.org/sites/default/files/outer_space_1.mp3",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "a47fd0a3b89b697203b7b3bdbaedd6c02f1aae663a723f4287f3c1181c37115e",
+      "moods": [
+        "cruise"
+      ],
+      "tags": [
+        "synth",
+        "driving",
+        "slog"
+      ]
+    },
+    {
+      "file": "second-cruise.ogg",
+      "title": "Second Cruise",
+      "artist": "congusbongus",
+      "role": "ride",
+      "duration_secs": 281.04,
+      "source_page": "https://opengameart.org/content/second-cruise",
+      "download_url": "https://opengameart.org/sites/default/files/second_cruise.ogg",
+      "licence": "CC0 1.0",
+      "retrieved": "2026-12-29",
+      "sha256": "d5a22af0772059c26ae0661210572c341cd3308162eb4d103cab7d770250cdbf",
+      "moods": [
+        "cruise"
+      ],
+      "tags": [
+        "synth",
+        "repetitive",
+        "jazz",
+        "background",
+        "straights"
+      ]
     }
   ]
 }

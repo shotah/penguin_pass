@@ -1,6 +1,7 @@
 //! Automated quality linter for Penguin Pass courses.
 //!
-//! Checks track geometry, grade-curvature coupling, crossing decks, simulated
+//! Checks track geometry, grade-curvature coupling, crossing decks, river span
+//! coverage, crossing mesh spans, simulated
 //! 200 W ride-time pacing, visual stacking / plan clearance, and summit crest
 //! payoffs against the rules in `docs/course-design.md`.
 
@@ -224,6 +225,7 @@ pub fn lint_course(course: &Course) -> CourseLintReport {
     check_corner_easement(course, &segments, &mut findings);
     check_grade_curvature(course, &segments, &mut findings);
     check_crossing_decks(course, &mut findings);
+    crate::lint_span::check_river_and_crossing_spans(course, &mut findings);
     let (sim_lap_time_s, max_dead_stretch_s) = check_ride_time_pacing(course, &mut findings);
     let min_clearance_m = check_visual_stacking(course, &mut findings);
     check_climb_crest_payoff(course, &mut findings);

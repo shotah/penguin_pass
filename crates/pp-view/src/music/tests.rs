@@ -10,15 +10,17 @@ fn track(id: &str, display: &str) -> TrackInfo {
         path: format!("res://assets/music/{id}"),
         display_name: display.to_owned(),
         moods: Vec::new(),
+        tags: Vec::new(),
     }
 }
 
-fn tagged_track(id: &str, display: &str, moods: &[CourseMood]) -> TrackInfo {
+fn tagged_track(id: &str, display: &str, moods: &[SongMood]) -> TrackInfo {
     TrackInfo {
         id: id.to_owned(),
         path: format!("res://assets/music/{id}"),
         display_name: display.to_owned(),
         moods: moods.to_vec(),
+        tags: Vec::new(),
     }
 }
 
@@ -247,11 +249,11 @@ fn manifest_keeps_one_title_and_rejects_a_non_cc0_row() {
 fn manifest_moods_filter_solitary_playlist() {
     let json = r#"{
             "tracks": [
-                {"file":"zen-theme.ogg","title":"Zen","artist":"A","role":"title","duration_secs":80.0,"source_page":"https://example.invalid/a","download_url":"https://example.invalid/a.ogg","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","moods":["solitary"]},
-                {"file":"bathing-in-the-sun.mp3","title":"Bath","artist":"B","role":"ride","duration_secs":120.0,"source_page":"https://example.invalid/b","download_url":"https://example.invalid/b.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","moods":["solitary","cruising","energetic"]},
-                {"file":"forever.mp3","title":"Forever","artist":"B","role":"ride","duration_secs":110.0,"source_page":"https://example.invalid/c","download_url":"https://example.invalid/c.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","moods":["solitary","cruising","energetic"]},
-                {"file":"cyber-march.mp3","title":"Cyber","artist":"C","role":"ride","duration_secs":90.0,"source_page":"https://example.invalid/d","download_url":"https://example.invalid/d.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","moods":["energetic"]},
-                {"file":"intense-fight.mp3","title":"Fight","artist":"C","role":"ride","duration_secs":100.0,"source_page":"https://example.invalid/e","download_url":"https://example.invalid/e.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","moods":["energetic"]}
+                {"file":"zen-theme.ogg","title":"Zen","artist":"A","role":"title","duration_secs":80.0,"source_page":"https://example.invalid/a","download_url":"https://example.invalid/a.ogg","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","moods":["still"]},
+                {"file":"bathing-in-the-sun.mp3","title":"Bath","artist":"B","role":"ride","duration_secs":120.0,"source_page":"https://example.invalid/b","download_url":"https://example.invalid/b.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","moods":["whimsy"]},
+                {"file":"forever.mp3","title":"Forever","artist":"B","role":"ride","duration_secs":110.0,"source_page":"https://example.invalid/c","download_url":"https://example.invalid/c.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","moods":["whimsy"]},
+                {"file":"cyber-march.mp3","title":"Cyber","artist":"C","role":"ride","duration_secs":90.0,"source_page":"https://example.invalid/d","download_url":"https://example.invalid/d.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","moods":["open"]},
+                {"file":"intense-fight.mp3","title":"Fight","artist":"C","role":"ride","duration_secs":100.0,"source_page":"https://example.invalid/e","download_url":"https://example.invalid/e.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","moods":["chase"]}
             ]
         }"#;
     let library = library_from_manifest(json, "res://assets/music/").unwrap();
@@ -259,11 +261,11 @@ fn manifest_moods_filter_solitary_playlist() {
     assert_eq!(library.rides.len(), 5);
     let mut director = Director::new(library, 3);
     director.set_mood(CourseMood::Solitary);
-    assert_eq!(director.track_count(), 3);
+    assert_eq!(director.track_count(), 2);
     let first = play(director.set_scene(MusicScene::Ride));
     let id = first.track.id;
     assert!(
-        ["zen-theme.ogg", "bathing-in-the-sun.mp3", "forever.mp3"]
+        ["zen-theme.ogg", "cyber-march.mp3"]
             .iter()
             .any(|name| id.ends_with(name)),
         "{id}"
@@ -271,7 +273,14 @@ fn manifest_moods_filter_solitary_playlist() {
     assert_eq!(director.set_mood(CourseMood::Solitary), Decision::Hold);
     assert!(
         library_from_manifest(
-            &json.replace("\"solitary\"", "\"moody\""),
+            &json.replace("\"still\"", "\"moody\""),
+            "res://assets/music/"
+        )
+        .is_err()
+    );
+    assert!(
+        library_from_manifest(
+            &json.replace("\"chase\"", "\"energetic\""),
             "res://assets/music/"
         )
         .is_err()
@@ -283,8 +292,8 @@ fn set_mood_crossfades_or_holds_on_the_ride() {
     let library = Library {
         title: Some(track("title.ogg", "Morning")),
         rides: vec![
-            tagged_track("warm.mp3", "Warm", &[CourseMood::Solitary]),
-            tagged_track("loud.mp3", "Loud", &[CourseMood::Energetic]),
+            tagged_track("warm.mp3", "Warm", &[SongMood::Still]),
+            tagged_track("loud.mp3", "Loud", &[SongMood::Chase]),
         ],
     };
     let mut director = Director::new(library, 9);
@@ -304,8 +313,8 @@ fn user_folder_ignores_mood_filtering() {
     let library = Library {
         title: None,
         rides: vec![
-            tagged_track("a.mp3", "A", &[CourseMood::Energetic]),
-            tagged_track("b.mp3", "B", &[CourseMood::Solitary]),
+            tagged_track("a.mp3", "A", &[SongMood::Chase]),
+            tagged_track("b.mp3", "B", &[SongMood::Still]),
         ],
     };
     let mut director = Director::new(library, 2);
@@ -319,16 +328,55 @@ fn user_folder_ignores_mood_filtering() {
 }
 
 #[test]
+fn manifest_listen_tags_parse_and_unknown_tag_fails() {
+    let json = r#"{
+            "tracks": [
+                {"file":"ride.mp3","title":"Ride","artist":"B","role":"ride","duration_secs":120.0,"source_page":"https://example.invalid/b","download_url":"https://example.invalid/b.mp3","licence":"CC0 1.0","retrieved":"2026-11-20","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","moods":["cruise"],"tags":["jrpg","crystal"]}
+            ]
+        }"#;
+    let library = library_from_manifest(json, "res://assets/music/").unwrap();
+    assert_eq!(library.rides[0].tags, vec!["jrpg", "crystal"]);
+    assert!(
+        library_from_manifest(
+            &json.replace("\"crystal\"", "\"not-a-tag\""),
+            "res://assets/music/"
+        )
+        .is_err()
+    );
+    assert!(
+        library_from_manifest(
+            &json.replace("\"jrpg\"", "\"still\""),
+            "res://assets/music/"
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn bundled_music_json_parses() {
     let json = include_str!("../../../../godot/assets/music/music.json");
     let library = library_from_manifest(json, "res://assets/music/").unwrap();
     assert!(library.title.is_some());
-    assert_eq!(library.rides.len(), 7);
+    assert_eq!(library.rides.len(), 30);
+    let all_tracks = std::iter::once(library.title.as_ref().unwrap())
+        .chain(library.rides.iter())
+        .collect::<Vec<_>>();
+    assert!(all_tracks.iter().all(|track| !track.tags.is_empty()));
+    assert!(
+        all_tracks
+            .iter()
+            .any(|track| track.tags.iter().any(|t| t == "jrpg"))
+    );
+    assert!(
+        all_tracks
+            .iter()
+            .any(|track| track.tags.iter().any(|t| t == "crystal"))
+    );
     let mut director = Director::new(library.clone(), 1);
     director.set_mood(CourseMood::Solitary);
-    assert_eq!(director.track_count(), 3);
+    assert_eq!(director.track_count(), 10);
     director.set_mood(CourseMood::Energetic);
-    assert_eq!(director.track_count(), 6);
+    assert_eq!(director.track_count(), 11);
     director.set_mood(CourseMood::Cruising);
-    assert_eq!(director.track_count(), 4);
+    assert_eq!(director.track_count(), 20);
 }

@@ -33,9 +33,9 @@ const TARGET_LENGTH_M: f64 = 6_000.0;
 const WATER_TABLE_Y: f64 = -2.40;
 const MIN_ROAD_ELEV_M: f64 = -0.30;
 
-const BRIDGE1_LEN_M: f64 = 14.0;
+const BRIDGE1_LEN_M: f64 = 18.0;
 const BRIDGE1_DROP_M: f64 = 2.2;
-const BRIDGE2_LEN_M: f64 = 18.0;
+const BRIDGE2_LEN_M: f64 = 20.0;
 const BRIDGE2_DROP_M: f64 = 2.8;
 const BRIDGE3_LEN_M: f64 = 32.0;
 const BRIDGE3_DROP_M: f64 = 3.8;
@@ -1147,8 +1147,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tunnel_start_m = ((tunnel_mid_exact - ROCK_TUNNEL_LEN_M * 0.5) * 10.0).round() / 10.0;
     let tunnel_mid_m = tunnel_start_m + ROCK_TUNNEL_LEN_M * 0.5;
 
-    let b1_start_m = ((m3d("b1_mid")? - BRIDGE1_LEN_M * 0.5) * 10.0).round() / 10.0;
-    let b2_start_m = ((m3d("b2_mid")? - BRIDGE2_LEN_M * 0.5) * 10.0).round() / 10.0;
+    // Wet intervals sit slightly upstream of the plan marks; shift so each deck
+    // covers the river plus ~0.5 m past each wet end.
+    let b1_start_m = ((m3d("b1_mid")? - BRIDGE1_LEN_M * 0.5 - 0.3) * 10.0).round() / 10.0;
+    let b2_start_m = ((m3d("b2_mid")? - BRIDGE2_LEN_M * 0.5 - 0.5) * 10.0).round() / 10.0;
     let b3_start_m = ((m3d("b3_mid")? - BRIDGE3_LEN_M * 0.5) * 10.0).round() / 10.0;
 
     let crossings = vec![

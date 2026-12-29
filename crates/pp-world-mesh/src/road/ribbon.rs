@@ -1,5 +1,8 @@
 //! Asphalt, trail, and branch road ribbon meshes.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
 use pp_core::RoadSurface;
 use pp_course::{Course, LandmarkSide};
 use pp_ground::ROAD_BED_CLEARANCE_M;
@@ -41,6 +44,50 @@ fn ribbon_up(tangent: [f32; 3], side: [f32; 3]) -> [f32; 3] {
 const BANK_SAMPLE_OFFSETS_M: [f64; 5] = [-16.0, -8.0, 0.0, 8.0, 16.0];
 const BANK_CROSSING_FADE_M: f64 = 16.0;
 const BANK_GALLERY_FADE_M: f64 = 12.0;
+const BANK_PROFILE_STEP_M: f64 = 0.25;
+const BANKED_RIBBON_STEP_M: f64 = 0.25;
+/// Banked asphalt may change camber by at most this many radians per metre.
+const BANK_SLEW_RAD_PER_M: f32 = 0.5_f32.to_radians();
+
+struct BankProfile {
+    step_m: f64,
+    length_m: f64,
+    closed: bool,
+    banks: Vec<f32>,
+}
+
+fn bank_profile_cache() -> &'static Mutex<HashMap<u64, Arc<BankProfile>>> {
+    static CACHE: OnceLock<Mutex<HashMap<u64, Arc<BankProfile>>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn mix_u64(hash: &mut u64, value: u64) {
+    *hash ^= value;
+    *hash = hash.wrapping_mul(0x100000001b3);
+}
+
+fn bank_cache_key(course: &Course) -> u64 {
+    let mut hash = 0xcbf29ce484222325_u64;
+    mix_u64(&mut hash, course.length_m().to_bits());
+    mix_u64(&mut hash, u64::from(course.is_closed()));
+    mix_u64(&mut hash, u64::from(course.is_reversed()));
+    mix_u64(&mut hash, u64::from(course.is_trail()));
+    mix_u64(&mut hash, course.crossings().len() as u64);
+    mix_u64(&mut hash, course.galleries().len() as u64);
+    let length = course.length_m();
+    for distance_m in [0.0, length * 0.37, length * 0.73] {
+        let position = course.position_at(distance_m);
+        mix_u64(&mut hash, u64::from(position[0].to_bits()));
+        mix_u64(&mut hash, u64::from(position[2].to_bits()));
+        mix_u64(
+            &mut hash,
+            course
+                .surface_at(distance_m)
+                .map_or(0, |surface| surface as u64 + 1),
+        );
+    }
+    hash
+}
 
 fn sample_distance_m(course: &Course, distance_m: f64, offset_m: f64) -> f64 {
     let d = distance_m + offset_m;
@@ -120,9 +167,8 @@ pub fn road_bank_rad_per_centerline_sample(course: &Course) -> Vec<f32> {
         .collect()
 }
 
-/// Signed road camber in radians at `distance_m`, box-smoothed and faded near crossings/galleries.
-#[must_use]
-pub fn smoothed_road_bank_rad(course: &Course, distance_m: f64) -> f32 {
+/// Box-smoothed camber before the along-road slew limit.
+fn unslewed_road_bank_rad(course: &Course, distance_m: f64) -> f32 {
     if !distance_m.is_finite() || !road_surface_banks(course, distance_m) {
         return 0.0;
     }
@@ -136,6 +182,138 @@ pub fn smoothed_road_bank_rad(course: &Course, distance_m: f64) -> f32 {
     let averaged = sum / BANK_SAMPLE_OFFSETS_M.len() as f32;
     let bank = road_bank_rad(averaged);
     bank * bank_crossing_fade(course, distance_m) * bank_gallery_fade(course, distance_m)
+}
+
+fn slew_limit_banks(banks: &mut [f32], step_m: f32, closed: bool) {
+    if banks.len() < 2 || !step_m.is_finite() || step_m <= 0.0 {
+        return;
+    }
+    let max_delta = BANK_SLEW_RAD_PER_M * step_m;
+    let max_iters = if closed { banks.len() } else { 1 };
+    for _ in 0..max_iters {
+        let mut changed = false;
+        for i in 1..banks.len() {
+            let limited = banks[i].clamp(banks[i - 1] - max_delta, banks[i - 1] + max_delta);
+            if (limited - banks[i]).abs() > 1.0e-7 {
+                banks[i] = limited;
+                changed = true;
+            }
+        }
+        if closed {
+            let last = banks.len() - 1;
+            let limited = banks[0].clamp(banks[last] - max_delta, banks[last] + max_delta);
+            if (limited - banks[0]).abs() > 1.0e-7 {
+                banks[0] = limited;
+                changed = true;
+            }
+        }
+        for i in (0..banks.len() - 1).rev() {
+            let limited = banks[i].clamp(banks[i + 1] - max_delta, banks[i + 1] + max_delta);
+            if (limited - banks[i]).abs() > 1.0e-7 {
+                banks[i] = limited;
+                changed = true;
+            }
+        }
+        if closed {
+            let last = banks.len() - 1;
+            let limited = banks[last].clamp(banks[0] - max_delta, banks[0] + max_delta);
+            if (limited - banks[last]).abs() > 1.0e-7 {
+                banks[last] = limited;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+}
+
+fn build_bank_profile(course: &Course) -> BankProfile {
+    let length_m = course.length_m().max(0.0);
+    let closed = course.is_closed();
+    if length_m <= 1.0e-6 {
+        return BankProfile {
+            step_m: BANK_PROFILE_STEP_M,
+            length_m,
+            closed,
+            banks: vec![0.0],
+        };
+    }
+    let intervals = ((length_m / BANK_PROFILE_STEP_M).ceil() as usize).max(2);
+    let sample_count = if closed { intervals } else { intervals + 1 };
+    let step_m = if closed {
+        length_m / sample_count as f64
+    } else {
+        length_m / (sample_count - 1) as f64
+    };
+    let mut banks = Vec::with_capacity(sample_count);
+    for index in 0..sample_count {
+        let distance_m = if closed {
+            step_m * index as f64
+        } else {
+            (step_m * index as f64).min(length_m)
+        };
+        banks.push(unslewed_road_bank_rad(course, distance_m));
+    }
+    slew_limit_banks(&mut banks, step_m as f32, closed);
+    BankProfile {
+        step_m,
+        length_m,
+        closed,
+        banks,
+    }
+}
+
+fn bank_profile(course: &Course) -> Arc<BankProfile> {
+    let key = bank_cache_key(course);
+    if let Ok(cache) = bank_profile_cache().lock()
+        && let Some(profile) = cache.get(&key)
+    {
+        return Arc::clone(profile);
+    }
+    let profile = Arc::new(build_bank_profile(course));
+    if let Ok(mut cache) = bank_profile_cache().lock() {
+        cache.insert(key, Arc::clone(&profile));
+    }
+    profile
+}
+
+fn bank_from_profile(profile: &BankProfile, distance_m: f64) -> f32 {
+    if profile.banks.is_empty() || !distance_m.is_finite() {
+        return 0.0;
+    }
+    let mut distance = distance_m;
+    if profile.closed {
+        if profile.length_m > 1.0e-6 {
+            distance = distance.rem_euclid(profile.length_m);
+        } else {
+            return profile.banks[0];
+        }
+    } else {
+        distance = distance.clamp(0.0, profile.length_m);
+    }
+    let x = if profile.step_m > 1.0e-9 {
+        distance / profile.step_m
+    } else {
+        0.0
+    };
+    let i0 = (x.floor() as usize).min(profile.banks.len() - 1);
+    let t = (x - i0 as f64).clamp(0.0, 1.0) as f32;
+    let i1 = if profile.closed {
+        (i0 + 1) % profile.banks.len()
+    } else {
+        (i0 + 1).min(profile.banks.len() - 1)
+    };
+    profile.banks[i0] + (profile.banks[i1] - profile.banks[i0]) * t
+}
+
+/// Signed road camber in radians at `distance_m`, box-smoothed, slew-limited, and faded near crossings/galleries.
+#[must_use]
+pub fn smoothed_road_bank_rad(course: &Course, distance_m: f64) -> f32 {
+    if !distance_m.is_finite() || !road_surface_banks(course, distance_m) {
+        return 0.0;
+    }
+    bank_from_profile(&bank_profile(course), distance_m)
 }
 
 /// Vertical tyre contact correction for banked asphalt (`+side` = rider's right).
@@ -165,6 +343,67 @@ pub(crate) const ROAD_CROSS_SECTION: [(f32, f32); 6] = [
     (1.0, 0.28),        // +3.60 m: buried 6 cm below the -0.22 m terrain bed
 ];
 
+fn densify_banked_samples(samples: &[CenterPoint], course: &Course) -> Vec<CenterPoint> {
+    if samples.len() < 2 {
+        return samples.to_vec();
+    }
+    let mut dense = Vec::with_capacity(samples.len() * 4);
+    dense.push(samples[0]);
+    for pair in samples.windows(2) {
+        let start = pair[0];
+        let end = pair[1];
+        let span = end.distance_m - start.distance_m;
+        if span > BANKED_RIBBON_STEP_M + 1.0e-4 {
+            let steps = (span / BANKED_RIBBON_STEP_M).ceil() as usize;
+            for index in 1..steps {
+                let t = index as f64 / steps as f64;
+                let distance_m = start.distance_m + span * t;
+                let course_pos = course.position_at(distance_m);
+                let tangent = course.tangent_at(distance_m);
+                let y = start.position[1] + (end.position[1] - start.position[1]) * t as f32;
+                dense.push(CenterPoint {
+                    distance_m,
+                    position: [course_pos[0], y, course_pos[2]],
+                    tangent: [tangent[0], tangent[1], tangent[2]],
+                });
+            }
+        }
+        dense.push(end);
+    }
+    dense
+}
+
+fn ring_geometry_normal(
+    ring_pos: &[[f32; 3]],
+    ring: usize,
+    point: usize,
+    ring_count: usize,
+    cross_count: usize,
+    fallback: [f32; 3],
+) -> [f32; 3] {
+    let prev_ring = ring.saturating_sub(1);
+    let next_ring = (ring + 1).min(ring_count - 1);
+    let prev_point = point.saturating_sub(1);
+    let next_point = (point + 1).min(cross_count - 1);
+    let along = vec3_sub(
+        ring_pos[next_ring * cross_count + point],
+        ring_pos[prev_ring * cross_count + point],
+    );
+    let across = vec3_sub(
+        ring_pos[ring * cross_count + next_point],
+        ring_pos[ring * cross_count + prev_point],
+    );
+    let mut normal = vec3_cross(across, along);
+    if vec3_len_sq(normal) < 1.0e-10 {
+        return fallback;
+    }
+    normal = vec3_normalize(normal, fallback);
+    if normal[1] < 0.0 {
+        normal = vec3_scale(normal, -1.0);
+    }
+    normal
+}
+
 /// Asphalt ribbon matching [`crate::road::build_ribbon`].
 #[must_use]
 pub fn build_road_ribbon_data(
@@ -175,9 +414,16 @@ pub fn build_road_ribbon_data(
     if samples.len() < 2 {
         return MeshData::default();
     }
+    let owned_samples;
+    let samples = if let Some(course) = course {
+        owned_samples = densify_banked_samples(samples, course);
+        owned_samples.as_slice()
+    } else {
+        samples
+    };
     let cross_count = ROAD_CROSS_SECTION.len();
     let mut ring_pos: Vec<[f32; 3]> = Vec::with_capacity(samples.len() * cross_count);
-    let mut ring_nrm: Vec<[f32; 3]> = Vec::with_capacity(samples.len() * cross_count);
+    let mut ring_fallback_nrm: Vec<[f32; 3]> = Vec::with_capacity(samples.len() * cross_count);
     let mut ring_uv: Vec<[f32; 2]> = Vec::with_capacity(samples.len() * cross_count);
     let mut travelled = 0.0_f32;
     for (index, sample) in samples.iter().enumerate() {
@@ -228,8 +474,35 @@ pub fn build_road_ribbon_data(
                 normal = vec3_scale(normal, -1.0);
             }
             ring_pos.push(position);
-            ring_nrm.push(normal);
+            ring_fallback_nrm.push(normal);
             ring_uv.push([u, travelled]);
+        }
+    }
+    let mut ring_nrm = Vec::with_capacity(ring_pos.len());
+    for ring in 0..samples.len() {
+        for point in 0..cross_count {
+            let fallback = ring_fallback_nrm[ring * cross_count + point];
+            ring_nrm.push(if point == 2 || point == 3 {
+                // Flat carriageway keeps analytic normals; shoulder slope skews
+                // the cross-ring difference and would lift lighting off vertical.
+                if course.is_some() {
+                    let prev = ring.saturating_sub(1);
+                    let next = (ring + 1).min(samples.len() - 1);
+                    let blended = vec3_add(
+                        vec3_add(ring_fallback_nrm[prev * cross_count + point], fallback),
+                        ring_fallback_nrm[next * cross_count + point],
+                    );
+                    let mut normal = vec3_normalize(blended, fallback);
+                    if normal[1] < 0.0 {
+                        normal = vec3_scale(normal, -1.0);
+                    }
+                    normal
+                } else {
+                    fallback
+                }
+            } else {
+                ring_geometry_normal(&ring_pos, ring, point, samples.len(), cross_count, fallback)
+            });
         }
     }
     let strips = cross_count - 1;

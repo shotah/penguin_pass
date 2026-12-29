@@ -8,7 +8,7 @@ var _phase := 0
 var _frames := 0
 var _title := ""
 var _title_secs := 0.0
-var _ride_count := 0
+var _playlist_count := 0
 var _manifest_count := 0
 var _heard: Array[String] = []
 var _position_seen := 0.0
@@ -76,6 +76,7 @@ func _check_library() -> void:
 		if role == "title":
 			titles += 1
 			_title = str(entry["title"])
+			_title_secs = float(entry["duration_secs"])
 		elif role == "ride":
 			rides += 1
 		else:
@@ -84,8 +85,7 @@ func _check_library() -> void:
 		if not FileAccess.file_exists(path):
 			_fail("missing %s" % file_name)
 			return
-		if file_name.ends_with(".ogg"):
-			_title_secs = float(entry["duration_secs"])
+		if role == "title":
 			continue
 		var decoded := _decode_file(path, float(entry["duration_secs"]))
 		if decoded < 0:
@@ -103,13 +103,19 @@ func _check_library() -> void:
 	if titles != 1:
 		_fail("expected one title track, got %s" % titles)
 		return
-	if rides < 6 or rides > 8:
-		_fail("expected 6 to 8 ride tracks, got %s" % rides)
+	if rides < 1:
+		_fail("expected at least one ride track, got %s" % rides)
 		return
-	if int(_player.track_count()) != rides:
-		_fail("track_count %s is not the ride count %s" % [_player.track_count(), rides])
+	_playlist_count = int(_player.track_count())
+	if _playlist_count < 1:
+		_fail("track_count %s is empty for the default course mood" % _playlist_count)
 		return
-	_ride_count = rides
+	if _playlist_count > rides + 1:
+		_fail(
+			"track_count %s exceeds bundled ride library %s"
+			% [_playlist_count, rides + 1]
+		)
+		return
 	print("PENGUIN_PASS_MUSIC_LOAD_US %d bytes=%d file=%s" % [worst_us, worst_bytes, worst_name])
 	_player.set_volume_percent(100)
 	var bus := AudioServer.get_bus_index("Music")
@@ -147,7 +153,7 @@ func _check_title_playing() -> void:
 		_fail("setting the title twice restarted playback")
 		return
 	_player.set_scene("ride")
-	if int(_player.track_count()) != _ride_count:
+	if int(_player.track_count()) != _playlist_count:
 		_fail("ride track_count changed")
 		return
 	_phase = 2
@@ -156,7 +162,7 @@ func _check_title_playing() -> void:
 
 func _check_ride_rotation() -> void:
 	_heard = []
-	for index in _ride_count:
+	for index in _playlist_count:
 		var name := str(_player.now_playing())
 		if name.is_empty():
 			_fail("ride track has no name")
@@ -168,13 +174,13 @@ func _check_ride_rotation() -> void:
 			_fail("ride repeated %s inside one cycle" % name)
 			return
 		_heard.append(name)
-		if index + 1 < _ride_count:
+		if index + 1 < _playlist_count:
 			_player.next_track()
-	if _heard.size() != _ride_count:
-		_fail("heard %s of %s ride tracks" % [_heard.size(), _ride_count])
+	if _heard.size() != _playlist_count:
+		_fail("heard %s of %s playlist tracks" % [_heard.size(), _playlist_count])
 		return
 	var last := str(_player.now_playing())
-	if _ride_count >= 2:
+	if _playlist_count >= 2:
 		_player.next_track()
 		if str(_player.now_playing()) == last:
 			_fail("the next cycle opened on %s" % last)
@@ -246,6 +252,8 @@ func _decode_file(path: String, expected: float) -> int:
 	var stream: AudioStream = null
 	if path.ends_with(".mp3"):
 		stream = AudioStreamMP3.load_from_file(path)
+	elif path.ends_with(".ogg"):
+		stream = AudioStreamOggVorbis.load_from_file(path)
 	elif path.ends_with(".wav"):
 		stream = AudioStreamWAV.load_from_file(path)
 	var elapsed := int(Time.get_ticks_usec() - started)

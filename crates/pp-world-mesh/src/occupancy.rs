@@ -333,6 +333,7 @@ fn prop_spans_carriageway(prop_id: &str, kits: Option<&KitLibrary>) -> bool {
         prop_id,
         "pp_start_arch"
             | "pp_bridge"
+            | "pp_bridge_half"
             | "pp_bridge_covered"
             | "pp_bridge_truss"
             | "pp_viaduct"
