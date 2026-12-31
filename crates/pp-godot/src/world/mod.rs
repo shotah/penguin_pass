@@ -236,7 +236,11 @@ pub fn build_course(
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicU8};
 
-    let (_, textured) = terrain::terrain_material_for(catalog, theme);
+    let mut theme = theme.clone();
+    if let Some(wear) = course.road_wear() {
+        theme.road_wear = wear;
+    }
+    let (_, textured) = terrain::terrain_material_for(catalog, &theme);
     let cancel = AtomicBool::new(false);
     let progress = AtomicU8::new(0);
     let prepared = bake::prepare_closed_world(
@@ -252,7 +256,7 @@ pub fn build_course(
         prepared,
         course,
         catalog,
-        theme,
+        &theme,
         rider_distance_m,
         view_distance_m,
         true,
@@ -299,11 +303,12 @@ pub(crate) fn add_road(
         );
         return;
     }
-    let asphalt = road::road_material(catalog);
+    let asphalt = road::road_material(catalog, theme);
     let cobble = road::road_cobble_material(catalog, theme);
     let brick = road::road_brick_material(catalog, theme);
-    let road_gravel = road::road_gravel_material(catalog);
-    let road_dirt = road::road_dirt_material(catalog);
+    let road_gravel = road::road_gravel_material(catalog, theme);
+    let road_dirt = road::road_dirt_material(catalog, theme);
+    let road_salt = road::road_salt_material(catalog, theme);
     let mut run_start: Option<usize> = None;
     let mut run_kind = bake::RoadRunKind::Asphalt;
     let mut road_index = 1usize;
@@ -319,6 +324,7 @@ pub(crate) fn add_road(
                     &brick,
                     &road_gravel,
                     &road_dirt,
+                    &road_salt,
                 );
                 add_road_run(
                     parent,
@@ -342,6 +348,7 @@ pub(crate) fn add_road(
                     &brick,
                     &road_gravel,
                     &road_dirt,
+                    &road_salt,
                 );
                 add_road_run(
                     parent,
@@ -376,6 +383,7 @@ pub(crate) fn add_road(
                         &brick,
                         &road_gravel,
                         &road_dirt,
+                        &road_salt,
                     );
                     add_road_run(parent, course, &samples[start..end], &material, road_index);
                     road_index += 1;
@@ -396,6 +404,7 @@ pub(crate) fn add_road(
             &brick,
             &road_gravel,
             &road_dirt,
+            &road_salt,
         );
         add_road_run(parent, course, &samples[start..], &material, road_index);
     }
@@ -408,12 +417,14 @@ fn road_run_material(
     brick: &Gd<godot::classes::ShaderMaterial>,
     road_gravel: &Gd<godot::classes::ShaderMaterial>,
     road_dirt: &Gd<godot::classes::ShaderMaterial>,
+    road_salt: &Gd<godot::classes::ShaderMaterial>,
 ) -> Gd<godot::classes::ShaderMaterial> {
     match kind {
         bake::RoadRunKind::Cobble => cobble.clone(),
         bake::RoadRunKind::Brick => brick.clone(),
         bake::RoadRunKind::RoadGravel => road_gravel.clone(),
         bake::RoadRunKind::RoadDirt => road_dirt.clone(),
+        bake::RoadRunKind::RoadSalt => road_salt.clone(),
         _ => asphalt.clone(),
     }
 }

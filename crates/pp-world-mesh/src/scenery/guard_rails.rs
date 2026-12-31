@@ -1,5 +1,6 @@
 //! Procedural guard-rail mesh along outside bends.
 
+use pp_core::RoadSurface;
 use pp_course::{Course, LandmarkSide};
 use pp_world::Field;
 
@@ -18,7 +19,16 @@ pub fn build_guard_rails_data(course: &Course, field: &Field) -> Option<MeshData
     let mut posts: Vec<RailPost> = Vec::new();
     let mut distance = 0.0;
     while distance < length {
-        if in_gallery_road_corridor(course, distance, 4.0) {
+        if in_gallery_road_corridor(course, distance, 4.0)
+            || matches!(
+                course.surface_at(distance),
+                Some(
+                    RoadSurface::CobblestonesSoft
+                        | RoadSurface::CobblestonesHard
+                        | RoadSurface::BrickRoad
+                )
+            )
+        {
             distance += 4.0;
             continue;
         }
@@ -310,4 +320,51 @@ fn push_rail_beam(
     // Slim lower steel rub-rail bar centred at y = 0.34 m.
     let (r0, r1) = span(0.04, 0.10);
     push_rail_strip(mesh, from, to, side, r0, r1, 0.30, 0.38, rub_rail_color);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use super::*;
+
+    fn tight_curve_course(surface: &str) -> (Course, Field) {
+        let radius = 40.0_f64;
+        let lap_m = radius * std::f64::consts::TAU;
+        let json = serde_json::json!({
+            "name": "Tight curve guardrail test",
+            "kind": "road",
+            "start": {"x": 0.0, "z": 0.0, "heading_rad": 0.0},
+            "segments": [{"type": "arc", "radius_m": radius, "angle_rad": std::f64::consts::TAU}],
+            "grade": [{"type": "hold", "length_m": lap_m, "grade_pct": 0.0}],
+            "surfaces": [
+                {"start_m": 0.0, "length_m": lap_m, "surface": surface}
+            ]
+        });
+        let course = Course::from_str(&json.to_string()).expect("curve course");
+        let raw: Vec<[f32; 3]> = (0..64)
+            .map(|i| course.position_at((i as f64 / 64.0) * course.length_m()))
+            .collect();
+        let field = Field::new(&raw, 1);
+        (course, field)
+    }
+
+    #[test]
+    fn guard_rails_skip_cobblestones_soft_curves_but_keep_smooth_asphalt() {
+        let (smooth_course, smooth_field) = tight_curve_course("smooth");
+        let smooth_mesh = build_guard_rails_data(&smooth_course, &smooth_field);
+        assert!(
+            smooth_mesh
+                .as_ref()
+                .is_some_and(|mesh| !mesh.positions.is_empty()),
+            "expected highway guardrails on a tight smooth-asphalt curve"
+        );
+
+        let (cobble_course, cobble_field) = tight_curve_course("cobblestones-soft");
+        let cobble_mesh = build_guard_rails_data(&cobble_course, &cobble_field);
+        assert!(
+            cobble_mesh.is_none(),
+            "expected no highway guardrails on a cobblestones-soft curve"
+        );
+    }
 }

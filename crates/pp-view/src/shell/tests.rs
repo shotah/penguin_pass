@@ -362,12 +362,13 @@ fn the_title_course_row_shows_reverse_and_the_picker_toggles_it() {
         ShellEffect::None
     ));
     assert_eq!(shell.screen(), Screen::Course);
+    shell.open_course_picker(0, false);
     let cards = course_cards(8);
     let opened = shell.view("Penguin Pass", "", "", &cards, "", "");
-    assert_eq!(opened.selected, 0);
-    assert_eq!(opened.rows[0].label, "Course 0");
-    assert_eq!(opened.rows[8].label, "Direction");
-    assert_eq!(opened.rows[8].detail, "Forward");
+    assert_eq!(opened.rows[0].label, "Direction");
+    assert_eq!(opened.rows[0].detail, "Forward");
+    assert_eq!(opened.selected, 1);
+    assert_eq!(opened.rows[1].label, "Course 0");
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &course_cards(8)),
         ShellEffect::PickCourse(0)
@@ -379,20 +380,24 @@ fn the_title_course_row_shows_reverse_and_the_picker_toggles_it() {
         ShellEffect::None
     ));
     assert_eq!(shell.screen(), Screen::Course);
-    for _ in 0..8 {
-        shell.handle(Command::Down, true, &snap(), &course_cards(8));
-    }
+    shell.open_course_picker(0, false);
+    shell.handle(Command::Up, true, &snap(), &course_cards(8));
     let at_direction = shell.view("Penguin Pass", "", "", &cards, "", "");
-    assert_eq!(at_direction.selected, 8);
-    assert_eq!(at_direction.rows[8].label, "Direction");
+    assert_eq!(at_direction.selected, 0);
+    let direction_row = at_direction
+        .rows
+        .iter()
+        .find(|row| row.label == "Direction")
+        .expect("direction");
+    assert_eq!(direction_row.detail, "Forward");
     assert_eq!(
         at_direction.detail,
         "Left, right, or accept flips direction for your next pick."
     );
-    shell.handle(Command::Down, false, &snap(), &course_cards(8));
+    shell.handle(Command::Up, false, &snap(), &course_cards(8));
     assert_eq!(
         shell.view("Penguin Pass", "", "", &cards, "", "").selected,
-        8
+        0
     );
     assert!(matches!(
         shell.handle(Command::Accept, true, &snap(), &course_cards(8)),
@@ -400,7 +405,13 @@ fn the_title_course_row_shows_reverse_and_the_picker_toggles_it() {
     ));
     assert_eq!(shell.screen(), Screen::Course);
     assert_eq!(
-        shell.view("Penguin Pass", "", "", &cards, "", "").rows[8].detail,
+        shell
+            .view("Penguin Pass", "", "", &cards, "", "")
+            .rows
+            .iter()
+            .find(|row| row.label == "Direction")
+            .expect("direction")
+            .detail,
         "Reverse"
     );
     assert!(matches!(
@@ -417,21 +428,29 @@ fn the_title_course_row_shows_reverse_and_the_picker_toggles_it() {
     ));
     shell.show_course_reversed(true);
     let reversed = shell.view("Penguin Pass (Reverse)", "", "", &cards, "", "");
-    assert_eq!(reversed.rows[8].detail, "Reverse");
+    assert_eq!(
+        reversed
+            .rows
+            .iter()
+            .find(|row| row.label == "Direction")
+            .expect("direction")
+            .detail,
+        "Reverse"
+    );
 
-    shell.course_index = 0;
+    shell.course_index = 1;
     shell.handle(Command::Up, true, &snap(), &course_cards(8));
     assert_eq!(
         shell.view("Penguin Pass", "", "", &cards, "", "").selected,
-        8
+        0
     );
-    shell.course_index = 1;
+    shell.course_index = 2;
     assert!(matches!(
         shell.handle(Command::Left, true, &snap(), &course_cards(8)),
         ShellEffect::Reroll(1)
     ));
     shell.open_course_picker(3, true);
-    assert_eq!(shell.course_index, 3);
+    assert_eq!(shell.course_index, 4);
     assert!(shell.course_reversed());
 }
 
@@ -614,8 +633,9 @@ fn course_picker_lists_longest_builtin_name_without_trimming_the_label() {
         generator: false,
     };
     let view = shell.view("", "", "", std::slice::from_ref(&card), "", "");
-    assert_eq!(view.rows[0].label, "Welcome to the Jungle");
-    assert_eq!(view.rows[0].detail, course_card_facts(&card));
+    assert_eq!(view.rows[0].label, "Direction");
+    assert_eq!(view.rows[1].label, "Welcome to the Jungle");
+    assert_eq!(view.rows[1].detail, course_card_facts(&card));
 }
 
 #[test]
@@ -641,10 +661,10 @@ fn endless_course_card_shows_endless_instead_of_preview_kilometres() {
     let mut shell = Shell::new(false);
     shell.screen = Screen::Course;
     let view = shell.view("", "", "", std::slice::from_ref(&card), "", "");
-    assert_eq!(view.rows[0].detail, "Endless · 420 m up · 6%");
     assert_eq!(view.rows.len(), 2);
-    assert_eq!(view.rows[1].label, "Direction");
-    assert_eq!(view.rows[1].detail, "Forward");
+    assert_eq!(view.rows[0].label, "Direction");
+    assert_eq!(view.rows[0].detail, "Forward");
+    assert_eq!(view.rows[1].detail, "Endless · 420 m up · 6%");
 }
 
 #[test]
@@ -662,16 +682,16 @@ fn endless_course_picker_keeps_direction_row() {
     });
     let mut shell = Shell::new(false);
     shell.screen = Screen::Course;
-    shell.course_index = 8;
+    shell.course_index = 9;
     let focused = shell.view("", "", "", &cards, "", "");
     assert_eq!(focused.rows.len(), 10);
-    assert_eq!(focused.rows[9].label, "Direction");
-    assert_eq!(focused.rows[9].detail, "Forward");
+    assert_eq!(focused.rows[0].label, "Direction");
+    assert_eq!(focused.rows[0].detail, "Forward");
     assert!(focused.detail.contains("forward only"));
     shell.course_index = 0;
     let other = shell.view("", "", "", &cards, "", "");
     assert_eq!(other.rows.len(), focused.rows.len());
-    assert_eq!(other.rows[9].label, "Direction");
+    assert_eq!(other.rows[0].label, "Direction");
 }
 
 fn coach_from_rides(rides: Vec<RideLogEntry>) -> CoachSnapshot {

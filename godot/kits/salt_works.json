@@ -1,0 +1,14 @@
+{
+  "id": "salt_works",
+  "aliases": [],
+  "props": [
+    { "name": "SaltWorks", "id": "pp_salt_works", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "RockA", "id": "pp_rock_block_a_sandstone", "x": -6.2, "y": 0.0, "z": 2.4, "yaw": 0.6, "scale": 0.95 },
+    { "name": "RockB", "id": "pp_rock_slab_sandstone", "x": 6.0, "y": 0.0, "z": -1.8, "yaw": 1.9, "scale": 0.9 },
+    { "name": "BushA", "id": "pp_dead_bush_desert_1", "x": -5.4, "y": 0.0, "z": -3.2, "yaw": 0.9, "scale": 0.9 },
+    { "name": "Cairn", "id": "pp_playa_cairn", "x": 5.6, "y": 0.0, "z": -4.6, "yaw": 0.3, "scale": 0.95 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "SaltWorksSpur", "cobble": false, "width_m": 3.6, "x": -0.75, "y": 0.0, "z": -4.2 }
+  ]
+}

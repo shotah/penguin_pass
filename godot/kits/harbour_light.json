@@ -1,0 +1,10 @@
+{
+  "id": "harbour_light",
+  "clearance_m": 3.8,
+  "pad_radius_m": 5.0,
+  "aliases": [],
+  "props": [
+    { "name": "HarbourLight", "id": "pp_harbour_light", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.05 },
+    { "name": "QuayCliff", "id": "pp_cliff_fjord_b", "x": -5.2, "y": 0.0, "z": 4.2, "yaw": 0.45, "scale": 0.88 }
+  ]
+}

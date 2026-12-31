@@ -1,0 +1,15 @@
+{
+  "id": "vineyard_chapel",
+  "pad_radius_m": 11.0,
+  "props": [
+    { "name": "VineyardChapel", "id": "pp_vineyard_chapel", "x": 0.0, "y": 0.0, "z": 1.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "CypressL", "id": "pp_cypress_1", "x": -6.8, "y": 0.0, "z": 5.2, "yaw": 0.4, "scale": 1.04 },
+    { "name": "CypressR", "id": "pp_cypress_2", "x": 7.2, "y": 0.0, "z": 4.4, "yaw": 1.55, "scale": 1.0 },
+    { "name": "CypressBack", "id": "pp_cypress_1", "x": -5.6, "y": 0.0, "z": -4.2, "yaw": 2.25, "scale": 0.95 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "ChapelPath", "cobble": false, "width_m": 3.0, "x": 0.0, "y": 0.0, "z": -4.0, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "stone_wall_run", "name": "TerraceL", "x": -9.0, "y": 0.0, "z": -2.0, "dir_x": 0.0, "dir_z": 1.0, "count": 2 },
+    { "op": "stone_wall_run", "name": "TerraceR", "x": 9.0, "y": 0.0, "z": -2.0, "dir_x": 0.0, "dir_z": 1.0, "count": 2 }
+  ]
+}

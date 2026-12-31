@@ -2145,7 +2145,8 @@ fn catalog_is_fixed_cached_and_reroll_changes_one_seed() {
     let started = Instant::now();
     let catalog = session.course_catalog();
     eprintln!("course_catalog first call {:?}", started.elapsed());
-    assert_eq!(catalog.len(), 8);
+    let expected_default = course_sel::default_catalog_route_ids().len() + 2;
+    assert_eq!(catalog.len(), expected_default);
     assert_eq!(catalog[0].name, "Penguin Pass");
     assert_eq!(catalog[0].theme, "alpine");
     assert_eq!(catalog[0].choice.route_id(), Some("penguin_pass"));
@@ -2222,7 +2223,8 @@ fn custom_routes_register_catalog_select_and_reverse() {
         session.course_choice(),
         CourseChoice::Custom { .. }
     ));
-    assert_eq!(session.course_catalog().len(), 8);
+    let expected_default = course_sel::default_catalog_route_ids().len() + 2;
+    assert_eq!(session.course_catalog().len(), expected_default);
 
     session.register_routes(vec![RouteEntry {
         id: CUSTOM_ID.to_owned(),
@@ -2231,7 +2233,7 @@ fn custom_routes_register_catalog_select_and_reverse() {
         user_route: true,
     }]);
     let catalog = session.course_catalog();
-    assert_eq!(catalog.len(), 9);
+    assert_eq!(catalog.len(), expected_default + 1);
     let row = catalog.last().expect("custom row");
     assert_eq!(row.theme, "desert");
     assert_eq!(row.mood, "solitary");
@@ -2290,7 +2292,8 @@ fn shipped_scan_ids_appear_once_after_register_routes() {
         shipped_scan_entry("welcome_to_the_jungle", Course::welcome_to_the_jungle()),
     ]);
     let catalog = session.course_catalog();
-    assert_eq!(catalog.len(), 8);
+    let expected_default = course_sel::default_catalog_route_ids().len() + 2;
+    assert_eq!(catalog.len(), expected_default);
     assert_eq!(catalog_id_count(catalog, "penguin_pass"), 1);
     assert_eq!(catalog_id_count(catalog, "millbrook_crossing"), 1);
     assert_eq!(catalog_id_count(catalog, "redrock_caldera"), 1);
@@ -2328,7 +2331,8 @@ fn scanned_builtin_inserts_by_catalog_order_and_user_route_appends() {
         },
     ]);
     let catalog = session.course_catalog();
-    assert_eq!(catalog.len(), 10);
+    let expected_default = course_sel::default_catalog_route_ids().len() + 2;
+    assert_eq!(catalog.len(), expected_default + 2);
     assert_eq!(catalog_id_count(catalog, "penguin_pass"), 1);
     assert_eq!(catalog_id_count(catalog, "lonely_road"), 1);
     assert_eq!(catalog_id_count(catalog, BUILTIN_ID), 1);

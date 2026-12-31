@@ -63,7 +63,7 @@ Theme files use stems such as `alpine`, `desert`, `farmland`, and `jungle` under
 | `alpine` | Default when `theme` is omitted on a route (for example shipped Penguin Pass) |
 | `desert` | Redrock-style arid circuits |
 | `farmland` | Open prairie and highway mood |
-| `jungle` | Tropical karst and river valley ([jungle-kit.md](jungle-kit.md)); Welcome to the Jungle (`welcome_to_the_jungle`) is the built-in loop |
+| `jungle` | Tropical karst and river valley ([jungle-kit.md](courses/jungle-kit.md)); Welcome to the Jungle (`welcome_to_the_jungle`) is the built-in loop |
 
 Set `"theme": "<stem>"` on the route root. Choose `mood` (`energetic`, `cruising`,
 `solitary`) and `bots` (`true` or `false`) for music and pacing bots.
@@ -403,6 +403,6 @@ Flagship routes aim for a clean `--strict` pass ([course-design.md](course-desig
 - [course-isolation.md](course-isolation.md) — what stays out of engine crates
 - [course-height.md](course-height.md) — centreline height ownership
 - [world.md](world.md) — themes, kits, terrain stack
-- [jungle-kit.md](jungle-kit.md) — jungle theme status
+- [jungle-kit.md](courses/jungle-kit.md) — jungle theme status
 - [art-direction.md](art-direction.md) — corridor clearance and silhouettes
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — setup and PR hygiene

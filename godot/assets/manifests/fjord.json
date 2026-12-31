@@ -1,0 +1,516 @@
+{
+  "assets": [
+    {
+      "id": "pp_boathouse",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_boathouse.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6328,
+      "height_m": 13.078,
+      "footprint_radius_m": 8.63,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -7.185,
+        -4.4,
+        -6.196
+      ],
+      "aabb_size_m": [
+        14.37,
+        13.078,
+        11.376
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_TarTimber",
+          "triangles": 3748,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_Ashlar",
+          "triangles": 1620,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_ForgedIron",
+          "triangles": 880,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_WindowGlass",
+          "triangles": 80,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Nordic tar-timber fjord quay boathouse (+8.68 m bell-cast roof ridge, recessed waterside boat bay & slipway, landward plinth & sub-stairs to -1.6 m, waterside pilings to -4.4 m). tools/models/pp_boathouse.py."
+    },
+    {
+      "id": "pp_turf_house_a",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_turf_house_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4964,
+      "height_m": 8.68,
+      "footprint_radius_m": 7.727,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.46,
+        -1.4,
+        -6.31
+      ],
+      "aabb_size_m": [
+        8.92,
+        8.68,
+        9.713
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_Ashlar",
+          "triangles": 2156,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_LimePlaster",
+          "triangles": 204,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_TurfRoof",
+          "triangles": 152,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_TarTimber",
+          "triangles": 1916,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_ForgedIron",
+          "triangles": 428,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_WindowGlass",
+          "triangles": 108,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Nordic turf-roof coastal cottage A (+6.4 m ridge, +7.28 m chimney, limewash & ashlar quoins, thick green sod roof with retaining logs & iron hooks, buried plinth & sub-stairs to -1.4 m). tools/models/pp_turf_house_a.py."
+    },
+    {
+      "id": "pp_turf_house_b",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_turf_house_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4568,
+      "height_m": 9.55,
+      "footprint_radius_m": 8.061,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.93,
+        -1.4,
+        -6.91
+      ],
+      "aabb_size_m": [
+        8.082,
+        9.55,
+        10.656
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_Ashlar",
+          "triangles": 1980,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_LimePlaster",
+          "triangles": 156,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_TurfRoof",
+          "triangles": 212,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_TarTimber",
+          "triangles": 1816,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_ForgedIron",
+          "triangles": 332,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_WindowGlass",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Taller gabled Nordic fjord turf cottage B (+7.1 m ridge, +8.15 m offset chimney, overhanging tar-timber loft, side lean-to woodshed, buried plinth & sub-stairs to -1.4 m). tools/models/pp_turf_house_b.py."
+    },
+    {
+      "id": "pp_turf_bothy",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_turf_bothy.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3328,
+      "height_m": 7.45,
+      "footprint_radius_m": 6.893,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.63,
+        -1.4,
+        -5.86
+      ],
+      "aabb_size_m": [
+        7.26,
+        7.45,
+        8.769
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_Ashlar",
+          "triangles": 1776,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_LimePlaster",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_TurfRoof",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_TarTimber",
+          "triangles": 1040,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_ForgedIron",
+          "triangles": 248,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_WindowGlass",
+          "triangles": 48,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "High-shelf fjord crest shelter bothy (+5.2 m ridge, +6.05 m squat chimney, buttressed windward dry-stone walls, turf roof weighted with gale tie-stones, rest bench, buried plinth & sub-stairs to -1.4 m). tools/models/pp_turf_bothy.py."
+    },
+    {
+      "id": "pp_ferry_pier",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_ferry_pier.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4128,
+      "height_m": 7.22,
+      "footprint_radius_m": 8.927,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -8.35,
+        -4.4,
+        -2.32
+      ],
+      "aabb_size_m": [
+        16.97,
+        7.22,
+        4.64
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_Ashlar",
+          "triangles": 44,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_TarTimber",
+          "triangles": 2824,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_ForgedIron",
+          "triangles": 1248,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_WindowGlass",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "16.0 x 4.4 m tar-timber fjord ferry pier (+2.82 m lantern head, octagonal pilings with tidal X-bracing buried to -4.4 m, iron bollards, fender dolphins). tools/models/pp_ferry_pier.py."
+    },
+    {
+      "id": "pp_ferry_boat",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_ferry_boat.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2632,
+      "height_m": 7.24,
+      "footprint_radius_m": 6.843,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.2,
+        -1.8,
+        -6.48
+      ],
+      "aabb_size_m": [
+        4.4,
+        7.24,
+        12.68
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_FerryHull",
+          "triangles": 164,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_FerryTimber",
+          "triangles": 244,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_FerryCabin",
+          "triangles": 568,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_FerryIron",
+          "triangles": 1596,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_FerryGlass",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Working Nordic coastal fjord ferry (+5.44 m masthead, 12.7 m flared navy steel hull, hinged bow vehicle ramp, wheelhouse bridge, funnel, lifebuoys, buried keel to -1.8 m, paint_hull_coastal.png). tools/models/pp_ferry_boat.py."
+    },
+    {
+      "id": "pp_harbour_light",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_harbour_light.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2368,
+      "height_m": 16.4,
+      "footprint_radius_m": 5.955,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.33,
+        -1.6,
+        -5.48
+      ],
+      "aabb_size_m": [
+        4.66,
+        16.4,
+        7.81
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_LightStone",
+          "triangles": 976,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_LightPlaster",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_LightTimber",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_LightIron",
+          "triangles": 1232,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Fjord_HarbourLamp",
+          "triangles": 64,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Nordic fjord quay harbour beacon lighthouse (+14.8 m finial, battered octagonal ashlar plinth & sub-stairs to -1.6 m, whitewashed shaft with red coastal daymark band, cantilevered iron gallery, glowing Fresnel glass lantern, glass_harbour_lamp.png). tools/models/pp_harbour_light.py."
+    }
+  ]
+}

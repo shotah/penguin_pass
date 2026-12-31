@@ -48,116 +48,66 @@ Written in Rust. Built with Godot Engine. Compiled for Windows, macOS, and Linux
 
 ## What's new
 
-### Godot 4.8, Forward+, shadows & Display settings
+### New built-in loops
 
-The ride now runs on Godot 4.8. Computer builds use Forward+ with TAA
-off; **Settings → Display** can turn TAA on, set MSAA, and set **3D
-scale**. Nearby scatter and landmarks cast shadows. Aero and Burst leave
-a road wake. Rivers and crowds play as 3D sound. Details are in
-[docs/play.md](docs/play.md), [docs/ui.md](docs/ui.md), and
-[docs/world.md](docs/world.md).
-
-### Ride minimap, riders list & coach announcer
-
-The ride HUD has a corner plan-view minimap, on by default. It shows where
-you are on the loop, paints the road ahead by grade, and marks other riders
-as dots. The map faces your direction; click **D** or **N** in the corner to
-toggle north-up for the session. Turn the map off with **Settings →
-Minimap**. Below the map, a **Riders** chip lists nearby pace bots on solo
-rides and neighbours in ride-together, with signed gaps; your row shows
-local watts, and computer riders also show watts. A coach announcer speaks
-sparse ride cues — not voice chat. Pick **Settings → Announcer**: Off, Male,
-Male reduced, Female, or Female reduced (default Male). Workout steps can
-get spoken prompts; workout text still appears on the console. Details are
-in [docs/minimap.md](docs/minimap.md) and [docs/voice.md](docs/voice.md).
-
-### Live day & night, Sun, Moon, volumetric clouds & weather
-
-Rides default to a live day-and-night cycle (`auto`): a sky-anchored Sun arcs
-across 24 hours every 30 minutes of ride time, rising and setting behind alpine
-peaks and desert mesas. A cratered Moon orbits on its own schedule with real
-Sun-lit phases, earthshine, and a soft halo; clear nights wheel a rotating
-starfield around the celestial pole. Each ride seeds traveling random 3D
-volumetric cumulus clouds; cloud decks run Sunny, Light, Medium, or Heavy, with
-fog, snowfall, rain, and post-rain double rainbows. Details are in
-[docs/world.md](docs/world.md).
+The course picker now includes Salt Basin, Vineyard Terraces, Fjord
+Shelf, Tidewater Headland, Harbour Crit, Crater Bore, Cinder Corkscrew,
+and Double Crossover. Each loop has its own theme, roadside kit, and
+named segments. Course notes are in [docs/course.md](docs/course.md)
+and [docs/courses/](docs/courses/).
 
 <table>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-dawn.png" alt="Dawn by the Millbrook Crossing watermill and river, with Mount Penguin ahead." width="400">
-<br>
-Dawn by the Millbrook watermill and river, with Mount Penguin ahead.
+<img src="docs/img/shots/showcase/salt-basin-ride.png" alt="Salt Basin on the white salt-flat playa with tire-track road, a desert watertower, and distant mesas, with the corner minimap." width="400"><br>
+Salt Basin on the salt-flat playa, with the tire-track road and distant mesas.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/alpine-sunset.png" alt="Sunset in Millbrook Market Square with glowing street lamps, Town Hall, church spire, Mount Penguin, and the rising Moon." width="400">
-<br>
-Sunset in Millbrook Market Square with glowing lamps, Mount Penguin, and the rising Moon.
+<img src="docs/img/shots/showcase/harbour-crit-ride.png" alt="Harbour Crit on Inner Quay cobbles past a cargo crane and quay lamp, with harbour water, the corner minimap, and Riders card." width="400"><br>
+Harbour Crit on the Inner Quay cobbles past the cargo crane and harbour water.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/desert-sunset.png" alt="Sunset on Redrock Caldera with the cratered Moon perched above the Natural Sandstone Arch and caldera dome." width="400">
-<br>
-Sunset on Redrock Caldera with the Moon perched above the Natural Sandstone Arch.
+<img src="docs/img/shots/showcase/fjord-shelf-ride.png" alt="Fjord Shelf on the cliff shelf road beside fjord water and sea stacks, with the corner minimap and Riders card." width="400"><br>
+Fjord Shelf on the cliff shelf beside fjord water and sea stacks.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/world/atmosphere/moon-night.png" alt="Moonlit night ride on Millbrook Crossing with the cratered Moon, silver halo, starry sky, alpine peaks, and bike headlight." width="400">
-<br>
-Moonlit night ride on Millbrook Crossing with the cratered Moon, silver halo, stars, and headlight.
+<img src="docs/img/shots/showcase/vineyard-terraces-ride.png" alt="Vineyard Terraces climbing between grape rows, rocky cliffs, and rolling hills, with the corner minimap." width="400"><br>
+Vineyard Terraces climbing a cypress-lined ribbon between vineyard rows and cliff faces.
 </td>
 </tr>
 </table>
 
-### Redesigned menus & Rider & bike
+### Welcome to the Jungle
 
-The title menu is a set of dedicated screens. The Course picker is two
-panes: the route list on one side, a live map and elevation profile on
-the other. Settings is grouped into x count sections. Metrics, Trends, and
-Progress are full-width panels. **Rider & bike** is its own screen, with
-a live 3D preview of your rider, kit, and bike, ready for upcoming bike
-frames and unlockable characters. Layout rules are in
-[docs/menu_style_guide.md](docs/menu_style_guide.md); the character and
-frame plan is in [docs/rider-direction.md](docs/rider-direction.md).
+The jungle lap now runs Temple Run through carved ruins, the sanctuary,
+and the jungle kit, with the Karst Stair climb back to the lookout.
+Details are in [docs/course.md](docs/course.md).
 
-<img src="docs/img/shots/showcase/rider-bike.png" alt="Rider and bike screen over a live 3D rider, with kit and bike choices in the left panel." width="400">
+<img src="docs/img/shots/showcase/jungle-temple-run.png" alt="Welcome to the Jungle inside the temple courtyard on flagstone avenue." width="400">
 
-### Ride together
+### Personal-record celebration
 
-Host a ride on your home network, join by address, or pick a session that
-appears on the LAN. Group ride and race modes welcome up to sixteen riders,
-and their wheels give you a draft — with no servers and no account. The
-**Riders** chip under the minimap lists neighbours with signed gaps. Details
-are in [docs/multiplayer.md](docs/multiplayer.md). So far this has
-been checked between two copies of the game on one machine; riding
-together across two different machines on a real network has not been
-verified yet.
+A stored climb, sprint, or lap record plays a three-second camera-space
+celebration: glacier-blue, sun-yellow, gold, and snow-white confetti,
+plus a spinning 3D **PR** emblem or gold trophy. The finish card stays
+on the HUD. Details are in [docs/segments.md](docs/segments.md).
 
-### Gravel rides
+<img src="docs/img/shots/showcase/pr-celebration.png" alt="Penguin Pass after a Village Creek Sprint personal record, with spinning 3D PR letters, confetti, the finish card, the corner minimap, and the Riders card." width="400">
 
-Leave the tarmac. Gravel courses follow dirt trails through pine
-forest or open desert, a little steeper than the road version and with
-sharper descents. Course notes and themes are in
-[docs/course.md](docs/course.md).
+### Course worlds
 
-<img src="docs/img/shots/showcase/gravel-ride.png" alt="Rider on a gravel trail through alpine meadows, climbing toward Climb 2 with the corner minimap." width="400">
-
-### Personal physiology, HR zones & trends
-
-The game tracks your lifetime 5 s to 60 min peak power curve, fits
-Critical Power and W′, personalizes high-intensity workout intervals to
-your curve, colours your live heart rate by personal LTHR, Karvonen
-HRR, or auto-observed max HR zones, and charts your last rides on a
-Trends screen with average power, TSS load, and aerobic efficiency (EF).
-Details are in [docs/coaching.md](docs/coaching.md).
-
-<img src="docs/img/shots/showcase/coaching-trends.png" alt="Trends screen showing a bar and efficiency sparkline chart of recent rides with FTP reference line and trend summary." width="400">
+Harbour Crit uses a full harbour kit: crane, warehouses, beacon, quay,
+and fish market. Snow shears off steep alpine cliffs so granite stays
+visible on the gorge walls. Rock-tunnel portals sit in the mountain so
+the bore mouth reads as a tunnel. Details are in
+[docs/world.md](docs/world.md) and
+[docs/courses/harbour-crit.md](docs/courses/harbour-crit.md).
 
 ## What you get
 
-- **Built-in loops** — Penguin Pass (16.5 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), Welcome to the Jungle (12 km tropical karst), Tuning Loop (2 km true-flat farmland), plus rolling and mountain
-  routes, desert and flat roads, gravel trails, and Endless Road where
-  the world streams in and never laps.
+- **Built-in loops** — Penguin Pass (16.5 km alpine flagship), Millbrook Crossing (6.0 km alpine village Figure-8), Redrock Caldera (9.5 km desert Figure-8), Lonely Road (18 km solitary farmland), Welcome to the Jungle (12 km tropical karst), Salt Basin (desert salt pan), Vineyard Terraces (hillside wine loop), Fjord Shelf (cold fjord ring), Tidewater Headland (coastal lollipop), Harbour Crit (harbour criterium), Crater Bore (volcanic through-cone), Cinder Corkscrew (volcanic corkscrew climb), Double Crossover (limestone gorge pretzel), Tuning Loop (2 km true-flat farmland), plus gravel trails and Endless Road where the world streams in and never laps.
 - **Structured training** — Built-in workouts with ERG mode, Zwift
   `.zwo` import, 4-week training plans, an **FTP test** that pairs the
   Ramp test with Tuning Loop, personalized sprint and VO₂
@@ -196,8 +146,7 @@ Details are in [docs/coaching.md](docs/coaching.md).
   required.
 - **Pace riders and draft** — Computer riders on the road whose slipstream
   you can use, like a small peloton.
-- **Segments and ghosts** — Timed climbs, sprints, and laps with a personal-
-  best ghost on the next attempt.
+- **Segments and ghosts** — Timed climbs, sprints, and laps with a personal-best ghost on the next attempt, and a confetti celebration when you set a record.
 - **Gravel trails** — Forest and desert dirt courses, a little steeper than
   the road with sharper descents.
 - **Sky and weather** — Live day-and-night cycle (default `auto`) with a
@@ -221,22 +170,68 @@ Details are in [docs/coaching.md](docs/coaching.md).
 <table>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/millbrook-ride.png" alt="Millbrook Crossing Market Square with brick plaza, Town Hall clock tower, market stalls, church spire, Mount Penguin ahead, the corner minimap, and the Riders card." width="400"><br>
-Millbrook Crossing rolling through Market Square past Town Hall and Mount Penguin, with the corner minimap and Riders card.
+<img src="docs/img/shots/showcase/penguin-pass-ride.png" alt="Penguin Pass climbing Col du Pingouin through alpine snow toward the stone avalanche gallery, with the corner minimap and Riders card." width="400"><br>
+Penguin Pass (16.5 km) on Col du Pingouin through snowfields toward the avalanche gallery, with the corner minimap and Riders card.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/desert-ride.png" alt="Redrock Caldera approaching the Natural Sandstone Arch with redrock mesas, saguaros, the caldera dome behind, the corner minimap, and the Riders card." width="400"><br>
-Redrock Caldera approaching the Natural Sandstone Arch with stratified mesas, the caldera dome, the corner minimap, and the Riders card.
+<img src="docs/img/shots/showcase/millbrook-ride.png" alt="Millbrook Crossing Market Square with brick plaza, Town Hall, market stalls, church spire, and Mount Penguin ahead, with the corner minimap and Riders card." width="400"><br>
+Millbrook Crossing through Market Square past Town Hall and Mount Penguin, with the corner minimap and Riders card.
 </td>
 </tr>
 <tr>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/penguin-pass-ride.png" alt="Penguin Pass 16.5 km flagship climbing Col du Pingouin at 10.9% through snowfields toward the stone Avalanche Gallery, with the corner minimap and Riders card." width="400"><br>
-Penguin Pass (16.5 km) climbing Col du Pingouin through alpine snowfields toward the Avalanche Gallery, with the corner minimap and Riders card.
+<img src="docs/img/shots/showcase/desert-ride.png" alt="Redrock Caldera riding toward the Natural Sandstone Arch with redrock mesas, saguaros, and the caldera rim behind, with the corner minimap and Riders card." width="400"><br>
+Redrock Caldera (9.5 km) approaching the Natural Sandstone Arch with stratified mesas and the caldera dome, with the corner minimap and Riders card.
 </td>
 <td width="400" valign="top">
-<img src="docs/img/shots/showcase/lonely-road-ride.png" alt="Lonely Road riding between golden wheatfields past a weathered abandoned barn, with the corner minimap." width="400"><br>
-Lonely Road across open golden wheatfields past a weathered abandoned barn, with the corner minimap.
+<img src="docs/img/shots/showcase/lonely-road-ride.png" alt="Lonely Road on prairie flats past tall golden grass and a weathered abandoned barn, with the corner minimap." width="400"><br>
+Lonely Road (18 km) across open prairie past a weathered abandoned barn, with the corner minimap.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/jungle-ride.png" alt="Welcome to the Jungle on cobble Temple Run past carved stone ruins and jungle palms, with the corner minimap and Riders card." width="400"><br>
+Welcome to the Jungle (12 km) at the temple crossroads on cobble Temple Run past carved ruins and jungle palms, with the corner minimap and Riders card.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/salt-basin-ride.png" alt="Salt Basin on the white salt-flat playa with tire-track road, a desert watertower, and distant mesas, with the corner minimap." width="400"><br>
+Salt Basin on the open salt-flat playa past a desert watertower toward distant mesas, with the corner minimap.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/vineyard-terraces-ride.png" alt="Vineyard Terraces climbing between grape rows, rocky cliffs, and rolling hills, with the corner minimap." width="400"><br>
+Vineyard Terraces climbing a cypress-lined ribbon between vineyard rows and cliff faces, with the corner minimap.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/fjord-shelf-ride.png" alt="Fjord Shelf on the cliff shelf road beside fjord water and sea stacks, with the corner minimap and Riders card." width="400"><br>
+Fjord Shelf riding the cliff shelf beside fjord water and sea stacks, with the corner minimap and Riders card.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/tidewater-headland-ride.png" alt="Tidewater Headland climbing toward a red-and-white lighthouse and finish gantry above the sea, with the corner minimap and Riders card." width="400"><br>
+Tidewater Headland on the headland climb toward the lighthouse crest and sea panorama, with the corner minimap and Riders card.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/harbour-crit-ride.png" alt="Harbour Crit on Inner Quay cobbles past a cargo crane and quay lamp, with harbour water, the corner minimap, and Riders card." width="400"><br>
+Harbour Crit on the Inner Quay cobbles past the cargo crane and harbour water, with the corner minimap and Riders card.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/crater-bore-ride.png" alt="Crater Bore on the outer ash plain sprint toward a twin-peaked volcano above grey cinder flats, with the corner minimap." width="400"><br>
+Crater Bore across the ash plain toward the horizon volcano on the through-cone loop, with the corner minimap.
+</td>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/cinder-corkscrew-ride.png" alt="Cinder Corkscrew climbing toward the rim-bore rock tunnel on red cinder slopes and volcanic rock, with the corner minimap." width="400"><br>
+Cinder Corkscrew approaching the rim-bore rock tunnel on red cinder slopes and volcanic rock, with the corner minimap.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/double-crossover-ride.png" alt="Double Crossover on the spur crest deck above a limestone gorge with sea beyond grassy ridges, with the corner minimap." width="400"><br>
+Double Crossover on the spur crest deck above the gorge with coastal hills and sea beyond, with the corner minimap.
 </td>
 </tr>
 <tr>
@@ -307,6 +302,12 @@ Progress screen tracking lifetime totals, badges, and unlock milestones.
 <td width="400" valign="top">
 <img src="docs/img/shots/showcase/settings.png" alt="Settings menu showing Minimap On, audio and display rows, and Announcer set to Male." width="400"><br>
 Settings with the Minimap toggle and the Announcer voice.
+</td>
+</tr>
+<tr>
+<td width="400" valign="top">
+<img src="docs/img/shots/showcase/pr-celebration.png" alt="Penguin Pass after a Village Creek Sprint personal record, with spinning 3D PR letters, confetti, the finish card, the corner minimap, and the Riders card." width="400"><br>
+Personal-record celebration after Village Creek Sprint: spinning 3D PR letters and confetti over the ride.
 </td>
 </tr>
 </table>

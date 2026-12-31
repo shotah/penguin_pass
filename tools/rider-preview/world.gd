@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BackgroundWindow = preload("res://tests/background_window.gd")
+
 ## Build times and pictures for the world slice. `ingame.sh world` runs this.
 ##
 ## Same safe launch as ingame.sh: --no-bluetooth, a scratch settings file,
@@ -22,6 +24,7 @@ var _queue: Array = []
 
 
 func _init() -> void:
+	BackgroundWindow.apply()
 	var args := OS.get_cmdline_user_args()
 	_out = _arg(args, "--out-dir", "")
 	_rider_dir = _arg(args, "--rider-dir", "")
@@ -57,6 +60,7 @@ func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
 
 
 func _on_drawn() -> void:
+	BackgroundWindow.apply()
 	_seen += 1
 	if _seen < 3:
 		return

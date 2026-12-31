@@ -67,12 +67,30 @@ fn terrain_preset_label(terrain: TerrainPreset) -> &'static str {
     }
 }
 
+pub(crate) const COURSE_PICKER_DIRECTION_ROW: usize = 0;
+
 pub(crate) fn course_picker_row_count(courses: &[CourseCard], generator_editing: bool) -> usize {
     if generator_editing {
         GENERATOR_FIELDS.len() + 1
     } else {
         courses.len() + 1
     }
+}
+
+pub(crate) fn course_picker_is_direction_row(view_row: usize) -> bool {
+    view_row == COURSE_PICKER_DIRECTION_ROW
+}
+
+pub(crate) fn course_picker_catalog_index(view_row: usize) -> Option<usize> {
+    if course_picker_is_direction_row(view_row) {
+        None
+    } else {
+        Some(view_row - 1)
+    }
+}
+
+pub(crate) fn course_picker_view_index(catalog_index: usize) -> usize {
+    catalog_index + 1
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -505,35 +523,12 @@ fn capitalize_words(text: &str) -> String {
         .join(" ")
 }
 
-/// Walk from the current directory toward the filesystem root and return the
-/// first `godot/themes` directory that exists.
-fn discover_themes_dir() -> Option<std::path::PathBuf> {
-    let mut dir = std::env::current_dir().ok()?;
-    loop {
-        let candidate = dir.join("godot").join("themes");
-        if candidate.is_dir() {
-            return Some(candidate);
-        }
-        if !dir.pop() {
-            return None;
-        }
-    }
-}
-
-/// Display name for a biome stem. Prefer [`pp_theme::Theme::label`] when
-/// `godot/themes/<stem>.json` is reachable; otherwise capitalise the stem.
+/// Display name for a biome stem. Prefer [`pp_theme::Theme::label`] from
+/// [`pp_theme::Theme::from_stem`]; otherwise capitalise the stem.
 fn biome_display_label(stem: &str) -> String {
-    if pp_theme::is_theme_name(stem)
-        && let Some(themes_dir) = discover_themes_dir()
-    {
-        let path = themes_dir.join(format!("{stem}.json"));
-        if let Ok(text) = std::fs::read_to_string(&path)
-            && let Ok(theme) = pp_theme::Theme::parse(&text)
-        {
-            return theme.label;
-        }
-    }
-    capitalize_words(stem)
+    pp_theme::Theme::from_stem(stem)
+        .map(|theme| theme.label)
+        .unwrap_or_else(|| capitalize_words(stem))
 }
 
 pub(crate) fn metrics_route_label(route_id: &str) -> String {

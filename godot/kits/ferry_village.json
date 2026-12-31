@@ -1,0 +1,20 @@
+{
+  "id": "ferry_village",
+  "clearance_m": 3.8,
+  "pad_radius_m": 16.0,
+  "aliases": [],
+  "props": [
+    { "name": "TurfHouseA", "id": "pp_turf_house_a", "x": -8.5, "y": 0.0, "z": -1.5, "yaw": 0.08, "scale": 1.0 },
+    { "name": "TurfHouseB", "id": "pp_turf_house_b", "x": 8.5, "y": 0.0, "z": -0.5, "yaw": -0.10, "scale": 1.0 },
+    { "name": "TurfHouseC", "id": "pp_turf_house_a", "x": 0.5, "y": 0.0, "z": 11.5, "yaw": 0.04, "scale": 0.96 },
+    { "name": "QuayShadeLeft", "id": "pp_spruce_2", "x": -16.5, "y": 0.0, "z": -3.5, "yaw": 0.12, "scale": 0.94 },
+    { "name": "QuayShadeRight", "id": "pp_spruce_3", "x": 16.0, "y": 0.0, "z": 4.5, "yaw": 0.08, "scale": 1.02 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "FerryStreet", "cobble": true, "width_m": 4.0, "x": 0.0, "y": 0.0, "z": -13.0, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "connecting_road", "name": "FerryVillageLane", "cobble": false, "width_m": 4.0, "x0": 0.0, "y0": 0.0, "z0": -13.0, "x1": 0.0, "y1": 0.0, "z1": 8.0 },
+    { "op": "curb_prop", "name": "FerryLamp0", "id": "pp_street_lamp", "x": 4.2, "y": 0.16, "dz": 2.4, "fallback_curb_z": -12.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "FerryLamp1", "id": "pp_street_lamp", "x": -3.8, "y": 0.16, "dz": 2.4, "fallback_curb_z": -12.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "crowd", "seed_xor": 3178402916 }
+  ]
+}

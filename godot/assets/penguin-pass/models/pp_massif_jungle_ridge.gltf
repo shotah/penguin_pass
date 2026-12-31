@@ -79,7 +79,7 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 2648,
+      "count": 2773,
       "max": [
         427.2019958496094,
         416.0421142578125,
@@ -95,19 +95,19 @@
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 2648,
+      "count": 2773,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 2648,
+      "count": 2773,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 2648,
+      "count": 2773,
       "normalized": true,
       "type": "VEC4"
     },
@@ -121,32 +121,32 @@
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 31776,
+      "byteLength": 33276,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 31776,
-      "byteOffset": 31776,
+      "byteLength": 33276,
+      "byteOffset": 33276,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 21184,
-      "byteOffset": 63552,
+      "byteLength": 22184,
+      "byteOffset": 66552,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 21184,
-      "byteOffset": 84736,
+      "byteLength": 22184,
+      "byteOffset": 88736,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 29016,
-      "byteOffset": 105920,
+      "byteOffset": 110920,
       "target": 34963
     }
   ],
@@ -158,7 +158,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 134936,
+      "byteLength": 139936,
       "uri": "pp_massif_jungle_ridge.bin"
     }
   ]

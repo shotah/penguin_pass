@@ -56,13 +56,19 @@ pub(crate) fn designed_face_local_frame(
 }
 
 fn designed_face_span_frame(face: &DesignedFace<'_>, x: f32, z: f32) -> Option<FaceLocal> {
+    let seg_count = face.span_xz.len().saturating_sub(1);
+    if seg_count == 0 {
+        return None;
+    }
     let mut best_d_sq = f32::MAX;
     let mut best_px = face.span_xz[0][0];
     let mut best_pz = face.span_xz[0][1];
     let mut best_dir_x = face.dir_x;
     let mut best_dir_z = face.dir_z;
+    let mut best_seg = 0usize;
+    let mut best_t = 0.0_f32;
     let mut span_len = 0.0_f32;
-    for pair in face.span_xz.windows(2) {
+    for (seg_idx, pair) in face.span_xz.windows(2).enumerate() {
         let ax = pair[0][0];
         let az = pair[0][1];
         let bx = pair[1][0];
@@ -85,6 +91,8 @@ fn designed_face_span_frame(face: &DesignedFace<'_>, x: f32, z: f32) -> Option<F
             best_pz = pz;
             best_dir_x = sx / seg_len;
             best_dir_z = sz / seg_len;
+            best_seg = seg_idx;
+            best_t = t;
         }
         span_len += seg_len;
     }
@@ -92,7 +100,9 @@ fn designed_face_span_frame(face: &DesignedFace<'_>, x: f32, z: f32) -> Option<F
         return None;
     }
     let span_dist = best_d_sq.sqrt();
-    let env_along = designed_face_span_along_env(face, span_dist, x, z)?;
+    let at_start = best_seg == 0 && best_t <= 1.0e-5;
+    let at_end = best_seg + 1 == seg_count && best_t >= 1.0 - 1.0e-5;
+    let env_along = designed_face_span_along_env(face, span_dist, x, z, at_start, at_end)?;
     if env_along <= 0.0 {
         return None;
     }
@@ -116,7 +126,13 @@ fn designed_face_span_along_env(
     span_dist_m: f32,
     x: f32,
     z: f32,
+    at_start: bool,
+    at_end: bool,
 ) -> Option<f32> {
+    let lateral_max = face.crest_m + face.fade_m + face.along_taper_m;
+    if span_dist_m > lateral_max {
+        return None;
+    }
     let first = face.span_xz.first()?;
     let second = face.span_xz.get(1)?;
     let last = face.span_xz.last()?;
@@ -130,19 +146,19 @@ fn designed_face_span_along_env(
     if start_len <= 1.0e-4 || end_len <= 1.0e-4 {
         return None;
     }
-    let before = -((x - first[0]) * start_dir_x + (z - first[1]) * start_dir_z) / start_len;
-    let after = ((x - last[0]) * end_dir_x + (z - last[1]) * end_dir_z) / end_len;
-    let lateral_max = face.crest_m + face.fade_m + face.along_taper_m;
-    if before > 0.0 {
-        let env = 1.0 - relief::smoothstep(0.0, face.along_taper_m, before);
-        return (env > 0.0).then_some(env);
+    if at_start {
+        let before = -((x - first[0]) * start_dir_x + (z - first[1]) * start_dir_z) / start_len;
+        if before > 0.0 {
+            let env = 1.0 - relief::smoothstep(0.0, face.along_taper_m, before);
+            return (env > 0.0).then_some(env);
+        }
     }
-    if after > 0.0 {
-        let env = 1.0 - relief::smoothstep(0.0, face.along_taper_m, after);
-        return (env > 0.0).then_some(env);
-    }
-    if span_dist_m > lateral_max {
-        return None;
+    if at_end {
+        let after = ((x - last[0]) * end_dir_x + (z - last[1]) * end_dir_z) / end_len;
+        if after > 0.0 {
+            let env = 1.0 - relief::smoothstep(0.0, face.along_taper_m, after);
+            return (env > 0.0).then_some(env);
+        }
     }
     Some(1.0)
 }

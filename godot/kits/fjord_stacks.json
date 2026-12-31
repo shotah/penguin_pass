@@ -1,0 +1,10 @@
+{
+  "id": "fjord_stacks",
+  "clearance_m": 3.8,
+  "aliases": [],
+  "props": [
+    { "name": "StackA", "id": "pp_fjord_stack_a", "x": -7.5, "y": 0.0, "z": 6.0, "yaw": 0.25, "scale": 1.25 },
+    { "name": "StackB", "id": "pp_fjord_stack_b", "x": 8.5, "y": 0.0, "z": 2.0, "yaw": 0.85, "scale": 1.30 },
+    { "name": "BasinCliff", "id": "pp_cliff_fjord_a", "x": -1.5, "y": 0.0, "z": -12.0, "yaw": 1.15, "scale": 0.92 }
+  ]
+}

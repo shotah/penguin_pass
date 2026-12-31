@@ -38,6 +38,15 @@ impl super::Game {
         let catalog = self.catalog.as_ref().expect("catalog");
         stream.tick(distance, view_distance_m, &self.active_theme, catalog);
     }
+
+    pub(crate) fn flush_closed_world(&mut self, distance: f64) {
+        let view_distance_m = self.session().settings().view_distance_m;
+        let Some(stream) = self.closed_world.as_mut() else {
+            return;
+        };
+        let catalog = self.catalog.as_ref().expect("catalog");
+        stream.flush_window(distance, view_distance_m, &self.active_theme, catalog);
+    }
     pub(crate) fn course_previews(&mut self) -> Vec<crate::screens::CoursePreview> {
         if self.shell.screen() != Screen::Course {
             return Vec::new();
@@ -372,6 +381,7 @@ impl super::Game {
             self.sync_scene_course();
         }
         self.atmosphere = staging.try_get_node_as::<crate::world::Atmosphere>("Atmosphere");
+        self.clear_pr_celebration();
         self.sync_music_mood();
         self.course_load = None;
         if let Some(screens) = self.screens.as_mut() {
@@ -418,8 +428,7 @@ impl super::Game {
         self.closed_world = None;
         let mut world_root = Node3D::new_alloc();
         world_root.set_name("World");
-        let (theme, fallback) = crate::theme::load_named(theme_name);
-        self.active_theme = theme.clone();
+        let (mut theme, fallback) = crate::theme::load_named(theme_name);
         self.ensure_catalog_loaded();
         self.theme_name = theme.name.clone();
         self.theme_fallback = fallback;
@@ -429,8 +438,12 @@ impl super::Game {
             self.session().course().cloned()
         };
         if let Some(course) = closed_course.as_ref() {
+            if let Some(wear) = course.road_wear() {
+                theme.road_wear = wear;
+            }
             self.reset_lane_for_course(course);
         }
+        self.active_theme = theme.clone();
         let catalog = self.catalog.as_ref().expect("catalog");
         world::build_environment(&mut world_root, &theme, catalog);
         let lap_m = self.session().telemetry().lap_distance_m;
@@ -478,6 +491,7 @@ impl super::Game {
         }
         self.atmosphere = world_root.try_get_node_as::<crate::world::Atmosphere>("Atmosphere");
         self.base_mut().add_child(&world_root);
+        self.clear_pr_celebration();
         self.sync_music_mood();
     }
 
@@ -491,7 +505,10 @@ impl super::Game {
             return;
         };
         let theme_stem = self.session().active_theme_name().to_owned();
-        let (theme, fallback) = crate::theme::load_named(&theme_stem);
+        let (mut theme, fallback) = crate::theme::load_named(&theme_stem);
+        if let Some(wear) = course.road_wear() {
+            theme.road_wear = wear;
+        }
         self.ensure_catalog_loaded();
         let catalog = self.catalog.as_ref().expect("catalog");
         let textured = catalog.has_ground_textures(&theme);

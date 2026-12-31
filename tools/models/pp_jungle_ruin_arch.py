@@ -2,7 +2,7 @@
 """Road-Spanning Jungle Ruin Gateway (`pp_jungle_ruin_arch`) — Pass 2 High-Detail Polish.
 
 Stylized Graphic Travel-Poster aesthetic (`docs/art-direction.md`,
-`docs/jungle-kit.md`, `docs/blender-assets.md`).
+`docs/courses/jungle-kit.md`, `docs/blender-assets.md`).
 Designed as the direct architectural companion to `pp_jungle_ruin_temple`.
 
 Reuses read-only (never overwrites):

@@ -261,6 +261,11 @@ impl CourseLoadJob {
         match &mut self.phase {
             JobPhase::Computing { rx } => match rx.try_recv() {
                 Ok(Ok((road, prepared, scenery_meta))) => {
+                    if let PreparedWorld::Closed(closed) = &prepared
+                        && let Some(wear) = closed.course.road_wear()
+                    {
+                        self.theme.road_wear = wear;
+                    }
                     self.pending_road = road;
                     self.stage.store(STAGE_UPLOADING, Ordering::Relaxed);
                     self.upload_started_ms = Time::singleton().get_ticks_msec();
@@ -341,6 +346,11 @@ impl CourseLoadJob {
                     .map_err(|_| "World load worker stopped.".to_owned())?;
                 match msg {
                     Ok((road, prepared, scenery_meta)) => {
+                        if let PreparedWorld::Closed(closed) = &prepared
+                            && let Some(wear) = closed.course.road_wear()
+                        {
+                            self.theme.road_wear = wear;
+                        }
                         self.pending_road = road;
                         self.stage.store(STAGE_UPLOADING, Ordering::Relaxed);
                         self.upload_started_ms = Time::singleton().get_ticks_msec();
@@ -889,8 +899,8 @@ impl WorldUploader {
             ClosedStep::SceneryTask => {
                 if state.scenery_task_i < state.scenery_tasks.len() {
                     let task = state.scenery_tasks[state.scenery_task_i].clone();
-                    if !upload::closed_scenery_task_ready(catalog, prepared, &task) {
-                        upload::touch_closed_scenery_task(catalog, prepared, &task);
+                    if !upload::closed_scenery_task_ready(catalog, prepared, &self.theme, &task) {
+                        upload::touch_closed_scenery_task(catalog, prepared, &self.theme, &task);
                         return true;
                     }
                     let mut scenery_upload = upload::ClosedSceneryUpload {
@@ -904,12 +914,17 @@ impl WorldUploader {
                     if scenery_upload.run_task(&task) {
                         state.scenery_task_i += 1;
                         state.steps_done += 1;
-                    } else if upload::closed_scenery_task_ready(catalog, prepared, &task) {
+                    } else if upload::closed_scenery_task_ready(
+                        catalog,
+                        prepared,
+                        &self.theme,
+                        &task,
+                    ) {
                         // Meshes settled (loaded or cached failure) but spawn failed — do not spin.
                         state.scenery_task_i += 1;
                         state.steps_done += 1;
                     } else {
-                        upload::touch_closed_scenery_task(catalog, prepared, &task);
+                        upload::touch_closed_scenery_task(catalog, prepared, &self.theme, &task);
                     }
                     return true;
                 }

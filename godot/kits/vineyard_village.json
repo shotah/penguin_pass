@@ -1,0 +1,21 @@
+{
+  "id": "vineyard_village",
+  "clearance_m": 3.8,
+  "pad_radius_m": 20.0,
+  "props": [
+    { "name": "HouseA_L", "id": "pp_vineyard_house_a", "x": -12.5, "y": 0.0, "z": -7.5, "yaw": 1.5707964, "scale": 1.0 },
+    { "name": "HouseB_R", "id": "pp_vineyard_house_b", "x": 12.5, "y": 0.0, "z": 10.5, "yaw": -1.5707964, "scale": 1.0 },
+    { "name": "HouseA_L2", "id": "pp_vineyard_house_a", "x": -12.5, "y": 0.0, "z": 6.5, "yaw": 1.6307964, "scale": 1.0 },
+    { "name": "HouseB_R2", "id": "pp_vineyard_house_b", "x": 12.5, "y": 0.0, "z": -5.5, "yaw": -1.6107964, "scale": 1.0 },
+    { "name": "VillageWinery", "id": "pp_vineyard_winery", "x": 13.5, "y": 0.0, "z": 23.0, "yaw": -2.35, "scale": 0.96 },
+    { "name": "Fountain", "id": "pp_vineyard_fountain", "x": -6.2, "y": 0.0, "z": -2.5, "yaw": 1.5707964, "scale": 1.0 },
+    { "name": "CypressSqL", "id": "pp_cypress_1", "x": -8.2, "y": 0.0, "z": 0.5, "yaw": 0.15, "scale": 1.0 },
+    { "name": "CypressSqR", "id": "pp_cypress_2", "x": 8.0, "y": 0.0, "z": 1.5, "yaw": 0.85, "scale": 1.02 },
+    { "name": "CypressEdgeL", "id": "pp_cypress_2", "x": -8.8, "y": 0.0, "z": 15.0, "yaw": 2.10, "scale": 0.98 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "VillageLaneEntry", "cobble": false, "width_m": 4.0, "x": 0.0, "y": 0.0, "z": -18.0 },
+    { "op": "connecting_road", "name": "VillageMainLane", "cobble": false, "width_m": 4.0, "x0": 0.0, "y0": 0.0, "z0": -18.0, "x1": 0.0, "y1": 0.0, "z1": 24.0 },
+    { "op": "crowd", "seed_xor": 2847193605 }
+  ]
+}

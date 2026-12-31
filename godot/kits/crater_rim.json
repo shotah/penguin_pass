@@ -1,0 +1,14 @@
+{
+  "id": "crater_rim",
+  "clearance_m": 4.5,
+  "aliases": [],
+  "props": [
+    { "name": "RimWall", "id": "pp_crater_rim_rock", "x": -6.5, "y": 0.0, "z": 5.0, "yaw": 0.52, "scale": 0.92 },
+    { "name": "ColumnA", "id": "pp_basalt_column_a", "x": 2.2, "y": 0.0, "z": 6.2, "yaw": 0.15, "scale": 1.12 },
+    { "name": "ColumnB", "id": "pp_basalt_column_b", "x": 6.8, "y": 0.0, "z": 3.5, "yaw": 1.05, "scale": 1.05 },
+    { "name": "Vent", "id": "pp_fumarole_vent", "x": -2.0, "y": 0.0, "z": 1.5, "yaw": 0.72, "scale": 0.95 },
+    { "name": "ScoriaA", "id": "pp_cinder_block_a", "x": 4.0, "y": 0.0, "z": 0.5, "yaw": 1.65, "scale": 1.0 },
+    { "name": "ScoriaB", "id": "pp_cinder_block_b", "x": -5.5, "y": 0.0, "z": -0.5, "yaw": 2.25, "scale": 0.92 },
+    { "name": "Scrub", "id": "pp_cinder_scrub_a", "x": 1.2, "y": 0.0, "z": -1.5, "yaw": 0.4, "scale": 0.85 }
+  ]
+}

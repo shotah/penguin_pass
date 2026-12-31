@@ -373,6 +373,7 @@ fn page_fc_maps_every_road_surface_pattern() {
         (pp_core::RoadSurface::BrickRoad, 5),
         (pp_core::RoadSurface::OffRoad, 6),
         (pp_core::RoadSurface::Gravel, 7),
+        (pp_core::RoadSurface::SaltFlat, 1),
         (pp_core::RoadSurface::Ice, 8),
         (pp_core::RoadSurface::WoodenBoards, 9),
     ];

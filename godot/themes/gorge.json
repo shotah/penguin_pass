@@ -1,0 +1,103 @@
+{
+  "name": "gorge",
+  "seed": 61,
+  "label": "Gorge",
+  "climate": {"base": "temperate", "snow_becomes_dust": false},
+  "ground_style": "gorge_limestone",
+  "verge_color": [0.722, 0.678, 0.643],
+  "road_wear": 7,
+  "trail_tint": "default",
+  "horizon": {
+    "kind": "ridge",
+    "hero_id": "pp_ridge_hero_peak",
+    "hero_scale": 3.0,
+    "massif_ids": ["pp_massif_coast_headland", "pp_massif_jungle_ridge"],
+    "inner_ring": 6,
+    "outer_ring": 8,
+    "has_volcano": false,
+    "bearing_rad": 0.124
+  },
+  "water": {
+    "deep_color": [0.184, 0.416, 0.384],
+    "bank_color": [0.322, 0.502, 0.471],
+    "dock_tree_id": "pp_broadleaf_5",
+    "dock_tree_pair_id": "pp_broadleaf_1",
+    "shore_reed_id": "pp_reeds"
+  },
+  "audio": {"ambience": "desert", "wind_loop": "alpine-breeze", "extra_loop": "alpine-birds"},
+  "lint": {"max_straight_m": 1400},
+  "atmosphere": {
+    "ambient_color": [0.173, 0.235, 0.267],
+    "ambient": 0.90,
+    "cloud_lit": [0.92, 0.93, 0.91],
+    "cloud_shadow": [0.62, 0.68, 0.72],
+    "cloud_opacity": 0.78,
+    "valley_cloud_opacity": 0.18,
+    "cloud_coverage": 0.14,
+    "cloud_density": 0.30,
+    "cloud_wind_mps": [12.0, -5.0]
+  },
+  "time_of_day": "day",
+  "weather": "clear",
+  "sky": {
+    "top": [0.227, 0.416, 0.533],
+    "horizon": [0.835, 0.816, 0.769],
+    "ground_horizon": [0.769, 0.722, 0.643],
+    "ground_bottom": [0.173, 0.235, 0.267],
+    "curve": 0.09,
+    "energy": 1.06,
+    "panorama": "none"
+  },
+  "sun": {
+    "pitch": -33.0,
+    "yaw": -58.0,
+    "energy": 1.24,
+    "color": [1.0, 0.96, 0.88],
+    "shadow_distance": 320.0
+  },
+  "fog": {
+    "density": 0.00024,
+    "aerial": 0.48,
+    "color": [0.66, 0.70, 0.70],
+    "energy": 0.86
+  },
+  "ground": [
+    {"name": "bench_grass", "color": [0.247, 0.353, 0.204], "texture": "ground_meadow", "normal": "", "altitude": [-40.0, 150.0], "slope": [0.0, 0.44], "blend": 22.0},
+    {"name": "limestone_bench", "color": [0.769, 0.722, 0.643], "texture": "ground_sand", "normal": "", "altitude": [-40.0, 170.0], "slope": [0.0, 0.50], "blend": 20.0},
+    {"name": "gorge_rock", "color": [0.64, 0.60, 0.54], "texture": "ground_rock", "normal": "", "altitude": [-40.0, 600.0], "slope": [0.28, 1.4], "blend": 0.12}
+  ],
+  "relief": {
+    "amplitude_m": 90.0,
+    "wavelength_m": 800.0,
+    "octaves": 3,
+    "snow_line_m": 5000.0,
+    "terraced": false,
+    "terrace_m": 40.0,
+    "side_m": 24.0
+  },
+  "scatter": [
+    {"kind": "tree", "ids": ["pp_broadleaf_1", "pp_broadleaf_3", "pp_broadleaf_5"], "density_per_ha": 44.0, "altitude": [-40.0, 145.0], "max_slope": 0.65, "min_road_m": 5.8, "max_road_m": 155.0, "scale": [0.85, 1.30], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.55, "cluster_frequency": 0.016, "seed": 11, "visibility_m": 400.0},
+    {"kind": "tree", "ids": ["pp_broadleaf_2", "pp_broadleaf_4"], "density_per_ha": 30.0, "altitude": [-40.0, 135.0], "max_slope": 0.62, "min_road_m": 5.8, "max_road_m": 135.0, "scale": [0.80, 1.22], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.50, "cluster_frequency": 0.018, "seed": 13, "visibility_m": 380.0},
+    {"kind": "tree", "ids": ["pp_forest_clump_broadleaf_a"], "density_per_ha": 5.5, "altitude": [-40.0, 145.0], "max_slope": 0.65, "min_road_m": 120.0, "max_road_m": 560.0, "scale": [0.95, 1.45], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.42, "cluster_frequency": 0.008, "seed": 15, "visibility_m": 1200.0},
+    {"kind": "bush", "ids": ["pp_shrub_flowering", "pp_fern", "pp_bush_forest"], "density_per_ha": 62.0, "altitude": [-40.0, 140.0], "max_slope": 0.68, "min_road_m": 4.6, "max_road_m": 28.0, "scale": [0.80, 1.25], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.38, "cluster_frequency": 0.032, "seed": 19, "visibility_m": 145.0},
+    {"kind": "grass", "ids": ["pp_grass_1", "pp_grass_2"], "density_per_ha": 200.0, "altitude": [-40.0, 145.0], "max_slope": 0.62, "min_road_m": 3.8, "max_road_m": 18.0, "scale": [0.70, 1.12], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.22, "cluster_frequency": 0.048, "seed": 23, "visibility_m": 65.0},
+    {"kind": "rock", "ids": ["pp_headland_rock_a", "pp_headland_rock_b"], "density_per_ha": 24.0, "altitude": [-40.0, 150.0], "max_slope": 0.92, "min_road_m": 5.5, "max_road_m": 78.0, "scale": [0.65, 1.35], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.40, "cluster_frequency": 0.020, "seed": 29, "visibility_m": 260.0},
+    {"kind": "rock", "ids": ["pp_rock_block_a_granite", "pp_rock_block_b_granite", "pp_rock_cluster_granite"], "density_per_ha": 24.0, "altitude": [-40.0, 150.0], "max_slope": 0.88, "min_road_m": 4.8, "max_road_m": 55.0, "scale": [0.55, 1.25], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.35, "cluster_frequency": 0.022, "seed": 31, "visibility_m": 200.0},
+    {"kind": "rock", "ids": ["pp_rock_cobble_granite", "pp_rock_cobble_basalt"], "density_per_ha": 46.0, "altitude": [-40.0, 145.0], "max_slope": 0.85, "min_road_m": 4.1, "max_road_m": 20.0, "scale": [0.45, 0.92], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.30, "cluster_frequency": 0.035, "seed": 37, "visibility_m": 85.0},
+    {"kind": "rock", "ids": ["pp_cliff_coast_a", "pp_cliff_coast_b", "pp_cliff_granite_a", "pp_cliff_granite_b", "pp_cliff_granite_c"], "density_per_ha": 3.8, "altitude": [8.0, 160.0], "max_slope": 1.2, "min_road_m": 16.0, "max_road_m": 240.0, "scale": [1.0, 1.95], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.54, "cluster_frequency": 0.014, "seed": 43, "visibility_m": 900.0},
+    {"kind": "rock", "ids": ["pp_rock_crag_granite", "pp_rock_slab_granite", "pp_headland_rock_a"], "density_per_ha": 8.5, "altitude": [15.0, 160.0], "max_slope": 1.0, "min_road_m": 10.0, "max_road_m": 105.0, "scale": [1.10, 2.10], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.52, "cluster_frequency": 0.015, "seed": 47, "visibility_m": 360.0},
+    {"kind": "tree", "ids": ["pp_dead_tree_alpine_1", "pp_dead_tree_alpine_2"], "density_per_ha": 6.5, "altitude": [65.0, 150.0], "max_slope": 0.78, "min_road_m": 8.5, "max_road_m": 95.0, "scale": [0.78, 1.20], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.54, "cluster_frequency": 0.016, "seed": 53, "visibility_m": 360.0}
+  ],
+  "landmarks": [
+    {"id": "gorge_mill", "enabled": false, "footprint_m": 22, "road_m": 20, "site": "straight", "rarity": 1.0},
+    {"id": "gorge_pinnacle", "enabled": true, "footprint_m": 16, "road_m": 44, "site": "vista", "rarity": 0.5},
+    {"id": "gorge_viaduct", "enabled": false, "footprint_m": 12, "road_m": 0, "site": "bend", "rarity": 1.0, "spans_road": true},
+    {"id": "gorge_spur", "enabled": true, "footprint_m": 16, "road_m": 24, "site": "crest", "rarity": 0.7},
+    {"id": "gorge_oak", "enabled": true, "footprint_m": 12, "road_m": 18, "site": "roadside", "rarity": 0.6},
+    {"id": "sign", "enabled": true, "footprint_m": 4, "road_m": 13, "site": "roadside", "rarity": 0.5},
+    {"id": "bunting", "enabled": false, "footprint_m": 8, "road_m": 8, "site": "straight", "rarity": 1.0, "spans_road": true},
+    {"id": "village", "enabled": false, "footprint_m": 42, "road_m": 52, "site": "straight", "rarity": 1.0},
+    {"id": "mill", "enabled": false, "footprint_m": 12, "road_m": 28, "site": "valley", "rarity": 1.0},
+    {"id": "bridge", "enabled": false, "footprint_m": 6, "road_m": 16, "site": "bend", "rarity": 1.0, "spans_road": true}
+  ]
+}

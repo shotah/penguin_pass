@@ -22,7 +22,7 @@ use crate::bridges::plan_bridges;
 use crate::gallery::plan_gallery_placements;
 use crate::horizon::plan_horizon_catalog;
 use crate::kit_occupancy::landmark_occupancy_probes;
-use crate::road::ribbon::main_road_carriageway_y_at;
+use crate::road::ribbon::smoothed_road_bank_rad;
 use crate::scenery;
 use crate::terrain::{closed_course_field, sample_centerline};
 
@@ -108,11 +108,12 @@ fn check_road_earth(course: &Course, field: &pp_world::Field) -> Vec<LintFinding
                 pos[2] + right_z * CARRIAGEWAY_HALF_M,
             ),
         ];
-        for (_lateral, wx, wz) in probes {
+        let bank_sin = smoothed_road_bank_rad(course, distance).sin();
+        for (lateral, wx, wz) in probes {
             if field.in_terrain_hole(wx, wz) {
                 continue;
             }
-            let road_y = main_road_carriageway_y_at(Some(course), field, wx, wz).1;
+            let road_y = pos[1] + 0.08 - lateral * bank_sin;
             let ground_y = field.height(wx, wz);
             if ground_y > road_y + ROAD_EARTH_TOLERANCE_M {
                 findings.push(LintFinding {
@@ -497,6 +498,7 @@ mod tests {
             half_length_m: 18.0,
             cliff_side: 0,
             peak_height_m: 12.0,
+            portals: None,
         }]);
         let findings = check_road_earth(&course, &field);
         assert!(
@@ -622,5 +624,119 @@ mod tests {
             !findings.iter().any(|f| f.message.contains("footprint≈50")),
             "must not use the scatter keep-out disk: {findings:?}"
         );
+    }
+
+    #[test]
+    fn cinder_corkscrew_coil_sides_bridges_river_and_tunnel_are_coherent() {
+        let course = Course::from_str(include_str!(
+            "../../../godot/routes/cinder_corkscrew/route.json"
+        ))
+        .expect("cinder corkscrew route");
+        let theme = Theme::parse(include_str!("../../../godot/themes/volcanic.json"))
+            .expect("volcanic theme");
+        let (field, placed) = prepare_field(&course, &theme).expect("field");
+
+        assert!(
+            lint_road_occupancy(&course).is_empty(),
+            "cinder_corkscrew should have zero road occupancy errors"
+        );
+
+        // Roadside landmarks must stay readable near saddle level (never hidden +15..20 m atop cliffs).
+        for site in &placed {
+            if site.id == "cinder_cone" {
+                continue;
+            }
+            let rp = course.position_at(site.distance_m);
+            let dy = site.ground_y - rp[1];
+            assert!(
+                (-7.0..=7.0).contains(&dy),
+                "landmark {} @ {:.1} m should sit near saddle level (dy={dy:+.1} m)",
+                site.id,
+                site.distance_m
+            );
+        }
+
+        // Corkscrew coil: cone flank rises on rider-right, outer valley opens on rider-left.
+        for d in [2_500.0_f64, 3_050.0, 3_550.0] {
+            let p = course.position_at(d);
+            let t = course.tangent_at(d);
+            let h = t[0].hypot(t[2]).max(1.0e-5);
+            let rx = -t[2] / h;
+            let rz = t[0] / h;
+            let y_right = field.height(p[0] + rx * 20.0, p[2] + rz * 20.0);
+            let y_left = field.height(p[0] - rx * 20.0, p[2] - rz * 20.0);
+            assert!(
+                y_right > y_left + 8.0,
+                "coil @ {d:.0} m should have cone cliff on rider-right ({y_right:.1}) > open left ({y_left:.1})"
+            );
+        }
+
+        // Flank descent: volcanic flank rises on rider-left, cinder plain opens on rider-right.
+        for d in [4_600.0_f64, 5_300.0, 5_550.0] {
+            let p = course.position_at(d);
+            let t = course.tangent_at(d);
+            let h = t[0].hypot(t[2]).max(1.0e-5);
+            let rx = -t[2] / h;
+            let rz = t[0] / h;
+            let y_left = field.height(p[0] - rx * 21.0, p[2] - rz * 21.0);
+            let y_right = field.height(p[0] + rx * 21.0, p[2] + rz * 21.0);
+            assert!(
+                y_left > y_right + 8.0,
+                "flank descent @ {d:.0} m should have flank on rider-left ({y_left:.1}) > open right ({y_right:.1})"
+            );
+        }
+
+        // Resolved river stays monotonically non-increasing and stays close under both bridges.
+        let resolved = field.resolved_rivers();
+        assert_eq!(resolved.len(), 1);
+        let wash = &resolved[0];
+        for pair in wash.points.windows(2) {
+            assert!(
+                pair[1].water_y <= pair[0].water_y + 1.0e-3,
+                "cinder_wash must never flow uphill: {:?} -> {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+        for crossing in course.crossings() {
+            let mid = course.crossing_travel_start(crossing) + crossing.length_m * 0.5;
+            let p = course.position_at(mid);
+            let sample = wash
+                .closest_sample(p[0], p[2])
+                .expect("wash under crossing");
+            assert!(
+                sample.lateral_distance_m <= 0.8,
+                "crossing @ {mid:.1} m should centre over cinder_wash (lat={:.2} m)",
+                sample.lateral_distance_m
+            );
+            let clearance = p[1] - sample.water_y;
+            assert!(
+                (1.8..=3.2).contains(&clearance),
+                "crossing @ {mid:.1} m water clearance should seat pp_bridge piers (got {clearance:.2} m, road={:.2}, water={:.2})",
+                p[1],
+                sample.water_y
+            );
+        }
+
+        // Rock tunnel has filled mountain roof and open portal doorways.
+        let gallery = &course.galleries()[0];
+        let mid_t = gallery.start_m + gallery.length_m * 0.5;
+        let pm = course.position_at(mid_t);
+        let roof_y = field.height(pm[0], pm[2]);
+        assert!(
+            roof_y >= pm[1] + 10.0,
+            "rock-tunnel roof should rise >= 10 m above road ({roof_y:.1} vs {:.1})",
+            pm[1]
+        );
+        for doorway_m in [
+            gallery.start_m + 3.5,
+            gallery.start_m + gallery.length_m - 3.5,
+        ] {
+            let pd = course.position_at(doorway_m);
+            assert!(
+                field.in_terrain_hole(pd[0], pd[2]),
+                "tunnel doorway @ {doorway_m:.1} m must stay open"
+            );
+        }
     }
 }

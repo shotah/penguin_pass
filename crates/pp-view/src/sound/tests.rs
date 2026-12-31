@@ -259,10 +259,23 @@ fn events_pick_a_clip_and_the_fish_rises() {
 
 #[test]
 fn crowd_clips_are_loaded_with_expected_flags() {
-    assert_eq!(Clip::ALL.len(), 30);
+    assert_eq!(Clip::ALL.len(), 33);
+    assert!(Clip::ALL.contains(&Clip::JungleBird));
+    assert_eq!(Clip::JungleBird.file(), "jungle-bird.ogg");
+    assert!(!Clip::JungleBird.loops());
+    assert!(Clip::JungleBird.ambient());
     assert!(Clip::ALL.contains(&Clip::CrowdAmbience));
     assert!(Clip::ALL.contains(&Clip::CrowdCheer));
     assert!(Clip::ALL.contains(&Clip::CrowdApplause));
+    assert!(Clip::ALL.contains(&Clip::PrFanfare));
+    assert!(Clip::ALL.contains(&Clip::PrApplause));
+
+    assert_eq!(Clip::PrFanfare.file(), "pr-fanfare.ogg");
+    assert_eq!(Clip::PrApplause.file(), "pr-applause.ogg");
+    assert!(!Clip::PrFanfare.loops());
+    assert!(!Clip::PrApplause.loops());
+    assert!(!Clip::PrFanfare.ambient());
+    assert!(!Clip::PrApplause.ambient());
 
     assert_eq!(Clip::CrowdAmbience.file(), "crowd-ambience.ogg");
     assert_eq!(Clip::CrowdCheer.file(), "crowd-cheer.ogg");
@@ -378,6 +391,15 @@ fn entering_crowd_triggers_cheer_with_cooldown() {
     assert!(clips.contains(&Clip::SegmentFinish));
     assert!(clips.contains(&Clip::CrowdCheer));
 
+    let mut record_director = Director::new(9);
+    record_director.push(SoundEvent::SegmentFinished { record: true });
+    let mix = record_director.step(&alpine(), 0.1);
+    let clips: Vec<Clip> = mix.cues().iter().flatten().map(|cue| cue.clip).collect();
+    assert!(clips.contains(&Clip::Record));
+    assert!(clips.contains(&Clip::PrFanfare));
+    assert!(clips.contains(&Clip::PrApplause));
+    assert!(!clips.contains(&Clip::CrowdCheer));
+
     let mut lap_director = Director::new(8);
     lap_director.push(SoundEvent::LapCompleted);
     let mix = lap_director.step(&alpine(), 0.1);
@@ -435,7 +457,7 @@ fn one_shots_follow_the_theme_and_the_seed() {
         let mut t = 0.0;
         while t < 80.0 {
             for cue in director.step(&input, 0.1).cues().iter().flatten() {
-                if matches!(cue.clip, Clip::Cowbell) {
+                if matches!(cue.clip, Clip::Cowbell | Clip::JungleBird) {
                     heard.push(cue.clip);
                 }
             }
@@ -444,14 +466,80 @@ fn one_shots_follow_the_theme_and_the_seed() {
         heard
     };
     assert_eq!(run(9, Ambience::Alpine), run(9, Ambience::Alpine));
+    assert_eq!(run(9, Ambience::Tropical), run(9, Ambience::Tropical));
     let alpine_heard = run(9, Ambience::Alpine);
     assert!(alpine_heard.contains(&Clip::Cowbell));
+    assert!(!alpine_heard.contains(&Clip::JungleBird));
     assert!(!alpine_heard.contains(&Clip::Stream));
     let desert = run(9, Ambience::Desert);
     assert!(!desert.contains(&Clip::Cowbell));
+    assert!(!desert.contains(&Clip::JungleBird));
     assert!(!desert.contains(&Clip::Stream));
     let tropical = run(9, Ambience::Tropical);
+    assert!(tropical.contains(&Clip::JungleBird));
     assert!(!tropical.contains(&Clip::Cowbell));
+}
+
+#[test]
+fn tropical_bed_and_jungle_bird_cadence() {
+    assert_eq!(Clip::JungleBird.file(), "jungle-bird.ogg");
+    assert!(!Clip::JungleBird.loops());
+    assert!(Clip::JungleBird.ambient());
+
+    let mut tropical = alpine();
+    tropical.theme = Ambience::Tropical;
+    tropical.elevation_m = 10.0;
+    tropical.grade_pct = 0.0;
+
+    let alpine_mix = settled(&alpine(), false);
+    let tropical_mix = settled(&tropical, false);
+    assert_eq!(
+        tropical_mix.layer(Layer::Breeze).loop_clip_id.as_deref(),
+        Some("jungle-canopy")
+    );
+    assert_eq!(
+        tropical_mix.layer(Layer::Birds).loop_clip_id.as_deref(),
+        Some("jungle-wildlife")
+    );
+    assert!(tropical_mix.layer(Layer::Birds).level > alpine_mix.layer(Layer::Birds).level);
+    assert!(tropical_mix.layer(Layer::Breeze).level > alpine_mix.layer(Layer::Breeze).level);
+
+    let mut paused = tropical.clone();
+    paused.paused = true;
+    let paused_mix = settled(&paused, false);
+    assert!(paused_mix.layer(Layer::Birds).level < tropical_mix.layer(Layer::Birds).level * 0.5);
+
+    let mut director = Director::new(17);
+    let mut call_times = Vec::new();
+    let mut pitches = Vec::new();
+    let mut t = 0.0_f32;
+    while t < 120.0 {
+        for cue in director.step(&tropical, 0.1).cues().iter().flatten() {
+            assert_ne!(cue.clip, Clip::Cowbell);
+            if cue.clip == Clip::JungleBird {
+                call_times.push(t);
+                pitches.push(cue.pitch);
+                assert!(cue.gain >= 0.36 && cue.gain <= 0.60, "gain={}", cue.gain);
+                assert!(
+                    cue.pitch >= 0.93 && cue.pitch <= 1.07,
+                    "pitch={}",
+                    cue.pitch
+                );
+            }
+        }
+        t += 0.1;
+    }
+    assert!(call_times.len() >= 3, "calls={call_times:?}");
+    for window in call_times.windows(2) {
+        let gap = window[1] - window[0];
+        assert!((13.9..=28.2).contains(&gap), "gap={gap}");
+    }
+    assert!(
+        pitches
+            .windows(2)
+            .any(|pair| (pair[0] - pair[1]).abs() > 0.001),
+        "pitches={pitches:?}"
+    );
 }
 
 #[test]

@@ -40,6 +40,38 @@ pub(crate) struct ChaseContextArgs<'a> {
     pub(crate) scenic_spots: &'a [ScenicSpot],
 }
 
+/// Peak upcoming horizontal curvature and unit chord direction ~16 m ahead for
+/// tight-corner chase camera look-ahead.
+pub(crate) fn chase_curvature_look_ahead(
+    course: &Course,
+    distance_m: f64,
+) -> (f32, Option<Vector3>) {
+    const MID_CURVE_DIST_M: f64 = 8.0;
+    const LOOK_AHEAD_DIST_M: f64 = 16.0;
+
+    let k0 = course.signed_curvature_at(distance_m).abs();
+    let k1 = course
+        .signed_curvature_at(distance_m + MID_CURVE_DIST_M)
+        .abs();
+    let k2 = course
+        .signed_curvature_at(distance_m + LOOK_AHEAD_DIST_M)
+        .abs();
+    let peak_curvature_abs = k0.max(k1).max(k2);
+
+    let p0 = course.position_at(distance_m);
+    let p1 = course.position_at(distance_m + LOOK_AHEAD_DIST_M);
+    let dx = p1[0] - p0[0];
+    let dz = p1[2] - p0[2];
+    let len_sq = dx * dx + dz * dz;
+    let look_ahead_dir = if len_sq.is_finite() && len_sq > 1.0e-6 {
+        let inv = 1.0 / len_sq.sqrt();
+        Some(Vector3::new(dx * inv, 0.0, dz * inv))
+    } else {
+        None
+    };
+    (peak_curvature_abs, look_ahead_dir)
+}
+
 pub(crate) fn gallery_chase_up_cap(course: &Course, distance_m: f64) -> Option<f32> {
     let near_gallery = |d: f64| course.gallery_at(d).is_some();
     if near_gallery(distance_m)

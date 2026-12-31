@@ -31,7 +31,7 @@ no staged file matches, so a docs-only commit does not start the toolbox.
 
 `./x fmt` is `cargo fmt --all --check`. `./x clippy` is `cargo clippy --workspace --all-targets -- -D warnings`. rustfmt does not take cargo's build lock, so the two jobs overlap. `./x lint` still runs both, one after the other, for a single local command. The workflow and whitespace jobs do not use `target/`.
 
-The whitespace job rewrites staged text to drop trailing whitespace and an extra blank line at EOF, updates the index, then runs `git diff --cached --check`. That check still fails the commit when a conflict marker remains.
+The whitespace job rewrites staged text to drop trailing whitespace and an extra blank line at EOF, skips binary files such as glTF `.bin` mesh buffers, updates the index, then runs `git diff --cached --check` on the staged text paths only. That check still fails the commit when a conflict marker remains.
 
 ## What pre-push runs
 
@@ -93,7 +93,7 @@ On this machine, leave `PP_NATIVE` unset. `./x` then uses the `penguin-pass-tool
 
 ## Visual verification screenshots
 
-`./x shots` (optional output directory, default `target/shots/verify/`) builds four deterministic 1280×800 daytime PNGs through `godot/tests/shot.gd` with `--verify`: Millbrook Crossing, the rolling gravel trail (title and ride), and Redrock Caldera. Penguin Pass is left out of this set while that course is being rebuilt. Run it after visual, world, terrain, shader, or UI changes and inspect the files locally.
+`./x shots` (optional output directory, default `target/shots/verify/`) builds four deterministic 1280×800 daytime PNGs through `godot/tests/shot.gd` with `--verify`: Millbrook Crossing, the rolling gravel trail (title and ride), and Redrock Caldera. Penguin Pass is left out of this set while that course is being rebuilt. Run it after visual, world, terrain, shader, or UI changes and inspect the files locally. The command runs in the background: `PENGUIN_PASS_BACKGROUND=1`, `--windowed`, Godot-side no-focus/minimize, and `tools/godot-background.sh` (host `xdotool` minimize loop) so automated Godot does not steal the desktop focus on XWayland. The same background launch path is used for `./x course-shots`, `godot/tests/*_shot.sh`, trailer clip capture, and rider-preview shot runs.
 
 | File | What it checks |
 | --- | --- |

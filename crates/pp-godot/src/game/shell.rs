@@ -155,6 +155,9 @@ impl super::Game {
         self.note_ui(command, fresh);
         let effect = self.shell.handle(command, fresh, &snap, &courses);
         let after = self.shell.screen();
+        if before == Screen::Riding && after != Screen::Riding {
+            self.clear_pr_celebration();
+        }
         if before != Screen::Workout && after == Screen::Workout {
             self.invalidate_workout_cache();
         }
@@ -372,6 +375,7 @@ impl super::Game {
                 self.session_mut().restart();
                 self.ghost_distance_m = 0.0;
                 self.boost_visual.reset();
+                self.clear_pr_celebration();
                 let telemetry = self.session().telemetry();
                 let together = self.session().together();
                 self.present(&telemetry, 0.0, &together);

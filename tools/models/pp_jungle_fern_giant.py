@@ -6,7 +6,7 @@ Outputs:
 - tools/models/previews/pp_jungle_fern_giant_turntable.png
 - tools/models/previews/pp_jungle_fern_giant_closeup.png
 
-Design spec (docs/jungle-kit.md, docs/art-direction.md, docs/blender-assets.md):
+Design spec (docs/courses/jungle-kit.md, docs/art-direction.md, docs/blender-assets.md):
 - Tree-fern understory (Cyathea / Dicksonia silhouette), ~2.3 m above ground,
   buried root base at Z = -0.45 m (origin_at_base: false, lift_m: 0.0).
 - Bush-scale craftsmanship (~1,650-1,800 tris), smooth-shaded by default with

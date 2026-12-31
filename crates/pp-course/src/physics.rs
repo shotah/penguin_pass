@@ -15,7 +15,7 @@ use pp_core::{RiderProfile, RoadSurface};
 pub fn surface_crr_multiplier(surface: RoadSurface) -> f32 {
     match surface {
         RoadSurface::Smooth => 1.0,
-        RoadSurface::ConcretePlates => 1.05,
+        RoadSurface::ConcretePlates | RoadSurface::SaltFlat => 1.05,
         RoadSurface::WoodenBoards | RoadSurface::CattleGrid => 1.15,
         RoadSurface::BrickRoad => 1.35,
         RoadSurface::CobblestonesSoft => 1.45,
@@ -428,6 +428,7 @@ mod tests {
 
         assert_eq!(surface_crr_multiplier(RoadSurface::Smooth), 1.0);
         assert_eq!(surface_crr_multiplier(RoadSurface::ConcretePlates), 1.05);
+        assert_eq!(surface_crr_multiplier(RoadSurface::SaltFlat), 1.05);
         assert_eq!(surface_crr_multiplier(RoadSurface::WoodenBoards), 1.15);
         assert_eq!(surface_crr_multiplier(RoadSurface::CattleGrid), 1.15);
         assert_eq!(surface_crr_multiplier(RoadSurface::BrickRoad), 1.35);

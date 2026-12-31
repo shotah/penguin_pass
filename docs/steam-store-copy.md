@@ -181,7 +181,7 @@ Capsules and library art (generated, Steam-required sizes):
 Screenshots (1920×1080 for Steam store):
 
 - `docs/img/shots/steam/` — Millbrook peloton, Redrock Caldera, and the workout HUD (1920×1080)
-- `docs/img/shots/showcase/` — title, menus, and coaching
+- `docs/img/shots/showcase/` — course ride heroes, title, menus, and coaching
 - Additional ride shots: `docs/img/shots/`
 
 ## Credits / Notices

@@ -1,0 +1,486 @@
+{
+  "arcade": false,
+  "badge_id": "vineyard_terraces",
+  "bots": false,
+  "catalog": {
+    "builtin": true,
+    "order": 18
+  },
+  "centerline": [[0.0,0.0,0.0],[419.999,0.86,-0.0],[449.925,1.158,1.798],[479.422,1.456,7.164],[498.637,1.655,12.689],[649.175,3.246,66.841],[678.392,3.544,73.562],[708.204,3.842,76.737],[858.184,6.01,76.999],[897.989,6.654,73.571],[936.739,7.297,63.846],[1087.283,9.872,9.754],[1116.537,10.355,3.204],[1146.364,10.838,0.203],[1186.251,11.716,2.128],[1225.056,12.674,11.529],[1261.381,13.632,28.105],[1293.912,14.589,51.257],[1321.577,15.547,80.054],[1343.579,16.505,113.38],[1352.223,16.983,131.402],[1446.196,23.71,362.961],[1466.428,24.915,397.383],[1492.547,26.12,427.581],[1670.739,33.177,588.195],[1702.603,34.028,612.269],[1729.074,34.665,626.323],[1747.678,35.091,633.634],[1987.84,40.405,702.853],[2015.756,41.148,713.749],[2050.179,42.44,733.972],[2073.274,43.408,753.058],[2086.947,44.054,767.627],[2098.968,44.7,783.585],[2113.604,45.668,809.718],[2120.931,46.314,828.305],[2126.211,46.96,847.575],[2130.164,47.928,877.265],[2129.374,56.313,1087.058],[2121.383,57.926,1126.15],[2093.61,61.545,1211.681],[2078.348,65.429,1259.134],[2072.384,67.771,1288.413],[2070.793,70.114,1318.255],[2070.851,80.266,1447.857],[2073.785,82.609,1477.594],[2081.108,84.952,1506.563],[2121.177,93.719,1629.916],[2129.3,96.028,1668.946],[2130.144,97.779,1698.851],[2127.64,98.977,1718.642],[2122.531,100.175,1737.927],[2114.909,101.373,1756.363],[2099.062,102.797,1781.736],[2084.78,103.616,1795.612],[2067.096,104.421,1804.763],[2047.508,104.878,1808.399],[2037.526,105.097,1808.03],[2018.26,105.536,1802.956],[2009.391,105.755,1798.361],[1994.137,106.194,1785.546],[1977.388,106.906,1760.736],[1965.966,107.627,1733.059],[1961.513,108.108,1713.582],[1959.675,108.678,1693.69],[1947.762,135.595,1344.937],[1950.332,138.07,1315.175],[1954.383,139.72,1295.667],[1978.589,146.322,1219.711],[1986.42,149.623,1180.685],[1987.379,152.1,1150.828],[1984.764,156.431,1081.014],[1982.316,157.643,1061.209],[1971.851,160.067,1022.74],[1939.402,165.522,939.009],[1933.321,167.34,909.714],[1927.989,170.409,860.15],[1919.074,172.267,831.608],[1910.324,173.482,813.679],[1892.935,174.724,789.365],[1877.151,175.554,777.21],[1868.177,175.945,772.834],[1848.867,176.362,767.881],[1838.888,176.571,767.398],[1819.19,176.989,770.46],[1801.024,177.408,778.67],[1792.935,177.617,784.532],[1778.878,178.066,798.725],[1761.386,178.757,823.038],[1748.578,179.448,850.112],[1742.84,180.013,869.25],[1655.973,206.037,1217.638],[1646.526,207.075,1246.067],[1638.069,207.768,1264.17],[1622.325,208.809,1289.657],[1516.599,215.24,1435.187],[1370.201,235.988,1636.773],[1354.909,238.477,1662.435],[1340.324,241.796,1699.471],[1325.706,246.661,1757.455],[1262.848,256.109,2009.564],[1234.04,265.182,2125.699],[1229.917,267.447,2155.303],[1230.873,270.468,2195.12],[1254.408,283.249,2362.996],[1290.571,290.457,2620.368],[1292.497,290.939,2650.277],[1290.239,291.425,2680.164],[1280.835,292.074,2718.979],[1269.236,292.56,2746.617],[1259.46,292.884,2764.054],[1248.142,293.209,2780.531],[1228.479,293.695,2803.154],[1213.74,294.019,2816.657],[1189.486,294.506,2834.269],[1172.083,294.83,2844.104],[1144.486,295.316,2855.799],[1105.707,295.965,2865.36],[1085.828,296.289,2867.463],[1055.852,296.706,2867.269],[1035.984,296.946,2865.041],[1006.702,297.306,2858.62],[987.724,297.547,2852.33],[960.402,297.907,2839.993],[651.359,302.065,2675.753],[623.767,301.757,2664.031],[585.117,301.288,2653.919],[545.325,300.819,2650.358],[205.348,296.832,2650.353],[175.395,296.906,2651.648],[155.612,297.072,2654.549],[136.14,297.237,2659.085],[107.809,297.485,2668.887],[-219.347,300.307,2841.622],[-256.321,300.19,2856.761],[-295.295,300.072,2865.556],[-335.188,299.954,2867.858],[-625.187,299.1,2867.859],[-655.127,299.202,2866.306],[-684.613,299.33,2860.896],[-713.145,299.458,2851.698],[-822.875,299.97,2803.135],[-841.647,300.056,2796.252],[-880.624,300.226,2787.495],[-910.532,300.354,2785.432],[-1020.531,300.824,2785.472],[-1040.485,300.909,2786.713],[-1070.028,301.037,2791.809],[-1107.911,301.106,2804.49],[-1217.684,300.532,2852.947],[-1236.671,300.436,2859.209],[-1265.991,300.292,2865.455],[-1305.874,300.101,2867.747],[-1335.679,299.957,2864.577],[-1364.702,299.814,2857.094],[-1392.325,299.67,2845.459],[-1417.956,299.527,2829.921],[-1441.047,299.383,2810.812],[-1461.104,299.24,2788.539],[-1477.7,299.096,2763.58],[-1490.478,298.952,2736.468],[-1499.167,298.809,2707.781],[-1503.58,298.665,2678.135],[-1503.61,298.091,2648.171],[-1499.18,297.04,2618.547],[-1486.498,295.639,2580.707],[-1355.153,285.101,2311.195],[-1329.079,280.167,2257.385],[-1316.755,276.888,2219.542],[-1312.167,273.61,2180.007],[-1313.133,243.279,1811.286],[-1318.316,240.82,1781.867],[-1327.822,238.361,1753.549],[-1488.867,208.031,1421.833],[-1495.58,206.383,1403.074],[-1502.078,204.604,1373.87],[-1507.166,201.75,1314.236],[-1512.245,200.994,1294.92],[-1520.687,200.238,1276.852],[-1532.982,199.465,1261.151],[-1540.382,199.065,1254.446],[-1557.202,198.246,1243.729],[-1575.544,197.326,1235.842],[-1614.051,195.49,1225.266],[-1632.746,194.572,1218.247],[-1659.152,193.195,1204.142],[-1683.015,191.818,1186.064],[-1703.742,190.441,1164.462],[-1720.818,189.063,1139.873],[-1733.821,187.686,1112.906],[-1742.426,186.309,1084.232],[-1746.42,184.932,1054.563],[-1746.486,183.674,1034.614],[-1744.595,182.025,1014.779],[-1738.176,179.551,985.606],[-1727.614,177.076,957.663],[-1663.01,163.88,811.886],[-1652.407,160.581,773.523],[-1649.439,158.107,743.8],[-1649.376,144.911,584.346],[-1653.591,141.612,544.769],[-1665.376,138.313,506.753],[-1733.87,124.36,351.797],[-1742.207,121.909,323.111],[-1745.407,120.275,303.444],[-1746.707,112.924,213.794],[-1745.086,110.473,183.961],[-1739.283,108.023,154.656],[-1725.2,104.755,117.424],[-1715.578,103.122,99.976],[-1698.155,100.671,75.707],[-1677.466,98.22,54.157],[-1653.927,95.77,35.76],[-1628.017,93.319,20.89],[-1609.675,91.814,13.084],[-1580.924,90.525,4.707],[-1551.273,89.23,0.505],[-1391.338,85.454,-0.001],[-1182.005,68.843,0.432],[-1152.333,66.389,3.969],[-1132.879,64.753,8.285],[-969.988,50.848,54.902],[-940.725,48.395,60.951],[-910.949,45.941,63.464],[-741.489,32.421,63.518],[-711.674,30.109,61.362],[-692.033,28.567,57.95],[-519.373,14.695,9.044],[-499.963,13.153,4.5],[-470.323,10.841,0.619],[-430.456,7.764,-0.001],[-270.596,1.077,-0.001]],
+  "closed": true,
+  "crossings": [
+    {
+      "drop_m": 2.4,
+      "length_m": 14.0,
+      "start_m": 13060.6,
+      "style": "stone-arch",
+      "surface": "wooden-boards"
+    }
+  ],
+  "description": "A 14.5 km hillside wine-country loop: village launch, terrace staircase climb, ridge traverse over vine rows, chapel descent, and a mill-race return.",
+  "horizon_bearing_rad": 1.571,
+  "kind": "road",
+  "landmarks": [
+    {
+      "distance_m": 40.0,
+      "footprint_m": 16.0,
+      "id": "vineyard_church",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "vista"
+    },
+    {
+      "distance_m": 90.0,
+      "footprint_m": 28.0,
+      "id": "vineyard_village",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 160.0,
+      "footprint_m": 8.0,
+      "id": "bunting",
+      "parallel_to_road": false,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 520.0,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 980.0,
+      "footprint_m": 16.0,
+      "id": "vineyard_winery",
+      "parallel_to_road": false,
+      "road_m": 26.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1820.3,
+      "footprint_m": 14.0,
+      "id": "cypress_allee",
+      "parallel_to_road": true,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 3281.9,
+      "footprint_m": 16.0,
+      "id": "vineyard_winery",
+      "parallel_to_road": false,
+      "road_m": 26.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 3572.4,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 4053.4,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 4354.3,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4711.8,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5486.0,
+      "footprint_m": 16.0,
+      "id": "vineyard_winery",
+      "parallel_to_road": false,
+      "road_m": 26.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 7908.7,
+      "footprint_m": 14.0,
+      "id": "cypress_allee",
+      "parallel_to_road": true,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 8408.8,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 8923.8,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 11432.4,
+      "footprint_m": 14.0,
+      "id": "vineyard_chapel",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 13136.7,
+      "footprint_m": 16.0,
+      "id": "vineyard_winery",
+      "parallel_to_road": false,
+      "road_m": 26.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 13798.9,
+      "footprint_m": 14.0,
+      "id": "cypress_allee",
+      "parallel_to_road": true,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 14299.9,
+      "footprint_m": 26.0,
+      "id": "vineyard_village",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 14379.9,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    }
+  ],
+  "layout_seed": 47,
+  "mood": "cruising",
+  "name": "Vineyard Terraces",
+  "named_segments": [
+    {
+      "end_m": 320.0,
+      "id": "village_terrace_sprint",
+      "kind": "sprint",
+      "name": "Village Terrace Sprint",
+      "start_m": 80.0
+    },
+    {
+      "category": "Cat 2",
+      "end_m": 7123.7,
+      "id": "terrace_stair",
+      "kind": "climb",
+      "name": "Terrace Stair",
+      "start_m": 2589.6
+    },
+    {
+      "end_m": 13297.2,
+      "id": "mill_race_sprint",
+      "kind": "sprint",
+      "name": "Mill Race Sprint",
+      "start_m": 13036.6
+    }
+  ],
+  "records_key": "route:vineyard_terraces",
+  "rivers": [
+    {
+      "depth_m": 1.4,
+      "id": "mill_race",
+      "points": [
+        {
+          "water_y": 128.0,
+          "x": -1320.0,
+          "z": 520.0
+        },
+        {
+          "water_y": 112.0,
+          "x": -1360.0,
+          "z": 360.0
+        },
+        {
+          "water_y": 98.0,
+          "x": -1400.0,
+          "z": 220.0
+        },
+        {
+          "water_y": 88.0,
+          "x": -1430.0,
+          "z": 80.0
+        },
+        {
+          "water_y": 84.2,
+          "x": -1446.7,
+          "z": 0.0
+        },
+        {
+          "water_y": 78.0,
+          "x": -1480.0,
+          "z": -180.0
+        },
+        {
+          "water_y": 70.0,
+          "x": -1520.0,
+          "z": -420.0
+        },
+        {
+          "water_y": 61.0,
+          "x": -1560.0,
+          "z": -720.0
+        },
+        {
+          "water_y": 52.0,
+          "x": -1600.0,
+          "z": -1100.0
+        }
+      ],
+      "width_m": 6.5
+    }
+  ],
+  "segments": [{"length_m":420.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":250.0,"type":"arc"},{"length_m":136.978,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":250.0,"type":"arc"},{"length_m":136.978,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":250.0,"type":"arc"},{"length_m":136.978,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":250.0,"type":"arc"},{"angle_rad":0.7330382858376184,"radius_m":210.0,"type":"arc"},{"angle_rad":0.4537856055185257,"radius_m":220.0,"type":"arc"},{"length_m":233.556,"type":"line"},{"angle_rad":-0.4537856055185257,"radius_m":220.0,"type":"arc"},{"length_m":233.556,"type":"line"},{"angle_rad":-0.4537856055185257,"radius_m":220.0,"type":"arc"},{"length_m":233.556,"type":"line"},{"angle_rad":0.4537856055185257,"radius_m":220.0,"type":"arc"},{"angle_rad":0.8377580409572782,"radius_m":185.0,"type":"arc"},{"length_m":180.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":200.0,"type":"arc"},{"length_m":129.558,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":200.0,"type":"arc"},{"length_m":129.558,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":200.0,"type":"arc"},{"length_m":129.558,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":200.0,"type":"arc"},{"angle_rad":0.6632251157578453,"radius_m":150.0,"type":"arc"},{"angle_rad":1.8151424220741028,"radius_m":68.0,"type":"arc"},{"angle_rad":0.6283185307179586,"radius_m":150.0,"type":"arc"},{"length_m":340.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":210.0,"type":"arc"},{"length_m":62.262,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":210.0,"type":"arc"},{"length_m":62.262,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":210.0,"type":"arc"},{"length_m":62.262,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":210.0,"type":"arc"},{"angle_rad":-0.5934119456780721,"radius_m":165.0,"type":"arc"},{"angle_rad":-1.710422666954443,"radius_m":74.0,"type":"arc"},{"angle_rad":-0.5585053606381855,"radius_m":165.0,"type":"arc"},{"length_m":360.0,"type":"line"},{"angle_rad":0.3839724354387525,"radius_m":215.0,"type":"arc"},{"length_m":423.261,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":215.0,"type":"arc"},{"length_m":423.261,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":215.0,"type":"arc"},{"length_m":423.261,"type":"line"},{"angle_rad":0.3839724354387525,"radius_m":215.0,"type":"arc"},{"angle_rad":1.3264502315156905,"radius_m":220.0,"type":"arc"},{"angle_rad":0.4886921905584123,"radius_m":240.0,"type":"arc"},{"length_m":343.618,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":240.0,"type":"arc"},{"length_m":343.618,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":240.0,"type":"arc"},{"length_m":343.618,"type":"line"},{"angle_rad":0.4886921905584123,"radius_m":240.0,"type":"arc"},{"length_m":300.0,"type":"line"},{"angle_rad":0.4188790204786391,"radius_m":230.0,"type":"arc"},{"length_m":104.877,"type":"line"},{"angle_rad":-0.4188790204786391,"radius_m":230.0,"type":"arc"},{"length_m":104.877,"type":"line"},{"angle_rad":-0.4188790204786391,"radius_m":230.0,"type":"arc"},{"length_m":104.877,"type":"line"},{"angle_rad":0.4188790204786391,"radius_m":230.0,"type":"arc"},{"angle_rad":1.5707963267948966,"radius_m":205.0,"type":"arc"},{"angle_rad":0.4537856055185257,"radius_m":200.0,"type":"arc"},{"length_m":345.657,"type":"line"},{"angle_rad":-0.4537856055185257,"radius_m":200.0,"type":"arc"},{"length_m":345.657,"type":"line"},{"angle_rad":-0.4537856055185257,"radius_m":200.0,"type":"arc"},{"length_m":345.657,"type":"line"},{"angle_rad":0.4537856055185257,"radius_m":200.0,"type":"arc"},{"angle_rad":-0.3141592653589793,"radius_m":160.0,"type":"arc"},{"angle_rad":-0.767944870877505,"radius_m":88.0,"type":"arc"},{"angle_rad":-0.2792526803190927,"radius_m":160.0,"type":"arc"},{"angle_rad":1.361356816555577,"radius_m":190.0,"type":"arc"},{"angle_rad":0.4188790204786391,"radius_m":205.0,"type":"arc"},{"length_m":152.173,"type":"line"},{"angle_rad":-0.4188790204786391,"radius_m":205.0,"type":"arc"},{"length_m":152.173,"type":"line"},{"angle_rad":-0.4188790204786391,"radius_m":205.0,"type":"arc"},{"length_m":152.173,"type":"line"},{"angle_rad":0.4188790204786391,"radius_m":205.0,"type":"arc"},{"length_m":70.396,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":210.0,"type":"arc"},{"length_m":340.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":250.0,"type":"arc"},{"length_m":160.249,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":250.0,"type":"arc"},{"length_m":160.249,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":250.0,"type":"arc"},{"length_m":160.249,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":250.0,"type":"arc"},{"length_m":452.738,"type":"line"}],
+  "start": {
+    "heading_rad": 0.0,
+    "x": 0.0,
+    "z": 0.0
+  },
+  "theme": "vineyard",
+  "zones": [
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 420.0,
+      "furniture": "none",
+      "id": "village_launch",
+      "scatter_density": 0.55,
+      "start_m": 0.0
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 1180.1,
+      "furniture": "none",
+      "id": "village_edge",
+      "scatter_density": 0.8,
+      "start_m": 420.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 2589.5,
+      "furniture": "none",
+      "id": "vineyard_contour",
+      "scatter_density": 1.0,
+      "start_m": 1180.1
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3411.1,
+      "furniture": "none",
+      "id": "stair_toe",
+      "scatter_density": 0.85,
+      "start_m": 2589.5
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3512.3,
+      "furniture": "none",
+      "id": "hairpin1_approach",
+      "scatter_density": 0.6,
+      "start_m": 3411.1
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3662.4,
+      "furniture": "stone-wall",
+      "id": "hairpin1_wall",
+      "scatter_density": 0.55,
+      "start_m": 3512.3
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3728.5,
+      "furniture": "none",
+      "id": "hairpin1_exit",
+      "scatter_density": 0.6,
+      "start_m": 3662.4
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 4550.7,
+      "furniture": "none",
+      "id": "mid_stair",
+      "scatter_density": 0.8,
+      "start_m": 3728.5
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 4867.6,
+      "furniture": "none",
+      "id": "hairpin2_terrace",
+      "scatter_density": 0.6,
+      "start_m": 4550.7
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 7123.2,
+      "furniture": "none",
+      "id": "upper_stair",
+      "scatter_density": 0.75,
+      "start_m": 4867.6
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 9945.4,
+      "furniture": "none",
+      "id": "ridge_traverse",
+      "scatter_density": 0.7,
+      "start_m": 7123.2
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 11348.9,
+      "furniture": "none",
+      "id": "upper_descent",
+      "scatter_density": 0.7,
+      "start_m": 9945.4
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 11392.4,
+      "furniture": "none",
+      "id": "chapel_approach",
+      "scatter_density": 0.55,
+      "start_m": 11348.9
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 11532.5,
+      "furniture": "stone-wall",
+      "id": "chapel_wall",
+      "scatter_density": 0.5,
+      "start_m": 11392.4
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 11770.5,
+      "furniture": "none",
+      "id": "chapel_exit",
+      "scatter_density": 0.6,
+      "start_m": 11532.5
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 12974.6,
+      "furniture": "none",
+      "id": "lower_descent",
+      "scatter_density": 0.75,
+      "start_m": 11770.5
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 13036.6,
+      "furniture": "none",
+      "id": "mill_approach",
+      "scatter_density": 0.65,
+      "start_m": 12974.6
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 13196.8,
+      "furniture": "stone-wall",
+      "id": "mill_wall",
+      "scatter_density": 0.6,
+      "start_m": 13036.6
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 13315.3,
+      "furniture": "none",
+      "id": "mill_exit",
+      "scatter_density": 0.65,
+      "start_m": 13196.8
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 14077.7,
+      "furniture": "none",
+      "id": "valley_return",
+      "scatter_density": 0.8,
+      "start_m": 13315.3
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 14530.7,
+      "furniture": "none",
+      "id": "village_finish",
+      "scatter_density": 0.5,
+      "start_m": 14077.7
+    }
+  ]
+}

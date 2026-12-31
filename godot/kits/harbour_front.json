@@ -1,0 +1,25 @@
+{
+  "id": "harbour_front",
+  "clearance_m": 3.8,
+  "props": [
+    { "name": "Warehouse", "id": "pp_harbour_warehouse", "x": 0.0, "y": 0.0, "z": 6.8, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "Seawall0", "id": "pp_seawall", "x": -6.4, "y": 0.0, "z": 13.6, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Seawall1", "id": "pp_seawall", "x": 0.0, "y": 0.0, "z": 13.6, "yaw": 0.0, "scale": 1.0 },
+    { "name": "Seawall2", "id": "pp_seawall", "x": 6.4, "y": 0.0, "z": 13.6, "yaw": 0.0, "scale": 1.0 },
+    { "name": "FishingBoat", "id": "pp_boat_fishing", "x": -4.8, "y": 0.0, "z": 18.8, "yaw": 1.25, "scale": 1.0 },
+    { "name": "TideSkiff", "id": "pp_boat_skiff", "x": 6.2, "y": 0.0, "z": 17.4, "yaw": -1.15, "scale": 1.0 },
+    { "name": "HarbourShadeL", "id": "pp_coast_shade_1", "x": -13.2, "y": 0.0, "z": 5.5, "yaw": 0.0, "scale": 0.94 },
+    { "name": "HarbourShadeR", "id": "pp_coast_shade_2", "x": 13.4, "y": 0.0, "z": 6.2, "yaw": 0.0, "scale": 0.92 },
+    { "name": "QuayMarramL", "id": "pp_dune_grass_b", "x": -10.8, "y": 0.0, "z": 12.2, "yaw": 0.0, "scale": 1.0 },
+    { "name": "QuayMarramR", "id": "pp_dune_grass_c", "x": 10.6, "y": 0.0, "z": 12.4, "yaw": 0.0, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "HarbourQuayRoad", "cobble": true, "width_m": 4.2, "x": 0.0, "y": 0.0, "z": 1.5, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "paving_prop", "name": "HarbourDeckL", "id": "pp_coast_quay_deck", "x": -9.5, "y": -0.02, "z": 6.2, "yaw": 0.0, "scale": 1.0 },
+    { "op": "paving_prop", "name": "HarbourDeckC", "id": "pp_coast_quay_deck", "x": 0.0, "y": -0.02, "z": 6.2, "yaw": 0.0, "scale": 1.0 },
+    { "op": "paving_prop", "name": "HarbourDeckR", "id": "pp_coast_quay_deck", "x": 9.5, "y": -0.02, "z": 6.2, "yaw": 0.0, "scale": 1.0 },
+    { "op": "curb_prop", "name": "QuayLamp0", "id": "pp_street_lamp", "x": -7.8, "y": 0.16, "dz": 1.2, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "QuayLamp1", "id": "pp_street_lamp", "x": 7.8, "y": 0.16, "dz": 1.2, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "crowd", "seed_xor": 3184729461 }
+  ]
+}

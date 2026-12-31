@@ -1,0 +1,380 @@
+{
+  "arcade": true,
+  "badge_id": "salt_basin",
+  "bots": false,
+  "catalog": {
+    "builtin": true,
+    "order": 17
+  },
+  "centerline": [[0.0,0.0,0.0],[400.0,0.0,-0.0],[449.797,0.118,3.898],[479.17,0.236,9.943],[1362.132,3.924,230.09],[1401.413,4.103,237.512],[1451.294,4.326,240.229],[1811.073,5.937,227.746],[1860.912,6.16,230.96],[1899.967,6.339,239.464],[2793.931,10.4,495.804],[2909.534,9.846,527.9],[2959.134,9.615,533.768],[3318.903,8.054,546.519],[3348.727,7.938,549.685],[3378.209,7.822,555.193],[3426.087,7.629,569.478],[3471.677,7.435,589.921],[3505.97,7.28,610.475],[3545.49,7.087,641.045],[3580.659,6.894,676.535],[3610.867,6.7,716.332],[3631.108,6.559,750.811],[3651.135,6.382,796.586],[3662.721,6.24,834.851],[3668.735,6.134,864.234],[3672.413,6.028,894.0],[3673.733,5.922,923.963],[3672.685,5.816,953.936],[3669.277,5.71,983.734],[3661.099,5.568,1022.87],[3652.29,5.462,1051.539],[3042.069,12.4,2562.982],[2963.41,11.56,2757.692],[2953.652,11.44,2786.05],[2944.72,11.28,2825.015],[2941.152,11.16,2854.791],[2925.156,9.224,3304.499],[2918.445,9.464,3353.987],[2907.215,9.656,3392.347],[2895.497,9.8,3419.95],[2654.398,12.428,3914.283],[2636.265,12.666,3960.823],[2625.595,12.903,4009.619],[2540.682,14.879,4613.677],[2537.001,14.936,4633.331],[2528.963,15.021,4662.22],[2517.993,15.106,4690.128],[2249.548,16.788,5293.067],[2226.902,16.892,5337.609],[2210.721,16.952,5362.863],[2192.694,17.013,5386.833],[2172.921,17.074,5409.386],[2144.035,17.155,5437.032],[2112.534,17.236,5461.656],[2087.38,17.296,5477.991],[2052.073,17.377,5496.755],[2024.459,17.438,5508.461],[1986.424,17.519,5520.791],[1937.463,17.621,5530.766],[1897.636,17.703,5534.298],[1857.655,17.786,5533.837],[1817.92,17.869,5529.388],[1778.828,17.952,5520.993],[1740.769,18.035,5508.738],[1695.227,18.138,5488.18],[1652.603,18.242,5462.104],[1628.709,18.304,5443.976],[1606.24,18.366,5424.108],[1182.258,16.224,4985.555],[1167.803,16.141,4971.741],[1144.237,16.017,4953.202],[1118.695,15.893,4937.5],[1082.152,15.728,4921.332],[654.226,17.165,4782.133],[626.61,17.249,4770.464],[592.458,17.36,4749.729],[569.364,17.444,4730.611],[548.833,17.528,4708.764],[308.61,18.579,4401.533],[288.32,18.453,4379.46],[265.533,18.326,4359.975],[249.116,18.242,4348.562],[222.915,18.116,4333.988],[-181.524,16.569,4136.688],[-207.283,16.48,4121.354],[-230.83,16.391,4102.799],[-251.763,16.302,4081.339],[-269.727,16.213,4057.339],[-465.907,15.233,3743.633],[-490.359,14.851,3712.026],[-504.272,14.66,3697.665],[-527.028,14.392,3678.141],[-850.111,13.213,3425.72],[-882.865,12.945,3402.81],[-909.259,12.73,3388.577],[-936.942,12.515,3377.051],[-965.637,12.301,3368.346],[-995.058,12.086,3362.549],[-1293.14,23.982,3330.98],[-1491.498,38.12,3309.747],[-1520.528,40.242,3302.599],[-1539.114,41.644,3295.38],[-1556.248,43.021,3285.211],[-1571.222,44.398,3272.067],[-1588.584,46.464,3247.8],[-1604.126,49.218,3211.118],[-1705.797,78.313,2804.656],[-1714.452,80.322,2776.016],[-1726.108,82.327,2748.462],[-1735.485,83.663,2730.851],[-1751.837,85.653,2705.795],[-2027.65,112.118,2326.155],[-2048.275,114.268,2291.996],[-2063.43,116.406,2255.082],[-2196.195,133.789,1846.465],[-2227.101,135.979,1751.391],[-2238.325,135.881,1723.589],[-2252.798,135.782,1697.332],[-2264.15,135.716,1680.873],[-2553.444,130.482,1310.496],[-2570.342,130.037,1285.731],[-2588.406,129.444,1250.088],[-2741.943,118.305,870.086],[-2751.781,117.307,841.771],[-2761.171,115.978,802.933],[-2765.354,114.981,773.251],[-2767.055,113.984,743.325],[-2765.44,112.654,703.4],[-2759.411,111.325,663.9],[-2752.035,110.328,634.847],[-2738.491,108.998,597.255],[-2725.643,108.001,570.174],[-2710.587,107.01,544.255],[-2687.258,105.724,511.813],[-2667.479,104.759,489.289],[-2638.324,103.472,461.963],[-2606.32,102.185,438.037],[-2580.684,101.22,422.502],[-2544.662,99.934,405.207],[-2516.508,98.969,394.916],[-2477.824,97.682,384.903],[-2438.269,96.396,379.239],[-1930.092,72.188,343.615],[-1900.41,70.818,339.573],[-1852.308,68.536,326.336],[-1481.765,49.901,176.839],[-1443.646,48.319,164.913],[-1414.223,47.133,159.242],[-1384.389,45.947,156.439],[-935.002,28.515,140.72],[-895.311,26.975,136.276],[-856.607,25.434,126.422],[-504.913,12.073,12.267],[-465.941,10.461,3.538],[-426.154,8.848,0.063],[-236.275,2.103,-0.001],[-146.299,0.084,-0.001]],
+  "cliffs": [
+    {
+      "crest_height_m": 15.0,
+      "crest_m": 14.5,
+      "fade_m": 36.0,
+      "length_m": 1362.9,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 13080.3,
+      "toe_m": 8.2
+    },
+    {
+      "crest_height_m": 13.0,
+      "crest_m": 13.0,
+      "fade_m": 36.0,
+      "length_m": 404.2,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 15673.0,
+      "toe_m": 8.0
+    }
+  ],
+  "closed": true,
+  "description": "A 19.2 km desert playa tempo loop: luminous salt flats, a dry lake, distant mesas, one mesa-shelf kicker, and a sweeping return.",
+  "horizon_bearing_rad": 0.285,
+  "kind": "road",
+  "landmarks": [
+    {
+      "distance_m": 180.0,
+      "footprint_m": 16.0,
+      "id": "desert_watertower",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1200.0,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1800.0,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 2400.0,
+      "footprint_m": 10.0,
+      "id": "cactus_b",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 3850.0,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4420.0,
+      "footprint_m": 10.0,
+      "id": "cactus",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 5000.0,
+      "footprint_m": 14.0,
+      "id": "desert_windmill",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5500.0,
+      "footprint_m": 10.0,
+      "id": "cactus",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 6450.1,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 7400.1,
+      "footprint_m": 10.0,
+      "id": "cactus_b",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 8020.1,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 9180.1,
+      "footprint_m": 10.0,
+      "id": "cactus",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 9800.1,
+      "footprint_m": 16.0,
+      "id": "salt_works",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 10900.1,
+      "footprint_m": 8.0,
+      "id": "abandoned_well",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 11800.1,
+      "footprint_m": 22.0,
+      "id": "temple",
+      "parallel_to_road": false,
+      "road_m": 48.0,
+      "side": "vista"
+    },
+    {
+      "distance_m": 12500.1,
+      "footprint_m": 10.0,
+      "id": "cactus",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 13601.6,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 13842.2,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 14082.7,
+      "footprint_m": 10.0,
+      "id": "cactus",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 14423.2,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 15083.7,
+      "footprint_m": 18.0,
+      "id": "ruin",
+      "parallel_to_road": false,
+      "road_m": 28.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 17605.2,
+      "footprint_m": 8.0,
+      "id": "playa_cairn",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 18405.9,
+      "footprint_m": 10.0,
+      "id": "cactus_b",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    }
+  ],
+  "layout_seed": 53,
+  "mood": "cruising",
+  "name": "Salt Basin",
+  "named_segments": [
+    {
+      "end_m": 360.0,
+      "id": "playa_launch_sprint",
+      "kind": "sprint",
+      "name": "Playa Launch Sprint",
+      "start_m": 40.0
+    },
+    {
+      "category": "Cat 3",
+      "end_m": 15043.7,
+      "id": "mesa_shelf",
+      "kind": "climb",
+      "name": "Mesa Shelf",
+      "start_m": 12792.0
+    },
+    {
+      "end_m": 19206.3,
+      "id": "basin_finish_sprint",
+      "kind": "sprint",
+      "name": "Basin Finish Sprint",
+      "start_m": 18826.2
+    }
+  ],
+  "records_key": "route:salt_basin",
+  "segments": [{"length_m":400.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":320.0,"type":"arc"},{"length_m":912.221,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":340.0,"type":"arc"},{"length_m":349.836,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":300.0,"type":"arc"},{"length_m":1025.474,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":310.0,"type":"arc"},{"length_m":347.39,"type":"line"},{"angle_rad":1.9198621771937625,"radius_m":380.0,"type":"arc"},{"length_m":1820.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":330.0,"type":"arc"},{"length_m":432.185,"type":"line"},{"angle_rad":0.4188790204786391,"radius_m":300.0,"type":"arc"},{"length_m":547.973,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":320.0,"type":"arc"},{"length_m":607.587,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":290.0,"type":"arc"},{"length_m":666.838,"type":"line"},{"angle_rad":1.9547687622336491,"radius_m":400.0,"type":"arc"},{"length_m":593.031,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":260.0,"type":"arc"},{"length_m":437.815,"type":"line"},{"angle_rad":0.5934119456780721,"radius_m":240.0,"type":"arc"},{"length_m":378.108,"type":"line"},{"angle_rad":-0.4537856055185257,"radius_m":250.0,"type":"arc"},{"length_m":447.448,"type":"line"},{"angle_rad":0.5585053606381855,"radius_m":230.0,"type":"arc"},{"length_m":358.684,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":270.0,"type":"arc"},{"length_m":417.124,"type":"line"},{"angle_rad":-0.5585053606381855,"radius_m":300.0,"type":"arc"},{"length_m":474.927,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":200.0,"type":"arc"},{"angle_rad":0.6632251157578453,"radius_m":108.0,"type":"arc"},{"angle_rad":0.2792526803190927,"radius_m":200.0,"type":"arc"},{"length_m":408.917,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":280.0,"type":"arc"},{"length_m":468.055,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":260.0,"type":"arc"},{"length_m":527.596,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":250.0,"type":"arc"},{"length_m":462.688,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":270.0,"type":"arc"},{"length_m":403.995,"type":"line"},{"angle_rad":1.8849555921538759,"radius_m":360.0,"type":"arc"},{"length_m":498.668,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":300.0,"type":"arc"},{"length_m":384.861,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":310.0,"type":"arc"},{"length_m":444.196,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":290.0,"type":"arc"},{"length_m":362.785,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":300.0,"type":"arc"},{"length_m":420.0,"type":"line"}],
+  "start": {
+    "heading_rad": 0.0,
+    "x": 0.0,
+    "z": 0.0
+  },
+  "surfaces": [{"length_m":12792.0,"start_m":0.0,"surface":"salt-flat"},{"length_m":420.1,"start_m":18826.2,"surface":"salt-flat"}],
+  "theme": "salt",
+  "zones": [
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 420.0,
+      "furniture": "none",
+      "id": "pan_launch",
+      "scatter_density": 0.4,
+      "start_m": 0.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 3378.1,
+      "furniture": "none",
+      "id": "south_shore",
+      "scatter_density": 0.45,
+      "start_m": 420.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 8604.7,
+      "furniture": "none",
+      "id": "east_tempo",
+      "scatter_density": 0.4,
+      "start_m": 3378.1
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 12792.0,
+      "furniture": "none",
+      "id": "north_shore",
+      "scatter_density": 0.45,
+      "start_m": 8604.7
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 13267.6,
+      "furniture": "none",
+      "id": "mesa_toe",
+      "scatter_density": 0.55,
+      "start_m": 12792.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 14519.6,
+      "furniture": "none",
+      "id": "mesa_climb",
+      "scatter_density": 0.5,
+      "start_m": 13267.6
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 14963.7,
+      "furniture": "none",
+      "id": "crest_lead",
+      "scatter_density": 0.4,
+      "start_m": 14519.6
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 15163.7,
+      "furniture": "parapet",
+      "id": "crest_balcony",
+      "scatter_density": 0.35,
+      "start_m": 14963.7
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 15673.0,
+      "furniture": "none",
+      "id": "crest_release",
+      "scatter_density": 0.4,
+      "start_m": 15163.7
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 16756.1,
+      "furniture": "none",
+      "id": "shelf_descent",
+      "scatter_density": 0.5,
+      "start_m": 15673.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 18826.2,
+      "furniture": "none",
+      "id": "south_return",
+      "scatter_density": 0.5,
+      "start_m": 16756.1
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 19246.29,
+      "furniture": "none",
+      "id": "pan_finish",
+      "scatter_density": 0.4,
+      "start_m": 18826.2
+    }
+  ]
+}

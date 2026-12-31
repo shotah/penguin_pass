@@ -1,0 +1,18 @@
+{
+  "id": "crater_observatory",
+  "aliases": [],
+  "props": [
+    { "name": "ObservatoryTower", "id": "pp_lookout_tower", "x": 0.0, "y": 0.0, "z": 1.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "SurveyCairn", "id": "pp_rim_cairn", "x": 6.4, "y": 0.0, "z": -3.8, "yaw": 0.35, "scale": 0.92 },
+    { "name": "ColumnL", "id": "pp_basalt_column_a", "x": -7.8, "y": 0.0, "z": 4.2, "yaw": 0.55, "scale": 0.95 },
+    { "name": "ColumnR", "id": "pp_basalt_column_b", "x": 7.6, "y": 0.0, "z": 3.8, "yaw": 1.65, "scale": 0.92 },
+    { "name": "Vent", "id": "pp_fumarole_vent", "x": -8.2, "y": 0.0, "z": -2.5, "yaw": 0.8, "scale": 0.88 },
+    { "name": "ScoriaA", "id": "pp_cinder_block_a", "x": -5.4, "y": 0.0, "z": -4.2, "yaw": 1.2, "scale": 0.95 },
+    { "name": "ScoriaB", "id": "pp_cinder_block_b", "x": 4.8, "y": 0.0, "z": 6.2, "yaw": 2.1, "scale": 0.98 },
+    { "name": "ScrubA", "id": "pp_cinder_scrub_a", "x": 4.6, "y": 0.0, "z": -5.2, "yaw": 0.9, "scale": 0.85 },
+    { "name": "ScrubB", "id": "pp_cinder_scrub_a", "x": -4.4, "y": 0.0, "z": 6.4, "yaw": 2.4, "scale": 0.80 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "ObservatoryPullout", "cobble": false, "width_m": 4.2, "x": 0.0, "y": 0.0, "z": -3.5 }
+  ]
+}

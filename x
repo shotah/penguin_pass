@@ -65,7 +65,7 @@ usage() {
     echo "course-shots: ./x course-shots <penguin_pass|lonely_road|route_id|path/to/route.json> [DIR]" >&2
     echo "shots: ./x shots [DIR]  (default: target/shots/verify)" >&2
     echo "trailer: ./x trailer [scenes...]  (writes target/trailer/trailer.mp4 and docs/img/trailer.mp4)" >&2
-    echo "play:  ./x play [--windowed|--fullscreen] [--resolution WxH] [--quit-after N] [--scratch-data] [--] [game args]" >&2
+    echo "play:  ./x play [--windowed|--fullscreen] [--background|--foreground] [--resolution WxH] [--quit-after N] [--scratch-data] [--] [game args]" >&2
     echo "release: ./x release [--dry-run|--no-push] {patch|minor|major|X.Y.Z}" >&2
     exit 1
 }
@@ -179,20 +179,8 @@ cmd_typecheck() {
     fi
 }
 
-# Flatpak does not inherit the host environment. Godot reads
-# PENGUIN_PASS_THEME from the process environment, so a flatpak launch
-# has to receive it as --env.
-fill_godot_cmd() {
-    if [[ -n "${GODOT:-}" ]]; then
-        godot_cmd=("$GODOT")
-        return
-    fi
-    godot_cmd=(flatpak run)
-    if [[ -n "${PENGUIN_PASS_THEME:-}" ]]; then
-        godot_cmd+=(--env="PENGUIN_PASS_THEME=${PENGUIN_PASS_THEME}")
-    fi
-    godot_cmd+=(org.godotengine.Godot)
-}
+# shellcheck source=tools/godot-launch.sh
+source "$ROOT/tools/godot-launch.sh"
 
 refresh_extension_list() {
     # Script mode loads only the extensions named in .godot/extension_list.cfg.
@@ -246,11 +234,12 @@ dashboard_enabled = false
 time_of_day = "day"
 weather = "clear"
 EOF
+    export PENGUIN_PASS_BACKGROUND=1
     local -a godot_cmd
     fill_godot_cmd
     log=$(mktemp)
     set +e
-    "${godot_cmd[@]}" --audio-driver Dummy --path "$ROOT/godot" \
+    run_godot "${godot_cmd[@]}" --windowed --audio-driver Dummy --path "$ROOT/godot" \
         --script res://tests/shot.gd -- \
         --no-bluetooth --fake-trainer --no-sound \
         --settings "$settings_file" --set --verify --dir "$out_dir" \
@@ -457,13 +446,14 @@ weather = "clear"
 course = "$course_id"
 EOF
 
+    export PENGUIN_PASS_BACKGROUND=1
     local -a godot_cmd
     fill_godot_cmd
 
     _CS_SHOT_LOG=$(mktemp)
     local code=0
     set +e
-    "${godot_cmd[@]}" --audio-driver Dummy --path "$ROOT/godot" \
+    run_godot "${godot_cmd[@]}" --windowed --audio-driver Dummy --path "$ROOT/godot" \
         --script res://tests/shot.gd -- \
         --no-bluetooth --fake-trainer --no-sound \
         --settings "$settings_file" \

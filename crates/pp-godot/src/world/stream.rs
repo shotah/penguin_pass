@@ -504,6 +504,7 @@ pub(crate) struct ClosedWorld {
     planner: ChunkPlanner,
     chunk_root: Gd<Node3D>,
     chunks: HashMap<(i32, i32), Gd<Node3D>>,
+    corridor_proxies: HashMap<(i32, i32), Gd<MeshInstance3D>>,
     material: Gd<godot::classes::ShaderMaterial>,
     scatter_meshes: ScatterMeshCache,
     scenery_meta: upload::ClosedSceneryMeta,
@@ -539,6 +540,7 @@ impl ClosedWorld {
             planner,
             chunk_root,
             chunks,
+            corridor_proxies: HashMap::new(),
             material,
             scatter_meshes,
             scenery_meta,
@@ -579,6 +581,9 @@ impl ClosedWorld {
                 &mut stats,
             );
             self.backdrop_pending = false;
+        }
+        if self.corridor_proxies.is_empty() {
+            self.populate_corridor_proxies(theme);
         }
         let dist = dist_m.max(0.0);
         let delta = self.planner.update(self.course.as_ref(), dist);
@@ -673,10 +678,62 @@ impl ClosedWorld {
         self.pending_unload.retain(|c| c.x != x || c.z != z);
     }
 
+    fn populate_corridor_proxies(&mut self, theme: &Theme) {
+        if !self.corridor_proxies.is_empty() {
+            return;
+        }
+        let mut group = Node3D::new_alloc();
+        group.set_name("CorridorProxies");
+        let textured = self.prepared.textured;
+        for chunk in &self.prepared.ground_plan.chunks {
+            let key = (chunk.cx, chunk.cz);
+            let data = pp_world_mesh::terrain::build_corridor_proxy_mesh(
+                &self.prepared.field,
+                theme,
+                chunk.cx,
+                chunk.cz,
+                textured,
+            );
+            if data.indices.is_empty() {
+                continue;
+            }
+            let mesh = crate::mesh_util::upload_mesh(&data);
+            let mut node = MeshInstance3D::new_alloc();
+            node.set_name(&format!("Proxy{}_{}", chunk.cx, chunk.cz));
+            node.set_mesh(&mesh);
+            node.set_surface_override_material(0, &self.material);
+            node.set_visible(!self.chunks.contains_key(&key));
+            group.add_child(&node);
+            self.corridor_proxies.insert(key, node);
+        }
+        self.chunk_root.add_child(&group);
+    }
+
+    /// Synchronously finish loading the active streaming window after a teleport (`debug_seek`).
+    pub(crate) fn flush_window(
+        &mut self,
+        dist_m: f64,
+        view_distance_m: u16,
+        theme: &Theme,
+        catalog: &Catalog,
+    ) {
+        for _ in 0..64 {
+            let before = self.chunks.len();
+            let had_backdrop = self.backdrop_pending;
+            self.tick(dist_m, view_distance_m, theme, catalog);
+            if !had_backdrop && self.chunks.len() == before && self.pending_unload.is_empty() {
+                break;
+            }
+        }
+    }
+
     fn free_chunk(&mut self, coord: ChunkCoord) -> bool {
         if let Some(mut node) = self.chunks.remove(&(coord.x, coord.z)) {
             self.tree_shadows.drop_chunk(coord.x, coord.z);
             node.queue_free();
+            if let Some(proxy) = self.corridor_proxies.get_mut(&(coord.x, coord.z)) {
+                proxy.set_visible(true);
+            }
             return true;
         }
         false
@@ -694,6 +751,9 @@ impl ClosedWorld {
         );
         self.tree_shadows.register_chunk(&group, coord.x, coord.z);
         self.chunks.insert((coord.x, coord.z), group);
+        if let Some(proxy) = self.corridor_proxies.get_mut(&(coord.x, coord.z)) {
+            proxy.set_visible(false);
+        }
     }
 }
 

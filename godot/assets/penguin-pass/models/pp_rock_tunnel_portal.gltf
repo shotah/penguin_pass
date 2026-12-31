@@ -109,42 +109,42 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 3056,
+      "count": 3224,
       "max": [
         8.218732833862305,
         8.800000190734863,
-        2.0399999618530273
+        2.799999952316284
       ],
       "min": [
         -8.218732833862305,
         -3,
-        -2.738029718399048
+        -3.0999999046325684
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 3056,
+      "count": 3224,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 3056,
+      "count": 3224,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 3056,
+      "count": 3224,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 4548,
+      "count": 4800,
       "type": "SCALAR"
     },
     {
@@ -192,62 +192,62 @@
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 36672,
+      "byteLength": 38688,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 36672,
-      "byteOffset": 36672,
+      "byteLength": 38688,
+      "byteOffset": 38688,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 24448,
-      "byteOffset": 73344,
+      "byteLength": 25792,
+      "byteOffset": 77376,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 24448,
-      "byteOffset": 97792,
+      "byteLength": 25792,
+      "byteOffset": 103168,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 9096,
-      "byteOffset": 122240,
+      "byteLength": 9600,
+      "byteOffset": 128960,
       "target": 34963
     },
     {
       "buffer": 0,
       "byteLength": 2304,
-      "byteOffset": 131336,
+      "byteOffset": 138560,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 2304,
-      "byteOffset": 133640,
+      "byteOffset": 140864,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 1536,
-      "byteOffset": 135944,
+      "byteOffset": 143168,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 1536,
-      "byteOffset": 137480,
+      "byteOffset": 144704,
       "target": 34962
     },
     {
       "buffer": 0,
       "byteLength": 528,
-      "byteOffset": 139016,
+      "byteOffset": 146240,
       "target": 34963
     }
   ],
@@ -259,7 +259,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 139544,
+      "byteLength": 146768,
       "uri": "pp_rock_tunnel_portal.bin"
     }
   ]

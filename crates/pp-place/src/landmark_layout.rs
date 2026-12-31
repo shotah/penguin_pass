@@ -61,7 +61,21 @@ pub fn is_below_water_table(field: &Field, y: f32, margin_m: f32) -> bool {
 pub fn is_aquatic_landmark_prop(id: &str) -> bool {
     matches!(
         id,
-        "pp_dock_boat" | "pp_watermill" | "pp_reeds" | "pp_quay_wall"
+        "pp_dock_boat"
+            | "pp_boat_fishing"
+            | "pp_boat_skiff"
+            | "pp_ferry_boat"
+            | "pp_ferry_pier"
+            | "pp_boathouse"
+            | "pp_fjord_stack_a"
+            | "pp_fjord_stack_b"
+            | "pp_sea_stack_a"
+            | "pp_watermill"
+            | "pp_reeds"
+            | "pp_quay_wall"
+            | "pp_seawall"
+            | "pp_cargo_bollard"
+            | "pp_harbour_beacon"
     )
 }
 

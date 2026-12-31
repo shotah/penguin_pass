@@ -122,8 +122,13 @@ fn verge_ground_color(theme: &crate::theme::Theme) -> [f32; 3] {
         ]
     };
     match theme.ground_style.as_str() {
-        "desert_sand" => base,
-        "farmland_crops" => mix(theme.verge_color, base, 0.25),
+        "desert_sand" | "cinder_ash" | "coast_strand" | "harbour_quay" => base,
+        // Match the warm desert mesa sand (`s_mesa_sand`) for paved asphalt shoulders
+        // on elevated mesa climbs; `road_salt_material` sets its own alkali/salt verge.
+        "salt_playa" => [0.765, 0.595, 0.425],
+        "farmland_crops" | "vineyard_rows" => mix(theme.verge_color, base, 0.35),
+        "gorge_limestone" => mix(theme.verge_color, base, 0.45),
+        "fjord_turf" => mix(theme.verge_color, base, 0.38),
         "jungle_canopy" => mix(base, [0.231, 0.478, 0.278], 0.25),
         _ => mix(base, [0.43, 0.55, 0.28], 0.40),
     }
@@ -147,6 +152,12 @@ pub fn road_cobble_material(
 ) -> Gd<ShaderMaterial> {
     let mut material = stylized_road_material(catalog, 0, "road_cobble");
     set_stylized_verge(&mut material, theme);
+    let temple_weather = if theme.ground_style == "jungle_canopy" {
+        1.0_f32
+    } else {
+        0.0_f32
+    };
+    material.set_shader_parameter("temple_weather", &temple_weather.to_variant());
     material
 }
 
@@ -160,24 +171,50 @@ pub fn road_brick_material(
     material
 }
 
-/// Full-width compacted gravel road with twin wheel tracks.
-pub fn road_gravel_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
-    stylized_road_material(catalog, 2, "road_gravel")
+/// Full-width compacted gravel road with organic wheel ruts and biome-matched verge.
+pub fn road_gravel_material(
+    catalog: &crate::assets::Catalog,
+    theme: &crate::theme::Theme,
+) -> Gd<ShaderMaterial> {
+    let mut material = stylized_road_material(catalog, 2, "road_gravel");
+    set_stylized_verge(&mut material, theme);
+    material
 }
 
-/// Full-width dirt road with organic wheel ruts.
-pub fn road_dirt_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
-    stylized_road_material(catalog, 3, "road_dirt")
+/// Full-width dirt road with organic wheel ruts and biome-matched verge.
+pub fn road_dirt_material(
+    catalog: &crate::assets::Catalog,
+    theme: &crate::theme::Theme,
+) -> Gd<ShaderMaterial> {
+    let mut material = stylized_road_material(catalog, 3, "road_dirt");
+    set_stylized_verge(&mut material, theme);
+    material
 }
 
-/// Asphalt shader with a dashed center line and solid edges.
+/// Full-width compacted salt-flats track with layered tire tracks and seamless playa verge.
+pub fn road_salt_material(
+    catalog: &crate::assets::Catalog,
+    theme: &crate::theme::Theme,
+) -> Gd<ShaderMaterial> {
+    let mut material = stylized_road_material(catalog, 4, "road_salt");
+    set_stylized_verge(&mut material, theme);
+    material
+}
+
+/// Weathered asphalt shader with wheel tracks, patches, tar snakes, worn lane paint,
+/// and a biome-matched gravel shoulder.
 ///
 /// `UV.x` runs across the road (0 left, 1 right). `UV.y` is distance in meters.
-pub fn road_material(catalog: &crate::assets::Catalog) -> Gd<ShaderMaterial> {
+pub fn road_material(
+    catalog: &crate::assets::Catalog,
+    theme: &crate::theme::Theme,
+) -> Gd<ShaderMaterial> {
     let shader = load_world_shader("road_asphalt.gdshader");
     let mut material = ShaderMaterial::new_gd();
     material.set_shader(&shader);
     catalog.bind_road(&mut material);
+    set_stylized_verge(&mut material, theme);
+    material.set_shader_parameter("road_wear", &theme.road_wear_unit().to_variant());
     material
 }
 
@@ -358,5 +395,41 @@ mod tests {
             "rideable tread variation {}",
             max_drop - min_drop
         );
+    }
+
+    #[test]
+    fn road_shaders_declare_biome_verge_and_native_wetness() {
+        let asphalt = include_str!("../../../godot/shaders/road_asphalt.gdshader");
+        for token in [
+            "uniform sampler2D asphalt_normal",
+            "uniform sampler2D stamp_tex",
+            "uniform sampler2D stamp_normal",
+            "uniform float has_normal",
+            "uniform float has_stamps",
+            "uniform float road_wear",
+            "uniform float wetness",
+            "uniform float snow_cover",
+            "uniform vec3 verge_color",
+            "uniform vec3 verge_ground_color",
+            "NORMAL_MAP",
+        ] {
+            assert!(
+                asphalt.contains(token),
+                "road_asphalt.gdshader missing {token}"
+            );
+        }
+        let stylized = include_str!("../../../godot/shaders/road_stylized.gdshader");
+        for token in [
+            "uniform float wetness",
+            "uniform float snow_cover",
+            "uniform vec3 verge_color",
+            "uniform vec3 verge_ground_color",
+            "road_style == 4",
+        ] {
+            assert!(
+                stylized.contains(token),
+                "road_stylized.gdshader missing {token}"
+            );
+        }
     }
 }

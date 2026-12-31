@@ -177,7 +177,7 @@ and a flat horizon. The showcase shot with wheat is kinder than the
 live title view. The load time alone would make a rider bounce.
 
 **Welcome to the Jungle** is marketed and still marked unfinished in
-`docs/jungle-kit.md` and `docs/world-building.md`. Live, it has a start
+`docs/courses/jungle-kit.md` and `docs/world-building.md`. Live, it has a start
 gate, palms, and karst blobs. Ground is still a green sheet. Trees are
 simple. The concept painting is a different game: dense canopy, carved
 ruin, river, dirt shoulders. Docs still say finishing and visual review
@@ -403,7 +403,7 @@ pass.
 - [ui.md](ui.md) — HUD budget and mockups
 - [minimap.md](minimap.md) — draft map, remaining visual closeout
 - [world-building.md](world-building.md) — Endless and jungle gaps
-- [jungle-kit.md](jungle-kit.md) — Welcome to the Jungle finishing still open
+- [jungle-kit.md](courses/jungle-kit.md) — Welcome to the Jungle finishing still open
 - [multiplayer.md](multiplayer.md) — verified vs not verified
 - [steam-store-copy.md](steam-store-copy.md) — store claims
 - [coaching.md](coaching.md) — physiology, plans, remaining cue work

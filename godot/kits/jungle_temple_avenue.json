@@ -1,0 +1,66 @@
+{
+  "id": "jungle_temple_avenue",
+  "clearance_m": 3.5,
+  "pad_radius_m": 10.0,
+  "props": [
+    { "name": "WallL", "id": "pp_jungle_ruin_wall", "x": -4.2, "y": 0.0, "z": 0.4, "yaw": 0.05, "scale": 1.0 },
+    { "name": "WallR", "id": "pp_jungle_ruin_wall", "x": 4.2, "y": 0.0, "z": 1.1, "yaw": -0.07, "scale": 0.98 },
+    { "name": "SteleL", "id": "pp_jungle_ruin_pillar", "x": -8.9, "y": 0.0, "z": -1.2, "yaw": 0.22, "scale": 1.14 },
+    { "name": "SteleR", "id": "pp_jungle_ruin_pillar", "x": 8.8, "y": 0.0, "z": -0.9, "yaw": 2.95, "scale": 1.10 },
+    { "name": "SteleRockL", "id": "pp_rock_cluster_basalt", "x": -8.4, "y": 0.0, "z": 1.4, "yaw": 0.65, "scale": 1.05 },
+    { "name": "SteleRockR", "id": "pp_rock_block_a_basalt", "x": 8.4, "y": 0.0, "z": 1.5, "yaw": 2.35, "scale": 1.04 },
+    { "name": "WallBaseClusterL", "id": "pp_rock_block_b_basalt", "x": -4.8, "y": 0.0, "z": 2.2, "yaw": 0.85, "scale": 1.10 },
+    { "name": "WallBaseClusterR", "id": "pp_rock_cluster_basalt", "x": 4.8, "y": 0.0, "z": 2.7, "yaw": 2.15, "scale": 1.12 },
+    { "name": "GapBoulder", "id": "pp_rock_block_a_basalt", "x": 0.1, "y": 0.0, "z": 1.4, "yaw": 1.18, "scale": 1.02 },
+    { "name": "FrontRockL", "id": "pp_rock_cluster_basalt", "x": -7.2, "y": 0.0, "z": -1.4, "yaw": 0.42, "scale": 0.92 },
+    { "name": "FrontRockR", "id": "pp_rock_block_a_basalt", "x": 7.3, "y": 0.0, "z": -1.1, "yaw": 2.55, "scale": 0.90 },
+    { "name": "GiantFernL", "id": "pp_jungle_fern_giant", "x": -6.5, "y": 0.0, "z": -1.6, "yaw": 0.45, "scale": 1.02 },
+    { "name": "GiantFernInlandL", "id": "pp_jungle_fern_giant", "x": -7.4, "y": 0.0, "z": 2.4, "yaw": 1.25, "scale": 1.06 },
+    { "name": "GiantFernInlandR", "id": "pp_jungle_fern_giant", "x": 7.8, "y": 0.0, "z": 2.0, "yaw": 2.45, "scale": 1.04 },
+    { "name": "BloomL", "id": "pp_jungle_shrub_bloom", "x": -5.6, "y": 0.0, "z": -1.5, "yaw": 0.72, "scale": 1.0 },
+    { "name": "BloomR", "id": "pp_jungle_shrub_bloom", "x": 5.8, "y": 0.0, "z": -1.5, "yaw": 1.3, "scale": 1.05 },
+    { "name": "FernMid", "id": "pp_fern", "x": 0.2, "y": 0.0, "z": -0.6, "yaw": 0.85, "scale": 1.05 },
+    { "name": "FernL", "id": "pp_fern", "x": -8.1, "y": 0.0, "z": -1.8, "yaw": 0.35, "scale": 1.08 },
+    { "name": "FernR", "id": "pp_fern", "x": 8.0, "y": 0.0, "z": -1.6, "yaw": 2.15, "scale": 1.06 },
+    { "name": "FernWallL", "id": "pp_fern", "x": -3.2, "y": 0.0, "z": -1.2, "yaw": 1.45, "scale": 1.04 },
+    { "name": "FernWallR", "id": "pp_fern", "x": 3.4, "y": 0.0, "z": -0.7, "yaw": 2.65, "scale": 1.04 }
+  ],
+  "ops": [
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": 0.0,
+      "curb_relative": false,
+      "jitter_z": false,
+      "variants": [
+        [
+          { "name": "SteleCenter", "id": "pp_jungle_ruin_pillar", "x": -0.1, "y": 0.0, "z": -1.5, "yaw": 0.12, "scale": 1.18 },
+          { "name": "MossyLogA", "id": "pp_jungle_log_mossy", "x": 2.8, "y": 0.0, "z": -1.8, "yaw": 0.65, "scale": 0.95 },
+          { "name": "BloomAccent", "id": "pp_jungle_shrub_bloom", "x": -2.6, "y": 0.0, "z": -1.5, "yaw": 2.4, "scale": 0.98 },
+          { "name": "GiantFernBack", "id": "pp_jungle_fern_giant", "x": 5.8, "y": 0.0, "z": 3.6, "yaw": 1.7, "scale": 1.10 },
+          { "name": "InlandCragA", "id": "pp_rock_crag_basalt", "x": -1.6, "y": 0.0, "z": 3.4, "yaw": 0.55, "scale": 1.05 }
+        ],
+        [
+          { "name": "BasaltCairn", "id": "pp_rock_cluster_basalt", "x": 0.4, "y": 0.0, "z": -1.4, "yaw": 0.8, "scale": 1.15 },
+          { "name": "MossyLogB", "id": "pp_jungle_log_mossy", "x": -2.6, "y": 0.0, "z": 3.2, "yaw": 2.1, "scale": 1.05 },
+          { "name": "GiantFernMid", "id": "pp_jungle_fern_giant", "x": 2.4, "y": 0.0, "z": -1.4, "yaw": 1.15, "scale": 1.05 },
+          { "name": "BloomLeft", "id": "pp_jungle_shrub_bloom", "x": -7.8, "y": 0.0, "z": 1.8, "yaw": 0.5, "scale": 1.1 },
+          { "name": "InlandCragB", "id": "pp_rock_crag_basalt", "x": 2.2, "y": 0.0, "z": 3.8, "yaw": 1.85, "scale": 1.08 }
+        ],
+        [
+          { "name": "SteleMidL", "id": "pp_jungle_ruin_pillar", "x": -2.1, "y": 0.0, "z": -1.6, "yaw": 0.48, "scale": 1.08 },
+          { "name": "SteleMidR", "id": "pp_jungle_ruin_pillar", "x": 2.3, "y": 0.0, "z": -1.4, "yaw": 2.65, "scale": 1.15 },
+          { "name": "BloomCenter", "id": "pp_jungle_shrub_bloom", "x": 0.1, "y": 0.0, "z": -1.3, "yaw": 1.85, "scale": 1.05 },
+          { "name": "BasaltBlock", "id": "pp_rock_block_b_basalt", "x": -5.5, "y": 0.0, "z": 3.4, "yaw": 1.4, "scale": 1.08 },
+          { "name": "GiantFernCenter", "id": "pp_jungle_fern_giant", "x": 0.0, "y": 0.0, "z": 3.2, "yaw": 0.92, "scale": 1.06 }
+        ],
+        [
+          { "name": "MossyLogC", "id": "pp_jungle_log_mossy", "x": -0.6, "y": 0.0, "z": -1.6, "yaw": 0.28, "scale": 1.0 },
+          { "name": "BasaltCrag", "id": "pp_rock_crag_basalt", "x": 7.2, "y": 0.0, "z": 3.2, "yaw": 0.95, "scale": 1.05 },
+          { "name": "GiantFernR2", "id": "pp_jungle_fern_giant", "x": 3.2, "y": 0.0, "z": -1.5, "yaw": 2.2, "scale": 0.98 },
+          { "name": "BloomFrontL", "id": "pp_jungle_shrub_bloom", "x": -3.6, "y": 0.0, "z": -1.7, "yaw": 0.9, "scale": 1.02 },
+          { "name": "InlandBlockD", "id": "pp_rock_block_b_basalt", "x": -2.8, "y": 0.0, "z": 3.4, "yaw": 2.15, "scale": 1.05 }
+        ]
+      ]
+    }
+  ]
+}

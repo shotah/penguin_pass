@@ -1,11 +1,14 @@
 # Jungle biome kit
 
-> **Status:** **Done (N6).** Theme, manifests, kits, `jungle_canopy`, tropical
-> audio, and the dock pair are wired. `PENGUIN_PASS_THEME=jungle ./x shots`
-> passed visual review (`millbrook-ride`, `gravel-title`, `gravel-ride`,
-> `desert-ride`). **N7** first pass is Welcome to the Jungle
-> (`welcome_to_the_jungle`); finishing and visual review of that loop
-> remain open.
+> **Status:** **Done (N6 + N7 buildout).** Theme, manifests, kits,
+> `jungle_canopy` terrain shader, ancient Mayan flagstone Temple Road shader,
+> tropical audio (`jungle-canopy`, `jungle-wildlife`, periodic `jungle-bird`
+> canopy calls), valley `water_table_y` + R→L bridge inlet, faceted kapok/fig
+> umbrella crowns, sharpened karst massifs, bespoke tropical start arch
+> (`pp_start_arch_jungle`), and Lost Temple City pieces
+> (`pp_jungle_ruin_wall`, `pp_jungle_ruin_sanctuary`, `pp_jungle_ruin_plaza`)
+> are wired on Welcome to the Jungle (`welcome_to_the_jungle`), including the
+> `"Temple Run"` sprint through a 90° 4-way flagstone Temple Crossroads.
 
 ## Purpose and biome identity
 
@@ -22,11 +25,11 @@ Welcome to the Jungle (`welcome_to_the_jungle`) is the built-in loop
 that uses `jungle`. Kit finishing and visual review of that course
 remain open. This spin-off still does not own the flagship layout.
 
-Binding references: [art-direction.md](art-direction.md),
-[blender-assets.md](blender-assets.md), [assets.md](assets.md),
-[world.md](world.md) horizon and terrain sections,
-[world-building.md](world-building.md) Section 8 (model and biome kit
-rules), [sound.md](sound.md).
+Binding references: [art-direction.md](../art-direction.md),
+[blender-assets.md](../blender-assets.md), [assets.md](../assets.md),
+[world.md](../world.md) horizon and terrain sections,
+[world-building.md](../world-building.md) Section 8 (model and biome kit
+rules), [sound.md](../sound.md).
 
 ## Binding docs and worker rules
 
@@ -109,7 +112,7 @@ until real architecture meshes replace placeholder props.
 
 ## Palette
 
-Day palette (binding; [art-direction.md](art-direction.md) still needs these tables and concept stills):
+Day palette (binding; [art-direction.md](../art-direction.md) still needs these tables and concept stills):
 
 | Role | Hex | Use |
 | --- | --- | --- |
@@ -146,7 +149,7 @@ Golden hour:
 Wave 0 delivers concept stills `docs/img/art/concept-jungle-day.jpg` and
 `concept-jungle-golden.jpg` (both **PASS** on independent re-review). Wave 0b
 (Gemini) writes the jungle palette tables and embeds those stills in
-[art-direction.md](art-direction.md).
+[art-direction.md](../art-direction.md).
 Coding does not author palettes.
 
 ## Existing trees: Wave 1 complete
@@ -162,7 +165,7 @@ toward `#6BA346` and `jungle_bark.png` toward mossy warm grey-brown.
 | `pp_jungle_3` | Strangler fig | **PASS** / accepted (independent visual review) |
 | `pp_jungle_4` | Palmetto | **PASS** / accepted (independent visual review) |
 
-Triangle budget for jungle trees per [blender-assets.md](blender-assets.md): **2300–3600** tris each.
+Triangle budget for jungle trees per [blender-assets.md](../blender-assets.md): **2300–3600** tris each.
 
 ## Reuse vs do-not-reuse
 
@@ -186,7 +189,7 @@ Triangle budget for jungle trees per [blender-assets.md](blender-assets.md): **2
 
 ## Required new meshes
 
-Polygon floors from [blender-assets.md](blender-assets.md): jungle trees
+Polygon floors from [blender-assets.md](../blender-assets.md): jungle trees
 2300–3600; bushes 900–1800; grass / ferns 80–450 (giant fern may sit higher
 as a bush-scale plant); rocks / cliffs 300–800 (jungle cliffs may land at
 the top of that band); architecture 2000–8000; massifs follow alpine
@@ -337,7 +340,7 @@ off willow ids.
 | `audio.extra_loop` | `jungle-wildlife` |
 
 CC0 clips: `jungle-canopy.ogg`, `jungle-wildlife.ogg`, optional
-`jungle-bird.ogg` under `godot/assets/sfx/` per [sound.md](sound.md).
+`jungle-bird.ogg` under `godot/assets/sfx/` per [sound.md](../sound.md).
 
 `bed_profile_from_ambience_id` maps anything other than `"desert"` to
 Alpine today, which schedules cowbell. Engine target: **`BedProfile::Tropical`**
@@ -465,7 +468,7 @@ milestones land.
 - All landmark kits listed above wired in theme
 - Dock tree pair `pp_jungle_dock_1` / `pp_jungle_dock_2` on `jungle_dock` and `Theme.water`
 - Tropical audio (`BedProfile::Tropical`): alpine rides keep cowbell; jungle uses tropical bed without it
-- [art-direction.md](art-direction.md) jungle checklist complete with concept stills
+- [art-direction.md](../art-direction.md) jungle checklist complete with concept stills
 - `./x typecheck`, `./x lint`, crate tests for touched crates, `./x smoke` clean
 
 ## Verify commands

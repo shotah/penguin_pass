@@ -1,0 +1,13 @@
+{
+  "id": "harbour_beacon",
+  "clearance_m": 3.8,
+  "props": [
+    { "name": "Beacon", "id": "pp_harbour_beacon", "x": 0.0, "y": 0.0, "z": 4.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "QuayCheekL", "id": "pp_quay_wall", "x": -4.0, "y": 0.0, "z": 8.5, "yaw": 1.5707964, "scale": 1.0 },
+    { "name": "QuayCheekR", "id": "pp_quay_wall", "x": 4.0, "y": 0.0, "z": 8.5, "yaw": 1.5707964, "scale": 1.0 },
+    { "name": "BollardL", "id": "pp_cargo_bollard", "x": -3.2, "y": 0.0, "z": 3.4, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BollardR", "id": "pp_cargo_bollard", "x": 3.2, "y": 0.0, "z": 3.4, "yaw": 0.0, "scale": 1.0 },
+    { "name": "HarbourSkiff", "id": "pp_boat_skiff", "x": 0.0, "y": 0.0, "z": 13.5, "yaw": 0.35, "scale": 1.0 }
+  ],
+  "ops": []
+}

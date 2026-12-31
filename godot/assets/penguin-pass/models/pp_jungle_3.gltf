@@ -161,42 +161,42 @@
     {
       "bufferView": 5,
       "componentType": 5126,
-      "count": 874,
+      "count": 3472,
       "max": [
-        5.687932014465332,
-        10.620965957641602,
-        5.27557373046875
+        6.173314094543457,
+        11.039604187011719,
+        5.487447738647461
       ],
       "min": [
-        -6.262686729431152,
-        5.0678019523620605,
-        -5.33413553237915
+        -6.707435607910156,
+        5.6791815757751465,
+        -5.535928726196289
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 6,
       "componentType": 5126,
-      "count": 874,
+      "count": 3472,
       "type": "VEC3"
     },
     {
       "bufferView": 7,
       "componentType": 5126,
-      "count": 874,
+      "count": 3472,
       "type": "VEC2"
     },
     {
       "bufferView": 8,
       "componentType": 5123,
-      "count": 874,
+      "count": 3472,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 9,
       "componentType": 5123,
-      "count": 5124,
+      "count": 3480,
       "type": "SCALAR"
     }
   ],
@@ -233,32 +233,32 @@
     },
     {
       "buffer": 0,
-      "byteLength": 10488,
+      "byteLength": 41664,
       "byteOffset": 67704,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 10488,
-      "byteOffset": 78192,
+      "byteLength": 41664,
+      "byteOffset": 109368,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 6992,
-      "byteOffset": 88680,
+      "byteLength": 27776,
+      "byteOffset": 151032,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 6992,
-      "byteOffset": 95672,
+      "byteLength": 27776,
+      "byteOffset": 178808,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 10248,
-      "byteOffset": 102664,
+      "byteLength": 6960,
+      "byteOffset": 206584,
       "target": 34963
     }
   ],
@@ -270,7 +270,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 112912,
+      "byteLength": 213544,
       "uri": "pp_jungle_3.bin"
     }
   ]

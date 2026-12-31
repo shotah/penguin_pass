@@ -111,7 +111,8 @@ pub(crate) fn paint_chrome(
     mut left_y: f32,
     mut right_y: f32,
 ) {
-    if !board.chrome.segment_name.is_empty() {
+    let segment_open = !board.chrome.segment_name.is_empty();
+    if segment_open {
         let name = board.chrome.segment_name.clone();
         let time = board.chrome.segment_time.clone();
         let split = board.chrome.segment_split.clone();
@@ -121,7 +122,6 @@ pub(crate) fn paint_chrome(
     }
     if !board.chrome.ghost.is_empty() {
         let text = board.chrome.ghost.clone();
-        let segment_open = !board.chrome.segment_name.is_empty();
         paint_ghost_chip(board, frame, &text, segment_open, &mut right_y);
     }
     if !board.chrome.power_name.is_empty() {
@@ -134,7 +134,7 @@ pub(crate) fn paint_chrome(
     if !board.chrome.card_title.is_empty() {
         let title = board.chrome.card_title.clone();
         let line = board.chrome.card_line.clone();
-        paint_finish_card(board, frame, &title, &line);
+        paint_finish_card(board, frame, &title, &line, segment_open);
     }
     if !board.chrome.draft.is_empty() {
         let text = board.chrome.draft.clone();
@@ -391,14 +391,31 @@ fn paint_power_icon(
     }
 }
 
-fn paint_finish_card(board: &mut ConsoleBoard, frame: DesignFrame, title: &str, line: &str) {
+/// Vertical gap below the active segment bar when the finish card stacks beneath it.
+const FINISH_CARD_GAP: f32 = 10.0;
+
+fn finish_card_top_y(segment_open: bool) -> f32 {
+    if segment_open {
+        TOP_ROW_Y + SEGMENT_H + FINISH_CARD_GAP
+    } else {
+        TOP_ROW_Y
+    }
+}
+
+fn paint_finish_card(
+    board: &mut ConsoleBoard,
+    frame: DesignFrame,
+    title: &str,
+    line: &str,
+    segment_open: bool,
+) {
     let font = ui_style::font_text(Weight::SemiBold);
     let width = (measure(&font, title, frame.px(22.0)).max(measure(&font, line, frame.px(18.0)))
         + frame.len(40.0))
     .clamp(frame.len(260.0), frame.len(520.0));
     let height = frame.len(88.0);
     let x = (board.base().get_size().x - width) * 0.5;
-    let y = frame.y(TOP_ROW_Y);
+    let y = frame.y(finish_card_top_y(segment_open));
     paint_card(board, frame, x, y, width, height);
     draw_text(
         board,
@@ -745,4 +762,23 @@ fn paint_cue(board: &mut ConsoleBoard, frame: DesignFrame, text: &str) {
         frame.px(20.0),
         SNOW,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finish_card_stacks_cleanly_below_active_segment() {
+        assert_eq!(finish_card_top_y(false), TOP_ROW_Y);
+        let stacked_y = finish_card_top_y(true);
+        let segment_bottom = TOP_ROW_Y + SEGMENT_H;
+        assert!(
+            stacked_y >= segment_bottom + 8.0,
+            "finish card top {stacked_y} must clear segment bottom {segment_bottom}"
+        );
+        assert_eq!(stacked_y, segment_bottom + FINISH_CARD_GAP);
+        // Must also stay clear of the workout cue banner at y = 220.
+        assert!(stacked_y + 88.0 < 220.0);
+    }
 }

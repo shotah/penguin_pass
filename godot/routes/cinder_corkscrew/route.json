@@ -1,0 +1,428 @@
+{
+  "arcade": true,
+  "badge_id": "cinder_corkscrew",
+  "bots": false,
+  "catalog": {
+    "builtin": true,
+    "order": 21
+  },
+  "centerline": [[0.0,0.0,0.0],[400.0,0.0,-0.0],[429.956,0.12,1.405],[469.443,0.28,7.626],[702.341,1.24,65.565],[721.946,1.32,69.501],[751.745,1.44,72.849],[781.73,1.56,73.103],[991.225,2.7,58.611],[1031.179,2.92,59.527],[1060.826,3.085,64.013],[1276.022,4.34,109.717],[1305.693,4.52,114.065],[1335.647,4.7,115.479],[1525.643,5.84,115.487],[1565.46,6.08,118.866],[1604.289,6.32,128.307],[1785.149,7.46,186.479],[1814.545,7.64,192.396],[1844.4,7.82,195.192],[1904.37,8.18,196.805],[1934.255,8.36,194.373],[1953.946,8.48,190.901],[1982.862,8.682,182.971],[2134.865,9.997,133.042],[2183.713,10.408,122.629],[2213.6,10.654,120.178],[2293.576,11.879,120.236],[2323.452,13.38,122.423],[2362.858,15.382,128.883],[2401.4,17.384,139.331],[2429.445,18.885,149.843],[2456.126,20.385,163.437],[2488.815,23.017,186.267],[2510.747,24.993,206.615],[2530.141,26.968,229.397],[2559.141,30.261,269.981],[2585.081,33.552,312.585],[2603.383,36.461,348.022],[2614.331,38.646,375.853],[2622.363,40.83,404.662],[2627.395,43.014,434.143],[2629.393,45.198,463.984],[2628.635,48.109,503.859],[2624.586,51.138,543.527],[2617.262,54.169,582.722],[2611.721,55.685,601.871],[2600.071,57.958,629.395],[2590.183,59.474,646.705],[2572.39,61.747,670.721],[2551.555,64.037,692.163],[2521.558,67.148,718.425],[2489.596,70.258,742.257],[2464.398,72.591,758.357],[2446.819,74.146,767.759],[2419.353,76.479,779.565],[2381.132,79.597,790.834],[2341.99,82.748,798.428],[2292.659,86.685,805.526],[2262.861,89.048,807.871],[2242.952,90.623,806.994],[2223.251,92.198,803.989],[2203.987,93.773,798.889],[2185.38,95.351,791.753],[2158.85,97.726,777.982],[2133.891,100.101,761.531],[2118.254,101.685,749.169],[2096.518,104.06,728.651],[2083.759,105.643,713.344],[2072.774,107.227,696.719],[2059.911,109.602,669.759],[2042.624,114.606,612.544],[2025.816,118.69,565.655],[2021.164,120.922,536.159],[2023.652,124.303,486.392],[2022.388,125.517,466.48],[2016.387,127.34,437.178],[2005.604,128.499,409.245],[1995.899,129.199,391.783],[1984.32,129.898,375.504],[1971.006,130.499,360.606],[1956.117,130.849,347.272],[1931.247,131.374,330.565],[1913.274,131.724,321.824],[1894.439,131.903,315.128],[1874.979,132.034,310.563],[1855.132,132.166,308.183],[1775.184,132.011,305.316],[1615.324,128.533,299.733],[1425.717,118.305,293.112],[1196.342,103.275,285.478],[1166.511,101.3,287.764],[1146.855,99.984,291.187],[904.774,83.525,351.394],[865.385,80.89,357.523],[835.471,78.915,357.596],[576.619,62.537,339.502],[546.695,60.742,338.955],[516.919,58.954,341.977],[231.794,42.024,392.14],[201.959,40.317,394.492],[162.145,38.054,391.776],[-66.284,26.165,367.72],[-85.938,25.066,364.227],[-123.714,22.869,351.467],[-158.208,20.658,331.468],[-181.086,18.799,312.194],[-194.627,17.561,297.538],[-217.006,15.086,264.557],[-232.398,12.435,227.804],[-240.198,9.741,188.732],[-240.867,7.666,158.84],[-238.116,4.893,119.031],[-235.249,3.78,99.29],[-225.28,2.132,71.116],[-209.005,1.09,46.018],[-187.32,0.366,25.402],[-161.418,0.072,10.408],[-142.507,0.0,3.962],[-122.821,0.0,0.551]],
+  "cliffs": [
+    {
+      "crest_height_m": 16.5,
+      "crest_m": 19.5,
+      "fade_m": 44.0,
+      "length_m": 475.9,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 2325.0,
+      "toe_m": 7.8
+    },
+    {
+      "crest_height_m": 22.0,
+      "crest_m": 16.5,
+      "fade_m": 50.0,
+      "length_m": 496.5,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 2861.1,
+      "toe_m": 7.4
+    },
+    {
+      "crest_height_m": 19.0,
+      "crest_m": 18.0,
+      "fade_m": 46.0,
+      "length_m": 273.9,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 3417.8,
+      "toe_m": 7.6
+    },
+    {
+      "crest_height_m": 16.0,
+      "crest_m": 17.5,
+      "fade_m": 42.0,
+      "length_m": 94.2,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 3800.0,
+      "toe_m": 7.6
+    },
+    {
+      "crest_height_m": 17.0,
+      "crest_m": 19.0,
+      "fade_m": 46.0,
+      "length_m": 576.1,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 4379.4,
+      "toe_m": 7.8
+    },
+    {
+      "crest_height_m": 13.5,
+      "crest_m": 21.5,
+      "fade_m": 48.0,
+      "length_m": 671.3,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 5045.7,
+      "toe_m": 8.2
+    }
+  ],
+  "closed": true,
+  "crossings": [
+    {
+      "drop_m": 2.3,
+      "length_m": 11.6,
+      "start_m": 1690.2,
+      "style": "stone-arch",
+      "surface": "smooth"
+    },
+    {
+      "drop_m": 2.3,
+      "length_m": 11.6,
+      "start_m": 4324.6,
+      "style": "stone-arch",
+      "surface": "smooth"
+    }
+  ],
+  "description": "A 6.7 km volcanic loop: cinder-field approach, corkscrew climb around a cone, crater-rim traverse, and a fast outer-flank descent.",
+  "galleries": [
+    {
+      "kind": "rock-tunnel",
+      "length_m": 64.2,
+      "open_side": "right",
+      "start_m": 3715.7
+    }
+  ],
+  "horizon_bearing_rad": 0.224,
+  "kind": "road",
+  "landmarks": [
+    {
+      "distance_m": 160.0,
+      "footprint_m": 28.0,
+      "id": "cinder_cone",
+      "parallel_to_road": false,
+      "road_m": 44.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 360.0,
+      "footprint_m": 8.0,
+      "id": "rim_cairn",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1200.0,
+      "footprint_m": 16.0,
+      "id": "cinder_field",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1860.0,
+      "footprint_m": 12.0,
+      "id": "cinder_blocks",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 2400.1,
+      "footprint_m": 28.0,
+      "id": "cinder_cone",
+      "parallel_to_road": false,
+      "road_m": 42.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 2650.6,
+      "footprint_m": 8.0,
+      "id": "rim_cairn",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 2901.2,
+      "footprint_m": 12.0,
+      "id": "cinder_blocks",
+      "parallel_to_road": false,
+      "road_m": 15.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 3232.2,
+      "footprint_m": 8.0,
+      "id": "rim_cairn",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 3462.9,
+      "footprint_m": 12.0,
+      "id": "cinder_blocks",
+      "parallel_to_road": false,
+      "road_m": 15.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 3924.3,
+      "footprint_m": 18.0,
+      "id": "crater_rim",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4159.4,
+      "footprint_m": 22.0,
+      "id": "crater_rim",
+      "parallel_to_road": false,
+      "road_m": 20.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 4209.4,
+      "footprint_m": 8.0,
+      "id": "rim_cairn",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4805.2,
+      "footprint_m": 12.0,
+      "id": "cinder_blocks",
+      "parallel_to_road": false,
+      "road_m": 15.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5857.2,
+      "footprint_m": 16.0,
+      "id": "cinder_field",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 6508.3,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    }
+  ],
+  "layout_seed": 61,
+  "mood": "energetic",
+  "name": "Cinder Corkscrew",
+  "named_segments": [
+    {
+      "end_m": 380.0,
+      "id": "cinder_launch_sprint",
+      "kind": "sprint",
+      "name": "Cinder Launch Sprint",
+      "start_m": 80.0
+    },
+    {
+      "category": "Cat 3",
+      "end_m": 4155.2,
+      "id": "cinder_corkscrew",
+      "kind": "climb",
+      "name": "Cinder Corkscrew",
+      "start_m": 2316.4
+    },
+    {
+      "end_m": 5656.9,
+      "id": "flank_dash",
+      "kind": "sprint",
+      "name": "Flank Dash",
+      "start_m": 5206.0
+    }
+  ],
+  "records_key": "route:cinder_corkscrew",
+  "rivers": [
+    {
+      "depth_m": 1.2,
+      "id": "cinder_wash",
+      "points": [
+        {
+          "water_y": 136.0,
+          "x": 1746.8,
+          "z": 429.8
+        },
+        {
+          "water_y": 131.5,
+          "x": 1708.8,
+          "z": 365.8
+        },
+        {
+          "water_y": 128.6,
+          "x": 1674.8,
+          "z": 313.8
+        },
+        {
+          "water_y": 128.15,
+          "x": 1674.8,
+          "z": 301.8
+        },
+        {
+          "water_y": 127.4,
+          "x": 1675.1,
+          "z": 285.8
+        },
+        {
+          "water_y": 68.0,
+          "x": 1675.75,
+          "z": 233.8
+        },
+        {
+          "water_y": 4.5,
+          "x": 1676.7,
+          "z": 151.6
+        },
+        {
+          "water_y": 2.2,
+          "x": 1679.7,
+          "z": 70.1
+        },
+        {
+          "water_y": 1.2,
+          "x": 1683.7,
+          "z": -19.900000000000006
+        },
+        {
+          "water_y": 0.6,
+          "x": 1687.7,
+          "z": -139.9
+        },
+        {
+          "water_y": 0.2,
+          "x": 1691.7,
+          "z": -279.9
+        },
+        {
+          "water_y": 0.0,
+          "x": 1695.7,
+          "z": -439.9
+        }
+      ],
+      "width_m": 6.0
+    }
+  ],
+  "segments": [{"length_m":400.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":320.0,"type":"arc"},{"length_m":228.4,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":290.0,"type":"arc"},{"length_m":196.8,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":275.0,"type":"arc"},{"length_m":214.2,"type":"line"},{"angle_rad":-0.20943951023931956,"radius_m":305.0,"type":"arc"},{"length_m":188.6,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":260.0,"type":"arc"},{"length_m":172.4,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":285.0,"type":"arc"},{"length_m":42.215,"type":"line"},{"angle_rad":-0.353043455764161,"radius_m":268.0,"type":"arc"},{"length_m":152.771,"type":"line"},{"angle_rad":0.31813687072427443,"radius_m":312.0,"type":"arc"},{"length_m":55.87,"type":"line"},{"angle_rad":0.357047241068236,"radius_m":390.879,"type":"arc"},{"angle_rad":0.5492708235658834,"radius_m":252.433,"type":"arc"},{"angle_rad":0.19426910838098485,"radius_m":678.542,"type":"arc"},{"angle_rad":0.43635151162035435,"radius_m":290.838,"type":"arc"},{"angle_rad":0.25290169927248235,"radius_m":482.489,"type":"arc"},{"angle_rad":0.5662493865292842,"radius_m":210.14,"type":"arc"},{"angle_rad":0.21900915052800443,"radius_m":508.711,"type":"arc"},{"angle_rad":0.3561414151864509,"radius_m":292.714,"type":"arc"},{"angle_rad":0.10818248835561653,"radius_m":924.645,"type":"arc"},{"angle_rad":0.5438201603119052,"radius_m":185.665,"type":"arc"},{"angle_rad":0.34277917443318234,"radius_m":289.215,"type":"arc"},{"angle_rad":0.5364967587705369,"radius_m":179.663,"type":"arc"},{"angle_rad":-0.1355492510268876,"radius_m":532.854,"type":"arc"},{"angle_rad":0.5145527340852123,"radius_m":140.69,"type":"arc"},{"angle_rad":-1.6650231624515663,"radius_m":180.0,"type":"arc"},{"length_m":420.0,"type":"line"},{"length_m":220.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":260.0,"type":"arc"},{"length_m":240.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":230.0,"type":"arc"},{"length_m":260.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":250.0,"type":"arc"},{"length_m":280.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":220.0,"type":"arc"},{"length_m":240.0,"type":"line"},{"angle_rad":1.53588974175501,"radius_m":200.0,"type":"arc"},{"length_m":36.924,"type":"line"},{"angle_rad":1.5009831567151235,"radius_m":127.411,"type":"arc"},{"length_m":110.98,"type":"line"}],
+  "start": {
+    "heading_rad": 0.0,
+    "x": 0.0,
+    "z": 0.0
+  },
+  "theme": "volcanic",
+  "zones": [
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 400.0,
+      "furniture": "none",
+      "id": "cinder_launch",
+      "scatter_density": 0.45,
+      "start_m": 0.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 2316.4,
+      "furniture": "none",
+      "id": "cinder_approach",
+      "scatter_density": 0.7,
+      "start_m": 400.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3710.2,
+      "furniture": "none",
+      "id": "corkscrew_coil",
+      "scatter_density": 0.55,
+      "start_m": 2316.4
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 3855.2,
+      "furniture": "none",
+      "id": "crater_rim",
+      "scatter_density": 0.35,
+      "start_m": 3710.2
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 4014.3,
+      "furniture": "none",
+      "id": "rim_release",
+      "scatter_density": 0.4,
+      "start_m": 3855.2
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 4184.4,
+      "furniture": "none",
+      "id": "rim_crest",
+      "scatter_density": 0.35,
+      "start_m": 4014.3
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 4314.4,
+      "furniture": "parapet",
+      "id": "rim_overlook",
+      "scatter_density": 0.35,
+      "start_m": 4184.4
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 6085.7,
+      "furniture": "none",
+      "id": "flank_descent",
+      "scatter_density": 0.6,
+      "start_m": 4314.4
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 6582.3,
+      "furniture": "none",
+      "id": "field_return",
+      "scatter_density": 0.65,
+      "start_m": 6085.7
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 6732.77,
+      "furniture": "none",
+      "id": "cinder_finish",
+      "scatter_density": 0.45,
+      "start_m": 6582.3
+    }
+  ]
+}

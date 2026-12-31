@@ -1,0 +1,96 @@
+{
+  "name": "coast",
+  "seed": 23,
+  "label": "Coast",
+  "climate": {"base": "temperate", "snow_becomes_dust": false},
+  "ground_style": "coast_strand",
+  "verge_color": [0.847, 0.745, 0.541],
+  "road_wear": 6,
+  "trail_tint": "default",
+  "horizon": {
+    "kind": "sea",
+    "hero_id": "",
+    "hero_scale": 0.0,
+    "massif_ids": ["pp_massif_coast_headland", "pp_distant_isle"],
+    "inner_ring": 4,
+    "outer_ring": 5,
+    "has_volcano": false,
+    "bearing_rad": -0.113
+  },
+  "water": {
+    "deep_color": [0.118, 0.435, 0.525],
+    "bank_color": [0.290, 0.659, 0.690],
+    "dock_tree_id": "pp_coast_shade_1",
+    "dock_tree_pair_id": "pp_coast_shade_2",
+    "shore_reed_id": "pp_reeds"
+  },
+  "audio": {"ambience": "desert", "wind_loop": "alpine-breeze", "extra_loop": "alpine-birds"},
+  "lint": {"max_straight_m": 1500},
+  "atmosphere": {
+    "ambient_color": [0.173, 0.271, 0.345],
+    "ambient": 0.94,
+    "cloud_lit": [0.910, 0.933, 0.949],
+    "cloud_shadow": [0.561, 0.706, 0.769],
+    "cloud_opacity": 0.72,
+    "valley_cloud_opacity": 0.0,
+    "cloud_coverage": 0.14,
+    "cloud_density": 0.30,
+    "cloud_wind_mps": [22.0, -8.0]
+  },
+  "time_of_day": "day",
+  "weather": "clear",
+  "sky": {
+    "top": [0.184, 0.435, 0.604],
+    "horizon": [0.843, 0.902, 0.933],
+    "ground_horizon": [0.561, 0.706, 0.769],
+    "ground_bottom": [0.173, 0.271, 0.345],
+    "curve": 0.09,
+    "energy": 1.08,
+    "panorama": "none"
+  },
+  "sun": {
+    "pitch": -36.0,
+    "yaw": -42.0,
+    "energy": 1.26,
+    "color": [1.0, 0.97, 0.90],
+    "shadow_distance": 320.0
+  },
+  "fog": {
+    "density": 0.00028,
+    "aerial": 0.54,
+    "color": [0.561, 0.706, 0.769],
+    "energy": 0.90
+  },
+  "ground": [
+    {"name": "wet_sand", "color": [0.761, 0.647, 0.478], "texture": "ground_sand", "normal": "", "altitude": [-8.0, 8.0], "slope": [0.0, 0.36], "blend": 10.0},
+    {"name": "dune_sand", "color": [0.847, 0.745, 0.541], "texture": "ground_sand", "normal": "", "altitude": [-8.0, 90.0], "slope": [0.0, 0.42], "blend": 18.0},
+    {"name": "dune_grass", "color": [0.478, 0.561, 0.290], "texture": "ground_meadow", "normal": "", "altitude": [4.0, 140.0], "slope": [0.0, 0.48], "blend": 22.0},
+    {"name": "rock", "color": [0.541, 0.506, 0.463], "texture": "ground_rock", "normal": "", "altitude": [-8.0, 400.0], "slope": [0.32, 1.4], "blend": 0.12}
+  ],
+  "relief": {
+    "amplitude_m": 96.0,
+    "wavelength_m": 1400.0,
+    "octaves": 3,
+    "snow_line_m": 4000.0,
+    "terraced": false,
+    "terrace_m": 40.0,
+    "side_m": 16.0
+  },
+  "scatter": [
+    {"kind": "grass", "ids": ["pp_dune_grass_a", "pp_dune_grass_b", "pp_dune_grass_c"], "density_per_ha": 290.0, "altitude": [-8.0, 90.0], "max_slope": 0.58, "min_road_m": 3.8, "max_road_m": 26.0, "scale": [0.95, 1.45], "random_yaw": false, "yaw_jitter_deg": 12.0, "tilt_to_slope": false, "cluster": 0.24, "cluster_frequency": 0.045, "seed": 23, "visibility_m": 80.0},
+    {"kind": "grass", "ids": ["pp_marram_clump", "pp_marram_clump_b"], "density_per_ha": 58.0, "altitude": [-8.0, 100.0], "max_slope": 0.55, "min_road_m": 8.0, "max_road_m": 60.0, "scale": [0.90, 1.38], "random_yaw": false, "yaw_jitter_deg": 12.0, "tilt_to_slope": false, "cluster": 0.36, "cluster_frequency": 0.028, "seed": 29, "visibility_m": 150.0},
+    {"kind": "tree", "ids": ["pp_coast_pine_a", "pp_coast_pine_b", "pp_coast_pine_c", "pp_coast_pine_d"], "density_per_ha": 38.0, "altitude": [6.0, 140.0], "max_slope": 0.62, "min_road_m": 8.5, "max_road_m": 165.0, "scale": [0.85, 1.25], "random_yaw": false, "yaw_jitter_deg": 12.0, "tilt_to_slope": false, "cluster": 0.52, "cluster_frequency": 0.016, "seed": 31, "visibility_m": 400.0},
+    {"kind": "tree", "ids": ["pp_coast_shade_1", "pp_coast_shade_2", "pp_coast_shade_3"], "density_per_ha": 6.0, "altitude": [-4.0, 36.0], "max_slope": 0.40, "min_road_m": 10.0, "max_road_m": 80.0, "scale": [0.90, 1.20], "random_yaw": false, "yaw_jitter_deg": 12.0, "tilt_to_slope": false, "cluster": 0.60, "cluster_frequency": 0.012, "seed": 37, "visibility_m": 360.0},
+    {"kind": "rock", "ids": ["pp_headland_rock_a", "pp_headland_rock_b"], "density_per_ha": 14.0, "altitude": [-4.0, 140.0], "max_slope": 0.95, "min_road_m": 6.5, "max_road_m": 90.0, "scale": [0.80, 1.55], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.42, "cluster_frequency": 0.018, "seed": 41, "visibility_m": 280.0},
+    {"kind": "rock", "ids": ["pp_cliff_coast_a", "pp_cliff_coast_b"], "density_per_ha": 3.2, "altitude": [18.0, 140.0], "max_slope": 1.2, "min_road_m": 16.0, "max_road_m": 220.0, "scale": [1.0, 1.8], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.55, "cluster_frequency": 0.014, "seed": 47, "visibility_m": 900.0}
+  ],
+  "landmarks": [
+    {"id": "harbour_front", "enabled": false, "footprint_m": 28, "road_m": 16, "site": "straight", "rarity": 1.0},
+    {"id": "beach_huts", "enabled": true, "footprint_m": 18, "road_m": 22, "site": "roadside", "rarity": 0.4},
+    {"id": "headland_rocks", "enabled": true, "footprint_m": 18, "road_m": 24, "site": "bend", "rarity": 0.5},
+    {"id": "lighthouse", "enabled": false, "footprint_m": 22, "road_m": 28, "site": "crest", "rarity": 1.0},
+    {"id": "sign", "enabled": true, "footprint_m": 4, "road_m": 12, "site": "roadside", "rarity": 0.4},
+    {"id": "bunting", "enabled": false, "footprint_m": 8, "road_m": 8, "site": "straight", "rarity": 1.0, "spans_road": true},
+    {"id": "bridge", "enabled": false, "footprint_m": 10, "road_m": 16, "site": "valley", "rarity": 1.0, "spans_road": true}
+  ]
+}

@@ -927,6 +927,318 @@
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "notes": "Mossy fallen nurse log for sparse jungle scatter (crown to 1.399 m, mossy slope skirt to -1.55 m). tools/models/pp_jungle_log_mossy.py."
+    },
+    {
+      "id": "pp_cinder_scrub_a",
+      "pack": "penguin-pass",
+      "kind": "bush",
+      "path": "res://assets/penguin-pass/models/pp_cinder_scrub_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1302,
+      "height_m": 1.59,
+      "footprint_radius_m": 0.827,
+      "aabb_min_m": [
+        -0.774,
+        -0.455,
+        -0.708
+      ],
+      "aabb_size_m": [
+        1.551,
+        1.59,
+        1.403
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Wood_Cinder_Scrub",
+          "triangles": 182,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        },
+        {
+          "material": "Foliage_Cinder_Scrub",
+          "triangles": 1120,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Wind-sculpted volcanic ash-field pioneer scrub (gnarled branching rootstock to -0.455 m, 14 sculpted opaque olive-ash foliage cushions, deadwood_desert.png, undergrowth_matte.png). tools/models/pp_cinder_scrub.py."
+    },
+    {
+      "id": "pp_dune_grass_a",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_dune_grass_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 444,
+      "height_m": 1.048,
+      "footprint_radius_m": 0.428,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.391,
+        -0.12,
+        -0.344
+      ],
+      "aabb_size_m": [
+        0.752,
+        1.048,
+        0.728
+      ],
+      "surfaces": [
+        {
+          "material": "Foliage_Marram",
+          "triangles": 444,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Roadside coastal marram / dune grass tuft (+0.93 m opaque blades & seed spikes, -0.12 m buried collar, foliage_marram.png). tools/models/pp_dune_grass_a.py."
+    },
+    {
+      "id": "pp_dune_grass_b",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_dune_grass_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 340,
+      "height_m": 1.22,
+      "footprint_radius_m": 0.566,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.269,
+        -0.12,
+        -0.398
+      ],
+      "aabb_size_m": [
+        0.814,
+        1.22,
+        0.78
+      ],
+      "surfaces": [
+        {
+          "material": "Foliage_Marram",
+          "triangles": 340,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Wind-laid taller coastal marram fan (+1.10 m opaque blades & seed spikes, -0.12 m buried collar, foliage_marram.png). tools/models/pp_dune_grass_b.py."
+    },
+    {
+      "id": "pp_marram_clump",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_marram_clump.gltf",
+      "license": "CC0-1.0",
+      "triangles": 316,
+      "height_m": 1.85,
+      "footprint_radius_m": 1.472,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.982,
+        -0.2,
+        -1.099
+      ],
+      "aabb_size_m": [
+        2.453,
+        1.85,
+        2.216
+      ],
+      "surfaces": [
+        {
+          "material": "Foliage_Marram",
+          "triangles": 316,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Distant coastal dune marram hummock (+1.65 m wind-combed clump, -0.20 m buried mound, foliage_marram.png). tools/models/pp_marram_clump.py."
+    },
+    {
+      "id": "pp_dune_grass_c",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_dune_grass_c.gltf",
+      "license": "CC0-1.0",
+      "triangles": 276,
+      "height_m": 0.88,
+      "footprint_radius_m": 0.662,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.144,
+        -0.12,
+        -0.43
+      ],
+      "aabb_size_m": [
+        0.798,
+        0.88,
+        0.856
+      ],
+      "surfaces": [
+        {
+          "material": "Foliage_Marram",
+          "triangles": 276,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Low gale-combed coastal marram tuft (+0.76 m horizontal leeward +X blades, -0.12 m buried collar, foliage_marram.png). tools/models/pp_dune_grass_c.py."
+    },
+    {
+      "id": "pp_marram_clump_b",
+      "pack": "penguin-pass",
+      "kind": "grass",
+      "path": "res://assets/penguin-pass/models/pp_marram_clump_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 310,
+      "height_m": 1.55,
+      "footprint_radius_m": 1.723,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.027,
+        -0.2,
+        -0.895
+      ],
+      "aabb_size_m": [
+        2.712,
+        1.55,
+        1.954
+      ],
+      "surfaces": [
+        {
+          "material": "Foliage_Marram",
+          "triangles": 310,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Elongated double-mound leeward dune marram drift (+1.35 m leaning +X, -0.20 m buried mound, foliage_marram.png). tools/models/pp_marram_clump_b.py."
+    },
+    {
+      "id": "pp_vine_row",
+      "pack": "penguin-pass",
+      "kind": "wheat",
+      "path": "res://assets/penguin-pass/models/pp_vine_row.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7630,
+      "height_m": 2.807,
+      "footprint_radius_m": 2.982,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.98,
+        -0.8,
+        -0.356
+      ],
+      "aabb_size_m": [
+        5.962,
+        2.807,
+        0.76
+      ],
+      "surfaces": [
+        {
+          "material": "Wood_VinePost",
+          "triangles": 1472,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaves_Vine",
+          "triangles": 4508,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_VineWire",
+          "triangles": 210,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Grapes_Vine",
+          "triangles": 1440,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Organic 6.0 m VSP trellised grapevine row (+2.01 m airy arching shoots, 16 multi-lobed inner foliage clusters, 143 anchored shingled 5-lobed 3D grape leaves, 4 gnarled Y-forked trunks/cordons & pruning spurs, 3 split-chestnut stakes buried to -0.80 m, sagging drip line & paired catch wires, 10 shouldered 12-berry dusty wine-indigo grape bunches; foliage_vine_leaf.png + wood_vine_post.png). tools/models/pp_vine_row.py."
     }
   ]
 }

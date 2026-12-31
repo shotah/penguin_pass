@@ -8,12 +8,13 @@
 use std::path::Path;
 
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
+use godot::classes::display_server::WindowFlags;
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::viewport::{Msaa, Scaling3DMode};
 use godot::classes::{
-    Button, CanvasLayer, ColorRect, HBoxContainer, Image, ImageTexture, Label, Node3D,
-    PanelContainer, RenderingServer, ScrollContainer, StyleBoxFlat, SubViewport, TextureRect,
-    VBoxContainer, Viewport,
+    Button, CanvasLayer, ColorRect, DisplayServer, HBoxContainer, Image, ImageTexture, Label,
+    Node3D, PanelContainer, RenderingServer, ScrollContainer, StyleBoxFlat, SubViewport,
+    TextureRect, VBoxContainer, Viewport,
 };
 use godot::global::HorizontalAlignment;
 
@@ -1106,6 +1107,13 @@ pub fn apply_window_mode(fullscreen: bool) {
         return;
     };
     let mut window = tree.get_root();
+    if crate::launch::background_launch() {
+        use godot::classes::window::Mode;
+        DisplayServer::singleton().window_set_flag(WindowFlags::NO_FOCUS, true);
+        window.set_mode(Mode::WINDOWED);
+        window.set_mode(Mode::MINIMIZED);
+        return;
+    }
     let mode = if fullscreen {
         godot::classes::window::Mode::FULLSCREEN
     } else {

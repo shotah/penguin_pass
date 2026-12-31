@@ -1,0 +1,103 @@
+{
+  "name": "volcanic",
+  "seed": 61,
+  "label": "Volcanic",
+  "climate": {"base": "hot", "snow_becomes_dust": true},
+  "ground_style": "cinder_ash",
+  "verge_color": [0.325, 0.298, 0.290],
+  "road_wear": 9,
+  "trail_tint": "desert",
+  "horizon": {
+    "kind": "mesa_volcano",
+    "hero_id": "pp_volcano_hero",
+    "hero_scale": 3.4,
+    "massif_ids": [],
+    "inner_ring": 0,
+    "outer_ring": 0,
+    "has_volcano": true,
+    "bearing_rad": 0.224
+  },
+  "water": {
+    "deep_color": [0.165, 0.345, 0.392],
+    "bank_color": [0.275, 0.455, 0.478],
+    "dock_tree_id": "pp_cinder_scrub_a",
+    "shore_reed_id": "pp_reeds"
+  },
+  "audio": {"ambience": "desert", "wind_loop": "desert-wind", "extra_loop": "desert-insects"},
+  "lint": {"max_straight_m": 1500},
+  "atmosphere": {
+    "ambient_color": [0.173, 0.188, 0.220],
+    "ambient": 0.86,
+    "cloud_lit": [0.94, 0.90, 0.84],
+    "cloud_shadow": [0.72, 0.68, 0.62],
+    "cloud_opacity": 0.26,
+    "valley_cloud_opacity": 0.0,
+    "cloud_coverage": 0.06,
+    "cloud_density": 0.22,
+    "cloud_wind_mps": [20.0, -9.0]
+  },
+  "time_of_day": "day",
+  "weather": "clear",
+  "sky": {
+    "top": [0.431, 0.557, 0.682],
+    "horizon": [0.886, 0.804, 0.706],
+    "ground_horizon": [0.769, 0.690, 0.604],
+    "ground_bottom": [0.173, 0.188, 0.220],
+    "curve": 0.09,
+    "energy": 1.06,
+    "panorama": "none"
+  },
+  "sun": {
+    "pitch": -34.0,
+    "yaw": -46.0,
+    "energy": 1.30,
+    "color": [1.0, 0.92, 0.78],
+    "shadow_distance": 380.0
+  },
+  "fog": {
+    "density": 0.00024,
+    "aerial": 0.50,
+    "color": [0.769, 0.690, 0.604],
+    "energy": 0.86
+  },
+  "ground": [
+    {"name": "cinder", "color": [0.290, 0.271, 0.282], "texture": "ground_rock", "normal": "", "altitude": [-40.0, 160.0], "slope": [0.0, 0.50], "blend": 22.0},
+    {"name": "scoria", "color": [0.420, 0.325, 0.282], "texture": "ground_sand", "normal": "", "altitude": [-40.0, 200.0], "slope": [0.0, 0.46], "blend": 18.0},
+    {"name": "basalt", "color": [0.243, 0.267, 0.298], "texture": "ground_rock", "normal": "", "altitude": [-40.0, 500.0], "slope": [0.32, 1.4], "blend": 0.14}
+  ],
+  "relief": {
+    "amplitude_m": 140.0,
+    "wavelength_m": 1100.0,
+    "octaves": 3,
+    "snow_line_m": 4000.0,
+    "terraced": true,
+    "terrace_m": 34.0,
+    "side_m": 16.0
+  },
+  "scatter": [
+    {"kind": "bush", "ids": ["pp_cinder_scrub_a"], "density_per_ha": 38.0, "altitude": [-40.0, 180.0], "max_slope": 0.55, "min_road_m": 4.4, "max_road_m": 24.0, "scale": [0.55, 0.95], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.38, "cluster_frequency": 0.038, "seed": 11, "visibility_m": 85.0},
+    {"kind": "rock", "ids": ["pp_cinder_block_a", "pp_cinder_block_b"], "density_per_ha": 44.0, "altitude": [-40.0, 200.0], "max_slope": 0.90, "min_road_m": 5.5, "max_road_m": 78.0, "scale": [0.60, 1.32], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.42, "cluster_frequency": 0.020, "seed": 17, "visibility_m": 260.0},
+    {"kind": "rock", "ids": ["pp_rock_block_a_basalt", "pp_rock_block_b_basalt", "pp_rock_cluster_basalt"], "density_per_ha": 28.0, "altitude": [-30.0, 200.0], "max_slope": 0.88, "min_road_m": 5.2, "max_road_m": 65.0, "scale": [0.58, 1.28], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.36, "cluster_frequency": 0.022, "seed": 23, "visibility_m": 220.0},
+    {"kind": "rock", "ids": ["pp_rock_cobble_basalt"], "density_per_ha": 62.0, "altitude": [-30.0, 180.0], "max_slope": 0.85, "min_road_m": 4.1, "max_road_m": 24.0, "scale": [0.45, 0.98], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.30, "cluster_frequency": 0.035, "seed": 29, "visibility_m": 85.0},
+    {"kind": "rock", "ids": ["pp_rock_crag_basalt", "pp_rock_slab_basalt"], "density_per_ha": 7.5, "altitude": [-20.0, 200.0], "max_slope": 0.95, "min_road_m": 11.0, "max_road_m": 115.0, "scale": [1.15, 2.30], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.50, "cluster_frequency": 0.014, "seed": 31, "visibility_m": 360.0},
+    {"kind": "rock", "ids": ["pp_basalt_column_a", "pp_basalt_column_b"], "density_per_ha": 12.0, "altitude": [60.0, 200.0], "max_slope": 0.78, "min_road_m": 9.0, "max_road_m": 100.0, "scale": [0.85, 1.45], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.48, "cluster_frequency": 0.016, "seed": 37, "visibility_m": 340.0},
+    {"kind": "rock", "ids": ["pp_fumarole_vent"], "density_per_ha": 2.4, "altitude": [70.0, 200.0], "max_slope": 0.65, "min_road_m": 14.0, "max_road_m": 120.0, "scale": [0.90, 1.35], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.60, "cluster_frequency": 0.010, "seed": 41, "visibility_m": 400.0},
+    {"kind": "rock", "ids": ["pp_crater_rim_rock"], "density_per_ha": 1.4, "altitude": [40.0, 220.0], "max_slope": 1.15, "min_road_m": 22.0, "max_road_m": 180.0, "scale": [0.95, 1.65], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.56, "cluster_frequency": 0.012, "seed": 43, "visibility_m": 620.0},
+    {"kind": "tree", "ids": ["pp_dead_tree_desert_1", "pp_dead_tree_desert_2"], "density_per_ha": 4.5, "altitude": [-40.0, 120.0], "max_slope": 0.52, "min_road_m": 8.5, "max_road_m": 130.0, "scale": [0.80, 1.22], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.55, "cluster_frequency": 0.012, "seed": 47, "visibility_m": 340.0},
+    {"kind": "bush", "ids": ["pp_dead_bush_desert_1", "pp_dead_bush_desert_2"], "density_per_ha": 36.0, "altitude": [-30.0, 150.0], "max_slope": 0.62, "min_road_m": 4.6, "max_road_m": 48.0, "scale": [0.70, 1.15], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.36, "cluster_frequency": 0.030, "seed": 53, "visibility_m": 120.0}
+  ],
+  "landmarks": [
+    {"id": "cinder_cone", "enabled": true, "footprint_m": 28, "road_m": 48, "site": "vista", "rarity": 1.0},
+    {"id": "cinder_field", "enabled": true, "footprint_m": 16, "road_m": 22, "site": "roadside", "rarity": 1.0},
+    {"id": "cinder_blocks", "enabled": true, "footprint_m": 12, "road_m": 18, "site": "roadside", "rarity": 1.0},
+    {"id": "crater_rim", "enabled": true, "footprint_m": 22, "road_m": 20, "site": "crest", "rarity": 1.0},
+    {"id": "rim_cairn", "enabled": true, "footprint_m": 8, "road_m": 14, "site": "roadside", "rarity": 1.0},
+    {"id": "sign", "enabled": true, "footprint_m": 4, "road_m": 12, "site": "roadside", "rarity": 1.0},
+    {"id": "wreck", "enabled": false, "footprint_m": 8, "road_m": 14, "site": "roadside", "rarity": 1.0},
+    {"id": "bridge", "enabled": false, "footprint_m": 10, "road_m": 16, "site": "straight", "rarity": 1.0, "spans_road": true},
+    {"id": "cactus", "enabled": false, "footprint_m": 10, "road_m": 15, "site": "roadside", "rarity": 1.0},
+    {"id": "cactus_b", "enabled": false, "footprint_m": 10, "road_m": 18, "site": "roadside", "rarity": 1.0},
+    {"id": "tower", "enabled": false, "footprint_m": 14, "road_m": 22, "site": "crest", "rarity": 1.0},
+    {"id": "arch", "enabled": false, "footprint_m": 8, "road_m": 8, "site": "straight", "rarity": 1.0, "spans_road": true}
+  ]
+}

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BackgroundWindow = preload("res://tests/background_window.gd")
+
 ## In-game pictures and timings of the rider. `ingame.sh` runs this.
 ##
 ## Run with the game project as `--path` and this file's absolute path as
@@ -66,6 +68,7 @@ var _gpu: Array[float] = []
 
 
 func _init() -> void:
+	BackgroundWindow.apply()
 	var args := OS.get_cmdline_user_args()
 	_out_dir = _arg(args, "--out-dir", "")
 	_repo = _arg(args, "--repo", "")
@@ -135,6 +138,7 @@ func _release() -> void:
 
 
 func _on_drawn() -> void:
+	BackgroundWindow.apply()
 	_seen += 1
 	# SceneTree._init adds the scene before `_ready`. Wait until it has run.
 	if _seen < 3:

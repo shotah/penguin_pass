@@ -2,7 +2,7 @@
 """Modular Carved Jungle Ruin Pillar (`pp_jungle_ruin_pillar`) — Pass 2 High-Detail Polish.
 
 Stylized Graphic Travel-Poster aesthetic (`docs/art-direction.md`,
-`docs/jungle-kit.md`, `docs/blender-assets.md`).
+`docs/courses/jungle-kit.md`, `docs/blender-assets.md`).
 
 Reuses read-only (never overwrites):
 - `godot/assets/penguin-pass/textures/stone_ruin_carved.png` (weathered carved

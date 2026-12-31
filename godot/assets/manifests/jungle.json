@@ -431,6 +431,534 @@
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "notes": "Modular carved jungle ruin pillar; buried skirt to \u22121.6 m. tools/models/pp_jungle_ruin_pillar.py."
+    },
+    {
+      "id": "pp_jungle_ruin_wall",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_ruin_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4004,
+      "height_m": 5.0,
+      "footprint_radius_m": 4.248,
+      "aabb_min_m": [
+        -4.14,
+        -1.6,
+        -1.368
+      ],
+      "aabb_size_m": [
+        8.16,
+        5.0,
+        2.7
+      ],
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 1376,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 928,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinSanctum",
+          "triangles": 156,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 872,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinRootBark",
+          "triangles": 396,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinBloomTerracotta",
+          "triangles": 192,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "weight": 1,
+      "allow_flip_180": true,
+      "notes": "Modular carved jungle ruin wall (hero breached variant); buried foundation to \u22121.6 m. tools/models/pp_jungle_ruin_wall.py."
+    },
+    {
+      "id": "pp_jungle_ruin_wall_intact",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_ruin_wall_intact.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_jungle_ruin_wall",
+      "weight": 4,
+      "allow_flip_180": true,
+      "triangles": 1544,
+      "height_m": 4.547,
+      "footprint_radius_m": 4.103,
+      "aabb_min_m": [
+        -4.04,
+        -1.6,
+        -0.92
+      ],
+      "aabb_size_m": [
+        8.08,
+        4.547,
+        1.84
+      ],
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 596,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 584,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 28,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinSanctum",
+          "triangles": 96,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 240,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in intact workhorse variant of pp_jungle_ruin_wall (8.08 m span, continuous frieze & coping, buried foundation to \u22121.6 m). tools/models/pp_jungle_ruin_wall.py."
+    },
+    {
+      "id": "pp_jungle_ruin_wall_mossy",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_ruin_wall_mossy.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_jungle_ruin_wall",
+      "weight": 3,
+      "allow_flip_180": true,
+      "triangles": 2114,
+      "height_m": 4.641,
+      "footprint_radius_m": 4.103,
+      "aabb_min_m": [
+        -4.04,
+        -1.6,
+        -1.261
+      ],
+      "aabb_size_m": [
+        8.08,
+        4.641,
+        2.181
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 656,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 516,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 28,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinSanctum",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 752,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinRootBark",
+          "triangles": 90,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in weathered mossy variant of pp_jungle_ruin_wall (8.08 m span, shallow missing coping, lush moss & creeping root, buried foundation to \u22121.6 m). tools/models/pp_jungle_ruin_wall.py."
+    },
+    {
+      "id": "pp_start_arch_jungle",
+      "pack": "penguin-pass",
+      "kind": "arch",
+      "path": "res://assets/penguin-pass/models/pp_start_arch_jungle.gltf",
+      "license": "CC0-1.0",
+      "triangles": 5800,
+      "height_m": 11.268,
+      "footprint_radius_m": 6.926,
+      "aabb_min_m": [
+        -6.587,
+        -2.0,
+        -2.14
+      ],
+      "aabb_size_m": [
+        13.174,
+        11.268,
+        4.28
+      ],
+      "material_count": 12,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 160,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 964,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 80,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinSanctum",
+          "triangles": 112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_BambooTimber",
+          "triangles": 576,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_TimberDark",
+          "triangles": 1192,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_Lashing",
+          "triangles": 576,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_WovenCane",
+          "triangles": 52,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_PalmThatch",
+          "triangles": 272,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Jungle_ThatchWarm",
+          "triangles": 136,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 1168,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinBloomTerracotta",
+          "triangles": 512,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Tropical carved-limestone and bamboo-thatch start/finish arch (7.44 m clear width, 6.00 m clear headroom, 9.27 m peak, buried piers to \u22122.0 m). tools/models/pp_start_arch_jungle.py."
+    },
+    {
+      "id": "pp_jungle_ruin_sanctuary",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_ruin_sanctuary.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6392,
+      "height_m": 11.2,
+      "footprint_radius_m": 8.656,
+      "aabb_min_m": [
+        -7.192,
+        -2.0,
+        -4.8
+      ],
+      "aabb_size_m": [
+        14.385,
+        11.2,
+        9.617
+      ],
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 1564,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 2112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 424,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinSanctum",
+          "triangles": 432,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 836,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinRootBark",
+          "triangles": 496,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinBloomTerracotta",
+          "triangles": 528,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Mayan Hall-of-Columns gallery sanctuary with stepped roof-comb (+9.2 m), 6-column portico, serpent stair totems, strangler-fig roots, and buried plinth/stairs to \u22122.0 m. tools/models/pp_jungle_ruin_sanctuary.py."
+    },
+    {
+      "id": "pp_jungle_ruin_plaza",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_jungle_ruin_plaza.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1304,
+      "height_m": 1.445,
+      "footprint_radius_m": 5.882,
+      "aabb_min_m": [
+        -4.8,
+        -1.2,
+        -3.4
+      ],
+      "aabb_size_m": [
+        9.6,
+        1.445,
+        6.8
+      ],
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "surfaces": [
+        {
+          "material": "RuinStone",
+          "triangles": 504,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneSun",
+          "triangles": 184,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinStoneDeep",
+          "triangles": 248,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "RuinMoss",
+          "triangles": 368,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "vertex_color_use_as_albedo": false,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Ancient weathered Mayan terraced limestone courtyard plaza slab (9.6 x 6.8 m, chipped perimeter steps, flagstone relief, sculpted moss cushions, buried battered skirt to \u22121.2 m). tools/models/pp_jungle_ruin_plaza.py."
     }
   ]
 }

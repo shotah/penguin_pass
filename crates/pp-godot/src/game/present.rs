@@ -1,8 +1,8 @@
 use super::imports::*;
 use super::{
-    ChaseContextArgs, build_chase_context, gallery_chase_up_cap, human_bot_metas, parse_time,
-    parse_weather, place_ghost, pose, pose_path, power_code, preview_fish, ride_chrome,
-    trail_camera_transform,
+    ChaseContextArgs, build_chase_context, chase_curvature_look_ahead, gallery_chase_up_cap,
+    human_bot_metas, parse_time, parse_weather, place_ghost, pose, pose_path, power_code,
+    preview_fish, ride_chrome, trail_camera_transform,
 };
 
 impl super::Game {
@@ -222,7 +222,14 @@ impl super::Game {
         } else if self.closed_world.is_some() {
             self.tick_closed_world(distance);
         }
-        self.apply_sky(position, tangent, telemetry.elapsed_s as f32, dt as f32);
+        self.apply_sky(
+            position,
+            tangent,
+            telemetry.elapsed_s as f32,
+            dt as f32,
+            distance,
+            course,
+        );
         let rider_xf = self
             .rider
             .as_ref()
@@ -277,10 +284,17 @@ impl super::Game {
             let dynamics = if course.is_trail() {
                 None
             } else {
+                let (peak_curvature_abs, look_ahead_dir) = if endless {
+                    (0.0, None)
+                } else {
+                    chase_curvature_look_ahead(course, distance)
+                };
                 Some(ChaseDynamics {
                     bank_rad,
                     corner_lean_rad: lean,
                     gallery_up_cap_m: gallery_chase_up_cap(course, distance),
+                    peak_curvature_abs,
+                    look_ahead_dir,
                 })
             };
             cam.follow(
@@ -292,7 +306,38 @@ impl super::Game {
                 dynamics,
             );
         }
+        self.sync_pr_celebration(dt);
         self.sync_tv_cast(dt);
+    }
+
+    pub(crate) fn clear_pr_celebration(&mut self) {
+        self.pr_celebration.clear();
+    }
+
+    pub(crate) fn sync_pr_celebration(&mut self, dt: f64) {
+        if self.shell.screen() != Screen::Riding {
+            self.pr_celebration.clear();
+        } else {
+            self.pr_celebration.tick(dt as f32);
+        }
+        let aspect = self
+            .base()
+            .get_viewport()
+            .map(|vp| {
+                let size = vp.get_visible_rect().size;
+                if size.y > 1.0 {
+                    size.x / size.y
+                } else {
+                    16.0 / 10.0
+                }
+            })
+            .unwrap_or(16.0 / 10.0);
+        let celebration = &self.pr_celebration;
+        if let (Some(painter), Some(camera)) = (self.pr_celebrate.as_mut(), self.camera.as_ref())
+            && let Some((transform, fov_deg, _, _)) = camera.bind().active_camera_state()
+        {
+            painter.sync(celebration, transform, fov_deg, aspect);
+        }
     }
 
     pub(crate) fn sync_tv_cast(&mut self, dt: f64) {
@@ -318,7 +363,15 @@ impl super::Game {
         }
     }
 
-    pub(crate) fn apply_sky(&mut self, position: Vector3, forward: Vector3, ride_s: f32, dt: f32) {
+    pub(crate) fn apply_sky(
+        &mut self,
+        position: Vector3,
+        forward: Vector3,
+        ride_s: f32,
+        dt: f32,
+        distance_m: f64,
+        course: &Course,
+    ) {
         let Some(mut atmosphere) = self.atmosphere.clone() else {
             return;
         };
@@ -340,8 +393,8 @@ impl super::Game {
             state.wetness = 0.42;
             state.rainbow = 0.92 * pp_atmosphere::rainbow_sun_factor(state.sun_elevation_deg);
         }
-        atmosphere
-            .bind_mut()
-            .apply_atmosphere(&state, position, forward, dt);
+        let mut atmosphere = atmosphere.bind_mut();
+        atmosphere.set_rider_covered(course.covered_at(distance_m));
+        atmosphere.apply_atmosphere(&state, position, forward, dt);
     }
 }

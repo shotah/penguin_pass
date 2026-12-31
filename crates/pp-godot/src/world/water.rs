@@ -477,7 +477,14 @@ fn damp_bank_color(theme: &Theme) -> [f32; 3] {
             (theme.verge_color[2] * 0.44).clamp(0.14, 0.26),
         ],
         "jungle_canopy" => [0.22, 0.18, 0.14],
+        "cinder_ash" => [0.20, 0.21, 0.23],
         "farmland_crops" => [0.23, 0.20, 0.15],
+        "coast_strand" => [0.58, 0.49, 0.36],
+        "gorge_limestone" => [0.36, 0.35, 0.31],
+        "fjord_turf" => [0.40, 0.44, 0.47],
+        "vineyard_rows" => [0.34, 0.27, 0.20],
+        "salt_playa" => [0.68, 0.61, 0.50],
+        "harbour_quay" => [0.38, 0.39, 0.36],
         _ => {
             // Warm-dark damp riverbank earth/silt (R > G > B) so it contrasts naturally
             // against sunlit green alpine meadow without crushing below 0.18 sRGB.
@@ -607,6 +614,7 @@ fn attach_bank_decals(river_node: &mut Gd<Node3D>, kind: &PreparedWaterKind, the
     let albedo_mix = match theme.ground_style.as_str() {
         "desert_sand" => 0.72_f32,
         "jungle_canopy" => 0.70_f32,
+        "cinder_ash" | "coast_strand" | "harbour_quay" => 0.68_f32,
         _ => 0.76_f32,
     };
 

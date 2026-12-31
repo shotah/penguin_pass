@@ -815,6 +815,86 @@
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "notes": "Timber lattice windmill pump with 12-blade turbine, tail vane, and stone trough; footings below Y = 0. tools/models/pp_windmill_pump.py."
+    },
+    {
+      "id": "pp_salt_works",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_salt_works.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2936,
+      "height_m": 6.8,
+      "footprint_radius_m": 5.826,
+      "aabb_min_m": [
+        -4.31,
+        -1.4,
+        -4.825
+      ],
+      "aabb_size_m": [
+        8.37,
+        6.8,
+        8.03
+      ],
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "Plinth_Sandstone",
+          "triangles": 600,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Wood_Weathered",
+          "triangles": 68,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Wood_Timber",
+          "triangles": 1704,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Roof_Boards",
+          "triangles": 36,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_Hardware",
+          "triangles": 356,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Salt_Heap",
+          "triangles": 172,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Weathered timber salt-harvest shed with sliding barn door facing -Z, raised loading lip, harvested salt heap, battered sandstone plinth, and closed exterior sub-stairs to -1.40 m. tools/models/pp_salt_works.py."
     }
   ]
 }

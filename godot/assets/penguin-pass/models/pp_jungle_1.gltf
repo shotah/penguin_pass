@@ -123,7 +123,7 @@
       "count": 1693,
       "max": [
         5.007696151733398,
-        18.801584243774414,
+        20.30213165283203,
         4.628496170043945
       ],
       "min": [
@@ -161,42 +161,42 @@
     {
       "bufferView": 5,
       "componentType": 5126,
-      "count": 762,
+      "count": 3408,
       "max": [
-        8.633668899536133,
-        20.980850219726562,
-        7.853501319885254
+        8.239721298217773,
+        22.39952850341797,
+        7.624179363250732
       ],
       "min": [
-        -10.067572593688965,
-        13.514914512634277,
-        -8.316160202026367
+        -8.68891716003418,
+        15.877201080322266,
+        -8.12839412689209
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 6,
       "componentType": 5126,
-      "count": 762,
+      "count": 3408,
       "type": "VEC3"
     },
     {
       "bufferView": 7,
       "componentType": 5126,
-      "count": 762,
+      "count": 3408,
       "type": "VEC2"
     },
     {
       "bufferView": 8,
       "componentType": 5123,
-      "count": 762,
+      "count": 3408,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 9,
       "componentType": 5123,
-      "count": 4488,
+      "count": 3420,
       "type": "SCALAR"
     }
   ],
@@ -233,32 +233,32 @@
     },
     {
       "buffer": 0,
-      "byteLength": 9144,
+      "byteLength": 40896,
       "byteOffset": 79792,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 9144,
-      "byteOffset": 88936,
+      "byteLength": 40896,
+      "byteOffset": 120688,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 6096,
-      "byteOffset": 98080,
+      "byteLength": 27264,
+      "byteOffset": 161584,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 6096,
-      "byteOffset": 104176,
+      "byteLength": 27264,
+      "byteOffset": 188848,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 8976,
-      "byteOffset": 110272,
+      "byteLength": 6840,
+      "byteOffset": 216112,
       "target": 34963
     }
   ],
@@ -270,7 +270,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 119248,
+      "byteLength": 222952,
       "uri": "pp_jungle_1.bin"
     }
   ]

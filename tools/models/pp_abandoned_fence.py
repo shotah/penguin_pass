@@ -1992,6 +1992,213 @@ def build_abandoned_fence(mat_timber: bpy.types.Material) -> bpy.types.Object:
     return obj
 
 
+def _finalize_fence_obj(
+    asset_id: str,
+    bm: bmesh.types.BMesh,
+    mat_timber: bpy.types.Material,
+) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(asset_id)
+    obj = bpy.data.objects.new(asset_id, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat_timber)
+
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    verify_bmesh_manifold(bm, asset_id)
+
+    bm.normal_update()
+    crease_rad = math.radians(45.0)
+    sharp_edges = []
+    for e in bm.edges:
+        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) >= crease_rad:
+            e.smooth = False
+            sharp_edges.append(e)
+        else:
+            e.smooth = True
+    if sharp_edges:
+        bmesh.ops.split_edges(bm, edges=sharp_edges)
+
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    if mesh.color_attributes:
+        mesh.color_attributes.active_color = mesh.color_attributes[0]
+        mesh.color_attributes.render_color_index = 0
+    return obj
+
+
+def _add_intact_weathered_post(
+    bm: bmesh.types.BMesh,
+    uv,
+    col,
+    base_x: float,
+    lean_x: float,
+    lean_y: float,
+    top_z: float,
+    u_offset: float,
+    palette: dict,
+) -> object:
+    def pos_at_z(z: float) -> Vector:
+        if z <= 0.0:
+            return Vector((base_x, 0.0, z))
+        t = z / top_z
+        return Vector((base_x + lean_x * t, lean_y * t, z))
+
+    rings = [
+        (pos_at_z(FENCE_ROOT_Z), 0.082, 0.082, 0.021, palette["root"], 0.01, None),
+        (pos_at_z(0.03), 0.079, 0.078, 0.020, palette["rot"], 0.02, None),
+        (pos_at_z(0.19), 0.075, 0.074, 0.020, palette["moss"], 0.03, None),
+        (pos_at_z(0.355), 0.073, 0.072, 0.019, palette["mid"], 0.04, None),
+        (pos_at_z(RAIL_LOW_Z), 0.073, 0.072, 0.019, palette["mid"], 0.042, None),
+        (pos_at_z(0.505), 0.072, 0.071, 0.019, palette["mid"], 0.045, None),
+        (pos_at_z(0.815), 0.070, 0.069, 0.018, palette["top"], 0.052, None),
+        (pos_at_z(RAIL_HIGH_Z), 0.069, 0.068, 0.018, palette["top"], 0.055, None),
+        (pos_at_z(0.965), 0.069, 0.068, 0.018, palette["top"], 0.058, None),
+        (pos_at_z(top_z), 0.068, 0.067, 0.018, palette["top"], 0.060,
+         [-0.008, -0.003, 0.004, 0.008, 0.004, -0.002, -0.008, -0.010]),
+    ]
+    indents = {
+        4: {2: (-0.014, 0.0), 3: (-0.014, 0.0), 6: (0.014, 0.0), 7: (0.014, 0.0)},
+        7: {2: (-0.014, 0.0), 3: (-0.014, 0.0), 6: (0.014, 0.0), 7: (0.014, 0.0)},
+    }
+    dark = {3: {2, 6}, 4: {2, 6}, 6: {2, 6}, 7: {2, 6}}
+    add_weathered_post(
+        bm, uv, col, rings,
+        cap_mode="weathered_flat",
+        cap_z_offset=0.028,
+        col_cap=palette["cap"],
+        col_side_top=palette["top"],
+        col_bot_tint=palette["rail_bot"],
+        u_offset=u_offset,
+        ring_indents=indents,
+        mortise_dark_quads=dark,
+    )
+    return pos_at_z
+
+
+def build_abandoned_fence_intact(mat_timber: bpy.types.Material) -> bpy.types.Object:
+    """Weathered intact 4.00 m split-rail fence (both rails intact, subtle rustic lean, no gate ring)."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    col = bm.loops.layers.color.new("Col")
+
+    pal = dict(
+        root=(0.58, 0.58, 0.61, 1.0),
+        rot=(0.59, 0.58, 0.57, 1.0),
+        moss=(0.70, 0.80, 0.66, 1.0),
+        mid=(0.83, 0.82, 0.79, 1.0),
+        top=(0.90, 0.89, 0.85, 1.0),
+        cap=(0.99, 0.98, 0.93, 1.0),
+        rail_top=(1.00, 0.99, 0.94, 1.0),
+        rail_side=(0.89, 0.88, 0.84, 1.0),
+        rail_bot=(0.60, 0.64, 0.72, 1.0),
+        peg_top=(0.96, 0.94, 0.88, 1.0),
+        peg_bot=(0.62, 0.65, 0.71, 1.0),
+    )
+
+    p_l = _add_intact_weathered_post(bm, uv, col, -1.90, +0.022, -0.032, 1.058, 0.00, pal)
+    p_c = _add_intact_weathered_post(bm, uv, col,  0.00, -0.036, +0.044, 1.045, 0.33, pal)
+    p_r = _add_intact_weathered_post(bm, uv, col, +1.90, -0.018, -0.028, 1.052, 0.66, pal)
+
+    c_low = p_c(RAIL_LOW_Z - 0.010)
+    c_hi = p_c(RAIL_HIGH_Z - 0.012)
+
+    rail_low = [
+        (Vector((-FENCE_HALF_LEN, 0.000, RAIL_LOW_Z)), 0.043, 0.058, 0.93, 0.00),
+        (Vector((-0.98, -0.016, RAIL_LOW_Z - 0.024)), 0.045, 0.060, 1.00, 0.05),
+        (Vector((c_low.x, c_low.y, RAIL_LOW_Z - 0.010)), 0.043, 0.058, 0.93, -0.04),
+        (Vector((0.98, +0.018, RAIL_LOW_Z - 0.028)), 0.044, 0.059, 1.00, 0.06),
+        (Vector((FENCE_HALF_LEN, 0.000, RAIL_LOW_Z)), 0.043, 0.058, 0.93, 0.00),
+    ]
+    add_hewn_beam(bm, uv, col, rail_low, pal["rail_top"], pal["rail_side"], pal["rail_bot"], u_offset=0.12, square_start=True, square_end=True)
+
+    rail_hi = [
+        (Vector((-FENCE_HALF_LEN, 0.000, RAIL_HIGH_Z)), 0.043, 0.059, 0.93, 0.00),
+        (Vector((-0.96, -0.020, RAIL_HIGH_Z - 0.030)), 0.045, 0.061, 1.00, -0.06),
+        (Vector((c_hi.x, c_hi.y, RAIL_HIGH_Z - 0.012)), 0.043, 0.058, 0.93, 0.04),
+        (Vector((0.96, +0.015, RAIL_HIGH_Z - 0.022)), 0.044, 0.060, 1.00, -0.05),
+        (Vector((FENCE_HALF_LEN, 0.000, RAIL_HIGH_Z)), 0.043, 0.059, 0.93, 0.00),
+    ]
+    add_hewn_beam(bm, uv, col, rail_hi, pal["rail_top"], pal["rail_side"], pal["rail_bot"], u_offset=0.54, square_start=True, square_end=True)
+
+    for pf, z_low, z_hi, u0 in ((p_l, RAIL_LOW_Z, RAIL_HIGH_Z, 0.05), (p_c, RAIL_LOW_Z - 0.010, RAIL_HIGH_Z - 0.012, 0.38), (p_r, RAIL_LOW_Z, RAIL_HIGH_Z, 0.72)):
+        add_wooden_peg(bm, uv, col, pf(z_low), Vector((0.0, 1.0, 0.03)), 0.096, 0.021, pal["peg_top"], pal["peg_bot"], u_offset=u0)
+        add_wooden_peg(bm, uv, col, pf(z_hi), Vector((0.0, 1.0, -0.04)), 0.096, 0.021, pal["peg_top"], pal["peg_bot"], u_offset=u0 + 0.14)
+
+    return _finalize_fence_obj("pp_abandoned_fence_intact", bm, mat_timber)
+
+
+def build_abandoned_fence_sagging(mat_timber: bpy.types.Material) -> bpy.types.Object:
+    """Weathered 4.00 m split-rail fence with continuous upper rail and sagging/missing right lower rail."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    col = bm.loops.layers.color.new("Col")
+
+    pal = dict(
+        root=(0.58, 0.58, 0.61, 1.0),
+        rot=(0.59, 0.58, 0.57, 1.0),
+        moss=(0.70, 0.80, 0.66, 1.0),
+        mid=(0.83, 0.82, 0.79, 1.0),
+        top=(0.90, 0.89, 0.85, 1.0),
+        cap=(0.99, 0.98, 0.93, 1.0),
+        rail_top=(1.00, 0.99, 0.94, 1.0),
+        rail_side=(0.89, 0.88, 0.84, 1.0),
+        rail_bot=(0.60, 0.64, 0.72, 1.0),
+        peg_top=(0.96, 0.94, 0.88, 1.0),
+        peg_bot=(0.62, 0.65, 0.71, 1.0),
+    )
+    c_iron_top = (0.88, 0.66, 0.58, 1.0)
+    c_iron_side = (0.75, 0.59, 0.57, 1.0)
+    c_iron_bot = (0.60, 0.57, 0.59, 1.0)
+
+    p_l = _add_intact_weathered_post(bm, uv, col, -1.90, +0.025, -0.040, 1.055, 0.02, pal)
+    p_c = _add_intact_weathered_post(bm, uv, col,  0.00, +0.068, -0.088, 1.038, 0.35, pal)
+    p_r = _add_intact_weathered_post(bm, uv, col, +1.90, -0.028, +0.036, 1.048, 0.68, pal)
+
+    c_low = p_c(RAIL_LOW_Z - 0.015)
+    c_hi = p_c(RAIL_HIGH_Z - 0.032)
+
+    # Continuous weathered upper rail with visible middle sag (exact -2.00..+2.00 m)
+    rail_hi = [
+        (Vector((-FENCE_HALF_LEN, 0.000, RAIL_HIGH_Z)), 0.043, 0.059, 0.93, 0.00),
+        (Vector((-0.96, -0.048, RAIL_HIGH_Z - 0.052)), 0.045, 0.061, 1.00, 0.08),
+        (Vector((c_hi.x, c_hi.y, RAIL_HIGH_Z - 0.032)), 0.043, 0.058, 0.93, 0.11),
+        (Vector((0.96, -0.032, RAIL_HIGH_Z - 0.058)), 0.044, 0.060, 1.00, -0.07),
+        (Vector((FENCE_HALF_LEN, 0.000, RAIL_HIGH_Z)), 0.043, 0.059, 0.93, 0.00),
+    ]
+    add_hewn_beam(bm, uv, col, rail_hi, pal["rail_top"], pal["rail_side"], pal["rail_bot"], u_offset=0.50, square_start=True, square_end=True)
+
+    # Left bay lower rail intact (-2.00..0.00 m); right bay lower rail slipped/dipped at center & sagging low
+    rail_low = [
+        (Vector((-FENCE_HALF_LEN, 0.000, RAIL_LOW_Z)), 0.043, 0.058, 0.93, 0.00),
+        (Vector((-0.98, -0.035, RAIL_LOW_Z - 0.025)), 0.045, 0.060, 1.00, 0.06),
+        (Vector((c_low.x, c_low.y, RAIL_LOW_Z - 0.015)), 0.042, 0.057, 0.92, 0.10),
+        (Vector((0.95, -0.060, 0.235)), 0.044, 0.059, 0.96, -0.14),
+        (Vector((FENCE_HALF_LEN, 0.000, RAIL_LOW_Z)), 0.043, 0.058, 0.93, 0.00),
+    ]
+    add_hewn_beam(bm, uv, col, rail_low, pal["rail_top"], pal["rail_side"], pal["rail_bot"], u_offset=0.16, square_start=True, square_end=True)
+
+    # Wooden pegs + 1 modest rusted-iron U-staple on center post upper joint
+    for pf, z_low, z_hi, u0 in ((p_l, RAIL_LOW_Z, RAIL_HIGH_Z, 0.08), (p_c, RAIL_LOW_Z - 0.015, RAIL_HIGH_Z - 0.032, 0.42), (p_r, RAIL_LOW_Z, RAIL_HIGH_Z, 0.74)):
+        add_wooden_peg(bm, uv, col, pf(z_low), Vector((0.0, 1.0, 0.04)), 0.096, 0.021, pal["peg_top"], pal["peg_bot"], u_offset=u0)
+        add_wooden_peg(bm, uv, col, pf(z_hi), Vector((0.0, 1.0, -0.05)), 0.096, 0.021, pal["peg_top"], pal["peg_bot"], u_offset=u0 + 0.12)
+
+    add_iron_strap_band(
+        bm, uv, col,
+        [
+            Vector((c_hi.x - 0.052, c_hi.y - 0.018, c_hi.z + 0.046)),
+            Vector((c_hi.x - 0.054, c_hi.y - 0.082, c_hi.z + 0.044)),
+            Vector((c_hi.x - 0.048, c_hi.y - 0.082, c_hi.z - 0.044)),
+            Vector((c_hi.x - 0.046, c_hi.y - 0.018, c_hi.z - 0.046)),
+        ],
+        up_hint=Vector((1.0, 0.0, 0.0)),
+        half_h=0.010, half_t=0.010,
+        col_top=c_iron_top, col_side=c_iron_side, col_bot=c_iron_bot,
+        u_offset=0.26,
+    )
+
+    return _finalize_fence_obj("pp_abandoned_fence_sagging", bm, mat_timber)
+
+
 # ---------------------------------------------------------------------------
 # Materials, glTF export, and strict programmatic verification
 # ---------------------------------------------------------------------------
@@ -2579,23 +2786,68 @@ def clear_scene() -> None:
     bpy.ops.object.delete(use_global=False)
 
 
+def render_variants_preview(
+    fence_intact: bpy.types.Object,
+    fence_hero: bpy.types.Object,
+    fence_sagging: bpy.types.Object,
+) -> str:
+    """Cycles studio render of all 3 abandoned fence variants chained end-to-end (12 m run)."""
+    out_path = os.path.join(PREVIEW_DIR, f"{ASSET_ID}_variants.png")
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    for o in list(bpy.data.objects):
+        if o.type in ("CAMERA", "LIGHT") or o.name.startswith("Preview"):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    fence_intact.location = Vector((-4.0, 0.0, 0.0))
+    fence_hero.location = Vector((0.0, 0.0, 0.0))
+    fence_sagging.location = Vector((4.0, 0.0, 0.0))
+
+    scene = bpy.context.scene
+    _setup_lighting_and_world(scene)
+    bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0.0, 0.0, 0.0))
+    ground = bpy.context.active_object
+    ground.name = "PreviewGround"
+    ground.data.materials.append(_make_simple_mat("PrairieGroundF", (0.34, 0.42, 0.24, 1.0)))
+
+    cam_d = bpy.data.cameras.new("CamFV")
+    cam_d.lens = 38.0
+    cam_o = bpy.data.objects.new("CamFV", cam_d)
+    bpy.context.collection.objects.link(cam_o)
+    scene.camera = cam_o
+    _aim_camera(cam_o, Vector((-5.5, -10.0, 2.4)), Vector((0.0, 0.0, 0.52)))
+
+    _render_to_file(scene, out_path, 1280, 640, samples=24)
+    for f in (fence_intact, fence_hero, fence_sagging):
+        f.location = Vector((0.0, 0.0, 0.0))
+    return out_path
+
+
 def main() -> int:
     clear_scene()
-    tex_path = generate_texture()
+    existing_tex = os.path.join(TEX_DIR, TEX_NAME)
+    tex_path = existing_tex if os.path.isfile(existing_tex) else generate_texture()
     mat_timber = make_timber_material(tex_path)
 
-    fence = build_abandoned_fence(mat_timber)
-    gltf_path = export_gltf(fence, ASSET_ID)
-    info = verify_gltf(gltf_path, ASSET_ID)
+    fence_hero = build_abandoned_fence(mat_timber)
+    fence_intact = build_abandoned_fence_intact(mat_timber)
+    fence_sagging = build_abandoned_fence_sagging(mat_timber)
 
-    print(
-        f"VERIFIED {ASSET_ID}: tris={info['triangles']} mats={info['material_count']} "
-        f"aabb_min={info['aabb_min_m']} aabb_size={info['aabb_size_m']} "
-        f"footprint_r={info['footprint_radius_m']} c0=[{info['c0_min']}, {info['c0_max']}]"
-    )
-    print(json.dumps(info, indent=2))
+    for asset_id, fence in (
+        (ASSET_ID, fence_hero),
+        ("pp_abandoned_fence_intact", fence_intact),
+        ("pp_abandoned_fence_sagging", fence_sagging),
+    ):
+        gltf_path = export_gltf(fence, asset_id)
+        info = verify_gltf(gltf_path, asset_id)
+        print(
+            f"VERIFIED {asset_id}: tris={info['triangles']} mats={info['material_count']} "
+            f"aabb_min={info['aabb_min_m']} aabb_size={info['aabb_size_m']} "
+            f"footprint_r={info['footprint_radius_m']} c0=[{info['c0_min']}, {info['c0_max']}]"
+        )
+        print("SURFACES:", json.dumps(info["surfaces"]))
 
-    render_preview(fence)
+    preview = render_variants_preview(fence_intact, fence_hero, fence_sagging)
+    print(f"PREVIEW: {preview}")
     print("PP_ABANDONED_FENCE_OK")
     return 0
 

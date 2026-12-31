@@ -1,0 +1,11 @@
+{
+  "id": "headland_rocks",
+  "clearance_m": 7.5,
+  "props": [
+    { "name": "HeadlandRockA", "id": "pp_headland_rock_a", "x": -5.5, "y": 0.0, "z": 8.5, "yaw": 0.45, "scale": 1.05 },
+    { "name": "HeadlandRockB", "id": "pp_headland_rock_b", "x": 3.5, "y": 0.0, "z": 9.8, "yaw": 1.25, "scale": 1.0 },
+    { "name": "SeaStack", "id": "pp_sea_stack_a", "x": -8.5, "y": 0.0, "z": 17.5, "yaw": 0.7, "scale": 1.12 },
+    { "name": "DuneClump", "id": "pp_marram_clump_b", "x": 6.5, "y": 0.0, "z": 6.5, "yaw": 0.06, "scale": 0.95 },
+    { "name": "DuneGrass", "id": "pp_dune_grass_c", "x": -1.5, "y": 0.0, "z": 6.2, "yaw": -0.08, "scale": 1.0 }
+  ]
+}

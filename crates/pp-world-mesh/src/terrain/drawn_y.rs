@@ -311,7 +311,9 @@ fn quad_in_slope_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> b
 }
 
 fn face_subdivide_at(field: &Field, x: f32, z: f32) -> bool {
-    field.in_cliff_subdivide_zone(x, z) || field.in_slope_subdivide_zone(x, z)
+    field.in_cliff_subdivide_zone(x, z)
+        || field.in_slope_subdivide_zone(x, z)
+        || field.in_avalanche_gallery_subdivide_zone(x, z)
 }
 
 fn quad_in_portal_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {

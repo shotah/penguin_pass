@@ -342,7 +342,95 @@
       "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "notes": "Modular 4.00 m alpine post-and-rail timber pasture fence along glTF X (-2.00..+2.00 m, +1.12 m above ground) with buried post roots to -0.80 m. tools/models/pp_fence.py."
+      "weight": 1,
+      "allow_flip_180": true,
+      "notes": "Modular 4.00 m alpine post-and-rail timber pasture fence (diagonal-braced accent) along glTF X (-2.00..+2.00 m, +1.12 m above ground) with buried post roots to -0.80 m. tools/models/pp_fence.py."
+    },
+    {
+      "id": "pp_fence_plain",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_fence_plain.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_fence",
+      "weight": 4,
+      "allow_flip_180": true,
+      "triangles": 370,
+      "height_m": 1.92,
+      "footprint_radius_m": 2.001,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.098
+      ],
+      "aabb_size_m": [
+        4.0,
+        1.92,
+        0.196
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Timber",
+          "triangles": 370,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in unbraced two-rail 4.00 m workhorse variant of pp_fence along glTF X (-2.00..+2.00 m, buried post roots to -0.80 m). tools/models/pp_fence.py."
+    },
+    {
+      "id": "pp_fence_rustic",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_fence_rustic.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_fence",
+      "weight": 3,
+      "allow_flip_180": true,
+      "triangles": 370,
+      "height_m": 1.92,
+      "footprint_radius_m": 2.001,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.098
+      ],
+      "aabb_size_m": [
+        4.0,
+        1.92,
+        0.196
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Timber",
+          "triangles": 370,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in weathered bowed-rail 4.00 m variant of pp_fence with mossy lower post collars along glTF X (-2.00..+2.00 m, buried post roots to -0.80 m). tools/models/pp_fence.py."
     },
     {
       "id": "pp_fence_gate",
@@ -1342,7 +1430,127 @@
       "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "notes": "Modular 6.0 m alpine slatted-timber avalanche snow fence with rear A-frame braces and iron bolts; struts buried to \u22120.9 m. tools/models/pp_snow_fence.py."
+      "weight": 2,
+      "allow_flip_180": false,
+      "notes": "Modular 6.0 m alpine slatted-timber avalanche snow fence (balanced bay) with rear A-frame braces and iron bolts; struts buried to \u22120.9 m. tools/models/pp_snow_fence.py."
+    },
+    {
+      "id": "pp_snow_fence_drifted",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_snow_fence_drifted.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_snow_fence",
+      "weight": 4,
+      "allow_flip_180": false,
+      "triangles": 968,
+      "height_m": 3.199,
+      "footprint_radius_m": 3.065,
+      "aabb_min_m": [
+        -0.817,
+        -0.9,
+        -3.0
+      ],
+      "aabb_size_m": [
+        1.702,
+        3.199,
+        6.0
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "AlpineLarch",
+          "triangles": 348,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineSnow",
+          "triangles": 140,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in heavy snow-drifted 6.0 m variant of pp_snow_fence (deeper lee drift & snow ledges on top 3 planks; struts buried to \u22120.9 m). tools/models/pp_snow_fence.py."
+    },
+    {
+      "id": "pp_snow_fence_weathered",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_snow_fence_weathered.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_snow_fence",
+      "weight": 3,
+      "allow_flip_180": false,
+      "triangles": 928,
+      "height_m": 3.199,
+      "footprint_radius_m": 3.065,
+      "aabb_min_m": [
+        -0.817,
+        -0.9,
+        -3.0
+      ],
+      "aabb_size_m": [
+        1.702,
+        3.199,
+        6.0
+      ],
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "AlpineLarch",
+          "triangles": 348,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "ForgedIron",
+          "triangles": 480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "AlpineSnow",
+          "triangles": 100,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in wind-scoured bare-timber 6.0 m variant of pp_snow_fence with pale replacement larch plank and lower drift; struts buried to \u22120.9 m. tools/models/pp_snow_fence.py."
     },
     {
       "id": "pp_snow_pole_marker",
@@ -1454,7 +1662,95 @@
       "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "notes": "6 m tileable stone wall module. tools/models/pp_village_props.py."
+      "weight": 1,
+      "allow_flip_180": true,
+      "notes": "6 m tileable stone wall module (twin-pier accent). tools/models/pp_village_props.py."
+    },
+    {
+      "id": "pp_stone_wall_continuous",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_stone_wall_continuous.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_stone_wall",
+      "weight": 4,
+      "allow_flip_180": true,
+      "triangles": 256,
+      "height_m": 2.364,
+      "footprint_radius_m": 3.037,
+      "aabb_min_m": [
+        -3.0,
+        -1.2,
+        -0.47
+      ],
+      "aabb_size_m": [
+        6.0,
+        2.364,
+        0.94
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 256,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in 6 m pier-less continuous dry-stone workhorse variant of pp_stone_wall (buried foundation to -1.20 m). tools/models/pp_village_props.py."
+    },
+    {
+      "id": "pp_stone_wall_mossy",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_stone_wall_mossy.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_stone_wall",
+      "weight": 3,
+      "allow_flip_180": true,
+      "triangles": 266,
+      "height_m": 2.36,
+      "footprint_radius_m": 3.037,
+      "aabb_min_m": [
+        -3.0,
+        -1.2,
+        -0.47
+      ],
+      "aabb_size_m": [
+        6.0,
+        2.36,
+        0.94
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 266,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in 6 m pier-less weathered mossy variant of pp_stone_wall with gently settled coping (buried foundation to -1.20 m). tools/models/pp_village_props.py."
     },
     {
       "id": "pp_winery",

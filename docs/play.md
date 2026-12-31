@@ -47,7 +47,17 @@ A window that does not cover the screen:
 ```
 
 `--quit-after 90` quits after that many frames. That is a Godot flag, useful
-for a short check. Leave it off when you want to ride.
+for a short check. Leave it off when you want to ride. Timed checks,
+non-interactive launches (stdout is not a terminal), and `./x play
+--background` start minimized and do not take keyboard focus. Pass
+`--foreground` on a scripted launch when you need to see the window. A
+normal `./x play` in a terminal still opens fullscreen (or `--windowed`)
+in the foreground.
+
+Automated `./x shots`, `./x course-shots`, menu and HUD shot scripts, trailer
+clip capture, and rider-preview picture runs set `PENGUIN_PASS_BACKGROUND=1`,
+force `--windowed`, and use `tools/godot-background.sh` to keep the Godot
+window minimized for the whole process.
 
 Computer builds default to Forward+ with TAA off. Android and iOS keep the
 Mobile renderer. Settings → Display can turn TAA on, set MSAA to

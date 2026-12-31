@@ -55,8 +55,8 @@ pub(crate) use adapters::{
     theme_display_label, workout_detail, workout_plans,
 };
 pub(crate) use chase::{
-    ChaseContextArgs, build_chase_context, gallery_chase_up_cap, lane_spec_for_course, pose,
-    pose_path, trail_camera_transform,
+    ChaseContextArgs, build_chase_context, chase_curvature_look_ahead, gallery_chase_up_cap,
+    lane_spec_for_course, pose, pose_path, trail_camera_transform,
 };
 pub(crate) use pads::{OpenBikeHub, PadHolds, PadSource};
 pub(crate) use screenshot::{PendingScreenshot, ScreenshotLayout, spawn_png_write};
@@ -166,6 +166,8 @@ pub struct Game {
     pending_screenshots: VecDeque<PendingScreenshot>,
     tv_cast: crate::tv_cast::TvCastRig,
     boost_visual: pp_view::arcade::BoostVisualState,
+    pr_celebration: pp_view::celebrate::PrCelebration,
+    pr_celebrate: Option<crate::celebrate::PrCelebrate>,
     debug_powerup_override: Option<pp_session::PowerupKind>,
     /// When set, the sky uses this time and weather instead of the session clock.
     debug_sky: Option<(String, String)>,

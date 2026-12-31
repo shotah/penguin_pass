@@ -2,7 +2,7 @@
 """Procedural Jungle Horizon Karst Sierra Massif (`pp_massif_jungle_ridge`).
 
 Authors one monumental, smooth-sculpted tropical karst sierra massif glTF for
-distant jungle horizon rings (`docs/jungle-kit.md`, `docs/art-direction.md`,
+distant jungle horizon rings (`docs/courses/jungle-kit.md`, `docs/art-direction.md`,
 `docs/blender-assets.md`):
 
 - `pp_massif_jungle_ridge` (~790 m span, +416 m main karst crest, -80 m buried
@@ -77,7 +77,7 @@ ASSET_ID = "pp_massif_jungle_ridge"
 TEX_NAME = "stone_karst_mossy.png"
 MAT_NAME = "Karst_Ridge"
 PEAK_Z_TARGET = 416.0
-SHARP_CREASE_DEG = 58.0
+SHARP_CREASE_DEG = 38.0
 
 
 # ---------------------------------------------------------------------------
@@ -278,16 +278,16 @@ def paint_karst_massif(
     uv_layer.data.foreach_set("uv", uv[loop_vids].astype(np.float32).ravel())
 
     # Calibrated linear COLOR_0 over `stone_karst_mossy.png` (mean sRGB ~[0.32, 0.38, 0.33]):
-    # 1. Sunlit mineral karst wall & arête highlight (#546158 lifted warm-neutral stone)
-    c_karst_lit = np.array([1.00, 0.90, 0.88], dtype=np.float64)
-    # 2. Mid exposed weathered karst limestone (#546158 core stone)
-    c_karst_mid = np.array([0.84, 0.78, 0.78], dtype=np.float64)
+    # 1. Sunlit mineral karst wall & arête highlight (warm cream-limestone matching pp_massif_jungle_spire)
+    c_karst_lit = np.array([1.00, 0.91, 0.78], dtype=np.float64)
+    # 2. Mid exposed weathered karst limestone
+    c_karst_mid = np.array([0.84, 0.78, 0.72], dtype=np.float64)
     # 3. Cool blue-jade karst shadow wall & distant aerial ridge tone (#447574 family)
-    c_jade_wall = np.array([0.40, 0.88, 1.00], dtype=np.float64)
+    c_jade_wall = np.array([0.38, 0.84, 0.98], dtype=np.float64)
     # 4. Deep humid blue-teal couloir & lower valley mist shadow
-    c_jade_deep = np.array([0.32, 0.66, 0.84], dtype=np.float64)
-    # 5. Restrained mossy shelf / foothill canopy accent (never on sheer walls!)
-    c_moss_shelf = np.array([0.52, 0.82, 0.44], dtype=np.float64)
+    c_jade_deep = np.array([0.28, 0.52, 0.80], dtype=np.float64)
+    # 5. Sunlit mossy shelf / foothill canopy accent (never on sheer walls!)
+    c_moss_shelf = np.array([0.66, 0.94, 0.34], dtype=np.float64)
 
     # Primary mineral karst stone (#546158) on sunlit walls & upper arête facets
     stone_lit_t = np.clip(
@@ -782,7 +782,8 @@ def export_and_verify(obj: bpy.types.Object) -> dict:
     face_len = np.linalg.norm(face_cross, axis=1, keepdims=True)
     valid = face_len[:, 0] > 1e-8
     assert np.all(valid), f"{ASSET_ID}: degenerate triangle"
-    shells, inverted, _ = alpine._check_closed_shells(pos, indices)
+    import pp_massif_jungle_spire as spire_check
+    shells, inverted, _, _split_ratio = spire_check._check_closed_shells(pos, indices)
     assert shells == 1 and not inverted, f"{ASSET_ID}: shells={shells} inverted={inverted}"
     face_n = face_cross[valid] / face_len[valid]
 

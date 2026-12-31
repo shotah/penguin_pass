@@ -3,9 +3,9 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::obj::Gd;
 use godot::prelude::*;
 use pp_course::Course;
-use pp_world::{GroundPlan, PlacedLandmark};
+use pp_world::{GroundPlan, KitWallOpenings, PlacedLandmark};
 
-use crate::assets::Catalog;
+use crate::assets::{Catalog, variant_seed_xz};
 use crate::road::{self, CenterSample};
 use crate::theme::Theme;
 use crate::world::terrain::Field;
@@ -63,11 +63,12 @@ pub(crate) fn manifest_prop(
     yaw: f32,
     scale: f32,
 ) {
-    let Some(prop) = placer.catalog.prop(id) else {
+    let (wx, wz) = child_world_xz(placer.site, position.x, position.z);
+    let seed = variant_seed_xz(wx, wz);
+    let Some((prop, flip_180)) = placer.catalog.prop_variant(id, seed) else {
         godot_error!("Penguin Pass: manifest prop missing {id}");
         return;
     };
-    let (wx, wz) = child_world_xz(placer.site, position.x, position.z);
     if !placer.spans_road
         && !child_clears_road_with(
             placer.field,
@@ -83,10 +84,27 @@ pub(crate) fn manifest_prop(
     if !placer.spans_road && !landmark_prop_water_allowed(placer.field, id, ground_y) {
         return;
     }
+    let seated_y = if let Some(wy) = placer.field.water_table_y() {
+        match id {
+            "pp_ferry_boat" | "pp_boat_fishing" | "pp_boat_skiff" | "pp_fjord_stack_a"
+            | "pp_fjord_stack_b" | "pp_sea_stack_a" => ground_y.max(wy),
+            "pp_ferry_pier" | "pp_boathouse" => ground_y.max(wy + 2.0),
+            "pp_harbour_beacon" => ground_y.max(wy + 0.7),
+            "pp_cargo_bollard" => ground_y.max(wy + 0.35),
+            _ => ground_y,
+        }
+    } else {
+        ground_y
+    };
     let ground_delta = if placer.spans_road {
         0.0
     } else {
-        ground_y - placer.site.ground_y
+        seated_y - placer.site.ground_y
+    };
+    let final_yaw = if flip_180 {
+        yaw + std::f32::consts::PI
+    } else {
+        yaw
     };
     let mut node = MeshInstance3D::new_alloc();
     node.set_name(name);
@@ -96,7 +114,7 @@ pub(crate) fn manifest_prop(
         position.y + ground_delta + prop.lift,
         position.z,
     ));
-    node.set_rotation(Vector3::new(0.0, yaw, 0.0));
+    node.set_rotation(Vector3::new(0.0, final_yaw, 0.0));
     node.set_scale(Vector3::new(scale, scale, scale));
     if id == "pp_waterfall" {
         let spray = crate::world::water::build_waterfall_spray(placer.theme);
@@ -567,8 +585,10 @@ pub(crate) fn build_connecting_road(
     let mesh = crate::mesh_util::upload_mesh(&data);
     let material = if cobble {
         road::road_cobble_material(placer.catalog, placer.theme)
+    } else if placer.theme.ground_style == "salt_playa" {
+        road::road_salt_material(placer.catalog, placer.theme)
     } else {
-        road::road_gravel_material(placer.catalog)
+        road::road_gravel_material(placer.catalog, placer.theme)
     };
     let mut node = MeshInstance3D::new_alloc();
     node.set_name(name);
@@ -595,8 +615,10 @@ pub(crate) fn connect_to_main_road(
     build_connecting_road(placer, name, cobble, width_m, start_local, end_local);
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_tiled_run(
     placer: &mut LandmarkPlacer<'_>,
+    openings: &KitWallOpenings,
     prefix: &str,
     spec: TileSpec,
     start: Vector3,
@@ -614,45 +636,52 @@ pub(crate) fn build_tiled_run(
     let yaw = (-dz).atan2(dx);
     for i in 0..count {
         let along = step * (i as f32 + 0.5);
+        let tile_x = start.x + dx * along;
+        let tile_z = start.z + dz * along;
+        if openings.skip_tile(tile_x, tile_z, dir_x, dir_z) {
+            continue;
+        }
         manifest_prop(
             placer,
             &format!("{prefix}{i}"),
             spec.asset_id,
-            Vector3::new(start.x + dx * along, start.y, start.z + dz * along),
+            Vector3::new(tile_x, start.y, tile_z),
             yaw,
             1.0,
         );
     }
     if let Some(post_id) = spec.end_post_id {
-        manifest_prop(placer, &format!("{prefix}PostA"), post_id, start, yaw, 1.0);
-        manifest_prop(
-            placer,
-            &format!("{prefix}PostB"),
-            post_id,
-            Vector3::new(
-                start.x + dx * step * count as f32,
-                start.y,
-                start.z + dz * step * count as f32,
-            ),
-            yaw,
-            1.0,
+        if !openings.skip_tile(start.x, start.z, dir_x, dir_z) {
+            manifest_prop(placer, &format!("{prefix}PostA"), post_id, start, yaw, 1.0);
+        }
+        let end = Vector3::new(
+            start.x + dx * step * count as f32,
+            start.y,
+            start.z + dz * step * count as f32,
         );
+        if !openings.skip_tile(end.x, end.z, dir_x, dir_z) {
+            manifest_prop(placer, &format!("{prefix}PostB"), post_id, end, yaw, 1.0);
+        }
     }
 }
 
 pub(crate) fn build_fence_run(
     placer: &mut LandmarkPlacer<'_>,
+    openings: &KitWallOpenings,
     prefix: &str,
     start: Vector3,
     dir_x: f32,
     dir_z: f32,
     count: usize,
 ) {
-    build_tiled_run(placer, prefix, FENCE_TILE, start, dir_x, dir_z, count);
+    build_tiled_run(
+        placer, openings, prefix, FENCE_TILE, start, dir_x, dir_z, count,
+    );
 }
 
 pub(crate) fn build_fence_pen(
     placer: &mut LandmarkPlacer<'_>,
+    openings: &KitWallOpenings,
     prefix: &str,
     cols: usize,
     rows: usize,
@@ -666,7 +695,15 @@ pub(crate) fn build_fence_pen(
     let south = Vector3::new(-half_w, 0.0, half_d);
     if let Some(gate) = gate_col {
         if gate > 0 {
-            build_fence_run(placer, &format!("{prefix}S"), south, 1.0, 0.0, gate);
+            build_fence_run(
+                placer,
+                openings,
+                &format!("{prefix}S"),
+                south,
+                1.0,
+                0.0,
+                gate,
+            );
         }
         if gate < cols {
             let gate_x = south.x + step * (gate as f32 + 0.5);
@@ -683,6 +720,7 @@ pub(crate) fn build_fence_pen(
             let skip = step * (gate as f32 + 1.0);
             build_fence_run(
                 placer,
+                openings,
                 &format!("{prefix}Sg"),
                 Vector3::new(south.x + skip, south.y, south.z),
                 1.0,
@@ -691,10 +729,19 @@ pub(crate) fn build_fence_pen(
             );
         }
     } else {
-        build_fence_run(placer, &format!("{prefix}S"), south, 1.0, 0.0, cols);
+        build_fence_run(
+            placer,
+            openings,
+            &format!("{prefix}S"),
+            south,
+            1.0,
+            0.0,
+            cols,
+        );
     }
     build_fence_run(
         placer,
+        openings,
         &format!("{prefix}N"),
         Vector3::new(-half_w, 0.0, -half_d),
         1.0,
@@ -703,6 +750,7 @@ pub(crate) fn build_fence_pen(
     );
     build_fence_run(
         placer,
+        openings,
         &format!("{prefix}W"),
         Vector3::new(-half_w, 0.0, -half_d),
         0.0,
@@ -711,6 +759,7 @@ pub(crate) fn build_fence_pen(
     );
     build_fence_run(
         placer,
+        openings,
         &format!("{prefix}E"),
         Vector3::new(half_w, 0.0, -half_d),
         0.0,
@@ -721,18 +770,29 @@ pub(crate) fn build_fence_pen(
 
 pub(crate) fn build_stone_wall_run(
     placer: &mut LandmarkPlacer<'_>,
+    openings: &KitWallOpenings,
     prefix: &str,
     start: Vector3,
     dir_x: f32,
     dir_z: f32,
     count: usize,
 ) {
-    build_tiled_run(placer, prefix, STONE_WALL_TILE, start, dir_x, dir_z, count);
+    build_tiled_run(
+        placer,
+        openings,
+        prefix,
+        STONE_WALL_TILE,
+        start,
+        dir_x,
+        dir_z,
+        count,
+    );
 }
 
 /// `pp_stone_wall` tiles every six metres along local `+Z` (village lane walls).
 pub(crate) fn build_village_wall_run(
     placer: &mut LandmarkPlacer<'_>,
+    openings: &KitWallOpenings,
     prefix: &str,
     x: f32,
     z_start: f32,
@@ -743,14 +803,17 @@ pub(crate) fn build_village_wall_run(
     let mut index = 0usize;
     let mut z = z_start;
     while z < z_end - TILE_M * 0.25 {
-        manifest_prop(
-            placer,
-            &format!("{prefix}{index}"),
-            "pp_stone_wall",
-            Vector3::new(x, 0.0, z + TILE_M * 0.5),
-            WALL_YAW,
-            1.0,
-        );
+        let tile_z = z + TILE_M * 0.5;
+        if !openings.skip_tile(x, tile_z, 0.0, 1.0) {
+            manifest_prop(
+                placer,
+                &format!("{prefix}{index}"),
+                "pp_stone_wall",
+                Vector3::new(x, 0.0, tile_z),
+                WALL_YAW,
+                1.0,
+            );
+        }
         z += TILE_M;
         index += 1;
     }

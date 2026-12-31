@@ -819,6 +819,199 @@ def build_stone_wall(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
     return obj
 
 
+def _build_pierless_stone_wall(
+    mats: dict[str, bpy.types.Material],
+    asset_id: str,
+    mossy: bool,
+) -> bpy.types.Object:
+    """Drop-in 6.00 m pier-less dry-stone wall variant along glTF X (-3.00..+3.00 m)."""
+    mesh = bpy.data.meshes.new(asset_id)
+    obj = bpy.data.objects.new(asset_id, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mats["Stone"])
+    m_stone = 0
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    col = bm.loops.layers.color.new("Col")
+
+    c_root = (0.72, 0.74, 0.77, 1.0)
+    c_ground = (0.80, 0.86, 0.82, 1.0) if mossy else (0.83, 0.85, 0.88, 1.0)
+    c_mid = (0.91, 0.94, 0.92, 1.0) if mossy else (0.93, 0.94, 0.96, 1.0)
+    c_eave = (0.79, 0.83, 0.82, 1.0) if mossy else (0.80, 0.82, 0.85, 1.0)
+    c_cap_b = (0.90, 0.93, 0.92, 1.0) if mossy else (0.92, 0.93, 0.95, 1.0)
+    c_cap_t = (0.96, 0.99, 0.94, 1.0) if mossy else (1.00, 1.00, 1.00, 1.0)
+
+    x_stations = (-WALL_HALF_LEN, -2.00, -1.00, 0.00, 1.00, 2.00, WALL_HALF_LEN)
+    if mossy:
+        y_jitter_mid = (0.000, -0.018, 0.020, -0.016, 0.018, -0.014, 0.000)
+        y_jitter_top = (0.000, 0.012, -0.015, 0.014, -0.012, 0.010, 0.000)
+        z_top_offsets = (0.000, -0.008, -0.018, -0.032, -0.014, 0.004, 0.000)
+    else:
+        y_jitter_mid = (0.000, 0.014, -0.012, 0.015, -0.013, 0.012, 0.000)
+        y_jitter_top = (0.000, -0.008, 0.010, -0.009, 0.010, -0.008, 0.000)
+        z_top_offsets = (0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000)
+
+    z_profile = [
+        (WALL_ROOT_Z, 0.470, c_root, (0.0,) * 7, (0.0,) * 7),
+        (0.00, 0.425, c_ground, (0.0,) * 7, (0.0,) * 7),
+        (0.48, 0.388, c_mid, y_jitter_mid, (0.0,) * 7),
+        (WALL_BODY_TOP_Z, 0.340, c_eave, y_jitter_top, z_top_offsets),
+    ]
+
+    n_x = len(x_stations)
+    n_z = len(z_profile)
+    for side in (-1.0, 1.0):
+        for iz in range(n_z - 1):
+            z0, hy0, c0, j0, zo0 = z_profile[iz]
+            z1, hy1, c1, j1, zo1 = z_profile[iz + 1]
+            for ix in range(n_x - 1):
+                xa, xb = x_stations[ix], x_stations[ix + 1]
+                ya0 = side * (hy0 + j0[ix] * side)
+                yb0 = side * (hy0 + j0[ix + 1] * side)
+                ya1 = side * (hy1 + j1[ix] * side)
+                yb1 = side * (hy1 + j1[ix + 1] * side)
+                quad = (
+                    Vector((xa, ya0, z0 + zo0[ix])),
+                    Vector((xb, yb0, z0 + zo0[ix + 1])),
+                    Vector((xb, yb1, z1 + zo1[ix + 1])),
+                    Vector((xa, ya1, z1 + zo1[ix])),
+                )
+                add_face(
+                    bm, uv, col, quad, (0.0, side, 0.0), m_stone,
+                    colors=[c0, c0, c1, c1], uv_mode="stone",
+                )
+
+    for ix in range(n_x - 1):
+        xa, xb = x_stations[ix], x_stations[ix + 1]
+        hy_b = z_profile[0][1]
+        add_face(
+            bm, uv, col,
+            (
+                Vector((xa, -hy_b, WALL_ROOT_Z)),
+                Vector((xa, hy_b, WALL_ROOT_Z)),
+                Vector((xb, hy_b, WALL_ROOT_Z)),
+                Vector((xb, -hy_b, WALL_ROOT_Z)),
+            ),
+            (0.0, 0.0, -1.0), m_stone, colors=[c_root] * 4, uv_mode="stone",
+        )
+        hy_t = z_profile[-1][1]
+        ja, jb = y_jitter_top[ix], y_jitter_top[ix + 1]
+        za = WALL_BODY_TOP_Z + z_top_offsets[ix]
+        zb = WALL_BODY_TOP_Z + z_top_offsets[ix + 1]
+        add_face(
+            bm, uv, col,
+            (
+                Vector((xa, -(hy_t - ja), za)),
+                Vector((xb, -(hy_t - jb), zb)),
+                Vector((xb, hy_t + jb, zb)),
+                Vector((xa, hy_t + ja, za)),
+            ),
+            (0.0, 0.0, 1.0), m_stone, colors=[c_eave] * 4, uv_mode="stone",
+        )
+
+    for end_idx, x_sign in ((0, -1.0), (n_x - 1, 1.0)):
+        xe = x_stations[end_idx]
+        for iz in range(n_z - 1):
+            z0, hy0, c0, _, _ = z_profile[iz]
+            z1, hy1, c1, _, _ = z_profile[iz + 1]
+            pts = (
+                (Vector((xe, hy0, z0)), Vector((xe, -hy0, z0)), Vector((xe, -hy1, z1)), Vector((xe, hy1, z1)))
+                if x_sign < 0.0
+                else (Vector((xe, -hy0, z0)), Vector((xe, hy0, z0)), Vector((xe, hy1, z1)), Vector((xe, -hy1, z1)))
+            )
+            add_face(bm, uv, col, pts, (x_sign, 0.0, 0.0), m_stone, colors=[c0, c0, c1, c1], uv_mode="stone")
+
+    headers = (
+        [
+            (-2.12, -1.0, 0.48, 0.72, 0.26, 0.036, 0.92, 0.96, 0.90),
+            (-0.78,  1.0, 0.24, 0.48, 0.28, 0.036, 0.90, 0.94, 0.93),
+            ( 0.14, -1.0, 0.24, 0.48, 0.25, 0.035, 0.95, 0.96, 0.91),
+            ( 1.08,  1.0, 0.48, 0.72, 0.27, 0.038, 0.88, 0.93, 0.90),
+            ( 2.18, -1.0, 0.48, 0.72, 0.24, 0.034, 0.94, 0.95, 0.92),
+        ]
+        if mossy
+        else [
+            (-2.06, -1.0, 0.24, 0.48, 0.25, 0.032, 0.95, 0.95, 0.93),
+            (-0.92,  1.0, 0.48, 0.72, 0.27, 0.034, 0.90, 0.92, 0.96),
+            ( 0.36, -1.0, 0.48, 0.72, 0.26, 0.032, 0.97, 0.96, 0.93),
+            ( 1.84,  1.0, 0.24, 0.48, 0.25, 0.033, 0.92, 0.93, 0.96),
+        ]
+    )
+    for cx, side, z0, z1, hx, proud, rt, gt, bt in headers:
+        t_z = 0.5 * (z0 + z1) / WALL_BODY_TOP_Z
+        wall_hy = 0.425 + (0.340 - 0.425) * t_z
+        y_in = side * (wall_hy - 0.06)
+        y_out = side * (wall_hy + proud)
+        cy = 0.5 * (y_in + y_out)
+        hy = abs(y_out - y_in) * 0.5
+        cb = (0.82 * rt, 0.84 * gt, 0.87 * bt, 1.0)
+        ct = (0.98 * rt, 0.99 * gt, 1.00 * bt, 1.0)
+        add_frustum(
+            bm, uv, col, cx, cy, z0, z1,
+            hx, hy, hx * 0.86, hy * 0.80,
+            m_stone, cb, ct, uv_mode="carved",
+            skip_side=(2 if side < 0 else 0),
+        )
+
+    cap_specs = (
+        [
+            (-2.98, -2.32, 1.148, 0.382, 0.320, 0.94, 0.98, 0.92),
+            (-2.30, -1.62, 1.132, 0.386, 0.324, 0.98, 0.99, 0.95),
+            (-1.60, -0.96, 1.116, 0.378, 0.314, 0.90, 0.95, 0.92),
+            (-0.94, -0.26, 1.100, 0.376, 0.312, 0.92, 0.97, 0.90),
+            (-0.24,  0.42, 1.096, 0.378, 0.315, 0.96, 0.98, 0.92),
+            ( 0.44,  1.12, 1.122, 0.384, 0.322, 0.91, 0.96, 0.94),
+            ( 1.14,  1.84, 1.160, 0.388, 0.328, 0.99, 0.99, 0.95),
+            ( 1.86,  2.42, 1.142, 0.382, 0.320, 0.93, 0.97, 0.92),
+            ( 2.44,  2.98, 1.150, 0.382, 0.322, 0.96, 0.98, 0.94),
+        ]
+        if mossy
+        else [
+            (-2.98, -2.34, 1.146, 0.382, 0.320, 0.97, 0.96, 0.94),
+            (-2.32, -1.64, 1.160, 0.388, 0.328, 1.00, 1.00, 1.00),
+            (-1.62, -0.96, 1.138, 0.378, 0.316, 0.92, 0.94, 0.97),
+            (-0.94, -0.26, 1.164, 0.390, 0.332, 0.99, 0.98, 0.96),
+            (-0.24,  0.44, 1.142, 0.380, 0.318, 0.93, 0.95, 0.98),
+            ( 0.46,  1.14, 1.158, 0.386, 0.328, 1.00, 0.99, 0.98),
+            ( 1.16,  1.82, 1.136, 0.378, 0.316, 0.91, 0.93, 0.96),
+            ( 1.84,  2.42, 1.156, 0.386, 0.326, 0.98, 0.98, 0.97),
+            ( 2.44,  2.98, 1.148, 0.382, 0.322, 0.95, 0.96, 0.98),
+        ]
+    )
+    for xa, xb, z_top, hy0, hy1, rt, gt, bt in cap_specs:
+        cx = 0.5 * (xa + xb)
+        hx0 = 0.5 * (xb - xa)
+        hx1 = hx0 - 0.030
+        cb = (c_cap_b[0] * rt, c_cap_b[1] * gt, c_cap_b[2] * bt, 1.0)
+        ct = (c_cap_t[0] * rt, c_cap_t[1] * gt, c_cap_t[2] * bt, 1.0)
+        add_frustum(
+            bm, uv, col, cx, 0.0,
+            WALL_BODY_TOP_Z - 0.055 if mossy else WALL_BODY_TOP_Z - 0.015,
+            z_top,
+            hx0, hy0, hx1, hy1,
+            m_stone, cb, ct, uv_mode="carved",
+            cap_bottom=True, cap_top=True,
+        )
+
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    if mesh.color_attributes:
+        mesh.color_attributes.active_color = mesh.color_attributes[0]
+        mesh.color_attributes.render_color_index = 0
+    return obj
+
+
+def build_stone_wall_continuous(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
+    return _build_pierless_stone_wall(mats, "pp_stone_wall_continuous", mossy=False)
+
+
+def build_stone_wall_mossy(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
+    return _build_pierless_stone_wall(mats, "pp_stone_wall_mossy", mossy=True)
+
+
 # ---------------------------------------------------------------------------
 # 2) pp_fountain — Carved Alpine Village Square Water Trough & Spout
 # ---------------------------------------------------------------------------
@@ -1305,6 +1498,21 @@ def verify_gltf(path: str, asset_id: str) -> dict:
         check_dir("pier_cap_tops", "Stone", lambda c: abs(c[0]) > 2.4 and c[1] > 1.29, axis=1, sign=1.0)
         check_dir("root_bottom", "Stone", lambda c: c[1] < WALL_ROOT_Z + 0.01, axis=1, sign=-1.0)
 
+    elif asset_id in ("pp_stone_wall_continuous", "pp_stone_wall_mossy"):
+        assert abs(mins[0] - (-3.00)) < 0.005 and abs(maxs[0] - 3.00) < 0.005, (
+            f"{asset_id} X bounds [{mins[0]:.4f}, {maxs[0]:.4f}] != [-3.0, +3.0]"
+        )
+        assert abs(mins[1] - WALL_ROOT_Z) < 0.01, f"{asset_id} root min Y={mins[1]}"
+        assert 1.12 <= maxs[1] <= 1.22, f"{asset_id} cap max Y={maxs[1]}"
+        assert 140 <= total_tris <= 420, f"{asset_id} tris={total_tris} outside 140..420"
+
+        check_dir("wall_front", "Stone", lambda c: abs(c[0]) < 2.8 and 0.1 < c[1] < 0.9 and c[2] > 0.30, axis=2, sign=1.0)
+        check_dir("wall_back", "Stone", lambda c: abs(c[0]) < 2.8 and 0.1 < c[1] < 0.9 and c[2] < -0.30, axis=2, sign=-1.0)
+        check_dir("capstone_tops", "Stone", lambda c: abs(c[0]) < 2.9 and c[1] > 1.08, axis=1, sign=1.0)
+        check_dir("left_end", "Stone", lambda c: c[0] < -2.99 and 0.1 < c[1] < 0.9, axis=0, sign=-1.0)
+        check_dir("right_end", "Stone", lambda c: c[0] > 2.99 and 0.1 < c[1] < 0.9, axis=0, sign=1.0)
+        check_dir("root_bottom", "Stone", lambda c: c[1] < WALL_ROOT_Z + 0.01, axis=1, sign=-1.0)
+
     elif asset_id == "pp_fountain":
         assert abs(mins[1] - FOUNT_ROOT_Z) < 0.01, f"fountain footing min Y={mins[1]}"
         assert 1.90 <= maxs[1] <= 2.02, f"fountain top max Y={maxs[1]} outside 1.90..2.02"
@@ -1484,30 +1692,93 @@ def clear_scene() -> None:
     bpy.ops.object.delete(use_global=False)
 
 
+def render_stone_wall_variants_preview(
+    wall_cont: bpy.types.Object,
+    wall_pier: bpy.types.Object,
+    wall_mossy: bpy.types.Object,
+) -> str:
+    """Cycles studio render of all 3 stone wall variants chained end-to-end (18 m run)."""
+    out_path = os.path.join(PREVIEW_DIR, "pp_stone_wall_variants.png")
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    for o in list(bpy.data.objects):
+        if o.type in ("CAMERA", "LIGHT") or o.name.startswith("Preview"):
+            bpy.data.objects.remove(o, do_unlink=True)
+    for o in list(bpy.data.objects):
+        o.hide_render = o not in (wall_cont, wall_pier, wall_mossy)
+
+    wall_cont.location = Vector((-6.0, 0.0, 0.0))
+    wall_pier.location = Vector((0.0, 0.0, 0.0))
+    wall_mossy.location = Vector((6.0, 0.0, 0.0))
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 640
+    scene.render.image_settings.file_format = "PNG"
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+
+    world = bpy.data.worlds.new("StoneWallVariantsWorld")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = (0.64, 0.78, 0.90, 1.0)
+        bg.inputs["Strength"].default_value = 0.85
+
+    sun_d = bpy.data.lights.new("SunSW", type="SUN")
+    sun_d.energy = 3.0
+    sun_d.color = (1.0, 0.96, 0.86)
+    sun_o = bpy.data.objects.new("SunSW", sun_d)
+    bpy.context.collection.objects.link(sun_o)
+    sun_o.rotation_euler = Vector((-0.52, 0.55, -0.65)).normalized().to_track_quat("-Z", "Y").to_euler()
+
+    bpy.ops.mesh.primitive_plane_add(size=60.0, location=(0.0, 0.0, 0.0))
+    ground = bpy.context.active_object
+    ground.name = "PreviewGroundSW"
+    ground.data.materials.append(_make_simple_mat("AlpineMeadowSW", (0.28, 0.44, 0.24, 1.0)))
+
+    cam_d = bpy.data.cameras.new("CamSW")
+    cam_d.lens = 36.0
+    cam_o = bpy.data.objects.new("CamSW", cam_d)
+    bpy.context.collection.objects.link(cam_o)
+    scene.camera = cam_o
+    _aim_camera(cam_o, Vector((-7.5, -13.5, 3.6)), Vector((0.0, 0.0, 0.55)))
+
+    scene.render.filepath = out_path
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    for w in (wall_cont, wall_pier, wall_mossy):
+        w.location = Vector((0.0, 0.0, 0.0))
+    return out_path
+
+
 def main() -> int:
     clear_scene()
-    tex_paths = generate_textures()
+    stone_tex = os.path.join(TEX_DIR, "village_props_stone.png")
+    accent_tex = os.path.join(TEX_DIR, "village_props_accent.png")
+    if os.path.isfile(stone_tex) and os.path.isfile(accent_tex):
+        tex_paths = {"stone": stone_tex, "accent": accent_tex}
+    else:
+        tex_paths = generate_textures()
     mats = {
         "Stone": make_material("Stone", tex_paths["stone"]),
         "Accent": make_material("Accent", tex_paths["accent"]),
     }
 
     wall = build_stone_wall(mats)
+    wall_cont = build_stone_wall_continuous(mats)
+    wall_mossy = build_stone_wall_mossy(mats)
     fountain = build_fountain(mats)
 
     specs = [
-        (
-            wall,
-            "pp_stone_wall",
-            "village_prop",
-            "Modular 6.0 m alpine dry-stone roadside wall along glTF X (-3.0..+3.0 m). Battered granite body (0.85 m base tapering to 0.68 m top, 1.15 m height with 7 chunky faceted coping capstones and projecting header stones) flanked by two proud 1.30 m chamfered stone end piers with beveled pyramidal caps. Buried stone foundation extends to glTF Y = -1.20 m so segments never float on sloped village lanes. Keep origin_at_base = false, lift_m = 0.0.",
-        ),
-        (
-            fountain,
-            "pp_fountain",
-            "village_prop",
-            "Carved Swiss/Tyrolean alpine village square granite water trough (~2.60 m x 1.50 m, 0.85 m rim height) with recessed glacier-teal stylized matte water basin (#5BA4BA) and splash ripple, flanked by a 1.95 m chamfered stone fountain pillar with beveled cap, sun-gold finial (#FFD166), forged-iron (#28354A) collar, curved spout + under-brace, and subtle faceted parabolic water arc. Buried stone footing extends to glTF Y = -0.80 m. Keep origin_at_base = false, lift_m = 0.0.",
-        ),
+        (wall, "pp_stone_wall", "village_prop", "6 m tileable stone wall module (twin-pier accent). tools/models/pp_village_props.py."),
+        (wall_cont, "pp_stone_wall_continuous", "village_prop", "Drop-in 6 m pier-less continuous dry-stone variant of pp_stone_wall. tools/models/pp_village_props.py."),
+        (wall_mossy, "pp_stone_wall_mossy", "village_prop", "Drop-in 6 m pier-less weathered mossy variant of pp_stone_wall. tools/models/pp_village_props.py."),
+        (fountain, "pp_fountain", "village_prop", "Alpine village square stone water trough and fountain pillar. tools/models/pp_village_props.py."),
     ]
 
     manifest_entries = []
@@ -1519,36 +1790,10 @@ def main() -> int:
             f"aabb_min={info['aabb_min_m']} aabb_size={info['aabb_size_m']} "
             f"footprint_r={info['footprint_radius_m']} c0=[{info['c0_min']}, {info['c0_max']}]"
         )
-        manifest_entries.append(
-            {
-                "id": asset_id,
-                "pack": "penguin-pass",
-                "kind": kind,
-                "path": f"res://assets/penguin-pass/models/{asset_id}.gltf",
-                "license": "CC0-1.0",
-                "triangles": info["triangles"],
-                "height_m": info["height_m"],
-                "footprint_radius_m": info["footprint_radius_m"],
-                "origin_at_base": False,
-                "lift_m": 0.0,
-                "up_axis": "Y",
-                "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-                "material_count": info["material_count"],
-                "mesh_count": 1,
-                "alpha_cutout": False,
-                "vertex_color": True,
-                "vertex_color_use_as_albedo": False,
-                "aabb_min_m": info["aabb_min_m"],
-                "aabb_size_m": info["aabb_size_m"],
-                "surfaces": info["surfaces"],
-                "notes": notes,
-            }
-        )
+        manifest_entries.append((asset_id, info))
 
-    render_preview(wall, fountain)
-
-    print("\n--- MANIFEST ENTRIES ---")
-    print(json.dumps(manifest_entries, indent=2))
+    preview = render_stone_wall_variants_preview(wall_cont, wall, wall_mossy)
+    print(f"PREVIEW: {preview}")
     print("PP_VILLAGE_PROPS_OK")
     return 0
 

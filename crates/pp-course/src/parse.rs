@@ -272,6 +272,8 @@ struct CourseFile {
     arcade: Option<bool>,
     #[serde(default)]
     horizon_bearing_rad: Option<f32>,
+    #[serde(default)]
+    road_wear: Option<u8>,
     start: StartFile,
     segments: Vec<SegmentFile>,
     #[serde(default)]
@@ -457,11 +459,13 @@ struct CrossingFile {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct CourseRiverFile {
-    id: String,
-    width_m: f32,
-    depth_m: f32,
-    points: Vec<RiverPoint>,
+pub(crate) struct CourseRiverFile {
+    pub(crate) id: String,
+    pub(crate) width_m: f32,
+    pub(crate) depth_m: f32,
+    #[serde(default)]
+    pub(crate) valley_width_m: f32,
+    pub(crate) points: Vec<RiverPoint>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -521,6 +525,11 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
     {
         return Err(CourseError::new("horizon_bearing_rad must be finite"));
     }
+    if let Some(wear) = file.road_wear
+        && !(1..=10).contains(&wear)
+    {
+        return Err(CourseError::new("road_wear must be between 1 and 10"));
+    }
     if let Some(wy) = file.water_table_y
         && !wy.is_finite()
     {
@@ -542,6 +551,7 @@ pub(crate) fn parse_course(data: &str) -> Result<Course, CourseError> {
         bots,
         arcade,
         horizon_bearing_rad: file.horizon_bearing_rad,
+        road_wear: file.road_wear,
         catalog,
         records_key,
         badge_id,
@@ -1207,7 +1217,7 @@ fn parse_crossings(file: &[CrossingFile], lap_length_m: f64) -> Result<Vec<Cross
     Ok(crossings)
 }
 
-fn parse_rivers(file: &[CourseRiverFile]) -> Result<Vec<CourseRiver>, CourseError> {
+pub(crate) fn parse_rivers(file: &[CourseRiverFile]) -> Result<Vec<CourseRiver>, CourseError> {
     let mut rivers = Vec::with_capacity(file.len());
     for (index, entry) in file.iter().enumerate() {
         let id = entry.id.trim();
@@ -1226,6 +1236,11 @@ fn parse_rivers(file: &[CourseRiverFile]) -> Result<Vec<CourseRiver>, CourseErro
                 "river {index} depth_m must be finite and positive"
             )));
         }
+        if !entry.valley_width_m.is_finite() || entry.valley_width_m < 0.0 {
+            return Err(CourseError::new(format!(
+                "river {index} valley_width_m must be finite and non-negative"
+            )));
+        }
         if entry.points.len() < 2 {
             return Err(CourseError::new(format!(
                 "river {index} needs at least two points"
@@ -1242,6 +1257,7 @@ fn parse_rivers(file: &[CourseRiverFile]) -> Result<Vec<CourseRiver>, CourseErro
             id: id.to_owned(),
             width_m: entry.width_m,
             depth_m: entry.depth_m,
+            valley_width_m: entry.valley_width_m,
             points: entry.points.clone(),
         });
     }

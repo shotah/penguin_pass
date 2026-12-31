@@ -141,6 +141,25 @@
       "notes": "Plain dark asphalt, no painted lane lines. Native sample is 2.08 m."
     },
     {
+      "id": "road_asphalt_stamps",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_asphalt_stamps.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_asphalt_stamps.png",
+        "normal": "res://assets/penguin-pass/textures/road_asphalt_stamps_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 12.0,
+      "notes": "2x2 road wear stamp atlas (skid tracks, crack web, repair patch, tar snakes) placed sparsely once every 500 m to 1.5 km."
+    },
+    {
       "id": "road_brick",
       "pack": "penguin-pass",
       "kind": "road_texture",
@@ -213,6 +232,24 @@
       "tile_m": 3.5
     },
     {
+      "id": "road_salt",
+      "pack": "penguin-pass",
+      "kind": "road_texture",
+      "path": "res://assets/penguin-pass/textures/road_salt.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/road_salt.png",
+        "normal": "res://assets/penguin-pass/textures/road_salt_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 4.0
+    },
+    {
       "id": "sky_morning",
       "pack": "polyhaven",
       "kind": "sky",
@@ -260,6 +297,82 @@
       },
       "normal_space": "opengl",
       "tile_m": 2.0
+    },
+    {
+      "id": "cliff_granite",
+      "pack": "penguin-pass",
+      "kind": "ground_texture",
+      "path": "res://assets/penguin-pass/textures/cliff_granite.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/cliff_granite.png",
+        "normal": "res://assets/penguin-pass/textures/cliff_granite_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 14.0,
+      "notes": "Stylized cleaved alpine granite cliff albedo + OpenGL normal map for triplanar terrain cliffs. tools/models/pp_cliff_textures.py."
+    },
+    {
+      "id": "cliff_sandstone",
+      "pack": "penguin-pass",
+      "kind": "ground_texture",
+      "path": "res://assets/penguin-pass/textures/cliff_sandstone.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/cliff_sandstone.png",
+        "normal": "res://assets/penguin-pass/textures/cliff_sandstone_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 14.0,
+      "notes": "Stylized stratified desert sandstone cliff albedo + OpenGL normal map for triplanar terrain cliffs. tools/models/pp_cliff_textures.py."
+    },
+    {
+      "id": "cliff_karst",
+      "pack": "penguin-pass",
+      "kind": "ground_texture",
+      "path": "res://assets/penguin-pass/textures/cliff_karst.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/cliff_karst.png",
+        "normal": "res://assets/penguin-pass/textures/cliff_karst_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 14.0,
+      "notes": "Stylized fluted tropical karst cliff albedo + OpenGL normal map for triplanar terrain cliffs. tools/models/pp_cliff_textures.py."
+    },
+    {
+      "id": "cliff_basalt",
+      "pack": "penguin-pass",
+      "kind": "ground_texture",
+      "path": "res://assets/penguin-pass/textures/cliff_basalt.png",
+      "license": "CC0-1.0",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "maps": {
+        "albedo": "res://assets/penguin-pass/textures/cliff_basalt.png",
+        "normal": "res://assets/penguin-pass/textures/cliff_basalt_normal.png",
+        "roughness": ""
+      },
+      "normal_space": "opengl",
+      "tile_m": 14.0,
+      "notes": "Stylized columnar volcanic basalt cliff albedo + OpenGL normal map for triplanar terrain cliffs. tools/models/pp_cliff_textures.py."
     }
   ]
 }

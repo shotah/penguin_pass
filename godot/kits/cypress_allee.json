@@ -1,0 +1,12 @@
+{
+  "id": "cypress_allee",
+  "clearance_m": 3.2,
+  "props": [
+    { "name": "CypressL0", "id": "pp_cypress_1", "x": -4.2, "y": 0.0, "z": -7.5, "yaw": 0.05, "scale": 1.04 },
+    { "name": "CypressR0", "id": "pp_cypress_2", "x": 4.2, "y": 0.0, "z": -6.8, "yaw": 0.22, "scale": 1.02 },
+    { "name": "CypressL1", "id": "pp_cypress_2", "x": -4.0, "y": 0.0, "z": 0.0, "yaw": 0.14, "scale": 1.0 },
+    { "name": "CypressR1", "id": "pp_cypress_1", "x": 4.0, "y": 0.0, "z": 0.6, "yaw": 0.30, "scale": 1.02 },
+    { "name": "CypressL2", "id": "pp_cypress_1", "x": -3.8, "y": 0.0, "z": 7.4, "yaw": 0.08, "scale": 1.06 },
+    { "name": "CypressR2", "id": "pp_cypress_2", "x": 3.8, "y": 0.0, "z": 7.9, "yaw": 0.26, "scale": 1.0 }
+  ]
+}

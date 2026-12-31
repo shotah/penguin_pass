@@ -502,7 +502,111 @@
       "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "notes": "8 m tileable stone quay wall segment along glTF X. tools/models/pp_quay_wall.py."
+      "weight": 1,
+      "allow_flip_180": false,
+      "notes": "8 m tileable stone quay wall segment (twin mooring piers accent) along glTF X. tools/models/pp_quay_wall.py."
+    },
+    {
+      "id": "pp_quay_wall_railing",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_quay_wall_railing.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_quay_wall",
+      "weight": 5,
+      "allow_flip_180": false,
+      "triangles": 1414,
+      "height_m": 4.05,
+      "footprint_radius_m": 4.133,
+      "aabb_min_m": [
+        -4,
+        -3,
+        -1.04
+      ],
+      "aabb_size_m": [
+        8,
+        4.05,
+        1.74
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "QuayStone",
+          "triangles": 290,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "QuayIron",
+          "triangles": 1124,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in 8 m pier-less continuous iron railing variant of pp_quay_wall along glTF X. tools/models/pp_quay_wall.py."
+    },
+    {
+      "id": "pp_quay_wall_bollard",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_quay_wall_bollard.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_quay_wall",
+      "weight": 2,
+      "allow_flip_180": false,
+      "triangles": 1412,
+      "height_m": 4.05,
+      "footprint_radius_m": 4.133,
+      "aabb_min_m": [
+        -4,
+        -3,
+        -1.04
+      ],
+      "aabb_size_m": [
+        8,
+        4.05,
+        1.74
+      ],
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "surfaces": [
+        {
+          "material": "QuayStone",
+          "triangles": 290,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "QuayIron",
+          "triangles": 1122,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in 8 m harbour mooring bollard notch variant of pp_quay_wall along glTF X. tools/models/pp_quay_wall.py."
     },
     {
       "id": "pp_shop_bakery",

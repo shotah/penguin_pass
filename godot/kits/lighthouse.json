@@ -1,0 +1,20 @@
+{
+  "id": "lighthouse",
+  "pad_radius_m": 14.0,
+  "clearance_m": 7.5,
+  "props": [
+    { "name": "Lighthouse", "id": "pp_lighthouse", "x": 0.0, "y": 0.0, "z": 14.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "FlankRockL", "id": "pp_headland_rock_a", "x": -9.5, "y": 0.0, "z": 11.0, "yaw": 0.55, "scale": 1.05 },
+    { "name": "FlankRockR", "id": "pp_headland_rock_b", "x": 9.2, "y": 0.0, "z": 10.2, "yaw": 1.45, "scale": 1.0 },
+    { "name": "CliffCrease", "id": "pp_cliff_coast_a", "x": -5.5, "y": 0.0, "z": 21.0, "yaw": 0.15, "scale": 0.92 },
+    { "name": "ParapetWallL", "id": "pp_seawall", "x": -8.2, "y": 0.0, "z": 7.2, "yaw": 0.0, "scale": 0.72 },
+    { "name": "ParapetWallR", "id": "pp_seawall", "x": 8.2, "y": 0.0, "z": 7.2, "yaw": 0.0, "scale": 0.72 },
+    { "name": "CrestGrassL", "id": "pp_dune_grass_b", "x": -6.2, "y": 0.0, "z": 6.4, "yaw": 0.05, "scale": 1.05 },
+    { "name": "CrestGrassR", "id": "pp_dune_grass_c", "x": 6.4, "y": 0.0, "z": 6.2, "yaw": -0.06, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "CrestPullout", "cobble": true, "width_m": 4.4, "x": 0.0, "y": 0.0, "z": -3.5, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "paving_prop", "name": "OverlookDeckL", "id": "pp_coast_quay_deck", "x": -5.0, "y": -0.02, "z": 4.2, "yaw": 0.0, "scale": 1.0 },
+    { "op": "paving_prop", "name": "OverlookDeckR", "id": "pp_coast_quay_deck", "x": 5.0, "y": -0.02, "z": 4.2, "yaw": 0.0, "scale": 1.0 }
+  ]
+}

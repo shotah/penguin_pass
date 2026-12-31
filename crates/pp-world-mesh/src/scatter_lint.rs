@@ -93,6 +93,7 @@ mod tests {
             include_str!("../../../godot/routes/tuning_loop/route.json"),
             include_str!("../../../godot/routes/redrock_caldera/route.json"),
             include_str!("../../../godot/routes/welcome_to_the_jungle/route.json"),
+            include_str!("../../../godot/routes/tidewater_headland/route.json"),
         ];
         for json in routes {
             let course = load_route(json);
@@ -181,9 +182,10 @@ mod tests {
         ));
         let mut theme =
             Theme::parse(include_str!("../../../godot/themes/jungle.json")).expect("jungle theme");
+        let valley_cutoff = course.elevation_at(0.0) + 10.0;
         for layer in &mut theme.scatter {
-            if layer.min_road_m < ROADSIDE_MAX_MIN_ROAD_M && layer.altitude[0] < 0.0 {
-                layer.altitude[0] = -40.0;
+            if layer.min_road_m < ROADSIDE_MAX_MIN_ROAD_M && layer.altitude[0] < valley_cutoff {
+                layer.altitude[0] = valley_cutoff;
             }
         }
         let findings = lint_scatter_altitude_with_theme(&course, &theme);

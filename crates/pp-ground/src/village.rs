@@ -297,6 +297,7 @@ mod tests {
             id: "town_creek".to_owned(),
             width_m: 28.0,
             depth_m: 5.0,
+            valley_width_m: 0.0,
             points: vec![
                 RiverPoint {
                     x: 180.0,

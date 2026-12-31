@@ -8,13 +8,12 @@ use godot::prelude::*;
 use pp_course::{Course, CrowdDensity};
 use pp_world::{
     ClimbCueKind, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant, GroundPlan,
-    PlacedLandmark, plan_climb_cues, sustained_climb_spans,
+    PlacedLandmark, fan_spot_is_dry, plan_climb_cues, roadside_fan_spot, sustained_climb_spans,
 };
 
 use super::terrain::{Field, drawn_terrain_y};
 
 use crate::assets::{Catalog, NamedPart, PartProp};
-use crate::road::flat_right;
 use crate::theme::Theme;
 use crate::world::terrain::crossing_travel_spans;
 
@@ -729,8 +728,11 @@ pub(crate) fn spawn_village_crowd(
         if !super::landmarks::child_clears_road(field, wx, wz, 0.8) {
             continue;
         }
-        let ly =
-            drawn_terrain_y(field, ground_plan, wx, wz, trail) - FAN_SOLE_SINK_M - site.ground_y;
+        let ground_y = drawn_terrain_y(field, ground_plan, wx, wz, trail);
+        if !fan_spot_is_dry(field, wx, wz, ground_y) {
+            continue;
+        }
+        let ly = ground_y - FAN_SOLE_SINK_M - site.ground_y;
         // Face inward toward the central lane and fountain at (0, 4).
         let target_z = lz * 0.5 + 2.0;
         let dx = -lx;
@@ -771,7 +773,11 @@ pub(crate) fn spawn_finish_arch_crowd(
     for &(lx, lz) in &SPOTS {
         let wx = arch_origin.x + arch_right.x * lx - arch_forward.x * lz;
         let wz = arch_origin.z + arch_right.z * lx - arch_forward.z * lz;
-        let world_y = drawn_terrain_y(field, ground_plan, wx, wz, trail) - FAN_SOLE_SINK_M;
+        let ground_y = drawn_terrain_y(field, ground_plan, wx, wz, trail);
+        if !fan_spot_is_dry(field, wx, wz, ground_y) {
+            continue;
+        }
+        let world_y = ground_y - FAN_SOLE_SINK_M;
         let ly = world_y - arch_origin.y;
         let dx = -lx;
         let dz = -lz;
@@ -815,31 +821,20 @@ fn try_roadside_fan(
         return None;
     }
 
+    let [wx, ground_y, wz] = roadside_fan_spot(
+        course,
+        field,
+        dist,
+        side,
+        lateral,
+        min_road_dist,
+        max_slope,
+        |x, z| drawn_terrain_y(field, ground_plan, x, z, trail),
+    )?;
+
     let pos = course.position_at(dist);
-    let tan = course.tangent_at(dist);
-    let flat_fwd = Vector3::new(tan[0], 0.0, tan[2]);
-    let fwd = if flat_fwd.length_squared() > 1.0e-8 {
-        flat_fwd.normalized()
-    } else {
-        Vector3::FORWARD
-    };
-    let right = flat_right(fwd);
-
-    let wx = pos[0] + right.x * side * lateral;
-    let wz = pos[2] + right.z * side * lateral;
-
-    if field.road_segment_distance(wx, wz) < min_road_dist {
-        return None;
-    }
-    if field.branch_road_distance(wx, wz) < 5.5 {
-        return None;
-    }
-    if ground_slope(field, wx, wz) > max_slope {
-        return None;
-    }
-
-    let wy = drawn_terrain_y(field, ground_plan, wx, wz, trail) - FAN_SOLE_SINK_M;
-    let climate = CrowdClimate::for_theme(theme, wy + FAN_SOLE_SINK_M);
+    let wy = ground_y - FAN_SOLE_SINK_M;
+    let climate = CrowdClimate::for_theme(theme, ground_y);
     let dx = pos[0] - wx;
     let dz = pos[2] - wz;
     let base_yaw_rad = (-dx).atan2(-dz) + rng.range_f32(-0.22, 0.22);
@@ -877,13 +872,6 @@ fn make_fan_placement(
         style,
         phase_offset,
     }
-}
-
-fn ground_slope(field: &Field, wx: f32, wz: f32) -> f32 {
-    const STEP_M: f32 = 0.8;
-    let hx = (field.height(wx + STEP_M, wz) - field.height(wx - STEP_M, wz)) / (2.0 * STEP_M);
-    let hz = (field.height(wx, wz + STEP_M) - field.height(wx, wz - STEP_M)) / (2.0 * STEP_M);
-    (hx * hx + hz * hz).sqrt()
 }
 
 fn in_crossing(dist: f64, spans: &[(f64, f64)]) -> bool {

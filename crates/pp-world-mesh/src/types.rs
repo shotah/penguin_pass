@@ -62,6 +62,7 @@ pub enum RoadRunKind {
     Brick,
     RoadGravel,
     RoadDirt,
+    RoadSalt,
     TrailGravel,
     TrailDirt,
     TrailPlank,

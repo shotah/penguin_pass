@@ -1,0 +1,15 @@
+{
+  "id": "vineyard_winery",
+  "pad_radius_m": 12.0,
+  "props": [
+    { "name": "Winery", "id": "pp_vineyard_winery", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.2, "scale": 1.0 },
+    { "name": "CypressE", "id": "pp_cypress_1", "x": 8.6, "y": 0.0, "z": 3.8, "yaw": 0.55, "scale": 1.02 },
+    { "name": "CypressW", "id": "pp_cypress_2", "x": -8.2, "y": 0.0, "z": 4.2, "yaw": 1.95, "scale": 0.98 },
+    { "name": "VineYardRowA", "id": "pp_vine_row", "x": -5.5, "y": 0.0, "z": 7.6, "yaw": 0.2, "scale": 1.0 },
+    { "name": "VineYardRowB", "id": "pp_vine_row", "x": 2.0, "y": 0.0, "z": 8.8, "yaw": 0.2, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "WineryDrive", "cobble": false, "width_m": 3.8, "x": 0.0, "y": 0.0, "z": -4.8 },
+    { "op": "stone_wall_run", "name": "TerraceWall", "x": -9.5, "y": 0.0, "z": -5.0, "dir_x": 0.0, "dir_z": 1.0, "count": 3 }
+  ]
+}

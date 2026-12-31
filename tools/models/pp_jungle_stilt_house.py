@@ -8,7 +8,7 @@ Wave 7 (first): authors three shared tropical architecture textures
 and exports `godot/assets/penguin-pass/models/pp_jungle_stilt_house.gltf` (+ `.bin`).
 
 Visual style: Stylized Graphic Travel-Poster (`docs/art-direction.md`,
-`docs/jungle-kit.md`, `docs/blender-assets.md`, `docs/img/art/concept-jungle-golden.jpg`).
+`docs/courses/jungle-kit.md`, `docs/blender-assets.md`, `docs/img/art/concept-jungle-golden.jpg`).
 
 Structural contract (Blender Z-up, 1 unit = 1 m):
 - Front verandah, doorway & entrance staircase face Blender `+Y` -> glTF `-Z` (`export_yup=True`).

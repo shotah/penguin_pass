@@ -1145,7 +1145,7 @@ def render_previews(
     scene.world = world
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        # Luminous seafoam-teal tropical sky matching docs/jungle-kit.md
+        # Luminous seafoam-teal tropical sky matching docs/courses/jungle-kit.md
         bg.inputs[0].default_value = (0.46, 0.72, 0.64, 1.0)
         bg.inputs[1].default_value = 0.88
 

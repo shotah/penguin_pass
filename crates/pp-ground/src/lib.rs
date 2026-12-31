@@ -32,7 +32,7 @@ pub use cliff::{CLIFF_ALONG_TAPER_M, CLIFF_SLOPE_LIMIT};
 pub use ground::{
     Border, GroundPlan, GroundVertex, PlannedChunk, PlannedFar, SKIRT_M, Skirt, plan,
 };
-pub use heightfield::{Cliff, Field, GalleryMound, GroundNotch, Slope};
+pub use heightfield::{Cliff, Field, GalleryMound, GroundNotch, Slope, TunnelPortal};
 pub use relief::{
     BANK_TAN, BASE_MAP_DATUM_M, FLAT_M, ROAD_BED_CLEARANCE_M, Relief, base_map_height,
     base_map_height_directed, compose, compose_directed, directed_sidehill_m, land_height,

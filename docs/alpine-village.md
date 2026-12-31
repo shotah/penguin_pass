@@ -72,8 +72,8 @@ reviewed, and iterated independently.
   - `pp_church` anchors the village square beside the road so its spire acts as
     a spatial reference from the upper switchbacks.
   - `pp_house_1` and `pp_house_2` line both sides of the village lane with varied
-    rotations and `pp_stone_wall` roadside garden borders, plus `pp_fountain` in
-    the small plaza.
+    rotations and `pp_stone_wall` roadside garden borders (runtime openings in
+    front of each house door), plus `pp_fountain` in the small plaza.
   - `pp_farmhouse` and `pp_winery` sit on the sunny valley outskirts & lower
     foothill terraces just before the climb kicks up and along the fast valley
     sprint return.

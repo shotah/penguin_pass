@@ -11,6 +11,9 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::animals::{AnimalSpecies, ObstacleDisc};
+pub use crate::kit_wall_skip::{
+    KitWallAssetMeta, KitWallOpenings, ShippedDoorMeta, is_door_building, is_kit_door_landmark,
+};
 
 /// Tiled fence or wall segments referenced by [`KitOp::TiledRun`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

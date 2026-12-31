@@ -350,7 +350,10 @@ After an OpenBikeControl press the chips switch to that remote:
 already show.
 
 Multi-line HUD cards—the climb/sprint panel, finish card, and workout
-card—use the 12 px console corner radius. The powerup slot right-aligns
+card—use the 12 px console corner radius. A stored segment record also
+starts a three-second camera-space PR celebration (confetti plus spinning
+3D emblem) that sits above the rider and below the finish card; it does
+not replace the finish card. The powerup slot right-aligns
 to x 1248 on the bottom chip row above the console.
 
 The menu chip takes a left click and opens the pause menu; the pointer is a hand on that chip; the rest of the console ignores the pointer.
@@ -860,9 +863,15 @@ Two panels from y 92 to 716: list x 64, width 456; preview x 544, width
 On a keyboard the seed can be typed directly. The same distance,
 terrain, and seed always build the same route, and the panel says so.
 
+**Direction** is the first course-picker row, always available while the
+catalog list is showing, including when **Endless Road** is focused. Open
+roads still never reverse. Accept, left, and right on **Direction** flip
+**Forward** and **Reverse**. Opening the picker still focuses the current
+course, not **Direction**. **Direction** is pinned at the top of the left
+list and stays visible while the course cards scroll.
+
 **Endless Road** rows use `Endless · … m up · … %` on the list instead of
-a lap distance. The map and profile still preview the first 10 km. While
-that row is focused the Direction row is hidden; open roads never reverse.
+a lap distance. The map and profile still preview the first 10 km.
 
 Course names on the left list use the full built-in title at 32 px; trailing
 facts on the same row may ellipsize when space is tight, never the name.

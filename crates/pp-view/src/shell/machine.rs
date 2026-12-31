@@ -4,7 +4,8 @@ use crate::cursor::{ListIndexMoveMode, move_list_index};
 use crate::menu::{Action, Command, MenuState, Snapshot};
 
 use super::rows::{
-    GENERATOR_FIELDS, PauseRow, TitleEntry, TitleGroup, TitleRow, course_picker_row_count,
+    GENERATOR_FIELDS, PauseRow, TitleEntry, TitleGroup, TitleRow, course_picker_catalog_index,
+    course_picker_is_direction_row, course_picker_row_count, course_picker_view_index,
     disclosure_row, generator_field_row, indent_row, pause_detail, pause_row_count,
     pause_row_kinds, pause_rows, row, title_entry_for_label, visible_title_entries,
 };
@@ -219,7 +220,7 @@ impl Shell {
 
     /// Focus row and direction when opening the course list.
     pub fn open_course_picker(&mut self, index: usize, reversed: bool) {
-        self.course_index = index;
+        self.course_index = course_picker_view_index(index);
         self.course_reversed = reversed;
         self.course_generator_editing = false;
         self.generator_draft = None;
@@ -589,35 +590,36 @@ impl Shell {
                         &detail,
                     )
                 } else {
-                    let mut rows: Vec<ShellRow> = courses
-                        .iter()
-                        .map(|card| row(&card.name, &course_card_facts(card)))
-                        .collect();
-                    let direction_at = rows.len();
-                    rows.push(row(
+                    let mut rows: Vec<ShellRow> = vec![row(
                         "Direction",
                         if self.course_reversed {
                             "Reverse"
                         } else {
                             "Forward"
                         },
-                    ));
+                    )];
+                    rows.extend(
+                        courses
+                            .iter()
+                            .map(|card| row(&card.name, &course_card_facts(card))),
+                    );
+                    let focused = course_picker_catalog_index(self.course_index);
                     let detail = if courses.is_empty() {
                         "Building course…".to_owned()
-                    } else if self.course_index >= direction_at {
+                    } else if course_picker_is_direction_row(self.course_index) {
                         "Left, right, or accept flips direction for your next pick.".to_owned()
-                    } else if courses
-                        .get(self.course_index)
+                    } else if focused
+                        .and_then(|index| courses.get(index))
                         .is_some_and(|card| card.generator)
                     {
                         "Accept opens terrain, theme, distance, and seed. Open road and built-in loops start directly.".to_owned()
-                    } else if courses
-                        .get(self.course_index)
+                    } else if focused
+                        .and_then(|index| courses.get(index))
                         .is_some_and(|card| card.endless)
                     {
                         "Left or right makes a new route. Open road rides forward only. Accept starts it.".to_owned()
-                    } else if courses
-                        .get(self.course_index)
+                    } else if focused
+                        .and_then(|index| courses.get(index))
                         .is_some_and(|card| card.rerollable)
                     {
                         "Left or right makes a new route. Accept starts it.".to_owned()
@@ -1113,8 +1115,7 @@ impl Shell {
         if self.course_generator_editing {
             return self.generator_command(command, fresh);
         }
-        // `courses` is the catalog. Direction is always the last row.
-        let count = courses.len();
+        // `courses` is the catalog. Direction is always the first row.
         let total = course_picker_row_count(courses, false);
         if self.course_index >= total {
             self.course_index = total.saturating_sub(1);
@@ -1127,26 +1128,32 @@ impl Shell {
             }
             Command::Accept => {
                 let index = self.course_index.min(total.saturating_sub(1));
-                if index == count {
+                if course_picker_is_direction_row(index) {
                     self.course_reversed = !self.course_reversed;
                     return ShellEffect::None;
                 }
-                if courses.get(index).is_some_and(|card| card.generator) {
-                    return ShellEffect::OpenGeneratorEditor(index);
+                let Some(catalog) = course_picker_catalog_index(index) else {
+                    return ShellEffect::None;
+                };
+                if courses.get(catalog).is_some_and(|card| card.generator) {
+                    return ShellEffect::OpenGeneratorEditor(catalog);
                 }
                 self.return_to_title();
-                return ShellEffect::PickCourse(index);
+                return ShellEffect::PickCourse(catalog);
             }
             Command::Left | Command::Right => {
                 let index = self.course_index.min(total.saturating_sub(1));
-                if index == count {
+                if course_picker_is_direction_row(index) {
                     if fresh {
                         self.course_reversed = !self.course_reversed;
                     }
                     return ShellEffect::None;
                 }
-                if courses.get(index).is_some_and(|card| card.rerollable) {
-                    return ShellEffect::Reroll(index);
+                let Some(catalog) = course_picker_catalog_index(index) else {
+                    return ShellEffect::None;
+                };
+                if courses.get(catalog).is_some_and(|card| card.rerollable) {
+                    return ShellEffect::Reroll(catalog);
                 }
             }
         }

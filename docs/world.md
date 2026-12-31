@@ -13,7 +13,10 @@ Landmark layouts live in [`godot/kits/`](../godot/kits/); Godot
 [`world/landmarks/`](../crates/pp-godot/src/world/landmarks) loads kits and
 runs `ops`. [`pp-view`](../crates/pp-view) (HUD, menus, camera numbers, and
 sound mix) depends on [`pp-theme`](../crates/pp-theme) for theme JSON on
-screens. Crate map: [AGENTS.md](../AGENTS.md).
+screens. Godot-free crates load a biome stem through
+[`Theme::from_stem`](../crates/pp-theme/src/load.rs); at runtime Godot still reads
+`res://themes/<name>.json` via [`theme.rs`](../crates/pp-godot/src/theme.rs).
+Crate map: [AGENTS.md](../AGENTS.md).
 
 The ride stands on one height function, `Field::height`. The shaping
 contract for cuts, fills, tunnels, cliffs, holes, and protected
@@ -120,7 +123,22 @@ and base ground colour (world-space noise synced with the terrain shader's
 roadside verge rather than tiled gravel); `gravel` and `off-road` fill the full
 tread with the matching
 CC0 stylized textures from `godot/assets/penguin-pass/textures/road_*.png`.
-Smooth pavement and gaps without a span still use the asphalt shader.
+Smooth pavement and gaps without a span use `road_asphalt.gdshader`: clean
+anti-tiled tarmac driven by a per-biome `1..=10` `road_wear` sun-baked scale
+(`godot/themes/<name>.json`, optionally overridden per course via `road_wear` in
+`route.json`; `1` = freshly laid dark blacktop with crisp paint, `5` =
+sun-washed mountain pass, `8` = bleached dusty highway, `10` = heavily sun-baked
+and cracked backroad). It pairs distance-faded normal relief (`asphalt_normal`),
+broad sun-weathering, wheel-track sheen, anti-aliased off-white lane markings, a
+biome-matched gravel/earth shoulder (`verge_color` and `verge_ground_color`
+synced with terrain Layer E), native `wetness` puddles, and lane-centered
+authored road-wear texture stamps (`road_asphalt_stamps.png` +
+`road_asphalt_stamps_normal.png`: car skid tracks, alligator crack web, tarmac
+repair patch, tar snakes) sized to one `2.35 m` traffic lane whose spacing
+scales smoothly with `road_wear` (~1.6 km at `1`, ~1 km / 500 m–1.5 km at `5`,
+~360 m at `10`). `road_stylized.gdshader` applies clean anti-tiling, subtle
+weathering, wheel-track wear, biome-matched verges, and native `wetness` across
+town cobble, brick, gravel, and dirt surfaces.
 On smooth asphalt only, `smoothed_road_bank_rad` tilts the ribbon cross-section
 from boxed `signed_curvature_at` samples (faded to level within 16 m of bridge
 crossings and 12 m of overhead galleries). The bank is then slew-limited to
@@ -186,7 +204,14 @@ Authored `rivers` on a course shape a grounded U-shaped channel into
 river so `water_y` sits at least `0.40 m` under adjacent uncut ground, carves
 the full `width_m` bed to `water_y − depth_m` as the lowest point in its
 corridor, and cuts banks smoothly down from natural relief without raising
-levees. Water does not flow uphill: each river is walked from its high inlet
+levees. By default (`valley_width_m: 0.0`), `Field::with_rivers` blends banks
+over a narrow `5–14 m` cut beyond each waterline edge; when a sloped
+mountain-valley river sets optional `valley_width_m > 0.0` (e.g. `40–80 m`),
+`Field::with_rivers` expands both `river_bounds` and the bank blend width to
+`max(default_bank_blend, valley_width_m)` so surrounding hillsides down-carve
+smoothly into a broad concave V/U valley envelope (strictly `height.min(...)`,
+with endpoint tapers and zero raised berms) while still protecting nearby road
+shoulders. Water does not flow uphill: each river is walked from its high inlet
 or source downstream, and resolved `water_y` stays monotonically
 non-increasing along the ribbon. A `water_table_y` lake is one flat surface;
 inlet rivers meet it at or above that elevation, outlet rivers leave at or
@@ -405,9 +430,22 @@ place the Redrock Caldera kit from the same manifest with buried skirts and
 `town-lamps`; `guardrail` stays on the steep-bend builder) is planned in
 `bake::plan_zone_furniture` and drawn as grouped `MultiMeshInstance3D` props under
 `ZoneFurniture`, respecting zone enclosure, crossings, galleries, river water,
-and landmark door clearance. Pastures, meadows, barns, and hay yards use wooden
+and landmark frontage clearance. `plan_zone_furniture` skips a verge piece when
+it sits on the same side of the road as a non-spanning landmark, lies between
+the asphalt and that site’s pin (closer to the road than the landmark), and its
+along-track distance is within the site’s `footprint_m`, with a small 5 m pin
+radius still clearing pieces that land on the pad itself; spanning ids (`arch`,
+`bunting`, `sandstone_arch`) do not open a gap. Pastures, meadows, barns, and hay yards use wooden
 fences (`pp_fence` + `pp_fence_post`), while village lanes and stone courtyards
-use `pp_stone_wall`. Alpine meadows/herds (`animals`, `meadow`, `herd`) and
+use `pp_stone_wall`. Kit `stone_wall_run`, `fence_run`, `tiled_run`, and
+`village_wall_run` ops still list every tile in JSON, but spawn and occupancy
+skip a tile when it sits in a door corridor in front of a kit building (Godot
+spawn reads manifest `building` / `hut` kinds from `Catalog`; occupancy and tests
+use shipped manifests under the repo with the same id fallbacks, and the corridor
+half-width is at least that prop's manifest `footprint_radius_m`, including tile
+module overlap for roadside fences) or overlaps a
+`connect_road`, `connecting_road`, or `road_edge_road` driveway ribbon, so garden
+walls stay intact while doors and driveways reach the lane. Alpine meadows/herds (`animals`, `meadow`, `herd`) and
 farmland pastures, barns, farmsteads, and hay yards spawn live animated herds
 (`pp_world::Herd` driving `PastureHerd` nodes with `pp_cow_holstein`,
 `pp_cow_brown`, `pp_sheep`, and `pp_pig`) that graze, wander within obstacle-free
@@ -430,11 +468,18 @@ on the centreline, past the first 700 m, so the rider goes through it. Trees,
 rocks, and tall grass stay out of each footprint plus an 8 m margin, and trees
 are thinned along the sight line from the reveal point.
 
+The start/finish arch prop id is optional `start_arch_id` in theme JSON
+(defaulting to `"pp_start_arch"` when omitted or empty, and falling back to
+`"pp_start_arch"` if the custom id is missing from the asset catalog).
+
 The skyline recipe is `Theme.horizon`: `kind`, `hero_id`, `hero_scale`,
 `massif_ids`, `inner_ring`, `outer_ring`, and `has_volcano`. `kind` `none`
-draws no horizon. A non-empty `hero_id` plans that hero peak. `has_volcano`
-adds the desert cone and plume. Mesh planning cycles `massif_ids` as owned
-strings from the loaded theme.
+draws no horizon. A non-empty `hero_id` plans that hero peak; on `kind` `ridge`
+themes (`vineyard`, `gorge`, and the unknown-theme default), setting `hero_id`
+(such as `pp_ridge_hero_peak`) replaces the legacy procedural cone completely
+with the sculpted hero massif and `massif_ids` ring. `has_volcano` adds the
+volcano plume (and a fallback cone only when `hero_id` is empty). Mesh planning
+cycles `massif_ids` as owned strings from the loaded theme.
 
 Alpine courses (`kind` `amphitheatre`) ring the route with a strictly exterior
 annular base horizon range (`128 × 24` ridged multi-frequency arêtes with
@@ -509,7 +554,10 @@ shoulders, a headlight, and rain, snow, or desert dust as `GPUParticles3D`
 under `Atmosphere`. The CPU sets emitting, amount ratio, colour, and
 visibility from the eased weather state, emitting from ceiling/upwind slabs so
 particles fill the rider-ahead volume evenly without underground or off-center
-loss; `precip.gdshader` billboards each particle with uniform aspect ratio,
+loss. Rain, snow, and dust hide while the rider is in an avalanche gallery, a
+rock tunnel, or on a covered-wood bridge span, and resume on the open road;
+open truss, stone-arch, and viaduct crossings stay uncovered. `precip.gdshader`
+billboards each particle with uniform aspect ratio,
 gentle snow/dust sway, distance fade, and `INSTANCE_CUSTOM.y` life fade.
 `Atmosphere::default_atmosphere()` is clear alpine
 noon, and the world build applies clear noon for whichever theme is loaded.

@@ -1,0 +1,25 @@
+{
+  "id": "fish_market",
+  "clearance_m": 3.8,
+  "props": [
+    { "name": "FishHall", "id": "pp_fish_market", "x": 0.0, "y": 0.0, "z": 8.0, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "QuayWall0", "id": "pp_quay_wall", "x": -8.0, "y": 0.0, "z": 14.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "QuayWall1", "id": "pp_quay_wall", "x": 0.0, "y": 0.0, "z": 14.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "QuayWall2", "id": "pp_quay_wall", "x": 8.0, "y": 0.0, "z": 14.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BollardL", "id": "pp_cargo_bollard", "x": -10.5, "y": 0.0, "z": 12.6, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BollardR", "id": "pp_cargo_bollard", "x": 10.5, "y": 0.0, "z": 12.6, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BayStall0", "id": "pp_market_stall", "x": -5.5, "y": 0.12, "z": 5.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "BayStall1", "id": "pp_market_stall", "x": 0.0, "y": 0.12, "z": 5.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "BayStall2", "id": "pp_market_stall", "x": 5.5, "y": 0.12, "z": 5.5, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "MarketLimeL", "id": "pp_harbour_lime_1", "x": -14.2, "y": 0.0, "z": 6.5, "yaw": 1.1, "scale": 0.90 },
+    { "name": "MarketOakR", "id": "pp_broadleaf_5", "x": 14.2, "y": 0.0, "z": 6.5, "yaw": 4.2, "scale": 0.88 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "MarketApproach", "cobble": true, "width_m": 4.0, "x": 0.0, "y": 0.0, "z": 1.5, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "sidewalk_strip", "xs": [-10.0, 0.0, 10.0], "yaw": 3.1415927 },
+    { "op": "plaza_pad", "name": "MarketForecourt", "rows": [[9.0, -0.02], [18.0, -0.025]], "cols": [-9.0, 0.0, 9.0], "yaw": 3.1415927 },
+    { "op": "curb_prop", "name": "MarketLamp0", "id": "pp_street_lamp", "x": -10.5, "y": 0.16, "dz": 1.2, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "MarketLamp1", "id": "pp_street_lamp", "x": 10.5, "y": 0.16, "dz": 1.2, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "crowd", "seed_xor": 3058471923 }
+  ]
+}

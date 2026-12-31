@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fix trailing whitespace and extra blank lines at EOF on staged text files.
 
-Updates the git index (not via git add). Re-runs git diff --cached --check.
+Skips binary blobs (suffix, NUL, or invalid UTF-8). Updates the git index
+(not via git add). Re-runs git diff --cached --check on staged text paths.
 """
 
 from __future__ import annotations
@@ -9,6 +10,51 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+
+_BINARY_SUFFIXES: tuple[bytes, ...] = (
+    b".bin",
+    b".png",
+    b".jpg",
+    b".jpeg",
+    b".webp",
+    b".gif",
+    b".glb",
+    b".wasm",
+    b".so",
+    b".dll",
+    b".dylib",
+    b".exe",
+    b".ttf",
+    b".otf",
+    b".woff",
+    b".woff2",
+    b".ogg",
+    b".mp3",
+    b".wav",
+    b".flac",
+    b".fit",
+    b".zip",
+    b".gz",
+    b".7z",
+    b".pdf",
+    b".ico",
+    b".icns",
+    b".pyc",
+)
+
+
+def is_binary(path: bytes, data: bytes) -> bool:
+    """True when the path or blob should not be treated as UTF-8 text."""
+    lower = path.lower()
+    if any(lower.endswith(suffix) for suffix in _BINARY_SUFFIXES):
+        return True
+    if b"\x00" in data:
+        return True
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return True
+    return False
 
 
 def fix_whitespace(data: bytes) -> bytes:
@@ -54,6 +100,14 @@ def _self_test() -> None:
     for raw, want, label in cases:
         got = fix_whitespace(raw)
         assert got == want, f"{label}: {got!r} != {want!r}"
+
+    assert is_binary(b"mesh.bin", b"plain ascii gltf buffer")
+    late_nul = b"a" * 8001 + b"\x00"
+    assert is_binary(b"note.txt", late_nul)
+    assert is_binary(b"note.txt", b"\xff\xfe")
+    assert not is_binary(b"readme.md", b"# hello\n")
+    assert not is_binary(b"src/lib.rs", b"fn main() {}\n")
+
     print("self-test ok", file=sys.stderr)
 
 
@@ -128,6 +182,8 @@ def main() -> int:
         _self_test()
         return 0
 
+    text_paths: list[bytes] = []
+
     for path in _staged_paths():
         mode = _index_mode(path)
         if mode is None:
@@ -137,13 +193,20 @@ def main() -> int:
         old_staged = _staged_blob(path)
         if old_staged is None:
             continue
+        if is_binary(path, old_staged):
+            continue
+        text_paths.append(path)
         fixed = fix_whitespace(old_staged)
         if fixed != old_staged:
             _write_index(mode, path, fixed)
             _sync_worktree(path, old_staged, fixed)
             print(f"fixed {path.decode('utf-8')}")
 
-    check = _run_git(["diff", "--cached", "--check"])
+    if not text_paths:
+        return 0
+
+    path_args = [p.decode("utf-8") for p in text_paths]
+    check = _run_git(["diff", "--cached", "--check", "--", *path_args])
     if check.stdout:
         sys.stdout.buffer.write(check.stdout)
     if check.stderr:

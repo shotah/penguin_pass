@@ -15,7 +15,7 @@
 //!   Terrain beside the wing-walls stays continuous.
 
 use crate::Field;
-use crate::heightfield::GalleryMound;
+use crate::heightfield::{GalleryMound, TunnelPortal};
 use crate::relief;
 
 /// Avalanche gallery: lateral distance behind the `+4.25 m` inner retaining wall face where
@@ -73,17 +73,23 @@ pub(crate) const ROCK_TUNNEL_PORTAL_HOLE_OUTER_M: f32 = 2.5;
 /// beside the wing-walls is continuous.
 pub(crate) const ROCK_TUNNEL_PORTAL_HOLE_HALF_WIDTH_M: f32 = 4.15;
 /// Rock tunnel: `1 m` subdivider ring inside `half_length_m`, metres.
-pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_INNER_M: f32 = 6.0;
+pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_INNER_M: f32 = 7.0;
 /// Rock tunnel: `1 m` subdivider ring outside `half_length_m`, metres.
-pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_OUTER_M: f32 = 6.0;
-/// Rock tunnel: `1 m` subdivider ring half-width, metres.
-pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_HALF_WIDTH_M: f32 = 6.5;
+pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_OUTER_M: f32 = 10.0;
+/// Rock tunnel: `1 m` subdivider ring half-width, metres (covers ±8.22 m wing-walls + blend).
+pub(crate) const ROCK_TUNNEL_PORTAL_SUBDIVIDE_HALF_WIDTH_M: f32 = 10.5;
 /// Rock tunnel: portal wing-wall outer face, metres from the centreline.
 pub(crate) const ROCK_TUNNEL_WING_WALL_M: f32 = 8.2;
 /// Rock tunnel: approach half-width kept clear of roof fill, metres.
 pub(crate) const ROCK_TUNNEL_APPROACH_CLEAR_HALF_M: f32 = 4.5;
-/// Rock tunnel: fill returns to the approach road this far past `half_length_m`, metres.
-pub(crate) const ROCK_TUNNEL_APPROACH_CLEAR_ALONG_M: f32 = 3.0;
+/// Distance from the legacy `half_length_m` reference to the carved portal front facade, metres.
+const ROCK_TUNNEL_FACADE_OFFSET_M: f32 = 3.5;
+/// Avalanche gallery: inner toe bound of the `1 m` retaining-wall subdivide band, metres.
+pub(crate) const AVALANCHE_SUBDIVIDE_INNER_M: f32 = 2.5;
+/// Avalanche gallery: outer roof-apron bound of the `1 m` subdivide band, metres.
+pub(crate) const AVALANCHE_SUBDIVIDE_OUTER_M: f32 = 11.5;
+/// Avalanche gallery: along-road padding past `half_length_m` for the `1 m` subdivide band, metres.
+pub(crate) const AVALANCHE_SUBDIVIDE_ALONG_PAD_M: f32 = 18.0;
 
 impl Field {
     /// Mountainside spurs for galleries and rock tunnels. Applied after bridge notches.
@@ -128,7 +134,17 @@ impl Field {
             if mound.cliff_side != 0 {
                 continue;
             }
-            let r = mound.half_length_m + 12.0;
+            for portal in mound.resolved_portals() {
+                let pad = 16.0;
+                if portal.x + pad >= min_x
+                    && portal.x - pad <= max_x
+                    && portal.z + pad >= min_z
+                    && portal.z - pad <= max_z
+                {
+                    return true;
+                }
+            }
+            let r = mound.half_length_m + 18.0;
             if mound.x + r >= min_x
                 && mound.x - r <= max_x
                 && mound.z + r >= min_z
@@ -148,21 +164,55 @@ impl Field {
         outer_m: f32,
         half_width_m: f32,
     ) -> bool {
+        // Portal facade sits at `along_out = 0.0`, while legacy `half_length_m` sits at `-3.5 m`.
+        let min_out = -(ROCK_TUNNEL_FACADE_OFFSET_M + inner_m);
+        let max_out = outer_m - ROCK_TUNNEL_FACADE_OFFSET_M;
         for mound in &self.gallery_mounds {
             if mound.cliff_side != 0 {
                 continue;
             }
+            let max_r = mound.half_length_m + 24.0;
+            if (x - mound.x).abs() > max_r || (z - mound.z).abs() > max_r {
+                continue;
+            }
+            for portal in mound.resolved_portals() {
+                if (x - portal.x).abs() > 22.0 || (z - portal.z).abs() > 22.0 {
+                    continue;
+                }
+                let (along_out, across) = portal_local_coords(&portal, x, z);
+                if along_out >= min_out && along_out <= max_out && across.abs() <= half_width_m {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// Returns `true` in the narrow `1 m` subdivision band along the uphill
+    /// retaining wall and snow-talus roof apron of an `AvalancheGallery`
+    /// (`cliff_side != 0`) so its `+9.2 m / 1.85 m` step does not bridge coarse `4 m` quads.
+    #[must_use]
+    pub fn in_avalanche_gallery_subdivide_zone(&self, x: f32, z: f32) -> bool {
+        for mound in &self.gallery_mounds {
+            if mound.cliff_side == 0 {
+                continue;
+            }
+            let r = mound.half_length_m
+                + AVALANCHE_SUBDIVIDE_ALONG_PAD_M
+                + AVALANCHE_SUBDIVIDE_OUTER_M
+                + 2.0;
+            if (x - mound.x).abs() > r || (z - mound.z).abs() > r {
+                continue;
+            }
             let along = (x - mound.x) * mound.dir_x + (z - mound.z) * mound.dir_z;
-            let abs_along = along.abs();
-            let hole_inner = (mound.half_length_m - inner_m).max(0.0);
-            let hole_outer = mound.half_length_m + outer_m;
-            if abs_along < hole_inner || abs_along > hole_outer {
+            if along.abs() > mound.half_length_m + AVALANCHE_SUBDIVIDE_ALONG_PAD_M {
                 continue;
             }
             let right_x = -mound.dir_z;
             let right_z = mound.dir_x;
             let across = (x - mound.x) * right_x + (z - mound.z) * right_z;
-            if across.abs() <= half_width_m {
+            let d = across * (mound.cliff_side as f32);
+            if (AVALANCHE_SUBDIVIDE_INNER_M..=AVALANCHE_SUBDIVIDE_OUTER_M).contains(&d) {
                 return true;
             }
         }
@@ -226,6 +276,14 @@ impl Field {
         }
         let mut out = height;
         for mound in &self.gallery_mounds {
+            let max_r = if mound.cliff_side != 0 {
+                mound.half_length_m + AVALANCHE_ALONG_TAPER_M + AVALANCHE_OUTER_M
+            } else {
+                mound.half_length_m + 64.0
+            };
+            if (x - mound.x).abs() > max_r || (z - mound.z).abs() > max_r {
+                continue;
+            }
             let along = (x - mound.x) * mound.dir_x + (z - mound.z) * mound.dir_z;
             let right_x = -mound.dir_z;
             let right_z = mound.dir_x;
@@ -234,61 +292,148 @@ impl Field {
                 out = self.avalanche_gallery_cliff_height(mound, x, z, along, across, out);
                 continue;
             }
-            let abs_along = along.abs();
-            let d = across.abs();
-            if d >= 46.0 || abs_along > mound.half_length_m + 12.0 {
+            let portals = mound.resolved_portals();
+            let (out0, acr0) = portal_local_coords(&portals[0], x, z);
+            let (out1, acr1) = portal_local_coords(&portals[1], x, z);
+            // Closer portal is the one with larger `along_out` (less buried inside the tunnel).
+            let (near_portal, along_out, near_across) = if out0 >= out1 {
+                (&portals[0], out0, acr0)
+            } else {
+                (&portals[1], out1, acr1)
+            };
+            // Blend from exact portal frame near the mouth (-along_out <= 10 m) to midpoint frame
+            // deep inside the bore (-along_out >= 22 m).
+            let portal_frame_w = 1.0 - relief::smoothstep(10.0, 22.0, -along_out);
+            let d = across.abs() * (1.0 - portal_frame_w) + near_across.abs() * portal_frame_w;
+            if d >= 52.0 || along_out > 10.0 {
                 continue;
             }
-            let env_across = if d <= 14.0 {
-                1.0
-            } else {
-                1.0 - relief::smoothstep(14.0, 46.0, d)
-            };
-            // Centerline roof over the tunnel barrel: sits at +8.15 m right behind
-            // the stone headwall (half_length_m - 2.2 m) — +1.0 m above the +7.15 m
-            // outer barrel vault and -0.65 m below the +8.80 m stone parapet cornice —
-            // then climbs smoothly inward to full peak_height_m by half_length_m - 14.0 m,
-            // while clearing down to road level by half_length_m + 3.0 m.
+
+            // Natural rounded ridge dome over the barrel (no flat 14 m concrete tabletop):
+            // stays strictly <= `peak_height_m` so a Figure-8 overpass road at Δy ≈ 14 m
+            // stays clear, keeps >= 12 m at d = 12 m, and rolls smoothly into hills to d = 50 m.
             let peak = mound.peak_height_m;
+            let dome_t = relief::smoothstep(6.0, 50.0, d);
+            let dome_env = (1.0 - dome_t).powf(0.85);
+            let phase = structure_phase(mound.x, mound.z, mound.dir_x, mound.dir_z);
+            let hill_var = ((x * 0.043 + z * 0.029 + phase).sin()
+                * (x * 0.021 - z * 0.051 + phase * 1.4).cos())
+                * 1.25
+                * relief::smoothstep(8.0, 20.0, d)
+                * (1.0 - relief::smoothstep(-8.0, -2.0, along_out))
+                * dome_env;
+            let barrel_peak = (peak * dome_env + hill_var).clamp(0.0, peak);
+
+            // Centerline roof over the tunnel barrel: sits at +8.15 m behind the stone headwall
+            // (along_out <= -4.5 m), drops cleanly to 0 m by along_out = -1.0 m inside the
+            // deleted doorway hole, and climbs smoothly to full ridge dome by along_out = -18 m.
             let portal_roof_m = 8.15_f32.min(peak);
-            let peak_start = (mound.half_length_m - 14.0).max(0.0);
-            let portal_back = (mound.half_length_m - 2.2).max(0.0);
-            let road_clear = mound.half_length_m + ROCK_TUNNEL_APPROACH_CLEAR_ALONG_M;
-            let roof_m = if abs_along <= peak_start {
-                peak
-            } else if abs_along <= portal_back {
-                let t = relief::smoothstep(peak_start, portal_back, abs_along);
-                peak + (portal_roof_m - peak) * t
-            } else if abs_along < road_clear {
-                let t = relief::smoothstep(portal_back, road_clear, abs_along);
+            let roof_m = if along_out <= -18.0 {
+                barrel_peak
+            } else if along_out <= -5.7 {
+                let t = relief::smoothstep(-18.0, -5.7, along_out);
+                barrel_peak + (portal_roof_m - barrel_peak) * t
+            } else if along_out <= -4.5 {
+                portal_roof_m
+            } else if along_out < -1.0 {
+                let t = relief::smoothstep(-4.5, -1.0, along_out);
                 portal_roof_m * (1.0 - t)
             } else {
                 0.0
             };
-            // Mountain flanks outside the doorway rise smoothly over
-            // half_length_m + 12.0 -> half_length_m - 6.0 into and behind the
-            // ±8.2 m stepped stone wing-walls while keeping the open approach road
-            // (|across| <= 4.5, abs_along >= half_length_m + 3.0) clear at road level.
-            let flank_peak = (mound.half_length_m - 6.0).max(0.0);
-            let flank_end = mound.half_length_m + 12.0;
-            let flank_env = if abs_along <= flank_peak {
+
+            // Mountain flanks outside the doorway tuck cleanly behind the +/-8.2 m stepped
+            // stone wing-walls (<= ~3.3 m at the front facade, > 4 m behind the wing-walls,
+            // tapering smoothly to ground level by along_out = +8.5 m).
+            let flank_env = if along_out <= -11.0 {
                 1.0
             } else {
-                1.0 - relief::smoothstep(flank_peak, flank_end, abs_along)
+                1.0 - relief::smoothstep(-11.0, 8.5, along_out)
             };
-            let flank_m = peak * flank_env;
+            let flank_m = barrel_peak * flank_env;
             let flank_blend = relief::smoothstep(
                 ROCK_TUNNEL_APPROACH_CLEAR_HALF_M,
                 ROCK_TUNNEL_WING_WALL_M,
                 d,
             );
-            let rise_m = (roof_m * (1.0 - flank_blend) + flank_m * flank_blend) * env_across;
+            let rise_m = roof_m * (1.0 - flank_blend) + flank_m * flank_blend;
             if rise_m <= 0.0 {
                 continue;
             }
-            let road_y_here = mound.base_y + along * mound.slope_y;
+            let mid_road_y = mound.base_y + along * mound.slope_y;
+            let portal_road_y = near_portal.road_y + along_out * near_portal.slope_out_y;
+            let road_y_here = mid_road_y * (1.0 - portal_frame_w) + portal_road_y * portal_frame_w;
             let target_y = road_y_here + rise_m;
             out = out.max(target_y);
+        }
+        out
+    }
+
+    /// Clamps overhanging hillsides and authored cliffs cleanly down to the
+    /// `pp_rock_tunnel_portal` stone masonry skyline around each tunnel mouth.
+    ///
+    /// Runs after [`Self::with_cliffs`] and [`Self::with_slopes`] so a steep
+    /// mountain flank or cliff beside a portal can never hover above the
+    /// `+8.66 m` headwall parapet or `+4.10..6.10 m` wing-walls and expose the
+    /// backface-culled underside of the heightfield into the skybox.
+    pub(crate) fn with_portal_collar_cap(&self, x: f32, z: f32, height: f32) -> f32 {
+        if self.gallery_mounds.is_empty() {
+            return height;
+        }
+        let mut out = height;
+        for mound in &self.gallery_mounds {
+            if mound.cliff_side != 0 {
+                continue;
+            }
+            let max_r = mound.half_length_m + 24.0;
+            if (x - mound.x).abs() > max_r || (z - mound.z).abs() > max_r {
+                continue;
+            }
+            for portal in mound.resolved_portals() {
+                if (x - portal.x).abs() > 22.0 || (z - portal.z).abs() > 22.0 {
+                    continue;
+                }
+                let (along_out, across) = portal_local_coords(&portal, x, z);
+                let d = across.abs();
+                if along_out < -11.5 || along_out > 10.0 || d > 16.5 {
+                    continue;
+                }
+                let road_y = portal.road_y + along_out * portal.slope_out_y;
+                // Stone collar ceiling profile matching `pp_rock_tunnel_portal`:
+                // headwall parapet (+8.66 m, |X| <= 6.30 m), inner cheek (+6.10 m, <= 7.35 m),
+                // outer wing-wall (+4.10 m, <= 8.22 m). Behind the front face (along_out < -2),
+                // wings gain a gentle +1.0 m earth shoulder so the masonry buries into the hill.
+                let rear_boost = (1.0 - relief::smoothstep(-4.2, -1.5, along_out)) * 1.1;
+                let collar_top = if d <= 6.2 {
+                    8.35
+                } else if d <= 7.2 {
+                    let t = relief::smoothstep(6.2, 7.2, d);
+                    8.35 + ((5.95 + rear_boost * 0.5) - 8.35) * t
+                } else if d <= 8.2 {
+                    let t = relief::smoothstep(7.2, 8.2, d);
+                    (5.95 + rear_boost * 0.5)
+                        + ((4.00 + rear_boost) - (5.95 + rear_boost * 0.5)) * t
+                } else {
+                    4.00 + rear_boost + (d - 8.2) * 1.35
+                };
+                // Open approach doorway (|across| <= 4.35 m) drops smoothly to road level by
+                // along_out = -1.0 m so no hill or cliff overhangs the open portal entrance.
+                let doorway_w = 1.0 - relief::smoothstep(4.25, 5.2, d);
+                let mouth_drop = relief::smoothstep(-4.5, -1.0, along_out);
+                let cap_rise = collar_top * (1.0 - doorway_w * mouth_drop);
+
+                let w_in = relief::smoothstep(-11.5, -4.5, along_out);
+                let w_out = 1.0 - relief::smoothstep(1.8, 10.0, along_out);
+                let w_lat = 1.0 - relief::smoothstep(8.2, 16.5, d);
+                let w = w_in * w_out * w_lat;
+                if w <= 0.0 {
+                    continue;
+                }
+                let cap_y = road_y + cap_rise;
+                if out > cap_y {
+                    out += (cap_y - out) * w;
+                }
+            }
         }
         out
     }
@@ -419,6 +564,14 @@ impl Field {
     }
 }
 
+fn portal_local_coords(portal: &TunnelPortal, x: f32, z: f32) -> (f32, f32) {
+    let dx = x - portal.x;
+    let dz = z - portal.z;
+    let along_out = dx * portal.out_x + dz * portal.out_z;
+    let across = dx * (-portal.out_z) + dz * portal.out_x;
+    (along_out, across)
+}
+
 pub(crate) fn structure_phase(x: f32, z: f32, dir_x: f32, dir_z: f32) -> f32 {
     let mut h = x.to_bits().wrapping_mul(0x9E37_79B1)
         ^ z.to_bits().wrapping_mul(0x85EB_CA77)
@@ -459,6 +612,7 @@ mod tests {
             half_length_m: half_len,
             cliff_side: 0,
             peak_height_m: peak_h,
+            portals: None,
         }]);
         let (_, road_y) = field.road(0.0, centre_z);
         // Center of tunnel (along = 0) has real mountain roof >= road_y + 12 m.
@@ -579,6 +733,7 @@ mod tests {
             half_length_m: half_len,
             cliff_side: 0,
             peak_height_m: peak_h,
+            portals: None,
         }]);
         let (_, road_y) = field.road(0.0, centre_z);
 
@@ -665,6 +820,7 @@ mod tests {
             half_length_m: 36.0,
             cliff_side: -1,
             peak_height_m: 16.5,
+            portals: None,
         }]);
         // Open valley side (d < 0) and entire clear roadway (|d| <= 4.25 m) stay untouched.
         for (&x, &nat) in open_samples.iter().zip(&natural) {
@@ -728,6 +884,7 @@ mod tests {
             half_length_m: half_len,
             cliff_side: -1,
             peak_height_m: 16.5,
+            portals: None,
         };
         field.set_gallery_mounds(vec![mound]);
 
@@ -824,6 +981,7 @@ mod tests {
             half_length_m: half_len,
             cliff_side: 0,
             peak_height_m: peak_h,
+            portals: None,
         };
 
         let mut kept = Field::new(&kept_samples, 7);
@@ -884,5 +1042,61 @@ mod tests {
             !kept.in_terrain_hole(0.0, centre_z),
             "crossing over the barrel must keep a solid roof, not a portal hole"
         );
+    }
+
+    #[test]
+    fn portal_collar_cap_prevents_overhanging_cliff_sky_gaps_and_avalanche_subdivides() {
+        let samples: Vec<[f32; 3]> = (-100..=500)
+            .step_by(4)
+            .map(|z| [0.0_f32, 50.0, z as f32])
+            .collect();
+        let mut field = Field::new(&samples, 7);
+        field.use_relief_reach(Theme::builtin().relief, 7, 512.0);
+        let centre_z = 200.0_f32;
+        let half_len = 32.0_f32;
+        let base_y = 50.0 - relief::ROAD_BED_CLEARANCE_M;
+        field.set_gallery_mounds(vec![
+            GalleryMound {
+                x: 0.0,
+                z: centre_z,
+                dir_x: 0.0,
+                dir_z: 1.0,
+                base_y,
+                slope_y: 0.0,
+                half_length_m: half_len,
+                cliff_side: 0,
+                peak_height_m: 13.5,
+                portals: None,
+            },
+            GalleryMound {
+                x: 0.0,
+                z: 360.0,
+                dir_x: 0.0,
+                dir_z: 1.0,
+                base_y,
+                slope_y: 0.0,
+                half_length_m: 36.0,
+                cliff_side: -1,
+                peak_height_m: 16.5,
+                portals: None,
+            },
+        ]);
+        // Simulate a 22 m tall cliff right beside the exit portal mouth (z = centre_z + half_len + 3.5).
+        let facade_z = centre_z + half_len + 3.5;
+        let capped_headwall = field.with_portal_collar_cap(5.5, facade_z - 2.0, base_y + 22.0);
+        assert!(
+            capped_headwall <= base_y + 8.5,
+            "headwall collar cap must hold overhanging hill under +8.66 m parapet (got {:.2})",
+            capped_headwall - base_y
+        );
+        let capped_cheek = field.with_portal_collar_cap(7.2, facade_z - 0.5, base_y + 22.0);
+        assert!(
+            capped_cheek <= base_y + 6.3,
+            "inner cheek collar cap must hold overhanging hill under +6.10 m cheek (got {:.2})",
+            capped_cheek - base_y
+        );
+        // Avalanche gallery retaining-wall toe band triggers 1 m subdivision; roadway stays coarse.
+        assert!(field.in_avalanche_gallery_subdivide_zone(5.5, 360.0));
+        assert!(!field.in_avalanche_gallery_subdivide_zone(0.0, 360.0));
     }
 }

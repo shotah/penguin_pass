@@ -9,6 +9,7 @@
 pub mod animals;
 pub mod climb_cues;
 pub mod crowds;
+mod kit_wall_skip;
 pub mod kits;
 pub mod landmark_layout;
 pub mod landmarks;

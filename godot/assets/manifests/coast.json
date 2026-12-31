@@ -1,0 +1,532 @@
+{
+  "assets": [
+    {
+      "id": "pp_lighthouse",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_lighthouse.gltf",
+      "license": "CC0-1.0",
+      "triangles": 7472,
+      "height_m": 29.8,
+      "footprint_radius_m": 7.685,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.3,
+        -1.8,
+        -7.61
+      ],
+      "aabb_size_m": [
+        8.6,
+        29.8,
+        11.91
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_LimePlaster",
+          "triangles": 720,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_Daymark",
+          "triangles": 276,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_PlinthStone",
+          "triangles": 2548,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_WeatheredWood",
+          "triangles": 308,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_ForgedIron",
+          "triangles": 2400,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_LanternGlass",
+          "triangles": 100,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_LanternCap",
+          "triangles": 372,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_BrassTrim",
+          "triangles": 748,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Coastal headland hero lighthouse (+28.0 m finial, -1.8 m battered plinth & sub-stairs, plaster_coast_lime.png + stone_coast_seawall.png + glass_coast_lantern.png). tools/models/pp_lighthouse.py."
+    },
+    {
+      "id": "pp_beach_hut_a",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_beach_hut_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3762,
+      "height_m": 5.75,
+      "footprint_radius_m": 5.915,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.481,
+        -1.4,
+        -5.87
+      ],
+      "aabb_size_m": [
+        4.963,
+        5.75,
+        8.193
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_HutPlaster",
+          "triangles": 196,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_WeatheredWood",
+          "triangles": 2864,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_HutFelt",
+          "triangles": 172,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_LanternGlass",
+          "triangles": 2,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_ForgedIron",
+          "triangles": 96,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_HutDoor",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_HutShutter",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_HutPad",
+          "triangles": 252,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Coastal strand beach hut A (+4.35 m ridge, felt roof, coral door & sea-teal shutters, buried piles & sub-stairs to -1.4 m). tools/models/pp_beach_hut_a.py."
+    },
+    {
+      "id": "pp_beach_hut_b",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_beach_hut_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3944,
+      "height_m": 6.1,
+      "footprint_radius_m": 5.915,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.633,
+        -1.4,
+        -5.87
+      ],
+      "aabb_size_m": [
+        5.266,
+        6.1,
+        8.293
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_HutPlasterB",
+          "triangles": 280,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_WeatheredWood",
+          "triangles": 2936,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_HutTileRoof",
+          "triangles": 172,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_LanternGlass",
+          "triangles": 4,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_ForgedIron",
+          "triangles": 96,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_HutDoorB",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_HutShutterB",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_HutPad",
+          "triangles": 252,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Coastal strand beach hut B (+4.70 m ridge, terracotta tile roof, harbour-blue door & ochre shutters, paired side windows, porch bench, buried piles & sub-stairs to -1.4 m). tools/models/pp_beach_hut_b.py."
+    },
+    {
+      "id": "pp_seawall",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_seawall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 540,
+      "height_m": 3.05,
+      "footprint_radius_m": 3.263,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.2,
+        -1.2,
+        -0.64
+      ],
+      "aabb_size_m": [
+        6.4,
+        3.05,
+        1.15
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_SeawallStone",
+          "triangles": 288,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_SeawallIron",
+          "triangles": 252,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "6.40 m tileable coastal seawall module (+1.85 m coping, battered sea face, weep slots, mooring rings, buried footing to -1.2 m, stone_coast_seawall.png). tools/models/pp_seawall.py."
+    },
+    {
+      "id": "pp_boat_fishing",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_boat_fishing.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2524,
+      "height_m": 5.5,
+      "footprint_radius_m": 4.748,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.74,
+        -0.9,
+        -4.607
+      ],
+      "aabb_size_m": [
+        3.48,
+        5.5,
+        9.22
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_BoatHull",
+          "triangles": 252,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_BoatTrim",
+          "triangles": 116,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_WeatheredWood",
+          "triangles": 1532,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_BoatCabin",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_ForgedIron",
+          "triangles": 516,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_LanternGlass",
+          "triangles": 24,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Working harbour fishing trawler (+4.60 m masthead, 9.2 m hull, wheelhouse cabin, net drum, buried keel to -0.90 m, wood_coast_hull.png). tools/models/pp_boat_fishing.py."
+    },
+    {
+      "id": "pp_boat_skiff",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_boat_skiff.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1440,
+      "height_m": 1.8,
+      "footprint_radius_m": 2.268,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.817,
+        -0.45,
+        -2.205
+      ],
+      "aabb_size_m": [
+        1.635,
+        1.8,
+        4.416
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_SkiffHull",
+          "triangles": 244,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_SkiffWood",
+          "triangles": 1136,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_SkiffIron",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Open lapstrake coastal tide skiff (+1.35 m bow post, 4.4 m hull, two thwarts, oars, buried keel to -0.45 m, wood_coast_hull.png). tools/models/pp_boat_skiff.py."
+    },
+    {
+      "id": "pp_coast_quay_deck",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_coast_quay_deck.gltf",
+      "license": "CC0-1.0",
+      "triangles": 564,
+      "height_m": 1.758,
+      "footprint_radius_m": 7.269,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.14,
+        -1.6,
+        -5.14
+      ],
+      "aabb_size_m": [
+        10.28,
+        1.758,
+        10.28
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_QuayDeckStone",
+          "triangles": 72,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_QuayDeckTimber",
+          "triangles": 444,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Coast_QuayDeckIron",
+          "triangles": 48,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "10 m coastal timber boardwalk & dressed granite seawall quay deck (+0.16 m kerb, -1.6 m buried coastal granite skirt, stone_coast_seawall.png + wood_coast_weathered.png). tools/models/pp_coast_quay_deck.py."
+    }
+  ]
+}

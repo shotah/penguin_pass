@@ -1,7 +1,7 @@
 use super::mix::{
     BedProfile, COAST_CADENCE_OFF, COAST_CADENCE_ON, COAST_POWER_OFF, COAST_POWER_ON,
     COAST_SPEED_OFF, COAST_SPEED_ON, Clip, Cue, FADE_SECS, LAYER_COUNT, Layer, LayerOut, Mix,
-    RideInput, effective_bed, finite, slew, targets,
+    RideInput, effective_bed, exposure, finite, place_gain, slew, targets,
 };
 
 /// Something that just happened.
@@ -56,6 +56,8 @@ pub struct Director {
     rng: u64,
     /// Alpine cowbell. Seconds until the next try.
     cowbell_wait: f32,
+    /// Tropical jungle bird call. Seconds until the next try.
+    jungle_bird_wait: f32,
     crowd_cheer_cooldown: f32,
     crowd_cheer_alt: u32,
     pending: [Option<Cue>; 8],
@@ -68,6 +70,7 @@ impl Director {
     pub fn new(seed: u64) -> Self {
         let mut rng = seed | 1;
         let cowbell_wait = interval(&mut rng, 12.0, 28.0);
+        let jungle_bird_wait = interval(&mut rng, 8.0, 14.0);
         Self {
             levels: [0.0; LAYER_COUNT],
             pitches: [1.0; LAYER_COUNT],
@@ -76,6 +79,7 @@ impl Director {
             was_paused: false,
             rng,
             cowbell_wait,
+            jungle_bird_wait,
             crowd_cheer_cooldown: 0.0,
             crowd_cheer_alt: 0,
             pending: [None; 8],
@@ -86,17 +90,31 @@ impl Director {
     /// Queue a stinger. A full queue drops the oldest.
     pub fn push(&mut self, event: SoundEvent) {
         self.enqueue(cue_for(event));
-        if matches!(
-            event,
-            SoundEvent::SegmentFinished { .. } | SoundEvent::LapCompleted
-        ) && self.crowd_cheer_cooldown <= 6.0
-        {
-            self.crowd_cheer_cooldown = 12.0;
-            self.enqueue(Cue {
-                clip: Clip::CrowdCheer,
-                gain: 0.62,
-                pitch: 1.0,
-            });
+        match event {
+            SoundEvent::SegmentFinished { record: true } => {
+                self.crowd_cheer_cooldown = 12.0;
+                self.enqueue(Cue {
+                    clip: Clip::PrFanfare,
+                    gain: 0.64,
+                    pitch: 1.0,
+                });
+                self.enqueue(Cue {
+                    clip: Clip::PrApplause,
+                    gain: 0.58,
+                    pitch: 1.0,
+                });
+            }
+            SoundEvent::SegmentFinished { record: false } | SoundEvent::LapCompleted
+                if self.crowd_cheer_cooldown <= 6.0 =>
+            {
+                self.crowd_cheer_cooldown = 12.0;
+                self.enqueue(Cue {
+                    clip: Clip::CrowdCheer,
+                    gain: 0.62,
+                    pitch: 1.0,
+                });
+            }
+            _ => {}
         }
     }
 
@@ -208,6 +226,24 @@ impl Director {
                     clip: Clip::Cowbell,
                     gain: 0.45,
                     pitch: 1.0,
+                });
+            }
+        }
+        if bed.profile == BedProfile::Tropical {
+            self.jungle_bird_wait -= dt;
+            if self.jungle_bird_wait <= 0.0 {
+                self.jungle_bird_wait = interval(&mut self.rng, 14.0, 14.0);
+                let place = place_gain(input);
+                let open = exposure(input.elevation_m, input.grade_pct);
+                let climb = (finite(input.grade_pct) / 8.0).clamp(0.0, 1.0);
+                let jitter = interval(&mut self.rng, -0.04, 0.08);
+                let base_gain =
+                    (0.44 + 0.08 * (1.0 - open) + 0.06 * climb + jitter).clamp(0.36, 0.60);
+                let pitch = interval(&mut self.rng, 0.93, 0.14);
+                self.enqueue(Cue {
+                    clip: Clip::JungleBird,
+                    gain: base_gain * place,
+                    pitch,
                 });
             }
         }

@@ -1,0 +1,29 @@
+{
+  "id": "harbour_crane",
+  "clearance_m": 3.8,
+  "props": [
+    { "name": "QuayWallL", "id": "pp_quay_wall", "x": -10.0, "y": 0.0, "z": 11.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "QuayWallR", "id": "pp_quay_wall", "x": 10.0, "y": 0.0, "z": 11.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BollardL", "id": "pp_cargo_bollard", "x": -6.8, "y": 0.0, "z": 9.8, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BollardR", "id": "pp_cargo_bollard", "x": 6.8, "y": 0.0, "z": 9.8, "yaw": 0.0, "scale": 1.0 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "CranePad", "cobble": false, "width_m": 5.0, "x": 0.0, "y": 0.0, "z": -2.0, "dir_x": 0.0, "dir_z": -1.0 },
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": 0.0,
+      "curb_relative": false,
+      "jitter_z": false,
+      "variants": [
+        [
+          { "name": "HarbourCrane", "id": "pp_harbour_crane", "x": 2.5, "y": 0.0, "z": 4.0, "yaw": 2.3561945, "scale": 1.0 },
+          { "name": "PadLamp", "id": "pp_street_lamp", "x": -6.0, "y": 0.0, "z": -1.0, "yaw": 3.1415927, "scale": 1.0 }
+        ],
+        [
+          { "name": "HarbourCrane", "id": "pp_harbour_crane", "x": -2.0, "y": 0.0, "z": 5.0, "yaw": 2.6179939, "scale": 1.0 },
+          { "name": "PadLamp", "id": "pp_street_lamp", "x": 6.5, "y": 0.0, "z": -0.5, "yaw": 3.1415927, "scale": 1.0 }
+        ]
+      ]
+    }
+  ]
+}

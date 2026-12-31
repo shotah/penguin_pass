@@ -64,6 +64,7 @@ pub struct PartProp {
 pub struct Catalog {
     entries: Vec<Entry>,
     by_id: HashMap<String, usize>,
+    variant_pools: HashMap<String, Vec<usize>>,
     warned: RefCell<HashSet<String>>,
     meshes: RefCell<HashMap<String, Option<ScatterProp>>>,
     part_meshes: RefCell<HashMap<String, Option<PartProp>>>,
@@ -79,6 +80,10 @@ pub struct Catalog {
     threaded_requested: RefCell<HashSet<String>>,
 }
 
+fn default_variant_weight() -> u32 {
+    1
+}
+
 #[derive(Clone, Deserialize)]
 struct Entry {
     id: String,
@@ -92,6 +97,12 @@ struct Entry {
     maps: Maps,
     #[serde(default)]
     tile_m: f32,
+    #[serde(default)]
+    variant_of: Option<String>,
+    #[serde(default = "default_variant_weight")]
+    weight: u32,
+    #[serde(default)]
+    allow_flip_180: bool,
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -113,6 +124,7 @@ impl Catalog {
         Self {
             entries: Vec::new(),
             by_id: HashMap::new(),
+            variant_pools: HashMap::new(),
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
             part_meshes: RefCell::new(HashMap::new()),
@@ -175,14 +187,30 @@ impl Catalog {
     }
 
     fn from_entries(entries: Vec<Entry>) -> Self {
-        let by_id = entries
+        let by_id: HashMap<String, usize> = entries
             .iter()
             .enumerate()
             .map(|(index, entry)| (entry.id.clone(), index))
             .collect();
+        let mut variant_pools: HashMap<String, Vec<usize>> = HashMap::new();
+        for (index, entry) in entries.iter().enumerate() {
+            let Some(base_id) = entry.variant_of.as_deref() else {
+                continue;
+            };
+            let Some(&base_index) = by_id.get(base_id) else {
+                continue;
+            };
+            let pool = variant_pools
+                .entry(base_id.to_owned())
+                .or_insert_with(|| vec![base_index]);
+            if !pool.contains(&index) {
+                pool.push(index);
+            }
+        }
         Self {
             entries,
             by_id,
+            variant_pools,
             warned: RefCell::new(HashSet::new()),
             meshes: RefCell::new(HashMap::new()),
             part_meshes: RefCell::new(HashMap::new()),
@@ -230,6 +258,79 @@ impl Catalog {
     /// Manifest entry exists but the single-mesh cache has no row yet.
     pub fn mesh_pending(&self, id: &str) -> bool {
         self.by_id.contains_key(id) && !self.meshes.borrow().contains_key(id)
+    }
+
+    /// True when `id` or any drop-in variant in `id`'s pool is still uncached.
+    pub fn mesh_pool_pending(&self, id: &str) -> bool {
+        if let Some(pool) = self.variant_pools.get(id) {
+            pool.iter()
+                .any(|&index| self.mesh_pending(&self.entries[index].id))
+        } else {
+            self.mesh_pending(id)
+        }
+    }
+
+    /// Load at most one pending mesh from `id`'s drop-in variant pool (or `id` itself).
+    pub fn touch_prop_pool(&self, id: &str) {
+        if let Some(pool) = self.variant_pools.get(id) {
+            let pending_id = pool
+                .iter()
+                .map(|&index| self.entries[index].id.as_str())
+                .find(|entry_id| self.mesh_pending(entry_id))
+                .map(str::to_owned);
+            if let Some(entry_id) = pending_id {
+                let _ = self.prop(&entry_id);
+            }
+        } else {
+            let _ = self.prop(id);
+        }
+    }
+
+    /// Deterministic weighted drop-in variant lookup for `id`, returning `(prop, flip_180)`.
+    ///
+    /// When no variants are registered for `id`, resolves `id` directly (still honoring
+    /// `allow_flip_180` if set on the base entry). Falls back to `id` if a chosen variant
+    /// mesh fails to load.
+    pub fn prop_variant(&self, id: &str, seed: u64) -> Option<(ScatterProp, bool)> {
+        let (chosen_id, flip_180) = self.resolve_variant(id, seed)?;
+        if let Some(prop) = self.prop(&chosen_id) {
+            return Some((prop, flip_180));
+        }
+        if chosen_id != id {
+            let fallback_flip = self
+                .by_id
+                .get(id)
+                .is_some_and(|&idx| self.entries[idx].allow_flip_180 && flip_180);
+            return self.prop(id).map(|prop| (prop, fallback_flip));
+        }
+        None
+    }
+
+    fn resolve_variant(&self, id: &str, seed: u64) -> Option<(String, bool)> {
+        let mixed = mix_variant_seed(seed);
+        if let Some(pool) = self.variant_pools.get(id) {
+            let total_weight: u64 = pool
+                .iter()
+                .map(|&index| u64::from(self.entries[index].weight.max(1)))
+                .sum();
+            let mut roll = mixed % total_weight.max(1);
+            let mut chosen_index = pool[0];
+            for &index in pool {
+                let weight = u64::from(self.entries[index].weight.max(1));
+                if roll < weight {
+                    chosen_index = index;
+                    break;
+                }
+                roll -= weight;
+            }
+            let entry = &self.entries[chosen_index];
+            let flip = entry.allow_flip_180 && ((mixed >> 32) & 1) == 1;
+            return Some((entry.id.clone(), flip));
+        }
+        let &index = self.by_id.get(id)?;
+        let entry = &self.entries[index];
+        let flip = entry.allow_flip_180 && ((mixed >> 32) & 1) == 1;
+        Some((entry.id.clone(), flip))
     }
 
     /// Manifest entry exists but the part-mesh cache has no row yet.
@@ -353,6 +454,37 @@ impl Catalog {
                     }
                 }
             }
+        }
+    }
+
+    /// Manifest kind string when the id is in the catalog.
+    pub fn manifest_asset_kind(&self, id: &str) -> Option<&str> {
+        self.by_id
+            .get(id)
+            .map(|index| self.entries[*index].kind.as_str())
+    }
+
+    /// Door-building classification for kit wall openings (matches occupancy rules).
+    pub fn is_kit_door_building(&self, id: &str) -> bool {
+        if pp_world::is_kit_door_landmark(id) {
+            return true;
+        }
+        matches!(self.manifest_asset_kind(id), Some("building") | Some("hut"))
+    }
+
+    /// Door corridor half-width from manifest footprint (metres, before prop scale).
+    pub fn kit_door_corridor_half_width_m(&self, id: &str) -> f32 {
+        const MIN: f32 = 3.25;
+        const DEFAULT: f32 = 3.5;
+        let radius = self
+            .by_id
+            .get(id)
+            .map(|index| self.entries[*index].footprint_radius_m)
+            .unwrap_or(0.0);
+        if radius > 0.0 {
+            radius.max(MIN)
+        } else {
+            DEFAULT.max(MIN)
         }
     }
 
@@ -650,18 +782,69 @@ impl Catalog {
             material.set_shader_parameter(&format!("tile{index}"), &4.0_f32.to_variant());
         }
         material.set_shader_parameter("textured", &(if any { 1.0_f32 } else { 0.0 }).to_variant());
+        let cliff_id = match theme.ground_style.as_str() {
+            "desert_sand" | "vineyard_rows" | "salt_playa" => "cliff_sandstone",
+            "jungle_canopy" | "gorge_limestone" => "cliff_karst",
+            "cinder_ash" => "cliff_basalt",
+            _ => "cliff_granite",
+        };
+        let cliff_albedo = self.texture_of(cliff_id, "albedo");
+        let cliff_normal = self.texture_of(cliff_id, "normal");
+        let has_cliff = cliff_albedo.is_some() && cliff_normal.is_some();
+        let cliff_tile = self.tile_of(cliff_id).unwrap_or(14.0);
+        material.set_shader_parameter(
+            "cliff_tex",
+            &cliff_albedo
+                .unwrap_or_else(|| solid([0.55, 0.55, 0.55]))
+                .to_variant(),
+        );
+        material.set_shader_parameter(
+            "cliff_normal",
+            &cliff_normal
+                .unwrap_or_else(|| solid([0.5, 0.5, 1.0]))
+                .to_variant(),
+        );
+        material.set_shader_parameter("cliff_tile_m", &cliff_tile.to_variant());
+        material.set_shader_parameter(
+            "has_cliff_tex",
+            &(if has_cliff { 1.0_f32 } else { 0.0 }).to_variant(),
+        );
         any
     }
 
-    /// Bind asphalt and gravel. Returns whether the asphalt image loaded.
+    /// Bind asphalt albedo/normal, rare road-wear stamps, and gravel.
+    /// Returns whether the asphalt image loaded.
     pub fn bind_road(&self, material: &mut Gd<godot::classes::ShaderMaterial>) -> bool {
         let asphalt = self.texture_of("road_asphalt", "albedo");
+        let asphalt_normal = self.texture_of("road_asphalt", "normal");
+        let stamps = self.texture_of("road_asphalt_stamps", "albedo");
+        let stamps_normal = self.texture_of("road_asphalt_stamps", "normal");
         let gravel = self.texture_of("ground_gravel", "albedo");
         let loaded = asphalt.is_some();
+        let normal_loaded = asphalt_normal.is_some();
+        let stamps_loaded = stamps.is_some();
         material.set_shader_parameter(
             "asphalt_tex",
             &asphalt
                 .unwrap_or_else(|| solid([0.34, 0.34, 0.35]))
+                .to_variant(),
+        );
+        material.set_shader_parameter(
+            "asphalt_normal",
+            &asphalt_normal
+                .unwrap_or_else(|| solid([0.5, 0.5, 1.0]))
+                .to_variant(),
+        );
+        material.set_shader_parameter(
+            "stamp_tex",
+            &stamps
+                .unwrap_or_else(|| solid([0.0, 0.0, 0.0]))
+                .to_variant(),
+        );
+        material.set_shader_parameter(
+            "stamp_normal",
+            &stamps_normal
+                .unwrap_or_else(|| solid([0.5, 0.5, 1.0]))
                 .to_variant(),
         );
         material.set_shader_parameter(
@@ -681,6 +864,14 @@ impl Catalog {
         material.set_shader_parameter(
             "textured",
             &(if loaded { 1.0_f32 } else { 0.0 }).to_variant(),
+        );
+        material.set_shader_parameter(
+            "has_normal",
+            &(if normal_loaded { 1.0_f32 } else { 0.0 }).to_variant(),
+        );
+        material.set_shader_parameter(
+            "has_stamps",
+            &(if stamps_loaded { 1.0_f32 } else { 0.0 }).to_variant(),
         );
         loaded
     }
@@ -1191,4 +1382,109 @@ fn solid(color: [f32; 3]) -> Gd<Texture2D> {
     ImageTexture::create_from_image(&image)
         .unwrap_or_else(ImageTexture::new_gd)
         .upcast::<Texture2D>()
+}
+
+/// Deterministic spatial seed for drop-in prop variant selection at world `(wx, wz)`.
+pub fn variant_seed_xz(wx: f32, wz: f32) -> u64 {
+    let qx = (wx * 4.0).round() as i64 as u64;
+    let qz = (wz * 4.0).round() as i64 as u64;
+    mix_variant_seed(qx.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ qz.rotate_left(27))
+}
+
+fn mix_variant_seed(mut z: u64) -> u64 {
+    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
+#[cfg(test)]
+mod variant_tests {
+    use super::{Catalog, Entry, Maps, variant_seed_xz};
+
+    fn entry(id: &str, variant_of: Option<&str>, weight: u32, allow_flip_180: bool) -> Entry {
+        Entry {
+            id: id.to_owned(),
+            kind: "landmark".to_owned(),
+            path: format!("res://assets/penguin-pass/models/{id}.gltf"),
+            lift_m: 0.0,
+            footprint_radius_m: 4.0,
+            maps: Maps::default(),
+            tile_m: 0.0,
+            variant_of: variant_of.map(str::to_owned),
+            weight,
+            allow_flip_180,
+        }
+    }
+
+    #[test]
+    fn drop_in_variant_pool_weights_and_flips_deterministically() {
+        let catalog = Catalog::from_entries(vec![
+            entry("pp_jungle_ruin_wall", None, 1, true),
+            entry(
+                "pp_jungle_ruin_wall_intact",
+                Some("pp_jungle_ruin_wall"),
+                4,
+                true,
+            ),
+            entry(
+                "pp_jungle_ruin_wall_mossy",
+                Some("pp_jungle_ruin_wall"),
+                3,
+                true,
+            ),
+            entry("pp_quay_wall", None, 1, false),
+        ]);
+
+        let mut counts = std::collections::HashMap::new();
+        let mut flips = 0usize;
+        let samples = 800usize;
+        for i in 0..samples {
+            let seed = variant_seed_xz(i as f32 * 8.0, 12.0);
+            let (id, flip) = catalog
+                .resolve_variant("pp_jungle_ruin_wall", seed)
+                .expect("variant");
+            let again = catalog
+                .resolve_variant("pp_jungle_ruin_wall", seed)
+                .expect("deterministic");
+            assert_eq!((id.clone(), flip), again);
+            *counts.entry(id).or_insert(0usize) += 1;
+            if flip {
+                flips += 1;
+            }
+        }
+
+        let intact = counts
+            .get("pp_jungle_ruin_wall_intact")
+            .copied()
+            .unwrap_or(0);
+        let mossy = counts
+            .get("pp_jungle_ruin_wall_mossy")
+            .copied()
+            .unwrap_or(0);
+        let hero = counts.get("pp_jungle_ruin_wall").copied().unwrap_or(0);
+        assert!(
+            intact > mossy,
+            "expected intact ({intact}) > mossy ({mossy})"
+        );
+        assert!(mossy > hero, "expected mossy ({mossy}) > hero ({hero})");
+        assert!(
+            hero > 40 && hero < 170,
+            "expected ~12.5% hero, got {hero}/{samples}"
+        );
+        assert!(
+            flips > 300 && flips < 500,
+            "expected ~50% 180-deg flips, got {flips}/{samples}"
+        );
+
+        // Non-pooled, non-flippable prop resolves to itself with flip = false.
+        for i in 0..20 {
+            let (id, flip) = catalog
+                .resolve_variant("pp_quay_wall", variant_seed_xz(i as f32 * 8.0, 0.0))
+                .expect("quay");
+            assert_eq!(id, "pp_quay_wall");
+            assert!(!flip);
+        }
+        assert!(catalog.resolve_variant("pp_missing", 0).is_none());
+    }
 }

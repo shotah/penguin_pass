@@ -1,0 +1,31 @@
+{
+  "id": "beach_huts",
+  "clearance_m": 3.8,
+  "props": [
+    { "name": "HutA", "id": "pp_beach_hut_a", "x": -4.8, "y": 0.0, "z": 5.8, "yaw": -0.32, "scale": 1.0 },
+    { "name": "HutB", "id": "pp_beach_hut_b", "x": 3.8, "y": 0.0, "z": 6.4, "yaw": 0.24, "scale": 1.0 },
+    { "name": "DuneGrass0", "id": "pp_dune_grass_a", "x": -8.2, "y": 0.0, "z": 3.4, "yaw": 0.0, "scale": 1.0 },
+    { "name": "DuneGrass1", "id": "pp_dune_grass_b", "x": -0.5, "y": 0.0, "z": 3.8, "yaw": 0.08, "scale": 1.0 },
+    { "name": "DuneGrass2", "id": "pp_dune_grass_c", "x": 8.0, "y": 0.0, "z": 4.2, "yaw": -0.10, "scale": 1.05 },
+    { "name": "MarramClump0", "id": "pp_marram_clump", "x": -10.5, "y": 0.0, "z": 8.2, "yaw": 0.06, "scale": 0.95 },
+    { "name": "MarramClump1", "id": "pp_marram_clump_b", "x": 9.8, "y": 0.0, "z": 8.6, "yaw": -0.08, "scale": 0.95 }
+  ],
+  "ops": [
+    {
+      "op": "prop_variants",
+      "fallback_curb_z": -6.95,
+      "curb_relative": true,
+      "jitter_z": true,
+      "variants": [
+        [
+          { "name": "VergeGrassL", "id": "pp_dune_grass_a", "x": -6.0, "y": 0.0, "dz": 5.5, "yaw": 0.0, "scale": 1.0 },
+          { "name": "VergeGrassR", "id": "pp_dune_grass_b", "x": 5.5, "y": 0.0, "dz": 6.2, "yaw": 0.08, "scale": 0.96 }
+        ],
+        [
+          { "name": "VergeGrassL", "id": "pp_dune_grass_c", "x": -5.0, "y": 0.0, "dz": 5.8, "yaw": -0.06, "scale": 1.02 },
+          { "name": "VergeGrassR", "id": "pp_dune_grass_a", "x": 6.5, "y": 0.0, "dz": 6.5, "yaw": 0.04, "scale": 0.98 }
+        ]
+      ]
+    }
+  ]
+}

@@ -17,14 +17,13 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
+# shellcheck source=tools/godot-launch.sh
+source "$ROOT/tools/godot-launch.sh"
 OUT=${OUT:-$ROOT/docs/img/rider}
 ONLY=${ONLY:-}
 
-if [[ -n "${GODOT:-}" ]]; then
-    godot_cmd=("$GODOT")
-else
-    godot_cmd=(flatpak run org.godotengine.Godot)
-fi
+export PENGUIN_PASS_BACKGROUND=1
+fill_godot_cmd
 
 # The flatpak has its own /tmp, so the settings file lives in the repo.
 mkdir -p "$HERE/.cache" "$ROOT/godot/.godot"
@@ -43,7 +42,7 @@ run() {
     local log code
     log="$HERE/.cache/ingame.log"
     set +e
-    "${godot_cmd[@]}" --audio-driver Dummy --path "$ROOT/godot" --script "$script" -- "${SAFE[@]}" "$@" >"$log" 2>&1
+    run_godot "${godot_cmd[@]}" --windowed --audio-driver Dummy --path "$ROOT/godot" --script "$script" -- "${SAFE[@]}" "$@" >"$log" 2>&1
     code=$?
     set -e
     grep -E '^(RIDER_|WORLD_|PENGUIN_PASS_(SHOT|FRAME_MS|READY_MS|VIEW|WORLD))|leaked|ObjectDB' "$log" || true

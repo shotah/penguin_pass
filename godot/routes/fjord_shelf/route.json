@@ -1,0 +1,624 @@
+{
+  "arcade": true,
+  "badge_id": "fjord_shelf",
+  "bots": true,
+  "branch_roads": [
+    {
+      "angle_deg": 68.0,
+      "at_m": 280.0,
+      "closed_gate": false,
+      "grade_pct": 0.4,
+      "label": "Ferry Holding Lane",
+      "length_m": 48.0,
+      "side": "left",
+      "surface": "smooth",
+      "width_m": 4.2
+    },
+    {
+      "angle_deg": 72.0,
+      "at_m": 580.0,
+      "closed_gate": false,
+      "grade_pct": -1.2,
+      "label": "Boathouse Slip",
+      "length_m": 32.0,
+      "side": "right",
+      "surface": "gravel",
+      "width_m": 3.8
+    },
+    {
+      "angle_deg": 64.0,
+      "at_m": 5487.0,
+      "closed_gate": true,
+      "grade_pct": 6.0,
+      "label": "Upper Shelf Track — Weather Closed",
+      "length_m": 70.0,
+      "side": "left",
+      "surface": "gravel",
+      "width_m": 4.4
+    }
+  ],
+  "catalog": {
+    "builtin": true,
+    "order": 19
+  },
+  "centerline": [[0.0,0.0,0.0],[0.833,0.32,439.974],[5.188,0.8,469.633],[10.134,1.12,489.003],[65.606,3.999,660.217],[72.273,4.479,689.443],[75.245,4.959,719.272],[75.459,7.519,879.249],[76.622,7.839,899.207],[81.232,8.319,928.83],[89.222,8.799,957.726],[96.371,9.396,976.387],[187.913,18.628,1165.152],[195.341,19.508,1183.695],[203.761,20.827,1212.442],[207.512,21.706,1232.062],[210.288,23.025,1261.888],[210.937,31.817,1461.682],[214.96,33.136,1491.358],[219.869,34.015,1510.719],[234.838,35.774,1547.712],[324.066,43.687,1703.823],[335.351,45.006,1731.563],[340.733,45.885,1750.798],[346.167,47.643,1790.333],[346.394,51.64,2010.29],[348.621,53.18,2040.139],[352.571,54.219,2059.709],[362.101,55.777,2088.083],[436.177,64.085,2229.631],[449.465,66.163,2267.232],[455.028,68.24,2306.721],[455.583,77.068,2476.482],[457.554,78.107,2496.352],[463.589,79.665,2525.678],[473.227,81.223,2554.024],[486.32,82.781,2580.949],[586.359,92.648,2742.168],[599.129,94.206,2769.248],[608.428,95.763,2797.708],[612.625,96.802,2817.229],[615.845,98.36,2846.995],[616.15,105.63,2986.802],[620.758,107.708,3026.424],[632.608,109.785,3064.511],[701.51,118.613,3219.67],[708.207,119.652,3238.479],[714.913,121.21,3267.653],[717.499,122.768,3297.477],[718.083,132.939,3487.187],[722.885,135.153,3516.682],[758.437,144.744,3641.356],[762.279,146.22,3660.918],[763.933,147.695,3680.784],[764.256,155.811,3790.479],[766.733,157.286,3810.255],[775.296,159.502,3838.87],[784.107,160.365,3856.784],[801.627,161.431,3881.045],[817.108,162.141,3893.587],[835.433,162.851,3901.405],[855.199,163.562,3903.901],[874.893,164.272,3900.885],[893.006,164.982,3892.587],[908.152,165.694,3879.644],[920.155,166.588,3863.69],[929.921,167.506,3846.278],[940.029,168.884,3818.119],[944.348,170.26,3788.513],[944.502,176.727,3698.75],[947.031,178.941,3668.98],[954.881,181.155,3640.152],[995.469,190.011,3527.58],[1001.175,192.225,3498.253],[1002.107,197.739,3348.396],[1003.994,198.379,3328.509],[1008.344,199.019,3309.012],[1042.215,202.653,3204.422],[1046.843,204.127,3185.034],[1049.026,205.603,3165.221],[1049.304,213.721,3055.525],[1050.991,215.197,3035.66],[1054.749,216.673,3016.082],[1064.176,218.887,2987.72],[1072.886,220.363,2969.787],[1083.427,221.839,2952.865],[1102.281,224.053,2929.668],[1124.24,226.267,2909.385],[1140.385,227.743,2897.687],[1166.499,229.957,2883.139],[1194.414,232.171,2872.446],[1223.581,234.385,2865.908],[1243.426,235.861,2863.999],[1273.304,238.075,2864.859],[1302.72,240.289,2870.162],[1330.994,242.503,2879.848],[1348.824,243.979,2888.767],[1373.513,246.193,2905.607],[1395.169,248.407,2926.203],[1407.638,249.883,2941.758],[1423.144,252.097,2967.31],[1434.562,254.311,2994.932],[1441.626,256.525,3023.974],[1443.828,258.001,3043.789],[1444.17,263.559,3193.671],[1447.477,266.445,3233.375],[1454.629,268.66,3262.402],[1503.915,280.468,3414.163],[1512.299,283.42,3453.106],[1513.918,285.634,3482.959],[1513.873,299.502,3672.45],[1510.086,301.258,3712.192],[1503.273,302.576,3741.361],[1489.061,304.333,3778.668],[1469.305,306.091,3813.359],[1444.492,307.778,3844.64],[1377.519,310.376,3918.853],[1347.964,311.416,3945.736],[1331.824,311.936,3957.529],[1306.14,312.716,3972.984],[1288.163,313.236,3981.723],[1260.143,314.016,3992.373],[1221.319,315.056,4001.802],[1181.548,316.097,4005.61],[731.578,317.914,4006.592],[692.022,317.834,4012.333],[506.139,317.454,4051.661],[466.401,317.374,4055.97],[16.41,316.268,4056.111],[-13.438,315.428,4053.406],[-42.748,314.589,4047.15],[-61.781,314.029,4041.048],[-89.264,313.19,4029.095],[-115.12,312.35,4013.939],[-131.268,311.791,4002.162],[-232.717,307.777,3905.818],[-246.242,306.696,3891.133],[-264.017,305.078,3867.046],[-282.572,302.921,3831.732],[-292.324,301.303,3803.43],[-298.318,299.686,3774.101],[-301.679,296.658,3724.345],[-308.754,294.503,3695.33],[-385.069,280.855,3521.887],[-390.325,279.418,3502.661],[-392.797,277.982,3482.884],[-393.204,267.207,3333.278],[-397.509,265.052,3303.711],[-407.115,263.035,3275.4],[-485.586,253.874,3080.838],[-493.0,252.317,3051.855],[-494.882,251.28,3031.984],[-495.211,240.522,2892.405],[-500.012,238.189,2862.938],[-510.751,235.856,2835.08],[-571.322,225.748,2720.505],[-578.297,224.193,2701.842],[-582.648,222.637,2682.399],[-584.286,221.082,2662.543],[-584.42,208.641,2503.029],[-586.697,207.086,2483.239],[-591.869,205.531,2464.0],[-642.947,193.867,2323.449],[-649.175,191.534,2294.258],[-649.845,176.778,2104.854],[-652.556,175.266,2075.057],[-657.345,174.267,2055.677],[-664.439,173.268,2037.017],[-725.511,165.163,1911.309],[-734.965,163.187,1882.949],[-739.146,161.211,1853.349],[-739.391,151.332,1703.679],[-743.107,149.356,1674.027],[-752.698,147.38,1645.723],[-817.632,136.842,1499.872],[-826.774,134.866,1471.421],[-830.013,132.89,1441.713],[-830.159,124.328,1311.997],[-832.289,123.011,1292.169],[-840.203,121.035,1263.347],[-896.244,111.156,1124.561],[-902.427,109.839,1105.6],[-907.024,107.863,1076.068],[-907.278,98.634,936.377],[-910.021,97.293,906.582],[-958.332,90.26,754.257],[-964.8,88.941,725.042],[-965.905,82.348,575.229],[-967.73,81.469,555.346],[-1004.777,75.316,420.527],[-1008.079,73.997,390.786],[-1007.999,38.872,-408.441],[-1006.545,38.118,-428.367],[-1001.139,36.986,-457.833],[-995.424,36.232,-476.978],[-983.794,35.1,-504.585],[-968.674,33.969,-530.447],[-950.321,32.837,-554.125],[-857.019,27.933,-644.473],[-832.975,26.801,-662.346],[-806.892,25.67,-677.085],[-779.176,24.538,-688.459],[-750.258,23.406,-696.291],[-730.535,22.652,-699.482],[-700.623,21.52,-701.178],[-290.912,6.17,-701.128],[-270.963,5.934,-699.821],[-241.468,5.574,-694.48],[-212.973,5.214,-685.18],[-194.794,4.974,-676.862],[-177.445,4.733,-666.928],[-153.289,4.373,-649.18],[-78.945,3.173,-582.314],[-64.922,2.933,-568.062],[-46.135,2.573,-544.699],[-30.279,2.213,-519.255],[-17.583,1.853,-492.096],[-10.967,1.613,-473.23],[-3.919,1.252,-444.09],[-0.039,0.771,-404.325]],
+  "cliffs": [
+    {
+      "crest_height_m": 26.0,
+      "crest_m": 9.6,
+      "fade_m": 36.0,
+      "length_m": 2402.7,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 1100.2,
+      "toe_m": 7.2
+    },
+    {
+      "crest_height_m": 32.0,
+      "crest_m": 10.2,
+      "fade_m": 36.0,
+      "length_m": 2625.7,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 3626.1,
+      "toe_m": 7.2
+    },
+    {
+      "crest_height_m": 26.0,
+      "crest_m": 9.8,
+      "fade_m": 36.0,
+      "length_m": 1680.3,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 6255.2,
+      "toe_m": 7.2
+    },
+    {
+      "crest_height_m": 30.0,
+      "crest_m": 10.0,
+      "fade_m": 36.0,
+      "length_m": 4208.2,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 8421.4,
+      "toe_m": 7.2
+    }
+  ],
+  "closed": true,
+  "crossings": [
+    {
+      "drop_m": 2.4,
+      "length_m": 14.0,
+      "start_m": 196.0,
+      "style": "stone-arch",
+      "surface": "wooden-boards"
+    },
+    {
+      "drop_m": 8.5,
+      "length_m": 18.0,
+      "start_m": 1968.9,
+      "style": "stone-arch",
+      "surface": "smooth"
+    },
+    {
+      "drop_m": 18.0,
+      "length_m": 44.0,
+      "start_m": 6929.0,
+      "style": "viaduct",
+      "surface": "smooth"
+    }
+  ],
+  "description": "A 14.4 km cold fjord ring: ferry quay, cliff-shelf traverse, Shelf Stair to a turf balcony, rock-tunnel descent, and a quay return.",
+  "galleries": [
+    {
+      "kind": "rock-tunnel",
+      "length_m": 80.1,
+      "open_side": "right",
+      "start_m": 8983.8
+    }
+  ],
+  "horizon_bearing_rad": 1.800028,
+  "kind": "road",
+  "landmarks": [
+    {
+      "distance_m": 90.0,
+      "footprint_m": 28.0,
+      "id": "ferry_village",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 95.0,
+      "footprint_m": 8.0,
+      "id": "harbour_light",
+      "parallel_to_road": false,
+      "road_m": 17.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 160.0,
+      "footprint_m": 8.0,
+      "id": "bunting",
+      "parallel_to_road": false,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 203.0,
+      "footprint_m": 10.0,
+      "id": "bridge",
+      "parallel_to_road": false,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 265.0,
+      "footprint_m": 18.0,
+      "id": "fjord_boathouse",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 520.0,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 640.0,
+      "footprint_m": 18.0,
+      "id": "fjord_boathouse",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1480.6,
+      "footprint_m": 16.0,
+      "id": "fjord_stacks",
+      "parallel_to_road": false,
+      "road_m": 36.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 1977.9,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 2361.3,
+      "footprint_m": 16.0,
+      "id": "fjord_stacks",
+      "parallel_to_road": false,
+      "road_m": 34.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 2761.9,
+      "footprint_m": 20.0,
+      "id": "turf_hamlet",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 3182.4,
+      "footprint_m": 16.0,
+      "id": "fjord_stacks",
+      "parallel_to_road": false,
+      "road_m": 36.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 3563.0,
+      "footprint_m": 16.0,
+      "id": "fjord_stacks",
+      "parallel_to_road": false,
+      "road_m": 36.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4865.3,
+      "footprint_m": 20.0,
+      "id": "turf_hamlet",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 5456.9,
+      "footprint_m": 8.0,
+      "id": "harbour_light",
+      "parallel_to_road": false,
+      "road_m": 26.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 6128.4,
+      "footprint_m": 16.0,
+      "id": "fjord_stacks",
+      "parallel_to_road": false,
+      "road_m": 36.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 7129.0,
+      "footprint_m": 12.0,
+      "id": "turf_bothy",
+      "parallel_to_road": false,
+      "road_m": 20.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 7149.0,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 8650.0,
+      "footprint_m": 16.0,
+      "id": "fjord_stacks",
+      "parallel_to_road": false,
+      "road_m": 34.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 11216.1,
+      "footprint_m": 18.0,
+      "id": "turf_hamlet",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 13198.0,
+      "footprint_m": 18.0,
+      "id": "fjord_boathouse",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 13498.2,
+      "footprint_m": 26.0,
+      "id": "ferry_village",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 14098.3,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    }
+  ],
+  "layout_seed": 41,
+  "mood": "energetic",
+  "name": "Fjord Shelf",
+  "named_segments": [
+    {
+      "end_m": 360.0,
+      "id": "ferry_quay_sprint",
+      "kind": "sprint",
+      "name": "Ferry Quay Sprint",
+      "start_m": 80.0
+    },
+    {
+      "category": "Cat 2",
+      "end_m": 7197.0,
+      "id": "shelf_stair",
+      "kind": "climb",
+      "name": "Shelf Stair",
+      "start_m": 3626.1
+    },
+    {
+      "end_m": 14358.3,
+      "id": "quay_return_sprint",
+      "kind": "sprint",
+      "name": "Quay Return Sprint",
+      "start_m": 14138.3
+    }
+  ],
+  "records_key": "route:fjord_shelf",
+  "rivers": [
+    {
+      "depth_m": 1.4,
+      "id": "ferry_brook",
+      "points": [
+        {
+          "water_y": 4.8,
+          "x": 180.0,
+          "z": 203.0
+        },
+        {
+          "water_y": 2.4,
+          "x": 80.0,
+          "z": 203.0
+        },
+        {
+          "water_y": 0.4,
+          "x": 0.0,
+          "z": 203.0
+        },
+        {
+          "water_y": -0.8,
+          "x": -40.0,
+          "z": 203.0
+        },
+        {
+          "water_y": -2.2,
+          "x": -90.0,
+          "z": 203.0
+        }
+      ],
+      "width_m": 6.5
+    },
+    {
+      "depth_m": 1.3,
+      "id": "shelf_beck",
+      "points": [
+        {
+          "water_y": 62.0,
+          "x": 520.0,
+          "z": 1908.3
+        },
+        {
+          "water_y": 48.0,
+          "x": 466.4,
+          "z": 1908.3
+        },
+        {
+          "water_y": 36.0,
+          "x": 400.0,
+          "z": 1908.3
+        },
+        {
+          "water_y": 28.0,
+          "x": 346.4,
+          "z": 1908.3
+        },
+        {
+          "water_y": 16.0,
+          "x": 300.0,
+          "z": 1908.3
+        },
+        {
+          "water_y": 4.0,
+          "x": 266.4,
+          "z": 1908.3
+        },
+        {
+          "water_y": -2.2,
+          "x": 220.0,
+          "z": 1908.3
+        }
+      ],
+      "width_m": 5.5
+    },
+    {
+      "depth_m": 1.8,
+      "id": "crest_gill",
+      "points": [
+        {
+          "water_y": 340.0,
+          "x": 1000.5,
+          "z": 4220.0
+        },
+        {
+          "water_y": 280.0,
+          "x": 1000.5,
+          "z": 4145.7
+        },
+        {
+          "water_y": 200.0,
+          "x": 1000.5,
+          "z": 4080.0
+        },
+        {
+          "water_y": 160.0,
+          "x": 1000.5,
+          "z": 4005.7
+        },
+        {
+          "water_y": 80.0,
+          "x": 1000.5,
+          "z": 3960.0
+        },
+        {
+          "water_y": 20.0,
+          "x": 1000.5,
+          "z": 3905.7
+        },
+        {
+          "water_y": -2.2,
+          "x": 1000.5,
+          "z": 3820.0
+        }
+      ],
+      "width_m": 7.0
+    }
+  ],
+  "segments": [{"length_m":420.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":240.0,"type":"arc"},{"length_m":168.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":240.0,"type":"arc"},{"length_m":146.0,"type":"line"},{"angle_rad":-0.4537856055185257,"radius_m":260.0,"type":"arc"},{"length_m":188.0,"type":"line"},{"angle_rad":0.4537856055185257,"radius_m":260.0,"type":"arc"},{"length_m":176.0,"type":"line"},{"angle_rad":-0.5235987755982988,"radius_m":220.0,"type":"arc"},{"length_m":154.0,"type":"line"},{"angle_rad":0.5235987755982988,"radius_m":220.0,"type":"arc"},{"length_m":210.0,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":200.0,"type":"arc"},{"length_m":132.0,"type":"line"},{"angle_rad":0.4886921905584123,"radius_m":200.0,"type":"arc"},{"length_m":148.0,"type":"line"},{"angle_rad":-0.5585053606381855,"radius_m":240.0,"type":"arc"},{"length_m":166.0,"type":"line"},{"angle_rad":0.5585053606381855,"radius_m":240.0,"type":"arc"},{"length_m":124.0,"type":"line"},{"angle_rad":-0.4188790204786391,"radius_m":215.0,"type":"arc"},{"length_m":158.0,"type":"line"},{"angle_rad":0.4188790204786391,"radius_m":215.0,"type":"arc"},{"length_m":172.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":180.0,"type":"arc"},{"length_m":118.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":180.0,"type":"arc"},{"length_m":96.0,"type":"line"},{"angle_rad":-0.6981317007977318,"radius_m":150.0,"type":"arc"},{"angle_rad":-1.7453292519943295,"radius_m":72.0,"type":"arc"},{"angle_rad":-0.6981317007977318,"radius_m":150.0,"type":"arc"},{"length_m":84.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":165.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":165.0,"type":"arc"},{"length_m":128.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":160.0,"type":"arc"},{"length_m":102.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":160.0,"type":"arc"},{"length_m":96.0,"type":"line"},{"angle_rad":0.6283185307179586,"radius_m":190.0,"type":"arc"},{"angle_rad":0.6632251157578453,"radius_m":210.0,"type":"arc"},{"angle_rad":0.5934119456780721,"radius_m":200.0,"type":"arc"},{"angle_rad":0.6283185307179586,"radius_m":185.0,"type":"arc"},{"angle_rad":0.6283185307179586,"radius_m":195.0,"type":"arc"},{"length_m":140.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":220.0,"type":"arc"},{"length_m":156.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":220.0,"type":"arc"},{"length_m":188.0,"type":"line"},{"angle_rad":0.7330382858376184,"radius_m":260.0,"type":"arc"},{"length_m":96.0,"type":"line"},{"angle_rad":0.8377580409572782,"radius_m":280.0,"type":"arc"},{"length_m":420.0,"type":"line"},{"angle_rad":-0.20943951023931956,"radius_m":300.0,"type":"arc"},{"length_m":180.0,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":300.0,"type":"arc"},{"length_m":210.0,"type":"line"},{"length_m":220.0,"type":"line"},{"angle_rad":0.767944870877505,"radius_m":250.0,"type":"arc"},{"length_m":112.0,"type":"line"},{"angle_rad":0.8028514559173916,"radius_m":230.0,"type":"arc"},{"angle_rad":-0.4188790204786391,"radius_m":140.0,"type":"arc"},{"length_m":168.0,"type":"line"},{"angle_rad":0.4188790204786391,"radius_m":140.0,"type":"arc"},{"length_m":134.0,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":160.0,"type":"arc"},{"length_m":210.0,"type":"line"},{"angle_rad":0.3839724354387525,"radius_m":160.0,"type":"arc"},{"length_m":126.0,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":145.0,"type":"arc"},{"length_m":118.0,"type":"line"},{"angle_rad":0.4886921905584123,"radius_m":145.0,"type":"arc"},{"length_m":152.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":135.0,"type":"arc"},{"length_m":144.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":135.0,"type":"arc"},{"length_m":176.0,"type":"line"},{"angle_rad":-0.4537856055185257,"radius_m":165.0,"type":"arc"},{"length_m":128.0,"type":"line"},{"angle_rad":0.4537856055185257,"radius_m":165.0,"type":"arc"},{"length_m":138.0,"type":"line"},{"angle_rad":-0.4188790204786391,"radius_m":148.0,"type":"arc"},{"length_m":160.0,"type":"line"},{"angle_rad":0.4188790204786391,"radius_m":148.0,"type":"arc"},{"length_m":122.0,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":155.0,"type":"arc"},{"length_m":146.0,"type":"line"},{"angle_rad":0.3839724354387525,"radius_m":155.0,"type":"arc"},{"length_m":132.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":150.0,"type":"arc"},{"length_m":142.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":150.0,"type":"arc"},{"length_m":128.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":154.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":154.0,"type":"arc"},{"length_m":790.394,"type":"line"},{"angle_rad":0.8028514559173916,"radius_m":230.0,"type":"arc"},{"length_m":96.0,"type":"line"},{"angle_rad":0.767944870877505,"radius_m":240.0,"type":"arc"},{"length_m":406.773,"type":"line"},{"angle_rad":0.7330382858376184,"radius_m":220.0,"type":"arc"},{"length_m":88.0,"type":"line"},{"angle_rad":0.8377580409572782,"radius_m":250.0,"type":"arc"},{"length_m":399.996,"type":"line"}],
+  "start": {
+    "heading_rad": 1.5707963267948966,
+    "x": 0.0,
+    "z": 0.0
+  },
+  "theme": "fjord",
+  "water_table_y": -2.2,
+  "zones": [
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 420.0,
+      "furniture": "town-lamps",
+      "id": "ferry_launch",
+      "scatter_density": 0.55,
+      "start_m": 0.0
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 670.0,
+      "furniture": "quay-wall",
+      "id": "ferry_quay",
+      "scatter_density": 0.7,
+      "start_m": 420.0
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 980.1,
+      "furniture": "none",
+      "id": "ferry_quay_open",
+      "scatter_density": 0.8,
+      "start_m": 670.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 3626.1,
+      "furniture": "none",
+      "id": "east_shelf",
+      "scatter_density": 0.9,
+      "start_m": 980.1
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 3941.3,
+      "furniture": "none",
+      "id": "stair_lower",
+      "scatter_density": 0.7,
+      "start_m": 3626.1
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 4276.8,
+      "furniture": "none",
+      "id": "stair_hairpin",
+      "scatter_density": 0.55,
+      "start_m": 3941.3
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 6255.2,
+      "furniture": "none",
+      "id": "stair_upper",
+      "scatter_density": 0.65,
+      "start_m": 4276.8
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 6776.7,
+      "furniture": "none",
+      "id": "crest_lead",
+      "scatter_density": 0.5,
+      "start_m": 6255.2
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 6973.0,
+      "furniture": "none",
+      "id": "crest_rim",
+      "scatter_density": 0.4,
+      "start_m": 6776.7
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 7197.0,
+      "furniture": "parapet",
+      "id": "crest_overlook",
+      "scatter_density": 0.4,
+      "start_m": 6973.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 7932.3,
+      "furniture": "none",
+      "id": "crest_runout",
+      "scatter_density": 0.45,
+      "start_m": 7197.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 8903.4,
+      "furniture": "none",
+      "id": "west_descent",
+      "scatter_density": 0.6,
+      "start_m": 7932.3
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 9175.1,
+      "furniture": "none",
+      "id": "headland_tunnel",
+      "scatter_density": 0.35,
+      "start_m": 8903.4
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 12703.2,
+      "furniture": "none",
+      "id": "west_wall",
+      "scatter_density": 0.7,
+      "start_m": 9175.1
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 14034.3,
+      "furniture": "none",
+      "id": "south_quay",
+      "scatter_density": 0.75,
+      "start_m": 12703.2
+    },
+    {
+      "crowds": "high",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 14434.82,
+      "furniture": "town-lamps",
+      "id": "ferry_finish",
+      "scatter_density": 0.5,
+      "start_m": 14034.3
+    }
+  ]
+}
