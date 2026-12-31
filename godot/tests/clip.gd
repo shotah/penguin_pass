@@ -8,8 +8,10 @@ const BackgroundWindow = preload("res://tests/background_window.gd")
 ##   --raw PATH (required)
 ##   --width N --height N --frames N --settle N
 ##   --distance M --power W --camera chase|first|drone|helicopter
-##   --course penguin_pass|millbrook_crossing|redrock_caldera|gravel|desert
-##   --workout N
+##   --course <route_id>|gravel|desert
+##   --preloaded (course already loaded from --settings)
+##   --workout N --pr letters|trophy --pr-frame N
+##   --sky-time TOD --sky-weather WEATHER
 ##   --fish --net
 
 var _raw := ""
@@ -23,9 +25,14 @@ var _seek_power := -1.0
 var _advance := 0.0
 var _camera := "chase"
 var _course := "penguin_pass"
+var _preloaded := false
 var _workout := -1
 var _fish := false
 var _net := false
+var _pr := ""
+var _pr_frame := 30
+var _sky_time := ""
+var _sky_weather := ""
 
 var _seen := 0
 var _phase := "boot"
@@ -98,9 +105,14 @@ func _read_args() -> void:
 	_advance = float(_arg(args, "--advance", str(_advance)))
 	_camera = _arg(args, "--camera", _camera)
 	_course = _arg(args, "--course", _course)
+	_preloaded = args.has("--preloaded")
 	_workout = int(_arg(args, "--workout", str(_workout)))
 	_fish = args.has("--fish")
 	_net = args.has("--net")
+	_pr = _arg(args, "--pr", "")
+	_pr_frame = int(_arg(args, "--pr-frame", str(_pr_frame)))
+	_sky_time = _arg(args, "--sky-time", "")
+	_sky_weather = _arg(args, "--sky-weather", "")
 
 
 func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
@@ -111,6 +123,11 @@ func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
 
 
 func _start_course_load() -> void:
+	if _preloaded:
+		_apply_ride_setup()
+		_settle_left = _settle
+		_phase = "settling"
+		return
 	if _course == "gravel":
 		_game.debug_show_title()
 		if not _game.debug_load_course("gravel", 10, 7):
@@ -154,6 +171,8 @@ func _apply_ride_setup() -> void:
 	_game.debug_set_camera(_camera)
 	if _fish:
 		_game.debug_show_fish()
+	if not _sky_time.is_empty() and not _sky_weather.is_empty():
+		_game.debug_set_sky(_sky_time, _sky_weather)
 
 
 func _open_raw() -> bool:
@@ -167,6 +186,8 @@ func _open_raw() -> bool:
 
 
 func _write_frame() -> void:
+	if not _pr.is_empty() and _captured == _pr_frame:
+		_game.debug_celebrate_pr(_pr)
 	var image := _viewport.get_texture().get_image()
 	if image == null or image.get_width() == 0:
 		push_error("viewport image was empty")
