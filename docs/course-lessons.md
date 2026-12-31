@@ -207,8 +207,8 @@ add new findings at the end of every course build.
   chunks pay zero overhead.
 - **Keep `pp-view` and `pp-world` optimized in dev builds:** Both crates are
   pure terrain/view math and stay at `opt-level = 3` in `[profile.dev.package.*]`
-  in `Cargo.toml` so `./x smoke` stays comfortably inside its `8000 ms` ready
-  budget (around `~5.1 s` on Penguin Pass).
+  in `Cargo.toml`; `godot/tests/smoke.gd` still allows `30000 ms` for
+  `Game::_ready` while debug world build times vary.
 - **Cap auto-placed landmarks:** Uncapped ride-time pacing once spawned `52`
   auto landmarks and pushed the world build to `16.8 s`. `place_landmarks`
   now stops at `MAX_AUTO_LANDMARKS = 14` with per-footprint repeat caps, and

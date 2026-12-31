@@ -9,14 +9,19 @@ heart rate, and queues a grade when the slope changes. Nothing in the frame
 loop waits on the radio.
 
 [`ble_scan.rs`](../crates/pp-trainer/src/ble_scan.rs) holds that scanner and
-a mutex-backed **advertisement table** (address, name, RSSI, service UUIDs
-from the advertisement and scan response, manufacturer ids when present,
-last-seen time). Only that module calls adapter `start_scan` and
-`stop_scan`. Trainer, heart-rate, Zwift, and OpenBikeControl BLE links read
-the table for their pairing lists and connect lookup. Each holds a
-scan-interest guard while its thread is running but does not start or stop
-discovery itself. Snapshot reads from the shared table are immediate mutex
-copies and never block the frame loop.
+a mutex-backed **advertisement table** (stable device key, name, RSSI,
+service UUIDs from the advertisement and scan response, manufacturer ids
+when present, last-seen time). The key is the OS MAC when that address is
+real. When the OS hides the MAC (`00:00:00:00:00:00`, as Core Bluetooth
+does on macOS and iOS), the key is the btleplug platform PeripheralId
+(a UUID on Apple platforms). Linux and Windows keep matching saved MAC
+ids such as `C4:AB:D7:28:06:F0`. Only that module calls adapter
+`start_scan` and `stop_scan`. Trainer, heart-rate, Zwift, and
+OpenBikeControl BLE links read the table for their pairing lists and
+connect lookup. Each holds a scan-interest guard while its thread is
+running but does not start or stop discovery itself. Snapshot reads from
+the shared table are immediate mutex copies and never block the frame
+loop.
 
 ## Discovery and connect
 
@@ -39,19 +44,22 @@ the game. A later change that touches discovery should follow them.
 5. GATT connections stay separate. A strap drop does not touch the
    trainer. A controller drop does not touch the trainer or the strap.
    **Try again** on the Heart rate page does not drop the trainer.
-6. Remembered reconnect waits until the device appears. Match saved address
-   or saved name. Update `heart_rate_id` in settings when the name matches
-   and the random address changed.
+6. Remembered reconnect waits until the device appears. Match the saved
+   device key or saved name. The key is the MAC on Linux and Windows, and
+   the platform PeripheralId when the OS hides the MAC. Update
+   `heart_rate_id` in settings when the name matches and the random
+   address changed.
 7. The frame loop never waits on Bluetooth. Tests never open BlueZ.
 8. Shutdown drops the scanner event stream, waits, stops discovery, then
    drops the adapter. The scanner owns that order. Process exit drops trainer,
    heart-rate, and controller GATT links first, then calls
    [`shutdown_ble_scanner`](../crates/pp-trainer/src/ble_scan.rs) from
    `pp-scan`, `pp-controller-scan`, and Godot `Game::exit_tree`.
-9. Discovery helpers live once in the scanner module. Address-or-name match,
-   advertisement event kinds, and RSSI sort are shared. Trainer, strap,
-   Zwift, and OpenBikeControl keep their own match predicates. GATT session
-   loops, reconnect backoff, and drops stay separate.
+9. Discovery helpers live once in the scanner module. Device-key-or-name
+   match, advertisement event kinds, and RSSI sort are shared. Trainer,
+   strap, Zwift, and OpenBikeControl keep their own match predicates. GATT
+   session loops, reconnect backoff, and drops stay separate. Connect
+   lookup finds the peripheral by that same stable key.
 
 Do not bring back per-link `start_scan` / `stop_scan`, a separate adapter
 scan per device class, or `stop_scan` before connect. That split starved
@@ -124,17 +132,19 @@ any of these:
 - Cycling Power, `0x1818`
 - Tacx FE-C, `6e40fec1-b5a3-f393-e0a9-e50e24dcca9e`
 
-Each line has the address, signal, name, and which of `ftms`, `power`, and
-`fe-c` the advertisement carried. A dishwasher, washer, fridge, CPAP, or
-headphones does not advertise those services and is not listed. The scan
+Each line has the device key, signal, name, and which of `ftms`, `power`,
+and `fe-c` the advertisement carried. A dishwasher, washer, fridge, CPAP,
+or headphones does not advertise those services and is not listed. The scan
 filter itself is empty, because a filter of only `0x1826` hides a Tacx Neo
 2T: that trainer advertises Cycling Power and FE-C, and does not advertise
 FTMS.
 
 In the game, the trainer pairing list is a software filter on the shared
-advertisement table (FTMS, Cycling Power, or Tacx FE-C). The trainer link
-matches address or name on that table, then takes the peripheral from the
-scanner adapter while discovery stays on. Connect, reconnect, and a connect
+advertisement table (FTMS, Cycling Power, or Tacx FE-C). Pairing rows,
+`DiscoveredTrainer.id`, `DiscoveredSensor.id`, and controller `device.id`
+carry the same stable key as the table. The trainer link matches that key
+or name on the table, then takes the peripheral from the scanner adapter
+by the same key while discovery stays on. Connect, reconnect, and a connect
 miss that logs `pp-trainer: connect failed` do not stop the adapter scan;
 discovery keeps running so other devices can keep advertising on the same
 adapter.
@@ -157,7 +167,7 @@ To watch live data without changing resistance:
 ./x scan --connect "Neo" --seconds 10
 ```
 
-The argument can be the Bluetooth address or part of the trainer name.
+The argument can be the device key or part of the trainer name.
 This path only subscribes to measurements. It does not request control and
 does not write FE-C.
 
@@ -440,4 +450,6 @@ link; a second app often will not see it until the first one disconnects.
 
 The game process has to be allowed to talk to BlueZ on the system bus.
 `./x run` already launches Godot with `--system-talk-name=org.bluez`.
-A flatpak launch that omits that flag can scan nothing and cannot connect.
+The player Flatpak grants that finish-arg and `--allow=bluetooth` for
+`AF_BLUETOOTH` sockets; see `docs/flatpak.md`. A flatpak launch that
+omits BlueZ talk can scan nothing and cannot connect.

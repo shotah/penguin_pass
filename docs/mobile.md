@@ -155,16 +155,19 @@ mobile build or export command yet.
 
 ### Bluetooth (blocks a real ride)
 
-Scanner and pairing key devices on MAC address (`props.address`).
-Settings store `last_trainer_id` and `heart_rate_id` the same way.
-Connect lookup uses `peripheral_for_address`.
+Scanner, pairing, and connect lookup key each peripheral on a stable
+device key. When the OS address is a real MAC, that MAC stays the key, so
+existing Linux and Windows `last_trainer_id` and `heart_rate_id` values
+keep matching. When the OS hides the MAC, the key is the btleplug
+platform PeripheralId. Settings store that same key. Connect lookup
+(`peripheral_for_address`) finds the peripheral by the key.
 
 On iOS and macOS, Core Bluetooth hides MAC addresses. btleplug
 `address()` returns a zero BDAddr and identity is an opaque UUID. The
-advertisement table would collapse peripherals onto `00:00:00:00:00:00`.
-Device id must become a platform id. Name matching already exists as
-reconnect fallback. The same MAC assumption likely affects a real Mac;
-macOS has not been run on hardware.
+advertisement table keys those peripherals on the UUID, so each device
+keeps its own row. A zero MAC `00:00:00:00:00:00` is never the table key.
+Name matching remains the reconnect fallback. macOS has not been run on
+hardware.
 
 Android: MAC addresses usually work. Need btleplug JNI initialization,
 Java sources, ProGuard/R8 keep rules, and Gradle export (btleplug Android
@@ -318,8 +321,8 @@ device or emulator. No claim of trainer ride yet.
 - Android BLE runtime permissions and never-for-location as needed.
 - btleplug Android JNI init, Gradle Java sources, ProGuard keep rules.
 - FTMS scan and connect; HUD power and cadence; grade to trainer.
-- Fix device identity on Android if any MAC edge case appears; keep
-  platform id design ready for iOS.
+- Keep the stable device-key path: real MAC when the OS exposes one,
+  platform PeripheralId when it does not.
 
 **Done when:** A real smart trainer ride shows honest power on the HUD
 and the trainer follows road grade on a landscape tablet.

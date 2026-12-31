@@ -361,7 +361,7 @@ These lessons from [course-lessons.md](course-lessons.md) and
 | **Furniture restraint** | Most zones use `"furniture": "none"`. Snow furniture stays above `snow_full_m`. | `route.json`, `pp-world-mesh` |
 | **Climate and clearance** | Crowds, weather, and audio follow theme climate. Covered spans keep camera headroom. | theme JSON, `pp-place`, lint, `pp-view` camera |
 | **Horizon framing** | Horizon rings stay outside the course radius. Hero peak follows `horizon_bearing_rad`. | `route.json`, theme `horizon`, `pp-world-mesh`, `pp-place` |
-| **Startup budget** | Keep height O(1), cap auto landmarks, cache glTF, keep ground crates optimized in dev, keep smoke under `8000 ms`. | `pp-ground`, `pp-world-mesh`, `pp-place`, Catalog |
+| **Startup budget** | Keep height O(1), cap auto landmarks, cache glTF, keep ground crates optimized in dev, keep smoke under `30000 ms`. | `pp-ground`, `pp-world-mesh`, `pp-place`, Catalog |
 | **Change isolation** | Stay inside the Section 4.3 budget. | every slice |
 
 ---

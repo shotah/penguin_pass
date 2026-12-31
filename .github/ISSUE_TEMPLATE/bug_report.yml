@@ -1,0 +1,78 @@
+name: Bug report
+description: Tell us what broke on a ride, pairing, or install.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for riding Penguin Pass. A short report is enough.
+        Wake the trainer and close Zwift or any other app that might already hold Bluetooth.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect instead?
+      placeholder: The trainer paired, but the climb stayed flat.
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where did you run the game?
+      options:
+        - Steam Deck
+        - Linux
+        - Windows
+        - macOS
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Flatpak
+        - GitHub release zip
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      description: The release tag, or the commit if you built from source.
+      placeholder: v0.x.x
+    validations:
+      required: true
+  - type: input
+    id: trainer
+    attributes:
+      label: Trainer and sensors
+      description: Make and model, or write keyboard / no trainer. Include a heart-rate strap or controller if you used one.
+      placeholder: Garmin Tacx Neo 2T, Polar H10
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Course, workout, pairing screen, or anything else that led to the bug.
+      placeholder: |
+        1. Pair the trainer
+        2. Start Penguin Pass
+        3. Climb the first hill
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Logs, screenshots, or traces
+      description: Optional. From a source checkout, `./x play --trace` writes `ride.csv` and `ble.csv`. Redact anything personal.
+  - type: upload
+    id: files
+    attributes:
+      label: Attach files
+      description: Screenshots, FIT files, or a zip of the trace folder.

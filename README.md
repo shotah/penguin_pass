@@ -2,6 +2,12 @@
 
 <img src="docs/img/banner.svg" alt="Penguin Pass. A penguin in a red headband and cycling glasses beside a sunny green mountain pass road, and the words: Native indoor cycling. Smart trainers, mountains, Strava-ready." width="1280">
 
+<p>
+  <a href="https://github.com/shotah/penguin_pass/issues/new?template=bug_report.yml">
+    <img src="docs/img/report-issues.svg" alt="Please report issues" width="292" height="52">
+  </a>
+</p>
+
 Penguin Pass is a free, open-source alternative to Zwift and MyWhoosh that
 runs natively on Linux and Steam Deck. Pair your smart trainer, pick a
 course, and put down the miles — the game tracks every ride, with no

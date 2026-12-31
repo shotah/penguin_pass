@@ -902,6 +902,39 @@ fn connect_flow_updates_the_active_source_and_remembers_the_id() {
 }
 
 #[test]
+fn connect_persists_last_trainer_id_when_settings_path_is_set() {
+    let dir = std::env::temp_dir().join(format!(
+        "pp-session-connect-save-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).expect("temp");
+    let settings_path = dir.join("settings.toml");
+
+    let handle = Handle::new();
+    handle.set_discovered(vec![neo()]);
+    let mut session = session_with(offline(), &handle);
+    session.set_settings_path(&settings_path);
+
+    session.connect("neo-1");
+    handle.set_state(ConnectionState::Connected);
+    session.tick(0.0);
+
+    assert_eq!(session.settings().last_trainer_id.as_deref(), Some("neo-1"));
+    let loaded = crate::Settings::load(&settings_path);
+    assert_eq!(loaded.settings.last_trainer_id.as_deref(), Some("neo-1"));
+    assert!(
+        session
+            .drain_events()
+            .iter()
+            .any(|event| matches!(event, RideEvent::SettingsSaved))
+    );
+}
+
+#[test]
 fn bluetooth_unavailable_factory_sets_a_status() {
     let mut session = Session::with_options(
         offline(),

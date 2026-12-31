@@ -26,6 +26,8 @@ finish-args:
   - --socket=pulseaudio
   # Filtered system bus: the game may talk to BlueZ and nothing else.
   - --system-talk-name=org.bluez
+  # Allow AF_BLUETOOTH sockets inside the sandbox.
+  - --allow=bluetooth
   # Optional music folder. Read-only, and only the XDG Music directory.
   - --filesystem=xdg-music:ro
 modules:

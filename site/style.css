@@ -18,6 +18,7 @@
   --radius-lg: 20px;
   --shadow: 0 8px 32px rgba(0, 0, 0, 0.42);
   --nav-h: 64px;
+  --report-h: 56px;
   --max: 1120px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
@@ -218,10 +219,49 @@ a:hover {
   color: var(--slate-900);
 }
 
+.btn-report {
+  background: linear-gradient(135deg, var(--sunset-500), var(--sunset-400));
+  color: #1a0f08;
+  box-shadow: 0 4px 16px rgba(245, 134, 36, 0.4);
+  white-space: nowrap;
+}
+
+.btn-report:hover {
+  color: #1a0f08;
+  box-shadow: 0 6px 24px rgba(245, 134, 36, 0.55);
+}
+
+.btn-report-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 999px;
+  background: #1a0f08;
+  color: var(--sunset-400);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .nav-actions {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+
+.report-bar {
+  position: sticky;
+  top: var(--nav-h);
+  z-index: 99;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--report-h);
+  padding: 0.45rem 1.25rem;
+  background: rgba(16, 28, 51, 0.96);
+  border-bottom: 1px solid rgba(245, 134, 36, 0.28);
 }
 
 .menu-toggle {
@@ -258,7 +298,7 @@ a:hover {
 .nav-mobile {
   display: none;
   position: fixed;
-  top: var(--nav-h);
+  top: calc(var(--nav-h) + var(--report-h));
   left: 0;
   right: 0;
   background: var(--slate-900);

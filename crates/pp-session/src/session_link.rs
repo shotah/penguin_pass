@@ -279,6 +279,9 @@ impl Session {
             && self.settings.last_trainer_id.as_ref() != Some(id)
         {
             self.settings.last_trainer_id = Some(id.clone());
+            if let Some(path) = self.settings_path.clone() {
+                let _ = self.save_settings(&path);
+            }
         }
     }
 

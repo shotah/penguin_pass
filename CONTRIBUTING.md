@@ -133,4 +133,5 @@ The file-level map, and the rules for changing the game, are in [`AGENTS.md`](AG
 
 By contributing, you agree your code is licensed under the same **MIT** licence as the project (`LICENSE`). Art you submit should match the CC0 (or stated compatible) rules in `docs/assets.md`.
 
+Bug reports: [new issue](https://github.com/shotah/penguin_pass/issues/new?template=bug_report.yml).
 Questions and ideas: [GitHub Issues](https://github.com/shotah/penguin_pass/issues).

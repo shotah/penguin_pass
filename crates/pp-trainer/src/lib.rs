@@ -156,9 +156,10 @@ pub trait Trainer: Send {
 /// A trainer that also advertises the Heart Rate Service can appear here.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredSensor {
-    /// Bluetooth address, for example `AA:BB:CC:DD:EE:FF`.
+    /// Stable device key: a real MAC such as `AA:BB:CC:DD:EE:FF`, or the
+    /// platform PeripheralId when the OS hides the MAC.
     pub id: String,
-    /// Advertised name, or the address when the peripheral has none.
+    /// Advertised name, or the device key when the peripheral has none.
     pub name: String,
     /// Received signal strength, in dBm, when the adapter reported it.
     pub rssi_dbm: Option<i16>,
@@ -180,7 +181,7 @@ pub trait HeartRateLink: Send {
     /// Straps advertising the Heart Rate Service (0x180D). Does not block.
     fn discovered(&self) -> Vec<DiscoveredSensor>;
 
-    /// Connect to an address or a case-insensitive name substring.
+    /// Connect to a device key or a case-insensitive name substring.
     ///
     /// An empty query or an unknown strap becomes [`ConnectionState::Failed`].
     /// The call returns when the request is queued.

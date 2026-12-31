@@ -1,8 +1,7 @@
 <!-- Player-facing bullets for the next numbered release (What's new only). Edit before ./x release. -->
 
-* add Salt Basin, Vineyard Terraces, Fjord Shelf, Tidewater Headland, Harbour Crit, Crater Bore, Cinder Corkscrew, and Double Crossover
-* rebuild Welcome to the Jungle with Temple Run ruins, sanctuary, and the jungle kit
-* give Harbour Crit a full harbour kit: crane, warehouses, beacon, quay, and fish market
-* play a confetti celebration with a spinning 3D PR emblem or gold trophy when you set a stored segment record
-* let snow shear off steep alpine cliffs so granite stays visible on the gorge walls
-* seat rock-tunnel portals in the mountain so the bore mouth reads as a tunnel
+* remember a paired trainer as soon as it connects, so the next launch can reconnect without pairing again
+* keep each Bluetooth trainer, strap, and controller distinct on macOS, where the system hides hardware addresses
+* let the Linux Flatpak open Bluetooth sockets as well as talk to BlueZ
+* give the CI headless smoke test enough time for Game::_ready on a slow world build
+* add a Please report issues button on the README and website, and a GitHub bug report form for trainer, platform, and install details

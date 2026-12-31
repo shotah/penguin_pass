@@ -11,8 +11,9 @@ use uuid::Uuid;
 
 use crate::ble::advertises_trainer;
 use crate::ble_scan::{
-    Advertisement, AdvertisementTable, BleScanner, advertisement_matches_query,
-    advertisement_matches_query_parts, shutdown_ble_scanner, sort_advertisements_by_rssi,
+    Advertisement, AdvertisementTable, BleScanner, advertisement_device_key,
+    advertisement_matches_query, advertisement_matches_query_parts, shutdown_ble_scanner,
+    sort_advertisements_by_rssi,
 };
 use crate::heart_ble::advertises_heart_rate;
 
@@ -35,6 +36,10 @@ fn props(
         service_data,
         ..PeripheralProperties::default()
     }
+}
+
+fn upsert(table: &mut AdvertisementTable, props: &PeripheralProperties, now: Instant) {
+    table.upsert_from_properties(props, "unused-platform-id", now);
 }
 
 #[test]
@@ -118,7 +123,8 @@ fn sort_advertisements_by_rssi_strongest_first() {
 fn insert_and_update_by_address() {
     let mut table = AdvertisementTable::default();
     let t0 = Instant::now();
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props(
             "AA:BB:CC:11:22:33",
             Some("Neo"),
@@ -136,7 +142,8 @@ fn insert_and_update_by_address() {
     assert_eq!(snap[0].last_seen, t0);
 
     let t1 = t0 + std::time::Duration::from_secs(1);
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props(
             "AA:BB:CC:11:22:33",
             Some("Neo 2T"),
@@ -158,7 +165,8 @@ fn insert_and_update_by_address() {
 fn trainer_service_in_services_list() {
     let mut table = AdvertisementTable::default();
     let now = Instant::now();
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props(
             "AA:BB:CC:11:22:44",
             None,
@@ -182,7 +190,8 @@ fn trainer_service_only_in_service_data() {
     let now = Instant::now();
     let mut service_data = HashMap::new();
     service_data.insert(FTMS_SERVICE_UUID, vec![0x00]);
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props("AA:BB:CC:11:22:55", None, None, vec![], service_data),
         now,
     );
@@ -201,7 +210,8 @@ fn heart_rate_in_service_data_only() {
     let now = Instant::now();
     let mut service_data = HashMap::new();
     service_data.insert(HEART_RATE_SERVICE_UUID, vec![]);
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props(
             "AA:BB:CC:11:22:66",
             Some("HRM600:1"),
@@ -224,7 +234,8 @@ fn rssi_update_changes_row() {
     let mut table = AdvertisementTable::default();
     let t0 = Instant::now();
     let address = "BB:CC:DD:EE:FF:00";
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props(
             address,
             Some("Strap"),
@@ -235,7 +246,8 @@ fn rssi_update_changes_row() {
         t0,
     );
     let t1 = t0 + std::time::Duration::from_millis(500);
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props(
             address,
             Some("Strap"),
@@ -255,12 +267,14 @@ fn scan_response_services_merge_on_later_upsert() {
     let mut table = AdvertisementTable::default();
     let t0 = Instant::now();
     let address = "CC:DD:EE:FF:00:11";
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props(address, Some("Device"), None, vec![], HashMap::new()),
         t0,
     );
     let t1 = t0 + std::time::Duration::from_millis(100);
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props(
             address,
             Some("Device"),
@@ -279,11 +293,13 @@ fn scan_response_services_merge_on_later_upsert() {
 fn snapshot_sorts_by_rssi() {
     let mut table = AdvertisementTable::default();
     let now = Instant::now();
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props("AA:AA:AA:AA:AA:01", None, Some(-80), vec![], HashMap::new()),
         now,
     );
-    table.upsert_from_properties(
+    upsert(
+        &mut table,
         &props("AA:AA:AA:AA:AA:02", None, Some(-50), vec![], HashMap::new()),
         now,
     );
@@ -306,7 +322,7 @@ fn manufacturer_data_bytes_survive_snapshot() {
         manufacturer_data,
         ..PeripheralProperties::default()
     };
-    table.upsert_from_properties(&props, now);
+    upsert(&mut table, &props, now);
     let snap = table.snapshot_all();
     assert_eq!(snap.len(), 1);
     assert!(snap[0].manufacturer_ids.contains(&2378));
@@ -319,7 +335,8 @@ fn ble_scanner_snapshot_methods() {
     {
         let mut table = scanner.table_for_test();
         let now = Instant::now();
-        table.upsert_from_properties(
+        upsert(
+            &mut table,
             &props(
                 "DD:EE:FF:00:11:22",
                 Some("Trainer"),
@@ -329,7 +346,8 @@ fn ble_scanner_snapshot_methods() {
             ),
             now,
         );
-        table.upsert_from_properties(
+        upsert(
+            &mut table,
             &props(
                 "DD:EE:FF:00:11:33",
                 Some("Strap"),
@@ -349,4 +367,74 @@ fn ble_scanner_snapshot_methods() {
 fn shutdown_ble_scanner_without_shared_start_is_no_op() {
     shutdown_ble_scanner();
     shutdown_ble_scanner();
+}
+
+#[test]
+fn real_mac_key_is_unchanged() {
+    assert_eq!(
+        advertisement_device_key("C4:AB:D7:28:06:F0", "platform-uuid").as_deref(),
+        Some("C4:AB:D7:28:06:F0")
+    );
+    let mut table = AdvertisementTable::default();
+    let now = Instant::now();
+    table.upsert_from_properties(
+        &props(
+            "C4:AB:D7:28:06:F0",
+            Some("Neo 2T"),
+            Some(-40),
+            vec![FTMS_SERVICE_UUID],
+            HashMap::new(),
+        ),
+        "platform-uuid",
+        now,
+    );
+    let snap = table.snapshot_all();
+    assert_eq!(snap.len(), 1);
+    assert_eq!(snap[0].address, "C4:AB:D7:28:06:F0");
+    assert!(advertisement_matches_query("C4:AB:D7:28:06:F0", &snap[0]));
+}
+
+#[test]
+fn zero_mac_peripherals_with_different_platform_ids_stay_distinct() {
+    assert_eq!(
+        advertisement_device_key("00:00:00:00:00:00", "11111111-1111-1111-1111-111111111111")
+            .as_deref(),
+        Some("11111111-1111-1111-1111-111111111111")
+    );
+    let mut table = AdvertisementTable::default();
+    let now = Instant::now();
+    table.upsert_from_properties(
+        &props(
+            "00:00:00:00:00:00",
+            Some("Neo"),
+            Some(-40),
+            vec![FTMS_SERVICE_UUID],
+            HashMap::new(),
+        ),
+        "11111111-1111-1111-1111-111111111111",
+        now,
+    );
+    table.upsert_from_properties(
+        &props(
+            "00:00:00:00:00:00",
+            Some("Kickr"),
+            Some(-50),
+            vec![FTMS_SERVICE_UUID],
+            HashMap::new(),
+        ),
+        "22222222-2222-2222-2222-222222222222",
+        now,
+    );
+    let mut snap = table.snapshot_all();
+    snap.sort_by(|left, right| left.address.cmp(&right.address));
+    assert_eq!(snap.len(), 2);
+    assert_eq!(snap[0].address, "11111111-1111-1111-1111-111111111111");
+    assert_eq!(snap[0].name, "Neo");
+    assert_eq!(snap[1].address, "22222222-2222-2222-2222-222222222222");
+    assert_eq!(snap[1].name, "Kickr");
+    assert!(advertisement_matches_query(
+        "11111111-1111-1111-1111-111111111111",
+        &snap[0]
+    ));
+    assert!(!advertisement_matches_query("00:00:00:00:00:00", &snap[0]));
 }

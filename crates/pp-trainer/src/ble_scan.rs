@@ -33,8 +33,36 @@ pub enum ScannerAdapterWait {
     Failed(String),
 }
 
-/// True when `query` matches `address` (ignore ASCII case) or is a case-insensitive
-/// substring of `name`.
+/// True when the OS exposed a real Bluetooth MAC.
+///
+/// Empty and `00:00:00:00:00:00` mean the stack hid the address (Core Bluetooth
+/// on macOS and iOS).
+fn os_address_is_mac(address: &str) -> bool {
+    let address = address.trim();
+    !address.is_empty() && !address.eq_ignore_ascii_case("00:00:00:00:00:00")
+}
+
+/// Stable table and pairing key for one peripheral.
+///
+/// A real OS MAC stays the key so existing Linux and Windows `last_trainer_id`
+/// and `heart_rate_id` values keep matching. When the OS hides the MAC, the
+/// key is the btleplug platform PeripheralId string (a UUID on Apple
+/// platforms). Returns `None` when the MAC is hidden and `platform_id` is empty.
+pub fn advertisement_device_key(os_address: &str, platform_id: &str) -> Option<String> {
+    if os_address_is_mac(os_address) {
+        Some(os_address.trim().to_string())
+    } else {
+        let platform_id = platform_id.trim();
+        if platform_id.is_empty() {
+            None
+        } else {
+            Some(platform_id.to_string())
+        }
+    }
+}
+
+/// True when `query` matches `address` (the stable device key, ignore ASCII
+/// case) or is a case-insensitive substring of `name`.
 pub fn advertisement_matches_query_parts(query: &str, address: &str, name: &str) -> bool {
     let needle = query.to_ascii_lowercase();
     address.eq_ignore_ascii_case(query) || name.to_ascii_lowercase().contains(&needle)
@@ -53,9 +81,10 @@ pub fn sort_advertisements_by_rssi(rows: &mut [Advertisement]) {
 /// One BLE advertisement row, keyed by [`Self::address`] in the table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Advertisement {
-    /// Bluetooth address, for example `AA:BB:CC:DD:EE:FF`.
+    /// Stable device key: a real MAC such as `AA:BB:CC:DD:EE:FF`, or the
+    /// platform PeripheralId when the OS hides the MAC.
     pub address: String,
-    /// Advertised name, or the address when the peripheral has none.
+    /// Advertised name, or the device key when the peripheral has none.
     pub name: String,
     /// Received signal strength, in dBm, when the adapter reported it.
     pub rssi_dbm: Option<i16>,
@@ -199,7 +228,7 @@ impl BleScanner {
         }
     }
 
-    /// Returns a peripheral from the scanner adapter for a table address.
+    /// Returns a peripheral from the scanner adapter for a table device key.
     pub async fn peripheral_for_address(self: &Arc<Self>, address: &str) -> Option<Peripheral> {
         self.inner.ensure_worker();
         let (reply_tx, reply_rx) = tokio::sync::oneshot::channel();
@@ -254,13 +283,17 @@ impl BleScanner {
 }
 
 impl AdvertisementTable {
-    /// Merges a full property snapshot into the row for `props.address`.
+    /// Merges a full property snapshot into the row for the stable device key.
     pub fn upsert_from_properties(
         &mut self,
         props: &btleplug::api::PeripheralProperties,
+        platform_id: &str,
         now: Instant,
     ) {
-        let address = props.address.to_string();
+        let Some(address) = advertisement_device_key(&props.address.to_string(), platform_id)
+        else {
+            return;
+        };
         let name = device_name(props, &address);
         let row = self.rows.entry(address.clone()).or_insert_with(|| Row {
             address,
@@ -294,6 +327,7 @@ impl AdvertisementTable {
         &mut self,
         event: &CentralEvent,
         props: Option<&btleplug::api::PeripheralProperties>,
+        platform_id: Option<&str>,
         now: Instant,
     ) {
         let patch = match event {
@@ -313,7 +347,11 @@ impl AdvertisementTable {
         let Some(props) = props else {
             return;
         };
-        let address = props.address.to_string();
+        let Some(address) =
+            advertisement_device_key(&props.address.to_string(), platform_id.unwrap_or(""))
+        else {
+            return;
+        };
         let row = self.rows.entry(address.clone()).or_insert_with(|| Row {
             address: address.clone(),
             name: device_name(props, &address),
@@ -580,9 +618,10 @@ async fn sync_discovery(
 async fn note_event(adapter: &Adapter, inner: &Inner, event: &CentralEvent) {
     let now = Instant::now();
     let peripheral_id = peripheral_id_from_event(event);
+    let platform_id = peripheral_id.as_ref().map(ToString::to_string);
     let props = peripheral_properties(adapter, peripheral_id).await;
     let mut table = lock(&inner.table);
-    table.note_central_event(event, props.as_ref(), now);
+    table.note_central_event(event, props.as_ref(), platform_id.as_deref(), now);
 }
 
 async fn refresh_table(adapter: &Adapter, inner: &Inner) {
@@ -595,11 +634,11 @@ async fn refresh_table(adapter: &Adapter, inner: &Inner) {
         let Ok(Some(props)) = peripheral.properties().await else {
             continue;
         };
-        updates.push(props);
+        updates.push((props, peripheral.id().to_string()));
     }
     let mut table = lock(&inner.table);
-    for props in updates {
-        table.upsert_from_properties(&props, now);
+    for (props, platform_id) in updates {
+        table.upsert_from_properties(&props, &platform_id, now);
     }
 }
 
@@ -620,7 +659,12 @@ async fn peripheral_for_address(adapter: &Adapter, address: &str) -> Option<Peri
         let Ok(Some(props)) = peripheral.properties().await else {
             continue;
         };
-        if props.address.to_string().eq_ignore_ascii_case(address) {
+        let Some(key) =
+            advertisement_device_key(&props.address.to_string(), &peripheral.id().to_string())
+        else {
+            continue;
+        };
+        if key.eq_ignore_ascii_case(address) {
             return Some(peripheral);
         }
     }

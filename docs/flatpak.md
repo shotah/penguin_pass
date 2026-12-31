@@ -136,24 +136,28 @@ Each line is one finish argument. This is the whole list.
 | `--socket=fallback-x11` | The window on X11, and only when Wayland is not available. Game Mode's gamescope may be that case. |
 | `--socket=pulseaudio` | Audio. PipeWire on SteamOS provides this socket. |
 | `--system-talk-name=org.bluez` | Talk to BlueZ on the system bus, to find and control a trainer. This is a filtered bus, not access to every system service. |
+| `--allow=bluetooth` | The game uses BlueZ over D-Bus (`org.bluez` above). This lets the sandbox open `AF_BLUETOOTH` sockets; a raw `AF_BLUETOOTH` socket fails with errno 97 without it. |
 | `--filesystem=xdg-music:ro` | Read the rider's Music folder. Nothing else in the home directory is visible. |
 
 There is no blanket home access, and no `--device=all`.
 
 ## Known risks
 
-Bluetooth from inside the sandbox has not been tried. The game calls
-`org.bluez` over D-Bus. The permission allows that name. BlueZ also
-passes file descriptors for some radio operations, and a Flatpak bus
-proxy does not always pass those through. A useful result is a scan
-that lists the trainer. A failure is a scan that finds nothing, or a
-connect error, while the simulated rider still runs. Widen nothing
-until a log shows the proxy is what blocked it.
+Bluetooth from inside the sandbox was exercised on this Steam Deck with
+installed bundle **0.1.37**. The game uses BlueZ over D-Bus through
+`--system-talk-name=org.bluez`. With a remembered trainer id in Flatpak
+settings, StartDiscovery listed a Tacx Neo 2T and the session reached
+`pp-trainer: connected` on that build, which did not yet ship
+`--allow=bluetooth`. The manifest now adds that finish-arg so the
+sandbox may open `AF_BLUETOOTH` sockets; a separate check showed a raw
+`AF_BLUETOOTH` socket fails with errno 97 without it. Settings live
+under `~/.var/app/io.github.shotah.PenguinPass/` and do not share
+`last_trainer_id` with `./x play`; pair once inside the Flatpak. A
+launch that omits BlueZ talk can still scan nothing. Windows and macOS
+hardware rides are out of scope for this bundle.
 
-Nothing in this bundle has been installed on a machine. The first
-green GitHub run is the first time the file exists. (The earlier
-release-export shutdown abort no longer reproduces; see Section 9 of
-`docs/steam-release.md`.)
+The earlier release-export shutdown abort no longer reproduces; see
+Section 9 of `docs/steam-release.md`.
 
 If the window never appears from Game Mode, the session may be X11
 while Wayland is also set. `fallback-x11` is the permission for a
