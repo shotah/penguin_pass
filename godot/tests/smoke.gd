@@ -648,6 +648,11 @@ func _async_course_load(game: Node) -> bool:
 	await process_frame
 	if not _title_matches_loaded_course(game, "Endless Road"):
 		return false
+	var endless_rider: Vector3 = game.rider_position()
+	var endless_course: Vector3 = game.course_position()
+	if abs(endless_rider.y - endless_course.y) > 0.01:
+		_fail("Endless Road rider y %s drifted from road %s" % [endless_rider.y, endless_course.y])
+		return false
 	game.debug_advance(0.1)
 	# Test 5 — start_when_ready while loading Lonely Road (catalog index 5).
 	# Welcome to the Jungle is the next row (catalog index 6, order 14).

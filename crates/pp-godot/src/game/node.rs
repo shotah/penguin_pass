@@ -191,12 +191,12 @@ impl INode3D for Game {
         let assets_ms = stamp(assets_mark);
         let world_mark = Time::singleton().get_ticks_msec();
         let (mut theme, fallback) = crate::theme::load_named(&theme_stem);
-        if let Some(course) = course.as_ref() {
-            if let Some(wear) = course.road_wear() {
-                theme.road_wear = wear;
-            }
-            self.reset_lane_for_course(course);
+        if let Some(course) = course.as_ref()
+            && let Some(wear) = course.road_wear()
+        {
+            theme.road_wear = wear;
         }
+        self.reset_lane_for_course(course.as_ref());
         self.active_theme = theme.clone();
         let catalog = Rc::clone(self.catalog.as_ref().expect("catalog"));
         self.unknown_kind_empty = !catalog.has_models("not-a-real-kind", &[]);

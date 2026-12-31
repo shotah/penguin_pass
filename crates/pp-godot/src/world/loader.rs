@@ -156,6 +156,7 @@ impl CourseLoadJob {
         rider_distance_m: f64,
         view_distance_m: u16,
     ) -> Self {
+        super::landmarks::prewarm_kits();
         let cancel = Arc::new(AtomicBool::new(false));
         let stage = Arc::new(AtomicU8::new(LoadStage::Route as u8));
         let (tx, rx) = mpsc::channel();
@@ -211,6 +212,7 @@ impl CourseLoadJob {
         course: Arc<Course>,
         view_distance_m: u16,
     ) -> Self {
+        super::landmarks::prewarm_kits();
         let cancel = Arc::new(AtomicBool::new(false));
         let stage = Arc::new(AtomicU8::new(LoadStage::Terrain as u8));
         let (tx, rx) = mpsc::channel();

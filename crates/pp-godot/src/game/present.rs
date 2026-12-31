@@ -167,25 +167,26 @@ impl super::Game {
         let side = crate::road::flat_right(tangent);
         let lateral = lane.offset_m;
         const ROAD_KAPPA_TAU_S: f32 = 0.18;
-        let bank_rad = if course.is_trail() {
+        let is_trail = !endless && course.is_trail();
+        let bank_rad = if endless || is_trail {
             0.0
         } else {
             crate::road::smoothed_road_bank_rad(course, distance)
         };
-        let smoothed_kappa = if course.is_trail() {
+        let smoothed_kappa = if endless || is_trail {
             0.0
         } else {
             let kappa = course.signed_curvature_at(distance);
             self.road_kappa.follow(kappa, dt, ROAD_KAPPA_TAU_S)
         };
-        let lean = if course.is_trail() {
+        let lean = if is_trail {
             let filtered = self.trail_turn.follow(turn, dt, TRAIL_TURN_TAU_S);
             camera::trail_corner_lean(filtered, telemetry.speed_mps, lane.lean_rad)
         } else {
             road_corner_lean_rad(smoothed_kappa, telemetry.speed_mps, lane.lean_rad)
         };
         let mut position = position + side * lateral;
-        if course.is_trail() {
+        if is_trail {
             position.y += crate::road::trail_tyre_lift_m(lateral);
         } else {
             position.y += crate::road::road_bank_tyre_dy(lateral, bank_rad);
@@ -259,7 +260,7 @@ impl super::Game {
                 Screen::RiderBike => MenuFrame::RiderShowcase,
                 _ => MenuFrame::None,
             };
-            let trail_camera = course.is_trail()
+            let trail_camera = is_trail
                 && menu_frame == MenuFrame::None
                 && matches!(
                     camera_mode,
@@ -281,18 +282,24 @@ impl super::Game {
             };
             let mut cam = camera.bind_mut();
             cam.set_boost_fov(boost_visual.fov_boost_deg);
-            let dynamics = if course.is_trail() {
+            let dynamics = if is_trail {
                 None
             } else {
-                let (peak_curvature_abs, look_ahead_dir) = if endless {
-                    (0.0, None)
+                let (peak_curvature_abs, look_ahead_dir, gallery_up_cap_m) = if endless {
+                    (0.0, None, None)
                 } else {
-                    chase_curvature_look_ahead(course, distance)
+                    let (peak_curvature_abs, look_ahead_dir) =
+                        chase_curvature_look_ahead(course, distance);
+                    (
+                        peak_curvature_abs,
+                        look_ahead_dir,
+                        gallery_chase_up_cap(course, distance),
+                    )
                 };
                 Some(ChaseDynamics {
                     bank_rad,
                     corner_lean_rad: lean,
-                    gallery_up_cap_m: gallery_chase_up_cap(course, distance),
+                    gallery_up_cap_m,
                     peak_curvature_abs,
                     look_ahead_dir,
                 })
@@ -393,8 +400,9 @@ impl super::Game {
             state.wetness = 0.42;
             state.rainbow = 0.92 * pp_atmosphere::rainbow_sun_factor(state.sun_elevation_deg);
         }
+        let covered = session.endless_route().is_none() && course.covered_at(distance_m);
         let mut atmosphere = atmosphere.bind_mut();
-        atmosphere.set_rider_covered(course.covered_at(distance_m));
+        atmosphere.set_rider_covered(covered);
         atmosphere.apply_atmosphere(&state, position, forward, dt);
     }
 }

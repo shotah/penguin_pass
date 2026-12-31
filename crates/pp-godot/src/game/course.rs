@@ -365,12 +365,13 @@ impl super::Game {
                 .iter()
                 .map(|point| (point.distance_m, point.elevation_m))
                 .collect();
-            self.reset_lane_for_course(&course);
+            self.reset_lane_for_course(Some(&course));
             self.scene_course = course;
             if let Some(hud) = self.hud.as_mut() {
                 hud.bind_mut().set_profile(&profile, length_m);
             }
         } else if self.endless_world.is_some() {
+            self.reset_lane_for_course(None);
             self.scatter_count = 0;
             self.scatter_checksum = 0;
             self.scatter_violations = 0;
@@ -413,7 +414,7 @@ impl super::Game {
         true
     }
 
-    pub(crate) fn reset_lane_for_course(&mut self, course: &Course) {
+    pub(crate) fn reset_lane_for_course(&mut self, course: Option<&Course>) {
         self.lane = pp_view::lane::Lane::new(lane_spec_for_course(course));
         self.trail_turn.reset();
         self.road_kappa.reset();
@@ -437,12 +438,12 @@ impl super::Game {
         } else {
             self.session().course().cloned()
         };
-        if let Some(course) = closed_course.as_ref() {
-            if let Some(wear) = course.road_wear() {
-                theme.road_wear = wear;
-            }
-            self.reset_lane_for_course(course);
+        if let Some(course) = closed_course.as_ref()
+            && let Some(wear) = course.road_wear()
+        {
+            theme.road_wear = wear;
         }
+        self.reset_lane_for_course(closed_course.as_ref());
         self.active_theme = theme.clone();
         let catalog = self.catalog.as_ref().expect("catalog");
         world::build_environment(&mut world_root, &theme, catalog);

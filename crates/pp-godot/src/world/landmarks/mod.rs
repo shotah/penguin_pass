@@ -207,6 +207,11 @@ fn align_site_to_centerline(
     }
 }
 
+/// Load `res://kits/*.json` on the main thread before a background course-load worker reads it.
+pub(crate) fn prewarm_kits() {
+    let _ = kit_library();
+}
+
 /// Choose sites and level pads into `field` before the ground mesh is built.
 pub fn prepare(course: &Course, field: &mut Field, theme: &Theme) -> Vec<PlacedLandmark> {
     let requests = requests_for_theme(theme);

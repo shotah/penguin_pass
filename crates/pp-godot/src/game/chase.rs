@@ -1,7 +1,7 @@
 use super::imports::*;
 
-pub(crate) fn lane_spec_for_course(course: &Course) -> pp_view::lane::LaneSpec {
-    if course.is_trail() {
+pub(crate) fn lane_spec_for_course(course: Option<&Course>) -> pp_view::lane::LaneSpec {
+    if course.is_some_and(Course::is_trail) {
         pp_view::lane::LaneSpec::trail()
     } else {
         pp_view::lane::LaneSpec::right_lane(
@@ -139,7 +139,7 @@ pub(crate) fn build_chase_context(args: ChaseContextArgs<'_>) -> ChaseContext {
         look_ahead_turn_rad,
         look_ahead_rise_m,
         speed_mps: args.telemetry.speed_mps,
-        is_trail: args.course.is_trail(),
+        is_trail: !args.endless && args.course.is_trail(),
         viaduct_weight,
         landmark_yaw_rad,
         time_s: if args.dt > 0.0 {
