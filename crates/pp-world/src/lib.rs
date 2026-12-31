@@ -46,11 +46,16 @@ pub use animals::{
     AnimalActivity, AnimalPose, AnimalSpecies, HeightPatch, Herd, ObstacleDisc, PastureBounds,
 };
 pub use climb_cues::{ClimbCue, ClimbCueKind, plan_climb_cues, sustained_climb_spans};
-pub use crowds::{CheerStyle, Crowd, CrowdClimate, FanPlacement, FanPose, FanVariant};
+pub use crowds::{
+    CheerStyle, Crowd, CrowdClimate, FAN_RIVER_MARGIN_M, FAN_WATER_TABLE_DRY_MARGIN_M,
+    FanPlacement, FanPose, FanVariant, fan_spot_is_dry, roadside_fan_spot,
+};
 pub use error::WorldError;
 pub use grid::{ChunkBounds, ChunkCoord, ChunkGrid};
 pub use kits::{
-    DryPalmItem, KitLibrary, KitOp, KitProp, KitTile, LandmarkKit, PreparedProp, PropVariantItem,
+    DryPalmItem, KitLibrary, KitOp, KitProp, KitTile, KitWallAssetMeta, KitWallOpenings,
+    LandmarkKit, PreparedProp, PropVariantItem, ShippedDoorMeta, is_door_building,
+    is_kit_door_landmark,
 };
 pub use landmarks::{
     GroundQuery, LandmarkRequest, PlacedLandmark, ScatterSite, SiteKind, horizon_anchor,
@@ -61,7 +66,8 @@ pub use planner::{ChunkDelta, ChunkPlanner, PlannerConfig};
 pub use pp_ground::{
     BRANCH_SIDE_BLEND_M, BRANCH_TIP_FADE_HALF_M, BranchRoadPolyline, BranchRoadProjection,
     BranchRoadSample, Field, GalleryMound, GroundNotch, GroundPlan, GroundVertex, PlannedChunk,
-    PlannedFar, SKIRT_M, Skirt, branch_road_polyline, branch_road_polyline_with_ground, plan,
+    PlannedFar, SKIRT_M, Skirt, TunnelPortal, branch_road_polyline,
+    branch_road_polyline_with_ground, plan,
 };
 pub use pp_place::landmark_layout;
 pub use route::{Route, StraightRoute};

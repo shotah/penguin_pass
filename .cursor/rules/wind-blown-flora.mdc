@@ -1,0 +1,41 @@
+---
+description: Wind-sculpted trees and wind-laid flora must all lean in one coherent prevailing wind direction via multiple variants, never 360° random_yaw spin.
+globs: tools/models/**,godot/themes/**,godot/kits/**,crates/pp-scatter/**,crates/pp-theme/**
+alwaysApply: false
+---
+
+# Wind-blown trees & directional flora
+
+Wind-swept trees (`pp_coast_pine_*`, `pp_coast_shade_*`, `pp_spruce_*`,
+`pp_pine_6`, `pp_redwood_5`, krummholz snags) and wind-laid marram or dune
+grass must read as one prevailing wind shaping the whole landscape—never
+neighbours leaning opposite ways.
+
+## Rules
+
+1. **One canonical leeward axis (`+X`):** Author every wind-sculpted tree,
+   bush, or wind-laid grass mesh with the wind blowing from `-X` toward `+X`
+   (stripped windward face on `-X`, flagged crown/blades streaming toward `+X`
+   in both Blender and glTF).
+2. **Never use 360° `random_yaw: true` on wind-swept layers:** Random full-turn
+   rotation makes adjacent trees lean into each other and breaks the illusion
+   of prevailing wind. Set `"random_yaw": false` with optional `"wind_yaw_deg"`
+   (prevailing wind bearing) and tight natural `"yaw_jitter_deg"` (`<= 15.0`).
+3. **Get variety from multiple wind-blown variants + scale, not spin:** Author
+   distinct silhouettes all blown along the same `+X` axis (for example tall
+   flagged pine, candelabra twin-leader pine, low gnarled krummholz pine, and
+   tall storm-bent umbrella pine) instead of spinning one wind-blown mesh 360°.
+4. **Match kit yaw to the wind:** When placing a wind-sculpted tree inside a
+   landmark kit (`godot/kits/*.json`), orient its yaw near the biome's
+   prevailing wind rather than arbitrary turns, or use a symmetrical specimen.
+
+```json
+// ❌ BAD — wind-flagged pines randomly spun 0..360° lean every direction
+{"kind": "tree", "ids": ["pp_coast_pine_a", "pp_coast_pine_b"], "random_yaw": true}
+
+// ✅ GOOD — distinct wind-flagged variants (all leaning +X) aligned to one wind with subtle jitter
+{"kind": "tree", "ids": ["pp_coast_pine_a", "pp_coast_pine_b", "pp_coast_pine_c", "pp_coast_pine_d"], "random_yaw": false, "yaw_jitter_deg": 12.0}
+```
+
+See [`docs/art-direction.md`](../../docs/art-direction.md) and
+[`docs/blender-assets.md`](../../docs/blender-assets.md).

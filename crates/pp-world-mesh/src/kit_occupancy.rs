@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use pp_ground::Field;
 use pp_world::{
-    KitOp, KitTile, LandmarkKit, PlacedLandmark,
+    KitOp, KitTile, KitWallOpenings, LandmarkKit, PlacedLandmark,
     landmark_layout::{
         LocalPoint, ROAD_CORRIDOR_CLEARANCE_M, find_dry_willow_local, gondola_cableway_plan,
         nearest_river_bank, oasis_shoreline_reed_locals, road_edge_local_from,
@@ -40,7 +40,10 @@ pub(crate) struct OccupancyProbe {
 }
 
 fn is_ground_surface_prop(id: &str) -> bool {
-    matches!(id, "pp_sidewalk_slab" | "pp_plaza_slab")
+    matches!(
+        id,
+        "pp_sidewalk_slab" | "pp_plaza_slab" | "pp_coast_quay_deck"
+    )
 }
 
 fn manifest_radius(id: &str, scale: f32) -> f32 {
@@ -107,6 +110,7 @@ fn tile_step(tile: KitTile) -> f32 {
 
 fn push_tiled_run(
     out: &mut Vec<OccupancyProbe>,
+    openings: &KitWallOpenings,
     prefix: &str,
     asset_id: &str,
     x: f32,
@@ -124,18 +128,22 @@ fn push_tiled_run(
     };
     for i in 0..count {
         let along = step * (i as f32 + 0.5);
-        push_prop(
-            out,
-            &format!("{prefix}{i}"),
-            asset_id,
-            x + dx * along,
-            z + dz * along,
-            1.0,
-        );
+        let tile_x = x + dx * along;
+        let tile_z = z + dz * along;
+        if openings.skip_tile(tile_x, tile_z, dir_x, dir_z) {
+            continue;
+        }
+        push_prop(out, &format!("{prefix}{i}"), asset_id, tile_x, tile_z, 1.0);
     }
 }
 
-fn push_fence_pen(out: &mut Vec<OccupancyProbe>, prefix: &str, cols: usize, rows: usize) {
+fn push_fence_pen(
+    out: &mut Vec<OccupancyProbe>,
+    openings: &KitWallOpenings,
+    prefix: &str,
+    cols: usize,
+    rows: usize,
+) {
     let step = FENCE_TILE_STEP_M;
     let w = cols as f32 * step;
     let d = rows as f32 * step;
@@ -143,6 +151,7 @@ fn push_fence_pen(out: &mut Vec<OccupancyProbe>, prefix: &str, cols: usize, rows
     let half_d = d * 0.5;
     push_tiled_run(
         out,
+        openings,
         &format!("{prefix}S"),
         "pp_fence",
         -half_w,
@@ -154,6 +163,7 @@ fn push_fence_pen(out: &mut Vec<OccupancyProbe>, prefix: &str, cols: usize, rows
     );
     push_tiled_run(
         out,
+        openings,
         &format!("{prefix}N"),
         "pp_fence",
         -half_w,
@@ -165,6 +175,7 @@ fn push_fence_pen(out: &mut Vec<OccupancyProbe>, prefix: &str, cols: usize, rows
     );
     push_tiled_run(
         out,
+        openings,
         &format!("{prefix}W"),
         "pp_fence",
         -half_w,
@@ -176,6 +187,7 @@ fn push_fence_pen(out: &mut Vec<OccupancyProbe>, prefix: &str, cols: usize, rows
     );
     push_tiled_run(
         out,
+        openings,
         &format!("{prefix}E"),
         "pp_fence",
         half_w,
@@ -189,6 +201,7 @@ fn push_fence_pen(out: &mut Vec<OccupancyProbe>, prefix: &str, cols: usize, rows
 
 fn push_village_wall_run(
     out: &mut Vec<OccupancyProbe>,
+    openings: &KitWallOpenings,
     prefix: &str,
     x: f32,
     z_start: f32,
@@ -198,14 +211,17 @@ fn push_village_wall_run(
     let mut index = 0usize;
     let mut z = z_start;
     while z < z_end - TILE_M * 0.25 {
-        push_prop(
-            out,
-            &format!("{prefix}{index}"),
-            "pp_stone_wall",
-            x,
-            z + TILE_M * 0.5,
-            1.0,
-        );
+        let tile_z = z + TILE_M * 0.5;
+        if !openings.skip_tile(x, tile_z, 0.0, 1.0) {
+            push_prop(
+                out,
+                &format!("{prefix}{index}"),
+                "pp_stone_wall",
+                x,
+                tile_z,
+                1.0,
+            );
+        }
         z += TILE_M;
         index += 1;
     }
@@ -484,6 +500,7 @@ pub(crate) fn landmark_occupancy_probes(
     }
 
     let mut out = Vec::new();
+    let wall_openings = KitWallOpenings::from_kit_for_site(kit, field, site);
     for prop in &kit.props {
         push_prop(&mut out, &prop.name, &prop.id, prop.x, prop.z, prop.scale);
     }
@@ -500,6 +517,7 @@ pub(crate) fn landmark_occupancy_probes(
                 ..
             } => push_tiled_run(
                 &mut out,
+                &wall_openings,
                 name,
                 "pp_stone_wall",
                 *x,
@@ -519,6 +537,7 @@ pub(crate) fn landmark_occupancy_probes(
                 ..
             } => push_tiled_run(
                 &mut out,
+                &wall_openings,
                 name,
                 "pp_fence",
                 *x,
@@ -530,7 +549,7 @@ pub(crate) fn landmark_occupancy_probes(
             ),
             KitOp::FencePen {
                 name, cols, rows, ..
-            } => push_fence_pen(&mut out, name, *cols, *rows),
+            } => push_fence_pen(&mut out, &wall_openings, name, *cols, *rows),
             KitOp::TiledRun {
                 name,
                 tile,
@@ -542,6 +561,7 @@ pub(crate) fn landmark_occupancy_probes(
                 ..
             } => push_tiled_run(
                 &mut out,
+                &wall_openings,
                 name,
                 tile_asset(*tile),
                 *x,
@@ -623,7 +643,7 @@ pub(crate) fn landmark_occupancy_probes(
                 x,
                 z_start,
                 z_end,
-            } => push_village_wall_run(&mut out, name, *x, *z_start, *z_end),
+            } => push_village_wall_run(&mut out, &wall_openings, name, *x, *z_start, *z_end),
             KitOp::DryPalm {
                 name,
                 id,

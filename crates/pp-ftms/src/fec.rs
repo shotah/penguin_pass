@@ -249,7 +249,7 @@ impl NeoRoadFeel {
     pub const fn from_surface(surface: pp_core::RoadSurface) -> Self {
         let pattern = match surface {
             pp_core::RoadSurface::Smooth => 0,
-            pp_core::RoadSurface::ConcretePlates => 1,
+            pp_core::RoadSurface::ConcretePlates | pp_core::RoadSurface::SaltFlat => 1,
             pp_core::RoadSurface::CattleGrid => 2,
             pp_core::RoadSurface::CobblestonesHard => 3,
             pp_core::RoadSurface::CobblestonesSoft => 4,

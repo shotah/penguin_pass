@@ -4,15 +4,22 @@
   "clearance_m": 3.8,
   "aliases": [],
   "props": [
-    { "name": "CliffMoss", "id": "pp_cliff_moss_a", "x": 0.0, "y": 0.0, "z": -2.0, "yaw": 0.15, "scale": 1.0 },
-    { "name": "GiantFern", "id": "pp_jungle_fern_giant", "x": -5.5, "y": 0.0, "z": 4.0, "yaw": 0.45, "scale": 1.0 },
-    { "name": "BloomShrub", "id": "pp_jungle_shrub_bloom", "x": 5.0, "y": 0.0, "z": 3.5, "yaw": 0.9, "scale": 1.0 },
-    { "name": "Falls", "id": "pp_waterfall", "x": 0.0, "y": 0.0, "z": 1.5, "yaw": 0.0, "scale": 1.0 },
-    { "name": "Crag", "id": "pp_rock_crag_basalt", "x": -3.5, "y": 0.0, "z": 6.5, "yaw": 0.5, "scale": 1.1 }
+    { "name": "Falls", "id": "pp_waterfall", "x": 0.0, "y": 0.0, "z": 2.5, "yaw": 0.0, "scale": 1.05 },
+    { "name": "CliffMossL", "id": "pp_cliff_moss_a", "x": -8.2, "y": 0.0, "z": 5.5, "yaw": 0.42, "scale": 1.05 },
+    { "name": "CliffMossR", "id": "pp_cliff_moss_b", "x": 8.4, "y": 0.0, "z": 5.2, "yaw": -0.48, "scale": 1.0 },
+    { "name": "CragL", "id": "pp_rock_crag_basalt", "x": -4.8, "y": 0.0, "z": -2.2, "yaw": 0.55, "scale": 1.1 },
+    { "name": "CragR", "id": "pp_rock_crag_basalt", "x": 5.2, "y": 0.0, "z": -1.8, "yaw": 1.9, "scale": 1.0 },
+    { "name": "GiantFernL", "id": "pp_jungle_fern_giant", "x": -6.2, "y": 0.0, "z": 0.2, "yaw": 0.45, "scale": 1.1 },
+    { "name": "GiantFernR", "id": "pp_jungle_fern_giant", "x": 6.4, "y": 0.0, "z": 0.5, "yaw": 2.25, "scale": 1.0 },
+    { "name": "BloomShrubL", "id": "pp_jungle_shrub_bloom", "x": -5.4, "y": 0.0, "z": -3.8, "yaw": 0.85, "scale": 1.0 },
+    { "name": "BloomShrubR", "id": "pp_jungle_shrub_bloom", "x": 5.6, "y": 0.0, "z": -3.4, "yaw": 1.95, "scale": 1.05 },
+    { "name": "FernL", "id": "pp_fern", "x": -3.2, "y": 0.0, "z": -4.2, "yaw": 0.3, "scale": 1.0 },
+    { "name": "FernR", "id": "pp_fern", "x": 3.4, "y": 0.0, "z": -4.0, "yaw": 1.15, "scale": 1.0 }
   ],
   "ops": [
-    { "op": "reeds_cluster", "name": "PoolReedsA", "x": -4.5, "z": 8.5 },
-    { "op": "reeds_cluster", "name": "PoolReedsB", "x": 4.0, "z": 7.5 },
-    { "op": "reeds_cluster", "name": "PoolReedsC", "x": 0.5, "z": 10.0 }
+    { "op": "reeds_cluster", "name": "PoolReedsA", "x": -3.8, "z": -3.4 },
+    { "op": "reeds_cluster", "name": "PoolReedsB", "x": 3.6, "z": -3.0 },
+    { "op": "reeds_cluster", "name": "PoolReedsC", "x": -1.6, "z": -4.6 },
+    { "op": "reeds_cluster", "name": "PoolReedsD", "x": 1.8, "z": -4.4 }
   ]
 }

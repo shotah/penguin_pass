@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BackgroundWindow = preload("res://tests/background_window.gd")
+
 ## Grab one frame of the ride.
 ##
 ## User args (after --):
@@ -33,6 +35,8 @@ var _settle_needed := 12
 var _follow := false
 var _extras := false
 var _steam := false
+var _pr_celebrate := false
+var _pr_celebrate_review := false
 var _banked := false
 var _dir := ""
 var _tour_file := ""
@@ -54,6 +58,7 @@ var _game: Node
 
 func _init() -> void:
 	_read_args()
+	BackgroundWindow.apply()
 	if not _tour_file.is_empty():
 		if not _load_tour_stops():
 			quit(1)
@@ -164,6 +169,8 @@ func _read_args() -> void:
 	_follow = args.has("--follow")
 	_extras = args.has("--extras")
 	_steam = args.has("--steam")
+	_pr_celebrate = args.has("--pr-celebrate")
+	_pr_celebrate_review = args.has("--pr-celebrate-review")
 	_dir = _arg(args, "--dir", "")
 	_tour_file = _arg(args, "--tour-file", "")
 	_course = _arg(args, "--course", "")
@@ -180,6 +187,7 @@ func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
 
 
 func _on_drawn() -> void:
+	BackgroundWindow.apply()
 	var now := Time.get_ticks_usec()
 	var dt_ms := float(now - _last_usec) / 1000.0
 	_last_usec = now
@@ -204,6 +212,17 @@ func _on_drawn() -> void:
 
 
 func _views() -> Array:
+	if _pr_celebrate:
+		var views: Array = [
+			["pr-letters", 340.0, false, 1280, 800, "pr-letters"],
+			["pr-trophy", 340.0, false, 1280, 800, "pr-trophy"],
+		]
+		if _pr_celebrate_review:
+			views.append_array([
+				["pr-letters-blast", 340.0, false, 1280, 800, "pr-letters-blast"],
+				["pr-trophy-spread", 340.0, false, 1280, 800, "pr-trophy-spread"],
+			])
+		return views
 	if _verify:
 		return [
 			["millbrook-ride", 315.0, false, 1280, 800, "async-millbrook-ride"],
@@ -543,6 +562,23 @@ func _pose(kind: String) -> void:
 		_game.debug_advance(0.6)
 		if kind == "hud":
 			_game.debug_menu_close()
+	elif (
+		kind == "pr-letters"
+		or kind == "pr-trophy"
+		or kind == "pr-letters-blast"
+		or kind == "pr-trophy-spread"
+	):
+		var emblem := "letters"
+		var advance_s := 0.55
+		if kind == "pr-trophy" or kind == "pr-trophy-spread":
+			emblem = "trophy"
+		if kind == "pr-letters-blast":
+			advance_s = 0.18
+		elif kind == "pr-trophy-spread":
+			advance_s = 1.10
+		_game.debug_celebrate_pr(emblem)
+		_game.debug_advance(advance_s)
+		_settle_needed = 18
 
 
 func _focus_title(label: String) -> void:

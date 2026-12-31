@@ -72,6 +72,8 @@ pub struct Screens {
     row_scroll: Gd<ScrollContainer>,
     row_list: Gd<VBoxContainer>,
     row_tail: Gd<Control>,
+    course_list: Gd<VBoxContainer>,
+    course_pin: Gd<MarginContainer>,
     detail: Gd<Label>,
     hints: Gd<Label>,
     figures: Vec<FigureLine>,
@@ -208,6 +210,21 @@ impl Screens {
         let (row_scroll, mut row_list) = scrolling("RowScroll", 4);
         let row_tail = tail("RowTail", 16.0);
         row_list.add_child(&row_tail);
+        let mut course_list = VBoxContainer::new_alloc();
+        course_list.set_name("CourseList");
+        course_list.add_theme_constant_override("separation", 4);
+        course_list.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+        course_list.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        course_list.set_mouse_filter(MouseFilter::PASS);
+        course_list.set_clip_contents(true);
+        course_list.set_visible(false);
+        let mut course_pin = MarginContainer::new_alloc();
+        course_pin.set_name("CourseDirectionPin");
+        course_pin.add_theme_constant_override("margin_right", SCROLL_GUTTER);
+        course_pin.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        course_pin.set_mouse_filter(MouseFilter::IGNORE);
+        course_pin.set_visible(false);
+        course_list.add_child(&course_pin);
         split.add_child(&row_scroll);
 
         let mut course_pane = PanelContainer::new_alloc();
@@ -388,6 +405,8 @@ impl Screens {
             row_scroll,
             row_list,
             row_tail,
+            course_list,
+            course_pin,
             detail,
             hints,
             figures: Vec::new(),
@@ -531,6 +550,7 @@ impl Screens {
         self.paint_workout_bars(Screen::Title);
         self.saved.set_visible(false);
         self.saved_folder.set_visible(false);
+        self.sync_course_direction_pin(false);
         self.apply_layout();
         self.finish_open(Shown::Together(view.page), view.selected);
     }
@@ -616,6 +636,12 @@ impl Screens {
             self.saved.set_visible(false);
             self.saved_folder.set_visible(false);
         }
+        let pin_direction = view.screen == Screen::Course
+            && view
+                .rows
+                .first()
+                .is_some_and(|row| row.label == "Direction");
+        self.sync_course_direction_pin(pin_direction);
         self.apply_layout();
         self.finish_open(Shown::Shell(view.screen), view.selected);
     }
@@ -756,6 +782,92 @@ impl Screens {
         }
     }
 
+    fn node_parent_is<T>(&self, node: &Gd<T>, parent: &Gd<impl Inherits<Node>>) -> bool
+    where
+        T: Inherits<Node>,
+    {
+        node.clone()
+            .upcast::<Node>()
+            .get_parent()
+            .is_some_and(|current| current == parent.clone().upcast::<Node>())
+    }
+
+    fn reparent_node<T>(&self, node: &Gd<T>, parent: &Gd<impl Inherits<Node>>)
+    where
+        T: Inherits<Node>,
+    {
+        if self.node_parent_is(node, parent) {
+            return;
+        }
+        let mut child = node.clone().upcast::<Node>();
+        let mut parent_node = parent.clone().upcast::<Node>();
+        if child.get_parent().is_some() {
+            child.reparent(&parent_node);
+        } else {
+            parent_node.add_child(&child);
+        }
+    }
+
+    fn mount_course_list(&mut self) {
+        self.reparent_node(&self.course_list, &self.split);
+        self.split
+            .move_child(&self.course_list.clone().upcast::<Node>(), 0);
+        self.reparent_node(&self.row_scroll, &self.course_list);
+        self.course_list
+            .move_child(&self.course_pin.clone().upcast::<Node>(), 0);
+        self.course_list
+            .move_child(&self.row_scroll.clone().upcast::<Node>(), 1);
+        self.course_list.set_visible(true);
+    }
+
+    fn unmount_course_list(&mut self) {
+        self.reparent_node(&self.row_scroll, &self.split);
+        self.split
+            .move_child(&self.row_scroll.clone().upcast::<Node>(), 0);
+        if self.node_parent_is(&self.course_list, &self.split) {
+            self.split
+                .remove_child(&self.course_list.clone().upcast::<Node>());
+        }
+        self.course_pin.set_visible(false);
+        self.course_list.set_visible(false);
+    }
+
+    fn pin_direction_row(&mut self) {
+        let Some(panel) = self.row_panels.first().cloned() else {
+            return;
+        };
+        self.course_pin.set_visible(true);
+        self.reparent_node(&panel, &self.course_pin);
+        self.course_list
+            .move_child(&self.course_pin.clone().upcast::<Node>(), 0);
+        self.course_list
+            .move_child(&self.row_scroll.clone().upcast::<Node>(), 1);
+    }
+
+    fn unpin_direction_row(&mut self) {
+        if let Some(panel) = self.row_panels.first().cloned() {
+            self.reparent_node(&panel, &self.row_list);
+            self.row_list.move_child(&panel.clone().upcast::<Node>(), 0);
+        }
+        self.course_pin.set_visible(false);
+    }
+
+    /// Pin Direction above the catalog scroll, or restore the shared row list.
+    fn sync_course_direction_pin(&mut self, pin: bool) {
+        let on_course = self.layout_screen == Screen::Course && !self.together_active;
+        if on_course {
+            self.mount_course_list();
+            if pin {
+                self.pin_direction_row();
+            } else {
+                self.unpin_direction_row();
+            }
+        } else {
+            self.unpin_direction_row();
+            self.unmount_course_list();
+        }
+    }
+
     fn show_shell_rows(
         &mut self,
         rows: &[ShellRow],
@@ -820,8 +932,13 @@ impl Screens {
         let course_name_row = on_course && !header && !row.detail.is_empty();
         if course_name_row {
             shell_row::style_course_picker_name_row(&mut label, &mut value);
+            value.set_custom_minimum_size(Vector2::new(
+                pp_view::shell::COURSE_PICKER_FACTS_RESERVE_PX,
+                0.0,
+            ));
         } else {
             shell_row::style_default_name_row(&mut label, &mut value);
+            value.set_custom_minimum_size(Vector2::ZERO);
         }
         if row.detail.is_empty() || header {
             value.set_visible(false);
@@ -957,8 +1074,11 @@ impl Screens {
         if !on_course {
             return;
         }
-        if view.selected < previews.len() {
-            self.course_shown = view.selected;
+        if view.selected > 0 {
+            let catalog = view.selected - 1;
+            if catalog < previews.len() {
+                self.course_shown = catalog;
+            }
         }
         if previews.is_empty() {
             self.course_heading.set_text("");
@@ -973,9 +1093,10 @@ impl Screens {
         }
         let index = self.course_shown.min(previews.len() - 1);
         let preview = &previews[index];
+        let list_row = index + 1;
         let heading = view
             .rows
-            .get(index)
+            .get(list_row)
             .map(|row| row.label.clone())
             .unwrap_or_default();
         let meta = preview.meta.clone();
@@ -1127,6 +1248,10 @@ impl Screens {
         self.row_scroll.set_v_size_flags(shrink);
         self.row_scroll.set_vertical_scroll_mode(ScrollMode::AUTO);
         self.row_scroll.set_custom_minimum_size(Vector2::ZERO);
+        self.course_list.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+        self.course_list.set_v_size_flags(shrink);
+        self.course_list.set_custom_minimum_size(Vector2::ZERO);
+        self.course_pin.set_custom_minimum_size(Vector2::ZERO);
         self.figure_scroll.set_v_size_flags(shrink);
         self.figure_scroll.set_custom_minimum_size(Vector2::ZERO);
         self.progress_scroll.set_v_size_flags(shrink);
@@ -1226,10 +1351,31 @@ impl Screens {
         self.split.set_v_size_flags(SizeFlags::EXPAND_FILL);
         self.split
             .set_custom_minimum_size(Vector2::new(0.0, split_h));
-        self.row_scroll.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+        self.course_list.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+        self.course_list.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        self.course_list
+            .set_custom_minimum_size(Vector2::new(left, 0.0));
+        self.course_pin
+            .set_custom_minimum_size(Vector2::new(left, 0.0));
+        let pin_h = if self.course_pin.is_visible() {
+            self.row_panels
+                .first()
+                .map(|panel| {
+                    panel
+                        .get_combined_minimum_size()
+                        .y
+                        .max(shell_row::ROW_HEIGHT)
+                })
+                .unwrap_or(shell_row::ROW_HEIGHT)
+        } else {
+            0.0
+        };
+        let pin_gap = if pin_h > 0.0 { 4.0 } else { 0.0 };
+        let list_h = (split_h - pin_h - pin_gap).max(MIN_SCROLL_VIEWPORT);
+        self.row_scroll.set_h_size_flags(SizeFlags::EXPAND_FILL);
         self.row_scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
         self.row_scroll
-            .set_custom_minimum_size(Vector2::new(left, 0.0));
+            .set_custom_minimum_size(Vector2::new(0.0, list_h));
         self.course_pane.set_h_size_flags(SizeFlags::EXPAND_FILL);
         self.course_pane.set_v_size_flags(SizeFlags::EXPAND_FILL);
         self.course_pane

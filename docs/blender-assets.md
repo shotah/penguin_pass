@@ -164,6 +164,24 @@ sub-stairs on a **35° test slope** (oriented so the main door faces downhill, o
 translucent `Z = 0` datum render, like `pp_pines_roots.png`) before pasting the
 row into the matching family file under `godot/assets/manifests/`.
 
+## Wind-blown flora orientation
+
+Wind-sculpted trees (`pp_coast_pine_*`, `pp_coast_shade_*`, `pp_spruce_*`,
+timberline flag pines) and wind-laid dune grass/marram must never be scattered
+with full 360° `random_yaw: true`, which makes neighbouring trees lean into
+opposite directions:
+
+- **Canonical wind axis:** Author wind-sculpted flora with the prevailing wind
+  blowing from `-X` toward `+X` (windward side bare/shaved on `-X`, leeward
+  crown/blades flagged toward `+X` in both Blender and glTF).
+- **Variety through variants, not 360° rotation:** Author multiple distinct
+  wind-blown silhouettes (e.g. tall single-leader, candelabra twin-leader,
+  low gnarled krummholz, storm-bent umbrella crown) all leaning `+X`, and let
+  scatter vary variant index and scale with `"random_yaw": false`, optional
+  `"wind_yaw_deg"`, and tight `"yaw_jitter_deg"` (`<= 15.0`).
+- **Kit placements:** Keep wind-swept trees in `godot/kits/*.json` aligned near
+  the biome's prevailing wind direction rather than arbitrary spins.
+
 ## Polygon detail floors & budgets
 
 Aim **a clear step above generic low-poly / "vibe-coded" primitive art**. We

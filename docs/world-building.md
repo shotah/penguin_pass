@@ -9,7 +9,7 @@
 > work is **N3**, **N5**, and **N7** finishing. See Section 14. Landed slices keep
 > their X / L / W / C labels in history tables; use the slice map when translating
 > old W / L ids. Jungle kit detail lives in
-> [jungle-kit.md](jungle-kit.md). Shipped routes, v1 `pp_routegen::generate`
+> [jungle-kit.md](courses/jungle-kit.md). Shipped routes, v1 `pp_routegen::generate`
 > fingerprints, and `chunk_seed` stay locked.
 
 This document is the world-stack map, the change-isolation rules, and the
@@ -60,7 +60,7 @@ and data slices **W1–W3** keep their historical ids in Sections 2 and 11.4.
 | **N3** | Endless solitary cruise: background `Field`, theme, horizon | W6 | Open |
 | **N4** | Generator card; route packs own authored picker cards | W4 | **Done** |
 | **N5** | Endless landmarks and climb cues (solitary) | W7 | Open |
-| **N6** | Jungle kit spin-off — [jungle-kit.md](jungle-kit.md) | W8 | **Done** |
+| **N6** | Jungle kit spin-off — [jungle-kit.md](courses/jungle-kit.md) | W8 | **Done** |
 | **N7** | Next flagship course | W9 | First pass landed; finishing remains |
 | **N8** | Split `pp-ground` `heightfield.rs` | L10 | **Done** |
 | **N9** | Split `pp-world-mesh` `bake.rs` | — | **Done** |
@@ -234,8 +234,10 @@ Kit parse tests live in `pp-place`. Layout math that moved to
 
 ### 5.1 `pp-theme`
 
-Owns theme parse, defaults, validation, `Theme::builtin`. Godot reads
-`res://themes/<name>.json`.
+Owns theme parse, defaults, validation, shipped JSON embed
+([`Theme::shipped_json`](../crates/pp-theme/src/load.rs)),
+[`Theme::from_stem`](../crates/pp-theme/src/load.rs), and `Theme::builtin`. No
+Godot. The game reads `res://themes/<name>.json` in `pp-godot`.
 
 ### 5.2 `pp-ground`
 
@@ -327,7 +329,7 @@ Biome manifest: sky, sun, fog, ground, relief, scatter, `label`,
 files carry these blocks. `jungle.json` uses `ground_style` `jungle_canopy`,
 tropical audio, hot climate, full landmark kit ids, jungle horizon hero and
 massifs, and `dock_tree_pair_id` `pp_jungle_dock_2` beside `pp_jungle_dock_1`.
-Visual shot review still follows [jungle-kit.md](jungle-kit.md).
+Visual shot review still follows [jungle-kit.md](courses/jungle-kit.md).
 
 ### C. Kit JSON
 
@@ -385,7 +387,7 @@ The jungle kit (**N6**) is wired: canopy ground, tropical audio, karst
 horizon, dock pair, and landmark kits. Farmland reuses alpine audio.
 Welcome to the Jungle is the **N7** first-pass built-in loop; finishing
 passes remain. Detail is in
-[jungle-kit.md](jungle-kit.md).
+[jungle-kit.md](courses/jungle-kit.md).
 
 ---
 
@@ -695,7 +697,7 @@ shots passed. Welcome to the Jungle is the **N7** first-pass loop on
 
 **Decision: A, as a spin-off.** Finish jungle. Gemini still has to author
 the missing models. That work leaves this world-isolation track: a
-separate master agent and sub-agents own [jungle-kit.md](jungle-kit.md).
+separate master agent and sub-agents own [jungle-kit.md](courses/jungle-kit.md).
 This track does not start **N6** meshes.
 
 **Why.** The owner wants jungle, and the kit needs a batch of new models.

@@ -1,5 +1,6 @@
 {
   "id": "bridge",
+  "spans_road": true,
   "aliases": [],
   "props": [],
   "ops": [{ "op": "noop" }]

@@ -127,6 +127,7 @@ fn read_env() -> LaunchEnv {
         net_join: env_string("PENGUIN_PASS_NET_JOIN"),
         net_fake_riders: env_string("PENGUIN_PASS_NET_FAKE_RIDERS"),
         track_simulated: env_string("PENGUIN_PASS_TRACK_SIMULATED"),
+        background: env_string("PENGUIN_PASS_BACKGROUND"),
     }
 }
 
@@ -281,6 +282,12 @@ fn cmdline(args: godot::builtin::PackedStringArray) -> Vec<String> {
         }
     }
     collected
+}
+
+/// Automated launches keep the game window minimized and off-focus.
+pub fn background_launch() -> bool {
+    env_string("PENGUIN_PASS_BACKGROUND")
+        .is_some_and(|value| value == "1" || value.eq_ignore_ascii_case("true"))
 }
 
 fn env_string(name: &str) -> Option<String> {

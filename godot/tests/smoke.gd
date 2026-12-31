@@ -248,6 +248,8 @@ func _exercise(game: Node, version: String) -> void:
 		return
 	if not _menu_and_trainer(game):
 		return
+	if not _pr_celebration(game):
+		return
 	if not _ride_together(game):
 		return
 	if not _end_and_course(game):
@@ -433,6 +435,44 @@ func _settings_hides(game: Node) -> bool:
 		_fail("Escape from settings did not return to pause: %s" % game.debug_screen())
 		return false
 	game.debug_show_title()
+	return true
+
+
+func _pr_celebration(game: Node) -> bool:
+	game.debug_menu_close()
+	game.debug_start_ride()
+	var celebrate := game.get_node_or_null("PrCelebrate")
+	if celebrate == null:
+		_fail("PrCelebrate overlay node is missing")
+		return false
+	if celebrate.visible:
+		_fail("PrCelebrate should start hidden")
+		return false
+	var letters := celebrate.get_node_or_null("EmblemStage/PrLetters")
+	var trophy := celebrate.get_node_or_null("EmblemStage/PrTrophy")
+	if letters == null or trophy == null:
+		_fail("PrCelebrate emblem nodes are missing")
+		return false
+	game.debug_celebrate_pr("letters")
+	game.debug_advance(0.1)
+	if not celebrate.visible or not letters.visible or trophy.visible:
+		_fail("PR letters preview did not show cleanly")
+		return false
+	game.debug_celebrate_pr("trophy")
+	game.debug_advance(0.1)
+	if not celebrate.visible or not trophy.visible or letters.visible:
+		_fail("PR trophy preview did not show cleanly")
+		return false
+	game.debug_advance(3.1)
+	if celebrate.visible:
+		_fail("PR celebration did not expire after 3 s")
+		return false
+	game.debug_celebrate_pr("letters")
+	game.debug_press_back()
+	game.debug_advance(0.05)
+	if celebrate.visible:
+		_fail("PR celebration stayed visible on pause")
+		return false
 	return true
 
 

@@ -1,0 +1,14 @@
+{
+  "id": "turf_bothy",
+  "clearance_m": 3.8,
+  "pad_radius_m": 8.0,
+  "aliases": [],
+  "props": [
+    { "name": "Bothy", "id": "pp_turf_bothy", "x": 0.0, "y": 0.0, "z": -1.5, "yaw": 0.0, "scale": 1.04 },
+    { "name": "CrestSpruce", "id": "pp_spruce_2", "x": -8.2, "y": 0.0, "z": 2.5, "yaw": 0.10, "scale": 0.95 },
+    { "name": "WindwardCliff", "id": "pp_cliff_fjord_a", "x": 9.2, "y": 0.0, "z": 4.5, "yaw": 2.35, "scale": 0.92 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "BothyPullout", "cobble": true, "width_m": 4.0, "x": 0.0, "y": 0.0, "z": -10.0, "dir_x": 0.0, "dir_z": -1.0 }
+  ]
+}

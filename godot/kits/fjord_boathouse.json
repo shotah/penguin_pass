@@ -1,0 +1,17 @@
+{
+  "id": "fjord_boathouse",
+  "clearance_m": 3.8,
+  "pad_radius_m": 10.0,
+  "aliases": [],
+  "props": [
+    { "name": "Boathouse", "id": "pp_boathouse", "x": -5.5, "y": 0.0, "z": 1.5, "yaw": 3.1415927, "scale": 1.02 },
+    { "name": "FerryPier", "id": "pp_ferry_pier", "x": 9.0, "y": 0.0, "z": 5.5, "yaw": -1.5707964, "scale": 1.0 },
+    { "name": "FerryBoat", "id": "pp_ferry_boat", "x": 14.5, "y": 0.0, "z": 8.5, "yaw": 0.0, "scale": 1.02 },
+    { "name": "QuayWall0", "id": "pp_quay_wall", "x": -14.5, "y": 0.0, "z": -6.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "QuayWall1", "id": "pp_quay_wall", "x": 2.5, "y": 0.0, "z": -6.5, "yaw": 0.0, "scale": 1.0 },
+    { "name": "QuayShade", "id": "pp_spruce_2", "x": -15.5, "y": 0.0, "z": -1.5, "yaw": 0.14, "scale": 0.95 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "BoathouseSlip", "cobble": false, "width_m": 3.8, "x": -5.5, "y": 0.0, "z": -8.0, "dir_x": 0.0, "dir_z": -1.0 }
+  ]
+}

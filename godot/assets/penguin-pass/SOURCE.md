@@ -299,7 +299,7 @@ inverted closed shells on export.
 | `pp_pass_monument` | 2,970 | 6.82 | landmark | `mat_alpine_stone.png`, `mat_granite_flagstone.png`, `mat_alpine_wood.png`, `mat_forged_iron.png` — plinth to Y = −1.95 m |
 | `pp_gondola_station` | 4,668 | 11.261 | landmark | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_alpine_roof_slate.png`, `mat_forged_iron.png`, `bridge_covered_red.png` — plinth to Y = −3.3 m |
 | `pp_gondola_pylon` | 3,172 | 18.5 | landmark | `mat_alpine_stone.png`, `mat_forged_iron.png`, `bridge_covered_red.png` — footing to Y = −2.51 m |
-| `pp_snow_fence` | 948 | 2.299 | prop | `mat_alpine_wood.png`, `mat_forged_iron.png` — 6.0 m module, struts to Y = −0.9 m |
+| `pp_snow_fence` (`_drifted`, `_weathered` drop-in variants) | 928–968 | 2.299 | prop | `mat_alpine_wood.png`, `mat_forged_iron.png`, `mount_penguin_rock.png` — 6.0 m module, struts to Y = −0.9 m (weighted variant pool, non-flippable) |
 | `pp_alpine_chapel` | 4,200 | 13.82 | landmark | `mat_alpine_plaster.png`, `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_alpine_roof_slate.png`, `town_hall_copper.png` — plinth to Y = −2.5 m |
 | `pp_road_junction_sign` | 992 | 3.82 | prop | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_forged_iron.png`, `road_props_paint.png` — footing to Y = −0.9 m |
 | `pp_road_barrier_gate` | 1,280 | 2.15 | prop | `mat_alpine_stone.png`, `mat_alpine_wood.png`, `mat_forged_iron.png`, `bridge_covered_red.png` — piers to Y = −1.2 m |
@@ -338,7 +338,7 @@ Modular 1:1 m Blender village from `pp_houses.py`, `pp_church.py`,
 - `pp_start_arch` — course start gantry (also on Penguin Pass km 0).
 - `pp_house_1`, `pp_house_2` — lane houses.
 - `pp_church`, `pp_farmhouse`, `pp_winery` — square anchor and farm buildings.
-- `pp_stone_wall` — 6.0 m tileable wall module.
+- `pp_stone_wall` (`_continuous`, `_mossy` drop-in variants) — 6.0 m tileable wall module pool (256–372 tris, weighted, 180° flippable).
 - `pp_fountain` — plaza centrepiece.
 
 The `village` landmark in `landmarks.rs` lays a lane along Z = −24..+24 m with
@@ -360,8 +360,8 @@ to **Y = −1.20 m**; the fence buries post roots to **Y = −0.80 m**
 | `pp_abandoned_house` | 5,988 | 10.069 | `abandoned_house_stone.png`, `abandoned_house_plaster.png`, `abandoned_house_wood.png`, `abandoned_house_roof.png` |
 | `pp_abandoned_wooden_house` | 7,008 | 8.548 | `abandoned_wooden_stone.png`, `abandoned_wooden_wood.png`, `abandoned_wooden_roof.png`, `abandoned_wooden_trim.png` |
 | `pp_abandoned_shed` | 3,548 | 5.118 | `abandoned_shed_stone.png`, `abandoned_shed_wood.png`, `abandoned_shed_red.png`, `abandoned_shed_roof.png` |
-| `pp_abandoned_fence` | 1,424 | 1.89 | `abandoned_fence_wood.png` — 4.00 m tile along glTF X |
-| `pp_abandoned_wall` | 2,978 | 2.456 | `abandoned_wall_stone.png` — 6.00 m tile along glTF X |
+| `pp_abandoned_fence` (`_intact`, `_sagging` drop-in variants) | 720–1,424 | 1.89 | `abandoned_fence_wood.png` — 4.00 m tile along glTF X (weighted variant pool, 180° flippable) |
+| `pp_abandoned_wall` (`_intact`, `_weathered` drop-in variants) | 450–2,978 | 2.38–2.46 | `abandoned_wall_stone.png` — 6.00 m tile along glTF X (weighted variant pool, 180° flippable) |
 | `pp_abandoned_well` | 4,942 | 4.727 | `abandoned_well_stone.png`, `abandoned_well_wood.png`, `abandoned_well_roof.png` |
 
 Previews: `tools/models/previews/pp_abandoned_barn.png`,
@@ -512,7 +512,7 @@ post-and-rail pasture fence kit so meadows, pastures, barns, and hay yards use
 weathered alpine timber fences while `pp_stone_wall` stays on village walls and
 courtyards:
 
-- `pp_fence` (402 triangles, exact `4.00 m` modular X span `-2.00..+2.00 m`,
+- `pp_fence` (`_plain`, `_rustic` drop-in variants; 370–402 triangles, exact `4.00 m` modular X span `-2.00..+2.00 m`, weighted variant pool, 180° flippable,
   `+1.12 m` above ground, `-0.80 m` buried post roots, `origin_at_base: false`,
   `lift_m: 0.0`).
 - `pp_fence_post` (78 triangles, `~0.20 × 0.20 m` chamfered corner/gateway post,
@@ -541,6 +541,18 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_road
 ```
 
 Previews: `tools/models/previews/pp_road_*.png`.
+
+`tools/models/pp_road_stamps.py` (Blender 5.3) exports a 1024×1024 RGBA 2×2
+road-wear stamp atlas (`textures/road_asphalt_stamps.png`) and matching OpenGL
+normal map (`textures/road_asphalt_stamps_normal.png`) containing four
+isolated ~10–14 m asphalt events (car skid tracks, alligator crack web,
+hand-laid repair patch, branching tar snakes) placed sparsely once every
+500 m to 1.5 km by `road_asphalt.gdshader`. Registered in
+`godot/assets/manifests/ground.json` as `road_asphalt_stamps`.
+
+```text
+flatpak run --filesystem="$PWD" org.blender.Blender --background --python "$PWD/tools/models/pp_road_stamps.py"
+```
 
 ## Stylized singletrack trail textures (`trail_gravel`, `trail_dirt`)
 
@@ -820,7 +832,7 @@ live under `textures/` (listed per id); all are self-contained CC0 images.
 | `pp_shop_bike` | 3,746 | 10.35 | `shop_bike_stone.png`, `shop_bike_plaster.png`, `shop_bike_wood.png`, `shop_bike_green.png`, `shop_bike_roof.png` |
 | `pp_town_hall` | 6,408 | 18.7 | `town_hall_stone.png`, `town_hall_plaster.png`, `town_hall_roof.png`, `town_hall_copper.png`, `town_hall_wood.png` |
 | `pp_watermill` | 4,894 | 11.88 | `watermill_stone.png`, `watermill_plaster.png`, `watermill_wood.png`, `watermill_roof.png` |
-| `pp_quay_wall` | 1,394 | 4.15 | `quay_wall_stone.png`, `quay_wall_iron.png` — 8.0 m tile along glTF X |
+| `pp_quay_wall` (`_railing`, `_bollard` drop-in variants) | 1,394–1,414 | 4.05–4.15 | `quay_wall_stone.png`, `quay_wall_iron.png` — 8.0 m tile along glTF X (weighted variant pool, non-flippable) |
 | `pp_dock_boat` | 3,968 | 3.85 | `dock_boat_stone.png`, `dock_boat_wood.png`, `dock_boat_hull.png` |
 | `pp_street_lamp` | 1,452 | 5.0 | `street_lamp_stone.png`, `street_lamp_iron.png`, `street_lamp_glass.png` |
 | `pp_market_stall` | 3,416 | 4.15 | `market_stall_wood.png`, `market_stall_canvas.png` |
@@ -907,3 +919,237 @@ flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_clif
 ```
 
 Preview: `tools/models/previews/pp_cliff_moss_a.png`.
+
+## Jungle ruin wall (`pp_jungle_ruin_wall`)
+
+`tools/models/pp_jungle_ruin_wall.py` (Blender 5.3, authored 2026-12-30, CC0 1.0)
+exports a modular carved jungle ruin wall (`kind: landmark`,
+`origin_at_base: false`, `lift_m: 0.0`, registered in
+`godot/assets/manifests/jungle.json`) with buried foundation and buttresses to
+`Y = −1.6 m`.
+
+| id | triangles | height_m | kind | textures / notes |
+| --- | ---: | ---: | --- | --- |
+| `pp_jungle_ruin_wall` | 4,004 | 5.0 | landmark | `stone_ruin_carved.png`, `jungle_foliage.png`, `jungle_bark.png`, `undergrowth_matte.png` — hero breached 8.16 m × 2.7 m wall (`+3.4 m` above ground, buried to Y = −1.6 m, `weight: 1`, `allow_flip_180: true`) |
+| `pp_jungle_ruin_wall_intact` | 1,544 | 4.55 | landmark | Drop-in intact workhorse variant (`variant_of: pp_jungle_ruin_wall`, `weight: 4`, `allow_flip_180: true`) — 8.08 m continuous frieze & coping |
+| `pp_jungle_ruin_wall_mossy` | 2,114 | 4.64 | landmark | Drop-in mossy weathered variant (`variant_of: pp_jungle_ruin_wall`, `weight: 3`, `allow_flip_180: true`) — 8.08 m shallow coping dip, moss & creeping root |
+
+```text
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle_ruin_wall.py"
+```
+
+Previews: `tools/models/previews/pp_jungle_ruin_wall.png`,
+`tools/models/previews/pp_jungle_ruin_wall_turntable.png`, and
+`tools/models/previews/pp_jungle_ruin_wall_variants.png`.
+
+## Jungle start arch (`pp_start_arch_jungle`)
+
+`tools/models/pp_start_arch_jungle.py` (Blender 5.3, authored 2026-12-30, CC0 1.0)
+
+| Id | Tris | Height (m) | Kind | Notes |
+| --- | --- | --- | --- | --- |
+| `pp_start_arch_jungle` | 5,800 | 11.27 | arch | Carved mossy limestone piers (buried to Y = −2.0 m), lashed dark-bamboo gantry, double-pitched palm-thatch canopy, dual-sided sun-and-karst crest medallion (7.44 m clear width, 6.00 m clear headroom, 9.27 m peak); reuses `stone_ruin_carved.png`, `wood_bamboo_timber.png`, `plaster_woven_cane.png`, `roof_palm_thatch.png`, `jungle_foliage.png`, `undergrowth_matte.png` |
+
+```sh
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_start_arch_jungle.py"
+```
+
+Preview: `tools/models/previews/pp_start_arch_jungle.png`.
+
+## Coast & Tidewater Headland kit (`coast.json`, `harbour.json`, `undergrowth.json`, `trees.json`, `rocks.json`)
+
+Authored in Blender 5.3 (CC0 1.0) for theme `coast` and course `tidewater_headland`.
+Shared material-named matte textures: `foliage_marram.png`, `bark_coast_pine.png`,
+`foliage_coast_pine.png`, `bark_coast_shade.png`, `foliage_coast_shade.png`,
+`rock_coast_headland.png`, `stone_coast_seawall.png`, `plaster_coast_lime.png`,
+`glass_coast_lantern.png`, `wood_coast_weathered.png`, `plaster_coast_hut.png`,
+`roof_coast_hut_felt.png`, `roof_coast_hut_tile.png`, `wood_coast_hull.png`,
+and Harbour kit shared maps (`stone_harbour_brick.png`, `stone_harbour_quay.png`,
+`wood_harbour_timber.png`, `roof_harbour_corrugated.png`).
+
+| Id | Script | Manifest | Kind |
+| --- | --- | --- | --- |
+| `pp_lighthouse` | `tools/models/pp_lighthouse.py` | `coast.json` | landmark |
+| `pp_beach_hut_a` | `tools/models/pp_beach_hut_a.py` | `coast.json` | landmark |
+| `pp_beach_hut_b` | `tools/models/pp_beach_hut_b.py` | `coast.json` | landmark |
+| `pp_seawall` | `tools/models/pp_seawall.py` | `coast.json` | prop |
+| `pp_coast_quay_deck` | `tools/models/pp_coast_quay_deck.py` | `coast.json` | prop |
+| `pp_boat_fishing` | `tools/models/pp_boat_fishing.py` | `coast.json` | prop |
+| `pp_boat_skiff` | `tools/models/pp_boat_skiff.py` | `coast.json` | prop |
+| `pp_harbour_warehouse` | `tools/models/pp_harbour_warehouse.py` | `harbour.json` | building |
+| `pp_dune_grass_a` | `tools/models/pp_dune_grass_a.py` | `undergrowth.json` | grass |
+| `pp_dune_grass_b` | `tools/models/pp_dune_grass_b.py` | `undergrowth.json` | grass |
+| `pp_dune_grass_c` | `tools/models/pp_dune_grass_c.py` | `undergrowth.json` | grass |
+| `pp_marram_clump` | `tools/models/pp_marram_clump.py` | `undergrowth.json` | grass |
+| `pp_marram_clump_b` | `tools/models/pp_marram_clump_b.py` | `undergrowth.json` | grass |
+| `pp_coast_pine_a` | `tools/models/pp_coast_pine_a.py` | `trees.json` | tree_conifer |
+| `pp_coast_pine_b` | `tools/models/pp_coast_pine_b.py` | `trees.json` | tree_conifer |
+| `pp_coast_pine_c` | `tools/models/pp_coast_pine_c.py` | `trees.json` | tree_conifer |
+| `pp_coast_pine_d` | `tools/models/pp_coast_pine_d.py` | `trees.json` | tree_conifer |
+| `pp_coast_shade_1` | `tools/models/pp_coast_shade_1.py` | `trees.json` | tree_broadleaf |
+| `pp_coast_shade_2` | `tools/models/pp_coast_shade_2.py` | `trees.json` | tree_broadleaf |
+| `pp_coast_shade_3` | `tools/models/pp_coast_shade_3.py` | `trees.json` | tree_broadleaf |
+| `pp_cliff_coast_a` | `tools/models/pp_cliff_coast_a.py` | `rocks.json` | rock |
+| `pp_cliff_coast_b` | `tools/models/pp_cliff_coast_b.py` | `rocks.json` | rock |
+| `pp_headland_rock_a` | `tools/models/pp_headland_rock_a.py` | `rocks.json` | rock |
+| `pp_headland_rock_b` | `tools/models/pp_headland_rock_b.py` | `rocks.json` | rock |
+| `pp_sea_stack_a` | `tools/models/pp_sea_stack_a.py` | `rocks.json` | rock |
+| `pp_massif_coast_headland` | `tools/models/pp_massif_coast_headland.py` | `rocks.json` | landmark |
+| `pp_distant_isle` | `tools/models/pp_distant_isle.py` | `rocks.json` | landmark |
+
+## Jungle ruin sanctuary (`pp_jungle_ruin_sanctuary`)
+
+`tools/models/pp_jungle_ruin_sanctuary.py` (Blender 5.3, authored 2026-12-30, CC0 1.0)
+
+| Id | Tris | Height (m) | Kind | Notes |
+| --- | --- | --- | --- | --- |
+| `pp_jungle_ruin_sanctuary` | 6,392 | 11.20 | landmark | Wide Mayan Hall-of-Columns gallery sanctuary (`14.38 × 9.62 m`, `+9.20 m` stepped roof-comb, buried plinth and ceremonial stairs to Y = −2.0 m) with 6 colonnade pillars, glyph friezes, cornice dentils, twin serpent stair totems with terracotta urns, clasping strangler-fig roots, and moss cushions; reuses `stone_ruin_carved.png`, `jungle_foliage.png`, `jungle_bark.png`, `undergrowth_matte.png` |
+
+```sh
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle_ruin_sanctuary.py"
+```
+
+Previews: `tools/models/previews/pp_jungle_ruin_sanctuary_draft.png` and
+`tools/models/previews/pp_jungle_ruin_sanctuary.png`.
+
+## Jungle ruin plaza (`pp_jungle_ruin_plaza`)
+
+`tools/models/pp_jungle_ruin_plaza.py` (Blender 5.3, authored 2026-12-30, CC0 1.0)
+
+| Id | Tris | Height (m) | Kind | Notes |
+| --- | --- | --- | --- | --- |
+| `pp_jungle_ruin_plaza` | 1,304 | 1.45 | landmark | Ancient weathered Mayan terraced limestone courtyard plaza slab (`9.6 × 6.8 m`, chipped perimeter steps, flagstone relief, central medallion, 8 sculpted moss cushions, buried battered skirt to Y = −1.2 m); reuses `stone_ruin_carved.png`, `jungle_foliage.png` |
+
+```sh
+flatpak run org.blender.Blender --background --python "$PWD/tools/models/pp_jungle_ruin_plaza.py"
+```
+
+Preview: `tools/models/previews/pp_jungle_ruin_plaza.png`.
+
+## Volcanic & Crater Bore models (`pp_cinder_*`, `pp_basalt_column_*`, `pp_crater_rim_rock`, `pp_fumarole_vent`, `pp_rim_cairn`)
+
+Authored in Blender 5.3 (2026-12-30, CC0 1.0) with default smooth shading,
+selective sharp rock/masonry creases (`EDGE_SPLIT`), buried hillside skirts
+(`origin_at_base: false`, `lift_m: 0.0`), linear `COLOR_0 >= 0.27`, and shared
+material textures (`rock_basalt.png`, `deadwood_desert.png`,
+`undergrowth_matte.png`, `mat_forged_iron.png`, `mat_desert_wood.png`):
+
+| Id | Script | Tris | Height (m) | Buried (m) | Notes |
+| --- | --- | ---: | ---: | ---: | --- |
+| `pp_cinder_block_a` | `tools/models/pp_volcanic_rocks.py` | 448 | 3.38 | -1.60 | Angular multi-lobe dark volcanic scoria/ash boulder (`rocks.json`) |
+| `pp_cinder_block_b` | `tools/models/pp_volcanic_rocks.py` | 646 | 3.16 | -1.60 | Layered oxidized-scoria lava-crust boulder (`rocks.json`) |
+| `pp_basalt_column_a` | `tools/models/pp_volcanic_rocks.py` | 392 | 6.40 | -1.80 | Seven-prism stepped hexagonal columnar-basalt cluster (`rocks.json`) |
+| `pp_basalt_column_b` | `tools/models/pp_volcanic_rocks.py` | 504 | 5.65 | -1.80 | Nine-prism sweeping hexagonal basalt colonnade (`rocks.json`) |
+| `pp_crater_rim_rock` | `tools/models/pp_volcanic_rocks.py` | 940 | 16.90 | -5.50 | Monumental cleaved volcanic crater-rim basalt buttress (`rocks.json`) |
+| `pp_fumarole_vent` | `tools/models/pp_fumarole_vent.py` | 608 | 4.05 | -1.40 | Hydrothermal volcanic vent chimney with sulphur crust (`rocks.json`) |
+| `pp_cinder_scrub_a` | `tools/models/pp_cinder_scrub.py` | 1,302 | 1.59 | -0.455 | Gnarled pioneer volcanic ash-field scrub (`undergrowth.json`) |
+| `pp_rim_cairn` | `tools/models/pp_rim_cairn.py` | 1,096 | 4.99 | -1.20 | Stacked-basalt crater-rim trail cairn & survey beacon (`rocks.json`) |
+| `pp_volcano_hero` | `tools/models/pp_volcano_hero.py` | 13,992 | 376.0 | -100.0 | Sculpted stratovolcano horizon hero massif for `volcanic.json` (calm ash strata + U-encoded carbon-blackened crater soot, `rock_volcano_strata.png`, `rocks.json`) |
+| `pp_volcano_desert` | `tools/models/pp_volcano_hero.py` | 13,992 | 376.0 | -100.0 | Desert-reskinned stratovolcano hero massif for `desert.json` (horizontal sandstone/terracotta mesa striping + U-encoded carbon-blackened crater soot, `rock_desert_strata.png`, `rocks.json`) |
+
+Triplanar terrain cliff texture sets (`tools/models/pp_cliff_textures.py`, 1024×1024 seamless albedo + OpenGL normal maps, registered in `ground.json`):
+`cliff_granite.png`/`cliff_granite_normal.png`, `cliff_sandstone.png`/`cliff_sandstone_normal.png`,
+`cliff_karst.png`/`cliff_karst_normal.png`, and `cliff_basalt.png`/`cliff_basalt_normal.png`.
+
+Previews (`tools/models/previews/`): `pp_cinder_block_a_final.png`,
+`pp_cinder_block_b_final.png`, `pp_basalt_column_a_final.png`,
+`pp_basalt_column_b_final.png`, `pp_crater_rim_rock_final.png`,
+`pp_fumarole_vent_final.png`, `pp_cinder_scrub_a_final.png`,
+`pp_rim_cairn_final.png`, `pp_volcano_hero_final.png`,
+`pp_volcano_desert_final.png`, `pp_volcanic_rocks.png`, and
+`pp_cliff_textures.png` (rendered via `tools/models/render_volcanic_previews.py`).
+
+## Fjord Shelf biome kit (`pp_spruce_*`, `pp_forest_clump_spruce_a`, `pp_cliff_fjord_*`, `pp_fjord_stack_*`, `pp_massif_fjord_wall`, `pp_fjord_hero_wall`, `pp_boathouse`, `pp_turf_*`, `pp_ferry_*`, `pp_harbour_light`)
+
+Authored in Blender 5.3 (2026-12-30, CC0 1.0) with default smooth shading,
+selective sharp rock/architecture creases, buried hillside roots/skirts/plinths
+and descending doorway sub-stairs (`origin_at_base: false`, `lift_m: 0.0`),
+linear `COLOR_0 >= 0.27`, canonical `+X` leeward wind axis on all coastal
+spruces, and shared material-named textures (`bark_spruce_coastal.png`,
+`foliage_spruce_coastal.png`, `rock_slate_wet.png`, `stone_fjord_ashlar.png`,
+`roof_turf_sod.png`, `plaster_fjord_lime.png`, `wood_tar_timber.png`,
+`paint_hull_coastal.png`, `glass_harbour_lamp.png`, plus read-only reuse of
+`mat_forged_iron.png` and `street_lamp_glass.png`):
+
+| Id | Script | Manifest | Kind | Notes |
+| --- | --- | --- | --- | --- |
+| `pp_spruce_1` | `tools/models/pp_spruce_1.py` | `trees.json` | tree_spruce | Dark coastal wind-flagged spruce (`+12.4 m`, buried `-2.2 m`, `+X` leeward) |
+| `pp_spruce_2` | `tools/models/pp_spruce_2.py` | `trees.json` | tree_spruce | Broader quay-shade coastal spruce (`+10.6 m`, buried `-2.0 m`, `+X` leeward) |
+| `pp_spruce_3` | `tools/models/pp_spruce_3.py` | `trees.json` | tree_spruce | Tall hamlet-spire coastal spruce (`+14.2 m`, buried `-2.4 m`, `+X` leeward) |
+| `pp_forest_clump_spruce_a` | `tools/models/pp_forest_clump_spruce_a.py` | `trees.json` | forest_clump | Distant coastal spruce grove composed from `pp_spruce_1/2/3` (`+16.5 m`, buried `-5.2 m`) |
+| `pp_cliff_fjord_a` | `tools/models/pp_cliff_fjord_a.py` | `rocks.json` | rock | Wet-slate glacial cliff crease (`+16.4 m`, buried `-5.5 m`; authors `rock_slate_wet.png`) |
+| `pp_cliff_fjord_b` | `tools/models/pp_cliff_fjord_b.py` | `rocks.json` | rock | Longer wet-slate cliff shoulder (`+14.8 m`, buried `-5.5 m`) |
+| `pp_fjord_stack_a` | `tools/models/pp_fjord_stack_a.py` | `rocks.json` | rock | Soaring cleaved fjord sea stack (`+18.6 m`, buried `-6.4 m` seabed skirt, wet waterline collar) |
+| `pp_fjord_stack_b` | `tools/models/pp_fjord_stack_b.py` | `rocks.json` | rock | Broad twin-shoulder fjord sea stack (`+14.2 m`, buried `-6.4 m` seabed skirt) |
+| `pp_massif_fjord_wall` | `tools/models/pp_massif_fjord_wall.py` | `rocks.json` | landmark | Glacially carved far-shore fjord wall massif (`+428 m`, `-80 m` buried apron) |
+| `pp_fjord_hero_wall` | `tools/models/pp_fjord_hero_wall.py` | `rocks.json` | landmark | Start-cone Norwegian fjord citadel hero wall (`+512 m` facing `-Z`, `-100 m` buried apron) |
+| `pp_boathouse` | `tools/models/pp_boathouse.py` | `fjord.json` | building | Tar-timber quay boathouse with waterside boat bay & slipway (`+8.68 m`, `-1.6 m` plinth / `-4.4 m` pilings) |
+| `pp_turf_house_a` | `tools/models/pp_turf_house_a.py` | `fjord.json` | building | Nordic turf-roof coastal cottage A (`+6.4 m` ridge, `-1.4 m` plinth & sub-stairs; authors `roof_turf_sod.png`, `plaster_fjord_lime.png`) |
+| `pp_turf_house_b` | `tools/models/pp_turf_house_b.py` | `fjord.json` | building | Taller gabled turf-roof fjord cottage with side woodshed (`+7.1 m` ridge, `-1.4 m` plinth & sub-stairs) |
+| `pp_turf_bothy` | `tools/models/pp_turf_bothy.py` | `fjord.json` | building | High-shelf wind-hunkered dry-stone & turf bothy with gale tie-stones (`+5.2 m` ridge, `-1.4 m` plinth & sub-stairs) |
+| `pp_ferry_pier` | `tools/models/pp_ferry_pier.py` | `fjord.json` | prop | `16.0 × 4.4 m` tar-timber ferry pier with iron bollards, fender dolphins & harbour lantern (`-4.4 m` pilings) |
+| `pp_ferry_boat` | `tools/models/pp_ferry_boat.py` | `fjord.json` | prop | Working Nordic coastal fjord ferry with bow loading ramp, wheelhouse & funnel (`+5.44 m`, `-1.8 m` keel; authors `paint_hull_coastal.png`) |
+| `pp_harbour_light` | `tools/models/pp_harbour_light.py` | `fjord.json` | landmark | Nordic fjord quay harbour beacon lighthouse (`+14.8 m`, `-1.6 m` plinth & sub-stairs; authors `glass_harbour_lamp.png`) |
+
+## Vineyard Terraces biome kit (`pp_vine_row`, `pp_vine_clump_a`, `pp_cypress_*`, `pp_vineyard_*`)
+
+Authored in Blender 5.3 (2026-12-30, CC0 1.0) with default smooth shading,
+selective sharp architectural creases (`EDGE_SPLIT`), buried hillside roots,
+terrace skirts, plinths, and descending doorway sub-stairs (`origin_at_base: false`,
+`lift_m: 0.0`), linear `COLOR_0 >= 0.27`, opaque geometry (zero alpha cards),
+and shared material-named textures (`plaster_warm_wine.png`,
+`roof_terracotta_wine.png`, `stone_terrace_ashlar.png`, `wood_vineyard_oak.png`,
+`glass_warm_wine.png`, `foliage_vine_leaf.png`, `wood_vine_post.png`,
+`bark_cypress.png`, `foliage_cypress.png`, plus read-only `mat_forged_iron.png`):
+
+| Id | Script | Manifest | Kind | Notes |
+| --- | --- | --- | --- | --- |
+| `pp_vine_row` | `tools/models/pp_vine_row.py` | `undergrowth.json` | wheat | 6.0 m organic VSP trellised grapevine row (+2.01 m airy arching shoots, 16 multi-lobed inner clusters, 143 anchored shingled 5-lobed 3D leaves, 4 gnarled Y-forked trunks/cordons & spurs, 3 chestnut stakes buried to -0.80 m, sagging drip line & paired catch wires, 10 shouldered 12-berry dusty wine-indigo grape bunches; authors `foliage_vine_leaf.png`, `wood_vine_post.png`) |
+| `pp_vine_clump_a` | `tools/models/pp_vine_clump_a.py` | `trees.json` | forest_clump | 5-row organic midground hillside vineyard clump (13.0 × 9.9 m, +2.41 m multi-lobe vine billows & crown tufts, open sunlit trunk zone with tapered chestnut stakes & gnarled trunks buried to -1.40 m, galvanized catch wires, tucked grape accents) |
+| `pp_cypress_1` | `tools/models/pp_cypress_1.py` | `trees.json` | tree | Soaring Tuscan Italian cypress (+12.80 m flame column, -2.20 m buried fluted roots; authors `bark_cypress.png`, `foliage_cypress.png`) |
+| `pp_cypress_2` | `tools/models/pp_cypress_2.py` | `trees.json` | tree | Broad-shouldered Tuscan Italian cypress (+10.60 m crown with gentle hillside lean & secondary plume, -2.00 m buried roots) |
+| `pp_vineyard_house_a` | `tools/models/pp_vineyard_house_a.py` | `vineyard.json` | building | Two-storey wine-village house A (+7.81 m hip roof/chimney, sage shutters, -2.55 m plinth & sub-stairs; authors shared wine architecture maps) |
+| `pp_vineyard_house_b` | `tools/models/pp_vineyard_house_b.py` | `vineyard.json` | building | Tall narrow wine-village townhouse B (+8.60 m gable ridge, arched stone loggia, Juliette balcony, -2.55 m plinth & sub-stairs) |
+| `pp_vineyard_church` | `tools/models/pp_vineyard_church.py` | `vineyard.json` | building | Wine-village parish church & monumental Tuscan campanile (+19.50 m pyramidal cap, +20.82 m cross, open double-arched belfry, twin bells, -2.80 m plinth & sub-stairs) |
+| `pp_vineyard_chapel` | `tools/models/pp_vineyard_chapel.py` | `vineyard.json` | landmark | Hillside descent-bend chapel (+9.40 m open bell-cote cap, +10.18 m cross, hanging bell, rear apse, -2.60 m plinth & sub-stairs) |
+| `pp_vineyard_winery` | `tools/models/pp_vineyard_winery.py` | `vineyard.json` | building | Hillside wine estate & cantina (+8.20 m ridge, arched cellar portal, 4 coopered oak barrels with iron hoops, vine-draped timber pergola, -2.60 m plinth & sub-stairs) |
+| `pp_vineyard_fountain` | `tools/models/pp_vineyard_fountain.py` | `vineyard.json` | village_prop | Warm terrace-stone village square trough & pillar fountain (+1.85 m finial, turquoise basin water, forged-iron spout & bars, -1.00 m buried footing) |
+| `pp_massif_vineyard_hills` | `tools/models/pp_massif_vineyard_hills.py` | `rocks.json` | landmark | Smooth rolling Tuscan wine-country horizon hills (+136 m gentle multi-dome crests, -80 m buried apron, zero snow/cliffs) |
+| `pp_ridge_hero_peak` | `tools/models/pp_ridge_hero_peak.py` | `rocks.json` | landmark | Sculpted snow-free limestone escarpment horizon hero massif (+292 m canted citadel crown & offset west crag across a wind-carved col, -100 m flared piedmont apron, `rock_coast_headland.png` read-only) replacing the legacy procedural ridge cone on `vineyard` and `gorge` themes |
+
+## Salt Basin biome kit (`pp_salt_crust`, `pp_playa_cairn`, `pp_salt_works`)
+
+Authored in Blender 5.3 (2026-12-30, CC0 1.0) with default smooth shading,
+selective sharp creases (`EDGE_SPLIT`), buried skirts/footings/sub-stairs
+(`origin_at_base: false`, `lift_m: 0.0`), linear `COLOR_0 >= 0.27`, opaque
+geometry (zero alpha cards), authoring shared `stone_salt_crust.png` and
+reusing `rock_sandstone.png`, `mat_desert_sandstone.png`, `mat_desert_wood.png`,
+`mat_abandoned_wood.png`, `mat_abandoned_roof.png`, and `mat_forged_iron.png`
+read-only:
+
+| Id | Script | Manifest | Kind | Notes |
+| --- | --- | --- | --- | --- |
+| `pp_salt_crust` | `tools/models/pp_salt_crust.py` | `rocks.json` | rock | Low 13-plate polygonal Voronoi salt-pan crust field (+0.074 m above ground with raised evaporative rims & recessed crack seams, -0.18 m closed skirt; authors `stone_salt_crust.png`) |
+| `pp_playa_cairn` | `tools/models/pp_playa_cairn.py` | `rocks.json` | rock | Tapered 8-stone stacked sandstone playa survey cairn (+1.65 m above ground, salt-dusted flat capstone, -0.80 m buried rubble collar) |
+| `pp_salt_works` | `tools/models/pp_salt_works.py` | `redrock.json` | building | Weathered timber salt-harvest shed (+5.40 m ridge, recessed sliding barn door facing -Z, raised loading lip, harvested salt heap, battered sandstone plinth & closed exterior sub-stairs to -1.40 m) |
+| `road_salt` | `tools/models/pp_road_salt.py` | `ground.json` | road_texture | 1024×1024 seamless compacted Bonneville salt-crust road albedo + OpenGL tangent-space normal (`road_salt.png`, `road_salt_normal.png`, `tile_m = 4.0`) paired with `road_stylized.gdshader` `road_style == 4` braided tire tracks |
+
+## Harbour Crit biome kit (`pp_harbour_warehouse`, `pp_harbour_crane`, `pp_fish_market`, `pp_harbour_beacon`, `pp_cargo_bollard`, `pp_harbour_lime_1`)
+
+Authored in Blender 5.3 (2026-12-30, CC0 1.0) with default smooth shading,
+selective sharp creases (`EDGE_SPLIT`), buried plinths/footings/roots and
+descending sub-stairs (`origin_at_base: false`, `lift_m: 0.0`), linear
+`COLOR_0 >= 0.27`, opaque geometry (zero alpha cards), authoring shared
+`stone_harbour_brick.png`, `stone_harbour_quay.png`, `wood_harbour_timber.png`,
+`roof_harbour_corrugated.png`, `bark_lime.png`, and `foliage_lime.png`, and
+reusing `mat_forged_iron.png`, `street_lamp_glass.png`, `glass_harbour_lamp.png`,
+and `plaster_coast_hut.png` read-only:
+
+| Id | Script | Manifest | Kind | Notes |
+| --- | --- | --- | --- | --- |
+| `pp_harbour_warehouse` | `tools/models/pp_harbour_warehouse.py` | `harbour.json` | building | Working coastal harbour warehouse (+13.40 m ridge, granite quoins, raised loading dock & street entrance sub-stairs to -1.80 m) |
+| `pp_harbour_crane` | `tools/models/pp_harbour_crane.py` | `harbour.json` | prop | East Mole lattice cargo crane weenie (+28.50 m jib head, slewing cab, sheaves, hook block, counterweight, buried pad & rail stubs to -2.00 m) |
+| `pp_fish_market` | `tools/models/pp_fish_market.py` | `harbour.json` | building | Open-bay brick & timber covered fish market hall (+9.81 m ridge, four quay-facing bays, hanging rails, stall curb, buried plinth & sub-stairs to -1.60 m) |
+| `pp_harbour_beacon` | `tools/models/pp_harbour_beacon.py` | `harbour.json` | prop | Short utilitarian mole-head navigation beacon (+9.60 m finial, battered quay-stone & brick shaft with iron tie bands, cantilevered iron gallery & ladder, glowing octagonal lantern, buried footing & sub-stairs to -1.40 m) |
+| `pp_cargo_bollard` | `tools/models/pp_cargo_bollard.py` | `harbour.json` | prop | Stout cast-iron harbour mooring bollard (+1.05 m mushroom head with mooring horns, hawser waist, cast gusset ribs, bolted collar, buried quay-stone stem to -0.80 m) |
+| `pp_harbour_lime_1` | `tools/models/pp_harbour_lime_1.py` | `trees.json` | tree_broadleaf | Temperate small-leaved harbour street, dock, and hillside lime tree (+12.80 m upright domed oval crown of 16 opaque leaf cushions, fluted trunk and 6 flared buttress roots buried to -2.20 m; authors `bark_lime.png` & `foliage_lime.png`) |

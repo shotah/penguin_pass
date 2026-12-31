@@ -801,6 +801,66 @@ def add_tunnel_vault_shell(
             lp[col_layer] = col4_srgb(clamp_color_floor(col_out_fn(co.x, co.y, co.z, nm)))
 
 
+def add_tunnel_floor_deck(
+    bm: bmesh.types.BMesh,
+    y0: float,
+    y1: float,
+    mat_idx: int,
+    front_apron_len: float = 0.0,
+) -> None:
+    """Closed weathered-stone tunnel floor & side gutter apron beneath the road ribbon.
+
+    Sits at Z = -0.27 m under the flat asphalt and fading gravel shoulder (|X| <= 3.45 m,
+    below the road's -0.24 m outer visible alpha cutoff) and rises smoothly to Z = -0.10 m
+    at |X| = 3.92..4.35 m to meet the stone side curbs. Eliminates any transparent void
+    between the road ribbon and tunnel walls.
+    """
+    floor_prof = [
+        (-TUN_CLEAR_X - 0.10, -1.20),
+        (TUN_CLEAR_X + 0.10, -1.20),
+        (TUN_CLEAR_X + 0.10, -0.10),
+        (3.92, -0.10),
+        (3.45, -0.27),
+        (-3.45, -0.27),
+        (-3.92, -0.10),
+        (-TUN_CLEAR_X - 0.10, -0.10),
+    ]
+    add_extruded_profile_y(
+        bm,
+        floor_prof,
+        y0,
+        y1,
+        mat_idx,
+        col_fn=lambda x, y, z, n: lerp3(
+            COL_TUN_STONE_BASE, COL_TUN_STONE_DK, min(1.0, abs(x) / TUN_CLEAR_X) * 0.65
+        ),
+        uv_scale=0.38,
+        cap_ends=True,
+        srgb_color=True,
+    )
+    if front_apron_len > 0.01:
+        # Tapered front threshold apron burying smoothly below the -0.22 m approach roadbed
+        # so the 1 m portal terrain-hole border never exposes skybox void at the doorway.
+        add_box(
+            bm,
+            -TUN_CLEAR_X - 0.10,
+            TUN_CLEAR_X + 0.10,
+            y1 - 0.08,
+            y1 + front_apron_len,
+            -1.20,
+            -0.27,
+            mat_idx,
+            COL_TUN_STONE_BASE,
+            COL_TUN_STONE_BASE,
+            bevel=0.0,
+            x0_top=-TUN_CLEAR_X - 0.10,
+            x1_top=TUN_CLEAR_X + 0.10,
+            y0_top=y1 - 0.08,
+            y1_top=y1 + front_apron_len,
+            srgb_color=True,
+        )
+
+
 # ---------------------------------------------------------------------------
 # Model 2: pp_rock_tunnel_bay (8.0 m barrel-vaulted alpine tunnel + lanterns)
 # ---------------------------------------------------------------------------
@@ -854,7 +914,11 @@ def build_rock_tunnel_bay(mats: list[bpy.types.Material]) -> bpy.types.Object:
             cap_y1=True,
         )
 
-    # 3. Raised side stone drainage curbs (left & right, buried to SKIRT_Z = -3.0 m)
+    # 3. Solid weathered stone floor deck & side drainage gutters (seals the +/-2.97..3.95 m
+    # alpha-faded road shoulder gap so the tunnel floor never opens to the skybox void)
+    add_tunnel_floor_deck(bm, y0=y0, y1=y1, mat_idx=MAT_STONE)
+
+    # 4. Raised side stone drainage curbs (left & right, buried to SKIRT_Z = -3.0 m)
     add_box(
         bm,
         -TUN_CLEAR_X - 0.05,
@@ -971,6 +1035,10 @@ def build_rock_tunnel_portal(mats: list[bpy.types.Material]) -> bpy.types.Object
         cap_y0=True,
         cap_y1=True,
     )
+
+    # 1b. Solid stone tunnel floor deck + tapered front threshold apron burying under
+    # the approach roadbed so the doorway hole never exposes skybox void beside the road
+    add_tunnel_floor_deck(bm, y0=y_back, y1=y_front, mat_idx=MAT_STONE, front_apron_len=1.10)
 
     # 2. Monumental projecting radial voussoir arch ring on front face (Y = +1.78..+2.36 m)
     v_count = 15
@@ -1193,17 +1261,32 @@ def build_rock_tunnel_portal(mats: list[bpy.types.Material]) -> bpy.types.Object
         srgb_color=True,
     )
     # Upper stone parapet collar sealing the terrain cut cleanly across +/-6.30 m up to Z = 8.66 m
+    # Extends 0.76 m past y_back above the +7.15 m barrel crown to bury diagonal 1 m hole edges.
     add_box(
         bm,
         -6.30,
         6.30,
-        y_back,
+        y_back - 0.76,
         y_front + 0.04,
         8.24,
         8.66,
         MAT_STONE,
         COL_TUN_STONE_MID,
         COL_TUN_STONE_HI,
+        bevel=0.04,
+        srgb_color=True,
+    )
+    add_box(
+        bm,
+        -6.25,
+        6.25,
+        y_back - 0.76,
+        y_back + 0.04,
+        7.16,
+        8.26,
+        MAT_STONE,
+        COL_TUN_STONE_BASE,
+        COL_TUN_STONE_MID,
         bevel=0.04,
         srgb_color=True,
     )

@@ -79,74 +79,74 @@
     {
       "bufferView": 0,
       "componentType": 5126,
-      "count": 2614,
+      "count": 6509,
       "max": [
-        342.0457458496094,
-        458.00384521484375,
-        270.0465393066406
+        345.7191162109375,
+        458.0059509277344,
+        269.7491455078125
       ],
       "min": [
-        -323.8111267089844,
+        -327.82342529296875,
         -80,
-        -255.14012145996094
+        -255.3521270751953
       ],
       "type": "VEC3"
     },
     {
       "bufferView": 1,
       "componentType": 5126,
-      "count": 2614,
+      "count": 6509,
       "type": "VEC3"
     },
     {
       "bufferView": 2,
       "componentType": 5126,
-      "count": 2614,
+      "count": 6509,
       "type": "VEC2"
     },
     {
       "bufferView": 3,
       "componentType": 5123,
-      "count": 2614,
+      "count": 6509,
       "normalized": true,
       "type": "VEC4"
     },
     {
       "bufferView": 4,
       "componentType": 5123,
-      "count": 14508,
+      "count": 30780,
       "type": "SCALAR"
     }
   ],
   "bufferViews": [
     {
       "buffer": 0,
-      "byteLength": 31368,
+      "byteLength": 78108,
       "byteOffset": 0,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 31368,
-      "byteOffset": 31368,
+      "byteLength": 78108,
+      "byteOffset": 78108,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 20912,
-      "byteOffset": 62736,
+      "byteLength": 52072,
+      "byteOffset": 156216,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 20912,
-      "byteOffset": 83648,
+      "byteLength": 52072,
+      "byteOffset": 208288,
       "target": 34962
     },
     {
       "buffer": 0,
-      "byteLength": 29016,
-      "byteOffset": 104560,
+      "byteLength": 61560,
+      "byteOffset": 260360,
       "target": 34963
     }
   ],
@@ -158,7 +158,7 @@
   ],
   "buffers": [
     {
-      "byteLength": 133576,
+      "byteLength": 321920,
       "uri": "pp_massif_jungle_spire.bin"
     }
   ]

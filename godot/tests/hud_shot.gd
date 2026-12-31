@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BackgroundWindow = preload("res://tests/background_window.gd")
+
 ## Ride HUD pictures. Renders through a SubViewport at the requested size.
 ##
 ## Always launch with --fake-trainer or --no-bluetooth, --settings, and
@@ -15,6 +17,7 @@ var _settle := 0
 
 func _init() -> void:
 	_read_args()
+	BackgroundWindow.apply()
 	_viewport = SubViewport.new()
 	_viewport.name = "HudShot"
 	_viewport.size = Vector2i(1280, 800)
@@ -62,6 +65,7 @@ func _arg(args: PackedStringArray, name: String, fallback: String) -> String:
 
 
 func _on_drawn() -> void:
+	BackgroundWindow.apply()
 	if _settle == 0 and _view == 0 and _game != null:
 		# Let `_ready` finish before the first pose.
 		_settle = -1

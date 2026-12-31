@@ -247,6 +247,15 @@ pub fn notches_for_crossings(course: &Course, field: &Field) -> Vec<GroundNotch>
                 }
             }
         };
+        let overpass_floor = overpass_viaduct_lower_y(course, crossing)
+            .map(|lower_y| lower_y - pp_ground::ROAD_BED_CLEARANCE_M);
+        let floor_y = if let Some(underpass_bed_y) = overpass_floor {
+            underpass_bed_y
+        } else if viaduct {
+            span.floor_y - 1.5 - span.half_length_m * span.pitch_rad.sin().abs()
+        } else {
+            span.floor_y - 0.04
+        };
         notches.push(GroundNotch {
             x: span.pos[0],
             z: span.pos[2],
@@ -254,11 +263,7 @@ pub fn notches_for_crossings(course: &Course, field: &Field) -> Vec<GroundNotch>
             dir_z: span.dir_z,
             half_length_m,
             half_width_m: if viaduct { 28.0 } else { 8.4 },
-            floor_y: if viaduct {
-                span.floor_y - 1.5 - span.half_length_m * span.pitch_rad.sin().abs()
-            } else {
-                span.floor_y - 0.04
-            },
+            floor_y,
             side_blend_m: if viaduct { 14.0 } else { 3.8 },
         });
     }
@@ -340,6 +345,76 @@ pub fn crossing_water_pieces(span: &CrossingSpan) -> Vec<(&'static str, [f32; 3]
     ]
 }
 
+const VIADUCT_OVERPASS_ABUTMENT_MARGIN_M: f64 = 3.0;
+const VIADUCT_OVERPASS_ALONG_GAP_M: f64 = 120.0;
+const VIADUCT_OVERPASS_PLAN_REACH_M: f32 = 25.0;
+const VIADUCT_OVERPASS_MIN_CLEARANCE_M: f32 = 10.0;
+
+fn along_track_gap(course: &Course, a: f64, b: f64) -> f64 {
+    let diff = (a - b).abs();
+    if course.is_closed() {
+        diff.min((course.length_m() - diff).abs())
+    } else {
+        diff
+    }
+}
+
+/// If `crossing` is a viaduct span passing at least `10 m` vertically above
+/// another distinct road leg, returns the lowest underpass elevation (`y`, metres).
+fn overpass_viaduct_lower_y(course: &Course, crossing: &Crossing) -> Option<f32> {
+    let is_viaduct = matches!(crossing.style, CrossingStyle::Viaduct)
+        || is_viaduct_crossing(crossing.length_m as f32, crossing.drop_m as f32);
+    if !is_viaduct {
+        return None;
+    }
+    let start = course.crossing_travel_start(crossing);
+    let end = start + crossing.length_m;
+    let length = course.length_m();
+    if length < VIADUCT_OVERPASS_ALONG_GAP_M * 2.0 {
+        return None;
+    }
+    let mut span_pts = Vec::new();
+    let mut s = start + VIADUCT_OVERPASS_ABUTMENT_MARGIN_M;
+    let s_end = (end - VIADUCT_OVERPASS_ABUTMENT_MARGIN_M).max(s);
+    while s <= s_end {
+        span_pts.push((s, course.position_at(s)));
+        s += 4.0;
+    }
+    if span_pts.is_empty() {
+        return None;
+    }
+    let reach_sq = VIADUCT_OVERPASS_PLAN_REACH_M * VIADUCT_OVERPASS_PLAN_REACH_M;
+    let mut lowest_under: Option<f32> = None;
+    let mut probe = 0.0_f64;
+    while probe < length {
+        let p = course.position_at(probe);
+        for &(span_s, sp) in &span_pts {
+            if along_track_gap(course, probe, span_s) < VIADUCT_OVERPASS_ALONG_GAP_M {
+                continue;
+            }
+            let dx = p[0] - sp[0];
+            let dz = p[2] - sp[2];
+            if dx * dx + dz * dz <= reach_sq && sp[1] - p[1] >= VIADUCT_OVERPASS_MIN_CLEARANCE_M {
+                lowest_under = Some(lowest_under.map_or(p[1], |prev| prev.min(p[1])));
+            }
+        }
+        probe += 8.0;
+    }
+    lowest_under
+}
+
+fn overpass_viaduct_spans(course: &Course) -> Vec<(f64, f64)> {
+    course
+        .crossings()
+        .iter()
+        .filter(|crossing| overpass_viaduct_lower_y(course, crossing).is_some())
+        .map(|crossing| {
+            let start = course.crossing_travel_start(crossing);
+            (start, start + crossing.length_m)
+        })
+        .collect()
+}
+
 fn in_rock_tunnel_interior(course: &Course, distance_m: f64) -> bool {
     course.galleries().iter().any(|gallery| {
         if gallery.kind != GalleryKind::RockTunnel {
@@ -351,18 +426,36 @@ fn in_rock_tunnel_interior(course: &Course, distance_m: f64) -> bool {
     })
 }
 
-fn rock_tunnel_roadbed_keep_mask(course: &Course, sample_count: usize) -> Vec<bool> {
+fn in_overpass_viaduct_interior(spans: &[(f64, f64)], distance_m: f64) -> bool {
+    spans.iter().any(|&(start, end)| {
+        let interior_start = start + VIADUCT_OVERPASS_ABUTMENT_MARGIN_M;
+        let interior_end = end - VIADUCT_OVERPASS_ABUTMENT_MARGIN_M;
+        distance_m > interior_start && distance_m < interior_end
+    })
+}
+
+fn roadbed_keep_mask(
+    course: &Course,
+    overpass_spans: &[(f64, f64)],
+    sample_count: usize,
+) -> Vec<bool> {
     let centerline = sample_centerline(course);
     if sample_count == centerline.len() {
         return centerline
             .iter()
-            .map(|sample| !in_rock_tunnel_interior(course, sample.distance_m))
+            .map(|sample| {
+                !in_rock_tunnel_interior(course, sample.distance_m)
+                    && !in_overpass_viaduct_interior(overpass_spans, sample.distance_m)
+            })
             .collect();
     }
     let denom = sample_count.saturating_sub(1).max(1) as f64;
     let length = course.length_m();
     (0..sample_count)
-        .map(|i| !in_rock_tunnel_interior(course, length * (i as f64) / denom))
+        .map(|i| {
+            let d = length * (i as f64) / denom;
+            !in_rock_tunnel_interior(course, d) && !in_overpass_viaduct_interior(overpass_spans, d)
+        })
         .collect()
 }
 
@@ -373,9 +466,10 @@ pub fn closed_course_field(course: &Course, raw: &[[f32; 3]], theme: &Theme) -> 
         .galleries()
         .iter()
         .any(|gallery| gallery.kind == GalleryKind::RockTunnel);
+    let overpass_spans = overpass_viaduct_spans(course);
     let banks = crate::road::road_bank_rad_per_centerline_sample(course);
-    let (mut field, field_banks) = if has_rock_tunnel {
-        let keep_mask = rock_tunnel_roadbed_keep_mask(course, raw.len());
+    let (mut field, field_banks) = if has_rock_tunnel || !overpass_spans.is_empty() {
+        let keep_mask = roadbed_keep_mask(course, &overpass_spans, raw.len());
         let filtered_raw: Vec<[f32; 3]> = raw
             .iter()
             .zip(&keep_mask)
@@ -396,9 +490,23 @@ pub fn closed_course_field(course: &Course, raw: &[[f32; 3]], theme: &Theme) -> 
     };
     field.set_course_zones(course);
     field.use_relief(theme.relief.clone(), theme.seed);
+    field.set_snow_line(theme.relief.snow_line_m);
     apply_crossing_notches(course, &mut field);
     field.set_rivers(course.rivers().to_vec());
     field.set_water_table_y(course.water_table_y());
+    if theme.horizon.kind == "fjord"
+        && let Some(wy) = course.water_table_y()
+    {
+        field.set_fjord_basin(course, wy);
+    }
+    if theme.ground_style == "salt_playa" {
+        field.set_playa_basin(course, -2.2);
+    }
+    if theme.ground_style == "harbour_quay"
+        && let Some(wy) = course.water_table_y()
+    {
+        field.set_harbour_basin(course, wy);
+    }
     field.set_gallery_mounds(crate::bake::gallery_mounds_for_course(course));
     field.set_cliffs(crate::bake::cliffs_for_course(course));
     field.set_road_banks(&field_banks);
@@ -657,7 +765,7 @@ mod crossing_tests {
                 .iter()
                 .map(|s| [s.position[0], s.position[1], s.position[2]])
                 .collect();
-            let keep_mask = rock_tunnel_roadbed_keep_mask(&variant, raw.len());
+            let keep_mask = roadbed_keep_mask(&variant, &[], raw.len());
             let banks = crate::road::road_bank_rad_per_centerline_sample(&variant);
             assert_eq!(keep_mask.len(), raw.len());
             assert_eq!(keep_mask.len(), banks.len());
@@ -751,6 +859,67 @@ mod crossing_tests {
             authored_crest > plain_crest + 2.0,
             "authored face near {face_m:.0} m must still raise the crest ({authored_crest:.2} vs {plain_crest:.2})"
         );
+    }
+
+    #[test]
+    fn double_crossover_viaduct_overpass_keeps_lower_road_and_river_clear() {
+        let course = Course::from_str(include_str!(
+            "../../../../godot/routes/double_crossover/route.json"
+        ))
+        .expect("double_crossover route");
+        let theme =
+            Theme::parse(include_str!("../../../../godot/themes/gorge.json")).expect("gorge theme");
+        let samples = sample_centerline(&course);
+        let raw: Vec<[f32; 3]> = samples.iter().map(|s| s.position).collect();
+        let field = closed_course_field(&course, &raw, &theme);
+
+        // Crossing 1 underpass at (900, 1580): lower road sits near y = 19.4 m while
+        // the upper viaduct spans overhead near y = 54.5 m. Terrain must hug the lower road.
+        let lower_pos = course.position_at(10_226.0);
+        let underpass_ground = field.height(lower_pos[0], lower_pos[2]);
+        assert!(
+            (underpass_ground - (lower_pos[1] - pp_ground::ROAD_BED_CLEARANCE_M)).abs() < 0.25,
+            "lower underpass road at ({:.1}, {:.1}) must sit on valley floor (ground={underpass_ground:.2} vs road={:.2})",
+            lower_pos[0],
+            lower_pos[2],
+            lower_pos[1]
+        );
+
+        // Viaduct crossing sits over authored `gorge_river` so no floating modular creek spawns.
+        let viaduct = course
+            .crossings()
+            .iter()
+            .find(|c| matches!(c.style, CrossingStyle::Viaduct))
+            .expect("viaduct crossing");
+        let span = crossing_span(&course, viaduct, &field).expect("viaduct span");
+        assert!(
+            crossing_over_authored_river(&field, &span),
+            "viaduct at ({:.1}, {:.1}) must detect authored gorge_river",
+            span.pos[0],
+            span.pos[2]
+        );
+
+        // Crossing 2 upper high deck (~5888 m, y = 123.1 m) sits solidly on crest terrain
+        // above the lower rock tunnel (~8093 m, y = 42.6 m).
+        let crest_pos = course.position_at(5_888.0);
+        let crest_ground = field.height(crest_pos[0], crest_pos[2]);
+        assert!(
+            (crest_ground - (crest_pos[1] - pp_ground::ROAD_BED_CLEARANCE_M)).abs() < 0.25,
+            "upper crest road over rock tunnel must stay supported (ground={crest_ground:.2} vs road={:.2})",
+            crest_pos[1]
+        );
+
+        // Resolved gorge_river stays monotonically non-increasing downstream.
+        let resolved = field.resolved_rivers();
+        assert_eq!(resolved.len(), 1);
+        for pair in resolved[0].points.windows(2) {
+            assert!(
+                pair[1].water_y <= pair[0].water_y + 1.0e-4,
+                "gorge_river climbed downstream: {:.3} -> {:.3}",
+                pair[0].water_y,
+                pair[1].water_y
+            );
+        }
     }
 }
 

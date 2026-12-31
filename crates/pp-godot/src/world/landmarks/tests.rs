@@ -3,14 +3,7 @@ use pp_course::Course;
 use pp_world::{SiteKind, place_landmarks};
 
 fn theme_named(name: &str) -> Theme {
-    let text = match name {
-        "alpine" => include_str!("../../../../../godot/themes/alpine.json"),
-        "desert" => include_str!("../../../../../godot/themes/desert.json"),
-        "farmland" => include_str!("../../../../../godot/themes/farmland.json"),
-        "jungle" => include_str!("../../../../../godot/themes/jungle.json"),
-        _ => panic!("unknown test theme {name}"),
-    };
-    Theme::parse(text).unwrap_or_else(|error| panic!("{name} theme: {error}"))
+    Theme::from_stem(name).unwrap_or_else(|| panic!("unknown test theme {name}"))
 }
 
 #[test]
@@ -117,15 +110,18 @@ fn theme_json_landmarks_are_the_only_auto_placement_source() {
     assert!(desert.iter().any(|r| r.id == "ruins"));
 
     let jungle = requests_for_theme(&theme_named("jungle"));
-    assert_eq!(jungle.len(), 8);
+    assert_eq!(jungle.len(), 9);
     let stilt = jungle
         .iter()
         .find(|r| r.id == "jungle_stilt_village")
         .expect("jungle_stilt_village");
-    assert!((stilt.road_m - 44.0).abs() < 0.01);
+    assert!((stilt.road_m - 28.0).abs() < 0.01);
     assert!((stilt.footprint_m - 38.0).abs() < 0.01);
     assert!(jungle.iter().any(|r| r.id == "jungle_ruin"));
-    assert!(jungle.iter().any(|r| r.id == "jungle_dock"));
+    assert!(jungle.iter().any(|r| r.id == "jungle_temple_courtyard"));
+    assert!(jungle.iter().any(|r| r.id == "jungle_temple_avenue"));
+    assert!(jungle.iter().all(|r| r.id != "jungle_dock"));
+    assert!(jungle.iter().all(|r| r.id != "jungle_temple_sanctuary"));
     assert!(jungle.iter().any(|r| r.id == "jungle_arch" && r.spans_road));
     assert!(jungle.iter().any(|r| r.id == "jungle_lookout"));
     assert!(jungle.iter().any(|r| r.id == "jungle_shrine"));
@@ -310,6 +306,7 @@ fn nearest_river_bank_and_connecting_road_work_on_river_course() {
         id: "brook".to_owned(),
         width_m: 12.0,
         depth_m: 2.0,
+        valley_width_m: 0.0,
         points: vec![
             RiverPoint {
                 x: 24.0,
@@ -376,6 +373,7 @@ fn connecting_road_starts_at_main_road_edge_hugs_ground_and_stops_before_river()
         id: "back_creek".to_owned(),
         width_m: 10.0,
         depth_m: 3.0,
+        valley_width_m: 0.0,
         points: vec![
             RiverPoint {
                 x: 40.0,
@@ -781,6 +779,7 @@ fn town_sidewalk_and_plaza_slabs_align_flush_with_curb_and_skip_rivers() {
         id: "town_brook".to_owned(),
         width_m: 10.0,
         depth_m: 3.0,
+        valley_width_m: 0.0,
         points: vec![
             RiverPoint {
                 x: 40.0,
@@ -934,6 +933,7 @@ fn willow_grove_nudges_onto_dry_shoreline_and_auto_sites_skip_wet_ground() {
         id: "valley_river".to_owned(),
         width_m: 16.0,
         depth_m: 3.0,
+        valley_width_m: 0.0,
         points: vec![
             RiverPoint {
                 x: -24.0,
@@ -1122,6 +1122,7 @@ fn river_dock_snaps_to_water_table_shoreline_when_no_river_is_nearby() {
         id: "far_bridge_river".to_owned(),
         width_m: 14.0,
         depth_m: 2.5,
+        valley_width_m: 0.0,
         points: vec![
             RiverPoint {
                 x: site.x + 120.0,
@@ -1224,6 +1225,7 @@ fn river_dock_snaps_to_water_table_shoreline_when_no_river_is_nearby() {
         id: "nearby_brook".to_owned(),
         width_m: 12.0,
         depth_m: 2.0,
+        valley_width_m: 0.0,
         points: vec![
             RiverPoint {
                 x: site.x + out_x * 20.0 - out_z * 20.0,

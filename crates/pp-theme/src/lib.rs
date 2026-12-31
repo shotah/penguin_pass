@@ -1,15 +1,20 @@
-//! Parse, defaults, and validation of `godot/themes/<name>.json`.
+//! Parse, defaults, validation, and shipped JSON load of `godot/themes/<name>.json`.
+//!
+//! Godot-free callers use [`Theme::from_stem`] or [`Theme::shipped_json`]; the game
+//! engine still reads `res://themes/<name>.json` in `pp-godot`.
 //!
 //! No Godot, no session, no HUD.
 
 #![warn(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod load;
 mod relief;
 mod theme;
 
 pub use relief::Relief;
 pub use theme::{
-    AtmosphereLook, Audio, Climate, FogLook, GroundLayer, Horizon, Lint, ROAD_KEEP_OUT_M,
-    ScatterLayer, SkyLook, SunLook, Theme, ThemeLandmark, Water, is_theme_name,
+    AtmosphereLook, Audio, Climate, DEFAULT_ROAD_WEAR, DEFAULT_START_ARCH_ID, FogLook, GroundLayer,
+    Horizon, Lint, MAX_ROAD_WEAR, MIN_ROAD_WEAR, ROAD_KEEP_OUT_M, ScatterLayer, SkyLook, SunLook,
+    Theme, ThemeLandmark, Water, is_theme_name,
 };

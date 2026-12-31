@@ -1,0 +1,13 @@
+{
+  "id": "gorge_spur",
+  "skip_terrain_pad": true,
+  "aliases": [],
+  "props": [
+    { "name": "SpurCliffL", "id": "pp_cliff_coast_a", "x": -8.0, "y": 0.0, "z": 5.0, "yaw": 0.4, "scale": 1.15 },
+    { "name": "SpurCliffR", "id": "pp_cliff_coast_b", "x": 6.0, "y": 0.0, "z": 6.5, "yaw": 1.5, "scale": 1.05 },
+    { "name": "LimestoneCrag", "id": "pp_headland_rock_a", "x": 1.5, "y": 0.0, "z": 2.5, "yaw": 0.3, "scale": 1.15 },
+    { "name": "RoadRock", "id": "pp_headland_rock_b", "x": -2.5, "y": 0.0, "z": 0.8, "yaw": 1.2, "scale": 0.95 },
+    { "name": "SpurOak", "id": "pp_broadleaf_5", "x": -5.0, "y": 0.0, "z": -1.5, "yaw": 0.8, "scale": 0.95 },
+    { "name": "SpurFern", "id": "pp_fern", "x": 3.5, "y": 0.0, "z": 0.5, "yaw": 1.7, "scale": 1.05 }
+  ]
+}

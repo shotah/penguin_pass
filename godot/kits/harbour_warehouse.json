@@ -1,0 +1,22 @@
+{
+  "id": "harbour_warehouse",
+  "clearance_m": 3.8,
+  "props": [
+    { "name": "Warehouse", "id": "pp_harbour_warehouse", "x": 0.0, "y": 0.0, "z": 7.2, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "QuayWall0", "id": "pp_quay_wall", "x": -8.0, "y": 0.0, "z": 12.8, "yaw": 0.0, "scale": 1.0 },
+    { "name": "QuayWall1", "id": "pp_quay_wall", "x": 0.0, "y": 0.0, "z": 12.8, "yaw": 0.0, "scale": 1.0 },
+    { "name": "QuayWall2", "id": "pp_quay_wall", "x": 8.0, "y": 0.0, "z": 12.8, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BollardL", "id": "pp_cargo_bollard", "x": -10.2, "y": 0.0, "z": 11.4, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BollardR", "id": "pp_cargo_bollard", "x": 10.2, "y": 0.0, "z": 11.4, "yaw": 0.0, "scale": 1.0 },
+    { "name": "YardLimeL", "id": "pp_harbour_lime_1", "x": -13.6, "y": 0.0, "z": 4.2, "yaw": 0.4, "scale": 0.92 },
+    { "name": "YardTreeR", "id": "pp_broadleaf_2", "x": 13.8, "y": 0.0, "z": 5.0, "yaw": 2.1, "scale": 0.90 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "WarehouseYardRoad", "cobble": true, "width_m": 4.2, "x": 0.0, "y": 0.0, "z": 2.0, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "sidewalk_strip", "xs": [-9.0, 0.0, 9.0], "yaw": 3.1415927 },
+    { "op": "plaza_pad", "name": "LoadingYard", "rows": [[10.0, -0.02]], "cols": [-10.0, 0.0, 10.0], "yaw": 3.1415927 },
+    { "op": "curb_prop", "name": "YardLamp0", "id": "pp_street_lamp", "x": -8.5, "y": 0.16, "dz": 1.4, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "curb_prop", "name": "YardLamp1", "id": "pp_street_lamp", "x": 8.5, "y": 0.16, "dz": 1.4, "fallback_curb_z": -9.45, "yaw": 3.1415927, "scale": 1.0 },
+    { "op": "crowd", "seed_xor": 2847193847 }
+  ]
+}

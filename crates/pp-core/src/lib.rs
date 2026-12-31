@@ -229,6 +229,8 @@ pub enum RoadSurface {
     OffRoad,
     /// Loose gravel.
     Gravel,
+    /// Hard-packed salt-flat track with tire ruts.
+    SaltFlat,
     /// Ice.
     Ice,
     /// Plank deck. A bridge uses this.
@@ -261,6 +263,7 @@ impl RoadSurface {
             "brick-road" => Some(Self::BrickRoad),
             "off-road" => Some(Self::OffRoad),
             "gravel" => Some(Self::Gravel),
+            "salt-flat" => Some(Self::SaltFlat),
             "ice" => Some(Self::Ice),
             "wooden-boards" => Some(Self::WoodenBoards),
             _ => None,
@@ -279,6 +282,7 @@ impl RoadSurface {
             Self::BrickRoad => "brick-road",
             Self::OffRoad => "off-road",
             Self::Gravel => "gravel",
+            Self::SaltFlat => "salt-flat",
             Self::Ice => "ice",
             Self::WoodenBoards => "wooden-boards",
         }
@@ -400,6 +404,7 @@ mod tests {
         assert_eq!(RoadSurface::BrickRoad.label(), "brick-road");
         assert_eq!(RoadSurface::OffRoad.label(), "off-road");
         assert_eq!(RoadSurface::Gravel.label(), "gravel");
+        assert_eq!(RoadSurface::SaltFlat.label(), "salt-flat");
         assert_eq!(RoadSurface::Ice.label(), "ice");
         assert_eq!(RoadSurface::WoodenBoards.label(), "wooden-boards");
     }

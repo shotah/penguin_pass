@@ -1319,6 +1319,1086 @@
         }
       ],
       "notes": "Angular rock (slab, sandstone) with buried bedrock skirt. tools/models/pp_rocks.py."
+    },
+    {
+      "id": "pp_cinder_block_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cinder_block_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 448,
+      "height_m": 3.38,
+      "footprint_radius_m": 1.884,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.431,
+        -1.6,
+        -1.134
+      ],
+      "aabb_size_m": [
+        3.27,
+        3.38,
+        2.305
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Volcanic_Basalt",
+          "triangles": 448,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular multi-lobe dark volcanic scoria/ash boulder (+1.78 m above ground, buried bedrock skirt to -1.6 m, rock_basalt.png). tools/models/pp_volcanic_rocks.py."
+    },
+    {
+      "id": "pp_cinder_block_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cinder_block_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 646,
+      "height_m": 3.16,
+      "footprint_radius_m": 1.98,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.9,
+        -1.6,
+        -1.31
+      ],
+      "aabb_size_m": [
+        3.701,
+        3.16,
+        2.542
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Volcanic_Basalt",
+          "triangles": 646,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Layered oxidized-scoria lava-crust boulder (+1.56 m above ground, buried bedrock skirt to -1.6 m, rock_basalt.png). tools/models/pp_volcanic_rocks.py."
+    },
+    {
+      "id": "pp_basalt_column_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_basalt_column_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 392,
+      "height_m": 6.4,
+      "footprint_radius_m": 2.289,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.725,
+        -1.8,
+        -1.712
+      ],
+      "aabb_size_m": [
+        3.847,
+        6.4,
+        3.409
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Volcanic_Basalt",
+          "triangles": 392,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Seven-prism stepped hexagonal columnar-basalt cluster (+4.6 m crown, buried skirt to -1.8 m, rock_basalt.png). tools/models/pp_volcanic_rocks.py."
+    },
+    {
+      "id": "pp_basalt_column_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_basalt_column_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 504,
+      "height_m": 5.65,
+      "footprint_radius_m": 2.678,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -2.553,
+        -1.8,
+        -1.806
+      ],
+      "aabb_size_m": [
+        4.789,
+        5.65,
+        3.417
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Volcanic_Basalt",
+          "triangles": 504,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Nine-prism sweeping hexagonal basalt colonnade outcrop (+3.85 m crown, buried skirt to -1.8 m, rock_basalt.png). tools/models/pp_volcanic_rocks.py."
+    },
+    {
+      "id": "pp_crater_rim_rock",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_crater_rim_rock.gltf",
+      "license": "CC0-1.0",
+      "triangles": 940,
+      "height_m": 16.9,
+      "footprint_radius_m": 5.969,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -5.96,
+        -5.5,
+        -3.1
+      ],
+      "aabb_size_m": [
+        11.544,
+        16.9,
+        7.255
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Volcanic_Basalt",
+          "triangles": 940,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Monumental cleaved volcanic crater-rim basalt buttress (+11.4 m crest, buried bedrock skirt to -5.5 m, rock_basalt.png). tools/models/pp_volcanic_rocks.py."
+    },
+    {
+      "id": "pp_fumarole_vent",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_fumarole_vent.gltf",
+      "license": "CC0-1.0",
+      "triangles": 608,
+      "height_m": 4.05,
+      "footprint_radius_m": 2.382,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -2.239,
+        -1.4,
+        -2.218
+      ],
+      "aabb_size_m": [
+        4.595,
+        4.05,
+        4.518
+      ],
+      "surfaces": [
+        {
+          "material": "Volcanic_Basalt_Vent",
+          "triangles": 476,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Sulphur_Mineral_Crust",
+          "triangles": 132,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Volcanic fumarole chimney with recessed vent throat, flanking hornito lobes, and yellow-ochre sulphur crust (+2.65 m crest, buried skirt to -1.4 m, rock_basalt.png). tools/models/pp_fumarole_vent.py."
+    },
+    {
+      "id": "pp_rim_cairn",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_rim_cairn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1096,
+      "height_m": 4.99,
+      "footprint_radius_m": 1.546,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -1.434,
+        -1.2,
+        -1.479
+      ],
+      "aabb_size_m": [
+        2.954,
+        4.99,
+        2.892
+      ],
+      "surfaces": [
+        {
+          "material": "Basalt_Cairn",
+          "triangles": 548,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Survey_Iron",
+          "triangles": 372,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Survey_Bronze",
+          "triangles": 88,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Marker_Timber",
+          "triangles": 88,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Volcanic crater-rim stacked-basalt trail cairn and elevation survey beacon (+3.79 m mast, buried plinth to -1.2 m, rock_basalt.png, mat_forged_iron.png, mat_desert_wood.png). tools/models/pp_rim_cairn.py."
+    },
+    {
+      "id": "pp_volcano_hero",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_volcano_hero.gltf",
+      "license": "CC0-1.0",
+      "triangles": 13992,
+      "height_m": 376.0,
+      "footprint_radius_m": 483.717,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -433.138,
+        -100.0,
+        -332.046
+      ],
+      "aabb_size_m": [
+        914.018,
+        376.0,
+        681.76
+      ],
+      "surfaces": [
+        {
+          "material": "Volcano_Ash_Strata",
+          "triangles": 13992,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted horizon stratovolcano hero massif for volcanic themes (+276 m breached caldera horns, 9 radial lava ar\u00eates, calm ash strata transitioning smoothly along U into carbon-blackened crater soot, -100 m buried apron skirt, rock_volcano_strata.png). tools/models/pp_volcano_hero.py."
+    },
+    {
+      "id": "pp_volcano_desert",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_volcano_desert.gltf",
+      "license": "CC0-1.0",
+      "triangles": 13992,
+      "height_m": 376.0,
+      "footprint_radius_m": 483.717,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -433.138,
+        -100.0,
+        -332.046
+      ],
+      "aabb_size_m": [
+        914.018,
+        376.0,
+        681.76
+      ],
+      "surfaces": [
+        {
+          "material": "Desert_Volcano_Strata",
+          "triangles": 13992,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Desert-reskinned sculpted horizon stratovolcano for Redrock Caldera & Salt Basin: clean horizontal sandstone/terracotta mesa striping transitioning smoothly along U into carbon-blackened crater soot (+276 m, -100 m buried skirt, rock_desert_strata.png). tools/models/pp_volcano_hero.py."
+    },
+    {
+      "id": "pp_cliff_coast_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_coast_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 512,
+      "height_m": 20.3,
+      "footprint_radius_m": 5.953,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.729,
+        -5.5,
+        -5.29
+      ],
+      "aabb_size_m": [
+        11.485,
+        20.3,
+        10.566
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Coast",
+          "triangles": 512,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Stratified sea-cut coastal headland cliff crease (+14.8 m crest, -5.5 m buried bedrock skirt, rock_coast_headland.png). tools/models/pp_cliff_coast_a.py."
+    },
+    {
+      "id": "pp_cliff_coast_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_coast_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 560,
+      "height_m": 17.7,
+      "footprint_radius_m": 6.721,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -6.548,
+        -5.5,
+        -5.022
+      ],
+      "aabb_size_m": [
+        13.139,
+        17.7,
+        10.1
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Coast",
+          "triangles": 560,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Stepped two-bench coastal cliff shoulder (+12.2 m crest, -5.5 m buried bedrock skirt, rock_coast_headland.png). tools/models/pp_cliff_coast_b.py."
+    },
+    {
+      "id": "pp_headland_rock_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_headland_rock_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 508,
+      "height_m": 5.0,
+      "footprint_radius_m": 2.85,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.665,
+        -1.6,
+        -2.49
+      ],
+      "aabb_size_m": [
+        5.376,
+        5.0,
+        5.015
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Coast",
+          "triangles": 508,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Multi-lobe coastal headland boulder with wet tide toe (+3.40 m, -1.6 m buried bedrock skirt, rock_coast_headland.png). tools/models/pp_headland_rock_a.py."
+    },
+    {
+      "id": "pp_headland_rock_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_headland_rock_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 484,
+      "height_m": 3.95,
+      "footprint_radius_m": 3.297,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.116,
+        -1.6,
+        -2.373
+      ],
+      "aabb_size_m": [
+        6.295,
+        3.95,
+        4.724
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Coast",
+          "triangles": 484,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Lower wide slab-and-cluster coastal boulder (+2.35 m, -1.6 m buried bedrock skirt, rock_coast_headland.png). tools/models/pp_headland_rock_b.py."
+    },
+    {
+      "id": "pp_sea_stack_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_sea_stack_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 424,
+      "height_m": 22.0,
+      "footprint_radius_m": 5.224,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.013,
+        -5.5,
+        -4.198
+      ],
+      "aabb_size_m": [
+        10.067,
+        22.0,
+        8.42
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Coast",
+          "triangles": 424,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Angular 7-tier cleaved coastal sea stack pinnacle cluster (+16.5 m crown, wet lower plinth, -5.5 m buried bedrock skirt, rock_coast_headland.png). tools/models/pp_sea_stack_a.py."
+    },
+    {
+      "id": "pp_massif_coast_headland",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_coast_headland.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 188.0,
+      "footprint_radius_m": 290.08,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -275.937,
+        -80.0,
+        -153.378
+      ],
+      "aabb_size_m": [
+        564.635,
+        188.0,
+        324.408
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_Headland_Massif",
+          "triangles": 4836,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Distant coastal headland horizon massif (+108 m promontory, -80 m buried apron, rock_coast_headland.png + sea haze COLOR_0). tools/models/pp_massif_coast_headland.py."
+    },
+    {
+      "id": "pp_distant_isle",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_distant_isle.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 126.0,
+      "footprint_radius_m": 157.536,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -156.791,
+        -80.0,
+        -81.018
+      ],
+      "aabb_size_m": [
+        306.46,
+        126.0,
+        169.272
+      ],
+      "surfaces": [
+        {
+          "material": "Coast_Distant_Isle",
+          "triangles": 4836,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sea-horizon distant island massif (+46 m hump, -80 m buried apron, rock_coast_headland.png + sea haze COLOR_0). tools/models/pp_distant_isle.py."
+    },
+    {
+      "id": "pp_cliff_fjord_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_fjord_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 432,
+      "height_m": 21.9,
+      "footprint_radius_m": 5.113,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.932,
+        -5.5,
+        -3.96
+      ],
+      "aabb_size_m": [
+        9.815,
+        21.9,
+        7.886
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Fjord_Slate",
+          "triangles": 432,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Stepped wet-slate glacial fjord cliff crease (+16.4 m crest, -5.5 m buried bedrock skirt, rock_slate_wet.png). tools/models/pp_cliff_fjord_a.py."
+    },
+    {
+      "id": "pp_cliff_fjord_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_cliff_fjord_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 336,
+      "height_m": 20.3,
+      "footprint_radius_m": 5.572,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.408,
+        -5.5,
+        -3.757
+      ],
+      "aabb_size_m": [
+        10.85,
+        20.3,
+        7.481
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Fjord_Slate",
+          "triangles": 336,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Longer two-step wet-slate fjord cliff shoulder (+14.8 m crest, -5.5 m buried bedrock skirt, rock_slate_wet.png). tools/models/pp_cliff_fjord_b.py."
+    },
+    {
+      "id": "pp_fjord_stack_a",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_fjord_stack_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 402,
+      "height_m": 25.0,
+      "footprint_radius_m": 4.38,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.051,
+        -6.4,
+        -3.47
+      ],
+      "aabb_size_m": [
+        8.176,
+        25.0,
+        6.951
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Fjord_Slate",
+          "triangles": 402,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Soaring cleaved cold-fjord sea stack pinnacle (+18.6 m crown, wet splash collar, -6.4 m seabed skirt, rock_slate_wet.png). tools/models/pp_fjord_stack_a.py."
+    },
+    {
+      "id": "pp_fjord_stack_b",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_fjord_stack_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 372,
+      "height_m": 20.6,
+      "footprint_radius_m": 4.739,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.667,
+        -6.4,
+        -2.691
+      ],
+      "aabb_size_m": [
+        9.356,
+        20.6,
+        5.385
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Fjord_Slate",
+          "triangles": 372,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Broad twin-shoulder fjord sea stack (+14.2 m crown, wet splash collar, -6.4 m seabed skirt, rock_slate_wet.png). tools/models/pp_fjord_stack_b.py."
+    },
+    {
+      "id": "pp_massif_fjord_wall",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_fjord_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 400.0,
+      "footprint_radius_m": 526.749,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -505.748,
+        -80.0,
+        -197.631
+      ],
+      "aabb_size_m": [
+        1031.853,
+        400.0,
+        411.768
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_Wall_Massif",
+          "triangles": 4836,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Glacially carved far-shore fjord plateau wall massif (+320 m table-crowned crest, -80 m buried apron, rock_slate_wet.png + fjord mist & high-plateau snow COLOR_0). tools/models/pp_massif_fjord_wall.py."
+    },
+    {
+      "id": "pp_fjord_hero_wall",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_fjord_hero_wall.gltf",
+      "license": "CC0-1.0",
+      "triangles": 12936,
+      "height_m": 480.0,
+      "footprint_radius_m": 593.685,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -578.538,
+        -100.0,
+        -219.959
+      ],
+      "aabb_size_m": [
+        1171.617,
+        480.0,
+        459.359
+      ],
+      "surfaces": [
+        {
+          "material": "Fjord_Hero_Wall",
+          "triangles": 12936,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Start-cone Norwegian fjord plateau citadel hero wall (+380 m table-crowned bastions & hanging U-valley cirque facing -Z, -100 m buried apron, rock_slate_wet.png + high snow & fjord haze COLOR_0). tools/models/pp_fjord_hero_wall.py."
+    },
+    {
+      "id": "pp_massif_vineyard_hills",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_massif_vineyard_hills.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4836,
+      "height_m": 216.0,
+      "footprint_radius_m": 327.871,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -316.136,
+        -80.0,
+        -198.175
+      ],
+      "aabb_size_m": [
+        643.385,
+        216.0,
+        411.139
+      ],
+      "surfaces": [
+        {
+          "material": "Vineyard_Hills_Massif",
+          "triangles": 4836,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Smooth rolling Tuscan wine-country horizon hills (+136 m gentle multi-dome crests, -80 m buried apron, snow-free olive/ochre haze COLOR_0 over plaster_warm_wine.png). tools/models/pp_massif_vineyard_hills.py."
+    },
+    {
+      "id": "pp_ridge_hero_peak",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_ridge_hero_peak.gltf",
+      "license": "CC0-1.0",
+      "triangles": 13992,
+      "height_m": 392.001,
+      "footprint_radius_m": 496.686,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -457.994,
+        -100.0,
+        -187.514
+      ],
+      "aabb_size_m": [
+        954.318,
+        392.001,
+        384.752
+      ],
+      "surfaces": [
+        {
+          "material": "Limestone_Hero_Massif",
+          "triangles": 13992,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Sculpted snow-free Mediterranean/temperate limestone escarpment horizon hero massif (+292 m canted citadel crown, +226 m companion west crag across a wind-carved col, -100 m flared piedmont apron, sunlit limestone & olive foothill COLOR_0 over rock_coast_headland.png). Replaces the legacy procedural ridge HorizonPeak cone on vineyard and gorge themes. tools/models/pp_ridge_hero_peak.py."
+    },
+    {
+      "id": "pp_salt_crust",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_salt_crust.gltf",
+      "license": "CC0-1.0",
+      "triangles": 418,
+      "height_m": 0.254,
+      "footprint_radius_m": 6.457,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.836,
+        -0.18,
+        -5.698
+      ],
+      "aabb_size_m": [
+        12.23,
+        0.254,
+        11.86
+      ],
+      "surfaces": [
+        {
+          "material": "Salt_Crust",
+          "triangles": 418,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Low luminous polygonal salt-pan crust field (13 Voronoi salt plates <= 0.074 m above ground with raised evaporative rims, recessed crack seams, -0.18 m closed buried skirt, stone_salt_crust.png). tools/models/pp_salt_crust.py."
+    },
+    {
+      "id": "pp_playa_cairn",
+      "pack": "penguin-pass",
+      "kind": "rock",
+      "path": "res://assets/penguin-pass/models/pp_playa_cairn.gltf",
+      "license": "CC0-1.0",
+      "triangles": 624,
+      "height_m": 2.449,
+      "footprint_radius_m": 0.797,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.721,
+        -0.8,
+        -0.682
+      ],
+      "aabb_size_m": [
+        1.491,
+        2.449,
+        1.429
+      ],
+      "surfaces": [
+        {
+          "material": "Rock_Sandstone",
+          "triangles": 568,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Salt_Dusting",
+          "triangles": 56,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Tapered 8-stone stacked sandstone playa survey cairn (+1.65 m above ground, -0.80 m buried rubble collar, salt-dusted flat capstone, rock_sandstone.png & stone_salt_crust.png). tools/models/pp_playa_cairn.py."
     }
   ]
 }

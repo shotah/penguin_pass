@@ -35,5 +35,37 @@ path = "welcome_to_the_jungle/generate.rs"
 name = "generate_tuning_loop"
 path = "tuning_loop/generate.rs"
 
+[[bin]]
+name = "generate_salt_basin"
+path = "salt_basin/generate.rs"
+
+[[bin]]
+name = "generate_tidewater_headland"
+path = "tidewater_headland/generate.rs"
+
+[[bin]]
+name = "generate_harbour_crit"
+path = "harbour_crit/generate.rs"
+
+[[bin]]
+name = "generate_crater_bore"
+path = "crater_bore/generate.rs"
+
+[[bin]]
+name = "generate_double_crossover"
+path = "double_crossover/generate.rs"
+
+[[bin]]
+name = "generate_vineyard_terraces"
+path = "vineyard_terraces/generate.rs"
+
+[[bin]]
+name = "generate_fjord_shelf"
+path = "fjord_shelf/generate.rs"
+
+[[bin]]
+name = "generate_cinder_corkscrew"
+path = "cinder_corkscrew/generate.rs"
+
 [lints]
 workspace = true

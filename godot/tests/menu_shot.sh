@@ -3,6 +3,8 @@
 # Always uses the fake trainer. This script never opens Bluetooth.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+# shellcheck source=tools/godot-launch.sh
+source "$ROOT/tools/godot-launch.sh"
 OUT="$ROOT/target/shots/menus"
 mkdir -p "$OUT"
 # Flatpak Godot has its own /tmp, so the scratch files live in the repo tree.
@@ -323,15 +325,12 @@ date = "2026-11-05"
 samples_m = [2.0, 400.0, 1600.0, 3200.0, 5000.0, 6800.0, 8200.0]
 EOF
 
-if [[ -n "${GODOT:-}" ]]; then
-    godot_cmd=("$GODOT")
-else
-    godot_cmd=(flatpak run org.godotengine.Godot)
-fi
+export PENGUIN_PASS_BACKGROUND=1
+fill_godot_cmd
 
 log=$(mktemp)
 set +e
-"${godot_cmd[@]}" --audio-driver Dummy --path "$ROOT/godot" \
+run_godot "${godot_cmd[@]}" --windowed --audio-driver Dummy --path "$ROOT/godot" \
     --script res://tests/menu_shot.gd -- \
     --no-bluetooth --fake-trainer --no-sound \
     --settings "$SETTINGS" --dashboard-port 0 --dashboard-loopback \

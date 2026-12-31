@@ -1,0 +1,12 @@
+{
+  "id": "cinder_blocks",
+  "aliases": [],
+  "props": [
+    { "name": "ScoriaA", "id": "pp_cinder_block_a", "x": -3.8, "y": 0.0, "z": 3.2, "yaw": 0.35, "scale": 1.05 },
+    { "name": "ScoriaB", "id": "pp_cinder_block_b", "x": 1.8, "y": 0.0, "z": 4.0, "yaw": 1.15, "scale": 1.02 },
+    { "name": "Column", "id": "pp_basalt_column_b", "x": 4.8, "y": 0.0, "z": 1.8, "yaw": 0.82, "scale": 0.88 },
+    { "name": "Tumble", "id": "pp_rock_cluster_basalt", "x": -1.0, "y": 0.0, "z": 0.8, "yaw": 0.55, "scale": 0.95 },
+    { "name": "SlabFall", "id": "pp_rock_slab_basalt", "x": 3.2, "y": 0.0, "z": -0.6, "yaw": 1.75, "scale": 0.92 },
+    { "name": "Scrub", "id": "pp_cinder_scrub_a", "x": -4.6, "y": 0.0, "z": -0.4, "yaw": 2.05, "scale": 0.85 }
+  ]
+}

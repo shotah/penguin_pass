@@ -110,7 +110,95 @@
       "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "notes": "Modular 4.00 m weathered split-rail fence with buried roots to -0.80 m, leaning post, snapped rails, rusted iron straps/staples/ring, and grounded fieldstones. tools/models/pp_abandoned_fence.py."
+      "weight": 1,
+      "allow_flip_180": true,
+      "notes": "Modular 4.00 m weathered split-rail fence (hero snapped-rail variant) with buried roots to -0.80 m, leaning post, snapped rails, rusted iron straps/staples/ring, and grounded fieldstones. tools/models/pp_abandoned_fence.py."
+    },
+    {
+      "id": "pp_abandoned_fence_intact",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_fence_intact.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_abandoned_fence",
+      "weight": 4,
+      "allow_flip_180": true,
+      "triangles": 720,
+      "height_m": 1.89,
+      "footprint_radius_m": 2.0,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.134
+      ],
+      "aabb_size_m": [
+        4.0,
+        1.89,
+        0.257
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "AbandonedFenceWood",
+          "triangles": 720,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in weathered intact 4.00 m split-rail variant of pp_abandoned_fence with both rails intact and buried roots to -0.80 m. tools/models/pp_abandoned_fence.py."
+    },
+    {
+      "id": "pp_abandoned_fence_sagging",
+      "pack": "penguin-pass",
+      "kind": "fence",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_fence_sagging.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_abandoned_fence",
+      "weight": 3,
+      "allow_flip_180": true,
+      "triangles": 748,
+      "height_m": 1.887,
+      "footprint_radius_m": 2.0,
+      "aabb_min_m": [
+        -2.0,
+        -0.8,
+        -0.128
+      ],
+      "aabb_size_m": [
+        4.0,
+        1.887,
+        0.297
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "AbandonedFenceWood",
+          "triangles": 748,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in sagging-rail 4.00 m split-rail variant of pp_abandoned_fence with dipped lower rail and buried roots to -0.80 m. tools/models/pp_abandoned_fence.py."
     },
     {
       "id": "pp_abandoned_house",
@@ -278,7 +366,95 @@
       "lift_m": 0.0,
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
-      "notes": "Modular 6.00 m crumbling dry-stone wall with buried foundation and talus embankment to -1.20 m, central breach, cracked fallen capstone, rusted gate hinge, and splintered wood rail. tools/models/pp_abandoned_wall.py."
+      "weight": 1,
+      "allow_flip_180": true,
+      "notes": "Modular 6.00 m crumbling dry-stone wall (hero breached variant) with buried foundation and talus embankment to -1.20 m, central breach, cracked fallen capstone, rusted gate hinge, and splintered wood rail. tools/models/pp_abandoned_wall.py."
+    },
+    {
+      "id": "pp_abandoned_wall_intact",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_wall_intact.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_abandoned_wall",
+      "weight": 4,
+      "allow_flip_180": true,
+      "triangles": 450,
+      "height_m": 2.376,
+      "footprint_radius_m": 3.037,
+      "aabb_min_m": [
+        -3.0,
+        -1.2,
+        -0.47
+      ],
+      "aabb_size_m": [
+        6.0,
+        2.376,
+        0.94
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 450,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in weathered intact 6.00 m dry-stone variant of pp_abandoned_wall (pier-less continuous body, settled lichen capstones, buried foundation to -1.20 m). tools/models/pp_abandoned_wall.py."
+    },
+    {
+      "id": "pp_abandoned_wall_weathered",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_abandoned_wall_weathered.gltf",
+      "license": "CC0-1.0",
+      "variant_of": "pp_abandoned_wall",
+      "weight": 3,
+      "allow_flip_180": true,
+      "triangles": 630,
+      "height_m": 2.405,
+      "footprint_radius_m": 3.037,
+      "aabb_min_m": [
+        -3.0,
+        -1.2,
+        -0.628
+      ],
+      "aabb_size_m": [
+        6.0,
+        2.405,
+        1.296
+      ],
+      "material_count": 1,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 630,
+          "cull_disabled": false,
+          "vertex_color": true,
+          "transparency": "none",
+          "alpha_scissor_threshold": null
+        }
+      ],
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "notes": "Drop-in weathered slumped-coping 6.00 m variant of pp_abandoned_wall with shallow missing capstones and grounded base stones (buried to -1.20 m). tools/models/pp_abandoned_wall.py."
     },
     {
       "id": "pp_abandoned_well",

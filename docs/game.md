@@ -15,9 +15,12 @@ screenshots in `events.rs`; music in `music.rs`; ambience, effects, and coach
 voice in `sound.rs` (`sync_sound` ticks the voice director each ride frame);
 ride-together glue in `together_glue.rs`; HUD/menu view adapters in
 `adapters.rs`; camera chase helpers in `chase.rs`; screenshot encoding in
-`screenshot.rs`. `node.rs` and `godot_api.rs` are `include!`d next to the
+`screenshot.rs`; personal-record confetti and 3D emblems in `celebrate.rs`.
+`node.rs` and `godot_api.rs` are `include!`d next to the
 `Game` struct so godot-rust keeps `#[derive(GodotClass)]` and `#[godot_api]` in
 one module.
+
+On a stored segment record, `present.rs` ticks [`PrCelebration`](../../crates/pp-view/src/celebrate.rs) and [`PrCelebrate`](../../crates/pp-godot/src/celebrate.rs) follows the active ride camera each frame so the overlay stays in front of the lens.
 
 **Endless Road** keeps the same `World` node but `rebuild_world` calls
 `build_endless` instead of `build_course`: the ride starts at 512 m along
@@ -296,7 +299,10 @@ The chase camera sits about 3.45 m back and 1.38 m up with a horizon-biased pitc
 and a dynamic field of view that runs about 65°–75° as speed rises, so the rider
 stays cleanly above the bottom console while the mountains, sky, and roadside
 scenery open up. It reads the road ahead: on steep descents the pitch eases
-toward the horizon instead of diving at the pavement; in bends it swings
+toward the horizon instead of diving at the pavement; on climbs the lens keeps
+most of that horizon bias and follows only a fraction of the bike pitch, so the
+rider and the rising road still read as a climb while the road ahead stays in
+frame; in bends it swings
 slightly toward the outside while looking into the corner or switchback; over
 tall viaducts and bridges it pulls back and widens; it glances subtly at
 revealed roadside landmarks; and it widens the FOV smoothly with speed. The
@@ -449,6 +455,9 @@ frames at the switchback the average was 6.95 ms, the 95th percentile
 including 1920x1080, stayed in that band. The script run does not sit on vsync.
 
 ## Screenshots
+
+Per-course marketing stands for README and GitHub Pages live in
+[hero-shots.md](hero-shots.md); the capture notes below still apply.
 
 `godot/tests/shot.gd` loads the main scene, steps the ride to a distance,
 waits, and writes a PNG. Godot's flatpak has its own `/tmp`, so pass a path

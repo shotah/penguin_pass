@@ -4,7 +4,9 @@
 > open. Built-in river **planforms** were re-authored as world-length,
 > downhill runs in `route.json` ([course-lessons.md](course-lessons.md)
 > section 23); **crevasse/gorge world length** (E8 remainder) is still
-> open. **Tunnel continuity** (E9) is open. **Cliff face** (E10) wiring
+> open. **Tunnel continuity** (E9) landed: solid floor deck + front apron on
+> `pp_rock_tunnel_*`, exact per-portal `TunnelPortal` frames, post-cliff
+> `with_portal_collar_cap`, and `±10.5 m` portal `1 m` subdivision. **Cliff face** (E10) wiring
 > landed: optional `cliffs` in course JSON, parse, reverse, and
 > `closed_course_field` calls `set_cliffs` after gallery fill. A draft
 > face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual
@@ -257,7 +259,7 @@ and portal look waits for Gemini after the height contract is true.
 | **E6** | Optional river hole | Open. Add a channel hole only if the cut still leaves dirt over water. | Shots at village creek and bridge mouths |
 | **E7** | Cross features | **Done.** Height stack agreement, pad beside creek, river under a bridge notch, tunnel over a lower road, and branch road across a river bank have tests. Interior tunnel samples stay out of the roadbed so the upper road stays clear. The main road stays protected while a branch grades into carved bank ground. | `CRATE=pp-ground ./x test` |
 | **E8** | World-length rivers and crevasses | **Partial.** River planforms in built-in `route.json` are re-authored as world-length, downhill centrelines through each crossing. **Open:** crevasse/gorge world length (viaduct notches that still open and close around the abutments). | Course and world docs; crevasse carve work; bridge left/right aerials |
-| **E9** | Tunnel continuity | Open. A tunnel is fill plus continuous terrain around the authored `pp_rock_tunnel_*` tube. The heightfield fills the mountain over the road and meets the wing-walls. Hole stays leftover for the doorway the heightfield cannot close. | Tunnel shots from outside and inside; gallery tests |
+| **E9** | Tunnel continuity | **Done.** `pp_rock_tunnel_bay` and `pp_rock_tunnel_portal` carry a solid weathered-stone floor deck and front threshold apron beneath the alpha-faded road shoulder (`±2.97..3.95 m`). `GalleryMound` stores exact per-portal `TunnelPortal` facade frames; `with_portal_collar_cap` runs after cliffs/slopes so overhanging hills cannot hover above the portal masonry and expose sky; `in_tunnel_portal_subdivide_zone` spans `±10.5 m` across the full wing-walls; overburden fill uses an organic dome instead of a flat `14 m` loaf. | Tunnel shots from outside and inside; gallery tests |
 | **E10** | Cliff and slope face | **Partial.** Wiring done: optional `cliffs` on course JSON, parse and reverse in `pp-course`, `cliffs_for_course` and `set_cliffs` in `closed_course_field` after gallery fill. `Field::cliff` names the authored face inside a span band (no distant `base_y` fallback). `Field::slope` and `slope.rs` own the shared S-curve rise. Sharp `pp_cliff_*` meshes stay the authored crease. A draft face sits on Penguin Pass `cliff-cut-traverse`. **Open:** visual review of that face. | Cliff shots; ground tests |
 
 Suggested remaining order: **E8** crevasse/gorge length (river planforms

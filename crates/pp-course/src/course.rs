@@ -38,6 +38,8 @@ pub struct CourseMeta {
     pub arcade: bool,
     /// Optional horizon peak bearing in radians from +X toward +Z.
     pub horizon_bearing_rad: Option<f32>,
+    /// Optional asphalt wear / sun-baking override (`1..=10`), overriding the theme's `road_wear`.
+    pub road_wear: Option<u8>,
     /// Optional catalog placement. Omitted JSON fields stay `None` until a resolver runs.
     pub catalog: CatalogMeta,
     /// Optional records key. `None` means the resolver supplies the default for the route id.
@@ -57,6 +59,7 @@ impl Default for CourseMeta {
             bots: true,
             arcade: true,
             horizon_bearing_rad: None,
+            road_wear: None,
             catalog: CatalogMeta::default(),
             records_key: None,
             badge_id: None,
@@ -224,6 +227,10 @@ pub struct CourseRiver {
     pub width_m: f32,
     /// Channel depth below the water surface, metres.
     pub depth_m: f32,
+    /// Optional broad valley-wall carving width beyond each bank edge, metres;
+    /// `0.0` uses the default narrow bank cut.
+    #[serde(default)]
+    pub valley_width_m: f32,
     /// Centerline polyline in the horizontal plane, at least two points.
     pub points: Vec<RiverPoint>,
 }
@@ -735,6 +742,12 @@ impl Course {
     #[must_use]
     pub fn horizon_bearing_rad(&self) -> Option<f32> {
         self.meta.horizon_bearing_rad
+    }
+
+    /// Optional asphalt wear / sun-baking override (`1..=10`), overriding the theme default.
+    #[must_use]
+    pub fn road_wear(&self) -> Option<u8> {
+        self.meta.road_wear
     }
 
     /// Road or trail bed kind from the route JSON.
@@ -1304,6 +1317,38 @@ impl Course {
         self.galleries
             .iter()
             .find(|g| along >= g.start_m && along <= g.start_m + g.length_m)
+    }
+
+    /// True when overhead cover blocks rider-centred precipitation.
+    ///
+    /// Galleries and rock tunnels count as covered. Only [`CrossingStyle::CoveredWood`]
+    /// counts among crossings; open trusses, stone arches, and viaducts do not.
+    /// `distance_m` is centreline metres in the direction of travel, with the same
+    /// wrap and clamp rules as [`Self::gallery_at`]. Non-finite distances are not covered.
+    #[must_use]
+    pub fn covered_at(&self, distance_m: f64) -> bool {
+        if !distance_m.is_finite() || self.length_m <= 0.0 {
+            return false;
+        }
+        if self.gallery_at(distance_m).is_some() {
+            return true;
+        }
+        let along = if self.closed {
+            distance_m.rem_euclid(self.length_m)
+        } else {
+            distance_m.clamp(0.0, self.length_m)
+        };
+        for crossing in &self.crossings {
+            if crossing.style != CrossingStyle::CoveredWood {
+                continue;
+            }
+            let start = self.crossing_travel_start(crossing);
+            let end = start + crossing.length_m;
+            if along >= start && along < end {
+                return true;
+            }
+        }
+        false
     }
 
     /// Elevation chart from the start line to the lap length.

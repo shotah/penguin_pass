@@ -1,0 +1,15 @@
+{
+  "id": "cinder_cone",
+  "skip_terrain_pad": true,
+  "aliases": [],
+  "props": [
+    { "name": "ConeCore", "id": "pp_crater_rim_rock", "x": 0.0, "y": 0.0, "z": 10.5, "yaw": 0.18, "scale": 1.15 },
+    { "name": "ConeFlankL", "id": "pp_crater_rim_rock", "x": -10.5, "y": 0.0, "z": 4.0, "yaw": 0.88, "scale": 0.92 },
+    { "name": "ConeFlankR", "id": "pp_crater_rim_rock", "x": 10.0, "y": 0.0, "z": 3.0, "yaw": 2.15, "scale": 0.88 },
+    { "name": "BasaltRibL", "id": "pp_basalt_column_a", "x": -7.5, "y": 0.0, "z": -3.2, "yaw": 0.65, "scale": 1.15 },
+    { "name": "BasaltRibR", "id": "pp_basalt_column_b", "x": 8.0, "y": 0.0, "z": -2.8, "yaw": 1.85, "scale": 1.10 },
+    { "name": "VentFlank", "id": "pp_fumarole_vent", "x": 1.5, "y": 0.0, "z": -6.5, "yaw": 0.45, "scale": 1.05 },
+    { "name": "ScoriaA", "id": "pp_cinder_block_a", "x": -4.2, "y": 0.0, "z": -6.0, "yaw": 1.12, "scale": 1.15 },
+    { "name": "ScoriaB", "id": "pp_cinder_block_b", "x": 6.2, "y": 0.0, "z": -6.2, "yaw": 2.40, "scale": 1.10 }
+  ]
+}

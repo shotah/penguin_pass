@@ -590,6 +590,7 @@ mod tests {
             id: "bank".to_owned(),
             width_m: 16.0,
             depth_m: 3.0,
+            valley_width_m: 0.0,
             points: vec![
                 RiverPoint {
                     x: 80.0,

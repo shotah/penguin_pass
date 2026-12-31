@@ -7,33 +7,35 @@ use serde_json::{Value, json};
 pub const BRIDGE_LEN_M: f64 = 11.6;
 pub const BRIDGE_SPAN_COUNT: usize = 2;
 pub const COMBINED_BRIDGE_LEN_M: f64 = BRIDGE_LEN_M * BRIDGE_SPAN_COUNT as f64;
-pub const BRIDGE_DROP_M: f64 = 3.2;
-pub const BRIDGE_WATER_Y: f64 = -8.5;
-pub const RIVER_WIDTH_M: f64 = 22.0;
+/// Flat valley water-table elevation (`m`), strictly below the `+18.0 m` valley road
+/// so natural low valley basins fill cleanly at the valley bottom with zero viaduct levees.
+pub const WATER_TABLE_Y: f64 = 15.0;
+/// Honest vertical clearance between the stone-arch deck (`~20.9 m`) and `WATER_TABLE_Y`.
+pub const BRIDGE_DROP_M: f64 = 5.9;
+pub const RIVER_WIDTH_M: f64 = 20.0;
 
 const RIVER_SAMPLE_STEP_M: f64 = 16.0;
 
-/// Bridge-local `(along_m, across_m, water_y_ceiling_m)` for `karst_river`.
-/// `+along` is forward along the road; `-across` is upstream (high valley interior).
-const KARST_RIVER_WAYPOINTS: &[(f64, f64, f64)] = &[
-    (-1180.0, -1680.0, 118.0),
-    (-980.0, -1460.0, 102.0),
-    (-780.0, -1240.0, 84.0),
-    (-580.0, -1020.0, 64.0),
-    (-380.0, -800.0, 42.0),
-    (-220.0, -580.0, 22.0),
-    (-110.0, -360.0, 8.0),
-    (-48.0, -180.0, -1.5),
-    (-16.0, -70.0, -6.2),
-    (0.0, 0.0, BRIDGE_WATER_Y),
-    (18.0, 80.0, -9.0),
-    (42.0, 200.0, -10.2),
-    (80.0, 380.0, -11.4),
-    (140.0, 600.0, -12.2),
-    (210.0, 860.0, -12.9),
-    (290.0, 1140.0, -13.5),
-    (370.0, 1440.0, -14.1),
-    (450.0, 1760.0, -14.6),
+/// `(along_m, across_m, water_y_above_table_m)` relative to the bridge midpoint.
+/// `+along` follows the road tangent; `+across` is rider-right (high interior karst basin,
+/// matching `cut_side = "right"`), `-across` is rider-left (open valley floor water table).
+/// Flows strictly downhill R → L from the karst interior, passes orthogonally under the
+/// twin stone-arch deck at `WATER_TABLE_Y`, and opens straight into the flat valley basin
+/// (never running a narrow elevated canal parallel to a hillside road).
+const BRIDGE_INLET_WAYPOINTS: &[(f64, f64, f64)] = &[
+    (70.0, 1240.0, 44.0),
+    (52.0, 960.0, 34.0),
+    (32.0, 700.0, 24.0),
+    (16.0, 460.0, 15.0),
+    (4.0, 260.0, 7.5),
+    (-2.0, 120.0, 2.5),
+    (0.0, 40.0, 0.4),
+    (0.0, 16.0, 0.0),
+    (0.0, 0.0, 0.0),
+    (0.0, -20.0, 0.0),
+    (-4.0, -60.0, 0.0),
+    (-12.0, -120.0, 0.0),
+    (-26.0, -210.0, 0.0),
 ];
 
 fn push_point(points: &mut Vec<Value>, x: f64, z: f64, water_y: f64) {
@@ -120,7 +122,7 @@ pub fn min_radius_along(course: &Course, start_m: f64, length_m: f64) -> f64 {
     min_radius
 }
 
-/// Pick a straight, mild-grade stone-arch span near `target_m` on the baked course.
+/// Pick a straight, mild-grade stone-arch span near `target_m` on the course.
 pub fn crossing_on_straight(course: &Course, target_m: f64, deck_m: f64) -> Result<f64, String> {
     const WINDOW_M: f64 = 120.0;
     const GRADE_LIMIT: f64 = 3.5;
@@ -176,33 +178,42 @@ pub fn build_crossings(course: &Course, bridge_target_m: f64) -> Result<Vec<Valu
     ])
 }
 
-/// Author `karst_river` from the baked ride centreline at the combined deck mid.
-/// `offset_*` is zero when `course` already carries the centred start.
-/// `water_y_offset` shifts every authored water height with the elevation datum.
-pub fn build_rivers(
-    course: &Course,
-    bridge_start_m: f64,
-    offset_x: f64,
-    offset_z: f64,
-    water_y_offset: f64,
-) -> Vec<Value> {
-    let mid_m = bridge_start_m + COMBINED_BRIDGE_LEN_M * 0.5;
-    let p = course.position_at(mid_m);
-    let t = course.tangent_at(mid_m);
+fn unit_tangent_xz(course: &Course, distance_m: f64) -> (f64, f64) {
+    let t = course.tangent_at(distance_m);
     let len = f64::hypot(f64::from(t[0]), f64::from(t[2])).max(1.0e-6);
-    let tx = f64::from(t[0]) / len;
-    let tz = f64::from(t[2]) / len;
+    (f64::from(t[0]) / len, f64::from(t[2]) / len)
+}
+
+/// Author `karst_river` from the baked ride centreline (`course` already carries
+/// the centred start, positive valley elevation datum, and `WATER_TABLE_Y`).
+///
+/// The inlet river descends strictly downhill from rider-RIGHT (`+across`, high interior
+/// karst canyon matching `cut_side = "right"`), passes orthogonally under the twin
+/// stone-arch bridge at `WATER_TABLE_Y`, and opens straight out into the flat rider-LEFT
+/// valley water-table basin (zero parallel hillside viaduct channel).
+pub fn build_rivers(course: &Course, bridge_start_m: f64) -> Vec<Value> {
+    let mid_m = bridge_start_m + COMBINED_BRIDGE_LEN_M * 0.5;
+    let p_bridge = course.position_at(mid_m);
+    let (tx, tz) = unit_tangent_xz(course, mid_m);
     let rx = -tz;
     let rz = tx;
-    let cx = f64::from(p[0]) + offset_x;
-    let cz = f64::from(p[2]) + offset_z;
+    let cx = f64::from(p_bridge[0]);
+    let cz = f64::from(p_bridge[2]);
 
-    let local_pts = sample_centripetal_spline(KARST_RIVER_WAYPOINTS, RIVER_SAMPLE_STEP_M);
-    let mut points = Vec::with_capacity(local_pts.len());
-    for (along, across, water_y) in local_pts {
+    let mut ctrl = Vec::with_capacity(BRIDGE_INLET_WAYPOINTS.len());
+    for &(along, across, dy) in BRIDGE_INLET_WAYPOINTS {
         let x = cx + along * tx + across * rx;
         let z = cz + along * tz + across * rz;
-        push_point(&mut points, x, z, water_y + water_y_offset);
+        ctrl.push((x, z, WATER_TABLE_Y + dy));
+    }
+
+    let sampled = sample_centripetal_spline(&ctrl, RIVER_SAMPLE_STEP_M);
+    let mut points = Vec::with_capacity(sampled.len());
+    let mut max_y = f64::INFINITY;
+    for (x, z, raw_y) in sampled {
+        let wy = raw_y.max(WATER_TABLE_Y).min(max_y);
+        max_y = wy;
+        push_point(&mut points, x, z, wy);
     }
 
     vec![json!({

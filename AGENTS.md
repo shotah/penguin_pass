@@ -61,6 +61,7 @@ The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main
 | Theme JSON | [world.md](docs/world.md) | [`godot/themes/`](godot/themes), [`pp-theme/src/`](crates/pp-theme/src), [`pp-godot/src/theme.rs`](crates/pp-godot/src/theme.rs) |
 | Road mesh | [world.md](docs/world.md) | [`pp-godot/src/road.rs`](crates/pp-godot/src/road.rs) |
 | Camera | [game.md](docs/game.md) | [`pp-view/src/camera.rs`](crates/pp-view/src/camera.rs), [`pp-godot/src/camera.rs`](crates/pp-godot/src/camera.rs) |
+| README / gh-pages ride screenshots | [hero-shots.md](docs/hero-shots.md) | `godot/tests/shot.gd`, checked-in PNGs under `docs/img/shots/` |
 | Rider mesh, pose, kits | [rider.md](docs/rider.md) | [`pp-rider/src/`](crates/pp-rider/src), [`pp-godot/src/rider.rs`](crates/pp-godot/src/rider.rs) |
 | Rider preview (no game library) | [rider.md](docs/rider.md) | [`tools/rider-preview/`](tools/rider-preview) |
 | Lateral paved lanes | [game.md](docs/game.md) | [`pp-view/src/lane.rs`](crates/pp-view/src/lane.rs) |
@@ -76,6 +77,7 @@ The game is Godot 4.8. The only authored scene is [`godot/main.tscn`](godot/main
 | Fish, powerups, badges | [arcade.md](docs/arcade.md) | [`pp-arcade/src/`](crates/pp-arcade/src), [`pp-session/src/play.rs`](crates/pp-session/src/play.rs), [`pp-view/src/arcade.rs`](crates/pp-view/src/arcade.rs), [`pp-godot/src/fish.rs`](crates/pp-godot/src/fish.rs) |
 | Timed segments, records, ghost | [segments.md](docs/segments.md) | [`pp-segments/src/`](crates/pp-segments/src), [`pp-session/src/play.rs`](crates/pp-session/src/play.rs) |
 | Segment arches | [segments.md](docs/segments.md) | [`pp-godot/src/banners.rs`](crates/pp-godot/src/banners.rs) |
+| PR celebration clock and emblem alternation | [segments.md](docs/segments.md) | [`pp-view/src/celebrate.rs`](crates/pp-view/src/celebrate.rs), [`pp-godot/src/celebrate.rs`](crates/pp-godot/src/celebrate.rs) |
 | Structured workouts, ERG, `.zwo` | [workouts.md](docs/workouts.md) | [`pp-workout/src/`](crates/pp-workout/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs) |
 | FIT ride file | [recording.md](docs/recording.md) | [`pp-record/src/`](crates/pp-record/src), [`pp-session/src/session_tick.rs`](crates/pp-session/src/session_tick.rs), [`session_play.rs`](crates/pp-session/src/session_play.rs), [`session_files.rs`](crates/pp-session/src/session_files.rs), [`session.rs`](crates/pp-session/src/session.rs) |
 | Strava connect and upload | [strava.md](docs/strava.md) | [`pp-strava/src/`](crates/pp-strava/src), [`pp-session/src/group.rs`](crates/pp-session/src/group.rs) |
@@ -107,7 +109,7 @@ Each crate's `src/lib.rs` says what it owns. Read that comment before the rest o
 | [`pp-trainer`](crates/pp-trainer) | `Trainer` trait, BlueZ (`ble.rs`, [`ble_scan.rs`](crates/pp-trainer/src/ble_scan.rs) shared scanner), keyboard rider (`sim.rs`), heart-rate strap, BLE trace. |
 | [`pp-controllers`](crates/pp-controllers) | Zwift controller radio (`ble.rs`), OpenBikeControl BLE (`obc_ble.rs`), OpenBikeControl mDNS and TCP (`obc_mdns.rs`), byte layouts (`protocol.rs`, `obc_protocol.rs`), `SimControllers` (`sim.rs`), `SimOpenBike` (`obc_sim.rs`). |
 | [`pp-routegen`](crates/pp-routegen) | Seeded courses. `generate` is closed and stable. `endless` is the open-road generator for Endless Road rides. |
-| [`pp-theme`](crates/pp-theme) | Parse, defaults, and validation of `godot/themes/<name>.json`. No Godot, session, or HUD. |
+| [`pp-theme`](crates/pp-theme) | Parse, defaults, validation, and shipped JSON load (`Theme::from_stem`, `Theme::shipped_json`) for `godot/themes/<name>.json`. No Godot, session, or HUD. |
 | [`pp-atmosphere`](crates/pp-atmosphere) | Time of day, weather, and [`AtmosphereState`]. No Godot. |
 | [`pp-ground`](crates/pp-ground) | Relief, `RoadIndex`, `Field`, branch roads, and `GroundPlan`. No Godot. |
 | [`pp-scatter`](crates/pp-scatter) | Scatter placement rules. Chunk coordinates and ground samples in, instances out. |
@@ -171,6 +173,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`hold.rs`](crates/pp-view/src/hold.rs) | Hold-to-repeat timing. |
 | [`controllers.rs`](crates/pp-view/src/controllers.rs) | Zwift and OpenBikeControl events mapped onto the ride and the menus. |
 | [`arcade.rs`](crates/pp-view/src/arcade.rs) | Text for fish, segments, the ghost, powerups, and badges. |
+| [`celebrate.rs`](crates/pp-view/src/celebrate.rs) | PR celebration duration, emblem alternation, spin, and fade. |
 | [`extras.rs`](crates/pp-view/src/extras.rs) | Text for the sky, the bots, workouts, and Strava. |
 | [`music/`](crates/pp-view/src/music/) | Playlist rules. |
 | [`sound/`](crates/pp-view/src/sound/) | Ambience and effect levels (`mix`, `director`, `demo`). |
@@ -206,6 +209,7 @@ Godot calls these and draws the value. A new HUD string, menu row, or colour rul
 | [`bots.rs`](crates/pp-godot/src/bots.rs) | Computer riders as real rider meshes. |
 | [`fish.rs`](crates/pp-godot/src/fish.rs) | Fish meshes. |
 | [`banners.rs`](crates/pp-godot/src/banners.rs) | Climb and sprint arches. |
+| [`celebrate.rs`](crates/pp-godot/src/celebrate.rs) | Camera-space PR confetti and 3D emblems. |
 | [`music.rs`](crates/pp-godot/src/music.rs) | Two players crossfading on the Music bus. |
 | [`sound.rs`](crates/pp-godot/src/sound.rs) | Loads sfx, keeps buses, starts one-shots. |
 | [`assets.rs`](crates/pp-godot/src/assets.rs) | Runtime library from `res://assets/manifests/*.json`. |
@@ -276,6 +280,7 @@ Play and the screen:
 - [game-review-work.md](docs/game-review-work.md) — review todos split into code-now, look-later, owner, and later lanes
 - [ui.md](docs/ui.md) — interface design, colours, type, and the 1280×800 frame
 - [minimap.md](docs/minimap.md) — ride minimap: landed coding, draft HUD widget, remaining Gemini restyle and overlays
+- [hero-shots.md](docs/hero-shots.md) — planned README and GitHub Pages marketing stands per built-in course
 - [menu_style_guide.md](docs/menu_style_guide.md) — menu layout tiers, ordering, focus, scrolling, and the review gate
 - [session.md](docs/session.md) — what `Session::tick` does, difficulty, connect, and reconnect
 - [multiplayer.md](docs/multiplayer.md) — ride together: direct UDP, mDNS, optional Steam lobbies; verified headless on one machine only
@@ -294,6 +299,7 @@ The ride:
 - [course-isolation.md](docs/course-isolation.md) — migration plan to register courses from route packs instead of Rust enum arms
 - [course-isolation-agents.md](docs/course-isolation-agents.md) — Grok handoffs, waves, and exclusive file locks for that migration
 - [course-height.md](docs/course-height.md) — plan: map owns height and grade; course JSON is planform only; optional derived `grade` verified before check-in
+- [`docs/courses/`](docs/courses/) — course plans and the jungle kit
 - [route-generator.md](docs/route-generator.md) — seeded routes and the stable JSON
 - [world.md](docs/world.md) — ground, themes, kits, time of day, weather
 - [world-chunks.md](docs/world-chunks.md) — which chunks load around the rider

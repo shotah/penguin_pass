@@ -8,6 +8,18 @@ use serde::Deserialize;
 /// Nothing is scattered inside this distance from the centreline.
 pub const ROAD_KEEP_OUT_M: f32 = 3.8;
 
+/// Default start/finish arch asset id when a theme omits `start_arch_id`.
+pub const DEFAULT_START_ARCH_ID: &str = "pp_start_arch";
+
+/// Minimum road wear / sun-baking level (freshly laid blacktop).
+pub const MIN_ROAD_WEAR: u8 = 1;
+
+/// Maximum road wear / sun-baking level (heavily sun-baked and cracked backroad).
+pub const MAX_ROAD_WEAR: u8 = 10;
+
+/// Default road wear / sun-baking level when a theme omits `road_wear`.
+pub const DEFAULT_ROAD_WEAR: u8 = 5;
+
 /// `true` when `name` can be a theme file stem: 1 to 32 lower-case ASCII
 /// letters, digits, `-`, or `_`. Anything else (a path, an empty string)
 /// is not looked for on disk.
@@ -45,6 +57,8 @@ pub struct Theme {
     pub ground_style: String,
     /// Roadside verge albedo, 0..1 RGB.
     pub verge_color: [f32; 3],
+    /// Asphalt wear / sun-baked scale (`1` freshly laid .. `10` heavily sun-baked & cracked).
+    pub road_wear: u8,
     /// Trail material tint. `"desert"` is today's desert trail boolean.
     pub trail_tint: String,
     /// Distant skyline recipe.
@@ -57,6 +71,8 @@ pub struct Theme {
     pub lint: Lint,
     /// Atmosphere look extras. Missing keys keep today's name tables.
     pub atmosphere: AtmosphereLook,
+    /// Start/finish arch asset id. Defaults to `"pp_start_arch"`.
+    pub start_arch_id: String,
     /// Auto-placement table from the theme JSON `landmarks` array.
     pub landmarks: Vec<ThemeLandmark>,
 }
@@ -149,6 +165,10 @@ pub struct ScatterLayer {
     pub scale: [f32; 2],
     /// Random yaw around Y.
     pub random_yaw: bool,
+    /// Base yaw in degrees around Y when `random_yaw` is false (e.g. prevailing wind bearing).
+    pub wind_yaw_deg: f32,
+    /// Symmetric ±yaw jitter in degrees around `wind_yaw_deg` when `random_yaw` is false.
+    pub yaw_jitter_deg: f32,
     /// Tip the instance a little with the slope.
     pub tilt_to_slope: bool,
     /// 0 scatters evenly. 1 keeps only the densest noise peaks.
@@ -294,6 +314,8 @@ struct ThemeFile {
     #[serde(default)]
     verge_color: Option<[f32; 3]>,
     #[serde(default)]
+    road_wear: Option<u8>,
+    #[serde(default)]
     trail_tint: Option<String>,
     #[serde(default)]
     horizon: Option<HorizonFile>,
@@ -305,6 +327,8 @@ struct ThemeFile {
     lint: Option<LintFile>,
     #[serde(default)]
     atmosphere: Option<AtmosphereFile>,
+    #[serde(default)]
+    start_arch_id: Option<String>,
     #[serde(default)]
     landmarks: Vec<LandmarkFile>,
 }
@@ -467,6 +491,10 @@ struct ScatterFile {
     max_road_m: f32,
     scale: [f32; 2],
     random_yaw: bool,
+    #[serde(default)]
+    wind_yaw_deg: f32,
+    #[serde(default)]
+    yaw_jitter_deg: f32,
     tilt_to_slope: bool,
     cluster: f32,
     cluster_frequency: f32,
@@ -495,7 +523,7 @@ struct ReliefFile {
 impl Theme {
     /// Alpine morning used when the file is missing or invalid.
     pub fn builtin() -> Self {
-        Self::parse(include_str!("../../../godot/themes/alpine.json"))
+        Self::parse(Self::shipped_json("alpine").expect("built-in alpine theme is embedded"))
             .expect("built-in alpine theme is valid")
     }
 
@@ -558,6 +586,8 @@ impl Theme {
                     max_road_m: layer.max_road_m,
                     scale: layer.scale,
                     random_yaw: layer.random_yaw,
+                    wind_yaw_deg: layer.wind_yaw_deg,
+                    yaw_jitter_deg: layer.yaw_jitter_deg.clamp(0.0, 180.0),
                     tilt_to_slope: layer.tilt_to_slope,
                     cluster: layer.cluster.clamp(0.0, 1.0),
                     cluster_frequency: layer.cluster_frequency,
@@ -592,6 +622,7 @@ impl Theme {
             climate: resolve_climate(file.climate, &name_defaults.climate),
             ground_style: file.ground_style.unwrap_or(name_defaults.ground_style),
             verge_color: file.verge_color.unwrap_or(name_defaults.verge_color),
+            road_wear: file.road_wear.unwrap_or(name_defaults.road_wear),
             trail_tint: file.trail_tint.unwrap_or(name_defaults.trail_tint),
             horizon: resolve_horizon(file.horizon, name_defaults.horizon),
             water: resolve_water(file.water, name_defaults.water),
@@ -603,6 +634,11 @@ impl Theme {
                     .unwrap_or(name_defaults.lint.max_straight_m),
             },
             atmosphere: resolve_atmosphere(file.atmosphere, name_defaults.atmosphere),
+            start_arch_id: file
+                .start_arch_id
+                .map(|id| id.trim().to_string())
+                .filter(|id| !id.is_empty())
+                .unwrap_or_else(|| DEFAULT_START_ARCH_ID.to_string()),
             landmarks: file
                 .landmarks
                 .into_iter()
@@ -618,6 +654,23 @@ impl Theme {
                 .collect(),
         })
     }
+
+    /// Start/finish arch asset id, falling back to `"pp_start_arch"` when empty.
+    pub fn start_arch_id(&self) -> &str {
+        let id = self.start_arch_id.trim();
+        if id.is_empty() {
+            DEFAULT_START_ARCH_ID
+        } else {
+            id
+        }
+    }
+
+    /// Normalised road wear in `0.0..=1.0` (`road_wear == 1` -> `0.0`, `10` -> `1.0`).
+    #[must_use]
+    pub fn road_wear_unit(&self) -> f32 {
+        let clamped = self.road_wear.clamp(MIN_ROAD_WEAR, MAX_ROAD_WEAR);
+        f32::from(clamped - MIN_ROAD_WEAR) / f32::from(MAX_ROAD_WEAR - MIN_ROAD_WEAR)
+    }
 }
 
 struct NameDefaults {
@@ -625,6 +678,7 @@ struct NameDefaults {
     climate: Climate,
     ground_style: String,
     verge_color: [f32; 3],
+    road_wear: u8,
     trail_tint: String,
     horizon: Horizon,
     water: Water,
@@ -669,6 +723,7 @@ impl NameDefaults {
                 },
                 ground_style: "alpine_meadow".to_string(),
                 verge_color: [0.49, 0.46, 0.39],
+                road_wear: DEFAULT_ROAD_WEAR,
                 trail_tint: "default".to_string(),
                 horizon: Horizon {
                     kind: "amphitheatre".to_string(),
@@ -701,6 +756,7 @@ impl NameDefaults {
                 },
                 ground_style: "desert_sand".to_string(),
                 verge_color: [0.66, 0.53, 0.39],
+                road_wear: 8,
                 trail_tint: "desert".to_string(),
                 horizon: Horizon {
                     kind: "mesa_volcano".to_string(),
@@ -728,6 +784,7 @@ impl NameDefaults {
                 },
                 ground_style: "farmland_crops".to_string(),
                 verge_color: [0.55, 0.47, 0.35],
+                road_wear: 7,
                 trail_tint: "default".to_string(),
                 horizon: Horizon {
                     kind: "none".to_string(),
@@ -755,11 +812,12 @@ impl NameDefaults {
                 },
                 ground_style: "alpine_meadow".to_string(),
                 verge_color: [0.49, 0.46, 0.39],
+                road_wear: DEFAULT_ROAD_WEAR,
                 trail_tint: "default".to_string(),
                 horizon: Horizon {
                     kind: "ridge".to_string(),
-                    hero_id: String::new(),
-                    hero_scale: 0.0,
+                    hero_id: "pp_ridge_hero_peak".to_string(),
+                    hero_scale: 3.1,
                     massif_ids: Vec::new(),
                     inner_ring: 0,
                     outer_ring: 0,
@@ -962,6 +1020,13 @@ fn validate(file: &ThemeFile) -> Result<(), String> {
     {
         return Err("relief amplitude is out of range".to_string());
     }
+    if let Some(wear) = file.road_wear
+        && !(MIN_ROAD_WEAR..=MAX_ROAD_WEAR).contains(&wear)
+    {
+        return Err(format!(
+            "road_wear must be between {MIN_ROAD_WEAR} and {MAX_ROAD_WEAR}"
+        ));
+    }
     Ok(())
 }
 
@@ -974,295 +1039,5 @@ fn check_window(name: &str, label: &str, window: [f32; 2]) -> Result<(), String>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn theme_names_are_file_stems() {
-        assert!(is_theme_name("desert"));
-        assert!(is_theme_name("alpine_2"));
-        assert!(!is_theme_name(""));
-        assert!(!is_theme_name("Desert"));
-        assert!(!is_theme_name("../alpine"));
-        assert!(!is_theme_name(&"a".repeat(33)));
-    }
-
-    #[test]
-    fn the_built_in_alpine_theme_loads_and_keeps_the_road_clear() {
-        let theme = Theme::builtin();
-        assert_eq!(theme.name, "alpine");
-        assert!(
-            theme
-                .scatter
-                .iter()
-                .all(|layer| layer.min_road_m >= ROAD_KEEP_OUT_M)
-        );
-        assert!(!theme.relief.terraced);
-        assert!(theme.relief.amplitude_m > 100.0);
-        assert!(theme.relief.wavelength_m >= 900.0);
-        assert_eq!(theme.label, "Alpine");
-        assert_eq!(theme.climate.base, "temperate");
-        assert_eq!(theme.climate.cold_above_m, Some(180.0));
-        assert_eq!(theme.horizon.kind, "amphitheatre");
-        assert_eq!(theme.horizon.hero_id, "pp_mount_penguin");
-        assert!((theme.horizon.bearing_rad - 0.7).abs() < 0.001);
-        assert_eq!(theme.water.dock_tree_id, "pp_willow_2");
-        assert_eq!(theme.audio.ambience, "alpine");
-        assert_eq!(theme.lint.max_straight_m, 950.0);
-        assert!(!theme.landmarks.is_empty());
-        assert_eq!(theme.landmarks[0].id, "village");
-    }
-
-    #[test]
-    fn a_missing_relief_section_uses_the_defaults() {
-        let text = r#"{
-            "name": "desert",
-            "seed": 3,
-            "sky": {"top": [1,1,1], "horizon": [1,1,1], "ground_horizon": [1,1,1], "ground_bottom": [1,1,1], "curve": 0.1, "energy": 1.0},
-            "sun": {"pitch": -20.0, "yaw": 10.0, "energy": 1.0, "color": [1,1,1], "shadow_distance": 100.0},
-            "fog": {"density": 0.001, "aerial": 0.1, "color": [1,1,1], "energy": 1.0},
-            "ground": [{"name": "sand", "color": [0.8, 0.7, 0.4], "altitude": [0.0, 10.0], "slope": [0.0, 1.0], "blend": 1.0}],
-            "scatter": []
-        }"#;
-        let parsed = Theme::parse(text).unwrap();
-        assert!(!parsed.relief.terraced);
-        assert!(
-            (parsed.relief.amplitude_m - crate::relief::Relief::default().amplitude_m).abs() < 1.0
-        );
-        assert_eq!(parsed.scatter.len(), 0);
-        assert!(parsed.sky.panorama.is_empty());
-        assert_eq!(parsed.climate.base, "hot");
-        assert!(parsed.climate.snow_becomes_dust);
-        assert_eq!(parsed.ground_style, "desert_sand");
-        assert_eq!(parsed.horizon.kind, "mesa_volcano");
-        assert!(parsed.horizon.has_volcano);
-        assert_eq!(parsed.water.dock_tree_id, "pp_palm_oasis_2");
-        assert_eq!(parsed.audio.ambience, "desert");
-        assert_eq!(parsed.lint.max_straight_m, 2_500.0);
-        assert!(parsed.landmarks.is_empty());
-    }
-
-    #[test]
-    fn an_old_backdrop_section_is_ignored() {
-        let text = r#"{
-            "name": "alpine",
-            "seed": 1,
-            "sky": {"top": [1,1,1], "horizon": [1,1,1], "ground_horizon": [1,1,1], "ground_bottom": [1,1,1], "curve": 0.1, "energy": 1.0},
-            "sun": {"pitch": -20.0, "yaw": 10.0, "energy": 1.0, "color": [1,1,1], "shadow_distance": 100.0},
-            "fog": {"density": 0.001, "aerial": 0.1, "color": [1,1,1], "energy": 1.0},
-            "ground": [{"name": "meadow", "color": [0.3, 0.5, 0.2], "altitude": [0.0, 10.0], "slope": [0.0, 1.0], "blend": 1.0}],
-            "backdrop": {"rings": 3, "style": "mesas", "height_m": [90.0, 200.0], "segments": 96},
-            "scatter": []
-        }"#;
-        let parsed = Theme::parse(text).unwrap();
-        assert!(!parsed.relief.terraced);
-        assert!(parsed.relief.amplitude_m > 0.0);
-    }
-
-    #[test]
-    fn a_bad_theme_is_rejected_and_a_terrace_is_kept() {
-        assert!(Theme::parse("{").is_err());
-        assert!(Theme::parse(r#"{"name":" ","seed":1}"#).is_err());
-        let theme = Theme::parse(include_str!("../../../godot/themes/desert.json")).unwrap();
-        assert!(theme.relief.terraced);
-    }
-
-    #[test]
-    fn the_desert_file_is_a_mesa_theme_without_the_alpine_sky() {
-        let theme = Theme::parse(include_str!("../../../godot/themes/desert.json")).unwrap();
-        assert_eq!(theme.name, "desert");
-        assert_eq!(theme.sky.panorama, "none");
-        assert!(theme.relief.terraced);
-        assert!(theme.relief.snow_line_m > 1_000.0);
-        assert_eq!(theme.label, "Desert");
-        assert_eq!(theme.climate.base, "hot");
-        assert!(theme.climate.snow_becomes_dust);
-        assert_eq!(theme.ground_style, "desert_sand");
-        assert_eq!(theme.trail_tint, "desert");
-        assert_eq!(theme.horizon.kind, "mesa_volcano");
-        assert!(theme.horizon.has_volcano);
-        assert_eq!(theme.water.dock_tree_id, "pp_palm_oasis_2");
-        assert_eq!(theme.audio.ambience, "desert");
-        assert_eq!(theme.lint.max_straight_m, 2_500.0);
-        assert!(!theme.landmarks.is_empty());
-        assert!(
-            theme
-                .ground
-                .iter()
-                .any(|layer| layer.texture == "ground_sand")
-        );
-        assert!(
-            theme
-                .scatter
-                .iter()
-                .all(|layer| layer.min_road_m >= ROAD_KEEP_OUT_M)
-        );
-    }
-
-    #[test]
-    fn the_jungle_file_parses_and_keeps_the_road_clear() {
-        let theme = Theme::parse(include_str!("../../../godot/themes/jungle.json")).unwrap();
-        assert_eq!(theme.name, "jungle");
-        assert!(!theme.scatter.is_empty());
-        assert!(
-            theme
-                .scatter
-                .iter()
-                .all(|layer| layer.min_road_m >= ROAD_KEEP_OUT_M)
-        );
-        assert!(theme.relief.snow_line_m > 1_000.0);
-        assert_eq!(theme.label, "Jungle");
-        assert_eq!(theme.climate.base, "hot");
-        assert!(!theme.climate.snow_becomes_dust);
-        assert_eq!(theme.ground_style, "jungle_canopy");
-        assert_eq!(theme.horizon.kind, "amphitheatre");
-        assert_eq!(theme.horizon.hero_id, "pp_jungle_hero_peak");
-        assert!((theme.horizon.hero_scale - 3.8).abs() < 1e-5);
-        assert_eq!(
-            theme.horizon.massif_ids,
-            ["pp_massif_jungle_spire", "pp_massif_jungle_ridge"]
-        );
-        assert_eq!(theme.water.dock_tree_id, "pp_jungle_dock_1");
-        assert_eq!(theme.water.dock_tree_pair_id, "pp_jungle_dock_2");
-        assert_eq!(theme.water.shore_reed_id, "pp_reeds");
-        assert_eq!(theme.audio.ambience, "tropical");
-        assert_eq!(theme.audio.wind_loop, "jungle-canopy");
-        assert_eq!(theme.audio.extra_loop, "jungle-wildlife");
-        assert_eq!(theme.lint.max_straight_m, 1_500.0);
-        assert_eq!(theme.landmarks.len(), 8);
-        let ids: Vec<_> = theme.landmarks.iter().map(|row| row.id.as_str()).collect();
-        assert_eq!(
-            ids,
-            [
-                "jungle_stilt_village",
-                "jungle_ruin",
-                "jungle_dock",
-                "jungle_arch",
-                "jungle_lookout",
-                "jungle_shrine",
-                "jungle_waterfall",
-                "jungle_grove"
-            ]
-        );
-        assert!(
-            theme
-                .landmarks
-                .iter()
-                .all(|landmark| landmark.road_m >= ROAD_KEEP_OUT_M)
-        );
-        assert!((theme.atmosphere.ambient - 0.92).abs() < 1e-5);
-        assert!((theme.atmosphere.valley_cloud_opacity - 0.40).abs() < 1e-5);
-        assert!((theme.verge_color[0] - 0.54).abs() < 1e-5);
-    }
-
-    #[test]
-    fn farmland_theme_metadata_matches_today() {
-        let theme = Theme::parse(include_str!("../../../godot/themes/farmland.json")).unwrap();
-        assert_eq!(theme.name, "farmland");
-        assert_eq!(theme.label, "Farmland");
-        assert_eq!(theme.climate.base, "temperate");
-        assert_eq!(theme.ground_style, "farmland_crops");
-        assert_eq!(theme.horizon.kind, "none");
-        assert_eq!(theme.lint.max_straight_m, 2_500.0);
-        assert_eq!(theme.landmarks[0].id, "barn");
-        assert!((theme.atmosphere.ambient - 0.90).abs() < 1e-5);
-    }
-
-    #[test]
-    fn a_partial_climate_block_keeps_the_name_defaults() {
-        let text = r#"{
-            "name": "alpine",
-            "seed": 1,
-            "sky": {"top": [1,1,1], "horizon": [1,1,1], "ground_horizon": [1,1,1], "ground_bottom": [1,1,1], "curve": 0.1, "energy": 1.0},
-            "sun": {"pitch": -20.0, "yaw": 10.0, "energy": 1.0, "color": [1,1,1], "shadow_distance": 100.0},
-            "fog": {"density": 0.001, "aerial": 0.1, "color": [1,1,1], "energy": 1.0},
-            "ground": [{"name": "meadow", "color": [0.3, 0.5, 0.2], "altitude": [0.0, 10.0], "slope": [0.0, 1.0], "blend": 1.0}],
-            "scatter": [],
-            "climate": {"base": "temperate"}
-        }"#;
-        let parsed = Theme::parse(text).unwrap();
-        assert_eq!(parsed.climate.cold_above_m, Some(180.0));
-        assert!(!parsed.climate.snow_becomes_dust);
-        assert_eq!(parsed.horizon.hero_id, "pp_mount_penguin");
-    }
-
-    #[test]
-    fn deadwood_scatter_layers_match_the_manifest() {
-        #[derive(serde::Deserialize)]
-        struct Manifest {
-            assets: Vec<ManifestAsset>,
-        }
-        #[derive(serde::Deserialize)]
-        struct ManifestAsset {
-            id: String,
-        }
-        let manifests_dir =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/assets/manifests");
-        let mut names: Vec<_> = std::fs::read_dir(&manifests_dir)
-            .unwrap_or_else(|error| panic!("manifests directory: {error}"))
-            .filter_map(|entry| entry.ok())
-            .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .filter(|name| name.ends_with(".json"))
-            .collect();
-        names.sort();
-        let mut manifest_ids = std::collections::HashSet::new();
-        for name in names {
-            let path = manifests_dir.join(&name);
-            let text =
-                std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{path:?}: {error}"));
-            let manifest: Manifest =
-                serde_json::from_str(&text).unwrap_or_else(|error| panic!("{path:?}: {error}"));
-            for asset in manifest.assets {
-                assert!(
-                    manifest_ids.insert(asset.id.clone()),
-                    "duplicate manifest id {} in {name}",
-                    asset.id
-                );
-            }
-        }
-
-        let themes = [
-            ("alpine", include_str!("../../../godot/themes/alpine.json")),
-            ("desert", include_str!("../../../godot/themes/desert.json")),
-            (
-                "farmland",
-                include_str!("../../../godot/themes/farmland.json"),
-            ),
-        ];
-        for (name, text) in themes {
-            let theme = Theme::parse(text).unwrap_or_else(|error| panic!("{name}: {error}"));
-            assert!(
-                theme
-                    .scatter
-                    .iter()
-                    .all(|layer| layer.min_road_m >= ROAD_KEEP_OUT_M),
-                "{name} scatter must keep the road clear"
-            );
-            assert!(
-                theme
-                    .scatter
-                    .iter()
-                    .any(|layer| { layer.ids.iter().any(|id| id.starts_with("pp_dead_tree_")) }),
-                "{name} must scatter dead trees"
-            );
-            assert!(
-                theme
-                    .scatter
-                    .iter()
-                    .any(|layer| { layer.ids.iter().any(|id| id.starts_with("pp_dead_bush_")) }),
-                "{name} must scatter dead bushes"
-            );
-            for id in theme
-                .scatter
-                .iter()
-                .flat_map(|layer| layer.ids.iter())
-                .filter(|id| id.starts_with("pp_dead_"))
-            {
-                assert!(
-                    manifest_ids.contains(id.as_str()),
-                    "{name} references missing manifest id {id}"
-                );
-            }
-        }
-    }
-}
+#[path = "theme_tests.rs"]
+mod tests;

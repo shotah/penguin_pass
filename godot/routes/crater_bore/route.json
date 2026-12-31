@@ -1,0 +1,502 @@
+{
+  "arcade": false,
+  "badge_id": "crater_bore",
+  "bots": false,
+  "catalog": {
+    "builtin": true,
+    "order": 23
+  },
+  "centerline": [[0.0,0.0,0.0],[0.714,0.08,399.983],[2.852,0.16,419.864],[8.704,0.28,449.273],[55.342,0.96,612.747],[61.234,1.08,642.147],[64.141,1.24,682.007],[64.03,1.96,832.004],[61.426,2.17,861.874],[52.643,2.45,900.856],[-6.294,3.57,1049.575],[-17.227,3.85,1088.01],[-22.142,4.13,1127.666],[-22.389,5.29,1267.656],[-18.412,5.65,1307.41],[-7.894,6.01,1345.953],[4.117,6.28,1373.421],[69.172,7.54,1497.363],[79.41,7.81,1525.54],[86.056,8.08,1554.773],[89.161,8.439,1594.605],[88.123,9.609,1724.562],[84.878,9.788,1744.286],[79.467,9.968,1763.529],[71.407,10.148,1781.797],[59.901,10.328,1798.115],[45.383,10.508,1811.821],[28.431,10.688,1822.37],[9.778,10.868,1829.522],[-9.628,11.047,1834.315],[-39.432,11.317,1837.405],[-229.401,13.4,1838.176],[-268.793,13.84,1844.814],[-403.384,15.379,1883.32],[-432.735,15.709,1889.412],[-462.63,16.039,1891.635],[-612.615,18.109,1891.644],[-642.511,18.529,1893.771],[-671.8,18.949,1900.131],[-795.463,20.769,1940.181],[-824.685,21.189,1946.841],[-854.558,21.608,1949.273],[-1014.539,24.048,1949.292],[-1034.492,24.408,1950.483],[-1063.956,24.948,1955.96],[-1190.102,27.287,1987.285],[-1209.838,27.647,1990.454],[-1229.791,28.007,1991.638],[-1379.765,30.707,1991.797],[-1409.572,31.247,1994.941],[-1429.085,31.606,1999.278],[-1554.081,33.945,2034.916],[-1573.694,34.305,2038.779],[-1603.568,34.845,2041.199],[-1743.545,37.363,2041.247],[-1763.468,37.723,2042.815],[-1783.065,38.083,2046.737],[-1811.025,38.623,2057.377],[-1819.484,38.802,2062.697],[-1834.43,39.162,2075.923],[-1846.172,39.522,2092.061],[-1857.097,40.062,2119.905],[-1861.161,40.421,2139.472],[-1862.873,40.78,2159.384],[-1862.001,50.158,2309.056],[-1854.229,52.712,2348.143],[-1820.299,57.212,2452.67],[-1812.96,58.172,2481.715],[-1810.033,59.118,2511.528],[-1808.826,70.529,2651.019],[-1803.214,72.981,2680.355],[-1773.086,81.989,2785.764],[-1769.153,82.665,2805.351],[-1767.299,83.265,2825.246],[-1767.144,86.244,2925.2],[-1764.372,89.51,2964.914],[-1757.451,92.021,2993.971],[-1716.746,102.065,3106.406],[-1708.596,104.577,3135.141],[-1704.22,107.925,3174.7],[-1704.193,111.286,3214.558],[-1703.722,114.138,3294.492],[-1698.829,115.158,3324.033],[-1688.337,116.176,3352.039],[-1683.078,116.558,3360.53],[-1669.965,117.358,3375.558],[-1653.922,118.157,3387.407],[-1626.162,119.356,3398.484],[-1596.705,120.555,3403.818],[-1486.78,123.998,3404.497],[-1066.84,130.587,3404.856],[-1037.262,130.827,3409.604],[-1018.266,130.988,3415.81],[-1009.273,131.068,3420.171],[-993.01,131.229,3431.74],[-979.697,131.389,3446.609],[-969.99,131.55,3464.047],[-963.773,131.711,3483.039],[-959.989,131.871,3502.664],[-958.045,132.674,3602.588],[-953.312,132.861,3632.18],[-934.271,133.281,3699.536],[-930.404,133.401,3719.149],[-928.621,133.521,3739.06],[-928.464,133.941,3809.057],[-927.022,134.061,3828.994],[-920.738,134.241,3858.292],[-899.7,134.661,3925.041],[-896.156,134.781,3944.713],[-894.819,134.901,3964.658],[-894.787,135.484,4074.656],[-891.669,135.634,4104.45],[-886.557,135.734,4123.772],[-878.573,135.834,4142.069],[-866.799,135.934,4158.186],[-859.646,135.984,4165.166],[-843.248,136.084,4176.543],[-834.203,136.134,4180.796],[-815.16,136.234,4186.861],[-795.509,136.334,4190.507],[-685.597,136.884,4192.787],[-665.86,136.984,4195.96],[-587.998,137.327,4214.202],[-568.084,137.407,4215.943],[-498.086,137.687,4216.093],[-468.277,137.807,4219.152],[-391.095,138.127,4240.105],[-371.366,138.207,4243.323],[-281.415,138.567,4244.812],[-261.597,138.647,4247.421],[-192.984,138.869,4261.191],[-103.046,139.138,4262.923],[-83.249,139.198,4265.688],[-24.978,139.377,4279.973],[-5.251,139.437,4283.193],[204.718,139.402,4284.092],[484.676,134.606,4284.087],[504.61,133.798,4282.849],[524.254,132.976,4279.25],[543.328,132.155,4273.333],[561.048,131.333,4264.182],[576.376,130.512,4251.423],[582.914,130.101,4243.874],[593.353,129.28,4226.88],[600.191,128.458,4208.126],[604.582,127.637,4188.643],[606.79,126.404,4158.788],[606.805,119.174,4008.965],[609.297,117.571,3979.137],[616.01,115.969,3949.968],[656.095,109.024,3826.498],[663.52,107.421,3797.501],[666.754,105.818,3767.745],[667.258,97.998,3627.972],[671.286,96.261,3598.323],[679.692,94.524,3569.606],[727.864,86.997,3449.105],[735.108,85.26,3420.073],[737.939,83.523,3390.286],[737.98,75.481,3250.517],[740.302,73.774,3220.687],[744.445,72.636,3201.164],[780.141,65.238,3076.38],[784.171,64.1,3056.833],[786.327,62.393,3026.99],[786.634,54.564,2887.215],[790.523,52.976,2857.539],[798.795,51.388,2828.774],[839.719,45.037,2716.147],[848.582,42.92,2677.267],[850.065,41.862,2657.359],[850.239,33.802,2497.566],[853.356,32.573,2467.779],[860.679,31.344,2438.739],[903.885,25.609,2305.696],[910.702,24.38,2276.533],[913.299,23.151,2246.696],[913.324,18.181,2116.794],[915.19,17.402,2086.891],[921.703,16.622,2057.649],[965.87,13.243,1935.433],[973.217,12.463,1906.389],[975.902,11.684,1876.551],[975.956,8.351,1746.594],[977.34,8.092,1726.652],[983.132,7.702,1697.248],[1016.038,6.143,1581.861],[1020.937,5.753,1552.295],[1021.728,3.803,1402.331],[1023.928,3.413,1372.448],[1031.042,3.125,1343.341],[1075.615,2.465,1231.935],[1081.532,2.355,1212.842],[1085.295,2.245,1193.21],[1086.857,2.135,1173.282],[1086.989,1.42,1043.285],[1089.968,1.255,1013.459],[1097.166,1.09,984.363],[1137.298,0.801,860.713],[1143.958,0.749,831.488],[1146.384,0.696,801.612],[1146.394,0.486,681.612],[1148.755,0.434,651.736],[1152.93,0.399,632.187],[1185.779,0.265,516.773],[1189.353,0.254,497.105],[1190.84,0.243,477.169],[1190.841,0.0,-372.83],[1189.197,0.0,-392.75],[1182.332,0.0,-421.913],[1174.402,0.0,-440.236],[1169.02,0.0,-448.658],[1155.683,0.0,-463.51],[1147.887,0.0,-469.764],[1139.458,0.0,-475.136],[1121.126,0.0,-483.045],[1091.958,0.0,-489.89],[1072.036,0.0,-491.52],[932.037,0.0,-491.604],[912.081,0.0,-492.842],[882.539,0.0,-497.94],[775.754,0.0,-524.325],[746.049,0.0,-528.37],[566.092,0.0,-529.875],[536.53,0.0,-534.83],[430.666,0.0,-564.683],[401.047,0.0,-569.291],[121.067,0.0,-570.005],[91.252,0.0,-567.066],[62.44,0.0,-558.857],[53.373,0.0,-554.65],[36.872,0.0,-543.419],[23.182,0.0,-528.893],[17.598,0.0,-520.603],[6.275,0.0,-492.922],[0.767,0.0,-463.473]],
+  "cliffs": [
+    {
+      "crest_height_m": 22.0,
+      "crest_m": 10.5,
+      "fade_m": 36.0,
+      "length_m": 1340.7,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 3884.4,
+      "toe_m": 7.2
+    },
+    {
+      "crest_height_m": 26.0,
+      "crest_m": 10.2,
+      "fade_m": 36.0,
+      "length_m": 1482.3,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 5920.8,
+      "toe_m": 7.2
+    },
+    {
+      "crest_height_m": 20.0,
+      "crest_m": 10.0,
+      "fade_m": 36.0,
+      "length_m": 2359.0,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 7895.2,
+      "toe_m": 7.2
+    }
+  ],
+  "closed": true,
+  "crossings": [
+    {
+      "drop_m": 3.2,
+      "length_m": 11.6,
+      "start_m": 3224.5,
+      "style": "stone-arch",
+      "surface": "smooth"
+    },
+    {
+      "drop_m": 3.2,
+      "length_m": 11.6,
+      "start_m": 7002.5,
+      "style": "stone-arch",
+      "surface": "smooth"
+    }
+  ],
+  "description": "A 14.5 km through-cone ride: outer ash slope, west bore into the crater, inner bench beside the lake, east bore, and a far-flank descent.",
+  "galleries": [
+    {
+      "kind": "rock-tunnel",
+      "length_m": 256.0,
+      "open_side": "right",
+      "start_m": 5401.2
+    },
+    {
+      "kind": "rock-tunnel",
+      "length_m": 192.0,
+      "open_side": "right",
+      "start_m": 7659.5
+    }
+  ],
+  "horizon_bearing_rad": 1.687,
+  "kind": "road",
+  "landmarks": [
+    {
+      "distance_m": 160.0,
+      "footprint_m": 28.0,
+      "id": "cinder_cone",
+      "parallel_to_road": false,
+      "road_m": 48.0,
+      "side": "vista"
+    },
+    {
+      "distance_m": 340.0,
+      "footprint_m": 8.0,
+      "id": "rim_cairn",
+      "parallel_to_road": false,
+      "road_m": 14.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1050.0,
+      "footprint_m": 16.0,
+      "id": "cinder_field",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1750.0,
+      "footprint_m": 12.0,
+      "id": "cinder_blocks",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 2550.1,
+      "footprint_m": 16.0,
+      "id": "cinder_field",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 3350.2,
+      "footprint_m": 12.0,
+      "id": "cinder_blocks",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4180.7,
+      "footprint_m": 22.0,
+      "id": "crater_rim",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4661.8,
+      "footprint_m": 22.0,
+      "id": "crater_rim",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 5122.9,
+      "footprint_m": 8.0,
+      "id": "rim_cairn",
+      "parallel_to_road": false,
+      "road_m": 14.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 5803.1,
+      "footprint_m": 22.0,
+      "id": "crater_rim",
+      "parallel_to_road": false,
+      "road_m": 20.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 6483.1,
+      "footprint_m": 16.0,
+      "id": "crater_observatory",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 7531.2,
+      "footprint_m": 8.0,
+      "id": "rim_cairn",
+      "parallel_to_road": false,
+      "road_m": 14.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 8183.4,
+      "footprint_m": 22.0,
+      "id": "crater_rim",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 9355.2,
+      "footprint_m": 12.0,
+      "id": "cinder_blocks",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 10756.3,
+      "footprint_m": 16.0,
+      "id": "cinder_field",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 11606.4,
+      "footprint_m": 12.0,
+      "id": "cinder_blocks",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 12356.4,
+      "footprint_m": 8.0,
+      "id": "rim_cairn",
+      "parallel_to_road": false,
+      "road_m": 14.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 13456.4,
+      "footprint_m": 16.0,
+      "id": "cinder_field",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 14226.4,
+      "footprint_m": 28.0,
+      "id": "cinder_cone",
+      "parallel_to_road": false,
+      "road_m": 48.0,
+      "side": "vista"
+    },
+    {
+      "distance_m": 14366.4,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    }
+  ],
+  "layout_seed": 61,
+  "mood": "cruising",
+  "name": "Crater Bore",
+  "named_segments": [
+    {
+      "end_m": 340.0,
+      "id": "ash_plain_sprint",
+      "kind": "sprint",
+      "name": "Ash Plain Sprint",
+      "start_m": 80.0
+    },
+    {
+      "category": "Cat 3",
+      "end_m": 7531.5,
+      "id": "ash_slope_climb",
+      "kind": "climb",
+      "name": "Ash Slope",
+      "start_m": 2900.1
+    },
+    {
+      "end_m": 14486.4,
+      "id": "ash_return_sprint",
+      "kind": "sprint",
+      "name": "Ash Return Sprint",
+      "start_m": 14106.4
+    }
+  ],
+  "records_key": "route:crater_bore",
+  "rivers": [
+    {
+      "depth_m": 1.4,
+      "id": "crater_inlet",
+      "points": [
+        {
+          "water_y": 48.0,
+          "x": -440.0,
+          "z": 4520.0
+        },
+        {
+          "water_y": 28.0,
+          "x": -440.0,
+          "z": 4380.0
+        },
+        {
+          "water_y": 12.0,
+          "x": -440.0,
+          "z": 4240.0
+        },
+        {
+          "water_y": 2.0,
+          "x": -440.0,
+          "z": 4140.0
+        },
+        {
+          "water_y": -4.8,
+          "x": -440.0,
+          "z": 4080.0
+        }
+      ],
+      "width_m": 6.0
+    },
+    {
+      "depth_m": 1.6,
+      "id": "crater_outlet",
+      "points": [
+        {
+          "water_y": -4.8,
+          "x": -450.0,
+          "z": 3620.0
+        },
+        {
+          "water_y": -5.2,
+          "x": -620.0,
+          "z": 3280.0
+        },
+        {
+          "water_y": -5.7,
+          "x": -860.0,
+          "z": 2840.0
+        },
+        {
+          "water_y": -6.2,
+          "x": -1140.0,
+          "z": 2280.0
+        },
+        {
+          "water_y": -6.7,
+          "x": -1480.0,
+          "z": 1620.0
+        },
+        {
+          "water_y": -7.2,
+          "x": -1860.0,
+          "z": 860.0
+        },
+        {
+          "water_y": -7.7,
+          "x": -2280.0,
+          "z": 40.0
+        }
+      ],
+      "width_m": 7.0
+    }
+  ],
+  "segments": [{"length_m":380.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":280.0,"type":"arc"},{"length_m":154.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":280.0,"type":"arc"},{"length_m":142.0,"type":"line"},{"angle_rad":0.3839724354387525,"radius_m":260.0,"type":"arc"},{"length_m":130.0,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":260.0,"type":"arc"},{"length_m":124.0,"type":"line"},{"angle_rad":-0.4886921905584123,"radius_m":240.0,"type":"arc"},{"length_m":118.0,"type":"line"},{"angle_rad":0.4886921905584123,"radius_m":240.0,"type":"arc"},{"length_m":112.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":180.0,"type":"arc"},{"angle_rad":0.8726646259971648,"radius_m":100.0,"type":"arc"},{"angle_rad":0.3490658503988659,"radius_m":180.0,"type":"arc"},{"length_m":168.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":230.0,"type":"arc"},{"length_m":132.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":230.0,"type":"arc"},{"length_m":148.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":120.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":156.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":200.0,"type":"arc"},{"length_m":126.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":200.0,"type":"arc"},{"length_m":140.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":220.0,"type":"arc"},{"length_m":118.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":220.0,"type":"arc"},{"length_m":134.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"angle_rad":-0.8726646259971648,"radius_m":92.0,"type":"arc"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"length_m":126.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":200.0,"type":"arc"},{"length_m":108.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":200.0,"type":"arc"},{"length_m":114.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":190.0,"type":"arc"},{"length_m":102.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":190.0,"type":"arc"},{"length_m":98.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":210.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":210.0,"type":"arc"},{"length_m":104.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"angle_rad":-0.8726646259971648,"radius_m":92.0,"type":"arc"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"length_m":176.0,"type":"line"},{"length_m":256.0,"type":"line"},{"length_m":72.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":162.0,"type":"arc"},{"angle_rad":0.8726646259971648,"radius_m":90.0,"type":"arc"},{"angle_rad":0.3490658503988659,"radius_m":162.0,"type":"arc"},{"length_m":64.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":190.0,"type":"arc"},{"length_m":56.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":190.0,"type":"arc"},{"length_m":60.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":180.0,"type":"arc"},{"length_m":52.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":180.0,"type":"arc"},{"length_m":58.0,"type":"line"},{"length_m":48.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":162.0,"type":"arc"},{"angle_rad":-0.8726646259971648,"radius_m":90.0,"type":"arc"},{"angle_rad":-0.3490658503988659,"radius_m":162.0,"type":"arc"},{"length_m":70.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":190.0,"type":"arc"},{"length_m":54.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":190.0,"type":"arc"},{"length_m":60.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":180.0,"type":"arc"},{"length_m":52.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":180.0,"type":"arc"},{"length_m":58.0,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":175.0,"type":"arc"},{"length_m":50.0,"type":"line"},{"angle_rad":-0.20943951023931956,"radius_m":175.0,"type":"arc"},{"length_m":56.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":170.0,"type":"arc"},{"length_m":48.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":170.0,"type":"arc"},{"length_m":64.0,"type":"line"},{"length_m":128.0,"type":"line"},{"length_m":192.0,"type":"line"},{"length_m":88.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"angle_rad":-0.8726646259971648,"radius_m":92.0,"type":"arc"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"length_m":150.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":128.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":120.0,"type":"line"},{"angle_rad":0.3839724354387525,"radius_m":200.0,"type":"arc"},{"length_m":112.0,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":200.0,"type":"arc"},{"length_m":136.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":190.0,"type":"arc"},{"length_m":122.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":190.0,"type":"arc"},{"length_m":130.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":200.0,"type":"arc"},{"length_m":116.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":200.0,"type":"arc"},{"length_m":148.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":138.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":130.0,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":190.0,"type":"arc"},{"length_m":116.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":190.0,"type":"arc"},{"length_m":124.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":200.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":200.0,"type":"arc"},{"length_m":134.0,"type":"line"},{"angle_rad":0.3839724354387525,"radius_m":180.0,"type":"arc"},{"length_m":104.0,"type":"line"},{"angle_rad":-0.3839724354387525,"radius_m":180.0,"type":"arc"},{"length_m":120.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":126.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":210.0,"type":"arc"},{"length_m":118.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":190.0,"type":"arc"},{"length_m":108.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":190.0,"type":"arc"},{"length_m":122.0,"type":"line"},{"length_m":720.0,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"angle_rad":-0.8726646259971648,"radius_m":92.0,"type":"arc"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"length_m":132.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":230.0,"type":"arc"},{"length_m":98.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":230.0,"type":"arc"},{"length_m":144.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":210.0,"type":"arc"},{"length_m":90.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":210.0,"type":"arc"},{"length_m":261.079,"type":"line"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"angle_rad":-0.8726646259971648,"radius_m":92.0,"type":"arc"},{"angle_rad":-0.3490658503988659,"radius_m":168.0,"type":"arc"},{"length_m":447.435,"type":"line"}],
+  "start": {
+    "heading_rad": 1.5707963267948966,
+    "x": 0.0,
+    "z": 0.0
+  },
+  "theme": "volcanic",
+  "water_table_y": -4.8,
+  "zones": [
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 380.0,
+      "furniture": "none",
+      "id": "ash_launch",
+      "scatter_density": 0.45,
+      "start_m": 0.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 1963.6,
+      "furniture": "none",
+      "id": "ash_north",
+      "scatter_density": 0.55,
+      "start_m": 380.0
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3884.4,
+      "furniture": "none",
+      "id": "west_ash",
+      "scatter_density": 0.55,
+      "start_m": 1963.6
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 5225.1,
+      "furniture": "none",
+      "id": "ash_slope",
+      "scatter_density": 0.5,
+      "start_m": 3884.4
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 5401.2,
+      "furniture": "none",
+      "id": "west_portal",
+      "scatter_density": 0.3,
+      "start_m": 5225.1
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 5657.2,
+      "furniture": "none",
+      "id": "west_bore",
+      "scatter_density": 0.1,
+      "start_m": 5401.2
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 5920.8,
+      "furniture": "none",
+      "id": "inner_release",
+      "scatter_density": 0.4,
+      "start_m": 5657.2
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 6669.7,
+      "furniture": "none",
+      "id": "west_bench",
+      "scatter_density": 0.4,
+      "start_m": 5920.8
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 7403.2,
+      "furniture": "none",
+      "id": "north_bench",
+      "scatter_density": 0.35,
+      "start_m": 6669.7
+    },
+    {
+      "crowds": "none",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 7623.2,
+      "furniture": "parapet",
+      "id": "crest_overlook",
+      "scatter_density": 0.3,
+      "start_m": 7403.2
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 7659.5,
+      "furniture": "none",
+      "id": "east_portal",
+      "scatter_density": 0.3,
+      "start_m": 7623.2
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 7851.5,
+      "furniture": "none",
+      "id": "east_bore",
+      "scatter_density": 0.1,
+      "start_m": 7659.5
+    },
+    {
+      "crowds": "none",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 12756.2,
+      "furniture": "none",
+      "id": "far_flank",
+      "scatter_density": 0.5,
+      "start_m": 7851.5
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 14106.1,
+      "furniture": "none",
+      "id": "south_ash",
+      "scatter_density": 0.5,
+      "start_m": 12756.2
+    },
+    {
+      "crowds": "none",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 14553.65,
+      "furniture": "none",
+      "id": "ash_finish",
+      "scatter_density": 0.45,
+      "start_m": 14106.1
+    }
+  ]
+}

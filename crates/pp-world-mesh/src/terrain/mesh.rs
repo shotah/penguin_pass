@@ -243,7 +243,9 @@ fn quad_in_slope_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> b
 }
 
 fn face_subdivide_at(field: &Field, x: f32, z: f32) -> bool {
-    field.in_cliff_subdivide_zone(x, z) || field.in_slope_subdivide_zone(x, z)
+    field.in_cliff_subdivide_zone(x, z)
+        || field.in_slope_subdivide_zone(x, z)
+        || field.in_avalanche_gallery_subdivide_zone(x, z)
 }
 
 fn quad_in_portal_subdivide_zone(field: &Field, x0: f32, z0: f32, cell: f32) -> bool {
@@ -547,6 +549,108 @@ pub fn build_field_chunk_mesh(
     build_chunk_mesh(field, theme, &chunk, textured, false)
 }
 
+/// Lightweight `32 m` (`4 × 4` = 32 surface triangles + border skirts) distant
+/// terrain proxy for an unloaded closed-course corridor chunk. Matches
+/// [`build_far_mesh`]'s `32 m` near-cell grid so distant valleys, fjords, and
+/// opposite shores never show empty square voids when corridor chunks stream out.
+#[must_use]
+pub fn build_corridor_proxy_mesh(
+    field: &Field,
+    theme: &Theme,
+    cx: i32,
+    cz: i32,
+    textured: bool,
+) -> MeshData {
+    let cell = 32.0_f32;
+    let steps = 4_i32;
+    let n = steps + 1;
+    let origin_x = cx as f32 * 128.0;
+    let origin_z = cz as f32 * 128.0;
+    let snow = field.snow_line();
+    let mut heights = vec![0.0_f32; (n * n) as usize];
+    let mut mesh = MeshData::default();
+    for iz in 0..n {
+        for ix in 0..n {
+            let x = origin_x + ix as f32 * cell;
+            let z = origin_z + iz as f32 * cell;
+            let y = field.height(x, z);
+            heights[(iz * n + ix) as usize] = y;
+            let (normal, slope) = slope_at_field(field, x, z);
+            mesh.positions.push([x, y, z]);
+            mesh.normals.push(normal);
+            mesh.colors.push(ground_color_rgba(
+                theme,
+                y,
+                slope,
+                detail_noise(x, z),
+                textured,
+                snow,
+            ));
+            mesh.uvs.push([TERRAIN_ROAD_DIST_MAX_M, 0.0]);
+        }
+    }
+    for iz in 0..steps {
+        for ix in 0..steps {
+            let i00 = iz * n + ix;
+            let i10 = i00 + 1;
+            let i01 = i00 + n;
+            let i11 = i01 + 1;
+            mesh.indices.extend([i00, i10, i01, i10, i11, i01]);
+        }
+    }
+    let mut cursor = mesh.positions.len() as i32;
+    let mut push_edge = |x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32| {
+        let skirt = Skirt {
+            x0,
+            y0,
+            z0,
+            x1,
+            y1,
+            z1,
+        };
+        push_skirt(theme, textured, &skirt, snow, cursor, &mut mesh);
+        cursor += 4;
+    };
+    for i in 0..steps {
+        let a = i as f32 * cell;
+        let b = (i + 1) as f32 * cell;
+        push_edge(
+            origin_x + a,
+            heights[i as usize],
+            origin_z,
+            origin_x + b,
+            heights[(i + 1) as usize],
+            origin_z,
+        );
+        let south_row = (steps * n) as usize;
+        push_edge(
+            origin_x + b,
+            heights[south_row + (i + 1) as usize],
+            origin_z + 128.0,
+            origin_x + a,
+            heights[south_row + i as usize],
+            origin_z + 128.0,
+        );
+        push_edge(
+            origin_x,
+            heights[((i + 1) * n) as usize],
+            origin_z + b,
+            origin_x,
+            heights[(i * n) as usize],
+            origin_z + a,
+        );
+        push_edge(
+            origin_x + 128.0,
+            heights[(i * n + steps) as usize],
+            origin_z + a,
+            origin_x + 128.0,
+            heights[((i + 1) * n + steps) as usize],
+            origin_z + b,
+        );
+    }
+    mesh
+}
+
 #[cfg(test)]
 mod chunk_mesh_tests {
     use pp_theme::Theme;
@@ -781,5 +885,23 @@ mod portal_hole_tests {
             saw_center_mountain,
             "expected continuous real mountain terrain over tunnel center (x=64, z=0)"
         );
+    }
+
+    #[test]
+    fn corridor_proxy_mesh_covers_chunk_with_32m_grid_and_skirts() {
+        let raw: Vec<[f32; 3]> = (0..64).map(|i| [i as f32 * 4.0, 10.0, 24.0]).collect();
+        let mut field = Field::new(&raw, 7);
+        let theme =
+            Theme::parse(include_str!("../../../../godot/themes/fjord.json")).expect("fjord theme");
+        field.use_relief(theme.relief.clone(), theme.seed);
+        let mesh = super::build_corridor_proxy_mesh(&field, &theme, 0, 0, true);
+        // 4x4 quads = 32 surface tris + 16 border skirt edges * 4 tris = 96 tris
+        assert_eq!(mesh.indices.len() / 3, 96);
+        assert_eq!(mesh.positions.len(), mesh.normals.len());
+        assert_eq!(mesh.positions.len(), mesh.colors.len());
+        assert_eq!(mesh.positions.len(), mesh.uvs.len());
+        for p in &mesh.positions {
+            assert!(p[0].is_finite() && p[1].is_finite() && p[2].is_finite());
+        }
     }
 }

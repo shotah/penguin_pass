@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BackgroundWindow = preload("res://tests/background_window.gd")
+
 ## Capture every Penguin Pass menu at 1280x800.
 ##
 ## User args (after --): --dir PATH
@@ -24,6 +26,7 @@ var _saved := 0
 
 func _init() -> void:
 	_read_args()
+	BackgroundWindow.apply()
 	_script = _commands()
 	_viewport = SubViewport.new()
 	_viewport.name = "MenuShotViewport"
@@ -84,12 +87,12 @@ func _solo_commands() -> Array[String]:
 	steps.append("shot|01-title-top|title|Settings|")
 	steps.append("focus-title|Quit")
 	steps.append("shot|02-title-bottom|title|Settings|")
-	# Direction is the extra row after 12 catalog entries.
+	# Direction is the first row; stepping down reaches the last course card.
 	steps.append("home")
 	steps.append("focus-title|Course")
 	steps.append("accept")
 	steps.append("shot|03-course-top|course|Settings|")
-	_repeat(steps, "down", 12)
+	_repeat(steps, "down", 11)
 	steps.append("shot|04-course-bottom|course|Settings|")
 	# Library rows fill during the top shot's settle.
 	steps.append("home")
@@ -238,6 +241,7 @@ func _repeat(steps: Array[String], command: String, count: int) -> void:
 
 
 func _on_frame() -> void:
+	BackgroundWindow.apply()
 	_seen += 1
 	if _game == null or not is_instance_valid(_game):
 		return

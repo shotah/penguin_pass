@@ -15,6 +15,8 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # shellcheck source=tools/godot-env.sh
 source "$ROOT/tools/godot-env.sh"
+# shellcheck source=tools/godot-launch.sh
+source "$ROOT/tools/godot-launch.sh"
 GODOT="$GODOT_BIN"
 
 windowed=0
@@ -22,13 +24,15 @@ resolution=""
 quit_after=""
 print_paths=0
 scratch=0
+background=0
+foreground=0
 if [[ "${PENGUIN_PASS_SCRATCH_DATA:-}" == 1 ]]; then
     scratch=1
 fi
 user_args=()
 
 usage() {
-    echo "usage: tools/penguin-pass.sh [--windowed|--fullscreen] [--resolution WxH] [--quit-after N] [--scratch-data] [--print-paths] [-- game-args...]" >&2
+    echo "usage: tools/penguin-pass.sh [--windowed|--fullscreen] [--background|--foreground] [--resolution WxH] [--quit-after N] [--scratch-data] [--print-paths] [-- game-args...]" >&2
     exit 1
 }
 
@@ -36,6 +40,8 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --windowed) windowed=1; shift ;;
         --fullscreen) windowed=0; shift ;;
+        --background) background=1; shift ;;
+        --foreground) foreground=1; shift ;;
         --scratch-data) scratch=1; shift ;;
         --print-paths) print_paths=1; shift ;;
         --resolution)
@@ -65,6 +71,12 @@ fi
 if [[ -n "$quit_after" && ! "$quit_after" =~ ^[0-9]+$ ]]; then
     echo "play: --quit-after must be a frame count" >&2
     exit 1
+fi
+
+if [[ "$foreground" -eq 0 ]]; then
+    if [[ "$background" -eq 1 ]] || [[ -n "$quit_after" ]] || [[ ! -t 1 ]]; then
+        export PENGUIN_PASS_BACKGROUND=1
+    fi
 fi
 
 if [[ "$scratch" -eq 1 ]]; then
@@ -120,7 +132,9 @@ fail() {
 [[ -f "$ROOT/godot/bin/libpp_godot.debug.so" ]] || fail "debug library missing. Run ./x build"
 
 args=(--path "$ROOT/godot")
-if [[ "$windowed" -eq 1 ]]; then
+if [[ "${PENGUIN_PASS_BACKGROUND:-}" == 1 ]]; then
+    args+=(--windowed)
+elif [[ "$windowed" -eq 1 ]]; then
     args+=(--windowed)
 else
     args+=(--fullscreen)
@@ -147,17 +161,21 @@ if [[ ${#user_args[@]} -gt 0 ]]; then
 fi
 
 {
-    printf '=== %s cwd=%s scratch=%s ' "$(date -Is)" "$PWD" "$scratch"
+    printf '=== %s cwd=%s scratch=%s background=%s ' "$(date -Is)" "$PWD" "$scratch" "${PENGUIN_PASS_BACKGROUND:-0}"
     printf '%q ' "${args[@]}"
     printf '===\n'
 } >>"$LOG"
 
 set +e
-if [[ -t 1 ]]; then
+if [[ -t 1 ]] && [[ "${PENGUIN_PASS_BACKGROUND:-}" != 1 ]]; then
     "$GODOT" "${args[@]}" 2>&1 | tee -a "$LOG"
     code=${PIPESTATUS[0]}
 else
-    "$GODOT" "${args[@]}" >>"$LOG" 2>&1
+    if [[ "${PENGUIN_PASS_BACKGROUND:-}" == 1 ]]; then
+        run_godot "$GODOT" "${args[@]}" >>"$LOG" 2>&1
+    else
+        "$GODOT" "${args[@]}" >>"$LOG" 2>&1
+    fi
     code=$?
 fi
 set -e

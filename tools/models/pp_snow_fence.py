@@ -781,13 +781,12 @@ def _add_snow_drift_cushion(
     uv_layer,
     col_layer,
     y_stops: tuple[float, ...],
+    wave_dz: tuple[float, ...] = (0.000, 0.045, -0.022, 0.000),
+    wave_dx: tuple[float, ...] = (0.000, 0.035, -0.025, 0.000),
 ) -> None:
     """Low wind-carved matte snow-drift cushion tucked cleanly behind the bottom sill,
     seamless at Y = +/-3.000 m, with a buried -0.78 m skirt so it never floats on
     steep 35 deg snowy slopes (3 spans, 6-gon section -> 44 tris)."""
-    # Gentle undulating wave across interior stations (exact 0.0 at ends Y = +/-3.000)
-    wave_dz = (0.000, 0.045, -0.022, 0.000)
-    wave_dx = (0.000, 0.035, -0.025, 0.000)
     skirt_z = -0.780
 
     rings: list[list[Vector]] = []
@@ -835,7 +834,11 @@ def _add_snow_drift_cushion(
 # ---------------------------------------------------------------------------
 
 
-def build_snow_fence(mats: list[bpy.types.Material]) -> bpy.types.Object:
+def build_snow_fence(
+    mats: list[bpy.types.Material],
+    asset_id: str = ASSET_ID,
+    variant: str = "balanced",
+) -> bpy.types.Object:
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     col_layer = bm.loops.layers.color.new("Col")
@@ -1075,41 +1078,110 @@ def build_snow_fence(mats: list[bpy.types.Material]) -> bpy.types.Object:
     # ------------------------------------------------------------------
     y_stops = (-TILE_HALF_Y, -1.000, 1.000, TILE_HALF_Y)
 
-    plank_specs = [
-        # (s_c, height, thick, bow_d, bow_s, ao_bot, ao_top, lane, v_off, snow_crests)
-        (
-            0.420, 0.244, 0.092,
-            (0.0, 0.006, -0.005, 0.0),
-            (0.0, -0.004, 0.005, 0.0),
-            ao_col(0.80, cool=0.24), ao_col(0.91, warm=0.04), 0, 0.05, None,
-        ),
-        (
-            0.830, 0.238, 0.088,
-            (0.0, -0.005, 0.007, 0.0),
-            (0.0, 0.005, -0.004, 0.0),
-            ao_col(0.84, cool=0.18), ao_col(0.94, warm=0.08), 2, 0.42, None,
-        ),
-        (
-            1.240, 0.242, 0.091,
-            (0.0, 0.007, 0.004, 0.0),
-            (0.0, -0.005, 0.004, 0.0),
-            ao_col(0.86, cool=0.14), ao_col(0.96, warm=0.10), 1, 0.78, None,
-        ),
-        (
-            1.650, 0.236, 0.089,
-            (0.0, -0.004, -0.006, 0.0),
-            (0.0, 0.004, -0.005, 0.0),
-            ao_col(0.89, cool=0.10), ao_col(0.98, warm=0.14), 3, 0.23,
-            (0.036, 0.054, 0.042, 0.036),  # medium snow ledge along 4th plank
-        ),
-        (
-            2.060, 0.244, 0.092,
-            (0.0, 0.005, -0.005, 0.0),
-            (0.0, -0.004, 0.006, 0.0),
-            ao_col(0.91, cool=0.06), ao_col(1.00, warm=0.18), 0, 0.61,
-            (0.052, 0.076, 0.062, 0.052),  # bold snow ridge along top plank
-        ),
-    ]
+    if variant == "drifted":
+        # Heavy alpine snow-drift variant: snow ridges on top 3 planks + deeper lee drift
+        plank_specs = [
+            (
+                0.420, 0.244, 0.092,
+                (0.0, 0.004, -0.006, 0.0), (0.0, -0.003, 0.004, 0.0),
+                ao_col(0.80, cool=0.24), ao_col(0.91, warm=0.04), 0, 0.12, None,
+            ),
+            (
+                0.830, 0.238, 0.088,
+                (0.0, -0.006, 0.005, 0.0), (0.0, 0.004, -0.005, 0.0),
+                ao_col(0.84, cool=0.18), ao_col(0.94, warm=0.08), 2, 0.48, None,
+            ),
+            (
+                1.240, 0.242, 0.091,
+                (0.0, 0.005, 0.006, 0.0), (0.0, -0.004, 0.005, 0.0),
+                ao_col(0.86, cool=0.14), ao_col(0.96, warm=0.10), 1, 0.82,
+                (0.026, 0.046, 0.038, 0.026),  # extra snow ledge on 3rd plank
+            ),
+            (
+                1.650, 0.236, 0.089,
+                (0.0, -0.005, -0.004, 0.0), (0.0, 0.005, -0.004, 0.0),
+                ao_col(0.89, cool=0.10), ao_col(0.98, warm=0.14), 3, 0.29,
+                (0.048, 0.078, 0.068, 0.048),  # thick snow cushion on 4th plank
+            ),
+            (
+                2.060, 0.244, 0.092,
+                (0.0, 0.006, -0.004, 0.0), (0.0, -0.003, 0.005, 0.0),
+                ao_col(0.91, cool=0.06), ao_col(1.00, warm=0.18), 0, 0.67,
+                (0.064, 0.104, 0.092, 0.064),  # deep sculpted snow crest along top plank
+            ),
+        ]
+        drift_dz = (0.000, 0.210, 0.155, 0.000)
+        drift_dx = (0.000, 0.055, 0.025, 0.000)
+    elif variant == "weathered":
+        # Wind-scoured bare-timber variant: minimal snow dust, one fresh pale replacement plank
+        plank_specs = [
+            (
+                0.420, 0.244, 0.092,
+                (0.0, -0.007, 0.006, 0.0), (0.0, 0.005, -0.004, 0.0),
+                ao_col(0.79, cool=0.26), ao_col(0.90, warm=0.02), 1, 0.18, None,
+            ),
+            (
+                0.830, 0.238, 0.088,
+                (0.0, 0.008, -0.006, 0.0), (0.0, -0.006, 0.005, 0.0),
+                ao_col(0.83, cool=0.20), ao_col(0.93, warm=0.06), 3, 0.55, None,
+            ),
+            (
+                1.240, 0.242, 0.091,
+                (0.0, -0.004, 0.007, 0.0), (0.0, 0.004, -0.005, 0.0),
+                ao_col(0.92, warm=0.16), ao_col(1.00, warm=0.26), 0, 0.34, None,  # fresh pale replacement larch plank
+            ),
+            (
+                1.650, 0.236, 0.089,
+                (0.0, 0.006, 0.005, 0.0), (0.0, -0.005, 0.004, 0.0),
+                ao_col(0.87, cool=0.14), ao_col(0.96, warm=0.10), 2, 0.72, None,
+            ),
+            (
+                2.060, 0.244, 0.092,
+                (0.0, -0.005, 0.006, 0.0), (0.0, 0.004, -0.005, 0.0),
+                ao_col(0.90, cool=0.08), ao_col(0.99, warm=0.15), 1, 0.09,
+                (0.026, 0.036, 0.028, 0.026),  # light wind-scoured snow rim on top plank only
+            ),
+        ]
+        drift_dz = (0.000, -0.055, -0.075, 0.000)
+        drift_dx = (0.000, -0.025, -0.035, 0.000)
+    else:
+        plank_specs = [
+            # (s_c, height, thick, bow_d, bow_s, ao_bot, ao_top, lane, v_off, snow_crests)
+            (
+                0.420, 0.244, 0.092,
+                (0.0, 0.006, -0.005, 0.0),
+                (0.0, -0.004, 0.005, 0.0),
+                ao_col(0.80, cool=0.24), ao_col(0.91, warm=0.04), 0, 0.05, None,
+            ),
+            (
+                0.830, 0.238, 0.088,
+                (0.0, -0.005, 0.007, 0.0),
+                (0.0, 0.005, -0.004, 0.0),
+                ao_col(0.84, cool=0.18), ao_col(0.94, warm=0.08), 2, 0.42, None,
+            ),
+            (
+                1.240, 0.242, 0.091,
+                (0.0, 0.007, 0.004, 0.0),
+                (0.0, -0.005, 0.004, 0.0),
+                ao_col(0.86, cool=0.14), ao_col(0.96, warm=0.10), 1, 0.78, None,
+            ),
+            (
+                1.650, 0.236, 0.089,
+                (0.0, -0.004, -0.006, 0.0),
+                (0.0, 0.004, -0.005, 0.0),
+                ao_col(0.89, cool=0.10), ao_col(0.98, warm=0.14), 3, 0.23,
+                (0.036, 0.054, 0.042, 0.036),  # medium snow ledge along 4th plank
+            ),
+            (
+                2.060, 0.244, 0.092,
+                (0.0, 0.005, -0.005, 0.0),
+                (0.0, -0.004, 0.006, 0.0),
+                ao_col(0.91, cool=0.06), ao_col(1.00, warm=0.18), 0, 0.61,
+                (0.052, 0.076, 0.062, 0.052),  # bold snow ridge along top plank
+            ),
+        ]
+        drift_dz = (0.000, 0.045, -0.022, 0.000)
+        drift_dx = (0.000, 0.035, -0.025, 0.000)
 
     d_back = post_hd - 0.008
     for s_c, p_h, p_t, bd_list, bs_list, c_bot, c_top, lane, v_off, snow_h in plank_specs:
@@ -1166,13 +1238,13 @@ def build_snow_fence(mats: list[bpy.types.Material]) -> bpy.types.Object:
     # 3. Wind-carved matte snow-drift cushion behind bottom sill
     #    Seamless at Y = +/-3.000 m, buried to Z = -0.78 m for 35 deg slopes
     # ------------------------------------------------------------------
-    _add_snow_drift_cushion(bm, uv_layer, col_layer, y_stops=y_stops)
+    _add_snow_drift_cushion(bm, uv_layer, col_layer, y_stops=y_stops, wave_dz=drift_dz, wave_dx=drift_dx)
 
     # Smooth shading by default (selective sharp creases via EDGE_SPLIT below)
     for f in bm.faces:
         f.smooth = True
 
-    mesh = bpy.data.meshes.new(ASSET_ID)
+    mesh = bpy.data.meshes.new(asset_id)
     bm.to_mesh(mesh)
     bm.free()
 
@@ -1184,7 +1256,7 @@ def build_snow_fence(mats: list[bpy.types.Material]) -> bpy.types.Object:
         mesh.materials.append(m)
     mesh.update()
 
-    obj = bpy.data.objects.new(ASSET_ID, mesh)
+    obj = bpy.data.objects.new(asset_id, mesh)
     bpy.context.collection.objects.link(obj)
     obj.location = (0.0, 0.0, 0.0)
     obj.rotation_euler = (0.0, 0.0, 0.0)
@@ -1775,6 +1847,68 @@ def clear_scene() -> None:
     bpy.ops.object.delete(use_global=False)
 
 
+def render_snow_fence_variants_preview(
+    sf_drifted: bpy.types.Object,
+    sf_balanced: bpy.types.Object,
+    sf_weathered: bpy.types.Object,
+) -> str:
+    """Cycles render of all 3 snow fence variants chained along Y (18 m ridge run)."""
+    out_path = os.path.join(PREVIEW_DIR, "pp_snow_fence_variants.png")
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    for o in list(bpy.data.objects):
+        if o.type in ("CAMERA", "LIGHT") or o.name.startswith("Preview"):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    sf_drifted.location = Vector((0.0, -6.0, 0.0))
+    sf_balanced.location = Vector((0.0, 0.0, 0.0))
+    sf_weathered.location = Vector((0.0, 6.0, 0.0))
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 640
+    scene.render.image_settings.file_format = "PNG"
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+
+    world = bpy.data.worlds.new("SnowFenceVariantsWorld")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = (0.60, 0.78, 0.94, 1.0)
+        bg.inputs["Strength"].default_value = 0.90
+
+    sun_d = bpy.data.lights.new("SunSF", type="SUN")
+    sun_d.energy = 3.2
+    sun_d.color = (1.0, 0.96, 0.88)
+    sun_o = bpy.data.objects.new("SunSF", sun_d)
+    bpy.context.collection.objects.link(sun_o)
+    sun_o.rotation_euler = Vector((0.55, 0.45, -0.70)).normalized().to_track_quat("-Z", "Y").to_euler()
+
+    bpy.ops.mesh.primitive_plane_add(size=80.0, location=(0.0, 0.0, 0.0))
+    ground = bpy.context.active_object
+    ground.name = "PreviewSnowGroundSF"
+    ground.data.materials.append(_make_simple_mat("AlpineSnowGround", (0.78, 0.84, 0.90, 1.0)))
+
+    cam_d = bpy.data.cameras.new("CamSF")
+    cam_d.lens = 36.0
+    cam_o = bpy.data.objects.new("CamSF", cam_d)
+    bpy.context.collection.objects.link(cam_o)
+    scene.camera = cam_o
+    _aim_camera(cam_o, Vector((-14.5, -8.5, 4.2)), Vector((0.0, 0.0, 1.1)))
+
+    scene.render.filepath = out_path
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    for sf in (sf_drifted, sf_balanced, sf_weathered):
+        sf.location = Vector((0.0, 0.0, 0.0))
+    return out_path
+
+
 def main() -> int:
     clear_scene()
     mats = [
@@ -1782,42 +1916,29 @@ def main() -> int:
         load_readonly_matte_material("ForgedIron", TEX_IRON),
         load_readonly_matte_material("AlpineSnow", TEX_SNOW),
     ]
-    obj = build_snow_fence(mats)
-    gltf_path = export_gltf(obj, ASSET_ID)
-    stats = verify_gltf(gltf_path)
-    preview_path = render_final_preview(obj)
+    sf_balanced = build_snow_fence(mats, ASSET_ID, variant="balanced")
+    sf_drifted = build_snow_fence(mats, "pp_snow_fence_drifted", variant="drifted")
+    sf_weathered = build_snow_fence(mats, "pp_snow_fence_weathered", variant="weathered")
 
-    mn = stats["aabb_min"]
-    mx = stats["aabb_max"]
-    sz = stats["size"]
-    print("=== pp_snow_fence Pass 2 (Final Polish) Summary ===")
-    print(f"glTF:             {gltf_path}")
-    print(f"Preview:          {preview_path}")
-    print(f"Textures:         {', '.join(stats['textures'])}")
-    print(f"Tiling axis:      glTF Z = [{mn[2]:.3f}, {mx[2]:.3f}] m (length = {sz[2]:.3f} m)")
-    print(f"AABB min (glTF):  X={mn[0]:.3f} m, Y={mn[1]:.3f} m, Z={mn[2]:.3f} m")
-    print(f"AABB max (glTF):  X={mx[0]:.3f} m, Y={mx[1]:.3f} m, Z={mx[2]:.3f} m")
-    print(
-        f"Size (glTF):      D(X)={sz[0]:.3f} m, H_total(Y)={sz[1]:.3f} m "
-        f"(above_ground={mx[1]:.3f} m, buried={mn[1]:.3f} m), L(Z)={sz[2]:.3f} m"
-    )
-    print(f"Footprint radius: {stats['footprint_radius_m']:.3f} m")
-    print(
-        f"Triangles:        {stats['tris']} "
-        f"({', '.join(f'{m}:{t}' for m, t in stats['surfaces'])})"
-    )
-    print(
-        f"Shells:           {stats['closed_shells']} closed "
-        f"(open={stats['open_shells']}, inverted={stats['inverted_shells']}, "
-        f"non_oriented={stats['non_oriented_shells']})"
-    )
-    print(
-        f"Materials:        {stats['materials']} "
-        "(OPAQUE, doubleSided=false, rough=0.96, metal=0.0, spec=0.0)"
-    )
-    print(
-        f"COLOR_0 linear:   [{stats['min_color0_lin']:.4f}, {stats['max_color0_lin']:.4f}] (>= 0.27)"
-    )
+    for aid, obj in (
+        (ASSET_ID, sf_balanced),
+        ("pp_snow_fence_drifted", sf_drifted),
+        ("pp_snow_fence_weathered", sf_weathered),
+    ):
+        gltf_path = export_gltf(obj, aid)
+        stats = verify_gltf(gltf_path)
+        mn = stats["aabb_min"]
+        mx = stats["aabb_max"]
+        sz = stats["size"]
+        print(
+            f"VERIFIED {aid}: tris={stats['tris']} surfs={stats['surfaces']} "
+            f"aabb_min={[round(v, 3) for v in mn]} aabb_size={[round(v, 3) for v in sz]} "
+            f"rad={stats['footprint_radius_m']:.3f} shells={stats['closed_shells']} "
+            f"c0=[{stats['min_color0_lin']:.4f}, {stats['max_color0_lin']:.4f}]"
+        )
+
+    preview_path = render_snow_fence_variants_preview(sf_drifted, sf_balanced, sf_weathered)
+    print(f"PREVIEW: {preview_path}")
     return 0
 
 

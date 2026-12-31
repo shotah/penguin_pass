@@ -8,6 +8,7 @@ mod assets;
 mod banners;
 mod bots;
 mod camera;
+mod celebrate;
 mod fake_trainer;
 mod fish;
 mod format;

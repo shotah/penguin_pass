@@ -15,7 +15,7 @@ use godot::prelude::*;
 use pp_course::Course;
 use pp_world::{ChunkCoord, ChunkPlanner, FanVariant, PlannerConfig};
 
-use crate::assets::Catalog;
+use crate::assets::{Catalog, variant_seed_xz};
 use crate::mesh_util;
 use crate::road;
 use crate::theme::Theme;
@@ -267,6 +267,7 @@ pub(crate) fn upload_volcano_plume(
     plume.set_name("Plume");
     plume.set_position(Vector3::new(origin[0], origin[1], origin[2]));
     plume.set_mesh(&mesh);
+    plume.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     let mut smoke = ShaderMaterial::new_gd();
     let smoke_shader = load_world_shader("volcano_plume.gdshader");
     smoke.set_shader(&smoke_shader);
@@ -310,7 +311,8 @@ fn road_run_node_name(kind: RoadRunKind, index: usize) -> String {
         | RoadRunKind::Cobble
         | RoadRunKind::Brick
         | RoadRunKind::RoadGravel
-        | RoadRunKind::RoadDirt => {
+        | RoadRunKind::RoadDirt
+        | RoadRunKind::RoadSalt => {
             if index == 1 {
                 "Road".to_owned()
             } else {
@@ -330,11 +332,12 @@ fn road_run_node_name(kind: RoadRunKind, index: usize) -> String {
 fn road_run_material(kind: RoadRunKind, catalog: &Catalog, theme: &Theme) -> Gd<ShaderMaterial> {
     let desert = theme.trail_tint == "desert";
     match kind {
-        RoadRunKind::Asphalt => road::road_material(catalog),
+        RoadRunKind::Asphalt => road::road_material(catalog, theme),
         RoadRunKind::Cobble => road::road_cobble_material(catalog, theme),
         RoadRunKind::Brick => road::road_brick_material(catalog, theme),
-        RoadRunKind::RoadGravel => road::road_gravel_material(catalog),
-        RoadRunKind::RoadDirt => road::road_dirt_material(catalog),
+        RoadRunKind::RoadGravel => road::road_gravel_material(catalog, theme),
+        RoadRunKind::RoadDirt => road::road_dirt_material(catalog, theme),
+        RoadRunKind::RoadSalt => road::road_salt_material(catalog, theme),
         RoadRunKind::TrailGravel => road::trail_gravel_material(catalog, desert),
         RoadRunKind::TrailDirt => road::trail_dirt_material(catalog, desert),
         RoadRunKind::TrailPlank => road::trail_plank_material(),
@@ -534,13 +537,29 @@ pub(crate) fn upload_hut(parent: &mut Gd<Node3D>, hut: &PreparedHut, catalog: &C
     true
 }
 
+fn resolve_start_arch_id<'a>(catalog: &Catalog, theme: &'a Theme) -> &'a str {
+    let id = theme.start_arch_id();
+    if id != pp_theme::DEFAULT_START_ARCH_ID && catalog.has_models("", &[id.to_owned()]) {
+        id
+    } else {
+        pp_theme::DEFAULT_START_ARCH_ID
+    }
+}
+
 #[must_use]
 pub(crate) fn upload_start_arch(
     parent: &mut Gd<Node3D>,
     arch: &super::bake::PreparedArch,
+    theme: &Theme,
     catalog: &Catalog,
 ) -> bool {
-    let Some(prop) = catalog.prop("pp_start_arch") else {
+    let arch_id = theme.start_arch_id();
+    let prop = catalog.prop(arch_id).or_else(|| {
+        (arch_id != pp_theme::DEFAULT_START_ARCH_ID)
+            .then(|| catalog.prop(pp_theme::DEFAULT_START_ARCH_ID))
+            .flatten()
+    });
+    let Some(prop) = prop else {
         return false;
     };
     let mut node = MeshInstance3D::new_alloc();
@@ -749,7 +768,7 @@ impl ClosedSceneryUpload<'_> {
             }
             ClosedSceneryTask::ArchCrowds => {
                 if let Some(ref arch) = self.prepared.arch
-                    && !upload_start_arch(self.scenery_parent, arch, self.catalog)
+                    && !upload_start_arch(self.scenery_parent, arch, self.theme, self.catalog)
                 {
                     return false;
                 }
@@ -965,12 +984,12 @@ pub(crate) fn sync_closed_scenery_window(
         let want = closed_span_in_keep_window(&prepared.course, rider_m, span.0, span.1, cfg);
         if want && !upload.loaded.bridges.contains(&index) && loads < load_budget {
             let task = ClosedSceneryTask::Bridge(index);
-            if closed_scenery_task_ready(catalog, prepared, &task) {
+            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
                 if upload.run_task(&task) {
                     loads += 1;
                 }
             } else {
-                touch_closed_scenery_task(catalog, prepared, &task);
+                touch_closed_scenery_task(catalog, prepared, theme, &task);
             }
         }
     }
@@ -978,12 +997,12 @@ pub(crate) fn sync_closed_scenery_window(
         let want = closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg);
         if want && !upload.loaded.galleries.contains(&index) && loads < load_budget {
             let task = ClosedSceneryTask::Gallery(index);
-            if closed_scenery_task_ready(catalog, prepared, &task) {
+            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
                 if upload.run_task(&task) {
                     loads += 1;
                 }
             } else {
-                touch_closed_scenery_task(catalog, prepared, &task);
+                touch_closed_scenery_task(catalog, prepared, theme, &task);
             }
         }
     }
@@ -991,12 +1010,12 @@ pub(crate) fn sync_closed_scenery_window(
         let want = closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg);
         if want && !upload.loaded.hut && loads < load_budget {
             let task = ClosedSceneryTask::Hut;
-            if closed_scenery_task_ready(catalog, prepared, &task) {
+            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
                 if upload.run_task(&task) {
                     loads += 1;
                 }
             } else {
-                touch_closed_scenery_task(catalog, prepared, &task);
+                touch_closed_scenery_task(catalog, prepared, theme, &task);
             }
         }
     }
@@ -1019,24 +1038,24 @@ pub(crate) fn sync_closed_scenery_window(
         && loads < load_budget
     {
         let task = ClosedSceneryTask::ArchCrowds;
-        if closed_scenery_task_ready(catalog, prepared, &task) {
+        if closed_scenery_task_ready(catalog, prepared, theme, &task) {
             if upload.run_task(&task) {
                 loads += 1;
             }
         } else {
-            touch_closed_scenery_task(catalog, prepared, &task);
+            touch_closed_scenery_task(catalog, prepared, theme, &task);
         }
     }
     for (index, &dist) in meta.posts.iter().enumerate() {
         let want = closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg);
         if want && !upload.loaded.posts.contains(&index) && loads < load_budget {
             let task = ClosedSceneryTask::Post(index);
-            if closed_scenery_task_ready(catalog, prepared, &task) {
+            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
                 if upload.run_task(&task) {
                     loads += 1;
                 }
             } else {
-                touch_closed_scenery_task(catalog, prepared, &task);
+                touch_closed_scenery_task(catalog, prepared, theme, &task);
             }
         }
     }
@@ -1044,12 +1063,12 @@ pub(crate) fn sync_closed_scenery_window(
         let want = closed_point_in_keep_window(&prepared.course, rider_m, dist, cfg);
         if want && !upload.loaded.furniture.contains(&index) && loads < load_budget {
             let task = ClosedSceneryTask::Furniture(index);
-            if closed_scenery_task_ready(catalog, prepared, &task) {
+            if closed_scenery_task_ready(catalog, prepared, theme, &task) {
                 if upload.run_task(&task) {
                     loads += 1;
                 }
             } else {
-                touch_closed_scenery_task(catalog, prepared, &task);
+                touch_closed_scenery_task(catalog, prepared, theme, &task);
             }
         }
     }
@@ -1228,8 +1247,14 @@ fn upload_one_furniture(
     catalog: &Catalog,
     index: usize,
 ) -> bool {
-    let Some(prop) = catalog.prop(piece.prop_id) else {
+    let seed = variant_seed_xz(piece.position[0], piece.position[2]);
+    let Some((prop, flip_180)) = catalog.prop_variant(piece.prop_id, seed) else {
         return false;
+    };
+    let yaw = if flip_180 {
+        piece.yaw + std::f32::consts::PI
+    } else {
+        piece.yaw
     };
     let mut node = MeshInstance3D::new_alloc();
     node.set_name(&format!("Furniture{index}"));
@@ -1239,7 +1264,7 @@ fn upload_one_furniture(
         piece.position[1] + prop.lift * piece.scale,
         piece.position[2],
     ));
-    node.set_rotation(Vector3::new(0.0, piece.yaw, 0.0));
+    node.set_rotation(Vector3::new(0.0, yaw, 0.0));
     node.set_scale(Vector3::new(piece.scale, piece.scale, piece.scale));
     ignore_occlusion(&mut node);
     parent.add_child(&node);
@@ -1283,6 +1308,7 @@ fn try_load_one_course_fan(catalog: &Catalog) {
 pub(crate) fn closed_scenery_task_ready(
     catalog: &Catalog,
     prepared: &PreparedClosedWorld,
+    theme: &Theme,
     task: &ClosedSceneryTask,
 ) -> bool {
     match task {
@@ -1306,12 +1332,13 @@ pub(crate) fn closed_scenery_task_ready(
         ClosedSceneryTask::Furniture(index) => prepared
             .furniture
             .get(*index)
-            .is_none_or(|piece| !catalog.mesh_pending(piece.prop_id)),
+            .is_none_or(|piece| !catalog.mesh_pool_pending(piece.prop_id)),
         ClosedSceneryTask::ArchCrowds => {
+            let arch_id = resolve_start_arch_id(catalog, theme);
             let arch_ready = prepared
                 .arch
                 .as_ref()
-                .is_none_or(|_| !catalog.mesh_pending("pp_start_arch"));
+                .is_none_or(|_| !catalog.mesh_pending(arch_id));
             arch_ready && course_fan_meshes_ready(catalog)
         }
         ClosedSceneryTask::Road(_)
@@ -1323,6 +1350,7 @@ pub(crate) fn closed_scenery_task_ready(
 pub(crate) fn touch_closed_scenery_task(
     catalog: &Catalog,
     prepared: &PreparedClosedWorld,
+    theme: &Theme,
     task: &ClosedSceneryTask,
 ) {
     match task {
@@ -1351,12 +1379,12 @@ pub(crate) fn touch_closed_scenery_task(
         }
         ClosedSceneryTask::Furniture(index) => {
             if let Some(piece) = prepared.furniture.get(*index) {
-                let _ = catalog.prop(piece.prop_id);
+                catalog.touch_prop_pool(piece.prop_id);
             }
         }
         ClosedSceneryTask::ArchCrowds => {
             if prepared.arch.is_some() {
-                let _ = catalog.prop("pp_start_arch");
+                let _ = catalog.prop(resolve_start_arch_id(catalog, theme));
             }
             try_load_one_course_fan(catalog);
         }

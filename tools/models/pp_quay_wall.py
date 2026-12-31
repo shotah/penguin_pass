@@ -646,7 +646,11 @@ def add_frieze_ring(
 # ---------------------------------------------------------------------------
 
 
-def build_quay_wall(mats: list[bpy.types.Material]) -> bpy.types.Object:
+def build_quay_wall(
+    mats: list[bpy.types.Material],
+    asset_id: str = ASSET_ID,
+    variant: str = "piers",
+) -> bpy.types.Object:
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     col_layer = bm.loops.layers.color.new("Col")
@@ -857,209 +861,264 @@ def build_quay_wall(mats: list[bpy.types.Material]) -> bpy.types.Object:
     # ------------------------------------------------------------------
     # 3. Sturdy granite mooring piers / bollards at both tile ends
     #    Centered at X = +/-3.85 m, strictly within X = [-4.000, +4.000],
-    #    top at Z = +1.150 m, accented with forged-iron mooring collars.
     # ------------------------------------------------------------------
-    for side in (-1.0, 1.0):
-        pcx = side * 3.85
-        # Plinth base (Z = 0.30..0.48 m)
+    # 3. End granite mooring piers (piers variant only) OR cast-iron harbour
+    #    mooring bollard (bollard variant)
+    # ------------------------------------------------------------------
+    if variant == "piers":
+        for side in (-1.0, 1.0):
+            pcx = side * 3.85
+            add_frustum(
+                bm, uv_layer, col_layer,
+                pcx, 0.02,
+                0.15, 0.64,
+                0.145, 0.60,
+                0.30, 0.48,
+                MAT_STONE,
+                ao_col(0.84, cool=0.16),
+                ao_col(0.96, warm=0.08),
+                cap_bottom=True,
+                cap_top=True,
+                uv_scale=0.55,
+            )
+            add_frustum(
+                bm, uv_layer, col_layer,
+                pcx, 0.02,
+                0.14, 0.56,
+                0.13, 0.52,
+                0.48, 0.96,
+                MAT_STONE,
+                ao_col(0.88, cool=0.10),
+                ao_col(0.96, warm=0.06),
+                cap_bottom=False,
+                cap_top=False,
+                uv_scale=0.55,
+            )
+            add_frustum(
+                bm, uv_layer, col_layer,
+                pcx, 0.02,
+                0.142, 0.545,
+                0.142, 0.545,
+                0.89, 0.955,
+                MAT_IRON,
+                ao_col(0.84, cool=0.15),
+                ao_col(0.96, cool=0.02),
+                cap_bottom=True,
+                cap_top=True,
+                uv_scale=1.0,
+            )
+            add_frustum(
+                bm, uv_layer, col_layer,
+                pcx, 0.02,
+                0.15, 0.585,
+                0.15, 0.585,
+                0.96, 1.05,
+                MAT_STONE,
+                ao_col(0.86, cool=0.12),
+                ao_col(0.99, warm=0.12),
+                cap_bottom=True,
+                cap_top=False,
+                uv_scale=0.55,
+            )
+            add_frustum(
+                bm, uv_layer, col_layer,
+                pcx, 0.02,
+                0.15, 0.585,
+                0.09, 0.44,
+                1.05, PIER_TOP_Z,
+                MAT_STONE,
+                ao_col(0.97, warm=0.10),
+                ao_col(1.00, warm=0.20),
+                cap_bottom=False,
+                cap_top=True,
+                uv_scale=0.55,
+            )
+
+    if variant == "bollard":
+        # Heavy cast-iron harbour mooring bollard centered in the open quay notch
+        by = 0.14
+        # Anchored octagonal iron deck plate (Z = 0.42..0.48 m)
         add_frustum(
             bm, uv_layer, col_layer,
-            pcx, 0.02,
-            0.15, 0.64,
-            0.145, 0.60,
-            0.30, 0.48,
-            MAT_STONE,
-            ao_col(0.84, cool=0.16),
-            ao_col(0.96, warm=0.08),
-            cap_bottom=True,
-            cap_top=True,
-            uv_scale=0.55,
-        )
-        # Main granite pier shaft (Z = 0.48..0.96 m)
-        add_frustum(
-            bm, uv_layer, col_layer,
-            pcx, 0.02,
-            0.14, 0.56,
-            0.13, 0.52,
-            0.48, 0.96,
-            MAT_STONE,
-            ao_col(0.88, cool=0.10),
-            ao_col(0.96, warm=0.06),
-            cap_bottom=False,
-            cap_top=False,
-            uv_scale=0.55,
-        )
-        # Subtle forged-iron mooring collar band wrapping the upper pier neck (Z = 0.89..0.955 m)
-        add_frustum(
-            bm, uv_layer, col_layer,
-            pcx, 0.02,
-            0.142, 0.545,
-            0.142, 0.545,
-            0.89, 0.955,
+            0.0, by,
+            0.28, 0.28,
+            0.24, 0.24,
+            COPING_TOP_Z, 0.485,
             MAT_IRON,
-            ao_col(0.84, cool=0.15),
-            ao_col(0.96, cool=0.02),
+            ao_col(0.80, cool=0.20),
+            ao_col(0.94, cool=0.04),
             cap_bottom=True,
             cap_top=True,
             uv_scale=1.0,
         )
-        # Projecting granite cornice collar (Z = 0.96..1.05 m)
+        # Waisted cast-iron bollard barrel (Z = 0.485..0.80 m)
         add_frustum(
             bm, uv_layer, col_layer,
-            pcx, 0.02,
-            0.15, 0.585,
-            0.15, 0.585,
-            0.96, 1.05,
-            MAT_STONE,
-            ao_col(0.86, cool=0.12),
-            ao_col(0.99, warm=0.12),
-            cap_bottom=True,
+            0.0, by,
+            0.165, 0.165,
+            0.135, 0.135,
+            0.485, 0.72,
+            MAT_IRON,
+            ao_col(0.84, cool=0.14),
+            ao_col(0.96, cool=0.02),
+            cap_bottom=False,
             cap_top=False,
-            uv_scale=0.55,
+            uv_scale=1.0,
         )
-        # Beveled pyramidal granite cap reaching Z = +1.150 m
+        # Flared mooring lip / horn collar (Z = 0.72..0.85 m)
         add_frustum(
             bm, uv_layer, col_layer,
-            pcx, 0.02,
-            0.15, 0.585,
-            0.09, 0.44,
-            1.05, PIER_TOP_Z,
-            MAT_STONE,
-            ao_col(0.97, warm=0.10),
-            ao_col(1.00, warm=0.20),
+            0.0, by,
+            0.135, 0.135,
+            0.210, 0.210,
+            0.72, 0.84,
+            MAT_IRON,
+            ao_col(0.86, cool=0.10),
+            ao_col(0.99, warm=0.04),
+            cap_bottom=False,
+            cap_top=False,
+            uv_scale=1.0,
+        )
+        # Beveled mushroom cap crowning the bollard (Z = 0.84..0.94 m)
+        add_frustum(
+            bm, uv_layer, col_layer,
+            0.0, by,
+            0.210, 0.210,
+            0.120, 0.120,
+            0.84, 0.94,
+            MAT_IRON,
+            ao_col(0.92, cool=0.04),
+            ao_col(1.00, warm=0.08),
             cap_bottom=False,
             cap_top=True,
-            uv_scale=0.55,
+            uv_scale=1.0,
         )
 
     # ------------------------------------------------------------------
     # 4. Crisp forged-iron waterfront railing (Z = +0.42..+1.050 m)
-    #    Rounded smooth handrail, mid/lower rails, collared posts,
-    #    vertical balusters, and decorative wrought-iron frieze rings.
     # ------------------------------------------------------------------
     rail_y = 0.22
-    rail_x0 = -3.72
-    rail_x1 = 3.72
+    if variant == "piers":
+        rail_spans = [(-3.72, 3.72, [-2.48, -1.24, 0.00, 1.24, 2.48])]
+    elif variant == "railing":
+        rail_spans = [(-4.00, 4.00, [-3.33, -2.00, -0.67, 0.67, 2.00, 3.33])]
+    else:  # "bollard" — continuous outer rails framing a 2.3 m open harbour mooring notch
+        rail_spans = [
+            (-4.00, -1.15, [-3.30, -2.22, -1.15]),
+            ( 1.15,  4.00, [ 1.15,  2.22,  3.30]),
+        ]
 
-    # Smooth-shaded rounded top handrail (top exact at Z = 1.050 m)
-    add_rounded_rail_x(
-        bm, uv_layer, col_layer,
-        rail_x0, rail_x1,
-        rail_y, 1.018,
-        0.038, 0.032,
-        segs=8,
-        mat_idx=MAT_IRON,
-        col_bot=ao_col(0.84, cool=0.15),
-        col_top=ao_col(1.00, cool=0.0),
-    )
-    # Smooth-shaded mid horizontal rail (Z = 0.75 m)
-    add_rounded_rail_x(
-        bm, uv_layer, col_layer,
-        rail_x0, rail_x1,
-        rail_y, 0.755,
-        0.024, 0.020,
-        segs=6,
-        mat_idx=MAT_IRON,
-        col_bot=ao_col(0.84, cool=0.15),
-        col_top=ao_col(0.97, cool=0.0),
-    )
-    # Lower horizontal guard rail (Z = 0.515 m)
-    add_box(
-        bm, uv_layer, col_layer,
-        rail_x0, rail_x1,
-        rail_y - 0.022, rail_y + 0.022,
-        0.50, 0.532,
-        MAT_IRON,
-        ao_col(0.82, cool=0.18),
-        ao_col(0.95, cool=0.05),
-        uv_scale=0.9,
-    )
-
-    # 5 sturdy intermediate forged-iron posts with base flange & decorative collar rings
-    post_xs = [-2.48, -1.24, 0.00, 1.24, 2.48]
-    for px in post_xs:
-        # Chamfered cast-iron base flange seated on coping top Z = 0.42 m
-        add_frustum(
+    for rail_x0, rail_x1, post_xs in rail_spans:
+        add_rounded_rail_x(
             bm, uv_layer, col_layer,
-            px, rail_y,
-            0.068, 0.068,
-            0.044, 0.044,
-            COPING_TOP_Z, 0.485,
-            MAT_IRON,
-            ao_col(0.80, cool=0.22),
-            ao_col(0.94, cool=0.06),
-            cap_bottom=True,
-            cap_top=True,
-            uv_scale=1.0,
+            rail_x0, rail_x1,
+            rail_y, 1.018,
+            0.038, 0.032,
+            segs=8,
+            mat_idx=MAT_IRON,
+            col_bot=ao_col(0.84, cool=0.15),
+            col_top=ao_col(1.00, cool=0.0),
         )
-        # Main vertical iron post shaft
+        add_rounded_rail_x(
+            bm, uv_layer, col_layer,
+            rail_x0, rail_x1,
+            rail_y, 0.755,
+            0.024, 0.020,
+            segs=6,
+            mat_idx=MAT_IRON,
+            col_bot=ao_col(0.84, cool=0.15),
+            col_top=ao_col(0.97, cool=0.0),
+        )
         add_box(
             bm, uv_layer, col_layer,
-            px - 0.032, px + 0.032,
-            rail_y - 0.032, rail_y + 0.032,
-            0.485, 0.99,
+            rail_x0, rail_x1,
+            rail_y - 0.022, rail_y + 0.022,
+            0.50, 0.532,
             MAT_IRON,
-            ao_col(0.85, cool=0.14),
-            ao_col(0.97, cool=0.02),
-            cap_bottom=False,
-            cap_top=False,
-            uv_scale=1.0,
-        )
-        # Decorative wrought-iron mid-post collar ring (Z = 0.725..0.785)
-        add_frustum(
-            bm, uv_layer, col_layer,
-            px, rail_y,
-            0.048, 0.048,
-            0.048, 0.048,
-            0.725, 0.785,
-            MAT_IRON,
-            ao_col(0.86, cool=0.12),
-            ao_col(0.98, cool=0.0),
-            cap_bottom=True,
-            cap_top=True,
-            uv_scale=1.0,
-        )
-        # Upper post neck collar & cap reaching Z = 1.050 m
-        add_frustum(
-            bm, uv_layer, col_layer,
-            px, rail_y,
-            0.050, 0.050,
-            0.042, 0.042,
-            0.985, RAIL_TOP_Z,
-            MAT_IRON,
-            ao_col(0.90, cool=0.08),
-            ao_col(1.00, cool=0.0),
-            cap_bottom=True,
-            cap_top=True,
-            uv_scale=1.0,
+            ao_col(0.82, cool=0.18),
+            ao_col(0.95, cool=0.05),
+            uv_scale=0.9,
         )
 
-    # Vertical balusters (2 per bay) + wrought-iron frieze ring in each bay's upper frieze
-    bay_edges = [rail_x0] + post_xs + [rail_x1]
-    for i in range(len(bay_edges) - 1):
-        bx0, bx1 = bay_edges[i], bay_edges[i + 1]
-        for frac in (1.0 / 3.0, 2.0 / 3.0):
-            bx = bx0 + (bx1 - bx0) * frac
+        for px in post_xs:
+            add_frustum(
+                bm, uv_layer, col_layer,
+                px, rail_y,
+                0.068, 0.068,
+                0.044, 0.044,
+                COPING_TOP_Z, 0.485,
+                MAT_IRON,
+                ao_col(0.80, cool=0.22),
+                ao_col(0.94, cool=0.06),
+                cap_bottom=True,
+                cap_top=True,
+                uv_scale=1.0,
+            )
             add_box(
                 bm, uv_layer, col_layer,
-                bx - 0.015, bx + 0.015,
-                rail_y - 0.015, rail_y + 0.015,
-                0.532, 0.99,
+                px - 0.032, px + 0.032,
+                rail_y - 0.032, rail_y + 0.032,
+                0.485, 0.99,
                 MAT_IRON,
-                ao_col(0.84, cool=0.16),
-                ao_col(0.96, cool=0.02),
+                ao_col(0.85, cool=0.14),
+                ao_col(0.97, cool=0.02),
                 cap_bottom=False,
                 cap_top=False,
                 uv_scale=1.0,
             )
-        # Decorative wrought-iron ring centered in the upper railing frieze (Z = 0.755..0.99 -> 0.875)
-        add_frieze_ring(bm, uv_layer, col_layer, 0.5 * (bx0 + bx1), rail_y, 0.878, major_r=0.092, tube_r=0.016)
+            add_frustum(
+                bm, uv_layer, col_layer,
+                px, rail_y,
+                0.048, 0.048,
+                0.048, 0.048,
+                0.725, 0.785,
+                MAT_IRON,
+                ao_col(0.86, cool=0.12),
+                ao_col(0.98, cool=0.0),
+                cap_bottom=True,
+                cap_top=True,
+                uv_scale=1.0,
+            )
+            add_frustum(
+                bm, uv_layer, col_layer,
+                px, rail_y,
+                0.050, 0.050,
+                0.042, 0.042,
+                0.985, RAIL_TOP_Z,
+                MAT_IRON,
+                ao_col(0.90, cool=0.08),
+                ao_col(1.00, cool=0.0),
+                cap_bottom=True,
+                cap_top=True,
+                uv_scale=1.0,
+            )
+
+        bay_edges = [rail_x0] + [p for p in post_xs if p > rail_x0 + 0.05 and p < rail_x1 - 0.05] + [rail_x1]
+        for i in range(len(bay_edges) - 1):
+            bx0, bx1 = bay_edges[i], bay_edges[i + 1]
+            if bx1 - bx0 < 0.45:
+                continue
+            for frac in (1.0 / 3.0, 2.0 / 3.0):
+                bx = bx0 + (bx1 - bx0) * frac
+                add_box(
+                    bm, uv_layer, col_layer,
+                    bx - 0.015, bx + 0.015,
+                    rail_y - 0.015, rail_y + 0.015,
+                    0.532, 0.99,
+                    MAT_IRON,
+                    ao_col(0.84, cool=0.16),
+                    ao_col(0.96, cool=0.02),
+                    cap_bottom=False,
+                    cap_top=False,
+                    uv_scale=1.0,
+                )
+            add_frieze_ring(bm, uv_layer, col_layer, 0.5 * (bx0 + bx1), rail_y, 0.878, major_r=0.092, tube_r=0.016)
 
     # All geometry helpers wind faces strictly outward; keep default smooth shading
     for f in bm.faces:
         f.smooth = True
 
-    mesh = bpy.data.meshes.new(ASSET_ID)
+    mesh = bpy.data.meshes.new(asset_id)
     bm.to_mesh(mesh)
     bm.free()
 
@@ -1071,7 +1130,7 @@ def build_quay_wall(mats: list[bpy.types.Material]) -> bpy.types.Object:
         mesh.materials.append(m)
     mesh.update()
 
-    obj = bpy.data.objects.new(ASSET_ID, mesh)
+    obj = bpy.data.objects.new(asset_id, mesh)
     bpy.context.collection.objects.link(obj)
     obj.location = (0.0, 0.0, 0.0)
     obj.rotation_euler = (0.0, 0.0, 0.0)
@@ -1195,7 +1254,7 @@ def _read_accessor(doc: dict, blob: bytes, index: int):
     raise RuntimeError(f"Unsupported accessor type={atype} componentType={ctype}")
 
 
-def verify_gltf(path: str) -> dict:
+def verify_gltf(path: str, expected_top_z: float = PIER_TOP_Z) -> dict:
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     with open(path[:-5] + ".bin", "rb") as bf:
@@ -1251,7 +1310,7 @@ def verify_gltf(path: str) -> dict:
     tile_len = mx[0] - mn[0]
     assert abs(tile_len - 8.0) < 1e-3, f"expected exact 8.000 m tile length, got {tile_len:.4f}"
     assert abs(mn[1] - BURIED_Z0) < 1e-3, f"expected buried depth {BURIED_Z0:.3f} m, got {mn[1]:.4f}"
-    assert abs(mx[1] - PIER_TOP_Z) < 1e-3, f"expected pier top {PIER_TOP_Z:.3f} m, got {mx[1]:.4f}"
+    assert abs(mx[1] - expected_top_z) < 1e-3, f"expected top {expected_top_z:.3f} m, got {mx[1]:.4f}"
     return {
         "aabb_min": mn,
         "aabb_max": mx,
@@ -1508,33 +1567,108 @@ def clear_scene() -> None:
     bpy.ops.object.delete(use_global=False)
 
 
+def render_quay_variants_preview(
+    q_railing: bpy.types.Object,
+    q_bollard: bpy.types.Object,
+    q_piers: bpy.types.Object,
+) -> str:
+    """Cycles render of all 3 quay wall variants chained end-to-end (24 m waterfront)."""
+    out_path = os.path.join(PREVIEW_DIR, "pp_quay_wall_variants.png")
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    for o in list(bpy.data.objects):
+        if o.type in ("CAMERA", "LIGHT") or o.name.startswith("Preview"):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    q_railing.location = Vector((-8.0, 0.0, 0.0))
+    q_bollard.location = Vector((0.0, 0.0, 0.0))
+    q_piers.location = Vector((8.0, 0.0, 0.0))
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 640
+    scene.render.image_settings.file_format = "PNG"
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+
+    world = bpy.data.worlds.new("QuayVariantsWorld")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = (0.62, 0.78, 0.90, 1.0)
+        bg.inputs["Strength"].default_value = 0.85
+
+    sun_d = bpy.data.lights.new("SunQW", type="SUN")
+    sun_d.energy = 3.0
+    sun_d.color = (1.0, 0.96, 0.86)
+    sun_o = bpy.data.objects.new("SunQW", sun_d)
+    bpy.context.collection.objects.link(sun_o)
+    sun_o.rotation_euler = Vector((-0.45, -0.55, -0.68)).normalized().to_track_quat("-Z", "Y").to_euler()
+
+    bpy.ops.mesh.primitive_plane_add(size=80.0, location=(0.0, 18.0, -1.4))
+    water = bpy.context.active_object
+    water.name = "PreviewWaterQW"
+    water.data.materials.append(_make_simple_mat("RiverWaterQW", (0.20, 0.42, 0.56, 1.0)))
+
+    bpy.ops.mesh.primitive_plane_add(size=80.0, location=(0.0, -40.55, 0.0))
+    prom = bpy.context.active_object
+    prom.name = "PreviewPromQW"
+    prom.data.materials.append(_make_simple_mat("PromenadeQW", (0.48, 0.48, 0.46, 1.0)))
+
+    cam_d = bpy.data.cameras.new("CamQW")
+    cam_d.lens = 36.0
+    cam_o = bpy.data.objects.new("CamQW", cam_d)
+    bpy.context.collection.objects.link(cam_o)
+    scene.camera = cam_o
+    _aim_camera(cam_o, Vector((-10.0, 16.5, 4.2)), Vector((0.0, 0.0, 0.15)))
+
+    scene.render.filepath = out_path
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    for q in (q_railing, q_bollard, q_piers):
+        q.location = Vector((0.0, 0.0, 0.0))
+    return out_path
+
+
 def main() -> int:
     clear_scene()
-    tex_paths = generate_textures()
+    stone_tex = os.path.join(TEX_DIR, "quay_wall_stone.png")
+    iron_tex = os.path.join(TEX_DIR, "quay_wall_iron.png")
+    if os.path.isfile(stone_tex) and os.path.isfile(iron_tex):
+        tex_paths = {"stone": stone_tex, "iron": iron_tex}
+    else:
+        tex_paths = generate_textures()
     mats = [
         make_textured_matte_material("QuayStone", tex_paths["stone"]),
         make_textured_matte_material("QuayIron", tex_paths["iron"]),
     ]
-    obj = build_quay_wall(mats)
-    gltf_path = export_gltf(obj, ASSET_ID)
-    stats = verify_gltf(gltf_path)
-    preview_path = render_final_preview(obj)
+    q_piers = build_quay_wall(mats, ASSET_ID, variant="piers")
+    q_railing = build_quay_wall(mats, "pp_quay_wall_railing", variant="railing")
+    q_bollard = build_quay_wall(mats, "pp_quay_wall_bollard", variant="bollard")
 
-    mn = stats["aabb_min"]
-    mx = stats["aabb_max"]
-    sz = stats["size"]
-    print("=== pp_quay_wall Pass 2 Final Summary ===")
-    print(f"glTF:        {gltf_path}")
-    print(f"Textures:    {', '.join(stats['images'])}")
-    print(f"Preview:     {preview_path}")
-    print(f"Tiling axis: X = [{mn[0]:.3f}, {mx[0]:.3f}] m (exact tile length = {sz[0]:.3f} m)")
-    print(f"AABB min:    X={mn[0]:.3f} m, Y={mn[1]:.3f} m, Z={mn[2]:.3f} m (glTF Y-up)")
-    print(f"AABB max:    X={mx[0]:.3f} m, Y={mx[1]:.3f} m, Z={mx[2]:.3f} m (glTF Y-up)")
-    print(f"Size:        L(X)={sz[0]:.3f} m, H_total(Y)={sz[1]:.3f} m (above ground={mx[1]:.3f} m), W(Z)={sz[2]:.3f} m")
-    print(f"Buried:      glTF Y = {mn[1]:.3f} m (target -3.000 m)")
-    print(f"Triangles:   {stats['tris']} ({', '.join(f'{m}:{t}' for m, t in stats['surfaces'])})")
-    print(f"Materials:   {stats['materials']} (OPAQUE, doubleSided=false, rough=0.96, metal=0.0, spec=0.0)")
-    print(f"COLOR_0 lin: [{stats['min_color0_lin']:.4f}, {stats['max_color0_lin']:.4f}] (>= 0.27)")
+    for aid, obj, top_z in (
+        (ASSET_ID, q_piers, PIER_TOP_Z),
+        ("pp_quay_wall_railing", q_railing, RAIL_TOP_Z),
+        ("pp_quay_wall_bollard", q_bollard, RAIL_TOP_Z),
+    ):
+        gltf_path = export_gltf(obj, aid)
+        stats = verify_gltf(gltf_path, expected_top_z=top_z)
+        mn = stats["aabb_min"]
+        mx = stats["aabb_max"]
+        sz = stats["size"]
+        rad = max(math.hypot(mn[0], mn[2]), math.hypot(mx[0], mx[2]), math.hypot(mn[0], mx[2]), math.hypot(mx[0], mn[2]))
+        print(
+            f"VERIFIED {aid}: tris={stats['tris']} surfs={stats['surfaces']} "
+            f"aabb_min={[round(v, 3) for v in mn]} aabb_size={[round(v, 3) for v in sz]} "
+            f"rad={rad:.3f} c0=[{stats['min_color0_lin']:.4f}, {stats['max_color0_lin']:.4f}]"
+        )
+
+    preview_path = render_quay_variants_preview(q_railing, q_bollard, q_piers)
+    print(f"PREVIEW: {preview_path}")
     return 0
 
 

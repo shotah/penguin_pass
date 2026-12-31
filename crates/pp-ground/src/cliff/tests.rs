@@ -188,3 +188,92 @@ fn empty_cliff_list_leaves_height_unchanged() {
     assert_eq!(field.cliff(18.0, 200.0, h), h);
     assert_eq!(field.with_cliffs(18.0, 200.0, h), h);
 }
+
+#[test]
+fn authored_cliff_skyline_and_face_have_organic_variation() {
+    let (mut field, base_y) = straight_field();
+    let mut cliff = left_cliff(base_y);
+    cliff.half_length_m = 140.0;
+    cliff.crest_m = 14.0;
+    cliff.slope_limit = 20.0;
+    field.set_cliffs(vec![cliff.clone()]);
+
+    let mut min_crest = f32::INFINITY;
+    let mut max_crest = f32::NEG_INFINITY;
+    let mut min_mid = f32::INFINITY;
+    let mut max_mid = f32::NEG_INFINITY;
+    let mid_x = 0.5 * (cliff.toe_m + cliff.crest_m);
+    for z in (110..=290).step_by(6) {
+        let ch = field.height(cliff.crest_m, z as f32);
+        let mh = field.height(mid_x, z as f32);
+        min_crest = min_crest.min(ch);
+        max_crest = max_crest.max(ch);
+        min_mid = min_mid.min(mh);
+        max_mid = max_mid.max(mh);
+    }
+    assert!(
+        max_crest - min_crest > 2.5,
+        "cliff crest skyline should undulate organically instead of forming a flat tabletop (range {:.2} m)",
+        max_crest - min_crest
+    );
+    assert!(
+        max_mid - min_mid > 2.0,
+        "cliff mid-face should vary organically with buttresses and alcoves (range {:.2} m)",
+        max_mid - min_mid
+    );
+}
+
+#[test]
+fn curved_270_deg_span_cliff_raises_all_along_coil() {
+    // 270-degree right-turning arc around (0, 200) of radius 200 m (like Cinder Corkscrew).
+    // Previously `designed_face_span_along_env` tested `before`/`after` against global
+    // endpoint planes, erasing the interior of any cliff turning more than 90 degrees.
+    let radius = 200.0_f32;
+    let cx = 0.0_f32;
+    let cz = 200.0_f32;
+    let mut samples = Vec::new();
+    let mut span = Vec::new();
+    for deg in 0..=270 {
+        let a = -std::f32::consts::FRAC_PI_2 + (deg as f32).to_radians();
+        let x = cx + radius * a.cos();
+        let z = cz + radius * a.sin();
+        samples.push([x, 40.0, z]);
+        span.push([x, z]);
+    }
+    let mut field = Field::new(&samples, 7);
+    field.use_relief_reach(Theme::builtin().relief, 7, 128.0);
+    let base_y = 40.0 - relief::ROAD_BED_CLEARANCE_M;
+    let mid = samples[samples.len() / 2];
+    let cliff = Cliff {
+        x: mid[0],
+        z: mid[2],
+        dir_x: -1.0,
+        dir_z: 0.0,
+        base_y,
+        slope_y: 0.0,
+        half_length_m: 470.0,
+        cliff_side: 1,
+        toe_m: 7.2,
+        crest_m: 10.5,
+        crest_height_m: 18.0,
+        slope_limit: 20.0,
+        fade_m: 36.0,
+        span_xz: span,
+    };
+    field.set_cliffs(vec![cliff]);
+
+    // Check inside (toward center = rider-right) vs outside (rider-left) at 45°, 135°, 225°.
+    for deg in [45.0_f32, 135.0, 225.0] {
+        let a = -std::f32::consts::FRAC_PI_2 + deg.to_radians();
+        let rx = cx + (radius - 14.0) * a.cos();
+        let rz = cz + (radius - 14.0) * a.sin();
+        let lx = cx + (radius + 14.0) * a.cos();
+        let lz = cz + (radius + 14.0) * a.sin();
+        let y_inside = field.height(rx, rz);
+        let y_outside = field.height(lx, lz);
+        assert!(
+            y_inside > y_outside + 12.0,
+            "270 deg coil cliff at {deg} deg must raise inside ({y_inside:.1}) > outside ({y_outside:.1})"
+        );
+    }
+}

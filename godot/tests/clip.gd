@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BackgroundWindow = preload("res://tests/background_window.gd")
+
 ## Stream raw RGB8 frames from the ride (for ffmpeg).
 ##
 ## User args (after --):
@@ -40,6 +42,7 @@ var _game: Node
 
 func _init() -> void:
 	_read_args()
+	BackgroundWindow.apply()
 	if _raw.is_empty():
 		push_error("--raw is required")
 		quit(1)
@@ -184,6 +187,7 @@ func _write_frame() -> void:
 
 
 func _on_frame() -> void:
+	BackgroundWindow.apply()
 	_seen += 1
 	if _net:
 		if not _setup_done:

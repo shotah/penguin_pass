@@ -1,5 +1,8 @@
 use godot::prelude::*;
-use pp_world::{AnimalSpecies, CrowdClimate, KitOp, KitTile, LandmarkKit, PastureBounds};
+use pp_world::{
+    AnimalSpecies, CrowdClimate, KitOp, KitTile, KitWallAssetMeta, KitWallOpenings, LandmarkKit,
+    PastureBounds,
+};
 
 use crate::world::animals;
 use crate::world::crowds;
@@ -20,6 +23,18 @@ use pp_world::landmark_layout::{
 use super::super::{probe_water_table_crossing_local_z, water_table_shoreline};
 use super::props::site_seed;
 
+struct CatalogKitWallMeta<'a>(&'a crate::assets::Catalog);
+
+impl KitWallAssetMeta for CatalogKitWallMeta<'_> {
+    fn is_door_building(&self, prop_id: &str) -> bool {
+        self.0.is_kit_door_building(prop_id)
+    }
+
+    fn door_corridor_half_width_m(&self, prop_id: &str) -> f32 {
+        self.0.kit_door_corridor_half_width_m(prop_id)
+    }
+}
+
 fn tile_spec(tile: KitTile) -> TileSpec {
     match tile {
         KitTile::Fence => FENCE_TILE,
@@ -37,6 +52,8 @@ fn connect_dir(dir_x: Option<f32>, dir_z: Option<f32>) -> Option<(f32, f32)> {
 }
 
 pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit) {
+    let wall_meta = CatalogKitWallMeta(placer.catalog);
+    let wall_openings = KitWallOpenings::from_kit_with_meta(kit, &wall_meta);
     for op in &kit.ops {
         match op {
             KitOp::StoneWallRun {
@@ -49,6 +66,7 @@ pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit
                 count,
             } => build_stone_wall_run(
                 placer,
+                &wall_openings,
                 name,
                 Vector3::new(*x, *y, *z),
                 *dir_x,
@@ -65,6 +83,7 @@ pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit
                 count,
             } => build_fence_run(
                 placer,
+                &wall_openings,
                 name,
                 Vector3::new(*x, *y, *z),
                 *dir_x,
@@ -76,7 +95,7 @@ pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit
                 cols,
                 rows,
                 gate_col,
-            } => build_fence_pen(placer, name, *cols, *rows, *gate_col),
+            } => build_fence_pen(placer, &wall_openings, name, *cols, *rows, *gate_col),
             KitOp::TiledRun {
                 name,
                 tile,
@@ -88,6 +107,7 @@ pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit
                 count,
             } => build_tiled_run(
                 placer,
+                &wall_openings,
                 name,
                 tile_spec(*tile),
                 Vector3::new(*x, *y, *z),
@@ -307,7 +327,7 @@ pub(crate) fn execute_kit_ops(placer: &mut LandmarkPlacer<'_>, kit: &LandmarkKit
                 x,
                 z_start,
                 z_end,
-            } => build_village_wall_run(placer, name, *x, *z_start, *z_end),
+            } => build_village_wall_run(placer, &wall_openings, name, *x, *z_start, *z_end),
             KitOp::RoadEdgeRoad {
                 name,
                 cobble,
@@ -562,7 +582,26 @@ fn execute_river_watermill(placer: &mut LandmarkPlacer<'_>) {
         -std::f32::consts::FRAC_PI_2,
         1.0,
     );
-    build_stone_wall_run(placer, "Wall", Vector3::new(4.0, 0.0, -6.0), 0.0, 1.0, 3);
+    let wall_meta = CatalogKitWallMeta(placer.catalog);
+    let mut wall_openings = KitWallOpenings::default();
+    wall_openings.push_connect_road(6.0, 0.0, 3.8, None, None);
+    wall_openings.push_door_prop(
+        &wall_meta,
+        "pp_watermill",
+        8.0,
+        0.0,
+        -std::f32::consts::FRAC_PI_2,
+        1.0,
+    );
+    build_stone_wall_run(
+        placer,
+        &wall_openings,
+        "Wall",
+        Vector3::new(4.0, 0.0, -6.0),
+        0.0,
+        1.0,
+        3,
+    );
     manifest_prop(
         placer,
         "Willow",

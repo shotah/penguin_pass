@@ -12,6 +12,8 @@ use crate::types::{PreparedRiver, PreparedWaterKind};
 
 /// Horizontal padding beyond the union of course and river bounds for a flat water table, metres.
 const WATER_TABLE_PAD_M: f32 = 180.0;
+/// Extended horizon water-plane reach for fjord water basins so water meets far fjord walls seamlessly.
+const FJORD_WATER_TABLE_PAD_M: f32 = 2_800.0;
 
 fn water_table_descriptor(course: &Course, field: &Field, water_y: f32) -> Option<PreparedRiver> {
     let mut min_x = f32::INFINITY;
@@ -60,16 +62,16 @@ fn water_table_descriptor(course: &Course, field: &Field, water_y: f32) -> Optio
         return None;
     }
 
+    let pad = if field.has_fjord_basin() || field.has_harbour_basin() {
+        FJORD_WATER_TABLE_PAD_M
+    } else {
+        WATER_TABLE_PAD_M
+    };
     Some(PreparedRiver {
         id: "water_table".to_owned(),
         kind: PreparedWaterKind::WaterTable {
             water_y,
-            bounds_xz: [
-                min_x - WATER_TABLE_PAD_M,
-                max_x + WATER_TABLE_PAD_M,
-                min_z - WATER_TABLE_PAD_M,
-                max_z + WATER_TABLE_PAD_M,
-            ],
+            bounds_xz: [min_x - pad, max_x + pad, min_z - pad, max_z + pad],
             flow_dir: flow_dir.unwrap_or([0.0, 1.0]),
         },
     })

@@ -14,7 +14,8 @@ that into mix levels and stem ids; Godot's `SoundPlayer` loads each bed loop
 from `res://assets/sfx/<id>.ogg` (the id has no `.ogg` suffix in JSON).
 
 World sources play through `AudioStreamPlayer3D`: the running-water loop,
-the crowd bed, crowd cheers and applause, and the alpine cowbell. One stream
+the crowd bed, crowd cheers and applause, the alpine cowbell, and tropical
+jungle bird calls. One stream
 player follows the nearest water point each tick (crossing midpoint or
 `Field::river_edge_distance_m` edge). The crowd bed follows the nearest
 roadside cluster or finish-arch cue already used for crowd proximity. Bike
@@ -25,8 +26,9 @@ ducking, and the volume sliders; Godot pans those world sources. An
 chase, handlebar, drone, and helicopter hear from that view.
 
 `audio.ambience` picks the mix profile. `desert` uses the dry-wind and
-insect layout. `tropical` uses the same two-loop birds-and-breeze layout as
-`alpine`, but does not schedule the cowbell one-shot. Any other id
+insect layout. `tropical` uses a humid canopy-and-wildlife two-loop layout,
+suppresses the cowbell, and schedules periodic tropical bird calls
+(`jungle-bird.ogg`). Any other id
 (including `alpine`) uses the alpine profile with cowbell. `wind_loop` and
 `extra_loop` pick the two looping stems. On alpine and tropical profiles,
 `wind_loop` drives the open breeze layer and `extra_loop` drives the birds
@@ -37,11 +39,9 @@ changes.
 
 Shipped `alpine.json` and `desert.json` still use the same stem ids as
 before (`alpine-breeze` with `alpine-birds`, and `desert-wind` with
-`desert-insects`). `farmland.json` and `jungle.json` still point at the alpine
-profile and those alpine stems until theme wiring switches jungle to
-`audio.ambience` `tropical` with `jungle-canopy` and `jungle-wildlife`. The
-tropical bed defaults and those clip files are in the tree; see
-[assets.md](assets.md).
+`desert-insects`). `jungle.json` uses `audio.ambience` `tropical` with
+`jungle-canopy` and `jungle-wildlife`, and `farmland.json` keeps the alpine
+profile. See [assets.md](assets.md).
 
 Alpine-profile rides get birds and a light breeze. The breeze gets louder with
 height and with a steeper grade. Every so often a cowbell is scheduled as a
@@ -58,12 +58,17 @@ A roadside crowd layer (`crowd-ambience.ogg`) fades in within 54 m of any
 roadside spectator cluster or segment finish arch (full level within 16 m) on
 the `Ambient` bus, ducking on pause and menus. Entering close range while
 riding triggers alternating cheer and applause one-shots (`crowd-cheer.ogg`,
-`crowd-applause.ogg`) on a 12-second cooldown, and finishing a segment or lap
-adds a celebratory cheer alongside the stinger.
+`crowd-applause.ogg`) on a 12-second cooldown. Finishing a segment or lap
+adds a celebratory roadside cheer alongside the finish stinger. Storing a
+segment, lap, climb, or sprint personal record instead plays the record sting
+with `pr-fanfare.ogg` and `pr-applause.ogg` on the effects bus (no roadside
+cheer on that finish).
 
-Tropical-profile rides mix the same breeze and bed loops as alpine, with
-theme-chosen stems (for example humid canopy air plus wildlife). No cowbell
-is scheduled.
+Tropical-profile rides mix humid canopy air (`jungle-canopy.ogg`) and
+wildlife (`jungle-wildlife.ogg`) with a fuller low-elevation canopy bed than
+alpine, omit the cowbell, and schedule periodic spatialized bird-call
+excerpts from `jungle-bird.ogg` on the `Ambient` bus (every 14–28 s with
+slight pitch and alternating canopy panning).
 
 Desert-profile rides get a drier wind loop and a bed of cicadas with crickets
 under them. No scheduled desert one-shot ships yet. Commons hawk calls were

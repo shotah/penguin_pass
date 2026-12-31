@@ -8,6 +8,7 @@
 
 pub mod arcade;
 pub mod camera;
+pub mod celebrate;
 pub mod console;
 pub mod controllers;
 pub mod cursor;

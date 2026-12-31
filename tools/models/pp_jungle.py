@@ -718,6 +718,239 @@ def _add_smooth_umbrella_cushion(
     bm_t.free()
 
 
+def _add_kapok_umbrella_plate(
+    bm_out: bmesh.types.BMesh,
+    uv_layer,
+    col_layer,
+    center: Vector,
+    radii_xy: tuple[float, float],
+    h_top: float,
+    h_bot: float,
+    z_range: tuple[float, float],
+    tone_bias: float,
+    seed: float,
+    tilt_dir: Vector | None = None,
+    tilt_rad: float = 0.0,
+    n_rad: int = 12,
+    lobe_strength: float = 1.0,
+    sharp_edges_out: list[bmesh.types.BMEdge] | None = None,
+) -> None:
+    """Sculpted flat-topped polygonal rainforest kapok umbrella plate with crisp rim bevels.
+
+    Builds a closed watertight outward-wound plate with:
+    - Broad planar sunlit top deck (#6BA346 olive-lime) with subtle sculptural crown pitch
+    - Crisp beveled upper shoulder & proud outer overhang rim fascia
+    - Gently vaulted/tucked cool-shaded underside (#234B38 deep rainforest jade)
+    - Selective sharp creases along rim/deck bevel rings + bold radial fold breaks (~36 deg)
+    """
+    rx, ry = radii_xy
+    p1 = hash1(seed, 1.3) * math.tau
+    p2 = hash1(seed, 2.7) * math.tau
+    p3 = hash1(seed, 3.9) * math.tau
+    p4 = hash1(seed, 5.1) * math.tau
+    p5 = hash1(seed, 6.7) * math.tau
+    phase_rot = hash1(seed, 9.1) * (math.tau / max(n_rad, 1))
+
+    rot_mat = Matrix.Identity(3)
+    if tilt_dir is not None and abs(tilt_rad) > 1e-4:
+        d_xy = Vector((tilt_dir.x, tilt_dir.y, 0.0))
+        if d_xy.length_squared > 1e-6:
+            d_xy.normalize()
+            axis = Vector((-d_xy.y, d_xy.x, 0.0))
+            rot_mat = Matrix.Rotation(tilt_rad, 3, axis)
+
+    def _to_world(local: Vector) -> Vector:
+        return center + (rot_mat @ local)
+
+    # Precompute angular lobe & crown modulation per radial column (aligned columns -> crisp facet planes)
+    angs: list[float] = []
+    lobes: list[float] = []
+    rim_waves: list[float] = []
+    deck_steps: list[float] = []
+    for si in range(n_rad):
+        ang = phase_rot + (si / n_rad) * math.tau
+        lobe = 1.0 + lobe_strength * (
+            0.125 * math.sin(ang * 2.0 + p1)
+            + 0.110 * math.cos(ang * 3.0 + p2)
+            + 0.065 * math.sin(ang * 4.0 + p3)
+            + 0.045 * math.cos(ang * 5.0 + p4)
+        )
+        lobe = max(0.82, min(1.16, lobe))
+        rim_w = 0.075 * math.sin(ang * 3.0 + p2) + 0.050 * math.cos(ang * 4.0 + p3)
+        deck_s = 0.065 * math.cos(ang * 3.0 + p4) + 0.040 * math.sin(ang * 2.0 + p5)
+        angs.append(ang)
+        lobes.append(lobe)
+        rim_waves.append(rim_w)
+        deck_steps.append(deck_s)
+
+    # 5 architectural latitude rings + tucked bottom hub + top hub
+    # Ring 0: underside soffit fold | Ring 1: lower rim lip [sharp] | Ring 2: outer shoulder [sharp]
+    # Ring 3: tabletop bevel lip [sharp] | Ring 4: inner flat sunlit tabletop shelf
+    v_bot = bm_out.verts.new(_to_world(Vector((0.0, 0.0, -h_bot * 0.44))))
+    v_top = bm_out.verts.new(_to_world(Vector((0.0, 0.0, h_top * 1.00))))
+    rings: list[list[bmesh.types.BMVert]] = [[] for _ in range(5)]
+    for si in range(n_rad):
+        ca, sa = math.cos(angs[si]), math.sin(angs[si])
+        lb = lobes[si]
+        rw = rim_waves[si]
+        ds = deck_steps[si]
+        specs = (
+            (0.52 * lb, -h_bot * (0.86 + 0.08 * rw)),   # Ring 0: vaulted underside soffit
+            (0.95 * lb, -h_bot * (0.34 - 0.14 * rw)),   # Ring 1: lower overhang rim lip
+            (1.00 * lb, h_top * (0.24 + 0.10 * rw)),    # Ring 2: outer overhang upper shoulder
+            (0.68 * lb, h_top * (0.86 + 0.07 * ds)),    # Ring 3: tabletop bevel edge (bold 38-45 deg shoulder)
+            (0.34 * lb, h_top * (0.96 + 0.04 * ds)),    # Ring 4: inner flat sunlit deck
+        )
+        for ri, (rf, z_loc) in enumerate(specs):
+            rings[ri].append(bm_out.verts.new(_to_world(Vector((ca * rx * rf, sa * ry * rf, z_loc)))))
+
+    z0, z1 = z_range
+    sun_dir = Vector((0.40, -0.34, 0.85)).normalized()
+    plate_faces: list[bmesh.types.BMFace] = []
+
+    def _zone_uv_col(
+        wp: Vector, fn: Vector, zone: int, zone_t: float
+    ) -> tuple[tuple[float, float], tuple[float, float, float, float]]:
+        gh = clamp01((wp.z - z0) / max(z1 - z0, 0.5))
+        sb = clamp01(fn.dot(sun_dir) * 0.5 + 0.5)
+        macro = 0.03 * math.sin(wp.x * 0.48 + wp.y * 0.36) * math.cos(wp.y * 0.42 - wp.z * 0.28)
+        u = 0.5 + (wp.x * 0.085 + wp.y * 0.055)
+        if zone == 0:
+            # Vaulted shaded underside -> deep cool rainforest jade (#234B38 target, linear COLOR_0 >= 0.29)
+            vv = clamp01(lerp(0.07, 0.23, zone_t) + macro)
+            lit = clamp01(0.16 * gh + 0.26 * sb + 0.14 * zone_t + tone_bias * 0.50)
+            col = safe_vcol(
+                lerp(0.41, 0.54, lit),
+                lerp(0.59, 0.72, lit),
+                lerp(0.67, 0.76, lit),
+                min_luma=0.57,
+                max_luma=0.72,
+            )
+        elif zone == 1:
+            # Outer overhang rim fascia -> crisp directional mid-deep emerald band
+            vv = clamp01(lerp(0.30, 0.54, 0.35 * zone_t + 0.65 * sb) + macro)
+            lit = clamp01(0.22 * gh + 0.56 * sb + 0.10 + tone_bias * 0.65)
+            col = safe_vcol(
+                lerp(0.52, 0.80, lit),
+                lerp(0.69, 0.88, lit),
+                lerp(0.70, 0.76, lit),
+                min_luma=0.61,
+                max_luma=0.84,
+            )
+        elif zone == 2:
+            # Upper bevel shoulder -> crisp sunlit graphic bevel plane
+            vv = clamp01(lerp(0.58, 0.82, 0.40 * gh + 0.60 * sb) + macro)
+            lit = clamp01(0.28 * gh + 0.56 * sb + 0.14 + tone_bias * 0.85)
+            col = safe_vcol(
+                lerp(0.68, 0.93, lit),
+                lerp(0.80, 0.96, lit),
+                lerp(0.76, 0.86, lit),
+                min_luma=0.70,
+                max_luma=0.91,
+            )
+        else:
+            # Flat sunlit tabletop deck -> warm sunlit olive-lime (#6BA346 target)
+            vv = clamp01(lerp(0.78, 0.96, 0.46 * gh + 0.34 * sb + 0.20 * zone_t) + macro)
+            lit = clamp01(0.42 * gh + 0.36 * sb + 0.22 + tone_bias)
+            col = safe_vcol(
+                lerp(0.80, 0.95, lit),
+                lerp(0.88, 0.98, lit),
+                lerp(0.82, 0.90, lit),
+                min_luma=0.80,
+                max_luma=0.94,
+            )
+        return (u, vv), col
+
+    def _emit_plate_face(
+        verts: tuple[bmesh.types.BMVert, ...],
+        exp_out: Vector,
+        zone: int,
+        zone_ts: tuple[float, ...],
+    ) -> bmesh.types.BMFace:
+        # Compute clean geometric normal oriented outward so per-zone lighting breaks crisply at creases
+        e1 = verts[1].co - verts[0].co
+        e2 = verts[2].co - verts[0].co
+        fn = e1.cross(e2)
+        if fn.length_squared < 1e-10:
+            fn = exp_out.normalized()
+        else:
+            fn.normalize()
+            if fn.dot(exp_out) < 0.0:
+                fn = -fn
+        uvs, cols = [], []
+        for v, zt in zip(verts, zone_ts):
+            uv_p, col_p = _zone_uv_col(v.co, fn, zone, zt)
+            uvs.append(uv_p)
+            cols.append(col_p)
+        f = _add_face_outward(bm_out, verts, fn, 1, uv_layer, col_layer, tuple(uvs), tuple(cols), smooth=False)
+        f.normal_update()
+        plate_faces.append(f)
+        return f
+
+    # Bottom vaulted soffit fan (v_bot -> Ring 0): outward points downward
+    down_vec = rot_mat @ Vector((0.0, 0.0, -1.0))
+    up_vec = rot_mat @ Vector((0.0, 0.0, 1.0))
+    for si in range(n_rad):
+        sj = (si + 1) % n_rad
+        _emit_plate_face((v_bot, rings[0][sj], rings[0][si]), down_vec, zone=0, zone_ts=(0.0, 0.55, 0.55))
+
+    # 4 quad bands around the umbrella profile
+    band_cfg = (
+        (0, 1, 0, (0.55, 0.55, 1.0, 1.0)),  # Ring 0 -> Ring 1: underside soffit
+        (1, 2, 1, (0.0, 0.0, 1.0, 1.0)),    # Ring 1 -> Ring 2: outer rim fascia
+        (2, 3, 2, (0.0, 0.0, 1.0, 1.0)),    # Ring 2 -> Ring 3: upper bevel shoulder
+        (3, 4, 3, (0.25, 0.25, 0.78, 0.78)),  # Ring 3 -> Ring 4: outer flat sunlit deck
+    )
+    for r_lo, r_hi, z_id, z_ts in band_cfg:
+        ra, rb = rings[r_lo], rings[r_hi]
+        for si in range(n_rad):
+            sj = (si + 1) % n_rad
+            v0, v1, v2, v3 = ra[si], ra[sj], rb[sj], rb[si]
+            mid = (v0.co + v1.co + v2.co + v3.co) * 0.25
+            rad_out = (mid - center)
+            rad_out.z = 0.0
+            if z_id == 0:
+                exp = down_vec * 0.85 + rad_out.normalized() * 0.15 if rad_out.length_squared > 1e-6 else down_vec
+            elif z_id == 1:
+                exp = rad_out.normalized() if rad_out.length_squared > 1e-6 else up_vec
+            elif z_id == 2:
+                exp = (rad_out.normalized() * 0.65 + up_vec * 0.76).normalized() if rad_out.length_squared > 1e-6 else up_vec
+            else:
+                exp = up_vec
+            _emit_plate_face((v0, v1, v2, v3), exp, zone=z_id, zone_ts=z_ts)
+
+    # Top inner flat sunlit tabletop fan (Ring 4 -> v_top)
+    for si in range(n_rad):
+        sj = (si + 1) % n_rad
+        _emit_plate_face((rings[4][si], rings[4][sj], v_top), up_vec, zone=3, zone_ts=(0.78, 0.78, 1.0))
+
+    # Selective sharp creases: horizontal rim & tabletop bevel rings + radial fold breaks >= 36 deg
+    if sharp_edges_out is not None:
+        # Crisp horizontal architectural crease rings (Ring 1 lower lip, Ring 2 outer shoulder, Ring 3 deck lip)
+        for ri in (1, 2, 3):
+            ring = rings[ri]
+            for si in range(n_rad):
+                sj = (si + 1) % n_rad
+                e = bm_out.edges.get((ring[si], ring[sj]))
+                if e is not None:
+                    sharp_edges_out.append(e)
+        # Selective radial crease breaks where adjacent faceted lobe planes meet at >= 36 deg
+        # (plus bold lobe promontory/bay ridges on the outer fascia & shoulder >= 24 deg)
+        crease_rad = math.radians(36.0)
+        rim_crease_rad = math.radians(24.0)
+        for ri in range(4):
+            ra, rb = rings[ri], rings[ri + 1]
+            thresh = rim_crease_rad if ri in (1, 2) else crease_rad
+            for si in range(n_rad):
+                e = bm_out.edges.get((ra[si], rb[si]))
+                if e is not None and len(e.link_faces) == 2:
+                    f0, f1 = e.link_faces[0], e.link_faces[1]
+                    if f0.normal.length_squared > 1e-8 and f1.normal.length_squared > 1e-8:
+                        if f0.normal.angle(f1.normal) >= thresh:
+                            sharp_edges_out.append(e)
+
+
+
 def _add_leaf_cushion(
     bm_out: bmesh.types.BMesh,
     uv_layer,
@@ -1327,12 +1560,12 @@ def build_jungle_1_kapok(bark_mat, leaf_mat) -> tuple[bpy.types.Object, float]:
         )
         branch_tips.append((f"fork_{li}", fp2))
 
-    # Central emergent crown leader (rising deeply into Mass 1 & Mass 2) + twin steeply tucked apex forks
+    # Central emergent crown leader (rising cleanly through M1 into emergent upper umbrella S1) + twin apex forks
     leader_pts = [
         Vector((0.04, 0.06, 14.10)),
-        Vector((0.22, 0.20, 15.85)),
-        Vector((0.46, 0.34, 17.45)),
-        Vector((0.68, 0.45, 18.75)),
+        Vector((0.22, 0.20, 16.05)),
+        Vector((0.48, 0.36, 18.10)),
+        Vector((0.68, 0.52, 20.25)),
     ]
     _add_tube(
         bm, uv, col, leader_pts, [0.38, 0.31, 0.23, 0.15],
@@ -1341,7 +1574,7 @@ def build_jungle_1_kapok(bark_mat, leaf_mat) -> tuple[bpy.types.Object, float]:
         uv_v_scale=0.38, smooth=True, max_luma=0.90,
     )
     branch_tips.append(("leader", leader_pts[-1]))
-    for fi, (ang, reach, dz) in enumerate(((2.55, 1.85, 1.95), (5.70, 1.75, 1.80))):
+    for fi, (ang, reach, dz) in enumerate(((2.55, 1.85, 2.55), (5.70, 1.75, 2.50))):
         fd = Vector((math.cos(ang), math.sin(ang), 0.0))
         ap0 = leader_pts[1]
         ap1 = ap0 + fd * (reach * 0.52) + Vector((0.0, 0.0, dz * 0.55))
@@ -1454,51 +1687,49 @@ def build_jungle_1_kapok(bark_mat, leaf_mat) -> tuple[bpy.types.Object, float]:
         uv_v_scale=0.45, smooth=True, max_luma=0.88,
     )
 
-    # 5) Unified sculpted multi-tier emergent rainforest umbrella crown:
-    #    3 broad unified umbrella masses + 4 deeply fused billowing shoulder/crest clouds (7 merged volumes total)
-    #    with fuller undulating undersides (umbrella_flat 0.76-0.84) and 18-26 radial rim segments so the crown
-    #    reads as cohesive sculpted rainforest umbrella masses — NOT 14 separate flat-bottomed flying saucers.
-    #    Tuple: (center, (rx, ry, rz), tone_bias, tilt_rad, n_rad, n_rings, u_flat, s_flare, d_arch, lobe_s, c_arch)
-    puffs = [
-        # Mass 1 — Broad central main rainforest umbrella cloud (26-seg × 6-ring, full undulating underside)
-        (Vector((-0.45, 0.30, 16.95)), (7.65, 6.75, 2.35), 0.04, 0.04, 26, 6, 0.78, 0.08, 1.04, 1.05, 0.10),
+    # 5) Sculpted, multi-tiered, flat-topped tropical umbrella plates (9 architectural plates across 3 height tiers):
+    #    Broad flat sunlit decks (#6BA346), crisp beveled overhang rims, vaulted shaded undersides (#234B38),
+    #    and staggered heights so dark-bark cathedral boughs & tier steps breathe visibly between plates.
+    #    Tuple: (center, (rx, ry), h_top, h_bot, tone_bias, tilt_rad, n_rad, lobe_strength)
+    plates = [
+        # Tier 1 — Lower cantilevered sub-canopy umbrella plates fanning over limbs 3, 5, 4, 2, 0, 1
+        (Vector((-4.40, -1.05, 16.60)), (3.85, 3.25), 1.25, 0.72, -0.06, 0.05, 12, 0.95),  # L3: lowest left wing
+        (Vector((2.90, -3.50, 16.85)), (3.75, 3.15), 1.22, 0.72, -0.05, 0.05, 12, 0.95),   # L5: lowest right-front
+        (Vector((-1.15, -4.55, 17.25)), (3.85, 3.20), 1.25, 0.72, -0.03, 0.05, 12, 0.95),  # L4: mid-front shelf
+        (Vector((-3.85, 3.80, 17.50)), (4.10, 3.45), 1.28, 0.74, -0.02, 0.05, 12, 0.98),   # L2: wide back-left wing
+        (Vector((4.95, 1.15, 17.85)), (4.05, 3.40), 1.30, 0.74, 0.00, 0.05, 12, 0.98),     # L0: proud right terrace
+        (Vector((1.55, 4.40, 18.25)), (3.85, 3.25), 1.28, 0.74, 0.02, 0.04, 12, 0.95),     # L1: high back-right terrace
 
-        # Mass 2 — High offset emergent sunlit summit crown rising seamlessly from Mass 1 (22-seg × 6-ring, ~20.9 m peak)
-        (Vector((1.05, 0.70, 18.70)), (5.30, 4.65, 2.15), 0.14, 0.05, 22, 6, 0.76, 0.07, 1.08, 0.95, 0.00),
+        # Tier 2 — Broad central hero flat-topped kapok umbrella deck spanning upper crown forks
+        (Vector((-0.15, 0.35, 18.65)), (6.40, 5.65), 1.55, 0.92, 0.04, 0.03, 16, 1.02),    # M1: hero main parasol
 
-        # Mass 3 — Stepped lower cantilevered sub-canopy umbrella mass over limbs 3 & 4 (20-seg × 5-ring)
-        (Vector((-3.85, -2.35, 15.45)), (4.65, 4.05, 1.95), -0.04, 0.08, 20, 5, 0.82, 0.09, 1.02, 0.95, 0.00),
-
-        # 4 Deeply merged organic cloud billows (50-65% embedded inside Masses 1-3 for rich asymmetric silhouette)
-        (Vector((4.35, -2.00, 15.85)), (4.25, 3.65, 1.85), 0.01, 0.08, 18, 5, 0.82, 0.09, 1.02, 0.92, 0.00),
-        (Vector((-2.50, 1.90, 18.05)), (3.85, 3.45, 1.85), 0.08, 0.06, 18, 5, 0.78, 0.08, 1.06, 0.90, 0.00),
-        (Vector((2.65, 3.90, 17.30)), (3.90, 3.45, 1.85), 0.06, 0.07, 18, 5, 0.80, 0.08, 1.04, 0.90, 0.00),
-        (Vector((-4.95, 3.05, 16.40)), (3.90, 3.40, 1.85), -0.01, 0.08, 18, 5, 0.80, 0.09, 1.02, 0.92, 0.00),
+        # Tier 3 — Emergent stepped upper summit umbrella + offset sunlit crown crest (~22.4 m peak, seated cleanly)
+        (Vector((0.75, 0.75, 20.15)), (4.60, 4.00), 1.38, 0.68, 0.08, 0.03, 14, 0.98),     # S1: emergent 2nd story
+        (Vector((-0.55, 1.15, 21.35)), (2.85, 2.45), 1.05, 0.52, 0.12, 0.03, 12, 0.90),    # S2: sunlit summit cap
     ]
 
-    # Verify every primary bough, secondary fork, and apex tip is tucked strictly DEEP inside canopy volume
+    # Verify every primary bough, secondary fork, leader, and apex tip sits strictly inside a plate's solid interior
     for label, pt in branch_tips:
         best_d2 = math.inf
-        for ctr, (rx, ry, rz), _, _, _, _, u_flat, *_ in puffs:
-            dx = (pt.x - ctr.x) / (rx * 0.82)
-            dy = (pt.y - ctr.y) / (ry * 0.82)
-            dz = (pt.z - ctr.z) / (rz * (u_flat * 0.65 if pt.z < ctr.z else 0.85))
-            best_d2 = min(best_d2, dx * dx + dy * dy + dz * dz)
-        assert best_d2 <= 1.0, f"pp_jungle_1 branch tip {label} at {pt} too close to canopy edge (d2={best_d2:.3f})"
+        for ctr, (rx, ry), h_top, h_bot, *_ in plates:
+            dx = (pt.x - ctr.x) / (rx * 0.78)
+            dy = (pt.y - ctr.y) / (ry * 0.78)
+            r2 = dx * dx + dy * dy
+            z_span = (h_bot * 0.56) if pt.z < ctr.z else (h_top * 0.78)
+            dz = (pt.z - ctr.z) / max(z_span, 0.15)
+            best_d2 = min(best_d2, r2 + dz * dz)
+        assert best_d2 <= 1.0, f"pp_jungle_1 branch tip {label} at {pt} too close to canopy plate edge (d2={best_d2:.3f})"
 
-    z0 = min(c.z - r[2] for c, r, *_ in puffs)
-    z1 = max(c.z + r[2] for c, r, *_ in puffs)
-    cr = max(math.hypot(c.x, c.y) + max(r[0], r[1]) for c, r, *_ in puffs)
-    for pi, (ctr, rads, tb, tilt, n_rad, n_rings, u_flat, s_flare, d_arch, lobe_s, c_arch) in enumerate(puffs):
+    z0 = min(c.z - hb for c, _, _, hb, *_ in plates)
+    z1 = max(c.z + ht for c, _, ht, *_ in plates)
+    for pi, (ctr, rads_xy, h_top, h_bot, tb, tilt, n_rad, lobe_s) in enumerate(plates):
         tdir = Vector((ctr.x, ctr.y, 0.0))
-        _add_smooth_umbrella_cushion(
-            bm, uv, col, ctr, rads, (0.0, 0.0), cr, (z0, z1),
-            tone_bias=tb, seed=501.0 + pi * 37.0,
+        _add_kapok_umbrella_plate(
+            bm, uv, col, ctr, rads_xy, h_top=h_top, h_bot=h_bot,
+            z_range=(z0, z1), tone_bias=tb, seed=501.0 + pi * 37.0,
             tilt_dir=tdir if tdir.length > 0.5 else None,
-            tilt_rad=tilt, umbrella_flat=u_flat,
-            n_rad=n_rad, n_rings=n_rings,
-            shoulder_flare=s_flare, dome_arch=d_arch,
-            lobe_strength=lobe_s, center_arch=c_arch,
+            tilt_rad=tilt, n_rad=n_rad, lobe_strength=lobe_s,
+            sharp_edges_out=sharp_edges,
         )
 
     return _finalize_obj("pp_jungle_1", bm, bark_mat, leaf_mat, sharp_edges=sharp_edges), root_depth
@@ -2040,55 +2271,51 @@ def build_jungle_3_banyan(bark_mat, leaf_mat) -> tuple[bpy.types.Object, float]:
             uv_v_scale=0.42, smooth=True, sharp_edges_out=sharp_edges, max_luma=0.90,
         )
 
-    # 5) Varied multi-scale high-resolution smooth-shaded organic canopy masses (10 masses — ZERO stacked discs!)
-    #    Every mass uses n_rings >= 5 (6 on hero domes), n_rad = 14..20, and clamp_v=True so jungle_foliage.png
-    #    never wraps its vertical V gradient across the dome, giving velvety emerald-to-jade continuous crowns
-    #    and a vaulted central underside exposing the gnarled primary + secondary limb cathedral.
-    # Tuple: (center, (rx, ry, rz), tone_bias, tilt_rad, n_rad, n_rings, u_flat, s_flare, d_arch, lobe_s, c_arch)
-    puffs = [
-        # Hero asymmetric summit dome (~10.4 m peak, velvety 20x6 rounded crown)
-        (Vector((0.55, 0.35, 8.40)), (3.35, 3.00, 1.98), 0.05, 0.04, 20, 6, 0.84, 0.06, 1.08, 1.10, 0.00),
-        # Broad vaulted main central canopy body (arches cleanly over central bough forks)
-        (Vector((-0.65, -0.25, 7.65)), (3.55, 3.15, 1.82), 0.02, 0.05, 20, 5, 0.78, 0.07, 1.06, 1.08, 0.18),
-        # Large cantilevered west-arm cascade cloud over Bough 2 & west prop pillars
-        (Vector((-3.50, 1.75, 6.85)), (2.82, 2.48, 1.58), -0.02, 0.12, 18, 5, 0.84, 0.07, 1.05, 1.10, 0.00),
+    # 5) Sculpted, multi-tiered, flat-topped banyan umbrella plates (10 interlocking architectural plates):
+    #    Broader, lower-slung spreading perimeter plates hugging the gnarled aerial-root boughs,
+    #    with crisp beveled rim creases (~36-41 deg), flat sunlit olive-lime decks (#6BA346),
+    #    deep cool rainforest jade undersides (#234B38), and visible gnarled branch gaps between tiers.
+    #    Tuple: (center, (rx, ry), h_top, h_bot, tone_bias, tilt_rad, n_rad, lobe_strength)
+    plates = [
+        # Tier 1 — Broad, low-sweeping spreading banyan perimeter wings over boughs 0..4 & secondary limbs
+        (Vector((-3.60, 0.55, 6.28)), (2.65, 2.20), 1.00, 0.58, -0.07, 0.08, 10, 0.96),   # W1: lowest west-front cascade
+        (Vector((-3.30, 2.35, 6.86)), (2.95, 2.50), 1.12, 0.62, -0.04, 0.07, 12, 1.00),   # W2: wide cantilevered west wing
+        (Vector((-2.75, -2.05, 6.96)), (2.95, 2.48), 1.12, 0.62, -0.05, 0.07, 12, 0.98),  # SW: front-left spreading arm
+        (Vector((3.48, 0.65, 7.12)), (3.00, 2.70), 1.16, 0.66, -0.02, 0.06, 12, 0.98),    # E:  broad east sweeping terrace
+        (Vector((2.00, -2.80, 7.42)), (2.90, 2.45), 1.10, 0.62, -0.01, 0.06, 12, 0.96),   # SE: front-right rising terrace
+        (Vector((-1.32, 3.02, 7.52)), (2.55, 2.20), 1.00, 0.58, -0.01, 0.06, 10, 0.95),   # NW: mid-back-left interlocking wing
+        (Vector((0.78, 3.05, 7.96)), (2.90, 2.48), 1.10, 0.64, 0.02, 0.05, 12, 0.96),     # N:  proud ascending back terrace
 
-        # 4 Medium varied billowing bough masses (staggered heights, scales & outward tilts)
-        (Vector((3.30, 0.88, 7.35)), (2.55, 2.28, 1.55), 0.02, 0.10, 16, 5, 0.84, 0.06, 1.08, 1.08, 0.00),
-        (Vector((1.12, 2.90, 8.10)), (2.38, 2.18, 1.62), 0.04, 0.06, 16, 5, 0.86, 0.06, 1.08, 1.06, 0.00),
-        (Vector((-2.55, -2.35, 7.15)), (2.48, 2.22, 1.52), -0.01, 0.11, 16, 5, 0.82, 0.07, 1.06, 1.08, 0.00),
-        (Vector((2.05, -2.65, 7.58)), (2.38, 2.12, 1.52), 0.02, 0.09, 16, 5, 0.84, 0.06, 1.08, 1.06, 0.00),
+        # Tier 2 — Broad spreading central banyan hero parasol arching over the gnarled cathedral forks
+        (Vector((-0.60, -0.18, 8.18)), (4.20, 3.68), 1.48, 0.74, 0.03, 0.03, 14, 1.02),   # M1: hero spreading main deck
 
-        # 3 Smaller sculptural multi-scale accent puffs (offset sunlit crest, drooping west lip, mid-back lobe)
-        (Vector((1.55, 0.95, 8.95)), (2.00, 1.80, 1.28), 0.06, 0.05, 14, 6, 0.86, 0.05, 1.06, 1.04, 0.00),
-        (Vector((-4.20, 0.12, 6.28)), (1.82, 1.60, 1.22), -0.03, 0.15, 14, 5, 0.86, 0.06, 1.04, 1.08, 0.00),
-        (Vector((-1.48, 3.00, 7.45)), (1.94, 1.72, 1.32), 0.00, 0.09, 14, 5, 0.85, 0.06, 1.06, 1.06, 0.00),
+        # Tier 3 — Stepped asymmetric upper banyan terrace + offset sunlit summit cap (~11.0 m peak)
+        (Vector((0.82, 0.52, 9.22)), (3.30, 2.85), 1.24, 0.58, 0.07, 0.03, 12, 0.98),     # S1: emergent upper-east terrace
+        (Vector((-0.18, 0.80, 10.16)), (2.05, 1.78), 0.88, 0.44, 0.12, 0.03, 10, 0.92),   # S2: sunlit summit cap
     ]
 
-    # Verify every primary bough tip, secondary limb tip, and leader tip sits strictly inside canopy volume
+    # Verify every primary bough tip, secondary limb tip, and leader tip sits strictly inside a plate's interior
     for label, pt in branch_tips:
         best_d2 = math.inf
-        for ctr, (rx, ry, rz), _, _, _, _, u_flat, *_ in puffs:
-            dx = (pt.x - ctr.x) / (rx * 0.86)
-            dy = (pt.y - ctr.y) / (ry * 0.86)
-            dz = (pt.z - ctr.z) / (rz * (u_flat * 0.72 if pt.z < ctr.z else 0.88))
-            best_d2 = min(best_d2, dx * dx + dy * dy + dz * dz)
-        assert best_d2 <= 1.0, f"pp_jungle_3 branch tip {label} at {pt} too close to canopy edge (d2={best_d2:.3f})"
+        for ctr, (rx, ry), h_top, h_bot, *_ in plates:
+            dx = (pt.x - ctr.x) / (rx * 0.78)
+            dy = (pt.y - ctr.y) / (ry * 0.78)
+            r2 = dx * dx + dy * dy
+            z_span = (h_bot * 0.56) if pt.z < ctr.z else (h_top * 0.78)
+            dz = (pt.z - ctr.z) / max(z_span, 0.15)
+            best_d2 = min(best_d2, r2 + dz * dz)
+        assert best_d2 <= 1.0, f"pp_jungle_3 branch tip {label} at {pt} too close to canopy plate edge (d2={best_d2:.3f})"
 
-    z0 = min(c.z - r[2] for c, r, *_ in puffs)
-    z1 = max(c.z + r[2] for c, r, *_ in puffs)
-    cr = max(math.hypot(c.x, c.y) + max(r[0], r[1]) for c, r, *_ in puffs)
-    for pi, (ctr, rads, tb, tilt, n_rad, n_rings, u_flat, s_flare, d_arch, lobe_s, c_arch) in enumerate(puffs):
+    z0 = min(c.z - hb for c, _, _, hb, *_ in plates)
+    z1 = max(c.z + ht for c, _, ht, *_ in plates)
+    for pi, (ctr, rads_xy, h_top, h_bot, tb, tilt, n_rad, lobe_s) in enumerate(plates):
         tdir = Vector((ctr.x, ctr.y, 0.0))
-        _add_smooth_umbrella_cushion(
-            bm, uv, col, ctr, rads, (0.0, 0.0), cr, (z0, z1),
-            tone_bias=tb, seed=601.0 + pi * 41.0,
+        _add_kapok_umbrella_plate(
+            bm, uv, col, ctr, rads_xy, h_top=h_top, h_bot=h_bot,
+            z_range=(z0, z1), tone_bias=tb, seed=601.0 + pi * 41.0,
             tilt_dir=tdir if tdir.length > 0.5 else None,
-            tilt_rad=tilt, umbrella_flat=u_flat,
-            n_rad=n_rad, n_rings=n_rings,
-            shoulder_flare=s_flare, dome_arch=d_arch,
-            lobe_strength=lobe_s, center_arch=c_arch,
-            clamp_v=True,
+            tilt_rad=tilt, n_rad=n_rad, lobe_strength=lobe_s,
+            sharp_edges_out=sharp_edges,
         )
 
     return _finalize_obj("pp_jungle_3", bm, bark_mat, leaf_mat, sharp_edges=sharp_edges), root_depth

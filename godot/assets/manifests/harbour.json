@@ -1,0 +1,340 @@
+{
+  "assets": [
+    {
+      "id": "pp_harbour_warehouse",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_harbour_warehouse.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6592,
+      "height_m": 15.2,
+      "footprint_radius_m": 11.184,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -9.0,
+        -1.8,
+        -8.92
+      ],
+      "aabb_size_m": [
+        18.0,
+        15.2,
+        19.42
+      ],
+      "surfaces": [
+        {
+          "material": "Harbour_Plaster",
+          "triangles": 876,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Quay",
+          "triangles": 1524,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Timber",
+          "triangles": 1988,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Roof",
+          "triangles": 1052,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Iron",
+          "triangles": 1092,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Glass",
+          "triangles": 60,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Working coastal limewash-plaster harbour warehouse (+13.4 m ridge, granite quoins & belt course, timber gables, raised loading dock & street entrance landing decks with buried sub-stairs to -1.8 m). tools/models/pp_harbour_warehouse.py."
+    },
+    {
+      "id": "pp_harbour_crane",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_harbour_crane.gltf",
+      "license": "CC0-1.0",
+      "triangles": 5876,
+      "height_m": 30.5,
+      "footprint_radius_m": 8.777,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.38,
+        -2.0,
+        -8.02
+      ],
+      "aabb_size_m": [
+        6.76,
+        30.5,
+        16.12
+      ],
+      "surfaces": [
+        {
+          "material": "Harbour_Quay",
+          "triangles": 960,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Timber",
+          "triangles": 164,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Iron",
+          "triangles": 4752,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "East Mole lattice cargo crane weenie (+28.5 m jib head, slewing cab, sheaves, hook block, counterweight, buried stone pad & rail stubs to -2.0 m). tools/models/pp_harbour_crane.py."
+    },
+    {
+      "id": "pp_fish_market",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_fish_market.gltf",
+      "license": "CC0-1.0",
+      "triangles": 5872,
+      "height_m": 11.41,
+      "footprint_radius_m": 12.379,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -9.74,
+        -1.6,
+        -7.64
+      ],
+      "aabb_size_m": [
+        19.48,
+        11.41,
+        15.18
+      ],
+      "surfaces": [
+        {
+          "material": "Harbour_Brick",
+          "triangles": 472,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Quay",
+          "triangles": 1544,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Timber",
+          "triangles": 1444,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Roof",
+          "triangles": 1216,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Iron",
+          "triangles": 1148,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Glass",
+          "triangles": 48,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Open-bay brick & timber covered fish market hall on Fish Quay (+9.81 m ridge, four quay-facing bays, hanging rails, stall curb, buried plinth & sub-stairs to -1.6 m). tools/models/pp_fish_market.py."
+    },
+    {
+      "id": "pp_harbour_beacon",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_harbour_beacon.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2548,
+      "height_m": 11.0,
+      "footprint_radius_m": 5.027,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 5,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.2,
+        -1.4,
+        -4.52
+      ],
+      "aabb_size_m": [
+        4.4,
+        11.0,
+        6.72
+      ],
+      "surfaces": [
+        {
+          "material": "Harbour_Quay",
+          "triangles": 916,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Brick",
+          "triangles": 28,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Timber",
+          "triangles": 12,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Iron",
+          "triangles": 1528,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Lamp",
+          "triangles": 64,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Short utilitarian mole-head navigation beacon (+9.60 m finial, battered quay-stone & brick shaft with iron hoop bands, cantilevered iron gallery & ladder, glowing octagonal lantern, buried footing & sub-stairs to -1.4 m). tools/models/pp_harbour_beacon.py."
+    },
+    {
+      "id": "pp_cargo_bollard",
+      "pack": "penguin-pass",
+      "kind": "prop",
+      "path": "res://assets/penguin-pass/models/pp_cargo_bollard.gltf",
+      "license": "CC0-1.0",
+      "triangles": 684,
+      "height_m": 1.85,
+      "footprint_radius_m": 0.58,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.41,
+        -0.8,
+        -0.41
+      ],
+      "aabb_size_m": [
+        0.82,
+        1.85,
+        0.82
+      ],
+      "surfaces": [
+        {
+          "material": "Harbour_Quay",
+          "triangles": 88,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Harbour_Iron",
+          "triangles": 596,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Stout cast-iron harbour mooring bollard (+1.05 m mushroom head with mooring horns, hawser waist, cast gusset ribs, bolted base collar, buried quay-stone stem to -0.80 m). tools/models/pp_cargo_bollard.py."
+    }
+  ]
+}

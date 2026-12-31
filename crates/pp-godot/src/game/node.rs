@@ -108,6 +108,8 @@ impl INode3D for Game {
             pending_screenshots: VecDeque::new(),
             tv_cast: crate::tv_cast::TvCastRig::default(),
             boost_visual: pp_view::arcade::BoostVisualState::default(),
+            pr_celebration: pp_view::celebrate::PrCelebration::default(),
+            pr_celebrate: None,
             debug_powerup_override: None,
             debug_sky: None,
         }
@@ -188,11 +190,14 @@ impl INode3D for Game {
         self.ensure_catalog_loaded();
         let assets_ms = stamp(assets_mark);
         let world_mark = Time::singleton().get_ticks_msec();
-        let (theme, fallback) = crate::theme::load_named(&theme_stem);
-        self.active_theme = theme.clone();
+        let (mut theme, fallback) = crate::theme::load_named(&theme_stem);
         if let Some(course) = course.as_ref() {
+            if let Some(wear) = course.road_wear() {
+                theme.road_wear = wear;
+            }
             self.reset_lane_for_course(course);
         }
+        self.active_theme = theme.clone();
         let catalog = Rc::clone(self.catalog.as_ref().expect("catalog"));
         self.unknown_kind_empty = !catalog.has_models("not-a-real-kind", &[]);
         self.theme_name = theme.name.clone();
@@ -286,6 +291,10 @@ impl INode3D for Game {
         }
         self.rider = Some(rider);
         self.camera = Some(camera);
+        {
+            let mut game_root = self.base_mut().clone();
+            self.pr_celebrate = Some(crate::celebrate::PrCelebrate::new(&mut game_root));
+        }
         self.hud = Some(hud);
         let hud_ms = stamp(hud_mark);
 

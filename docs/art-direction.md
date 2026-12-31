@@ -230,6 +230,23 @@ intent.
 | Backlit jungle mass | `#1E4D42` | Deep jade-teal forest silhouette |
 | Cool humid shadow | `#233A4D` | Slate-indigo shaded floor and cliffs |
 
+### Vineyard (`vineyard.json`) — day
+
+| Role | Hex | Use |
+| --- | --- | --- |
+| Sky zenith | `#3E74A8` | Clear wine-country upper sky |
+| Sky horizon | `#E4D7BE` | Warm sunlit hill horizon |
+| Distant hill haze | `#DACEB5` | Soft Mediterranean valley mist |
+| Vine leaf | `#4F6B38` | Trellised vine rows, pergola foliage, and quilted hillside rows |
+| Hillside sage | `#697E46` | Sunlit cover plots and distant vineyard carpet |
+| Vine soil & verge | `#8A6A45` | Tilled terrace earth and road shoulders |
+| Chalky loam | `#A48862` | Sun-warmed hillside parcels and headlands |
+| Cypress | `#2C4A34` | Tall dark vertical Italian cypress columns |
+| Warm plaster | `#E2D0B0` | Village houses, church nave, chapel, and hillside wineries |
+| Terracotta roof | `#B0573E` | Low-pitched hip/gable roofs and campanile cap |
+| Terrace stone | `#8C8474` | Buried plinths, corner quoins, fountain trough, and cut-slope rock |
+| Mill-race water | `#317688` | Deep channel water with `#488E96` shallow banks |
+
 ### Hidden unlockable course: Outrun / Synthwave (planned)
 
 Design intent: same silhouette and geometry grammar (sculpted mountains, clean
@@ -325,6 +342,16 @@ Sculpted `subdivisions=2` multi-cluster broadleaf crowns with visible branching,
 dense scalloped solid-mesh conifer tiers with sunlit/shaded depth, and lush
 multi-lobe bushes with woody base stems—never coarse 4-blob puffs or hair-thin
 alpha cards that shimmer at 800p.
+
+**Wind-blown trees & directional flora:** when a biome uses wind-sculpted
+silhouettes (flagged coastal pines, wind-sheared shade crowns, fjord spruces,
+timberline krummholz, or wind-laid marram grass), every specimen in that zone
+must lean with **one coherent prevailing wind direction** rather than spinning
+360° via `random_yaw: true`. Author multiple distinct wind-blown variants all
+flagged along the same canonical leeward axis (`+X`, wind from `-X`), pair them
+with scale variation, and align their scatter layer to the prevailing wind
+(`random_yaw: false`, or tight natural jitter `<= ±15°` around a shared wind
+bearing). See [blender-assets.md](blender-assets.md#wind-blown-flora-orientation).
 
 **Architecture and crossings:** grounded buried plinths and descending doorway
 sub-stairs, deep roof overhangs with real slab thickness and exposed
@@ -436,7 +463,7 @@ bike frame classes) is scoped in [rider-direction.md](rider-direction.md).
 | Foliage & trees (`pp_pines`, `pp_redwoods`, `pp_foliage`, `pp_jungle`, shrubs) | Solid opaque buried-root silhouettes with zero alpha-card shimmer | Enrich secondary branching, bark/crown surface breakup, and sunlit/shaded canopy depth |
 | Water (`river_water.gdshader`, `waterfall_spray.gdshader`) | Aligned wet Mobile shader (`specular_schlick_ggx`, roughness `0.12–0.30`, animated ripple `NORMAL_MAP`, distance-faded sun glints, calm depth-gated `SCREEN_TEXTURE` shallow refraction with damp-bank darkening, Mobile `DEPTH` bands and organic foam), soft-depth `GPUParticles3D` waterfall mist and spray droplets on `pp_waterfall` landmarks (`G9c`), and terrain-only Mobile `Decal` damp bank collars (`BankDecals`, `<= 8` per surface) hugging lake and river shorelines above the waterline (`G9d`) | Optional hero-lake reflection probe (`G9e`) only if fresnel/glints ever ask for it |
 | Terrain (`TERRAIN_SHADER`) | Procedural colour-graded shader (`diffuse_burley, specular_disabled`) with biome macro variation, triplanar cliffs, sastrugi snow, furrowed farmland, cloud shadows, and two-stage haze | Deepen ecological breakup, rock/turf transitions, and restrained roughness/light response (snow crust, damp rock, scree) without 800p shimmer |
-| Road surfaces (`road_*`, `trail_*`) | Stylized albedo + normal decks for cobble, brick, gravel, dirt, and trails | Add subtle roughness/wear variation (wheel tracks, mortar, rain wetness) while keeping layer 3 calm |
+| Road surfaces (`road_*`, `trail_*`) | Clean anti-tiled asphalt (`road_asphalt.gdshader`: normal relief, subtle wheel-track sheen, crisp AA markings, biome-synced gravel verge, native wet puddles, and rare 500 m–1.5 km `road_asphalt_stamps` wear textures) and stylized decks (`road_stylized.gdshader`: cobble, brick, gravel, dirt, Mayan flagstone) with native wetness | Tune per-biome contrast in `./x shots` as new routes land |
 | Sky & atmosphere (`pp-atmosphere`) | Procedural gradient sky, volumetric `Clouds` dome, `CloudWisps` valley mist, celestial sun/moon/stars | Tune per-time-of-day light temperature, fill contrast, and haze balance so form reads crisply across all weather stages |
 | Scatter flora (`pp_*`) | All third-party scatter packs removed; unified CC0 `pp_*` flora with buried roots | Keep new biome scatter on the unified `pp_*` contract while raising secondary form and material richness |
 | Horizon silhouettes | Sculpted Blender alpine massifs + `pp_mount_penguin`; procedural desert mesa/volcano | Optionally upgrade desert mesa/volcano to layered Blender silhouettes with stratified detail |

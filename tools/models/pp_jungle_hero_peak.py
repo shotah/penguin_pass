@@ -2,7 +2,7 @@
 """Procedural Jungle Hero Landmark Peak (`pp_jungle_hero_peak`).
 
 Twin-fang tropical karst tepui massif for the jungle biome horizon amphitheatre
-(`docs/jungle-kit.md`, `docs/art-direction.md`, `docs/blender-assets.md`):
+(`docs/courses/jungle-kit.md`, `docs/art-direction.md`, `docs/blender-assets.md`):
 
 - Single unified, watertight, smooth-sculpted karst limestone monolith
   (HEX_RINGS = 44 uniform equilateral hex-disk + 4 flared concave buried apron

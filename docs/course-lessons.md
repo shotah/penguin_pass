@@ -14,6 +14,19 @@ add new findings at the end of every course build.
 - **Never run a long narrow `river` channel parallel to a road inside a
   `water_table_y` basin.** Raising river bank lips inside a flat valley lake
   creates floating green aqueduct levees in the middle of the water.
+- **No viaduct / hillside-slot rivers — pair water with the valley bottom:**
+  Running a narrow `river` parallel to a hillside road without `water_table_y`
+  carves a perched canal or slot halfway up the slope instead of a real valley
+  river. Use one of the two clean engine patterns:
+  1. **Flat valley basin / lake (`water_table_y`):** Set a single flat
+     `water_table_y` so naturally low terrain fills at the valley floor and
+     inlet rivers drop into the table cleanly.
+  2. **Sloped mountain-valley river (`valley_width_m`):** When the valley floor
+     slopes and `water_table_y` cannot be flat, set `valley_width_m` (for
+     example `40–80 m`) on the `rivers` entry so `Field::with_rivers`
+     strictly down-carves a broad V/U valley envelope sloping from both
+     hillsides into the riverbed while keeping nearby roadbeds and shoulders
+     protected.
 - **Do instead for a valley lake:** Use a single flat `water_table_y` for the
   basin. Inlet and outlet rivers still belong to the world: they enter the
   lake, pass the bridge, and continue until they leave sight or meet the
@@ -102,15 +115,23 @@ add new findings at the end of every course build.
   `+8.80 m` headwall parapet, `-3.0 m` foundation skirt) and let **real
   heightfield terrain** rise cleanly around the wing-walls and right behind the
   headwall cornice (`road_y + 8.15 m` in `Field::with_gallery_mounds`).
-- **Subdivide portal doorways to `1.0 m` — never skip coarse `4 m` quads:**
-  Skipping coarse `4 m` terrain quads around a tunnel entrance leaves jagged
-  holes and sky gaps above the portal headwall. Instead, `bake.rs::build_chunk_mesh`
-  subdivides only the compact portal ring (`in_tunnel_portal_subdivide_zone`)
-  into fine `1.0 m` sub-quads (with crack-free border snapping) and cuts
-  strictly inside `in_tunnel_portal_hole`. The leftover hole is the doorway
-  only, where the heightfield cannot close the opening. The along-road span
-  of that leftover hole was tightened. The tunnel is the continuous tube
-  around that masonry.
+- **Solid tunnel floor deck & per-portal collar clamping:** The road ribbon
+  fades `ALPHA` to `0.0` across `±2.97..3.41 m` while tunnel curbs begin at
+  `±3.95 m`. `pp_rock_tunnel_bay` and `pp_rock_tunnel_portal` therefore carry a
+  closed stone floor deck (`Z = -0.27 m` under the road, rising to `-0.10 m`
+  into the curbs) plus a buried front threshold apron (`+1.10 m`) so the
+  deleted portal terrain hole never opens to the skybox beside the road.
+  `GalleryMound` stores exact entrance/exit `TunnelPortal` facade frames so
+  curved and sloped bores stay registered, and `Field::with_portal_collar_cap`
+  runs after `with_cliffs` / `with_slopes` to hold overhanging hills cleanly
+  under the `+8.66 m` headwall parapet and `+4.10..6.10 m` wing-walls.
+- **Subdivide avalanche galleries & apply `theme.relief.snow_line_m` on closed
+  courses:** `build_chunk_mesh` includes `in_avalanche_gallery_subdivide_zone`
+  so the `+9.2 m / 1.85 m` snowshed retaining-wall step meshes at `1 m`
+  instead of bridging coarse `4 m` quads, and `closed_course_field` calls
+  `field.set_snow_line(theme.relief.snow_line_m)` so alpine snow cover starts
+  at the theme snow line (`580 m` / full at `589 m`) instead of the coarse
+  bake's `0.78 * span` fallback.
 
 ---
 
@@ -747,3 +768,31 @@ inlet–outlet planforms. Spatial layout, sightlines, and river planforms are
 - **A 2 km mixed-turn loop needs compact radii.** Fit length by scaling the
   plan, ease tight bends, and keep a start/finish straight plus one cruise
   straight for standing starts and steady pedalling.
+
+---
+
+## 25. Grade-Separated Viaduct Overpasses & Pier Alignment (Double Crossover)
+
+- **Exclude overpass viaduct interiors from `RoadIndex`:** Just as rock-tunnel
+  interior samples must stay out of `RoadIndex` so the lower bore does not pull
+  the upper road down, interior samples of a grade-separated viaduct overpass
+  (`closed_course_field` in `pp-world-mesh`) must stay out of `RoadIndex` so
+  the elevated viaduct deck does not pull terrain upward through the lower
+  underpass road. Clamp the crossing notch floor to the lower roadbed so the
+  gorge stays open under the arches without trenching the lower carriageway.
+- **Align `pp_viaduct` arches — never centre a lower road on the middle pier:**
+  `pp_viaduct` is a 4-arch / 5-pier span with a solid central pier at local
+  `Z = 0` and open arches at `±5.40 m` and `±16.20 m` (scaled by `scale_z`).
+  Offset the viaduct centre between the lower road and the river so the lower
+  road and watercourse each pass cleanly through adjacent open arches while the
+  central pier stands on dry valley ground between them, and set `drop_m` to
+  ground the pier plinths solidly into the valley floor.
+- **Never pin a `pp_viaduct` landmark on top of a viaduct crossing:** Crossings
+  already build and pitch `pp_viaduct` with its deck height (`deck_h`) below
+  the road. Pinning a `pp_viaduct` landmark on the same span places a second
+  viaduct with its pier base on the asphalt and its deck towering `26 m` above
+  the carriageway.
+- **Keep theme asset & audio ids strictly verified against disk:** Add a unit
+  test in `pp-theme` asserting that every scatter, horizon, water, audio loop,
+  and kit id resolves to an existing manifest entry and file on disk so Godot
+  never falls back to placeholder meshes or silent ambient beds.

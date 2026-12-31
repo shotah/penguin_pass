@@ -1507,6 +1507,70 @@ fn reversed_preserves_rivers() {
 }
 
 #[test]
+fn river_valley_width_m_defaults_validates_and_survives_reverse() {
+    use crate::parse::{CourseRiverFile, parse_rivers};
+
+    let mut json = tiny_loop_json();
+    json.as_object_mut().unwrap().insert(
+        "rivers".to_owned(),
+        serde_json::json!([{
+            "id": "alpine_gorge",
+            "width_m": 12.0,
+            "depth_m": 2.5,
+            "points": [
+                {"x": 0.0, "z": 0.0, "water_y": 20.0},
+                {"x": 100.0, "z": 0.0, "water_y": 14.0}
+            ]
+        }]),
+    );
+
+    // Omitted valley_width_m defaults to 0.0.
+    let default_course = Course::from_str(&json.to_string()).expect("default valley_width_m");
+    assert_eq!(default_course.rivers()[0].valley_width_m, 0.0);
+
+    // Positive valley_width_m parses and survives reversal.
+    let mut with_valley = json.clone();
+    with_valley["rivers"][0]["valley_width_m"] = serde_json::json!(65.0);
+    let forward = Course::from_str(&with_valley.to_string()).expect("positive valley_width_m");
+    assert!((forward.rivers()[0].valley_width_m - 65.0).abs() < 1.0e-6);
+    assert_eq!(forward.reversed().rivers()[0].valley_width_m, 65.0);
+
+    // Negative valley_width_m is rejected.
+    let mut negative = json.clone();
+    negative["rivers"][0]["valley_width_m"] = serde_json::json!(-5.0);
+    let err = Course::from_str(&negative.to_string()).unwrap_err();
+    assert!(err.to_string().contains("valley_width_m"), "{err}");
+
+    // Infinite valley_width_m (f32 overflow) is rejected.
+    let mut overflow = json.clone();
+    overflow["rivers"][0]["valley_width_m"] = serde_json::json!(1.0e50);
+    let err = Course::from_str(&overflow.to_string()).unwrap_err();
+    assert!(err.to_string().contains("valley_width_m"), "{err}");
+
+    // NaN valley_width_m is rejected.
+    let nan_file = vec![CourseRiverFile {
+        id: "nan_river".to_owned(),
+        width_m: 10.0,
+        depth_m: 2.0,
+        valley_width_m: f32::NAN,
+        points: vec![
+            RiverPoint {
+                x: 0.0,
+                z: 0.0,
+                water_y: 10.0,
+            },
+            RiverPoint {
+                x: 50.0,
+                z: 0.0,
+                water_y: 8.0,
+            },
+        ],
+    }];
+    let err = parse_rivers(&nan_file).unwrap_err();
+    assert!(err.to_string().contains("valley_width_m"), "{err}");
+}
+
+#[test]
 fn water_table_y_round_trips_and_survives_reverse() {
     let base = Course::from_str(&tiny_loop_json().to_string()).expect("base");
     assert_eq!(base.water_table_y(), None);
@@ -1726,6 +1790,27 @@ fn authored_course_logic_validation_errors() {
         .insert("horizon_bearing_rad".to_owned(), serde_json::json!(1.0e50));
     assert!(Course::from_str(&bad_horizon.to_string()).is_err());
 
+    // Valid and out-of-range road_wear overrides.
+    let mut good_wear = tiny_loop_json();
+    good_wear
+        .as_object_mut()
+        .unwrap()
+        .insert("road_wear".to_owned(), serde_json::json!(9));
+    assert_eq!(
+        Course::from_str(&good_wear.to_string())
+            .expect("road_wear 9")
+            .road_wear(),
+        Some(9)
+    );
+    for invalid in [0, 11] {
+        let mut bad_wear = tiny_loop_json();
+        bad_wear
+            .as_object_mut()
+            .unwrap()
+            .insert("road_wear".to_owned(), serde_json::json!(invalid));
+        assert!(Course::from_str(&bad_wear.to_string()).is_err());
+    }
+
     // Overlapping zones.
     let mut overlap = tiny_loop_json();
     overlap.as_object_mut().unwrap().insert(
@@ -1920,6 +2005,71 @@ fn galleries_parse_wrap_reverse_and_keep_v1_compat() {
         ]),
     );
     assert!(Course::from_str(&overlap_gal.to_string()).is_err());
+}
+
+#[test]
+fn covered_at_galleries_crossings_wrap_and_reverse() {
+    let plain = Course::from_str(&tiny_loop_json().to_string()).expect("plain loop");
+    assert!(!plain.covered_at(25.0));
+
+    let lap = plain.length_m();
+    let mut with_galleries = tiny_loop_json();
+    with_galleries.as_object_mut().unwrap().insert(
+        "galleries".to_owned(),
+        serde_json::json!([{
+            "start_m": 20.0,
+            "length_m": 40.0,
+            "kind": "avalanche-gallery"
+        }]),
+    );
+    let course = Course::from_str(&with_galleries.to_string()).expect("gallery loop");
+    assert!(!course.covered_at(19.9));
+    assert!(course.covered_at(20.0));
+    assert!(course.covered_at(60.0));
+    assert!(course.covered_at(20.0 + lap));
+    assert!(course.covered_at(60.0 - lap));
+    assert!(!course.covered_at(f64::NAN));
+
+    let mut with_bridges = tiny_loop_json();
+    with_bridges.as_object_mut().unwrap().insert(
+        "crossings".to_owned(),
+        serde_json::json!([
+            {
+                "start_m": 30.0,
+                "length_m": 12.0,
+                "drop_m": 2.0,
+                "surface": "wooden-boards",
+                "style": "covered-wood"
+            },
+            {
+                "start_m": 60.0,
+                "length_m": 14.0,
+                "drop_m": 3.0,
+                "surface": "smooth",
+                "style": "iron-truss"
+            }
+        ]),
+    );
+    let bridges = Course::from_str(&with_bridges.to_string()).expect("bridges");
+    let wood = bridges
+        .crossings()
+        .iter()
+        .find(|c| c.style == CrossingStyle::CoveredWood)
+        .expect("wood");
+    let truss = bridges
+        .crossings()
+        .iter()
+        .find(|c| c.style == CrossingStyle::IronTruss)
+        .expect("truss");
+    let wood_start = bridges.crossing_travel_start(wood);
+    let truss_start = bridges.crossing_travel_start(truss);
+    assert!(bridges.covered_at(wood_start + 1.0));
+    assert!(!bridges.covered_at(wood_start - 1.0));
+    assert!(!bridges.covered_at(truss_start + 1.0));
+
+    let reversed = bridges.reversed();
+    let rev_wood_start = reversed.crossing_travel_start(wood);
+    assert!(reversed.covered_at(rev_wood_start + 1.0));
 }
 
 #[test]

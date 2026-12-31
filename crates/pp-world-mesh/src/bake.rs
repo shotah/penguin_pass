@@ -327,18 +327,36 @@ pub fn prepare_closed_world_continue(
     };
     let (horizon, mount_penguin, volcano_mesh, volcano_plume) = if theme.horizon.kind == "none" {
         (None, None, None, None)
+    } else if theme.horizon.kind == "sea"
+        || (theme.horizon.kind == "ridge" && !theme.horizon.hero_id.is_empty())
+    {
+        check_cancel(cancel)?;
+        let mount_penguin = plan_horizon_catalog(&course, &field, &theme);
+        (None, mount_penguin, None, None)
     } else {
         check_cancel(cancel)?;
         let horizon = Some(build_horizon_mesh(&course, &field, &theme));
         let mount_penguin = plan_horizon_catalog(&course, &field, &theme);
         if theme.horizon.has_volcano {
-            let (volcano, origin) = build_volcano_mesh(&course, &field);
-            (
-                horizon,
-                None,
-                Some(volcano),
-                Some((build_volcano_plume_mesh(), origin)),
-            )
+            if let Some(ref mount) = mount_penguin
+                && !mount.hero_id.is_empty()
+            {
+                let origin = crate::horizon::volcano_plume_origin_for_hero(mount);
+                (
+                    horizon,
+                    mount_penguin,
+                    None,
+                    Some((build_volcano_plume_mesh(), origin)),
+                )
+            } else {
+                let (volcano, origin) = build_volcano_mesh(&course, &field);
+                (
+                    horizon,
+                    None,
+                    Some(volcano),
+                    Some((build_volcano_plume_mesh(), origin)),
+                )
+            }
         } else {
             (horizon, mount_penguin, None, None)
         }

@@ -372,11 +372,16 @@ pub mod shell_row {
     }
 
     /// Course picker list row: full course name; facts ellipsize on the right.
+    ///
+    /// `clip_text` drops a label's minimum width to 1 px. The caller reserves
+    /// a fact-column width so the trailing value can ellipsize without vanishing.
     pub fn style_course_picker_name_row(label: &mut Gd<Label>, detail: &mut Gd<Label>) {
         label.set_clip_text(false);
         label.set_text_overrun_behavior(OverrunBehavior::NO_TRIMMING);
         detail.set_clip_text(true);
         detail.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+        detail.set_h_size_flags(SizeFlags::SHRINK_END);
+        detail.set_horizontal_alignment(HorizontalAlignment::RIGHT);
     }
 
     /// Default shell list row: primary label ellipsize, trailing detail intact.

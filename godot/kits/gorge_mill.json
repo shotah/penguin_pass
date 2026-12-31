@@ -1,0 +1,19 @@
+{
+  "id": "gorge_mill",
+  "clearance_m": 4.2,
+  "pad_radius_m": 16.0,
+  "aliases": [],
+  "props": [
+    { "name": "Watermill", "id": "pp_watermill", "x": 0.0, "y": 0.0, "z": 5.0, "yaw": 3.1415927, "scale": 1.0 },
+    { "name": "MillCottage", "id": "pp_house_2", "x": 11.5, "y": 0.0, "z": 7.5, "yaw": -2.75, "scale": 0.92 },
+    { "name": "MillFountain", "id": "pp_fountain", "x": -6.5, "y": 0.0, "z": 2.0, "yaw": 0.4, "scale": 0.92 },
+    { "name": "OakBench", "id": "pp_broadleaf_5", "x": 14.0, "y": 0.0, "z": 12.5, "yaw": 0.5, "scale": 1.05 },
+    { "name": "OakRace", "id": "pp_broadleaf_1", "x": -10.5, "y": 0.0, "z": 8.0, "yaw": 1.2, "scale": 0.98 },
+    { "name": "MillBoulder", "id": "pp_headland_rock_b", "x": -13.0, "y": 0.0, "z": 2.5, "yaw": 0.9, "scale": 0.85 }
+  ],
+  "ops": [
+    { "op": "connect_road", "name": "MillYard", "cobble": false, "width_m": 3.6, "x": 0.0, "y": 0.0, "z": -1.0, "dir_x": 0.0, "dir_z": -1.0 },
+    { "op": "stone_wall_run", "name": "RaceWall", "x": -12.0, "y": 0.0, "z": -3.0, "dir_x": 0.0, "dir_z": 1.0, "count": 3 },
+    { "op": "crowd", "seed_xor": 317429811 }
+  ]
+}

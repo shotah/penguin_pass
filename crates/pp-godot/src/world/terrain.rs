@@ -126,6 +126,13 @@ struct GroundStyleUniforms {
     farmland: f32,
     desert_mode: f32,
     jungle_mode: f32,
+    volcanic_mode: f32,
+    coast_mode: f32,
+    gorge_mode: f32,
+    fjord_mode: f32,
+    vineyard_mode: f32,
+    salt_mode: f32,
+    harbour_mode: f32,
 }
 
 fn ground_style_uniforms(ground_style: &str) -> GroundStyleUniforms {
@@ -135,25 +142,151 @@ fn ground_style_uniforms(ground_style: &str) -> GroundStyleUniforms {
             farmland: 0.0,
             desert_mode: 1.0,
             jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
         },
         "farmland_crops" => GroundStyleUniforms {
             accent_color: [0.23, 0.38, 0.21],
             farmland: 1.0,
             desert_mode: 0.0,
             jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
         },
         "jungle_canopy" => GroundStyleUniforms {
-            // Mid rainforest canopy (#3B7A47) for sunlit canopy dapples and far-ridge crowns.
-            accent_color: [0.231, 0.478, 0.278],
+            // Sunlit warm fern-green (#557E34) for jungle clearings and far-ridge crowns.
+            accent_color: [0.335, 0.495, 0.205],
             farmland: 0.0,
             desert_mode: 0.0,
             jungle_mode: 1.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
+        },
+        "cinder_ash" => GroundStyleUniforms {
+            // Weathered oxidized scoria (#6B5348) accent over charcoal cinder ash.
+            accent_color: [0.420, 0.325, 0.282],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+            volcanic_mode: 1.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
+        },
+        "coast_strand" => GroundStyleUniforms {
+            // Coastal marram dune grass (#7A8F4A) over tidewater strand sand.
+            accent_color: [0.478, 0.561, 0.290],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 1.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
+        },
+        "gorge_limestone" => GroundStyleUniforms {
+            // Temperate sunlit oak-bench grass (#526F3D) over pale limestone gorge benches.
+            accent_color: [0.322, 0.435, 0.239],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 1.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
+        },
+        "fjord_turf" => GroundStyleUniforms {
+            // Cold Nordic shelf turf (#4A6238) over wet cleaved blue-slate fjord walls.
+            accent_color: [0.290, 0.384, 0.220],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 1.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
+        },
+        "vineyard_rows" => GroundStyleUniforms {
+            // Sunlit Tuscan vine-leaf olive (#4F6B38) over warm terrace earth.
+            accent_color: [0.310, 0.420, 0.220],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 1.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
+        },
+        "salt_playa" => GroundStyleUniforms {
+            // Luminous evaporite salt crust (#E8E2D4) framed by ochre mesa sandstone.
+            accent_color: [0.835, 0.780, 0.675],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 1.0,
+            harbour_mode: 0.0,
+        },
+        "harbour_quay" => GroundStyleUniforms {
+            // Warm weathered harbour quay stone & maritime coastal downs turf (#4A6A38).
+            accent_color: [0.290, 0.416, 0.220],
+            farmland: 0.0,
+            desert_mode: 0.0,
+            jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 1.0,
         },
         _ => GroundStyleUniforms {
             accent_color: [0.43, 0.55, 0.28],
             farmland: 0.0,
             desert_mode: 0.0,
             jungle_mode: 0.0,
+            volcanic_mode: 0.0,
+            coast_mode: 0.0,
+            gorge_mode: 0.0,
+            fjord_mode: 0.0,
+            vineyard_mode: 0.0,
+            salt_mode: 0.0,
+            harbour_mode: 0.0,
         },
     }
 }
@@ -178,6 +311,13 @@ pub(crate) fn terrain_material_for(catalog: &Catalog, theme: &Theme) -> (Gd<Shad
     material.set_shader_parameter("farmland", &style.farmland.to_variant());
     material.set_shader_parameter("desert_mode", &style.desert_mode.to_variant());
     material.set_shader_parameter("jungle_mode", &style.jungle_mode.to_variant());
+    material.set_shader_parameter("volcanic_mode", &style.volcanic_mode.to_variant());
+    material.set_shader_parameter("coast_mode", &style.coast_mode.to_variant());
+    material.set_shader_parameter("gorge_mode", &style.gorge_mode.to_variant());
+    material.set_shader_parameter("fjord_mode", &style.fjord_mode.to_variant());
+    material.set_shader_parameter("vineyard_mode", &style.vineyard_mode.to_variant());
+    material.set_shader_parameter("salt_mode", &style.salt_mode.to_variant());
+    material.set_shader_parameter("harbour_mode", &style.harbour_mode.to_variant());
     (material, textured)
 }
 
@@ -237,7 +377,9 @@ mod terrain_shader_tests {
             "only true steep slopes (~37..52+ deg) must transition into exposed alpine granite"
         );
         assert!(
-            SHADER.contains("effective_snow_mask = snow_mask * (1.0 - alpine_cliff_mask)"),
+            SHADER.contains(
+                "effective_snow_mask = snow_mask * (1.0 - max(alpine_cliff_mask, fjord_cliff_mask))"
+            ),
             "snow must shear off steep alpine cliffs instead of plastering gorge walls"
         );
         assert!(
@@ -282,6 +424,195 @@ mod terrain_shader_tests {
         assert_eq!(farmland.farmland, 1.0);
         assert_eq!(farmland.jungle_mode, 0.0);
         assert_eq!(farmland.desert_mode, 0.0);
+        assert_eq!(farmland.volcanic_mode, 0.0);
+
+        let volcanic = super::ground_style_uniforms("cinder_ash");
+        assert_eq!(volcanic.volcanic_mode, 1.0);
+        assert_eq!(volcanic.jungle_mode, 0.0);
+        assert_eq!(volcanic.desert_mode, 0.0);
+        assert_eq!(volcanic.farmland, 0.0);
+        assert_eq!(volcanic.coast_mode, 0.0);
+
+        let coast = super::ground_style_uniforms("coast_strand");
+        assert_eq!(coast.coast_mode, 1.0);
+        assert_eq!(coast.volcanic_mode, 0.0);
+        assert_eq!(coast.jungle_mode, 0.0);
+        assert_eq!(coast.desert_mode, 0.0);
+        assert_eq!(coast.farmland, 0.0);
+        assert_eq!(coast.gorge_mode, 0.0);
+
+        let gorge = super::ground_style_uniforms("gorge_limestone");
+        assert_eq!(gorge.gorge_mode, 1.0);
+        assert_eq!(gorge.coast_mode, 0.0);
+        assert_eq!(gorge.volcanic_mode, 0.0);
+        assert_eq!(gorge.jungle_mode, 0.0);
+        assert_eq!(gorge.desert_mode, 0.0);
+        assert_eq!(gorge.farmland, 0.0);
+        assert_eq!(gorge.fjord_mode, 0.0);
+
+        let fjord = super::ground_style_uniforms("fjord_turf");
+        assert_eq!(fjord.fjord_mode, 1.0);
+        assert_eq!(fjord.gorge_mode, 0.0);
+        assert_eq!(fjord.coast_mode, 0.0);
+        assert_eq!(fjord.volcanic_mode, 0.0);
+        assert_eq!(fjord.jungle_mode, 0.0);
+        assert_eq!(fjord.desert_mode, 0.0);
+        assert_eq!(fjord.farmland, 0.0);
+        assert_eq!(fjord.vineyard_mode, 0.0);
+
+        let vineyard = super::ground_style_uniforms("vineyard_rows");
+        assert_eq!(vineyard.vineyard_mode, 1.0);
+        assert_eq!(vineyard.fjord_mode, 0.0);
+        assert_eq!(vineyard.gorge_mode, 0.0);
+        assert_eq!(vineyard.coast_mode, 0.0);
+        assert_eq!(vineyard.volcanic_mode, 0.0);
+        assert_eq!(vineyard.jungle_mode, 0.0);
+        assert_eq!(vineyard.desert_mode, 0.0);
+        assert_eq!(vineyard.farmland, 0.0);
+        assert_eq!(vineyard.salt_mode, 0.0);
+
+        let salt = super::ground_style_uniforms("salt_playa");
+        assert_eq!(salt.salt_mode, 1.0);
+        assert_eq!(salt.harbour_mode, 0.0);
+        assert_eq!(salt.vineyard_mode, 0.0);
+        assert_eq!(salt.fjord_mode, 0.0);
+        assert_eq!(salt.gorge_mode, 0.0);
+        assert_eq!(salt.coast_mode, 0.0);
+        assert_eq!(salt.volcanic_mode, 0.0);
+        assert_eq!(salt.jungle_mode, 0.0);
+        assert_eq!(salt.desert_mode, 0.0);
+        assert_eq!(salt.farmland, 0.0);
+
+        let harbour = super::ground_style_uniforms("harbour_quay");
+        assert_eq!(harbour.harbour_mode, 1.0);
+        assert_eq!(harbour.salt_mode, 0.0);
+        assert_eq!(harbour.vineyard_mode, 0.0);
+        assert_eq!(harbour.fjord_mode, 0.0);
+        assert_eq!(harbour.gorge_mode, 0.0);
+        assert_eq!(harbour.coast_mode, 0.0);
+        assert_eq!(harbour.volcanic_mode, 0.0);
+        assert_eq!(harbour.jungle_mode, 0.0);
+        assert_eq!(harbour.desert_mode, 0.0);
+        assert_eq!(harbour.farmland, 0.0);
+    }
+
+    #[test]
+    fn terrain_shader_supports_harbour_quay_palette() {
+        assert!(
+            SHADER.contains("uniform float harbour_mode = 0.0;"),
+            "terrain shader must expose the harbour_mode uniform"
+        );
+        assert!(
+            SHADER.contains("else if (harbour_mode > 0.5)"),
+            "harbour_quay must branch before the alpine meadow and farmland branches"
+        );
+        assert!(
+            SHADER.contains("base = mix(base, harbour_quay_rock, rock_expose);"),
+            "harbour_quay steep cuts must render weathered coastal harbour granite"
+        );
+    }
+
+    #[test]
+    fn terrain_shader_supports_salt_playa_palette() {
+        assert!(
+            SHADER.contains("uniform float salt_mode = 0.0;"),
+            "terrain shader must expose the salt_mode uniform"
+        );
+        assert!(
+            SHADER.contains("else if (salt_mode > 0.5)"),
+            "salt_playa must branch before the alpine meadow and farmland branches"
+        );
+        assert!(
+            SHADER.contains("base = mix(base, salt_mesa_rock, rock_expose);"),
+            "salt_playa steep cuts must render stratified desert mesa sandstone"
+        );
+    }
+
+    #[test]
+    fn terrain_shader_supports_vineyard_rows_palette() {
+        assert!(
+            SHADER.contains("uniform float vineyard_mode = 0.0;"),
+            "terrain shader must expose the vineyard_mode uniform"
+        );
+        assert!(
+            SHADER.contains("else if (vineyard_mode > 0.5)"),
+            "vineyard_rows must branch before the alpine meadow and farmland branches"
+        );
+        assert!(
+            SHADER.contains("base = mix(base, vineyard_terrace_rock, rock_expose);"),
+            "vineyard_rows steep cuts must render warm Mediterranean terrace stone"
+        );
+    }
+
+    #[test]
+    fn terrain_shader_supports_fjord_turf_palette() {
+        assert!(
+            SHADER.contains("uniform float fjord_mode = 0.0;"),
+            "terrain shader must expose the fjord_mode uniform"
+        );
+        assert!(
+            SHADER.contains("else if (fjord_mode > 0.5)"),
+            "fjord_turf must branch before the alpine meadow and wildflower branch"
+        );
+        assert!(
+            SHADER.contains("base = mix(base, fjord_slate_rock, rock_expose);"),
+            "fjord_turf steep cliffs must render wet cleaved blue-slate fjord walls"
+        );
+    }
+
+    #[test]
+    fn terrain_shader_supports_gorge_limestone_palette() {
+        assert!(
+            SHADER.contains("uniform float gorge_mode = 0.0;"),
+            "terrain shader must expose the gorge_mode uniform"
+        );
+        assert!(
+            SHADER.contains("else if (gorge_mode > 0.5)"),
+            "gorge_limestone must branch before the alpine meadow and wildflower branch"
+        );
+        assert!(
+            SHADER.contains("base = mix(base, gorge_limestone_rock, rock_expose);"),
+            "gorge_limestone steep cliffs must render warm bedded limestone gorge walls"
+        );
+    }
+
+    #[test]
+    fn terrain_shader_supports_coast_strand_palette() {
+        assert!(
+            SHADER.contains("uniform float coast_mode = 0.0;"),
+            "terrain shader must expose the coast_mode uniform"
+        );
+        assert!(
+            SHADER.contains("else if (coast_mode > 0.5)"),
+            "coast_strand must branch before the alpine meadow and wildflower branch"
+        );
+        assert!(
+            SHADER.contains("base = mix(base, coast_headland_rock, rock_expose);"),
+            "coast_strand steep cliffs must render weathered coastal headland rock"
+        );
+    }
+
+    #[test]
+    fn terrain_shader_supports_volcanic_cinder_ash_palette() {
+        assert!(
+            SHADER.contains("uniform float volcanic_mode = 0.0;"),
+            "terrain shader must expose the volcanic_mode uniform"
+        );
+        assert!(
+            SHADER.contains("else if (volcanic_mode > 0.5)"),
+            "cinder_ash must branch before the alpine meadow and wildflower branch"
+        );
+        assert!(
+            SHADER.contains("base = mix(base, volcanic_basalt, rock_expose);"),
+            "volcanic_mode must apply triplanar cleaved dark basalt on steep crater slopes"
+        );
+        assert!(
+            SHADER.contains("uniform sampler2D cliff_tex")
+                && SHADER.contains("uniform sampler2D cliff_normal")
+                && SHADER.contains("texture(cliff_tex, uv_zy)")
+                && SHADER.contains("texture(cliff_normal, uv_zy)"),
+            "terrain shader must sample triplanar cliff albedo and normal maps on steep cliffs"
+        );
     }
 
     #[test]

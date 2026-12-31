@@ -22,7 +22,7 @@ pub enum Ambience {
     Alpine,
     /// Dry wind and insects.
     Desert,
-    /// Humid canopy and wildlife loops; same bed layout as alpine, no cowbell.
+    /// Humid canopy and wildlife loops with periodic jungle bird calls; no cowbell.
     Tropical,
 }
 
@@ -33,14 +33,14 @@ pub enum BedProfile {
     Alpine,
     /// `wind_loop` as desert wind; `extra_loop` as insects.
     Desert,
-    /// Same two-loop layout as alpine; scheduled cowbell is off.
+    /// Humid canopy and wildlife mix with periodic jungle bird calls; cowbell is off.
     Tropical,
 }
 
 /// Loop stems from [`Theme::audio`](pp_theme::Theme::audio) (`wind_loop`, `extra_loop`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AmbienceBed {
-    /// Level layout and scheduled one-shots (alpine cowbell).
+    /// Level layout and scheduled one-shots (alpine cowbell, tropical jungle birds).
     pub profile: BedProfile,
     /// Clip id for the wind / breeze layer, without `.ogg`.
     pub wind_loop_id: String,
@@ -160,6 +160,8 @@ pub enum Clip {
     Breath,
     /// One distant cowbell.
     Cowbell,
+    /// Periodic tropical canopy bird call.
+    JungleBird,
     /// A short stretch of stream.
     Stream,
     /// Fish collected. Pitch rises with the combo.
@@ -180,6 +182,10 @@ pub enum Clip {
     SegmentFinish,
     /// A segment record.
     Record,
+    /// Stored personal-record trumpet fanfare.
+    PrFanfare,
+    /// Stored personal-record applause.
+    PrApplause,
     /// The ghost was beaten.
     Ghost,
     /// A badge was earned.
@@ -208,7 +214,7 @@ pub enum Clip {
 
 impl Clip {
     /// Every clip the game tries to load. Order is the index.
-    pub const ALL: [Clip; 30] = [
+    pub const ALL: [Clip; 33] = [
         Clip::AlpineBirds,
         Clip::AlpineBreeze,
         Clip::DesertWind,
@@ -217,6 +223,7 @@ impl Clip {
         Clip::WindRush,
         Clip::Breath,
         Clip::Cowbell,
+        Clip::JungleBird,
         Clip::Stream,
         Clip::Fish,
         Clip::FishGold,
@@ -227,6 +234,8 @@ impl Clip {
         Clip::SegmentEnter,
         Clip::SegmentFinish,
         Clip::Record,
+        Clip::PrFanfare,
+        Clip::PrApplause,
         Clip::Ghost,
         Clip::Badge,
         Clip::LapBell,
@@ -253,6 +262,7 @@ impl Clip {
             Clip::WindRush => "wind-rush.ogg",
             Clip::Breath => "breath.ogg",
             Clip::Cowbell => "cowbell.ogg",
+            Clip::JungleBird => "jungle-bird.ogg",
             Clip::Stream => "stream.ogg",
             Clip::Fish => "fish.ogg",
             Clip::FishGold => "fish-gold.ogg",
@@ -263,6 +273,8 @@ impl Clip {
             Clip::SegmentEnter => "segment-enter.ogg",
             Clip::SegmentFinish => "segment-finish.ogg",
             Clip::Record => "record.ogg",
+            Clip::PrFanfare => "pr-fanfare.ogg",
+            Clip::PrApplause => "pr-applause.ogg",
             Clip::Ghost => "ghost.ogg",
             Clip::Badge => "badge.ogg",
             Clip::LapBell => "lap-bell.ogg",
@@ -305,6 +317,7 @@ impl Clip {
                 | Clip::DesertWind
                 | Clip::DesertInsects
                 | Clip::Cowbell
+                | Clip::JungleBird
                 | Clip::Stream
                 | Clip::CrowdCheer
                 | Clip::CrowdApplause
@@ -554,6 +567,16 @@ pub(crate) struct LayerTarget {
     pub loop_clip_id: Option<String>,
 }
 
+pub(crate) fn place_gain(input: &RideInput) -> f32 {
+    if !input.riding {
+        0.42
+    } else if input.paused {
+        0.38
+    } else {
+        1.0
+    }
+}
+
 pub(crate) fn targets(input: &RideInput, coasting: bool) -> [LayerTarget; LAYER_COUNT] {
     let speed = finite(input.speed_mps).max(0.0);
     let power = finite(input.power_w).max(0.0);
@@ -563,13 +586,7 @@ pub(crate) fn targets(input: &RideInput, coasting: bool) -> [LayerTarget; LAYER_
         .unwrap_or(0.0)
         .max(0.0);
     let open = exposure(input.elevation_m, input.grade_pct);
-    let place = if !input.riding {
-        0.42
-    } else if input.paused {
-        0.38
-    } else {
-        1.0
-    };
+    let place = place_gain(input);
     let on_bike = input.riding && !input.paused;
     let water = finite(input.water_proximity).clamp(0.0, 1.0);
     let crowd = finite(input.crowd_proximity).clamp(0.0, 1.0);
@@ -580,7 +597,7 @@ pub(crate) fn targets(input: &RideInput, coasting: bool) -> [LayerTarget; LAYER_
         loop_clip_id: None,
     });
     match bed.profile {
-        BedProfile::Alpine | BedProfile::Tropical => {
+        BedProfile::Alpine => {
             out[Layer::Birds.index()] = LayerTarget {
                 level: 0.58 * (1.0 - 0.22 * open) * place,
                 pitch: 1.0,
@@ -589,6 +606,18 @@ pub(crate) fn targets(input: &RideInput, coasting: bool) -> [LayerTarget; LAYER_
             out[Layer::Breeze.index()] = LayerTarget {
                 level: (0.2 + 0.5 * open) * place,
                 pitch: 0.96 + 0.08 * open,
+                loop_clip_id: Some(bed.wind_loop_id.clone()),
+            };
+        }
+        BedProfile::Tropical => {
+            out[Layer::Birds.index()] = LayerTarget {
+                level: 0.66 * (1.0 - 0.14 * open) * place,
+                pitch: 1.0,
+                loop_clip_id: Some(bed.extra_loop_id.clone()),
+            };
+            out[Layer::Breeze.index()] = LayerTarget {
+                level: (0.32 + 0.42 * open) * place,
+                pitch: 0.97 + 0.06 * open,
                 loop_clip_id: Some(bed.wind_loop_id.clone()),
             };
         }

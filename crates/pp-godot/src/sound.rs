@@ -14,12 +14,26 @@ use pp_view::voice::{Director as VoiceDirector, Speak, VoiceTickInput};
 use std::collections::HashMap;
 
 const POOL: usize = 6;
-/// World one-shots: cowbell, cheer, applause.
+/// World one-shots: cowbell, jungle bird call, cheer, applause.
 const WORLD_POOL: usize = 3;
+/// Short bird-call excerpt carved out of the 50 s `jungle-bird.ogg` recording.
+const JUNGLE_BIRD_CALL_SECS: f32 = 4.5;
+const JUNGLE_BIRD_FADE_IN_SECS: f32 = 0.35;
+const JUNGLE_BIRD_FADE_OUT_SECS: f32 = 0.75;
+const JUNGLE_BIRD_OFFSETS_SECS: [f32; 5] = [2.0, 12.0, 22.0, 32.0, 41.0];
 /// Extra gain on the coach player. Baked clips peak near 0.40.
 const VOICE_MAKEUP_DB: f32 = 6.0;
 /// Disable the distant low-pass so `pp-view` still owns loudness.
 const SPATIAL_FILTER_OFF_HZ: f32 = 20_500.0;
+
+#[derive(Clone, Copy, Debug)]
+struct TimedWorldShot {
+    elapsed: f32,
+    duration: f32,
+    fade_in: f32,
+    fade_out: f32,
+    base_gain: f32,
+}
 
 /// World positions for 3D emitters. Mix levels still come from `pp-view`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -37,7 +51,9 @@ pub struct WorldEmitters {
 impl WorldEmitters {
     fn cue_origin(self, clip: Clip) -> Vector3 {
         match clip {
-            Clip::Cowbell => self.cowbell.or(self.rider).unwrap_or(Vector3::ZERO),
+            Clip::Cowbell | Clip::JungleBird => {
+                self.cowbell.or(self.rider).unwrap_or(Vector3::ZERO)
+            }
             Clip::CrowdCheer | Clip::CrowdApplause => {
                 self.crowd.or(self.rider).unwrap_or(Vector3::ZERO)
             }
@@ -47,7 +63,10 @@ impl WorldEmitters {
 }
 
 fn world_clip(clip: Clip) -> bool {
-    matches!(clip, Clip::Cowbell | Clip::CrowdCheer | Clip::CrowdApplause)
+    matches!(
+        clip,
+        Clip::Cowbell | Clip::JungleBird | Clip::CrowdCheer | Clip::CrowdApplause
+    )
 }
 
 fn spatial_layer(layer: Layer) -> bool {
@@ -75,6 +94,8 @@ pub struct SoundPlayer {
     pool_at: usize,
     world_pool: Vec<Gd<AudioStreamPlayer3D>>,
     world_pool_at: usize,
+    world_pool_timers: [Option<TimedWorldShot>; WORLD_POOL],
+    jungle_bird_index: usize,
     emitters: WorldEmitters,
     ambient_bus: StringName,
     effects_bus: StringName,
@@ -122,6 +143,8 @@ impl INode for SoundPlayer {
             pool_at: 0,
             world_pool: Vec::new(),
             world_pool_at: 0,
+            world_pool_timers: [None; WORLD_POOL],
+            jungle_bird_index: 0,
             emitters: WorldEmitters::default(),
             ambient_bus: StringName::from("Ambient"),
             effects_bus: StringName::from("Effects"),
@@ -183,6 +206,7 @@ impl INode for SoundPlayer {
             free_player(Some(player));
         }
         let world_pool = std::mem::take(&mut self.world_pool);
+        self.world_pool_timers = [None; WORLD_POOL];
         for player in world_pool {
             free_player_3d(Some(player));
         }
@@ -297,6 +321,7 @@ impl SoundPlayer {
             self.apply(&mix);
             self.log_changes(&mix);
         }
+        self.tick_world_shots(dt);
         if self.demo.is_some() {
             let t = self.demo.as_ref().map(|demo| demo.t).unwrap_or(0.0);
             if t >= self.next_capture_log {
@@ -601,10 +626,75 @@ impl SoundPlayer {
         player.set_bus(&bus);
         player.set_stream(&stream);
         player.set_pitch_scale(cue.pitch.max(0.05));
-        player.set_volume_db(gain_db(cue.gain));
-        player.set_global_position(self.emitters.cue_origin(cue.clip));
         player.set_stream_paused(false);
-        player.play();
+        if cue.clip == Clip::JungleBird {
+            let call = self.jungle_bird_index;
+            self.jungle_bird_index = call.wrapping_add(1);
+            let offset = JUNGLE_BIRD_OFFSETS_SECS[call % JUNGLE_BIRD_OFFSETS_SECS.len()];
+            let base = self.emitters.cue_origin(cue.clip);
+            let side = if call.is_multiple_of(2) {
+                base
+            } else if let (Some(rider), Some(side_site)) =
+                (self.emitters.rider, self.emitters.cowbell)
+            {
+                rider + (rider - side_site)
+            } else {
+                base
+            };
+            player.set_global_position(side + Vector3::new(0.0, 5.0, 0.0));
+            player.set_volume_db(gain_db(0.0));
+            player.play_ex().from_position(offset).done();
+            self.world_pool_timers[index] = Some(TimedWorldShot {
+                elapsed: 0.0,
+                duration: JUNGLE_BIRD_CALL_SECS,
+                fade_in: JUNGLE_BIRD_FADE_IN_SECS,
+                fade_out: JUNGLE_BIRD_FADE_OUT_SECS,
+                base_gain: cue.gain,
+            });
+        } else {
+            self.world_pool_timers[index] = None;
+            player.set_volume_db(gain_db(cue.gain));
+            player.set_global_position(self.emitters.cue_origin(cue.clip));
+            player.play();
+        }
+    }
+
+    fn tick_world_shots(&mut self, dt: f32) {
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
+        for (index, slot) in self.world_pool_timers.iter_mut().enumerate() {
+            let Some(shot) = slot.as_mut() else {
+                continue;
+            };
+            let Some(player) = self.world_pool.get_mut(index) else {
+                *slot = None;
+                continue;
+            };
+            shot.elapsed += dt;
+            if shot.elapsed >= shot.duration || !player.is_playing() {
+                if player.is_playing() {
+                    player.stop();
+                }
+                *slot = None;
+                continue;
+            }
+            let fade_in = if shot.fade_in > 0.0 {
+                (shot.elapsed / shot.fade_in).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let remain = (shot.duration - shot.elapsed).max(0.0);
+            let fade_out = if shot.fade_out > 0.0 {
+                (remain / shot.fade_out).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let envelope = fade_in.min(fade_out);
+            player.set_volume_db(gain_db(shot.base_gain * envelope));
+        }
     }
 
     fn stream(&self, clip: Clip) -> Option<Gd<AudioStream>> {

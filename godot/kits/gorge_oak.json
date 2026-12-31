@@ -1,0 +1,13 @@
+{
+  "id": "gorge_oak",
+  "aliases": [],
+  "props": [
+    { "name": "OakA", "id": "pp_broadleaf_1", "x": -4.5, "y": 0.0, "z": 3.0, "yaw": 0.3, "scale": 1.08 },
+    { "name": "OakB", "id": "pp_broadleaf_5", "x": 5.5, "y": 0.0, "z": 4.5, "yaw": 1.1, "scale": 1.02 },
+    { "name": "Hornbeam", "id": "pp_broadleaf_3", "x": 1.0, "y": 0.0, "z": -1.5, "yaw": 0.6, "scale": 0.88 },
+    { "name": "BenchRockA", "id": "pp_headland_rock_b", "x": -1.5, "y": 0.0, "z": 1.2, "yaw": 0.7, "scale": 0.90 },
+    { "name": "BenchRockB", "id": "pp_rock_block_a_granite", "x": 3.8, "y": 0.0, "z": 0.5, "yaw": 1.9, "scale": 0.85 },
+    { "name": "FernA", "id": "pp_fern", "x": -3.0, "y": 0.0, "z": -0.6, "yaw": 0.4, "scale": 1.10 },
+    { "name": "FernB", "id": "pp_shrub_flowering", "x": 4.2, "y": 0.0, "z": 2.4, "yaw": 2.1, "scale": 1.00 }
+  ]
+}

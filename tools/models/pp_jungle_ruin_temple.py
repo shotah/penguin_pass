@@ -2,7 +2,7 @@
 """Stepped Jungle Ruin Temple (`pp_jungle_ruin_temple`) — Pass 2 High-Detail Polish.
 
 Stylized Graphic Travel-Poster aesthetic (`docs/art-direction.md`,
-`docs/jungle-kit.md`, `docs/blender-assets.md`).
+`docs/courses/jungle-kit.md`, `docs/blender-assets.md`).
 
 Authors the shared material texture:
 - `godot/assets/penguin-pass/textures/stone_ruin_carved.png` (512x512 seamless

@@ -91,7 +91,9 @@ pub fn plan_chunk(
             let yaw = if layer.random_yaw {
                 jitter.1 * std::f32::consts::TAU
             } else {
-                0.0
+                let base = layer.wind_yaw_deg.to_radians();
+                let half = layer.yaw_jitter_deg.clamp(0.0, 180.0).to_radians();
+                base + (jitter.1 * 2.0 - 1.0) * half
             };
             placed.push(Placed {
                 x,

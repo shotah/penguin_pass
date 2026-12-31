@@ -2,7 +2,7 @@
 
 use pp_course::{Course, CourseCliff, GalleryKind, LandmarkSide};
 use pp_ground::{CLIFF_ALONG_TAPER_M, Cliff, ROAD_BED_CLEARANCE_M};
-use pp_world::GalleryMound;
+use pp_world::{GalleryMound, TunnelPortal};
 
 use crate::types::PreparedGalleryPiece;
 
@@ -95,6 +95,17 @@ fn cliff_mesh_rise_m(prop_id: &str) -> f32 {
     match prop_id {
         "pp_cliff_granite_a" => 8.2,
         "pp_cliff_granite_b" => 11.2,
+        "pp_cliff_coast_a" => 14.8,
+        "pp_cliff_coast_b" => 12.2,
+        "pp_headland_rock_a" => 3.4,
+        "pp_headland_rock_b" => 2.35,
+        "pp_crater_rim_rock" => 11.4,
+        "pp_basalt_column_a" => 4.6,
+        "pp_basalt_column_b" => 3.85,
+        "pp_rock_crag_basalt" => 2.8,
+        "pp_rock_slab_basalt" => 1.9,
+        "pp_cinder_block_a" => 1.78,
+        "pp_cinder_block_b" => 1.56,
         _ => 10.4,
     }
 }
@@ -111,6 +122,7 @@ fn cliff_along_env(start_m: f64, end_m: f64, along: f64) -> f32 {
     1.0 - t * t * (3.0 - 2.0 * t)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn push_cliff_crease(
     pieces: &mut Vec<PreparedGalleryPiece>,
     course: &Course,
@@ -118,6 +130,7 @@ fn push_cliff_crease(
     side: f32,
     along: f64,
     lateral: f32,
+    row: u32,
     salt_key: f64,
 ) {
     let u_yaw = cliff_crease_unit(salt_key, 26);
@@ -126,6 +139,7 @@ fn push_cliff_crease(
     let u_height = cliff_crease_unit(salt_key, 48);
     let u_mesh = cliff_crease_unit(salt_key, 56);
     let u_poke = cliff_crease_unit(salt_key, 71);
+    let u_sink = cliff_crease_unit(salt_key, 83);
     let at = course.position_at(along);
     let tangent = course.tangent_at(along);
     let horiz = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
@@ -144,7 +158,53 @@ fn push_cliff_crease(
             std::f32::consts::PI
         }
         + (u_yaw - 0.5) * std::f32::consts::TAU;
-    let prop_id = if u_mesh < 1.0 / 3.0 {
+    let is_gorge = course.theme() == "gorge";
+    let prop_id = if course.theme() == "volcanic" {
+        // Mix scoria talus boulders, hexagonal basalt columns, angular basalt crags, and
+        // monumental cleaved buttresses so volcanic cliffs read as organic lava geology
+        // rather than a stamped row of one rock.
+        if row == 0 {
+            if u_mesh < 0.22 {
+                "pp_cinder_block_a"
+            } else if u_mesh < 0.42 {
+                "pp_cinder_block_b"
+            } else if u_mesh < 0.58 {
+                "pp_basalt_column_a"
+            } else if u_mesh < 0.72 {
+                "pp_basalt_column_b"
+            } else if u_mesh < 0.84 {
+                "pp_rock_crag_basalt"
+            } else if u_mesh < 0.93 {
+                "pp_rock_slab_basalt"
+            } else {
+                "pp_crater_rim_rock"
+            }
+        } else if u_mesh < 0.44 {
+            "pp_crater_rim_rock"
+        } else if u_mesh < 0.66 {
+            "pp_basalt_column_a"
+        } else if u_mesh < 0.84 {
+            "pp_basalt_column_b"
+        } else {
+            "pp_rock_crag_basalt"
+        }
+    } else if is_gorge {
+        if row == 0 && u_mesh < 0.30 {
+            if u_mesh < 0.16 {
+                "pp_headland_rock_a"
+            } else {
+                "pp_headland_rock_b"
+            }
+        } else if u_mesh < 0.52 {
+            "pp_cliff_coast_a"
+        } else if u_mesh < 0.74 {
+            "pp_cliff_coast_b"
+        } else if u_mesh < 0.87 {
+            "pp_cliff_granite_a"
+        } else {
+            "pp_cliff_granite_b"
+        }
+    } else if u_mesh < 1.0 / 3.0 {
         "pp_cliff_granite_a"
     } else if u_mesh < 2.0 / 3.0 {
         "pp_cliff_granite_b"
@@ -153,28 +213,67 @@ fn push_cliff_crease(
     };
     let env = cliff_along_env(cliff.start_m, cliff.start_m + cliff.length_m, along);
     let mesh_top = cliff.crest_height_m * env.max(0.18);
-    let target_top = if u_poke > 0.93 {
-        mesh_top * 1.08
+    let is_toe_boulder = matches!(
+        prop_id,
+        "pp_headland_rock_a"
+            | "pp_headland_rock_b"
+            | "pp_cinder_block_a"
+            | "pp_cinder_block_b"
+            | "pp_rock_slab_basalt"
+    );
+    let is_basalt_column = matches!(
+        prop_id,
+        "pp_basalt_column_a" | "pp_basalt_column_b" | "pp_rock_crag_basalt"
+    );
+    let target_top = if is_toe_boulder {
+        (1.9 + u_height * 2.8) * env.max(0.45)
+    } else if is_basalt_column {
+        if row == 0 {
+            (3.4 + u_height * 3.8) * env.max(0.45)
+        } else {
+            (6.0 + u_height * 5.2).min(mesh_top * 0.92) * env.max(0.45)
+        }
+    } else if row == 0 {
+        // Lower face buttresses and fractured shoulders: irregular height breakup.
+        mesh_top * (0.44 + u_height * 0.44)
+    } else if u_poke > 0.86 {
+        // Occasional proud crag rib breaking above the rim skyline.
+        mesh_top * (1.04 + (u_poke - 0.86) * 0.95)
     } else {
-        mesh_top * (0.90 + u_height * 0.12)
+        mesh_top * (0.68 + u_height * 0.34)
     };
-    let scale_y = ((target_top + 0.4) / cliff_mesh_rise_m(prop_id)).clamp(0.35, 1.35);
+    let rise = cliff_mesh_rise_m(prop_id);
+    let scale_y = if is_toe_boulder {
+        ((target_top + 0.3) / rise).clamp(0.70, 1.65)
+    } else if is_basalt_column {
+        ((target_top + 0.35) / rise).clamp(0.80, 1.85)
+    } else {
+        ((target_top + 0.4) / rise).clamp(0.35, 1.38)
+    };
+    let sink_y = if is_toe_boulder {
+        0.25 + u_sink * 0.45
+    } else if is_basalt_column && row == 1 {
+        // Seat mid-face basalt columns higher up the sloped escarpment face.
+        -(1.6 + u_sink * 2.8)
+    } else {
+        0.4 + u_sink * 1.4
+    };
     pieces.push(PreparedGalleryPiece {
         prop_id,
-        position: [x, at[1] - 0.4, z],
+        position: [x, at[1] - sink_y, z],
         yaw,
-        pitch: (u_pitch - 0.5) * 0.22,
+        pitch: (u_pitch - 0.5) * 0.28,
         scale_y,
-        scale_z: 0.88 + u_scale * 0.52,
+        scale_z: 0.76 + u_scale * 0.72,
         distance_m: along,
     });
 }
 
-/// Granite crease meshes along authored cliff faces, kept outside the toe.
+/// Rock crease meshes along authored cliff faces, kept outside the toe.
 ///
-/// Two packed rows, with independent spacing, yaw, depth, and height, so
-/// the blasted cut reads as a jumble of rock rather than a stamped row.
-/// The same random pack runs through the along-road taper at both ends.
+/// Clustered buttresses and lower talus boulders with organic gaps, height
+/// variation, and lateral stagger so raw cliff rock and sculpted crags break
+/// up the silhouette instead of forming a uniform stamped wall.
 #[must_use]
 pub fn plan_cliff_crease_placements(course: &Course) -> Vec<PreparedGalleryPiece> {
     let mut pieces = Vec::new();
@@ -190,16 +289,30 @@ pub fn plan_cliff_crease_placements(course: &Course) -> Vec<PreparedGalleryPiece
         let mut distance_m = pack_start;
         loop {
             let u_step = cliff_crease_unit(distance_m, 11);
+            let u_gap = cliff_crease_unit(distance_m, 19);
             for row in 0..2 {
                 let mix = 17 + row * 97;
+                let u_skip = cliff_crease_unit(distance_m, mix + 5);
+                // Leave natural rocky alcoves where sculpted terrain cliff face reads between crags.
+                if (row == 0 && u_skip < 0.22) || (row == 1 && u_skip < 0.28) {
+                    continue;
+                }
                 let u_along = cliff_crease_unit(distance_m, mix);
                 let u_lat = cliff_crease_unit(distance_m, mix + 12);
                 let along =
-                    (distance_m + f64::from(u_along - 0.5) * 1.8).clamp(pack_start, pack_end);
+                    (distance_m + f64::from(u_along - 0.5) * 2.8).clamp(pack_start, pack_end);
+                let run = (cliff.crest_m - cliff.toe_m).max(0.0);
                 let lateral = if row == 0 {
-                    (cliff.toe_m + 2.4 + u_lat * 1.6).min(cliff.crest_m + 0.2)
+                    (cliff.toe_m + 1.6 + u_lat * 2.8).min(cliff.crest_m + 0.8)
                 } else {
-                    (cliff.crest_m - 0.4 + u_lat * 1.2).min(cliff.crest_m + 1.0)
+                    // On wide sloped escarpments (`run > 6 m`), seat mid-face crags partway up
+                    // the slope instead of burying them deep behind `crest_m`.
+                    let mid_offset = if run > 6.0 {
+                        cliff.toe_m + (run * 0.42).clamp(2.8, 6.2)
+                    } else {
+                        cliff.crest_m - 0.8
+                    };
+                    (mid_offset + u_lat * 3.2).min(cliff.crest_m + 2.4)
                 };
                 push_cliff_crease(
                     &mut pieces,
@@ -208,13 +321,20 @@ pub fn plan_cliff_crease_placements(course: &Course) -> Vec<PreparedGalleryPiece
                     side,
                     along,
                     lateral,
+                    row,
                     distance_m + f64::from(row) * 0.37,
                 );
             }
             if distance_m >= pack_end {
                 break;
             }
-            distance_m = (distance_m + 4.4 + f64::from(u_step) * 2.6).min(pack_end);
+            // Alternate tighter crag clusters with wider weathered stretches.
+            let step = if u_gap > 0.78 {
+                8.2 + f64::from(u_step) * 4.2
+            } else {
+                4.6 + f64::from(u_step) * 3.2
+            };
+            distance_m = (distance_m + step).min(pack_end);
         }
     }
     pieces
@@ -288,17 +408,44 @@ pub fn gallery_mounds_for_course(course: &Course) -> Vec<GalleryMound> {
         let dir_z = tangent[2] / horiz;
         let slope_y = tangent[1] / horiz;
         let base_y = at[1] - ROAD_BED_CLEARANCE_M;
-        let (cliff_side, half_length_m, peak_height_m) = match gallery.kind {
+        let (cliff_side, half_length_m, peak_height_m, portals) = match gallery.kind {
             GalleryKind::AvalancheGallery => {
                 let cliff_side = if gallery.open_side == LandmarkSide::Right {
                     -1
                 } else {
                     1
                 };
-                (cliff_side, gallery.length_m as f32 * 0.5, 16.5_f32)
+                (cliff_side, gallery.length_m as f32 * 0.5, 16.5_f32, None)
             }
             GalleryKind::RockTunnel => {
-                (0, (gallery.length_m as f32 * 0.5 - 3.5).max(8.0), 13.5_f32)
+                let portal_at = |center_m: f64, outward_sign: f32| -> TunnelPortal {
+                    let p = course.position_at(center_m);
+                    let t = course.tangent_at(center_m);
+                    let h = (t[0] * t[0] + t[2] * t[2]).sqrt().max(1.0e-6);
+                    let dx = t[0] / h;
+                    let dz = t[2] / h;
+                    let sy = t[1] / h;
+                    let out_x = dx * outward_sign;
+                    let out_z = dz * outward_sign;
+                    let slope_out_y = sy * outward_sign;
+                    // `pp_rock_tunnel_portal` centre sits 2.0 m behind the carved front facade.
+                    TunnelPortal {
+                        x: p[0] + out_x * 2.0,
+                        z: p[2] + out_z * 2.0,
+                        out_x,
+                        out_z,
+                        road_y: p[1] + slope_out_y * 2.0 - ROAD_BED_CLEARANCE_M,
+                        slope_out_y,
+                    }
+                };
+                let entrance = portal_at(gallery.start_m + 2.0, -1.0);
+                let exit = portal_at(gallery.start_m + gallery.length_m - 2.0, 1.0);
+                (
+                    0,
+                    (gallery.length_m as f32 * 0.5 - 3.5).max(8.0),
+                    13.5_f32,
+                    Some([entrance, exit]),
+                )
             }
         };
         mounds.push(GalleryMound {
@@ -311,6 +458,7 @@ pub fn gallery_mounds_for_course(course: &Course) -> Vec<GalleryMound> {
             half_length_m,
             cliff_side,
             peak_height_m,
+            portals,
         });
     }
     mounds
@@ -575,6 +723,41 @@ mod gallery_tests {
         assert!(
             buried > poked * 4,
             "most crease tops should stay under the face mesh, buried={buried} poked={poked}"
+        );
+    }
+
+    #[test]
+    fn volcanic_cliff_creases_use_crater_rim_rock() {
+        let course: Course = include_str!("../../../godot/routes/crater_bore/route.json")
+            .parse()
+            .expect("crater_bore route");
+        assert_eq!(course.theme(), "volcanic");
+        let creases = plan_cliff_crease_placements(&course);
+        assert!(
+            !creases.is_empty(),
+            "crater_bore authored cliffs should emit volcanic crease meshes"
+        );
+        let mut distinct = std::collections::HashSet::new();
+        for piece in &creases {
+            assert!(
+                matches!(
+                    piece.prop_id,
+                    "pp_crater_rim_rock"
+                        | "pp_basalt_column_a"
+                        | "pp_basalt_column_b"
+                        | "pp_cinder_block_a"
+                        | "pp_cinder_block_b"
+                        | "pp_rock_crag_basalt"
+                        | "pp_rock_slab_basalt"
+                ),
+                "volcanic cliffs should use volcanic basalt/scoria family instead of alpine granite, got {}",
+                piece.prop_id
+            );
+            distinct.insert(piece.prop_id);
+        }
+        assert!(
+            distinct.contains("pp_crater_rim_rock") && distinct.len() >= 4,
+            "volcanic cliffs should mix multiple volcanic rock silhouettes, got {distinct:?}"
         );
     }
 

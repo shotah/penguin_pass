@@ -88,6 +88,8 @@ pub struct LaunchEnv {
     pub net_fake_riders: Option<String>,
     /// `PENGUIN_PASS_TRACK_SIMULATED`.
     pub track_simulated: Option<String>,
+    /// `PENGUIN_PASS_BACKGROUND`. Automated launches stay minimized off-focus.
+    pub background: Option<String>,
 }
 
 /// User arguments win over the environment. Later flags win over earlier ones.
@@ -347,6 +349,11 @@ fn is_flag(value: Option<&str>) -> bool {
     matches!(value, Some("1") | Some("true") | Some("yes"))
 }
 
+/// Whether this process should keep the game window minimized and off-focus.
+pub fn background_requested(env: &LaunchEnv) -> bool {
+    is_flag(env.background.as_deref())
+}
+
 fn nonempty(value: &Option<String>) -> Option<&str> {
     value
         .as_deref()
@@ -598,6 +605,19 @@ mod tests {
         let from_env = parse_launch(&[], &env);
         assert_eq!(from_env.net_host_port, Some(DEFAULT_NET_PORT));
         assert_eq!(from_env.net_join.as_deref(), Some("192.168.0.4"));
+    }
+
+    #[test]
+    fn background_env_stays_minimized_unless_set() {
+        assert!(!background_requested(&LaunchEnv::default()));
+        assert!(background_requested(&LaunchEnv {
+            background: Some("1".to_owned()),
+            ..LaunchEnv::default()
+        }));
+        assert!(!background_requested(&LaunchEnv {
+            background: Some("0".to_owned()),
+            ..LaunchEnv::default()
+        }));
     }
 
     #[test]

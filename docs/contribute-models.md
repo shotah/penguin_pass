@@ -128,7 +128,7 @@ Worked script examples: [`pp_hut.py`](../tools/models/pp_hut.py),
    ids it already references.
 
 Ask for **one mesh id per slice** when using generative models for 3D; do not
-request two unrelated buildings in one prompt ([jungle-kit.md](jungle-kit.md)
+request two unrelated buildings in one prompt ([jungle-kit.md](courses/jungle-kit.md)
 worker rules).
 
 ### Suggested workflow
@@ -229,6 +229,6 @@ On Flatpak Godot, write shot output under the repo `target/` tree, not `/tmp`
 - [art-direction.md](art-direction.md) — style, materials, clearance
 - [assets.md](assets.md) — manifest families and credits
 - [world.md](world.md) — how themes and kits meet terrain
-- [jungle-kit.md](jungle-kit.md) — jungle biome kit status
+- [jungle-kit.md](courses/jungle-kit.md) — jungle biome kit status
 - [contribute-courses.md](contribute-courses.md) — pinning kits on routes
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — setup and PR hygiene

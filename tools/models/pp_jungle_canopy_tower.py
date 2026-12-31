@@ -8,7 +8,7 @@ Wave 7 (parallel sibling to `pp_jungle_palapa.py`): reuses Wave 7 shared texture
 and exports `godot/assets/penguin-pass/models/pp_jungle_canopy_tower.gltf` (+ `.bin`).
 
 Visual style: Stylized Graphic Travel-Poster (`docs/art-direction.md`,
-`docs/jungle-kit.md`, `docs/blender-assets.md`, `docs/img/art/concept-jungle-day.jpg`,
+`docs/courses/jungle-kit.md`, `docs/blender-assets.md`, `docs/img/art/concept-jungle-day.jpg`,
 `docs/img/art/concept-jungle-golden.jpg`), material-matched to `pp_jungle_stilt_house`.
 
 Structural contract (Blender Z-up, 1 unit = 1 m):

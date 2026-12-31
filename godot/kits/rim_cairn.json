@@ -1,0 +1,12 @@
+{
+  "id": "rim_cairn",
+  "aliases": [],
+  "props": [
+    { "name": "Cairn", "id": "pp_rim_cairn", "x": 0.0, "y": 0.0, "z": 0.0, "yaw": 0.0, "scale": 1.0 },
+    { "name": "BasaltBack", "id": "pp_basalt_column_b", "x": 3.4, "y": 0.0, "z": 3.6, "yaw": 0.85, "scale": 0.82 },
+    { "name": "ScoriaL", "id": "pp_cinder_block_a", "x": -3.2, "y": 0.0, "z": 2.2, "yaw": 0.42, "scale": 0.88 },
+    { "name": "ScoriaR", "id": "pp_cinder_block_b", "x": 3.8, "y": 0.0, "z": -1.2, "yaw": 1.95, "scale": 0.82 },
+    { "name": "Cobble", "id": "pp_rock_cobble_basalt", "x": -2.2, "y": 0.0, "z": -1.8, "yaw": 1.1, "scale": 0.95 },
+    { "name": "Scrub", "id": "pp_cinder_scrub_a", "x": -4.2, "y": 0.0, "z": -0.4, "yaw": 0.65, "scale": 0.82 }
+  ]
+}

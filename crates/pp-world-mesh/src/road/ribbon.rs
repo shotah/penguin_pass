@@ -110,6 +110,7 @@ fn road_surface_banks(course: &Course, distance_m: f64) -> bool {
         course.surface_at(distance_m),
         Some(RoadSurface::Gravel)
             | Some(RoadSurface::OffRoad)
+            | Some(RoadSurface::SaltFlat)
             | Some(RoadSurface::CobblestonesHard)
             | Some(RoadSurface::CobblestonesSoft)
             | Some(RoadSurface::BrickRoad)

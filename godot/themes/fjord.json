@@ -1,0 +1,101 @@
+{
+  "name": "fjord",
+  "seed": 41,
+  "label": "Fjord",
+  "climate": {"base": "temperate", "cold_above_m": 0, "snow_becomes_dust": false},
+  "ground_style": "fjord_turf",
+  "verge_color": [0.56, 0.59, 0.61],
+  "road_wear": 4,
+  "trail_tint": "default",
+  "horizon": {
+    "kind": "fjord",
+    "hero_id": "pp_fjord_hero_wall",
+    "hero_scale": 1.75,
+    "massif_ids": ["pp_massif_fjord_wall"],
+    "inner_ring": 6,
+    "outer_ring": 8,
+    "has_volcano": false,
+    "bearing_rad": 1.8
+  },
+  "water": {
+    "deep_color": [0.118, 0.298, 0.494],
+    "bank_color": [0.224, 0.478, 0.604],
+    "dock_tree_id": "pp_spruce_2",
+    "dock_tree_pair_id": "pp_spruce_1",
+    "shore_reed_id": "pp_reeds"
+  },
+  "audio": {"ambience": "desert", "wind_loop": "alpine-breeze", "extra_loop": "alpine-birds"},
+  "lint": {"max_straight_m": 950},
+  "atmosphere": {
+    "ambient_color": [0.420, 0.535, 0.655],
+    "ambient": 1.24,
+    "cloud_lit": [0.965, 0.978, 0.992],
+    "cloud_shadow": [0.640, 0.745, 0.835],
+    "cloud_opacity": 0.82,
+    "valley_cloud_opacity": 0.05,
+    "cloud_coverage": 0.22,
+    "cloud_density": 0.34,
+    "cloud_wind_mps": [18.0, -7.0]
+  },
+  "time_of_day": "day",
+  "weather": "clear",
+  "sky": {
+    "top": [0.245, 0.525, 0.805],
+    "horizon": [0.765, 0.865, 0.945],
+    "ground_horizon": [0.565, 0.685, 0.785],
+    "ground_bottom": [0.265, 0.395, 0.525],
+    "curve": 0.09,
+    "energy": 1.18,
+    "panorama": "none"
+  },
+  "sun": {
+    "pitch": -48.0,
+    "yaw": -42.0,
+    "energy": 1.42,
+    "color": [1.0, 0.985, 0.95],
+    "shadow_distance": 340.0
+  },
+  "fog": {
+    "density": 0.00016,
+    "aerial": 0.44,
+    "color": [0.635, 0.755, 0.860],
+    "energy": 0.98
+  },
+  "ground": [
+    {"name": "turf", "color": [0.335, 0.510, 0.245], "texture": "ground_meadow", "normal": "", "altitude": [-40.0, 340.0], "slope": [0.0, 0.52], "blend": 24.0},
+    {"name": "spruce", "color": [0.215, 0.395, 0.225], "texture": "ground_forest", "normal": "", "altitude": [20.0, 520.0], "slope": [0.0, 0.62], "blend": 32.0},
+    {"name": "rock", "color": [0.575, 0.605, 0.625], "texture": "ground_rock", "normal": "", "altitude": [-40.0, 1400.0], "slope": [0.38, 1.4], "blend": 0.14},
+    {"name": "snow", "color": [0.94, 0.96, 0.98], "texture": "ground_snow", "normal": "", "altitude": [680.0, 2000.0], "slope": [0.0, 0.55], "blend": 36.0}
+  ],
+  "relief": {
+    "amplitude_m": 320.0,
+    "wavelength_m": 1600.0,
+    "octaves": 3,
+    "snow_line_m": 720.0,
+    "terraced": false,
+    "terrace_m": 40.0,
+    "side_m": 38.0
+  },
+  "scatter": [
+    {"kind": "tree", "ids": ["pp_spruce_1", "pp_spruce_2", "pp_spruce_3"], "density_per_ha": 96.0, "altitude": [-40.0, 360.0], "max_slope": 0.78, "min_road_m": 6.2, "max_road_m": 180.0, "scale": [0.85, 1.25], "random_yaw": false, "wind_yaw_deg": 0.0, "yaw_jitter_deg": 12.0, "tilt_to_slope": false, "cluster": 0.52, "cluster_frequency": 0.018, "seed": 11, "visibility_m": 420.0},
+    {"kind": "tree", "ids": ["pp_spruce_3", "pp_spruce_1"], "density_per_ha": 48.0, "altitude": [200.0, 560.0], "max_slope": 0.80, "min_road_m": 6.2, "max_road_m": 170.0, "scale": [0.78, 1.18], "random_yaw": false, "wind_yaw_deg": 0.0, "yaw_jitter_deg": 12.0, "tilt_to_slope": false, "cluster": 0.55, "cluster_frequency": 0.02, "seed": 17, "visibility_m": 420.0},
+    {"kind": "tree", "ids": ["pp_forest_clump_spruce_a"], "density_per_ha": 7.5, "altitude": [-40.0, 520.0], "max_slope": 0.82, "min_road_m": 110.0, "max_road_m": 620.0, "scale": [0.95, 1.50], "random_yaw": false, "wind_yaw_deg": 0.0, "yaw_jitter_deg": 10.0, "tilt_to_slope": false, "cluster": 0.38, "cluster_frequency": 0.008, "seed": 83, "visibility_m": 1400.0},
+    {"kind": "bush", "ids": ["pp_fern", "pp_bush_forest"], "density_per_ha": 78.0, "altitude": [-40.0, 380.0], "max_slope": 0.76, "min_road_m": 4.6, "max_road_m": 32.0, "scale": [0.80, 1.25], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.42, "cluster_frequency": 0.03, "seed": 19, "visibility_m": 150.0},
+    {"kind": "grass", "ids": ["pp_grass_1", "pp_grass_2"], "density_per_ha": 220.0, "altitude": [-40.0, 400.0], "max_slope": 0.66, "min_road_m": 3.8, "max_road_m": 18.0, "scale": [0.70, 1.15], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.22, "cluster_frequency": 0.05, "seed": 23, "visibility_m": 65.0},
+    {"kind": "rock", "ids": ["pp_rock_crag_granite", "pp_rock_slab_granite"], "density_per_ha": 9.0, "altitude": [-20.0, 900.0], "max_slope": 1.05, "min_road_m": 11.0, "max_road_m": 95.0, "scale": [1.15, 2.25], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.55, "cluster_frequency": 0.015, "seed": 29, "visibility_m": 340.0},
+    {"kind": "rock", "ids": ["pp_rock_block_a_granite", "pp_rock_block_b_granite", "pp_rock_cluster_granite"], "density_per_ha": 36.0, "altitude": [-20.0, 900.0], "max_slope": 0.95, "min_road_m": 5.0, "max_road_m": 60.0, "scale": [0.55, 1.35], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.35, "cluster_frequency": 0.02, "seed": 37, "visibility_m": 240.0},
+    {"kind": "rock", "ids": ["pp_rock_cobble_granite", "pp_rock_cluster_granite"], "density_per_ha": 52.0, "altitude": [-20.0, 900.0], "max_slope": 0.90, "min_road_m": 4.1, "max_road_m": 18.0, "scale": [0.45, 0.95], "random_yaw": true, "tilt_to_slope": true, "cluster": 0.30, "cluster_frequency": 0.035, "seed": 43, "visibility_m": 85.0},
+    {"kind": "rock", "ids": ["pp_cliff_fjord_a", "pp_cliff_fjord_b"], "density_per_ha": 3.4, "altitude": [20.0, 560.0], "max_slope": 1.2, "min_road_m": 18.0, "max_road_m": 260.0, "scale": [1.0, 1.9], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.55, "cluster_frequency": 0.015, "seed": 53, "visibility_m": 900.0},
+    {"kind": "rock", "ids": ["pp_cliff_fjord_a", "pp_cliff_fjord_b", "pp_rock_crag_granite"], "density_per_ha": 10.0, "altitude": [200.0, 900.0], "max_slope": 1.25, "min_road_m": 10.0, "max_road_m": 140.0, "scale": [1.1, 2.15], "random_yaw": true, "tilt_to_slope": false, "cluster": 0.50, "cluster_frequency": 0.016, "seed": 61, "visibility_m": 420.0}
+  ],
+  "landmarks": [
+    {"id": "ferry_village", "enabled": false, "footprint_m": 28, "road_m": 18, "site": "straight", "rarity": 1.0},
+    {"id": "fjord_boathouse", "enabled": false, "footprint_m": 18, "road_m": 18, "site": "roadside", "rarity": 1.0},
+    {"id": "turf_hamlet", "enabled": true, "footprint_m": 20, "road_m": 22, "site": "roadside", "rarity": 0.5},
+    {"id": "turf_bothy", "enabled": false, "footprint_m": 12, "road_m": 20, "site": "crest", "rarity": 1.0},
+    {"id": "harbour_light", "enabled": false, "footprint_m": 8, "road_m": 24, "site": "vista", "rarity": 1.0},
+    {"id": "fjord_stacks", "enabled": true, "footprint_m": 16, "road_m": 36, "site": "bend", "rarity": 0.5},
+    {"id": "sign", "enabled": true, "footprint_m": 4, "road_m": 13, "site": "roadside", "rarity": 0.4},
+    {"id": "bridge", "enabled": false, "footprint_m": 6, "road_m": 16, "site": "bend", "rarity": 1.0, "spans_road": true}
+  ]
+}

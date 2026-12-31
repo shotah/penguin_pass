@@ -128,6 +128,7 @@ pub struct Atmosphere {
     effects_ready: bool,
     valley_wisp_deck_y: f32,
     valley_fog_ceiling_y: f32,
+    rider_covered: bool,
 }
 
 #[godot_api]
@@ -163,6 +164,7 @@ impl INode3D for Atmosphere {
             effects_ready: false,
             valley_wisp_deck_y: 445.0,
             valley_fog_ceiling_y: pp_ground::BASE_MAP_DATUM_M,
+            rider_covered: false,
         }
     }
 }
@@ -195,11 +197,17 @@ impl Atmosphere {
             state.wetness = 0.42;
             state.rainbow = 0.92 * rainbow_sun_factor(state.sun_elevation_deg);
         }
+        self.rider_covered = false;
         self.apply_atmosphere(&state, Vector3::new(x, y, z), Vector3::new(fx, fy, fz), 0.0);
     }
 }
 
 impl Atmosphere {
+    /// Whether the rider is under a gallery roof or covered bridge span.
+    pub fn set_rider_covered(&mut self, covered: bool) {
+        self.rider_covered = covered;
+    }
+
     /// Clear noon for `theme`. Matches the loaded daytime look.
     #[must_use]
     pub fn default_atmosphere(theme: &crate::theme::Theme) -> AtmosphereState {
@@ -560,7 +568,8 @@ impl Atmosphere {
 
     fn update_precip(&mut self, state: &AtmosphereState, forward: Vector3) {
         let intensity = self.shown_precip;
-        let show = intensity > 0.04 && state.precipitation != PrecipKind::None;
+        let show =
+            intensity > 0.04 && state.precipitation != PrecipKind::None && !self.rider_covered;
         if !show {
             self.hide_precip();
             return;

@@ -1,0 +1,15 @@
+{
+  "id": "cinder_field",
+  "aliases": [],
+  "props": [
+    { "name": "AshBlockA", "id": "pp_cinder_block_a", "x": -5.2, "y": 0.0, "z": 3.8, "yaw": 0.25, "scale": 1.05 },
+    { "name": "AshBlockB", "id": "pp_cinder_block_b", "x": 2.2, "y": 0.0, "z": 5.2, "yaw": 1.10, "scale": 1.0 },
+    { "name": "Vent", "id": "pp_fumarole_vent", "x": 5.8, "y": 0.0, "z": 2.2, "yaw": 0.75, "scale": 0.95 },
+    { "name": "CobbleA", "id": "pp_rock_cobble_basalt", "x": -3.0, "y": 0.0, "z": 1.0, "yaw": 0.50, "scale": 1.08 },
+    { "name": "Cluster", "id": "pp_rock_cluster_basalt", "x": 4.2, "y": 0.0, "z": -0.8, "yaw": 1.60, "scale": 0.94 },
+    { "name": "CragToe", "id": "pp_rock_crag_basalt", "x": -6.8, "y": 0.0, "z": -1.2, "yaw": 2.20, "scale": 0.92 },
+    { "name": "ScrubA", "id": "pp_cinder_scrub_a", "x": -1.5, "y": 0.0, "z": 6.5, "yaw": 0.15, "scale": 0.85 },
+    { "name": "ScrubB", "id": "pp_dead_bush_desert_1", "x": 5.2, "y": 0.0, "z": 6.2, "yaw": 0.90, "scale": 0.82 },
+    { "name": "ScrubC", "id": "pp_dead_bush_desert_2", "x": -5.8, "y": 0.0, "z": 5.8, "yaw": 1.40, "scale": 0.78 }
+  ]
+}

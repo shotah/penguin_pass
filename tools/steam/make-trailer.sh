@@ -24,15 +24,11 @@ LOGO_IMG="$ROOT/packaging/steam/assets/library-logo-1280x720.png"
 
 # shellcheck source=tools/godot-env.sh
 source "$ROOT/tools/godot-env.sh"
-GODOT_LOCAL="$GODOT_BIN"
-GODOT_CMD=()
-if [[ -n "${GODOT:-}" ]]; then
-  GODOT_CMD=("$GODOT")
-elif [[ -x "$GODOT_LOCAL" ]]; then
-  GODOT_CMD=("$GODOT_LOCAL")
-else
-  GODOT_CMD=(flatpak run org.godotengine.Godot)
-fi
+# shellcheck source=tools/godot-launch.sh
+source "$ROOT/tools/godot-launch.sh"
+export PENGUIN_PASS_BACKGROUND=1
+fill_godot_cmd
+GODOT_CMD=("${godot_cmd[@]}")
 
 FRAMES=$(python3 -c "print(int(float('${CLIP_SECS}') * float('${FPS}')))")
 
@@ -199,7 +195,7 @@ EOF
   mapfile -t clip_args < <(scene_godot_args "$scene")
 
   set +e
-  "${GODOT_CMD[@]}" --fixed-fps "$FPS" --audio-driver Dummy --path "$ROOT/godot" \
+  run_godot "${GODOT_CMD[@]}" --windowed --fixed-fps "$FPS" --audio-driver Dummy --path "$ROOT/godot" \
     --script res://tests/clip.gd -- \
     --no-bluetooth --fake-trainer --no-sound \
     --settings "$settings" \

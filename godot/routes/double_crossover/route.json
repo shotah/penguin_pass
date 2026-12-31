@@ -1,0 +1,710 @@
+{
+  "arcade": true,
+  "badge_id": "double_crossover",
+  "bots": false,
+  "branch_roads": [
+    {
+      "angle_deg": 90.0,
+      "at_m": 96.0,
+      "closed_gate": false,
+      "grade_pct": 0.0,
+      "label": "Mill Slip",
+      "length_m": 36.0,
+      "side": "right",
+      "surface": "smooth",
+      "width_m": 3.6
+    }
+  ],
+  "catalog": {
+    "builtin": true,
+    "order": 22
+  },
+  "centerline": [[0.0,0.0,0.0],[499.978,0.4,0.8],[519.829,0.48,3.193],[549.088,0.6,9.736],[701.558,1.28,58.155],[731.116,1.52,63.178],[761.062,1.76,64.644],[981.02,3.52,63.551],[1020.336,3.84,56.447],[1145.305,5.14,20.657],[1174.631,5.51,14.439],[1204.504,5.88,11.926],[1304.485,7.113,12.35],[1343.974,7.606,18.379],[1381.824,8.099,31.149],[1416.884,9.205,50.269],[1440.715,10.035,68.438],[1461.982,10.865,89.552],[1480.323,11.694,113.251],[1495.427,12.524,139.133],[1507.038,13.354,166.76],[1516.753,14.46,205.494],[1521.975,16.395,275.206],[1530.79,17.887,314.147],[1680.95,34.063,727.411],[1690.983,35.502,766.058],[1694.22,36.581,795.843],[1694.47,40.297,915.781],[1696.29,41.117,945.693],[1701.964,41.937,975.12],[1730.937,45.216,1091.523],[1735.676,46.035,1121.114],[1736.676,46.584,1141.075],[1736.682,50.182,1361.045],[1734.496,50.672,1390.938],[1730.789,50.999,1410.582],[1721.926,51.491,1439.214],[1709.252,51.733,1466.379],[1693.004,51.972,1491.569],[1680.332,52.131,1507.032],[1658.825,52.369,1527.914],[1642.995,52.528,1540.124],[1617.336,52.767,1555.622],[1599.162,52.926,1563.952],[1570.671,53.165,1573.271],[1541.178,53.403,1578.63],[1521.23,53.563,1579.951],[721.231,54.695,1579.998],[601.257,57.085,1579.839],[561.597,57.885,1575.067],[425.688,60.684,1541.609],[386.025,61.478,1536.863],[206.203,69.437,1536.712],[176.328,70.766,1538.824],[146.981,72.095,1544.8],[22.102,78.562,1580.323],[-17.367,80.745,1586.107],[-217.042,91.691,1585.842],[-256.357,94.007,1579.162],[-293.82,96.323,1565.495],[-319.958,98.06,1550.922],[-336.179,99.218,1539.291],[-358.369,100.955,1519.211],[-377.628,102.692,1496.305],[-393.601,104.429,1470.997],[-405.991,106.166,1443.756],[-414.569,107.903,1415.085],[-418.09,108.956,1395.433],[-419.815,109.85,1375.535],[-420.944,115.662,1245.696],[-425.571,117.003,1216.106],[-448.418,120.009,1108.553],[-452.855,120.827,1068.859],[-452.923,123.384,858.878],[-452.923,123.116,718.879],[-452.923,121.357,538.887],[-453.213,117.686,438.96],[-455.211,116.948,419.081],[-461.723,115.842,389.844],[-468.35,115.104,370.996],[-481.57,113.997,344.117],[-504.876,112.439,311.72],[-526.147,111.0,290.649],[-541.901,110.041,278.378],[-558.749,109.082,267.659],[-585.738,107.644,254.697],[-624.065,105.726,243.625],[-663.794,103.808,239.995],[-1003.406,87.583,240.028],[-1033.232,86.154,242.645],[-1071.846,84.249,252.671],[-1099.181,82.893,264.896],[-1124.499,81.544,280.884],[-1154.238,79.746,307.484],[-1172.94,78.397,330.87],[-1192.35,76.599,365.73],[-1204.816,74.801,403.632],[-1209.889,73.003,443.207],[-1209.973,70.002,513.141],[-1207.392,68.918,542.984],[-1197.405,67.473,581.628],[-1180.287,66.028,617.685],[-1156.656,64.583,649.851],[-1127.365,63.138,676.965],[-1093.474,61.693,698.047],[-1056.206,60.248,712.337],[-1026.846,59.164,718.275],[-996.938,58.098,720.0],[-457.159,42.702,719.998],[-107.222,36.391,720.325],[-77.428,35.937,723.65],[49.794,33.972,750.283],[89.593,33.367,753.787],[279.547,30.951,752.785],[309.169,30.606,748.179],[425.632,29.226,719.297],[465.2,28.766,713.776],[685.182,26.543,713.471],[715.031,26.266,716.216],[753.724,25.896,726.13],[789.988,25.526,742.876],[822.625,25.157,765.904],[844.071,24.879,786.846],[856.699,24.694,802.346],[877.484,24.325,836.455],[891.76,23.955,873.76],[896.3,23.77,893.23],[899.754,23.493,923.006],[899.979,18.588,1782.987],[897.532,18.467,1812.863],[893.65,18.386,1832.476],[888.003,18.305,1851.655],[876.331,18.183,1879.266],[866.509,18.102,1896.679],[848.916,17.981,1920.95],[828.186,17.86,1942.604],[804.706,17.738,1961.239],[787.737,17.657,1971.812],[760.662,17.536,1984.677],[722.323,17.374,1995.888],[692.582,17.253,1999.637],[552.591,16.576,2000.107],[522.73,16.429,2002.791],[367.229,15.643,2040.325],[327.658,15.446,2045.863],[127.669,14.464,2046.3],[97.716,14.316,2044.974],[58.47,14.12,2037.489],[-76.216,13.641,1999.313],[-115.796,13.506,1993.868],[-315.773,12.831,1994.168],[-345.459,12.73,1998.349],[-462.847,12.325,2023.243],[-502.594,12.19,2027.257],[-1302.59,9.657,2027.263],[-1332.471,9.564,2024.87],[-1361.749,9.472,2018.436],[-1398.912,9.349,2003.79],[-1424.707,9.256,1988.519],[-1448.187,9.164,1969.884],[-1462.337,9.102,1955.759],[-1481.015,9.01,1932.313],[-1491.618,8.948,1915.363],[-1504.532,8.856,1888.311],[-1513.649,8.763,1859.754],[-1518.799,8.671,1830.223],[-1519.977,8.609,1810.265],[-1519.896,8.285,1690.266],[-1518.48,8.231,1670.322],[-1513.258,8.15,1640.8],[-1481.956,7.8,1514.627],[-1477.566,7.719,1484.97],[-1476.712,7.181,1284.995],[-1477.555,7.127,1265.019],[-1482.065,7.046,1235.382],[-1520.094,6.669,1100.656],[-1525.503,6.588,1071.17],[-1526.956,6.534,1051.229],[-1526.458,6.065,861.244],[-1522.599,6.004,831.512],[-1497.718,5.759,714.12],[-1493.599,5.698,684.423],[-1492.847,5.35,514.443],[-1496.569,5.269,474.672],[-1527.461,5.003,348.405],[-1531.531,4.942,318.706],[-1532.033,3.798,-241.281],[-1529.82,3.731,-271.176],[-1520.593,3.641,-310.041],[-1509.136,3.574,-337.741],[-1488.214,3.484,-371.769],[-1461.485,3.395,-401.452],[-1438.15,3.328,-420.269],[-1421.263,3.283,-430.974],[-1394.289,3.216,-444.049],[-1375.425,3.171,-450.673],[-1356.038,3.126,-455.558],[-1326.326,3.059,-459.538],[-1206.337,2.79,-460.003],[-1176.382,2.723,-458.682],[-1146.797,2.656,-453.822],[-1010.847,2.344,-420.426],[-971.113,2.257,-416.203],[-781.114,1.845,-416.146],[-761.152,1.802,-417.272],[-741.353,1.759,-420.056],[-614.14,1.477,-446.816],[-584.335,1.412,-450.058],[-434.34,1.088,-450.237],[-414.398,1.048,-448.815],[-384.932,0.987,-443.307],[-365.822,0.946,-437.428],[-338.355,0.886,-425.421],[-304.751,0.805,-403.826],[-275.606,0.724,-376.51],[-251.88,0.643,-344.375],[-238.12,0.582,-317.743],[-225.638,0.501,-279.798],[-220.901,0.441,-250.198],[-217.988,0.327,-190.317],[-209.028,0.253,-151.39],[-201.936,0.216,-132.697],[-188.193,0.161,-106.056],[-164.488,0.087,-73.905],[-150.546,0.073,-59.576],[-127.34,0.06,-40.599],[-92.802,0.042,-20.531],[-64.824,0.029,-9.767],[-45.471,0.02,-4.75],[-25.742,0.011,-1.511]],
+  "cliffs": [
+    {
+      "crest_height_m": 15.0,
+      "crest_m": 12.6,
+      "fade_m": 42.0,
+      "length_m": 390.2,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 1420.0,
+      "toe_m": 7.8
+    },
+    {
+      "crest_height_m": 22.5,
+      "crest_m": 13.4,
+      "fade_m": 48.0,
+      "length_m": 470.3,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 1890.3,
+      "toe_m": 7.3
+    },
+    {
+      "crest_height_m": 17.5,
+      "crest_m": 15.0,
+      "fade_m": 44.0,
+      "length_m": 430.1,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 2450.6,
+      "toe_m": 8.6
+    },
+    {
+      "crest_height_m": 24.0,
+      "crest_m": 13.8,
+      "fade_m": 50.0,
+      "length_m": 440.6,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 4906.5,
+      "toe_m": 7.5
+    },
+    {
+      "crest_height_m": 17.5,
+      "crest_m": 14.2,
+      "fade_m": 44.0,
+      "length_m": 360.0,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 5462.3,
+      "toe_m": 8.4
+    },
+    {
+      "crest_height_m": 19.0,
+      "crest_m": 13.0,
+      "fade_m": 46.0,
+      "length_m": 430.4,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 6092.3,
+      "toe_m": 7.6
+    },
+    {
+      "crest_height_m": 14.5,
+      "crest_m": 14.8,
+      "fade_m": 40.0,
+      "length_m": 320.3,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 6182.4,
+      "toe_m": 8.8
+    },
+    {
+      "crest_height_m": 20.5,
+      "crest_m": 12.8,
+      "fade_m": 46.0,
+      "length_m": 360.4,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 6612.8,
+      "toe_m": 7.4
+    },
+    {
+      "crest_height_m": 16.5,
+      "crest_m": 14.4,
+      "fade_m": 44.0,
+      "length_m": 480.4,
+      "side": "left",
+      "slope_limit": 20.0,
+      "start_m": 6843.1,
+      "toe_m": 8.2
+    },
+    {
+      "crest_height_m": 18.0,
+      "crest_m": 13.6,
+      "fade_m": 42.0,
+      "length_m": 410.3,
+      "side": "right",
+      "slope_limit": 20.0,
+      "start_m": 7053.3,
+      "toe_m": 7.8
+    }
+  ],
+  "closed": true,
+  "crossings": [
+    {
+      "drop_m": 3.2,
+      "length_m": 11.6,
+      "start_m": 918.1,
+      "style": "stone-arch",
+      "surface": "smooth"
+    },
+    {
+      "drop_m": 36.2,
+      "length_m": 63.8,
+      "start_m": 3742.8,
+      "style": "viaduct",
+      "surface": "smooth"
+    }
+  ],
+  "description": "A 17.1 km limestone gorge pretzel: mill launch, two seated climbs, a river-viaduct overpass, a rock-tunnel underpass, and a far return.",
+  "galleries": [
+    {
+      "kind": "rock-tunnel",
+      "length_m": 80.0,
+      "open_side": "right",
+      "start_m": 8054.2
+    }
+  ],
+  "horizon_bearing_rad": 0.124,
+  "kind": "road",
+  "landmarks": [
+    {
+      "distance_m": 40.0,
+      "footprint_m": 16.0,
+      "id": "gorge_pinnacle",
+      "parallel_to_road": false,
+      "road_m": 48.0,
+      "side": "vista"
+    },
+    {
+      "distance_m": 90.0,
+      "footprint_m": 22.0,
+      "id": "gorge_mill",
+      "parallel_to_road": false,
+      "road_m": 20.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 160.0,
+      "footprint_m": 8.0,
+      "id": "bunting",
+      "parallel_to_road": false,
+      "road_m": 0.0,
+      "side": "span"
+    },
+    {
+      "distance_m": 520.0,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1180.0,
+      "footprint_m": 12.0,
+      "id": "gorge_oak",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 1680.1,
+      "footprint_m": 12.0,
+      "id": "gorge_oak",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 2080.4,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 2480.6,
+      "footprint_m": 16.0,
+      "id": "gorge_spur",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 2880.7,
+      "footprint_m": 16.0,
+      "id": "gorge_pinnacle",
+      "parallel_to_road": false,
+      "road_m": 48.0,
+      "side": "vista"
+    },
+    {
+      "distance_m": 3220.7,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 4220.8,
+      "footprint_m": 16.0,
+      "id": "gorge_pinnacle",
+      "parallel_to_road": false,
+      "road_m": 48.0,
+      "side": "vista"
+    },
+    {
+      "distance_m": 4561.0,
+      "footprint_m": 12.0,
+      "id": "gorge_oak",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 5202.0,
+      "footprint_m": 16.0,
+      "id": "gorge_spur",
+      "parallel_to_road": false,
+      "road_m": 24.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 5752.3,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 6402.6,
+      "footprint_m": 16.0,
+      "id": "gorge_spur",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 7003.2,
+      "footprint_m": 12.0,
+      "id": "gorge_oak",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 8023.9,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 8954.0,
+      "footprint_m": 12.0,
+      "id": "gorge_oak",
+      "parallel_to_road": false,
+      "road_m": 16.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 10054.0,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 11084.0,
+      "footprint_m": 12.0,
+      "id": "gorge_oak",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 12404.1,
+      "footprint_m": 16.0,
+      "id": "gorge_spur",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 13704.1,
+      "footprint_m": 12.0,
+      "id": "gorge_oak",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 14704.1,
+      "footprint_m": 14.0,
+      "id": "gorge_spur",
+      "parallel_to_road": false,
+      "road_m": 22.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 15654.1,
+      "footprint_m": 12.0,
+      "id": "gorge_oak",
+      "parallel_to_road": false,
+      "road_m": 18.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 16404.1,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    },
+    {
+      "distance_m": 16824.1,
+      "footprint_m": 20.0,
+      "id": "gorge_mill",
+      "parallel_to_road": false,
+      "road_m": 20.0,
+      "side": "right"
+    },
+    {
+      "distance_m": 16964.1,
+      "footprint_m": 4.0,
+      "id": "sign",
+      "parallel_to_road": false,
+      "road_m": 12.0,
+      "side": "left"
+    }
+  ],
+  "layout_seed": 61,
+  "mood": "cruising",
+  "name": "Double Crossover",
+  "named_segments": [
+    {
+      "end_m": 340.0,
+      "id": "mill_launch_sprint",
+      "kind": "sprint",
+      "name": "Mill Launch Sprint",
+      "start_m": 80.0
+    },
+    {
+      "category": "Cat 4",
+      "end_m": 3164.7,
+      "id": "east_wall_climb",
+      "kind": "climb",
+      "name": "East Wall Climb",
+      "start_m": 1400.0
+    },
+    {
+      "category": "Cat 4",
+      "end_m": 5752.3,
+      "id": "spur_climb",
+      "kind": "climb",
+      "name": "Spur Climb",
+      "start_m": 3960.7
+    },
+    {
+      "end_m": 16904.1,
+      "id": "gorge_return_sprint",
+      "kind": "sprint",
+      "name": "Gorge Return Sprint",
+      "start_m": 16404.1
+    }
+  ],
+  "records_key": "route:double_crossover",
+  "rivers": [
+    {
+      "depth_m": 1.8,
+      "id": "gorge_river",
+      "points": [
+        {
+          "water_y": 28.0,
+          "x": 980.0,
+          "z": 2240.0
+        },
+        {
+          "water_y": 24.4,
+          "x": 952.0,
+          "z": 2040.0
+        },
+        {
+          "water_y": 20.8,
+          "x": 930.0,
+          "z": 1840.0
+        },
+        {
+          "water_y": 18.0,
+          "x": 918.0,
+          "z": 1680.0
+        },
+        {
+          "water_y": 16.9,
+          "x": 915.0,
+          "z": 1610.0
+        },
+        {
+          "water_y": 16.4,
+          "x": 915.0,
+          "z": 1580.0
+        },
+        {
+          "water_y": 15.8,
+          "x": 915.0,
+          "z": 1540.0
+        },
+        {
+          "water_y": 13.0,
+          "x": 938.0,
+          "z": 1340.0
+        },
+        {
+          "water_y": 9.8,
+          "x": 975.0,
+          "z": 1080.0
+        },
+        {
+          "water_y": 6.2,
+          "x": 955.0,
+          "z": 740.0
+        },
+        {
+          "water_y": 3.4,
+          "x": 932.0,
+          "z": 400.0
+        },
+        {
+          "water_y": 1.4,
+          "x": 915.0,
+          "z": 110.0
+        },
+        {
+          "water_y": 1.0,
+          "x": 915.0,
+          "z": 64.6
+        },
+        {
+          "water_y": 0.6,
+          "x": 915.0,
+          "z": 20.0
+        },
+        {
+          "water_y": -1.2,
+          "x": 945.0,
+          "z": -240.0
+        },
+        {
+          "water_y": -3.2,
+          "x": 995.0,
+          "z": -620.0
+        },
+        {
+          "water_y": -5.2,
+          "x": 1055.0,
+          "z": -1040.0
+        }
+      ],
+      "width_m": 8.0
+    }
+  ],
+  "segments": [{"length_m":360.0,"type":"line"},{"length_m":120.0,"type":"line"},{"angle_rad":0.3141592653589793,"radius_m":250.0,"type":"arc"},{"length_m":130.0,"type":"line"},{"angle_rad":-0.3141592653589793,"radius_m":250.0,"type":"arc"},{"length_m":90.0,"type":"line"},{"length_m":110.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":240.0,"type":"arc"},{"length_m":124.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":240.0,"type":"arc"},{"length_m":80.0,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":230.0,"type":"arc"},{"angle_rad":-0.3490658503988659,"radius_m":240.0,"type":"arc"},{"length_m":426.514,"type":"line"},{"angle_rad":0.3490658503988659,"radius_m":240.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":230.0,"type":"arc"},{"length_m":118.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":230.0,"type":"arc"},{"length_m":217.387,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":220.0,"type":"arc"},{"length_m":436.684,"type":"line"},{"length_m":360.0,"type":"line"},{"length_m":110.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":240.0,"type":"arc"},{"length_m":120.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":240.0,"type":"arc"},{"length_m":70.0,"type":"line"},{"length_m":100.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":230.0,"type":"arc"},{"length_m":116.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":230.0,"type":"arc"},{"length_m":169.142,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":220.0,"type":"arc"},{"length_m":100.0,"type":"line"},{"angle_rad":-0.20943951023931956,"radius_m":230.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":230.0,"type":"arc"},{"length_m":50.0,"type":"line"},{"length_m":113.269,"type":"line"},{"length_m":360.0,"type":"line"},{"length_m":90.0,"type":"line"},{"angle_rad":-1.5707963267948966,"radius_m":210.0,"type":"arc"},{"length_m":337.076,"type":"line"},{"angle_rad":-1.5707963267948966,"radius_m":210.0,"type":"arc"},{"length_m":60.0,"type":"line"},{"angle_rad":-1.5707963267948966,"radius_m":210.0,"type":"arc"},{"length_m":780.0,"type":"line"},{"length_m":100.0,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":250.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":-0.20943951023931956,"radius_m":250.0,"type":"arc"},{"length_m":70.0,"type":"line"},{"length_m":96.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":240.0,"type":"arc"},{"length_m":108.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":240.0,"type":"arc"},{"length_m":201.533,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":220.0,"type":"arc"},{"length_m":846.588,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":220.0,"type":"arc"},{"length_m":120.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":250.0,"type":"arc"},{"length_m":130.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":250.0,"type":"arc"},{"length_m":80.0,"type":"line"},{"length_m":110.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":240.0,"type":"arc"},{"length_m":124.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":240.0,"type":"arc"},{"length_m":70.0,"type":"line"},{"length_m":100.0,"type":"line"},{"angle_rad":-0.20943951023931956,"radius_m":230.0,"type":"arc"},{"length_m":114.0,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":230.0,"type":"arc"},{"length_m":794.249,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":220.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":240.0,"type":"arc"},{"length_m":120.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":240.0,"type":"arc"},{"length_m":80.0,"type":"line"},{"length_m":100.0,"type":"line"},{"angle_rad":-0.2792526803190927,"radius_m":230.0,"type":"arc"},{"length_m":118.0,"type":"line"},{"angle_rad":0.2792526803190927,"radius_m":230.0,"type":"arc"},{"length_m":70.0,"type":"line"},{"length_m":96.0,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":250.0,"type":"arc"},{"length_m":112.0,"type":"line"},{"angle_rad":-0.20943951023931956,"radius_m":250.0,"type":"arc"},{"length_m":60.0,"type":"line"},{"length_m":90.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":220.0,"type":"arc"},{"length_m":108.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":220.0,"type":"arc"},{"length_m":543.756,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":220.0,"type":"arc"},{"length_m":110.0,"type":"line"},{"angle_rad":0.24434609527920614,"radius_m":250.0,"type":"arc"},{"length_m":120.0,"type":"line"},{"angle_rad":-0.24434609527920614,"radius_m":250.0,"type":"arc"},{"length_m":80.0,"type":"line"},{"length_m":100.0,"type":"line"},{"angle_rad":-0.20943951023931956,"radius_m":240.0,"type":"arc"},{"length_m":114.0,"type":"line"},{"angle_rad":0.20943951023931956,"radius_m":240.0,"type":"arc"},{"length_m":133.336891,"type":"line"},{"angle_rad":1.5707963267948966,"radius_m":220.0,"type":"arc"},{"length_m":10.310371,"type":"line"},{"angle_rad":-1.5707963267948966,"radius_m":220.0,"type":"arc"}],
+  "start": {
+    "heading_rad": 0.0,
+    "x": 0.0,
+    "z": 0.0
+  },
+  "theme": "gorge",
+  "zones": [
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 400.0,
+      "furniture": "none",
+      "id": "mill_launch",
+      "scatter_density": 0.55,
+      "start_m": 0.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 1305.1,
+      "furniture": "none",
+      "id": "north_bench",
+      "scatter_density": 0.9,
+      "start_m": 400.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 3164.5,
+      "furniture": "none",
+      "id": "east_wall",
+      "scatter_density": 0.75,
+      "start_m": 1305.1
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 3720.7,
+      "furniture": "none",
+      "id": "first_shelf",
+      "scatter_density": 0.55,
+      "start_m": 3164.5
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 3940.7,
+      "furniture": "parapet",
+      "id": "viaduct_overlook",
+      "scatter_density": 0.4,
+      "start_m": 3720.7
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 4892.9,
+      "furniture": "none",
+      "id": "west_shelf",
+      "scatter_density": 0.7,
+      "start_m": 3940.7
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 5423.2,
+      "furniture": "none",
+      "id": "spur_climb",
+      "scatter_density": 0.6,
+      "start_m": 4892.9
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 5642.3,
+      "furniture": "parapet",
+      "id": "crest_balcony",
+      "scatter_density": 0.4,
+      "start_m": 5423.2
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 6069.3,
+      "furniture": "none",
+      "id": "crest_release",
+      "scatter_density": 0.45,
+      "start_m": 5642.3
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 7547.0,
+      "furniture": "none",
+      "id": "west_lobe",
+      "scatter_density": 0.5,
+      "start_m": 6069.3
+    },
+    {
+      "crowds": "none",
+      "cut_side": "both",
+      "enclosure": "canyon-cut",
+      "end_m": 8327.2,
+      "furniture": "none",
+      "id": "tunnel_gallery",
+      "scatter_density": 0.3,
+      "start_m": 7547.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 9580.4,
+      "furniture": "none",
+      "id": "valley_floor",
+      "scatter_density": 0.85,
+      "start_m": 8327.2
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 10427.0,
+      "furniture": "none",
+      "id": "underpass",
+      "scatter_density": 0.7,
+      "start_m": 9580.4
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 11764.1,
+      "furniture": "none",
+      "id": "far_north_bench",
+      "scatter_density": 0.85,
+      "start_m": 10427.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "right",
+      "enclosure": "open-left",
+      "end_m": 13113.0,
+      "furniture": "none",
+      "id": "far_north_rim",
+      "scatter_density": 0.72,
+      "start_m": 11764.1
+    },
+    {
+      "crowds": "low",
+      "cut_side": "left",
+      "enclosure": "open-right",
+      "end_m": 14329.1,
+      "furniture": "none",
+      "id": "far_west",
+      "scatter_density": 0.75,
+      "start_m": 13113.0
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 15178.8,
+      "furniture": "none",
+      "id": "west_meadow_drop",
+      "scatter_density": 0.78,
+      "start_m": 14329.1
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 16054.1,
+      "furniture": "none",
+      "id": "south_return",
+      "scatter_density": 0.82,
+      "start_m": 15178.8
+    },
+    {
+      "crowds": "low",
+      "cut_side": "none",
+      "enclosure": "open",
+      "end_m": 16750.1,
+      "furniture": "none",
+      "id": "mill_approach",
+      "scatter_density": 0.7,
+      "start_m": 16054.1
+    },
+    {
+      "crowds": "normal",
+      "cut_side": "none",
+      "enclosure": "village-lane",
+      "end_m": 17106.36,
+      "furniture": "none",
+      "id": "mill_finish",
+      "scatter_density": 0.5,
+      "start_m": 16750.1
+    }
+  ]
+}

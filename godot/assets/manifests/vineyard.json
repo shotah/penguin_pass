@@ -1,0 +1,492 @@
+{
+  "assets": [
+    {
+      "id": "pp_vineyard_house_a",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_vineyard_house_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4802,
+      "height_m": 10.36,
+      "footprint_radius_m": 4.859,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.63,
+        -2.55,
+        -3.23
+      ],
+      "aabb_size_m": [
+        7.26,
+        10.36,
+        6.46
+      ],
+      "surfaces": [
+        {
+          "material": "Stone",
+          "triangles": 2160,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Plaster",
+          "triangles": 1136,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Wood",
+          "triangles": 466,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Roof",
+          "triangles": 24,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Glass",
+          "triangles": 16,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Shutter",
+          "triangles": 640,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron",
+          "triangles": 360,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Two-storey Tuscan wine-village house A (+7.81 m ridge/chimney, warm plaster, low terracotta hip roof, sage shutters, chamfered terrace-stone plinth & sub-stairs to -2.55 m; authors plaster_warm_wine.png, roof_terracotta_wine.png, stone_terrace_ashlar.png, wood_vineyard_oak.png, glass_warm_wine.png). tools/models/pp_vineyard_house_a.py."
+    },
+    {
+      "id": "pp_vineyard_house_b",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_vineyard_house_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 10640,
+      "height_m": 11.87,
+      "footprint_radius_m": 5.309,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 7,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.0,
+        -2.55,
+        -5.17
+      ],
+      "aabb_size_m": [
+        6.0,
+        11.87,
+        9.16
+      ],
+      "surfaces": [
+        {
+          "material": "Stone_Terrace",
+          "triangles": 4992,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Plaster_Wine",
+          "triangles": 96,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Wood_VineyardOak",
+          "triangles": 2704,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Roof_Terracotta",
+          "triangles": 112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Glass_Wine",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Shutter_Olive",
+          "triangles": 2376,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_Forged",
+          "triangles": 240,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Tall narrow wine-village townhouse B (+8.60 m gable ridge, +9.32 m chimney, arched stone cellar loggia, Juliette iron balcony, terracotta eaves & exposed rafters, buried plinth & sub-stairs to -2.55 m). tools/models/pp_vineyard_house_b.py."
+    },
+    {
+      "id": "pp_vineyard_chapel",
+      "pack": "penguin-pass",
+      "kind": "landmark",
+      "path": "res://assets/penguin-pass/models/pp_vineyard_chapel.gltf",
+      "license": "CC0-1.0",
+      "triangles": 6308,
+      "height_m": 12.78,
+      "footprint_radius_m": 5.09,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.28,
+        -2.6,
+        -4.86
+      ],
+      "aabb_size_m": [
+        6.56,
+        12.78,
+        9.95
+      ],
+      "surfaces": [
+        {
+          "material": "Stone_Terrace",
+          "triangles": 4576,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Plaster_Wine",
+          "triangles": 268,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Wood_VineyardOak",
+          "triangles": 980,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Roof_Terracotta",
+          "triangles": 116,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Glass_Wine",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_Forged",
+          "triangles": 248,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Tuscan hillside descent-bend chapel (+9.40 m open bell-cote cap, +10.18 m wrought-iron cross, hanging bell, semi-circular rear apse, recessed arched stone portal & rose oculus, buried plinth & sub-stairs to -2.60 m). tools/models/pp_vineyard_chapel.py."
+    },
+    {
+      "id": "pp_vineyard_church",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_vineyard_church.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3618,
+      "height_m": 23.62,
+      "footprint_radius_m": 8.271,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 6,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.57,
+        -2.8,
+        -8.04
+      ],
+      "aabb_size_m": [
+        10.22,
+        23.62,
+        16.29
+      ],
+      "surfaces": [
+        {
+          "material": "Stone_Terrace",
+          "triangles": 2588,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Plaster_Wine",
+          "triangles": 84,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Wood_VineyardOak",
+          "triangles": 420,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Roof_Terracotta",
+          "triangles": 130,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Glass_Wine",
+          "triangles": 164,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_Forged",
+          "triangles": 232,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Wine-village parish church & monumental Tuscan campanile (+19.50 m pyramidal terracotta cap, +20.82 m wrought-iron cross, open four-sided double-arched belfry with twin hanging bells, basilica nave, apse, rose window, gabled stone porch & sub-stairs to -2.80 m). tools/models/pp_vineyard_church.py."
+    },
+    {
+      "id": "pp_vineyard_winery",
+      "pack": "penguin-pass",
+      "kind": "building",
+      "path": "res://assets/penguin-pass/models/pp_vineyard_winery.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4120,
+      "height_m": 11.64,
+      "footprint_radius_m": 7.468,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 8,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -5.99,
+        -2.6,
+        -5.08
+      ],
+      "aabb_size_m": [
+        12.143,
+        11.64,
+        9.23
+      ],
+      "surfaces": [
+        {
+          "material": "Stone_Terrace",
+          "triangles": 1492,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Plaster_Wine",
+          "triangles": 32,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Wood_VineyardOak",
+          "triangles": 1312,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Roof_Terracotta",
+          "triangles": 112,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Glass_Wine",
+          "triangles": 108,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Shutter_Wine",
+          "triangles": 216,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_Forged",
+          "triangles": 368,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaves_Pergola",
+          "triangles": 480,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Hillside wine estate & cantina (+8.20 m ridge, +9.04 m chimney, battered terrace-stone cellar storey with arched oak portal, 4-barrel coopered oak rack with forged-iron hoops, timber tasting pergola draped in solid opaque sculpted vine cushions, buried plinth & sub-stairs to -2.60 m). tools/models/pp_vineyard_winery.py."
+    },
+    {
+      "id": "pp_vineyard_fountain",
+      "pack": "penguin-pass",
+      "kind": "village_prop",
+      "path": "res://assets/penguin-pass/models/pp_vineyard_fountain.gltf",
+      "license": "CC0-1.0",
+      "triangles": 808,
+      "height_m": 2.85,
+      "footprint_radius_m": 1.414,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 3,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.18,
+        -1.0,
+        -0.82
+      ],
+      "aabb_size_m": [
+        2.36,
+        2.85,
+        1.64
+      ],
+      "surfaces": [
+        {
+          "material": "Stone_Terrace",
+          "triangles": 654,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_Fountain",
+          "triangles": 144,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Water_Basin",
+          "triangles": 10,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Warm terrace-stone wine-village square trough & pillar fountain (+1.85 m finial, carved coping rim, turquoise basin water, forged-iron spout & bucket bars, buried footing to -1.00 m). tools/models/pp_vineyard_fountain.py."
+    }
+  ]
+}

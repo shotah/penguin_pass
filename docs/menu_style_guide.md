@@ -129,7 +129,7 @@ inset 40. That is the narrow end of this tier.
 
 | Screen | Inside the panel |
 | --- | --- |
-| Course picker, Workout picker | Two panes. List on the left, fixed preview on the right. Recommended split in a 1160 panel with 24 px inset and a 24 px gutter: list 440, preview 648. Course and workout row height is fixed. Map, profile, facts, and workout text stay in the preview pane. |
+| Course picker, Workout picker | Two panes. List on the left, fixed preview on the right. Recommended split in a 1160 panel with 24 px inset and a 24 px gutter: list 440, preview 648. Course and workout row height is fixed. Map, profile, facts, and workout text stay in the preview pane. On the catalog list, **Direction** is pinned above that scroll. |
 | Metrics | Two columns of stats under section headers. The list is the full inner width, not a 480 px column. |
 | Trends | Chart across the inner width, then a two-column trend summary and a recent-rides list. The chart's height is reserved first so the list cannot cover it. |
 | Progress | Two-column badge grid, or one list at the full inner width. Not a 480 px left column. |

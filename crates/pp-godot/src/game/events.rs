@@ -4,6 +4,7 @@ use super::{PendingScreenshot, ScreenshotLayout, spawn_png_write};
 impl super::Game {
     pub(crate) fn show_events(&mut self) {
         let events = self.session_mut().drain_events();
+        let mut triggered_pr = false;
         for event in events {
             self.note_sound_event(&event);
             self.note_voice_event(&event);
@@ -80,6 +81,10 @@ impl super::Game {
                     } else {
                         "First finish".to_owned()
                     };
+                    if record && !triggered_pr && self.shell.screen() == Screen::Riding {
+                        self.pr_celebration.trigger();
+                        triggered_pr = true;
+                    }
                     if let Some(mut hud) = self.hud.clone() {
                         hud.bind_mut()
                             .show_finish(&format!("{name}  {clock}"), &line);

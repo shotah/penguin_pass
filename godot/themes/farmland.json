@@ -5,6 +5,7 @@
   "climate": {"base": "temperate", "snow_becomes_dust": false},
   "ground_style": "farmland_crops",
   "verge_color": [0.55, 0.47, 0.35],
+  "road_wear": 7,
   "trail_tint": "default",
   "horizon": {
     "kind": "none",

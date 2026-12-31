@@ -4,6 +4,10 @@
 link Godot or Bluetooth. The Godot extension samples the centerline to
 build the mesh and calls `Ride::step` each frame.
 
+Built-in course notes and plans for new loops live under
+[`docs/courses/`](courses/). The jungle biome kit write-up is
+[`courses/jungle-kit.md`](courses/jungle-kit.md).
+
 ## Penguin Pass
 
 Flagship 16.5 km high-density alpine grand tour loop ([course-design.md](course-design.md)),
@@ -221,6 +225,86 @@ zero warnings.
 | Elevation | 0.0 m everywhere |
 | Grade | 0.00% along the lap |
 
+## Crater Bore
+
+Built-in 14.55 km volcanic through-cone workout loop (`theme: "volcanic"`,
+`mood: "cruising"`, `bots: false`, `arcade: false`), generated reproducibly by
+`courses/crater_bore/generate.rs` ([`docs/courses/crater-bore.md`](courses/crater-bore.md)).
+The rider launches across a dark cinder-ash plain toward the sculpted horizon
+volcano (`pp_volcano_hero` and billowing ash plume), climbs a staircase outer
+ash slope (`+6.4%` to `+8.4%` pitches with breathers), enters the `256 m`
+West Bore rock tunnel (`+1.60%`), emerges onto a mixed-turn inner crater bench
+overlooking the crater lake (`water_table_y: -4.80 m`) and volcano observatory
+(`crater_observatory`), exits through the `192 m` East Bore (`−1.80%`), and
+descends the far volcanic flank back to the finish arch. Two `11.6 m`
+`stone-arch` decks span the crater outlet and inlet rivers, volcanic cliffs
+use `pp_crater_rim_rock` creases and triplanar `cliff_basalt` normals, and
+pinned landmarks (`cinder_cone`, `cinder_field`, `cinder_blocks`, `crater_rim`,
+`rim_cairn`, `crater_observatory`, `sign`) frame three named segments
+(`Ash Plain Sprint`, `Ash Slope` Cat 3, `Ash Return Sprint`). Passes
+`./x course-check --strict` with zero errors and zero warnings.
+
+| | |
+| --- | --- |
+| Lap length | 14 553.7 m along the 3D centreline |
+| Total ascent | 139.4 m (crest 139.7 m) |
+| Grade | −5.80% to +8.40% (mild `+1.60%` / `−1.80%` inside bores) |
+| Galleries | 2 (`rock-tunnel`: West Bore `256 m`, East Bore `192 m`) |
+| Crossings | 2 (`stone-arch`, `11.6 m` each) |
+
+## Salt Basin
+
+Built-in 19.25 km desert salt-pan tempo loop (`theme: "salt"`,
+`mood: "cruising"`, `bots: false`, `arcade: true`), generated reproducibly by
+`courses/salt_basin/generate.rs` ([`docs/courses/salt-basin.md`](courses/salt-basin.md)).
+The rider launches onto a flat pan-edge straight framed by `desert_watertower`
+with the flattened interior dry salt lake (`Field::set_playa_basin`,
+`salt_playa` polygonal Voronoi crust shader, and `pp_salt_crust` scatter)
+stretching wide on the right and stratified mesas on the horizon. The flat pan
+stretches (`0–12 792 m` and the `18 820–19 246 m` finish straight) ride on a
+compacted `salt-flat` tire-track road (`road_salt`), transitioning onto
+weathered desert asphalt at the Mesa Toe for the `+7.09%` Mesa Shelf climb,
+`136.0 m` crest (`ruin` overlook with stone parapet), and sweeping descent.
+After an east-shore tempo straight (`desert_windmill`), north-shore S-bends
+(`salt_works`, `abandoned_well`, `temple` vista), and pan-edge `playa_cairn`
+beats, the road climbs off the pan and sweeps back down to the finish arch.
+Passes `./x course-check --strict` (geometry and road occupancy) with zero
+errors and zero warnings.
+
+| | |
+| --- | --- |
+| Lap length | 19 246.5 m along the 3D centreline |
+| Total ascent | 153.2 m (crest 136.0 m) |
+| Grade | −4.87% to +7.09% |
+| Named segments | `Playa Launch Sprint`, `Mesa Shelf` (Cat 3), `Basin Finish Sprint` |
+
+## Harbour Crit
+
+Built-in 6.64 km harbour-town criterium (`theme: "harbour"`,
+`mood: "energetic"`, `bots: true`, `arcade: true`), generated reproducibly by
+`courses/harbour_crit/generate.rs` ([`docs/courses/harbour-crit.md`](courses/harbour-crit.md)).
+The rider launches east along the cobbled Inner Quay (`cobblestones-hard`) with
+waterfront shops, a working cargo crane (`harbour_crane`), harbour docks, and a
+sheltered harbour basin (`Field::set_harbour_basin`, `water_table_y: -2.20 m`,
+`harbour_quay` terrain shader, coastal sea-horizon headlands and isles) gleaming
+on the open right side. The circuit hooks onto the East Mole (`harbour_beacon`,
+`iron-truss` lock-cut deck over `harbour_cut`), climbs past working warehouses
+(`harbour_warehouse`) up the steep cobbled **Harbour Steps** kicker (`+10.4%`,
+lined with town lamps, bunting, and cheering crowds) to the `town_church` crest
+at `36.96 m`, drops eased into Old Town cobbles and brick (`town_square`,
+`shop_row`, `R 62 m` right-hander), passes the covered `fish_market` hall on
+Fish Quay, and sprints along the Outer Quay back to a flat Inner Quay finish.
+Passes `./x course-check --strict` (geometry and road occupancy) with zero
+errors and zero warnings.
+
+| | |
+| --- | --- |
+| Lap length | 6 642.9 m along the 3D centreline |
+| Total ascent | 58.0 m (crest 36.96 m) |
+| Grade | −6.80% to +10.40% |
+| Crossings | 1 (`iron-truss`, `32.0 m` lock-cut deck) |
+| Named segments | `Inner Quay Sprint`, `Harbour Steps` (Cat 4), `Old Town Cobbles`, `Outer Quay Sprint` |
+
 ## Coordinates
 
 Meters, right-handed, Y up. A position is `[x, y, z]`: `x` east, `y`
@@ -291,6 +375,7 @@ Each JSON file may include optional metadata fields on the root object
 | `bots` | `true` | `true` or `false` — when `false`, the route rides without pacing bots |
 | `arcade` | `true` | `true` or `false` — when `false`, the route rides without fish or powerups even when Settings has Fish and powerups on |
 | `horizon_bearing_rad` | omitted | Optional finite angle in radians from +X toward +Z for the distant horizon peak |
+| `road_wear` | omitted | Optional integer `1..=10` overriding the theme's asphalt sun-baked / wear level (`1` freshly laid, `10` heavily sun-baked & cracked) |
 | `water_table_y` | omitted | Optional finite valley water-table elevation (metres); renders one flat subdivided water plane at `y` instead of sloped river ribbons |
 | `catalog` | omitted | Optional object with `builtin` (`true`/`false`) and `order` (integer). When omitted, `builtin` is false and `order` is omitted so the picker appends the row. A built-in sets `builtin` true and `order` so the picker inserts the row. Shipped packs already set these fields. |
 | `records_key` | omitted | Optional records key string. When omitted, the key is `route:{id}`. Reverse appends `:rev`. Shipped packs set `route:{id}` explicitly. |
@@ -368,7 +453,8 @@ wet end when the lap allows).
 
 `rivers` is an optional array of continuous river centerlines for terrain
 carving and Godot water surfaces. Each river has a non-empty `id`, positive
-`width_m` and `depth_m`, and at least two waypoints with finite `x`, `z`, and
+`width_m` and `depth_m`, optional non-negative `valley_width_m` (metres,
+default `0.0`), and at least two waypoints with finite `x`, `z`, and
 `water_y` (metres). [`CourseRiver::closest_sample`] projects a horizontal query
 onto the polyline and returns lateral distance, signed offset, interpolated
 `water_y`, and a unit flow tangent. [`Course::rivers`] and the polylines
@@ -378,7 +464,12 @@ nearest river centreline is at most half of `width_m`; every wet interval on
 the lap needs a crossing deck (see `river-span` in [`course-design.md`](course-design.md)).
 For sloped rivers, `Field` clamps the resolved `water_y` at least
 `0.40 m` below adjacent uncut ground so channels stay the lowest point in their
-corridor without floating. When optional `water_table_y` is also set
+corridor without floating. When `valley_width_m` is `0.0`, `Field::with_rivers`
+uses the default narrow bank cut (`5–14 m`); setting `valley_width_m > 0.0`
+(for example `40–80 m` on a sloped mountain-valley river) widens bank carving
+into a broad, strictly down-carved concave V/U valley envelope from both
+hillsides into the riverbed while keeping nearby roadbeds protected. When
+optional `water_table_y` is also set
 (`Course::water_table_y()`, preserved across [`Course::reversed`]), the valley
 shares a single flat water surface at that elevation while `rivers` still carve
 the channel bed and banks beneath it (any river sitting above

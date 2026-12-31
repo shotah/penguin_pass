@@ -1467,6 +1467,294 @@ def build_abandoned_wall(mats: dict[str, bpy.types.Material]) -> bpy.types.Objec
     return obj
 
 
+def _finalize_wall_obj(
+    asset_id: str,
+    bm: bmesh.types.BMesh,
+    mats: dict[str, bpy.types.Material],
+) -> bpy.types.Object:
+    mesh = bpy.data.meshes.new(asset_id)
+    obj = bpy.data.objects.new(asset_id, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mats["Stone"])
+
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.normal_update()
+    for f in bm.faces:
+        f.smooth = True
+    sharp_thresh = math.radians(45.0)
+    sharp_edges = []
+    for e in bm.edges:
+        if len(e.link_faces) == 2:
+            if e.calc_face_angle(0.0) > sharp_thresh:
+                e.smooth = False
+                sharp_edges.append(e)
+            else:
+                e.smooth = True
+    if sharp_edges:
+        bmesh.ops.split_edges(bm, edges=sharp_edges)
+
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    if mesh.color_attributes:
+        mesh.color_attributes.active_color = mesh.color_attributes[0]
+        mesh.color_attributes.render_color_index = 0
+    return obj
+
+
+def _add_wall_body_stations(
+    bm: bmesh.types.BMesh,
+    uv,
+    col,
+    stations: list[tuple[float, float, float, float, float]],
+    c_root,
+    c_ground,
+    c_mid,
+    c_eave,
+    c_breach_top,
+) -> None:
+    cols_rings = []
+    for x, zt, top_sc, jm, jt in stations:
+        zm = zt * 0.50
+        hy_r = _wall_hy(WALL_ROOT_Z)
+        hy_g = _wall_hy(0.0)
+        hy_m = _wall_hy(zm)
+        hy_t = _wall_hy(zt) * top_sc
+        c_top = c_eave if zt > 0.88 else c_breach_top
+        cols_rings.append([
+            (WALL_ROOT_Z, -hy_r, hy_r, c_root),
+            (0.00, -hy_g, hy_g, c_ground),
+            (zm, -(hy_m - jm), hy_m + jm, c_mid),
+            (zt, -(hy_t - jt), hy_t + jt, c_top),
+        ])
+
+    n_st = len(stations)
+    for ix in range(n_st - 1):
+        xa = stations[ix][0]
+        xb = stations[ix + 1][0]
+        ra = cols_rings[ix]
+        rb = cols_rings[ix + 1]
+        for iz in range(3):
+            za0, yfa0, yba0, ca0 = ra[iz]
+            za1, yfa1, yba1, ca1 = ra[iz + 1]
+            zb0, yfb0, ybb0, cb0 = rb[iz]
+            zb1, yfb1, ybb1, cb1 = rb[iz + 1]
+            add_face(
+                bm, uv, col,
+                (Vector((xa, yfa0, za0)), Vector((xb, yfb0, zb0)), Vector((xb, yfb1, zb1)), Vector((xa, yfa1, za1))),
+                (0.0, -1.0, 0.0), 0, colors=[ca0, cb0, cb1, ca1], uv_mode="stone",
+            )
+            add_face(
+                bm, uv, col,
+                (Vector((xb, ybb0, zb0)), Vector((xa, yba0, za0)), Vector((xa, yba1, za1)), Vector((xb, ybb1, zb1))),
+                (0.0, 1.0, 0.0), 0, colors=[cb0, ca0, ca1, cb1], uv_mode="stone",
+            )
+        za0, yfa0, yba0, ca0 = ra[0]
+        zb0, yfb0, ybb0, cb0 = rb[0]
+        add_face(
+            bm, uv, col,
+            (Vector((xa, yfa0, za0)), Vector((xa, yba0, za0)), Vector((xb, ybb0, zb0)), Vector((xb, yfb0, zb0))),
+            (0.0, 0.0, -1.0), 0, colors=[ca0, ca0, cb0, cb0], uv_mode="stone",
+        )
+        zat, yfat, ybat, cat = ra[3]
+        zbt, yfbt, ybbt, cbt = rb[3]
+        dz = zbt - zat
+        dx = xb - xa
+        exp_n = Vector((-dz, 0.0, dx)).normalized()
+        add_face(
+            bm, uv, col,
+            (Vector((xa, yfat, zat)), Vector((xb, yfbt, zbt)), Vector((xb, ybbt, zbt)), Vector((xa, ybat, zat))),
+            (exp_n.x, exp_n.y, exp_n.z), 0, colors=[cat, cbt, cbt, cat], uv_mode="stone",
+        )
+
+    for end_idx, x_sign in ((0, -1.0), (n_st - 1, 1.0)):
+        xe = stations[end_idx][0]
+        re = cols_rings[end_idx]
+        for iz in range(3):
+            z0, yf0, yb0, c0 = re[iz]
+            z1, yf1, yb1, c1 = re[iz + 1]
+            pts = (
+                (Vector((xe, yb0, z0)), Vector((xe, yf0, z0)), Vector((xe, yf1, z1)), Vector((xe, yb1, z1)))
+                if x_sign < 0.0
+                else (Vector((xe, yf0, z0)), Vector((xe, yb0, z0)), Vector((xe, yb1, z1)), Vector((xe, yf1, z1)))
+            )
+            add_face(bm, uv, col, pts, (x_sign, 0.0, 0.0), 0, colors=[c0, c0, c1, c1], uv_mode="stone")
+
+
+def build_abandoned_wall_intact(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
+    """Weathered intact 6.00 m dry-stone prairie wall (no piers, no breach, crooked lichen capstones)."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    col = bm.loops.layers.color.new("Col")
+
+    c_root = safe_srgb(0.60, 0.62, 0.67)
+    c_ground = safe_srgb(0.77, 0.78, 0.80)
+    c_mid = safe_srgb(0.94, 0.93, 0.90)
+    c_eave = safe_srgb(0.71, 0.73, 0.78)
+    c_breach_top = safe_srgb(0.91, 0.89, 0.85)
+    c_cap_b = safe_srgb(0.84, 0.84, 0.85)
+    c_cap_t = safe_srgb(1.00, 0.99, 0.95)
+    c_lichen_top = safe_srgb(0.92, 0.97, 0.88)
+
+    # Full -3.00..+3.00 m continuous battered wall body (exact 6.00 m modular contract)
+    stations = [
+        (-WALL_HALF_LEN, 0.96, 1.00,  0.000,  0.000),
+        (-2.25,          0.97, 1.00,  0.014, -0.008),
+        (-1.45,          0.94, 1.00, -0.012,  0.010),
+        (-0.65,          0.96, 1.00,  0.016, -0.009),
+        ( 0.15,          0.93, 1.00, -0.015,  0.011),
+        ( 0.95,          0.95, 1.00,  0.012, -0.008),
+        ( 1.75,          0.97, 1.00, -0.010,  0.009),
+        ( 2.40,          0.95, 1.00,  0.013, -0.007),
+        ( WALL_HALF_LEN, 0.96, 1.00,  0.000,  0.000),
+    ]
+    _add_wall_body_stations(bm, uv, col, stations, c_root, c_ground, c_mid, c_eave, c_breach_top)
+
+    # 8 hand-laid weathered coping capstones spanning [-2.99..+2.99 m] with gentle settlement tilts
+    cap_specs = [
+        (-2.62,  0.005, 1.048, 0.36, 0.376, 0.096, ( 1.8,  1.2, -1.5), True),
+        (-1.86, -0.012, 1.055, 0.37, 0.380, 0.098, (-2.4, -1.6,  2.2), False),
+        (-1.08,  0.015, 1.036, 0.38, 0.374, 0.095, ( 3.1,  2.0, -2.5), True),
+        (-0.30, -0.008, 1.052, 0.37, 0.382, 0.099, (-1.9, -2.2,  1.4), False),
+        ( 0.46,  0.018, 1.032, 0.36, 0.375, 0.094, ( 3.5,  1.5, -3.0), True),
+        ( 1.22, -0.014, 1.046, 0.37, 0.378, 0.097, (-2.8,  2.1,  1.8), False),
+        ( 1.98,  0.008, 1.056, 0.36, 0.380, 0.098, ( 2.2, -1.8, -1.6), True),
+        ( 2.66, -0.004, 1.046, 0.32, 0.376, 0.095, (-1.5,  1.0,  1.2), False),
+    ]
+    for cx, cy, cz, hx, hy, hz, rot_d, lichen in cap_specs:
+        add_transformed_frustum(
+            bm, uv, col, Vector((cx, cy, cz)),
+            hx, hy, hx * 0.90, hy * 0.85, hz,
+            rot_deg=rot_d,
+            col_bot=tint_col(c_cap_b, 0.96, 0.96, 0.94),
+            col_top=tint_col(c_cap_t, 0.99, 0.98, 0.95),
+            col_top_cap=c_lichen_top if lichen else None,
+            uv_mode="carved",
+        )
+
+    # Embedded fieldstone headers projecting subtly ~4 cm from battered faces
+    embedded_headers = [
+        (-2.15, -1.0, 0.58, (0.24, 0.14, 0.125), ( 3,  4, -5), 501, 0.96, 0.94, 0.90),
+        (-1.10,  1.0, 0.42, (0.25, 0.14, 0.125), (-4, -3,  6), 502, 0.91, 0.92, 0.89),
+        (-0.12, -1.0, 0.66, (0.22, 0.14, 0.120), ( 4, -4,  5), 503, 0.97, 0.95, 0.91),
+        ( 1.05, -1.0, 0.38, (0.24, 0.14, 0.125), (-3,  5, -4), 504, 0.94, 0.93, 0.89),
+        ( 2.08,  1.0, 0.62, (0.23, 0.14, 0.120), ( 3, -3,  4), 505, 0.95, 0.93, 0.90),
+    ]
+    for cx, side, cz, rads, rot_d, seed, rt, gt, bt in embedded_headers:
+        wall_hy = _wall_hy(cz)
+        cy = side * (wall_hy - rads[1] + 0.040)
+        add_cleaved_stone(
+            bm, uv, col, Vector((cx, cy, cz)), rads, rot_d, seed,
+            col_bot=tint_col(c_ground, rt, gt, bt),
+            col_top=tint_col(c_cap_t, rt, gt, bt),
+            n_cuts=5,
+        )
+
+    return _finalize_wall_obj("pp_abandoned_wall_intact", bm, mats)
+
+
+def build_abandoned_wall_weathered(mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
+    """Weathered 6.00 m dry-stone wall with a shallow missing-coping slump (no deep breach, no hinge)."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    col = bm.loops.layers.color.new("Col")
+
+    c_root = safe_srgb(0.60, 0.62, 0.67)
+    c_ground = safe_srgb(0.77, 0.78, 0.80)
+    c_mid = safe_srgb(0.94, 0.93, 0.90)
+    c_eave = safe_srgb(0.71, 0.73, 0.78)
+    c_breach_top = safe_srgb(0.91, 0.89, 0.85)
+    c_cap_b = safe_srgb(0.84, 0.84, 0.85)
+    c_cap_t = safe_srgb(1.00, 0.99, 0.95)
+    c_lichen_top = safe_srgb(0.92, 0.97, 0.88)
+    c_fracture = safe_srgb(0.98, 0.95, 0.89)
+
+    # Full -3.00..+3.00 m wall with a calm shallow top-course dip across X = +0.15..+1.55 m
+    stations = [
+        (-WALL_HALF_LEN, 0.96, 1.00,  0.000,  0.000),
+        (-2.10,          0.95, 1.00,  0.015, -0.008),
+        (-1.20,          0.96, 1.00, -0.012,  0.010),
+        (-0.35,          0.94, 1.00,  0.014, -0.009),
+        ( 0.10,          0.93, 0.99, -0.010,  0.008),
+        ( 0.18,          0.80, 0.97, -0.010,  0.009),
+        ( 0.62,          0.74, 0.94,  0.014, -0.011),
+        ( 1.08,          0.72, 0.94, -0.012,  0.010),
+        ( 1.48,          0.79, 0.97,  0.011, -0.008),
+        ( 1.56,          0.94, 1.00,  0.010, -0.007),
+        ( 2.28,          0.96, 1.00, -0.012,  0.008),
+        ( WALL_HALF_LEN, 0.96, 1.00,  0.000,  0.000),
+    ]
+    _add_wall_body_stations(bm, uv, col, stations, c_root, c_ground, c_mid, c_eave, c_breach_top)
+
+    # Coping capstones on the intact shoulders; missing across the shallow dip
+    cap_specs = [
+        (-2.62,  0.006, 1.048, 0.36, 0.376, 0.096, ( 2.0,  1.4, -1.8), True,  None),
+        (-1.86, -0.010, 1.042, 0.37, 0.378, 0.096, (-3.0, -1.8,  2.5), False, None),
+        (-1.08,  0.014, 1.050, 0.37, 0.376, 0.098, ( 2.4,  2.2, -2.0), True,  None),
+        (-0.32, -0.025, 1.025, 0.35, 0.372, 0.095, (-7.5,  8.5,  4.0), False, (1, c_fracture)),
+        ( 1.92,  0.022, 1.030, 0.34, 0.374, 0.095, ( 6.5, -7.0, -5.0), True,  (3, c_fracture)),
+        ( 2.64, -0.004, 1.048, 0.34, 0.376, 0.096, (-1.8,  1.2,  1.5), False, None),
+    ]
+    for cx, cy, cz, hx, hy, hz, rot_d, lichen, frac in cap_specs:
+        add_transformed_frustum(
+            bm, uv, col, Vector((cx, cy, cz)),
+            hx, hy, hx * 0.89, hy * 0.84, hz,
+            rot_deg=rot_d,
+            col_bot=tint_col(c_cap_b, 0.95, 0.95, 0.93),
+            col_top=tint_col(c_cap_t, 0.99, 0.98, 0.94),
+            col_top_cap=c_lichen_top if lichen else None,
+            col_fracture_side=frac,
+            uv_mode="carved",
+        )
+
+    # Rough exposed stones sitting in the shallow crest dip
+    dip_stones = [
+        (0.42, -0.06, 0.77, (0.20, 0.22, 0.12), ( 6,  9, -12), 601, 0.95, 0.94, 0.90),
+        (0.84,  0.07, 0.74, (0.22, 0.21, 0.12), (-8,  7,  18), 602, 0.90, 0.92, 0.89),
+        (1.24, -0.05, 0.78, (0.19, 0.21, 0.11), ( 5, -9, -16), 603, 0.96, 0.94, 0.89),
+    ]
+    for cx, cy, cz, rads, rot_d, seed, rt, gt, bt in dip_stones:
+        add_cleaved_stone(
+            bm, uv, col, Vector((cx, cy, cz)), rads, rot_d, seed,
+            col_bot=tint_col(c_ground, rt, gt, bt),
+            col_top=tint_col(c_cap_t, rt, gt, bt),
+            n_cuts=4,
+        )
+
+    # Subtle embedded headers + 3 grounded loose stones tucked tight against the battered base
+    embedded_headers = [
+        (-1.82, -1.0, 0.56, (0.23, 0.14, 0.125), ( 3,  4, -5), 611, 0.96, 0.94, 0.90),
+        (-0.74,  1.0, 0.44, (0.24, 0.14, 0.120), (-4, -3,  6), 612, 0.91, 0.92, 0.89),
+        ( 2.24, -1.0, 0.60, (0.23, 0.14, 0.125), ( 4, -4,  5), 613, 0.95, 0.93, 0.90),
+    ]
+    for cx, side, cz, rads, rot_d, seed, rt, gt, bt in embedded_headers:
+        wall_hy = _wall_hy(cz)
+        cy = side * (wall_hy - rads[1] + 0.040)
+        add_cleaved_stone(
+            bm, uv, col, Vector((cx, cy, cz)), rads, rot_d, seed,
+            col_bot=tint_col(c_ground, rt, gt, bt),
+            col_top=tint_col(c_cap_t, rt, gt, bt),
+            n_cuts=5,
+        )
+
+    # Grounded fallen stones tucked right against the wall base (embedded into Z < -0.25 m)
+    base_stones = [
+        (0.58, -0.50, 0.08, (0.24, 0.19, 0.28), ( 8, 12,  22), 621, 0.96, 0.94, 0.90),
+        (0.96, -0.46, 0.06, (0.20, 0.17, 0.26), (-6, 10, -28), 622, 0.91, 0.92, 0.89),
+        (0.80,  0.48, 0.07, (0.22, 0.18, 0.26), ( 9, -8,  16), 623, 0.94, 0.93, 0.89),
+    ]
+    for cx, cy, cz, rads, rot_d, seed, rt, gt, bt in base_stones:
+        add_cleaved_stone(
+            bm, uv, col, Vector((cx, cy, cz)), rads, rot_d, seed,
+            col_bot=tint_col(c_root, rt, gt, bt),
+            col_top=tint_col(c_cap_t, rt, gt, bt),
+            n_cuts=4,
+        )
+
+    return _finalize_wall_obj("pp_abandoned_wall_weathered", bm, mats)
+
+
 # ---------------------------------------------------------------------------
 # Materials, glTF export, and strict programmatic verification
 # ---------------------------------------------------------------------------
@@ -1499,9 +1787,9 @@ def make_material(name: str, image_path: str) -> bpy.types.Material:
     return mat
 
 
-def export_gltf(obj: bpy.types.Object) -> str:
+def export_gltf(obj: bpy.types.Object, asset_id: str = ASSET_ID) -> str:
     os.makedirs(MODELS_DIR, exist_ok=True)
-    path = os.path.join(MODELS_DIR, f"{ASSET_ID}.gltf")
+    path = os.path.join(MODELS_DIR, f"{asset_id}.gltf")
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -1601,7 +1889,7 @@ def _read_accessor(doc: dict, blob: bytes, index: int):
     raise RuntimeError(f"Unsupported accessor type={atype} componentType={ctype}")
 
 
-def verify_gltf(path: str) -> dict:
+def verify_gltf(path: str, asset_id: str = ASSET_ID, is_hero: bool = True) -> dict:
     """Verify exported glTF Y-up bounds (exact 6.00 m span, -1.20 m buried root),
     outward normals, matte PBR contract, zero node transforms, and linear COLOR_0 >= 0.27."""
     with open(path, encoding="utf-8") as f:
@@ -1692,9 +1980,13 @@ def verify_gltf(path: str) -> dict:
     assert abs(mins[0] - (-3.00)) < 0.005 and abs(maxs[0] - 3.00) < 0.005, (
         f"{ASSET_ID}: X bounds [{mins[0]:.4f}, {maxs[0]:.4f}] != [-3.00, +3.00]"
     )
-    assert abs(mins[1] - WALL_ROOT_Z) < 0.01, f"{ASSET_ID}: min Y={mins[1]:.4f} != {WALL_ROOT_Z}"
-    assert 1.15 <= maxs[1] <= 1.32, f"{ASSET_ID}: max Y={maxs[1]:.4f} outside [1.15, 1.32]"
-    assert 2300 <= total_tris <= 3200, f"{ASSET_ID}: tris={total_tris} outside 2300..3200"
+    assert abs(mins[1] - WALL_ROOT_Z) < 0.01, f"{asset_id}: min Y={mins[1]:.4f} != {WALL_ROOT_Z}"
+    if is_hero:
+        assert 1.15 <= maxs[1] <= 1.32, f"{asset_id}: max Y={maxs[1]:.4f} outside [1.15, 1.32]"
+        assert 2300 <= total_tris <= 3200, f"{asset_id}: tris={total_tris} outside 2300..3200"
+    else:
+        assert 1.05 <= maxs[1] <= 1.25, f"{asset_id}: max Y={maxs[1]:.4f} outside [1.05, 1.25]"
+        assert 200 <= total_tris <= 2600, f"{asset_id}: tris={total_tris} outside 200..2600"
 
     def check_dir(label: str, pred, axis: int, sign: float) -> None:
         hits = 0
@@ -1709,25 +2001,25 @@ def verify_gltf(path: str) -> dict:
             else:
                 wrong += 1
         assert hits > 0 and wrong == 0, (
-            f"{ASSET_ID} normal check '{label}' FAILED (hits={hits}, wrong={wrong})"
+            f"{asset_id} normal check '{label}' FAILED (hits={hits}, wrong={wrong})"
         )
 
     # Outward-normal checks in glTF Y-up space (Blender -Y -> glTF +Z, Blender +Y -> glTF -Z)
-    # Note: left_shoulder_front checks X in (-1.95..-1.55) clear of the 3D dangling gate strap at X ~ -2.38..-2.02
     check_dir("left_shoulder_front", lambda c: -1.95 < c[0] < -1.55 and 0.1 < c[1] < 0.88 and c[2] > 0.30, axis=2, sign=1.0)
     check_dir("left_shoulder_back", lambda c: -2.35 < c[0] < -1.55 and 0.1 < c[1] < 0.90 and c[2] < -0.30, axis=2, sign=-1.0)
     check_dir("right_shoulder_front", lambda c: 1.75 < c[0] < 2.35 and 0.1 < c[1] < 0.88 and c[2] > 0.30, axis=2, sign=1.0)
     check_dir("right_shoulder_back", lambda c: 1.75 < c[0] < 2.35 and 0.1 < c[1] < 0.88 and c[2] < -0.30, axis=2, sign=-1.0)
-    check_dir("left_pier_outer", lambda c: c[0] < -2.92 and 0.05 < c[1] < 1.00, axis=0, sign=-1.0)
+    check_dir("left_pier_outer", lambda c: c[0] < -2.92 and 0.05 < c[1] < 0.90, axis=0, sign=-1.0)
     check_dir("right_pier_outer", lambda c: c[0] > 2.94 and 0.05 < c[1] < 0.85, axis=0, sign=1.0)
-    check_dir("left_pier_cap_top", lambda c: c[0] < -2.40 and c[1] > 1.21, axis=1, sign=1.0)
+    if is_hero:
+        check_dir("left_pier_cap_top", lambda c: c[0] < -2.40 and c[1] > 1.21, axis=1, sign=1.0)
+        check_dir("skirt_bottom", lambda c: abs(c[0]) < 1.30 and abs(c[1] - SKIRT_ROOT_Z) < 0.01, axis=1, sign=-1.0)
     check_dir("root_bottom", lambda c: c[1] < WALL_ROOT_Z + 0.01, axis=1, sign=-1.0)
-    check_dir("skirt_bottom", lambda c: abs(c[0]) < 1.30 and abs(c[1] - SKIRT_ROOT_Z) < 0.01, axis=1, sign=-1.0)
 
     size = [round(maxs[i] - mins[i], 3) for i in range(3)]
     mins_r = [round(v, 3) for v in mins]
     return dict(
-        id=ASSET_ID,
+        id=asset_id,
         triangles=total_tris,
         height_m=size[1],
         above_ground_m=round(maxs[1], 3),
@@ -1903,24 +2195,95 @@ def clear_scene() -> None:
     bpy.ops.object.delete(use_global=False)
 
 
+def render_variants_preview(
+    wall_intact: bpy.types.Object,
+    wall_hero: bpy.types.Object,
+    wall_weathered: bpy.types.Object,
+) -> str:
+    """Cycles studio render of all 3 abandoned wall variants chained end-to-end (18 m run)."""
+    out_path = os.path.join(PREVIEW_DIR, f"{ASSET_ID}_variants.png")
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    for o in list(bpy.data.objects):
+        if o.type in ("CAMERA", "LIGHT") or o.name.startswith("Preview"):
+            bpy.data.objects.remove(o, do_unlink=True)
+
+    wall_intact.location = Vector((-6.0, 0.0, 0.0))
+    wall_hero.location = Vector((0.0, 0.0, 0.0))
+    wall_weathered.location = Vector((6.0, 0.0, 0.0))
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 640
+    scene.render.image_settings.file_format = "PNG"
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+
+    world = bpy.data.worlds.new("AbandonedWallVariantsWorld")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = (0.64, 0.78, 0.88, 1.0)
+        bg.inputs["Strength"].default_value = 0.85
+
+    sun_d = bpy.data.lights.new("SunV", type="SUN")
+    sun_d.energy = 3.0
+    sun_d.color = (1.0, 0.95, 0.84)
+    sun_o = bpy.data.objects.new("SunV", sun_d)
+    bpy.context.collection.objects.link(sun_o)
+    sun_o.rotation_euler = Vector((-0.52, 0.55, -0.65)).normalized().to_track_quat("-Z", "Y").to_euler()
+
+    bpy.ops.mesh.primitive_plane_add(size=60.0, location=(0.0, 0.0, 0.0))
+    ground = bpy.context.active_object
+    ground.name = "PreviewGround"
+    ground.data.materials.append(_make_simple_mat("PrairieGround", (0.34, 0.42, 0.24, 1.0)))
+
+    cam_d = bpy.data.cameras.new("CamV")
+    cam_d.lens = 36.0
+    cam_o = bpy.data.objects.new("CamV", cam_d)
+    bpy.context.collection.objects.link(cam_o)
+    scene.camera = cam_o
+    _aim_camera(cam_o, Vector((-7.5, -13.5, 3.6)), Vector((0.0, 0.0, 0.55)))
+
+    scene.render.filepath = out_path
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    for w in (wall_intact, wall_hero, wall_weathered):
+        w.location = Vector((0.0, 0.0, 0.0))
+    return out_path
+
+
 def main() -> int:
     clear_scene()
-    tex_paths = generate_textures()
+    existing_tex = os.path.join(TEX_DIR, TEX_FILENAME)
+    tex_path = existing_tex if os.path.isfile(existing_tex) else generate_textures()["stone"]
     mats = {
-        "Stone": make_material("Stone", tex_paths["stone"]),
+        "Stone": make_material("Stone", tex_path),
     }
 
-    wall = build_abandoned_wall(mats)
-    gltf_path = export_gltf(wall)
-    info = verify_gltf(gltf_path)
-    print(
-        f"VERIFIED {ASSET_ID}: tris={info['triangles']} mats={info['material_count']} "
-        f"above_ground_m={info['above_ground_m']} aabb_min={info['aabb_min_m']} "
-        f"aabb_size={info['aabb_size_m']} footprint_r={info['footprint_radius_m']} "
-        f"c0=[{info['c0_min']}, {info['c0_max']}]"
-    )
-    print("SURFACES:", json.dumps(info["surfaces"]))
-    preview_path = render_preview(wall)
+    wall_hero = build_abandoned_wall(mats)
+    wall_intact = build_abandoned_wall_intact(mats)
+    wall_weathered = build_abandoned_wall_weathered(mats)
+
+    for asset_id, wall, is_hero in (
+        (ASSET_ID, wall_hero, True),
+        ("pp_abandoned_wall_intact", wall_intact, False),
+        ("pp_abandoned_wall_weathered", wall_weathered, False),
+    ):
+        gltf_path = export_gltf(wall, asset_id)
+        info = verify_gltf(gltf_path, asset_id, is_hero=is_hero)
+        print(
+            f"VERIFIED {asset_id}: tris={info['triangles']} mats={info['material_count']} "
+            f"above_ground_m={info['above_ground_m']} aabb_min={info['aabb_min_m']} "
+            f"aabb_size={info['aabb_size_m']} footprint_r={info['footprint_radius_m']} "
+            f"c0=[{info['c0_min']}, {info['c0_max']}]"
+        )
+        print("SURFACES:", json.dumps(info["surfaces"]))
+    preview_path = render_variants_preview(wall_intact, wall_hero, wall_weathered)
     print(f"PREVIEW: {preview_path}")
     print("PP_ABANDONED_WALL_OK")
     return 0

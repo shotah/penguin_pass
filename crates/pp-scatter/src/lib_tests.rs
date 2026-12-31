@@ -327,3 +327,30 @@ fn scatter_places_when_ground_height_inside_altitude_and_skips_outside() {
     let above = synthetic_roadside_layer([-10.0, 20.0]);
     assert_eq!(chunk_placement_count(&above, 90.0), 0);
 }
+
+#[test]
+fn prevailing_wind_yaw_bounds_jitter_when_random_yaw_is_false() {
+    let mut layer = synthetic_roadside_layer([-10.0, 100.0]);
+    layer.random_yaw = false;
+    layer.wind_yaw_deg = 25.0;
+    layer.yaw_jitter_deg = 12.0;
+    let items = plan_chunk(23, &layer, 0, 0, open_ground);
+    assert!(items.len() > 10, "expected wind-aligned scatter items");
+    let min_rad = (25.0_f32 - 12.0).to_radians() - 1e-4;
+    let max_rad = (25.0_f32 + 12.0).to_radians() + 1e-4;
+    let mut spread_min = f32::INFINITY;
+    let mut spread_max = f32::NEG_INFINITY;
+    for item in &items {
+        assert!(
+            item.yaw >= min_rad && item.yaw <= max_rad,
+            "wind-blown yaw {:.3} rad outside [{min_rad:.3}, {max_rad:.3}]",
+            item.yaw
+        );
+        spread_min = spread_min.min(item.yaw);
+        spread_max = spread_max.max(item.yaw);
+    }
+    assert!(
+        spread_max - spread_min > 5.0_f32.to_radians(),
+        "expected natural jitter spread inside ±12 deg band"
+    );
+}

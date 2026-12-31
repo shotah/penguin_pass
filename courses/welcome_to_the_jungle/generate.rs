@@ -1,12 +1,16 @@
 //! Generate `godot/routes/welcome_to_the_jungle/route.json`.
 //!
-//! A 12 km asymmetric karst river-valley ring. The plan is authored from the
-//! stilt village, then rotated so distance 0 sits on the lookout crest: flat
-//! crest launch, grove descent and ruin vista, stilt village, river sprint and
-//! twin stone-arch crossing, canopy ruin arch, waterfall bend, and the
-//! staircase karst climb back to the lookout. Sweeping 148–218 m radii and
-//! mixed left/right turns keep the planform distinct from Lonely Road, the
-//! Figure-8 circuits, and Penguin Pass.
+//! A 12 km asymmetric karst river-valley ring starting in the Stilt Village
+//! valley floor (+18 m elevation): flat riverside launch along `karst_river`
+//! past `jungle_stilt_village` and `jungle_dock`, twin stone-arch bridge
+//! crossing, lush canopy corridor through `jungle_arch`, Cat 2 **Karst Stair**
+//! climb (+250 m total ascent with 6–9% ramps, 2% open karst-balcony breathers,
+//! and a mid-climb rock-cut waterfall bend), **Lookout Crest** summit reward
+//! (~+268 m), fast **Grove Descent** into the cobble-paved **Lost Temple City**
+//! (**Temple Run** timed sprint weaving through twin `jungle_arch` gates,
+//! colonnaded `jungle_temple_avenue` streets, `jungle_temple_courtyard`,
+//! `jungle_temple_sanctuary`, and `jungle_ruin`), and riverside valley return
+//! into the Stilt Village finish.
 
 mod features;
 
@@ -19,13 +23,14 @@ use pp_core::{RiderProfile, TrainerSample};
 use pp_course::{Course, Ride, bake_centerline_into_route, lint_course, route_json_text};
 use serde_json::{Value, json};
 
-use features::{build_crossings, build_rivers};
+use features::{WATER_TABLE_Y, build_crossings, build_rivers};
 
+const VALLEY_DATUM_Y: f64 = 18.0;
 const TARGET_LENGTH_M: f64 = 12_000.0;
 const TARGET_LENGTH_TOL_M: f64 = 20.0;
-const TARGET_ASCENT_MIN: f64 = 170.0;
-const TARGET_ASCENT_MAX: f64 = 210.0;
-const DESIGN_MAX_STRAIGHT_M: f64 = 1_400.0;
+const TARGET_ASCENT_MIN: f64 = 235.0;
+const TARGET_ASCENT_MAX: f64 = 270.0;
+const DESIGN_MAX_STRAIGHT_M: f64 = 850.0;
 
 #[derive(Clone, Copy)]
 enum Step {
@@ -37,86 +42,133 @@ enum Step {
     Mark(&'static str),
 }
 
-/// Winding karst river-valley ring. Heading starts east; ClosureA runs north
-/// and ClosureB runs west so the 2×2 solver can close the loop. Radii stay in
-/// the 148–218 m sweeper band. Consecutive `Line` steps are never stacked.
-///
-/// Designed turns (last arc closes heading): L 839° / R 479°, minority 36.3%.
+/// Winding karst river-valley ring. Heading starts east (`+X`); `ClosureA` runs
+/// south (`+Z`) and `ClosureB` runs west (`-X`) so the 2×2 solver closes the
+/// loop cleanly while keeping every straight <= 750 m. Six scenic/technical bends
+/// (`R = 86 m`, `82 m`, `92 m` plus three Temple Run cobble bends `R = 78 m`,
+/// the `R = 22 m` 90° 4-way Temple Crossroads, and `R = 82 m`) are each flanked
+/// by wider compound entry/exit easements (`R_ease >= 1.8 × R`). Consecutive
+/// `Line` steps are never stacked.
 const PLAN: &[Step] = &[
-    // Act 1: stilt-village launch, river sprint, twin stone-arch crossing
+    // Act 1: stilt-village flat launch, riverside bench + dock, twin stone-arch crossing
     Step::FixedLine(250.0),
     Step::Mark("start_flat_end"),
-    Step::Arc(210.0, 48.0),
-    Step::Line(168.0),
-    Step::Mark("river_bend"),
-    Step::Arc(165.0, -62.0),
+    Step::Arc(210.0, 18.0),
+    Step::Line(195.0),
+    Step::Mark("river_dock"),
+    Step::Arc(195.0, -30.0),
     Step::Mark("bridge_start"),
-    Step::Line(310.0),
-    Step::Mark("bridge"),
-    Step::Arc(188.0, 55.0),
-    Step::Line(188.0),
-    Step::Arc(152.0, -41.0),
-    Step::Line(230.0),
-    // Act 2: canopy corridor, ruin arch, waterfall bend, turn north
+    Step::Line(275.0),
+    Step::Mark("bridge_end"),
+    Step::Arc(185.0, 48.0),
+    Step::Line(215.0),
+    Step::Arc(160.0, -28.0),
+    Step::Line(225.0),
+    // Act 2: canopy corridor, jungle_arch gateway, canyon approach turning south
     Step::Mark("canopy_start"),
-    Step::Arc(176.0, 52.0),
-    Step::Line(270.0),
+    Step::Arc(175.0, 62.0),
+    Step::Line(285.0),
     Step::Mark("arch"),
-    Step::Arc(148.0, -28.0),
-    Step::Mark("waterfall"),
-    Step::Line(190.0),
-    Step::Arc(205.0, 66.0),
+    Step::Arc(155.0, -26.0),
+    Step::Line(235.0),
+    Step::Mark("approach_shrine"),
+    Step::Arc(190.0, 49.0),
+    Step::Line(170.0),
+    Step::Mark("approach_grove"),
+    Step::Arc(195.0, -22.0),
+    Step::Line(185.0),
+    Step::Arc(195.0, 22.0),
     Step::Mark("closure_a_start"),
     Step::ClosureA,
     Step::Mark("closure_a_end"),
-    // Act 3: staircase karst climb
-    Step::Arc(182.0, -45.0),
-    Step::Line(210.0),
+    // Act 3: Karst Stair climb (~3.4 km with two compound-eased scenic karst bends)
+    Step::Arc(175.0, -28.0),
+    Step::Line(215.0),
     Step::Mark("climb_start"),
-    Step::Arc(158.0, 78.0),
-    Step::Line(176.0),
-    Step::Arc(170.0, -62.0),
+    Step::Arc(165.0, 38.0),
+    Step::Line(235.0),
+    Step::Mark("climb_grove_1"),
+    // Compound-eased karst bend #1 (Waterfall rock-cut bend: 170 -> 86 -> 170 m)
+    Step::Arc(170.0, 19.0),
+    Step::Mark("waterfall"),
+    Step::Arc(86.0, 58.0),
+    Step::Arc(170.0, 19.0),
+    Step::Line(235.0),
     Step::Mark("stair_mid"),
-    Step::Line(158.0),
-    Step::Arc(194.0, 70.0),
+    Step::Arc(180.0, -56.0),
     Step::Line(240.0),
-    Step::Arc(150.0, -51.0),
-    Step::Line(188.0),
-    Step::Arc(200.0, 100.0),
-    // Act 4: lookout crest on the westbound ridge
+    Step::Mark("stair_balcony_1"),
+    Step::Arc(170.0, 45.0),
+    Step::Line(220.0),
+    Step::Mark("stair_upper"),
+    // Compound-eased karst bend #2 (Upper karst terrace: 165 -> 82 -> 165 m)
+    Step::Arc(165.0, -17.0),
+    Step::Arc(82.0, -50.0),
+    Step::Arc(165.0, -17.0),
+    Step::Line(245.0),
+    Step::Mark("climb_shrine_2"),
+    Step::Arc(175.0, 84.0),
+    Step::Mark("climb_grove_2"),
+    // Act 4: Lookout Crest westbound ridge (split with panoramic bends so ClosureB stays lively)
     Step::Mark("closure_b_start"),
     Step::ClosureB,
+    Step::Mark("crest_balcony"),
+    Step::Arc(195.0, -24.0),
+    Step::Line(325.0),
     Step::Mark("crest"),
-    Step::Arc(175.0, -18.0),
-    Step::Mark("crest_straight"),
-    Step::Line(340.0),
-    Step::Mark("closure_b_end"),
-    // Act 5: grove descent and ruin vista
-    Step::Arc(168.0, 76.0),
-    Step::Line(188.0),
-    Step::Arc(186.0, -34.0),
-    Step::Line(210.0),
+    Step::Arc(205.0, 28.0),
+    Step::Line(315.0),
+    Step::Mark("crest_end"),
+    // Act 5: Grove Descent (compound-eased bend #3: 175 -> 92 -> 175 m) into the Lost Temple City
+    Step::Arc(175.0, 56.0),
+    Step::Line(230.0),
+    Step::Arc(185.0, -32.0),
+    Step::Line(245.0),
     Step::Mark("grove"),
-    Step::Arc(155.0, 52.0),
-    Step::Line(480.0),
-    Step::Arc(192.0, -46.0),
-    Step::Line(360.0),
-    Step::Arc(160.0, 58.0),
-    Step::Line(196.0),
-    Step::Mark("ruin"),
-    Step::Arc(174.0, -40.0),
-    Step::Line(220.0),
-    // Act 6: valley return to the village
-    Step::Mark("valley_return"),
-    Step::Arc(218.0, 70.0),
+    Step::Arc(175.0, 17.0),
+    Step::Arc(92.0, 50.0),
+    Step::Arc(175.0, 17.0),
     Step::Line(280.0),
-    Step::Arc(148.0, -28.0),
-    Step::Line(164.0),
-    Step::Arc(198.0, 42.0),
-    Step::Line(176.0),
-    Step::Arc(166.0, -24.0),
-    Step::Line(148.0),
-    Step::Arc(184.0, 72.0),
+    Step::Arc(180.0, -48.0),
+    Step::Line(285.0),
+    // Act 5B: Lost Temple City / cobble "Temple Run" (~840 m, 3 compound-eased technical turns
+    // centered on a real 90° 4-way ancient temple crossroads)
+    Step::Mark("temple_entry"),
+    // Temple Turn 1: Courtyard Sweep right (150 -> 78 -> 150 m, +70 deg) -> jungle_temple_courtyard dead-ahead on open-left
+    Step::Arc(150.0, 14.0),
+    Step::Mark("temple_t1_apex"),
+    Step::Arc(78.0, 42.0),
+    Step::Arc(150.0, 14.0),
+    Step::Mark("temple_s1_start"),
+    Step::Line(155.0),
+    Step::Mark("temple_s1_end"),
+    // Temple Turn 2: 90° 4-Way Ancient Temple Crossroads left (52 -> 22 -> 52 m, -90 deg)
+    // with two cobblestones-soft continuing arms and stepped pyramid dead-ahead in the far corner
+    Step::Arc(52.0, -15.0),
+    Step::Mark("temple_t2_apex"),
+    Step::Arc(22.0, -60.0),
+    Step::Arc(52.0, -15.0),
+    Step::Mark("temple_s2_start"),
+    Step::Line(150.0),
+    Step::Mark("temple_s2_end"),
+    // Temple Turn 3: Exit Arch Sweep right (155 -> 82 -> 155 m, +64 deg) -> jungle_shrine on open-left
+    Step::Arc(155.0, 12.0),
+    Step::Mark("temple_t3_apex"),
+    Step::Arc(82.0, 40.0),
+    Step::Arc(155.0, 12.0),
+    Step::Mark("temple_s3_start"),
+    Step::Line(140.0),
+    Step::Mark("temple_exit"),
+    // Act 6: Riverside valley return into the Stilt Village finish
+    Step::Arc(210.0, 20.0),
+    Step::Line(250.0),
+    Step::Arc(155.0, -28.0),
+    Step::Line(245.0),
+    Step::Arc(190.0, 40.0),
+    Step::Line(175.0),
+    Step::Arc(165.0, -24.0),
+    Step::Line(160.0),
+    Step::Arc(185.0, 56.0),
     Step::Mark("finish_flat_start"),
     Step::FixedLine(220.0),
     Step::Mark("end"),
@@ -259,7 +311,7 @@ fn angle_diff(a: f64, b: f64) -> f64 {
 
 fn assert_plan_shape() -> Result<(), String> {
     let mut prev_line = false;
-    let mut radii = Vec::new();
+    let mut geom: Vec<Option<(f64, f64)>> = Vec::new();
     for step in PLAN {
         match *step {
             Step::Line(_) | Step::FixedLine(_) | Step::ClosureA | Step::ClosureB => {
@@ -267,19 +319,39 @@ fn assert_plan_shape() -> Result<(), String> {
                     return Err("PLAN stacks consecutive Line steps".to_owned());
                 }
                 prev_line = true;
+                geom.push(None);
             }
-            Step::Arc(radius, _) => {
+            Step::Arc(radius, deg) => {
                 prev_line = false;
-                radii.push(radius);
+                if !(22.0..=240.0).contains(&radius) {
+                    return Err(format!(
+                        "PLAN arc radius {radius:.1} m leaves the 22–240 m band"
+                    ));
+                }
+                geom.push(Some((radius, deg)));
             }
             Step::Mark(_) => {}
         }
     }
-    if radii.iter().any(|r| *r < 145.0 || *r > 240.0) {
-        return Err(format!(
-            "PLAN radii {:?} leave the 145–240 m sweeper band",
-            radii
-        ));
+    let n = geom.len();
+    for (i, item) in geom.iter().enumerate() {
+        let Some((r, deg)) = *item else {
+            continue;
+        };
+        if r >= 100.0 || deg.abs() < 35.0 {
+            continue;
+        }
+        let sign = deg.signum();
+        let prev = geom[(i + n - 1) % n];
+        let next = geom[(i + 1) % n];
+        let ok = |adj: Option<(f64, f64)>| -> bool {
+            adj.is_some_and(|(ar, ad)| ad.signum() * sign > 0.0 && ar >= r * 1.8 && ar <= 400.0)
+        };
+        if !ok(prev) || !ok(next) {
+            return Err(format!(
+                "tight arc R={r:.1} m ({deg:.0} deg) lacks >=1.8x same-sign entry/exit easements"
+            ));
+        }
     }
     Ok(())
 }
@@ -410,7 +482,7 @@ fn push_swell(out: &mut Vec<Span>, prev: &mut f64, target_grade: f64, length: f6
         push_hold(out, prev, *prev, length);
         return;
     }
-    let trans = (delta.abs() * 32.0).clamp(50.0, 120.0).min(length * 0.42);
+    let trans = (delta.abs() * 28.0).clamp(45.0, 110.0).min(length * 0.42);
     out.push(Span::Smooth {
         length: trans,
         to: target_grade,
@@ -427,99 +499,97 @@ fn push_swell(out: &mut Vec<Span>, prev: &mut f64, target_grade: f64, length: f6
 fn build_grade_spans(built: &Built, summit_gain: f64) -> Result<Vec<Span>, String> {
     let total = built.total_h;
     let s0 = built.mark("start_flat_end")?;
-    let s_bridge = built.mark("bridge")?;
+    let s_b0 = built.mark("bridge_start")?;
+    let s_b1 = built.mark("bridge_end")?;
     let s_canopy = built.mark("canopy_start")?;
     let s_arch = built.mark("arch")?;
+    let s_ag = built.mark("approach_grove")?;
     let s_a0 = built.mark("closure_a_start")?;
     let s_climb = built.mark("climb_start")?;
-    let s_stair = built.mark("stair_mid")?;
+    let s_wf = built.mark("waterfall")?;
+    let s_mid = built.mark("stair_mid")?;
+    let s_bal1 = built.mark("stair_balcony_1")?;
+    let s_up = built.mark("stair_upper")?;
+    let s_sh2 = built.mark("climb_shrine_2")?;
     let s_crest0 = built.mark("closure_b_start")?;
+    let s_cbal = built.mark("crest_balcony")?;
     let s_crest = built.mark("crest")?;
-    let s_straight = built.mark("crest_straight")?;
-    let s_b1 = built.mark("closure_b_end")?;
+    let s_cend = built.mark("crest_end")?;
     let s_grove = built.mark("grove")?;
-    let s_ruin = built.mark("ruin")?;
-    let s_valley = built.mark("valley_return")?;
+    let s_t_entry = built.mark("temple_entry")?;
+    let s_s1_start = built.mark("temple_s1_start")?;
+    let s_s1_end = built.mark("temple_s1_end")?;
+    let s_s2_start = built.mark("temple_s2_start")?;
+    let s_s2_end = built.mark("temple_s2_end")?;
+    let s_t_exit = built.mark("temple_exit")?;
     let s_fin = built.mark("finish_flat_start")?;
 
     let mut out = Vec::new();
     let mut prev = 0.0;
 
+    // Act 1: 0% flat Stilt Village launch -> gentle riverside rise across the twin stone-arch bridge
     push_hold(&mut out, &mut prev, 0.0, s0);
-    push_swell(&mut out, &mut prev, 0.6, (s_bridge - s0) * 0.45);
-    push_swell(&mut out, &mut prev, 1.2, (s_bridge - s0) * 0.55);
-    push_swell(&mut out, &mut prev, 0.8, s_canopy - s_bridge);
-    push_swell(&mut out, &mut prev, 1.6, s_arch - s_canopy);
-    push_swell(&mut out, &mut prev, 2.0, s_a0 - s_arch);
-    push_swell(&mut out, &mut prev, 2.4, s_climb - s_a0);
+    push_swell(&mut out, &mut prev, 0.5, s_b0 - s0);
+    push_swell(&mut out, &mut prev, 0.8, s_b1 - s_b0);
+    push_swell(&mut out, &mut prev, 1.0, s_canopy - s_b1);
 
-    const CREST_BREATHER_M: f64 = 96.0;
-    let stair_span = (s_crest0 - s_climb).max(400.0);
+    // Act 2: rising canopy approach through jungle_arch & undulating canyon foothills
+    push_swell(&mut out, &mut prev, 1.8, s_arch - s_canopy);
+    push_swell(&mut out, &mut prev, 3.2, s_ag - s_arch);
+    push_swell(&mut out, &mut prev, 1.6, s_a0 - s_ag);
+    push_swell(&mut out, &mut prev, 4.2, s_climb - s_a0);
+
+    // Act 3: Karst Stair climb — 6–9% staircase pitches punctuated by ~2.2% open karst balconies
     let approach_rise = rise_of(&out);
-    let stair_gain = (summit_gain - approach_rise).max(80.0);
-    let lead = (s_stair - s_climb).max(80.0);
-    let rest = (stair_span - lead).max(240.0);
-    let leg1 = lead * 0.55;
-    let leg2 = lead * 0.45;
-    let leg3 = rest * 0.22;
-    let leg4 = rest * 0.16;
-    let leg5 = rest * 0.24;
-    let leg6 = rest * 0.18;
-    let leg7 = rest * 0.20;
-    let planned_rise = leg1 * 5.2 / 100.0
-        + leg2 * 2.8 / 100.0
-        + leg3 * 7.4 / 100.0
-        + leg4 * 3.0 / 100.0
-        + leg5 * 8.6 / 100.0
-        + leg6 * 3.2 / 100.0
-        + leg7 * 6.4 / 100.0;
+    let stair_gain = (summit_gain - approach_rise).max(120.0);
+    let b_len = (s_cbal - s_crest0).max(200.0);
+    let legs: [(f64, f64); 8] = [
+        (s_wf - s_climb, 7.0),
+        (s_mid - s_wf, 5.8),
+        (s_bal1 - s_mid, 2.2),
+        (s_up - s_bal1, 8.2),
+        (s_sh2 - s_up, 2.4),
+        (s_crest0 - s_sh2, 8.8),
+        (b_len * 0.36, 2.2),
+        (b_len * 0.64, 7.6),
+    ];
+    let planned_rise: f64 = legs.iter().map(|&(len, g)| len * g / 100.0).sum();
     let scale = if planned_rise > 1.0 {
         stair_gain / planned_rise
     } else {
         1.0
     };
-    let g52 = (5.2 * scale).clamp(4.0, 8.0);
-    let g28 = (2.8 * scale).clamp(2.0, 4.0);
-    let g74 = (7.4 * scale).clamp(5.5, 9.2);
-    let g30 = (3.0 * scale).clamp(2.0, 4.0);
-    let g86 = (8.6 * scale).clamp(6.5, 9.5);
-    let g32 = (3.2 * scale).clamp(2.0, 4.2);
-    let g64 = (6.4 * scale).clamp(4.5, 8.5);
-
-    push_swell(&mut out, &mut prev, g52, leg1);
-    push_swell(&mut out, &mut prev, g28, leg2);
-    push_swell(&mut out, &mut prev, g74, leg3);
-    push_swell(&mut out, &mut prev, g30, leg4);
-    push_swell(&mut out, &mut prev, g86, leg5);
-    push_swell(&mut out, &mut prev, g32, leg6);
-    push_swell(&mut out, &mut prev, g64, leg7);
-
-    let used = s_climb + leg1 + leg2 + leg3 + leg4 + leg5 + leg6 + leg7;
-    if s_crest0 > used + 1.0 {
-        push_swell(&mut out, &mut prev, 2.2, s_crest0 - used);
+    for &(len, g) in &legs {
+        let grade = if g < 3.0 {
+            g.clamp(1.8, 2.8)
+        } else {
+            (g * scale).clamp(5.2, 9.4)
+        };
+        push_swell(&mut out, &mut prev, grade, len);
     }
 
-    // Keep a mild ridge climb on ClosureB, then hold a real 0% lookout
-    // plateau through the westbound crest straight so the rotated start
-    // has >= 150 m of |grade| <= 0.5% for the arch.
-    const CREST_FLAT_LEAD_M: f64 = 180.0;
-    let plateau0 = (s_straight - CREST_FLAT_LEAD_M).max(s_crest0 + 40.0);
-    if plateau0 > s_crest0 + 1.0 {
-        push_swell(&mut out, &mut prev, 1.1, plateau0 - s_crest0);
-    } else {
-        let crest_len = (s_crest - s_crest0).max(CREST_BREATHER_M);
-        push_swell(&mut out, &mut prev, 1.1, crest_len.min(s_crest - s_crest0));
-    }
-    if s_b1 > plateau0 + 1.0 {
-        push_swell(&mut out, &mut prev, 0.0, s_b1 - plateau0);
-    }
+    // Act 4: Lookout Crest summit reward plateau (+0.5% summit terrace -> gentle -3.5% rollout)
+    push_swell(&mut out, &mut prev, 0.5, s_crest - s_cbal);
+    push_swell(&mut out, &mut prev, -3.5, s_cend - s_crest);
 
-    push_swell(&mut out, &mut prev, -3.4, s_grove - s_b1);
-    push_swell(&mut out, &mut prev, -5.6, (s_ruin - s_grove) * 0.55);
-    push_swell(&mut out, &mut prev, -4.8, (s_ruin - s_grove) * 0.45);
-    push_swell(&mut out, &mut prev, -5.2, s_valley - s_ruin);
+    // Act 5: fast Grove Descent (eased to -6.4% through the R=92 m compound bend,
+    // then braking smoothly to -3.4% before the Lost Temple City entry arch)
+    push_swell(&mut out, &mut prev, -8.2, (s_grove - s_cend) * 0.50);
+    push_swell(&mut out, &mut prev, -9.2, (s_grove - s_cend) * 0.50);
+    push_swell(&mut out, &mut prev, -6.4, (s_t_entry - s_grove) * 0.40);
+    push_swell(&mut out, &mut prev, -9.2, (s_t_entry - s_grove) * 0.45);
+    push_swell(&mut out, &mut prev, -3.4, (s_t_entry - s_grove) * 0.15);
 
-    let close_len = s_fin - s_valley;
+    // Act 5B: Lost Temple City / cobble "Temple Run" — mild +0.6%..+1.5% across the
+    // 90° 4-way ancient temple crossroads so both cobble cross-streets meet cleanly.
+    push_swell(&mut out, &mut prev, -3.0, s_s1_start - s_t_entry);
+    push_swell(&mut out, &mut prev, 0.6, s_s1_end - s_s1_start);
+    push_hold(&mut out, &mut prev, 0.6, s_s2_start - s_s1_end);
+    push_swell(&mut out, &mut prev, 1.5, s_s2_end - s_s2_start);
+    push_swell(&mut out, &mut prev, -3.0, s_t_exit - s_s2_end);
+
+    // Act 6: smooth valley return solving exact net-zero elevation back to the Stilt Village finish
+    let close_len = s_fin - s_t_exit;
     let elev_left = rise_of(&out);
     let t_in = 120.0;
     let t_out = 120.0;
@@ -529,7 +599,7 @@ fn build_grade_spans(built: &Built, summit_gain: f64) -> Result<Vec<Span>, Strin
     }
     let coeff = (t_in * 0.5 + hold_len + t_out * 0.5) / 100.0;
     let g_close = (-elev_left - t_in * prev / 200.0) / coeff;
-    if !(-6.6..=-1.2).contains(&g_close) {
+    if !(-6.8..=-1.2).contains(&g_close) {
         return Err(format!(
             "valley return grade {g_close:.2}% (elev {elev_left:.1} m over {close_len:.1} m)"
         ));
@@ -627,13 +697,27 @@ fn build_zones(built: &Built, spans: &[Span], course: &Course) -> Result<Vec<Val
     let m3d = |name: &str| -> Result<f64, String> { Ok(h_to_3d(spans, total, built.mark(name)?)) };
 
     let s0 = m3d("start_flat_end")?;
+    let s_b1 = m3d("bridge_end")?;
     let s_canopy = m3d("canopy_start")?;
     let s_arch = m3d("arch")?;
+    let s_ag = m3d("approach_grove")?;
+    let s_a0 = m3d("closure_a_start")?;
+    let s_a1 = m3d("closure_a_end")?;
     let s_climb = m3d("climb_start")?;
+    let s_cg1 = m3d("climb_grove_1")?;
+    let s_wf = m3d("waterfall")?;
+    let s_mid = m3d("stair_mid")?;
+    let s_bal1 = m3d("stair_balcony_1")?;
+    let s_up = m3d("stair_upper")?;
+    let s_sh2 = m3d("climb_shrine_2")?;
     let s_crest0 = m3d("closure_b_start")?;
+    let s_cbal = m3d("crest_balcony")?;
     let s_crest = m3d("crest")?;
-    let s_ruin = m3d("ruin")?;
-    let s_valley = m3d("valley_return")?;
+    let s_cend = m3d("crest_end")?;
+    let s_t_entry = m3d("temple_entry")?;
+    let s_s1_end = m3d("temple_s1_end")?;
+    let s_s2_end = m3d("temple_s2_end")?;
+    let s_t_exit = m3d("temple_exit")?;
     let s_fin = m3d("finish_flat_start")?;
 
     let mut zones = Vec::new();
@@ -664,103 +748,259 @@ fn build_zones(built: &Built, spans: &[Span], course: &Course) -> Result<Vec<Val
         }
     };
 
+    // Act 1: Stilt Village launch & open-left riverside corridor along karst_river
+    // Mountain rises on rider-right (`cut_side = "right"`), sloping strictly R -> L into the valley river.
     push(
         "stilt-village-launch",
         s0,
-        "village-lane",
-        "none",
-        0.85,
+        "open-left",
+        "right",
+        0.25,
         "none",
         "high",
     );
     push(
         "river-sprint-corridor",
-        s_canopy,
+        s_b1 + 160.0,
         "open-left",
         "right",
-        1.05,
+        0.75,
         "none",
         "normal",
     );
+    push(
+        "river-bank-meadow",
+        s_canopy,
+        "open",
+        "none",
+        0.95,
+        "none",
+        "normal",
+    );
+
+    // Act 2: Canopy tunnel through jungle_arch & canyon foothills
     push(
         "canopy-corridor",
         s_arch,
         "forest-tunnel",
         "none",
-        1.70,
+        1.55,
         "none",
         "none",
     );
     push(
-        "ruin-arch-straight",
-        s_climb,
+        "ruin-arch-approach",
+        s_ag,
         "forest-tunnel",
         "none",
-        1.45,
+        1.35,
         "none",
         "low",
     );
     push(
-        "staircase-climb",
-        s_crest0,
+        "canyon-bend-approach",
+        s_a0,
+        "open-left",
+        "right",
+        1.05,
+        "none",
+        "none",
+    );
+    push(
+        "canyon-foothills-corridor",
+        s_a1,
+        "forest-tunnel",
+        "none",
+        1.40,
+        "none",
+        "none",
+    );
+    push(
+        "lower-karst-foothills",
+        s_climb,
+        "open-right",
+        "left",
+        1.00,
+        "none",
+        "none",
+    );
+
+    // Act 3: Karst Stair climb — alternating rock-cut compression and open outside karst balconies
+    push(
+        "karst-stair-lower",
+        (s_cg1 - 120.0).max(s_climb + 120.0),
         "open-left",
         "right",
         0.95,
         "none",
         "none",
     );
-    let balcony_end = (s_crest0 + 180.0).min(s_crest);
     push(
-        "lookout-balcony",
-        balcony_end,
+        "waterfall-rock-cut",
+        (s_wf - 50.0).max(s_cg1),
+        "canyon-cut",
+        "right",
+        1.15,
+        "none",
+        "none",
+    );
+    push(
+        "waterfall-exit-terrace",
+        s_mid,
+        "open-left",
+        "right",
+        0.85,
+        "none",
+        "none",
+    );
+    push(
+        "karst-balcony-one",
+        s_bal1,
         "open-right",
         "left",
-        0.70,
+        0.72,
+        "none",
+        "low",
+    );
+    push(
+        "karst-mid-wall",
+        0.5 * (s_bal1 + s_up),
+        "open-left",
+        "right",
+        0.90,
+        "none",
+        "none",
+    );
+    push(
+        "karst-upper-stair",
+        s_up,
+        "open-left",
+        "right",
+        0.85,
+        "none",
+        "none",
+    );
+    push(
+        "upper-karst-bend",
+        s_sh2,
+        "open-right",
+        "left",
+        0.75,
+        "none",
+        "none",
+    );
+    push(
+        "karst-summit-pitch",
+        s_crest0,
+        "open-left",
+        "right",
+        0.85,
+        "none",
+        "none",
+    );
+    let b_span = s_cbal - s_crest0;
+    push(
+        "high-karst-balcony",
+        s_crest0 + b_span * 0.36,
+        "open-left",
+        "right",
+        0.68,
+        "none",
+        "low",
+    );
+    push(
+        "summit-kicker",
+        s_crest0 + b_span * 0.68,
+        "open-left",
+        "right",
+        0.78,
+        "none",
+        "none",
+    );
+    push(
+        "lookout-balcony",
+        s_cbal,
+        "open-right",
+        "left",
+        0.65,
         "parapet",
         "none",
     );
+
+    // Act 4: Lookout Crest summit reward
     push(
         "lookout-crest",
         s_crest,
         "open-right",
         "left",
-        0.72,
+        0.65,
         "none",
-        "none",
+        "normal",
     );
     push(
-        "grove-descent",
-        s_ruin,
-        "forest-tunnel",
-        "none",
-        1.50,
-        "none",
-        "none",
-    );
-    push(
-        "ruin-temple-vista",
-        s_valley,
+        "crest-overlook",
+        s_cend,
         "open-left",
         "right",
-        0.90,
+        0.50,
+        "none",
+        "none",
+    );
+
+    // Act 5: Grove Descent opening dramatically into the cobble Lost Temple City precinct
+    push(
+        "grove-descent",
+        (s_t_entry - 75.0).max(s_cend + 200.0),
+        "forest-tunnel",
+        "none",
+        1.45,
+        "none",
+        "none",
+    );
+    push(
+        "temple-courtyard-vista",
+        s_s1_end - 25.0,
+        "open-left",
+        "right",
+        0.38,
         "none",
         "low",
     );
+    push(
+        "temple-ruin-chicane",
+        s_s2_end - 20.0,
+        "open",
+        "none",
+        0.30,
+        "none",
+        "low",
+    );
+    push(
+        "temple-exit-avenue",
+        s_t_exit + 30.0,
+        "open-left",
+        "right",
+        0.42,
+        "none",
+        "normal",
+    );
+
+    // Act 6: Valley return & open-left riverside finish into Stilt Village (sloping R -> L)
     push(
         "valley-return",
         s_fin,
         "open",
         "none",
-        1.05,
+        0.95,
         "none",
         "normal",
     );
     push(
         "village-finish",
         total,
-        "village-lane",
-        "none",
-        0.85,
+        "open-left",
+        "right",
+        0.65,
         "none",
         "high",
     );
@@ -793,31 +1033,52 @@ fn build_landmarks(built: &Built, spans: &[Span], course: &Course) -> Result<Vec
     let total = course.length_m();
     let m3d = |name: &str| -> Result<f64, String> { Ok(h_to_3d(spans, total, built.mark(name)?)) };
 
-    let s0 = m3d("start_flat_end")?;
-    let s_river = m3d("river_bend")?;
+    let s_b0 = m3d("bridge_start")?;
+    let s_b1 = m3d("bridge_end")?;
     let s_canopy = m3d("canopy_start")?;
     let s_arch = m3d("arch")?;
-    let s_fall = m3d("waterfall")?;
+    let s_ash = m3d("approach_shrine")?;
+    let s_ag = m3d("approach_grove")?;
+    let s_a0 = m3d("closure_a_start")?;
+    let s_a1 = m3d("closure_a_end")?;
     let s_climb = m3d("climb_start")?;
-    let s_stair = m3d("stair_mid")?;
+    let s_wf = m3d("waterfall")?;
+    let s_mid = m3d("stair_mid")?;
+    let s_bal1 = m3d("stair_balcony_1")?;
+    let s_up = m3d("stair_upper")?;
+    let s_sh2 = m3d("climb_shrine_2")?;
+    let s_crest0 = m3d("closure_b_start")?;
+    let s_cbal = m3d("crest_balcony")?;
     let s_crest = m3d("crest")?;
     let s_grove = m3d("grove")?;
-    let s_ruin = m3d("ruin")?;
-    let s_valley = m3d("valley_return")?;
+    let s_t_entry = m3d("temple_entry")?;
+    let s_t1_apex = m3d("temple_t1_apex")?;
+    let s_s1_start = m3d("temple_s1_start")?;
+    let s_s1_end = m3d("temple_s1_end")?;
+    let s_t2_apex = m3d("temple_t2_apex")?;
+    let s_s2_start = m3d("temple_s2_start")?;
+    let s_s2_end = m3d("temple_s2_end")?;
+    let s_t3_apex = m3d("temple_t3_apex")?;
+    let s_s3_start = m3d("temple_s3_start")?;
+    let s_t_exit = m3d("temple_exit")?;
     let s_fin = m3d("finish_flat_start")?;
 
+    let b_span = s_cbal - s_crest0;
+
     let mut out = vec![
+        // Act 1: Stilt Village framing Km 0 forward cone (houses ~11 m off right, river ~17 m left)
+        landmark("jungle_stilt_village", 130.0, "right", 24.0, 38.0, true),
+        // River dock seated on the closer near bank (~4 m road-side of karst_river centerline)
+        landmark("jungle_dock", s_b0 - 110.0, "left", 15.5, 14.0, false),
         landmark(
-            "jungle_stilt_village",
-            (s0 * 0.48).max(80.0),
+            "jungle_grove",
+            0.5 * (s_b1 + s_canopy),
             "right",
-            44.0,
-            38.0,
+            18.0,
+            14.0,
             false,
         ),
-        landmark("jungle_dock", s_river + 70.0, "left", 34.0, 14.0, false),
-        landmark("jungle_arch", s_arch, "span", 10.0, 10.0, false),
-        landmark("jungle_waterfall", s_fall, "right", 34.0, 14.0, false),
+        // Act 2: Canopy gateway arch & canyon approach beats
         landmark(
             "jungle_grove",
             0.5 * (s_canopy + s_arch),
@@ -826,23 +1087,179 @@ fn build_landmarks(built: &Built, spans: &[Span], course: &Course) -> Result<Vec
             14.0,
             false,
         ),
-        landmark("jungle_shrine", s_stair, "right", 16.0, 10.0, false),
-        landmark("jungle_grove", s_climb + 90.0, "left", 18.0, 14.0, false),
+        landmark("jungle_arch", s_arch, "span", 10.0, 10.0, false),
+        landmark("jungle_shrine", s_ash, "right", 18.0, 10.0, false),
+        landmark("jungle_grove", s_ag, "left", 18.0, 14.0, false),
         landmark(
-            "jungle_lookout",
-            (s_crest - 40.0).max(s_crest * 0.0 + 40.0),
+            "jungle_shrine",
+            0.5 * (s_a0 + s_a1),
             "right",
-            24.0,
+            18.0,
+            10.0,
+            false,
+        ),
+        landmark(
+            "jungle_grove",
+            0.5 * (s_a1 + s_climb),
+            "left",
+            18.0,
             14.0,
             false,
         ),
-        landmark("jungle_grove", s_grove, "left", 18.0, 14.0, false),
-        landmark("jungle_ruin", s_ruin, "vista", 58.0, 26.0, false),
-        landmark("jungle_shrine", s_valley + 80.0, "left", 16.0, 10.0, false),
+        // Act 3: Karst Stair climb paced every ~45–65 s at 200 W (waterfall ~2.1 km past arch)
+        landmark("jungle_grove", s_climb + 120.0, "left", 18.0, 14.0, false),
+        landmark("jungle_waterfall", s_wf, "right", 24.0, 14.0, false),
+        landmark("jungle_shrine", s_mid - 100.0, "left", 18.0, 10.0, false),
+        landmark("jungle_grove", s_bal1 + 60.0, "right", 18.0, 14.0, false),
+        landmark("jungle_shrine", s_up - 60.0, "left", 18.0, 10.0, false),
+        landmark("jungle_shrine", s_sh2, "right", 18.0, 10.0, false),
         landmark(
             "jungle_grove",
-            0.5 * (s_valley + s_fin),
+            s_crest0 + b_span * 0.36,
             "right",
+            18.0,
+            14.0,
+            false,
+        ),
+        landmark(
+            "jungle_shrine",
+            s_crest0 + b_span * 0.72,
+            "right",
+            18.0,
+            10.0,
+            false,
+        ),
+        // Act 4: Lookout Crest summit reward (~62 m ahead of the 7330 m peak, dead-ahead on open-left bend)
+        landmark("jungle_lookout", s_crest + 75.0, "left", 20.0, 14.0, false),
+        // Act 5: Grove Descent
+        landmark("jungle_grove", s_grove, "left", 18.0, 14.0, false),
+        // Act 5B: Lost Temple City (~825 m cobble precinct framed by twin jungle_arch gateways)
+        // Entry Gate spanning the approach straight
+        landmark("jungle_arch", s_t_entry - 20.0, "span", 10.0, 10.0, false),
+        // Avenue #1 (right) welcoming the rider into the ruined stone city
+        landmark(
+            "jungle_temple_avenue",
+            s_t_entry + 25.0,
+            "right",
+            14.5,
+            10.0,
+            true,
+        ),
+        // Hero Plaza #1: stepped pyramid courtyard dead-ahead on the open-left outside of Turn 1
+        landmark(
+            "jungle_temple_courtyard",
+            s_t1_apex + 30.0,
+            "left",
+            21.5,
+            18.0,
+            false,
+        ),
+        // Alternating stone avenue colonnades along Avenue Straight 1 approaching the crossroads
+        landmark(
+            "jungle_temple_avenue",
+            s_s1_start + 40.0,
+            "left",
+            14.0,
+            10.0,
+            true,
+        ),
+        landmark(
+            "jungle_temple_avenue",
+            s_s1_start + 95.0,
+            "right",
+            14.0,
+            10.0,
+            true,
+        ),
+        // 4-Way Ancient Temple Crossroads Corner 1 (inside-left): monumental Hall of Columns sanctuary
+        landmark(
+            "jungle_temple_sanctuary",
+            s_s1_end - 22.0,
+            "left",
+            20.0,
+            15.0,
+            false,
+        ),
+        // Corner 2 (near-right): carved ruin avenue walls framing the approach before East Sanctuary Way
+        landmark(
+            "jungle_temple_avenue",
+            s_s1_end - 8.0,
+            "right",
+            13.5,
+            10.0,
+            true,
+        ),
+        // Corner 3 (far-right hero vista): stepped Mayan pyramid at the 45° apex between both cross-streets
+        landmark("jungle_ruin", s_t2_apex + 11.5, "right", 27.0, 26.0, false),
+        // Corner 4 (far-left / exit-right): ruin colonnade framing the exit corner past Temple Plaza Causeway
+        landmark(
+            "jungle_temple_avenue",
+            s_s2_start + 10.0,
+            "right",
+            13.5,
+            10.0,
+            true,
+        ),
+        // Paired exit colonnade on inside-left leaving the 4-way crossroads
+        landmark(
+            "jungle_temple_avenue",
+            s_s2_start + 18.0,
+            "left",
+            13.5,
+            10.0,
+            true,
+        ),
+        // Alternating stone avenue colonnades along Avenue Straight 2 (+1.5% cobble avenue)
+        landmark(
+            "jungle_temple_avenue",
+            s_s2_start + 75.0,
+            "left",
+            14.0,
+            10.0,
+            true,
+        ),
+        landmark(
+            "jungle_temple_avenue",
+            s_s2_end - 35.0,
+            "right",
+            14.0,
+            10.0,
+            true,
+        ),
+        // Overlook shrine framing the open-left outside of Turn 3
+        landmark("jungle_shrine", s_t3_apex + 28.0, "left", 18.0, 10.0, false),
+        // Paired colonnade lining the final cobble sprint to the Exit Gate
+        landmark(
+            "jungle_temple_avenue",
+            s_s3_start + 35.0,
+            "left",
+            14.0,
+            10.0,
+            true,
+        ),
+        landmark(
+            "jungle_temple_avenue",
+            s_s3_start + 95.0,
+            "right",
+            14.0,
+            10.0,
+            true,
+        ),
+        // Exit Gate spanning the Exit Gate Straight as the rider launches into Act 6
+        landmark("jungle_arch", s_t_exit - 25.0, "span", 10.0, 10.0, false),
+        // Act 6: Valley return beats into Stilt Village finish
+        landmark(
+            "jungle_shrine",
+            s_t_exit + 220.0,
+            "right",
+            18.0,
+            10.0,
+            false,
+        ),
+        landmark(
+            "jungle_grove",
+            0.5 * (s_t_exit + 220.0 + s_fin),
+            "left",
             18.0,
             14.0,
             false,
@@ -855,6 +1272,72 @@ fn build_landmarks(built: &Built, spans: &[Span], course: &Course) -> Result<Vec
     Ok(out)
 }
 
+fn build_surfaces(built: &Built, spans: &[Span], course: &Course) -> Result<Vec<Value>, String> {
+    let total = course.length_m();
+    let m3d = |name: &str| -> Result<f64, String> { Ok(h_to_3d(spans, total, built.mark(name)?)) };
+    let s_t_entry = m3d("temple_entry")?;
+    let s_t_exit = m3d("temple_exit")?;
+
+    let start_m = (s_t_entry - 30.0).max(0.0).round();
+    let end_m = (s_t_exit - 10.0).min(total).round();
+    Ok(vec![json!({
+        "start_m": start_m,
+        "length_m": (end_m - start_m).max(1.0),
+        "surface": "cobblestones-soft",
+    })])
+}
+
+/// Two continuing `cobblestones-soft` flagstone arms radiating from the 90° left
+/// Temple Crossroads (`52 -> 22 -> 52 m`) so it renders as a real 4-way ancient
+/// intersection without overlapping ribbons:
+/// - `East Sanctuary Way` at θ = -28° (`angle_deg = 118°` → world heading `+90°`,
+///   extending perpendicular right opposite the exit leg),
+/// - `Temple Plaza Causeway` at θ = -62° (`angle_deg = 62°` → world heading `0°`,
+///   continuing dead straight ahead from the incoming approach).
+fn build_branch_roads(
+    built: &Built,
+    spans: &[Span],
+    course: &Course,
+) -> Result<Vec<Value>, String> {
+    let total = course.length_m();
+    let h_s1_end = built.mark("temple_s1_end")?;
+    let ease_len = 52.0 * 15.0_f64.to_radians();
+    let at_east = h_to_3d(
+        spans,
+        total,
+        h_s1_end + ease_len + 22.0 * 13.0_f64.to_radians(),
+    );
+    let at_causeway = h_to_3d(
+        spans,
+        total,
+        h_s1_end + ease_len + 22.0 * 47.0_f64.to_radians(),
+    );
+    Ok(vec![
+        json!({
+            "at_m": (at_east * 10.0).round() / 10.0,
+            "side": "right",
+            "angle_deg": 118.0,
+            "length_m": 65.0,
+            "width_m": 6.4,
+            "surface": "cobblestones-soft",
+            "grade_pct": 0.5,
+            "closed_gate": false,
+            "label": "East Sanctuary Way",
+        }),
+        json!({
+            "at_m": (at_causeway * 10.0).round() / 10.0,
+            "side": "right",
+            "angle_deg": 62.0,
+            "length_m": 65.0,
+            "width_m": 6.4,
+            "surface": "cobblestones-soft",
+            "grade_pct": 0.5,
+            "closed_gate": false,
+            "label": "Temple Plaza Causeway",
+        }),
+    ])
+}
+
 fn build_named_segments(
     built: &Built,
     spans: &[Span],
@@ -863,11 +1346,12 @@ fn build_named_segments(
     let total = course.length_m();
     let m3d = |name: &str| -> Result<f64, String> { Ok(h_to_3d(spans, total, built.mark(name)?)) };
     let s_climb = m3d("climb_start")?;
-    let s_crest0 = m3d("closure_b_start")?;
-    let s_crest = m3d("crest")?;
-    let s_valley = m3d("valley_return")?;
+    let s_cbal = m3d("crest_balcony")?;
+    let s_cend = m3d("crest_end")?;
+    let s_t_entry = m3d("temple_entry")?;
+    let s_t_exit = m3d("temple_exit")?;
 
-    let climb_end = (s_crest0 - 40.0).max(s_climb + 400.0);
+    let climb_end = (s_cbal - 20.0).max(s_climb + 400.0);
     let climb_len = climb_end - s_climb;
     let category = if climb_len >= 2_800.0 {
         "Cat 2"
@@ -881,7 +1365,7 @@ fn build_named_segments(
             "name": "Village River Sprint",
             "kind": "sprint",
             "start_m": 0.0,
-            "end_m": 300.0,
+            "end_m": 450.0,
         }),
         json!({
             "id": "karst-stair",
@@ -895,8 +1379,15 @@ fn build_named_segments(
             "id": "grove-descent",
             "name": "Grove Descent",
             "kind": "sprint",
-            "start_m": (s_crest + 80.0).round(),
-            "end_m": (s_valley - 40.0).round(),
+            "start_m": (s_cend + 60.0).round(),
+            "end_m": (s_t_entry - 50.0).round(),
+        }),
+        json!({
+            "id": "temple-run",
+            "name": "Temple Run",
+            "kind": "sprint",
+            "start_m": (s_t_entry - 20.0).round(),
+            "end_m": (s_t_exit - 25.0).round(),
         }),
     ])
 }
@@ -909,16 +1400,18 @@ fn lap_description(length_m: f64) -> String {
         format!("{length_m:.0} m")
     };
     format!(
-        "A {length_phrase} tropical karst loop that starts at the lookout crest and descends first through the grove and ruin vista into the stilt village, river sprint, canopy ruins, and waterfall bend, then climbs the Karst Stair back to the lookout."
+        "A {length_phrase} tropical karst river-valley loop launching from the riverside Stilt Village along Karst River past the dock and twin stone-arch bridge, threading the jungle ruin arch and climbing the Karst Stair past a rock-cut waterfall to Lookout Crest before sweeping down the Grove Descent and carving through the cobble-paved Lost Temple City on Temple Run back to the valley finish."
     )
 }
 
 #[derive(Default)]
 struct CourseExtras<'a> {
+    surfaces: &'a [Value],
     zones: &'a [Value],
     landmarks: &'a [Value],
     named_segments: &'a [Value],
     crossings: &'a [Value],
+    branch_roads: &'a [Value],
     rivers: &'a [Value],
 }
 
@@ -941,13 +1434,15 @@ fn course_json(
         "records_key": "route:welcome_to_the_jungle",
         "layout_seed": 5,
         "catalog": {"builtin": true, "order": 14},
-        "horizon_bearing_rad": 1.2,
         "closed": true,
         "kind": "road",
         "start": {"x": start_x, "z": start_z, "heading_rad": heading_rad},
         "segments": built.segments,
         "grade": spans.iter().map(Span::json).collect::<Vec<_>>(),
     });
+    if !extras.surfaces.is_empty() {
+        obj["surfaces"] = json!(extras.surfaces);
+    }
     if !extras.zones.is_empty() {
         obj["zones"] = json!(extras.zones);
     }
@@ -959,6 +1454,9 @@ fn course_json(
     }
     if !extras.crossings.is_empty() {
         obj["crossings"] = json!(extras.crossings);
+    }
+    if !extras.branch_roads.is_empty() {
+        obj["branch_roads"] = json!(extras.branch_roads);
     }
     if !extras.rivers.is_empty() {
         obj["rivers"] = json!(extras.rivers);
@@ -986,7 +1484,7 @@ fn bbox(course: &Course) -> (f64, f64, f64, f64) {
 
 fn best_summit(built: &Built) -> Result<f64, String> {
     let mut last_err = String::from("unknown");
-    for summit in (120..=220).rev() {
+    for summit in (235..=252).rev() {
         let s = f64::from(summit);
         match build_grade_spans(built, s) {
             Ok(spans) => {
@@ -1004,8 +1502,9 @@ fn best_summit(built: &Built) -> Result<f64, String> {
 }
 
 fn fit() -> Result<(f64, f64, f64, f64), String> {
-    const K_MIN: f64 = 0.95;
+    const K_MIN: f64 = 0.90;
     const K_MAX: f64 = 1.35;
+    const FIT_LENGTH_TOL_M: f64 = 5.0;
     let mut k_lo = K_MIN;
     let mut k_hi = K_MAX;
     let mut best: Option<(f64, f64, f64, f64, f64, f64)> = None;
@@ -1046,7 +1545,7 @@ fn fit() -> Result<(f64, f64, f64, f64), String> {
         );
         let len_err = (length - TARGET_LENGTH_M).abs();
         let ascent_ok = (TARGET_ASCENT_MIN..=TARGET_ASCENT_MAX).contains(&ascent);
-        if len_err <= TARGET_LENGTH_TOL_M && ascent_ok {
+        if len_err <= FIT_LENGTH_TOL_M && ascent_ok {
             return Ok((k, len_a, len_b, summit));
         }
         if ascent_ok {
@@ -1072,341 +1571,24 @@ fn fit() -> Result<(f64, f64, f64, f64), String> {
     ))
 }
 
-fn shift_lap(distance_m: f64, origin_m: f64, lap_m: f64) -> f64 {
-    (distance_m - origin_m).rem_euclid(lap_m)
-}
-
-fn round_1(value: f64) -> f64 {
-    (value * 10.0).round() / 10.0
-}
-
-fn pose_along_segments(
-    segments: &[Value],
-    mut x: f64,
-    mut z: f64,
-    mut heading: f64,
-    target_h: f64,
-) -> (f64, f64, f64) {
-    let mut s = 0.0;
-    for seg in segments {
-        if seg["type"] == "line" {
-            let len = seg["length_m"].as_f64().unwrap_or(0.0);
-            if s + len >= target_h - 1.0e-9 {
-                let d = (target_h - s).clamp(0.0, len);
-                return (x + d * heading.cos(), z + d * heading.sin(), heading);
-            }
-            x += len * heading.cos();
-            z += len * heading.sin();
-            s += len;
-        } else {
-            let radius = seg["radius_m"].as_f64().unwrap_or(1.0);
-            let angle = seg["angle_rad"].as_f64().unwrap_or(0.0);
-            let len = radius * angle.abs();
-            if s + len >= target_h - 1.0e-9 {
-                let d = (target_h - s).clamp(0.0, len);
-                return sample_arc(x, z, heading, radius, angle, d);
-            }
-            let (nx, nz, nh) = sample_arc(x, z, heading, radius, angle, len);
-            x = nx;
-            z = nz;
-            heading = nh;
-            s += len;
-        }
-    }
-    (x, z, heading)
-}
-
-fn nearest_distance(course: &Course, x: f64, z: f64) -> f64 {
-    let length = course.length_m();
-    let mut best_d = 0.0;
-    let mut best = f64::MAX;
-    let mut d = 0.0;
-    while d < length {
-        let p = course.position_at(d);
-        let err = (f64::from(p[0]) - x).hypot(f64::from(p[2]) - z);
-        if err < best {
-            best = err;
-            best_d = d;
-        }
-        d += 2.0;
-    }
-    let mut refined = best_d;
-    let mut step = 1.0;
-    while step >= 0.05 {
-        for dir in [-1.0, 1.0] {
-            let cand = (best_d + dir * step).rem_euclid(length);
-            let p = course.position_at(cand);
-            let err = (f64::from(p[0]) - x).hypot(f64::from(p[2]) - z);
-            if err < best {
-                best = err;
-                refined = cand;
-            }
-        }
-        best_d = refined;
-        step *= 0.5;
-    }
-    refined
-}
-
-fn split_line(length: f64, local: f64) -> (Option<Value>, Option<Value>) {
-    let prefix = local;
-    let rest = length - local;
-    let prefix_seg = (prefix > 0.05).then(|| json!({"type": "line", "length_m": prefix}));
-    let rest_seg = (rest > 0.05).then(|| json!({"type": "line", "length_m": rest}));
-    (prefix_seg, rest_seg)
-}
-
-fn split_arc(radius: f64, angle: f64, local: f64) -> (Option<Value>, Option<Value>) {
-    let len = radius * angle.abs();
-    let frac = if len > 0.0 {
-        (local / len).clamp(0.0, 1.0)
-    } else {
-        0.0
+fn shift_centerline_y(value: &mut Value, dy: f64) -> Result<(), String> {
+    let Some(points) = value.get_mut("centerline").and_then(Value::as_array_mut) else {
+        return Err("baked route JSON missing centerline array".to_owned());
     };
-    let prefix_angle = angle * frac;
-    let rest_angle = angle * (1.0 - frac);
-    let prefix_seg = (local > 0.05).then(|| {
-        json!({
-            "type": "arc",
-            "radius_m": radius,
-            "angle_rad": prefix_angle,
-        })
-    });
-    let rest_seg = ((len - local) > 0.05).then(|| {
-        json!({
-            "type": "arc",
-            "radius_m": radius,
-            "angle_rad": rest_angle,
-        })
-    });
-    (prefix_seg, rest_seg)
-}
-
-fn rotate_segments(segments: &[Value], origin_h: f64) -> Result<Vec<Value>, String> {
-    let mut prefix = Vec::new();
-    let mut rest = Vec::new();
-    let mut s = 0.0;
-    let mut split = false;
-    for seg in segments {
-        let len = if seg["type"] == "line" {
-            seg["length_m"].as_f64().unwrap_or(0.0)
-        } else {
-            let radius = seg["radius_m"].as_f64().unwrap_or(1.0);
-            let angle = seg["angle_rad"].as_f64().unwrap_or(0.0);
-            radius * angle.abs()
+    for point in points {
+        let Some(coords) = point.as_array_mut() else {
+            return Err("centerline point is not an array".to_owned());
         };
-        if !split && s + len >= origin_h - 1.0e-9 {
-            let local = (origin_h - s).clamp(0.0, len);
-            if local <= 0.05 {
-                rest.push(seg.clone());
-            } else if (len - local) <= 0.05 {
-                prefix.push(seg.clone());
-            } else if seg["type"] == "line" {
-                let (head, tail) = split_line(len, local);
-                if let Some(head) = head {
-                    prefix.push(head);
-                }
-                if let Some(tail) = tail {
-                    rest.push(tail);
-                }
-            } else {
-                let radius = seg["radius_m"].as_f64().unwrap_or(1.0);
-                let angle = seg["angle_rad"].as_f64().unwrap_or(0.0);
-                let (head, tail) = split_arc(radius, angle, local);
-                if let Some(head) = head {
-                    prefix.push(head);
-                }
-                if let Some(tail) = tail {
-                    rest.push(tail);
-                }
-            }
-            split = true;
-        } else if split {
-            rest.push(seg.clone());
-        } else {
-            prefix.push(seg.clone());
+        if coords.len() != 3 {
+            return Err("centerline point does not have 3 coordinates".to_owned());
         }
-        s += len;
-    }
-    if !split {
-        return Err(format!("crest origin {origin_h:.3} m is past the plan"));
-    }
-    rest.extend(prefix);
-    if rest.is_empty() {
-        return Err("rotated plan has no segments".to_owned());
-    }
-    Ok(rest)
-}
-
-fn rotate_zones(zones: &[Value], origin_m: f64, lap_m: f64) -> Vec<Value> {
-    let mut out = Vec::new();
-    for zone in zones {
-        let start = zone["start_m"].as_f64().unwrap_or(0.0);
-        let end = zone["end_m"].as_f64().unwrap_or(0.0);
-        let new_start = shift_lap(start, origin_m, lap_m);
-        let mut new_end = shift_lap(end, origin_m, lap_m);
-        if (end - lap_m).abs() < 0.05 || (new_end <= 1.0e-6 && end > start) {
-            new_end = lap_m;
-        }
-        if new_end > new_start + 1.0 {
-            let mut piece = zone.clone();
-            piece["start_m"] = json!(round_1(new_start));
-            piece["end_m"] = json!(round_1(new_end.min(lap_m)));
-            out.push(piece);
-        } else {
-            if lap_m - new_start > 1.0 {
-                let mut finish = zone.clone();
-                let id = zone["id"].as_str().unwrap_or("zone");
-                finish["id"] = json!(format!("{id}-finish"));
-                finish["start_m"] = json!(round_1(new_start));
-                finish["end_m"] = json!(round_1(lap_m));
-                out.push(finish);
-            }
-            if new_end > 1.0 {
-                let mut launch = zone.clone();
-                launch["start_m"] = json!(0.0);
-                launch["end_m"] = json!(round_1(new_end));
-                out.push(launch);
-            }
-        }
-    }
-    out.sort_by(|a, b| {
-        a["start_m"]
+        let y = coords[1]
             .as_f64()
-            .unwrap_or(0.0)
-            .total_cmp(&b["start_m"].as_f64().unwrap_or(0.0))
-    });
-    if let Some(first) = out.first_mut() {
-        first["start_m"] = json!(0.0);
+            .ok_or_else(|| "centerline y coordinate is not a number".to_owned())?;
+        let shifted = ((y + dy) * 1000.0).round() / 1000.0;
+        coords[1] = json!(shifted);
     }
-    if let Some(last) = out.last_mut() {
-        last["end_m"] = json!((lap_m * 100.0).floor() / 100.0);
-    }
-    out
-}
-
-fn rotate_landmarks(landmarks: &[Value], origin_m: f64, lap_m: f64) -> Vec<Value> {
-    let mut out = Vec::new();
-    for landmark in landmarks {
-        let mut pin = landmark.clone();
-        let d = landmark["distance_m"].as_f64().unwrap_or(0.0);
-        let mut shifted = shift_lap(d, origin_m, lap_m);
-        if landmark["id"] == "jungle_lookout" {
-            if shifted < 40.0 {
-                shifted = 80.0;
-            } else if shifted > lap_m - 40.0 {
-                shifted = lap_m - 80.0;
-            }
-        } else if shifted < 20.0 || shifted > lap_m - 40.0 {
-            continue;
-        }
-        pin["distance_m"] = json!(round_1(shifted));
-        out.push(pin);
-    }
-    out
-}
-
-fn rotate_crossings(crossings: &[Value], origin_m: f64, lap_m: f64) -> Result<Vec<Value>, String> {
-    let mut out = Vec::new();
-    for crossing in crossings {
-        let mut deck = crossing.clone();
-        let start = crossing["start_m"].as_f64().unwrap_or(0.0);
-        let length = crossing["length_m"].as_f64().unwrap_or(0.0);
-        let shifted = shift_lap(start, origin_m, lap_m);
-        if shifted + length > lap_m - 1.0 {
-            return Err(format!(
-                "crossing at {shifted:.1} m wraps past the rotated start"
-            ));
-        }
-        deck["start_m"] = json!(round_1(shifted));
-        out.push(deck);
-    }
-    Ok(out)
-}
-
-fn rotated_named_segments(
-    built: &Built,
-    spans: &[Span],
-    course: &Course,
-    origin_m: f64,
-) -> Result<Vec<Value>, String> {
-    let total = course.length_m();
-    let m3d = |name: &str| -> Result<f64, String> { Ok(h_to_3d(spans, total, built.mark(name)?)) };
-    let s_climb = shift_lap(m3d("climb_start")?, origin_m, total);
-    let s_crest0 = shift_lap(m3d("closure_b_start")?, origin_m, total);
-    let s_valley = shift_lap(m3d("valley_return")?, origin_m, total);
-    let s_village = shift_lap(0.0, origin_m, total);
-    let s_bridge = shift_lap(m3d("bridge")?, origin_m, total);
-
-    let climb_end = (s_crest0 - 40.0).max(s_climb + 400.0);
-    if climb_end <= s_climb {
-        return Err("Karst Stair would wrap the rotated start".to_owned());
-    }
-    let climb_len = climb_end - s_climb;
-    let category = if climb_len >= 2_800.0 {
-        "Cat 2"
-    } else {
-        "Cat 3"
-    };
-
-    let grove_end = (s_valley - 40.0).max(400.0);
-    let village_start = s_village.max(s_bridge - 420.0).max(grove_end + 40.0);
-    let village_end = (village_start + 300.0).min(s_bridge + 80.0);
-    if village_end <= village_start + 80.0 {
-        return Err("village sprint is too short after rotation".to_owned());
-    }
-
-    Ok(vec![
-        json!({
-            "id": "grove-descent",
-            "name": "Grove Descent",
-            "kind": "sprint",
-            "start_m": 80.0,
-            "end_m": grove_end.round(),
-        }),
-        json!({
-            "id": "village-river-sprint",
-            "name": "Village River Sprint",
-            "kind": "sprint",
-            "start_m": village_start.round(),
-            "end_m": village_end.round(),
-        }),
-        json!({
-            "id": "karst-stair",
-            "name": "Karst Stair",
-            "kind": "climb",
-            "start_m": s_climb.round(),
-            "end_m": climb_end.round(),
-            "category": category,
-        }),
-    ])
-}
-
-fn sample_rotated_centerline(course: &Course, origin_m: f64, y0: f64) -> Vec<[f64; 3]> {
-    let length = course.length_m();
-    let step = 10.0;
-    let mut points = Vec::new();
-    let mut d = 0.0;
-    while d < length - 1.0e-6 {
-        let p = course.position_at(origin_m + d);
-        points.push([f64::from(p[0]), f64::from(p[1]) - y0, f64::from(p[2])]);
-        d += step;
-    }
-    points
-}
-
-fn bbox_points(points: &[[f64; 3]]) -> (f64, f64, f64, f64) {
-    let mut min_x = f64::MAX;
-    let mut max_x = f64::MIN;
-    let mut min_z = f64::MAX;
-    let mut max_z = f64::MIN;
-    for p in points {
-        min_x = min_x.min(p[0]);
-        max_x = max_x.max(p[0]);
-        min_z = min_z.min(p[2]);
-        max_z = max_z.max(p[2]);
-    }
-    (min_x, max_x, min_z, max_z)
+    Ok(())
 }
 
 fn start_flat_span(course: &Course) -> (f64, f64, f64) {
@@ -1472,13 +1654,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let bridge_target = h_to_3d(
         &spans,
         total,
-        0.5 * (built.mark("bridge_start")? + built.mark("bridge")?),
+        0.5 * (built.mark("bridge_start")? + built.mark("bridge_end")?),
     );
     let crossings = build_crossings(&rough_course, bridge_target)?;
+    let bridge_start = crossings[0]["start_m"]
+        .as_f64()
+        .ok_or("missing bridge crossing start_m")?;
 
+    let surfaces = build_surfaces(&built, &spans, &rough_course)?;
     let zones = build_zones(&built, &spans, &rough_course)?;
     let landmarks = build_landmarks(&built, &spans, &rough_course)?;
     let named_segments = build_named_segments(&built, &spans, &rough_course)?;
+    let branch_roads = build_branch_roads(&built, &spans, &rough_course)?;
 
     let length_m = rough_course.length_m();
     let value = course_json(
@@ -1488,10 +1675,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         offset_z,
         0.0,
         &CourseExtras {
+            surfaces: &surfaces,
             zones: &zones,
             landmarks: &landmarks,
             named_segments: &named_segments,
             crossings: &crossings,
+            branch_roads: &branch_roads,
             rivers: &[],
         },
         length_m,
@@ -1507,88 +1696,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut baked = value;
     bake_centerline_into_route(&course, &mut baked)?;
+    shift_centerline_y(&mut baked, VALLEY_DATUM_Y)?;
+    baked["water_table_y"] = json!(WATER_TABLE_Y);
+
     let baked_preview = Course::from_str(&route_json_text(&baked)?)?;
-
-    let origin_h = built.mark("crest_straight")?;
-    let (origin_x, origin_z, origin_heading) =
-        pose_along_segments(&built.segments, offset_x, offset_z, 0.0, origin_h);
-    let origin_3d = nearest_distance(&baked_preview, origin_x, origin_z);
-    let y0 = f64::from(baked_preview.elevation_at(origin_3d));
-    let lap = baked_preview.length_m();
-    println!(
-        "rotate origin_h={origin_h:.2} origin_3d={origin_3d:.2} y0={y0:.3} heading={origin_heading:.6}"
-    );
-
-    let rotated_segments = rotate_segments(&built.segments, origin_h)?;
-    let mut centerline = sample_rotated_centerline(&baked_preview, origin_3d, y0);
-    let (min_x, max_x, min_z, max_z) = bbox_points(&centerline);
-    let recenter_x = -0.5 * (min_x + max_x);
-    let recenter_z = -0.5 * (min_z + max_z);
-    for point in &mut centerline {
-        point[0] += recenter_x;
-        point[2] += recenter_z;
-    }
-    let start_x = origin_x + recenter_x;
-    let start_z = origin_z + recenter_z;
-
-    let mut zones = rotate_zones(&zones, origin_3d, lap);
-    if let Some(first_line) = rotated_segments.first()
-        && first_line["type"] == "line"
-        && let Some(launch_m) = first_line["length_m"].as_f64()
-        && launch_m > 150.0
-        && let Some(first) = zones.first_mut()
-        && first["start_m"].as_f64().unwrap_or(1.0) <= 0.05
-        && first["end_m"].as_f64().unwrap_or(0.0) > launch_m + 40.0
-    {
-        let rest_end = first["end_m"].clone();
-        first["end_m"] = json!(round_1(launch_m));
-        first["id"] = json!("lookout-crest-launch");
-        first["enclosure"] = json!("open-right");
-        first["cut_side"] = json!("left");
-        first["scatter_density"] = json!(0.72);
-        first["furniture"] = json!("none");
-        first["crowds"] = json!("none");
-        zones.insert(
-            1,
-            json!({
-                "id": "grove-descent",
-                "start_m": round_1(launch_m),
-                "end_m": rest_end,
-                "enclosure": "forest-tunnel",
-                "cut_side": "none",
-                "scatter_density": 1.50,
-                "furniture": "none",
-                "crowds": "none",
-            }),
-        );
-    }
-    let landmarks = rotate_landmarks(&landmarks, origin_3d, lap);
-    let crossings = rotate_crossings(&crossings, origin_3d, lap)?;
-    let named_segments = rotated_named_segments(&built, &spans, &baked_preview, origin_3d)?;
-    let bridge_start = crossings[0]["start_m"].as_f64().unwrap();
-
-    let mut rotated = baked;
-    rotated["start"] = json!({
-        "x": start_x,
-        "z": start_z,
-        "heading_rad": origin_heading,
-    });
-    rotated["segments"] = json!(rotated_segments);
-    rotated["centerline"] = json!(centerline);
-    rotated["zones"] = json!(zones);
-    rotated["landmarks"] = json!(landmarks);
-    rotated["crossings"] = json!(crossings);
-    rotated["named_segments"] = json!(named_segments);
-    rotated["description"] = json!(lap_description(lap));
-    rotated.as_object_mut().unwrap().remove("grade");
-    rotated.as_object_mut().unwrap().remove("rivers");
-
-    let rotated_course = Course::from_str(&route_json_text(&rotated)?)?;
-    let mut baked = rotated;
-    bake_centerline_into_route(&rotated_course, &mut baked)?;
-    let baked_preview = Course::from_str(&route_json_text(&baked)?)?;
-    let rivers = build_rivers(&baked_preview, bridge_start, 0.0, 0.0, -y0);
+    let rivers = build_rivers(&baked_preview, bridge_start);
     baked["rivers"] = json!(rivers);
+
     let baked_text = route_json_text(&baked)?;
     let baked_course = Course::from_str(&baked_text)?;
     let baked_report = lint_course(&baked_course);
@@ -1616,12 +1730,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         start["heading_rad"].as_f64().unwrap_or(0.0)
     );
     println!("elevation start={elev0:.3} min={min_elev:.3} max={max_elev:.3}");
-    println!("crest flat {flat_total:.0} m ({flat_bwd:.0} m approach + {flat_fwd:.0} m launch)");
+    println!("start flat {flat_total:.0} m ({flat_bwd:.0} m approach + {flat_fwd:.0} m launch)");
     println!("crossings {crossings:?}");
+    println!("branch_roads {branch_roads:?}");
+    println!("surfaces {surfaces:?}");
     println!("named_segments {named_segments:?}");
-    if let Some(lookout) = landmarks.iter().find(|lm| lm["id"] == "jungle_lookout") {
-        println!("lookout pin {} m", lookout["distance_m"]);
-    }
 
     let dest = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../godot/routes/welcome_to_the_jungle/route.json");
@@ -1648,7 +1761,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut left = 0.0;
     let mut right = 0.0;
-    for seg in built.segments.iter() {
+    for seg in &built.segments {
         if seg["type"] == "arc" {
             let deg = seg["angle_rad"].as_f64().unwrap_or(0.0).to_degrees();
             if deg >= 0.0 {

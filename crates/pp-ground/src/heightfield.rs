@@ -59,6 +59,23 @@ pub(crate) struct NotchMeta {
     pub(crate) max_radius_sq: f32,
 }
 
+/// Exact facade frame for one entrance or exit mouth of a rock tunnel.
+#[derive(Clone, Copy, Debug)]
+pub struct TunnelPortal {
+    /// Horizontal east coordinate of the portal front facade (`start_m` / `end_m`), metres.
+    pub x: f32,
+    /// Horizontal north coordinate of the portal front facade, metres.
+    pub z: f32,
+    /// Unit horizontal vector pointing outward from the tunnel into the open approach.
+    pub out_x: f32,
+    /// Unit horizontal vector pointing outward from the tunnel into the open approach.
+    pub out_z: f32,
+    /// Roadbed elevation (`at[1] - ROAD_BED_CLEARANCE_M`) at the portal facade, metres.
+    pub road_y: f32,
+    /// Road grade along `(out_x, out_z)` (`dy / d_along_out`) at the portal facade.
+    pub slope_out_y: f32,
+}
+
 /// Swells mountainside terrain beside an avalanche gallery or rock tunnel.
 #[derive(Clone, Copy, Debug)]
 pub struct GalleryMound {
@@ -82,6 +99,38 @@ pub struct GalleryMound {
     pub cliff_side: i8,
     /// Peak height above the local road elevation at full envelope strength.
     pub peak_height_m: f32,
+    /// Exact entrance and exit facade frames for a rock tunnel (`cliff_side == 0`).
+    /// When `None`, frames are synthesized symmetrically from the midpoint and `half_length_m`.
+    pub portals: Option<[TunnelPortal; 2]>,
+}
+
+impl GalleryMound {
+    /// Entrance and exit portal facade frames for a rock tunnel.
+    #[must_use]
+    pub fn resolved_portals(&self) -> [TunnelPortal; 2] {
+        if let Some(portals) = self.portals {
+            return portals;
+        }
+        // Legacy/test fallback: `half_length_m` sits 3.5 m inside the portal facade.
+        let facade_half = self.half_length_m + 3.5;
+        let entrance = TunnelPortal {
+            x: self.x - self.dir_x * facade_half,
+            z: self.z - self.dir_z * facade_half,
+            out_x: -self.dir_x,
+            out_z: -self.dir_z,
+            road_y: self.base_y - facade_half * self.slope_y,
+            slope_out_y: -self.slope_y,
+        };
+        let exit = TunnelPortal {
+            x: self.x + self.dir_x * facade_half,
+            z: self.z + self.dir_z * facade_half,
+            out_x: self.dir_x,
+            out_z: self.dir_z,
+            road_y: self.base_y + facade_half * self.slope_y,
+            slope_out_y: self.slope_y,
+        };
+        [entrance, exit]
+    }
 }
 
 /// Designed heightfield cliff face (course JSON `cliffs`).
@@ -205,11 +254,18 @@ pub struct Field {
     pub(crate) water_table_y: Option<f32>,
     pub(crate) gallery_mounds: Vec<GalleryMound>,
     pub(crate) cliffs: Vec<Cliff>,
+    pub(crate) cliff_bounds: Vec<[f32; 4]>,
     pub(crate) slopes: Vec<Slope>,
     pub(crate) branch_roads: Vec<BranchRoadPolyline>,
     pub(crate) bias_nx: i32,
     pub(crate) bias_nz: i32,
     pub(crate) cut_bias: Vec<f32>,
+    pub(crate) fjord_basin: Vec<f32>,
+    pub(crate) fjord_basin_water_y: Option<f32>,
+    pub(crate) playa_basin: Vec<f32>,
+    pub(crate) playa_basin_y: Option<f32>,
+    pub(crate) harbour_basin: Vec<f32>,
+    pub(crate) harbour_basin_water_y: Option<f32>,
     pub(crate) has_explicit_zones: bool,
     pub(crate) terrace_nx: i32,
     pub(crate) terrace_nz: i32,
@@ -330,11 +386,18 @@ impl Field {
             water_table_y: None,
             gallery_mounds: Vec::new(),
             cliffs: Vec::new(),
+            cliff_bounds: Vec::new(),
             slopes: Vec::new(),
             branch_roads: Vec::new(),
             bias_nx: 0,
             bias_nz: 0,
             cut_bias: Vec::new(),
+            fjord_basin: Vec::new(),
+            fjord_basin_water_y: None,
+            playa_basin: Vec::new(),
+            playa_basin_y: None,
+            harbour_basin: Vec::new(),
+            harbour_basin_water_y: None,
             has_explicit_zones: false,
             terrace_nx: 0,
             terrace_nz: 0,
@@ -417,7 +480,8 @@ impl Field {
         let stacked = self.with_gallery_mounds(x, z, self.with_notches(x, z, carved));
         let stacked = self.with_cliffs(x, z, stacked);
         let stacked = self.with_slopes(x, z, stacked);
-        self.with_branch_roads(x, z, stacked)
+        let capped = self.with_portal_collar_cap(x, z, stacked);
+        self.with_branch_roads(x, z, capped)
     }
 
     pub(crate) fn relief_height(&self, x: f32, z: f32) -> f32 {
@@ -433,7 +497,10 @@ impl Field {
             self.relief_seed,
             cut_bias,
         );
-        self.with_village_terrace(x, z, dist, road_y, height)
+        let terraced = self.with_village_terrace(x, z, dist, road_y, height);
+        let fjorded = self.with_fjord_basin(x, z, dist, road_y, terraced);
+        let playad = self.with_playa_basin(x, z, dist, road_y, fjorded);
+        self.with_harbour_basin(x, z, dist, road_y, playad)
     }
 
     /// Pre-road procedural height at `(x, z)`.
@@ -542,7 +609,8 @@ impl Field {
         let carved = self.with_rivers(x, z, self.pre_river_height(x, z));
         let stacked = self.with_gallery_mounds(x, z, self.with_notches(x, z, carved));
         let stacked = self.with_cliffs(x, z, stacked);
-        self.with_slopes(x, z, stacked)
+        let stacked = self.with_slopes(x, z, stacked);
+        self.with_portal_collar_cap(x, z, stacked)
     }
 
     /// Terrain height at a world position.
@@ -810,6 +878,7 @@ mod tests {
                 half_length_m: (64.0_f32 * 0.5 - 3.5).max(8.0),
                 cliff_side: 0,
                 peak_height_m: 13.5,
+                portals: None,
             }]
         });
         let tunnel_start = 11075.0;

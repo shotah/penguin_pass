@@ -1,0 +1,13 @@
+{
+  "id": "gorge_pinnacle",
+  "skip_terrain_pad": true,
+  "aliases": [],
+  "props": [
+    { "name": "PinnacleCore", "id": "pp_cliff_coast_a", "x": 0.0, "y": 0.0, "z": 7.5, "yaw": 0.35, "scale": 1.45 },
+    { "name": "PinnacleTower", "id": "pp_cliff_granite_b", "x": -4.8, "y": 0.0, "z": 11.5, "yaw": 1.05, "scale": 1.35 },
+    { "name": "PinnacleShoulder", "id": "pp_cliff_coast_b", "x": 6.2, "y": 0.0, "z": 9.0, "yaw": -0.55, "scale": 1.15 },
+    { "name": "LimestoneBaseL", "id": "pp_headland_rock_a", "x": -4.5, "y": 0.0, "z": 2.5, "yaw": 0.9, "scale": 1.25 },
+    { "name": "LimestoneBaseR", "id": "pp_headland_rock_b", "x": 5.0, "y": 0.0, "z": 2.0, "yaw": 1.7, "scale": 1.15 },
+    { "name": "TalusSlab", "id": "pp_rock_slab_granite", "x": 0.5, "y": 0.0, "z": 1.2, "yaw": 0.4, "scale": 1.20 }
+  ]
+}

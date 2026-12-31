@@ -209,7 +209,7 @@ owner asks for that fallback.
   Penguin Pass.
 - [ ] **L3. Welcome to the Jungle finishing.** Live ride versus
   `docs/img/art/concept-jungle-day.jpg`. Visual review still open in
-  `docs/jungle-kit.md`.
+  `docs/courses/jungle-kit.md`.
 - [ ] **L4. Lonely Road title vista.** Live title was a tan empty field.
   Showcase wheat is kinder than the title camera.
 - [ ] **L5. Endless Road world.** No landmarks, climb cues, or horizon;
@@ -300,7 +300,7 @@ code slice.
 - [roadmap.md](roadmap.md) — Early Access and 1.0 gates
 - [ui.md](ui.md) — HUD budget and mockups
 - [minimap.md](minimap.md) — draft map
-- [jungle-kit.md](jungle-kit.md) — jungle finishing
+- [jungle-kit.md](courses/jungle-kit.md) — jungle finishing
 - [world-building.md](world-building.md) — Endless and jungle gaps
 - [coaching.md](coaching.md) — HR zones, decoupling, trends
 - [recording.md](recording.md) — FIT summary fields

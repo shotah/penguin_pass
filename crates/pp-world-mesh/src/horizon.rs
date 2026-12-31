@@ -38,6 +38,10 @@ pub(crate) fn course_bounding_radius(course: &Course, center_x: f32, center_z: f
 pub(crate) const ALPINE_HORIZON_PEAKS: i32 = 10;
 pub(crate) const ALPINE_HORIZON_INNER_PAD_M: f32 = 520.0;
 const ALPINE_HORIZON_OUTER_PAD_M: f32 = 2_250.0;
+/// Local `-Z` front-apron reach of amphitheatre horizon hero meshes (`pp_mount_penguin`, `pp_jungle_hero_peak`), metres.
+const HORIZON_HERO_FRONT_APRON_M: f32 = 240.15;
+/// Nominal radial fraction on the amphitheatre horizon ring where horizon heroes sit.
+const HORIZON_HERO_RIM_RADIAL: f32 = 0.56;
 
 pub(crate) fn wrap_angle_delta(angle: f32, target: f32) -> f32 {
     let mut delta = angle - target;
@@ -64,7 +68,13 @@ fn alpine_horizon_radius(bound_r: f32, angle: f32, radial: f32) -> f32 {
     inner_r + (outer_r - inner_r) * radial * ring_bulge
 }
 
-fn alpine_mount_penguin_angle(course: &Course, center_x: f32, center_z: f32, bound_r: f32) -> f32 {
+fn alpine_mount_penguin_angle(
+    course: &Course,
+    theme: &Theme,
+    center_x: f32,
+    center_z: f32,
+    bound_r: f32,
+) -> f32 {
     if let Some(bearing) = course.horizon_bearing_rad() {
         return bearing;
     }
@@ -75,10 +85,14 @@ fn alpine_mount_penguin_angle(course: &Course, center_x: f32, center_z: f32, bou
         .max(0.001);
     let tx = tangent[0] / tlen;
     let tz = tangent[2] / tlen;
-    // Intersect the Km 0 forward sightline ray with Mount Penguin's target
-    // horizon ring so Mount Penguin towers dead-center at the end of the
-    // village straight without snapping off-axis onto a procedural peak.
-    let target_r = bound_r + ALPINE_HORIZON_INNER_PAD_M + 240.15 * 4.4;
+    // Intersect the Km 0 forward sightline ray with the hero's target horizon
+    // ring so amphitheatre heroes tower dead-center at the end of the start
+    // straight without snapping off-axis onto a procedural peak.
+    let nominal_rim_offset =
+        (ALPINE_HORIZON_OUTER_PAD_M - ALPINE_HORIZON_INNER_PAD_M) * HORIZON_HERO_RIM_RADIAL;
+    let target_r = bound_r
+        + ALPINE_HORIZON_INNER_PAD_M
+        + (HORIZON_HERO_FRONT_APRON_M * theme.horizon.hero_scale).max(nominal_rim_offset);
     let ox = start[0] - center_x;
     let oz = start[2] - center_z;
     let b = ox * tx + oz * tz;
@@ -255,13 +269,24 @@ impl AmphitheatrePalette {
     }
 }
 
-/// Distant backdrop mesh: mesa, amphitheatre, or the ridge fallthrough.
+/// Distant backdrop mesh: mesa, amphitheatre/fjord wall ring, or the ridge fallthrough.
 pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> MeshData {
     let mesa = theme.horizon.kind == "mesa_volcano";
-    let amphitheatre = theme.horizon.kind == "amphitheatre";
+    let volcanic_mesa = mesa && theme.ground_style == "cinder_ash";
+    let fjord_ring = theme.horizon.kind == "fjord";
+    let amphitheatre = theme.horizon.kind == "amphitheatre" || fjord_ring;
     let amphitheatre_palette = amphitheatre.then(|| AmphitheatrePalette::from_theme(theme));
     let (center_x, center_z) = if amphitheatre {
         course_center_xz(course)
+    } else if volcanic_mesa {
+        let (cx, cz) = course_center_xz(course);
+        let bound_r = course_bounding_radius(course, cx, cz);
+        let bearing = course
+            .horizon_bearing_rad()
+            .unwrap_or(theme.horizon.bearing_rad)
+            - 0.65;
+        let range = (bound_r + 2_600.0).max(4_000.0);
+        (cx + bearing.cos() * range, cz + bearing.sin() * range)
     } else if course.horizon_bearing_rad().is_some() {
         horizon_anchor(course, theme, 4_000.0)
     } else {
@@ -272,8 +297,19 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
     } else {
         0.0
     };
-    let mount_angle =
-        amphitheatre.then(|| alpine_mount_penguin_angle(course, center_x, center_z, bound_r));
+    let mount_angle = if fjord_ring {
+        Some(
+            course
+                .horizon_bearing_rad()
+                .unwrap_or(theme.horizon.bearing_rad),
+        )
+    } else if amphitheatre {
+        Some(alpine_mount_penguin_angle(
+            course, theme, center_x, center_z, bound_r,
+        ))
+    } else {
+        None
+    };
     let peak_h = if mesa { 620.0 } else { 1_650.0 };
     let base_r = if mesa { 1_600.0 } else { 720.0 };
     let rings = if amphitheatre { 24_i32 } else { 26_i32 };
@@ -308,7 +344,13 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
             let x = center_x + angle.cos() * r;
             let z = center_z + angle.sin() * r;
             let ground = field.height(x, z);
-            let y = if amphitheatre {
+            let y = if fjord_ring {
+                // Seat the fjord horizon wall directly at the fjord waterline so the
+                // far-shore cliffs plunge cleanly into the water with zero floating gap.
+                let water_anchor = course.water_table_y().unwrap_or(ground).min(ground);
+                let seam_drop = -48.0 * (1.0 - smoothstep(0.0, 0.16, radial));
+                water_anchor + h * 0.72 + seam_drop
+            } else if amphitheatre {
                 let seam_drop = -28.0 * (1.0 - smoothstep(0.0, 0.14, radial));
                 ground + h + seam_drop
             } else {
@@ -331,7 +373,15 @@ pub fn build_horizon_mesh(course: &Course, field: &Field, theme: &Theme) -> Mesh
                 let pa = grid[a];
                 let pb = grid[b];
                 let pc = grid[c];
-                let color = if mesa {
+                let color = if volcanic_mesa {
+                    let height = above_ground[i00];
+                    let band = ((height / peak_h) * 6.0).floor() as i32;
+                    if band % 2 == 0 {
+                        [0.23, 0.25, 0.29, 1.0]
+                    } else {
+                        [0.34, 0.29, 0.27, 1.0]
+                    }
+                } else if mesa {
                     let height = above_ground[i00];
                     let band = ((height / peak_h) * 6.0).floor() as i32;
                     if band % 2 == 0 {
@@ -373,15 +423,18 @@ pub fn plan_mount_penguin(
         return None;
     }
     let hero_id = theme.horizon.hero_id.clone();
-    Some(if hero_id == "pp_mount_penguin" {
-        plan_mount_penguin_placement(course, field, theme, hero_id)
-    } else {
-        plan_catalog_horizon_hero(course, field, theme, hero_id)
-    })
+    Some(
+        if hero_id == "pp_mount_penguin" || theme.horizon.kind == "amphitheatre" {
+            plan_mount_penguin_placement(course, field, theme, hero_id)
+        } else {
+            plan_catalog_horizon_hero(course, field, theme, hero_id)
+        },
+    )
 }
 
-/// Seat Pass 2 Mount Penguin (`aabb_min_m = [-326.8, -100.0, -240.15]`, …) on the
-/// dipped horizon saddle. Other catalogue heroes use [`plan_catalog_horizon_hero`].
+/// Seat an amphitheatre horizon hero (`pp_mount_penguin`, `pp_jungle_hero_peak`, …)
+/// on the dipped horizon saddle aligned with `course.horizon_bearing_rad()` or the
+/// Km 0 forward sightline. Non-amphitheatre catalogue heroes use [`plan_catalog_horizon_hero`].
 fn plan_mount_penguin_placement(
     course: &Course,
     field: &Field,
@@ -391,21 +444,20 @@ fn plan_mount_penguin_placement(
     let (center_x, center_z) = course_center_xz(course);
     let bound_r = course_bounding_radius(course, center_x, center_z);
     let start = course.position_at(0.0);
-    let best_angle = alpine_mount_penguin_angle(course, center_x, center_z, bound_r);
+    let best_angle = alpine_mount_penguin_angle(course, theme, center_x, center_z, bound_r);
 
-    // `scale = 4.2..4.6` so the front apron stays outside the inner horizon rim,
-    // the `-100 m * scale` apron embeds >= 40 m below ground, and the crown reads at Km 0.
+    // Keep the front apron outside the inner horizon rim and embed the
+    // `-100 m * scale` bedrock apron >= 40 m below ground so the crown reads at Km 0.
     let hero_scale = theme.horizon.hero_scale;
     let scale = (hero_scale + peak_hash(best_angle, bound_r) * 0.2)
         .clamp(hero_scale - 0.2, hero_scale + 0.2);
-    let radial = 0.56_f32;
-    let min_rim_r = bound_r + ALPINE_HORIZON_INNER_PAD_M + 240.15 * scale;
-    let rim_r = alpine_horizon_radius(bound_r, best_angle, radial).max(min_rim_r);
+    let min_rim_r = bound_r + ALPINE_HORIZON_INNER_PAD_M + HORIZON_HERO_FRONT_APRON_M * scale;
+    let rim_r = alpine_horizon_radius(bound_r, best_angle, HORIZON_HERO_RIM_RADIAL).max(min_rim_r);
     let px = center_x + best_angle.cos() * rim_r;
     let pz = center_z + best_angle.sin() * rim_r;
     let ground = field.height(px, pz);
     let py = ground + (MOUNT_PENGUIN_APRON_DEPTH_M * scale - MOUNT_PENGUIN_BURY_MARGIN_M);
-    // Local `-Z` aims toward the Km 0 / course-center midpoint for the penguin portrait.
+    // Local `-Z` aims toward the Km 0 / course-center midpoint for the hero front face.
     let face_x = start[0] * 0.5 + center_x * 0.5 - px;
     let face_z = start[2] * 0.5 + center_z * 0.5 - pz;
     let yaw = (-face_x).atan2(-face_z);
@@ -418,7 +470,8 @@ fn plan_mount_penguin_placement(
     }
 }
 
-/// Generic catalogue hero on the amphitheatre rim (`theme.horizon.bearing_rad`).
+/// Generic non-amphitheatre catalogue hero (`course.horizon_bearing_rad()` else
+/// `theme.horizon.bearing_rad`).
 fn plan_catalog_horizon_hero(
     course: &Course,
     field: &Field,
@@ -433,12 +486,18 @@ fn plan_catalog_horizon_hero(
     let hero_scale = theme.horizon.hero_scale;
     let scale = (hero_scale + peak_hash(best_angle, bound_r) * 0.2)
         .clamp(hero_scale - 0.2, hero_scale + 0.2);
-    let radial = 0.56_f32;
-    let rim_r = alpine_horizon_radius(bound_r, best_angle, radial);
+    let min_rim_r = bound_r + ALPINE_HORIZON_INNER_PAD_M + HORIZON_HERO_FRONT_APRON_M * scale;
+    let rim_r = alpine_horizon_radius(bound_r, best_angle, HORIZON_HERO_RIM_RADIAL).max(min_rim_r);
     let px = center_x + best_angle.cos() * rim_r;
     let pz = center_z + best_angle.sin() * rim_r;
     let ground = field.height(px, pz);
-    let py = ground + (MOUNT_PENGUIN_APRON_DEPTH_M * scale - MOUNT_PENGUIN_BURY_MARGIN_M);
+    let py = if theme.horizon.kind == "fjord" {
+        // Seat the hero fjord wall right at the fjord waterline so its -100 m apron
+        // plunges below the water plane instead of hovering above the sea horizon.
+        course.water_table_y().unwrap_or(ground).min(ground)
+    } else {
+        ground + (MOUNT_PENGUIN_APRON_DEPTH_M * scale - MOUNT_PENGUIN_BURY_MARGIN_M)
+    };
     let face_x = center_x - px;
     let face_z = center_z - pz;
     let yaw = (-face_x).atan2(-face_z);
@@ -500,12 +559,20 @@ pub fn plan_alpine_massifs(
     let massif_ids = &theme.horizon.massif_ids;
     let inner_ring = theme.horizon.inner_ring as usize;
     let outer_ring = theme.horizon.outer_ring as usize;
+    let sea_horizon = theme.horizon.kind == "sea";
+    let fjord_horizon = theme.horizon.kind == "fjord";
+    let waterline_horizon = sea_horizon || fjord_horizon;
 
     let mut massifs = Vec::with_capacity(inner_ring + outer_ring);
     let mut push_massif = |prop_id: String, angle: f32, r: f32, scale: f32, yaw_salt: f32| {
         let x = center_x + angle.cos() * r;
         let z = center_z + angle.sin() * r;
         let ground = field.height(x, z);
+        let y = if waterline_horizon {
+            course.water_table_y().unwrap_or(ground).min(ground)
+        } else {
+            ground
+        };
         // Hero front faces of `pp_massif_*` point along local `-Z`; aim broadly inward.
         let face_x = center_x - x;
         let face_z = center_z - z;
@@ -513,7 +580,7 @@ pub fn plan_alpine_massifs(
         let yaw = inward_yaw + peak_hash(yaw_salt, angle) * 0.42;
         massifs.push(PreparedMassif {
             prop_id,
-            position: [x, ground, z],
+            position: [x, y, z],
             yaw,
             scale,
         });
@@ -542,12 +609,26 @@ pub fn plan_alpine_massifs(
     if inner_ring >= 1
         && let Some(prop_id) = flank_left_id
     {
-        push_massif(prop_id, flank_left, bound_r + 960.0, 1.48, 11.3);
+        let scale = if sea_horizon {
+            1.18
+        } else if fjord_horizon {
+            1.35
+        } else {
+            1.48
+        };
+        push_massif(prop_id, flank_left, bound_r + 960.0, scale, 11.3);
     }
     if inner_ring >= 2
         && let Some(prop_id) = flank_right_id
     {
-        push_massif(prop_id, flank_right, bound_r + 1_020.0, 1.56, 13.7);
+        let scale = if sea_horizon {
+            1.24
+        } else if fjord_horizon {
+            1.42
+        } else {
+            1.56
+        };
+        push_massif(prop_id, flank_right, bound_r + 1_020.0, scale, 13.7);
     }
 
     let inner_arc_count = inner_ring.saturating_sub(2);
@@ -563,7 +644,13 @@ pub fn plan_alpine_massifs(
             continue;
         }
         let scale_t = (peak_hash(index as f32 + 1.0, 4.3) * 0.5 + 0.5).clamp(0.0, 1.0);
-        let scale = 1.38 + scale_t * 0.74;
+        let scale = if sea_horizon {
+            1.05 + scale_t * 0.40
+        } else if fjord_horizon {
+            1.25 + scale_t * 0.45
+        } else {
+            1.38 + scale_t * 0.74
+        };
         let r = (bound_r + 740.0 + scale_t * 380.0 + peak_hash(index as f32 + 1.0, 5.1) * 35.0)
             .clamp(bound_r + 680.0, bound_r + 1_150.0);
         let prop_id = massif_ids[index % massif_ids.len()].clone();
@@ -585,7 +672,13 @@ pub fn plan_alpine_massifs(
                 continue;
             }
             let scale_t = (peak_hash(index as f32 + 20.0, 7.1) * 0.5 + 0.5).clamp(0.0, 1.0);
-            let scale = 2.15 + scale_t * 1.00;
+            let scale = if sea_horizon {
+                1.20 + scale_t * 0.45
+            } else if fjord_horizon {
+                1.55 + scale_t * 0.55
+            } else {
+                2.15 + scale_t * 1.00
+            };
             let r =
                 (bound_r + 1_620.0 + scale_t * 680.0 + peak_hash(index as f32 + 20.0, 8.3) * 55.0)
                     .clamp(bound_r + 1_450.0, bound_r + 2_350.0);
@@ -597,36 +690,44 @@ pub fn plan_alpine_massifs(
     massifs
 }
 
+/// World-space caldera vent origin for a catalog volcano horizon hero (`pp_volcano_hero` / `pp_volcano_desert`).
+#[must_use]
+pub fn volcano_plume_origin_for_hero(mount: &PreparedMountPenguin) -> [f32; 3] {
+    [
+        mount.position[0],
+        mount.position[1] + 178.0 * mount.scale,
+        mount.position[2],
+    ]
+}
+
 #[must_use]
 pub fn build_volcano_mesh(course: &Course, field: &Field) -> (MeshData, [f32; 3]) {
-    let at = course.position_at(40.0);
-    let tangent = course.tangent_at(40.0);
-    let tlen = (tangent[0] * tangent[0] + tangent[2] * tangent[2])
-        .sqrt()
-        .max(0.001);
-    let tx = tangent[0] / tlen;
-    let tz = tangent[2] / tlen;
-    let rx = -tz;
-    let rz = tx;
-    let range = 4_600.0;
-    let x0 = at[0] + tx * range + rx * 700.0;
-    let z0 = at[2] + tz * range + rz * 700.0;
-    let peak_h = 980.0;
-    let base_r = 780.0;
-    let rings = 22_i32;
-    let sectors = 32_i32;
+    let (center_x, center_z) = course_center_xz(course);
+    let bound_r = course_bounding_radius(course, center_x, center_z);
+    let bearing = course.horizon_bearing_rad().unwrap_or(3.6);
+    let range = bound_r + 1_850.0;
+    let x0 = center_x + bearing.cos() * range;
+    let z0 = center_z + bearing.sin() * range;
+    let peak_h = 920.0;
+    let base_r = 960.0;
+    let rings = 24_i32;
+    let sectors = 40_i32;
     let mut grid = Vec::new();
     for ir in 0..=rings {
         let radial = ir as f32 / rings as f32;
         for ia in 0..=sectors {
             let angle = ia as f32 / sectors as f32 * std::f32::consts::TAU;
-            let crater = if radial < 0.14 {
-                (1.0 - radial / 0.14) * 0.16
+            let crater = if radial < 0.16 {
+                (1.0 - radial / 0.16) * 0.18
             } else {
                 0.0
             };
-            let cone = (1.0 - radial).powf(1.15);
-            let r = base_r * radial.powf(0.9);
+            let rib = (1.0 - (angle * 3.5 + 0.4).sin().abs()).powf(1.5)
+                * 0.08
+                * smoothstep(0.12, 0.28, radial)
+                * (1.0 - smoothstep(0.70, 0.95, radial));
+            let cone = (1.0 - radial).powf(1.42) + rib;
+            let r = base_r * radial.powf(0.95);
             let h = peak_h * (cone - crater).max(0.0);
             let x = x0 + angle.cos() * r;
             let z = z0 + angle.sin() * r;
@@ -644,46 +745,64 @@ pub fn build_volcano_mesh(course: &Course, field: &Field) -> (MeshData, [f32; 3]
             let i01 = i00 + cols as usize;
             let i11 = i01 + 1;
             let height = grid[i00][1] - field.height(grid[i00][0], grid[i00][2]);
-            let hot = smoothstep(peak_h * 0.72, peak_h * 0.84, height);
-            let color = lerp_rgb([0.22, 0.16, 0.13], [0.45, 0.22, 0.12], hot);
+            let hot = smoothstep(peak_h * 0.68, peak_h * 0.88, height);
+            let color = lerp_rgb([0.24, 0.23, 0.25], [0.42, 0.32, 0.28], hot);
             for (a, b, c) in [(i00, i11, i10), (i00, i01, i11)] {
                 push_flat_triangle(&mut mesh, grid[a], grid[b], grid[c], color);
             }
         }
     }
     let ground = field.height(x0, z0);
-    let origin = [x0, ground + peak_h * 0.82, z0];
+    let origin = [x0, ground + peak_h * 0.80, z0];
     (mesh, origin)
 }
 
+/// Multi-plane crossed billowing volcanic plume column that reads softly from every azimuth.
 #[must_use]
 pub fn build_volcano_plume_mesh() -> MeshData {
-    let width = 80.0;
-    let tall = 420.0;
+    const PLANES: usize = 3;
+    const STEPS: usize = 14;
+    const TALL_M: f32 = 1_380.0;
+    const BASE_HALF_W: f32 = 240.0;
+    const TOP_HALF_W: f32 = 920.0;
+    const DRIFT_X_M: f32 = 820.0;
+    const DRIFT_Z_M: f32 = 400.0;
+
     let mut mesh = MeshData::default();
-    for (a, b, c, uv_a, uv_b, uv_c) in [
-        (
-            [-width, 0.0, 0.0],
-            [width, tall, 40.0],
-            [width, 0.0, 0.0],
-            [0.0, 1.0],
-            [1.0, 0.0],
-            [1.0, 1.0],
-        ),
-        (
-            [-width, 0.0, 0.0],
-            [-width, tall, 40.0],
-            [width, tall, 40.0],
-            [0.0, 1.0],
-            [1.0, 0.0],
-            [1.0, 1.0],
-        ),
-    ] {
-        let normal = vec3_normalize(vec3_cross(vec3_sub(b, a), vec3_sub(c, a)), [0.0, 1.0, 0.0]);
-        for (p, uv) in [(a, uv_a), (b, uv_b), (c, uv_c)] {
-            mesh.positions.push(p);
-            mesh.normals.push(normal);
-            mesh.uvs.push(uv);
+    for plane in 0..PLANES {
+        let angle = plane as f32 * (std::f32::consts::PI / PLANES as f32);
+        let (sa, ca) = angle.sin_cos();
+        let nx = -sa;
+        let nz = ca;
+        for step in 0..STEPS {
+            let t0 = step as f32 / STEPS as f32;
+            let t1 = (step + 1) as f32 / STEPS as f32;
+            let row = |t: f32| -> ([f32; 3], [f32; 3], f32) {
+                let y = t * TALL_M;
+                let drift = t.powf(1.55);
+                let cx = DRIFT_X_M * drift;
+                let cz = DRIFT_Z_M * drift;
+                let hw = BASE_HALF_W + (TOP_HALF_W - BASE_HALF_W) * t.powf(0.85);
+                let left = [cx - ca * hw, y, cz - sa * hw];
+                let right = [cx + ca * hw, y, cz + sa * hw];
+                // UV.y = 0 at top, 1 at crater base (matching shader dissipation direction)
+                (left, right, 1.0 - t)
+            };
+            let (l0, r0, v0) = row(t0);
+            let (l1, r1, v1) = row(t1);
+            let normal = [nx, 0.0, nz];
+            for (p, uv) in [
+                (l0, [0.0, v0]),
+                (r1, [1.0, v1]),
+                (r0, [1.0, v0]),
+                (l0, [0.0, v0]),
+                (l1, [0.0, v1]),
+                (r1, [1.0, v1]),
+            ] {
+                mesh.positions.push(p);
+                mesh.normals.push(normal);
+                mesh.uvs.push(uv);
+            }
         }
     }
     mesh
@@ -691,364 +810,5 @@ pub fn build_volcano_plume_mesh() -> MeshData {
 
 #[cfg(test)]
 #[allow(unused_imports)]
-mod horizon_mesh_tests {
-    #[test]
-    fn alpine_horizon_stays_strictly_outside_course_radius() {
-        use super::*;
-        use pp_course::Course;
-        use pp_theme::Theme;
-        use pp_world::Field;
-        let course = Course::penguin_pass();
-        let mut raw = Vec::new();
-        let mut d = 0.0_f64;
-        while d < course.length_m() {
-            let p = course.position_at(d);
-            raw.push([p[0], p[1] + 0.08, p[2]]);
-            d += 4.0;
-        }
-        let field = Field::new(&raw, 1);
-        let theme =
-            Theme::parse(include_str!("../../../godot/themes/alpine.json")).expect("alpine theme");
-        let (cx, cz) = course_center_xz(&course);
-        let bound_r = course_bounding_radius(&course, cx, cz);
-        let mesh = build_horizon_mesh(&course, &field, &theme);
-        assert!(!mesh.positions.is_empty());
-        for pos in &mesh.positions {
-            let r = (pos[0] - cx).hypot(pos[2] - cz);
-            assert!(
-                r >= bound_r + 480.0,
-                "horizon vertex at r={r:.1} encroaches inside course radius {bound_r:.1}"
-            );
-        }
-    }
-
-    #[test]
-    fn mount_penguin_embeds_into_alpine_mountain_flank() {
-        use super::*;
-        let course = Course::penguin_pass();
-        let mut raw = Vec::new();
-        let mut d = 0.0_f64;
-        while d < course.length_m() {
-            let p = course.position_at(d);
-            raw.push([p[0], p[1] + 0.08, p[2]]);
-            d += 4.0;
-        }
-        let field = Field::new(&raw, 1);
-        let alpine =
-            Theme::parse(include_str!("../../../godot/themes/alpine.json")).expect("alpine theme");
-        let desert =
-            Theme::parse(include_str!("../../../godot/themes/desert.json")).expect("desert theme");
-        assert!(plan_mount_penguin(&course, &field, &desert).is_none());
-
-        let mount = plan_mount_penguin(&course, &field, &alpine).expect("alpine mount penguin");
-        assert_eq!(mount.hero_id, "pp_mount_penguin");
-        let (cx, cz) = course_center_xz(&course);
-        let bound_r = course_bounding_radius(&course, cx, cz);
-        let r = (mount.position[0] - cx).hypot(mount.position[2] - cz);
-        assert!(
-            r >= bound_r + ALPINE_HORIZON_INNER_PAD_M,
-            "mount penguin at r={r:.1} is inside horizon inner ring"
-        );
-        // Front apron (`-240.15 m` local Z) must stay outside the inner horizon rim.
-        assert!(
-            r - 240.15 * mount.scale >= bound_r + ALPINE_HORIZON_INNER_PAD_M - 15.0,
-            "mount penguin front apron encroaches inside horizon inner rim (r={r:.1}, scale={:.2})",
-            mount.scale
-        );
-        assert!(
-            (4.2..=4.6).contains(&mount.scale),
-            "scale {} out of heroic range",
-            mount.scale
-        );
-        let ground = field.height(mount.position[0], mount.position[2]);
-        // Buried `-100 m` concave bedrock apron must extend well below ground (zero floating gap).
-        let apron_bottom = mount.position[1] - MOUNT_PENGUIN_APRON_DEPTH_M * mount.scale;
-        assert!(
-            apron_bottom <= ground - MOUNT_PENGUIN_BURY_MARGIN_M + 0.01,
-            "mount penguin apron bottom {apron_bottom:.1} should stay buried >= 40 m below ground {ground:.1}"
-        );
-        // Crown (`+226 m` local Y) rises commandingly above the alpine range.
-        let summit_y = mount.position[1] + 226.0 * mount.scale;
-        assert!(
-            summit_y >= ground + 1_300.0,
-            "mount penguin summit {summit_y:.1} should tower above ground {ground:.1}"
-        );
-        // Procedural horizon ridge dips into a low (~160..240 m) saddle cradle directly
-        // in front of Mount Penguin (`±0.22 rad`) while flanking alpine peaks rise tall.
-        let mount_bearing = (mount.position[2] - cz).atan2(mount.position[0] - cx);
-        let mut cradle_max = 0.0_f32;
-        for step in 0..=24 {
-            let radial = step as f32 / 24.0;
-            for offset in [-0.20_f32, 0.0, 0.20] {
-                cradle_max = cradle_max.max(alpine_peak_envelope(
-                    mount_bearing + offset,
-                    radial,
-                    Some(mount_bearing),
-                ));
-            }
-        }
-        assert!(
-            (150.0..=245.0).contains(&cradle_max),
-            "mount penguin saddle cradle max height {cradle_max:.1} should stay within 150..=245 m"
-        );
-        let mut flank_max = 0.0_f32;
-        for index in 0..ALPINE_HORIZON_PEAKS {
-            let peak_a = alpine_peak_angle(index);
-            if wrap_angle_delta(peak_a, mount_bearing).abs() >= 0.40 {
-                flank_max = flank_max.max(alpine_peak_envelope(peak_a, 0.50, Some(mount_bearing)));
-            }
-        }
-        assert!(
-            flank_max >= 420.0,
-            "flanking alpine peaks should stay tall ({flank_max:.1} m)"
-        );
-        // Mount Penguin sits squarely down the Km 0 forward sightline.
-        let start = course.position_at(0.0);
-        let tangent = course.tangent_at(0.0);
-        let tlen = tangent[0].hypot(tangent[2]).max(1.0e-5);
-        let to_mp_x = mount.position[0] - start[0];
-        let to_mp_z = mount.position[2] - start[2];
-        let to_mp_len = to_mp_x.hypot(to_mp_z).max(1.0e-5);
-        let sight_dot = (tangent[0] * to_mp_x + tangent[2] * to_mp_z) / (tlen * to_mp_len);
-        assert!(
-            sight_dot > 0.999,
-            "mount penguin should frame straight down Km 0 village sightline (dot={sight_dot:.4})"
-        );
-        // Local `-Z` (hero 3/4 penguin portrait) aims cleanly toward the Km 0 / course-center midpoint.
-        let target_x = start[0] * 0.5 + cx * 0.5 - mount.position[0];
-        let target_z = start[2] * 0.5 + cz * 0.5 - mount.position[2];
-        let target_len = target_x.hypot(target_z).max(1.0e-5);
-        let (sin_y, cos_y) = mount.yaw.sin_cos();
-        let face_dot = ((-sin_y) * target_x + (-cos_y) * target_z) / target_len;
-        assert!(
-            face_dot > 0.999,
-            "mount penguin local -Z should face valley/viaduct midpoint (dot={face_dot:.4})"
-        );
-    }
-
-    #[test]
-    fn alpine_massifs_ring_the_course_in_two_depth_bands_and_clear_mount_penguin() {
-        use super::*;
-        let course = Course::penguin_pass();
-        let mut raw = Vec::new();
-        let mut d = 0.0_f64;
-        while d < course.length_m() {
-            let p = course.position_at(d);
-            raw.push([p[0], p[1] + 0.08, p[2]]);
-            d += 4.0;
-        }
-        let field = Field::new(&raw, 1);
-        let alpine =
-            Theme::parse(include_str!("../../../godot/themes/alpine.json")).expect("alpine theme");
-        let desert =
-            Theme::parse(include_str!("../../../godot/themes/desert.json")).expect("desert theme");
-        assert!(plan_alpine_massifs(&course, &field, &desert, None).is_empty());
-
-        let mount = plan_mount_penguin(&course, &field, &alpine).expect("alpine mount penguin");
-        let massifs = plan_alpine_massifs(&course, &field, &alpine, Some(&mount));
-        assert!(
-            (16..=20).contains(&massifs.len()),
-            "expected 16..=20 alpine massifs, got {}",
-            massifs.len()
-        );
-        let (cx, cz) = course_center_xz(&course);
-        let bound_r = course_bounding_radius(&course, cx, cz);
-        let mount_bearing = (mount.position[2] - cz).atan2(mount.position[0] - cx);
-        let mut inner = 0usize;
-        let mut outer = 0usize;
-        for massif in &massifs {
-            let r = (massif.position[0] - cx).hypot(massif.position[2] - cz);
-            assert!(
-                r >= bound_r + 650.0,
-                "massif {} at r={r:.1} encroaches too close to course radius {bound_r:.1}",
-                massif.prop_id
-            );
-            let bearing = (massif.position[2] - cz).atan2(massif.position[0] - cx);
-            assert!(
-                wrap_angle_delta(bearing, mount_bearing).abs() >= HORIZON_HERO_CLEAR_RAD,
-                "massif {} at bearing {bearing:.2} blocks Mount Penguin bearing {mount_bearing:.2}",
-                massif.prop_id
-            );
-            if r <= bound_r + 1_200.0 {
-                inner += 1;
-                assert!(
-                    (1.35..=2.15).contains(&massif.scale),
-                    "inner massif scale {} out of range",
-                    massif.scale
-                );
-            } else {
-                outer += 1;
-                assert!(
-                    (2.10..=3.60).contains(&massif.scale),
-                    "outer massif scale {} out of range",
-                    massif.scale
-                );
-            }
-        }
-        assert!((8..=10).contains(&inner), "inner ring count {inner}");
-        assert!((8..=10).contains(&outer), "outer ring count {outer}");
-    }
-
-    #[test]
-    fn horizon_catalog_plans_generic_hero_id_and_massifs_without_hero() {
-        use super::*;
-        let course = Course::penguin_pass();
-        let mut raw = Vec::new();
-        let mut d = 0.0_f64;
-        while d < course.length_m() {
-            let p = course.position_at(d);
-            raw.push([p[0], p[1] + 0.08, p[2]]);
-            d += 4.0;
-        }
-        let field = Field::new(&raw, 1);
-        let mut alpine =
-            Theme::parse(include_str!("../../../godot/themes/alpine.json")).expect("alpine theme");
-
-        alpine.horizon.hero_id = "pp_jungle_hero_peak".to_string();
-        alpine.horizon.hero_scale = 3.8;
-        alpine.horizon.bearing_rad = 1.2;
-        let generic = plan_mount_penguin(&course, &field, &alpine).expect("generic hero");
-        assert_eq!(generic.hero_id, "pp_jungle_hero_peak");
-        assert!(
-            (3.6..=4.0).contains(&generic.scale),
-            "generic hero scale {}",
-            generic.scale
-        );
-
-        alpine.horizon.hero_id = String::new();
-        assert!(plan_mount_penguin(&course, &field, &alpine).is_none());
-        let massifs_only = plan_horizon_catalog(&course, &field, &alpine).expect("massifs only");
-        assert!(massifs_only.hero_id.is_empty());
-        assert!(
-            !massifs_only.massifs.is_empty(),
-            "massif rings should plan without a hero mesh"
-        );
-    }
-
-    #[test]
-    fn alpine_amphitheatre_keeps_snowcaps_and_cool_alpine_palette() {
-        use super::*;
-        let course = Course::penguin_pass();
-        let mut raw = Vec::new();
-        let mut d = 0.0_f64;
-        while d < course.length_m() {
-            let p = course.position_at(d);
-            raw.push([p[0], p[1] + 0.08, p[2]]);
-            d += 4.0;
-        }
-        let field = Field::new(&raw, 1);
-        let alpine =
-            Theme::parse(include_str!("../../../godot/themes/alpine.json")).expect("alpine theme");
-        let palette = AmphitheatrePalette::from_theme(&alpine);
-        assert!(palette.snow.is_some(), "alpine theme must keep snow");
-        assert!((palette.snow_start_m - 290.0).abs() < 1e-3);
-        assert!((palette.snow_end_m - 620.0).abs() < 1e-3);
-
-        // Foothills stay cool pine green, steep cliffs stay cool slate, high flats stay snow-white.
-        let foothill = palette.color(20.0, 0.8);
-        assert!(
-            foothill[1] > foothill[0],
-            "alpine foothill should stay green: {foothill:?}"
-        );
-        let cliff = palette.color(420.0, 0.25);
-        assert!(
-            cliff[2] > cliff[0],
-            "alpine cliff should stay cool slate: {cliff:?}"
-        );
-        let peak = palette.color(640.0, 0.90);
-        assert!(
-            peak[0] > 0.84 && peak[1] > 0.88 && peak[2] > 0.90,
-            "alpine peak should stay snow-bright: {peak:?}"
-        );
-
-        let mesh = build_horizon_mesh(&course, &field, &alpine);
-        let snowy_verts = mesh
-            .colors
-            .iter()
-            .filter(|c| c[0] > 0.80 && c[1] > 0.82 && c[2] > 0.85)
-            .count();
-        assert!(
-            snowy_verts > 0,
-            "alpine amphitheatre mesh should paint snow on high flat peaks"
-        );
-    }
-
-    #[test]
-    fn jungle_amphitheatre_with_high_snow_line_stays_snow_free_karst_jade() {
-        use super::*;
-        let course = Course::penguin_pass();
-        let mut raw = Vec::new();
-        let mut d = 0.0_f64;
-        while d < course.length_m() {
-            let p = course.position_at(d);
-            raw.push([p[0], p[1] + 0.08, p[2]]);
-            d += 4.0;
-        }
-        let field = Field::new(&raw, 1);
-        let mut jungle =
-            Theme::parse(include_str!("../../../godot/themes/jungle.json")).expect("jungle theme");
-        jungle.horizon.kind = "amphitheatre".to_string();
-
-        let palette = AmphitheatrePalette::from_theme(&jungle);
-        assert!(
-            palette.snow.is_none(),
-            "jungle theme with snow_line_m=4000 must be snow-free"
-        );
-
-        let crown = palette.color(640.0, 0.90);
-        assert!(
-            crown[1] > crown[0] && crown[1] > crown[2],
-            "jungle upper crown should read mossy jade rather than snow: {crown:?}"
-        );
-        let cliff = palette.color(520.0, 0.25);
-        assert!(
-            cliff[0] < 0.40 && cliff[1] < 0.50 && cliff[2] < 0.50,
-            "jungle steep karst cliff should stay muted karst/jade: {cliff:?}"
-        );
-
-        let mesh = build_horizon_mesh(&course, &field, &jungle);
-        assert!(!mesh.colors.is_empty());
-        for c in &mesh.colors {
-            assert!(
-                c[0] < 0.60 && c[1] < 0.68 && c[2] < 0.65,
-                "jungle amphitheatre should never paint snow-bright vertices: {c:?}"
-            );
-            let luma = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-            assert!(
-                luma >= 0.18,
-                "jungle amphitheatre vertex below matte sRGB luminance floor: {c:?} (luma={luma:.3})"
-            );
-        }
-    }
-
-    #[test]
-    fn raising_snow_line_above_peaks_makes_amphitheatre_snow_free_even_with_snow_layer() {
-        use super::*;
-        let course = Course::penguin_pass();
-        let mut raw = Vec::new();
-        let mut d = 0.0_f64;
-        while d < course.length_m() {
-            let p = course.position_at(d);
-            raw.push([p[0], p[1] + 0.08, p[2]]);
-            d += 4.0;
-        }
-        let field = Field::new(&raw, 1);
-        let mut alpine_warm =
-            Theme::parse(include_str!("../../../godot/themes/alpine.json")).expect("alpine theme");
-        alpine_warm.relief.snow_line_m = 4_000.0;
-
-        let palette = AmphitheatrePalette::from_theme(&alpine_warm);
-        assert!(
-            palette.snow.is_none(),
-            "snow_line_m=4000 must suppress amphitheatre snow even when a snow layer exists"
-        );
-
-        let mesh = build_horizon_mesh(&course, &field, &alpine_warm);
-        for c in &mesh.colors {
-            assert!(
-                c[0] < 0.70 && c[1] < 0.75 && c[2] < 0.78,
-                "raised snow_line_m should suppress snow-white peaks: {c:?}"
-            );
-        }
-    }
-}
+#[path = "horizon_tests.rs"]
+mod horizon_mesh_tests;

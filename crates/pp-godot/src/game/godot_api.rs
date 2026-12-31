@@ -151,6 +151,21 @@ impl Game {
         }
     }
 
+    /// Preview the camera-space PR celebration (`letters` or `trophy`).
+    #[func]
+    pub fn debug_celebrate_pr(&mut self, kind: GString) {
+        let emblem = match kind.to_string().to_ascii_lowercase().as_str() {
+            "letters" | "letter" | "pr" => pp_view::celebrate::PrEmblem::Letters,
+            "trophy" | "cup" => pp_view::celebrate::PrEmblem::Trophy,
+            _ => {
+                godot_error!("debug_celebrate_pr: use letters or trophy");
+                return;
+            }
+        };
+        self.pr_celebration.preview(emblem);
+        self.sync_pr_celebration(0.0);
+    }
+
     /// Step physics, without drawing, until session distance reaches `distance_m`.
     ///
     /// `elapsed_s` is unused: the ride clock is whatever the steps accumulate.
@@ -160,6 +175,7 @@ impl Game {
         if let Some(mut hud) = self.hud.clone() {
             hud.bind_mut().clear_finish();
         }
+        self.clear_pr_celebration();
         self.debug_set_target_power(power_w);
         let target = distance_m.max(0.0);
         if self.session().telemetry().distance_m > target + 0.5 {
@@ -176,6 +192,7 @@ impl Game {
         }
         let telemetry = self.session().telemetry();
         let together = self.session().together();
+        self.flush_closed_world(telemetry.distance_m);
         self.present(&telemetry, 0.0, &together);
     }
 
@@ -462,6 +479,7 @@ impl Game {
         self.session_mut().restart();
         self.ghost_distance_m = 0.0;
         self.boost_visual.reset();
+        self.clear_pr_celebration();
         self.shell = pp_view::shell::Shell::new(true);
     }
 

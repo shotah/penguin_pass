@@ -1935,6 +1935,742 @@
       "up_axis": "Y",
       "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
       "notes": "Multi-stem twin-trunk riverside willow with buried roots to \u22122.2 m. tools/models/pp_willow_2.py."
+    },
+    {
+      "id": "pp_coast_pine_a",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_coast_pine_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 924,
+      "height_m": 16.0,
+      "footprint_radius_m": 6.115,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.163,
+        -2.2,
+        -2.703
+      ],
+      "aabb_size_m": [
+        7.275,
+        16.0,
+        5.283
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Coast_Pine",
+          "triangles": 572,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Coast_Pine",
+          "triangles": 352,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Wind-sculpted coastal pine (+13.8 m flagged crown, bare windward bole, dead stubs, -2.2 m buried roots, bark_coast_pine.png + foliage_coast_pine.png). tools/models/pp_coast_pine_a.py."
+    },
+    {
+      "id": "pp_coast_pine_b",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_coast_pine_b.gltf",
+      "license": "CC0-1.0",
+      "triangles": 892,
+      "height_m": 13.4,
+      "footprint_radius_m": 5.462,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.893,
+        -2.0,
+        -2.89
+      ],
+      "aabb_size_m": [
+        6.327,
+        13.4,
+        5.471
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Coast_Pine",
+          "triangles": 496,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Coast_Pine",
+          "triangles": 396,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Twin-leader candelabra coastal pine (+11.4 m flagged crown, lower deadwood stubs, -2.0 m buried roots, bark_coast_pine.png + foliage_coast_pine.png). tools/models/pp_coast_pine_b.py."
+    },
+    {
+      "id": "pp_coast_shade_1",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_coast_shade_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2306,
+      "height_m": 11.8,
+      "footprint_radius_m": 5.343,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -3.397,
+        -2.2,
+        -4.026
+      ],
+      "aabb_size_m": [
+        8.705,
+        11.8,
+        7.568
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Coast_Shade",
+          "triangles": 1026,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Coast_Shade",
+          "triangles": 1280,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Wind-sheared coastal broadleaf shade / dock tree (+9.6 m broad crown, 16 opaque leaf cushions, -2.2 m buried buttress roots, bark_coast_shade.png + foliage_coast_shade.png). tools/models/pp_coast_shade_1.py."
+    },
+    {
+      "id": "pp_coast_pine_c",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_coast_pine_c.gltf",
+      "license": "CC0-1.0",
+      "triangles": 930,
+      "height_m": 10.6,
+      "footprint_radius_m": 7.664,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.934,
+        -2.0,
+        -2.762
+      ],
+      "aabb_size_m": [
+        8.586,
+        10.6,
+        5.221
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Coast_Pine",
+          "triangles": 490,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Coast_Pine",
+          "triangles": 440,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Low gnarled cliff-krummholz wind-bent coastal pine (+8.6 m, deeply swept leeward +X, -2.0 m buried roots, bark_coast_pine.png + foliage_coast_pine.png). tools/models/pp_coast_pine_c.py."
+    },
+    {
+      "id": "pp_coast_pine_d",
+      "pack": "penguin-pass",
+      "kind": "tree_conifer",
+      "path": "res://assets/penguin-pass/models/pp_coast_pine_d.gltf",
+      "license": "CC0-1.0",
+      "triangles": 906,
+      "height_m": 17.8,
+      "footprint_radius_m": 7.379,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.919,
+        -2.4,
+        -3.004
+      ],
+      "aabb_size_m": [
+        8.284,
+        17.8,
+        5.809
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Coast_Pine",
+          "triangles": 554,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Coast_Pine",
+          "triangles": 352,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Tall storm-bent maritime umbrella coastal pine (+15.4 m, high sweeping bole & broad leeward +X canopy, -2.4 m buried roots, bark_coast_pine.png + foliage_coast_pine.png). tools/models/pp_coast_pine_d.py."
+    },
+    {
+      "id": "pp_coast_shade_2",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_coast_shade_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2280,
+      "height_m": 10.6,
+      "footprint_radius_m": 5.715,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.461,
+        -2.2,
+        -4.137
+      ],
+      "aabb_size_m": [
+        8.099,
+        10.6,
+        7.897
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Coast_Shade",
+          "triangles": 680,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Coast_Shade",
+          "triangles": 1600,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Twin-stem wind-sheared coastal shade tree (+8.4 m broad dome leaning +X, 20 opaque leaf cushions, -2.2 m buried roots, bark_coast_shade.png + foliage_coast_shade.png). tools/models/pp_coast_shade_2.py."
+    },
+    {
+      "id": "pp_coast_shade_3",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_coast_shade_3.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2244,
+      "height_m": 13.4,
+      "footprint_radius_m": 5.69,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -2.526,
+        -2.2,
+        -3.724
+      ],
+      "aabb_size_m": [
+        8.033,
+        13.4,
+        7.057
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Coast_Shade",
+          "triangles": 644,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Coast_Shade",
+          "triangles": 1600,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Taller harbour-lee wind-combed coastal shade tree (+11.2 m tiered crown leaning +X, 20 opaque leaf cushions, -2.2 m buried roots, bark_coast_shade.png + foliage_coast_shade.png). tools/models/pp_coast_shade_3.py."
+    },
+    {
+      "id": "pp_spruce_1",
+      "pack": "penguin-pass",
+      "kind": "tree_spruce",
+      "path": "res://assets/penguin-pass/models/pp_spruce_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2996,
+      "height_m": 14.6,
+      "footprint_radius_m": 4.589,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.342,
+        -2.2,
+        -2.719
+      ],
+      "aabb_size_m": [
+        5.039,
+        14.6,
+        4.869
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Spruce",
+          "triangles": 1172,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Spruce",
+          "triangles": 1824,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Dark coastal wind-flagged fjord spruce hero (+12.4 m crown leaning +X, buried roots to -2.2 m, bark_spruce_coastal.png + foliage_spruce_coastal.png). tools/models/pp_spruce_1.py."
+    },
+    {
+      "id": "pp_spruce_2",
+      "pack": "penguin-pass",
+      "kind": "tree_spruce",
+      "path": "res://assets/penguin-pass/models/pp_spruce_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2996,
+      "height_m": 12.6,
+      "footprint_radius_m": 4.805,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.52,
+        -2.0,
+        -2.461
+      ],
+      "aabb_size_m": [
+        5.6,
+        12.6,
+        5.0
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Spruce",
+          "triangles": 1172,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Spruce",
+          "triangles": 1824,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Broader wind-flagged quay-shade coastal spruce (+10.6 m crown leaning +X, buried roots to -2.0 m, bark_spruce_coastal.png + foliage_spruce_coastal.png). tools/models/pp_spruce_2.py."
+    },
+    {
+      "id": "pp_spruce_3",
+      "pack": "penguin-pass",
+      "kind": "tree_spruce",
+      "path": "res://assets/penguin-pass/models/pp_spruce_3.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2996,
+      "height_m": 16.6,
+      "footprint_radius_m": 3.928,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.704,
+        -2.4,
+        -2.418
+      ],
+      "aabb_size_m": [
+        4.8,
+        16.6,
+        4.4
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Spruce",
+          "triangles": 1172,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Spruce",
+          "triangles": 1824,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Tall hamlet-spire coastal spruce (+14.2 m crown leaning +X, buried roots to -2.4 m, bark_spruce_coastal.png + foliage_spruce_coastal.png). tools/models/pp_spruce_3.py."
+    },
+    {
+      "id": "pp_forest_clump_spruce_a",
+      "pack": "penguin-pass",
+      "kind": "forest_clump",
+      "path": "res://assets/penguin-pass/models/pp_forest_clump_spruce_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 4200,
+      "height_m": 21.703,
+      "footprint_radius_m": 9.189,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": true,
+      "aabb_min_m": [
+        -7.194,
+        -5.2,
+        -7.546
+      ],
+      "aabb_size_m": [
+        16.083,
+        21.703,
+        15.414
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Spruce",
+          "triangles": 758,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Spruce",
+          "triangles": 3442,
+          "transparency": "disabled",
+          "alpha_scissor_threshold": 0.0,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "6-tree distant coastal spruce grove composed from hero pp_spruce_1/2/3 glTFs (+16.5 m crown leaning +X, -5.2 m buried hillside roots, bark_spruce_coastal.png + foliage_spruce_coastal.png). tools/models/pp_forest_clump_spruce_a.py."
+    },
+    {
+      "id": "pp_cypress_1",
+      "pack": "penguin-pass",
+      "kind": "tree",
+      "path": "res://assets/penguin-pass/models/pp_cypress_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1988,
+      "height_m": 15.0,
+      "footprint_radius_m": 1.299,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -1.186,
+        -2.2,
+        -1.169
+      ],
+      "aabb_size_m": [
+        2.415,
+        15.0,
+        2.306
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Cypress",
+          "triangles": 500,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Cypress",
+          "triangles": 1488,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Soaring Tuscan Italian cypress (+12.80 m flame column, fluted trunk & 5 buttress roots buried to -2.20 m; authors bark_cypress.png + foliage_cypress.png). tools/models/pp_cypress_1.py."
+    },
+    {
+      "id": "pp_cypress_2",
+      "pack": "penguin-pass",
+      "kind": "tree",
+      "path": "res://assets/penguin-pass/models/pp_cypress_2.gltf",
+      "license": "CC0-1.0",
+      "triangles": 1264,
+      "height_m": 12.6,
+      "footprint_radius_m": 1.519,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -0.966,
+        -2.0,
+        -1.089
+      ],
+      "aabb_size_m": [
+        2.438,
+        12.6,
+        2.197
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Cypress",
+          "triangles": 220,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Cypress",
+          "triangles": 1044,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Broad-shouldered Tuscan Italian cypress (+10.60 m crown with gentle hillside lean & secondary plume, buried fluted roots to -2.00 m, bark_cypress.png + foliage_cypress.png). tools/models/pp_cypress_2.py."
+    },
+    {
+      "id": "pp_vine_clump_a",
+      "pack": "penguin-pass",
+      "kind": "forest_clump",
+      "path": "res://assets/penguin-pass/models/pp_vine_clump_a.gltf",
+      "license": "CC0-1.0",
+      "triangles": 3680,
+      "height_m": 3.805,
+      "footprint_radius_m": 7.895,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 4,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -6.584,
+        -1.4,
+        -4.886
+      ],
+      "aabb_size_m": [
+        13.023,
+        3.805,
+        9.879
+      ],
+      "surfaces": [
+        {
+          "material": "Wood_VinePost",
+          "triangles": 1400,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Leaves_Vine",
+          "triangles": 1920,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Iron_VineWire",
+          "triangles": 120,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Grapes_Vine",
+          "triangles": 240,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Merged 5-row organic midground hillside vineyard clump (13.0 x 9.9 m, +2.41 m multi-lobe vine billows & crown tufts, open sunlit trunk zone with tapered chestnut stakes & gnarled trunks buried to -1.40 m, galvanized catch wires, subtle tucked grape accents; foliage_vine_leaf.png + wood_vine_post.png). tools/models/pp_vine_clump_a.py."
+    },
+    {
+      "id": "pp_harbour_lime_1",
+      "pack": "penguin-pass",
+      "kind": "tree_broadleaf",
+      "path": "res://assets/penguin-pass/models/pp_harbour_lime_1.gltf",
+      "license": "CC0-1.0",
+      "triangles": 2492,
+      "height_m": 15.0,
+      "footprint_radius_m": 4.826,
+      "origin_at_base": false,
+      "lift_m": 0.0,
+      "up_axis": "Y",
+      "scale": "1 unit = 1 metre. The glTF node has no translation, rotation, or scale.",
+      "material_count": 2,
+      "mesh_count": 1,
+      "alpha_cutout": false,
+      "vertex_color": true,
+      "vertex_color_use_as_albedo": false,
+      "aabb_min_m": [
+        -4.237,
+        -2.2,
+        -4.317
+      ],
+      "aabb_size_m": [
+        8.594,
+        15.0,
+        8.834
+      ],
+      "surfaces": [
+        {
+          "material": "Bark_Lime",
+          "triangles": 1212,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        },
+        {
+          "material": "Foliage_Lime",
+          "triangles": 1280,
+          "transparency": "none",
+          "alpha_scissor_threshold": null,
+          "cull_disabled": false,
+          "vertex_color": true
+        }
+      ],
+      "notes": "Temperate small-leaved harbour street, dock, and hillside lime tree (+12.80 m upright domed oval crown of 16 opaque leaf cushions, fluted trunk and 6 flared buttress roots buried to -2.20 m; authors bark_lime.png & foliage_lime.png). tools/models/pp_harbour_lime_1.py."
     }
   ]
 }

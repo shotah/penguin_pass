@@ -759,6 +759,123 @@ def build_fence(mat_timber: bpy.types.Material) -> bpy.types.Object:
     return obj
 
 
+def _build_unbraced_fence(
+    mat_timber: bpy.types.Material,
+    asset_id: str,
+    rustic: bool,
+) -> bpy.types.Object:
+    """Drop-in 4.00 m unbraced post-and-rail pasture fence variant along glTF X (-2.00..+2.00 m)."""
+    mesh = bpy.data.meshes.new(asset_id)
+    obj = bpy.data.objects.new(asset_id, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat_timber)
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    col = bm.loops.layers.color.new("Col")
+
+    c_post_root = (0.56, 0.55, 0.57, 1.0)
+    c_post_gnd = (0.64, 0.66, 0.60, 1.0) if rustic else (0.65, 0.62, 0.61, 1.0)
+    c_post_low = (0.76, 0.78, 0.70, 1.0) if rustic else (0.79, 0.75, 0.72, 1.0)
+    c_post_top = (0.83, 0.80, 0.75, 1.0) if rustic else (0.85, 0.81, 0.77, 1.0)
+    c_post_apex = (0.98, 0.95, 0.89, 1.0)
+
+    c_rail_top = (0.98, 0.95, 0.86, 1.0) if rustic else (1.00, 0.96, 0.87, 1.0)
+    c_rail_side = (0.90, 0.85, 0.75, 1.0) if rustic else (0.93, 0.87, 0.77, 1.0)
+    c_rail_bot = (0.63, 0.65, 0.71, 1.0)
+
+    c_peg_top = (0.96, 0.91, 0.81, 1.0)
+    c_peg_bot = (0.66, 0.65, 0.68, 1.0)
+
+    post_specs = (
+        [
+            (-1.90, 0.076, 0.076, 0.068, 0.068, 1.042, FENCE_TOP_Z - 0.004,  0.012, -0.014, 0.08),
+            ( 0.00, 0.068, 0.068, 0.060, 0.060, 1.012, 1.078,               -0.016,  0.018, 0.36),
+            ( 1.90, 0.076, 0.076, 0.068, 0.068, 1.046, FENCE_TOP_Z,         -0.010, -0.012, 0.64),
+        ]
+        if rustic
+        else [
+            (-1.90, 0.076, 0.076, 0.068, 0.068, 1.045, FENCE_TOP_Z,         0.003, -0.004, 0.04),
+            ( 0.00, 0.067, 0.067, 0.060, 0.060, 1.022, 1.092,              -0.002,  0.003, 0.31),
+            ( 1.90, 0.076, 0.076, 0.069, 0.068, 1.040, FENCE_TOP_Z - 0.006,-0.003, -0.002, 0.58),
+        ]
+    )
+    for cx, hxg, hyg, hxt, hyt, sh_z, apex_z, skx, sky, u_off in post_specs:
+        ch_g = min(hxg, hyg) * 0.25
+        ch_t = min(hxt, hyt) * 0.25
+        rings = [
+            (FENCE_ROOT_Z, hxg * 1.05, hyg * 1.05, ch_g, c_post_root, 0.0, 0.0),
+            (0.00, hxg, hyg, ch_g, c_post_gnd, 0.0, 0.0),
+            (0.24, hxg * 0.97, hyg * 0.97, ch_g, c_post_low, skx * 0.25, sky * 0.25),
+            (sh_z, hxt, hyt, ch_t, c_post_top, skx, sky),
+        ]
+        add_chamfered_post(bm, uv, col, cx, 0.0, rings, apex_z, c_post_apex, u_offset=u_off)
+
+    if rustic:
+        rail_low_stations = [
+            (Vector((-FENCE_HALF_LEN, 0.000, RAIL_LOW_Z)), 0.044, 0.060, 0.94),
+            (Vector((-1.00, -0.014, RAIL_LOW_Z - 0.016)), 0.046, 0.063, 1.00),
+            (Vector((-0.006, 0.008, RAIL_LOW_Z - 0.006)), 0.043, 0.059, 0.94),
+            (Vector((1.00,  0.012, RAIL_LOW_Z - 0.014)), 0.045, 0.062, 1.00),
+            (Vector((FENCE_HALF_LEN, 0.000, RAIL_LOW_Z)), 0.044, 0.060, 0.94),
+        ]
+        rail_high_stations = [
+            (Vector((-FENCE_HALF_LEN, 0.000, RAIL_HIGH_Z)), 0.045, 0.062, 0.94),
+            (Vector((-1.00,  0.014, RAIL_HIGH_Z - 0.015)), 0.047, 0.064, 1.00),
+            (Vector((-0.014, 0.015, RAIL_HIGH_Z - 0.010)), 0.044, 0.060, 0.94),
+            (Vector((1.00, -0.012, RAIL_HIGH_Z - 0.018)), 0.046, 0.063, 1.00),
+            (Vector((FENCE_HALF_LEN, 0.000, RAIL_HIGH_Z)), 0.045, 0.062, 0.94),
+        ]
+    else:
+        rail_low_stations = [
+            (Vector((-FENCE_HALF_LEN, 0.000, RAIL_LOW_Z)), 0.044, 0.060, 0.94),
+            (Vector((-1.00, -0.004, RAIL_LOW_Z + 0.005)), 0.046, 0.062, 1.00),
+            (Vector((0.00,  0.002, RAIL_LOW_Z - 0.003)), 0.043, 0.059, 0.94),
+            (Vector((1.00, -0.004, RAIL_LOW_Z + 0.004)), 0.045, 0.062, 1.00),
+            (Vector((FENCE_HALF_LEN, 0.000, RAIL_LOW_Z)), 0.044, 0.060, 0.94),
+        ]
+        rail_high_stations = [
+            (Vector((-FENCE_HALF_LEN, 0.000, RAIL_HIGH_Z)), 0.045, 0.062, 0.94),
+            (Vector((-1.00,  0.004, RAIL_HIGH_Z - 0.006)), 0.047, 0.064, 1.00),
+            (Vector((0.00, -0.003, RAIL_HIGH_Z + 0.003)), 0.044, 0.060, 0.94),
+            (Vector((1.00,  0.004, RAIL_HIGH_Z - 0.005)), 0.046, 0.063, 1.00),
+            (Vector((FENCE_HALF_LEN, 0.000, RAIL_HIGH_Z)), 0.045, 0.062, 0.94),
+        ]
+
+    add_hewn_beam(bm, uv, col, rail_low_stations, c_rail_top, c_rail_side, c_rail_bot, u_offset=0.18 if rustic else 0.24, square_ends=True)
+    add_hewn_beam(bm, uv, col, rail_high_stations, c_rail_top, c_rail_side, c_rail_bot, u_offset=0.68 if rustic else 0.74, square_ends=True)
+
+    peg_joints = [
+        (-1.90, RAIL_LOW_Z, 0.098, 0.022, 0.08),
+        (-1.90, RAIL_HIGH_Z, 0.096, 0.022, 0.28),
+        ( 0.00, RAIL_LOW_Z, 0.088, 0.020, 0.48),
+        ( 0.00, RAIL_HIGH_Z, 0.086, 0.020, 0.68),
+        ( 1.90, RAIL_LOW_Z, 0.098, 0.022, 0.18),
+        ( 1.90, RAIL_HIGH_Z, 0.096, 0.022, 0.38),
+    ]
+    for px, pz, hly, rad, u_off in peg_joints:
+        add_wooden_peg(bm, uv, col, px, pz, hly, rad, c_peg_top, c_peg_bot, u_offset=u_off)
+
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    verify_bmesh_manifold(bm, asset_id)
+
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    if mesh.color_attributes:
+        mesh.color_attributes.active_color = mesh.color_attributes[0]
+        mesh.color_attributes.render_color_index = 0
+    return obj
+
+
+def build_fence_plain(mat_timber: bpy.types.Material) -> bpy.types.Object:
+    return _build_unbraced_fence(mat_timber, "pp_fence_plain", rustic=False)
+
+
+def build_fence_rustic(mat_timber: bpy.types.Material) -> bpy.types.Object:
+    return _build_unbraced_fence(mat_timber, "pp_fence_rustic", rustic=True)
+
+
 # ---------------------------------------------------------------------------
 # 2) pp_fence_post — Standalone Chunky Corner / Gateway Anchor Post
 # ---------------------------------------------------------------------------
@@ -1046,21 +1163,21 @@ def verify_gltf(path: str, asset_id: str) -> dict:
 
     # Model-specific bounds, budgets & outward-normal checks in glTF Y-up space
     # Blender (x, y, z) -> glTF (x, z, -y)
-    if asset_id == "pp_fence":
+    if asset_id in ("pp_fence", "pp_fence_plain", "pp_fence_rustic"):
         assert abs(mins[0] - (-FENCE_HALF_LEN)) < 0.003 and abs(maxs[0] - FENCE_HALF_LEN) < 0.003, (
-            f"pp_fence X bounds [{mins[0]:.4f}, {maxs[0]:.4f}] != [-2.00, +2.00]"
+            f"{asset_id} X bounds [{mins[0]:.4f}, {maxs[0]:.4f}] != [-2.00, +2.00]"
         )
-        assert abs(mins[1] - FENCE_ROOT_Z) < 0.005, f"pp_fence root min Y={mins[1]}"
-        assert abs(maxs[1] - FENCE_TOP_Z) < 0.015, f"pp_fence top max Y={maxs[1]}"
-        assert 220 <= total_tris <= 420, f"pp_fence tris={total_tris} outside 220..420"
+        assert abs(mins[1] - FENCE_ROOT_Z) < 0.005, f"{asset_id} root min Y={mins[1]}"
+        assert abs(maxs[1] - FENCE_TOP_Z) < 0.015, f"{asset_id} top max Y={maxs[1]}"
+        assert 220 <= total_tris <= 420, f"{asset_id} tris={total_tris} outside 220..420"
 
-        check_dir("rail_high_top", lambda c: abs(c[0]) < 1.8 and c[1] > 0.94 and c[1] < 1.00, axis=1, sign=1.0)
-        check_dir("rail_high_bot", lambda c: abs(c[0]) < 1.8 and 0.81 < c[1] < 0.86 and abs(c[2]) < 0.04, axis=1, sign=-1.0)
-        check_dir("rail_low_top", lambda c: 0.2 < c[0] < 1.7 and 0.48 < c[1] < 0.53, axis=1, sign=1.0)
+        check_dir("rail_high_top", lambda c: abs(c[0]) < 1.8 and 0.90 < c[1] < 1.00, axis=1, sign=1.0)
+        check_dir("rail_high_bot", lambda c: abs(c[0]) < 1.8 and 0.80 < c[1] < 0.86 and abs(c[2]) < 0.05, axis=1, sign=-1.0)
+        check_dir("rail_low_top", lambda c: 0.2 < c[0] < 1.7 and 0.45 < c[1] < 0.53, axis=1, sign=1.0)
         check_dir("rail_left_end", lambda c: c[0] < -1.99, axis=0, sign=-1.0)
         check_dir("rail_right_end", lambda c: c[0] > 1.99, axis=0, sign=1.0)
         check_dir("post_root_bot", lambda c: c[1] < FENCE_ROOT_Z + 0.01, axis=1, sign=-1.0)
-        check_dir("post_caps_up", lambda c: c[1] > 1.05, axis=1, sign=1.0, thresh=0.35)
+        check_dir("post_caps_up", lambda c: c[1] > 1.04, axis=1, sign=1.0, thresh=0.35)
 
     elif asset_id == "pp_fence_post":
         assert abs(mins[1] - POST_ROOT_Z) < 0.005, f"pp_fence_post root min Y={mins[1]}"
@@ -1332,27 +1449,86 @@ def clear_scene() -> None:
     bpy.ops.object.delete(use_global=False)
 
 
+def render_fence_variants_preview(
+    fence_plain: bpy.types.Object,
+    fence_braced: bpy.types.Object,
+    fence_rustic: bpy.types.Object,
+) -> str:
+    """Cycles studio render of all 3 pasture fence variants chained end-to-end (12 m run)."""
+    out_path = os.path.join(PREVIEW_DIR, "pp_fence_variants.png")
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    for o in list(bpy.data.objects):
+        if o.type in ("CAMERA", "LIGHT") or o.name.startswith("Preview"):
+            bpy.data.objects.remove(o, do_unlink=True)
+    for o in list(bpy.data.objects):
+        o.hide_render = o not in (fence_plain, fence_braced, fence_rustic)
+
+    fence_plain.location = Vector((-4.0, 0.0, 0.0))
+    fence_braced.location = Vector((0.0, 0.0, 0.0))
+    fence_rustic.location = Vector((4.0, 0.0, 0.0))
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 24
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = 1280
+    scene.render.resolution_y = 640
+    scene.render.image_settings.file_format = "PNG"
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.look = "None"
+
+    world = bpy.data.worlds.new("FenceVariantsWorld")
+    scene.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = (0.64, 0.78, 0.90, 1.0)
+        bg.inputs["Strength"].default_value = 0.85
+
+    sun_d = bpy.data.lights.new("SunFV", type="SUN")
+    sun_d.energy = 3.0
+    sun_d.color = (1.0, 0.96, 0.86)
+    sun_o = bpy.data.objects.new("SunFV", sun_d)
+    bpy.context.collection.objects.link(sun_o)
+    sun_o.rotation_euler = Vector((-0.52, 0.55, -0.65)).normalized().to_track_quat("-Z", "Y").to_euler()
+
+    bpy.ops.mesh.primitive_plane_add(size=40.0, location=(0.0, 0.0, 0.0))
+    ground = bpy.context.active_object
+    ground.name = "PreviewGroundFV"
+    ground.data.materials.append(_make_simple_mat("AlpineMeadowFV", (0.28, 0.44, 0.24, 1.0)))
+
+    cam_d = bpy.data.cameras.new("CamFV")
+    cam_d.lens = 38.0
+    cam_o = bpy.data.objects.new("CamFV", cam_d)
+    bpy.context.collection.objects.link(cam_o)
+    scene.camera = cam_o
+    _aim_camera(cam_o, Vector((-5.5, -10.0, 2.4)), Vector((0.0, 0.0, 0.55)))
+
+    scene.render.filepath = out_path
+    bpy.context.view_layer.update()
+    bpy.ops.render.render(write_still=True)
+    for f in (fence_plain, fence_braced, fence_rustic):
+        f.location = Vector((0.0, 0.0, 0.0))
+    return out_path
+
+
 def main() -> int:
     clear_scene()
-    tex_path = generate_texture()
+    existing_tex = os.path.join(TEX_DIR, TEX_NAME)
+    tex_path = existing_tex if os.path.isfile(existing_tex) else generate_texture()
     mat_timber = make_timber_material(tex_path)
 
     fence = build_fence(mat_timber)
+    fence_plain = build_fence_plain(mat_timber)
+    fence_rustic = build_fence_rustic(mat_timber)
     post = build_fence_post(mat_timber)
 
     specs = [
-        (
-            fence,
-            "pp_fence",
-            "fence",
-            "Modular 4.00 m alpine post-and-rail timber pasture fence along glTF X (-2.00..+2.00 m, ~1.12 m above ground). Three chamfered weathered-larch posts (end posts at X = +-1.90 m, slightly thinner middle post at X = 0.00 m) with buried post roots extending solidly to glTF Y = -0.80 m, two hand-hewn 6-sided horizontal rails (Y = 0.44 m & 0.90 m) spanning exact -2.00..+2.00 m for seamless chaining, diagonal timber bay brace, and faceted wooden through-pegs. Keep origin_at_base = false, lift_m = 0.0.",
-        ),
-        (
-            post,
-            "pp_fence_post",
-            "fence",
-            "Standalone chunky alpine pasture corner / gateway anchor post (~0.20 x 0.20 m chamfered timber shaft, beveled overhanging weather collar & pyramid cap peaking at glTF Y = +1.22 m, buried root down to glTF Y = -0.80 m). Keep origin_at_base = false, lift_m = 0.0.",
-        ),
+        (fence, "pp_fence", "fence", "Modular 4.00 m alpine post-and-rail timber pasture fence (diagonal-braced accent). tools/models/pp_fence.py."),
+        (fence_plain, "pp_fence_plain", "fence", "Drop-in 4.00 m unbraced two-rail workhorse variant of pp_fence. tools/models/pp_fence.py."),
+        (fence_rustic, "pp_fence_rustic", "fence", "Drop-in 4.00 m weathered bowed-rail variant of pp_fence. tools/models/pp_fence.py."),
+        (post, "pp_fence_post", "fence", "Standalone chunky alpine pasture corner / gateway anchor post. tools/models/pp_fence.py."),
     ]
 
     manifest_entries = []
@@ -1390,16 +1566,14 @@ def main() -> int:
             }
         )
 
-    render_preview(fence, post)
+    preview = render_fence_variants_preview(fence_plain, fence, fence_rustic)
+    print(f"PREVIEW: {preview}")
 
     os.makedirs(os.path.dirname(STATS_PATH), exist_ok=True)
     with open(STATS_PATH, "w", encoding="utf-8") as f:
         json.dump(manifest_entries, f, indent=2)
         f.write("\n")
     print(f"wrote {STATS_PATH}")
-
-    print("\n--- MANIFEST ENTRIES ---")
-    print(json.dumps(manifest_entries, indent=2))
     print("PP_FENCE_OK")
     return 0
 
