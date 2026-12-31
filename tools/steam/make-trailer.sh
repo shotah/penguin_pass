@@ -34,7 +34,9 @@ fi
 source "$ROOT/tools/godot-env.sh"
 # shellcheck source=tools/godot-launch.sh
 source "$ROOT/tools/godot-launch.sh"
-export PENGUIN_PASS_BACKGROUND=1
+# Keep capture windows in the foreground by default: minimizing a Vulkan window
+# on Linux/KWin can throttle SubViewport redraws and cause repeated/stuttering frames.
+export PENGUIN_PASS_BACKGROUND="${PENGUIN_PASS_BACKGROUND:-0}"
 fill_godot_cmd
 GODOT_CMD=("${godot_cmd[@]}")
 
@@ -316,6 +318,26 @@ PY
   rm -f "$godot_log"
   work_dir=""
   godot_log=""
+
+  python3 - "$clip" "$scene" <<'PY'
+import subprocess, sys
+path, scene = sys.argv[1], sys.argv[2]
+w, h = 160, 90
+raw = subprocess.check_output(
+    ["ffmpeg", "-v", "error", "-i", path, "-vf", f"scale={w}:{h}", "-f", "rawvideo", "-pix_fmt", "gray", "-"]
+)
+fsz = w * h
+n = len(raw) // fsz
+diffs = [
+    sum(abs(x - y) for x, y in zip(raw[i * fsz:(i + 1) * fsz], raw[(i + 1) * fsz:(i + 2) * fsz])) / fsz
+    for i in range(n - 1)
+]
+frozen = sum(1 for d in diffs if d < 0.08)
+mean = sum(diffs) / max(1, len(diffs))
+print(f"smoothness {scene}: frames={n} mean={mean:.2f} min={min(diffs):.2f} max={max(diffs):.2f} frozen={frozen}")
+if frozen > 3:
+    raise SystemExit(f"stutter detected in {scene}: {frozen} frozen frames (run with PENGUIN_PASS_BACKGROUND=0)")
+PY
 
   echo "captured $clip ($S_COURSE, ${dur}s)"
 }

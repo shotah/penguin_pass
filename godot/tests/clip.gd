@@ -38,6 +38,7 @@ var _seen := 0
 var _phase := "boot"
 var _settle_left := 0
 var _captured := 0
+var _want_capture := false
 var _load_started_ms := 0
 var _net_started_ms := 0
 var _setup_done := false
@@ -49,6 +50,8 @@ var _game: Node
 
 func _init() -> void:
 	_read_args()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
 	BackgroundWindow.apply()
 	if _raw.is_empty():
 		push_error("--raw is required")
@@ -78,9 +81,14 @@ func _init() -> void:
 	_game = packed.instantiate()
 	_viewport.add_child(_game)
 	process_frame.connect(_on_frame)
+	RenderingServer.frame_post_draw.connect(_on_post_draw)
 
 
 func _release() -> void:
+	_phase = "done"
+	_want_capture = false
+	if RenderingServer.frame_post_draw.is_connected(_on_post_draw):
+		RenderingServer.frame_post_draw.disconnect(_on_post_draw)
 	if _out_file != null:
 		_out_file.close()
 		_out_file = null
@@ -186,8 +194,6 @@ func _open_raw() -> bool:
 
 
 func _write_frame() -> void:
-	if not _pr.is_empty() and _captured == _pr_frame:
-		_game.debug_celebrate_pr(_pr)
 	var image := _viewport.get_texture().get_image()
 	if image == null or image.get_width() == 0:
 		push_error("viewport image was empty")
@@ -200,11 +206,19 @@ func _write_frame() -> void:
 	_captured += 1
 	if _captured < _frames:
 		return
+	_want_capture = false
 	_out_file.close()
 	_out_file = null
 	print("PENGUIN_PASS_CLIP_DONE frames=%d width=%d height=%d" % [_captured, _width, _height])
 	_release()
 	quit(0)
+
+
+func _on_post_draw() -> void:
+	if not _want_capture or _viewport == null or _out_file == null:
+		return
+	_want_capture = false
+	_write_frame()
 
 
 func _on_frame() -> void:
@@ -256,4 +270,6 @@ func _on_frame() -> void:
 		return
 
 	if _phase == "capture":
-		_write_frame()
+		if not _pr.is_empty() and _captured == _pr_frame:
+			_game.debug_celebrate_pr(_pr)
+		_want_capture = true
