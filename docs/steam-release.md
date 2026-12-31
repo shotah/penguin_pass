@@ -509,8 +509,10 @@ narration clips under `target/trailer/vo/` (set `VO=0` for music-only or
 `VOICE=Zephyr` to switch voices; set `REUSE_CLIPS=1` to remux existing scene
 clips), writes the full **1080p60** Steam upload master to
 `target/trailer/trailer.mp4` (gitignored), plus a smaller **720p30** web copy
-at `docs/img/trailer.mp4` and a poster frame at `docs/img/trailer-poster.jpg`
-for the README and GitHub Pages. Set `WRITE_WEB=0` to skip updating
+at `docs/img/trailer.mp4`, a branded poster frame at
+`docs/img/trailer-poster.jpg` for the README and GitHub Pages, and YouTube
+thumbnail variants at `docs/img/trailer-thumb-*.jpg` (built by
+`tools/steam/make-thumbnails.py`). Set `WRITE_WEB=0` to skip updating
 `docs/img/`. The default cut showcases Penguin Pass, Harbour Crit, Fjord
 Shelf, Welcome to the Jungle, Salt Basin, Vineyard Terraces, Cinder
 Corkscrew, Double Crossover, a structured ERG workout, a ride-together group

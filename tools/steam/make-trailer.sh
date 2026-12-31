@@ -554,9 +554,14 @@ if [[ "$WRITE_WEB" == "1" ]]; then
     -c:v libx264 -preset slow -crf 26 -profile:v main -pix_fmt yuv420p -movflags +faststart \
     -c:a aac -b:a 128k -ar 48000 -ac 2 \
     "$WEB_OUT"
-  poster_ts=$(python3 -c "print(2.4)")
-  ffmpeg -hide_banner -loglevel error -y -ss "$poster_ts" -i "$trailer" \
-    -vf "scale=1280:720" -frames:v 1 -q:v 3 "$POSTER_OUT"
+  poster_dir=$(dirname "$POSTER_OUT")
+  if [[ -f "$ROOT/tools/steam/make-thumbnails.py" ]]; then
+    python3 "$ROOT/tools/steam/make-thumbnails.py" --out-dir "$poster_dir" --poster "$POSTER_OUT"
+  else
+    poster_ts=$(python3 -c "print(2.4)")
+    ffmpeg -hide_banner -loglevel error -y -ss "$poster_ts" -i "$trailer" \
+      -vf "scale=1280:720" -frames:v 1 -q:v 3 "$POSTER_OUT"
+  fi
   echo "web trailer: $WEB_OUT"
   echo "poster: $POSTER_OUT"
 fi
