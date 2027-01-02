@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title desc">
+  <title id="title">Penguin Pass</title>
+  <desc id="desc">Standalone Penguin Pass emblem on a transparent background: a faceted Emperor penguin wearing a glacier-blue aero visor in front of glacier-blue and amber-gold PP letters, alpine peaks, and a golden sun.</desc>
+
+  <defs>
+    <clipPath id="sunClip">
+      <circle cx="256" cy="240" r="184"/>
+    </clipPath>
+    <clipPath id="sunAboveBase">
+      <rect x="0" y="0" width="512" height="412"/>
+    </clipPath>
+    <linearGradient id="sunDisc" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#FFEBA3"/>
+      <stop offset="55%" stop-color="#FFD670"/>
+      <stop offset="100%" stop-color="#F29B52"/>
+    </linearGradient>
+    <linearGradient id="ppLeft" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#8BD3FF"/>
+      <stop offset="52%" stop-color="#4FA8FF"/>
+      <stop offset="100%" stop-color="#2D76C4"/>
+    </linearGradient>
+    <linearGradient id="ppRight" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#FFC23C"/>
+      <stop offset="50%" stop-color="#F58624"/>
+      <stop offset="100%" stop-color="#D45314"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Crisp dark-ink backing around sun disc + peaks (neatly tucked behind the penguin baseline) -->
+  <g clip-path="url(#sunAboveBase)">
+    <circle cx="256" cy="240" r="192" fill="#0B1220"/>
+    <circle cx="256" cy="240" r="184" fill="url(#sunDisc)"/>
+    <g clip-path="url(#sunClip)">
+      <polygon points="48,426 146,308 244,396 370,296 472,426" fill="#172B4B" opacity="0.94"/>
+      <polygon points="370,296 418,354 388,360 370,336 348,356" fill="#3B6D8C" opacity="0.58"/>
+    </g>
+  </g>
+
+  <!-- Athletic slanted PP with complete dark-ink border around every edge including the bottom -->
+  <g transform="translate(256, 230) skewX(-9) translate(-256, -230)">
+    <g fill="#0B1220" stroke="#0B1220" stroke-width="18" stroke-linejoin="round">
+      <path fill-rule="evenodd"
+            d="M 64 124 L 164 124 C 210 124 236 150 236 194 C 236 238 208 264 162 264 L 116 264 L 116 412 L 64 412 Z
+               M 116 166 L 116 222 L 156 222 C 176 222 186 211 186 194 C 186 177 176 166 156 166 Z"/>
+      <path fill-rule="evenodd"
+            d="M 288 94 L 388 94 C 434 94 460 120 460 164 C 460 208 432 234 386 234 L 340 234 L 340 412 L 288 412 Z
+               M 340 136 L 340 192 L 380 192 C 400 192 410 181 410 164 C 410 147 400 136 380 136 Z"/>
+    </g>
+    <path fill-rule="evenodd" fill="url(#ppLeft)"
+          d="M 64 124 L 164 124 C 210 124 236 150 236 194 C 236 238 208 264 162 264 L 116 264 L 116 412 L 64 412 Z
+             M 116 166 L 116 222 L 156 222 C 176 222 186 211 186 194 C 186 177 176 166 156 166 Z"/>
+    <path fill-rule="evenodd" fill="url(#ppRight)"
+          d="M 288 94 L 388 94 C 434 94 460 120 460 164 C 460 208 432 234 386 234 L 340 234 L 340 412 L 288 412 Z
+             M 340 136 L 340 192 L 380 192 C 400 192 410 181 410 164 C 410 147 400 136 380 136 Z"/>
+  </g>
+
+  <!-- Foreground Faceted Origami Emperor Penguin with complete dark-ink border around bottom -->
+  <g transform="translate(32, 42) scale(0.88)">
+    <!-- Continuous outer dark-ink keyline (base at y=420.45 -> 412.0 in root space) -->
+    <polygon points="104,420.45 128,278 168,176 226,118 292,126 336,162 350,188 438,210 344,234 360,318 358,420.45"
+             fill="#0B1220" stroke="#0B1220" stroke-width="20.5" stroke-linejoin="round"/>
+    <polygon points="168,420.45 208,266 276,222 346,226 360,318 358,420.45" fill="#EAF2FB"/>
+    <polygon points="104,420.45 128,278 168,176 218,208 184,316 168,420.45" fill="#0F1B30"/>
+    <polygon points="128,278 168,176 208,266 168,362" fill="#1B3052"/>
+    <polygon points="168,176 226,118 292,126 266,174 218,208" fill="#192D4E"/>
+    <polygon points="226,118 292,126 336,162 296,178 266,174" fill="#2A4670"/>
+    <polygon points="292,126 336,162 350,192 296,178" fill="#3B6091"/>
+    <polygon points="218,208 266,174 296,178 350,192 346,226 276,222" fill="#0E192D"/>
+    <polygon points="274,175 338,164 348,186 286,192" fill="#4FA8FF"/>
+    <polygon points="274,175 308,169 302,190 286,192" fill="#9BD7FF"/>
+    <polygon points="348,188 438,210 346,216" fill="#F08A4B"/>
+    <polygon points="346,216 438,210 344,234" fill="#C45123"/>
+    <polygon points="218,208 276,222 254,274 208,266" fill="#FFD166"/>
+    <polygon points="208,266 254,274 234,306" fill="#F08A4B"/>
+    <polygon points="168,420.45 208,266 254,274 242,420.45" fill="#DCE9F6"/>
+    <polygon points="254,274 276,222 346,226 360,318 286,326" fill="#F4F8FF"/>
+    <polygon points="242,420.45 254,274 286,326 360,318 358,420.45" fill="#EAF2FB"/>
+  </g>
+
+  <!-- Crisp dark-ink backing + speed bars aligned flush with full PP span (x=35..471) -->
+  <rect x="27" y="434" width="452" height="27" rx="13.5" fill="#0B1220"/>
+  <rect x="35" y="442" width="210" height="11" rx="5.5" fill="#4FA8FF"/>
+  <rect x="261" y="442" width="210" height="11" rx="5.5" fill="#F58624"/>
+</svg>
